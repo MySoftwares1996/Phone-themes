@@ -15,7 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { InstalledApp } from '../../modules/launcher-kit';
 import type { DrawerController } from '../hooks/useDrawerGesture';
-import { useLauncherSettings } from '../settings/LauncherSettings';
+import { ICON_SPACING, useLauncherSettings } from '../settings/LauncherSettings';
 import { useTheme } from '../theme/ThemeContext';
 import { InstalledAppIcon, openApp } from './InstalledAppIcon';
 
@@ -58,6 +58,7 @@ export function AppDrawer({
   const [query, setQuery] = useState('');
   const inputRef = useRef<TextInputInstance>(null);
   const cellWidth = `${100 / settings.columns}%` as const;
+  const spacing = ICON_SPACING[settings.iconSpacing];
 
   const results = useMemo(() => filterApps(apps, query), [apps, query]);
   const trimmed = query.trim();
@@ -148,7 +149,7 @@ export function AppDrawer({
               }}
               scrollEventThrottle={32}
               renderItem={({ item }) => (
-                <View style={{ width: cellWidth, marginBottom: 18 }}>
+                <View style={{ width: cellWidth, marginBottom: spacing.gap }}>
                   {/* Opening an app hides the drawer, so Home returns to the home screen. */}
                   <InstalledAppIcon app={item} width="100%" onOpened={close} />
                 </View>
@@ -173,7 +174,7 @@ export function AppDrawer({
                   </Pressable>
                 ) : undefined
               }
-              contentContainerStyle={styles.list}
+              contentContainerStyle={[styles.list, { paddingHorizontal: spacing.pad }]}
             />
           ) : (
             <Text style={[styles.empty, { color: theme.colors.textMuted }]}>
@@ -196,7 +197,7 @@ const styles = StyleSheet.create({
   input: { flex: 1, fontSize: 16, paddingVertical: 0 },
   clear: { fontSize: 16, paddingLeft: 8 },
   close: { fontSize: 16, fontWeight: '600' },
-  list: { paddingHorizontal: 8, paddingBottom: 24 },
+  list: { paddingBottom: 24 },
   empty: { textAlign: 'center', marginTop: 32, paddingHorizontal: 32, fontSize: 15 },
   webSearch: { marginHorizontal: 12, marginTop: 8, paddingVertical: 14, paddingHorizontal: 18, borderRadius: 16 },
   webSearchText: { fontSize: 15, fontWeight: '600' },

@@ -3,6 +3,18 @@ import { createContext, useCallback, useContext, useState, type ReactNode } from
 import { LauncherKit, type IconStyle } from '../../modules/launcher-kit';
 
 export type HomeLayout = 'drawer' | 'standard';
+export type IconSize = 'small' | 'medium' | 'large';
+export type IconSpacing = 'compact' | 'normal' | 'wide';
+
+/** Tile size in dp for each icon size. */
+export const ICON_SIZES: Record<IconSize, number> = { small: 48, medium: 56, large: 64 };
+
+/** Space around the icon grid (pad) and between rows in the drawer (gap), in dp. */
+export const ICON_SPACING: Record<IconSpacing, { pad: number; gap: number }> = {
+  compact: { pad: 4, gap: 8 },
+  normal: { pad: 12, gap: 18 },
+  wide: { pad: 24, gap: 30 },
+};
 
 export type LauncherSettings = {
   /** drawer: clean home screen, apps in an "All apps" drawer. standard: all apps on home pages. */
@@ -13,6 +25,10 @@ export type LauncherSettings = {
   rows: number;
   /** colorful: real colors in the theme's shape. tinted: one theme color. original: as shipped. */
   iconStyle: IconStyle;
+  /** How big app icons are. */
+  iconSize: IconSize;
+  /** How much space there is around and between app icons. */
+  iconSpacing: IconSpacing;
   /** Hide the "Swipe up for all apps" hint once the user has swiped up. */
   swipeHintSeen: boolean;
 };
@@ -26,6 +42,8 @@ const DEFAULTS: LauncherSettings = {
   rows: 5,
   iconStyle: 'colorful',
   swipeHintSeen: false,
+  iconSize: 'medium',
+  iconSpacing: 'normal',
 };
 
 const STORAGE_KEY = 'launcherSettings';

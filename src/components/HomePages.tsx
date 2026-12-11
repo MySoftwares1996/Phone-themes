@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { FlatList, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
 import type { InstalledApp } from '../../modules/launcher-kit';
-import { useLauncherSettings } from '../settings/LauncherSettings';
+import { ICON_SIZES, ICON_SPACING, useLauncherSettings } from '../settings/LauncherSettings';
 import { useTheme } from '../theme/ThemeContext';
 import { InstalledAppIcon } from './InstalledAppIcon';
 
@@ -29,9 +29,12 @@ export function HomePages({ apps }: { apps: InstalledApp[] }) {
     setSize({ width, height });
   };
 
-  const rowHeight = size.height / settings.rows;
-  const cellWidth = size.width / settings.columns;
-  const showLabels = rowHeight >= 84;
+  const { pad } = ICON_SPACING[settings.iconSpacing];
+  const tile = ICON_SIZES[settings.iconSize];
+  const rowHeight = (size.height - pad * 2) / settings.rows;
+  const cellWidth = (size.width - pad * 2) / settings.columns;
+  // Drop labels when the rows are too short to fit icon + label.
+  const showLabels = rowHeight >= tile + 28;
 
   return (
     <View style={styles.fill}>
@@ -46,7 +49,7 @@ export function HomePages({ apps }: { apps: InstalledApp[] }) {
             keyExtractor={(_, i) => String(i)}
             onMomentumScrollEnd={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / size.width))}
             renderItem={({ item }) => (
-              <View style={[styles.page, { width: size.width, height: size.height }]}>
+              <View style={[styles.page, { width: size.width, height: size.height, padding: pad }]}>
                 {item.map((app) => (
                   <View key={app.packageName} style={{ width: cellWidth, height: rowHeight, justifyContent: 'center' }}>
                     <InstalledAppIcon app={app} width="100%" showLabel={showLabels} />

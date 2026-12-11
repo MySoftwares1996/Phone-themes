@@ -33,6 +33,8 @@ over-the-air (OTA) updates through EAS Update.
     follows your finger. Swipe down (from the top of the list) or press Back to
     close it.
   - **Icons per row** (3–6) and **rows per screen** (4–7) are adjustable.
+  - **Icon size** (Small, Medium, Large) and **icon spacing** (Compact,
+    Normal, Wide) apply to the home pages, the drawer and the dock.
 - **Dock**: the phone's own default phone, messages, browser and camera apps.
   - Android does not let a normal app restyle other apps or the Settings
     screens directly; the wallpaper-driven colors are as far as it goes.

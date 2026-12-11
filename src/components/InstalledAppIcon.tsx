@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { LauncherKit, type InstalledApp } from '../../modules/launcher-kit';
-import { useLauncherSettings } from '../settings/LauncherSettings';
+import { ICON_SIZES, useLauncherSettings } from '../settings/LauncherSettings';
 import { useTheme } from '../theme/ThemeContext';
 
 const iconCache = new Map<string, string>();
@@ -33,8 +33,9 @@ export function InstalledAppIcon({
   const { settings } = useLauncherSettings();
   const { iconStyle } = settings;
   const tint = theme.colors.iconForeground;
-  const tileSize = 56;
-  const cornerRatio = theme.radius.icon / tileSize;
+  // The theme's corner radius is defined for a 56dp tile; keep its proportion at any size.
+  const cornerRatio = theme.radius.icon / 56;
+  const tile = ICON_SIZES[settings.iconSize];
   const cacheKey = `${app.packageName}|${iconStyle}|${tint}|${cornerRatio}`;
   const [loaded, setLoaded] = useState<{ key: string; uri: string } | null>(null);
   const icon = iconCache.get(cacheKey) ?? (loaded?.key === cacheKey ? loaded.uri : '');
@@ -66,18 +67,22 @@ export function InstalledAppIcon({
       <View
         style={[
           styles.tile,
+          { width: tile, height: tile },
           iconStyle === 'tinted' && {
             backgroundColor: theme.colors.iconBackground,
-            borderRadius: theme.radius.icon,
+            borderRadius: tile * cornerRatio,
           },
         ]}
       >
         {icon ? (
-          <Image source={{ uri: icon }} style={iconStyle === 'tinted' ? styles.tintedIcon : styles.fullIcon} />
+          <Image
+            source={{ uri: icon }}
+            style={iconStyle === 'tinted' ? { width: tile * 0.7, height: tile * 0.7 } : { width: tile, height: tile }}
+          />
         ) : null}
       </View>
       {showLabel && (
-        <Text numberOfLines={1} style={[styles.label, { color: theme.colors.text }]}>
+        <Text numberOfLines={1} style={[styles.label, { color: theme.colors.text, maxWidth: tile + 20 }]}>
           {app.label}
         </Text>
       )}
@@ -88,8 +93,6 @@ export function InstalledAppIcon({
 const styles = StyleSheet.create({
   cell: { alignItems: 'center' },
   pressed: { opacity: 0.6, transform: [{ scale: 0.95 }] },
-  tile: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
-  tintedIcon: { width: 40, height: 40 },
-  fullIcon: { width: 56, height: 56 },
-  label: { fontSize: 12, marginTop: 6, maxWidth: 76, textAlign: 'center' },
+  tile: { alignItems: 'center', justifyContent: 'center' },
+  label: { fontSize: 12, marginTop: 6, textAlign: 'center' },
 });

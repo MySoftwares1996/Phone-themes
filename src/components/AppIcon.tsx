@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { openShortcut, type Shortcut } from '../apps';
+import { ICON_SIZES, useLauncherSettings } from '../settings/LauncherSettings';
 import { useTheme } from '../theme/ThemeContext';
 
 export function AppIcon({
@@ -14,6 +15,7 @@ export function AppIcon({
   onPress?: () => void;
 }) {
   const theme = useTheme();
+  const tile = ICON_SIZES[useLauncherSettings().settings.iconSize];
 
   return (
     <Pressable
@@ -25,10 +27,10 @@ export function AppIcon({
       <View
         style={[
           styles.tile,
-          { backgroundColor: theme.colors.iconBackground, borderRadius: theme.radius.icon },
+          { width: tile, height: tile, backgroundColor: theme.colors.iconBackground, borderRadius: (theme.radius.icon / 56) * tile },
         ]}
       >
-        <Text style={styles.glyph}>{shortcut.glyph}</Text>
+        <Text style={[styles.glyph, { fontSize: tile * 0.46 }]}>{shortcut.glyph}</Text>
       </View>
       {showLabel && (
         <Text numberOfLines={1} style={[styles.label, { color: theme.colors.text }]}>
@@ -42,7 +44,7 @@ export function AppIcon({
 const styles = StyleSheet.create({
   container: { width: 72, alignItems: 'center' },
   pressed: { opacity: 0.6, transform: [{ scale: 0.95 }] },
-  tile: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
+  tile: { alignItems: 'center', justifyContent: 'center' },
   glyph: { fontSize: 26 },
   label: { fontSize: 12, marginTop: 6 },
 });

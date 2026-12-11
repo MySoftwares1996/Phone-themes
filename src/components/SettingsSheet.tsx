@@ -8,6 +8,8 @@ import {
   ROW_OPTIONS,
   useLauncherSettings,
   type HomeLayout,
+  type IconSize,
+  type IconSpacing,
 } from '../settings/LauncherSettings';
 import { useTheme } from '../theme/ThemeContext';
 
@@ -162,6 +164,22 @@ export function SettingsSheet({
                 </Text>
               </>
             )}
+
+            <Text style={[styles.section, { color: theme.colors.textMuted }]}>Icon size</Text>
+            <Segmented<IconSize>
+              options={['small', 'medium', 'large']}
+              value={settings.iconSize}
+              onChange={(iconSize) => update({ iconSize })}
+              label={(v) => v[0].toUpperCase() + v.slice(1)}
+            />
+
+            <Text style={[styles.section, { color: theme.colors.textMuted }]}>Icon spacing</Text>
+            <Segmented<IconSpacing>
+              options={['compact', 'normal', 'wide']}
+              value={settings.iconSpacing}
+              onChange={(iconSpacing) => update({ iconSpacing })}
+              label={(v) => v[0].toUpperCase() + v.slice(1)}
+            />
 
             <Text style={[styles.section, { color: theme.colors.textMuted }]}>Icon style</Text>
             <Segmented<IconStyle>
