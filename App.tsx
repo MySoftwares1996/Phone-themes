@@ -22,8 +22,7 @@ import { useEdgeTrigger } from './src/hooks/useEdgeTrigger';
 import { useLauncherSetup } from './src/hooks/useLauncherSetup';
 import { useOtaUpdates } from './src/hooks/useOtaUpdates';
 import { WidgetsPage } from './src/widgets/WidgetsPage';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { Glass } from './src/components/Glass';
+import { HomeMenu, openHomeMenu } from './src/components/HomeMenu';
 import { LauncherSettingsProvider, useLauncherSettings } from './src/settings/LauncherSettings';
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 import { defaultTheme } from './src/theme/themes';
@@ -58,7 +57,15 @@ function HomeScreen() {
       return true;
     });
     return () => sub.remove();
-  }, [settingsOpen, drawerController, hideDrawer, controlsController, hideControls, notificationsController, hideNotifications]);
+  }, [
+    settingsOpen,
+    drawerController,
+    hideDrawer,
+    controlsController,
+    hideControls,
+    notificationsController,
+    hideNotifications,
+  ]);
 
   // Apps already in the dock are not repeated on the home pages.
   const dockPackages = new Set(Object.values(defaults).filter(Boolean));
@@ -74,30 +81,20 @@ function HomeScreen() {
       <BlurTargetView ref={homeRef} style={styles.fill}>
         <LinearGradient colors={theme.wallpaper} style={styles.fill}>
           <View style={styles.fill}>
-            {/* Long-press on empty wallpaper opens the home screen settings. */}
+            {/* Touch and hold empty wallpaper for the home screen menu (settings). */}
             <Pressable
               style={StyleSheet.absoluteFill}
-              onLongPress={() => setSettingsOpen(true)}
+              onLongPress={(e) => openHomeMenu(e)}
               delayLongPress={450}
               accessibilityLabel="Home screen"
             />
             <SafeAreaView style={styles.fill} pointerEvents="box-none">
-              <View style={styles.topBar} pointerEvents="box-none">
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Home screen settings"
-                  onPress={() => setSettingsOpen(true)}
-                  hitSlop={8}
-                  style={({ pressed }) => pressed && styles.pressed}
-                >
-                  <Glass radius={20} style={styles.menuButton}>
-                    <Ionicons name="ellipsis-horizontal" size={20} color={theme.colors.text} />
-                  </Glass>
-                </Pressable>
-              </View>
               <SetupCard status={status} onSetDefault={requestDefault} onRetry={applyTheme} />
               {status === 'ready' && edge.supported && edge.enabled && !edge.permitted && !overlayCardDismissed && (
-                <OverlayPermissionCard onAllow={edge.requestPermission} onDismiss={() => setOverlayCardDismissed(true)} />
+                <OverlayPermissionCard
+                  onAllow={edge.requestPermission}
+                  onDismiss={() => setOverlayCardDismissed(true)}
+                />
               )}
               <View pointerEvents="none">
                 <Clock compact />
@@ -146,6 +143,7 @@ function HomeScreen() {
         blurTarget={homeRef}
       />
       <ControlCenter controller={controlsController} open={controls.open} onClose={hideControls} blurTarget={homeRef} />
+      <HomeMenu onOpenSettings={() => setSettingsOpen(true)} />
       <SettingsSheet
         visible={settingsOpen}
         updates={updates}
@@ -172,8 +170,6 @@ export default function App() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  topBar: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 20, paddingTop: 4 },
-  menuButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.7 },
   swipeHint: { textAlign: 'center', fontSize: 12, marginBottom: 8 },
 });

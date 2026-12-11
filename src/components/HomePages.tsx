@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
-import { FlatList, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+
+import { openHomeMenu } from './HomeMenu';
 
 import type { InstalledApp } from '../../modules/launcher-kit';
 import { ICON_SIZES, ICON_SPACING, useLauncherSettings } from '../settings/LauncherSettings';
@@ -77,6 +79,13 @@ export function HomePages({ apps, allApps }: { apps: InstalledApp[]; allApps: In
                 </View>
               ) : (
                 <View style={[styles.page, { width: size.width, height: size.height, padding: pad }]}>
+                  {/* Touch and hold empty space for the home screen menu. */}
+                  <Pressable
+                    style={StyleSheet.absoluteFill}
+                    onLongPress={(e) => openHomeMenu(e)}
+                    delayLongPress={450}
+                    accessibilityLabel="Home screen. Touch and hold for the menu"
+                  />
                   {item.apps.map((app) => (
                     <View
                       key={app.packageName}

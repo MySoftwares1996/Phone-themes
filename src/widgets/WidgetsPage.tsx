@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { InstalledApp } from '../../modules/launcher-kit';
 import { Glass } from '../components/Glass';
+import { openHomeMenu } from '../components/HomeMenu';
 import {
   GAP,
   MIN_UNIT,
@@ -598,10 +599,12 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
       {/* Touch and hold empty space to edit; tap it to finish. */}
       <Pressable
         style={StyleSheet.absoluteFill}
-        onLongPress={startEditing}
+        onLongPress={editing ? undefined : (e) => openHomeMenu(e, startEditing)}
         delayLongPress={400}
         onPress={editing ? () => setEditing(false) : undefined}
-        accessibilityLabel={editing ? 'Finish editing widgets' : 'Widgets page. Touch and hold to edit'}
+        accessibilityLabel={
+          editing ? 'Finish editing widgets' : 'Widgets page. Touch and hold for the home screen menu'
+        }
       />
 
       {editing && (
