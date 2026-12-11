@@ -2,22 +2,15 @@ package expo.modules.launcherkit
 
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
-import android.app.KeyguardManager
 import android.content.ComponentName
 import android.content.Context
 import android.graphics.PixelFormat
-import android.graphics.Rect
-import android.os.Build
-import android.os.Handler
-import android.os.Looper
-import android.os.SystemClock
 import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
-import android.view.accessibility.AccessibilityWindowInfo
 import kotlin.math.abs
 
 /**
@@ -26,19 +19,11 @@ import kotlin.math.abs
  * control centre. A normal app overlay can't cover the status bar; an
  * accessibility overlay can, so this is the only way to replace the system
  * panel's gesture. The user turns it on in Android's accessibility settings.
- * It also hides Android's own shade: if it opens anyway (a swipe the strip
- * didn't catch, or a phone that handles the status bar itself), it is closed at
- * once and the glass centre opens instead. It reads no screen content, only
- * which system windows are open. Android's own panel stays reachable from a
- * link in each centre.
+ * It reads no screen content: it only places an invisible touch strip.
+ * Android's own panel stays reachable from the control centre.
  */
 class TopEdgeAccessibilityService : AccessibilityService() {
   private val zones = mutableListOf<View>()
-  private val main = Handler(Looper.getMainLooper())
-
-  /** The user asked for Android's own panel (link in a centre): leave it open until it closes. */
-  private var systemShadeAllowedAt = 0L
-  private var lastTakeover = 0L
 
   override fun onServiceConnected() {
     super.onServiceConnected()
@@ -48,74 +33,11 @@ class TopEdgeAccessibilityService : AccessibilityService() {
     EdgeTriggerService.stop(this)
   }
 
-  override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-    event ?: return
-    val now = SystemClock.uptimeMillis()
-    val panel = when (event.eventType) {
-      AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ->
-        if (event.packageName?.toString() == SYSTEM_UI) panelFromText(event) ?: panelFromWindows() else null
-      AccessibilityEvent.TYPE_WINDOWS_CHANGED -> panelFromWindows()
-      else -> null
-    }
-    if (panel == null) {
-      // Android's panel closed: the next one is taken over again. (Not right after
-      // the link opened it: it takes a moment to appear.)
-      if (systemShadeAllowedAt != 0L && now - systemShadeAllowedAt > 1500 && !systemShadeOpen()) systemShadeAllowedAt = 0L
-      return
-    }
-    if (systemShadeAllowedAt != 0L) return
-    if (now - lastTakeover < 800) return
-    // The lock screen's pull-down is Android's; nothing can open over it.
-    if (getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true) return
-    lastTakeover = now
-    closeSystemShade()
-    main.postDelayed({ EdgeTriggerService.openPanel(this, panel) }, 120)
-  }
-
-  /** From the window title Android announces: "Quick settings" → controls, "Notification shade" → notifications. */
-  private fun panelFromText(event: AccessibilityEvent): String? {
-    val text = (event.text.joinToString(" ") + " " + (event.contentDescription ?: "")).lowercase()
-    return when {
-      "quick setting" in text || "control cent" in text -> EdgeTriggerService.PANEL_CONTROLS
-      "notification" in text || "shade" in text -> EdgeTriggerService.PANEL_NOTIFICATIONS
-      else -> null
-    }
-  }
-
-  /** The shade's window is open and in use (not just a heads-up notification): notifications. */
-  private fun panelFromWindows(): String? =
-    if (systemShadeOpen()) EdgeTriggerService.PANEL_NOTIFICATIONS else null
-
-  private fun systemShadeOpen(): Boolean {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return false
-    val screen = resources.displayMetrics.heightPixels
-    val bounds = Rect()
-    return try {
-      windows.any { w ->
-        if (w.type != AccessibilityWindowInfo.TYPE_SYSTEM) return@any false
-        val title = w.title?.toString()?.lowercase()?.replace(" ", "") ?: return@any false
-        if ("notificationshade" !in title && "statusbar" !in title) return@any false
-        w.getBoundsInScreen(bounds)
-        // Expanded and focused: the pulled-down shade, not the status bar strip or a heads-up.
-        bounds.height() > screen / 2 && w.isFocused
-      }
-    } catch (e: Exception) {
-      false
-    }
-  }
-
-  private fun closeSystemShade() {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-      performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
-    } else {
-      performGlobalAction(GLOBAL_ACTION_BACK)
-    }
-  }
+  override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
 
   override fun onInterrupt() {}
 
   override fun onDestroy() {
-    main.removeCallbacksAndMessages(null)
     removeZones()
     if (instance === this) instance = null
     super.onDestroy()
@@ -187,14 +109,10 @@ class TopEdgeAccessibilityService : AccessibilityService() {
   }
 
   /** Opens Android's own panel (the control centre has a button for it). */
-  fun openSystemPanel(quickSettings: Boolean): Boolean {
-    systemShadeAllowedAt = SystemClock.uptimeMillis()
-    return performGlobalAction(if (quickSettings) GLOBAL_ACTION_QUICK_SETTINGS else GLOBAL_ACTION_NOTIFICATIONS)
-  }
+  fun openSystemPanel(quickSettings: Boolean): Boolean =
+    performGlobalAction(if (quickSettings) GLOBAL_ACTION_QUICK_SETTINGS else GLOBAL_ACTION_NOTIFICATIONS)
 
   companion object {
-    private const val SYSTEM_UI = "com.android.systemui"
-
     @Volatile var instance: TopEdgeAccessibilityService? = null
 
     fun isRunning(): Boolean = instance != null

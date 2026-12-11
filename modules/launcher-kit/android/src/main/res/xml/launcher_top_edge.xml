@@ -1,11 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The top-edge service places a touch strip over the status bar and closes Android's own
-     shade when it opens. It looks only at which system windows are open (their titles),
-     never at what is on the screen. -->
+<!-- The top-edge service only places a touch strip over the status bar; it reads no screen content. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-  android:accessibilityEventTypes="typeWindowStateChanged|typeWindowsChanged"
+  android:accessibilityEventTypes="typeWindowStateChanged"
   android:accessibilityFeedbackType="feedbackGeneric"
-  android:accessibilityFlags="flagRetrieveInteractiveWindows"
-  android:canRetrieveWindowContent="true"
+  android:canRetrieveWindowContent="false"
   android:notificationTimeout="0"
   android:description="@string/launcher_top_edge_description" />
