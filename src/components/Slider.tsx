@@ -1,7 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { PanResponder, StyleSheet, View, type GestureResponderHandlers } from 'react-native';
+import {
+  PanResponder,
+  StyleSheet,
+  View,
+  type GestureResponderHandlers,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 
-import { useTheme } from '../theme/ThemeContext';
+type Orientation = 'horizontal' | 'vertical';
 
 type Callbacks = {
   onChange: (value: number) => void;
@@ -14,6 +21,8 @@ const clamp = (v: number) => Math.min(1, Math.max(0, v));
 class SliderGesture {
   readonly handlers: GestureResponderHandlers;
   private width = 1;
+  private height = 1;
+  private orientation: Orientation = 'horizontal';
   private start = 0;
   private callbacks: Callbacks = { onChange: () => {}, onEnd: () => {} };
 
@@ -21,20 +30,30 @@ class SliderGesture {
     this.handlers = PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
-      // Keep the drag even if it wanders vertically (don't close the sheet).
+      // Keep the drag even if it wanders (don't let the sheet take it).
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: (e) => {
-        this.start = clamp(e.nativeEvent.locationX / this.width);
+        const { locationX, locationY } = e.nativeEvent;
+        this.start = clamp(
+          this.orientation === 'horizontal' ? locationX / this.width : 1 - locationY / this.height,
+        );
         this.callbacks.onChange(this.start);
       },
-      onPanResponderMove: (_, g) => this.callbacks.onChange(clamp(this.start + g.dx / this.width)),
+      onPanResponderMove: (_, g) =>
+        this.callbacks.onChange(
+          clamp(
+            this.orientation === 'horizontal' ? this.start + g.dx / this.width : this.start - g.dy / this.height,
+          ),
+        ),
       onPanResponderRelease: () => this.callbacks.onEnd(),
       onPanResponderTerminate: () => this.callbacks.onEnd(),
     }).panHandlers;
   }
 
-  setWidth(width: number) {
+  setLayout(width: number, height: number, orientation: Orientation) {
     this.width = Math.max(1, width);
+    this.height = Math.max(1, height);
+    this.orientation = orientation;
   }
 
   setCallbacks(callbacks: Callbacks) {
@@ -42,21 +61,32 @@ class SliderGesture {
   }
 }
 
-/** A large rounded slider (0..1) in the style of a phone control centre. */
+/**
+ * A slider (0..1) in the style of a phone control centre: the whole track is
+ * the touch target and fills from the left (horizontal) or bottom (vertical).
+ * `icon` gets the shown value so it can change with it.
+ */
 export function Slider({
   value,
   onChange,
   onEnd,
   icon,
   accessibilityLabel,
+  orientation = 'horizontal',
+  trackColor,
+  fillColor,
+  style,
 }: {
   value: number;
   onChange: (value: number) => void;
   onEnd?: () => void;
-  icon: ReactNode;
+  icon: (shown: number) => ReactNode;
   accessibilityLabel: string;
+  orientation?: Orientation;
+  trackColor: string;
+  fillColor: string;
+  style?: StyleProp<ViewStyle>;
 }) {
-  const theme = useTheme();
   const [gesture] = useState(() => new SliderGesture());
   const [dragValue, setDragValue] = useState<number | null>(null);
 
@@ -74,6 +104,7 @@ export function Slider({
   }, [gesture, onChange, onEnd]);
 
   const shown = dragValue ?? clamp(value);
+  const vertical = orientation === 'vertical';
 
   return (
     <View
@@ -86,20 +117,32 @@ export function Slider({
         onChange(clamp(shown + step));
         onEnd?.();
       }}
-      onLayout={(e) => gesture.setWidth(e.nativeEvent.layout.width)}
-      style={[styles.track, { backgroundColor: theme.colors.iconBackground }]}
+      onLayout={(e) => {
+        const { width, height } = e.nativeEvent.layout;
+        gesture.setLayout(width, height, orientation);
+      }}
+      style={[styles.track, { backgroundColor: trackColor }, style]}
       {...gesture.handlers}
     >
-      <View pointerEvents="none" style={[styles.fill, { width: `${shown * 100}%`, backgroundColor: theme.colors.accent }]} />
-      <View pointerEvents="none" style={styles.icon}>
-        {icon}
+      <View
+        pointerEvents="none"
+        style={[
+          vertical ? styles.fillVertical : styles.fillHorizontal,
+          vertical ? { height: `${shown * 100}%` } : { width: `${shown * 100}%` },
+          { backgroundColor: fillColor },
+        ]}
+      />
+      <View pointerEvents="none" style={vertical ? styles.iconVertical : styles.iconHorizontal}>
+        {icon(shown)}
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  track: { height: 52, borderRadius: 18, overflow: 'hidden', justifyContent: 'center' },
-  fill: { position: 'absolute', left: 0, top: 0, bottom: 0 },
-  icon: { position: 'absolute', left: 16 },
+  track: { overflow: 'hidden' },
+  fillHorizontal: { position: 'absolute', left: 0, top: 0, bottom: 0 },
+  fillVertical: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  iconHorizontal: { position: 'absolute', left: 16, top: 0, bottom: 0, justifyContent: 'center' },
+  iconVertical: { position: 'absolute', left: 0, right: 0, bottom: 18, alignItems: 'center' },
 });
