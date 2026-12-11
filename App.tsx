@@ -36,6 +36,8 @@ function HomeScreen() {
   const edge = useEdgeTrigger();
   const [overlayCardDismissed, setOverlayCardDismissed] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  /** Bumped when the Home button/bar is pressed: back to the first home page. */
+  const [homeSignal, setHomeSignal] = useState(0);
   /** The home screen, blurred behind the control centre and app drawer. */
   const homeRef = useRef<ComponentRef<typeof View>>(null);
   const markSwipeHintSeen = useCallback(() => update({ swipeHintSeen: true }), [update]);
@@ -45,6 +47,18 @@ function HomeScreen() {
   const { controller: drawerController, hide: hideDrawer } = drawer;
   const { controller: controlsController, hide: hideControls } = controls;
   const { controller: notificationsController, hide: hideNotifications } = notifications;
+
+  // Home pressed (button or gesture bar): close everything, show the first home page.
+  useEffect(() => {
+    const sub = LauncherKit?.addListener('onHomePress', () => {
+      setSettingsOpen(false);
+      hideControls();
+      hideNotifications();
+      hideDrawer();
+      setHomeSignal((n) => n + 1);
+    });
+    return () => sub?.remove();
+  }, [hideControls, hideNotifications, hideDrawer]);
 
   // A launcher is the home screen: Back closes an open sheet, but never the launcher.
   useEffect(() => {
@@ -112,7 +126,7 @@ function HomeScreen() {
 
               {isStandard ? (
                 available ? (
-                  <HomePages apps={pageApps} allApps={apps} />
+                  <HomePages apps={pageApps} allApps={apps} homeSignal={homeSignal} />
                 ) : (
                   <View style={styles.fill} pointerEvents="box-none">
                     <View style={styles.fill} pointerEvents="none" />

@@ -1,5 +1,6 @@
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { LauncherKit } from '../../modules/launcher-kit';
 import type { SetupStatus } from '../hooks/useLauncherSetup';
 import { useTheme } from '../theme/ThemeContext';
 
@@ -53,6 +54,11 @@ export function SetupCard({ status, onSetDefault, onRetry }: Props) {
         </Pressable>
       ) : (
         <ActivityIndicator color={theme.colors.accent} style={styles.spinner} />
+      )}
+      {status === 'not-default' && (
+        <Pressable accessibilityRole="button" onPress={() => LauncherKit?.openHomeSettings()} style={styles.later}>
+          <Text style={[styles.laterText, { color: theme.colors.accent }]}>Choose home app…</Text>
+        </Pressable>
       )}
     </View>
   );

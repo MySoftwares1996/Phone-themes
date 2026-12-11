@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
 import { openHomeMenu } from './HomeMenu';
@@ -22,13 +22,30 @@ type Page = { kind: 'widgets' } | { kind: 'apps'; apps: InstalledApp[] };
  * Standard layout: every app laid out on swipeable home pages, columns × rows
  * per page, with the widgets page to the left of the first one.
  */
-export function HomePages({ apps, allApps }: { apps: InstalledApp[]; allApps: InstalledApp[] }) {
+export function HomePages({
+  apps,
+  allApps,
+  homeSignal = 0,
+}: {
+  apps: InstalledApp[];
+  allApps: InstalledApp[];
+  /** Changes each time Home is pressed: go back to the first home page. */
+  homeSignal?: number;
+}) {
   const theme = useTheme();
   const { settings } = useLauncherSettings();
   const [size, setSize] = useState({ width: 0, height: 0 });
   const editingWidgets = useWidgetEditing();
   // Page 0 is the widgets page; the home screen opens on page 1.
   const [page, setPage] = useState(1);
+  const listRef = useRef<FlatList<Page>>(null);
+  const lastSignal = useRef(homeSignal);
+  useEffect(() => {
+    if (lastSignal.current === homeSignal) return;
+    lastSignal.current = homeSignal;
+    listRef.current?.scrollToIndex({ index: 1, animated: true });
+    setPage(1);
+  }, [homeSignal]);
 
   const pages = useMemo<Page[]>(
     () => [
@@ -58,6 +75,7 @@ export function HomePages({ apps, allApps }: { apps: InstalledApp[]; allApps: In
       <View style={styles.fill} onLayout={onLayout}>
         {size.width > 0 && (
           <FlatList
+            ref={listRef}
             key={`${settings.columns}x${settings.rows}`}
             data={pages}
             horizontal

@@ -18,7 +18,7 @@ import type {
   SystemPanel,
 } from './LauncherKit.types';
 
-declare class LauncherKitModule extends NativeModule<{}> {
+declare class LauncherKitModule extends NativeModule<{ onHomePress(): void }> {
   isDefaultLauncher(): boolean;
   requestDefaultLauncherAsync(): Promise<boolean>;
   openHomeSettings(): void;
