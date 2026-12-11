@@ -3,6 +3,7 @@ import { AppRegistry } from 'react-native';
 
 import App from './App';
 import ControlCenterApp from './src/ControlCenterApp';
+import DialerApp from './src/dialer/DialerApp';
 
 // registerRootComponent calls AppRegistry.registerComponent('main', () => App);
 // It also ensures that whether you load the app in Expo Go or in a native build,
@@ -11,3 +12,6 @@ registerRootComponent(App);
 
 // The control centre opened over other apps (native ControlCenterActivity).
 AppRegistry.registerComponent('controlcenter', () => ControlCenterApp);
+
+// The Phone app: keypad, recents, contacts and the call screen (native DialerActivity).
+AppRegistry.registerComponent('dialer', () => DialerApp);

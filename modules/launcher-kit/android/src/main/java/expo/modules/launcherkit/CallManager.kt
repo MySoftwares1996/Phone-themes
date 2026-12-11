@@ -1,0 +1,239 @@
+package expo.modules.launcherkit
+
+import android.app.Activity
+import android.content.Context
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.CallLog
+import android.provider.ContactsContract
+import android.provider.ContactsContract.CommonDataKinds.Phone
+import android.telecom.Call
+import android.telecom.CallAudioState
+import android.telecom.VideoProfile
+import java.lang.ref.WeakReference
+
+/**
+ * The calls Android hands to this app while it is the default phone app
+ * (through DialerCallService), and the controls the call screen uses.
+ * JS polls [version] and reads [snapshot] when it changes.
+ */
+object CallManager {
+  private val calls = mutableListOf<Call>()
+  private val ids = HashMap<Call, String>()
+  private var nextId = 1
+
+  @Volatile var version = 0
+    private set
+
+  var service: DialerCallService? = null
+  var activity: WeakReference<Activity>? = null
+
+  private val main = Handler(Looper.getMainLooper())
+
+  private val callback = object : Call.Callback() {
+    override fun onStateChanged(call: Call, state: Int) = changed()
+    override fun onDetailsChanged(call: Call, details: Call.Details) = changed()
+  }
+
+  fun changed() {
+    version++
+    // The call screen may show over the lock screen only while there is a call.
+    activity?.get()?.let { a -> main.post { showOverLockScreen(a, hasCalls()) } }
+  }
+
+  fun add(call: Call) {
+    synchronized(calls) {
+      calls.add(call)
+      ids[call] = (nextId++).toString()
+    }
+    call.registerCallback(callback)
+    changed()
+  }
+
+  fun remove(call: Call) {
+    call.unregisterCallback(callback)
+    synchronized(calls) {
+      calls.remove(call)
+      ids.remove(call)
+    }
+    changed()
+  }
+
+  fun hasCalls(): Boolean = synchronized(calls) { calls.isNotEmpty() }
+
+  fun hasRinging(): Boolean = synchronized(calls) { calls.any { stateOf(it) == Call.STATE_RINGING } }
+
+  fun ringing(): Call? = synchronized(calls) { calls.firstOrNull { stateOf(it) == Call.STATE_RINGING } }
+
+  private fun find(id: String): Call? = synchronized(calls) { ids.entries.firstOrNull { it.value == id }?.key }
+
+  @Suppress("DEPRECATION")
+  private fun stateOf(call: Call): Int =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) call.details.state else call.state
+
+  private fun stateName(state: Int): String = when (state) {
+    Call.STATE_NEW, Call.STATE_CONNECTING, Call.STATE_DIALING, Call.STATE_PULLING_CALL -> "dialing"
+    Call.STATE_RINGING -> "ringing"
+    Call.STATE_ACTIVE -> "active"
+    Call.STATE_HOLDING -> "holding"
+    Call.STATE_DISCONNECTING, Call.STATE_DISCONNECTED -> "ended"
+    Call.STATE_SELECT_PHONE_ACCOUNT -> "selectSim"
+    else -> "dialing"
+  }
+
+  fun numberOf(call: Call): String = call.details.handle?.schemeSpecificPart ?: ""
+
+  fun nameOf(context: Context, call: Call): String? {
+    val details = call.details
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+      details.contactDisplayName?.takeIf { it.isNotBlank() }?.let { return it }
+    }
+    details.callerDisplayName?.takeIf { it.isNotBlank() }?.let { return it }
+    return DialerData.contactName(context, numberOf(call))
+  }
+
+  fun snapshot(context: Context): List<Map<String, Any?>> {
+    val list = synchronized(calls) { calls.toList() }
+    return list.map { call ->
+      val details = call.details
+      mapOf(
+        "id" to ids[call],
+        "number" to numberOf(call),
+        "name" to nameOf(context, call),
+        "state" to stateName(stateOf(call)),
+        "connectedAt" to details.connectTimeMillis.takeIf { it > 0 }?.toDouble(),
+        "canHold" to details.can(Call.Details.CAPABILITY_HOLD),
+        "outgoing" to (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && details.callDirection == Call.Details.DIRECTION_OUTGOING)
+      )
+    }
+  }
+
+  @Suppress("DEPRECATION")
+  fun audio(): Map<String, Any> {
+    val state: CallAudioState? = service?.callAudioState
+    return mapOf(
+      "muted" to (state?.isMuted ?: false),
+      "speaker" to (state?.route == CallAudioState.ROUTE_SPEAKER),
+      "bluetooth" to (state?.route == CallAudioState.ROUTE_BLUETOOTH)
+    )
+  }
+
+  fun answer(id: String) = find(id)?.answer(VideoProfile.STATE_AUDIO_ONLY)
+
+  fun answerRinging() = ringing()?.answer(VideoProfile.STATE_AUDIO_ONLY)
+
+  fun hangup(id: String) {
+    val call = find(id) ?: return
+    if (stateOf(call) == Call.STATE_RINGING) call.reject(false, null) else call.disconnect()
+  }
+
+  fun declineRinging() = ringing()?.reject(false, null)
+
+  fun hold(id: String, on: Boolean) {
+    val call = find(id) ?: return
+    if (on) call.hold() else call.unhold()
+  }
+
+  fun dtmf(id: String, digit: Char) {
+    val call = find(id) ?: return
+    call.playDtmfTone(digit)
+    main.postDelayed({ call.stopDtmfTone() }, 160)
+  }
+
+  fun setMuted(on: Boolean) {
+    service?.setMuted(on)
+    version++
+  }
+
+  @Suppress("DEPRECATION")
+  fun setSpeaker(on: Boolean) {
+    service?.setAudioRoute(if (on) CallAudioState.ROUTE_SPEAKER else CallAudioState.ROUTE_WIRED_OR_EARPIECE)
+    version++
+  }
+
+  fun showOverLockScreen(activity: Activity, show: Boolean) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+      activity.setShowWhenLocked(show)
+      activity.setTurnScreenOn(show)
+    }
+  }
+}
+
+/** Contacts and call history for the dialer. */
+object DialerData {
+  /** The latest calls, newest first (needs READ_CALL_LOG). */
+  fun recents(context: Context, limit: Int): List<Map<String, Any?>> {
+    val out = mutableListOf<Map<String, Any?>>()
+    val projection = arrayOf(
+      CallLog.Calls._ID, CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME,
+      CallLog.Calls.TYPE, CallLog.Calls.DATE, CallLog.Calls.DURATION
+    )
+    context.contentResolver.query(
+      CallLog.Calls.CONTENT_URI, projection, null, null, "${CallLog.Calls.DATE} DESC"
+    )?.use { c ->
+      while (c.moveToNext() && out.size < limit) {
+        val type = when (c.getInt(3)) {
+          CallLog.Calls.OUTGOING_TYPE -> "outgoing"
+          CallLog.Calls.MISSED_TYPE -> "missed"
+          CallLog.Calls.REJECTED_TYPE, CallLog.Calls.BLOCKED_TYPE -> "declined"
+          else -> "incoming"
+        }
+        out.add(
+          mapOf(
+            "id" to c.getLong(0).toString(),
+            "number" to (c.getString(1) ?: ""),
+            "name" to c.getString(2)?.takeIf { it.isNotBlank() },
+            "type" to type,
+            "date" to c.getLong(4).toDouble(),
+            "duration" to c.getLong(5).toDouble()
+          )
+        )
+      }
+    }
+    return out
+  }
+
+  /** Every contact with a phone number, sorted by name (needs READ_CONTACTS). */
+  fun contacts(context: Context): List<Map<String, Any?>> {
+    val byContact = LinkedHashMap<Long, MutableMap<String, Any?>>()
+    context.contentResolver.query(
+      Phone.CONTENT_URI,
+      arrayOf(Phone.CONTACT_ID, Phone.DISPLAY_NAME, Phone.NUMBER, Phone.STARRED, Phone.TYPE, Phone.LABEL),
+      null, null, "${Phone.DISPLAY_NAME} COLLATE NOCASE ASC"
+    )?.use { c ->
+      while (c.moveToNext()) {
+        val id = c.getLong(0)
+        val number = c.getString(2) ?: continue
+        val label = Phone.getTypeLabel(context.resources, c.getInt(4), c.getString(5)).toString()
+        val entry = byContact.getOrPut(id) {
+          mutableMapOf(
+            "id" to id.toString(),
+            "name" to (c.getString(1) ?: number),
+            "starred" to (c.getInt(3) == 1),
+            "numbers" to mutableListOf<Map<String, String>>()
+          )
+        }
+        @Suppress("UNCHECKED_CAST")
+        val numbers = entry["numbers"] as MutableList<Map<String, String>>
+        val digits = number.filter { it.isDigit() || it == '+' }
+        if (numbers.none { it["number"]!!.filter { ch -> ch.isDigit() || ch == '+' } == digits }) {
+          numbers.add(mapOf("number" to number, "label" to label))
+        }
+      }
+    }
+    return byContact.values.toList()
+  }
+
+  fun contactName(context: Context, number: String): String? {
+    if (number.isBlank()) return null
+    return try {
+      val uri = ContactsContract.PhoneLookup.CONTENT_FILTER_URI.buildUpon()
+        .appendPath(number).build()
+      context.contentResolver.query(uri, arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME), null, null, null)
+        ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+    } catch (e: SecurityException) {
+      null
+    }
+  }
+}

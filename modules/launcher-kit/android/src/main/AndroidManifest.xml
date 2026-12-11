@@ -24,6 +24,14 @@
   <uses-permission android:name="android.permission.READ_CALENDAR" />
   <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
+  <!-- Phone app: calls, call history and contacts. The default-phone-app role grants these. -->
+  <uses-permission android:name="android.permission.CALL_PHONE" />
+  <uses-permission android:name="android.permission.READ_CALL_LOG" />
+  <uses-permission android:name="android.permission.READ_CONTACTS" />
+  <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+  <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
   <!-- Android 11+ package visibility: lets the launcher see apps that have a launcher icon. -->
   <queries>
     <intent>
@@ -52,6 +60,47 @@
         android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
         android:value="Swipe zone at the screen edge that opens the launcher's control centre over any app" />
     </service>
+
+    <!-- Phone app: keypad, recents, contacts and the call screen. The dial and tel:
+         filters let Android offer it as the default phone app. -->
+    <activity
+      android:name="expo.modules.launcherkit.DialerActivity"
+      android:theme="@style/LauncherKit.Dialer"
+      android:label="Phone"
+      android:taskAffinity="${applicationId}.dialer"
+      android:launchMode="singleTask"
+      android:exported="true"
+      android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode"
+      android:windowSoftInputMode="adjustResize">
+      <intent-filter>
+        <action android:name="android.intent.action.DIAL" />
+        <category android:name="android.intent.category.DEFAULT" />
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.DIAL" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:scheme="tel" />
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="tel" />
+      </intent-filter>
+    </activity>
+
+    <!-- Receives every call while this is the default phone app. -->
+    <service
+      android:name="expo.modules.launcherkit.DialerCallService"
+      android:permission="android.permission.BIND_INCALL_SERVICE"
+      android:exported="true">
+      <meta-data android:name="android.telecom.IN_CALL_SERVICE_UI" android:value="true" />
+      <intent-filter>
+        <action android:name="android.telecom.InCallService" />
+      </intent-filter>
+    </service>
+
+    <receiver android:name="expo.modules.launcherkit.CallActionReceiver" android:exported="false" />
 
     <!-- Optional: takes over the swipe from the very top edge (over the status bar),
          which only an accessibility overlay can cover. The user turns it on. -->

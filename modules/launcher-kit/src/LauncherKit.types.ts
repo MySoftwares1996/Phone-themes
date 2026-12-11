@@ -91,3 +91,34 @@ export type RoughLocation = {
   /** Town name, when the phone can look it up. */
   place: string | null;
 };
+
+/** A call this app is handling as the default phone app. */
+export type CallInfo = {
+  id: string;
+  number: string;
+  name: string | null;
+  state: 'dialing' | 'ringing' | 'active' | 'holding' | 'ended' | 'selectSim';
+  /** When the call connected (ms since epoch), null before. */
+  connectedAt: number | null;
+  canHold: boolean;
+  outgoing: boolean;
+};
+
+export type CallAudio = { muted: boolean; speaker: boolean; bluetooth: boolean };
+
+export type RecentCall = {
+  id: string;
+  number: string;
+  name: string | null;
+  type: 'incoming' | 'outgoing' | 'missed' | 'declined';
+  date: number;
+  /** Seconds. */
+  duration: number;
+};
+
+export type Contact = {
+  id: string;
+  name: string;
+  starred: boolean;
+  numbers: { number: string; label: string }[];
+};

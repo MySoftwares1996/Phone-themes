@@ -3,4 +3,5 @@ local
 string launcher_top_edge_description
 string launcher_top_edge_label
 style LauncherKit.ControlCenter
+style LauncherKit.Dialer
 xml launcher_top_edge

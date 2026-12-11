@@ -2,6 +2,10 @@ import { NativeModule, requireOptionalNativeModule } from 'expo';
 
 import type {
   AppNotification,
+  CallAudio,
+  CallInfo,
+  Contact,
+  RecentCall,
   CalendarEvent,
   ControlStatus,
   DefaultApps,
@@ -41,6 +45,24 @@ declare class LauncherKitModule extends NativeModule<{}> {
     topEdgeEnabled: boolean;
   };
   openAccessibilitySettings(): boolean;
+
+  // Phone app
+  isDefaultDialer(): boolean;
+  requestDefaultDialer(): boolean;
+  placeCall(number: string): boolean;
+  getCallsVersion(): number;
+  getCalls(): CallInfo[];
+  getCallAudio(): CallAudio;
+  answerCall(id: string): void;
+  endCall(id: string): void;
+  holdCall(id: string, on: boolean): void;
+  sendDtmf(id: string, digit: string): void;
+  setCallMuted(on: boolean): void;
+  setCallSpeaker(on: boolean): void;
+  finishDialer(): void;
+  openDialer(): void;
+  getRecentCallsAsync(limit: number): Promise<RecentCall[]>;
+  getContactsAsync(): Promise<Contact[]>;
   openAppSettings(): boolean;
   finishControlCenter(): void;
 

@@ -249,6 +249,10 @@ function Preview({ apps }: { apps: InstalledApp[] }) {
 
 // ---------- Sections with live system state ----------
 
+function readDefaultDialer() {
+  return LauncherKit?.isDefaultDialer() ?? false;
+}
+
 function useOnResume<T>(read: () => T) {
   const [value, setValue] = useState(read);
   useEffect(() => {
@@ -336,6 +340,7 @@ export function SettingsSheet({
   const [mounted, setMounted] = useState(visible);
   const notificationAccess = useOnResume(readNotificationAccess);
   const isDefault = useOnResume(readDefaultLauncher);
+  const isDefaultDialer = useOnResume(readDefaultDialer);
 
   useEffect(() => {
     if (visible) {
@@ -539,7 +544,7 @@ export function SettingsSheet({
           )}
 
           {LauncherKit && (
-            <Section title="Default home app">
+            <Section title="Default apps">
               <Row
                 icon="home"
                 color={BLUE}
@@ -547,6 +552,20 @@ export function SettingsSheet({
                 subtitle={isDefault ? 'Your home screen' : 'Not your home screen yet'}
                 right={<Text style={isDefault ? styles.value : styles.valueWarn}>{isDefault ? 'Default' : 'Set'}</Text>}
                 onPress={() => LauncherKit?.openHomeSettings()}
+                chevron
+              />
+              <Divider />
+              <Row
+                icon="call"
+                color="#34C759"
+                title="Phone"
+                subtitle={isDefaultDialer ? 'Your phone app · tap to open' : 'Glass keypad, recents and call screen'}
+                right={
+                  <Text style={isDefaultDialer ? styles.value : styles.valueWarn}>
+                    {isDefaultDialer ? 'Default' : 'Set'}
+                  </Text>
+                }
+                onPress={() => (isDefaultDialer ? LauncherKit?.openDialer() : LauncherKit?.requestDefaultDialer())}
                 chevron
               />
             </Section>

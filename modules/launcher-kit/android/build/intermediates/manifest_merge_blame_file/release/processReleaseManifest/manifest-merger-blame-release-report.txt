@@ -58,107 +58,223 @@
 33-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:25:3-79
 33-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:25:20-76
 34
-35    <!-- Android 11+ package visibility: lets the launcher see apps that have a launcher icon. -->
-36    <queries>
-36-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:28:3-33:13
-37        <intent>
-37-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:29:5-32:14
-38            <action android:name="android.intent.action.MAIN" />
-38-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:30:7-59
-38-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:30:15-56
-39
-40            <category android:name="android.intent.category.LAUNCHER" />
-40-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:31:7-67
-40-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:31:17-64
-41        </intent>
-42    </queries>
-43
-44    <application>
-44-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:35:3-81:17
-45
-46        <!-- The control centre opened over any app. Own task, so closing it returns to that app. -->
-47        <activity
-47-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:37:5-45:52
-48            android:name="expo.modules.launcherkit.ControlCenterActivity"
-48-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:38:7-68
-49            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode"
-49-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:44:7-97
-50            android:excludeFromRecents="true"
-50-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:42:7-40
-51            android:exported="false"
-51-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:43:7-31
-52            android:launchMode="singleTask"
-52-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:41:7-38
-53            android:taskAffinity="${applicationId}.controlcenter"
-53-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:40:7-60
-54            android:theme="@style/LauncherKit.ControlCenter"
-54-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:39:7-55
-55            android:windowSoftInputMode="adjustResize" />
-55-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:45:7-49
-56
-57        <service
-57-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:47:5-54:15
-58            android:name="expo.modules.launcherkit.EdgeTriggerService"
-58-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:48:7-65
+35    <!-- Phone app: calls, call history and contacts. The default-phone-app role grants these. -->
+36    <uses-permission android:name="android.permission.CALL_PHONE" />
+36-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:28:3-67
+36-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:28:20-64
+37    <uses-permission android:name="android.permission.READ_CALL_LOG" />
+37-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:29:3-70
+37-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:29:20-67
+38    <uses-permission android:name="android.permission.READ_CONTACTS" />
+38-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:30:3-70
+38-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:30:20-67
+39    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+39-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:31:3-73
+39-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:31:20-70
+40    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+40-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:32:3-79
+40-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:32:20-76
+41    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+41-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:33:3-75
+41-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:33:20-72
+42
+43    <!-- Android 11+ package visibility: lets the launcher see apps that have a launcher icon. -->
+44    <queries>
+44-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:36:3-41:13
+45        <intent>
+45-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:37:5-40:14
+46            <action android:name="android.intent.action.MAIN" />
+46-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:38:7-59
+46-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:38:15-56
+47
+48            <category android:name="android.intent.category.LAUNCHER" />
+48-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:39:7-67
+48-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:39:17-64
+49        </intent>
+50    </queries>
+51
+52    <application>
+52-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:43:3-130:17
+53
+54        <!-- The control centre opened over any app. Own task, so closing it returns to that app. -->
+55        <activity
+55-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:45:5-53:52
+56            android:name="expo.modules.launcherkit.ControlCenterActivity"
+56-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:46:7-68
+57            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode"
+57-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:52:7-97
+58            android:excludeFromRecents="true"
+58-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:50:7-40
 59            android:exported="false"
-59-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:49:7-31
-60            android:foregroundServiceType="specialUse" >
-60-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:50:7-49
-61            <property
-61-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:51:7-53:111
-62                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-62-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:52:9-68
-63                android:value="Swipe zone at the screen edge that opens the launcher&apos;s control centre over any app" />
-63-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:53:9-108
-64        </service>
-65
-66        <!--
-67         Optional: takes over the swipe from the very top edge (over the status bar),
-68         which only an accessibility overlay can cover. The user turns it on.
-69        -->
-70        <service
-70-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:58:5-69:15
-71            android:name="expo.modules.launcherkit.TopEdgeAccessibilityService"
-71-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:59:7-74
-72            android:exported="true"
-72-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:61:7-30
-73            android:label="@string/launcher_top_edge_label"
-73-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:60:7-54
-74            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" >
-74-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:62:7-73
-75            <intent-filter>
-75-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:63:7-65:23
-76                <action android:name="android.accessibilityservice.AccessibilityService" />
-76-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:64:9-84
-76-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:64:17-81
-77            </intent-filter>
-78
-79            <meta-data
-79-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:66:7-68:53
-80                android:name="android.accessibilityservice"
-80-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:67:9-52
-81                android:resource="@xml/launcher_top_edge" />
-81-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:68:9-50
-82        </service>
-83
-84        <!-- Glass notification centre and the music widget: the user turns on "Notification access". -->
-85        <service
-85-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:72:5-80:15
-86            android:name="expo.modules.launcherkit.NotificationCenterService"
-86-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:73:7-72
-87            android:exported="true"
-87-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:75:7-30
-88            android:label="Phone Themes notification centre"
-88-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:74:7-55
-89            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" >
-89-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:76:7-81
-90            <intent-filter>
-90-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:77:7-79:23
-91                <action android:name="android.service.notification.NotificationListenerService" />
-91-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:78:9-91
-91-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:78:17-88
-92            </intent-filter>
-93        </service>
-94    </application>
-95
-96</manifest>
+59-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:51:7-31
+60            android:launchMode="singleTask"
+60-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:49:7-38
+61            android:taskAffinity="${applicationId}.controlcenter"
+61-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:48:7-60
+62            android:theme="@style/LauncherKit.ControlCenter"
+62-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:47:7-55
+63            android:windowSoftInputMode="adjustResize" />
+63-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:53:7-49
+64
+65        <service
+65-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:55:5-62:15
+66            android:name="expo.modules.launcherkit.EdgeTriggerService"
+66-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:56:7-65
+67            android:exported="false"
+67-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:57:7-31
+68            android:foregroundServiceType="specialUse" >
+68-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:58:7-49
+69            <property
+69-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:59:7-61:111
+70                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+70-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:60:9-68
+71                android:value="Swipe zone at the screen edge that opens the launcher&apos;s control centre over any app" />
+71-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:61:9-108
+72        </service>
+73
+74        <!--
+75         Phone app: keypad, recents, contacts and the call screen. The dial and tel:
+76         filters let Android offer it as the default phone app.
+77        -->
+78        <activity
+78-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:66:5-90:16
+79            android:name="expo.modules.launcherkit.DialerActivity"
+79-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:67:7-61
+80            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode"
+80-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:73:7-97
+81            android:exported="true"
+81-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:72:7-30
+82            android:label="Phone"
+82-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:69:7-28
+83            android:launchMode="singleTask"
+83-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:71:7-38
+84            android:taskAffinity="${applicationId}.dialer"
+84-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:70:7-53
+85            android:theme="@style/LauncherKit.Dialer"
+85-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:68:7-48
+86            android:windowSoftInputMode="adjustResize" >
+86-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:74:7-49
+87            <intent-filter>
+87-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:75:7-78:23
+88                <action android:name="android.intent.action.DIAL" />
+88-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:76:9-61
+88-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:76:17-58
+89
+90                <category android:name="android.intent.category.DEFAULT" />
+90-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:77:9-68
+90-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:77:19-65
+91            </intent-filter>
+92            <intent-filter>
+92-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:79:7-83:23
+93                <action android:name="android.intent.action.DIAL" />
+93-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:76:9-61
+93-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:76:17-58
+94
+95                <category android:name="android.intent.category.DEFAULT" />
+95-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:77:9-68
+95-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:77:19-65
+96
+97                <data android:scheme="tel" />
+97-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:82:9-38
+97-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:82:15-35
+98            </intent-filter>
+99            <intent-filter>
+99-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:84:7-89:23
+100                <action android:name="android.intent.action.VIEW" />
+100-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:85:9-61
+100-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:85:17-58
+101
+102                <category android:name="android.intent.category.DEFAULT" />
+102-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:77:9-68
+102-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:77:19-65
+103                <category android:name="android.intent.category.BROWSABLE" />
+103-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:87:9-70
+103-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:87:19-67
+104
+105                <data android:scheme="tel" />
+105-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:82:9-38
+105-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:82:15-35
+106            </intent-filter>
+107        </activity>
+108
+109        <!-- Receives every call while this is the default phone app. -->
+110        <service
+110-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:93:5-101:15
+111            android:name="expo.modules.launcherkit.DialerCallService"
+111-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:94:7-64
+112            android:exported="true"
+112-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:96:7-30
+113            android:permission="android.permission.BIND_INCALL_SERVICE" >
+113-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:95:7-66
+114            <meta-data
+114-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:97:7-91
+115                android:name="android.telecom.IN_CALL_SERVICE_UI"
+115-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:97:18-67
+116                android:value="true" />
+116-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:97:68-88
+117
+118            <intent-filter>
+118-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:98:7-100:23
+119                <action android:name="android.telecom.InCallService" />
+119-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:99:9-64
+119-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:99:17-61
+120            </intent-filter>
+121        </service>
+122
+123        <receiver
+123-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:103:5-101
+124            android:name="expo.modules.launcherkit.CallActionReceiver"
+124-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:103:15-73
+125            android:exported="false" />
+125-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:103:74-98
+126
+127        <!--
+128         Optional: takes over the swipe from the very top edge (over the status bar),
+129         which only an accessibility overlay can cover. The user turns it on.
+130        -->
+131        <service
+131-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:107:5-118:15
+132            android:name="expo.modules.launcherkit.TopEdgeAccessibilityService"
+132-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:108:7-74
+133            android:exported="true"
+133-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:110:7-30
+134            android:label="@string/launcher_top_edge_label"
+134-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:109:7-54
+135            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" >
+135-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:111:7-73
+136            <intent-filter>
+136-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:112:7-114:23
+137                <action android:name="android.accessibilityservice.AccessibilityService" />
+137-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:113:9-84
+137-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:113:17-81
+138            </intent-filter>
+139
+140            <meta-data
+140-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:115:7-117:53
+141                android:name="android.accessibilityservice"
+141-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:116:9-52
+142                android:resource="@xml/launcher_top_edge" />
+142-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:117:9-50
+143        </service>
+144
+145        <!-- Glass notification centre and the music widget: the user turns on "Notification access". -->
+146        <service
+146-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:121:5-129:15
+147            android:name="expo.modules.launcherkit.NotificationCenterService"
+147-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:122:7-72
+148            android:exported="true"
+148-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:124:7-30
+149            android:label="Phone Themes notification centre"
+149-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:123:7-55
+150            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" >
+150-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:125:7-81
+151            <intent-filter>
+151-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:126:7-128:23
+152                <action android:name="android.service.notification.NotificationListenerService" />
+152-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:127:9-91
+152-->/home/user/Phone-themes/modules/launcher-kit/android/src/main/AndroidManifest.xml:127:17-88
+153            </intent-filter>
+154        </service>
+155    </application>
+156
+157</manifest>

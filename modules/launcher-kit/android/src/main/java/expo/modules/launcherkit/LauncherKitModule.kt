@@ -35,6 +35,7 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Shader
 import android.os.Build
+import android.os.Bundle
 import android.provider.Settings
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.Exceptions
@@ -42,6 +43,7 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
 private const val REQUEST_HOME_ROLE = 4711
+private const val REQUEST_DIALER_ROLE = 4712
 private const val PREFS = "launcher_kit"
 private const val KEY_APPLIED_THEME = "applied_theme_id"
 private const val SETTINGS_PREFIX = "setting:"
@@ -126,6 +128,77 @@ class LauncherKitModule : Module() {
         "topEdge" to TopEdgeAccessibilityService.isRunning(),
         "topEdgeEnabled" to TopEdgeAccessibilityService.isEnabled(context)
       )
+    }
+
+    // ---- Phone (dialer) ----
+
+    /** Whether this app is the default phone app (it then handles every call). */
+    Function("isDefaultDialer") {
+      isDefaultDialer()
+    }
+
+    /** Asks to become the default phone app (Android's own dialog). */
+    Function("requestDefaultDialer") {
+      val activity = appContext.currentActivity ?: return@Function false
+      if (isDefaultDialer()) return@Function true
+      val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        activity.getSystemService(RoleManager::class.java)?.createRequestRoleIntent(RoleManager.ROLE_DIALER)
+      } else {
+        Intent(android.telecom.TelecomManager.ACTION_CHANGE_DEFAULT_DIALER)
+          .putExtra(android.telecom.TelecomManager.EXTRA_CHANGE_DEFAULT_DIALER_PACKAGE_NAME, context.packageName)
+      }
+      if (intent == null) return@Function false
+      activity.runOnUiThread { activity.startActivityForResult(intent, REQUEST_DIALER_ROLE) }
+      true
+    }
+
+    /** Starts a call. Needs the phone permission (granted with the default phone app role). */
+    Function("placeCall") { number: String ->
+      val uri = Uri.fromParts("tel", number, null)
+      try {
+        val telecom = context.getSystemService(android.telecom.TelecomManager::class.java)
+        telecom.placeCall(uri, Bundle())
+        true
+      } catch (e: SecurityException) {
+        openSettings(Intent(Intent.ACTION_DIAL, uri))
+        false
+      }
+    }
+
+    Function("getCallsVersion") { CallManager.version }
+    Function("getCalls") { CallManager.snapshot(context) }
+    Function("getCallAudio") { CallManager.audio() }
+    Function("answerCall") { id: String -> CallManager.answer(id); DialerCallService.cancelIncoming(context) }
+    Function("endCall") { id: String -> CallManager.hangup(id) }
+    Function("holdCall") { id: String, on: Boolean -> CallManager.hold(id, on) }
+    Function("sendDtmf") { id: String, digit: String -> digit.firstOrNull()?.let { CallManager.dtmf(id, it) } }
+    Function("setCallMuted") { on: Boolean -> CallManager.setMuted(on) }
+    Function("setCallSpeaker") { on: Boolean -> CallManager.setSpeaker(on) }
+
+    /** Closes the Phone screen (after a call that opened it ends). */
+    Function("finishDialer") {
+      (appContext.currentActivity as? DialerActivity)?.finish()
+    }
+
+    /** Opens the Phone screen, e.g. from the dock. */
+    Function("openDialer") {
+      context.startActivity(Intent(context, DialerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    AsyncFunction("getRecentCallsAsync") { limit: Int ->
+      try {
+        DialerData.recents(context, limit)
+      } catch (e: SecurityException) {
+        emptyList<Map<String, Any?>>()
+      }
+    }
+
+    AsyncFunction("getContactsAsync") {
+      try {
+        DialerData.contacts(context)
+      } catch (e: SecurityException) {
+        emptyList<Map<String, Any?>>()
+      }
     }
 
     /** Opens Android's accessibility settings, where the top-edge swipe is switched on. */
@@ -533,6 +606,16 @@ class LauncherKitModule : Module() {
       canvas.drawBitmap(layer, 0f, 0f, null)
       layer.recycle()
     }
+  }
+
+  private fun isDefaultDialer(): Boolean {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+      val roleManager = context.getSystemService(RoleManager::class.java)
+      if (roleManager != null && roleManager.isRoleAvailable(RoleManager.ROLE_DIALER)) {
+        return roleManager.isRoleHeld(RoleManager.ROLE_DIALER)
+      }
+    }
+    return context.getSystemService(android.telecom.TelecomManager::class.java)?.defaultDialerPackage == context.packageName
   }
 
   private fun syncEdgeTrigger(): Boolean {
