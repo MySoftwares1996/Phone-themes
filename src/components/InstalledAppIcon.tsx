@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { LauncherKit, type IconStyle, type InstalledApp } from '../../modules/launcher-kit';
+import { PhoneGlyph } from '../dialer/PhoneGlyph';
+import { PHONE_APP_ID } from '../dialer/phoneApp';
 import { recordAppOpened } from '../recentApps';
 import { ICON_SIZES, useLauncherSettings } from '../settings/LauncherSettings';
 import { useTheme } from '../theme/ThemeContext';
@@ -12,6 +14,11 @@ const iconCache = new Map<string, string>();
 
 export function openApp(packageName: string) {
   try {
+    if (packageName === PHONE_APP_ID) {
+      LauncherKit?.openDialer();
+      recordAppOpened(packageName);
+      return;
+    }
     // A cloned or work app ("<package>@<profile>") opens in its own profile.
     if (packageName.includes('@')) LauncherKit?.launchProfileApp(packageName);
     else IntentLauncher.openApplication(packageName);
@@ -28,7 +35,7 @@ export function useAppIcon(packageName: string, iconStyle: IconStyle, tint: stri
   const icon = iconCache.get(cacheKey) ?? (loaded?.key === cacheKey ? loaded.uri : '');
 
   useEffect(() => {
-    if (iconCache.has(cacheKey) || !LauncherKit) return;
+    if (iconCache.has(cacheKey) || !LauncherKit || packageName === PHONE_APP_ID) return;
     let cancelled = false;
     LauncherKit.getAppIconAsync(packageName, iconStyle, tint, cornerRatio)
       .then((uri) => {
@@ -92,7 +99,11 @@ export function InstalledAppIcon({
         ]}
       >
         {iconStyle === 'glass' && <Glass radius={tile * cornerRatio} intensity={1.1} style={StyleSheet.absoluteFill} />}
-        {icon ? <Image source={{ uri: icon }} style={{ width: tile * glyphScale, height: tile * glyphScale }} /> : null}
+        {app.packageName === PHONE_APP_ID ? (
+          <PhoneGlyph size={tile} iconStyle={iconStyle} radius={tile * cornerRatio} tint={tint} />
+        ) : icon ? (
+          <Image source={{ uri: icon }} style={{ width: tile * glyphScale, height: tile * glyphScale }} />
+        ) : null}
       </View>
       {showLabel && (
         <Text numberOfLines={1} style={[styles.label, { color: theme.colors.text, maxWidth: tile + 20 }]}>
