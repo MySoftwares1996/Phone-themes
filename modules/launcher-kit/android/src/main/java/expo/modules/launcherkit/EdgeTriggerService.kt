@@ -36,22 +36,46 @@ class EdgeTriggerService : Service() {
 
   override fun onCreate() {
     super.onCreate()
-    startInForeground()
-    if (Settings.canDrawOverlays(this)) {
-      addZone(Gravity.TOP or Gravity.START, PANEL_NOTIFICATIONS)
-      addZone(Gravity.TOP or Gravity.END, PANEL_CONTROLS)
-    } else {
+    try {
+      startInForeground()
+    } catch (e: Exception) {
+      lastError = "Android didn't let it start: ${e.javaClass.simpleName}"
       stopSelf()
+      return
     }
+    ensureZones()
   }
 
-  override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+  // Also called on every later start (the launcher syncs whenever it comes to
+  // the front), so handles that failed to show get another try.
+  override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    ensureZones()
+    return START_STICKY
+  }
 
   override fun onDestroy() {
     val wm = getSystemService(WINDOW_SERVICE) as WindowManager
-    zones.forEach { wm.removeView(it) }
+    zones.forEach { runCatching { wm.removeView(it) } }
     zones.clear()
+    shownZones = 0
     super.onDestroy()
+  }
+
+  private fun ensureZones() {
+    if (zones.isNotEmpty()) return
+    if (!Settings.canDrawOverlays(this)) {
+      lastError = "Display over other apps is off"
+      stopSelf()
+      return
+    }
+    try {
+      addZone(Gravity.TOP or Gravity.START, PANEL_NOTIFICATIONS)
+      addZone(Gravity.TOP or Gravity.END, PANEL_CONTROLS)
+      lastError = null
+    } catch (e: Exception) {
+      lastError = "The handles couldn't be shown: ${e.javaClass.simpleName}"
+    }
+    shownZones = zones.size
   }
 
   private fun startInForeground() {
@@ -89,19 +113,20 @@ class EdgeTriggerService : Service() {
     // Android's status bar sits above every app window and takes any swipe that
     // starts on it, so the zone is a thin strip just below it, with a small
     // handle. Thin, so it barely covers the top of the app underneath.
-    val zoneHeight = (18 * density).toInt()
+    val zoneHeight = (22 * density).toInt()
 
     val view = FrameLayout(this)
     val handle = View(this).apply {
       background = GradientDrawable().apply {
-        cornerRadius = 3 * density
-        setColor(0x8CFFFFFF.toInt())
-        setStroke((0.5f * density).toInt().coerceAtLeast(1), 0x40000000)
+        // Light pill with a dark rim, so it shows on light and dark screens alike.
+        cornerRadius = 3.5f * density
+        setColor(0xE6FFFFFF.toInt())
+        setStroke((1.2f * density).toInt().coerceAtLeast(1), 0x73000000)
       }
     }
     view.addView(
       handle,
-      FrameLayout.LayoutParams((40 * density).toInt(), (5 * density).toInt()).apply {
+      FrameLayout.LayoutParams((52 * density).toInt(), (7 * density).toInt()).apply {
         this.gravity = (if (gravity and Gravity.END == Gravity.END) Gravity.END else Gravity.START) or Gravity.TOP
         topMargin = (4 * density).toInt()
         marginStart = (22 * density).toInt()
@@ -156,6 +181,12 @@ class EdgeTriggerService : Service() {
   companion object {
     private const val CHANNEL = "control_centre_edge"
     private const val NOTIFICATION_ID = 4712
+
+    /** How many handles are on screen now (0 when the service isn't running). */
+    @Volatile var shownZones = 0
+
+    /** Why the handles aren't showing, when known. */
+    @Volatile var lastError: String? = null
 
     const val PANEL_CONTROLS = "controls"
     const val PANEL_NOTIFICATIONS = "notifications"

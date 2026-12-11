@@ -1,13 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
-import {
-  useEffect,
-  useState,
-  type ComponentProps,
-  type ComponentRef,
-  type ReactNode,
-  type RefObject,
-} from 'react';
+import { useEffect, useState, type ComponentProps, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import {
   Animated,
   AppState,
@@ -181,7 +174,17 @@ function Row({
 }
 
 /** A row whose control (a segmented picker) sits under its title. */
-function PickerRow({ icon, color, title, children }: { icon: IconName; color: string; title: string; children: ReactNode }) {
+function PickerRow({
+  icon,
+  color,
+  title,
+  children,
+}: {
+  icon: IconName;
+  color: string;
+  title: string;
+  children: ReactNode;
+}) {
   return (
     <View style={styles.pickerRow}>
       <View style={styles.pickerHead}>
@@ -208,7 +211,10 @@ function PreviewIcon({ app }: { app: InstalledApp }) {
         style={[
           styles.previewTile,
           { width: tile, height: tile },
-          settings.iconStyle === 'tinted' && { backgroundColor: theme.colors.iconBackground, borderRadius: tile * cornerRatio },
+          settings.iconStyle === 'tinted' && {
+            backgroundColor: theme.colors.iconBackground,
+            borderRadius: tile * cornerRatio,
+          },
         ]}
       >
         {settings.iconStyle === 'glass' && (
@@ -264,20 +270,17 @@ function UpdatesSection({ updates }: { updates: ReturnType<typeof useOtaUpdates>
     );
   }
   const version = updates.runningUpdateDate
-    ? updates.runningUpdateDate.toLocaleDateString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+    ? updates.runningUpdateDate.toLocaleDateString([], {
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
     : 'Built-in';
   const status = updates.manual !== 'checking' ? MANUAL_TEXT[updates.manual] : '';
   return (
-    <Section
-      title="App updates"
-      footer={status || 'Updates download and install on their own, no restart prompt.'}
-    >
-      <Row
-        icon="sparkles"
-        color="#5E5CE6"
-        title="Version"
-        right={<Text style={styles.value}>{version}</Text>}
-      />
+    <Section title="App updates" footer={status || 'Updates download and install on their own, no restart prompt.'}>
+      <Row icon="sparkles" color="#5E5CE6" title="Version" right={<Text style={styles.value}>{version}</Text>} />
       <Divider />
       <Row
         icon="hardware-chip"
@@ -370,7 +373,12 @@ export function SettingsSheet({
       <Animated.View style={[styles.fill, pageStyle]}>
         <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
           <Text style={styles.title}>Settings</Text>
-          <Pressable accessibilityRole="button" onPress={onClose} hitSlop={10} style={({ pressed }) => pressed && styles.rowPressed}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={onClose}
+            hitSlop={10}
+            style={({ pressed }) => pressed && styles.rowPressed}
+          >
             <Glass radius={20} style={styles.donePill}>
               <Text style={styles.doneText}>Done</Text>
             </Glass>
@@ -395,12 +403,20 @@ export function SettingsSheet({
             </PickerRow>
             <Divider />
             <PickerRow icon="apps" color="#FF9F0A" title="Icons per row">
-              <Segmented options={COLUMN_OPTIONS} value={settings.columns} onChange={(columns) => update({ columns })} />
+              <Segmented
+                options={COLUMN_OPTIONS}
+                value={settings.columns}
+                onChange={(columns) => update({ columns })}
+              />
             </PickerRow>
             {settings.layout === 'standard' && (
               <>
                 <Divider />
-                <PickerRow icon="albums" color="#FF375F" title={`Rows per screen · ${settings.columns * settings.rows} apps`}>
+                <PickerRow
+                  icon="albums"
+                  color="#FF375F"
+                  title={`Rows per screen · ${settings.columns * settings.rows} apps`}
+                >
                   <Segmented options={ROW_OPTIONS} value={settings.rows} onChange={(rows) => update({ rows })} />
                 </PickerRow>
               </>
@@ -461,13 +477,39 @@ export function SettingsSheet({
                   />
                 </>
               )}
+              {edge.enabled && edge.permitted && (
+                <>
+                  <Divider />
+                  <Row
+                    icon="remove"
+                    color={edge.showing ? '#30D158' : '#FF9F0A'}
+                    title="Handles"
+                    subtitle={
+                      edge.showing
+                        ? 'Under the status bar, left and right'
+                        : `${edge.error ?? 'Your phone stopped them'}. Tap, then allow Autostart and set Battery to Unrestricted.`
+                    }
+                    right={
+                      <Text style={edge.showing ? styles.value : styles.valueWarn}>
+                        {edge.showing ? 'Showing' : 'Not showing'}
+                      </Text>
+                    }
+                    onPress={edge.showing ? undefined : edge.openAppSettings}
+                    chevron={!edge.showing}
+                  />
+                </>
+              )}
               <Divider />
               <Row
                 icon="notifications"
                 color="#FF453A"
                 title="Notification access"
                 subtitle="Notifications and what's playing"
-                right={<Text style={notificationAccess ? styles.value : styles.valueWarn}>{notificationAccess ? 'On' : 'Off'}</Text>}
+                right={
+                  <Text style={notificationAccess ? styles.value : styles.valueWarn}>
+                    {notificationAccess ? 'On' : 'Off'}
+                  </Text>
+                }
                 onPress={() => LauncherKit?.requestNotificationAccess()}
                 chevron
               />
@@ -500,7 +542,13 @@ export function SettingsSheet({
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   dim: { backgroundColor: 'rgba(4,8,24,0.6)' },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 8 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingBottom: 8,
+  },
   title: { color: TEXT, fontSize: 34, fontWeight: '700', letterSpacing: -0.5 },
   donePill: { height: 40, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
   doneText: { color: TEXT, fontSize: 16, fontWeight: '600' },
@@ -514,12 +562,26 @@ const styles = StyleSheet.create({
   previewCaption: { color: MUTED, fontSize: 12.5, fontWeight: '600' },
 
   section: { gap: 7 },
-  sectionTitle: { color: MUTED, fontSize: 13, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.4, paddingHorizontal: 16 },
+  sectionTitle: {
+    color: MUTED,
+    fontSize: 13,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+    paddingHorizontal: 16,
+  },
   footer: { color: MUTED, fontSize: 13, lineHeight: 18, paddingHorizontal: 16 },
   card: { paddingVertical: 2 },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: HAIRLINE, marginLeft: 58 },
 
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, minHeight: 54, paddingVertical: 8 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 14,
+    minHeight: 54,
+    paddingVertical: 8,
+  },
   rowPressed: { opacity: 0.6 },
   rowIcon: { width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   rowText: { flex: 1, minWidth: 0 },

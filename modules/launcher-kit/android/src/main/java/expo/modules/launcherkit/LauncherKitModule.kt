@@ -117,6 +117,16 @@ class LauncherKitModule : Module() {
       syncEdgeTrigger()
     }
 
+    /** Whether the handles are on screen, and why not when they aren't. */
+    Function("getEdgeTriggerStatus") {
+      mapOf("showing" to (EdgeTriggerService.shownZones > 0), "error" to EdgeTriggerService.lastError)
+    }
+
+    /** Opens this app's page in the system settings (battery, autostart, permissions). */
+    Function("openAppSettings") {
+      openSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName)))
+    }
+
     /** Closes the control centre screen (when it was opened over another app). */
     Function("finishControlCenter") {
       (appContext.currentActivity as? ControlCenterActivity)?.finish()
@@ -519,7 +529,9 @@ class LauncherKitModule : Module() {
         EdgeTriggerService.start(ctx)
         true
       } catch (e: Exception) {
-        false // e.g. started while the app was in the background
+        // e.g. started while the app was in the background
+        EdgeTriggerService.lastError = "Android didn't let it start: ${e.javaClass.simpleName}"
+        false
       }
     } else {
       EdgeTriggerService.stop(ctx)

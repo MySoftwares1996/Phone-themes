@@ -32,6 +32,8 @@ declare class LauncherKitModule extends NativeModule<{}> {
   isEdgeTriggerEnabled(): boolean;
   setEdgeTriggerEnabled(enabled: boolean): boolean;
   syncEdgeTrigger(): boolean;
+  getEdgeTriggerStatus(): { showing: boolean; error: string | null };
+  openAppSettings(): boolean;
   finishControlCenter(): void;
 
   // Notification centre
