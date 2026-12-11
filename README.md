@@ -51,13 +51,23 @@ over-the-air (OTA) updates through EAS Update.
   - Brightness and rotation lock need "Modify system settings"; silent mode
     and Do Not Disturb need "Do Not Disturb access". The first touch opens the
     page to allow each, once.
+  - **From any app**: swipe down from the top-right corner of the screen in
+    any app and the same control centre opens over it (the app behind blurs on
+    Android 12+). Needs "Display over other apps" (the home screen asks once)
+    and runs a small background service with a silent notification. Turn it
+    off in Settings → Control centre. Some phones' battery savers stop
+    background services: allow the launcher to run in the background there.
+- **Glass icons** (default): every app's icon redrawn as clear iOS 26 style
+  glass — the app's symbol in white on a glass tile. Colorful, Tinted and
+  Original are still in Settings → Icon style.
 - **Glass finish**: the dock, search bar and All apps (which blurs the home
   screen behind it) use the same glass panes.
 - **Dock**: the phone's own default phone, messages, browser and camera apps.
   - Android does not let a normal app restyle other apps or the Settings
     screens directly; the wallpaper-driven colors are as far as it goes.
-- **OTA updates**: `expo-updates` checks for a new bundle on launch, and a
-  banner offers to restart into it once it has downloaded.
+- **OTA updates**: `expo-updates` checks for a new bundle on launch and on
+  resume, downloads it, and switches to it on its own the next time you leave
+  or return to the home screen.
 
 ## Run it
 

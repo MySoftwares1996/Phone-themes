@@ -143,8 +143,11 @@ export function ControlCenter({
   controller: SheetController;
   open: boolean;
   onClose: () => void;
-  /** The home screen view to blur behind the control centre (Android). */
-  blurTarget: RefObject<ComponentRef<typeof View> | null>;
+  /**
+   * The home screen view to blur behind the control centre (Android). Absent
+   * when opened over another app: the window itself blurs what's behind it.
+   */
+  blurTarget?: RefObject<ComponentRef<typeof View> | null>;
 }) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -226,14 +229,20 @@ export function ControlCenter({
     >
       {/* The live home screen, blurred (Android 12+; older phones get a tinted veil). */}
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: progress }]}>
-        <BlurView
-          blurTarget={blurTarget}
-          blurMethod="dimezisBlurViewSdk31Plus"
-          intensity={85}
-          tint="dark"
-          style={StyleSheet.absoluteFill}
-        />
-        <View style={[StyleSheet.absoluteFill, styles.dim]} />
+        {blurTarget ? (
+          <>
+            <BlurView
+              blurTarget={blurTarget}
+              blurMethod="dimezisBlurViewSdk31Plus"
+              intensity={85}
+              tint="dark"
+              style={StyleSheet.absoluteFill}
+            />
+            <View style={[StyleSheet.absoluteFill, styles.dim]} />
+          </>
+        ) : (
+          <View style={[StyleSheet.absoluteFill, styles.dimOverApp]} />
+        )}
         {/* Tap empty space to close. */}
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close control centre" />
       </Animated.View>
@@ -427,6 +436,7 @@ export function ControlCenter({
 
 const styles = StyleSheet.create({
   dim: { backgroundColor: 'rgba(0,0,0,0.12)' },
+  dimOverApp: { backgroundColor: 'rgba(0,0,0,0.38)' },
   content: { position: 'absolute', left: 0, right: 0, top: 0, alignItems: 'center' },
   row: { flexDirection: 'row' },
   center: { alignItems: 'center', justifyContent: 'center' },

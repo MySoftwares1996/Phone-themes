@@ -1,0 +1,52 @@
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useState } from 'react';
+import { BackHandler, useWindowDimensions } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import { LauncherKit } from '../modules/launcher-kit';
+import { ControlCenter } from './components/ControlCenter';
+import { SheetController } from './hooks/useHomeSheets';
+import { ThemeProvider } from './theme/ThemeContext';
+import { defaultTheme } from './theme/themes';
+
+/**
+ * The control centre on its own transparent screen, opened over any app by
+ * the edge swipe zone (native ControlCenterActivity, component "controlcenter").
+ * Android 12+ blurs the app behind the window; closing finishes the screen and
+ * returns to that app.
+ */
+export default function ControlCenterApp() {
+  const { height } = useWindowDimensions();
+  const [controller] = useState(() => new SheetController(height, 'top'));
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => controller.setHeight(height), [controller, height]);
+
+  useEffect(() => {
+    let finishTimer: ReturnType<typeof setTimeout> | undefined;
+    controller.setOnChange((isOpen) => {
+      setOpen(isOpen);
+      // Let the closing animation play, then leave.
+      if (!isOpen) finishTimer = setTimeout(() => LauncherKit?.finishControlCenter(), 240);
+    });
+    const opening = setTimeout(() => controller.settle(true), 0);
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      controller.settle(false);
+      return true;
+    });
+    return () => {
+      clearTimeout(opening);
+      clearTimeout(finishTimer);
+      back.remove();
+    };
+  }, [controller]);
+
+  return (
+    <SafeAreaProvider>
+      <ThemeProvider theme={defaultTheme}>
+        <StatusBar style="light" />
+        <ControlCenter controller={controller} open={open} onClose={() => controller.settle(false)} />
+      </ThemeProvider>
+    </SafeAreaProvider>
+  );
+}

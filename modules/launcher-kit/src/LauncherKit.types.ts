@@ -10,7 +10,7 @@ export type DefaultApps = {
   camera: string | null;
 };
 
-export type IconStyle = 'colorful' | 'tinted' | 'original';
+export type IconStyle = 'glass' | 'colorful' | 'tinted' | 'original';
 
 export type RingerMode = 'normal' | 'vibrate' | 'silent';
 

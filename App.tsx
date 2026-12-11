@@ -14,9 +14,10 @@ import { Dock } from './src/components/Dock';
 import { HomePages } from './src/components/HomePages';
 import { SearchBar } from './src/components/SearchBar';
 import { SettingsSheet } from './src/components/SettingsSheet';
-import { SetupCard } from './src/components/SetupCard';
+import { OverlayPermissionCard, SetupCard } from './src/components/SetupCard';
 import { useHomeSheets } from './src/hooks/useHomeSheets';
 import { useInstalledApps } from './src/hooks/useInstalledApps';
+import { useEdgeTrigger } from './src/hooks/useEdgeTrigger';
 import { useLauncherSetup } from './src/hooks/useLauncherSetup';
 import { useOtaUpdates } from './src/hooks/useOtaUpdates';
 import { LauncherSettingsProvider, useLauncherSettings } from './src/settings/LauncherSettings';
@@ -29,6 +30,8 @@ function HomeScreen() {
   const { status, requestDefault, applyTheme } = useLauncherSetup(theme);
   const { apps, defaults, available } = useInstalledApps();
   const updates = useOtaUpdates();
+  const edge = useEdgeTrigger();
+  const [overlayCardDismissed, setOverlayCardDismissed] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   /** The home screen, blurred behind the control centre and app drawer. */
   const homeRef = useRef<ComponentRef<typeof View>>(null);
@@ -83,6 +86,9 @@ function HomeScreen() {
                 </Pressable>
               </View>
               <SetupCard status={status} onSetDefault={requestDefault} onRetry={applyTheme} />
+              {status === 'ready' && edge.supported && edge.enabled && !edge.permitted && !overlayCardDismissed && (
+                <OverlayPermissionCard onAllow={edge.requestPermission} onDismiss={() => setOverlayCardDismissed(true)} />
+              )}
               <View pointerEvents="none">
                 <Clock compact={isStandard} />
               </View>
@@ -122,7 +128,7 @@ function HomeScreen() {
         onClose={drawer.hide}
       />
       <ControlCenter controller={controlsController} open={controls.open} onClose={hideControls} blurTarget={homeRef} />
-      <SettingsSheet visible={settingsOpen} updates={updates} onClose={() => setSettingsOpen(false)} />
+      <SettingsSheet visible={settingsOpen} updates={updates} edge={edge} onClose={() => setSettingsOpen(false)} />
     </View>
   );
 }

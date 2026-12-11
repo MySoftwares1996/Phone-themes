@@ -5,6 +5,7 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LauncherKit, type InstalledApp } from '../../modules/launcher-kit';
 import { ICON_SIZES, useLauncherSettings } from '../settings/LauncherSettings';
 import { useTheme } from '../theme/ThemeContext';
+import { Glass } from './Glass';
 
 const iconCache = new Map<string, string>();
 
@@ -37,6 +38,8 @@ export function InstalledAppIcon({
   const cornerRatio = theme.radius.icon / 56;
   const tile = ICON_SIZES[settings.iconSize];
   const cacheKey = `${app.packageName}|${iconStyle}|${tint}|${cornerRatio}`;
+  // Tinted and glass icons draw the app's symbol on a tile; the others are the whole icon.
+  const glyphScale = iconStyle === 'tinted' ? 0.7 : iconStyle === 'glass' ? 0.86 : 1;
   const [loaded, setLoaded] = useState<{ key: string; uri: string } | null>(null);
   const icon = iconCache.get(cacheKey) ?? (loaded?.key === cacheKey ? loaded.uri : '');
 
@@ -74,12 +77,8 @@ export function InstalledAppIcon({
           },
         ]}
       >
-        {icon ? (
-          <Image
-            source={{ uri: icon }}
-            style={iconStyle === 'tinted' ? { width: tile * 0.7, height: tile * 0.7 } : { width: tile, height: tile }}
-          />
-        ) : null}
+        {iconStyle === 'glass' && <Glass radius={tile * cornerRatio} intensity={1.1} style={StyleSheet.absoluteFill} />}
+        {icon ? <Image source={{ uri: icon }} style={{ width: tile * glyphScale, height: tile * glyphScale }} /> : null}
       </View>
       {showLabel && (
         <Text numberOfLines={1} style={[styles.label, { color: theme.colors.text, maxWidth: tile + 20 }]}>

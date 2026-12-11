@@ -21,6 +21,14 @@ declare class LauncherKitModule extends NativeModule<{}> {
   getSetting(key: string): string | null;
   setSetting(key: string, value: string): void;
 
+  // Control centre in every app (edge swipe zone)
+  canDrawOverlays(): boolean;
+  requestOverlayPermission(): boolean;
+  isEdgeTriggerEnabled(): boolean;
+  setEdgeTriggerEnabled(enabled: boolean): boolean;
+  syncEdgeTrigger(): boolean;
+  finishControlCenter(): void;
+
   // Control centre
   getControlStatus(): ControlStatus;
   setTorch(on: boolean): boolean;

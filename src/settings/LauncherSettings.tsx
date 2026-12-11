@@ -23,7 +23,7 @@ export type LauncherSettings = {
   columns: number;
   /** Rows of icons per home page (standard layout). */
   rows: number;
-  /** colorful: real colors in the theme's shape. tinted: one theme color. original: as shipped. */
+  /** glass: clear iOS 26 style glass. colorful: real colors in the theme's shape. tinted: one theme color. original: as shipped. */
   iconStyle: IconStyle;
   /** How big app icons are. */
   iconSize: IconSize;
@@ -40,22 +40,26 @@ const DEFAULTS: LauncherSettings = {
   layout: 'standard',
   columns: 4,
   rows: 5,
-  iconStyle: 'colorful',
+  iconStyle: 'glass',
   swipeHintSeen: false,
   iconSize: 'medium',
   iconSpacing: 'normal',
 };
 
 const STORAGE_KEY = 'launcherSettings';
+/** Bump to re-apply new defaults once to settings saved by older versions. */
+const SETTINGS_VERSION = 2;
 
 function load(): LauncherSettings {
   try {
     const raw = LauncherKit?.getSetting(STORAGE_KEY);
     if (!raw) return DEFAULTS;
-    const { themedIcons, ...saved } = JSON.parse(raw);
+    const { themedIcons, version, ...saved } = JSON.parse(raw);
     // Earlier versions stored an on/off switch; "off" meant original icons.
     const migrated = themedIcons === false && !saved.iconStyle ? { iconStyle: 'original' as const } : {};
-    return { ...DEFAULTS, ...saved, ...migrated };
+    // Version 2 made glass icons the default for everyone.
+    const glass = (version ?? 1) < 2 ? { iconStyle: 'glass' as const } : {};
+    return { ...DEFAULTS, ...saved, ...migrated, ...glass };
   } catch {
     return DEFAULTS;
   }
@@ -74,7 +78,7 @@ export function LauncherSettingsProvider({ children }: { children: ReactNode }) 
   const update = useCallback((patch: Partial<LauncherSettings>) => {
     setSettings((prev) => {
       const next = { ...prev, ...patch };
-      LauncherKit?.setSetting(STORAGE_KEY, JSON.stringify(next));
+      LauncherKit?.setSetting(STORAGE_KEY, JSON.stringify({ ...next, version: SETTINGS_VERSION }));
       return next;
     });
   }, []);

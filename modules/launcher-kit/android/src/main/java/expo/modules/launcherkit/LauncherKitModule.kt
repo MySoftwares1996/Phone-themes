@@ -44,6 +44,7 @@ private const val REQUEST_HOME_ROLE = 4711
 private const val PREFS = "launcher_kit"
 private const val KEY_APPLIED_THEME = "applied_theme_id"
 private const val SETTINGS_PREFIX = "setting:"
+private const val KEY_EDGE_TRIGGER = "edge_trigger_enabled"
 private const val ICON_SIZE = 144
 
 class LauncherKitModule : Module() {
@@ -81,6 +82,44 @@ class LauncherKitModule : Module() {
         appContext.reactContext?.getSystemService(CameraManager::class.java)?.unregisterTorchCallback(torchCallback)
       } catch (e: Exception) {
       }
+    }
+
+    // ---- Control centre in every app ----
+
+    /** Whether the user allowed "Display over other apps" (needed for the edge swipe zone). */
+    Function("canDrawOverlays") {
+      Settings.canDrawOverlays(context)
+    }
+
+    /** Opens the "Display over other apps" page for this app. */
+    Function("requestOverlayPermission") {
+      openSettings(
+        Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName))
+      )
+    }
+
+    /** Whether the edge swipe zone is switched on (default: on). */
+    Function("isEdgeTriggerEnabled") {
+      prefs().getBoolean(KEY_EDGE_TRIGGER, true)
+    }
+
+    /**
+     * Switches the edge swipe zone on or off and starts or stops its service.
+     * Returns whether it is now running (false when the overlay permission is missing).
+     */
+    Function("setEdgeTriggerEnabled") { enabled: Boolean ->
+      prefs().edit().putBoolean(KEY_EDGE_TRIGGER, enabled).apply()
+      syncEdgeTrigger()
+    }
+
+    /** Starts the edge swipe zone if it is on and allowed; call when the launcher starts. */
+    Function("syncEdgeTrigger") {
+      syncEdgeTrigger()
+    }
+
+    /** Closes the control centre screen (when it was opened over another app). */
+    Function("finishControlCenter") {
+      (appContext.currentActivity as? ControlCenterActivity)?.finish()
     }
 
     // ---- Control centre ----
@@ -321,6 +360,7 @@ class LauncherKitModule : Module() {
       val canvas = Canvas(bitmap)
       when (style) {
         "tinted" -> drawThemedIcon(canvas, icon, android.graphics.Color.parseColor(tintColor))
+        "glass" -> drawGlassGlyph(canvas, icon)
         "colorful" -> drawColorfulIcon(canvas, icon, cornerRatio.toFloat())
         else -> {
           icon.setBounds(0, 0, ICON_SIZE, ICON_SIZE)
@@ -362,6 +402,75 @@ class LauncherKitModule : Module() {
     val pkg = info?.activityInfo?.packageName ?: return null
     // "android" is the system chooser: there is no single default app.
     return if (pkg == "android" || pkg == context.packageName) null else pkg
+  }
+
+  /**
+   * The glyph for an iOS 26 "clear" glass icon: the app's symbol in light,
+   * frosted tones on a transparent background (the JS side puts it on a glass
+   * tile). Uses the monochrome layer (pure white) when the app has one,
+   * otherwise the foreground layer (or whole icon) as light grays.
+   */
+  private fun drawGlassGlyph(canvas: Canvas, icon: Drawable) {
+    val size = ICON_SIZE
+    val inset = (size * 0.25f).toInt()
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && icon is AdaptiveIconDrawable) {
+      icon.monochrome?.mutate()?.let { mono ->
+        mono.setBounds(-inset, -inset, size + inset, size + inset)
+        mono.setTint(android.graphics.Color.WHITE)
+        mono.draw(canvas)
+        return
+      }
+    }
+    // Light frosted grays: luminance kept for detail, lifted toward white.
+    val light = ColorMatrix().apply { setSaturation(0f) }
+    light.postConcat(
+      ColorMatrix(
+        floatArrayOf(
+          0.55f, 0f, 0f, 0f, 115f,
+          0f, 0.55f, 0f, 0f, 115f,
+          0f, 0f, 0.55f, 0f, 115f,
+          0f, 0f, 0f, 0.95f, 0f
+        )
+      )
+    )
+    val filter = ColorMatrixColorFilter(light)
+    if (icon is AdaptiveIconDrawable && icon.foreground != null) {
+      val fg = icon.foreground.mutate()
+      fg.setBounds(-inset, -inset, size + inset, size + inset)
+      fg.colorFilter = filter
+      fg.draw(canvas)
+      fg.colorFilter = null
+    } else {
+      // Legacy icon: shrink it and round its corners so it sits inside the glass tile.
+      val pad = (size * 0.14f).toInt()
+      val layer = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+      val c = Canvas(layer)
+      icon.setBounds(pad, pad, size - pad, size - pad)
+      icon.colorFilter = filter
+      icon.draw(c)
+      icon.colorFilter = null
+      val mask = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }
+      val r = (size - 2 * pad) * 0.22f
+      c.drawRoundRect(pad.toFloat(), pad.toFloat(), (size - pad).toFloat(), (size - pad).toFloat(), r, r, mask)
+      canvas.drawBitmap(layer, 0f, 0f, null)
+      layer.recycle()
+    }
+  }
+
+  private fun syncEdgeTrigger(): Boolean {
+    val ctx = context
+    val wanted = prefs().getBoolean(KEY_EDGE_TRIGGER, true)
+    return if (wanted && Settings.canDrawOverlays(ctx)) {
+      try {
+        EdgeTriggerService.start(ctx)
+        true
+      } catch (e: Exception) {
+        false // e.g. started while the app was in the background
+      }
+    } else {
+      EdgeTriggerService.stop(ctx)
+      false
+    }
   }
 
   private fun drawColorfulIcon(canvas: Canvas, icon: Drawable, cornerRatio: Float) {

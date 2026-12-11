@@ -15,6 +15,11 @@
   <!-- Open the system notification shade / quick settings. -->
   <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
 
+  <!-- Control centre in every app: edge swipe zone over other apps. -->
+  <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
   <!-- Android 11+ package visibility: lets the launcher see apps that have a launcher icon. -->
   <queries>
     <intent>
@@ -22,4 +27,26 @@
       <category android:name="android.intent.category.LAUNCHER" />
     </intent>
   </queries>
+
+  <application>
+    <!-- The control centre opened over any app. Own task, so closing it returns to that app. -->
+    <activity
+      android:name="expo.modules.launcherkit.ControlCenterActivity"
+      android:theme="@style/LauncherKit.ControlCenter"
+      android:taskAffinity="${applicationId}.controlcenter"
+      android:launchMode="singleTask"
+      android:excludeFromRecents="true"
+      android:exported="false"
+      android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode"
+      android:windowSoftInputMode="adjustResize" />
+
+    <service
+      android:name="expo.modules.launcherkit.EdgeTriggerService"
+      android:exported="false"
+      android:foregroundServiceType="specialUse">
+      <property
+        android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+        android:value="Swipe zone at the screen edge that opens the launcher's control centre over any app" />
+    </service>
+  </application>
 </manifest>

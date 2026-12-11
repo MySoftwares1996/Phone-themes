@@ -1,7 +1,8 @@
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { IconStyle } from '../../modules/launcher-kit';
+import type { useEdgeTrigger } from '../hooks/useEdgeTrigger';
 import type { useOtaUpdates } from '../hooks/useOtaUpdates';
 import {
   COLUMN_OPTIONS,
@@ -53,6 +54,7 @@ const LAYOUT_TEXT: Record<HomeLayout, { label: string; hint: string }> = {
 };
 
 const ICON_STYLE_TEXT: Record<IconStyle, { label: string; hint: string }> = {
+  glass: { label: 'Glass', hint: 'Clear crystal glass icons for every app, like iOS 26.' },
   colorful: { label: 'Colorful', hint: "Each app's own colors, in the theme's rounded shape." },
   tinted: { label: 'Tinted', hint: "Every icon redrawn in the theme's color." },
   original: { label: 'Original', hint: 'Icons exactly as each app ships them.' },
@@ -121,10 +123,12 @@ function UpdatesSection({ updates }: { updates: ReturnType<typeof useOtaUpdates>
 export function SettingsSheet({
   visible,
   updates,
+  edge,
   onClose,
 }: {
   visible: boolean;
   updates: ReturnType<typeof useOtaUpdates>;
+  edge: ReturnType<typeof useEdgeTrigger>;
   onClose: () => void;
 }) {
   const theme = useTheme();
@@ -183,12 +187,31 @@ export function SettingsSheet({
 
             <Text style={[styles.section, { color: theme.colors.textMuted }]}>Icon style</Text>
             <Segmented<IconStyle>
-              options={['colorful', 'tinted', 'original']}
+              options={['glass', 'colorful', 'tinted', 'original']}
               value={settings.iconStyle}
               onChange={(iconStyle) => update({ iconStyle })}
               label={(v) => ICON_STYLE_TEXT[v].label}
             />
             <Text style={[styles.hint, { color: theme.colors.textMuted }]}>{ICON_STYLE_TEXT[settings.iconStyle].hint}</Text>
+
+            {edge.supported && (
+              <>
+                <Text style={[styles.section, { color: theme.colors.textMuted }]}>Control centre</Text>
+                <View style={styles.switchRow}>
+                  <Text style={[styles.switchLabel, { color: theme.colors.text }]}>Open from any app</Text>
+                  <Switch
+                    value={edge.enabled}
+                    onValueChange={edge.setEnabled}
+                    trackColor={{ true: theme.colors.accent }}
+                  />
+                </View>
+                <Text style={[styles.hint, { color: theme.colors.textMuted }]}>
+                  {edge.enabled && !edge.permitted
+                    ? 'Needs "Display over other apps". Tap the switch off and on to open that setting.'
+                    : 'Swipe down from the top-right corner of the screen, in any app, to open the control centre.'}
+                </Text>
+              </>
+            )}
 
             <UpdatesSection updates={updates} />
           </ScrollView>
@@ -199,6 +222,8 @@ export function SettingsSheet({
 }
 
 const styles = StyleSheet.create({
+  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  switchLabel: { fontSize: 16 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' },
   sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '80%' },
   content: { padding: 20 },

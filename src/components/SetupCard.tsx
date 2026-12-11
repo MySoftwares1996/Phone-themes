@@ -59,6 +59,9 @@ export function SetupCard({ status, onSetDefault, onRetry }: Props) {
 }
 
 const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  later: { paddingHorizontal: 12, paddingVertical: 10, marginTop: 12 },
+  laterText: { fontSize: 14, fontWeight: '600' },
   card: { marginHorizontal: 20, marginTop: 16, padding: 16, borderRadius: 20 },
   title: { fontSize: 17, fontWeight: '600' },
   body: { fontSize: 14, marginTop: 6, lineHeight: 20 },
@@ -67,3 +70,29 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.7 },
   spinner: { marginTop: 14, alignSelf: 'flex-start' },
 });
+
+/** Asks for "Display over other apps" so the control centre opens from any app. */
+export function OverlayPermissionCard({ onAllow, onDismiss }: { onAllow: () => void; onDismiss: () => void }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.card, { backgroundColor: theme.colors.dockBackground }]}>
+      <Text style={[styles.title, { color: theme.colors.text }]}>Control centre in every app</Text>
+      <Text style={[styles.body, { color: theme.colors.textMuted }]}>
+        Allow &quot;Display over other apps&quot; to open the control centre with a swipe down from the top-right corner,
+        whatever app you are in.
+      </Text>
+      <View style={styles.row}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={onAllow}
+          style={({ pressed }) => [styles.button, { backgroundColor: theme.colors.accent }, pressed && styles.pressed]}
+        >
+          <Text style={styles.buttonText}>Allow</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" onPress={onDismiss} style={({ pressed }) => [styles.later, pressed && styles.pressed]}>
+          <Text style={[styles.laterText, { color: theme.colors.textMuted }]}>Not now</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}

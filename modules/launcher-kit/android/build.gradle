@@ -16,3 +16,8 @@ android {
     abortOnError false
   }
 }
+
+dependencies {
+  // ReactActivity, for the control centre screen that opens over other apps.
+  implementation 'com.facebook.react:react-android'
+}
