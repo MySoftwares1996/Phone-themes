@@ -31,6 +31,8 @@ export type LauncherSettings = {
   iconSpacing: IconSpacing;
   /** Hide the "Swipe up for all apps" hint once the user has swiped up. */
   swipeHintSeen: boolean;
+  /** "Not now" on the home card that sets up the top-edge takeover. */
+  topEdgeCardDismissed: boolean;
 };
 
 export const COLUMN_OPTIONS = [3, 4, 5, 6];
@@ -42,6 +44,7 @@ const DEFAULTS: LauncherSettings = {
   rows: 5,
   iconStyle: 'glass',
   swipeHintSeen: false,
+  topEdgeCardDismissed: false,
   iconSize: 'medium',
   iconSpacing: 'normal',
 };

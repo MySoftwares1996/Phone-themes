@@ -29,6 +29,7 @@ import {
 import { useTheme } from '../theme/ThemeContext';
 import { Glass } from './Glass';
 import { useAppIcon } from './InstalledAppIcon';
+import { RESTRICTED_SETTINGS } from './SetupCard';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -462,8 +463,8 @@ export function SettingsSheet({
               title="Control & notification centre"
               footer={
                 edge.topEdge
-                  ? 'Swipe down from the top of the screen in any app: left half for notifications, right half for controls. Android’s own panel is a tap away at the bottom of each.'
-                  : 'In any app, swipe down from the small handles just under the status bar: left for notifications, right for controls. Turn on “Swipe from the very top” to use the top edge itself.'
+                  ? 'Swipe down from the top of the screen in any app: left half for notifications, right half for controls. Android’s own panel no longer opens from the top; a small link at the bottom of each centre still reaches it.'
+                  : 'Until “Swipe from the very top” is on, a swipe on the status bar still opens Android’s own panel; use the small handles just under it instead (left: notifications, right: controls).'
               }
             >
               <Row
@@ -496,7 +497,7 @@ export function SettingsSheet({
                     ? 'Replaces Android’s panel: left half notifications, right half controls'
                     : edge.topEdgeEnabled
                       ? 'Switched on but not running: turn it off and on again'
-                      : 'Replace Android’s panel. Tap, then Installed apps → Phone Themes top swipe'
+                      : 'Replace Android’s panel. Tap, then Downloaded apps → Phone Themes top swipe → On'
                 }
                 right={
                   <Text style={edge.topEdge ? styles.value : styles.valueWarn}>{edge.topEdge ? 'On' : 'Off'}</Text>
@@ -504,6 +505,19 @@ export function SettingsSheet({
                 onPress={edge.openAccessibilitySettings}
                 chevron
               />
+              {RESTRICTED_SETTINGS && !edge.topEdge && !edge.topEdgeEnabled && (
+                <>
+                  <Divider />
+                  <Row
+                    icon="lock-open"
+                    color="#FF9F0A"
+                    title="Switch greyed out?"
+                    subtitle="Android blocks it for apps not from the Play Store. Tap, then ⋮ → Allow restricted settings"
+                    onPress={edge.openAppSettings}
+                    chevron
+                  />
+                </>
+              )}
               {edge.enabled && edge.permitted && !edge.topEdge && (
                 <>
                   <Divider />

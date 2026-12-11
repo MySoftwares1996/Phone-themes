@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'rea
 import { BackHandler, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
+import { LauncherKit } from './modules/launcher-kit';
 import { dockShortcuts, homeShortcuts } from './src/apps';
 import { AppDrawer } from './src/components/AppDrawer';
 import { AppGrid } from './src/components/AppGrid';
@@ -14,7 +15,7 @@ import { Dock } from './src/components/Dock';
 import { HomePages } from './src/components/HomePages';
 import { SettingsSheet } from './src/components/SettingsSheet';
 import { NotificationCenter } from './src/components/NotificationCenter';
-import { OverlayPermissionCard, SetupCard } from './src/components/SetupCard';
+import { OverlayPermissionCard, SetupCard, TopEdgeCard } from './src/components/SetupCard';
 import { useHomeSheets } from './src/hooks/useHomeSheets';
 import { useInstalledApps } from './src/hooks/useInstalledApps';
 import { useEdgeTrigger } from './src/hooks/useEdgeTrigger';
@@ -66,8 +67,10 @@ function HomeScreen() {
     hideNotifications,
   ]);
 
-  // Apps already in the dock are not repeated on the home pages.
-  const dockPackages = new Set(Object.values(defaults).filter(Boolean));
+  // Apps already in the dock are not repeated on the home pages. The dock's
+  // Phone is this launcher's own, so another phone app stays on the pages.
+  const { phone: _phone, ...dockDefaults } = defaults;
+  const dockPackages = new Set(Object.values(LauncherKit ? dockDefaults : defaults).filter(Boolean));
   const pageApps = apps.filter((a) => !dockPackages.has(a.packageName));
   const isStandard = settings.layout === 'standard';
 
@@ -93,6 +96,14 @@ function HomeScreen() {
                 <OverlayPermissionCard
                   onAllow={edge.requestPermission}
                   onDismiss={() => setOverlayCardDismissed(true)}
+                />
+              )}
+              {status === 'ready' && edge.supported && !edge.topEdge && !settings.topEdgeCardDismissed && (
+                <TopEdgeCard
+                  enabledButStopped={edge.topEdgeEnabled}
+                  onAllowRestricted={edge.openAppSettings}
+                  onOpenAccessibility={edge.openAccessibilitySettings}
+                  onDismiss={() => update({ topEdgeCardDismissed: true })}
                 />
               )}
               <View pointerEvents="none">

@@ -86,7 +86,7 @@ over-the-air (OTA) updates through EAS Update.
   Original are still in Settings → Icon style.
 - **Glass finish**: the dock, search bar and All apps (which blurs the home
   screen behind it) use the same glass panes.
-- **Dock**: the phone's own default phone, messages, browser and camera apps.
+- **Dock**: the launcher's own Phone app (opens directly, never Android's "Open with" chooser), then the phone's own default messages, browser and camera apps.
   - Android does not let a normal app restyle other apps or the Settings
     screens directly; the wallpaper-driven colors are as far as it goes.
 - **OTA updates**: `expo-updates` checks for a new bundle on launch and on
@@ -160,9 +160,11 @@ Add a `LauncherTheme` object to `src/theme/themes.ts`, register it in
 ### Swipe from the very top (optional)
 
 Android's status bar sits above every normal app window, so by default a swipe from the very top opens Android's own panel. To use the glass centres there instead, turn on **Settings → Control & notification centre → Swipe from the very top**, which opens Android's accessibility settings: choose **Phone Themes top swipe** and switch it on. It places an invisible touch strip over the status bar (left half: notifications, right half: controls) and reads nothing on the screen. Android's own panel stays one tap away at the bottom of each centre.
+The home screen shows a card with these steps until it is on. On Android 13 and later, Android greys the switch out for apps installed outside the Play Store: first open **App info → ⋮ → Allow restricted settings** (the card and Settings have a button for it).
+Once the next APK includes `pending/hide-system-shade.patch`, Android's own shade is also closed whenever it opens anyway, and the glass centre opens in its place.
 
 On Android 13 and later, a sideloaded app's accessibility switch can be greyed out ("Restricted setting"). Open the app's info page in Android settings, tap ⋮ → **Allow restricted settings**, then switch it on.
 
 ### Phone app (dialer)
 
-The launcher includes a glass Phone app: Favourites, Recents, Contacts, Keypad and an iOS-style call screen (mute, keypad, speaker, hold, end; Accept/Decline for incoming calls, also as a full-screen notification over the lock screen). Make it the default in **Settings → Default apps → Phone**; Android then hands it every call, and the dock's phone icon and any `tel:` link open it. Android itself still connects the calls and plays the ringtone.
+The launcher includes a glass Phone app: Favourites, Recents, Contacts, Keypad and an iOS-style call screen (mute, keypad, speaker, hold, end; Accept/Decline for incoming calls, also as a full-screen notification over the lock screen). Make it the default in **Settings → Default apps → Phone**; Android then hands it every call and any `tel:` link opens it. The dock's phone icon always opens it, default or not. Android itself still connects the calls and plays the ringtone.

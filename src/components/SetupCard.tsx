@@ -1,4 +1,4 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { SetupStatus } from '../hooks/useLauncherSetup';
 import { useTheme } from '../theme/ThemeContext';
@@ -69,6 +69,10 @@ const styles = StyleSheet.create({
   buttonText: { color: '#0B1B2B', fontWeight: '700' },
   pressed: { opacity: 0.7 },
   spinner: { marginTop: 14, alignSelf: 'flex-start' },
+  step: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 },
+  stepText: { flex: 1, fontSize: 13, lineHeight: 18 },
+  smallButton: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999 },
+  smallButtonPlain: { backgroundColor: 'rgba(255,255,255,0.14)' },
 });
 
 /** Asks for "Display over other apps" so the control centre opens from any app. */
@@ -93,6 +97,76 @@ export function OverlayPermissionCard({ onAllow, onDismiss }: { onAllow: () => v
           <Text style={[styles.laterText, { color: theme.colors.textMuted }]}>Not now</Text>
         </Pressable>
       </View>
+    </View>
+  );
+}
+
+/** Android 13+ blocks accessibility switches for side-loaded apps until "Allow restricted settings". */
+export const RESTRICTED_SETTINGS = Platform.OS === 'android' && Number(Platform.Version) >= 33;
+
+/**
+ * Replaces Android's own notification shade and quick settings: the swipe from
+ * the very top of the screen then opens the glass centres instead. Only an
+ * accessibility service can cover the status bar, so the user switches it on.
+ */
+export function TopEdgeCard({
+  enabledButStopped,
+  onAllowRestricted,
+  onOpenAccessibility,
+  onDismiss,
+}: {
+  enabledButStopped: boolean;
+  onAllowRestricted: () => void;
+  onOpenAccessibility: () => void;
+  onDismiss: () => void;
+}) {
+  const theme = useTheme();
+  const step = (n: number, text: string, action: string, onPress: () => void, primary: boolean) => (
+    <View style={styles.step}>
+      <Text style={[styles.stepText, { color: theme.colors.textMuted }]}>
+        <Text style={{ color: theme.colors.text, fontWeight: '700' }}>{n}. </Text>
+        {text}
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        onPress={onPress}
+        style={({ pressed }) => [
+          styles.smallButton,
+          primary ? { backgroundColor: theme.colors.accent } : styles.smallButtonPlain,
+          pressed && styles.pressed,
+        ]}
+      >
+        <Text style={primary ? styles.buttonText : [styles.buttonText, { color: theme.colors.text }]}>{action}</Text>
+      </Pressable>
+    </View>
+  );
+  return (
+    <View style={[styles.card, { backgroundColor: theme.colors.dockBackground }]}>
+      <Text style={[styles.title, { color: theme.colors.text }]}>Replace Android’s panels</Text>
+      <Text style={[styles.body, { color: theme.colors.textMuted }]}>
+        {enabledButStopped
+          ? 'Phone Themes top swipe is switched on but Android stopped it. Turn it off and on again.'
+          : 'Swipe down from the top of the screen, in any app, for this glass notification centre (left) and control centre (right) instead of Android’s.'}
+      </Text>
+      {RESTRICTED_SETTINGS &&
+        !enabledButStopped &&
+        step(
+          1,
+          'App info → ⋮ (top right) → Allow restricted settings. Skip if there is no such option.',
+          'App info',
+          onAllowRestricted,
+          false
+        )}
+      {step(
+        RESTRICTED_SETTINGS && !enabledButStopped ? 2 : 1,
+        'Accessibility → Downloaded apps (or Installed apps) → Phone Themes top swipe → On.',
+        'Accessibility',
+        onOpenAccessibility,
+        true
+      )}
+      <Pressable accessibilityRole="button" onPress={onDismiss} style={({ pressed }) => [styles.later, pressed && styles.pressed]}>
+        <Text style={[styles.laterText, { color: theme.colors.textMuted }]}>Not now</Text>
+      </Pressable>
     </View>
   );
 }
