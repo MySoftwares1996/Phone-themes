@@ -56,12 +56,14 @@ function HomeScreen() {
   const isStandard = settings.layout === 'standard';
 
   return (
-    <View style={styles.fill}>
+    // Swipe up anywhere on the home screen: All apps. Swipe down: control centre.
+    // The gesture lives on the outermost view, outside the blur target, so the
+    // blur layer can't get between it and the touches.
+    <View style={styles.fill} {...homeHandlers}>
       <StatusBar style={theme.statusBar} />
       <BlurTargetView ref={homeRef} style={styles.fill}>
         <LinearGradient colors={theme.wallpaper} style={styles.fill}>
-          {/* Swipe up anywhere on the home screen: All apps. Swipe down: control centre. */}
-          <View style={styles.fill} {...homeHandlers}>
+          <View style={styles.fill}>
             {/* Long-press on empty wallpaper opens the home screen settings. */}
             <Pressable
               style={StyleSheet.absoluteFill}

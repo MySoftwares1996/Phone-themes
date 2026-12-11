@@ -103,9 +103,11 @@ class HomeGestures {
   constructor(drawer: SheetController, controls: SheetController) {
     this.handlers = PanResponder.create({
       // Capture phase: wins even when the swipe starts on an app icon.
-      onMoveShouldSetPanResponderCapture: (_, g) => !drawer.isOpen && !controls.isOpen && isVertical(g),
-      onPanResponderGrant: (_, g) => {
+      // The direction is decided here: PanResponder resets dx/dy to 0 at grant.
+      onMoveShouldSetPanResponderCapture: (_, g) => {
+        if (drawer.isOpen || controls.isOpen || !isVertical(g)) return false;
         this.active = g.dy < 0 ? drawer : controls;
+        return true;
       },
       onPanResponderTerminationRequest: () => false,
       onPanResponderMove: (_, g) => this.active?.trackFromHome(g.dy),
