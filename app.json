@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Phone Themes Launcher",
-    "slug": "phone-themes-launcher",
+    "slug": "themes",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",

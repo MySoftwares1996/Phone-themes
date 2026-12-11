@@ -92,9 +92,6 @@ Without the secret the workflow skips publishing with a warning.
 
 From a computer instead: `npx eas-cli@latest update --channel production --platform android --message "..."`.
 
-If EAS reports a slug or owner mismatch, set `slug` (and `owner`) in
-`app.json` to match the project on expo.dev.
-
 ## Adding a theme
 
 Add a `LauncherTheme` object to `src/theme/themes.ts`, register it in
