@@ -1,11 +1,16 @@
 import { NativeModule, requireOptionalNativeModule } from 'expo';
 
 import type {
+  AppNotification,
+  CalendarEvent,
   ControlStatus,
   DefaultApps,
   IconStyle,
   InstalledApp,
+  MediaAction,
+  NowPlaying,
   RingerMode,
+  RoughLocation,
   SystemPanel,
 } from './LauncherKit.types';
 
@@ -28,6 +33,21 @@ declare class LauncherKitModule extends NativeModule<{}> {
   setEdgeTriggerEnabled(enabled: boolean): boolean;
   syncEdgeTrigger(): boolean;
   finishControlCenter(): void;
+
+  // Notification centre
+  hasNotificationAccess(): boolean;
+  requestNotificationAccess(): boolean;
+  getNotificationsVersion(): number;
+  getNotifications(): AppNotification[];
+  openNotification(key: string): boolean;
+  dismissNotification(key: string): boolean;
+  dismissAllNotifications(): boolean;
+
+  // Widgets
+  getNowPlaying(): NowPlaying | null;
+  mediaControl(action: MediaAction): boolean;
+  getNextEventAsync(): Promise<CalendarEvent | null>;
+  getLocationAsync(): Promise<RoughLocation | null>;
 
   // Control centre
   getControlStatus(): ControlStatus;

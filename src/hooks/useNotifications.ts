@@ -1,0 +1,63 @@
+import { useCallback, useEffect, useState } from 'react';
+import { AppState } from 'react-native';
+
+import { LauncherKit, type AppNotification } from '../../modules/launcher-kit';
+
+type State = {
+  /** null: not available (no native module). */
+  access: boolean | null;
+  items: AppNotification[];
+  version: number;
+};
+
+function read(prev?: State): State {
+  if (!LauncherKit) return { access: null, items: [], version: -1 };
+  const access = LauncherKit.hasNotificationAccess();
+  if (!access) return { access, items: [], version: -1 };
+  const version = LauncherKit.getNotificationsVersion();
+  if (prev && prev.access && prev.version === version) return prev;
+  return { access, items: LauncherKit.getNotifications(), version };
+}
+
+/** The phone's notifications, kept live while `active` (the notification centre is open). */
+export function useNotifications(active: boolean) {
+  const [state, setState] = useState<State>(() => ({ access: LauncherKit ? false : null, items: [], version: -1 }));
+
+  const refresh = useCallback(() => setState((prev) => read(prev)), []);
+
+  useEffect(() => {
+    if (!active) return;
+    const first = setTimeout(refresh, 0);
+    const id = setInterval(refresh, 1200);
+    // Coming back from the "Notification access" settings page.
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && refresh());
+    return () => {
+      clearTimeout(first);
+      clearInterval(id);
+      sub.remove();
+    };
+  }, [active, refresh]);
+
+  const later = useCallback(() => setTimeout(refresh, 150), [refresh]);
+
+  return {
+    access: state.access,
+    items: state.items,
+    requestAccess: () => LauncherKit?.requestNotificationAccess(),
+    open: (key: string) => {
+      LauncherKit?.openNotification(key);
+      later();
+    },
+    dismiss: (key: string) => {
+      // Hide at once; the system confirms on the next refresh.
+      setState((s) => ({ ...s, items: s.items.filter((n) => n.key !== key) }));
+      LauncherKit?.dismissNotification(key);
+      later();
+    },
+    dismissAll: () => {
+      setState((s) => ({ ...s, items: s.items.filter((n) => !n.clearable) }));
+      LauncherKit?.dismissAllNotifications();
+      later();
+    },
+  };
+}

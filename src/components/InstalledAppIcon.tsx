@@ -2,7 +2,8 @@ import * as IntentLauncher from 'expo-intent-launcher';
 import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { LauncherKit, type InstalledApp } from '../../modules/launcher-kit';
+import { LauncherKit, type IconStyle, type InstalledApp } from '../../modules/launcher-kit';
+import { recordAppOpened } from '../recentApps';
 import { ICON_SIZES, useLauncherSettings } from '../settings/LauncherSettings';
 import { useTheme } from '../theme/ThemeContext';
 import { Glass } from './Glass';
@@ -12,9 +13,33 @@ const iconCache = new Map<string, string>();
 export function openApp(packageName: string) {
   try {
     IntentLauncher.openApplication(packageName);
+    recordAppOpened(packageName);
   } catch {
     // Uninstalled since the list was loaded.
   }
+}
+
+/** An app's icon drawn natively in the given style (data URI), '' until loaded. */
+export function useAppIcon(packageName: string, iconStyle: IconStyle, tint: string, cornerRatio: number) {
+  const cacheKey = `${packageName}|${iconStyle}|${tint}|${cornerRatio}`;
+  const [loaded, setLoaded] = useState<{ key: string; uri: string } | null>(null);
+  const icon = iconCache.get(cacheKey) ?? (loaded?.key === cacheKey ? loaded.uri : '');
+
+  useEffect(() => {
+    if (iconCache.has(cacheKey) || !LauncherKit) return;
+    let cancelled = false;
+    LauncherKit.getAppIconAsync(packageName, iconStyle, tint, cornerRatio)
+      .then((uri) => {
+        iconCache.set(cacheKey, uri);
+        if (!cancelled) setLoaded({ key: cacheKey, uri });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [cacheKey, packageName, iconStyle, tint, cornerRatio]);
+
+  return icon;
 }
 
 /** An installed app's icon, redrawn in the theme's style when themed icons are on. */
@@ -37,25 +62,9 @@ export function InstalledAppIcon({
   // The theme's corner radius is defined for a 56dp tile; keep its proportion at any size.
   const cornerRatio = theme.radius.icon / 56;
   const tile = ICON_SIZES[settings.iconSize];
-  const cacheKey = `${app.packageName}|${iconStyle}|${tint}|${cornerRatio}`;
   // Tinted and glass icons draw the app's symbol on a tile; the others are the whole icon.
   const glyphScale = iconStyle === 'tinted' ? 0.7 : iconStyle === 'glass' ? 0.86 : 1;
-  const [loaded, setLoaded] = useState<{ key: string; uri: string } | null>(null);
-  const icon = iconCache.get(cacheKey) ?? (loaded?.key === cacheKey ? loaded.uri : '');
-
-  useEffect(() => {
-    if (iconCache.has(cacheKey) || !LauncherKit) return;
-    let cancelled = false;
-    LauncherKit.getAppIconAsync(app.packageName, iconStyle, tint, cornerRatio)
-      .then((uri) => {
-        iconCache.set(cacheKey, uri);
-        if (!cancelled) setLoaded({ key: cacheKey, uri });
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [cacheKey, app.packageName, iconStyle, tint, cornerRatio]);
+  const icon = useAppIcon(app.packageName, iconStyle, tint, cornerRatio);
 
   return (
     <Pressable

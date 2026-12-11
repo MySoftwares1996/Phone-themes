@@ -5,17 +5,18 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { LauncherKit } from '../modules/launcher-kit';
 import { ControlCenter } from './components/ControlCenter';
+import { NotificationCenter } from './components/NotificationCenter';
 import { SheetController } from './hooks/useHomeSheets';
 import { ThemeProvider } from './theme/ThemeContext';
 import { defaultTheme } from './theme/themes';
 
 /**
- * The control centre on its own transparent screen, opened over any app by
- * the edge swipe zone (native ControlCenterActivity, component "controlcenter").
+ * The control centre or notification centre on its own transparent screen,
+ * opened over any app by the edge swipe zones (native ControlCenterActivity, component "controlcenter").
  * Android 12+ blurs the app behind the window; closing finishes the screen and
  * returns to that app.
  */
-export default function ControlCenterApp() {
+export default function ControlCenterApp({ panel = 'controls' }: { panel?: 'controls' | 'notifications' }) {
   const { height } = useWindowDimensions();
   const [controller] = useState(() => new SheetController(height, 'top'));
   const [open, setOpen] = useState(false);
@@ -45,7 +46,11 @@ export default function ControlCenterApp() {
     <SafeAreaProvider>
       <ThemeProvider theme={defaultTheme}>
         <StatusBar style="light" />
-        <ControlCenter controller={controller} open={open} onClose={() => controller.settle(false)} />
+        {panel === 'notifications' ? (
+          <NotificationCenter controller={controller} open={open} onClose={() => controller.settle(false)} />
+        ) : (
+          <ControlCenter controller={controller} open={open} onClose={() => controller.settle(false)} />
+        )}
       </ThemeProvider>
     </SafeAreaProvider>
   );

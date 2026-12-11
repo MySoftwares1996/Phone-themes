@@ -1,26 +1,55 @@
-import { useMemo, useState } from 'react';
-import { FlatList, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { useMemo, useState } from "react";
+import {
+  FlatList,
+  StyleSheet,
+  View,
+  type LayoutChangeEvent,
+} from "react-native";
 
-import type { InstalledApp } from '../../modules/launcher-kit';
-import { ICON_SIZES, ICON_SPACING, useLauncherSettings } from '../settings/LauncherSettings';
-import { useTheme } from '../theme/ThemeContext';
-import { InstalledAppIcon } from './InstalledAppIcon';
+import type { InstalledApp } from "../../modules/launcher-kit";
+import {
+  ICON_SIZES,
+  ICON_SPACING,
+  useLauncherSettings,
+} from "../settings/LauncherSettings";
+import { useTheme } from "../theme/ThemeContext";
+import { WidgetsPage } from "../widgets/WidgetsPage";
+import { InstalledAppIcon } from "./InstalledAppIcon";
 
 function chunk<T>(items: T[], size: number): T[][] {
   const pages: T[][] = [];
-  for (let i = 0; i < items.length; i += size) pages.push(items.slice(i, i + size));
+  for (let i = 0; i < items.length; i += size)
+    pages.push(items.slice(i, i + size));
   return pages.length ? pages : [[]];
 }
 
-/** Standard layout: every app laid out on swipeable home pages, columns × rows per page. */
-export function HomePages({ apps }: { apps: InstalledApp[] }) {
+type Page = { kind: "widgets" } | { kind: "apps"; apps: InstalledApp[] };
+
+/**
+ * Standard layout: every app laid out on swipeable home pages, columns × rows
+ * per page, with the widgets page to the left of the first one.
+ */
+export function HomePages({
+  apps,
+  allApps,
+}: {
+  apps: InstalledApp[];
+  allApps: InstalledApp[];
+}) {
   const theme = useTheme();
   const { settings } = useLauncherSettings();
   const [size, setSize] = useState({ width: 0, height: 0 });
-  const [page, setPage] = useState(0);
+  // Page 0 is the widgets page; the home screen opens on page 1.
+  const [page, setPage] = useState(1);
 
-  const pages = useMemo(
-    () => chunk(apps, settings.columns * settings.rows),
+  const pages = useMemo<Page[]>(
+    () => [
+      { kind: "widgets" },
+      ...chunk(apps, settings.columns * settings.rows).map((p) => ({
+        kind: "apps" as const,
+        apps: p,
+      })),
+    ],
     [apps, settings.columns, settings.rows],
   );
 
@@ -45,18 +74,48 @@ export function HomePages({ apps }: { apps: InstalledApp[] }) {
             data={pages}
             horizontal
             pagingEnabled
+            initialScrollIndex={1}
+            getItemLayout={(_, index) => ({
+              length: size.width,
+              offset: size.width * index,
+              index,
+            })}
             showsHorizontalScrollIndicator={false}
             keyExtractor={(_, i) => String(i)}
-            onMomentumScrollEnd={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / size.width))}
-            renderItem={({ item }) => (
-              <View style={[styles.page, { width: size.width, height: size.height, padding: pad }]}>
-                {item.map((app) => (
-                  <View key={app.packageName} style={{ width: cellWidth, height: rowHeight, justifyContent: 'center' }}>
-                    <InstalledAppIcon app={app} width="100%" showLabel={showLabels} />
-                  </View>
-                ))}
-              </View>
-            )}
+            onMomentumScrollEnd={(e) =>
+              setPage(Math.round(e.nativeEvent.contentOffset.x / size.width))
+            }
+            renderItem={({ item }) =>
+              item.kind === "widgets" ? (
+                <View style={{ width: size.width, height: size.height }}>
+                  <WidgetsPage apps={allApps} active={page === 0} />
+                </View>
+              ) : (
+                <View
+                  style={[
+                    styles.page,
+                    { width: size.width, height: size.height, padding: pad },
+                  ]}
+                >
+                  {item.apps.map((app) => (
+                    <View
+                      key={app.packageName}
+                      style={{
+                        width: cellWidth,
+                        height: rowHeight,
+                        justifyContent: "center",
+                      }}
+                    >
+                      <InstalledAppIcon
+                        app={app}
+                        width="100%"
+                        showLabel={showLabels}
+                      />
+                    </View>
+                  ))}
+                </View>
+              )
+            }
           />
         )}
       </View>
@@ -67,7 +126,13 @@ export function HomePages({ apps }: { apps: InstalledApp[] }) {
               key={i}
               style={[
                 styles.dot,
-                { backgroundColor: i === page ? theme.colors.text : theme.colors.iconBackground },
+                i === 0 && styles.widgetsDot,
+                {
+                  backgroundColor:
+                    i === page
+                      ? theme.colors.text
+                      : theme.colors.iconBackground,
+                },
               ]}
             />
           ))}
@@ -79,7 +144,13 @@ export function HomePages({ apps }: { apps: InstalledApp[] }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  page: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'flex-start' },
-  dots: { flexDirection: 'row', justifyContent: 'center', marginVertical: 8, gap: 6 },
+  page: { flexDirection: "row", flexWrap: "wrap", alignContent: "flex-start" },
+  dots: {
+    flexDirection: "row",
+    justifyContent: "center",
+    marginVertical: 8,
+    gap: 6,
+  },
   dot: { width: 7, height: 7, borderRadius: 4 },
+  widgetsDot: { width: 5, height: 5, borderRadius: 3, marginTop: 1 },
 });

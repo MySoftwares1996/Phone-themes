@@ -1,7 +1,8 @@
-import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { AppState, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import type { IconStyle } from '../../modules/launcher-kit';
+import { LauncherKit, type IconStyle } from '../../modules/launcher-kit';
 import type { useEdgeTrigger } from '../hooks/useEdgeTrigger';
 import type { useOtaUpdates } from '../hooks/useOtaUpdates';
 import {
@@ -67,6 +68,33 @@ const MANUAL_TEXT = {
   downloaded: 'Update downloaded.',
   error: 'Could not check. Are you online?',
 };
+
+function NotificationAccessRow() {
+  const theme = useTheme();
+  const [granted, setGranted] = useState(() => LauncherKit?.hasNotificationAccess() ?? false);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') setGranted(LauncherKit?.hasNotificationAccess() ?? false);
+    });
+    return () => sub.remove();
+  }, []);
+  return (
+    <View style={[styles.switchRow, styles.accessRow]}>
+      <Text style={[styles.hint, styles.accessText, { color: theme.colors.textMuted }]}>
+        {granted
+          ? 'Notification access is on: your notifications and music show in the launcher.'
+          : 'Turn on notification access to see notifications and what\'s playing.'}
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => LauncherKit?.requestNotificationAccess()}
+        style={({ pressed }) => [styles.accessButton, { backgroundColor: theme.colors.accent }, pressed && { opacity: 0.7 }]}
+      >
+        <Text style={styles.accessButtonText}>{granted ? 'Manage' : 'Turn on'}</Text>
+      </Pressable>
+    </View>
+  );
+}
 
 function UpdatesSection({ updates }: { updates: ReturnType<typeof useOtaUpdates> }) {
   const theme = useTheme();
@@ -196,7 +224,7 @@ export function SettingsSheet({
 
             {edge.supported && (
               <>
-                <Text style={[styles.section, { color: theme.colors.textMuted }]}>Control centre</Text>
+                <Text style={[styles.section, { color: theme.colors.textMuted }]}>Control &amp; notification centre</Text>
                 <View style={styles.switchRow}>
                   <Text style={[styles.switchLabel, { color: theme.colors.text }]}>Open from any app</Text>
                   <Switch
@@ -208,8 +236,9 @@ export function SettingsSheet({
                 <Text style={[styles.hint, { color: theme.colors.textMuted }]}>
                   {edge.enabled && !edge.permitted
                     ? 'Needs "Display over other apps". Tap the switch off and on to open that setting.'
-                    : 'Swipe down from the top-right corner of the screen, in any app, to open the control centre.'}
+                    : 'In any app, swipe down from the top-left corner for notifications, or the top-right corner for controls.'}
                 </Text>
+                <NotificationAccessRow />
               </>
             )}
 
@@ -224,6 +253,10 @@ export function SettingsSheet({
 const styles = StyleSheet.create({
   switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   switchLabel: { fontSize: 16 },
+  accessRow: { gap: 12, marginTop: 10 },
+  accessText: { flex: 1, marginTop: 0 },
+  accessButton: { paddingHorizontal: 14, height: 34, borderRadius: 17, justifyContent: 'center' },
+  accessButtonText: { color: '#0B1B2B', fontWeight: '700', fontSize: 13 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' },
   sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '80%' },
   content: { padding: 20 },

@@ -25,21 +25,27 @@ import kotlin.math.abs
  * and needs the "Display over other apps" permission.
  */
 class EdgeTriggerService : Service() {
-  private var zone: View? = null
+  private val zones = mutableListOf<View>()
 
   override fun onBind(intent: Intent?): IBinder? = null
 
   override fun onCreate() {
     super.onCreate()
     startInForeground()
-    if (Settings.canDrawOverlays(this)) addZone() else stopSelf()
+    if (Settings.canDrawOverlays(this)) {
+      addZone(Gravity.TOP or Gravity.START, PANEL_NOTIFICATIONS)
+      addZone(Gravity.TOP or Gravity.END, PANEL_CONTROLS)
+    } else {
+      stopSelf()
+    }
   }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
 
   override fun onDestroy() {
-    zone?.let { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(it) }
-    zone = null
+    val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+    zones.forEach { wm.removeView(it) }
+    zones.clear()
     super.onDestroy()
   }
 
@@ -56,8 +62,8 @@ class EdgeTriggerService : Service() {
     val notification = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL)
     else @Suppress("DEPRECATION") Notification.Builder(this))
       .setSmallIcon(android.R.drawable.ic_menu_manage)
-      .setContentTitle("Control centre ready")
-      .setContentText("Swipe down from the top-right corner")
+      .setContentTitle("Control and notification centre ready")
+      .setContentText("Swipe down from the top-left or top-right corner")
       .setOngoing(true)
       .build()
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -68,7 +74,7 @@ class EdgeTriggerService : Service() {
   }
 
   @SuppressLint("ClickableViewAccessibility")
-  private fun addZone() {
+  private fun addZone(gravity: Int, panel: String) {
     val wm = getSystemService(WINDOW_SERVICE) as WindowManager
     val metrics = resources.displayMetrics
     val density = metrics.density
@@ -91,7 +97,7 @@ class EdgeTriggerService : Service() {
           val dy = e.rawY - startY
           if (!fired && dy > trigger && dy > abs(e.rawX - startX)) {
             fired = true
-            openControlCenter(this)
+            openPanel(this, panel)
           }
         }
       }
@@ -112,22 +118,26 @@ class EdgeTriggerService : Service() {
         WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
       PixelFormat.TRANSLUCENT
     ).apply {
-      gravity = Gravity.TOP or Gravity.END
+      this.gravity = gravity
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
         layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
       }
     }
     wm.addView(view, params)
-    zone = view
+    zones.add(view)
   }
 
   companion object {
     private const val CHANNEL = "control_centre_edge"
     private const val NOTIFICATION_ID = 4712
 
-    fun openControlCenter(context: Context) {
+    const val PANEL_CONTROLS = "controls"
+    const val PANEL_NOTIFICATIONS = "notifications"
+
+    fun openPanel(context: Context, panel: String) {
       context.startActivity(
         Intent(context, ControlCenterActivity::class.java)
+          .putExtra(ControlCenterActivity.EXTRA_PANEL, panel)
           .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
       )
     }

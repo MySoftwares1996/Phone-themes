@@ -20,6 +20,10 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
+  <!-- Home screen widgets: next calendar event and local weather (asked for when tapped). -->
+  <uses-permission android:name="android.permission.READ_CALENDAR" />
+  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
   <!-- Android 11+ package visibility: lets the launcher see apps that have a launcher icon. -->
   <queries>
     <intent>
@@ -47,6 +51,17 @@
       <property
         android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
         android:value="Swipe zone at the screen edge that opens the launcher's control centre over any app" />
+    </service>
+
+    <!-- Glass notification centre and the music widget: the user turns on "Notification access". -->
+    <service
+      android:name="expo.modules.launcherkit.NotificationCenterService"
+      android:label="Phone Themes notification centre"
+      android:exported="true"
+      android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+      <intent-filter>
+        <action android:name="android.service.notification.NotificationListenerService" />
+      </intent-filter>
     </service>
   </application>
 </manifest>

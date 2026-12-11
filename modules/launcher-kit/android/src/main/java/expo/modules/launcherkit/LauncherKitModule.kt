@@ -122,6 +122,60 @@ class LauncherKitModule : Module() {
       (appContext.currentActivity as? ControlCenterActivity)?.finish()
     }
 
+    // ---- Notification centre ----
+
+    /** Whether the user turned on "Notification access" for the launcher. */
+    Function("hasNotificationAccess") {
+      NotificationCenterService.hasAccess(context)
+    }
+
+    Function("requestNotificationAccess") {
+      openSettings(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
+    }
+
+    /** Changes whenever a notification arrives or goes. */
+    Function("getNotificationsVersion") {
+      NotificationCenterService.version
+    }
+
+    Function("getNotifications") {
+      NotificationCenterService.list(context)
+    }
+
+    Function("openNotification") { key: String ->
+      NotificationCenterService.open(context, key)
+    }
+
+    Function("dismissNotification") { key: String ->
+      NotificationCenterService.dismiss(key)
+    }
+
+    Function("dismissAllNotifications") {
+      NotificationCenterService.dismissAll()
+    }
+
+    // ---- Widgets ----
+
+    /** What is playing now (needs notification access), or null. */
+    Function("getNowPlaying") {
+      NotificationCenterService.nowPlaying(context)
+    }
+
+    /** play, pause, next or previous. */
+    Function("mediaControl") { action: String ->
+      NotificationCenterService.media(context, action)
+    }
+
+    /** The next calendar event within a week (needs the calendar permission), or null. */
+    AsyncFunction("getNextEventAsync") {
+      HomeData.nextEvent(context)
+    }
+
+    /** Rough last known location and town name (needs the location permission), or null. */
+    AsyncFunction("getLocationAsync") {
+      HomeData.location(context)
+    }
+
     // ---- Control centre ----
 
     /** Current state of everything the control centre shows. */

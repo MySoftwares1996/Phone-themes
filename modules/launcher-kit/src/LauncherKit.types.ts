@@ -48,3 +48,46 @@ export type ControlStatus = {
   canWriteSettings: boolean;
   hasDndAccess: boolean;
 };
+
+/** A notification shown in the launcher's notification centre. */
+export type AppNotification = {
+  key: string;
+  packageName: string;
+  appLabel: string;
+  title: string;
+  text: string;
+  /** ms since epoch */
+  postTime: number;
+  clearable: boolean;
+};
+
+export type NowPlaying = {
+  packageName: string;
+  title: string;
+  artist: string;
+  playing: boolean;
+  /** ms */
+  position: number;
+  /** ms, 0 when unknown */
+  duration: number;
+  /** data: URI of the cover art, if any */
+  art: string | null;
+};
+
+export type MediaAction = 'play' | 'pause' | 'next' | 'previous';
+
+export type CalendarEvent = {
+  title: string;
+  /** ms since epoch */
+  begin: number;
+  end: number;
+  allDay: boolean;
+  location: string;
+};
+
+export type RoughLocation = {
+  latitude: number;
+  longitude: number;
+  /** Town name, when the phone can look it up. */
+  place: string | null;
+};

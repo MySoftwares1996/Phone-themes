@@ -1,9 +1,14 @@
 export { default as LauncherKit } from './src/LauncherKitModule';
 export type {
+  AppNotification,
+  CalendarEvent,
   ControlStatus,
   DefaultApps,
   IconStyle,
   InstalledApp,
+  MediaAction,
+  NowPlaying,
   RingerMode,
+  RoughLocation,
   SystemPanel,
 } from './src/LauncherKit.types';

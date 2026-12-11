@@ -1,0 +1,2 @@
+expo.modules.launcherkit
+style LauncherKit_ControlCenter

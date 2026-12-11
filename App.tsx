@@ -14,12 +14,16 @@ import { Dock } from './src/components/Dock';
 import { HomePages } from './src/components/HomePages';
 import { SearchBar } from './src/components/SearchBar';
 import { SettingsSheet } from './src/components/SettingsSheet';
+import { NotificationCenter } from './src/components/NotificationCenter';
 import { OverlayPermissionCard, SetupCard } from './src/components/SetupCard';
 import { useHomeSheets } from './src/hooks/useHomeSheets';
 import { useInstalledApps } from './src/hooks/useInstalledApps';
 import { useEdgeTrigger } from './src/hooks/useEdgeTrigger';
 import { useLauncherSetup } from './src/hooks/useLauncherSetup';
 import { useOtaUpdates } from './src/hooks/useOtaUpdates';
+import { WidgetsPage } from './src/widgets/WidgetsPage';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Glass } from './src/components/Glass';
 import { LauncherSettingsProvider, useLauncherSettings } from './src/settings/LauncherSettings';
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 import { defaultTheme } from './src/theme/themes';
@@ -36,22 +40,24 @@ function HomeScreen() {
   /** The home screen, blurred behind the control centre and app drawer. */
   const homeRef = useRef<ComponentRef<typeof View>>(null);
   const markSwipeHintSeen = useCallback(() => update({ swipeHintSeen: true }), [update]);
-  const { homeHandlers, drawer, controls } = useHomeSheets({
+  const { homeHandlers, drawer, controls, notifications } = useHomeSheets({
     onDrawerOpened: settings.swipeHintSeen ? undefined : markSwipeHintSeen,
   });
   const { controller: drawerController, hide: hideDrawer } = drawer;
   const { controller: controlsController, hide: hideControls } = controls;
+  const { controller: notificationsController, hide: hideNotifications } = notifications;
 
   // A launcher is the home screen: Back closes an open sheet, but never the launcher.
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (controlsController.isOpen) hideControls();
+      else if (notificationsController.isOpen) hideNotifications();
       else if (drawerController.isOpen) hideDrawer();
       return true;
     });
     return () => sub.remove();
-  }, [drawerController, hideDrawer, controlsController, hideControls]);
+  }, [drawerController, hideDrawer, controlsController, hideControls, notificationsController, hideNotifications]);
 
   // Apps already in the dock are not repeated on the home pages.
   const dockPackages = new Set(Object.values(defaults).filter(Boolean));
@@ -80,9 +86,12 @@ function HomeScreen() {
                   accessibilityRole="button"
                   accessibilityLabel="Home screen settings"
                   onPress={() => setSettingsOpen(true)}
-                  hitSlop={12}
+                  hitSlop={8}
+                  style={({ pressed }) => pressed && styles.pressed}
                 >
-                  <Text style={[styles.menu, { color: theme.colors.text }]}>⋮</Text>
+                  <Glass radius={20} style={styles.menuButton}>
+                    <Ionicons name="ellipsis-horizontal" size={20} color={theme.colors.text} />
+                  </Glass>
                 </Pressable>
               </View>
               <SetupCard status={status} onSetDefault={requestDefault} onRetry={applyTheme} />
@@ -95,7 +104,7 @@ function HomeScreen() {
 
               {isStandard ? (
                 available ? (
-                  <HomePages apps={pageApps} />
+                  <HomePages apps={pageApps} allApps={apps} />
                 ) : (
                   <View style={styles.fill} pointerEvents="box-none">
                     <View style={styles.fill} pointerEvents="none" />
@@ -103,12 +112,14 @@ function HomeScreen() {
                   </View>
                 )
               ) : (
-                <View style={styles.fill} pointerEvents="none" />
+                <View style={styles.fill}>
+                  <WidgetsPage apps={apps} active={!drawer.open && !controls.open && !notifications.open} />
+                </View>
               )}
 
               {!settings.swipeHintSeen && (
                 <Text pointerEvents="none" style={[styles.swipeHint, { color: theme.colors.textMuted }]}>
-                  ︿ Swipe up for apps  ·  Swipe down for controls ﹀
+                  Swipe up for apps · Swipe down: left for notifications, right for controls
                 </Text>
               )}
               <SearchBar onPress={() => drawer.openDrawer(true)} />
@@ -126,6 +137,12 @@ function HomeScreen() {
         apps={apps}
         available={available}
         onClose={drawer.hide}
+      />
+      <NotificationCenter
+        controller={notificationsController}
+        open={notifications.open}
+        onClose={hideNotifications}
+        blurTarget={homeRef}
       />
       <ControlCenter controller={controlsController} open={controls.open} onClose={hideControls} blurTarget={homeRef} />
       <SettingsSheet visible={settingsOpen} updates={updates} edge={edge} onClose={() => setSettingsOpen(false)} />
@@ -148,6 +165,7 @@ export default function App() {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   topBar: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 20, paddingTop: 4 },
-  menu: { fontSize: 24, fontWeight: '700' },
+  menuButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  pressed: { opacity: 0.7 },
   swipeHint: { textAlign: 'center', fontSize: 12, marginBottom: 8 },
 });

@@ -95,18 +95,22 @@ export class SheetController {
   }
 }
 
-/** Routes a vertical swipe on the home screen: up → app drawer, down → control centre. */
+/**
+ * Routes a vertical swipe on the home screen: up → app drawer; down on the
+ * left half → notification centre, on the right half → control centre (like iOS).
+ */
 class HomeGestures {
   readonly handlers: GestureResponderHandlers;
   private active: SheetController | null = null;
+  private width = 400;
 
-  constructor(drawer: SheetController, controls: SheetController) {
+  constructor(drawer: SheetController, controls: SheetController, notifications: SheetController) {
     this.handlers = PanResponder.create({
       // Capture phase: wins even when the swipe starts on an app icon.
       // The direction is decided here: PanResponder resets dx/dy to 0 at grant.
       onMoveShouldSetPanResponderCapture: (_, g) => {
-        if (drawer.isOpen || controls.isOpen || !isVertical(g)) return false;
-        this.active = g.dy < 0 ? drawer : controls;
+        if (drawer.isOpen || controls.isOpen || notifications.isOpen || !isVertical(g)) return false;
+        this.active = g.dy < 0 ? drawer : g.x0 < this.width / 2 ? notifications : controls;
         return true;
       },
       onPanResponderTerminationRequest: () => false,
@@ -120,6 +124,10 @@ class HomeGestures {
         this.active = null;
       },
     }).panHandlers;
+  }
+
+  setWidth(width: number) {
+    this.width = width;
   }
 }
 
@@ -143,19 +151,22 @@ function useSheet(
   return { controller, open, show, hide };
 }
 
-/** The home screen's two swipe sheets: app drawer (up) and control centre (down). */
+/** The home screen's swipe sheets: app drawer (up), notification centre and control centre (down). */
 export function useHomeSheets({ onDrawerOpened }: { onDrawerOpened?: () => void } = {}) {
-  const { height } = useWindowDimensions();
+  const { height, width } = useWindowDimensions();
   const [sheets] = useState(() => {
     const drawer = new SheetController(height, 'bottom');
     const controls = new SheetController(height, 'top');
-    return { drawer, controls, home: new HomeGestures(drawer, controls) };
+    const notifications = new SheetController(height, 'top');
+    return { drawer, controls, notifications, home: new HomeGestures(drawer, controls, notifications) };
   });
+  useEffect(() => sheets.home.setWidth(width), [sheets, width]);
   const [focusSearch, setFocusSearch] = useState(false);
 
   const clearFocus = useCallback(() => setFocusSearch(false), []);
   const drawer = useSheet(sheets.drawer, height, onDrawerOpened, clearFocus);
   const controls = useSheet(sheets.controls, height);
+  const notifications = useSheet(sheets.notifications, height);
   const { show: showDrawer } = drawer;
 
   const openDrawer = useCallback(
@@ -170,5 +181,6 @@ export function useHomeSheets({ onDrawerOpened }: { onDrawerOpened?: () => void 
     homeHandlers: sheets.home.handlers,
     drawer: { ...drawer, focusSearch: drawer.open && focusSearch, openDrawer },
     controls,
+    notifications,
   };
 }

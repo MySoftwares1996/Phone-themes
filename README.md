@@ -57,6 +57,18 @@ over-the-air (OTA) updates through EAS Update.
     and runs a small background service with a silent notification. Turn it
     off in Settings → Control centre. Some phones' battery savers stop
     background services: allow the launcher to run in the background there.
+- **Notification centre** (iOS 26 glass): swipe down on the left half of the
+  home screen (the right half opens the control centre), or from the
+  top-left corner in any app. Notifications on glass cards, stacked per app
+  (tap a stack to expand), "Earlier" for older ones; tap to open, swipe
+  sideways to dismiss, ✕ then "Clear all". Needs "Notification access"
+  (asked once; also powers the music widget).
+- **Widgets page**: swipe right from the first home page (in the Drawer
+  layout it is the home screen). Weather (Open-Meteo, from your rough
+  location; asks once), calendar with your next event (asks once), music
+  now playing with controls, phone battery, and suggested apps from what you
+  open most recently.
+- **Glass clock card** at the top of the home screen.
 - **Glass icons** (default): every app's icon redrawn as clear iOS 26 style
   glass — the app's symbol in white on a glass tile. Colorful, Tinted and
   Original are still in Settings → Icon style.
