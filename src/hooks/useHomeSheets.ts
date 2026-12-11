@@ -10,9 +10,12 @@ import {
 
 import { isWidgetEditing } from '../widgets/editState';
 
-/** How far (fraction of screen height) or fast a swipe must go to open/close. */
-const DISTANCE = 0.15;
-const VELOCITY = 0.4;
+/** How far (fraction of screen height) or fast a swipe must go to open. */
+const DISTANCE = 0.1;
+const VELOCITY = 0.3;
+/** Closing is easier still: a short flick up is enough. */
+const CLOSE_DISTANCE = 0.06;
+const CLOSE_VELOCITY = 0.2;
 
 function isVertical(g: PanResponderGestureState) {
   return Math.abs(g.dy) > 10 && Math.abs(g.dy) > Math.abs(g.dx) * 1.2;
@@ -30,7 +33,7 @@ export class SheetController {
   /** Handlers for the sheet itself: swipe back towards its edge to close. */
   readonly sheetHandlers: GestureResponderHandlers;
   isOpen = false;
-  /** For a scrolling sheet: only close by swipe when its content is scrolled to the start. */
+  /** For a scrolling sheet: whether a swipe may close it now (the list isn't in the way). */
   private atScrollStart = true;
   private onChange: (open: boolean) => void = () => {};
   private height: number;
@@ -50,7 +53,7 @@ export class SheetController {
       onPanResponderMove: (_, g) =>
         this.translateY.setValue(this.dir === 1 ? Math.max(0, g.dy) : Math.min(0, g.dy)),
       onPanResponderRelease: (_, g) => {
-        const closing = this.dir * g.dy > this.height * DISTANCE || this.dir * g.vy > VELOCITY;
+        const closing = this.dir * g.dy > this.height * CLOSE_DISTANCE || this.dir * g.vy > CLOSE_VELOCITY;
         this.settle(!closing, g.vy);
       },
       onPanResponderTerminate: () => this.settle(true),

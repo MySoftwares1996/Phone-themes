@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
-import { useEffect, useMemo, useState, type ComponentRef, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
 import {
   Animated,
   Image,
@@ -20,6 +20,7 @@ import { useTopEdge } from '../hooks/useEdgeTrigger';
 import type { SheetController } from '../hooks/useHomeSheets';
 import { useNotifications } from '../hooks/useNotifications';
 import { Glass } from './Glass';
+import { SheetGrabber } from './SheetGrabber';
 import { shortTime } from './Clock';
 import { useAppIcon } from './InstalledAppIcon';
 
@@ -88,16 +89,11 @@ function AppBadge({ packageName }: { packageName: string }) {
 function Card({
   item,
   now,
-  count,
-  stacked,
   onPress,
   onDismiss,
 }: {
   item: AppNotification;
   now: number;
-  /** Notifications in this app's group (shown on a collapsed stack). */
-  count: number;
-  stacked: boolean;
   onPress: () => void;
   onDismiss: () => void;
 }) {
@@ -107,25 +103,18 @@ function Card({
 
   return (
     <Animated.View style={{ transform: [{ translateX: swipe.x }] }} {...(item.clearable ? swipe.handlers : undefined)}>
-      {stacked && (
-        <View pointerEvents="none" style={styles.stackClip}>
-          <Glass radius={22} intensity={0.6} style={[styles.stackBack, styles.stackBack2]} />
-          <Glass radius={23} intensity={0.8} style={[styles.stackBack, styles.stackBack1]} />
-        </View>
-      )}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${item.appLabel}: ${item.title}. ${item.text}`}
         onPress={onPress}
         style={({ pressed }) => pressed && styles.pressed}
       >
-        <Glass radius={24} intensity={1.1} style={[styles.card, stacked && styles.cardOnStack]}>
+        <Glass radius={24} intensity={1.1} style={styles.card}>
           <AppBadge packageName={item.packageName} />
           <View style={styles.cardBody}>
             <View style={styles.cardTop}>
               <Text numberOfLines={1} style={styles.app}>
                 {item.appLabel}
-                {count > 1 ? ` · ${count}` : ''}
               </Text>
               <Text style={styles.when}>{ago(item.postTime, now)}</Text>
             </View>
@@ -146,22 +135,10 @@ function Card({
   );
 }
 
-type Group = { packageName: string; items: AppNotification[] };
-
-function groupByApp(items: AppNotification[]): Group[] {
-  const groups = new Map<string, Group>();
-  for (const n of items) {
-    const g = groups.get(n.packageName) ?? { packageName: n.packageName, items: [] };
-    g.items.push(n);
-    groups.set(n.packageName, g);
-  }
-  return [...groups.values()];
-}
-
 /**
  * iOS 26-style notification centre: pulled down from the top-left of the home
  * screen (or of any app). The phone's notifications on clear glass cards,
- * stacked per app. Tap to open, swipe sideways to dismiss.
+ * one card each, newest first. Tap to open, swipe sideways to dismiss.
  */
 export function NotificationCenter({
   controller,
@@ -179,14 +156,24 @@ export function NotificationCenter({
   const notifications = useNotifications(open);
   const now = useNow(open);
   const topEdge = useTopEdge(open);
-  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [confirmClear, setConfirmClear] = useState(false);
+
+  // A swipe up closes the centre unless the list is in the way: it may scroll
+  // further (a long list not yet at its end). Decided when each touch starts,
+  // so a scroll that reaches the end never turns into a close halfway through.
+  const scroll = useRef({ y: 0, content: 0, layout: 0 });
+  const atEnd = useRef(true);
+  const measure = () => {
+    const m = scroll.current;
+    atEnd.current = m.content - m.layout - m.y <= 4;
+  };
 
   const { today, earlier } = useMemo(() => {
     const start = new Date(now).setHours(0, 0, 0, 0);
+    const newestFirst = [...notifications.items].sort((x, y) => y.postTime - x.postTime);
     return {
-      today: groupByApp(notifications.items.filter((n) => n.postTime >= start)),
-      earlier: groupByApp(notifications.items.filter((n) => n.postTime < start)),
+      today: newestFirst.filter((n) => n.postTime >= start),
+      earlier: newestFirst.filter((n) => n.postTime < start),
     };
   }, [notifications.items, now]);
 
@@ -200,61 +187,22 @@ export function NotificationCenter({
     transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [-height * 0.3, 0] }) }],
   };
 
-  const toggle = (pkg: string) =>
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      if (next.has(pkg)) next.delete(pkg);
-      else next.add(pkg);
-      return next;
-    });
-
   const open_ = (n: AppNotification) => {
     notifications.open(n.key);
     onClose();
   };
 
-  const renderGroups = (groups: Group[]) =>
-    groups.map((g) => {
-      const isOpen = expanded.has(g.packageName) || g.items.length === 1;
-      if (!isOpen) {
-        const top = g.items[0];
-        return (
-          <View key={g.packageName} style={styles.stack}>
-            <Card
-              item={top}
-              now={now.getTime()}
-              count={g.items.length}
-              stacked
-              onPress={() => toggle(g.packageName)}
-              onDismiss={() => g.items.forEach((n) => n.clearable && notifications.dismiss(n.key))}
-            />
-          </View>
-        );
-      }
-      return (
-        <View key={g.packageName} style={styles.group}>
-          {g.items.length > 1 && (
-            <Pressable onPress={() => toggle(g.packageName)} style={styles.groupHeader} hitSlop={8}>
-              <Text style={styles.groupTitle}>{g.items[0].appLabel}</Text>
-              <Glass radius={14} style={styles.lessPill}>
-                <Text style={styles.lessText}>Show less</Text>
-              </Glass>
-            </Pressable>
-          )}
-          {g.items.map((n) => (
-            <Card
-              key={n.key}
-              item={n}
-              now={now.getTime()}
-              count={1}
-              stacked={false}
-              onPress={() => open_(n)}
-              onDismiss={() => notifications.dismiss(n.key)}
-            />
-          ))}
-        </View>
-      );
-    });
+  // Every notification is its own card, newest first (no stacks).
+  const renderCards = (items: AppNotification[]) =>
+    items.map((n) => (
+      <Card
+        key={n.key}
+        item={n}
+        now={now.getTime()}
+        onPress={() => open_(n)}
+        onDismiss={() => notifications.dismiss(n.key)}
+      />
+    ));
 
   const time = shortTime(now);
   const date = now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
@@ -266,6 +214,9 @@ export function NotificationCenter({
       pointerEvents={open ? 'auto' : 'none'}
       accessibilityElementsHidden={!open}
       importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
+      // Swipe up anywhere to close (the list's own touches are the exception, below).
+      onTouchStartCapture={() => controller.setAtScrollStart(true)}
+      {...controller.sheetHandlers}
     >
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: progress }]}>
         {blurTarget ? (
@@ -287,12 +238,30 @@ export function NotificationCenter({
 
       <Animated.View style={[styles.fill, contentStyle]} pointerEvents="box-none">
         {/* Swipe up on the clock (or the handle) to close. */}
-        <View {...controller.sheetHandlers} style={[styles.header, { paddingTop: insets.top + 24 }]}>
+        <View style={[styles.header, { paddingTop: insets.top + 24 }]}>
           <Text style={styles.date}>{date}</Text>
           <Text style={styles.time}>{time}</Text>
         </View>
 
-        <ScrollView style={styles.fill} contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          style={styles.fill}
+          contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 64 }]}
+          showsVerticalScrollIndicator={false}
+          scrollEventThrottle={16}
+          onTouchStart={() => controller.setAtScrollStart(atEnd.current)}
+          onScroll={(e) => {
+            scroll.current.y = e.nativeEvent.contentOffset.y;
+            measure();
+          }}
+          onContentSizeChange={(_, h) => {
+            scroll.current.content = h;
+            measure();
+          }}
+          onLayout={(e) => {
+            scroll.current.layout = e.nativeEvent.layout.height;
+            measure();
+          }}
+        >
           <View style={styles.sectionRow}>
             <Text style={styles.heading}>Notifications</Text>
             {notifications.items.some((n) => n.clearable) &&
@@ -342,9 +311,9 @@ export function NotificationCenter({
           )}
           {empty && <Text style={styles.empty}>No notifications</Text>}
 
-          {renderGroups(today)}
+          {renderCards(today)}
           {earlier.length > 0 && <Text style={styles.subheading}>Earlier</Text>}
-          {renderGroups(earlier)}
+          {renderCards(earlier)}
           {topEdge && (
             <Pressable
               accessibilityRole="button"
@@ -356,15 +325,13 @@ export function NotificationCenter({
               <Text style={styles.systemLink}>Open Android’s notification panel</Text>
             </Pressable>
           )}
+          {/* The rest of the screen: tap it to close. */}
+          <Pressable style={styles.closeArea} onPress={onClose} accessibilityLabel="Close notification centre" />
         </ScrollView>
-
-        {/* Swipe up here to close. No drawn bar: Android shows its own gesture bar. */}
-        <View
-          {...controller.sheetHandlers}
-          style={[styles.handleArea, { height: insets.bottom + 56 }]}
-          accessibilityLabel="Swipe up to close"
-        />
       </Animated.View>
+
+      {/* Swipe up anywhere, or tap the pill, to close. */}
+      <SheetGrabber opacity={progress} onPress={onClose} label="Close notification centre" />
     </View>
   );
 }
@@ -376,7 +343,8 @@ const styles = StyleSheet.create({
   header: { alignItems: 'center', paddingBottom: 12 },
   date: { color: TEXT, fontSize: 16, fontWeight: '600' },
   time: { color: TEXT, fontSize: 68, fontWeight: '600', letterSpacing: -2, lineHeight: 76 },
-  list: { paddingHorizontal: 14, paddingBottom: 24, gap: 8 },
+  list: { paddingHorizontal: 14, paddingBottom: 24, gap: 8, flexGrow: 1 },
+  closeArea: { flexGrow: 1, minHeight: 72 },
   sectionRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -397,19 +365,6 @@ const styles = StyleSheet.create({
   clearCircle: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
   clearPill: { height: 30, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
   clearText: { color: TEXT, fontSize: 13, fontWeight: '600' },
-  stack: { paddingBottom: 18 },
-  // Cards tucked behind the top one, peeking out below it (like iOS).
-  // Only the strip below the top card is drawn, so the plates never show through it.
-  stackClip: { position: 'absolute', left: 0, right: 0, top: '100%', height: 18, overflow: 'hidden' },
-  stackBack: { position: 'absolute', height: 60 },
-  stackBack1: { left: 10, right: 10, bottom: 9, backgroundColor: 'rgba(52,56,72,0.7)', borderRadius: 23 },
-  stackBack2: { left: 22, right: 22, bottom: 0, backgroundColor: 'rgba(52,56,72,0.45)', borderRadius: 22 },
-  cardOnStack: { backgroundColor: 'rgba(46,50,66,0.92)' },
-  group: { gap: 8 },
-  groupHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 6 },
-  groupTitle: { color: TEXT, fontSize: 17, fontWeight: '700' },
-  lessPill: { height: 28, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
-  lessText: { color: TEXT, fontSize: 12.5, fontWeight: '600' },
   card: { flexDirection: 'row', gap: 12, padding: 12, paddingHorizontal: 14, alignItems: 'flex-start' },
   cardBody: { flex: 1, minWidth: 0 },
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
@@ -434,6 +389,5 @@ const styles = StyleSheet.create({
   setupButtonText: { color: '#0B1B2B', fontSize: 14, fontWeight: '700' },
   empty: { color: MUTED, fontSize: 15, textAlign: 'center', marginTop: 40 },
   note: { color: MUTED, fontSize: 13, textAlign: 'center' },
-  handleArea: { alignSelf: 'stretch' },
   systemLink: { color: MUTED, fontSize: 13, textAlign: 'center', paddingVertical: 18 },
 });

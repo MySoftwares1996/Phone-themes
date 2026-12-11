@@ -18,6 +18,7 @@ import { LauncherKit, type ControlStatus, type RingerMode, type SystemPanel } fr
 import { useTopEdge } from '../hooks/useEdgeTrigger';
 import type { SheetController } from '../hooks/useHomeSheets';
 import { Glass } from './Glass';
+import { SheetGrabber } from './SheetGrabber';
 import { Slider } from './Slider';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -507,6 +508,13 @@ export function ControlCenter({
           </View>
         )}
       </Animated.View>
+
+      {/* Swipe up anywhere, or tap the pill, to close. */}
+      <SheetGrabber
+        opacity={progress}
+        onPress={onClose}
+        label="Close control centre"
+      />
     </View>
   );
 }
