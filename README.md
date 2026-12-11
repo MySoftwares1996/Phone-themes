@@ -59,7 +59,7 @@ over-the-air (OTA) updates through EAS Update.
     background services: allow the launcher to run in the background there.
 - **Notification centre** (iOS 26 glass): swipe down on the left half of the
   home screen (the right half opens the control centre), or from the
-  top-left corner in any app. Notifications on glass cards, stacked per app
+  small handle just under the status bar at the top-left, in any app. Notifications on glass cards, stacked per app
   (tap a stack to expand), "Earlier" for older ones; tap to open, swipe
   sideways to dismiss, ✕ then "Clear all". Needs "Notification access"
   (asked once; also powers the music widget).

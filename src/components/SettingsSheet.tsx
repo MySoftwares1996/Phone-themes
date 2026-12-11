@@ -439,7 +439,7 @@ export function SettingsSheet({
           {edge.supported && (
             <Section
               title="Control & notification centre"
-              footer="In any app, swipe down from the top-left corner for notifications, or the top-right corner for controls."
+              footer="In any app, swipe down from the small handles just under the status bar: left for notifications, right for controls. Android keeps the status bar itself for its own panel."
             >
               <Row
                 icon="options"

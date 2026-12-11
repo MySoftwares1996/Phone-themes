@@ -9,6 +9,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
+import android.widget.FrameLayout
 import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
@@ -19,8 +21,11 @@ import android.view.WindowManager
 import kotlin.math.abs
 
 /**
- * Keeps a thin, invisible touch zone at the top-right corner of the screen,
- * over every app. Swiping down from it opens the control centre, like iOS.
+ * Keeps two thin touch zones with small handles just under the status bar,
+ * over every app: swiping down from the left one opens the notification
+ * centre, from the right one the control centre, like iOS. (Android's status
+ * bar is above all app windows, so a swipe that starts on it always opens the
+ * system shade; the zones sit right below it.)
  * Runs as a foreground service (Android requires it for an always-on overlay)
  * and needs the "Display over other apps" permission.
  */
@@ -63,7 +68,7 @@ class EdgeTriggerService : Service() {
     else @Suppress("DEPRECATION") Notification.Builder(this))
       .setSmallIcon(android.R.drawable.ic_menu_manage)
       .setContentTitle("Control and notification centre ready")
-      .setContentText("Swipe down from the top-left or top-right corner")
+      .setContentText("Swipe down from the handles under the status bar")
       .setOngoing(true)
       .build()
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -81,8 +86,28 @@ class EdgeTriggerService : Service() {
     val statusBarId = resources.getIdentifier("status_bar_height", "dimen", "android")
     val statusBar = if (statusBarId > 0) resources.getDimensionPixelSize(statusBarId) else (24 * density).toInt()
     val trigger = 18 * density
+    // Android's status bar sits above every app window and takes any swipe that
+    // starts on it, so the zone is a thin strip just below it, with a small
+    // handle. Thin, so it barely covers the top of the app underneath.
+    val zoneHeight = (18 * density).toInt()
 
-    val view = View(this)
+    val view = FrameLayout(this)
+    val handle = View(this).apply {
+      background = GradientDrawable().apply {
+        cornerRadius = 3 * density
+        setColor(0x8CFFFFFF.toInt())
+        setStroke((0.5f * density).toInt().coerceAtLeast(1), 0x40000000)
+      }
+    }
+    view.addView(
+      handle,
+      FrameLayout.LayoutParams((40 * density).toInt(), (5 * density).toInt()).apply {
+        this.gravity = (if (gravity and Gravity.END == Gravity.END) Gravity.END else Gravity.START) or Gravity.TOP
+        topMargin = (4 * density).toInt()
+        marginStart = (22 * density).toInt()
+        marginEnd = (22 * density).toInt()
+      }
+    )
     var startY = 0f
     var startX = 0f
     var fired = false
@@ -110,8 +135,8 @@ class EdgeTriggerService : Service() {
       @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE
     }
     val params = WindowManager.LayoutParams(
-      (metrics.widthPixels * 0.32f).toInt(),
-      statusBar,
+      (metrics.widthPixels * 0.3f).toInt(),
+      zoneHeight,
       type,
       WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
         WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
@@ -119,6 +144,7 @@ class EdgeTriggerService : Service() {
       PixelFormat.TRANSLUCENT
     ).apply {
       this.gravity = gravity
+      y = statusBar
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
         layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
       }
