@@ -1,0 +1,12 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Normal (install-time) permission: lets the launcher set the system wallpaper. -->
+  <uses-permission android:name="android.permission.SET_WALLPAPER" />
+
+  <!-- Android 11+ package visibility: lets the launcher see apps that have a launcher icon. -->
+  <queries>
+    <intent>
+      <action android:name="android.intent.action.MAIN" />
+      <category android:name="android.intent.category.LAUNCHER" />
+    </intent>
+  </queries>
+</manifest>

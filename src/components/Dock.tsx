@@ -4,7 +4,9 @@ import type { Shortcut } from '../apps';
 import { useTheme } from '../theme/ThemeContext';
 import { AppIcon } from './AppIcon';
 
-export function Dock({ shortcuts }: { shortcuts: Shortcut[] }) {
+const allAppsShortcut: Shortcut = { key: 'all-apps', label: 'All apps', glyph: '⋯' };
+
+export function Dock({ shortcuts, onOpenAllApps }: { shortcuts: Shortcut[]; onOpenAllApps: () => void }) {
   const theme = useTheme();
 
   return (
@@ -17,6 +19,7 @@ export function Dock({ shortcuts }: { shortcuts: Shortcut[] }) {
       {shortcuts.map((s) => (
         <AppIcon key={s.key} shortcut={s} showLabel={false} />
       ))}
+      <AppIcon shortcut={allAppsShortcut} showLabel={false} onPress={onOpenAllApps} />
     </View>
   );
 }
