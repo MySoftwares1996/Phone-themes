@@ -44,6 +44,18 @@ On first launch, tap **Set as default** on the setup card and choose
 "Phone Themes Launcher". The native module needs a development or release
 build; it is not available in Expo Go.
 
+## APK from GitHub Actions
+
+`.github/workflows/android-apk.yml` builds a release APK on every push and
+pull request (also runnable by hand from the Actions tab):
+
+- Download it from the run's **Artifacts** section (`phone-themes-launcher-apk`).
+- Push a tag such as `v1.0.0` to also attach the APK to a GitHub release.
+
+The APK is signed with Expo's default debug keystore, which is fine for
+installing on your own phones (enable "Install unknown apps"). For the Play
+Store, sign with your own keystore, e.g. through `eas build`.
+
 ## Over-the-air updates
 
 `app.json` is linked to EAS project `28ffa29a-114e-4d1e-9a2b-6a21c7314709`
