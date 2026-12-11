@@ -114,6 +114,11 @@ function Dialer({ initialNumber, openedForCall }: { initialNumber?: string; open
         setHidden(false);
         return true;
       }
+      // Nothing left to close: leave the Phone app and land back on the home screen.
+      if (live.length === 0 && LauncherKit) {
+        LauncherKit.finishDialer();
+        return true;
+      }
       return false;
     });
     return () => back.remove();
