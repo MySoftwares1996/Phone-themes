@@ -1,17 +1,18 @@
-import { Linking, Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { useTheme } from '../theme/ThemeContext';
 
-export function SearchBar() {
+/** Opens app search (which also offers a web search). */
+export function SearchBar({ onPress }: { onPress: () => void }) {
   const theme = useTheme();
 
   return (
     <Pressable
       accessibilityRole="search"
-      onPress={() => Linking.openURL('https://www.google.com').catch(() => {})}
+      onPress={onPress}
       style={[styles.bar, { backgroundColor: theme.colors.searchBackground }]}
     >
-      <Text style={[styles.text, { color: theme.colors.textMuted }]}>🔍  Search the web</Text>
+      <Text style={[styles.text, { color: theme.colors.textMuted }]}>🔍  Search apps and web</Text>
     </Pressable>
   );
 }

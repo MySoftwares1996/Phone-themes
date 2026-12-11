@@ -31,28 +31,27 @@ export function InstalledAppIcon({
 }) {
   const theme = useTheme();
   const { settings } = useLauncherSettings();
+  const { iconStyle } = settings;
   const tint = theme.colors.iconForeground;
-  const cacheKey = `${app.packageName}|${settings.themedIcons ? tint : 'original'}`;
-  const [icon, setIcon] = useState(() => iconCache.get(cacheKey) ?? '');
+  const tileSize = 56;
+  const cornerRatio = theme.radius.icon / tileSize;
+  const cacheKey = `${app.packageName}|${iconStyle}|${tint}|${cornerRatio}`;
+  const [loaded, setLoaded] = useState<{ key: string; uri: string } | null>(null);
+  const icon = iconCache.get(cacheKey) ?? (loaded?.key === cacheKey ? loaded.uri : '');
 
   useEffect(() => {
-    const cached = iconCache.get(cacheKey);
-    if (cached !== undefined) {
-      setIcon(cached);
-      return;
-    }
-    if (!LauncherKit) return;
+    if (iconCache.has(cacheKey) || !LauncherKit) return;
     let cancelled = false;
-    LauncherKit.getAppIconAsync(app.packageName, settings.themedIcons, tint)
+    LauncherKit.getAppIconAsync(app.packageName, iconStyle, tint, cornerRatio)
       .then((uri) => {
         iconCache.set(cacheKey, uri);
-        if (!cancelled) setIcon(uri);
+        if (!cancelled) setLoaded({ key: cacheKey, uri });
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, [cacheKey, app.packageName, settings.themedIcons, tint]);
+  }, [cacheKey, app.packageName, iconStyle, tint, cornerRatio]);
 
   return (
     <Pressable
@@ -67,14 +66,14 @@ export function InstalledAppIcon({
       <View
         style={[
           styles.tile,
-          settings.themedIcons && {
+          iconStyle === 'tinted' && {
             backgroundColor: theme.colors.iconBackground,
             borderRadius: theme.radius.icon,
           },
         ]}
       >
         {icon ? (
-          <Image source={{ uri: icon }} style={settings.themedIcons ? styles.themedIcon : styles.originalIcon} />
+          <Image source={{ uri: icon }} style={iconStyle === 'tinted' ? styles.tintedIcon : styles.fullIcon} />
         ) : null}
       </View>
       {showLabel && (
@@ -90,7 +89,7 @@ const styles = StyleSheet.create({
   cell: { alignItems: 'center' },
   pressed: { opacity: 0.6, transform: [{ scale: 0.95 }] },
   tile: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
-  themedIcon: { width: 40, height: 40 },
-  originalIcon: { width: 56, height: 56 },
+  tintedIcon: { width: 40, height: 40 },
+  fullIcon: { width: 56, height: 56 },
   label: { fontSize: 12, marginTop: 6, maxWidth: 76, textAlign: 'center' },
 });

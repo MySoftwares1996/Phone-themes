@@ -9,3 +9,5 @@ export type DefaultApps = {
   browser: string | null;
   camera: string | null;
 };
+
+export type IconStyle = 'colorful' | 'tinted' | 'original';

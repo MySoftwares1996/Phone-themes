@@ -1,6 +1,7 @@
-import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import type { IconStyle } from '../../modules/launcher-kit';
 import {
   COLUMN_OPTIONS,
   ROW_OPTIONS,
@@ -48,6 +49,12 @@ const LAYOUT_TEXT: Record<HomeLayout, { label: string; hint: string }> = {
   drawer: { label: 'Drawer', hint: 'A clean home screen with your dock. Open all apps from the ⋯ button in the dock.' },
 };
 
+const ICON_STYLE_TEXT: Record<IconStyle, { label: string; hint: string }> = {
+  colorful: { label: 'Colorful', hint: "Each app's own colors, in the theme's rounded shape." },
+  tinted: { label: 'Tinted', hint: "Every icon redrawn in the theme's color." },
+  original: { label: 'Original', hint: 'Icons exactly as each app ships them.' },
+};
+
 export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const theme = useTheme();
   const { settings, update } = useLauncherSettings();
@@ -87,19 +94,14 @@ export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose:
               </>
             )}
 
-            <View style={styles.switchRow}>
-              <View style={styles.switchText}>
-                <Text style={[styles.switchLabel, { color: theme.colors.text }]}>Themed app icons</Text>
-                <Text style={[styles.hint, { color: theme.colors.textMuted }]}>
-                  Redraw every app icon in the {theme.name} theme's style.
-                </Text>
-              </View>
-              <Switch
-                value={settings.themedIcons}
-                onValueChange={(themedIcons) => update({ themedIcons })}
-                trackColor={{ true: theme.colors.accent }}
-              />
-            </View>
+            <Text style={[styles.section, { color: theme.colors.textMuted }]}>Icon style</Text>
+            <Segmented<IconStyle>
+              options={['colorful', 'tinted', 'original']}
+              value={settings.iconStyle}
+              onChange={(iconStyle) => update({ iconStyle })}
+              label={(v) => ICON_STYLE_TEXT[v].label}
+            />
+            <Text style={[styles.hint, { color: theme.colors.textMuted }]}>{ICON_STYLE_TEXT[settings.iconStyle].hint}</Text>
           </ScrollView>
         </SafeAreaView>
       </View>
@@ -119,7 +121,4 @@ const styles = StyleSheet.create({
   segment: { flex: 1, paddingVertical: 9, borderRadius: 10, alignItems: 'center' },
   segmentText: { fontSize: 15, fontWeight: '600' },
   hint: { fontSize: 13, marginTop: 6, lineHeight: 18 },
-  switchRow: { flexDirection: 'row', alignItems: 'center', marginTop: 24, gap: 12 },
-  switchText: { flex: 1 },
-  switchLabel: { fontSize: 16, fontWeight: '600' },
 });

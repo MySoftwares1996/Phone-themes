@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 
-import { LauncherKit } from '../../modules/launcher-kit';
+import { LauncherKit, type IconStyle } from '../../modules/launcher-kit';
 
 export type HomeLayout = 'drawer' | 'standard';
 
@@ -11,8 +11,8 @@ export type LauncherSettings = {
   columns: number;
   /** Rows of icons per home page (standard layout). */
   rows: number;
-  /** Redraw every app icon in the theme's colors. */
-  themedIcons: boolean;
+  /** colorful: real colors in the theme's shape. tinted: one theme color. original: as shipped. */
+  iconStyle: IconStyle;
 };
 
 export const COLUMN_OPTIONS = [3, 4, 5, 6];
@@ -22,7 +22,7 @@ const DEFAULTS: LauncherSettings = {
   layout: 'standard',
   columns: 4,
   rows: 5,
-  themedIcons: true,
+  iconStyle: 'colorful',
 };
 
 const STORAGE_KEY = 'launcherSettings';
@@ -30,7 +30,11 @@ const STORAGE_KEY = 'launcherSettings';
 function load(): LauncherSettings {
   try {
     const raw = LauncherKit?.getSetting(STORAGE_KEY);
-    return raw ? { ...DEFAULTS, ...JSON.parse(raw) } : DEFAULTS;
+    if (!raw) return DEFAULTS;
+    const { themedIcons, ...saved } = JSON.parse(raw);
+    // Earlier versions stored an on/off switch; "off" meant original icons.
+    const migrated = themedIcons === false && !saved.iconStyle ? { iconStyle: 'original' as const } : {};
+    return { ...DEFAULTS, ...saved, ...migrated };
   } catch {
     return DEFAULTS;
   }

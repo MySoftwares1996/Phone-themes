@@ -1,6 +1,6 @@
 import { NativeModule, requireOptionalNativeModule } from 'expo';
 
-import type { DefaultApps, InstalledApp } from './LauncherKit.types';
+import type { DefaultApps, IconStyle, InstalledApp } from './LauncherKit.types';
 
 declare class LauncherKitModule extends NativeModule<{}> {
   isDefaultLauncher(): boolean;
@@ -9,7 +9,7 @@ declare class LauncherKitModule extends NativeModule<{}> {
   applySystemThemeAsync(themeId: string, colors: string[]): Promise<boolean>;
   getAppliedThemeId(): string | null;
   getInstalledAppsAsync(): Promise<InstalledApp[]>;
-  getAppIconAsync(packageName: string, themed: boolean, tintColor: string): Promise<string>;
+  getAppIconAsync(packageName: string, style: IconStyle, tintColor: string, cornerRatio: number): Promise<string>;
   getDefaultAppsAsync(): Promise<DefaultApps>;
   getSetting(key: string): string | null;
   setSetting(key: string, value: string): void;

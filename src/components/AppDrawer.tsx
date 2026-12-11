@@ -1,46 +1,148 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import {
+  FlatList,
+  Linking,
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type TextInputInstance,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { InstalledApp } from '../../modules/launcher-kit';
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import { useTheme } from '../theme/ThemeContext';
-import { InstalledAppIcon } from './InstalledAppIcon';
+import { InstalledAppIcon, openApp } from './InstalledAppIcon';
 
 type Props = {
   visible: boolean;
   apps: InstalledApp[];
   available: boolean;
+  /** Open with the keyboard up, ready to search. */
+  focusSearch?: boolean;
   onClose: () => void;
 };
 
-export function AppDrawer({ visible, apps, available, onClose }: Props) {
+/** Matches the start of any word first, then anywhere in the name. */
+function filterApps(apps: InstalledApp[], query: string): InstalledApp[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return apps;
+  const wordStart: InstalledApp[] = [];
+  const anywhere: InstalledApp[] = [];
+  for (const app of apps) {
+    const label = app.label.toLowerCase();
+    if (label.startsWith(q) || label.split(/\s+/).some((w) => w.startsWith(q))) wordStart.push(app);
+    else if (label.includes(q) || app.packageName.toLowerCase().includes(q)) anywhere.push(app);
+  }
+  return [...wordStart, ...anywhere];
+}
+
+export function AppDrawer({ visible, apps, available, focusSearch = false, onClose }: Props) {
   const theme = useTheme();
   const { settings } = useLauncherSettings();
+  const [query, setQuery] = useState('');
+  const inputRef = useRef<TextInputInstance>(null);
   const cellWidth = `${100 / settings.columns}%` as const;
 
+  const results = useMemo(() => filterApps(apps, query), [apps, query]);
+  const trimmed = query.trim();
+
+  const close = () => {
+    setQuery('');
+    onClose();
+  };
+
+  const searchWeb = () => {
+    if (!trimmed) return;
+    close();
+    Linking.openURL(`https://www.google.com/search?q=${encodeURIComponent(trimmed)}`).catch(() => {});
+  };
+
+  // Enter opens the top match, or searches the web when nothing matches.
+  const submit = () => {
+    if (trimmed && results.length > 0) {
+      openApp(results[0].packageName);
+      close();
+    } else {
+      searchWeb();
+    }
+  };
+
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      onRequestClose={close}
+      onShow={() => {
+        if (focusSearch) setTimeout(() => inputRef.current?.focus(), 50);
+      }}
+    >
       <LinearGradient colors={theme.wallpaper} style={styles.fill}>
         <SafeAreaView style={styles.fill}>
           <View style={styles.header}>
-            <Text style={[styles.title, { color: theme.colors.text }]}>All apps</Text>
-            <Pressable accessibilityRole="button" onPress={onClose} hitSlop={12}>
+            <View style={[styles.search, { backgroundColor: theme.colors.searchBackground }]}>
+              <Text style={styles.searchIcon}>🔍</Text>
+              <TextInput
+                ref={inputRef}
+                value={query}
+                onChangeText={setQuery}
+                onSubmitEditing={submit}
+                placeholder="Search apps"
+                placeholderTextColor={theme.colors.textMuted}
+                returnKeyType="search"
+                autoCorrect={false}
+                autoCapitalize="none"
+                style={[styles.input, { color: theme.colors.text }]}
+              />
+              {query ? (
+                <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setQuery('')} hitSlop={10}>
+                  <Text style={[styles.clear, { color: theme.colors.textMuted }]}>✕</Text>
+                </Pressable>
+              ) : null}
+            </View>
+            <Pressable accessibilityRole="button" onPress={close} hitSlop={12}>
               <Text style={[styles.close, { color: theme.colors.accent }]}>Done</Text>
             </Pressable>
           </View>
+
           {available ? (
             <FlatList
               key={settings.columns /* numColumns can't change on the fly */}
-              data={apps}
+              data={results}
               numColumns={settings.columns}
               keyExtractor={(a) => a.packageName}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
               renderItem={({ item }) => (
                 <View style={{ width: cellWidth, marginBottom: 18 }}>
                   {/* Opening an app hides the drawer, so Home returns to the home screen. */}
-                  <InstalledAppIcon app={item} width="100%" onOpened={onClose} />
+                  <InstalledAppIcon app={item} width="100%" onOpened={close} />
                 </View>
               )}
+              ListEmptyComponent={
+                trimmed ? (
+                  <Text style={[styles.empty, { color: theme.colors.textMuted }]}>
+                    No apps match “{trimmed}”
+                  </Text>
+                ) : undefined
+              }
+              ListFooterComponent={
+                trimmed ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={searchWeb}
+                    style={[styles.webSearch, { backgroundColor: theme.colors.searchBackground }]}
+                  >
+                    <Text style={[styles.webSearchText, { color: theme.colors.text }]} numberOfLines={1}>
+                      🌐  Search the web for “{trimmed}”
+                    </Text>
+                  </Pressable>
+                ) : undefined
+              }
               contentContainerStyle={styles.list}
             />
           ) : (
@@ -56,9 +158,14 @@ export function AppDrawer({ visible, apps, available, onClose }: Props) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 16 },
-  title: { fontSize: 24, fontWeight: '600' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 14 },
+  search: { flex: 1, flexDirection: 'row', alignItems: 'center', borderRadius: 999, paddingHorizontal: 14, height: 46 },
+  searchIcon: { fontSize: 15, marginRight: 8 },
+  input: { flex: 1, fontSize: 16, paddingVertical: 0 },
+  clear: { fontSize: 16, paddingLeft: 8 },
   close: { fontSize: 16, fontWeight: '600' },
   list: { paddingHorizontal: 8, paddingBottom: 24 },
-  empty: { textAlign: 'center', marginTop: 40, paddingHorizontal: 32 },
+  empty: { textAlign: 'center', marginTop: 32, paddingHorizontal: 32, fontSize: 15 },
+  webSearch: { marginHorizontal: 12, marginTop: 8, paddingVertical: 14, paddingHorizontal: 18, borderRadius: 16 },
+  webSearchText: { fontSize: 15, fontWeight: '600' },
 });

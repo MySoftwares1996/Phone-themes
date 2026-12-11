@@ -56,12 +56,16 @@ export function useLauncherSetup(theme: LauncherTheme) {
   }, [refresh]);
 
   useEffect(() => {
-    refresh();
+    // Deferred so the first check doesn't set state during the effect itself.
+    const first = setTimeout(refresh, 0);
     // Coming back from the system dialog or Settings: check again.
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') refresh();
     });
-    return () => sub.remove();
+    return () => {
+      clearTimeout(first);
+      sub.remove();
+    };
   }, [refresh]);
 
   return { status, requestDefault, applyTheme };

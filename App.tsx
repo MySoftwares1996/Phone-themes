@@ -25,7 +25,7 @@ function HomeScreen() {
   const { settings } = useLauncherSettings();
   const { status, requestDefault, applyTheme } = useLauncherSetup(theme);
   const { apps, defaults, available } = useInstalledApps();
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawer, setDrawer] = useState<{ open: boolean; search: boolean }>({ open: false, search: false });
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   // A launcher is the home screen: the back button should never close it.
@@ -73,16 +73,22 @@ function HomeScreen() {
             <View style={styles.fill} />
           )}
 
-          <SearchBar />
+          <SearchBar onPress={() => setDrawer({ open: true, search: true })} />
           <Dock
             shortcuts={dockShortcuts}
             defaults={defaults}
             apps={apps}
-            onOpenAllApps={isStandard ? undefined : () => setDrawerOpen(true)}
+            onOpenAllApps={isStandard ? undefined : () => setDrawer({ open: true, search: false })}
           />
         </Pressable>
       </SafeAreaView>
-      <AppDrawer visible={drawerOpen} apps={apps} available={available} onClose={() => setDrawerOpen(false)} />
+      <AppDrawer
+        visible={drawer.open}
+        focusSearch={drawer.search}
+        apps={apps}
+        available={available}
+        onClose={() => setDrawer({ open: false, search: false })}
+      />
       <SettingsSheet visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </LinearGradient>
   );

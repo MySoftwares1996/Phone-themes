@@ -17,10 +17,15 @@ over-the-air (OTA) updates through EAS Update.
     Android 12+, the system takes its Material You colors (quick settings,
     notification shade, keyboard, apps with dynamic color) from the
     wallpaper, so they follow the theme too. This runs once per theme.
-- **Themed app icons**: every installed app's icon is redrawn in the theme's
-  style: the app's monochrome "themed icon" layer (Android 13+) when it has
-  one, otherwise a single-color version of its icon, on the theme's tile.
-  Can be switched off to show original icons.
+- **App icons** in three styles (home screen settings):
+  - **Colorful** (default): each app's own colors, cut to the theme's rounded
+    shape so all icons match. Old square icons sit on a white tile.
+  - **Tinted**: every icon in the theme's color (the app's Android 13
+    monochrome icon when it has one).
+  - **Original**: icons exactly as each app ships them.
+- **Search**: the home search bar opens All apps with the keyboard up. It
+  filters as you type, Enter opens the top match, and a "Search the web"
+  row covers everything else.
 - **Two home layouts** (tap ⋮ at the top right, or long-press the wallpaper):
   - **Standard**: all apps arranged on swipeable home pages.
   - **Drawer**: a clean home screen; all apps open from the ⋯ dock button.

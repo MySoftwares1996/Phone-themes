@@ -18,6 +18,8 @@ import android.util.Base64
 import java.io.ByteArrayOutputStream
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.Shader
 import android.os.Build
 import android.provider.Settings
@@ -146,13 +148,15 @@ class LauncherKitModule : Module() {
     }
 
     /**
-     * Renders an app's icon as a transparent PNG data URI.
-     * themed = false: the app's own icon.
-     * themed = true: the icon redrawn in the theme's color. Uses the app's
-     * monochrome (Android 13 "themed icon") layer when it has one, otherwise
-     * a single-color version of the full icon.
+     * Renders an app's icon as a transparent PNG data URI, in one of three styles:
+     * - "colorful": the app's own colors, cut to the theme's rounded-square shape
+     *   so every icon matches. Old square icons are placed on a white tile.
+     * - "tinted": one color (the theme's), using the app's monochrome layer
+     *   (Android 13 themed icons) when it has one.
+     * - "original": the icon exactly as the app ships it.
+     * cornerRatio is the shape's corner radius as a fraction of the icon size.
      */
-    AsyncFunction("getAppIconAsync") { packageName: String, themed: Boolean, tintColor: String ->
+    AsyncFunction("getAppIconAsync") { packageName: String, style: String, tintColor: String, cornerRatio: Double ->
       val icon = try {
         context.packageManager.getApplicationIcon(packageName).mutate()
       } catch (e: PackageManager.NameNotFoundException) {
@@ -160,11 +164,13 @@ class LauncherKitModule : Module() {
       }
       val bitmap = Bitmap.createBitmap(ICON_SIZE, ICON_SIZE, Bitmap.Config.ARGB_8888)
       val canvas = Canvas(bitmap)
-      if (themed) {
-        drawThemedIcon(canvas, icon, android.graphics.Color.parseColor(tintColor))
-      } else {
-        icon.setBounds(0, 0, ICON_SIZE, ICON_SIZE)
-        icon.draw(canvas)
+      when (style) {
+        "tinted" -> drawThemedIcon(canvas, icon, android.graphics.Color.parseColor(tintColor))
+        "colorful" -> drawColorfulIcon(canvas, icon, cornerRatio.toFloat())
+        else -> {
+          icon.setBounds(0, 0, ICON_SIZE, ICON_SIZE)
+          icon.draw(canvas)
+        }
       }
       val out = ByteArrayOutputStream()
       bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
@@ -201,6 +207,34 @@ class LauncherKitModule : Module() {
     val pkg = info?.activityInfo?.packageName ?: return null
     // "android" is the system chooser: there is no single default app.
     return if (pkg == "android" || pkg == context.packageName) null else pkg
+  }
+
+  private fun drawColorfulIcon(canvas: Canvas, icon: Drawable, cornerRatio: Float) {
+    val size = ICON_SIZE.toFloat()
+    if (icon is AdaptiveIconDrawable) {
+      // Layers are 108dp with the visible area in the middle 72dp.
+      val inset = (ICON_SIZE * 0.25f).toInt()
+      icon.background?.let {
+        it.setBounds(-inset, -inset, ICON_SIZE + inset, ICON_SIZE + inset)
+        it.draw(canvas)
+      }
+      icon.foreground?.let {
+        it.setBounds(-inset, -inset, ICON_SIZE + inset, ICON_SIZE + inset)
+        it.draw(canvas)
+      }
+    } else {
+      // Legacy icon: shrink it onto a white tile so it gets the same shape.
+      canvas.drawColor(android.graphics.Color.WHITE)
+      val pad = (ICON_SIZE * 0.16f).toInt()
+      icon.setBounds(pad, pad, ICON_SIZE - pad, ICON_SIZE - pad)
+      icon.draw(canvas)
+    }
+    // Keep only what is inside the theme's rounded square (anti-aliased edge).
+    val mask = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+    }
+    val radius = size * cornerRatio.coerceIn(0f, 0.5f)
+    canvas.drawRoundRect(0f, 0f, size, size, radius, radius, mask)
   }
 
   private fun drawThemedIcon(canvas: Canvas, icon: Drawable, tint: Int) {
