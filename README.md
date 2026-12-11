@@ -17,7 +17,15 @@ over-the-air (OTA) updates through EAS Update.
     Android 12+, the system takes its Material You colors (quick settings,
     notification shade, keyboard, apps with dynamic color) from the
     wallpaper, so they follow the theme too. This runs once per theme.
-  - An **All apps** drawer (last dock icon) lists every installed app.
+- **Themed app icons**: every installed app's icon is redrawn in the theme's
+  style: the app's monochrome "themed icon" layer (Android 13+) when it has
+  one, otherwise a single-color version of its icon, on the theme's tile.
+  Can be switched off to show original icons.
+- **Two home layouts** (tap ⋮ at the top right, or long-press the wallpaper):
+  - **Standard**: all apps arranged on swipeable home pages.
+  - **Drawer**: a clean home screen; all apps open from the ⋯ dock button.
+  - **Icons per row** (3–6) and **rows per screen** (4–7) are adjustable.
+- **Dock**: the phone's own default phone, messages, browser and camera apps.
   - Android does not let a normal app restyle other apps or the Settings
     screens directly; the wallpaper-driven colors are as far as it goes.
 - **OTA updates**: `expo-updates` checks for a new bundle on launch, and a
@@ -38,14 +46,12 @@ build; it is not available in Expo Go.
 
 ## Over-the-air updates
 
-One-time setup (links the app to your Expo account and adds the update URL):
+`app.json` is linked to EAS project `28ffa29a-114e-4d1e-9a2b-6a21c7314709`
+(`extra.eas.projectId`, `updates.url`). If EAS reports a slug or owner
+mismatch, set `slug` (and `owner`) in `app.json` to match the project on
+expo.dev.
 
-```bash
-npx eas-cli@latest init
-npx eas-cli@latest update:configure
-```
-
-Then build once per channel (`preview` or `production`, see `eas.json`) and
+Build once per channel (`preview` or `production`, see `eas.json`) and
 ship JS/theme changes without a new store release:
 
 ```bash

@@ -9,7 +9,7 @@ function format(now: Date) {
   return { time, date };
 }
 
-export function Clock() {
+export function Clock({ compact = false }: { compact?: boolean }) {
   const theme = useTheme();
   const [now, setNow] = useState(() => new Date());
 
@@ -21,13 +21,13 @@ export function Clock() {
   const { time, date } = format(now);
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, compact && styles.compact]}>
       <Text
         style={[
           styles.time,
           {
             color: theme.colors.text,
-            fontSize: theme.font.clockSize,
+            fontSize: compact ? theme.font.clockSize * 0.6 : theme.font.clockSize,
             fontWeight: theme.font.clockWeight,
           },
         ]}
@@ -41,6 +41,7 @@ export function Clock() {
 
 const styles = StyleSheet.create({
   container: { alignItems: 'center', marginTop: 48 },
+  compact: { marginTop: 8, marginBottom: 16 },
   time: { letterSpacing: 1 },
   date: { fontSize: 16, marginTop: 4 },
 });

@@ -1,0 +1,125 @@
+import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import {
+  COLUMN_OPTIONS,
+  ROW_OPTIONS,
+  useLauncherSettings,
+  type HomeLayout,
+} from '../settings/LauncherSettings';
+import { useTheme } from '../theme/ThemeContext';
+
+function Segmented<T extends string | number>({
+  options,
+  value,
+  onChange,
+  label = (v: T) => String(v),
+}: {
+  options: T[];
+  value: T;
+  onChange: (v: T) => void;
+  label?: (v: T) => string;
+}) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.segmented, { backgroundColor: theme.colors.iconBackground }]}>
+      {options.map((opt) => {
+        const selected = opt === value;
+        return (
+          <Pressable
+            key={String(opt)}
+            accessibilityRole="button"
+            accessibilityState={{ selected }}
+            onPress={() => onChange(opt)}
+            style={[styles.segment, selected && { backgroundColor: theme.colors.accent }]}
+          >
+            <Text style={[styles.segmentText, { color: selected ? '#0B1B2B' : theme.colors.text }]}>
+              {label(opt)}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+const LAYOUT_TEXT: Record<HomeLayout, { label: string; hint: string }> = {
+  standard: { label: 'Standard', hint: 'All your apps are arranged on the home screen pages. Swipe left and right between pages.' },
+  drawer: { label: 'Drawer', hint: 'A clean home screen with your dock. Open all apps from the ⋯ button in the dock.' },
+};
+
+export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const theme = useTheme();
+  const { settings, update } = useLauncherSettings();
+
+  return (
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close settings" />
+      <View style={[styles.sheet, { backgroundColor: theme.wallpaper[0] }]}>
+        <SafeAreaView edges={['bottom']}>
+          <ScrollView contentContainerStyle={styles.content}>
+            <View style={styles.header}>
+              <Text style={[styles.title, { color: theme.colors.text }]}>Home screen</Text>
+              <Pressable accessibilityRole="button" onPress={onClose} hitSlop={12}>
+                <Text style={[styles.done, { color: theme.colors.accent }]}>Done</Text>
+              </Pressable>
+            </View>
+
+            <Text style={[styles.section, { color: theme.colors.textMuted }]}>Layout</Text>
+            <Segmented<HomeLayout>
+              options={['standard', 'drawer']}
+              value={settings.layout}
+              onChange={(layout) => update({ layout })}
+              label={(v) => LAYOUT_TEXT[v].label}
+            />
+            <Text style={[styles.hint, { color: theme.colors.textMuted }]}>{LAYOUT_TEXT[settings.layout].hint}</Text>
+
+            <Text style={[styles.section, { color: theme.colors.textMuted }]}>Icons per row</Text>
+            <Segmented options={COLUMN_OPTIONS} value={settings.columns} onChange={(columns) => update({ columns })} />
+
+            {settings.layout === 'standard' && (
+              <>
+                <Text style={[styles.section, { color: theme.colors.textMuted }]}>Rows per screen</Text>
+                <Segmented options={ROW_OPTIONS} value={settings.rows} onChange={(rows) => update({ rows })} />
+                <Text style={[styles.hint, { color: theme.colors.textMuted }]}>
+                  {settings.columns * settings.rows} apps per screen
+                </Text>
+              </>
+            )}
+
+            <View style={styles.switchRow}>
+              <View style={styles.switchText}>
+                <Text style={[styles.switchLabel, { color: theme.colors.text }]}>Themed app icons</Text>
+                <Text style={[styles.hint, { color: theme.colors.textMuted }]}>
+                  Redraw every app icon in the {theme.name} theme's style.
+                </Text>
+              </View>
+              <Switch
+                value={settings.themedIcons}
+                onValueChange={(themedIcons) => update({ themedIcons })}
+                trackColor={{ true: theme.colors.accent }}
+              />
+            </View>
+          </ScrollView>
+        </SafeAreaView>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' },
+  sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '80%' },
+  content: { padding: 20 },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  title: { fontSize: 22, fontWeight: '600' },
+  done: { fontSize: 16, fontWeight: '600' },
+  section: { fontSize: 13, fontWeight: '600', textTransform: 'uppercase', marginTop: 22, marginBottom: 8 },
+  segmented: { flexDirection: 'row', borderRadius: 12, padding: 3 },
+  segment: { flex: 1, paddingVertical: 9, borderRadius: 10, alignItems: 'center' },
+  segmentText: { fontSize: 15, fontWeight: '600' },
+  hint: { fontSize: 13, marginTop: 6, lineHeight: 18 },
+  switchRow: { flexDirection: 'row', alignItems: 'center', marginTop: 24, gap: 12 },
+  switchText: { flex: 1 },
+  switchLabel: { fontSize: 16, fontWeight: '600' },
+});

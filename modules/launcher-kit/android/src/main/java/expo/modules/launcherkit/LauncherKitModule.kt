@@ -8,6 +8,14 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.Drawable
+import android.net.Uri
+import android.provider.MediaStore
+import android.util.Base64
+import java.io.ByteArrayOutputStream
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
@@ -21,6 +29,8 @@ import expo.modules.kotlin.modules.ModuleDefinition
 private const val REQUEST_HOME_ROLE = 4711
 private const val PREFS = "launcher_kit"
 private const val KEY_APPLIED_THEME = "applied_theme_id"
+private const val SETTINGS_PREFIX = "setting:"
+private const val ICON_SIZE = 144
 
 class LauncherKitModule : Module() {
   private var pendingRolePromise: Promise? = null
@@ -134,6 +144,95 @@ class LauncherKitModule : Module() {
         .distinctBy { it["packageName"] }
         .sortedBy { (it["label"] as String).lowercase() }
     }
+
+    /**
+     * Renders an app's icon as a transparent PNG data URI.
+     * themed = false: the app's own icon.
+     * themed = true: the icon redrawn in the theme's color. Uses the app's
+     * monochrome (Android 13 "themed icon") layer when it has one, otherwise
+     * a single-color version of the full icon.
+     */
+    AsyncFunction("getAppIconAsync") { packageName: String, themed: Boolean, tintColor: String ->
+      val icon = try {
+        context.packageManager.getApplicationIcon(packageName).mutate()
+      } catch (e: PackageManager.NameNotFoundException) {
+        return@AsyncFunction ""
+      }
+      val bitmap = Bitmap.createBitmap(ICON_SIZE, ICON_SIZE, Bitmap.Config.ARGB_8888)
+      val canvas = Canvas(bitmap)
+      if (themed) {
+        drawThemedIcon(canvas, icon, android.graphics.Color.parseColor(tintColor))
+      } else {
+        icon.setBounds(0, 0, ICON_SIZE, ICON_SIZE)
+        icon.draw(canvas)
+      }
+      val out = ByteArrayOutputStream()
+      bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+      bitmap.recycle()
+      "data:image/png;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+    }
+
+    /**
+     * Package names of the phone's default apps for the dock, or null where
+     * there is none: phone, messages, browser, camera.
+     */
+    AsyncFunction("getDefaultAppsAsync") {
+      mapOf(
+        "phone" to resolvePackage(Intent(Intent.ACTION_DIAL)),
+        "messages" to resolvePackage(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:"))),
+        "browser" to resolvePackage(Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com"))),
+        "camera" to resolvePackage(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))
+      )
+    }
+
+    /** Small persistent key-value store for launcher settings. */
+    Function("getSetting") { key: String ->
+      prefs().getString(SETTINGS_PREFIX + key, null)
+    }
+
+    Function("setSetting") { key: String, value: String ->
+      prefs().edit().putString(SETTINGS_PREFIX + key, value).apply()
+    }
+  }
+
+  private fun resolvePackage(intent: Intent): String? {
+    @Suppress("DEPRECATION")
+    val info = context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+    val pkg = info?.activityInfo?.packageName ?: return null
+    // "android" is the system chooser: there is no single default app.
+    return if (pkg == "android" || pkg == context.packageName) null else pkg
+  }
+
+  private fun drawThemedIcon(canvas: Canvas, icon: Drawable, tint: Int) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && icon is AdaptiveIconDrawable) {
+      val mono = icon.monochrome?.mutate()
+      if (mono != null) {
+        // Adaptive layers are 108dp with the visible area in the middle 72dp.
+        val inset = (ICON_SIZE * 0.25f).toInt()
+        mono.setBounds(-inset, -inset, ICON_SIZE + inset, ICON_SIZE + inset)
+        mono.setTint(tint)
+        mono.draw(canvas)
+        return
+      }
+    }
+    // No monochrome layer: draw the whole icon in shades of the tint color.
+    val r = android.graphics.Color.red(tint) / 255f
+    val g = android.graphics.Color.green(tint) / 255f
+    val b = android.graphics.Color.blue(tint) / 255f
+    val gray = ColorMatrix().apply { setSaturation(0f) }
+    val toTint = ColorMatrix(
+      floatArrayOf(
+        r, 0f, 0f, 0f, 0f,
+        0f, g, 0f, 0f, 0f,
+        0f, 0f, b, 0f, 0f,
+        0f, 0f, 0f, 1f, 0f
+      )
+    )
+    gray.postConcat(toTint)
+    icon.setBounds(0, 0, ICON_SIZE, ICON_SIZE)
+    icon.colorFilter = ColorMatrixColorFilter(gray)
+    icon.draw(canvas)
+    icon.colorFilter = null
   }
 
   private fun prefs() = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

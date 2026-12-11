@@ -12,7 +12,8 @@
     "updates": {
       "enabled": true,
       "checkAutomatically": "ON_LOAD",
-      "fallbackToCacheTimeout": 0
+      "fallbackToCacheTimeout": 0,
+      "url": "https://u.expo.dev/28ffa29a-114e-4d1e-9a2b-6a21c7314709"
     },
     "ios": {
       "supportsTablet": true,
@@ -30,13 +31,23 @@
       "intentFilters": [
         {
           "action": "MAIN",
-          "category": ["HOME", "DEFAULT"]
+          "category": [
+            "HOME",
+            "DEFAULT"
+          ]
         }
       ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "plugins": ["expo-updates"]
+    "plugins": [
+      "expo-updates"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "28ffa29a-114e-4d1e-9a2b-6a21c7314709"
+      }
+    }
   }
 }
