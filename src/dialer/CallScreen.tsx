@@ -7,8 +7,6 @@ import { LauncherKit, type CallAudio, type CallInfo } from '../../modules/launch
 import { Glass } from '../components/Glass';
 import { Keypad } from './Keypad';
 import { avatarColor, formatDuration, initials, useTicker } from './useCalls';
-import { useTheme, useThemedStyles } from '../theme/ThemeContext';
-import type { LauncherTheme } from '../theme/themes';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -25,8 +23,6 @@ const STATE_TEXT: Record<CallInfo['state'], string> = {
 export function CallScreen({ calls, audio, onHide }: { calls: CallInfo[]; audio: CallAudio; onHide: () => void }) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const styles = useThemedStyles(makeStyles);
-  const { colors: pal, style: look } = useTheme();
   const [keypad, setKeypad] = useState(false);
   const [typed, setTyped] = useState('');
 
@@ -113,11 +109,11 @@ export function CallScreen({ calls, audio, onHide }: { calls: CallInfo[]; audio:
               >
                 {c.active ? (
                   <View style={[styles.round, styles.roundActive, { width: button, height: button }]}>
-                    <Ionicons name={c.icon} size={button * 0.4} color={look === 'soft' ? pal.onAccent : '#1C1C1E'} />
+                    <Ionicons name={c.icon} size={button * 0.4} color="#1C1C1E" />
                   </View>
                 ) : (
                   <Glass radius={button / 2} style={[styles.round, { width: button, height: button }]}>
-                    <Ionicons name={c.icon} size={button * 0.4} color={pal.text} />
+                    <Ionicons name={c.icon} size={button * 0.4} color="#FFFFFF" />
                   </Glass>
                 )}
                 <Text style={styles.controlLabel}>{c.label}</Text>
@@ -181,7 +177,6 @@ function RoundAction({
   rotate?: boolean;
   onPress: () => void;
 }) {
-  const styles = useThemedStyles(makeStyles);
   return (
     <Pressable
       accessibilityRole="button"
@@ -202,25 +197,24 @@ function RoundAction({
   );
 }
 
-const makeStyles = ({ colors: pal, style }: LauncherTheme) =>
-  StyleSheet.create({
+const styles = StyleSheet.create({
   fill: { flex: 1, alignItems: 'center' },
   header: { alignItems: 'center', paddingHorizontal: 28, gap: 6 },
   avatar: { width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
   avatarText: { color: '#FFFFFF', fontSize: 38, fontWeight: '600' },
-  name: { color: pal.text, fontSize: 34, fontWeight: '500', textAlign: 'center' },
-  status: { color: pal.textMuted, fontSize: 18, fontVariant: ['tabular-nums'] },
+  name: { color: '#FFFFFF', fontSize: 34, fontWeight: '500', textAlign: 'center' },
+  status: { color: 'rgba(255,255,255,0.7)', fontSize: 18, fontVariant: ['tabular-nums'] },
   middle: { flex: 1, justifyContent: 'center' },
   controls: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 40, rowGap: 22, justifyContent: 'center' },
   control: { alignItems: 'center', gap: 8 },
   round: { alignItems: 'center', justifyContent: 'center' },
-  roundActive: { backgroundColor: style === 'soft' ? pal.accent : '#FFFFFF', borderRadius: 999 },
-  controlLabel: { color: pal.text, fontSize: 13, fontWeight: '500' },
+  roundActive: { backgroundColor: '#FFFFFF', borderRadius: 999 },
+  controlLabel: { color: '#FFFFFF', fontSize: 13, fontWeight: '500' },
   dim: { opacity: 0.45 },
   answerRow: { flexDirection: 'row', justifyContent: 'space-between', alignSelf: 'stretch', paddingHorizontal: 48 },
   endRow: { alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch' },
   hideKeypad: { position: 'absolute', right: 48, top: 22 },
-  hideKeypadText: { color: pal.text, fontSize: 17 },
+  hideKeypadText: { color: '#FFFFFF', fontSize: 17 },
   otherCall: { position: 'absolute', top: 44, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 8 },
-  otherText: { color: pal.text, fontSize: 14 },
+  otherText: { color: '#FFFFFF', fontSize: 14 },
 });

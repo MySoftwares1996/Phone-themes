@@ -16,7 +16,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { InstalledApp } from '../../modules/launcher-kit';
-import { Glass, softSurface } from '../components/Glass';
+import { Glass } from '../components/Glass';
 import { openHomeMenu } from '../components/HomeMenu';
 import {
   GAP,
@@ -32,11 +32,11 @@ import {
 } from './widgetLayout';
 import { setWidgetEditing } from './editState';
 import { WidgetView } from './widgets';
-import { useTheme, useThemedStyles } from '../theme/ThemeContext';
-import type { LauncherTheme } from '../theme/themes';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
+const TEXT = '#FFFFFF';
+const MUTED = 'rgba(255,255,255,0.7)';
 const EDIT_BAR = 56;
 const SIZE_LABEL: Record<WidgetSize, string> = {
   small: 'Small',
@@ -192,7 +192,6 @@ function EditableWidget({
   /** A drag on this widget started (true) or ended (false). */
   onLift: (on: boolean) => void;
 }) {
-  const styles = useThemedStyles(makeStyles);
   const { width, height } = frameOf(widget.size, unit);
   const [drag] = useState(() => new WidgetDrag());
   const [dragging, setDragging] = useState(false);
@@ -266,7 +265,7 @@ function EditableWidget({
                     width: ghostFrame.width,
                     height: ghostFrame.height,
                     borderRadius: Math.min(28, ghostFrame.height * 0.2),
-                    borderColor: ghostOk ? styles.corner.borderColor : '#FF453A',
+                    borderColor: ghostOk ? 'rgba(255,255,255,0.9)' : '#FF453A',
                   },
                 ]}
               >
@@ -281,7 +280,7 @@ function EditableWidget({
               style={styles.minus}
             >
               <Glass radius={13} tint="#3A3A3C" style={styles.minusGlass}>
-                <Ionicons name="remove" size={18} color="#FFFFFF" />
+                <Ionicons name="remove" size={18} color={TEXT} />
               </Glass>
             </Pressable>
             {WIDGET_INFO[widget.type].sizes.length > 1 && (
@@ -313,7 +312,6 @@ function SizeChips({
   onChange: (s: WidgetSize) => void;
   disabled?: (s: WidgetSize) => boolean;
 }) {
-  const styles = useThemedStyles(makeStyles);
   return (
     <View style={styles.segmented}>
       {sizes.map((s) => {
@@ -355,9 +353,6 @@ function WidgetMenu({
   onRemove: () => void;
   onClose: () => void;
 }) {
-  const styles = useThemedStyles(makeStyles);
-  const theme = useTheme();
-  const c = theme.colors;
   const info = WIDGET_INFO[widget.type];
   const action = (icon: IconName, label: string, onPress: () => void, disabled?: boolean, danger?: boolean) => (
     <Pressable
@@ -367,17 +362,17 @@ function WidgetMenu({
       style={({ pressed }) => [styles.menuRow, pressed && styles.pressed, disabled && styles.disabled]}
     >
       <Text style={[styles.menuText, danger && styles.danger]}>{label}</Text>
-      <Ionicons name={icon} size={20} color={danger ? '#FF453A' : c.text} />
+      <Ionicons name={icon} size={20} color={danger ? '#FF453A' : TEXT} />
     </Pressable>
   );
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <Pressable style={[StyleSheet.absoluteFill, styles.menuDim]} onPress={onClose} accessibilityLabel="Close" />
       <View style={styles.menuWrap} pointerEvents="box-none">
-        <Glass radius={26} tint={theme.style === 'soft' ? undefined : '#1C1F2E'} intensity={1} style={styles.menu}>
+        <Glass radius={26} tint="#1C1F2E" intensity={1} style={styles.menu}>
           <View style={styles.menuHead}>
             <View style={[styles.typeIcon, { backgroundColor: info.color }]}>
-              <Ionicons name={info.icon as IconName} size={18} color="#FFFFFF" />
+              <Ionicons name={info.icon as IconName} size={18} color={TEXT} />
             </View>
             <Text style={styles.menuTitle}>{info.name}</Text>
           </View>
@@ -415,8 +410,6 @@ function GalleryItem({
   fits: (type: WidgetType, size: WidgetSize) => boolean;
   onAdd: (size: WidgetSize) => void;
 }) {
-  const styles = useThemedStyles(makeStyles);
-  const { colors: c } = useTheme();
   const info = WIDGET_INFO[type];
   const [size, setSize] = useState<WidgetSize>(info.sizes[0]);
   const unit = Math.min(160, (previewWidth - GAP) / 2);
@@ -426,7 +419,7 @@ function GalleryItem({
     <Glass radius={28} intensity={0.9} style={styles.galleryItem}>
       <View style={styles.menuHead}>
         <View style={[styles.typeIcon, { backgroundColor: info.color }]}>
-          <Ionicons name={info.icon as IconName} size={18} color="#FFFFFF" />
+          <Ionicons name={info.icon as IconName} size={18} color={TEXT} />
         </View>
         <View style={styles.flex}>
           <Text style={styles.menuTitle}>{info.name}</Text>
@@ -457,7 +450,7 @@ function GalleryItem({
         onPress={() => onAdd(size)}
         style={({ pressed }) => [styles.addButton, !ok && styles.addButtonOff, pressed && styles.pressed]}
       >
-        <Ionicons name={ok ? 'add-circle' : 'alert-circle'} size={18} color={ok ? styles.addText.color : c.textMuted} />
+        <Ionicons name={ok ? 'add-circle' : 'alert-circle'} size={18} color={ok ? '#0B1B2B' : MUTED} />
         <Text style={[styles.addText, !ok && styles.addTextOff]}>
           {ok ? 'Add widget' : 'No space — remove one first'}
         </Text>
@@ -479,8 +472,6 @@ function WidgetGallery({
   onAdd: (type: WidgetType, size: WidgetSize) => void;
   onClose: () => void;
 }) {
-  const styles = useThemedStyles(makeStyles);
-  const { colors: c } = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   return (
@@ -490,7 +481,7 @@ function WidgetGallery({
           <Text style={styles.galleryTitle}>Widgets</Text>
           <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={10}>
             <Glass radius={18} style={styles.closeGlass}>
-              <Ionicons name="close" size={20} color={c.text} />
+              <Ionicons name="close" size={20} color={TEXT} />
             </Glass>
           </Pressable>
         </View>
@@ -526,8 +517,6 @@ function WidgetGallery({
  * − removes, tap one to resize or move it, + opens the widget gallery.
  */
 export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: boolean }) {
-  const styles = useThemedStyles(makeStyles);
-  const { colors: c } = useTheme();
   const layout = useWidgetLayout();
   const [box, setBox] = useState({ width: 0, height: 0 });
   const [editing, setEditing] = useState(false);
@@ -627,7 +616,7 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
             style={({ pressed }) => pressed && styles.pressed}
           >
             <Glass radius={20} style={styles.plus}>
-              <Ionicons name="add" size={24} color={c.text} />
+              <Ionicons name="add" size={24} color={TEXT} />
             </Glass>
           </Pressable>
           <Text style={styles.editHint}>Drag to move · drag ⌟ to resize</Text>
@@ -688,7 +677,7 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
               style={({ pressed }) => pressed && styles.pressed}
             >
               <Glass radius={24} style={styles.empty}>
-                <Ionicons name="add-circle" size={28} color={c.text} />
+                <Ionicons name="add-circle" size={28} color={TEXT} />
                 <Text style={styles.emptyText}>Add widgets</Text>
               </Glass>
             </Pressable>
@@ -723,8 +712,7 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
   );
 }
 
-const makeStyles = ({ colors: c, style }: LauncherTheme) =>
-  StyleSheet.create({
+const styles = StyleSheet.create({
   page: {
     flex: 1,
     alignItems: 'center',
@@ -747,7 +735,7 @@ const makeStyles = ({ colors: c, style }: LauncherTheme) =>
   },
   editHint: {
     flex: 1,
-    color: c.textMuted,
+    color: MUTED,
     fontSize: 12.5,
     textAlign: 'center',
     marginHorizontal: 8,
@@ -764,18 +752,18 @@ const makeStyles = ({ colors: c, style }: LauncherTheme) =>
     alignItems: 'center',
     justifyContent: 'center',
   },
-  doneText: { color: c.text, fontSize: 15, fontWeight: '700' },
+  doneText: { color: TEXT, fontSize: 15, fontWeight: '700' },
   ghost: {
     position: 'absolute',
     left: 0,
     top: 0,
     borderWidth: 2,
     borderStyle: 'dashed',
-    backgroundColor: c.fill,
+    backgroundColor: 'rgba(255,255,255,0.08)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  ghostText: { color: c.text, fontSize: 14, fontWeight: '700' },
+  ghostText: { color: TEXT, fontSize: 14, fontWeight: '700' },
   cornerArea: {
     position: 'absolute',
     right: -10,
@@ -786,7 +774,7 @@ const makeStyles = ({ colors: c, style }: LauncherTheme) =>
     justifyContent: 'flex-end',
     padding: 10,
   },
-  corner: { width: 22, height: 22, borderRightWidth: 4, borderBottomWidth: 4, borderColor: style === 'soft' ? c.accent : '#FFFFFF' },
+  corner: { width: 22, height: 22, borderRightWidth: 4, borderBottomWidth: 4, borderColor: '#FFFFFF' },
   minus: { position: 'absolute', top: -8, left: -8 },
   minusGlass: {
     width: 26,
@@ -800,16 +788,16 @@ const makeStyles = ({ colors: c, style }: LauncherTheme) =>
     alignItems: 'center',
     gap: 6,
   },
-  emptyText: { color: c.text, fontSize: 15, fontWeight: '600' },
+  emptyText: { color: TEXT, fontSize: 15, fontWeight: '600' },
 
-  menuDim: { backgroundColor: style === 'soft' ? 'rgba(47,59,82,0.25)' : 'rgba(0,0,0,0.5)' },
+  menuDim: { backgroundColor: 'rgba(0,0,0,0.5)' },
   menuWrap: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
   },
-  menu: { width: '100%', maxWidth: 360, padding: 16, gap: 14, ...(style === 'soft' ? {} : { backgroundColor: 'rgba(22,25,38,0.94)' }) },
+  menu: { width: '100%', maxWidth: 360, padding: 16, gap: 14, backgroundColor: 'rgba(22,25,38,0.94)' },
   menuHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   typeIcon: {
     width: 34,
@@ -818,16 +806,16 @@ const makeStyles = ({ colors: c, style }: LauncherTheme) =>
     alignItems: 'center',
     justifyContent: 'center',
   },
-  menuTitle: { color: c.text, fontSize: 17, fontWeight: '700' },
+  menuTitle: { color: TEXT, fontSize: 17, fontWeight: '700' },
   menuBlock: { gap: 8 },
   menuLabel: {
-    color: c.textMuted,
+    color: MUTED,
     fontSize: 12.5,
     fontWeight: '600',
     textTransform: 'uppercase',
     letterSpacing: 0.4,
   },
-  menuList: style === 'soft' ? softSurface(c, 18, { inset: true, depth: 0.6 }) : { borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.08)' },
+  menuList: { borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.08)' },
   menuRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -835,19 +823,19 @@ const makeStyles = ({ colors: c, style }: LauncherTheme) =>
     paddingHorizontal: 14,
     height: 48,
   },
-  menuText: { color: c.text, fontSize: 16 },
+  menuText: { color: TEXT, fontSize: 16 },
   danger: { color: '#FF453A' },
   hairline: {
     height: StyleSheet.hairlineWidth,
-    backgroundColor: c.separator,
+    backgroundColor: 'rgba(255,255,255,0.16)',
     marginLeft: 14,
   },
 
   segmented: {
     flexDirection: 'row',
     borderRadius: 14,
-    padding: style === 'soft' ? 4 : 3,
-    ...(style === 'soft' ? softSurface(c, 14, { inset: true }) : { backgroundColor: 'rgba(255,255,255,0.1)' }),
+    padding: 3,
+    backgroundColor: 'rgba(255,255,255,0.1)',
   },
   segment: {
     flex: 1,
@@ -856,12 +844,12 @@ const makeStyles = ({ colors: c, style }: LauncherTheme) =>
     alignItems: 'center',
     justifyContent: 'center',
   },
-  segmentOn: style === 'soft' ? softSurface(c, 11, { depth: 0.5 }) : { backgroundColor: 'rgba(255,255,255,0.94)' },
+  segmentOn: { backgroundColor: 'rgba(255,255,255,0.94)' },
   segmentOff: { opacity: 0.35 },
-  segmentText: { color: style === 'soft' ? c.textMuted : c.text, fontSize: 14, fontWeight: '600' },
-  segmentTextOn: { color: style === 'soft' ? c.accent : '#0B1B2B' },
+  segmentText: { color: TEXT, fontSize: 14, fontWeight: '600' },
+  segmentTextOn: { color: '#0B1B2B' },
 
-  gallery: { flex: 1, backgroundColor: style === 'soft' ? c.surface : 'rgba(8,12,30,0.96)' },
+  gallery: { flex: 1, backgroundColor: 'rgba(8,12,30,0.96)' },
   galleryHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -869,7 +857,7 @@ const makeStyles = ({ colors: c, style }: LauncherTheme) =>
     paddingHorizontal: 20,
     paddingBottom: 12,
   },
-  galleryTitle: { color: c.text, fontSize: 32, fontWeight: '700' },
+  galleryTitle: { color: TEXT, fontSize: 32, fontWeight: '700' },
   closeGlass: {
     width: 36,
     height: 36,
@@ -878,18 +866,18 @@ const makeStyles = ({ colors: c, style }: LauncherTheme) =>
   },
   galleryList: { paddingHorizontal: 16, gap: 16 },
   galleryItem: { padding: 16, gap: 14 },
-  galleryDesc: { color: c.textMuted, fontSize: 13, marginTop: 1 },
+  galleryDesc: { color: MUTED, fontSize: 13, marginTop: 1 },
   previewBox: { alignItems: 'center', justifyContent: 'center' },
   addButton: {
     height: 44,
     borderRadius: 22,
-    backgroundColor: style === 'soft' ? c.accent : 'rgba(255,255,255,0.94)',
+    backgroundColor: 'rgba(255,255,255,0.94)',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
   },
-  addButtonOff: style === 'soft' ? softSurface(c, 22, { inset: true, depth: 0.6 }) : { backgroundColor: 'rgba(255,255,255,0.12)' },
-  addText: { color: style === 'soft' ? c.onAccent : '#0B1B2B', fontSize: 15, fontWeight: '700' },
-  addTextOff: { color: c.textMuted },
+  addButtonOff: { backgroundColor: 'rgba(255,255,255,0.12)' },
+  addText: { color: '#0B1B2B', fontSize: 15, fontWeight: '700' },
+  addTextOff: { color: MUTED },
 });

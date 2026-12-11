@@ -4,6 +4,7 @@ import { useEffect, useState, type ComponentProps, type ComponentRef, type React
 import {
   Animated,
   AppState,
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -25,14 +26,16 @@ import {
   type IconSize,
   type IconSpacing,
 } from '../settings/LauncherSettings';
-import { useTheme, useThemedStyles } from '../theme/ThemeContext';
-import { themes, type LauncherTheme } from '../theme/themes';
-import { Glass, softSurface } from './Glass';
-import { AppIconTile } from './InstalledAppIcon';
+import { useTheme } from '../theme/ThemeContext';
+import { Glass } from './Glass';
+import { useAppIcon } from './InstalledAppIcon';
 import { RESTRICTED_SETTINGS } from './SetupCard';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
+const TEXT = '#FFFFFF';
+const MUTED = 'rgba(255,255,255,0.66)';
+const HAIRLINE = 'rgba(255,255,255,0.14)';
 const BLUE = '#0A84FF';
 const GREEN = '#30D158';
 
@@ -48,27 +51,12 @@ const ICON_STYLE_TEXT: Record<IconStyle, { label: string; hint: string }> = {
   original: { label: 'Original', hint: 'Icons exactly as each app ships them.' },
 };
 
-/** Soft UI puts every icon on a raised tile, and its glass glyphs would vanish on light, so "glass" shows colors. */
-const SOFT_ICON_TEXT: Partial<Record<IconStyle, { label: string; hint: string }>> = {
-  glass: { label: 'Soft', hint: 'Each app in its own colors on a soft raised tile.' },
-  colorful: { label: 'Colorful', hint: "Each app's own colors, in a rounded shape on a soft tile." },
-};
-
-function iconStyleText(iconStyle: IconStyle, theme: LauncherTheme) {
-  return (theme.style === 'soft' && SOFT_ICON_TEXT[iconStyle]) || ICON_STYLE_TEXT[iconStyle];
-}
-
 const MANUAL_TEXT = {
   idle: '',
   checking: 'Checking…',
   'up-to-date': 'You have the latest version.',
   downloaded: 'Update downloaded. It installs on its own.',
   error: 'Could not check. Are you online?',
-};
-
-const THEME_TEXT: Record<string, { hint: string }> = {
-  soft: { hint: 'Soft UI: matte surfaces gently raised from the background; buttons sink in when pressed.' },
-  simple: { hint: 'Clear liquid glass over a blurred background, like iOS 26.' },
 };
 
 const cap = (v: string) => v[0].toUpperCase() + v.slice(1);
@@ -87,7 +75,6 @@ function Segmented<T extends string | number>({
   onChange: (v: T) => void;
   label?: (v: T) => string;
 }) {
-  const styles = useThemedStyles(makeStyles);
   return (
     <View style={styles.segmented}>
       {options.map((opt) => {
@@ -112,7 +99,6 @@ function Segmented<T extends string | number>({
 
 /** iOS switch: green track, white knob. */
 function IosSwitch({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
-  const styles = useThemedStyles(makeStyles);
   return (
     <Pressable
       accessibilityRole="switch"
@@ -120,7 +106,7 @@ function IosSwitch({ value, onChange, label }: { value: boolean; onChange: (v: b
       accessibilityState={{ checked: value }}
       onPress={() => onChange(!value)}
       hitSlop={8}
-      style={[styles.switch, value ? styles.switchOn : styles.switchOff]}
+      style={[styles.switch, { backgroundColor: value ? GREEN : 'rgba(255,255,255,0.22)' }, value && styles.switchOn]}
     >
       <View style={styles.knob} />
     </Pressable>
@@ -129,16 +115,14 @@ function IosSwitch({ value, onChange, label }: { value: boolean; onChange: (v: b
 
 /** Colored rounded-square icon, as in iOS Settings. */
 function RowIcon({ icon, color }: { icon: IconName; color: string }) {
-  const styles = useThemedStyles(makeStyles);
   return (
     <View style={[styles.rowIcon, { backgroundColor: color }]}>
-      <Ionicons name={icon} size={17} color="#FFFFFF" />
+      <Ionicons name={icon} size={17} color={TEXT} />
     </View>
   );
 }
 
 function Section({ title, footer, children }: { title?: string; footer?: string; children: ReactNode }) {
-  const styles = useThemedStyles(makeStyles);
   return (
     <View style={styles.section}>
       {title ? <Text style={styles.sectionTitle}>{title}</Text> : null}
@@ -151,7 +135,6 @@ function Section({ title, footer, children }: { title?: string; footer?: string;
 }
 
 function Divider() {
-  const styles = useThemedStyles(makeStyles);
   return <View style={styles.divider} />;
 }
 
@@ -173,7 +156,6 @@ function Row({
   onPress?: () => void;
   chevron?: boolean;
 }) {
-  const styles = useThemedStyles(makeStyles);
   return (
     <Pressable
       accessibilityRole={onPress ? 'button' : undefined}
@@ -187,7 +169,7 @@ function Row({
         {subtitle ? <Text style={styles.rowSubtitle}>{subtitle}</Text> : null}
       </View>
       {right}
-      {chevron ? <Ionicons name="chevron-forward" size={18} color={styles.value.color} /> : null}
+      {chevron ? <Ionicons name="chevron-forward" size={18} color={MUTED} /> : null}
     </Pressable>
   );
 }
@@ -204,7 +186,6 @@ function PickerRow({
   title: string;
   children: ReactNode;
 }) {
-  const styles = useThemedStyles(makeStyles);
   return (
     <View style={styles.pickerRow}>
       <View style={styles.pickerHead}>
@@ -219,11 +200,29 @@ function PickerRow({
 // ---------- Live preview of the icon settings ----------
 
 function PreviewIcon({ app }: { app: InstalledApp }) {
-  const styles = useThemedStyles(makeStyles);
+  const theme = useTheme();
   const { settings } = useLauncherSettings();
+  const tile = ICON_SIZES[settings.iconSize];
+  const cornerRatio = theme.radius.icon / 56;
+  const icon = useAppIcon(app.packageName, settings.iconStyle, theme.colors.iconForeground, cornerRatio);
+  const scale = settings.iconStyle === 'tinted' ? 0.7 : settings.iconStyle === 'glass' ? 0.86 : 1;
   return (
     <View style={styles.previewCell}>
-      <AppIconTile packageName={app.packageName} tile={ICON_SIZES[settings.iconSize]} />
+      <View
+        style={[
+          styles.previewTile,
+          { width: tile, height: tile },
+          settings.iconStyle === 'tinted' && {
+            backgroundColor: theme.colors.iconBackground,
+            borderRadius: tile * cornerRatio,
+          },
+        ]}
+      >
+        {settings.iconStyle === 'glass' && (
+          <Glass radius={tile * cornerRatio} intensity={1.1} style={StyleSheet.absoluteFill} />
+        )}
+        {icon ? <Image source={{ uri: icon }} style={{ width: tile * scale, height: tile * scale }} /> : null}
+      </View>
       <Text numberOfLines={1} style={styles.previewLabel}>
         {app.label}
       </Text>
@@ -232,8 +231,6 @@ function PreviewIcon({ app }: { app: InstalledApp }) {
 }
 
 function Preview({ apps }: { apps: InstalledApp[] }) {
-  const styles = useThemedStyles(makeStyles);
-  const theme = useTheme();
   const { settings } = useLauncherSettings();
   const shown = apps.slice(0, 4);
   if (!shown.length) return null;
@@ -245,7 +242,7 @@ function Preview({ apps }: { apps: InstalledApp[] }) {
         ))}
       </View>
       <Text style={styles.previewCaption}>
-        {iconStyleText(settings.iconStyle, theme).label} · {cap(settings.iconSize)} · {cap(settings.iconSpacing)}
+        {ICON_STYLE_TEXT[settings.iconStyle].label} · {cap(settings.iconSize)} · {cap(settings.iconSpacing)}
       </Text>
     </Glass>
   );
@@ -270,7 +267,6 @@ const readNotificationAccess = () => LauncherKit?.hasNotificationAccess() ?? fal
 const readDefaultLauncher = () => LauncherKit?.isDefaultLauncher() ?? false;
 
 function UpdatesSection({ updates }: { updates: ReturnType<typeof useOtaUpdates> }) {
-  const styles = useThemedStyles(makeStyles);
   if (!updates.supported) {
     return (
       <Section title="App updates">
@@ -338,10 +334,8 @@ export function SettingsSheet({
   blurTarget?: RefObject<ComponentRef<typeof View> | null>;
   onClose: () => void;
 }) {
-  const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
-  const theme = useTheme();
   const { settings, update } = useLauncherSettings();
   const [anim] = useState(() => new Animated.Value(0));
   const [mounted, setMounted] = useState(visible);
@@ -375,7 +369,7 @@ export function SettingsSheet({
             blurTarget={blurTarget}
             blurMethod="dimezisBlurViewSdk31Plus"
             intensity={90}
-            tint={theme.blurTint}
+            tint="dark"
             style={StyleSheet.absoluteFill}
           />
         ) : null}
@@ -403,17 +397,6 @@ export function SettingsSheet({
           showsVerticalScrollIndicator={false}
         >
           <Preview apps={apps} />
-
-          <Section title="Theme" footer={THEME_TEXT[theme.id]?.hint}>
-            <PickerRow icon="color-palette" color="#FF375F" title="Look">
-              <Segmented<string>
-                options={Object.keys(themes)}
-                value={theme.id}
-                onChange={(themeId) => update({ themeId })}
-                label={(id) => themes[id].name}
-              />
-            </PickerRow>
-          </Section>
 
           <Section title="Home screen" footer={LAYOUT_TEXT[settings.layout].hint}>
             <PickerRow icon="grid" color={BLUE} title="Layout">
@@ -446,13 +429,13 @@ export function SettingsSheet({
             )}
           </Section>
 
-          <Section title="App icons" footer={iconStyleText(settings.iconStyle, theme).hint}>
+          <Section title="App icons" footer={ICON_STYLE_TEXT[settings.iconStyle].hint}>
             <PickerRow icon="diamond" color="#64D2FF" title="Style">
               <Segmented<IconStyle>
                 options={['glass', 'colorful', 'tinted', 'original']}
                 value={settings.iconStyle}
                 onChange={(iconStyle) => update({ iconStyle })}
-                label={(v) => iconStyleText(v, theme).label}
+                label={(v) => ICON_STYLE_TEXT[v].label}
               />
             </PickerRow>
             <Divider />
@@ -611,10 +594,9 @@ export function SettingsSheet({
   );
 }
 
-const makeStyles = ({ colors: c, style }: LauncherTheme) =>
-  StyleSheet.create({
+const styles = StyleSheet.create({
   fill: { flex: 1 },
-  dim: { backgroundColor: style === 'soft' ? 'rgba(227,232,239,0.94)' : 'rgba(4,8,24,0.6)' },
+  dim: { backgroundColor: 'rgba(4,8,24,0.6)' },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -622,30 +604,30 @@ const makeStyles = ({ colors: c, style }: LauncherTheme) =>
     paddingHorizontal: 20,
     paddingBottom: 8,
   },
-  title: { color: c.text, fontSize: 34, fontWeight: '700', letterSpacing: -0.5 },
+  title: { color: TEXT, fontSize: 34, fontWeight: '700', letterSpacing: -0.5 },
   donePill: { height: 40, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
-  doneText: { color: c.text, fontSize: 16, fontWeight: '600' },
+  doneText: { color: TEXT, fontSize: 16, fontWeight: '600' },
   content: { paddingHorizontal: 16, paddingTop: 8, gap: 22 },
 
   preview: { paddingVertical: 18, paddingHorizontal: 12, alignItems: 'center', gap: 12 },
   previewRow: { flexDirection: 'row', justifyContent: 'center' },
   previewCell: { width: 72, alignItems: 'center', gap: 6 },
   previewTile: { alignItems: 'center', justifyContent: 'center' },
-  previewLabel: { color: c.text, fontSize: 11.5, fontWeight: '500', maxWidth: 72 },
-  previewCaption: { color: c.textMuted, fontSize: 12.5, fontWeight: '600' },
+  previewLabel: { color: TEXT, fontSize: 11.5, fontWeight: '500', maxWidth: 72 },
+  previewCaption: { color: MUTED, fontSize: 12.5, fontWeight: '600' },
 
   section: { gap: 7 },
   sectionTitle: {
-    color: c.textMuted,
+    color: MUTED,
     fontSize: 13,
     fontWeight: '600',
     textTransform: 'uppercase',
     letterSpacing: 0.4,
     paddingHorizontal: 16,
   },
-  footer: { color: c.textMuted, fontSize: 13, lineHeight: 18, paddingHorizontal: 16 },
+  footer: { color: MUTED, fontSize: 13, lineHeight: 18, paddingHorizontal: 16 },
   card: { paddingVertical: 2 },
-  divider: { height: StyleSheet.hairlineWidth, backgroundColor: c.separator, marginLeft: 58 },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: HAIRLINE, marginLeft: 58 },
 
   row: {
     flexDirection: 'row',
@@ -658,52 +640,39 @@ const makeStyles = ({ colors: c, style }: LauncherTheme) =>
   rowPressed: { opacity: 0.6 },
   rowIcon: { width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   rowText: { flex: 1, minWidth: 0 },
-  rowTitle: { color: c.text, fontSize: 16, fontWeight: '500' },
-  rowSubtitle: { color: c.textMuted, fontSize: 12.5, marginTop: 1 },
-  value: { color: c.textMuted, fontSize: 15 },
+  rowTitle: { color: TEXT, fontSize: 16, fontWeight: '500' },
+  rowSubtitle: { color: MUTED, fontSize: 12.5, marginTop: 1 },
+  value: { color: MUTED, fontSize: 15 },
   valueWarn: { color: '#FF9F0A', fontSize: 15, fontWeight: '600' },
 
   pickerRow: { paddingHorizontal: 14, paddingVertical: 12, gap: 10 },
   pickerHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
 
-  // Soft UI: a groove pressed into the card, the chosen option raised out of it.
-  segmented:
-    style === 'soft'
-      ? { flexDirection: 'row', borderRadius: 14, padding: 4, ...softSurface(c, 14, { inset: true }) }
-      : { flexDirection: 'row', borderRadius: 14, padding: 3, backgroundColor: 'rgba(255,255,255,0.1)' },
+  segmented: { flexDirection: 'row', borderRadius: 14, padding: 3, backgroundColor: 'rgba(255,255,255,0.1)' },
   segment: { flex: 1, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  segmentOn:
-    style === 'soft'
-      ? softSurface(c, 11, { depth: 0.5 })
-      : {
-          backgroundColor: 'rgba(255,255,255,0.94)',
-          shadowColor: '#000',
-          shadowOpacity: 0.25,
-          shadowRadius: 6,
-          shadowOffset: { width: 0, height: 2 },
-          elevation: 3,
-        },
-  segmentText: { color: style === 'soft' ? c.textMuted : c.text, fontSize: 14, fontWeight: '600' },
-  segmentTextOn: { color: style === 'soft' ? c.accent : '#0B1B2B' },
+  segmentOn: {
+    backgroundColor: 'rgba(255,255,255,0.94)',
+    shadowColor: '#000',
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 3,
+  },
+  segmentText: { color: TEXT, fontSize: 14, fontWeight: '600' },
+  segmentTextOn: { color: '#0B1B2B' },
 
   switch: { width: 52, height: 32, borderRadius: 16, padding: 3, justifyContent: 'center' },
-  switchOn: { alignItems: 'flex-end', backgroundColor: style === 'soft' ? c.accent : GREEN },
-  switchOff:
-    style === 'soft' ? softSurface(c, 16, { inset: true, depth: 0.6 }) : { backgroundColor: 'rgba(255,255,255,0.22)' },
+  switchOn: { alignItems: 'flex-end' },
   knob: {
     width: 26,
     height: 26,
     borderRadius: 13,
-    backgroundColor: style === 'soft' ? c.surface : '#FFFFFF',
-    ...(style === 'soft'
-      ? { boxShadow: `2px 2px 5px ${c.shadowDark}, -1px -1px 3px ${c.shadowLight}` }
-      : {
-          shadowColor: '#000',
-          shadowOpacity: 0.25,
-          shadowRadius: 3,
-          shadowOffset: { width: 0, height: 1 },
-          elevation: 2,
-        }),
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000',
+    shadowOpacity: 0.25,
+    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 2,
   },
-  signature: { color: c.textFaint, fontSize: 12, textAlign: 'center', marginTop: 4 },
+  signature: { color: 'rgba(255,255,255,0.4)', fontSize: 12, textAlign: 'center', marginTop: 4 },
 });

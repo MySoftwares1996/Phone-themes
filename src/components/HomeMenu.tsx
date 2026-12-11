@@ -11,8 +11,6 @@ import {
   type GestureResponderEvent,
 } from 'react-native';
 
-import { useTheme, useThemedStyles } from '../theme/ThemeContext';
-import type { LauncherTheme } from '../theme/themes';
 import { Glass } from './Glass';
 
 /**
@@ -52,8 +50,6 @@ type IconName = ComponentProps<typeof Ionicons>['name'];
 export function HomeMenu({ onOpenSettings }: { onOpenSettings: () => void }) {
   const request = useMenuRequest();
   const { width, height } = useWindowDimensions();
-  const theme = useTheme();
-  const styles = useThemedStyles(makeStyles);
   if (!request) return null;
 
   const items: { icon: IconName; label: string; onPress: () => void }[] = [
@@ -85,7 +81,7 @@ export function HomeMenu({ onOpenSettings }: { onOpenSettings: () => void }) {
               style={({ pressed }) => [styles.row, i > 0 && styles.divider, pressed && styles.pressed]}
             >
               <Text style={styles.label}>{item.label}</Text>
-              <Ionicons name={item.icon} size={20} color={theme.colors.text} />
+              <Ionicons name={item.icon} size={20} color="#FFFFFF" />
             </Pressable>
           ))}
         </Glass>
@@ -94,11 +90,10 @@ export function HomeMenu({ onOpenSettings }: { onOpenSettings: () => void }) {
   );
 }
 
-const makeStyles = ({ colors: c, style }: LauncherTheme) =>
-  StyleSheet.create({
+const styles = StyleSheet.create({
   menu: { position: 'absolute' },
-  glass: style === 'soft' ? {} : { backgroundColor: c.menu, overflow: 'hidden' },
-  dim: { backgroundColor: style === 'soft' ? 'rgba(47,59,82,0.12)' : 'rgba(0,0,0,0.25)' },
+  glass: { backgroundColor: 'rgba(28,32,46,0.96)', overflow: 'hidden' },
+  dim: { backgroundColor: 'rgba(0,0,0,0.25)' },
   row: {
     height: ROW,
     paddingHorizontal: 18,
@@ -106,7 +101,7 @@ const makeStyles = ({ colors: c, style }: LauncherTheme) =>
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.separator },
-  pressed: { backgroundColor: c.fill },
-  label: { color: c.text, fontSize: 16, fontWeight: '500' },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.18)' },
+  pressed: { backgroundColor: 'rgba(255,255,255,0.12)' },
+  label: { color: '#FFFFFF', fontSize: 16, fontWeight: '500' },
 });

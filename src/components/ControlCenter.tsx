@@ -17,20 +17,25 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LauncherKit, type ControlStatus, type RingerMode, type SystemPanel } from '../../modules/launcher-kit';
 import { useTopEdge } from '../hooks/useEdgeTrigger';
 import type { SheetController } from '../hooks/useHomeSheets';
-import { useTheme, useThemedStyles } from '../theme/ThemeContext';
-import type { LauncherTheme } from '../theme/themes';
 import { Glass } from './Glass';
 import { Slider } from './Slider';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
-/** iOS system colors; text and surfaces come from the theme. */
+/** iOS system colors (dark appearance). */
 const IOS = {
   orange: '#FF9F0A',
   green: '#30D158',
   blue: '#0A84FF',
   indigo: '#5E5CE6',
   red: '#FF453A',
+  white: '#FFFFFF',
+  sliderTrack: 'rgba(255,255,255,0.08)',
+  sliderFill: 'rgba(255,255,255,0.92)',
+  text: '#FFFFFF',
+  textMuted: 'rgba(255,255,255,0.6)',
+  iconOnLight: '#1C1C1E',
+  sliderIcon: '#8E8E93',
 };
 
 const RINGER_NEXT: Record<RingerMode, RingerMode> = { normal: 'vibrate', vibrate: 'silent', silent: 'normal' };
@@ -59,7 +64,6 @@ function Module({
   children,
   label,
   selected,
-  lit,
 }: {
   onPress?: () => void;
   width: number;
@@ -70,12 +74,7 @@ function Module({
   children: ReactNode;
   label?: string;
   selected?: boolean;
-  /** On, in the "white glass" way (soft UI: stays pressed in). */
-  lit?: boolean;
 }) {
-  const theme = useTheme();
-  const styles = useThemedStyles(makeStyles);
-  const soft = theme.style === 'soft';
   return (
     <Pressable
       accessibilityRole={onPress ? 'button' : undefined}
@@ -85,16 +84,9 @@ function Module({
       onPress={onPress}
       style={({ pressed }) => [{ width, height }, pressed && styles.pressed]}
     >
-      {({ pressed }) => (
-        <Glass
-          radius={radius}
-          tint={tint ?? (lit && !soft ? theme.colors.light : undefined)}
-          inset={pressed || (soft && lit)}
-          style={[{ width, height }, style]}
-        >
-          {children}
-        </Glass>
-      )}
+      <Glass radius={radius} tint={tint} style={[{ width, height }, style]}>
+        {children}
+      </Glass>
     </Pressable>
   );
 }
@@ -115,16 +107,11 @@ function Circle({
   active: boolean;
   label: string;
   onPress: () => void;
-  /** iOS style for flashlight: white glass with a dark icon (soft UI: pressed in, accent icon). */
-  lightWhenActive?: boolean;
+  /** iOS style for flashlight: white glass with a dark icon. */
+  lightWhenActive?: { iconColor: string };
 }) {
-  const theme = useTheme();
-  const c = theme.colors;
-  const styles = useThemedStyles(makeStyles);
-  const soft = theme.style === 'soft';
-  const lit = active && lightWhenActive;
-  const tint = active ? (lightWhenActive ? (soft ? undefined : c.light) : activeColor) : undefined;
-  const fg = lit ? (soft ? c.accent : c.onLight) : active ? '#FFFFFF' : c.text;
+  const tint = active ? (lightWhenActive ? IOS.white : activeColor) : undefined;
+  const fg = active && lightWhenActive ? lightWhenActive.iconColor : IOS.text;
   return (
     <Pressable
       accessibilityRole="switch"
@@ -133,17 +120,9 @@ function Circle({
       onPress={onPress}
       style={({ pressed }) => pressed && styles.pressed}
     >
-      {({ pressed }) => (
-        <Glass
-          radius={size / 2}
-          tint={tint}
-          intensity={1.2}
-          inset={pressed || (soft && !!lit)}
-          style={[{ width: size, height: size }, styles.center]}
-        >
-          <Ionicons name={icon} size={size * 0.46} color={fg} />
-        </Glass>
-      )}
+      <Glass radius={size / 2} tint={tint} intensity={1.2} style={[{ width: size, height: size }, styles.center]}>
+        <Ionicons name={icon} size={size * 0.46} color={fg} />
+      </Glass>
     </Pressable>
   );
 }
@@ -173,10 +152,6 @@ export function ControlCenter({
 }) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const theme = useTheme();
-  const c = theme.colors;
-  const soft = theme.style === 'soft';
-  const styles = useThemedStyles(makeStyles);
   const [status, setStatus] = useState<ControlStatus | null>(null);
   /** Stops a slider drag from reopening the permission page on every move. */
   const blocked = useRef(false);
@@ -262,7 +237,7 @@ export function ControlCenter({
               blurTarget={blurTarget}
               blurMethod="dimezisBlurViewSdk31Plus"
               intensity={85}
-              tint={theme.blurTint}
+              tint="dark"
               style={StyleSheet.absoluteFill}
             />
             <View style={[StyleSheet.absoluteFill, styles.dim]} />
@@ -331,7 +306,7 @@ export function ControlCenter({
                   width={double}
                   height={unit}
                   radius={radius}
-                  lit={status.doNotDisturb}
+                  tint={status.doNotDisturb ? IOS.white : undefined}
                   style={styles.wide}
                 >
                   <View
@@ -341,20 +316,17 @@ export function ControlCenter({
                         width: unit * 0.5,
                         height: unit * 0.5,
                         borderRadius: unit * 0.25,
-                        backgroundColor: status.doNotDisturb ? IOS.indigo : c.fillStrong,
+                        backgroundColor: status.doNotDisturb ? IOS.indigo : 'rgba(255,255,255,0.18)',
                       },
                     ]}
                   >
-                    <Ionicons name="moon" size={unit * 0.26} color={status.doNotDisturb ? '#FFFFFF' : c.text} />
+                    <Ionicons name="moon" size={unit * 0.26} color="#FFFFFF" />
                   </View>
                   <View style={styles.wideText}>
-                    <Text numberOfLines={1} style={[styles.title, status.doNotDisturb && !soft && styles.titleOnLight]}>
+                    <Text numberOfLines={1} style={[styles.title, status.doNotDisturb && styles.titleOnLight]}>
                       Focus
                     </Text>
-                    <Text
-                      numberOfLines={1}
-                      style={[styles.subtitle, status.doNotDisturb && !soft && styles.subtitleOnLight]}
-                    >
+                    <Text numberOfLines={1} style={[styles.subtitle, status.doNotDisturb && styles.subtitleOnLight]}>
                       {status.doNotDisturb ? 'Do Not Disturb' : 'Off'}
                     </Text>
                   </View>
@@ -375,11 +347,11 @@ export function ControlCenter({
                         width: unit * 0.5,
                         height: unit * 0.5,
                         borderRadius: unit * 0.25,
-                        backgroundColor: ringer.color ?? c.fillStrong,
+                        backgroundColor: ringer.color ?? 'rgba(255,255,255,0.18)',
                       },
                     ]}
                   >
-                    <Ionicons name={ringer.icon} size={unit * 0.26} color={ringer.color ? '#FFFFFF' : c.text} />
+                    <Ionicons name={ringer.icon} size={unit * 0.26} color="#FFFFFF" />
                   </View>
                   <View style={styles.wideText}>
                     <Text numberOfLines={1} style={styles.title}>
@@ -404,13 +376,13 @@ export function ControlCenter({
                     width={unit}
                     height={unit}
                     radius={radius}
-                    lit={!status.autoRotate}
+                    tint={status.autoRotate ? undefined : IOS.white}
                     style={styles.center}
                   >
                     <Ionicons
                       name={status.autoRotate ? 'lock-open' : 'lock-closed'}
                       size={unit * 0.36}
-                      color={status.autoRotate ? c.text : IOS.red}
+                      color={status.autoRotate ? IOS.text : IOS.red}
                     />
                   </Module>
                   <Module
@@ -423,7 +395,7 @@ export function ControlCenter({
                     tint={status.location ? IOS.blue : undefined}
                     style={styles.center}
                   >
-                    <Ionicons name="location" size={unit * 0.36} color={status.location ? '#FFFFFF' : c.text} />
+                    <Ionicons name="location" size={unit * 0.36} color={IOS.text} />
                   </Module>
                 </View>
                 <Module
@@ -434,7 +406,7 @@ export function ControlCenter({
                   radius={radius}
                   style={styles.wide}
                 >
-                  <Ionicons name={batteryIcon} size={unit * 0.4} color={status.charging ? IOS.green : c.text} />
+                  <Ionicons name={batteryIcon} size={unit * 0.4} color={status.charging ? IOS.green : IOS.text} />
                   <View style={styles.wideText}>
                     <Text style={styles.big}>{battery != null ? `${battery}%` : '–'}</Text>
                     <Text numberOfLines={1} style={styles.subtitle}>
@@ -450,10 +422,10 @@ export function ControlCenter({
                 value={status.brightness}
                 onChange={onBrightness}
                 onEnd={onSliderEnd}
-                trackColor={c.sliderTrack}
-                fillColor={c.sliderFill}
+                trackColor={IOS.sliderTrack}
+                fillColor={IOS.sliderFill}
                 style={[styles.sliderGlass, { width: unit, height: double, borderRadius: radius }]}
-                icon={(v) => <Ionicons name="sunny" size={unit * 0.3} color={v > 0.18 ? c.sliderIcon : c.text} />}
+                icon={(v) => <Ionicons name="sunny" size={unit * 0.3} color={v > 0.18 ? IOS.sliderIcon : IOS.text} />}
               />
               <Slider
                 orientation="vertical"
@@ -461,14 +433,14 @@ export function ControlCenter({
                 value={status.mediaVolume}
                 onChange={onVolume}
                 onEnd={onSliderEnd}
-                trackColor={c.sliderTrack}
-                fillColor={c.sliderFill}
+                trackColor={IOS.sliderTrack}
+                fillColor={IOS.sliderFill}
                 style={[styles.sliderGlass, { width: unit, height: double, borderRadius: radius }]}
                 icon={(v) => (
                   <Ionicons
                     name={v > 0 ? 'volume-high' : 'volume-mute'}
                     size={unit * 0.3}
-                    color={v > 0.18 ? c.sliderIcon : c.text}
+                    color={v > 0.18 ? IOS.sliderIcon : IOS.text}
                   />
                 )}
               />
@@ -507,7 +479,7 @@ export function ControlCenter({
                     active={b.active}
                     label={b.label}
                     onPress={b.onPress}
-                    lightWhenActive
+                    lightWhenActive={{ iconColor: IOS.iconOnLight }}
                   />
                 </View>
               ))}
@@ -539,37 +511,29 @@ export function ControlCenter({
   );
 }
 
-const makeStyles = ({ colors: c, style }: LauncherTheme) =>
-  StyleSheet.create({
-  dim: { backgroundColor: c.scrim },
-  dimOverApp: { backgroundColor: c.scrimOverApp },
+const styles = StyleSheet.create({
+  dim: { backgroundColor: 'rgba(0,0,0,0.12)' },
+  dimOverApp: { backgroundColor: 'rgba(0,0,0,0.38)' },
   content: { position: 'absolute', left: 0, right: 0, top: 0, alignItems: 'center' },
   row: { flexDirection: 'row' },
   center: { alignItems: 'center', justifyContent: 'center' },
-  pressed: style === 'soft' ? { transform: [{ scale: 0.98 }] } : { transform: [{ scale: 0.94 }], opacity: 0.85 },
+  pressed: { transform: [{ scale: 0.94 }], opacity: 0.85 },
   connectivity: { justifyContent: 'space-between' },
   connRow: { flexDirection: 'row', justifyContent: 'space-between' },
   wide: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, gap: 10 },
   wideIcon: { alignItems: 'center', justifyContent: 'center' },
   wideText: { flex: 1 },
-  // Soft UI: a groove pressed into the background; glass: a light rim.
-  sliderGlass:
-    style === 'soft'
-      ? {
-          backgroundColor: c.surface,
-          boxShadow: `inset 5px 5px 10px ${c.shadowDark}, inset -5px -5px 10px ${c.shadowLight}`,
-        }
-      : {
-          borderWidth: 1,
-          borderTopColor: 'rgba(255,255,255,0.7)',
-          borderLeftColor: 'rgba(255,255,255,0.45)',
-          borderRightColor: 'rgba(255,255,255,0.18)',
-          borderBottomColor: 'rgba(255,255,255,0.14)',
-        },
-  title: { color: c.text, fontSize: 14, fontWeight: '600' },
-  titleOnLight: { color: c.onLight },
-  subtitle: { color: c.textMuted, fontSize: 12, marginTop: 1 },
+  sliderGlass: {
+    borderWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.7)',
+    borderLeftColor: 'rgba(255,255,255,0.45)',
+    borderRightColor: 'rgba(255,255,255,0.18)',
+    borderBottomColor: 'rgba(255,255,255,0.14)',
+  },
+  title: { color: IOS.text, fontSize: 14, fontWeight: '600' },
+  titleOnLight: { color: IOS.iconOnLight },
+  subtitle: { color: IOS.textMuted, fontSize: 12, marginTop: 1 },
   subtitleOnLight: { color: 'rgba(28,28,30,0.6)' },
-  big: { color: c.text, fontSize: 20, fontWeight: '600' },
-  note: { color: c.textMuted, fontSize: 12, textAlign: 'center', lineHeight: 16, paddingHorizontal: 8 },
+  big: { color: IOS.text, fontSize: 20, fontWeight: '600' },
+  note: { color: IOS.textMuted, fontSize: 12, textAlign: 'center', lineHeight: 16, paddingHorizontal: 8 },
 });

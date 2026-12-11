@@ -22,9 +22,9 @@ import { useNotifications } from '../hooks/useNotifications';
 import { Glass } from './Glass';
 import { shortTime } from './Clock';
 import { useAppIcon } from './InstalledAppIcon';
-import { useTheme, useThemedStyles } from '../theme/ThemeContext';
-import type { LauncherTheme } from '../theme/themes';
 
+const TEXT = '#FFFFFF';
+const MUTED = 'rgba(255,255,255,0.68)';
 
 function useNow(active: boolean) {
   const [now, setNow] = useState(() => new Date());
@@ -81,7 +81,6 @@ class SwipeAway {
 }
 
 function AppBadge({ packageName }: { packageName: string }) {
-  const styles = useThemedStyles(makeStyles);
   const icon = useAppIcon(packageName, 'colorful', '#FFFFFF', 0.28);
   return <View style={styles.badge}>{icon ? <Image source={{ uri: icon }} style={styles.badgeImage} /> : null}</View>;
 }
@@ -102,7 +101,6 @@ function Card({
   onPress: () => void;
   onDismiss: () => void;
 }) {
-  const styles = useThemedStyles(makeStyles);
   const { width } = useWindowDimensions();
   const [swipe] = useState(() => new SwipeAway(width));
   useEffect(() => swipe.setOnDismiss(onDismiss), [swipe, onDismiss]);
@@ -176,9 +174,6 @@ export function NotificationCenter({
   onClose: () => void;
   blurTarget?: RefObject<ComponentRef<typeof View> | null>;
 }) {
-  const styles = useThemedStyles(makeStyles);
-  const theme = useTheme();
-  const c = theme.colors;
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const notifications = useNotifications(open);
@@ -279,7 +274,7 @@ export function NotificationCenter({
               blurTarget={blurTarget}
               blurMethod="dimezisBlurViewSdk31Plus"
               intensity={90}
-              tint={theme.blurTint}
+              tint="dark"
               style={StyleSheet.absoluteFill}
             />
             <View style={[StyleSheet.absoluteFill, styles.dim]} />
@@ -321,7 +316,7 @@ export function NotificationCenter({
                   hitSlop={8}
                 >
                   <Glass radius={15} style={styles.clearCircle}>
-                    <Ionicons name="close" size={16} color={c.text} />
+                    <Ionicons name="close" size={16} color={TEXT} />
                   </Glass>
                 </Pressable>
               ))}
@@ -332,7 +327,7 @@ export function NotificationCenter({
           )}
           {notifications.access === false && (
             <Glass radius={24} intensity={1.1} style={styles.setup}>
-              <Ionicons name="notifications" size={26} color={c.text} />
+              <Ionicons name="notifications" size={26} color={TEXT} />
               <Text style={styles.setupTitle}>See your notifications here</Text>
               <Text style={styles.setupBody}>
                 Turn on &quot;Notification access&quot; for Phone Themes Launcher. It also lets the music widget show
@@ -374,14 +369,13 @@ export function NotificationCenter({
   );
 }
 
-const makeStyles = ({ colors: c, style }: LauncherTheme) =>
-  StyleSheet.create({
+const styles = StyleSheet.create({
   fill: { flex: 1 },
-  dim: { backgroundColor: style === 'soft' ? c.scrim : 'rgba(0,0,0,0.3)' },
-  dimOverApp: { backgroundColor: style === 'soft' ? c.scrimOverApp : 'rgba(0,0,0,0.42)' },
+  dim: { backgroundColor: 'rgba(0,0,0,0.3)' },
+  dimOverApp: { backgroundColor: 'rgba(0,0,0,0.42)' },
   header: { alignItems: 'center', paddingBottom: 12 },
-  date: { color: c.text, fontSize: 16, fontWeight: '600' },
-  time: { color: c.text, fontSize: 68, fontWeight: '600', letterSpacing: -2, lineHeight: 76 },
+  date: { color: TEXT, fontSize: 16, fontWeight: '600' },
+  time: { color: TEXT, fontSize: 68, fontWeight: '600', letterSpacing: -2, lineHeight: 76 },
   list: { paddingHorizontal: 14, paddingBottom: 24, gap: 8 },
   sectionRow: {
     flexDirection: 'row',
@@ -390,9 +384,9 @@ const makeStyles = ({ colors: c, style }: LauncherTheme) =>
     paddingHorizontal: 6,
     marginBottom: 2,
   },
-  heading: { color: c.text, fontSize: 20, fontWeight: '700' },
+  heading: { color: TEXT, fontSize: 20, fontWeight: '700' },
   subheading: {
-    color: c.textMuted,
+    color: MUTED,
     fontSize: 12,
     fontWeight: '700',
     letterSpacing: 0.5,
@@ -402,56 +396,44 @@ const makeStyles = ({ colors: c, style }: LauncherTheme) =>
   },
   clearCircle: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
   clearPill: { height: 30, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
-  clearText: { color: c.text, fontSize: 13, fontWeight: '600' },
+  clearText: { color: TEXT, fontSize: 13, fontWeight: '600' },
   stack: { paddingBottom: 18 },
   // Cards tucked behind the top one, peeking out below it (like iOS).
   // Only the strip below the top card is drawn, so the plates never show through it.
   stackClip: { position: 'absolute', left: 0, right: 0, top: '100%', height: 18, overflow: 'hidden' },
   stackBack: { position: 'absolute', height: 60 },
-  stackBack1: {
-    left: 10,
-    right: 10,
-    bottom: 9,
-    backgroundColor: style === 'soft' ? c.surface : 'rgba(52,56,72,0.7)',
-    borderRadius: 23,
-  },
-  stackBack2: {
-    left: 22,
-    right: 22,
-    bottom: 0,
-    backgroundColor: style === 'soft' ? c.surface : 'rgba(52,56,72,0.45)',
-    borderRadius: 22,
-  },
-  cardOnStack: style === 'soft' ? {} : { backgroundColor: 'rgba(46,50,66,0.92)' },
+  stackBack1: { left: 10, right: 10, bottom: 9, backgroundColor: 'rgba(52,56,72,0.7)', borderRadius: 23 },
+  stackBack2: { left: 22, right: 22, bottom: 0, backgroundColor: 'rgba(52,56,72,0.45)', borderRadius: 22 },
+  cardOnStack: { backgroundColor: 'rgba(46,50,66,0.92)' },
   group: { gap: 8 },
   groupHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 6 },
-  groupTitle: { color: c.text, fontSize: 17, fontWeight: '700' },
+  groupTitle: { color: TEXT, fontSize: 17, fontWeight: '700' },
   lessPill: { height: 28, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
-  lessText: { color: c.text, fontSize: 12.5, fontWeight: '600' },
+  lessText: { color: TEXT, fontSize: 12.5, fontWeight: '600' },
   card: { flexDirection: 'row', gap: 12, padding: 12, paddingHorizontal: 14, alignItems: 'flex-start' },
   cardBody: { flex: 1, minWidth: 0 },
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
-  app: { flex: 1, color: c.textMuted, fontSize: 12, fontWeight: '600' },
-  when: { color: c.textMuted, fontSize: 12 },
-  title: { color: c.text, fontSize: 15, fontWeight: '600', marginTop: 2 },
-  text: { color: style === 'soft' ? c.text : 'rgba(255,255,255,0.88)', fontSize: 14, marginTop: 1, lineHeight: 19 },
-  badge: { width: 38, height: 38, borderRadius: 10, overflow: 'hidden', backgroundColor: c.fill },
+  app: { flex: 1, color: MUTED, fontSize: 12, fontWeight: '600' },
+  when: { color: MUTED, fontSize: 12 },
+  title: { color: TEXT, fontSize: 15, fontWeight: '600', marginTop: 2 },
+  text: { color: 'rgba(255,255,255,0.88)', fontSize: 14, marginTop: 1, lineHeight: 19 },
+  badge: { width: 38, height: 38, borderRadius: 10, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.12)' },
   badgeImage: { width: 38, height: 38 },
   pressed: { opacity: 0.8, transform: [{ scale: 0.98 }] },
   setup: { padding: 18, gap: 8, alignItems: 'flex-start' },
-  setupTitle: { color: c.text, fontSize: 17, fontWeight: '700' },
-  setupBody: { color: c.textMuted, fontSize: 14, lineHeight: 19 },
+  setupTitle: { color: TEXT, fontSize: 17, fontWeight: '700' },
+  setupBody: { color: MUTED, fontSize: 14, lineHeight: 19 },
   setupButton: {
     marginTop: 6,
-    backgroundColor: style === 'soft' ? c.accent : 'rgba(255,255,255,0.92)',
+    backgroundColor: 'rgba(255,255,255,0.92)',
     borderRadius: 18,
     height: 36,
     paddingHorizontal: 16,
     justifyContent: 'center',
   },
-  setupButtonText: { color: style === 'soft' ? c.onAccent : '#0B1B2B', fontSize: 14, fontWeight: '700' },
-  empty: { color: c.textMuted, fontSize: 15, textAlign: 'center', marginTop: 40 },
-  note: { color: c.textMuted, fontSize: 13, textAlign: 'center' },
+  setupButtonText: { color: '#0B1B2B', fontSize: 14, fontWeight: '700' },
+  empty: { color: MUTED, fontSize: 15, textAlign: 'center', marginTop: 40 },
+  note: { color: MUTED, fontSize: 13, textAlign: 'center' },
   handleArea: { alignSelf: 'stretch' },
-  systemLink: { color: c.textMuted, fontSize: 13, textAlign: 'center', paddingVertical: 18 },
+  systemLink: { color: MUTED, fontSize: 13, textAlign: 'center', paddingVertical: 18 },
 });

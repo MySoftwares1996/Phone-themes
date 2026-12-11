@@ -113,12 +113,7 @@ export function HomePages({ apps, allApps }: { apps: InstalledApp[]; allApps: In
                 styles.dot,
                 i === 0 && styles.widgetsDot,
                 {
-                  backgroundColor:
-                    i === page
-                      ? theme.colors.text
-                      : theme.style === 'soft'
-                        ? theme.colors.textFaint
-                        : theme.colors.iconBackground,
+                  backgroundColor: i === page ? theme.colors.text : theme.colors.iconBackground,
                 },
               ]}
             />
