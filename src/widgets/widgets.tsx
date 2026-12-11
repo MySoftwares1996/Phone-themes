@@ -10,11 +10,11 @@ import { InstalledAppIcon } from '../components/InstalledAppIcon';
 import { getRecentApps } from '../recentApps';
 import { describeWeather, useBattery, useNextEvent, useNowPlaying, useWeather } from './useWidgetData';
 import type { PlacedWidget } from './widgetLayout';
+import { useTheme, useThemedStyles } from '../theme/ThemeContext';
+import type { LauncherTheme } from '../theme/themes';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
-const TEXT = '#FFFFFF';
-const MUTED = 'rgba(255,255,255,0.74)';
 
 export type WidgetProps = {
   widget: PlacedWidget;
@@ -53,11 +53,14 @@ function Shell({
   style?: object;
   children: ReactNode;
 }) {
+  const styles = useThemedStyles(makeStyles);
+  const theme = useTheme();
   const pad = Math.max(12, Math.min(16, width * 0.09));
   const body = (
     <Glass
       radius={Math.min(28, height * 0.2)}
-      tint={tint}
+      // Soft UI widgets are matte, like everything else; glass ones can be tinted.
+      tint={theme.style === 'soft' ? undefined : tint}
       intensity={1.1}
       style={[{ width, height, padding: pad }, style]}
     >
@@ -85,9 +88,11 @@ function Shell({
 }
 
 function Hint({ icon, text, s }: { icon: IconName; text: string; s: number }) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors: c } = useTheme();
   return (
     <View style={styles.hint}>
-      <Ionicons name={icon} size={22 * s} color={TEXT} />
+      <Ionicons name={icon} size={22 * s} color={c.text} />
       <Text numberOfLines={3} style={[styles.hintText, { fontSize: 13.5 * s, lineHeight: 18 * s }]}>
         {text}
       </Text>
@@ -98,6 +103,7 @@ function Hint({ icon, text, s }: { icon: IconName; text: string; s: number }) {
 // ---------- Clock ----------
 
 function ClockWidget({ widget, width, height, editing, onLongPress: onHold }: WidgetProps) {
+  const styles = useThemedStyles(makeStyles);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 10000);
@@ -150,6 +156,8 @@ function ClockWidget({ widget, width, height, editing, onLongPress: onHold }: Wi
 // ---------- Weather ----------
 
 function WeatherWidget({ widget, width, height, active, editing, onLongPress: onHold }: WidgetProps) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors: c } = useTheme();
   const { state, request } = useWeather(active);
   const s = scaleOf(height);
   if (state.kind !== 'ready') {
@@ -196,7 +204,7 @@ function WeatherWidget({ widget, width, height, active, editing, onLongPress: on
           <Text style={[styles.bigNumber, { fontSize: 56 * s }]}>{w.temp}°</Text>
         </View>
         <View style={styles.flexEnd}>
-          <Ionicons name={d.icon as IconName} size={34 * s} color={TEXT} />
+          <Ionicons name={d.icon as IconName} size={34 * s} color={c.text} />
           <Text style={[styles.title, { fontSize: 15 * s }]}>{d.label}</Text>
           <Text style={[styles.muted, { fontSize: 13 * s }]}>
             H:{w.high}° L:{w.low}°
@@ -221,7 +229,7 @@ function WeatherWidget({ widget, width, height, active, editing, onLongPress: on
       </Text>
       <Text style={[styles.bigNumber, { fontSize: 44 * s }]}>{w.temp}°</Text>
       <View>
-        <Ionicons name={d.icon as IconName} size={18 * s} color={TEXT} />
+        <Ionicons name={d.icon as IconName} size={18 * s} color={c.text} />
         <Text numberOfLines={1} style={[styles.title, { fontSize: 13 * s }]}>
           {d.label}
         </Text>
@@ -236,6 +244,7 @@ function WeatherWidget({ widget, width, height, active, editing, onLongPress: on
 // ---------- Calendar ----------
 
 function CalendarWidget({ widget, width, height, active, editing, onLongPress: onHold }: WidgetProps) {
+  const styles = useThemedStyles(makeStyles);
   const { state, request } = useNextEvent(active);
   const s = scaleOf(height);
   const now = new Date();
@@ -308,6 +317,8 @@ function CalendarWidget({ widget, width, height, active, editing, onLongPress: o
 // ---------- Music ----------
 
 function MusicWidget({ widget, width, height, active, editing, onLongPress: onHold }: WidgetProps) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors: c } = useTheme();
   const music = useNowPlaying(active);
   const s = scaleOf(height);
   const p = music.playing;
@@ -320,7 +331,7 @@ function MusicWidget({ widget, width, height, active, editing, onLongPress: onHo
     />
   ) : (
     <View style={[styles.art, styles.artEmpty, { width: artSize, height: artSize, borderRadius: artSize * 0.22 }]}>
-      <Ionicons name="musical-notes" size={artSize * 0.45} color={TEXT} />
+      <Ionicons name="musical-notes" size={artSize * 0.45} color={c.text} />
     </View>
   );
 
@@ -350,7 +361,7 @@ function MusicWidget({ widget, width, height, active, editing, onLongPress: onHo
           disabled={editing}
           onPress={() => music.control('previous')}
         >
-          <Ionicons name="play-skip-back" size={22 * s} color={TEXT} />
+          <Ionicons name="play-skip-back" size={22 * s} color={c.text} />
         </Pressable>
       )}
       <Pressable
@@ -359,10 +370,10 @@ function MusicWidget({ widget, width, height, active, editing, onLongPress: onHo
         disabled={editing}
         onPress={() => music.control(p.playing ? 'pause' : 'play')}
       >
-        <Ionicons name={p.playing ? 'pause' : 'play'} size={26 * s} color={TEXT} />
+        <Ionicons name={p.playing ? 'pause' : 'play'} size={26 * s} color={c.text} />
       </Pressable>
       <Pressable accessibilityLabel="Next" hitSlop={8} disabled={editing} onPress={() => music.control('next')}>
-        <Ionicons name="play-skip-forward" size={22 * s} color={TEXT} />
+        <Ionicons name="play-skip-forward" size={22 * s} color={c.text} />
       </Pressable>
     </View>
   ) : null;
@@ -413,6 +424,8 @@ function MusicWidget({ widget, width, height, active, editing, onLongPress: onHo
 // ---------- Battery ----------
 
 function BatteryWidget({ widget, width, height, active, editing, onLongPress: onHold }: WidgetProps) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors: c } = useTheme();
   const battery = useBattery(active);
   const s = scaleOf(height);
   const level = battery?.batteryLevel ?? null;
@@ -429,7 +442,7 @@ function BatteryWidget({ widget, width, height, active, editing, onLongPress: on
         },
       ]}
     >
-      <Ionicons name={battery?.charging ? 'battery-charging' : 'phone-portrait'} size={17 * s} color={TEXT} />
+      <Ionicons name={battery?.charging ? 'battery-charging' : 'phone-portrait'} size={17 * s} color={c.text} />
     </View>
   );
   const bar = (
@@ -458,6 +471,7 @@ function BatteryWidget({ widget, width, height, active, editing, onLongPress: on
 // ---------- Suggested apps ----------
 
 function SuggestedWidget({ widget, width, height, apps, editing, onLongPress: onHold }: WidgetProps) {
+  const styles = useThemedStyles(makeStyles);
   const count = widget.size === 'large' ? 8 : 4;
   const suggested = useMemo(() => {
     const byPackage = new Map(apps.map((a) => [a.packageName, a]));
@@ -517,7 +531,8 @@ export function WidgetView(props: WidgetProps) {
   }
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ colors: c, style }: LauncherTheme) =>
+  StyleSheet.create({
   pressed: { opacity: 0.85, transform: [{ scale: 0.97 }] },
   flex: { flex: 1, minWidth: 0 },
   flexEnd: { alignItems: 'flex-end', justifyContent: 'center', gap: 2 },
@@ -534,13 +549,13 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   hint: { flex: 1, justifyContent: 'center', gap: 6 },
-  hintText: { color: TEXT, fontWeight: '600' },
-  title: { color: TEXT, fontWeight: '600' },
-  muted: { color: MUTED },
-  bigNumber: { color: TEXT, fontWeight: '300', letterSpacing: -1 },
-  clockBig: { color: TEXT, fontWeight: '300', letterSpacing: -1.5 },
+  hintText: { color: c.text, fontWeight: '600' },
+  title: { color: c.text, fontWeight: '600' },
+  muted: { color: c.textMuted },
+  bigNumber: { color: c.text, fontWeight: '300', letterSpacing: -1 },
+  clockBig: { color: c.text, fontWeight: '300', letterSpacing: -1.5 },
   weekday: { color: '#FF6B5E', fontWeight: '700', textTransform: 'uppercase' },
-  dayNumber: { color: TEXT, fontWeight: '300' },
+  dayNumber: { color: c.text, fontWeight: '300' },
   calDate: { justifyContent: 'center' },
   event: { borderLeftWidth: 3, borderLeftColor: '#0A84FF', paddingLeft: 8 },
   art: {},
@@ -554,14 +569,14 @@ const styles = StyleSheet.create({
   track: {
     height: 4,
     borderRadius: 2,
-    backgroundColor: 'rgba(255,255,255,0.25)',
+    backgroundColor: style === 'soft' ? c.fillStrong : 'rgba(255,255,255,0.25)',
     marginTop: 8,
     overflow: 'hidden',
   },
-  trackFill: { height: 4, borderRadius: 2, backgroundColor: TEXT },
+  trackFill: { height: 4, borderRadius: 2, backgroundColor: style === 'soft' ? c.accent : c.text },
   batteryBadge: { alignItems: 'center', justifyContent: 'center' },
   suggestedTitle: {
-    color: TEXT,
+    color: c.text,
     fontSize: 13,
     fontWeight: '600',
     height: 22,

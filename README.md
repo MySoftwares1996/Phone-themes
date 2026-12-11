@@ -5,8 +5,17 @@ over-the-air (OTA) updates through EAS Update.
 
 ## What's here
 
-- **Simple theme** (`src/theme/themes.ts`): gradient wallpaper, clock and date,
-  an app shortcut grid, a search bar and a dock.
+- **Two looks** (`src/theme/themes.ts`, Settings → Theme), applied to every
+  screen: home, dock, icons, All apps, widgets, control and notification
+  centres, Settings and the Phone app.
+  - **Soft** (default): light "soft UI" (neumorphic). Matte surfaces raised
+    out of a pale background by a soft highlight (top left) and shadow (bottom
+    right); buttons and keys sink in when pressed, on/off toggles stay pressed
+    in with a blue icon, sliders and search fields are grooves, the dock is a
+    tray pressed into the background, and every app icon sits on a raised tile.
+    The phone's wallpaper (and, on Android 12+, the system's Material You
+    colors) turns light to match.
+  - **Glass**: the iOS 26 "liquid glass" look on a deep blue-grey wallpaper.
 - **Launcher registration**: `app.json` adds a `MAIN` + `HOME` + `DEFAULT`
   intent filter, so Android offers the app as the home screen.
 - **Whole-phone theming** (`modules/launcher-kit`, a local Android module):

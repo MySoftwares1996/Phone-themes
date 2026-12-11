@@ -1,7 +1,9 @@
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { SetupStatus } from '../hooks/useLauncherSetup';
-import { useTheme } from '../theme/ThemeContext';
+import { softSurface } from './Glass';
+import { useThemedStyles, useTheme } from '../theme/ThemeContext';
+import type { LauncherTheme } from '../theme/themes';
 
 type Props = {
   status: SetupStatus;
@@ -10,6 +12,7 @@ type Props = {
 };
 
 export function SetupCard({ status, onSetDefault, onRetry }: Props) {
+  const styles = useThemedStyles(makeStyles);
   const theme = useTheme();
 
   if (status === 'ready' || status === 'unsupported') return null;
@@ -36,7 +39,7 @@ export function SetupCard({ status, onSetDefault, onRetry }: Props) {
   }[status];
 
   return (
-    <View style={[styles.card, { backgroundColor: theme.colors.dockBackground }]}>
+    <View style={styles.card}>
       <Text style={[styles.title, { color: theme.colors.text }]}>{content.title}</Text>
       <Text style={[styles.body, { color: theme.colors.textMuted }]}>{content.body}</Text>
       {content.action ? (
@@ -58,28 +61,36 @@ export function SetupCard({ status, onSetDefault, onRetry }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ colors: c, style }: LauncherTheme) =>
+  StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   later: { paddingHorizontal: 12, paddingVertical: 10, marginTop: 12 },
   laterText: { fontSize: 14, fontWeight: '600' },
-  card: { marginHorizontal: 20, marginTop: 16, padding: 16, borderRadius: 20 },
+  card: {
+    marginHorizontal: 20,
+    marginTop: 16,
+    padding: 16,
+    borderRadius: 20,
+    ...(style === 'soft' ? softSurface(c, 20) : { backgroundColor: c.dockBackground }),
+  },
   title: { fontSize: 17, fontWeight: '600' },
   body: { fontSize: 14, marginTop: 6, lineHeight: 20 },
   button: { marginTop: 14, alignSelf: 'flex-start', paddingVertical: 10, paddingHorizontal: 18, borderRadius: 999 },
-  buttonText: { color: '#0B1B2B', fontWeight: '700' },
+  buttonText: { color: c.onAccent, fontWeight: '700' },
   pressed: { opacity: 0.7 },
   spinner: { marginTop: 14, alignSelf: 'flex-start' },
   step: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 },
   stepText: { flex: 1, fontSize: 13, lineHeight: 18 },
   smallButton: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999 },
-  smallButtonPlain: { backgroundColor: 'rgba(255,255,255,0.14)' },
+  smallButtonPlain: style === 'soft' ? softSurface(c, 16, { depth: 0.5 }) : { backgroundColor: c.fillStrong },
 });
 
 /** Asks for "Display over other apps" so the control centre opens from any app. */
 export function OverlayPermissionCard({ onAllow, onDismiss }: { onAllow: () => void; onDismiss: () => void }) {
+  const styles = useThemedStyles(makeStyles);
   const theme = useTheme();
   return (
-    <View style={[styles.card, { backgroundColor: theme.colors.dockBackground }]}>
+    <View style={styles.card}>
       <Text style={[styles.title, { color: theme.colors.text }]}>Control centre in every app</Text>
       <Text style={[styles.body, { color: theme.colors.textMuted }]}>
         Allow &quot;Display over other apps&quot; to open the control centre with a swipe down from the top-right corner,
@@ -120,6 +131,7 @@ export function TopEdgeCard({
   onOpenAccessibility: () => void;
   onDismiss: () => void;
 }) {
+  const styles = useThemedStyles(makeStyles);
   const theme = useTheme();
   const step = (n: number, text: string, action: string, onPress: () => void, primary: boolean) => (
     <View style={styles.step}>
@@ -141,7 +153,7 @@ export function TopEdgeCard({
     </View>
   );
   return (
-    <View style={[styles.card, { backgroundColor: theme.colors.dockBackground }]}>
+    <View style={styles.card}>
       <Text style={[styles.title, { color: theme.colors.text }]}>Replace Android’s panels</Text>
       <Text style={[styles.body, { color: theme.colors.textMuted }]}>
         {enabledButStopped

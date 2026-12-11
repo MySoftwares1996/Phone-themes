@@ -31,6 +31,8 @@ export type LauncherSettings = {
   iconSpacing: IconSpacing;
   /** Hide the "Swipe up for all apps" hint once the user has swiped up. */
   swipeHintSeen: boolean;
+  /** Look of every screen: "soft" (soft UI) or "simple" (glass). See themes.ts. */
+  themeId: string;
   /** "Not now" on the home card that sets up the top-edge takeover. */
   topEdgeCardDismissed: boolean;
 };
@@ -45,13 +47,14 @@ const DEFAULTS: LauncherSettings = {
   iconStyle: 'glass',
   swipeHintSeen: false,
   topEdgeCardDismissed: false,
+  themeId: 'soft',
   iconSize: 'medium',
   iconSpacing: 'normal',
 };
 
 const STORAGE_KEY = 'launcherSettings';
 /** Bump to re-apply new defaults once to settings saved by older versions. */
-const SETTINGS_VERSION = 2;
+const SETTINGS_VERSION = 3;
 
 function load(): LauncherSettings {
   try {
@@ -62,7 +65,9 @@ function load(): LauncherSettings {
     const migrated = themedIcons === false && !saved.iconStyle ? { iconStyle: 'original' as const } : {};
     // Version 2 made glass icons the default for everyone.
     const glass = (version ?? 1) < 2 ? { iconStyle: 'glass' as const } : {};
-    return { ...DEFAULTS, ...saved, ...migrated, ...glass };
+    // Version 3 introduced the soft UI theme and switched everyone to it once.
+    const soft = (version ?? 1) < 3 ? { themeId: 'soft' } : {};
+    return { ...DEFAULTS, ...saved, ...migrated, ...glass, ...soft };
   } catch {
     return DEFAULTS;
   }

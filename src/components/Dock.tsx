@@ -21,7 +21,8 @@ export function Dock({ shortcuts, defaults, apps }: Props) {
   const theme = useTheme();
 
   return (
-    <Glass radius={theme.radius.dock} style={styles.dock}>
+    // Soft UI: a tray pressed into the background, holding raised icons.
+    <Glass radius={theme.radius.dock} inset={theme.style === 'soft'} style={styles.dock}>
       {shortcuts.map((s) => {
         if (s.key === 'phone' && LauncherKit) {
           const openDialer = () => LauncherKit?.openDialer();

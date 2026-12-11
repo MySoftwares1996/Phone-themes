@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import {
   AppState,
   BackHandler,
@@ -19,10 +19,13 @@ import {
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LauncherKit, type Contact, type RecentCall } from '../../modules/launcher-kit';
-import { Glass } from '../components/Glass';
+import { Glass, softSurface } from '../components/Glass';
+import { LauncherSettingsProvider } from '../settings/LauncherSettings';
 import { CallScreen } from './CallScreen';
 import { Keypad } from './Keypad';
 import { avatarColor, formatWhen, initials, useCalls, useContacts, useRecents, useTicker } from './useCalls';
+import { ThemeProvider, useTheme, useThemedStyles } from '../theme/ThemeContext';
+import type { LauncherTheme } from '../theme/themes';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 type Tab = 'favourites' | 'recents' | 'contacts' | 'keypad';
@@ -35,7 +38,6 @@ const TABS: { key: Tab; label: string; icon: IconName }[] = [
 ];
 
 const BG = ['#0B1026', '#141B3A', '#1E2446'] as const;
-const MUTED = 'rgba(235,235,245,0.6)';
 const RED = '#FF453A';
 
 function call(number: string) {
@@ -59,15 +61,34 @@ async function askPermissions() {
 export default function DialerApp({ number, call: openedForCall }: { number?: string; call?: boolean }) {
   return (
     <SafeAreaProvider>
-      <StatusBar style="light" />
-      <LinearGradient colors={BG} style={styles.fill}>
-        <Dialer initialNumber={number} openedForCall={!!openedForCall} />
-      </LinearGradient>
+      <LauncherSettingsProvider>
+        <ThemeProvider>
+          <Themed>
+            <Dialer initialNumber={number} openedForCall={!!openedForCall} />
+          </Themed>
+        </ThemeProvider>
+      </LauncherSettingsProvider>
     </SafeAreaProvider>
   );
 }
 
+/** The launcher's theme background (soft UI), or the Phone app's own deep blue (glass). */
+function Themed({ children }: { children: ReactNode }) {
+  const styles = useThemedStyles(makeStyles);
+  const theme = useTheme();
+  return (
+    <>
+      <StatusBar style={theme.statusBar} />
+      <LinearGradient colors={theme.style === 'soft' ? theme.wallpaper : BG} style={styles.fill}>
+        {children}
+      </LinearGradient>
+    </>
+  );
+}
+
 function Dialer({ initialNumber, openedForCall }: { initialNumber?: string; openedForCall: boolean }) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors: pal } = useTheme();
   const { calls, audio } = useCalls();
   const [tab, setTab] = useState<Tab>('keypad');
   const [hidden, setHidden] = useState(false);
@@ -145,7 +166,7 @@ function Dialer({ initialNumber, openedForCall }: { initialNumber?: string; open
           <Glass radius={18} style={styles.defaultInner}>
             <Ionicons name="call" size={18} color="#34C759" />
             <Text style={styles.defaultText}>Make this your default phone app</Text>
-            <Ionicons name="chevron-forward" size={16} color={MUTED} />
+            <Ionicons name="chevron-forward" size={16} color={pal.textMuted} />
           </Glass>
         </Pressable>
       )}
@@ -155,6 +176,8 @@ function Dialer({ initialNumber, openedForCall }: { initialNumber?: string; open
 }
 
 function TabBar({ tab, onTab }: { tab: Tab; onTab: (t: Tab) => void }) {
+  const styles = useThemedStyles(makeStyles);
+  const theme = useTheme();
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.tabWrap, { paddingBottom: insets.bottom + 8 }]}>
@@ -172,7 +195,7 @@ function TabBar({ tab, onTab }: { tab: Tab; onTab: (t: Tab) => void }) {
               <Ionicons
                 name={active ? t.icon : (`${t.icon}-outline` as IconName)}
                 size={22}
-                color={active ? '#64D2FF' : '#FFFFFF'}
+                color={active ? (theme.style === 'soft' ? theme.colors.accent : '#64D2FF') : theme.colors.text}
               />
               <Text style={[styles.tabLabel, active && styles.tabLabelActive]}>{t.label}</Text>
             </Pressable>
@@ -184,6 +207,7 @@ function TabBar({ tab, onTab }: { tab: Tab; onTab: (t: Tab) => void }) {
 }
 
 function Header({ title }: { title: string }) {
+  const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
   return <Text style={[styles.title, { paddingTop: insets.top + 18 }]}>{title}</Text>;
 }
@@ -191,6 +215,7 @@ function Header({ title }: { title: string }) {
 // ---------- Keypad ----------
 
 function KeypadTab({ initialNumber }: { initialNumber?: string }) {
+  const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [number, setNumber] = useState(initialNumber ?? '');
@@ -226,7 +251,7 @@ function KeypadTab({ initialNumber }: { initialNumber?: string }) {
               onLongPress={() => setNumber('')}
               hitSlop={14}
             >
-              <Ionicons name="backspace" size={30} color="rgba(255,255,255,0.8)" />
+              <Ionicons name="backspace" size={30} color={styles.number.color} style={styles.backspace} />
             </Pressable>
           )}
         </View>
@@ -246,6 +271,8 @@ const TYPE_ICON: Record<RecentCall['type'], IconName | null> = {
 };
 
 function RecentsTab({ refresh }: { refresh: number }) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors: pal } = useTheme();
   const recents = useRecents(refresh);
   const [missedOnly, setMissedOnly] = useState(false);
   const list = missedOnly ? recents.filter((r) => r.type === 'missed') : recents;
@@ -282,7 +309,7 @@ function RecentsTab({ refresh }: { refresh: number }) {
               style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
             >
               <View style={styles.typeIcon}>
-                {TYPE_ICON[item.type] && <Ionicons name={TYPE_ICON[item.type]!} size={13} color={MUTED} />}
+                {TYPE_ICON[item.type] && <Ionicons name={TYPE_ICON[item.type]!} size={13} color={pal.textMuted} />}
               </View>
               <View style={styles.rowText}>
                 <Text style={[styles.rowTitle, missed && { color: RED }]} numberOfLines={1}>
@@ -304,6 +331,7 @@ function RecentsTab({ refresh }: { refresh: number }) {
 // ---------- Contacts ----------
 
 function ContactRow({ contact }: { contact: Contact }) {
+  const styles = useThemedStyles(makeStyles);
   const [open, setOpen] = useState(false);
   const first = contact.numbers[0];
   return (
@@ -343,6 +371,9 @@ function ContactRow({ contact }: { contact: Contact }) {
 }
 
 function ContactsTab({ refresh }: { refresh: number }) {
+  const styles = useThemedStyles(makeStyles);
+  const theme = useTheme();
+  const pal = theme.colors;
   const contacts = useContacts(refresh);
   const [query, setQuery] = useState('');
   const sections = useMemo(() => {
@@ -369,13 +400,13 @@ function ContactsTab({ refresh }: { refresh: number }) {
   return (
     <View style={styles.fill}>
       <Header title="Contacts" />
-      <Glass radius={14} style={styles.search}>
-        <Ionicons name="search" size={17} color={MUTED} />
+      <Glass radius={14} inset={theme.style === 'soft'} style={styles.search}>
+        <Ionicons name="search" size={17} color={pal.textMuted} />
         <TextInput
           value={query}
           onChangeText={setQuery}
           placeholder="Search"
-          placeholderTextColor={MUTED}
+          placeholderTextColor={pal.textMuted}
           style={styles.searchInput}
         />
       </Glass>
@@ -396,6 +427,7 @@ function ContactsTab({ refresh }: { refresh: number }) {
 // ---------- Favourites ----------
 
 function FavouritesTab({ refresh }: { refresh: number }) {
+  const styles = useThemedStyles(makeStyles);
   const contacts = useContacts(refresh);
   const favourites = contacts.filter((c) => c.starred);
   return (
@@ -414,51 +446,58 @@ function FavouritesTab({ refresh }: { refresh: number }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ colors: pal, style }: LauncherTheme) =>
+  StyleSheet.create({
   fill: { flex: 1 },
   pressed: { opacity: 0.6 },
-  title: { color: '#FFFFFF', fontSize: 34, fontWeight: '700', paddingHorizontal: 20, paddingBottom: 10 },
+  title: { color: pal.text, fontSize: 34, fontWeight: '700', paddingHorizontal: 20, paddingBottom: 10 },
 
   keypadPage: { alignItems: 'center' },
-  number: { color: '#FFFFFF', fontSize: 40, fontWeight: '400', paddingHorizontal: 24, minHeight: 52 },
+  number: { color: pal.text, fontSize: 40, fontWeight: '400', paddingHorizontal: 24, minHeight: 52 },
   callRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 18 },
-  callButton: { backgroundColor: '#34C759', alignItems: 'center', justifyContent: 'center' },
+  callButton: {
+    backgroundColor: '#34C759',
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...(style === 'soft' ? { boxShadow: `-6px -6px 12px ${pal.shadowLight}, 6px 6px 12px ${pal.shadowDark}` } : {}),
+  },
+  backspace: { opacity: 0.8 },
 
   segment: {
     flexDirection: 'row',
     alignSelf: 'center',
-    backgroundColor: 'rgba(118,118,128,0.24)',
     borderRadius: 9,
-    padding: 2,
+    padding: style === 'soft' ? 3 : 2,
     marginBottom: 8,
+    ...(style === 'soft' ? softSurface(pal, 10, { inset: true }) : { backgroundColor: 'rgba(118,118,128,0.24)' }),
   },
   segmentItem: { paddingHorizontal: 34, paddingVertical: 6, borderRadius: 7 },
-  segmentActive: { backgroundColor: 'rgba(255,255,255,0.22)' },
-  segmentText: { color: '#FFFFFF', fontSize: 14, fontWeight: '500' },
+  segmentActive: style === 'soft' ? softSurface(pal, 7, { depth: 0.5 }) : { backgroundColor: 'rgba(255,255,255,0.22)' },
+  segmentText: { color: pal.text, fontSize: 14, fontWeight: '500' },
   segmentTextActive: { fontWeight: '600' },
 
   listContent: { paddingBottom: 140 },
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10, gap: 12 },
-  rowPressed: { backgroundColor: 'rgba(255,255,255,0.08)' },
+  rowPressed: { backgroundColor: pal.fill },
   rowText: { flex: 1, minWidth: 0 },
-  rowTitle: { color: '#FFFFFF', fontSize: 17, fontWeight: '600' },
-  rowSub: { color: MUTED, fontSize: 14, marginTop: 1 },
-  when: { color: MUTED, fontSize: 14 },
+  rowTitle: { color: pal.text, fontSize: 17, fontWeight: '600' },
+  rowSub: { color: pal.textMuted, fontSize: 14, marginTop: 1 },
+  when: { color: pal.textMuted, fontSize: 14 },
   typeIcon: { width: 14, alignItems: 'center' },
   subRow: { paddingLeft: 72, paddingRight: 16, paddingVertical: 8 },
-  subLabel: { color: MUTED, fontSize: 13 },
+  subLabel: { color: pal.textMuted, fontSize: 13 },
   subNumber: { color: '#0A84FF', fontSize: 16 },
   smallAvatar: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   smallAvatarText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
   sectionHeader: {
-    color: MUTED,
+    color: pal.textMuted,
     fontSize: 13,
     fontWeight: '600',
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 2,
   },
-  empty: { color: MUTED, fontSize: 15, textAlign: 'center', paddingHorizontal: 40, paddingTop: 60, lineHeight: 21 },
+  empty: { color: pal.textMuted, fontSize: 15, textAlign: 'center', paddingHorizontal: 40, paddingTop: 60, lineHeight: 21 },
 
   search: {
     flexDirection: 'row',
@@ -468,11 +507,11 @@ const styles = StyleSheet.create({
     marginBottom: 6,
     paddingHorizontal: 12,
   },
-  searchInput: { flex: 1, color: '#FFFFFF', fontSize: 17, paddingVertical: 9 },
+  searchInput: { flex: 1, color: pal.text, fontSize: 17, paddingVertical: 9 },
 
   defaultCard: { position: 'absolute', left: 16, right: 16 },
   defaultInner: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 13 },
-  defaultText: { flex: 1, color: '#FFFFFF', fontSize: 15, fontWeight: '500' },
+  defaultText: { flex: 1, color: pal.text, fontSize: 15, fontWeight: '500' },
 
   returnBar: { backgroundColor: '#34C759', paddingTop: 40, paddingBottom: 8, alignItems: 'center' },
   returnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
@@ -480,7 +519,7 @@ const styles = StyleSheet.create({
   tabWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center' },
   tabBar: { flexDirection: 'row', padding: 5, gap: 2 },
   tab: { alignItems: 'center', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 26, minWidth: 76 },
-  tabActive: { backgroundColor: 'rgba(255,255,255,0.22)' },
-  tabLabel: { color: '#FFFFFF', fontSize: 11, marginTop: 2, fontWeight: '500' },
-  tabLabelActive: { color: '#64D2FF', fontWeight: '600' },
+  tabActive: style === 'soft' ? softSurface(pal, 26, { inset: true, depth: 0.6 }) : { backgroundColor: 'rgba(255,255,255,0.22)' },
+  tabLabel: { color: pal.text, fontSize: 11, marginTop: 2, fontWeight: '500' },
+  tabLabelActive: { color: style === 'soft' ? pal.accent : '#64D2FF', fontWeight: '600' },
 });

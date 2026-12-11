@@ -2,6 +2,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { useTheme } from '../theme/ThemeContext';
+import type { Palette } from '../theme/themes';
+
 /** Turn "#RRGGBB" into rgba() with the given alpha. */
 function withAlpha(hex: string, alpha: number) {
   const n = parseInt(hex.slice(1), 16);
@@ -19,6 +22,7 @@ export function Glass({
   radius,
   tint,
   intensity = 1,
+  inset = false,
   style,
   children,
 }: {
@@ -26,9 +30,28 @@ export function Glass({
   tint?: string;
   /** 0..1.5: how frosted (opaque) the pane looks. */
   intensity?: number;
+  /** Pressed into the background instead of raised (soft UI; e.g. while pressed). */
+  inset?: boolean;
   style?: StyleProp<ViewStyle>;
   children?: ReactNode;
 }) {
+  const theme = useTheme();
+  if (theme.style === 'soft') {
+    return (
+      <View style={[softSurface(theme.colors, radius, { tint, inset }), style]}>
+        {tint && !inset ? (
+          // Colored controls: a faint sheen so they read as a raised, rounded button.
+          <LinearGradient
+            pointerEvents="none"
+            colors={['rgba(255,255,255,0.28)', 'rgba(255,255,255,0)']}
+            style={[StyleSheet.absoluteFill, { borderRadius: radius }]}
+          />
+        ) : null}
+        {children}
+      </View>
+    );
+  }
+
   const body: [string, string, string] = tint
     ? [withAlpha(tint, 0.95), withAlpha(tint, 0.78), withAlpha(tint, 0.88)]
     : [
@@ -84,3 +107,27 @@ const styles = StyleSheet.create({
     borderBottomColor: 'rgba(255,255,255,0.2)',
   },
 });
+
+/**
+ * The style of a soft UI surface: the background's own color, raised by a light
+ * shadow to the top left and a dark one to the bottom right (or pressed in by
+ * the same shadows inside). Usable on any view, e.g. a TextInput.
+ */
+export function softSurface(
+  c: Palette,
+  radius: number,
+  { tint, inset = false, depth = 1 }: { tint?: string; inset?: boolean; depth?: number } = {}
+): ViewStyle {
+  // Shadow distance grows with the surface's roundness (a proxy for its size).
+  const d = Math.round(Math.max(3, Math.min(9, radius * 0.3)) * depth);
+  const boxShadow = inset
+    ? `inset ${d * 0.6}px ${d * 0.6}px ${d * 1.2}px ${c.shadowDark}, inset ${-d * 0.6}px ${-d * 0.6}px ${d * 1.2}px ${c.shadowLight}`
+    : `${-d}px ${-d}px ${d * 2}px ${c.shadowLight}, ${d}px ${d}px ${d * 2}px ${c.shadowDark}`;
+  return {
+    borderRadius: radius,
+    backgroundColor: tint ?? c.surface,
+    boxShadow,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: inset ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.6)',
+  };
+}

@@ -25,7 +25,6 @@ import { WidgetsPage } from './src/widgets/WidgetsPage';
 import { HomeMenu, openHomeMenu } from './src/components/HomeMenu';
 import { LauncherSettingsProvider, useLauncherSettings } from './src/settings/LauncherSettings';
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
-import { defaultTheme } from './src/theme/themes';
 
 function HomeScreen() {
   const theme = useTheme();
@@ -168,11 +167,11 @@ function HomeScreen() {
 export default function App() {
   return (
     <SafeAreaProvider>
-      <ThemeProvider theme={defaultTheme}>
-        <LauncherSettingsProvider>
+      <LauncherSettingsProvider>
+        <ThemeProvider>
           <HomeScreen />
-        </LauncherSettingsProvider>
-      </ThemeProvider>
+        </ThemeProvider>
+      </LauncherSettingsProvider>
     </SafeAreaProvider>
   );
 }

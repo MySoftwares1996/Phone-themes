@@ -7,8 +7,12 @@ import { LauncherKit } from '../modules/launcher-kit';
 import { ControlCenter } from './components/ControlCenter';
 import { NotificationCenter } from './components/NotificationCenter';
 import { SheetController } from './hooks/useHomeSheets';
-import { ThemeProvider } from './theme/ThemeContext';
-import { defaultTheme } from './theme/themes';
+import { LauncherSettingsProvider } from './settings/LauncherSettings';
+import { ThemeProvider, useTheme } from './theme/ThemeContext';
+
+function ThemedStatusBar() {
+  return <StatusBar style={useTheme().statusBar} />;
+}
 
 /**
  * The control centre or notification centre on its own transparent screen,
@@ -44,14 +48,16 @@ export default function ControlCenterApp({ panel = 'controls' }: { panel?: 'cont
 
   return (
     <SafeAreaProvider>
-      <ThemeProvider theme={defaultTheme}>
-        <StatusBar style="light" />
+      <LauncherSettingsProvider>
+      <ThemeProvider>
+        <ThemedStatusBar />
         {panel === 'notifications' ? (
           <NotificationCenter controller={controller} open={open} onClose={() => controller.settle(false)} />
         ) : (
           <ControlCenter controller={controller} open={open} onClose={() => controller.settle(false)} />
         )}
       </ThemeProvider>
+      </LauncherSettingsProvider>
     </SafeAreaProvider>
   );
 }

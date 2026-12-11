@@ -19,7 +19,7 @@ import type { InstalledApp } from '../../modules/launcher-kit';
 import type { SheetController } from '../hooks/useHomeSheets';
 import { ICON_SPACING, useLauncherSettings } from '../settings/LauncherSettings';
 import { useTheme } from '../theme/ThemeContext';
-import { Glass } from './Glass';
+import { Glass, softSurface } from './Glass';
 import { InstalledAppIcon, openApp } from './InstalledAppIcon';
 
 type Props = {
@@ -163,15 +163,18 @@ export function AppDrawer({
         blurTarget={blurTarget}
         blurMethod="dimezisBlurViewSdk31Plus"
         intensity={90}
-        tint="dark"
+        tint={theme.blurTint}
         style={styles.fill}
       >
+        {theme.style === 'soft' && (
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: theme.colors.scrim }]} />
+        )}
         <SafeAreaView style={styles.fill}>
           <View style={styles.handleArea}>
             <View style={[styles.handle, { backgroundColor: theme.colors.textMuted }]} />
           </View>
           <View style={styles.header}>
-            <Glass radius={23} style={styles.search}>
+            <Glass radius={23} inset={theme.style === 'soft'} style={styles.search}>
               <Text style={styles.searchIcon}>🔍</Text>
               <TextInput
                 ref={inputRef}
@@ -227,7 +230,12 @@ export function AppDrawer({
                     <Pressable
                       accessibilityRole="button"
                       onPress={searchWeb}
-                      style={[styles.webSearch, { backgroundColor: theme.colors.searchBackground }]}
+                      style={({ pressed }) => [
+                        styles.webSearch,
+                        theme.style === 'soft'
+                          ? softSurface(theme.colors, 16, { inset: pressed })
+                          : { backgroundColor: theme.colors.searchBackground },
+                      ]}
                     >
                       <Text style={[styles.webSearchText, { color: theme.colors.text }]} numberOfLines={1}>
                         🌐  Search the web for “{trimmed}”

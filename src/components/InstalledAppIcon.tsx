@@ -6,7 +6,7 @@ import { LauncherKit, type IconStyle, type InstalledApp } from '../../modules/la
 import { recordAppOpened } from '../recentApps';
 import { ICON_SIZES, useLauncherSettings } from '../settings/LauncherSettings';
 import { useTheme } from '../theme/ThemeContext';
-import { Glass } from './Glass';
+import { Glass, softSurface } from './Glass';
 
 const iconCache = new Map<string, string>();
 
@@ -44,6 +44,47 @@ export function useAppIcon(packageName: string, iconStyle: IconStyle, tint: stri
   return icon;
 }
 
+/**
+ * An app's icon tile in the chosen icon style. Soft UI puts every icon on a
+ * raised tile that sinks in while pressed; its glass glyphs would be light on
+ * light, so glass icons show the app's own colors there.
+ */
+export function AppIconTile({ packageName, tile, pressed = false }: { packageName: string; tile: number; pressed?: boolean }) {
+  const theme = useTheme();
+  const { settings } = useLauncherSettings();
+  const soft = theme.style === 'soft';
+  const iconStyle: IconStyle = soft && settings.iconStyle === 'glass' ? 'colorful' : settings.iconStyle;
+  // The theme's corner radius is defined for a 56dp tile; keep its proportion at any size.
+  const cornerRatio = theme.radius.icon / 56;
+  const radius = tile * cornerRatio;
+  const icon = useAppIcon(packageName, iconStyle, theme.colors.iconForeground, cornerRatio);
+  // Tinted and glass icons draw the app's symbol on a tile; the others are the whole icon.
+  const glyphScale = soft
+    ? iconStyle === 'tinted'
+      ? 0.6
+      : 0.74
+    : iconStyle === 'tinted'
+      ? 0.7
+      : iconStyle === 'glass'
+        ? 0.86
+        : 1;
+
+  return (
+    <View
+      style={[
+        styles.tile,
+        { width: tile, height: tile },
+        soft
+          ? softSurface(theme.colors, radius, { inset: pressed })
+          : iconStyle === 'tinted' && { backgroundColor: theme.colors.iconBackground, borderRadius: radius },
+      ]}
+    >
+      {!soft && iconStyle === 'glass' && <Glass radius={radius} intensity={1.1} style={StyleSheet.absoluteFill} />}
+      {icon ? <Image source={{ uri: icon }} style={{ width: tile * glyphScale, height: tile * glyphScale }} /> : null}
+    </View>
+  );
+}
+
 /** An installed app's icon, redrawn in the theme's style when themed icons are on. */
 export function InstalledAppIcon({
   app,
@@ -62,14 +103,8 @@ export function InstalledAppIcon({
 }) {
   const theme = useTheme();
   const { settings } = useLauncherSettings();
-  const { iconStyle } = settings;
-  const tint = theme.colors.iconForeground;
-  // The theme's corner radius is defined for a 56dp tile; keep its proportion at any size.
-  const cornerRatio = theme.radius.icon / 56;
+  const soft = theme.style === 'soft';
   const tile = tileSize ?? ICON_SIZES[settings.iconSize];
-  // Tinted and glass icons draw the app's symbol on a tile; the others are the whole icon.
-  const glyphScale = iconStyle === 'tinted' ? 0.7 : iconStyle === 'glass' ? 0.86 : 1;
-  const icon = useAppIcon(app.packageName, iconStyle, tint, cornerRatio);
 
   return (
     <Pressable
@@ -79,25 +114,17 @@ export function InstalledAppIcon({
         openApp(app.packageName);
         onOpened?.();
       }}
-      style={({ pressed }) => [styles.cell, { width }, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.cell, { width }, pressed && !soft && styles.pressed]}
     >
-      <View
-        style={[
-          styles.tile,
-          { width: tile, height: tile },
-          iconStyle === 'tinted' && {
-            backgroundColor: theme.colors.iconBackground,
-            borderRadius: tile * cornerRatio,
-          },
-        ]}
-      >
-        {iconStyle === 'glass' && <Glass radius={tile * cornerRatio} intensity={1.1} style={StyleSheet.absoluteFill} />}
-        {icon ? <Image source={{ uri: icon }} style={{ width: tile * glyphScale, height: tile * glyphScale }} /> : null}
-      </View>
-      {showLabel && (
-        <Text numberOfLines={1} style={[styles.label, { color: theme.colors.text, maxWidth: tile + 20 }]}>
-          {app.label}
-        </Text>
+      {({ pressed }) => (
+        <>
+          <AppIconTile packageName={app.packageName} tile={tile} pressed={pressed} />
+          {showLabel && (
+            <Text numberOfLines={1} style={[styles.label, { color: theme.colors.text, maxWidth: tile + 20 }]}>
+              {app.label}
+            </Text>
+          )}
+        </>
       )}
     </Pressable>
   );
@@ -107,5 +134,5 @@ const styles = StyleSheet.create({
   cell: { alignItems: 'center' },
   pressed: { opacity: 0.6, transform: [{ scale: 0.95 }] },
   tile: { alignItems: 'center', justifyContent: 'center' },
-  label: { fontSize: 12, marginTop: 6, textAlign: 'center' },
+  label: { fontSize: 12, marginTop: 8, textAlign: 'center' },
 });
