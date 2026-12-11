@@ -1,9 +1,9 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Animated,
   FlatList,
   Linking,
-  Modal,
   Pressable,
   StyleSheet,
   Text,
@@ -14,12 +14,16 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { InstalledApp } from '../../modules/launcher-kit';
+import type { DrawerController } from '../hooks/useDrawerGesture';
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import { useTheme } from '../theme/ThemeContext';
 import { InstalledAppIcon, openApp } from './InstalledAppIcon';
 
 type Props = {
-  visible: boolean;
+  /** Whether the drawer is (or is settling) open. */
+  open: boolean;
+  /** Position and swipe gestures (see useDrawerGesture). */
+  controller: DrawerController;
   apps: InstalledApp[];
   available: boolean;
   /** Open with the keyboard up, ready to search. */
@@ -41,7 +45,14 @@ function filterApps(apps: InstalledApp[], query: string): InstalledApp[] {
   return [...wordStart, ...anywhere];
 }
 
-export function AppDrawer({ visible, apps, available, focusSearch = false, onClose }: Props) {
+export function AppDrawer({
+  open,
+  controller,
+  apps,
+  available,
+  focusSearch = false,
+  onClose,
+}: Props) {
   const theme = useTheme();
   const { settings } = useLauncherSettings();
   const [query, setQuery] = useState('');
@@ -55,6 +66,19 @@ export function AppDrawer({ visible, apps, available, focusSearch = false, onClo
     setQuery('');
     onClose();
   };
+
+  // Clear the search when the drawer has been swiped away.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    if (!open) setQuery('');
+  }
+
+  useEffect(() => {
+    if (!open || !focusSearch) return;
+    const t = setTimeout(() => inputRef.current?.focus(), 150);
+    return () => clearTimeout(t);
+  }, [open, focusSearch]);
 
   const searchWeb = () => {
     if (!trimmed) return;
@@ -73,16 +97,18 @@ export function AppDrawer({ visible, apps, available, focusSearch = false, onClo
   };
 
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      onRequestClose={close}
-      onShow={() => {
-        if (focusSearch) setTimeout(() => inputRef.current?.focus(), 50);
-      }}
+    <Animated.View
+      style={[StyleSheet.absoluteFill, { transform: [{ translateY: controller.translateY }] }]}
+      pointerEvents={open ? 'auto' : 'none'}
+      accessibilityElementsHidden={!open}
+      importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
+      {...controller.drawerHandlers}
     >
       <LinearGradient colors={theme.wallpaper} style={styles.fill}>
         <SafeAreaView style={styles.fill}>
+          <View style={styles.handleArea}>
+            <View style={[styles.handle, { backgroundColor: theme.colors.textMuted }]} />
+          </View>
           <View style={styles.header}>
             <View style={[styles.search, { backgroundColor: theme.colors.searchBackground }]}>
               <Text style={styles.searchIcon}>🔍</Text>
@@ -117,6 +143,10 @@ export function AppDrawer({ visible, apps, available, focusSearch = false, onClo
               keyExtractor={(a) => a.packageName}
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"
+              onScroll={(e) => {
+                controller.setListAtTop(e.nativeEvent.contentOffset.y <= 0);
+              }}
+              scrollEventThrottle={32}
               renderItem={({ item }) => (
                 <View style={{ width: cellWidth, marginBottom: 18 }}>
                   {/* Opening an app hides the drawer, so Home returns to the home screen. */}
@@ -152,13 +182,15 @@ export function AppDrawer({ visible, apps, available, focusSearch = false, onClo
           )}
         </SafeAreaView>
       </LinearGradient>
-    </Modal>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 14 },
+  handleArea: { alignItems: 'center', paddingTop: 8 },
+  handle: { width: 40, height: 4, borderRadius: 2, opacity: 0.6 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 14 },
   search: { flex: 1, flexDirection: 'row', alignItems: 'center', borderRadius: 999, paddingHorizontal: 14, height: 46 },
   searchIcon: { fontSize: 15, marginRight: 8 },
   input: { flex: 1, fontSize: 16, paddingVertical: 0 },

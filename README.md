@@ -29,7 +29,9 @@ over-the-air (OTA) updates through EAS Update.
 - **Two home layouts** (tap ⋮ at the top right, or long-press the wallpaper):
   - **Standard**: all apps arranged on swipeable home pages.
   - **Drawer**: a clean home screen with just the clock, search and dock.
-  - In both layouts, **swipe up** on the home screen to open All apps.
+  - In both layouts, **swipe up** on the home screen to pull up All apps; it
+    follows your finger. Swipe down (from the top of the list) or press Back to
+    close it.
   - **Icons per row** (3–6) and **rows per screen** (4–7) are adjustable.
 - **Dock**: the phone's own default phone, messages, browser and camera apps.
   - Android does not let a normal app restyle other apps or the Settings

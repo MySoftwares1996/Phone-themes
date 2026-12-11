@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useMemo, useState } from 'react';
-import { BackHandler, PanResponder, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { BackHandler, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { dockShortcuts, homeShortcuts } from './src/apps';
@@ -14,6 +14,7 @@ import { SearchBar } from './src/components/SearchBar';
 import { SettingsSheet } from './src/components/SettingsSheet';
 import { SetupCard } from './src/components/SetupCard';
 import { UpdateBanner } from './src/components/UpdateBanner';
+import { useDrawerGesture } from './src/hooks/useDrawerGesture';
 import { useInstalledApps } from './src/hooks/useInstalledApps';
 import { useLauncherSetup } from './src/hooks/useLauncherSetup';
 import { useOtaUpdates } from './src/hooks/useOtaUpdates';
@@ -27,30 +28,20 @@ function HomeScreen() {
   const { status, requestDefault, applyTheme } = useLauncherSetup(theme);
   const { apps, defaults, available } = useInstalledApps();
   const updates = useOtaUpdates();
-  const [drawer, setDrawer] = useState<{ open: boolean; search: boolean }>({ open: false, search: false });
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const markSwipeHintSeen = useCallback(() => update({ swipeHintSeen: true }), [update]);
+  const drawer = useDrawerGesture(settings.swipeHintSeen ? undefined : markSwipeHintSeen);
+  const { controller: drawerController, hide: hideDrawer } = drawer;
 
-  // A launcher is the home screen: the back button should never close it.
+  // A launcher is the home screen: Back closes the drawer, but never the launcher.
   useEffect(() => {
     if (Platform.OS !== 'android') return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (drawerController.isOpen) hideDrawer();
+      return true;
+    });
     return () => sub.remove();
-  }, []);
-
-  // Swipe up anywhere on the home screen opens All apps (with search).
-  const swipeUp = useMemo(
-    () =>
-      PanResponder.create({
-        onMoveShouldSetPanResponder: (_, g) => g.dy < -12 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5,
-        onPanResponderRelease: (_, g) => {
-          if (g.dy < -60 || g.vy < -0.5) {
-            setDrawer({ open: true, search: false });
-            update({ swipeHintSeen: true });
-          }
-        },
-      }),
-    [update],
-  );
+  }, [drawerController, hideDrawer]);
 
   // Apps already in the dock are not repeated on the home pages.
   const dockPackages = new Set(Object.values(defaults).filter(Boolean));
@@ -60,15 +51,17 @@ function HomeScreen() {
   return (
     <LinearGradient colors={theme.wallpaper} style={styles.fill}>
       <StatusBar style={theme.statusBar} />
-      <SafeAreaView style={styles.fill}>
-        {/* Long-press anywhere on the wallpaper opens the home screen settings. */}
+      {/* Swipe up anywhere on the home screen pulls up All apps. */}
+      <View style={styles.fill} {...drawerController.homeHandlers}>
+        {/* Long-press on empty wallpaper opens the home screen settings. */}
         <Pressable
-          style={styles.fill}
+          style={StyleSheet.absoluteFill}
           onLongPress={() => setSettingsOpen(true)}
           delayLongPress={450}
-          {...swipeUp.panHandlers}
-        >
-          <View style={styles.topBar}>
+          accessibilityLabel="Home screen"
+        />
+        <SafeAreaView style={styles.fill} pointerEvents="box-none">
+          <View style={styles.topBar} pointerEvents="box-none">
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Home screen settings"
@@ -80,38 +73,40 @@ function HomeScreen() {
           </View>
           <UpdateBanner visible={updates.isUpdatePending} onApply={updates.apply} />
           <SetupCard status={status} onSetDefault={requestDefault} onRetry={applyTheme} />
-          <Clock compact={isStandard} />
+          <View pointerEvents="none">
+            <Clock compact={isStandard} />
+          </View>
 
           {isStandard ? (
             available ? (
               <HomePages apps={pageApps} />
             ) : (
-              <View style={styles.fill}>
-                <View style={styles.fill} />
+              <View style={styles.fill} pointerEvents="box-none">
+                <View style={styles.fill} pointerEvents="none" />
                 <AppGrid shortcuts={homeShortcuts} />
               </View>
             )
           ) : (
-            <View style={styles.fill} />
+            <View style={styles.fill} pointerEvents="none" />
           )}
 
           {!settings.swipeHintSeen && (
-            <Text style={[styles.swipeHint, { color: theme.colors.textMuted }]}>︿  Swipe up for all apps</Text>
+            <Text pointerEvents="none" style={[styles.swipeHint, { color: theme.colors.textMuted }]}>
+              ︿  Swipe up for all apps
+            </Text>
           )}
-          <SearchBar onPress={() => setDrawer({ open: true, search: true })} />
-          <Dock
-            shortcuts={dockShortcuts}
-            defaults={defaults}
-            apps={apps}
-          />
-        </Pressable>
-      </SafeAreaView>
+          <SearchBar onPress={() => drawer.show(true)} />
+          <Dock shortcuts={dockShortcuts} defaults={defaults} apps={apps} />
+        </SafeAreaView>
+      </View>
+
       <AppDrawer
-        visible={drawer.open}
-        focusSearch={drawer.search}
+        open={drawer.open}
+        controller={drawerController}
+        focusSearch={drawer.focusSearch}
         apps={apps}
         available={available}
-        onClose={() => setDrawer({ open: false, search: false })}
+        onClose={drawer.hide}
       />
       <SettingsSheet visible={settingsOpen} updates={updates} onClose={() => setSettingsOpen(false)} />
     </LinearGradient>
