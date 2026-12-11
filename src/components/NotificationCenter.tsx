@@ -112,10 +112,10 @@ function Card({
       {...(item.clearable ? swipe.handlers : undefined)}
     >
       {stacked && (
-        <>
-          <Glass radius={10} intensity={0.7} style={[styles.stackBack, styles.stackBack2]} />
-          <Glass radius={12} intensity={0.85} style={[styles.stackBack, styles.stackBack1]} />
-        </>
+        <View pointerEvents="none" style={styles.stackClip}>
+          <Glass radius={22} intensity={0.6} style={[styles.stackBack, styles.stackBack2]} />
+          <Glass radius={23} intensity={0.8} style={[styles.stackBack, styles.stackBack1]} />
+        </View>
       )}
       <Pressable
         accessibilityRole="button"
@@ -123,7 +123,7 @@ function Card({
         onPress={onPress}
         style={({ pressed }) => pressed && styles.pressed}
       >
-        <Glass radius={24} intensity={1.1} style={styles.card}>
+        <Glass radius={24} intensity={1.1} style={[styles.card, stacked && styles.cardOnStack]}>
           <AppBadge packageName={item.packageName} />
           <View style={styles.cardBody}>
             <View style={styles.cardTop}>
@@ -345,9 +345,12 @@ export function NotificationCenter({
           {renderGroups(earlier)}
         </ScrollView>
 
-        <View {...controller.sheetHandlers} style={[styles.handleArea, { paddingBottom: insets.bottom + 10 }]}>
-          <View style={styles.handle} />
-        </View>
+        {/* Swipe up here to close. No drawn bar: Android shows its own gesture bar. */}
+        <View
+          {...controller.sheetHandlers}
+          style={[styles.handleArea, { height: insets.bottom + 56 }]}
+          accessibilityLabel="Swipe up to close"
+        />
       </Animated.View>
     </View>
   );
@@ -367,10 +370,14 @@ const styles = StyleSheet.create({
   clearCircle: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
   clearPill: { height: 30, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
   clearText: { color: TEXT, fontSize: 13, fontWeight: '600' },
-  stack: { paddingBottom: 14 },
-  stackBack: { position: 'absolute', height: 16 },
-  stackBack1: { left: 9, right: 9, bottom: -8 },
-  stackBack2: { left: 18, right: 18, bottom: -15 },
+  stack: { paddingBottom: 18 },
+  // Cards tucked behind the top one, peeking out below it (like iOS).
+  // Only the strip below the top card is drawn, so the plates never show through it.
+  stackClip: { position: 'absolute', left: 0, right: 0, top: '100%', height: 18, overflow: 'hidden' },
+  stackBack: { position: 'absolute', height: 60 },
+  stackBack1: { left: 10, right: 10, bottom: 9, backgroundColor: 'rgba(52,56,72,0.7)', borderRadius: 23 },
+  stackBack2: { left: 22, right: 22, bottom: 0, backgroundColor: 'rgba(52,56,72,0.45)', borderRadius: 22 },
+  cardOnStack: { backgroundColor: 'rgba(46,50,66,0.92)' },
   group: { gap: 8 },
   groupHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 6 },
   groupTitle: { color: TEXT, fontSize: 17, fontWeight: '700' },
@@ -393,6 +400,5 @@ const styles = StyleSheet.create({
   setupButtonText: { color: '#0B1B2B', fontSize: 14, fontWeight: '700' },
   empty: { color: MUTED, fontSize: 15, textAlign: 'center', marginTop: 40 },
   note: { color: MUTED, fontSize: 13, textAlign: 'center' },
-  handleArea: { alignItems: 'center', paddingTop: 14 },
-  handle: { width: 134, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.85)' },
+  handleArea: { alignSelf: 'stretch' },
 });

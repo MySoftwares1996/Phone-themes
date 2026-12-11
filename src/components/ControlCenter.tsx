@@ -425,11 +425,6 @@ export function ControlCenter({
         )}
       </Animated.View>
 
-      <Animated.View style={[styles.handleArea, { paddingBottom: insets.bottom + 10, opacity: progress }]} pointerEvents="box-none">
-        <Pressable accessibilityRole="button" accessibilityLabel="Close control centre" onPress={onClose} hitSlop={16}>
-          <View style={styles.handle} />
-        </Pressable>
-      </Animated.View>
     </View>
   );
 }
@@ -459,6 +454,4 @@ const styles = StyleSheet.create({
   subtitleOnLight: { color: 'rgba(28,28,30,0.6)' },
   big: { color: IOS.text, fontSize: 20, fontWeight: '600' },
   note: { color: IOS.textMuted, fontSize: 12, textAlign: 'center', lineHeight: 16, paddingHorizontal: 8 },
-  handleArea: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center' },
-  handle: { width: 40, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.5)' },
 });
