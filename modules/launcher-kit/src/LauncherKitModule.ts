@@ -45,6 +45,7 @@ declare class LauncherKitModule extends NativeModule<{}> {
     topEdgeEnabled: boolean;
   };
   openAccessibilitySettings(): boolean;
+  launchProfileApp(id: string): boolean;
 
   // Phone app
   isDefaultDialer(): boolean;

@@ -1,6 +1,9 @@
 export type InstalledApp = {
+  /** The package, or "<package>@<profile serial>" for a cloned or work app. */
   packageName: string;
   label: string;
+  /** A cloned ("Dual apps") or work-profile copy of an app. */
+  clone?: boolean;
 };
 
 export type DefaultApps = {

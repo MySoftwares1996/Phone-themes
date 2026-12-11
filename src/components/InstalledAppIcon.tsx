@@ -12,7 +12,9 @@ const iconCache = new Map<string, string>();
 
 export function openApp(packageName: string) {
   try {
-    IntentLauncher.openApplication(packageName);
+    // A cloned or work app ("<package>@<profile>") opens in its own profile.
+    if (packageName.includes('@')) LauncherKit?.launchProfileApp(packageName);
+    else IntentLauncher.openApplication(packageName);
     recordAppOpened(packageName);
   } catch {
     // Uninstalled since the list was loaded.
