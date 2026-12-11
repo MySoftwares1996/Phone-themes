@@ -1,301 +1,661 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import * as IntentLauncher from 'expo-intent-launcher';
-import { useMemo, useState, type ComponentProps, type ReactNode } from 'react';
-import { Image, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { useEffect, useState, type ComponentProps } from 'react';
+import {
+  Animated,
+  Easing,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+  type LayoutChangeEvent,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { InstalledApp } from '../../modules/launcher-kit';
 import { Glass } from '../components/Glass';
-import { InstalledAppIcon } from '../components/InstalledAppIcon';
-import { getRecentApps } from '../recentApps';
-import { describeWeather, useBattery, useNextEvent, useNowPlaying, useWeather } from './useWidgetData';
+import {
+  GAP,
+  MIN_UNIT,
+  WIDGET_INFO,
+  WIDGET_TYPES,
+  toRows,
+  unitFor,
+  useWidgetLayout,
+  type PlacedWidget,
+  type WidgetSize,
+  type WidgetType,
+} from './widgetLayout';
+import { WidgetView } from './widgets';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
 const TEXT = '#FFFFFF';
-const MUTED = 'rgba(255,255,255,0.72)';
-const GAP = 12;
+const MUTED = 'rgba(255,255,255,0.7)';
+const EDIT_BAR = 56;
+const SIZE_LABEL: Record<WidgetSize, string> = {
+  small: 'Small',
+  medium: 'Medium',
+  large: 'Large',
+};
 
-function Widget({
-  width,
-  height,
-  onPress,
-  label,
-  tint,
-  children,
-  style,
+/** Width and height of a widget of `size` when a small one is `unit` wide. */
+function frameOf(size: WidgetSize, unit: number) {
+  const full = unit * 2 + GAP;
+  if (size === 'small') return { width: unit, height: unit };
+  if (size === 'medium') return { width: full, height: unit };
+  return { width: full, height: unit * 2 + GAP };
+}
+
+// ---------- Edit mode: jiggle ----------
+
+class Jiggle {
+  readonly value = new Animated.Value(0);
+  private loop: Animated.CompositeAnimation | null = null;
+
+  set(on: boolean) {
+    if (on && !this.loop) {
+      this.loop = Animated.loop(
+        Animated.sequence([
+          Animated.timing(this.value, {
+            toValue: 1,
+            duration: 130,
+            easing: Easing.inOut(Easing.quad),
+            useNativeDriver: true,
+          }),
+          Animated.timing(this.value, {
+            toValue: -1,
+            duration: 260,
+            easing: Easing.inOut(Easing.quad),
+            useNativeDriver: true,
+          }),
+          Animated.timing(this.value, {
+            toValue: 0,
+            duration: 130,
+            easing: Easing.inOut(Easing.quad),
+            useNativeDriver: true,
+          }),
+        ]),
+      );
+      this.loop.start();
+    } else if (!on && this.loop) {
+      this.loop.stop();
+      this.loop = null;
+      this.value.setValue(0);
+    }
+  }
+}
+
+function EditableWidget({
+  widget,
+  index,
+  unit,
+  editing,
+  jiggle,
+  active,
+  apps,
+  onEdit,
+  onRemove,
+  onHold,
 }: {
-  width: number;
-  height: number;
-  onPress?: () => void;
-  label?: string;
-  tint?: string;
-  children: ReactNode;
-  style?: object;
+  widget: PlacedWidget;
+  index: number;
+  unit: number;
+  editing: boolean;
+  jiggle: Jiggle;
+  active: boolean;
+  apps: InstalledApp[];
+  onEdit: () => void;
+  onRemove: () => void;
+  onHold: () => void;
 }) {
+  const { width, height } = frameOf(widget.size, unit);
+  const amount = widget.size === 'small' ? 1.4 : 0.7;
+  const rotate = jiggle.value.interpolate({
+    inputRange: [-1, 1],
+    outputRange: index % 2 ? [`${amount}deg`, `-${amount}deg`] : [`-${amount}deg`, `${amount}deg`],
+  });
   return (
-    <Pressable
-      accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={label}
-      disabled={!onPress}
-      onPress={onPress}
-      style={({ pressed }) => pressed && styles.pressed}
-    >
-      <Glass radius={28} tint={tint} intensity={1.1} style={[{ width, height, padding: 16 }, style]}>
-        {children}
-      </Glass>
-    </Pressable>
+    <Animated.View style={{ width, height, transform: [{ rotate }] }}>
+      <WidgetView
+        widget={widget}
+        width={width}
+        height={height}
+        active={active}
+        apps={apps}
+        editing={editing}
+        onLongPress={onHold}
+      />
+      {editing && (
+        <>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            accessibilityRole="button"
+            accessibilityLabel={`Edit ${WIDGET_INFO[widget.type].name} widget`}
+            onPress={onEdit}
+          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Remove ${WIDGET_INFO[widget.type].name} widget`}
+            onPress={onRemove}
+            hitSlop={10}
+            style={styles.minus}
+          >
+            <Glass radius={13} tint="#3A3A3C" style={styles.minusGlass}>
+              <Ionicons name="remove" size={18} color={TEXT} />
+            </Glass>
+          </Pressable>
+        </>
+      )}
+    </Animated.View>
   );
 }
 
-function Hint({ icon, text }: { icon: IconName; text: string }) {
+// ---------- Widget menu (size, move, remove) ----------
+
+function SizeChips({
+  sizes,
+  value,
+  onChange,
+  disabled,
+}: {
+  sizes: WidgetSize[];
+  value: WidgetSize;
+  onChange: (s: WidgetSize) => void;
+  disabled?: (s: WidgetSize) => boolean;
+}) {
   return (
-    <View style={styles.hint}>
-      <Ionicons name={icon} size={22} color={TEXT} />
-      <Text style={styles.hintText}>{text}</Text>
+    <View style={styles.segmented}>
+      {sizes.map((s) => {
+        const on = s === value;
+        const off = disabled?.(s) && !on;
+        return (
+          <Pressable
+            key={s}
+            accessibilityRole="button"
+            accessibilityState={{ selected: on, disabled: !!off }}
+            disabled={off}
+            onPress={() => onChange(s)}
+            style={[styles.segment, on && styles.segmentOn, off && styles.segmentOff]}
+          >
+            <Text style={[styles.segmentText, on && styles.segmentTextOn]}>{SIZE_LABEL[s]}</Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
 
-function WeatherWidget({ size, active }: { size: number; active: boolean }) {
-  const { state, request } = useWeather(active);
-  if (state.kind !== 'ready') {
-    const text = {
-      unavailable: 'Weather works in the Android build',
-      'needs-permission': 'Tap to show local weather',
-      loading: 'Loading weather…',
-      'no-location': 'Location not found yet. Tap to try again',
-      error: "Couldn't load weather. Tap to retry",
-    }[state.kind];
-    return (
-      <Widget width={size} height={size} onPress={request} label="Weather" tint="#2F6BFF">
-        <Hint icon="partly-sunny" text={text} />
-      </Widget>
-    );
-  }
-  const w = state.weather;
-  const d = describeWeather(w.code);
-  return (
-    <Widget width={size} height={size} onPress={request} label={`Weather: ${w.temp} degrees, ${d.label}`} tint="#2F6BFF" style={styles.between}>
-      <Text numberOfLines={1} style={styles.small}>
-        {w.place ?? 'Here'}
-      </Text>
-      <Text style={styles.bigNumber}>{w.temp}°</Text>
-      <View>
-        <Ionicons name={d.icon as IconName} size={18} color={TEXT} />
-        <Text numberOfLines={1} style={styles.small}>
-          {d.label}
-        </Text>
-        <Text style={styles.tiny}>
-          H:{w.high}° L:{w.low}°
-        </Text>
-      </View>
-    </Widget>
-  );
-}
-
-function CalendarWidget({ size, active }: { size: number; active: boolean }) {
-  const { state, request } = useNextEvent(active);
-  const now = new Date();
-  const openCalendar = () =>
-    IntentLauncher.startActivityAsync('android.intent.action.VIEW', {
-      data: `content://com.android.calendar/time/${Date.now()}`,
-    }).catch(() => {});
-  const event = state.kind === 'ready' ? state.event : null;
-  const when = event
-    ? event.allDay
-      ? 'All day'
-      : new Date(event.begin).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    : '';
-  const sameDay = event && new Date(event.begin).toDateString() === now.toDateString();
-  const day = event && !sameDay ? new Date(event.begin).toLocaleDateString([], { weekday: 'short' }) + ' ' : '';
-
-  return (
-    <Widget
-      width={size}
-      height={size}
-      onPress={state.kind === 'needs-permission' ? request : openCalendar}
-      label="Calendar"
+function WidgetMenu({
+  widget,
+  first,
+  last,
+  fits,
+  onResize,
+  onMove,
+  onRemove,
+  onClose,
+}: {
+  widget: PlacedWidget;
+  first: boolean;
+  last: boolean;
+  fits: (size: WidgetSize) => boolean;
+  onResize: (s: WidgetSize) => void;
+  onMove: (by: -1 | 1) => void;
+  onRemove: () => void;
+  onClose: () => void;
+}) {
+  const info = WIDGET_INFO[widget.type];
+  const action = (icon: IconName, label: string, onPress: () => void, disabled?: boolean, danger?: boolean) => (
+    <Pressable
+      accessibilityRole="button"
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [styles.menuRow, pressed && styles.pressed, disabled && styles.disabled]}
     >
-      <Text style={styles.weekday}>{now.toLocaleDateString([], { weekday: 'long' })}</Text>
-      <Text style={styles.dayNumber}>{now.getDate()}</Text>
-      <View style={styles.eventBox}>
-        {state.kind === 'needs-permission' ? (
-          <Text style={styles.tiny}>Tap to show your next event</Text>
-        ) : event ? (
-          <View style={styles.event}>
-            <Text numberOfLines={1} style={styles.eventTitle}>
-              {event.title || 'Event'}
-            </Text>
-            <Text numberOfLines={1} style={styles.tiny}>
-              {day}
-              {when}
-            </Text>
+      <Text style={[styles.menuText, danger && styles.danger]}>{label}</Text>
+      <Ionicons name={icon} size={20} color={danger ? '#FF453A' : TEXT} />
+    </Pressable>
+  );
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+      <Pressable style={[StyleSheet.absoluteFill, styles.menuDim]} onPress={onClose} accessibilityLabel="Close" />
+      <View style={styles.menuWrap} pointerEvents="box-none">
+        <Glass radius={26} tint="#1C1F2E" intensity={1} style={styles.menu}>
+          <View style={styles.menuHead}>
+            <View style={[styles.typeIcon, { backgroundColor: info.color }]}>
+              <Ionicons name={info.icon as IconName} size={18} color={TEXT} />
+            </View>
+            <Text style={styles.menuTitle}>{info.name}</Text>
           </View>
-        ) : state.kind === 'ready' ? (
-          <Text style={styles.tiny}>No more events this week</Text>
-        ) : null}
-      </View>
-    </Widget>
-  );
-}
-
-function MusicWidget({ width, active }: { width: number; active: boolean }) {
-  const music = useNowPlaying(active);
-  const p = music.playing;
-  const progress = p && p.duration > 0 ? Math.min(1, p.position / p.duration) : 0;
-
-  if (music.access === false) {
-    return (
-      <Widget width={width} height={92} onPress={music.requestAccess} label="Music" style={styles.musicRow}>
-        <View style={[styles.art, styles.artEmpty]}>
-          <Ionicons name="musical-notes" size={26} color={TEXT} />
-        </View>
-        <Text style={[styles.hintText, styles.flex]}>Tap to show what&apos;s playing (needs notification access)</Text>
-      </Widget>
-    );
-  }
-  return (
-    <Widget width={width} height={92} label="Music" style={styles.musicRow}>
-      {p?.art ? (
-        <Image source={{ uri: p.art }} style={styles.art} />
-      ) : (
-        <View style={[styles.art, styles.artEmpty]}>
-          <Ionicons name="musical-notes" size={26} color={TEXT} />
-        </View>
-      )}
-      <View style={styles.flex}>
-        <Text numberOfLines={1} style={styles.songTitle}>
-          {p?.title || 'Not playing'}
-        </Text>
-        <Text numberOfLines={1} style={styles.tiny}>
-          {p?.artist || (p ? '' : 'Play music in any app')}
-        </Text>
-        <View style={styles.track}>
-          <View style={[styles.trackFill, { width: `${progress * 100}%` }]} />
-        </View>
-      </View>
-      {p && (
-        <View style={styles.transport}>
-          <Pressable accessibilityLabel="Previous" hitSlop={8} onPress={() => music.control('previous')}>
-            <Ionicons name="play-skip-back" size={22} color={TEXT} />
-          </Pressable>
-          <Pressable accessibilityLabel={p.playing ? 'Pause' : 'Play'} hitSlop={8} onPress={() => music.control(p.playing ? 'pause' : 'play')}>
-            <Ionicons name={p.playing ? 'pause' : 'play'} size={26} color={TEXT} />
-          </Pressable>
-          <Pressable accessibilityLabel="Next" hitSlop={8} onPress={() => music.control('next')}>
-            <Ionicons name="play-skip-forward" size={22} color={TEXT} />
-          </Pressable>
-        </View>
-      )}
-    </Widget>
-  );
-}
-
-function BatteryWidget({ size, active }: { size: number; active: boolean }) {
-  const battery = useBattery(active);
-  const level = battery?.batteryLevel ?? null;
-  const color = level != null && level <= 20 ? '#FF453A' : '#30D158';
-  return (
-    <Widget width={size} height={size} label={level != null ? `Battery ${level}%` : 'Battery'} style={styles.between}>
-      <View style={styles.batteryTop}>
-        <View style={[styles.batteryBadge, { backgroundColor: color }]}>
-          <Ionicons name={battery?.charging ? 'battery-charging' : 'phone-portrait'} size={18} color={TEXT} />
-        </View>
-        <Text style={styles.small}>Phone</Text>
-      </View>
-      <Text style={styles.bigNumber}>{level != null ? `${level}%` : '–'}</Text>
-      <View>
-        <View style={styles.track}>
-          <View style={[styles.trackFill, { width: `${level ?? 0}%`, backgroundColor: color }]} />
-        </View>
-        <Text style={[styles.tiny, styles.mt6]}>{battery?.charging ? 'Charging' : 'Battery'}</Text>
-      </View>
-    </Widget>
-  );
-}
-
-function SuggestedApps({ size, apps }: { size: number; apps: InstalledApp[] }) {
-  const suggested = useMemo(() => {
-    const byPackage = new Map(apps.map((a) => [a.packageName, a]));
-    const recent = getRecentApps()
-      .map((p) => byPackage.get(p))
-      .filter((a): a is InstalledApp => !!a);
-    const rest = apps.filter((a) => !recent.includes(a));
-    return [...recent, ...rest].slice(0, 4);
-    // Recompute when the app list changes (recents are read fresh each time).
-  }, [apps]);
-  return (
-    <Widget width={size} height={size} label="Suggested apps" style={styles.suggested}>
-      <Text style={styles.small}>Suggested</Text>
-      <View style={styles.suggestedGrid}>
-        {suggested.map((a) => (
-          <View key={a.packageName} style={styles.suggestedCell}>
-            <InstalledAppIcon app={a} width="100%" showLabel={false} />
+          {info.sizes.length > 1 && (
+            <View style={styles.menuBlock}>
+              <Text style={styles.menuLabel}>Size</Text>
+              <SizeChips sizes={info.sizes} value={widget.size} onChange={onResize} disabled={(s) => !fits(s)} />
+            </View>
+          )}
+          <View style={styles.menuList}>
+            {action('arrow-up', 'Move earlier', () => onMove(-1), first)}
+            <View style={styles.hairline} />
+            {action('arrow-down', 'Move later', () => onMove(1), last)}
+            <View style={styles.hairline} />
+            {action('remove-circle', 'Remove widget', onRemove, false, true)}
           </View>
-        ))}
+        </Glass>
       </View>
-    </Widget>
+    </Modal>
   );
 }
+
+// ---------- Widget gallery ----------
+
+function GalleryItem({
+  type,
+  previewWidth,
+  apps,
+  fits,
+  onAdd,
+}: {
+  type: WidgetType;
+  previewWidth: number;
+  apps: InstalledApp[];
+  fits: (type: WidgetType, size: WidgetSize) => boolean;
+  onAdd: (size: WidgetSize) => void;
+}) {
+  const info = WIDGET_INFO[type];
+  const [size, setSize] = useState<WidgetSize>(info.sizes[0]);
+  const unit = Math.min(160, (previewWidth - GAP) / 2);
+  const frame = frameOf(size, unit);
+  const ok = fits(type, size);
+  return (
+    <Glass radius={28} intensity={0.9} style={styles.galleryItem}>
+      <View style={styles.menuHead}>
+        <View style={[styles.typeIcon, { backgroundColor: info.color }]}>
+          <Ionicons name={info.icon as IconName} size={18} color={TEXT} />
+        </View>
+        <View style={styles.flex}>
+          <Text style={styles.menuTitle}>{info.name}</Text>
+          <Text style={styles.galleryDesc}>{info.description}</Text>
+        </View>
+      </View>
+      <View
+        style={[
+          styles.previewBox,
+          {
+            height: frameOf('large', unit).height * (info.sizes.includes('large') ? 1 : 0.5) + 8,
+          },
+        ]}
+      >
+        <WidgetView
+          widget={{ id: `preview-${type}`, type, size }}
+          width={frame.width}
+          height={frame.height}
+          active
+          apps={apps}
+          editing
+        />
+      </View>
+      {info.sizes.length > 1 && <SizeChips sizes={info.sizes} value={size} onChange={setSize} />}
+      <Pressable
+        accessibilityRole="button"
+        disabled={!ok}
+        onPress={() => onAdd(size)}
+        style={({ pressed }) => [styles.addButton, !ok && styles.addButtonOff, pressed && styles.pressed]}
+      >
+        <Ionicons name={ok ? 'add-circle' : 'alert-circle'} size={18} color={ok ? '#0B1B2B' : MUTED} />
+        <Text style={[styles.addText, !ok && styles.addTextOff]}>
+          {ok ? 'Add widget' : 'No space — remove one first'}
+        </Text>
+      </Pressable>
+    </Glass>
+  );
+}
+
+function WidgetGallery({
+  visible,
+  apps,
+  fits,
+  onAdd,
+  onClose,
+}: {
+  visible: boolean;
+  apps: InstalledApp[];
+  fits: (type: WidgetType, size: WidgetSize) => boolean;
+  onAdd: (type: WidgetType, size: WidgetSize) => void;
+  onClose: () => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+      <View style={[styles.gallery, { paddingTop: insets.top + 12 }]}>
+        <View style={styles.galleryHeader}>
+          <Text style={styles.galleryTitle}>Widgets</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={10}>
+            <Glass radius={18} style={styles.closeGlass}>
+              <Ionicons name="close" size={20} color={TEXT} />
+            </Glass>
+          </Pressable>
+        </View>
+        <ScrollView
+          contentContainerStyle={[styles.galleryList, { paddingBottom: insets.bottom + 24 }]}
+          showsVerticalScrollIndicator={false}
+        >
+          {visible &&
+            WIDGET_TYPES.map((type) => (
+              <GalleryItem
+                key={type}
+                type={type}
+                previewWidth={width - 32 - 32}
+                apps={apps}
+                fits={fits}
+                onAdd={(size) => {
+                  onAdd(type, size);
+                  onClose();
+                }}
+              />
+            ))}
+        </ScrollView>
+      </View>
+    </Modal>
+  );
+}
+
+// ---------- The page ----------
 
 /**
  * The widgets page, left of the first home page (or the home screen itself in
- * the Drawer layout): weather, calendar, music, battery and suggested apps on
- * clear glass, sized to fit the space without scrolling.
+ * the Drawer layout). Touch and hold to edit, like iOS 26: widgets jiggle,
+ * − removes, tap one to resize or move it, + opens the widget gallery.
  */
 export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: boolean }) {
+  const layout = useWidgetLayout();
   const [box, setBox] = useState({ width: 0, height: 0 });
-  const onLayout = (e: LayoutChangeEvent) => setBox(e.nativeEvent.layout);
+  const [editing, setEditing] = useState(false);
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const [jiggle] = useState(() => new Jiggle());
 
-  const width = box.width - 40;
-  const square = Math.max(110, Math.min((width - GAP) / 2, (box.height - 92 - GAP * 2 - 16) / 2, 170));
+  useEffect(() => {
+    jiggle.set(editing);
+    return () => jiggle.set(false);
+  }, [editing, jiggle]);
+
+  // Leave edit mode when the page goes off screen.
+  useEffect(() => {
+    if (!active) {
+      const t = setTimeout(() => setEditing(false), 0);
+      return () => clearTimeout(t);
+    }
+  }, [active]);
+
+  const onLayout = (e: LayoutChangeEvent) => setBox(e.nativeEvent.layout);
+  const areaWidth = box.width - 40;
+  const areaHeight = box.height - EDIT_BAR - 16;
+  const fitsList = (list: PlacedWidget[]) => unitFor(toRows(list), areaWidth, areaHeight) >= MIN_UNIT;
+  const rows = toRows(layout.widgets);
+  const unit = Math.max(MIN_UNIT * 0.8, unitFor(rows, areaWidth, editing ? areaHeight : box.height - 16));
+
+  const menuWidget = layout.widgets.find((w) => w.id === menuFor);
+  const menuIndex = menuWidget ? layout.widgets.indexOf(menuWidget) : -1;
+  let index = 0;
+
+  const startEditing = () => setEditing(true);
 
   return (
-    <View style={styles.page} onLayout={onLayout}>
-      {box.width > 0 && (
-        <View style={{ width: square * 2 + GAP, gap: GAP }}>
-          <View style={styles.row}>
-            <WeatherWidget size={square} active={active} />
-            <CalendarWidget size={square} active={active} />
-          </View>
-          <MusicWidget width={square * 2 + GAP} active={active} />
-          <View style={styles.row}>
-            <BatteryWidget size={square} active={active} />
-            <SuggestedApps size={square} apps={apps} />
-          </View>
+    <View style={[styles.page, editing && { paddingTop: EDIT_BAR }]} onLayout={onLayout}>
+      {/* Touch and hold empty space to edit; tap it to finish. */}
+      <Pressable
+        style={StyleSheet.absoluteFill}
+        onLongPress={startEditing}
+        delayLongPress={400}
+        onPress={editing ? () => setEditing(false) : undefined}
+        accessibilityLabel={editing ? 'Finish editing widgets' : 'Widgets page. Touch and hold to edit'}
+      />
+
+      {editing && (
+        <View style={[styles.editBar, { width: areaWidth }]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Add widget"
+            onPress={() => setGalleryOpen(true)}
+            style={({ pressed }) => pressed && styles.pressed}
+          >
+            <Glass radius={20} style={styles.plus}>
+              <Ionicons name="add" size={24} color={TEXT} />
+            </Glass>
+          </Pressable>
+          <Text style={styles.editHint}>Tap a widget to resize or move</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setEditing(false)}
+            style={({ pressed }) => pressed && styles.pressed}
+          >
+            <Glass radius={20} style={styles.donePill}>
+              <Text style={styles.doneText}>Done</Text>
+            </Glass>
+          </Pressable>
         </View>
       )}
+
+      {box.width > 0 && (
+        <View style={[styles.rows, { gap: GAP }]} pointerEvents="box-none">
+          {rows.map((row) => {
+            const items = row.kind === 'pair' ? row.items : [row.item];
+            return (
+              <View key={items[0].id} style={[styles.row, { width: unit * 2 + GAP }]} pointerEvents="box-none">
+                {items.map((w) => {
+                  const i = index++;
+                  return (
+                    <EditableWidget
+                      key={w.id}
+                      widget={w}
+                      index={i}
+                      unit={unit}
+                      editing={editing}
+                      jiggle={jiggle}
+                      active={active}
+                      apps={apps}
+                      onEdit={() => setMenuFor(w.id)}
+                      onRemove={() => layout.remove(w.id)}
+                      onHold={startEditing}
+                    />
+                  );
+                })}
+              </View>
+            );
+          })}
+          {layout.widgets.length === 0 && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                setEditing(true);
+                setGalleryOpen(true);
+              }}
+              style={({ pressed }) => pressed && styles.pressed}
+            >
+              <Glass radius={24} style={styles.empty}>
+                <Ionicons name="add-circle" size={28} color={TEXT} />
+                <Text style={styles.emptyText}>Add widgets</Text>
+              </Glass>
+            </Pressable>
+          )}
+        </View>
+      )}
+
+      {menuWidget && (
+        <WidgetMenu
+          widget={menuWidget}
+          first={menuIndex === 0}
+          last={menuIndex === layout.widgets.length - 1}
+          fits={(size) => fitsList(layout.widgets.map((w) => (w.id === menuWidget.id ? { ...w, size } : w)))}
+          onResize={(size) => layout.resize(menuWidget.id, size)}
+          onMove={(by) => layout.move(menuWidget.id, by)}
+          onRemove={() => {
+            layout.remove(menuWidget.id);
+            setMenuFor(null);
+          }}
+          onClose={() => setMenuFor(null)}
+        />
+      )}
+
+      <WidgetGallery
+        visible={galleryOpen}
+        apps={apps}
+        fits={(type, size) => fitsList([...layout.widgets, { id: 'new', type, size }])}
+        onAdd={(type, size) => layout.add(type, size)}
+        onClose={() => setGalleryOpen(false)}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 8 },
-  row: { flexDirection: 'row', gap: GAP },
-  pressed: { opacity: 0.85, transform: [{ scale: 0.97 }] },
-  flex: { flex: 1, minWidth: 0 },
-  between: { justifyContent: 'space-between' },
-  hint: { flex: 1, justifyContent: 'center', gap: 8 },
-  hintText: { color: TEXT, fontSize: 13.5, fontWeight: '600', lineHeight: 18 },
-  small: { color: TEXT, fontSize: 14, fontWeight: '600' },
-  tiny: { color: MUTED, fontSize: 12.5 },
-  mt6: { marginTop: 6 },
-  bigNumber: { color: TEXT, fontSize: 44, fontWeight: '300', letterSpacing: -1 },
-  weekday: { color: '#FF6B5E', fontSize: 13, fontWeight: '700', textTransform: 'uppercase' },
-  dayNumber: { color: TEXT, fontSize: 44, fontWeight: '300', lineHeight: 50 },
-  eventBox: { flex: 1, justifyContent: 'flex-end' },
-  event: { borderLeftWidth: 3, borderLeftColor: '#0A84FF', paddingLeft: 8 },
-  eventTitle: { color: TEXT, fontSize: 13.5, fontWeight: '600' },
-  musicRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12 },
-  art: { width: 64, height: 64, borderRadius: 16 },
-  artEmpty: { backgroundColor: '#FF375F', alignItems: 'center', justifyContent: 'center' },
-  songTitle: { color: TEXT, fontSize: 15, fontWeight: '600' },
-  track: { height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.25)', marginTop: 8, overflow: 'hidden' },
-  trackFill: { height: 4, borderRadius: 2, backgroundColor: TEXT },
-  transport: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  batteryTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  batteryBadge: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  suggested: { paddingHorizontal: 8, paddingTop: 12, paddingBottom: 8 },
-  suggestedGrid: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'space-around' },
-  suggestedCell: { width: '50%', alignItems: 'center' },
+  page: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 8,
+  },
+  flex: { flex: 1 },
+  rows: { alignItems: 'center' },
+  row: { flexDirection: 'row', justifyContent: 'space-between' },
+  pressed: { opacity: 0.75, transform: [{ scale: 0.97 }] },
+  disabled: { opacity: 0.35 },
+  editBar: {
+    position: 'absolute',
+    top: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    height: 44,
+    zIndex: 2,
+  },
+  editHint: {
+    flex: 1,
+    color: MUTED,
+    fontSize: 12.5,
+    textAlign: 'center',
+    marginHorizontal: 8,
+  },
+  plus: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  donePill: {
+    height: 40,
+    paddingHorizontal: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  doneText: { color: TEXT, fontSize: 15, fontWeight: '700' },
+  minus: { position: 'absolute', top: -8, left: -8 },
+  minusGlass: {
+    width: 26,
+    height: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  empty: {
+    paddingVertical: 22,
+    paddingHorizontal: 36,
+    alignItems: 'center',
+    gap: 6,
+  },
+  emptyText: { color: TEXT, fontSize: 15, fontWeight: '600' },
+
+  menuDim: { backgroundColor: 'rgba(0,0,0,0.5)' },
+  menuWrap: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  menu: { width: '100%', maxWidth: 360, padding: 16, gap: 14, backgroundColor: 'rgba(22,25,38,0.94)' },
+  menuHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  typeIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  menuTitle: { color: TEXT, fontSize: 17, fontWeight: '700' },
+  menuBlock: { gap: 8 },
+  menuLabel: {
+    color: MUTED,
+    fontSize: 12.5,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
+  menuList: { borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.08)' },
+  menuRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    height: 48,
+  },
+  menuText: { color: TEXT, fontSize: 16 },
+  danger: { color: '#FF453A' },
+  hairline: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    marginLeft: 14,
+  },
+
+  segmented: {
+    flexDirection: 'row',
+    borderRadius: 14,
+    padding: 3,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+  },
+  segment: {
+    flex: 1,
+    height: 34,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  segmentOn: { backgroundColor: 'rgba(255,255,255,0.94)' },
+  segmentOff: { opacity: 0.35 },
+  segmentText: { color: TEXT, fontSize: 14, fontWeight: '600' },
+  segmentTextOn: { color: '#0B1B2B' },
+
+  gallery: { flex: 1, backgroundColor: 'rgba(8,12,30,0.96)' },
+  galleryHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingBottom: 12,
+  },
+  galleryTitle: { color: TEXT, fontSize: 32, fontWeight: '700' },
+  closeGlass: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  galleryList: { paddingHorizontal: 16, gap: 16 },
+  galleryItem: { padding: 16, gap: 14 },
+  galleryDesc: { color: MUTED, fontSize: 13, marginTop: 1 },
+  previewBox: { alignItems: 'center', justifyContent: 'center' },
+  addButton: {
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(255,255,255,0.94)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  addButtonOff: { backgroundColor: 'rgba(255,255,255,0.12)' },
+  addText: { color: '#0B1B2B', fontSize: 15, fontWeight: '700' },
+  addTextOff: { color: MUTED },
 });

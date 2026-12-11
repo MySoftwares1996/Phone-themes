@@ -18,8 +18,12 @@ function usePoll(active: boolean, ms: number, load: () => void) {
   }, [active, ms, load]);
 }
 
-async function ensure(permission: (typeof PermissionsAndroid.PERMISSIONS)[keyof typeof PermissionsAndroid.PERMISSIONS], ask: boolean) {
+async function ensure(kind: 'location' | 'calendar', ask: boolean) {
   if (Platform.OS !== 'android' || !LauncherKit) return false;
+  const permission =
+    kind === 'location'
+      ? PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION
+      : PermissionsAndroid.PERMISSIONS.READ_CALENDAR;
   if (await PermissionsAndroid.check(permission)) return true;
   if (!ask) return false;
   return (await PermissionsAndroid.request(permission)) === PermissionsAndroid.RESULTS.GRANTED;
@@ -62,7 +66,7 @@ export function useWeather(active: boolean) {
       setState({ kind: 'ready', weather: cached });
       return;
     }
-    if (!(await ensure(PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION, ask))) {
+    if (!(await ensure('location', ask))) {
       setState(cached ? { kind: 'ready', weather: cached } : { kind: 'needs-permission' });
       return;
     }
@@ -114,14 +118,16 @@ export function describeWeather(code: number): { icon: string; label: string } {
 
 // ---- Calendar ----
 
-export type CalendarState = { kind: 'unavailable' | 'needs-permission' | 'loading' } | { kind: 'ready'; event: CalendarEvent | null };
+export type CalendarState =
+  | { kind: 'unavailable' | 'needs-permission' | 'loading' }
+  | { kind: 'ready'; event: CalendarEvent | null };
 
 export function useNextEvent(active: boolean) {
   const [state, setState] = useState<CalendarState>(() => ({ kind: LauncherKit ? 'loading' : 'unavailable' }));
 
   const load = useCallback(async (ask = false) => {
     if (!LauncherKit) return;
-    if (!(await ensure(PermissionsAndroid.PERMISSIONS.READ_CALENDAR, ask))) {
+    if (!(await ensure('calendar', ask))) {
       setState({ kind: 'needs-permission' });
       return;
     }
@@ -137,7 +143,10 @@ export function useNextEvent(active: boolean) {
 // ---- Now playing ----
 
 export function useNowPlaying(active: boolean) {
-  const [state, setState] = useState<{ access: boolean | null; playing: NowPlaying | null }>({ access: null, playing: null });
+  const [state, setState] = useState<{ access: boolean | null; playing: NowPlaying | null }>({
+    access: null,
+    playing: null,
+  });
 
   const load = useCallback(() => {
     if (!LauncherKit) return;

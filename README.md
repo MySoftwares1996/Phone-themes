@@ -68,6 +68,16 @@ over-the-air (OTA) updates through EAS Update.
   location; asks once), calendar with your next event (asks once), music
   now playing with controls, phone battery, and suggested apps from what you
   open most recently.
+- **Edit widgets like iOS 26**: touch and hold a widget (or empty space on
+  the widgets page). Widgets jiggle; − removes one, tapping one opens its
+  menu (Small / Medium / Large where the widget supports it, move earlier or
+  later, remove), + opens the widget gallery with live previews (Clock,
+  Weather, Calendar, Music, Battery, Suggested apps). Done or tapping empty
+  space finishes. Widgets flow like iOS: small ones two to a row, medium and
+  large take the full width, all sized to fit without scrolling.
+- **Settings** (⋯ or touch and hold the wallpaper): an iOS 26 glass page with
+  a live icon preview, grouped glass cards, iOS switches, notification access
+  and default-home status, and app updates.
 - **Glass clock card** at the top of the home screen.
 - **Glass icons** (default): every app's icon redrawn as clear iOS 26 style
   glass — the app's symbol in white on a glass tile. Colorful, Tinted and

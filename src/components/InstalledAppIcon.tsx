@@ -47,11 +47,14 @@ export function InstalledAppIcon({
   app,
   showLabel = true,
   width = 72,
+  tileSize,
   onOpened,
 }: {
   app: InstalledApp;
   showLabel?: boolean;
   width?: number | `${number}%`;
+  /** Override the icon size from settings (e.g. inside a widget). */
+  tileSize?: number;
   /** Called after the app is launched (e.g. to close the drawer). */
   onOpened?: () => void;
 }) {
@@ -61,7 +64,7 @@ export function InstalledAppIcon({
   const tint = theme.colors.iconForeground;
   // The theme's corner radius is defined for a 56dp tile; keep its proportion at any size.
   const cornerRatio = theme.radius.icon / 56;
-  const tile = ICON_SIZES[settings.iconSize];
+  const tile = tileSize ?? ICON_SIZES[settings.iconSize];
   // Tinted and glass icons draw the app's symbol on a tile; the others are the whole icon.
   const glyphScale = iconStyle === 'tinted' ? 0.7 : iconStyle === 'glass' ? 0.86 : 1;
   const icon = useAppIcon(app.packageName, iconStyle, tint, cornerRatio);

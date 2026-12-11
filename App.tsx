@@ -100,7 +100,7 @@ function HomeScreen() {
                 <OverlayPermissionCard onAllow={edge.requestPermission} onDismiss={() => setOverlayCardDismissed(true)} />
               )}
               <View pointerEvents="none">
-                <Clock compact={isStandard} />
+                <Clock compact />
               </View>
 
               {isStandard ? (
