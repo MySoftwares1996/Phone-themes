@@ -13,7 +13,6 @@ import { HomePages } from './src/components/HomePages';
 import { SearchBar } from './src/components/SearchBar';
 import { SettingsSheet } from './src/components/SettingsSheet';
 import { SetupCard } from './src/components/SetupCard';
-import { UpdateBanner } from './src/components/UpdateBanner';
 import { useDrawerGesture } from './src/hooks/useDrawerGesture';
 import { useInstalledApps } from './src/hooks/useInstalledApps';
 import { useLauncherSetup } from './src/hooks/useLauncherSetup';
@@ -71,7 +70,6 @@ function HomeScreen() {
               <Text style={[styles.menu, { color: theme.colors.text }]}>⋮</Text>
             </Pressable>
           </View>
-          <UpdateBanner visible={updates.isUpdatePending} onApply={updates.apply} />
           <SetupCard status={status} onSetDefault={requestDefault} onRetry={applyTheme} />
           <View pointerEvents="none">
             <Clock compact={isStandard} />

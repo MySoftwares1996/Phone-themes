@@ -11,9 +11,11 @@ export const otaSupported = Updates.isEnabled && !__DEV__;
 export type ManualCheckResult = 'idle' | 'checking' | 'up-to-date' | 'downloaded' | 'error';
 
 /**
- * Over-the-air updates through EAS Update: checks on launch and on resume,
- * downloads new updates in the background, and exposes a manual check.
- * A downloaded update is applied on the next restart, or right away via apply().
+ * Over-the-air updates through EAS Update, fully automatic: checks on launch
+ * and on resume, downloads in the background, and applies a downloaded update
+ * without asking. To avoid restarting under the user's finger, it applies the
+ * update when the launcher goes to the background (an app was opened), or,
+ * if that didn't happen, as soon as the launcher comes back to the front.
  */
 export function useOtaUpdates() {
   const { currentlyRunning, isUpdatePending, isChecking, isDownloading } = Updates.useUpdates();
@@ -54,6 +56,16 @@ export function useOtaUpdates() {
   const apply = useCallback(() => {
     Updates.reloadAsync().catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!otaSupported || !isUpdatePending) return;
+    // Already in the background when the download finished: apply now.
+    if (AppState.currentState !== 'active') apply();
+    const sub = AppState.addEventListener('change', () => {
+      apply(); // leaving the home screen, or back to it with an update still pending
+    });
+    return () => sub.remove();
+  }, [isUpdatePending, apply]);
 
   return {
     supported: otaSupported,

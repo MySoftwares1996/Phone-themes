@@ -71,8 +71,10 @@ channel `production`):
 
 - Every APK asks for updates on the `production` channel. It checks when the
   launcher starts and whenever it comes back to the front (at most every 30
-  minutes), downloads in the background, then shows "A new update is ready —
-  tap to apply". Home screen settings (⋮) → **App updates** shows the running
+  minutes) and downloads in the background. Updates install automatically,
+  without asking: the launcher restarts into the new version when it goes to
+  the background (you opened an app), or else when you return to the home
+  screen. Home screen settings (⋮) → **App updates** shows the running
   version and has a **Check for updates** button.
 - `runtimeVersion` uses the `fingerprint` policy: a phone only receives
   updates built for the same native code. JavaScript and theme changes go out
