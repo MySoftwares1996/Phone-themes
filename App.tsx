@@ -12,7 +12,6 @@ import { ControlCenter } from './src/components/ControlCenter';
 import { Clock } from './src/components/Clock';
 import { Dock } from './src/components/Dock';
 import { HomePages } from './src/components/HomePages';
-import { SearchBar } from './src/components/SearchBar';
 import { SettingsSheet } from './src/components/SettingsSheet';
 import { NotificationCenter } from './src/components/NotificationCenter';
 import { OverlayPermissionCard, SetupCard } from './src/components/SetupCard';
@@ -120,7 +119,6 @@ function HomeScreen() {
                   Swipe up for apps · Swipe down: left for notifications, right for controls
                 </Text>
               )}
-              <SearchBar onPress={() => drawer.openDrawer(true)} />
               <Dock shortcuts={dockShortcuts} defaults={defaults} apps={apps} />
             </SafeAreaView>
           </View>
