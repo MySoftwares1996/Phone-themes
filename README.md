@@ -23,12 +23,13 @@ over-the-air (OTA) updates through EAS Update.
   - **Tinted**: every icon in the theme's color (the app's Android 13
     monochrome icon when it has one).
   - **Original**: icons exactly as each app ships them.
-- **Search**: the home search bar opens All apps with the keyboard up. It
+- **Search**: swipe up, or tap the home search bar, to open All apps with the keyboard up. It
   filters as you type, Enter opens the top match, and a "Search the web"
   row covers everything else.
 - **Two home layouts** (tap ⋮ at the top right, or long-press the wallpaper):
   - **Standard**: all apps arranged on swipeable home pages.
-  - **Drawer**: a clean home screen; all apps open from the ⋯ dock button.
+  - **Drawer**: a clean home screen with just the clock, search and dock.
+  - In both layouts, **swipe up** on the home screen to open All apps.
   - **Icons per row** (3–6) and **rows per screen** (4–7) are adjustable.
 - **Dock**: the phone's own default phone, messages, browser and camera apps.
   - Android does not let a normal app restyle other apps or the Settings
@@ -63,21 +64,36 @@ Store, sign with your own keystore, e.g. through `eas build`.
 
 ## Over-the-air updates
 
-`app.json` is linked to EAS project `28ffa29a-114e-4d1e-9a2b-6a21c7314709`
-(`extra.eas.projectId`, `updates.url`). If EAS reports a slug or owner
-mismatch, set `slug` (and `owner`) in `app.json` to match the project on
-expo.dev.
+The app is wired to EAS Update (project `28ffa29a-114e-4d1e-9a2b-6a21c7314709`,
+channel `production`):
 
-Build once per channel (`preview` or `production`, see `eas.json`) and
-ship JS/theme changes without a new store release:
+- Every APK asks for updates on the `production` channel. It checks when the
+  launcher starts and whenever it comes back to the front (at most every 30
+  minutes), downloads in the background, then shows "A new update is ready —
+  tap to apply". Home screen settings (⋮) → **App updates** shows the running
+  version and has a **Check for updates** button.
+- `runtimeVersion` uses the `fingerprint` policy: a phone only receives
+  updates built for the same native code. JavaScript and theme changes go out
+  over the air; changes to native code (`modules/`, native packages,
+  `app.json` native settings) need a new APK.
 
-```bash
-npx eas-cli@latest update --channel production --message "New theme"
-```
+### Publishing updates
 
-OTA updates only change JavaScript and assets. Changes to native code or
-`app.json` native settings need a new build (bump `version`, which is the
-runtime version).
+`.github/workflows/ota-update.yml` publishes an update on every push to the
+repository's default branch, or by hand from the Actions tab ("Publish
+over-the-air update", where you can pick a channel and message). It needs a
+repository secret:
+
+1. On expo.dev, create an access token (Account settings → Access tokens).
+2. In GitHub: Settings → Secrets and variables → Actions → New repository
+   secret, name `EXPO_TOKEN`, value the token.
+
+Without the secret the workflow skips publishing with a warning.
+
+From a computer instead: `npx eas-cli@latest update --channel production --platform android --message "..."`.
+
+If EAS reports a slug or owner mismatch, set `slug` (and `owner`) in
+`app.json` to match the project on expo.dev.
 
 ## Adding a theme
 

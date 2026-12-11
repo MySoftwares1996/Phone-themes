@@ -2,6 +2,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { IconStyle } from '../../modules/launcher-kit';
+import type { useOtaUpdates } from '../hooks/useOtaUpdates';
 import {
   COLUMN_OPTIONS,
   ROW_OPTIONS,
@@ -55,7 +56,75 @@ const ICON_STYLE_TEXT: Record<IconStyle, { label: string; hint: string }> = {
   original: { label: 'Original', hint: 'Icons exactly as each app ships them.' },
 };
 
-export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+const MANUAL_TEXT = {
+  idle: '',
+  checking: 'Checking…',
+  'up-to-date': 'You have the latest version.',
+  downloaded: 'Update downloaded.',
+  error: 'Could not check. Are you online?',
+};
+
+function UpdatesSection({ updates }: { updates: ReturnType<typeof useOtaUpdates> }) {
+  const theme = useTheme();
+  const running = updates.runningUpdateDate
+    ? `Update from ${updates.runningUpdateDate.toLocaleString()}`
+    : 'Built-in version';
+
+  return (
+    <>
+      <Text style={[styles.section, { color: theme.colors.textMuted }]}>App updates</Text>
+      {updates.supported ? (
+        <>
+          <Text style={[styles.info, { color: theme.colors.text }]}>{running}</Text>
+          <Text style={[styles.hint, { color: theme.colors.textMuted }]}>
+            Channel {updates.channel ?? '–'} · runtime {(updates.runtimeVersion ?? '–').slice(0, 8)}
+          </Text>
+          <View style={styles.updateRow}>
+            {updates.isUpdatePending ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={updates.apply}
+                style={[styles.button, { backgroundColor: theme.colors.accent }]}
+              >
+                <Text style={styles.buttonText}>Restart to update</Text>
+              </Pressable>
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                disabled={updates.busy}
+                onPress={updates.checkNow}
+                style={[styles.button, { backgroundColor: theme.colors.iconBackground }, updates.busy && styles.disabled]}
+              >
+                <Text style={[styles.buttonText, { color: theme.colors.text }]}>
+                  {updates.busy ? 'Checking…' : 'Check for updates'}
+                </Text>
+              </Pressable>
+            )}
+            {updates.manual !== 'checking' && MANUAL_TEXT[updates.manual] ? (
+              <Text style={[styles.hint, styles.updateStatus, { color: theme.colors.textMuted }]}>
+                {MANUAL_TEXT[updates.manual]}
+              </Text>
+            ) : null}
+          </View>
+        </>
+      ) : (
+        <Text style={[styles.hint, { color: theme.colors.textMuted }]}>
+          Over-the-air updates work in release builds of the app.
+        </Text>
+      )}
+    </>
+  );
+}
+
+export function SettingsSheet({
+  visible,
+  updates,
+  onClose,
+}: {
+  visible: boolean;
+  updates: ReturnType<typeof useOtaUpdates>;
+  onClose: () => void;
+}) {
   const theme = useTheme();
   const { settings, update } = useLauncherSettings();
 
@@ -102,6 +171,8 @@ export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose:
               label={(v) => ICON_STYLE_TEXT[v].label}
             />
             <Text style={[styles.hint, { color: theme.colors.textMuted }]}>{ICON_STYLE_TEXT[settings.iconStyle].hint}</Text>
+
+            <UpdatesSection updates={updates} />
           </ScrollView>
         </SafeAreaView>
       </View>
@@ -121,4 +192,10 @@ const styles = StyleSheet.create({
   segment: { flex: 1, paddingVertical: 9, borderRadius: 10, alignItems: 'center' },
   segmentText: { fontSize: 15, fontWeight: '600' },
   hint: { fontSize: 13, marginTop: 6, lineHeight: 18 },
+  info: { fontSize: 15, fontWeight: '600' },
+  updateRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', marginTop: 12, gap: 12 },
+  updateStatus: { marginTop: 0 },
+  button: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 999 },
+  buttonText: { color: '#0B1B2B', fontWeight: '700' },
+  disabled: { opacity: 0.6 },
 });

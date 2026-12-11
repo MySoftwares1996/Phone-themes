@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
-import { BackHandler, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { BackHandler, PanResponder, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { dockShortcuts, homeShortcuts } from './src/apps';
@@ -16,15 +16,17 @@ import { SetupCard } from './src/components/SetupCard';
 import { UpdateBanner } from './src/components/UpdateBanner';
 import { useInstalledApps } from './src/hooks/useInstalledApps';
 import { useLauncherSetup } from './src/hooks/useLauncherSetup';
+import { useOtaUpdates } from './src/hooks/useOtaUpdates';
 import { LauncherSettingsProvider, useLauncherSettings } from './src/settings/LauncherSettings';
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 import { defaultTheme } from './src/theme/themes';
 
 function HomeScreen() {
   const theme = useTheme();
-  const { settings } = useLauncherSettings();
+  const { settings, update } = useLauncherSettings();
   const { status, requestDefault, applyTheme } = useLauncherSetup(theme);
   const { apps, defaults, available } = useInstalledApps();
+  const updates = useOtaUpdates();
   const [drawer, setDrawer] = useState<{ open: boolean; search: boolean }>({ open: false, search: false });
   const [settingsOpen, setSettingsOpen] = useState(false);
 
@@ -34,6 +36,21 @@ function HomeScreen() {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
     return () => sub.remove();
   }, []);
+
+  // Swipe up anywhere on the home screen opens All apps (with search).
+  const swipeUp = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, g) => g.dy < -12 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5,
+        onPanResponderRelease: (_, g) => {
+          if (g.dy < -60 || g.vy < -0.5) {
+            setDrawer({ open: true, search: false });
+            update({ swipeHintSeen: true });
+          }
+        },
+      }),
+    [update],
+  );
 
   // Apps already in the dock are not repeated on the home pages.
   const dockPackages = new Set(Object.values(defaults).filter(Boolean));
@@ -45,7 +62,12 @@ function HomeScreen() {
       <StatusBar style={theme.statusBar} />
       <SafeAreaView style={styles.fill}>
         {/* Long-press anywhere on the wallpaper opens the home screen settings. */}
-        <Pressable style={styles.fill} onLongPress={() => setSettingsOpen(true)} delayLongPress={450}>
+        <Pressable
+          style={styles.fill}
+          onLongPress={() => setSettingsOpen(true)}
+          delayLongPress={450}
+          {...swipeUp.panHandlers}
+        >
           <View style={styles.topBar}>
             <Pressable
               accessibilityRole="button"
@@ -56,7 +78,7 @@ function HomeScreen() {
               <Text style={[styles.menu, { color: theme.colors.text }]}>⋮</Text>
             </Pressable>
           </View>
-          <UpdateBanner />
+          <UpdateBanner visible={updates.isUpdatePending} onApply={updates.apply} />
           <SetupCard status={status} onSetDefault={requestDefault} onRetry={applyTheme} />
           <Clock compact={isStandard} />
 
@@ -73,12 +95,14 @@ function HomeScreen() {
             <View style={styles.fill} />
           )}
 
+          {!settings.swipeHintSeen && (
+            <Text style={[styles.swipeHint, { color: theme.colors.textMuted }]}>︿  Swipe up for all apps</Text>
+          )}
           <SearchBar onPress={() => setDrawer({ open: true, search: true })} />
           <Dock
             shortcuts={dockShortcuts}
             defaults={defaults}
             apps={apps}
-            onOpenAllApps={isStandard ? undefined : () => setDrawer({ open: true, search: false })}
           />
         </Pressable>
       </SafeAreaView>
@@ -89,7 +113,7 @@ function HomeScreen() {
         available={available}
         onClose={() => setDrawer({ open: false, search: false })}
       />
-      <SettingsSheet visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <SettingsSheet visible={settingsOpen} updates={updates} onClose={() => setSettingsOpen(false)} />
     </LinearGradient>
   );
 }
@@ -110,4 +134,5 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   topBar: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 20, paddingTop: 4 },
   menu: { fontSize: 24, fontWeight: '700' },
+  swipeHint: { textAlign: 'center', fontSize: 12, marginBottom: 8 },
 });

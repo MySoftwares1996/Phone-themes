@@ -6,18 +6,14 @@ import { useTheme } from '../theme/ThemeContext';
 import { AppIcon } from './AppIcon';
 import { InstalledAppIcon } from './InstalledAppIcon';
 
-const allAppsShortcut: Shortcut = { key: 'all-apps', label: 'All apps', glyph: '⋯' };
-
 type Props = {
   shortcuts: Shortcut[];
   defaults: DefaultApps;
   apps: InstalledApp[];
-  /** Shown only in the drawer layout. */
-  onOpenAllApps?: () => void;
 };
 
 /** The phone's own default apps (in themed icons) when known, otherwise generic shortcuts. */
-export function Dock({ shortcuts, defaults, apps, onOpenAllApps }: Props) {
+export function Dock({ shortcuts, defaults, apps }: Props) {
   const theme = useTheme();
 
   return (
@@ -36,7 +32,6 @@ export function Dock({ shortcuts, defaults, apps, onOpenAllApps }: Props) {
           <AppIcon key={s.key} shortcut={s} showLabel={false} />
         );
       })}
-      {onOpenAllApps && <AppIcon shortcut={allAppsShortcut} showLabel={false} onPress={onOpenAllApps} />}
     </View>
   );
 }

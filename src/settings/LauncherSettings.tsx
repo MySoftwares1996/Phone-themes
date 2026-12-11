@@ -13,6 +13,8 @@ export type LauncherSettings = {
   rows: number;
   /** colorful: real colors in the theme's shape. tinted: one theme color. original: as shipped. */
   iconStyle: IconStyle;
+  /** Hide the "Swipe up for all apps" hint once the user has swiped up. */
+  swipeHintSeen: boolean;
 };
 
 export const COLUMN_OPTIONS = [3, 4, 5, 6];
@@ -23,6 +25,7 @@ const DEFAULTS: LauncherSettings = {
   columns: 4,
   rows: 5,
   iconStyle: 'colorful',
+  swipeHintSeen: false,
 };
 
 const STORAGE_KEY = 'launcherSettings';
