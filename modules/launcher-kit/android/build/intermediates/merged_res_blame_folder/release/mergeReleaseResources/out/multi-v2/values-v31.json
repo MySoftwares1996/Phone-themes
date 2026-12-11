@@ -1,0 +1,52 @@
+{
+    "logs": [
+        {
+            "outputFile": "expo.modules.launcherkit.launcher-kit-mergeReleaseResources-0:/values-v31/values-v31.xml",
+            "map": [
+                {
+                    "source": "/home/user/Phone-themes/modules/launcher-kit/android/src/main/res/values-v31/launcherkit_styles.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "2",
+                        "startOffsets": "53",
+                        "endLines": "15",
+                        "endColumns": "10",
+                        "endOffsets": "951"
+                    },
+                    "to": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endLines": "15",
+                        "endColumns": "10",
+                        "endOffsets": "867"
+                    }
+                }
+            ]
+        },
+        {
+            "outputFile": "expo.modules.launcherkit.launcher-kit-release-2:/values-v31/values-v31.xml",
+            "map": [
+                {
+                    "source": "/home/user/Phone-themes/modules/launcher-kit/android/src/main/res/values-v31/launcherkit_styles.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "2",
+                        "startOffsets": "53",
+                        "endLines": "15",
+                        "endColumns": "10",
+                        "endOffsets": "951"
+                    },
+                    "to": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endLines": "15",
+                        "endColumns": "10",
+                        "endOffsets": "867"
+                    }
+                }
+            ]
+        }
+    ]
+}

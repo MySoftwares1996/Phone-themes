@@ -53,6 +53,21 @@
         android:value="Swipe zone at the screen edge that opens the launcher's control centre over any app" />
     </service>
 
+    <!-- Optional: takes over the swipe from the very top edge (over the status bar),
+         which only an accessibility overlay can cover. The user turns it on. -->
+    <service
+      android:name="expo.modules.launcherkit.TopEdgeAccessibilityService"
+      android:label="@string/launcher_top_edge_label"
+      android:exported="true"
+      android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+      <intent-filter>
+        <action android:name="android.accessibilityservice.AccessibilityService" />
+      </intent-filter>
+      <meta-data
+        android:name="android.accessibilityservice"
+        android:resource="@xml/launcher_top_edge" />
+    </service>
+
     <!-- Glass notification centre and the music widget: the user turns on "Notification access". -->
     <service
       android:name="expo.modules.launcherkit.NotificationCenterService"

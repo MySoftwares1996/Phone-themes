@@ -14,10 +14,23 @@ export type EdgeTriggerState = {
   showing: boolean;
   /** Why they aren't, when known. */
   error: string | null;
+  /** The swipe from the very top edge opens the centres (accessibility service running). */
+  topEdge: boolean;
+  /** That service is switched on in Android's accessibility settings. */
+  topEdgeEnabled: boolean;
 };
 
 function read(): EdgeTriggerState {
-  if (!LauncherKit) return { supported: false, enabled: false, permitted: false, showing: false, error: null };
+  if (!LauncherKit)
+    return {
+      supported: false,
+      enabled: false,
+      permitted: false,
+      showing: false,
+      error: null,
+      topEdge: false,
+      topEdgeEnabled: false,
+    };
   const status = LauncherKit.getEdgeTriggerStatus();
   return {
     supported: true,
@@ -25,6 +38,8 @@ function read(): EdgeTriggerState {
     permitted: LauncherKit.canDrawOverlays(),
     showing: status.showing,
     error: status.error,
+    topEdge: status.topEdge,
+    topEdgeEnabled: status.topEdgeEnabled,
   };
 }
 
@@ -64,6 +79,18 @@ export function useEdgeTrigger() {
 
   const requestPermission = useCallback(() => LauncherKit?.requestOverlayPermission(), []);
   const openAppSettings = useCallback(() => LauncherKit?.openAppSettings(), []);
+  const openAccessibilitySettings = useCallback(() => LauncherKit?.openAccessibilitySettings(), []);
 
-  return { ...state, setEnabled, requestPermission, openAppSettings };
+  return { ...state, setEnabled, requestPermission, openAppSettings, openAccessibilitySettings };
+}
+
+/** Whether the top edge is taken over, read each time a centre opens (it then needs a way to Android's panel). */
+export function useTopEdge(open: boolean) {
+  const [topEdge, setTopEdge] = useState(false);
+  useEffect(() => {
+    if (!open || !LauncherKit) return;
+    const id = setTimeout(() => setTopEdge(LauncherKit?.getEdgeTriggerStatus().topEdge ?? false), 0);
+    return () => clearTimeout(id);
+  }, [open]);
+  return topEdge;
 }

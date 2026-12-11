@@ -1,3 +1,6 @@
 R_DEF: Internal format may change without notice
 local
+string launcher_top_edge_description
+string launcher_top_edge_label
 style LauncherKit.ControlCenter
+xml launcher_top_edge

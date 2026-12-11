@@ -156,3 +156,9 @@ From a computer instead: `npx eas-cli@latest update --channel production --platf
 
 Add a `LauncherTheme` object to `src/theme/themes.ts`, register it in
 `themes`, and pass it to `ThemeProvider` in `App.tsx`.
+
+### Swipe from the very top (optional)
+
+Android's status bar sits above every normal app window, so by default a swipe from the very top opens Android's own panel. To use the glass centres there instead, turn on **Settings → Control & notification centre → Swipe from the very top**, which opens Android's accessibility settings: choose **Phone Themes top swipe** and switch it on. It places an invisible touch strip over the status bar (left half: notifications, right half: controls) and reads nothing on the screen. Android's own panel stays one tap away at the bottom of each centre.
+
+On Android 13 and later, a sideloaded app's accessibility switch can be greyed out ("Restricted setting"). Open the app's info page in Android settings, tap ⋮ → **Allow restricted settings**, then switch it on.

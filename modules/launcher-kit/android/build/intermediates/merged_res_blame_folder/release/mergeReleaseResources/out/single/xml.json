@@ -1,0 +1,10 @@
+[
+    {
+        "merged": "expo.modules.launcherkit.launcher-kit-release-2:/xml/rn_dev_preferences.xml",
+        "source": "expo.modules.launcherkit.launcher-kit-react-android-0.88.2-release-8:/xml/rn_dev_preferences.xml"
+    },
+    {
+        "merged": "expo.modules.launcherkit.launcher-kit-release-2:/xml/launcher_top_edge.xml",
+        "source": "expo.modules.launcherkit.launcher-kit-main-3:/xml/launcher_top_edge.xml"
+    }
+]

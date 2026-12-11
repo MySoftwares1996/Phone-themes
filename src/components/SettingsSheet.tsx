@@ -455,7 +455,11 @@ export function SettingsSheet({
           {edge.supported && (
             <Section
               title="Control & notification centre"
-              footer="In any app, swipe down from the small handles just under the status bar: left for notifications, right for controls. Android keeps the status bar itself for its own panel."
+              footer={
+                edge.topEdge
+                  ? 'Swipe down from the top of the screen in any app: left half for notifications, right half for controls. Android’s own panel is a tap away at the bottom of each.'
+                  : 'In any app, swipe down from the small handles just under the status bar: left for notifications, right for controls. Turn on “Swipe from the very top” to use the top edge itself.'
+              }
             >
               <Row
                 icon="options"
@@ -477,7 +481,25 @@ export function SettingsSheet({
                   />
                 </>
               )}
-              {edge.enabled && edge.permitted && (
+              <Divider />
+              <Row
+                icon="swap-vertical"
+                color={BLUE}
+                title="Swipe from the very top"
+                subtitle={
+                  edge.topEdge
+                    ? 'Replaces Android’s panel: left half notifications, right half controls'
+                    : edge.topEdgeEnabled
+                      ? 'Switched on but not running: turn it off and on again'
+                      : 'Replace Android’s panel. Tap, then Installed apps → Phone Themes top swipe'
+                }
+                right={
+                  <Text style={edge.topEdge ? styles.value : styles.valueWarn}>{edge.topEdge ? 'On' : 'Off'}</Text>
+                }
+                onPress={edge.openAccessibilitySettings}
+                chevron
+              />
+              {edge.enabled && edge.permitted && !edge.topEdge && (
                 <>
                   <Divider />
                   <Row

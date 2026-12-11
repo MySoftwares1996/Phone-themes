@@ -1,2 +1,5 @@
 expo.modules.launcherkit
+string launcher_top_edge_description
+string launcher_top_edge_label
 style LauncherKit_ControlCenter
+xml launcher_top_edge

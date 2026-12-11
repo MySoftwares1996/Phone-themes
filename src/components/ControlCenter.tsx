@@ -15,6 +15,7 @@ import { Animated, Pressable, StyleSheet, Text, View, useWindowDimensions } from
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LauncherKit, type ControlStatus, type RingerMode, type SystemPanel } from '../../modules/launcher-kit';
+import { useTopEdge } from '../hooks/useEdgeTrigger';
 import type { SheetController } from '../hooks/useHomeSheets';
 import { Glass } from './Glass';
 import { Slider } from './Slider';
@@ -154,6 +155,7 @@ export function ControlCenter({
   const [status, setStatus] = useState<ControlStatus | null>(null);
   /** Stops a slider drag from reopening the permission page on every move. */
   const blocked = useRef(false);
+  const topEdge = useTopEdge(open);
 
   const refresh = useCallback(() => setStatus(readStatus()), []);
 
@@ -247,24 +249,52 @@ export function ControlCenter({
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close control centre" />
       </Animated.View>
 
-      <Animated.View
-        pointerEvents="box-none"
-        style={[styles.content, { paddingTop: insets.top + 28 }, contentStyle]}
-      >
+      <Animated.View pointerEvents="box-none" style={[styles.content, { paddingTop: insets.top + 28 }, contentStyle]}>
         {!status ? (
           <Text style={styles.note}>The control centre is available in the Android build of the launcher.</Text>
         ) : (
           <View style={{ width: gridWidth, gap }}>
             {/* Row 1: connectivity (2×2) | Do Not Disturb + sound mode */}
             <View style={[styles.row, { gap }]}>
-              <Glass radius={radius} style={[styles.connectivity, { width: double, height: double, padding: (double - circle * 2) / 3 }]}>
+              <Glass
+                radius={radius}
+                style={[styles.connectivity, { width: double, height: double, padding: (double - circle * 2) / 3 }]}
+              >
                 <View style={styles.connRow}>
-                  <Circle icon="airplane" size={circle} active={status.airplane} activeColor={IOS.orange} label="Airplane mode" onPress={() => panel('airplane')} />
-                  <Circle icon="cellular" size={circle} active={!status.airplane} activeColor={IOS.green} label="Mobile data" onPress={() => panel('internet')} />
+                  <Circle
+                    icon="airplane"
+                    size={circle}
+                    active={status.airplane}
+                    activeColor={IOS.orange}
+                    label="Airplane mode"
+                    onPress={() => panel('airplane')}
+                  />
+                  <Circle
+                    icon="cellular"
+                    size={circle}
+                    active={!status.airplane}
+                    activeColor={IOS.green}
+                    label="Mobile data"
+                    onPress={() => panel('internet')}
+                  />
                 </View>
                 <View style={styles.connRow}>
-                  <Circle icon="wifi" size={circle} active={status.wifi} activeColor={IOS.blue} label="Wi-Fi" onPress={() => panel('wifi')} />
-                  <Circle icon="bluetooth" size={circle} active={!!status.bluetooth} activeColor={IOS.blue} label="Bluetooth" onPress={() => panel('bluetooth')} />
+                  <Circle
+                    icon="wifi"
+                    size={circle}
+                    active={status.wifi}
+                    activeColor={IOS.blue}
+                    label="Wi-Fi"
+                    onPress={() => panel('wifi')}
+                  />
+                  <Circle
+                    icon="bluetooth"
+                    size={circle}
+                    active={!!status.bluetooth}
+                    activeColor={IOS.blue}
+                    label="Bluetooth"
+                    onPress={() => panel('bluetooth')}
+                  />
                 </View>
               </Glass>
 
@@ -279,11 +309,23 @@ export function ControlCenter({
                   tint={status.doNotDisturb ? IOS.white : undefined}
                   style={styles.wide}
                 >
-                  <View style={[styles.wideIcon, { width: unit * 0.5, height: unit * 0.5, borderRadius: unit * 0.25, backgroundColor: status.doNotDisturb ? IOS.indigo : 'rgba(255,255,255,0.18)' }]}>
+                  <View
+                    style={[
+                      styles.wideIcon,
+                      {
+                        width: unit * 0.5,
+                        height: unit * 0.5,
+                        borderRadius: unit * 0.25,
+                        backgroundColor: status.doNotDisturb ? IOS.indigo : 'rgba(255,255,255,0.18)',
+                      },
+                    ]}
+                  >
                     <Ionicons name="moon" size={unit * 0.26} color="#FFFFFF" />
                   </View>
                   <View style={styles.wideText}>
-                    <Text numberOfLines={1} style={[styles.title, status.doNotDisturb && styles.titleOnLight]}>Focus</Text>
+                    <Text numberOfLines={1} style={[styles.title, status.doNotDisturb && styles.titleOnLight]}>
+                      Focus
+                    </Text>
                     <Text numberOfLines={1} style={[styles.subtitle, status.doNotDisturb && styles.subtitleOnLight]}>
                       {status.doNotDisturb ? 'Do Not Disturb' : 'Off'}
                     </Text>
@@ -298,12 +340,26 @@ export function ControlCenter({
                   radius={radius}
                   style={styles.wide}
                 >
-                  <View style={[styles.wideIcon, { width: unit * 0.5, height: unit * 0.5, borderRadius: unit * 0.25, backgroundColor: ringer.color ?? 'rgba(255,255,255,0.18)' }]}>
+                  <View
+                    style={[
+                      styles.wideIcon,
+                      {
+                        width: unit * 0.5,
+                        height: unit * 0.5,
+                        borderRadius: unit * 0.25,
+                        backgroundColor: ringer.color ?? 'rgba(255,255,255,0.18)',
+                      },
+                    ]}
+                  >
                     <Ionicons name={ringer.icon} size={unit * 0.26} color="#FFFFFF" />
                   </View>
                   <View style={styles.wideText}>
-                    <Text numberOfLines={1} style={styles.title}>{ringer.label}</Text>
-                    <Text numberOfLines={1} style={styles.subtitle}>Tap to change</Text>
+                    <Text numberOfLines={1} style={styles.title}>
+                      {ringer.label}
+                    </Text>
+                    <Text numberOfLines={1} style={styles.subtitle}>
+                      Tap to change
+                    </Text>
                   </View>
                 </Module>
               </View>
@@ -323,7 +379,11 @@ export function ControlCenter({
                     tint={status.autoRotate ? undefined : IOS.white}
                     style={styles.center}
                   >
-                    <Ionicons name={status.autoRotate ? 'lock-open' : 'lock-closed'} size={unit * 0.36} color={status.autoRotate ? IOS.text : IOS.red} />
+                    <Ionicons
+                      name={status.autoRotate ? 'lock-open' : 'lock-closed'}
+                      size={unit * 0.36}
+                      color={status.autoRotate ? IOS.text : IOS.red}
+                    />
                   </Module>
                   <Module
                     label="Location"
@@ -349,7 +409,9 @@ export function ControlCenter({
                   <Ionicons name={batteryIcon} size={unit * 0.4} color={status.charging ? IOS.green : IOS.text} />
                   <View style={styles.wideText}>
                     <Text style={styles.big}>{battery != null ? `${battery}%` : '–'}</Text>
-                    <Text numberOfLines={1} style={styles.subtitle}>{status.charging ? 'Charging' : 'Battery'}</Text>
+                    <Text numberOfLines={1} style={styles.subtitle}>
+                      {status.charging ? 'Charging' : 'Battery'}
+                    </Text>
                   </View>
                 </Module>
               </View>
@@ -375,7 +437,11 @@ export function ControlCenter({
                 fillColor={IOS.sliderFill}
                 style={[styles.sliderGlass, { width: unit, height: double, borderRadius: radius }]}
                 icon={(v) => (
-                  <Ionicons name={v > 0 ? 'volume-high' : 'volume-mute'} size={unit * 0.3} color={v > 0.18 ? IOS.sliderIcon : IOS.text} />
+                  <Ionicons
+                    name={v > 0 ? 'volume-high' : 'volume-mute'}
+                    size={unit * 0.3}
+                    color={v > 0.18 ? IOS.sliderIcon : IOS.text}
+                  />
                 )}
               />
             </View>
@@ -399,7 +465,12 @@ export function ControlCenter({
                     IntentLauncher.startActivityAsync('android.media.action.STILL_IMAGE_CAMERA').catch(() => {});
                   },
                 },
-                { icon: 'settings-sharp' as IconName, label: 'Settings', active: false, onPress: () => panel('settings') },
+                {
+                  icon: 'settings-sharp' as IconName,
+                  label: 'Settings',
+                  active: false,
+                  onPress: () => panel('settings'),
+                },
               ].map((b) => (
                 <View key={b.label} style={[styles.center, { width: unit, height: unit }]}>
                   <Circle
@@ -414,6 +485,18 @@ export function ControlCenter({
               ))}
             </View>
 
+            {topEdge && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  onClose();
+                  LauncherKit?.expandSystemShade(true);
+                }}
+              >
+                <Text style={styles.note}>Open Android’s quick settings</Text>
+              </Pressable>
+            )}
+
             {!status.canWriteSettings && (
               <Pressable accessibilityRole="button" onPress={() => LauncherKit?.setBrightness(status.brightness)}>
                 <Text style={styles.note}>
@@ -424,7 +507,6 @@ export function ControlCenter({
           </View>
         )}
       </Animated.View>
-
     </View>
   );
 }

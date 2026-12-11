@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    package="expo.modules.launcherkit" >
+
+    <uses-sdk android:minSdkVersion="24" />
+    <!-- Normal (install-time) permission: lets the launcher set the system wallpaper. -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
+
+    <!-- Control centre -->
+    <!-- Read whether Wi-Fi is on (normal permission). -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- Read whether Bluetooth is on (only needed on Android 11 and older). -->
+    <uses-permission
+        android:name="android.permission.BLUETOOTH"
+        android:maxSdkVersion="30" />
+    <!-- Brightness and auto-rotate: the user grants "Modify system settings" once. -->
+    <uses-permission
+        android:name="android.permission.WRITE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
+    <!-- Do Not Disturb and silent mode: the user grants Do Not Disturb access once. -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <!-- Open the system notification shade / quick settings. -->
+    <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
+
+    <!-- Control centre in every app: edge swipe zone over other apps. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
+    <!-- Home screen widgets: next calendar event and local weather (asked for when tapped). -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
+    <!-- Android 11+ package visibility: lets the launcher see apps that have a launcher icon. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
+    <application>
+
+        <!-- The control centre opened over any app. Own task, so closing it returns to that app. -->
+        <activity
+            android:name="expo.modules.launcherkit.ControlCenterActivity"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="dollar_openBracket_applicationId_closeBracket.controlcenter"
+            android:theme="@style/LauncherKit.ControlCenter"
+            android:windowSoftInputMode="adjustResize" />
+
+        <service
+            android:name="expo.modules.launcherkit.EdgeTriggerService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse" >
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Swipe zone at the screen edge that opens the launcher&apos;s control centre over any app" />
+        </service>
+
+        <!--
+         Optional: takes over the swipe from the very top edge (over the status bar),
+         which only an accessibility overlay can cover. The user turns it on.
+        -->
+        <service
+            android:name="expo.modules.launcherkit.TopEdgeAccessibilityService"
+            android:exported="true"
+            android:label="@string/launcher_top_edge_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" >
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/launcher_top_edge" />
+        </service>
+
+        <!-- Glass notification centre and the music widget: the user turns on "Notification access". -->
+        <service
+            android:name="expo.modules.launcherkit.NotificationCenterService"
+            android:exported="true"
+            android:label="Phone Themes notification centre"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" >
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+    </application>
+
+</manifest>

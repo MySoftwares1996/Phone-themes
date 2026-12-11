@@ -32,7 +32,15 @@ declare class LauncherKitModule extends NativeModule<{}> {
   isEdgeTriggerEnabled(): boolean;
   setEdgeTriggerEnabled(enabled: boolean): boolean;
   syncEdgeTrigger(): boolean;
-  getEdgeTriggerStatus(): { showing: boolean; error: string | null };
+  getEdgeTriggerStatus(): {
+    showing: boolean;
+    error: string | null;
+    /** The swipe from the very top edge is taken over (accessibility service running). */
+    topEdge: boolean;
+    /** The user switched that service on in accessibility settings. */
+    topEdgeEnabled: boolean;
+  };
+  openAccessibilitySettings(): boolean;
   openAppSettings(): boolean;
   finishControlCenter(): void;
 

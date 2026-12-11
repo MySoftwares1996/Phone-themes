@@ -120,7 +120,17 @@ class LauncherKitModule : Module() {
 
     /** Whether the handles are on screen, and why not when they aren't. */
     Function("getEdgeTriggerStatus") {
-      mapOf("showing" to (EdgeTriggerService.shownZones > 0), "error" to EdgeTriggerService.lastError)
+      mapOf(
+        "showing" to (EdgeTriggerService.shownZones > 0 || TopEdgeAccessibilityService.isRunning()),
+        "error" to EdgeTriggerService.lastError,
+        "topEdge" to TopEdgeAccessibilityService.isRunning(),
+        "topEdgeEnabled" to TopEdgeAccessibilityService.isEnabled(context)
+      )
+    }
+
+    /** Opens Android's accessibility settings, where the top-edge swipe is switched on. */
+    Function("openAccessibilitySettings") {
+      openSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
     }
 
     /** Opens this app's page in the system settings (battery, autostart, permissions). */
@@ -290,6 +300,7 @@ class LauncherKitModule : Module() {
 
     /** Pulls down the system notification shade (quick = true: the full quick settings). */
     Function("expandSystemShade") { quick: Boolean ->
+      TopEdgeAccessibilityService.instance?.let { return@Function it.openSystemPanel(quick) }
       try {
         @Suppress("WrongConstant")
         val service = context.getSystemService("statusbar")
@@ -527,6 +538,11 @@ class LauncherKitModule : Module() {
   private fun syncEdgeTrigger(): Boolean {
     val ctx = context
     val wanted = prefs().getBoolean(KEY_EDGE_TRIGGER, true)
+    if (TopEdgeAccessibilityService.isRunning()) {
+      // The top edge itself opens the centres; the handles below it aren't needed.
+      EdgeTriggerService.stop(ctx)
+      return true
+    }
     return if (wanted && Settings.canDrawOverlays(ctx)) {
       try {
         EdgeTriggerService.start(ctx)

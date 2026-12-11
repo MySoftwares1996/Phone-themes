@@ -15,7 +15,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { AppNotification } from '../../modules/launcher-kit';
+import { LauncherKit, type AppNotification } from '../../modules/launcher-kit';
+import { useTopEdge } from '../hooks/useEdgeTrigger';
 import type { SheetController } from '../hooks/useHomeSheets';
 import { useNotifications } from '../hooks/useNotifications';
 import { Glass } from './Glass';
@@ -81,9 +82,7 @@ class SwipeAway {
 
 function AppBadge({ packageName }: { packageName: string }) {
   const icon = useAppIcon(packageName, 'colorful', '#FFFFFF', 0.28);
-  return (
-    <View style={styles.badge}>{icon ? <Image source={{ uri: icon }} style={styles.badgeImage} /> : null}</View>
-  );
+  return <View style={styles.badge}>{icon ? <Image source={{ uri: icon }} style={styles.badgeImage} /> : null}</View>;
 }
 
 function Card({
@@ -107,10 +106,7 @@ function Card({
   useEffect(() => swipe.setOnDismiss(onDismiss), [swipe, onDismiss]);
 
   return (
-    <Animated.View
-      style={{ transform: [{ translateX: swipe.x }] }}
-      {...(item.clearable ? swipe.handlers : undefined)}
-    >
+    <Animated.View style={{ transform: [{ translateX: swipe.x }] }} {...(item.clearable ? swipe.handlers : undefined)}>
       {stacked && (
         <View pointerEvents="none" style={styles.stackClip}>
           <Glass radius={22} intensity={0.6} style={[styles.stackBack, styles.stackBack2]} />
@@ -182,6 +178,7 @@ export function NotificationCenter({
   const { height } = useWindowDimensions();
   const notifications = useNotifications(open);
   const now = useNow(open);
+  const topEdge = useTopEdge(open);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [confirmClear, setConfirmClear] = useState(false);
 
@@ -312,7 +309,12 @@ export function NotificationCenter({
                   </Glass>
                 </Pressable>
               ) : (
-                <Pressable accessibilityRole="button" accessibilityLabel="Clear notifications" onPress={() => setConfirmClear(true)} hitSlop={8}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear notifications"
+                  onPress={() => setConfirmClear(true)}
+                  hitSlop={8}
+                >
                   <Glass radius={15} style={styles.clearCircle}>
                     <Ionicons name="close" size={16} color={TEXT} />
                   </Glass>
@@ -343,6 +345,17 @@ export function NotificationCenter({
           {renderGroups(today)}
           {earlier.length > 0 && <Text style={styles.subheading}>Earlier</Text>}
           {renderGroups(earlier)}
+          {topEdge && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                onClose();
+                LauncherKit?.expandSystemShade(false);
+              }}
+            >
+              <Text style={styles.systemLink}>Open Android’s notification panel</Text>
+            </Pressable>
+          )}
         </ScrollView>
 
         {/* Swipe up here to close. No drawn bar: Android shows its own gesture bar. */}
@@ -364,9 +377,23 @@ const styles = StyleSheet.create({
   date: { color: TEXT, fontSize: 16, fontWeight: '600' },
   time: { color: TEXT, fontSize: 68, fontWeight: '600', letterSpacing: -2, lineHeight: 76 },
   list: { paddingHorizontal: 14, paddingBottom: 24, gap: 8 },
-  sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 6, marginBottom: 2 },
+  sectionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 6,
+    marginBottom: 2,
+  },
   heading: { color: TEXT, fontSize: 20, fontWeight: '700' },
-  subheading: { color: MUTED, fontSize: 12, fontWeight: '700', letterSpacing: 0.5, textTransform: 'uppercase', paddingHorizontal: 6, marginTop: 8 },
+  subheading: {
+    color: MUTED,
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
+    paddingHorizontal: 6,
+    marginTop: 8,
+  },
   clearCircle: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
   clearPill: { height: 30, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
   clearText: { color: TEXT, fontSize: 13, fontWeight: '600' },
@@ -396,9 +423,17 @@ const styles = StyleSheet.create({
   setup: { padding: 18, gap: 8, alignItems: 'flex-start' },
   setupTitle: { color: TEXT, fontSize: 17, fontWeight: '700' },
   setupBody: { color: MUTED, fontSize: 14, lineHeight: 19 },
-  setupButton: { marginTop: 6, backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 18, height: 36, paddingHorizontal: 16, justifyContent: 'center' },
+  setupButton: {
+    marginTop: 6,
+    backgroundColor: 'rgba(255,255,255,0.92)',
+    borderRadius: 18,
+    height: 36,
+    paddingHorizontal: 16,
+    justifyContent: 'center',
+  },
   setupButtonText: { color: '#0B1B2B', fontSize: 14, fontWeight: '700' },
   empty: { color: MUTED, fontSize: 15, textAlign: 'center', marginTop: 40 },
   note: { color: MUTED, fontSize: 13, textAlign: 'center' },
   handleArea: { alignSelf: 'stretch' },
+  systemLink: { color: MUTED, fontSize: 13, textAlign: 'center', paddingVertical: 18 },
 });
