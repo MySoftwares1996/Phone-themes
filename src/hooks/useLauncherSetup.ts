@@ -11,19 +11,44 @@ export type SetupStatus =
   | 'apply-failed'
   | 'ready'; // we are the home screen and the theme is applied
 
+/** Re-checks while the app is in front, so a change made elsewhere shows up by itself. */
+const WATCH_MS = 4000;
+/** A "not the default" answer must repeat after these delays before the app believes it. */
+const CONFIRM_MS = [500, 1500];
+
+function startStatus(theme: LauncherTheme): SetupStatus {
+  if (!LauncherKit) return 'unsupported';
+  try {
+    if (!LauncherKit.isDefaultLauncher()) return 'not-default';
+    return LauncherKit.getAppliedThemeId() === theme.id ? 'ready' : 'applying';
+  } catch {
+    return 'not-default';
+  }
+}
+
 /**
  * Tracks whether this app is the phone's default home screen. As soon as it
  * is, applies the theme to the whole phone (wallpaper + Material You colors),
  * once per theme.
+ *
+ * The answer is read straight away (no flash of the "Set as default" card on
+ * start), and one odd "not the default" reading right after coming back from
+ * another app or the lock screen is double-checked before it is believed.
  */
 export function useLauncherSetup(theme: LauncherTheme) {
-  const [status, setStatus] = useState<SetupStatus>(LauncherKit ? 'not-default' : 'unsupported');
+  const [status, setStatus] = useState<SetupStatus>(() => startStatus(theme));
   const applying = useRef(false);
+  const statusRef = useRef(status);
+  const checkId = useRef(0);
+  useEffect(() => {
+    statusRef.current = status;
+  }, [status]);
 
   const applyTheme = useCallback(async () => {
     if (!LauncherKit || applying.current) return;
     applying.current = true;
-    setStatus('applying');
+    // Already the home screen with a theme on: re-apply quietly, no spinner card.
+    if (statusRef.current !== 'ready') setStatus('applying');
     try {
       await LauncherKit.applySystemThemeAsync(theme.id, theme.wallpaper);
       setStatus('ready');
@@ -34,16 +59,49 @@ export function useLauncherSetup(theme: LauncherTheme) {
     }
   }, [theme]);
 
-  const refresh = useCallback(() => {
+  /** We are the home screen: apply the theme if it isn't on yet, else we're ready. */
+  const settle = useCallback(() => {
     if (!LauncherKit) return;
-    if (!LauncherKit.isDefaultLauncher()) {
-      setStatus('not-default');
-    } else if (LauncherKit.getAppliedThemeId() !== theme.id) {
-      void applyTheme();
-    } else {
-      setStatus('ready');
-    }
+    if (LauncherKit.getAppliedThemeId() !== theme.id) void applyTheme();
+    else if (!applying.current) setStatus('ready');
   }, [theme, applyTheme]);
+
+  const check = useCallback(
+    (confirmed: boolean) => {
+      if (!LauncherKit) return;
+      const id = ++checkId.current;
+      let isDefault = false;
+      try {
+        isDefault = LauncherKit.isDefaultLauncher();
+      } catch {
+        isDefault = false;
+      }
+      if (isDefault) {
+        settle();
+        return;
+      }
+      const wasHome = statusRef.current === 'ready' || statusRef.current === 'applying';
+      if (!wasHome || confirmed) {
+        setStatus('not-default');
+        return;
+      }
+      // Was the home screen a moment ago: look twice more before giving up.
+      CONFIRM_MS.forEach((ms, i) => {
+        setTimeout(() => {
+          if (id !== checkId.current) return; // a newer check took over
+          if (!LauncherKit) return;
+          if (LauncherKit.isDefaultLauncher()) {
+            settle();
+          } else if (i === CONFIRM_MS.length - 1) {
+            setStatus('not-default');
+          }
+        }, ms);
+      });
+    },
+    [settle],
+  );
+
+  const refresh = useCallback(() => check(false), [check]);
 
   const requestDefault = useCallback(async () => {
     if (!LauncherKit) return;
@@ -52,21 +110,32 @@ export function useLauncherSetup(theme: LauncherTheme) {
     } catch {
       LauncherKit.openHomeSettings();
     }
-    refresh();
-  }, [refresh]);
+    check(true);
+  }, [check]);
 
   useEffect(() => {
-    // Deferred so the first check doesn't set state during the effect itself.
+    // Deferred so the check doesn't set state during the effect itself.
     const first = setTimeout(refresh, 0);
-    // Coming back from the system dialog or Settings: check again.
+    // Coming back from the system dialog, Settings or another app: check again.
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') refresh();
     });
+    const watch = setInterval(() => {
+      if (AppState.currentState === 'active') refresh();
+    }, WATCH_MS);
     return () => {
       clearTimeout(first);
+      clearInterval(watch);
       sub.remove();
     };
   }, [refresh]);
+
+  // A failed wallpaper change is tried once more on its own.
+  useEffect(() => {
+    if (status !== 'apply-failed') return;
+    const t = setTimeout(() => void applyTheme(), 3000);
+    return () => clearTimeout(t);
+  }, [status, applyTheme]);
 
   return { status, requestDefault, applyTheme };
 }

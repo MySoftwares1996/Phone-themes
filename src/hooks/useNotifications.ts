@@ -15,7 +15,8 @@ function read(prev?: State): State {
   const access = LauncherKit.hasNotificationAccess();
   if (!access) return { access, items: [], version: -1 };
   const version = LauncherKit.getNotificationsVersion();
-  if (prev && prev.access && prev.version === version) return prev;
+  // An empty list is always re-read: the listener may have reconnected without a change.
+  if (prev && prev.access && prev.version === version && prev.items.length > 0) return prev;
   return { access, items: LauncherKit.getNotifications(), version };
 }
 
