@@ -30,6 +30,7 @@ import android.util.Base64
 import java.io.ByteArrayOutputStream
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Shader
@@ -429,6 +430,8 @@ class LauncherKitModule : Module() {
         else -> {
           icon.setBounds(0, 0, ICON_SIZE, ICON_SIZE)
           icon.draw(canvas)
+          // Android shapes adaptive icons itself; old square icons get the same rounded corners.
+          if (icon !is AdaptiveIconDrawable) clearOutsideRoundRect(canvas, cornerRatio.toFloat())
         }
       }
       val out = ByteArrayOutputStream()
@@ -559,12 +562,24 @@ class LauncherKitModule : Module() {
       icon.setBounds(pad, pad, ICON_SIZE - pad, ICON_SIZE - pad)
       icon.draw(canvas)
     }
-    // Keep only what is inside the theme's rounded square (anti-aliased edge).
-    val mask = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-      xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
-    }
+    clearOutsideRoundRect(canvas, cornerRatio)
+  }
+
+  /**
+   * Erases everything outside the theme's rounded square (anti-aliased edge).
+   * Drawing the shape itself with DST_IN would leave the corners untouched,
+   * because only pixels the shape covers are changed; so the outside is
+   * painted with CLEAR instead.
+   */
+  private fun clearOutsideRoundRect(canvas: Canvas, cornerRatio: Float) {
+    val size = ICON_SIZE.toFloat()
     val radius = size * cornerRatio.coerceIn(0f, 0.5f)
-    canvas.drawRoundRect(0f, 0f, size, size, radius, radius, mask)
+    val outside = Path().apply {
+      addRoundRect(0f, 0f, size, size, radius, radius, Path.Direction.CW)
+      fillType = Path.FillType.INVERSE_WINDING
+    }
+    val clear = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) }
+    canvas.drawPath(outside, clear)
   }
 
   private fun drawThemedIcon(canvas: Canvas, icon: Drawable, tint: Int) {
