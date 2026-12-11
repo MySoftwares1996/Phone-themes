@@ -112,7 +112,10 @@ class HomeGestures {
       // The direction is decided here: PanResponder resets dx/dy to 0 at grant.
       onMoveShouldSetPanResponderCapture: (_, g) => {
         if (isWidgetEditing() || drawer.isOpen || controls.isOpen || notifications.isOpen || !isVertical(g)) return false;
-        this.active = g.dy < 0 ? drawer : g.x0 < this.width / 2 ? notifications : controls;
+        // g.x0 is only filled in at grant (it is 0 here), so the start point
+        // is worked out from where the finger is now minus how far it moved.
+        const startX = g.moveX - g.dx;
+        this.active = g.dy < 0 ? drawer : startX < this.width / 2 ? notifications : controls;
         return true;
       },
       onPanResponderTerminationRequest: () => false,
