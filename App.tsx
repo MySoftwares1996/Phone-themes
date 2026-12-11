@@ -1,6 +1,7 @@
+import { BlurTargetView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { BackHandler, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
@@ -29,6 +30,8 @@ function HomeScreen() {
   const { apps, defaults, available } = useInstalledApps();
   const updates = useOtaUpdates();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  /** The home screen, blurred behind the control centre and app drawer. */
+  const homeRef = useRef<ComponentRef<typeof View>>(null);
   const markSwipeHintSeen = useCallback(() => update({ swipeHintSeen: true }), [update]);
   const { homeHandlers, drawer, controls } = useHomeSheets({
     onDrawerOpened: settings.swipeHintSeen ? undefined : markSwipeHintSeen,
@@ -53,67 +56,72 @@ function HomeScreen() {
   const isStandard = settings.layout === 'standard';
 
   return (
-    <LinearGradient colors={theme.wallpaper} style={styles.fill}>
+    <View style={styles.fill}>
       <StatusBar style={theme.statusBar} />
-      {/* Swipe up anywhere on the home screen: All apps. Swipe down: control centre. */}
-      <View style={styles.fill} {...homeHandlers}>
-        {/* Long-press on empty wallpaper opens the home screen settings. */}
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          onLongPress={() => setSettingsOpen(true)}
-          delayLongPress={450}
-          accessibilityLabel="Home screen"
-        />
-        <SafeAreaView style={styles.fill} pointerEvents="box-none">
-          <View style={styles.topBar} pointerEvents="box-none">
+      <BlurTargetView ref={homeRef} style={styles.fill}>
+        <LinearGradient colors={theme.wallpaper} style={styles.fill}>
+          {/* Swipe up anywhere on the home screen: All apps. Swipe down: control centre. */}
+          <View style={styles.fill} {...homeHandlers}>
+            {/* Long-press on empty wallpaper opens the home screen settings. */}
             <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Home screen settings"
-              onPress={() => setSettingsOpen(true)}
-              hitSlop={12}
-            >
-              <Text style={[styles.menu, { color: theme.colors.text }]}>⋮</Text>
-            </Pressable>
-          </View>
-          <SetupCard status={status} onSetDefault={requestDefault} onRetry={applyTheme} />
-          <View pointerEvents="none">
-            <Clock compact={isStandard} />
-          </View>
-
-          {isStandard ? (
-            available ? (
-              <HomePages apps={pageApps} />
-            ) : (
-              <View style={styles.fill} pointerEvents="box-none">
-                <View style={styles.fill} pointerEvents="none" />
-                <AppGrid shortcuts={homeShortcuts} />
+              style={StyleSheet.absoluteFill}
+              onLongPress={() => setSettingsOpen(true)}
+              delayLongPress={450}
+              accessibilityLabel="Home screen"
+            />
+            <SafeAreaView style={styles.fill} pointerEvents="box-none">
+              <View style={styles.topBar} pointerEvents="box-none">
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Home screen settings"
+                  onPress={() => setSettingsOpen(true)}
+                  hitSlop={12}
+                >
+                  <Text style={[styles.menu, { color: theme.colors.text }]}>⋮</Text>
+                </Pressable>
               </View>
-            )
-          ) : (
-            <View style={styles.fill} pointerEvents="none" />
-          )}
+              <SetupCard status={status} onSetDefault={requestDefault} onRetry={applyTheme} />
+              <View pointerEvents="none">
+                <Clock compact={isStandard} />
+              </View>
 
-          {!settings.swipeHintSeen && (
-            <Text pointerEvents="none" style={[styles.swipeHint, { color: theme.colors.textMuted }]}>
-              ︿ Swipe up for apps  ·  Swipe down for controls ﹀
-            </Text>
-          )}
-          <SearchBar onPress={() => drawer.openDrawer(true)} />
-          <Dock shortcuts={dockShortcuts} defaults={defaults} apps={apps} />
-        </SafeAreaView>
-      </View>
+              {isStandard ? (
+                available ? (
+                  <HomePages apps={pageApps} />
+                ) : (
+                  <View style={styles.fill} pointerEvents="box-none">
+                    <View style={styles.fill} pointerEvents="none" />
+                    <AppGrid shortcuts={homeShortcuts} />
+                  </View>
+                )
+              ) : (
+                <View style={styles.fill} pointerEvents="none" />
+              )}
+
+              {!settings.swipeHintSeen && (
+                <Text pointerEvents="none" style={[styles.swipeHint, { color: theme.colors.textMuted }]}>
+                  ︿ Swipe up for apps  ·  Swipe down for controls ﹀
+                </Text>
+              )}
+              <SearchBar onPress={() => drawer.openDrawer(true)} />
+              <Dock shortcuts={dockShortcuts} defaults={defaults} apps={apps} />
+            </SafeAreaView>
+          </View>
+        </LinearGradient>
+      </BlurTargetView>
 
       <AppDrawer
         open={drawer.open}
         controller={drawerController}
+        blurTarget={homeRef}
         focusSearch={drawer.focusSearch}
         apps={apps}
         available={available}
         onClose={drawer.hide}
       />
-      <ControlCenter controller={controlsController} open={controls.open} onClose={hideControls} />
+      <ControlCenter controller={controlsController} open={controls.open} onClose={hideControls} blurTarget={homeRef} />
       <SettingsSheet visible={settingsOpen} updates={updates} onClose={() => setSettingsOpen(false)} />
-    </LinearGradient>
+    </View>
   );
 }
 

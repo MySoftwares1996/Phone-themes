@@ -1,13 +1,22 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { BlurView } from 'expo-blur';
 import * as IntentLauncher from 'expo-intent-launcher';
-import { LinearGradient } from 'expo-linear-gradient';
-import { useCallback, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ComponentRef,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { Animated, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LauncherKit, type ControlStatus, type RingerMode, type SystemPanel } from '../../modules/launcher-kit';
 import type { SheetController } from '../hooks/useHomeSheets';
-import { useTheme } from '../theme/ThemeContext';
+import { Glass } from './Glass';
 import { Slider } from './Slider';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -19,10 +28,9 @@ const IOS = {
   blue: '#0A84FF',
   indigo: '#5E5CE6',
   red: '#FF453A',
-  module: 'rgba(255,255,255,0.15)',
-  circle: 'rgba(255,255,255,0.22)',
-  sliderTrack: 'rgba(255,255,255,0.22)',
-  sliderFill: '#FFFFFF',
+  white: '#FFFFFF',
+  sliderTrack: 'rgba(255,255,255,0.08)',
+  sliderFill: 'rgba(255,255,255,0.92)',
   text: '#FFFFFF',
   textMuted: 'rgba(255,255,255,0.6)',
   iconOnLight: '#1C1C1E',
@@ -44,15 +52,23 @@ function readStatus(): ControlStatus | null {
   }
 }
 
-/** Rounded translucent module that shrinks slightly while pressed, like iOS. */
+/** A glass module that shrinks slightly while pressed, like iOS. */
 function Module({
   onPress,
+  width,
+  height,
+  radius,
+  tint,
   style,
   children,
   label,
   selected,
 }: {
   onPress?: () => void;
+  width: number;
+  height: number;
+  radius: number;
+  tint?: string;
   style?: object;
   children: ReactNode;
   label?: string;
@@ -65,14 +81,16 @@ function Module({
       accessibilityState={selected === undefined ? undefined : { selected }}
       disabled={!onPress}
       onPress={onPress}
-      style={({ pressed }) => [styles.module, style, pressed && styles.pressed]}
+      style={({ pressed }) => [{ width, height }, pressed && styles.pressed]}
     >
-      {children}
+      <Glass radius={radius} tint={tint} style={[{ width, height }, style]}>
+        {children}
+      </Glass>
     </Pressable>
   );
 }
 
-/** Round button (inside the connectivity module, or alone in the bottom row). */
+/** Round glass button: colored glass when active (or white glass, for flashlight-style toggles). */
 function Circle({
   icon,
   size,
@@ -88,10 +106,10 @@ function Circle({
   active: boolean;
   label: string;
   onPress: () => void;
-  /** iOS style for flashlight / rotation lock: white circle with a dark or colored icon. */
+  /** iOS style for flashlight: white glass with a dark icon. */
   lightWhenActive?: { iconColor: string };
 }) {
-  const bg = active ? (lightWhenActive ? '#FFFFFF' : activeColor) : IOS.circle;
+  const tint = active ? (lightWhenActive ? IOS.white : activeColor) : undefined;
   const fg = active && lightWhenActive ? lightWhenActive.iconColor : IOS.text;
   return (
     <Pressable
@@ -99,20 +117,18 @@ function Circle({
       accessibilityLabel={label}
       accessibilityState={{ checked: active }}
       onPress={onPress}
-      style={({ pressed }) => [
-        { width: size, height: size, borderRadius: size / 2, backgroundColor: bg },
-        styles.center,
-        pressed && styles.pressed,
-      ]}
+      style={({ pressed }) => pressed && styles.pressed}
     >
-      <Ionicons name={icon} size={size * 0.46} color={fg} />
+      <Glass radius={size / 2} tint={tint} intensity={1.2} style={[{ width: size, height: size }, styles.center]}>
+        <Ionicons name={icon} size={size * 0.46} color={fg} />
+      </Glass>
     </Pressable>
   );
 }
 
 /**
- * iOS-style control centre, pulled down from the top of the home screen.
- * The home screen fades behind a frosted backdrop while the modules drop in.
+ * iOS 26-style "liquid glass" control centre, pulled down from the top of the
+ * home screen. The live home screen blurs behind it while glass modules drop in.
  * Live controls where Android allows apps to change the setting directly
  * (flashlight, sound mode, Do Not Disturb, rotation lock, brightness, volume);
  * Wi-Fi, Bluetooth, mobile data, airplane mode and location show their state
@@ -122,12 +138,14 @@ export function ControlCenter({
   controller,
   open,
   onClose,
+  blurTarget,
 }: {
   controller: SheetController;
   open: boolean;
   onClose: () => void;
+  /** The home screen view to blur behind the control centre (Android). */
+  blurTarget: RefObject<ComponentRef<typeof View> | null>;
 }) {
-  const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [status, setStatus] = useState<ControlStatus | null>(null);
@@ -206,9 +224,15 @@ export function ControlCenter({
       importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
       {...controller.sheetHandlers}
     >
-      {/* Frosted backdrop: the theme's wallpaper, darkened, hides the home screen like iOS's blur. */}
+      {/* The live home screen, blurred (Android 12+; older phones get a tinted veil). */}
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: progress }]}>
-        <LinearGradient colors={theme.wallpaper} style={StyleSheet.absoluteFill} />
+        <BlurView
+          blurTarget={blurTarget}
+          blurMethod="dimezisBlurViewSdk31Plus"
+          intensity={85}
+          tint="dark"
+          style={StyleSheet.absoluteFill}
+        />
         <View style={[StyleSheet.absoluteFill, styles.dim]} />
         {/* Tap empty space to close. */}
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close control centre" />
@@ -224,7 +248,7 @@ export function ControlCenter({
           <View style={{ width: gridWidth, gap }}>
             {/* Row 1: connectivity (2×2) | Do Not Disturb + sound mode */}
             <View style={[styles.row, { gap }]}>
-              <View style={[styles.module, styles.connectivity, { width: double, height: double, borderRadius: radius, padding: (double - circle * 2) / 3 }]}>
+              <Glass radius={radius} style={[styles.connectivity, { width: double, height: double, padding: (double - circle * 2) / 3 }]}>
                 <View style={styles.connRow}>
                   <Circle icon="airplane" size={circle} active={status.airplane} activeColor={IOS.orange} label="Airplane mode" onPress={() => panel('airplane')} />
                   <Circle icon="cellular" size={circle} active={!status.airplane} activeColor={IOS.green} label="Mobile data" onPress={() => panel('internet')} />
@@ -233,16 +257,20 @@ export function ControlCenter({
                   <Circle icon="wifi" size={circle} active={status.wifi} activeColor={IOS.blue} label="Wi-Fi" onPress={() => panel('wifi')} />
                   <Circle icon="bluetooth" size={circle} active={!!status.bluetooth} activeColor={IOS.blue} label="Bluetooth" onPress={() => panel('bluetooth')} />
                 </View>
-              </View>
+              </Glass>
 
               <View style={{ width: double, gap }}>
                 <Module
                   label="Do Not Disturb"
                   selected={status.doNotDisturb}
                   onPress={() => act(() => LauncherKit?.setDoNotDisturb(!status.doNotDisturb))}
-                  style={[styles.wide, { height: unit, borderRadius: radius, backgroundColor: status.doNotDisturb ? '#FFFFFF' : IOS.module }]}
+                  width={double}
+                  height={unit}
+                  radius={radius}
+                  tint={status.doNotDisturb ? IOS.white : undefined}
+                  style={styles.wide}
                 >
-                  <View style={[styles.wideIcon, { width: unit * 0.5, height: unit * 0.5, borderRadius: unit * 0.25, backgroundColor: status.doNotDisturb ? IOS.indigo : IOS.circle }]}>
+                  <View style={[styles.wideIcon, { width: unit * 0.5, height: unit * 0.5, borderRadius: unit * 0.25, backgroundColor: status.doNotDisturb ? IOS.indigo : 'rgba(255,255,255,0.18)' }]}>
                     <Ionicons name="moon" size={unit * 0.26} color="#FFFFFF" />
                   </View>
                   <View style={styles.wideText}>
@@ -256,9 +284,12 @@ export function ControlCenter({
                 <Module
                   label={`Sound mode: ${ringer.label}`}
                   onPress={() => act(() => LauncherKit?.setRingerMode(RINGER_NEXT[status.ringerMode]))}
-                  style={[styles.wide, { height: unit, borderRadius: radius }]}
+                  width={double}
+                  height={unit}
+                  radius={radius}
+                  style={styles.wide}
                 >
-                  <View style={[styles.wideIcon, { width: unit * 0.5, height: unit * 0.5, borderRadius: unit * 0.25, backgroundColor: ringer.color ?? IOS.circle }]}>
+                  <View style={[styles.wideIcon, { width: unit * 0.5, height: unit * 0.5, borderRadius: unit * 0.25, backgroundColor: ringer.color ?? 'rgba(255,255,255,0.18)' }]}>
                     <Ionicons name={ringer.icon} size={unit * 0.26} color="#FFFFFF" />
                   </View>
                   <View style={styles.wideText}>
@@ -277,7 +308,11 @@ export function ControlCenter({
                     label="Rotation lock"
                     selected={!status.autoRotate}
                     onPress={() => act(() => LauncherKit?.setAutoRotate(!status.autoRotate))}
-                    style={[styles.center, { width: unit, height: unit, borderRadius: radius, backgroundColor: status.autoRotate ? IOS.module : '#FFFFFF' }]}
+                    width={unit}
+                    height={unit}
+                    radius={radius}
+                    tint={status.autoRotate ? undefined : IOS.white}
+                    style={styles.center}
                   >
                     <Ionicons name={status.autoRotate ? 'lock-open' : 'lock-closed'} size={unit * 0.36} color={status.autoRotate ? IOS.text : IOS.red} />
                   </Module>
@@ -285,7 +320,11 @@ export function ControlCenter({
                     label="Location"
                     selected={status.location}
                     onPress={() => panel('location')}
-                    style={[styles.center, { width: unit, height: unit, borderRadius: radius, backgroundColor: status.location ? IOS.blue : IOS.module }]}
+                    width={unit}
+                    height={unit}
+                    radius={radius}
+                    tint={status.location ? IOS.blue : undefined}
+                    style={styles.center}
                   >
                     <Ionicons name="location" size={unit * 0.36} color={IOS.text} />
                   </Module>
@@ -293,7 +332,10 @@ export function ControlCenter({
                 <Module
                   label="Battery"
                   onPress={() => panel('battery')}
-                  style={[styles.wide, { height: unit, borderRadius: radius }]}
+                  width={double}
+                  height={unit}
+                  radius={radius}
+                  style={styles.wide}
                 >
                   <Ionicons name={batteryIcon} size={unit * 0.4} color={status.charging ? IOS.green : IOS.text} />
                   <View style={styles.wideText}>
@@ -311,7 +353,7 @@ export function ControlCenter({
                 onEnd={onSliderEnd}
                 trackColor={IOS.sliderTrack}
                 fillColor={IOS.sliderFill}
-                style={{ width: unit, height: double, borderRadius: radius }}
+                style={[styles.sliderGlass, { width: unit, height: double, borderRadius: radius }]}
                 icon={(v) => <Ionicons name="sunny" size={unit * 0.3} color={v > 0.18 ? IOS.sliderIcon : IOS.text} />}
               />
               <Slider
@@ -322,7 +364,7 @@ export function ControlCenter({
                 onEnd={onSliderEnd}
                 trackColor={IOS.sliderTrack}
                 fillColor={IOS.sliderFill}
-                style={{ width: unit, height: double, borderRadius: radius }}
+                style={[styles.sliderGlass, { width: unit, height: double, borderRadius: radius }]}
                 icon={(v) => (
                   <Ionicons name={v > 0 ? 'volume-high' : 'volume-mute'} size={unit * 0.3} color={v > 0.18 ? IOS.sliderIcon : IOS.text} />
                 )}
@@ -384,17 +426,23 @@ export function ControlCenter({
 }
 
 const styles = StyleSheet.create({
-  dim: { backgroundColor: 'rgba(0,0,0,0.5)' },
+  dim: { backgroundColor: 'rgba(0,0,0,0.12)' },
   content: { position: 'absolute', left: 0, right: 0, top: 0, alignItems: 'center' },
   row: { flexDirection: 'row' },
   center: { alignItems: 'center', justifyContent: 'center' },
-  module: { backgroundColor: IOS.module, overflow: 'hidden' },
   pressed: { transform: [{ scale: 0.94 }], opacity: 0.85 },
   connectivity: { justifyContent: 'space-between' },
   connRow: { flexDirection: 'row', justifyContent: 'space-between' },
   wide: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, gap: 10 },
   wideIcon: { alignItems: 'center', justifyContent: 'center' },
   wideText: { flex: 1 },
+  sliderGlass: {
+    borderWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.7)',
+    borderLeftColor: 'rgba(255,255,255,0.45)',
+    borderRightColor: 'rgba(255,255,255,0.18)',
+    borderBottomColor: 'rgba(255,255,255,0.14)',
+  },
   title: { color: IOS.text, fontSize: 14, fontWeight: '600' },
   titleOnLight: { color: IOS.iconOnLight },
   subtitle: { color: IOS.textMuted, fontSize: 12, marginTop: 1 },

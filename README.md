@@ -35,9 +35,11 @@ over-the-air (OTA) updates through EAS Update.
   - **Icons per row** (3–6) and **rows per screen** (4–7) are adjustable.
   - **Icon size** (Small, Medium, Large) and **icon spacing** (Compact,
     Normal, Wide) apply to the home pages, the drawer and the dock.
-- **Control centre** (iOS style): swipe down on the home screen. The home
-  screen fades behind a frosted backdrop and the modules drop in with your
-  finger; swipe up, tap empty space or press Back to close.
+- **Control centre** (iOS 26 "liquid glass" style): swipe down on the home
+  screen. The live home screen blurs behind it (Android 12+) and clear glass
+  modules with a light rim and sheen drop in with your finger; active
+  controls turn into colored glass. Swipe up, tap empty space or press Back
+  to close.
   - Connectivity block (airplane, mobile data, Wi-Fi, Bluetooth), Focus (Do
     Not Disturb), sound mode (Ring / Vibrate / Silent), rotation lock,
     location, battery, tall brightness and volume sliders, and round buttons
@@ -49,6 +51,8 @@ over-the-air (OTA) updates through EAS Update.
   - Brightness and rotation lock need "Modify system settings"; silent mode
     and Do Not Disturb need "Do Not Disturb access". The first touch opens the
     page to allow each, once.
+- **Glass finish**: the dock, search bar and All apps (which blurs the home
+  screen behind it) use the same glass panes.
 - **Dock**: the phone's own default phone, messages, browser and camera apps.
   - Android does not let a normal app restyle other apps or the Settings
     screens directly; the wallpaper-driven colors are as far as it goes.

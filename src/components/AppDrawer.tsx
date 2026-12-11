@@ -1,5 +1,5 @@
-import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { BlurView } from 'expo-blur';
+import { useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
 import {
   Animated,
   FlatList,
@@ -17,13 +17,16 @@ import type { InstalledApp } from '../../modules/launcher-kit';
 import type { SheetController } from '../hooks/useHomeSheets';
 import { ICON_SPACING, useLauncherSettings } from '../settings/LauncherSettings';
 import { useTheme } from '../theme/ThemeContext';
+import { Glass } from './Glass';
 import { InstalledAppIcon, openApp } from './InstalledAppIcon';
 
 type Props = {
   /** Whether the drawer is (or is settling) open. */
   open: boolean;
-  /** Position and swipe gestures (see useDrawerGesture). */
+  /** Position and swipe gestures (see useHomeSheets). */
   controller: SheetController;
+  /** The home screen view to blur behind the drawer (Android). */
+  blurTarget: RefObject<ComponentRef<typeof View> | null>;
   apps: InstalledApp[];
   available: boolean;
   /** Open with the keyboard up, ready to search. */
@@ -48,6 +51,7 @@ function filterApps(apps: InstalledApp[], query: string): InstalledApp[] {
 export function AppDrawer({
   open,
   controller,
+  blurTarget,
   apps,
   available,
   focusSearch = false,
@@ -105,13 +109,19 @@ export function AppDrawer({
       importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
       {...controller.sheetHandlers}
     >
-      <LinearGradient colors={theme.wallpaper} style={styles.fill}>
+      <BlurView
+        blurTarget={blurTarget}
+        blurMethod="dimezisBlurViewSdk31Plus"
+        intensity={90}
+        tint="dark"
+        style={styles.fill}
+      >
         <SafeAreaView style={styles.fill}>
           <View style={styles.handleArea}>
             <View style={[styles.handle, { backgroundColor: theme.colors.textMuted }]} />
           </View>
           <View style={styles.header}>
-            <View style={[styles.search, { backgroundColor: theme.colors.searchBackground }]}>
+            <Glass radius={23} style={styles.search}>
               <Text style={styles.searchIcon}>🔍</Text>
               <TextInput
                 ref={inputRef}
@@ -130,7 +140,7 @@ export function AppDrawer({
                   <Text style={[styles.clear, { color: theme.colors.textMuted }]}>✕</Text>
                 </Pressable>
               ) : null}
-            </View>
+            </Glass>
             <Pressable accessibilityRole="button" onPress={close} hitSlop={12}>
               <Text style={[styles.close, { color: theme.colors.accent }]}>Done</Text>
             </Pressable>
@@ -182,7 +192,7 @@ export function AppDrawer({
             </Text>
           )}
         </SafeAreaView>
-      </LinearGradient>
+      </BlurView>
     </Animated.View>
   );
 }
@@ -192,7 +202,7 @@ const styles = StyleSheet.create({
   handleArea: { alignItems: 'center', paddingTop: 8 },
   handle: { width: 40, height: 4, borderRadius: 2, opacity: 0.6 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 14 },
-  search: { flex: 1, flexDirection: 'row', alignItems: 'center', borderRadius: 999, paddingHorizontal: 14, height: 46 },
+  search: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, height: 46 },
   searchIcon: { fontSize: 15, marginRight: 8 },
   input: { flex: 1, fontSize: 16, paddingVertical: 0 },
   clear: { fontSize: 16, paddingLeft: 8 },
