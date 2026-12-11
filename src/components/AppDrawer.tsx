@@ -14,7 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { InstalledApp } from '../../modules/launcher-kit';
-import type { DrawerController } from '../hooks/useDrawerGesture';
+import type { SheetController } from '../hooks/useHomeSheets';
 import { ICON_SPACING, useLauncherSettings } from '../settings/LauncherSettings';
 import { useTheme } from '../theme/ThemeContext';
 import { InstalledAppIcon, openApp } from './InstalledAppIcon';
@@ -23,7 +23,7 @@ type Props = {
   /** Whether the drawer is (or is settling) open. */
   open: boolean;
   /** Position and swipe gestures (see useDrawerGesture). */
-  controller: DrawerController;
+  controller: SheetController;
   apps: InstalledApp[];
   available: boolean;
   /** Open with the keyboard up, ready to search. */
@@ -103,7 +103,7 @@ export function AppDrawer({
       pointerEvents={open ? 'auto' : 'none'}
       accessibilityElementsHidden={!open}
       importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
-      {...controller.drawerHandlers}
+      {...controller.sheetHandlers}
     >
       <LinearGradient colors={theme.wallpaper} style={styles.fill}>
         <SafeAreaView style={styles.fill}>
@@ -145,7 +145,7 @@ export function AppDrawer({
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"
               onScroll={(e) => {
-                controller.setListAtTop(e.nativeEvent.contentOffset.y <= 0);
+                controller.setAtScrollStart(e.nativeEvent.contentOffset.y <= 0);
               }}
               scrollEventThrottle={32}
               renderItem={({ item }) => (

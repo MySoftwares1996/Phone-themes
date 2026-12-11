@@ -1,6 +1,19 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:tools="http://schemas.android.com/tools">
   <!-- Normal (install-time) permission: lets the launcher set the system wallpaper. -->
   <uses-permission android:name="android.permission.SET_WALLPAPER" />
+
+  <!-- Control centre -->
+  <!-- Read whether Wi-Fi is on (normal permission). -->
+  <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+  <!-- Read whether Bluetooth is on (only needed on Android 11 and older). -->
+  <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+  <!-- Brightness and auto-rotate: the user grants "Modify system settings" once. -->
+  <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
+  <!-- Do Not Disturb and silent mode: the user grants Do Not Disturb access once. -->
+  <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+  <!-- Open the system notification shade / quick settings. -->
+  <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
 
   <!-- Android 11+ package visibility: lets the launcher see apps that have a launcher icon. -->
   <queries>

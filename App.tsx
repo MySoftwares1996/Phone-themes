@@ -7,13 +7,14 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { dockShortcuts, homeShortcuts } from './src/apps';
 import { AppDrawer } from './src/components/AppDrawer';
 import { AppGrid } from './src/components/AppGrid';
+import { ControlCenter } from './src/components/ControlCenter';
 import { Clock } from './src/components/Clock';
 import { Dock } from './src/components/Dock';
 import { HomePages } from './src/components/HomePages';
 import { SearchBar } from './src/components/SearchBar';
 import { SettingsSheet } from './src/components/SettingsSheet';
 import { SetupCard } from './src/components/SetupCard';
-import { useDrawerGesture } from './src/hooks/useDrawerGesture';
+import { useHomeSheets } from './src/hooks/useHomeSheets';
 import { useInstalledApps } from './src/hooks/useInstalledApps';
 import { useLauncherSetup } from './src/hooks/useLauncherSetup';
 import { useOtaUpdates } from './src/hooks/useOtaUpdates';
@@ -29,18 +30,22 @@ function HomeScreen() {
   const updates = useOtaUpdates();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const markSwipeHintSeen = useCallback(() => update({ swipeHintSeen: true }), [update]);
-  const drawer = useDrawerGesture(settings.swipeHintSeen ? undefined : markSwipeHintSeen);
+  const { homeHandlers, drawer, controls } = useHomeSheets({
+    onDrawerOpened: settings.swipeHintSeen ? undefined : markSwipeHintSeen,
+  });
   const { controller: drawerController, hide: hideDrawer } = drawer;
+  const { controller: controlsController, hide: hideControls } = controls;
 
-  // A launcher is the home screen: Back closes the drawer, but never the launcher.
+  // A launcher is the home screen: Back closes an open sheet, but never the launcher.
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (drawerController.isOpen) hideDrawer();
+      if (controlsController.isOpen) hideControls();
+      else if (drawerController.isOpen) hideDrawer();
       return true;
     });
     return () => sub.remove();
-  }, [drawerController, hideDrawer]);
+  }, [drawerController, hideDrawer, controlsController, hideControls]);
 
   // Apps already in the dock are not repeated on the home pages.
   const dockPackages = new Set(Object.values(defaults).filter(Boolean));
@@ -50,8 +55,8 @@ function HomeScreen() {
   return (
     <LinearGradient colors={theme.wallpaper} style={styles.fill}>
       <StatusBar style={theme.statusBar} />
-      {/* Swipe up anywhere on the home screen pulls up All apps. */}
-      <View style={styles.fill} {...drawerController.homeHandlers}>
+      {/* Swipe up anywhere on the home screen: All apps. Swipe down: control centre. */}
+      <View style={styles.fill} {...homeHandlers}>
         {/* Long-press on empty wallpaper opens the home screen settings. */}
         <Pressable
           style={StyleSheet.absoluteFill}
@@ -90,10 +95,10 @@ function HomeScreen() {
 
           {!settings.swipeHintSeen && (
             <Text pointerEvents="none" style={[styles.swipeHint, { color: theme.colors.textMuted }]}>
-              ︿  Swipe up for all apps
+              ︿ Swipe up for apps  ·  Swipe down for controls ﹀
             </Text>
           )}
-          <SearchBar onPress={() => drawer.show(true)} />
+          <SearchBar onPress={() => drawer.openDrawer(true)} />
           <Dock shortcuts={dockShortcuts} defaults={defaults} apps={apps} />
         </SafeAreaView>
       </View>
@@ -106,6 +111,7 @@ function HomeScreen() {
         available={available}
         onClose={drawer.hide}
       />
+      <ControlCenter controller={controlsController} open={controls.open} onClose={hideControls} />
       <SettingsSheet visible={settingsOpen} updates={updates} onClose={() => setSettingsOpen(false)} />
     </LinearGradient>
   );

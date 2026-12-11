@@ -2,7 +2,19 @@ package expo.modules.launcherkit
 
 import android.app.Activity
 import android.app.WallpaperManager
+import android.app.NotificationManager
 import android.app.role.RoleManager
+import android.bluetooth.BluetoothManager
+import android.content.IntentFilter
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
+import android.location.LocationManager
+import android.media.AudioManager
+import android.net.wifi.WifiManager
+import android.os.BatteryManager
+import android.os.Handler
+import android.os.Looper
+import android.provider.AlarmClock
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -37,11 +49,154 @@ private const val ICON_SIZE = 144
 class LauncherKitModule : Module() {
   private var pendingRolePromise: Promise? = null
 
+  // Flashlight state, kept current by the system's torch callback.
+  private var torchCameraId: String? = null
+  private var torchOn = false
+  private val torchCallback = object : CameraManager.TorchCallback() {
+    override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
+      if (cameraId == torchCameraId) torchOn = enabled
+    }
+  }
+
   private val context: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
 
   override fun definition() = ModuleDefinition {
     Name("LauncherKit")
+
+    OnCreate {
+      try {
+        val cm = context.getSystemService(CameraManager::class.java) ?: return@OnCreate
+        torchCameraId = cm.cameraIdList.firstOrNull { id ->
+          cm.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+        }
+        cm.registerTorchCallback(torchCallback, Handler(Looper.getMainLooper()))
+      } catch (e: Exception) {
+        torchCameraId = null
+      }
+    }
+
+    OnDestroy {
+      try {
+        appContext.reactContext?.getSystemService(CameraManager::class.java)?.unregisterTorchCallback(torchCallback)
+      } catch (e: Exception) {
+      }
+    }
+
+    // ---- Control centre ----
+
+    /** Current state of everything the control centre shows. */
+    Function("getControlStatus") {
+      controlStatus()
+    }
+
+    /** Turns the flashlight on or off. Returns false if the phone has none. */
+    Function("setTorch") { on: Boolean ->
+      val id = torchCameraId ?: return@Function false
+      try {
+        context.getSystemService(CameraManager::class.java)?.setTorchMode(id, on)
+        torchOn = on
+        true
+      } catch (e: Exception) {
+        false
+      }
+    }
+
+    /**
+     * "normal", "vibrate" or "silent". Silent needs Do Not Disturb access:
+     * without it, opens that settings page and returns false.
+     */
+    Function("setRingerMode") { mode: String ->
+      val am = context.getSystemService(AudioManager::class.java) ?: return@Function false
+      val target = when (mode) {
+        "silent" -> AudioManager.RINGER_MODE_SILENT
+        "vibrate" -> AudioManager.RINGER_MODE_VIBRATE
+        else -> AudioManager.RINGER_MODE_NORMAL
+      }
+      try {
+        am.ringerMode = target
+        true
+      } catch (e: SecurityException) {
+        openSettings(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+        false
+      }
+    }
+
+    /** Do Not Disturb on/off. Needs Do Not Disturb access; without it opens that page and returns false. */
+    Function("setDoNotDisturb") { on: Boolean ->
+      val nm = context.getSystemService(NotificationManager::class.java) ?: return@Function false
+      if (!nm.isNotificationPolicyAccessGranted) {
+        openSettings(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+        return@Function false
+      }
+      nm.setInterruptionFilter(
+        if (on) NotificationManager.INTERRUPTION_FILTER_PRIORITY else NotificationManager.INTERRUPTION_FILTER_ALL
+      )
+      true
+    }
+
+    /**
+     * Screen brightness, 0..1 (switches off auto-brightness). Needs "Modify system
+     * settings"; without it opens that page and returns false.
+     */
+    Function("setBrightness") { value: Double ->
+      if (!canWriteSettings()) return@Function false
+      val resolver = context.contentResolver
+      Settings.System.putInt(resolver, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
+      Settings.System.putInt(resolver, Settings.System.SCREEN_BRIGHTNESS, (value.coerceIn(0.0, 1.0) * 254 + 1).toInt())
+      true
+    }
+
+    /** Auto-rotate on/off. Needs "Modify system settings"; without it opens that page and returns false. */
+    Function("setAutoRotate") { on: Boolean ->
+      if (!canWriteSettings()) return@Function false
+      Settings.System.putInt(context.contentResolver, Settings.System.ACCELEROMETER_ROTATION, if (on) 1 else 0)
+      true
+    }
+
+    /** Media volume, 0..1. */
+    Function("setMediaVolume") { value: Double ->
+      val am = context.getSystemService(AudioManager::class.java) ?: return@Function false
+      val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+      am.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(value.coerceIn(0.0, 1.0) * max).toInt(), 0)
+      true
+    }
+
+    /**
+     * Opens a system panel or settings page for things apps can't switch directly:
+     * wifi, internet, bluetooth, location, airplane, display, sound, battery, alarms, settings.
+     * Android 10+ shows Wi-Fi and Internet as a pop-up panel over the launcher.
+     */
+    Function("openSystemPanel") { kind: String ->
+      val q = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+      val intent = when (kind) {
+        "wifi" -> Intent(if (q) Settings.Panel.ACTION_WIFI else Settings.ACTION_WIFI_SETTINGS)
+        "internet" -> Intent(if (q) Settings.Panel.ACTION_INTERNET_CONNECTIVITY else Settings.ACTION_DATA_ROAMING_SETTINGS)
+        "bluetooth" -> Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
+        "location" -> Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+        "airplane" -> Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS)
+        "display" -> Intent(Settings.ACTION_DISPLAY_SETTINGS)
+        "sound" -> Intent(if (q) Settings.Panel.ACTION_VOLUME else Settings.ACTION_SOUND_SETTINGS)
+        "battery" -> Intent(Intent.ACTION_POWER_USAGE_SUMMARY)
+        "alarms" -> Intent(AlarmClock.ACTION_SHOW_ALARMS)
+        else -> Intent(Settings.ACTION_SETTINGS)
+      }
+      openSettings(intent)
+    }
+
+    /** Pulls down the system notification shade (quick = true: the full quick settings). */
+    Function("expandSystemShade") { quick: Boolean ->
+      try {
+        @Suppress("WrongConstant")
+        val service = context.getSystemService("statusbar")
+        val method = Class.forName("android.app.StatusBarManager")
+          .getMethod(if (quick) "expandSettingsPanel" else "expandNotificationsPanel")
+        method.invoke(service)
+        true
+      } catch (e: Exception) {
+        false
+      }
+    }
 
     /** True when this app is the phone's default home screen. */
     Function("isDefaultLauncher") {
@@ -267,6 +422,87 @@ class LauncherKitModule : Module() {
     icon.colorFilter = ColorMatrixColorFilter(gray)
     icon.draw(canvas)
     icon.colorFilter = null
+  }
+
+  private fun canWriteSettings(): Boolean {
+    if (Settings.System.canWrite(context)) return true
+    openSettings(
+      Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + context.packageName))
+    )
+    return false
+  }
+
+  private fun openSettings(intent: Intent): Boolean {
+    val activity = appContext.currentActivity
+    return try {
+      if (activity != null) {
+        activity.startActivity(intent)
+      } else {
+        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+      }
+      true
+    } catch (e: Exception) {
+      try {
+        context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+      } catch (ignored: Exception) {
+      }
+      false
+    }
+  }
+
+  private fun controlStatus(): Map<String, Any?> {
+    val ctx = context
+    val resolver = ctx.contentResolver
+    val am = ctx.getSystemService(AudioManager::class.java)
+    val nm = ctx.getSystemService(NotificationManager::class.java)
+
+    val battery = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+    val level = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+    val scale = battery?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+    val plugged = (battery?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
+
+    val location = ctx.getSystemService(LocationManager::class.java)
+    val locationOn = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+      location?.isLocationEnabled == true
+    } else {
+      @Suppress("DEPRECATION")
+      Settings.Secure.getInt(resolver, Settings.Secure.LOCATION_MODE, 0) != 0
+    }
+
+    val bluetooth = try {
+      ctx.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled
+    } catch (e: SecurityException) {
+      null
+    }
+
+    val ringer = when (am?.ringerMode) {
+      AudioManager.RINGER_MODE_SILENT -> "silent"
+      AudioManager.RINGER_MODE_VIBRATE -> "vibrate"
+      else -> "normal"
+    }
+    val filter = nm?.currentInterruptionFilter ?: NotificationManager.INTERRUPTION_FILTER_ALL
+    val maxVolume = am?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) ?: 1
+
+    return mapOf(
+      "wifi" to (ctx.applicationContext.getSystemService(WifiManager::class.java)?.isWifiEnabled == true),
+      "bluetooth" to bluetooth,
+      "torch" to torchOn,
+      "hasTorch" to (torchCameraId != null),
+      "ringerMode" to ringer,
+      "doNotDisturb" to (filter != NotificationManager.INTERRUPTION_FILTER_ALL &&
+        filter != NotificationManager.INTERRUPTION_FILTER_UNKNOWN),
+      "autoRotate" to (Settings.System.getInt(resolver, Settings.System.ACCELEROMETER_ROTATION, 0) == 1),
+      "location" to locationOn,
+      "airplane" to (Settings.Global.getInt(resolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1),
+      "brightness" to (Settings.System.getInt(resolver, Settings.System.SCREEN_BRIGHTNESS, 128) / 255.0),
+      "autoBrightness" to (Settings.System.getInt(resolver, Settings.System.SCREEN_BRIGHTNESS_MODE, 0) ==
+        Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC),
+      "mediaVolume" to ((am?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0).toDouble() / maxVolume.coerceAtLeast(1)),
+      "batteryLevel" to (if (level >= 0) Math.round(level * 100f / scale) else null),
+      "charging" to plugged,
+      "canWriteSettings" to Settings.System.canWrite(ctx),
+      "hasDndAccess" to (nm?.isNotificationPolicyAccessGranted == true)
+    )
   }
 
   private fun prefs() = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

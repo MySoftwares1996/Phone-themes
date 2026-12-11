@@ -1,0 +1,172 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  Animated,
+  Keyboard,
+  PanResponder,
+  useWindowDimensions,
+  type GestureResponderHandlers,
+  type PanResponderGestureState,
+} from 'react-native';
+
+/** How far (fraction of screen height) or fast a swipe must go to open/close. */
+const DISTANCE = 0.15;
+const VELOCITY = 0.4;
+
+function isVertical(g: PanResponderGestureState) {
+  return Math.abs(g.dy) > 10 && Math.abs(g.dy) > Math.abs(g.dx) * 1.2;
+}
+
+/**
+ * A full-screen sheet that follows the finger, driven outside React rendering
+ * so the native-driven animation runs at full frame rate.
+ * from = 'bottom': the app drawer (swipe up to open, down to close).
+ * from = 'top': the control centre (swipe down to open, up to close).
+ * translateY is 0 when open, ±screen height when closed.
+ */
+export class SheetController {
+  readonly translateY: Animated.Value;
+  /** Handlers for the sheet itself: swipe back towards its edge to close. */
+  readonly sheetHandlers: GestureResponderHandlers;
+  isOpen = false;
+  /** For a scrolling sheet: only close by swipe when its content is scrolled to the start. */
+  private atScrollStart = true;
+  private onChange: (open: boolean) => void = () => {};
+  private height: number;
+  /** +1 slides in from the bottom, -1 from the top. */
+  private readonly dir: 1 | -1;
+
+  constructor(height: number, from: 'bottom' | 'top') {
+    this.height = height;
+    this.dir = from === 'bottom' ? 1 : -1;
+    this.translateY = new Animated.Value(this.dir * height);
+
+    this.sheetHandlers = PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_, g) =>
+        this.isOpen && this.atScrollStart && this.dir * g.dy > 0 && isVertical(g),
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: () => Keyboard.dismiss(),
+      onPanResponderMove: (_, g) =>
+        this.translateY.setValue(this.dir === 1 ? Math.max(0, g.dy) : Math.min(0, g.dy)),
+      onPanResponderRelease: (_, g) => {
+        const closing = this.dir * g.dy > this.height * DISTANCE || this.dir * g.vy > VELOCITY;
+        this.settle(!closing, g.vy);
+      },
+      onPanResponderTerminate: () => this.settle(true),
+    }).panHandlers;
+  }
+
+  /** Follow a swipe that started on the home screen. */
+  trackFromHome(dy: number) {
+    const closed = this.dir * this.height;
+    this.translateY.setValue(this.dir === 1 ? Math.max(0, closed + dy) : Math.min(0, closed + dy));
+  }
+
+  releaseFromHome(dy: number, vy: number) {
+    const opening = -this.dir * dy > this.height * DISTANCE || -this.dir * vy > VELOCITY;
+    this.settle(opening, vy);
+  }
+
+  setAtScrollStart(atStart: boolean) {
+    this.atScrollStart = atStart;
+  }
+
+  setOnChange(onChange: (open: boolean) => void) {
+    this.onChange = onChange;
+  }
+
+  setHeight(height: number) {
+    this.height = height;
+    if (!this.isOpen) this.translateY.setValue(this.dir * height);
+  }
+
+  settle(open: boolean, velocity = 0) {
+    this.isOpen = open;
+    if (!open) Keyboard.dismiss();
+    this.onChange(open);
+    Animated.spring(this.translateY, {
+      toValue: open ? 0 : this.dir * this.height,
+      velocity,
+      overshootClamping: true,
+      stiffness: 400,
+      damping: 40,
+      mass: 1,
+      useNativeDriver: true,
+    }).start();
+  }
+}
+
+/** Routes a vertical swipe on the home screen: up → app drawer, down → control centre. */
+class HomeGestures {
+  readonly handlers: GestureResponderHandlers;
+  private active: SheetController | null = null;
+
+  constructor(drawer: SheetController, controls: SheetController) {
+    this.handlers = PanResponder.create({
+      // Capture phase: wins even when the swipe starts on an app icon.
+      onMoveShouldSetPanResponderCapture: (_, g) => !drawer.isOpen && !controls.isOpen && isVertical(g),
+      onPanResponderGrant: (_, g) => {
+        this.active = g.dy < 0 ? drawer : controls;
+      },
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderMove: (_, g) => this.active?.trackFromHome(g.dy),
+      onPanResponderRelease: (_, g) => {
+        this.active?.releaseFromHome(g.dy, g.vy);
+        this.active = null;
+      },
+      onPanResponderTerminate: () => {
+        this.active?.settle(false);
+        this.active = null;
+      },
+    }).panHandlers;
+  }
+}
+
+function useSheet(
+  controller: SheetController,
+  height: number,
+  onOpened?: () => void,
+  onClosed?: () => void,
+) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => controller.setHeight(height), [controller, height]);
+  useEffect(() => {
+    controller.setOnChange((isOpen) => {
+      setOpen(isOpen);
+      if (isOpen) onOpened?.();
+      else onClosed?.();
+    });
+  }, [controller, onOpened, onClosed]);
+  const show = useCallback(() => controller.settle(true), [controller]);
+  const hide = useCallback(() => controller.settle(false), [controller]);
+  return { controller, open, show, hide };
+}
+
+/** The home screen's two swipe sheets: app drawer (up) and control centre (down). */
+export function useHomeSheets({ onDrawerOpened }: { onDrawerOpened?: () => void } = {}) {
+  const { height } = useWindowDimensions();
+  const [sheets] = useState(() => {
+    const drawer = new SheetController(height, 'bottom');
+    const controls = new SheetController(height, 'top');
+    return { drawer, controls, home: new HomeGestures(drawer, controls) };
+  });
+  const [focusSearch, setFocusSearch] = useState(false);
+
+  const clearFocus = useCallback(() => setFocusSearch(false), []);
+  const drawer = useSheet(sheets.drawer, height, onDrawerOpened, clearFocus);
+  const controls = useSheet(sheets.controls, height);
+  const { show: showDrawer } = drawer;
+
+  const openDrawer = useCallback(
+    (withSearch: boolean) => {
+      setFocusSearch(withSearch);
+      showDrawer();
+    },
+    [showDrawer],
+  );
+
+  return {
+    homeHandlers: sheets.home.handlers,
+    drawer: { ...drawer, focusSearch: drawer.open && focusSearch, openDrawer },
+    controls,
+  };
+}

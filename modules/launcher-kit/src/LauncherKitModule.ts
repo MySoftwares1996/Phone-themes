@@ -1,6 +1,13 @@
 import { NativeModule, requireOptionalNativeModule } from 'expo';
 
-import type { DefaultApps, IconStyle, InstalledApp } from './LauncherKit.types';
+import type {
+  ControlStatus,
+  DefaultApps,
+  IconStyle,
+  InstalledApp,
+  RingerMode,
+  SystemPanel,
+} from './LauncherKit.types';
 
 declare class LauncherKitModule extends NativeModule<{}> {
   isDefaultLauncher(): boolean;
@@ -13,6 +20,17 @@ declare class LauncherKitModule extends NativeModule<{}> {
   getDefaultAppsAsync(): Promise<DefaultApps>;
   getSetting(key: string): string | null;
   setSetting(key: string, value: string): void;
+
+  // Control centre
+  getControlStatus(): ControlStatus;
+  setTorch(on: boolean): boolean;
+  setRingerMode(mode: RingerMode): boolean;
+  setDoNotDisturb(on: boolean): boolean;
+  setBrightness(value: number): boolean;
+  setAutoRotate(on: boolean): boolean;
+  setMediaVolume(value: number): boolean;
+  openSystemPanel(kind: SystemPanel): boolean;
+  expandSystemShade(quick: boolean): boolean;
 }
 
 // Optional: the module only exists in Android builds (not in Expo Go, iOS or web).

@@ -1,2 +1,9 @@
 export { default as LauncherKit } from './src/LauncherKitModule';
-export type { DefaultApps, IconStyle, InstalledApp } from './src/LauncherKit.types';
+export type {
+  ControlStatus,
+  DefaultApps,
+  IconStyle,
+  InstalledApp,
+  RingerMode,
+  SystemPanel,
+} from './src/LauncherKit.types';

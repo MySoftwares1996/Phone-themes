@@ -35,6 +35,17 @@ over-the-air (OTA) updates through EAS Update.
   - **Icons per row** (3–6) and **rows per screen** (4–7) are adjustable.
   - **Icon size** (Small, Medium, Large) and **icon spacing** (Compact,
     Normal, Wide) apply to the home pages, the drawer and the dock.
+- **Control centre**: swipe down on the home screen. It follows your finger;
+  swipe up or press Back to close.
+  - Direct controls: flashlight, sound / vibrate / silent, Do Not Disturb,
+    auto-rotate, brightness and media volume, plus battery level.
+  - Wi-Fi, Bluetooth, mobile data, location and airplane mode show their
+    state and open Android's own panel: Android doesn't let regular apps
+    switch these directly.
+  - Brightness and auto-rotate need "Modify system settings"; silent mode and
+    Do Not Disturb need "Do Not Disturb access". The first touch opens the
+    page to allow each, once.
+  - Shortcuts: alarms, display, sound, and the system notification shade.
 - **Dock**: the phone's own default phone, messages, browser and camera apps.
   - Android does not let a normal app restyle other apps or the Settings
     screens directly; the wallpaper-driven colors are as far as it goes.
