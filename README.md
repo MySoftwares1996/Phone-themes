@@ -77,7 +77,9 @@ build; it is not available in Expo Go.
 `.github/workflows/android-apk.yml` builds a release APK on every push and
 pull request (also runnable by hand from the Actions tab):
 
-- Download it from the run's **Artifacts** section (`phone-themes-launcher-apk`).
+- Download it from the run's **Artifacts** section (`phone-themes-launcher-apk-<runtime>`).
+- Pushes that only change JavaScript skip the build (their runtime already
+  has an APK) and reach phones as over-the-air updates instead.
 - Push a tag such as `v1.0.0` to also attach the APK to a GitHub release.
 
 The APK is signed with Expo's default debug keystore, which is fine for

@@ -3,6 +3,8 @@ import { useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject
 import {
   Animated,
   FlatList,
+  PanResponder,
+  type GestureResponderHandlers,
   Linking,
   Pressable,
   StyleSheet,
@@ -33,6 +35,45 @@ type Props = {
   focusSearch?: boolean;
   onClose: () => void;
 };
+
+/**
+ * While the list is at the top, Android's native scroll view would grab a
+ * downward drag (for its overscroll effect) before the drawer could see it.
+ * So at the top, native scrolling is paused: a downward drag closes the drawer
+ * (the drawer's own handlers) and an upward drag is handled here, scrolling the
+ * list by hand. Once the list leaves the top, native scrolling takes over again.
+ */
+class TopOfListGesture {
+  readonly handlers: GestureResponderHandlers;
+  private atTop = true;
+  private list: FlatList<InstalledApp> | null = null;
+  private onLeftTop: () => void = () => {};
+
+  constructor() {
+    this.handlers = PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_, g) =>
+        this.atTop && g.dy < -8 && Math.abs(g.dy) > Math.abs(g.dx),
+      onPanResponderMove: (_, g) => this.list?.scrollToOffset({ offset: Math.max(0, -g.dy), animated: false }),
+      onPanResponderRelease: (_, g) => {
+        const offset = Math.max(0, -g.dy - g.vy * 350); // carry on a little, like a flick
+        this.list?.scrollToOffset({ offset, animated: true });
+        if (offset > 0) this.onLeftTop();
+      },
+    }).panHandlers;
+  }
+
+  setAtTop(atTop: boolean) {
+    this.atTop = atTop;
+  }
+
+  setList(list: FlatList<InstalledApp> | null) {
+    this.list = list;
+  }
+
+  setOnLeftTop(fn: () => void) {
+    this.onLeftTop = fn;
+  }
+}
 
 /** Matches the start of any word first, then anywhere in the name. */
 function filterApps(apps: InstalledApp[], query: string): InstalledApp[] {
@@ -65,6 +106,15 @@ export function AppDrawer({
   const spacing = ICON_SPACING[settings.iconSpacing];
 
   const results = useMemo(() => filterApps(apps, query), [apps, query]);
+
+  const [atTop, setAtTop] = useState(true);
+  const [topGesture] = useState(() => new TopOfListGesture());
+  useEffect(() => {
+    topGesture.setAtTop(atTop);
+    controller.setAtScrollStart(atTop);
+  }, [atTop, topGesture, controller]);
+  useEffect(() => topGesture.setOnLeftTop(() => setAtTop(false)), [topGesture]);
+  const onScrollSettled = (y: number) => setAtTop(y <= 0);
   const trimmed = query.trim();
 
   const close = () => {
@@ -147,45 +197,47 @@ export function AppDrawer({
           </View>
 
           {available ? (
-            <FlatList
-              key={settings.columns /* numColumns can't change on the fly */}
-              data={results}
-              numColumns={settings.columns}
-              keyExtractor={(a) => a.packageName}
-              keyboardShouldPersistTaps="handled"
-              keyboardDismissMode="on-drag"
-              onScroll={(e) => {
-                controller.setAtScrollStart(e.nativeEvent.contentOffset.y <= 0);
-              }}
-              scrollEventThrottle={32}
-              renderItem={({ item }) => (
-                <View style={{ width: cellWidth, marginBottom: spacing.gap }}>
-                  {/* Opening an app hides the drawer, so Home returns to the home screen. */}
-                  <InstalledAppIcon app={item} width="100%" onOpened={close} />
-                </View>
-              )}
-              ListEmptyComponent={
-                trimmed ? (
-                  <Text style={[styles.empty, { color: theme.colors.textMuted }]}>
-                    No apps match “{trimmed}”
-                  </Text>
-                ) : undefined
-              }
-              ListFooterComponent={
-                trimmed ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={searchWeb}
-                    style={[styles.webSearch, { backgroundColor: theme.colors.searchBackground }]}
-                  >
-                    <Text style={[styles.webSearchText, { color: theme.colors.text }]} numberOfLines={1}>
-                      🌐  Search the web for “{trimmed}”
+            <View style={styles.fill} {...topGesture.handlers}>
+              <FlatList
+                ref={(list) => topGesture.setList(list)}
+                key={settings.columns /* numColumns can't change on the fly */}
+                scrollEnabled={!atTop}
+                data={results}
+                numColumns={settings.columns}
+                keyExtractor={(a) => a.packageName}
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="on-drag"
+                onScrollEndDrag={(e) => onScrollSettled(e.nativeEvent.contentOffset.y)}
+                onMomentumScrollEnd={(e) => onScrollSettled(e.nativeEvent.contentOffset.y)}
+                renderItem={({ item }) => (
+                  <View style={{ width: cellWidth, marginBottom: spacing.gap }}>
+                    {/* Opening an app hides the drawer, so Home returns to the home screen. */}
+                    <InstalledAppIcon app={item} width="100%" onOpened={close} />
+                  </View>
+                )}
+                ListEmptyComponent={
+                  trimmed ? (
+                    <Text style={[styles.empty, { color: theme.colors.textMuted }]}>
+                      No apps match “{trimmed}”
                     </Text>
-                  </Pressable>
-                ) : undefined
-              }
-              contentContainerStyle={[styles.list, { paddingHorizontal: spacing.pad }]}
-            />
+                  ) : undefined
+                }
+                ListFooterComponent={
+                  trimmed ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={searchWeb}
+                      style={[styles.webSearch, { backgroundColor: theme.colors.searchBackground }]}
+                    >
+                      <Text style={[styles.webSearchText, { color: theme.colors.text }]} numberOfLines={1}>
+                        🌐  Search the web for “{trimmed}”
+                      </Text>
+                    </Pressable>
+                  ) : undefined
+                }
+                contentContainerStyle={[styles.list, { paddingHorizontal: spacing.pad }]}
+              />
+            </View>
           ) : (
             <Text style={[styles.empty, { color: theme.colors.textMuted }]}>
               The app list is available in the Android build of the launcher.

@@ -1,5 +1,10 @@
 name: Build Android APK
 
+# Builds an APK only when the app's native code changed (its runtime
+# fingerprint has no APK yet). JavaScript-only changes reach phones as
+# over-the-air updates instead (see ota-update.yml), so they skip this build.
+# "Run workflow" from the Actions tab always builds.
+
 on:
   push:
     branches: ['**']
@@ -13,6 +18,7 @@ concurrency:
 
 permissions:
   contents: write # needed to attach the APK to a GitHub release on v* tags
+  actions: read # to look up APKs already built for this runtime
 
 jobs:
   build:
@@ -26,47 +32,72 @@ jobs:
           node-version: 22
           cache: npm
 
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check whether this runtime already has an APK
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          FP=$(npx expo-updates runtimeversion:resolve --platform android | jq -r .runtimeVersion)
+          NAME="phone-themes-launcher-apk-${FP:0:8}"
+          echo "fingerprint=$FP" >> "$GITHUB_OUTPUT"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          EXISTING=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$NAME&per_page=1" --jq '[.artifacts[] | select(.expired | not)] | length')
+          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] && [ "$GITHUB_REF_TYPE" != tag ] && [ "$EXISTING" != 0 ]; then
+            echo "::notice::Native code unchanged (runtime ${FP:0:8} already has an APK). JavaScript changes ship as an over-the-air update; skipping the APK build."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/setup-java@v4
+        if: steps.check.outputs.skip != 'true'
         with:
           distribution: temurin
           java-version: 21
 
       - uses: gradle/actions/setup-gradle@v4
-
-      - name: Install dependencies
-        run: npm ci
+        if: steps.check.outputs.skip != 'true'
 
       - name: Typecheck
+        if: steps.check.outputs.skip != 'true'
         run: npx tsc --noEmit
 
       - name: Lint
+        if: steps.check.outputs.skip != 'true'
         run: npx expo lint
 
       - name: Generate native Android project
+        if: steps.check.outputs.skip != 'true'
         run: npx expo prebuild --platform android --no-install
         env:
           CI: 1
 
       - name: Build release APK
+        if: steps.check.outputs.skip != 'true'
         working-directory: android
         # Phone CPUs only (skips x86 emulator builds) to keep the build fast.
         run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --no-daemon
 
       - name: Name the APK
+        if: steps.check.outputs.skip != 'true'
         run: |
           mkdir -p dist
           cp android/app/build/outputs/apk/release/app-release.apk \
             "dist/phone-themes-launcher-${GITHUB_REF_NAME//\//-}-${GITHUB_SHA::7}.apk"
 
       - name: Upload APK
+        if: steps.check.outputs.skip != 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: phone-themes-launcher-apk
+          name: ${{ steps.check.outputs.name }}
           path: dist/*.apk
           retention-days: 30
 
       - name: Attach APK to GitHub release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: steps.check.outputs.skip != 'true' && startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
