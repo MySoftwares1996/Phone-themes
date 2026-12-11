@@ -100,6 +100,16 @@ export function useWidgetLayout() {
       save((prev) => [...prev, { id: `w${Date.now().toString(36)}`, type, size }]),
     remove: (id: string) => save((prev) => prev.filter((w) => w.id !== id)),
     resize: (id: string, size: WidgetSize) => save((prev) => prev.map((w) => (w.id === id ? { ...w, size } : w))),
+    /** Put widget `id` at position `to` (drag and drop). */
+    reorder: (id: string, to: number) =>
+      save((prev) => {
+        const from = prev.findIndex((w) => w.id === id);
+        if (from < 0 || from === to) return prev;
+        const next = [...prev];
+        const [w] = next.splice(from, 1);
+        next.splice(Math.max(0, Math.min(to, next.length)), 0, w);
+        return next;
+      }),
     move: (id: string, by: -1 | 1) =>
       save((prev) => {
         const i = prev.findIndex((w) => w.id === id);

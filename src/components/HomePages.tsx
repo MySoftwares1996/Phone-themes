@@ -4,6 +4,7 @@ import { FlatList, StyleSheet, View, type LayoutChangeEvent } from 'react-native
 import type { InstalledApp } from '../../modules/launcher-kit';
 import { ICON_SIZES, ICON_SPACING, useLauncherSettings } from '../settings/LauncherSettings';
 import { useTheme } from '../theme/ThemeContext';
+import { useWidgetEditing } from '../widgets/editState';
 import { WidgetsPage } from '../widgets/WidgetsPage';
 import { InstalledAppIcon } from './InstalledAppIcon';
 
@@ -23,6 +24,7 @@ export function HomePages({ apps, allApps }: { apps: InstalledApp[]; allApps: In
   const theme = useTheme();
   const { settings } = useLauncherSettings();
   const [size, setSize] = useState({ width: 0, height: 0 });
+  const editingWidgets = useWidgetEditing();
   // Page 0 is the widgets page; the home screen opens on page 1.
   const [page, setPage] = useState(1);
 
@@ -58,6 +60,7 @@ export function HomePages({ apps, allApps }: { apps: InstalledApp[]; allApps: In
             data={pages}
             horizontal
             pagingEnabled
+            scrollEnabled={!editingWidgets}
             initialScrollIndex={1}
             getItemLayout={(_, index) => ({
               length: size.width,

@@ -69,7 +69,9 @@ over-the-air (OTA) updates through EAS Update.
   now playing with controls, phone battery, and suggested apps from what you
   open most recently.
 - **Edit widgets like iOS 26**: touch and hold a widget (or empty space on
-  the widgets page). Widgets jiggle; − removes one, tapping one opens its
+  the widgets page). Widgets jiggle; drag a widget to move it, drag its
+  ⌟ corner to resize it (an outline shows the size it will snap to); − removes
+  one, tapping one opens its
   menu (Small / Medium / Large where the widget supports it, move earlier or
   later, remove), + opens the widget gallery with live previews (Clock,
   Weather, Calendar, Music, Battery, Suggested apps). Done or tapping empty

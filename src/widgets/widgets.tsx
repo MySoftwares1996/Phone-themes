@@ -486,7 +486,9 @@ function SuggestedWidget({ widget, width, height, apps, editing, onLongPress: on
       editing={editing}
       style={{ padding: pad }}
     >
-      <Text style={styles.suggestedTitle}>Suggested</Text>
+      <Text numberOfLines={1} style={[styles.suggestedTitle, { fontSize: width < 130 ? 11.5 : 13 }]}>
+        Suggested
+      </Text>
       <View style={styles.grid} pointerEvents={editing ? 'none' : 'auto'}>
         {suggested.map((a) => (
           <View key={a.packageName} style={{ width: cellW, height: cellH, justifyContent: 'center' }}>

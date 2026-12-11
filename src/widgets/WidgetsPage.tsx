@@ -4,6 +4,7 @@ import {
   Animated,
   Easing,
   Modal,
+  PanResponder,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -28,6 +29,7 @@ import {
   type WidgetSize,
   type WidgetType,
 } from './widgetLayout';
+import { setWidgetEditing } from './editState';
 import { WidgetView } from './widgets';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -88,6 +90,74 @@ class Jiggle {
   }
 }
 
+/** The size a corner drag asks for: wide past 1.5 units, tall past 1.5 units. */
+function sizeForDrag(widget: PlacedWidget, unit: number, dx: number, dy: number): WidgetSize {
+  const { width, height } = frameOf(widget.size, unit);
+  const allowed = WIDGET_INFO[widget.type].sizes;
+  const wide = width + dx > unit * 1.5;
+  const tall = height + dy > unit * 1.5 + GAP / 2;
+  const want: WidgetSize = !wide ? 'small' : tall ? 'large' : 'medium';
+  if (allowed.includes(want)) return want;
+  return want === 'large' && allowed.includes('medium') ? 'medium' : allowed[0];
+}
+
+type DragHandlers = {
+  onMoveEnd: (dx: number, dy: number) => void;
+  onResizing: (dx: number, dy: number) => void;
+  onResizeEnd: (dx: number, dy: number) => void;
+};
+
+/** Edit-mode gestures: drag the widget to move it, drag its corner to resize. */
+class WidgetDrag {
+  readonly pan = new Animated.ValueXY();
+  readonly lift = new Animated.Value(0);
+  readonly body: ReturnType<typeof PanResponder.create>['panHandlers'];
+  readonly corner: ReturnType<typeof PanResponder.create>['panHandlers'];
+  private h: DragHandlers = { onMoveEnd: () => {}, onResizing: () => {}, onResizeEnd: () => {} };
+  private onDragging: (on: boolean) => void = () => {};
+
+  constructor() {
+    this.body = PanResponder.create({
+      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 6 || Math.abs(g.dy) > 6,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: () => {
+        this.onDragging(true);
+        Animated.spring(this.lift, { toValue: 1, useNativeDriver: true }).start();
+      },
+      onPanResponderMove: Animated.event([null, { dx: this.pan.x, dy: this.pan.y }], { useNativeDriver: false }),
+      onPanResponderRelease: (_, g) => this.endMove(g.dx, g.dy),
+      onPanResponderTerminate: () => this.endMove(0, 0),
+    }).panHandlers;
+
+    this.corner = PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: () => this.onDragging(true),
+      onPanResponderMove: (_, g) => this.h.onResizing(g.dx, g.dy),
+      onPanResponderRelease: (_, g) => {
+        this.onDragging(false);
+        this.h.onResizeEnd(g.dx, g.dy);
+      },
+      onPanResponderTerminate: () => {
+        this.onDragging(false);
+        this.h.onResizeEnd(0, 0);
+      },
+    }).panHandlers;
+  }
+
+  private endMove(dx: number, dy: number) {
+    this.h.onMoveEnd(dx, dy);
+    this.pan.setValue({ x: 0, y: 0 });
+    this.lift.setValue(0);
+    this.onDragging(false);
+  }
+
+  set(handlers: DragHandlers, onDragging: (on: boolean) => void) {
+    this.h = handlers;
+    this.onDragging = onDragging;
+  }
+}
+
 function EditableWidget({
   widget,
   index,
@@ -96,9 +166,13 @@ function EditableWidget({
   jiggle,
   active,
   apps,
+  fits,
   onEdit,
   onRemove,
   onHold,
+  onDrop,
+  onResize,
+  onLift,
 }: {
   widget: PlacedWidget;
   index: number;
@@ -107,48 +181,119 @@ function EditableWidget({
   jiggle: Jiggle;
   active: boolean;
   apps: InstalledApp[];
+  fits: (size: WidgetSize) => boolean;
   onEdit: () => void;
   onRemove: () => void;
   onHold: () => void;
+  /** Dropped after moving by dx, dy. */
+  onDrop: (dx: number, dy: number) => void;
+  onResize: (size: WidgetSize) => void;
+  /** A drag on this widget started (true) or ended (false). */
+  onLift: (on: boolean) => void;
 }) {
   const { width, height } = frameOf(widget.size, unit);
+  const [drag] = useState(() => new WidgetDrag());
+  const [dragging, setDragging] = useState(false);
+  /** Size shown by the outline while the corner is dragged. */
+  const [ghost, setGhost] = useState<WidgetSize | null>(null);
+
+  useEffect(() => {
+    drag.set(
+      {
+        onMoveEnd: onDrop,
+        onResizing: (dx, dy) => setGhost(sizeForDrag(widget, unit, dx, dy)),
+        onResizeEnd: (dx, dy) => {
+          const size = sizeForDrag(widget, unit, dx, dy);
+          setGhost(null);
+          if (size !== widget.size && fits(size)) onResize(size);
+        },
+      },
+      (on) => {
+        setDragging(on);
+        onLift(on);
+      },
+    );
+  }, [drag, widget, unit, fits, onDrop, onResize, onLift]);
+
   const amount = widget.size === 'small' ? 1.4 : 0.7;
   const rotate = jiggle.value.interpolate({
     inputRange: [-1, 1],
     outputRange: index % 2 ? [`${amount}deg`, `-${amount}deg`] : [`-${amount}deg`, `${amount}deg`],
   });
+  const scale = drag.lift.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] });
+  const ghostFrame = ghost ? frameOf(ghost, unit) : null;
+  const ghostOk = ghost ? ghost === widget.size || fits(ghost) : true;
+  const radius = Math.min(28, height * 0.2);
+
   return (
-    <Animated.View style={{ width, height, transform: [{ rotate }] }}>
-      <WidgetView
-        widget={widget}
-        width={width}
-        height={height}
-        active={active}
-        apps={apps}
-        editing={editing}
-        onLongPress={onHold}
-      />
-      {editing && (
-        <>
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            accessibilityRole="button"
-            accessibilityLabel={`Edit ${WIDGET_INFO[widget.type].name} widget`}
-            onPress={onEdit}
-          />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Remove ${WIDGET_INFO[widget.type].name} widget`}
-            onPress={onRemove}
-            hitSlop={10}
-            style={styles.minus}
-          >
-            <Glass radius={13} tint="#3A3A3C" style={styles.minusGlass}>
-              <Ionicons name="remove" size={18} color={TEXT} />
-            </Glass>
-          </Pressable>
-        </>
-      )}
+    <Animated.View
+      style={{
+        width,
+        height,
+        zIndex: dragging || ghost ? 10 : 0,
+        elevation: dragging ? 12 : 0,
+        transform: [{ translateX: drag.pan.x }, { translateY: drag.pan.y }],
+      }}
+      {...(editing ? drag.body : undefined)}
+    >
+      <Animated.View style={{ width, height, transform: [{ scale }, { rotate: dragging ? '0deg' : rotate }] }}>
+        <WidgetView
+          widget={widget}
+          width={width}
+          height={height}
+          active={active}
+          apps={apps}
+          editing={editing}
+          onLongPress={onHold}
+        />
+        {editing && (
+          <>
+            <Pressable
+              style={StyleSheet.absoluteFill}
+              accessibilityRole="button"
+              accessibilityLabel={`Edit ${WIDGET_INFO[widget.type].name} widget`}
+              accessibilityHint="Drag to move. Drag the corner to resize."
+              onPress={onEdit}
+            />
+            {ghostFrame && (
+              <View
+                pointerEvents="none"
+                style={[
+                  styles.ghost,
+                  {
+                    width: ghostFrame.width,
+                    height: ghostFrame.height,
+                    borderRadius: Math.min(28, ghostFrame.height * 0.2),
+                    borderColor: ghostOk ? 'rgba(255,255,255,0.9)' : '#FF453A',
+                  },
+                ]}
+              >
+                <Text style={styles.ghostText}>{ghostOk ? SIZE_LABEL[ghost!] : 'No space'}</Text>
+              </View>
+            )}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Remove ${WIDGET_INFO[widget.type].name} widget`}
+              onPress={onRemove}
+              hitSlop={10}
+              style={styles.minus}
+            >
+              <Glass radius={13} tint="#3A3A3C" style={styles.minusGlass}>
+                <Ionicons name="remove" size={18} color={TEXT} />
+              </Glass>
+            </Pressable>
+            {WIDGET_INFO[widget.type].sizes.length > 1 && (
+              <View
+                {...drag.corner}
+                accessibilityLabel={`Resize ${WIDGET_INFO[widget.type].name} widget`}
+                style={styles.cornerArea}
+              >
+                <View style={[styles.corner, { borderBottomRightRadius: radius * 0.75 }]} />
+              </View>
+            )}
+          </>
+        )}
+      </Animated.View>
     </Animated.View>
   );
 }
@@ -377,10 +522,15 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [jiggle] = useState(() => new Jiggle());
+  const [liftedRow, setLiftedRow] = useState<number | null>(null);
 
   useEffect(() => {
     jiggle.set(editing);
-    return () => jiggle.set(false);
+    setWidgetEditing(editing);
+    return () => {
+      jiggle.set(false);
+      setWidgetEditing(false);
+    };
   }, [editing, jiggle]);
 
   // Leave edit mode when the page goes off screen.
@@ -397,6 +547,45 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
   const fitsList = (list: PlacedWidget[]) => unitFor(toRows(list), areaWidth, areaHeight) >= MIN_UNIT;
   const rows = toRows(layout.widgets);
   const unit = Math.max(MIN_UNIT * 0.8, unitFor(rows, areaWidth, editing ? areaHeight : box.height - 16));
+
+  // Where each widget sits (relative to the widget block), for drag and drop.
+  const frames = new Map<string, { x: number; y: number; w: number; h: number }>();
+  {
+    let y = 0;
+    for (const row of rows) {
+      const items = row.kind === 'pair' ? row.items : [row.item];
+      let x = 0;
+      let rowH = 0;
+      for (const w of items) {
+        const f = frameOf(w.size, unit);
+        frames.set(w.id, { x, y, w: f.width, h: f.height });
+        x += f.width + GAP;
+        rowH = Math.max(rowH, f.height);
+      }
+      y += rowH + GAP;
+    }
+  }
+
+  const dropAt = (id: string, dx: number, dy: number) => {
+    const from = layout.widgets.findIndex((w) => w.id === id);
+    const f = frames.get(id);
+    if (from < 0 || !f || Math.hypot(dx, dy) < 24) return;
+    const cx = f.x + f.w / 2 + dx;
+    const cy = f.y + f.h / 2 + dy;
+    let best = from;
+    let bestDistance = Infinity;
+    layout.widgets.forEach((w, i) => {
+      const g = frames.get(w.id);
+      if (!g) return;
+      const inside = cx >= g.x && cx <= g.x + g.w && cy >= g.y && cy <= g.y + g.h;
+      const d = inside ? -1 : Math.hypot(cx - (g.x + g.w / 2), cy - (g.y + g.h / 2));
+      if (d < bestDistance) {
+        bestDistance = d;
+        best = i;
+      }
+    });
+    if (best !== from) layout.reorder(id, best);
+  };
 
   const menuWidget = layout.widgets.find((w) => w.id === menuFor);
   const menuIndex = menuWidget ? layout.widgets.indexOf(menuWidget) : -1;
@@ -427,7 +616,7 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
               <Ionicons name="add" size={24} color={TEXT} />
             </Glass>
           </Pressable>
-          <Text style={styles.editHint}>Tap a widget to resize or move</Text>
+          <Text style={styles.editHint}>Drag to move · drag ⌟ to resize</Text>
           <Pressable
             accessibilityRole="button"
             onPress={() => setEditing(false)}
@@ -442,10 +631,14 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
 
       {box.width > 0 && (
         <View style={[styles.rows, { gap: GAP }]} pointerEvents="box-none">
-          {rows.map((row) => {
+          {rows.map((row, r) => {
             const items = row.kind === 'pair' ? row.items : [row.item];
             return (
-              <View key={items[0].id} style={[styles.row, { width: unit * 2 + GAP }]} pointerEvents="box-none">
+              <View
+                key={items[0].id}
+                style={[styles.row, { width: unit * 2 + GAP, zIndex: liftedRow === r ? 10 : 0 }]}
+                pointerEvents="box-none"
+              >
                 {items.map((w) => {
                   const i = index++;
                   return (
@@ -461,6 +654,10 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
                       onEdit={() => setMenuFor(w.id)}
                       onRemove={() => layout.remove(w.id)}
                       onHold={startEditing}
+                      fits={(size) => fitsList(layout.widgets.map((x) => (x.id === w.id ? { ...x, size } : x)))}
+                      onDrop={(dx, dy) => dropAt(w.id, dx, dy)}
+                      onResize={(size) => layout.resize(w.id, size)}
+                      onLift={(on) => setLiftedRow(on ? r : null)}
                     />
                   );
                 })}
@@ -553,6 +750,28 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   doneText: { color: TEXT, fontSize: 15, fontWeight: '700' },
+  ghost: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    borderWidth: 2,
+    borderStyle: 'dashed',
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ghostText: { color: TEXT, fontSize: 14, fontWeight: '700' },
+  cornerArea: {
+    position: 'absolute',
+    right: -10,
+    bottom: -10,
+    width: 48,
+    height: 48,
+    alignItems: 'flex-end',
+    justifyContent: 'flex-end',
+    padding: 10,
+  },
+  corner: { width: 22, height: 22, borderRightWidth: 4, borderBottomWidth: 4, borderColor: '#FFFFFF' },
   minus: { position: 'absolute', top: -8, left: -8 },
   minusGlass: {
     width: 26,

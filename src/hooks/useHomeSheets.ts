@@ -8,6 +8,8 @@ import {
   type PanResponderGestureState,
 } from 'react-native';
 
+import { isWidgetEditing } from '../widgets/editState';
+
 /** How far (fraction of screen height) or fast a swipe must go to open/close. */
 const DISTANCE = 0.15;
 const VELOCITY = 0.4;
@@ -109,7 +111,7 @@ class HomeGestures {
       // Capture phase: wins even when the swipe starts on an app icon.
       // The direction is decided here: PanResponder resets dx/dy to 0 at grant.
       onMoveShouldSetPanResponderCapture: (_, g) => {
-        if (drawer.isOpen || controls.isOpen || notifications.isOpen || !isVertical(g)) return false;
+        if (isWidgetEditing() || drawer.isOpen || controls.isOpen || notifications.isOpen || !isVertical(g)) return false;
         this.active = g.dy < 0 ? drawer : g.x0 < this.width / 2 ? notifications : controls;
         return true;
       },
