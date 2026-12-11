@@ -1,15 +1,13 @@
 name: Build Android APK
 
-# Builds an APK only when the app's native code changed (its runtime
-# fingerprint has no APK yet). JavaScript-only changes reach phones as
-# over-the-air updates instead (see ota-update.yml), so they skip this build.
-# "Run workflow" from the Actions tab always builds.
+# Manual only: an APK is built when someone presses "Run workflow" in the
+# Actions tab (or pushes a v* release tag). Everyday changes reach phones as
+# over-the-air updates (see ota-update.yml); a new APK is only needed when the
+# app's native code changed, and the owner decides when to build one.
 
 on:
   push:
-    branches: ['**']
     tags: ['v*']
-  pull_request:
   workflow_dispatch:
 
 concurrency:
