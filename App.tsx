@@ -51,13 +51,14 @@ function HomeScreen() {
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (controlsController.isOpen) hideControls();
+      if (settingsOpen) setSettingsOpen(false);
+      else if (controlsController.isOpen) hideControls();
       else if (notificationsController.isOpen) hideNotifications();
       else if (drawerController.isOpen) hideDrawer();
       return true;
     });
     return () => sub.remove();
-  }, [drawerController, hideDrawer, controlsController, hideControls, notificationsController, hideNotifications]);
+  }, [settingsOpen, drawerController, hideDrawer, controlsController, hideControls, notificationsController, hideNotifications]);
 
   // Apps already in the dock are not repeated on the home pages.
   const dockPackages = new Set(Object.values(defaults).filter(Boolean));
@@ -68,7 +69,7 @@ function HomeScreen() {
     // Swipe up anywhere on the home screen: All apps. Swipe down: control centre.
     // The gesture lives on the outermost view, outside the blur target, so the
     // blur layer can't get between it and the touches.
-    <View style={styles.fill} {...homeHandlers}>
+    <View style={styles.fill} {...(settingsOpen ? undefined : homeHandlers)}>
       <StatusBar style={theme.statusBar} />
       <BlurTargetView ref={homeRef} style={styles.fill}>
         <LinearGradient colors={theme.wallpaper} style={styles.fill}>
@@ -145,7 +146,14 @@ function HomeScreen() {
         blurTarget={homeRef}
       />
       <ControlCenter controller={controlsController} open={controls.open} onClose={hideControls} blurTarget={homeRef} />
-      <SettingsSheet visible={settingsOpen} updates={updates} edge={edge} onClose={() => setSettingsOpen(false)} />
+      <SettingsSheet
+        visible={settingsOpen}
+        updates={updates}
+        edge={edge}
+        apps={apps}
+        blurTarget={homeRef}
+        onClose={() => setSettingsOpen(false)}
+      />
     </View>
   );
 }

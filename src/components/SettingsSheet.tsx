@@ -1,12 +1,32 @@
-import { useEffect, useState } from 'react';
-import { AppState, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { BlurView } from 'expo-blur';
+import {
+  useEffect,
+  useState,
+  type ComponentProps,
+  type ComponentRef,
+  type ReactNode,
+  type RefObject,
+} from 'react';
+import {
+  Animated,
+  AppState,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { LauncherKit, type IconStyle } from '../../modules/launcher-kit';
+import { LauncherKit, type IconStyle, type InstalledApp } from '../../modules/launcher-kit';
 import type { useEdgeTrigger } from '../hooks/useEdgeTrigger';
 import type { useOtaUpdates } from '../hooks/useOtaUpdates';
 import {
   COLUMN_OPTIONS,
+  ICON_SIZES,
   ROW_OPTIONS,
   useLauncherSettings,
   type HomeLayout,
@@ -14,7 +34,42 @@ import {
   type IconSpacing,
 } from '../settings/LauncherSettings';
 import { useTheme } from '../theme/ThemeContext';
+import { Glass } from './Glass';
+import { useAppIcon } from './InstalledAppIcon';
 
+type IconName = ComponentProps<typeof Ionicons>['name'];
+
+const TEXT = '#FFFFFF';
+const MUTED = 'rgba(255,255,255,0.66)';
+const HAIRLINE = 'rgba(255,255,255,0.14)';
+const BLUE = '#0A84FF';
+const GREEN = '#30D158';
+
+const LAYOUT_TEXT: Record<HomeLayout, { label: string; hint: string }> = {
+  standard: { label: 'Standard', hint: 'Your apps on swipeable home pages, with widgets to the left.' },
+  drawer: { label: 'Drawer', hint: 'Widgets and your dock on a clean home screen. Swipe up for all apps.' },
+};
+
+const ICON_STYLE_TEXT: Record<IconStyle, { label: string; hint: string }> = {
+  glass: { label: 'Glass', hint: 'Clear crystal glass icons for every app, like iOS 26.' },
+  colorful: { label: 'Colorful', hint: "Each app's own colors, in a rounded shape." },
+  tinted: { label: 'Tinted', hint: 'Every icon redrawn in one color.' },
+  original: { label: 'Original', hint: 'Icons exactly as each app ships them.' },
+};
+
+const MANUAL_TEXT = {
+  idle: '',
+  checking: 'Checking…',
+  'up-to-date': 'You have the latest version.',
+  downloaded: 'Update downloaded. It installs on its own.',
+  error: 'Could not check. Are you online?',
+};
+
+const cap = (v: string) => v[0].toUpperCase() + v.slice(1);
+
+// ---------- Building blocks ----------
+
+/** iOS-style glass segmented control: the selected option is a white pill. */
 function Segmented<T extends string | number>({
   options,
   value,
@@ -26,9 +81,8 @@ function Segmented<T extends string | number>({
   onChange: (v: T) => void;
   label?: (v: T) => string;
 }) {
-  const theme = useTheme();
   return (
-    <View style={[styles.segmented, { backgroundColor: theme.colors.iconBackground }]}>
+    <View style={styles.segmented}>
       {options.map((opt) => {
         const selected = opt === value;
         return (
@@ -37,9 +91,9 @@ function Segmented<T extends string | number>({
             accessibilityRole="button"
             accessibilityState={{ selected }}
             onPress={() => onChange(opt)}
-            style={[styles.segment, selected && { backgroundColor: theme.colors.accent }]}
+            style={[styles.segment, selected && styles.segmentOn]}
           >
-            <Text style={[styles.segmentText, { color: selected ? '#0B1B2B' : theme.colors.text }]}>
+            <Text numberOfLines={1} style={[styles.segmentText, selected && styles.segmentTextOn]}>
               {label(opt)}
             </Text>
           </Pressable>
@@ -49,229 +103,459 @@ function Segmented<T extends string | number>({
   );
 }
 
-const LAYOUT_TEXT: Record<HomeLayout, { label: string; hint: string }> = {
-  standard: { label: 'Standard', hint: 'All your apps are arranged on the home screen pages. Swipe left and right between pages.' },
-  drawer: { label: 'Drawer', hint: 'A clean home screen with your dock. Open all apps from the ⋯ button in the dock.' },
-};
-
-const ICON_STYLE_TEXT: Record<IconStyle, { label: string; hint: string }> = {
-  glass: { label: 'Glass', hint: 'Clear crystal glass icons for every app, like iOS 26.' },
-  colorful: { label: 'Colorful', hint: "Each app's own colors, in the theme's rounded shape." },
-  tinted: { label: 'Tinted', hint: "Every icon redrawn in the theme's color." },
-  original: { label: 'Original', hint: 'Icons exactly as each app ships them.' },
-};
-
-const MANUAL_TEXT = {
-  idle: '',
-  checking: 'Checking…',
-  'up-to-date': 'You have the latest version.',
-  downloaded: 'Update downloaded.',
-  error: 'Could not check. Are you online?',
-};
-
-function NotificationAccessRow() {
-  const theme = useTheme();
-  const [granted, setGranted] = useState(() => LauncherKit?.hasNotificationAccess() ?? false);
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'active') setGranted(LauncherKit?.hasNotificationAccess() ?? false);
-    });
-    return () => sub.remove();
-  }, []);
+/** iOS switch: green track, white knob. */
+function IosSwitch({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
-    <View style={[styles.switchRow, styles.accessRow]}>
-      <Text style={[styles.hint, styles.accessText, { color: theme.colors.textMuted }]}>
-        {granted
-          ? 'Notification access is on: your notifications and music show in the launcher.'
-          : 'Turn on notification access to see notifications and what\'s playing.'}
-      </Text>
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => LauncherKit?.requestNotificationAccess()}
-        style={({ pressed }) => [styles.accessButton, { backgroundColor: theme.colors.accent }, pressed && { opacity: 0.7 }]}
-      >
-        <Text style={styles.accessButtonText}>{granted ? 'Manage' : 'Turn on'}</Text>
-      </Pressable>
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityState={{ checked: value }}
+      onPress={() => onChange(!value)}
+      hitSlop={8}
+      style={[styles.switch, { backgroundColor: value ? GREEN : 'rgba(255,255,255,0.22)' }, value && styles.switchOn]}
+    >
+      <View style={styles.knob} />
+    </Pressable>
+  );
+}
+
+/** Colored rounded-square icon, as in iOS Settings. */
+function RowIcon({ icon, color }: { icon: IconName; color: string }) {
+  return (
+    <View style={[styles.rowIcon, { backgroundColor: color }]}>
+      <Ionicons name={icon} size={17} color={TEXT} />
     </View>
   );
 }
 
-function UpdatesSection({ updates }: { updates: ReturnType<typeof useOtaUpdates> }) {
-  const theme = useTheme();
-  const running = updates.runningUpdateDate
-    ? `Update from ${updates.runningUpdateDate.toLocaleString()}`
-    : 'Built-in version';
-
+function Section({ title, footer, children }: { title?: string; footer?: string; children: ReactNode }) {
   return (
-    <>
-      <Text style={[styles.section, { color: theme.colors.textMuted }]}>App updates</Text>
-      {updates.supported ? (
-        <>
-          <Text style={[styles.info, { color: theme.colors.text }]}>{running}</Text>
-          <Text style={[styles.hint, { color: theme.colors.textMuted }]}>
-            Channel {updates.channel ?? '–'} · runtime {(updates.runtimeVersion ?? '–').slice(0, 8)}
-          </Text>
-          <View style={styles.updateRow}>
-            {updates.isUpdatePending ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={updates.apply}
-                style={[styles.button, { backgroundColor: theme.colors.accent }]}
-              >
-                <Text style={styles.buttonText}>Restart to update</Text>
-              </Pressable>
-            ) : (
-              <Pressable
-                accessibilityRole="button"
-                disabled={updates.busy}
-                onPress={updates.checkNow}
-                style={[styles.button, { backgroundColor: theme.colors.iconBackground }, updates.busy && styles.disabled]}
-              >
-                <Text style={[styles.buttonText, { color: theme.colors.text }]}>
-                  {updates.busy ? 'Checking…' : 'Check for updates'}
-                </Text>
-              </Pressable>
-            )}
-            {updates.manual !== 'checking' && MANUAL_TEXT[updates.manual] ? (
-              <Text style={[styles.hint, styles.updateStatus, { color: theme.colors.textMuted }]}>
-                {MANUAL_TEXT[updates.manual]}
-              </Text>
-            ) : null}
-          </View>
-        </>
-      ) : (
-        <Text style={[styles.hint, { color: theme.colors.textMuted }]}>
-          Over-the-air updates work in release builds of the app.
-        </Text>
-      )}
-    </>
+    <View style={styles.section}>
+      {title ? <Text style={styles.sectionTitle}>{title}</Text> : null}
+      <Glass radius={24} intensity={0.95} style={styles.card}>
+        {children}
+      </Glass>
+      {footer ? <Text style={styles.footer}>{footer}</Text> : null}
+    </View>
   );
 }
 
+function Divider() {
+  return <View style={styles.divider} />;
+}
+
+/** A row: icon, title, and something on the right (value, switch, chevron). */
+function Row({
+  icon,
+  color,
+  title,
+  subtitle,
+  right,
+  onPress,
+  chevron,
+}: {
+  icon: IconName;
+  color: string;
+  title: string;
+  subtitle?: string;
+  right?: ReactNode;
+  onPress?: () => void;
+  chevron?: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityRole={onPress ? 'button' : undefined}
+      disabled={!onPress}
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+    >
+      <RowIcon icon={icon} color={color} />
+      <View style={styles.rowText}>
+        <Text style={styles.rowTitle}>{title}</Text>
+        {subtitle ? <Text style={styles.rowSubtitle}>{subtitle}</Text> : null}
+      </View>
+      {right}
+      {chevron ? <Ionicons name="chevron-forward" size={18} color={MUTED} /> : null}
+    </Pressable>
+  );
+}
+
+/** A row whose control (a segmented picker) sits under its title. */
+function PickerRow({ icon, color, title, children }: { icon: IconName; color: string; title: string; children: ReactNode }) {
+  return (
+    <View style={styles.pickerRow}>
+      <View style={styles.pickerHead}>
+        <RowIcon icon={icon} color={color} />
+        <Text style={styles.rowTitle}>{title}</Text>
+      </View>
+      {children}
+    </View>
+  );
+}
+
+// ---------- Live preview of the icon settings ----------
+
+function PreviewIcon({ app }: { app: InstalledApp }) {
+  const theme = useTheme();
+  const { settings } = useLauncherSettings();
+  const tile = ICON_SIZES[settings.iconSize];
+  const cornerRatio = theme.radius.icon / 56;
+  const icon = useAppIcon(app.packageName, settings.iconStyle, theme.colors.iconForeground, cornerRatio);
+  const scale = settings.iconStyle === 'tinted' ? 0.7 : settings.iconStyle === 'glass' ? 0.86 : 1;
+  return (
+    <View style={styles.previewCell}>
+      <View
+        style={[
+          styles.previewTile,
+          { width: tile, height: tile },
+          settings.iconStyle === 'tinted' && { backgroundColor: theme.colors.iconBackground, borderRadius: tile * cornerRatio },
+        ]}
+      >
+        {settings.iconStyle === 'glass' && (
+          <Glass radius={tile * cornerRatio} intensity={1.1} style={StyleSheet.absoluteFill} />
+        )}
+        {icon ? <Image source={{ uri: icon }} style={{ width: tile * scale, height: tile * scale }} /> : null}
+      </View>
+      <Text numberOfLines={1} style={styles.previewLabel}>
+        {app.label}
+      </Text>
+    </View>
+  );
+}
+
+function Preview({ apps }: { apps: InstalledApp[] }) {
+  const { settings } = useLauncherSettings();
+  const shown = apps.slice(0, 4);
+  if (!shown.length) return null;
+  return (
+    <Glass radius={28} intensity={0.8} style={styles.preview}>
+      <View style={[styles.previewRow, { gap: { compact: 4, normal: 12, wide: 22 }[settings.iconSpacing] }]}>
+        {shown.map((a) => (
+          <PreviewIcon key={a.packageName} app={a} />
+        ))}
+      </View>
+      <Text style={styles.previewCaption}>
+        {ICON_STYLE_TEXT[settings.iconStyle].label} · {cap(settings.iconSize)} · {cap(settings.iconSpacing)}
+      </Text>
+    </Glass>
+  );
+}
+
+// ---------- Sections with live system state ----------
+
+function useOnResume<T>(read: () => T) {
+  const [value, setValue] = useState(read);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && setValue(read()));
+    return () => sub.remove();
+  }, [read]);
+  return value;
+}
+
+const readNotificationAccess = () => LauncherKit?.hasNotificationAccess() ?? false;
+const readDefaultLauncher = () => LauncherKit?.isDefaultLauncher() ?? false;
+
+function UpdatesSection({ updates }: { updates: ReturnType<typeof useOtaUpdates> }) {
+  if (!updates.supported) {
+    return (
+      <Section title="App updates">
+        <Row icon="cloud-download" color={BLUE} title="Updates" subtitle="Work in release builds of the app." />
+      </Section>
+    );
+  }
+  const version = updates.runningUpdateDate
+    ? updates.runningUpdateDate.toLocaleDateString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+    : 'Built-in';
+  const status = updates.manual !== 'checking' ? MANUAL_TEXT[updates.manual] : '';
+  return (
+    <Section
+      title="App updates"
+      footer={status || 'Updates download and install on their own, no restart prompt.'}
+    >
+      <Row
+        icon="sparkles"
+        color="#5E5CE6"
+        title="Version"
+        right={<Text style={styles.value}>{version}</Text>}
+      />
+      <Divider />
+      <Row
+        icon="hardware-chip"
+        color="#8E8E93"
+        title="Runtime"
+        right={
+          <Text style={styles.value}>
+            {updates.channel ?? '–'} · {(updates.runtimeVersion ?? '–').slice(0, 8)}
+          </Text>
+        }
+      />
+      <Divider />
+      {updates.isUpdatePending ? (
+        <Row icon="refresh" color={GREEN} title="Restart to update" onPress={updates.apply} chevron />
+      ) : (
+        <Row
+          icon="cloud-download"
+          color={BLUE}
+          title={updates.busy ? 'Checking…' : 'Check for updates'}
+          onPress={updates.busy ? undefined : updates.checkNow}
+          chevron={!updates.busy}
+        />
+      )}
+    </Section>
+  );
+}
+
+// ---------- The screen ----------
+
+/**
+ * iOS 26-style Settings: a full-screen page of grouped glass cards over the
+ * blurred home screen, with a live preview of the icon settings.
+ */
 export function SettingsSheet({
   visible,
   updates,
   edge,
+  apps,
+  blurTarget,
   onClose,
 }: {
   visible: boolean;
   updates: ReturnType<typeof useOtaUpdates>;
   edge: ReturnType<typeof useEdgeTrigger>;
+  apps: InstalledApp[];
+  blurTarget?: RefObject<ComponentRef<typeof View> | null>;
   onClose: () => void;
 }) {
-  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const { settings, update } = useLauncherSettings();
+  const [anim] = useState(() => new Animated.Value(0));
+  const [mounted, setMounted] = useState(visible);
+  const notificationAccess = useOnResume(readNotificationAccess);
+  const isDefault = useOnResume(readDefaultLauncher);
+
+  useEffect(() => {
+    if (visible) {
+      const t = setTimeout(() => setMounted(true), 0);
+      Animated.spring(anim, { toValue: 1, stiffness: 300, damping: 32, mass: 1, useNativeDriver: true }).start();
+      return () => clearTimeout(t);
+    }
+    Animated.timing(anim, { toValue: 0, duration: 200, useNativeDriver: true }).start(({ finished }) => {
+      if (finished) setMounted(false);
+    });
+  }, [visible, anim]);
+
+  if (!mounted && !visible) return null;
+
+  const pageStyle = {
+    opacity: anim.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 0.7, 1] }),
+    transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [height * 0.12, 0] }) }],
+  };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close settings" />
-      <View style={[styles.sheet, { backgroundColor: theme.wallpaper[0] }]}>
-        <SafeAreaView edges={['bottom']}>
-          <ScrollView contentContainerStyle={styles.content}>
-            <View style={styles.header}>
-              <Text style={[styles.title, { color: theme.colors.text }]}>Home screen</Text>
-              <Pressable accessibilityRole="button" onPress={onClose} hitSlop={12}>
-                <Text style={[styles.done, { color: theme.colors.accent }]}>Done</Text>
-              </Pressable>
-            </View>
+    <View style={StyleSheet.absoluteFill} pointerEvents={visible ? 'auto' : 'none'}>
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: anim }]}>
+        {blurTarget ? (
+          <BlurView
+            blurTarget={blurTarget}
+            blurMethod="dimezisBlurViewSdk31Plus"
+            intensity={90}
+            tint="dark"
+            style={StyleSheet.absoluteFill}
+          />
+        ) : null}
+        <View style={[StyleSheet.absoluteFill, styles.dim]} />
+      </Animated.View>
 
-            <Text style={[styles.section, { color: theme.colors.textMuted }]}>Layout</Text>
-            <Segmented<HomeLayout>
-              options={['standard', 'drawer']}
-              value={settings.layout}
-              onChange={(layout) => update({ layout })}
-              label={(v) => LAYOUT_TEXT[v].label}
-            />
-            <Text style={[styles.hint, { color: theme.colors.textMuted }]}>{LAYOUT_TEXT[settings.layout].hint}</Text>
+      <Animated.View style={[styles.fill, pageStyle]}>
+        <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
+          <Text style={styles.title}>Settings</Text>
+          <Pressable accessibilityRole="button" onPress={onClose} hitSlop={10} style={({ pressed }) => pressed && styles.rowPressed}>
+            <Glass radius={20} style={styles.donePill}>
+              <Text style={styles.doneText}>Done</Text>
+            </Glass>
+          </Pressable>
+        </View>
 
-            <Text style={[styles.section, { color: theme.colors.textMuted }]}>Icons per row</Text>
-            <Segmented options={COLUMN_OPTIONS} value={settings.columns} onChange={(columns) => update({ columns })} />
+        <ScrollView
+          style={styles.fill}
+          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}
+          showsVerticalScrollIndicator={false}
+        >
+          <Preview apps={apps} />
 
+          <Section title="Home screen" footer={LAYOUT_TEXT[settings.layout].hint}>
+            <PickerRow icon="grid" color={BLUE} title="Layout">
+              <Segmented<HomeLayout>
+                options={['standard', 'drawer']}
+                value={settings.layout}
+                onChange={(layout) => update({ layout })}
+                label={(v) => LAYOUT_TEXT[v].label}
+              />
+            </PickerRow>
+            <Divider />
+            <PickerRow icon="apps" color="#FF9F0A" title="Icons per row">
+              <Segmented options={COLUMN_OPTIONS} value={settings.columns} onChange={(columns) => update({ columns })} />
+            </PickerRow>
             {settings.layout === 'standard' && (
               <>
-                <Text style={[styles.section, { color: theme.colors.textMuted }]}>Rows per screen</Text>
-                <Segmented options={ROW_OPTIONS} value={settings.rows} onChange={(rows) => update({ rows })} />
-                <Text style={[styles.hint, { color: theme.colors.textMuted }]}>
-                  {settings.columns * settings.rows} apps per screen
-                </Text>
+                <Divider />
+                <PickerRow icon="albums" color="#FF375F" title={`Rows per screen · ${settings.columns * settings.rows} apps`}>
+                  <Segmented options={ROW_OPTIONS} value={settings.rows} onChange={(rows) => update({ rows })} />
+                </PickerRow>
               </>
             )}
+          </Section>
 
-            <Text style={[styles.section, { color: theme.colors.textMuted }]}>Icon size</Text>
-            <Segmented<IconSize>
-              options={['small', 'medium', 'large']}
-              value={settings.iconSize}
-              onChange={(iconSize) => update({ iconSize })}
-              label={(v) => v[0].toUpperCase() + v.slice(1)}
-            />
+          <Section title="App icons" footer={ICON_STYLE_TEXT[settings.iconStyle].hint}>
+            <PickerRow icon="diamond" color="#64D2FF" title="Style">
+              <Segmented<IconStyle>
+                options={['glass', 'colorful', 'tinted', 'original']}
+                value={settings.iconStyle}
+                onChange={(iconStyle) => update({ iconStyle })}
+                label={(v) => ICON_STYLE_TEXT[v].label}
+              />
+            </PickerRow>
+            <Divider />
+            <PickerRow icon="resize" color={GREEN} title="Size">
+              <Segmented<IconSize>
+                options={['small', 'medium', 'large']}
+                value={settings.iconSize}
+                onChange={(iconSize) => update({ iconSize })}
+                label={cap}
+              />
+            </PickerRow>
+            <Divider />
+            <PickerRow icon="expand" color="#BF5AF2" title="Spacing">
+              <Segmented<IconSpacing>
+                options={['compact', 'normal', 'wide']}
+                value={settings.iconSpacing}
+                onChange={(iconSpacing) => update({ iconSpacing })}
+                label={cap}
+              />
+            </PickerRow>
+          </Section>
 
-            <Text style={[styles.section, { color: theme.colors.textMuted }]}>Icon spacing</Text>
-            <Segmented<IconSpacing>
-              options={['compact', 'normal', 'wide']}
-              value={settings.iconSpacing}
-              onChange={(iconSpacing) => update({ iconSpacing })}
-              label={(v) => v[0].toUpperCase() + v.slice(1)}
-            />
-
-            <Text style={[styles.section, { color: theme.colors.textMuted }]}>Icon style</Text>
-            <Segmented<IconStyle>
-              options={['glass', 'colorful', 'tinted', 'original']}
-              value={settings.iconStyle}
-              onChange={(iconStyle) => update({ iconStyle })}
-              label={(v) => ICON_STYLE_TEXT[v].label}
-            />
-            <Text style={[styles.hint, { color: theme.colors.textMuted }]}>{ICON_STYLE_TEXT[settings.iconStyle].hint}</Text>
-
-            {edge.supported && (
-              <>
-                <Text style={[styles.section, { color: theme.colors.textMuted }]}>Control &amp; notification centre</Text>
-                <View style={styles.switchRow}>
-                  <Text style={[styles.switchLabel, { color: theme.colors.text }]}>Open from any app</Text>
-                  <Switch
-                    value={edge.enabled}
-                    onValueChange={edge.setEnabled}
-                    trackColor={{ true: theme.colors.accent }}
+          {edge.supported && (
+            <Section
+              title="Control & notification centre"
+              footer="In any app, swipe down from the top-left corner for notifications, or the top-right corner for controls."
+            >
+              <Row
+                icon="options"
+                color="#8E8E93"
+                title="Open from any app"
+                right={<IosSwitch value={edge.enabled} onChange={edge.setEnabled} label="Open from any app" />}
+              />
+              {edge.enabled && !edge.permitted && (
+                <>
+                  <Divider />
+                  <Row
+                    icon="layers"
+                    color="#FF9F0A"
+                    title="Display over other apps"
+                    subtitle="Needed for the corner swipes"
+                    right={<Text style={styles.valueWarn}>Off</Text>}
+                    onPress={edge.requestPermission}
+                    chevron
                   />
-                </View>
-                <Text style={[styles.hint, { color: theme.colors.textMuted }]}>
-                  {edge.enabled && !edge.permitted
-                    ? 'Needs "Display over other apps". Tap the switch off and on to open that setting.'
-                    : 'In any app, swipe down from the top-left corner for notifications, or the top-right corner for controls.'}
-                </Text>
-                <NotificationAccessRow />
-              </>
-            )}
+                </>
+              )}
+              <Divider />
+              <Row
+                icon="notifications"
+                color="#FF453A"
+                title="Notification access"
+                subtitle="Notifications and what's playing"
+                right={<Text style={notificationAccess ? styles.value : styles.valueWarn}>{notificationAccess ? 'On' : 'Off'}</Text>}
+                onPress={() => LauncherKit?.requestNotificationAccess()}
+                chevron
+              />
+            </Section>
+          )}
 
-            <UpdatesSection updates={updates} />
-          </ScrollView>
-        </SafeAreaView>
-      </View>
-    </Modal>
+          {LauncherKit && (
+            <Section title="Default home app">
+              <Row
+                icon="home"
+                color={BLUE}
+                title="Phone Themes Launcher"
+                subtitle={isDefault ? 'Your home screen' : 'Not your home screen yet'}
+                right={<Text style={isDefault ? styles.value : styles.valueWarn}>{isDefault ? 'Default' : 'Set'}</Text>}
+                onPress={() => LauncherKit?.openHomeSettings()}
+                chevron
+              />
+            </Section>
+          )}
+
+          <UpdatesSection updates={updates} />
+
+          <Text style={styles.signature}>Phone Themes Launcher · iOS 26 glass</Text>
+        </ScrollView>
+      </Animated.View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  switchLabel: { fontSize: 16 },
-  accessRow: { gap: 12, marginTop: 10 },
-  accessText: { flex: 1, marginTop: 0 },
-  accessButton: { paddingHorizontal: 14, height: 34, borderRadius: 17, justifyContent: 'center' },
-  accessButtonText: { color: '#0B1B2B', fontWeight: '700', fontSize: 13 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' },
-  sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '80%' },
-  content: { padding: 20 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  title: { fontSize: 22, fontWeight: '600' },
-  done: { fontSize: 16, fontWeight: '600' },
-  section: { fontSize: 13, fontWeight: '600', textTransform: 'uppercase', marginTop: 22, marginBottom: 8 },
-  segmented: { flexDirection: 'row', borderRadius: 12, padding: 3 },
-  segment: { flex: 1, paddingVertical: 9, borderRadius: 10, alignItems: 'center' },
-  segmentText: { fontSize: 15, fontWeight: '600' },
-  hint: { fontSize: 13, marginTop: 6, lineHeight: 18 },
-  info: { fontSize: 15, fontWeight: '600' },
-  updateRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', marginTop: 12, gap: 12 },
-  updateStatus: { marginTop: 0 },
-  button: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 999 },
-  buttonText: { color: '#0B1B2B', fontWeight: '700' },
-  disabled: { opacity: 0.6 },
+  fill: { flex: 1 },
+  dim: { backgroundColor: 'rgba(4,8,24,0.6)' },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 8 },
+  title: { color: TEXT, fontSize: 34, fontWeight: '700', letterSpacing: -0.5 },
+  donePill: { height: 40, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
+  doneText: { color: TEXT, fontSize: 16, fontWeight: '600' },
+  content: { paddingHorizontal: 16, paddingTop: 8, gap: 22 },
+
+  preview: { paddingVertical: 18, paddingHorizontal: 12, alignItems: 'center', gap: 12 },
+  previewRow: { flexDirection: 'row', justifyContent: 'center' },
+  previewCell: { width: 72, alignItems: 'center', gap: 6 },
+  previewTile: { alignItems: 'center', justifyContent: 'center' },
+  previewLabel: { color: TEXT, fontSize: 11.5, fontWeight: '500', maxWidth: 72 },
+  previewCaption: { color: MUTED, fontSize: 12.5, fontWeight: '600' },
+
+  section: { gap: 7 },
+  sectionTitle: { color: MUTED, fontSize: 13, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.4, paddingHorizontal: 16 },
+  footer: { color: MUTED, fontSize: 13, lineHeight: 18, paddingHorizontal: 16 },
+  card: { paddingVertical: 2 },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: HAIRLINE, marginLeft: 58 },
+
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, minHeight: 54, paddingVertical: 8 },
+  rowPressed: { opacity: 0.6 },
+  rowIcon: { width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  rowText: { flex: 1, minWidth: 0 },
+  rowTitle: { color: TEXT, fontSize: 16, fontWeight: '500' },
+  rowSubtitle: { color: MUTED, fontSize: 12.5, marginTop: 1 },
+  value: { color: MUTED, fontSize: 15 },
+  valueWarn: { color: '#FF9F0A', fontSize: 15, fontWeight: '600' },
+
+  pickerRow: { paddingHorizontal: 14, paddingVertical: 12, gap: 10 },
+  pickerHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+
+  segmented: { flexDirection: 'row', borderRadius: 14, padding: 3, backgroundColor: 'rgba(255,255,255,0.1)' },
+  segment: { flex: 1, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  segmentOn: {
+    backgroundColor: 'rgba(255,255,255,0.94)',
+    shadowColor: '#000',
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 3,
+  },
+  segmentText: { color: TEXT, fontSize: 14, fontWeight: '600' },
+  segmentTextOn: { color: '#0B1B2B' },
+
+  switch: { width: 52, height: 32, borderRadius: 16, padding: 3, justifyContent: 'center' },
+  switchOn: { alignItems: 'flex-end' },
+  knob: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000',
+    shadowOpacity: 0.25,
+    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 2,
+  },
+  signature: { color: 'rgba(255,255,255,0.4)', fontSize: 12, textAlign: 'center', marginTop: 4 },
 });
