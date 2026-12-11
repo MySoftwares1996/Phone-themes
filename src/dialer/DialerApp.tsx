@@ -22,7 +22,8 @@ import { LauncherKit, type Contact, type RecentCall } from '../../modules/launch
 import { Glass } from '../components/Glass';
 import { CallScreen } from './CallScreen';
 import { Keypad } from './Keypad';
-import { avatarColor, formatWhen, initials, useCalls, useContacts, useRecents, useTicker } from './useCalls';
+import { CallHistory, type HistoryTarget } from './CallHistory';
+import { avatarColor, formatWhen, initials, placeCall, useCalls, useContacts, useRecents, useTicker } from './useCalls';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 type Tab = 'favourites' | 'recents' | 'contacts' | 'keypad';
@@ -38,10 +39,7 @@ const BG = ['#0B1026', '#141B3A', '#1E2446'] as const;
 const MUTED = 'rgba(235,235,245,0.6)';
 const RED = '#FF453A';
 
-function call(number: string) {
-  const clean = number.replace(/[^\d+*#]/g, '');
-  if (clean) LauncherKit?.placeCall(clean);
-}
+const call = placeCall;
 
 async function askPermissions() {
   if (Platform.OS !== 'android') return;
@@ -158,6 +156,13 @@ function TabBar({ tab, onTab }: { tab: Tab; onTab: (t: Tab) => void }) {
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.tabWrap, { paddingBottom: insets.bottom + 8 }]}>
+      {/* Fades the list out behind the bar, so its text doesn't show through. */}
+      <LinearGradient
+        pointerEvents="none"
+        colors={['rgba(26,32,64,0)', 'rgba(26,32,64,0.96)', 'rgba(26,32,64,1)']}
+        locations={[0, 0.55, 1]}
+        style={StyleSheet.absoluteFill}
+      />
       <Glass radius={30} intensity={1.1} style={styles.tabBar}>
         {TABS.map((t) => {
           const active = t.key === tab;
@@ -250,6 +255,9 @@ function RecentsTab({ refresh }: { refresh: number }) {
   const [missedOnly, setMissedOnly] = useState(false);
   const list = missedOnly ? recents.filter((r) => r.type === 'missed') : recents;
   const now = useTicker(false);
+  const [detail, setDetail] = useState<HistoryTarget | null>(null);
+
+  if (detail) return <CallHistory target={detail} onBack={() => setDetail(null)} />;
 
   return (
     <View style={styles.fill}>
@@ -278,7 +286,9 @@ function RecentsTab({ refresh }: { refresh: number }) {
           const missed = item.type === 'missed';
           return (
             <Pressable
-              onPress={() => call(item.number)}
+              accessibilityRole="button"
+              accessibilityHint="Shows every call with this number"
+              onPress={() => setDetail({ name: item.name, numbers: [{ number: item.number }] })}
               style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
             >
               <View style={styles.typeIcon}>
@@ -293,6 +303,15 @@ function RecentsTab({ refresh }: { refresh: number }) {
                 </Text>
               </View>
               <Text style={styles.when}>{formatWhen(item.date, now)}</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Call ${name}`}
+                onPress={() => call(item.number)}
+                hitSlop={10}
+                style={({ pressed }) => [styles.rowCall, pressed && styles.pressed]}
+              >
+                <Ionicons name="call" size={17} color="#FFFFFF" />
+              </Pressable>
             </Pressable>
           );
         }}
@@ -303,13 +322,14 @@ function RecentsTab({ refresh }: { refresh: number }) {
 
 // ---------- Contacts ----------
 
-function ContactRow({ contact }: { contact: Contact }) {
-  const [open, setOpen] = useState(false);
+function ContactRow({ contact, onOpen }: { contact: Contact; onOpen: (c: Contact) => void }) {
   const first = contact.numbers[0];
   return (
     <View>
       <Pressable
-        onPress={() => (contact.numbers.length > 1 ? setOpen((o) => !o) : first && call(first.number))}
+        accessibilityRole="button"
+        accessibilityHint="Shows the numbers and call history"
+        onPress={() => onOpen(contact)}
         style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
       >
         <View style={[styles.smallAvatar, { backgroundColor: avatarColor(contact.name) }]}>
@@ -325,26 +345,26 @@ function ContactRow({ contact }: { contact: Contact }) {
             </Text>
           )}
         </View>
-        <Ionicons name="call" size={18} color="#0A84FF" />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Call ${contact.name}`}
+          onPress={() => (contact.numbers.length > 1 ? onOpen(contact) : first && call(first.number))}
+          hitSlop={10}
+          style={({ pressed }) => [styles.rowCall, pressed && styles.pressed]}
+        >
+          <Ionicons name="call" size={17} color="#FFFFFF" />
+        </Pressable>
       </Pressable>
-      {open &&
-        contact.numbers.map((n) => (
-          <Pressable
-            key={n.number}
-            onPress={() => call(n.number)}
-            style={({ pressed }) => [styles.subRow, pressed && styles.rowPressed]}
-          >
-            <Text style={styles.subLabel}>{n.label}</Text>
-            <Text style={styles.subNumber}>{n.number}</Text>
-          </Pressable>
-        ))}
     </View>
   );
 }
 
+const targetOf = (c: Contact): HistoryTarget => ({ name: c.name, numbers: c.numbers });
+
 function ContactsTab({ refresh }: { refresh: number }) {
   const contacts = useContacts(refresh);
   const [query, setQuery] = useState('');
+  const [detail, setDetail] = useState<HistoryTarget | null>(null);
   const sections = useMemo(() => {
     const q = query.trim().toLowerCase();
     const digits = q.replace(/\D/g, '');
@@ -365,6 +385,8 @@ function ContactsTab({ refresh }: { refresh: number }) {
       .sort(([a], [b]) => (a === '#' ? 1 : b === '#' ? -1 : a.localeCompare(b)))
       .map(([title, data]) => ({ title, data }));
   }, [contacts, query]);
+
+  if (detail) return <CallHistory target={detail} onBack={() => setDetail(null)} />;
 
   return (
     <View style={styles.fill}>
@@ -387,7 +409,7 @@ function ContactsTab({ refresh }: { refresh: number }) {
         stickySectionHeadersEnabled={false}
         ListEmptyComponent={<Text style={styles.empty}>{query ? 'No results' : 'No contacts'}</Text>}
         renderSectionHeader={({ section }) => <Text style={styles.sectionHeader}>{section.title}</Text>}
-        renderItem={({ item }) => <ContactRow contact={item} />}
+        renderItem={({ item }) => <ContactRow contact={item} onOpen={(c) => setDetail(targetOf(c))} />}
       />
     </View>
   );
@@ -398,6 +420,8 @@ function ContactsTab({ refresh }: { refresh: number }) {
 function FavouritesTab({ refresh }: { refresh: number }) {
   const contacts = useContacts(refresh);
   const favourites = contacts.filter((c) => c.starred);
+  const [detail, setDetail] = useState<HistoryTarget | null>(null);
+  if (detail) return <CallHistory target={detail} onBack={() => setDetail(null)} />;
   return (
     <View style={styles.fill}>
       <Header title="Favourites" />
@@ -408,7 +432,7 @@ function FavouritesTab({ refresh }: { refresh: number }) {
         ListEmptyComponent={
           <Text style={styles.empty}>No favourites yet. Star a contact in your contacts app to add it here.</Text>
         }
-        renderItem={({ item }) => <ContactRow contact={item} />}
+        renderItem={({ item }) => <ContactRow contact={item} onOpen={(c) => setDetail(targetOf(c))} />}
       />
     </View>
   );
@@ -440,6 +464,7 @@ const styles = StyleSheet.create({
   listContent: { paddingBottom: 140 },
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10, gap: 12 },
   rowPressed: { backgroundColor: 'rgba(255,255,255,0.08)' },
+  rowCall: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#34C759', alignItems: 'center', justifyContent: 'center' },
   rowText: { flex: 1, minWidth: 0 },
   rowTitle: { color: '#FFFFFF', fontSize: 17, fontWeight: '600' },
   rowSub: { color: MUTED, fontSize: 14, marginTop: 1 },
@@ -478,7 +503,7 @@ const styles = StyleSheet.create({
   returnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
 
   tabWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center' },
-  tabBar: { flexDirection: 'row', padding: 5, gap: 2 },
+  tabBar: { flexDirection: 'row', padding: 5, gap: 2, backgroundColor: 'rgba(34,41,78,0.92)' },
   tab: { alignItems: 'center', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 26, minWidth: 76 },
   tabActive: { backgroundColor: 'rgba(255,255,255,0.22)' },
   tabLabel: { color: '#FFFFFF', fontSize: 11, marginTop: 2, fontWeight: '500' },

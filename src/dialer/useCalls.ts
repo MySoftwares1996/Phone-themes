@@ -65,6 +65,12 @@ export function useContacts(refreshKey: number) {
   return contacts;
 }
 
+/** Starts a call (digits, + * #); opens Android's dialer if calling isn't allowed yet. */
+export function placeCall(number: string) {
+  const clean = number.replace(/[^\d+*#]/g, '');
+  if (clean) LauncherKit?.placeCall(clean);
+}
+
 export function formatDuration(seconds: number) {
   const s = Math.max(0, Math.floor(seconds));
   const h = Math.floor(s / 3600);
