@@ -101,8 +101,8 @@ function openByCategory(category: string, onClose: () => void) {
 }
 
 /**
- * The phone's own screen recorder: its app when there is one, else the quick settings, where the
- * "Screen record" tile is. (Android gives apps no way to start a recording themselves.)
+ * The phone's own screen recorder app, when there is one. (Android gives apps no way to start a recording
+ * themselves.)
  */
 async function openScreenRecorder(onClose: () => void) {
   onClose();
@@ -116,7 +116,7 @@ async function openScreenRecorder(onClose: () => void) {
   } catch {
     // fall through to the quick settings
   }
-  LauncherKit?.expandSystemShade(true);
+  // Android's own panel stays closed while this launcher is in use: nothing else to open.
 }
 
 /** Each shortcut's own colour: the glow behind its icon, and the icon itself when it is on. */
@@ -412,11 +412,11 @@ export function ControlCenter({
   const buttonSize = cell * 0.8;
   // Use the whole screen: the blocks keep their size and the icon tiles gain rows (2 to 5) to fill what is left.
   const blockH = span(2);
-  const fixedH = Math.round(52 * s) + Math.round(28 * s) + gap * 2 + 36 + (topEdge ? 44 : 0) + (status && !status.canWriteSettings ? 44 : 0);
+  const fixedH = Math.round(52 * s) + Math.round(28 * s) + gap * 2 + 36 + (status && !status.canWriteSettings ? 44 : 0);
   // The room the grid really has once it has been laid out; the estimate is only for the first frame.
   const measuredRoom =
     gridH > 0
-      ? gridH - (Math.round(52 * s) + Math.round(28 * s) + blockH * 2 + gap * 2 + 22 + (topEdge ? 30 : 0) + (status && !status.canWriteSettings ? 60 : 0))
+      ? gridH - (Math.round(52 * s) + Math.round(28 * s) + blockH * 2 + gap * 2 + 22 + (status && !status.canWriteSettings ? 60 : 0))
       : null;
   const tilesRoom = measuredRoom ?? height - insets.top - insets.bottom - Math.round(30 * s) - 20 - fixedH - blockH * 2;
   // Rows are added while they fit even with the tiles up to 12% smaller; then the tiles are sized so the rows
@@ -737,18 +737,6 @@ export function ControlCenter({
                 ))}
               </View>
             </Animated.View>
-
-            {topEdge && (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => {
-                  onClose();
-                  LauncherKit?.expandSystemShade(true);
-                }}
-              >
-                <Text style={styles.note}>Open Android’s quick settings</Text>
-              </Pressable>
-            )}
 
             {!status.canWriteSettings && (
               <Pressable accessibilityRole="button" onPress={() => LauncherKit?.setBrightness(status.brightness)}>

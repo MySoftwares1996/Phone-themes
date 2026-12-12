@@ -18,7 +18,6 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LauncherKit, type AppNotification } from '../../modules/launcher-kit';
-import { useTopEdge } from '../hooks/useEdgeTrigger';
 import type { SheetController } from '../hooks/useHomeSheets';
 import { useNotifications } from '../hooks/useNotifications';
 import { claimTouch, usePanelSwitch } from '../hooks/usePanelSwitch';
@@ -311,7 +310,6 @@ export function NotificationCenter({
   const { settings } = useLauncherSettings();
   const ownStatusBar = open && !!blurTarget && settings.panelStatusBar;
   const now = useNow(open);
-  const topEdge = useTopEdge(open);
   const [confirmClear, setConfirmClear] = useState(false);
 
   // A swipe up closes the centre unless the list is in the way: it may scroll
@@ -521,17 +519,6 @@ export function NotificationCenter({
           {renderCards(today)}
           {earlier.length > 0 && <Text style={styles.subheading}>Earlier</Text>}
           {renderCards(earlier, today.length)}
-          {topEdge && (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                onClose();
-                LauncherKit?.expandSystemShade(false);
-              }}
-            >
-              <Text style={styles.systemLink}>Open Android’s notification panel</Text>
-            </Pressable>
-          )}
           {/* The rest of the screen: tap it to close. */}
           <Pressable style={styles.closeArea} onPress={onClose} accessibilityLabel="Close notification centre" />
         </ScrollView>
@@ -648,5 +635,4 @@ const styles = StyleSheet.create({
   empty: { color: TEXT, fontSize: 18, fontWeight: '600', textAlign: 'center', marginTop: 8 },
   emptySub: { color: MUTED, fontSize: 14, textAlign: 'center' },
   note: { color: MUTED, fontSize: 13, textAlign: 'center' },
-  systemLink: { color: MUTED, fontSize: 13, textAlign: 'center', paddingVertical: 18 },
 });
