@@ -266,15 +266,13 @@ export function ControlCenter({
   // Older builds of the app can't read the data switch, so it only counts as on when known.
   const mobileDataOn = !status?.airplane && status?.mobileData === true;
   const buttonSize = cell * 0.8;
-  // Use the whole screen: when the phone is taller than the grid needs, every block grows
-  // taller (up to 45%) and whatever is left is shared out evenly between the rows.
+  // Use the whole screen: the blocks keep their size and the icon tiles gain rows (2 to 5) to fill what is left.
   const blockH = span(2);
   const fixedH = Math.round(52 * s) + Math.round(28 * s) + gap * 2 + 36 + (topEdge ? 44 : 0) + (status && !status.canWriteSettings ? 44 : 0);
-  const room = height - insets.top - insets.bottom - Math.round(30 * s) - 20 - fixedH - blockH * 3;
-  const grow = Math.max(0, Math.min(0.4, room / (blockH * 3)));
-  const rowH = Math.round(blockH * (1 + grow));
-  // The icon tiles stay near square, so that block only takes half the growth.
-  const tilesH = Math.round(blockH * (1 + grow / 2));
+  const tilesRoom = height - insets.top - insets.bottom - Math.round(30 * s) - 20 - fixedH - blockH * 2;
+  const tileRows = Math.max(2, Math.min(5, Math.floor((tilesRoom + gap) / (cell + gap))));
+  const tilesH = cell * tileRows + gap * (tileRows - 1);
+  const rowH = blockH;
 
   // Pull progress: 0 closed → 1 open. The backdrop fades in place; rows settle in one after another.
   const progress = controller.translateY.interpolate({
@@ -300,8 +298,8 @@ export function ControlCenter({
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) =>
     setPage(Math.round(e.nativeEvent.contentOffset.x / gridWidth));
 
-  // Two pages of icon tiles (the long-tail shortcuts).
-  const pages: { key: string; items: ReactNode[] }[] = status
+  // The icon tiles (the long-tail shortcuts).
+  const tileGroups: { key: string; items: ReactNode[] }[] = status
     ? [
         {
           key: 'a',
@@ -345,6 +343,11 @@ export function ControlCenter({
         },
       ]
     : [];
+  // The shortcuts flow into pages of however many rows fit.
+  const allTiles = tileGroups.flatMap((g) => g.items);
+  const perPage = tileRows * 4;
+  const pages: { key: string; items: ReactNode[] }[] = [];
+  for (let i = 0; i < allTiles.length; i += perPage) pages.push({ key: `p${i / perPage}`, items: allTiles.slice(i, i + perPage) });
 
   const playing = music.playing;
 
