@@ -260,6 +260,11 @@ class LauncherKitModule : Module() {
       NotificationCenterService.act(context, key, index, reply)
     }
 
+    /** Hides a notification for a number of minutes. */
+    Function("snoozeNotification") { key: String, minutes: Int ->
+      NotificationCenterService.snooze(key, minutes)
+    }
+
     Function("dismissNotification") { key: String ->
       NotificationCenterService.dismiss(key)
     }
@@ -571,6 +576,44 @@ class LauncherKitModule : Module() {
     /** The id of the theme last applied with applySystemThemeAsync, or null. */
     Function("getAppliedThemeId") {
       prefs().getString(KEY_APPLIED_THEME, null)
+    }
+
+    /**
+     * The shortcuts an app publishes for its icon's menu ("New message", "Take a selfie"), up to five.
+     * Only the home app may read them; anything else gets an empty list.
+     */
+    AsyncFunction("getAppShortcutsAsync") { packageName: String ->
+      val none = emptyList<Map<String, Any?>>()
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N_MR1) return@AsyncFunction none
+      try {
+        val launcherApps = context.getSystemService(LauncherApps::class.java)
+        if (!launcherApps.hasShortcutHostPermission()) return@AsyncFunction none
+        val query = LauncherApps.ShortcutQuery()
+          .setPackage(packageName)
+          .setQueryFlags(
+            LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or
+              LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or
+              LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED
+          )
+        (launcherApps.getShortcuts(query, Process.myUserHandle()) ?: emptyList())
+          .filter { it.isEnabled }
+          .sortedBy { it.rank }
+          .take(5)
+          .map { mapOf("id" to it.id, "label" to (it.shortLabel?.toString() ?: it.longLabel?.toString() ?: it.id)) }
+      } catch (e: Exception) {
+        none
+      }
+    }
+
+    /** Starts one of an app's published shortcuts. */
+    Function("startAppShortcut") { packageName: String, id: String ->
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N_MR1) return@Function false
+      try {
+        context.getSystemService(LauncherApps::class.java).startShortcut(packageName, id, null, null, Process.myUserHandle())
+        true
+      } catch (e: Exception) {
+        false
+      }
     }
 
     /**

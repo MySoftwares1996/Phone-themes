@@ -86,8 +86,8 @@ export function buildFeatureChecks(): FeatureCheck[] {
     { id: 'tiles', title: 'Instant Wi-Fi, Bluetooth and Airplane', available: has('toggleSystemTileAsync'), inLatestApp: true },
     { id: 'autoBrightness', title: 'Auto-brightness switch', available: has('setAutoBrightness'), inLatestApp: true },
     { id: 'actions', title: 'Notification buttons and replies', available: has('performNotificationAction'), inLatestApp: true },
-    { id: 'snooze', title: 'Snooze and picture notifications', available: has('snoozeNotification'), inLatestApp: false },
-    { id: 'shortcuts', title: 'App shortcuts in the icon menu', available: has('getAppShortcutsAsync'), inLatestApp: false },
+    { id: 'snooze', title: 'Snooze and picture notifications', available: has('snoozeNotification'), inLatestApp: true },
+    { id: 'shortcuts', title: 'App shortcuts in the icon menu', available: has('getAppShortcutsAsync'), inLatestApp: true },
     { id: 'wallpaper', title: 'Separate home and lock wallpaper', available: has('setWallpaperAsync'), inLatestApp: true },
   ];
 }
