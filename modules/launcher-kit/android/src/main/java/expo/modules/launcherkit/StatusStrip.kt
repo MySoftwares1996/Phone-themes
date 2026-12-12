@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -21,15 +22,18 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.Settings
 import android.telephony.ServiceState
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
 import android.text.format.DateFormat
+import android.view.Display
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import java.util.Calendar
+import java.util.concurrent.Executors
 
 /**
  * The iOS-style status row over every app. Android draws its own status bar and does not let an app restyle
@@ -37,7 +41,9 @@ import java.util.Calendar
  * and draws the clock, the signal of each SIM that is on, Wi-Fi, Bluetooth, the iOS 26 battery and a call
  * pill itself. It does not read the screen: only the time, battery, radios and call state of the phone.
  * It steps aside on the home screen (the launcher draws the same row there), on the lock screen and when
- * the phone is turned sideways. The strip is plain black: it cannot take the colour of the app under it.
+ * the phone is turned sideways. It takes the colour of the app in front: a screenshot (Android 11+), read
+ * only along a thin line just below the status bar and thrown away at once, gives the colour; light apps get a
+ * light strip with dark icons, dark apps a dark one. Black until the first reading, and when it can't be read.
  */
 class StatusStrip(private val service: AccessibilityService) {
   private val wm = service.getSystemService(Context.WINDOW_SERVICE) as WindowManager
@@ -46,6 +52,10 @@ class StatusStrip(private val service: AccessibilityService) {
   private var view: StripView? = null
   private var home = false
   private var callSince: Long? = null
+  @Volatile
+  private var sampling = false
+  private var lastSample = 0L
+  private val sampler = Executors.newSingleThreadExecutor()
 
   @Volatile
   var enabled: Boolean =
@@ -88,6 +98,81 @@ class StatusStrip(private val service: AccessibilityService) {
       home = false
     }
     main.post { refresh() }
+    // The new app needs a moment to draw before its colour can be read.
+    main.postDelayed({ sampleBackground(0) }, 450)
+  }
+
+  /**
+   * Reads the colour of the app just below the status bar: one thin line of a screenshot, thrown away
+   * at once. [minGap] is how long since the last reading must have passed (the phone limits how often a
+   * screenshot may be taken). Where it can't be taken the strip keeps its colour.
+   */
+  private fun sampleBackground(minGap: Long) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || sampling || view == null) return
+    val now = SystemClock.uptimeMillis()
+    if (now - lastSample < maxOf(minGap, 400L)) return
+    lastSample = now
+    sampling = true
+    try {
+      service.takeScreenshot(
+        Display.DEFAULT_DISPLAY,
+        sampler,
+        object : AccessibilityService.TakeScreenshotCallback {
+          override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
+            try {
+              val hardware = Bitmap.wrapHardwareBuffer(result.hardwareBuffer, result.colorSpace)
+              if (hardware != null) {
+                val color = lineBelowBar(hardware)
+                hardware.recycle()
+                if (color != null) main.post { applyColor(color) }
+              }
+            } catch (e: Exception) {
+              // keep the colour it has
+            } finally {
+              try { result.hardwareBuffer.close() } catch (e: Exception) { }
+              sampling = false
+            }
+          }
+
+          override fun onFailure(errorCode: Int) {
+            sampling = false
+          }
+        }
+      )
+    } catch (e: Exception) {
+      sampling = false
+    }
+  }
+
+  /** The average colour along a line a few pixels under the status bar, or null when it can't be read. */
+  private fun lineBelowBar(hardware: Bitmap): Int? {
+    val y = statusBarHeight() + 6
+    if (y >= hardware.height) return null
+    val soft = hardware.copy(Bitmap.Config.ARGB_8888, false) ?: return null
+    try {
+      var r = 0
+      var g = 0
+      var b = 0
+      val n = 9
+      for (i in 1..n) {
+        val px = soft.getPixel(soft.width * i / (n + 1), y)
+        r += Color.red(px)
+        g += Color.green(px)
+        b += Color.blue(px)
+      }
+      return Color.rgb(r / n, g / n, b / n)
+    } finally {
+      soft.recycle()
+    }
+  }
+
+  private fun applyColor(color: Int) {
+    val v = view ?: return
+    val current = v.barColor
+    val far = Math.abs(Color.red(color) - Color.red(current)) + Math.abs(Color.green(color) - Color.green(current)) +
+      Math.abs(Color.blue(color) - Color.blue(current))
+    // Small differences are noise (a gradient, a changing header): leave the strip as it is.
+    if (far > 24) v.barColor = color
   }
 
   private fun shouldShow(): Boolean {
@@ -107,6 +192,7 @@ class StatusStrip(private val service: AccessibilityService) {
       val v = view ?: add() ?: return
       v.snapshot = read()
       v.invalidate()
+      sampleBackground(1500)
     } catch (e: Exception) {
       // Keep the strip on screen: the next tick reads again. (Taking it down here made it flash.)
     }
@@ -278,8 +364,19 @@ private class StripView(context: Context, private val d: Float) : View(context) 
     importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
   }
 
-  private val white = Color.WHITE
-  private val dim = Color.argb(115, 255, 255, 255)
+  /** The strip's colour; the icons turn dark on a light colour and white on a dark one. */
+  var barColor: Int = Color.BLACK
+    set(value) {
+      field = value
+      val light = (Color.red(value) * 299 + Color.green(value) * 587 + Color.blue(value) * 114) / 1000 > 150
+      white = if (light) Color.rgb(17, 17, 17) else Color.WHITE
+      dim = Color.argb(115, Color.red(white), Color.green(white), Color.blue(white))
+      invalidate()
+    }
+
+  // "white" is the icon ink: white on a dark strip, near-black on a light one.
+  private var white = Color.WHITE
+  private var dim = Color.argb(115, 255, 255, 255)
   private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
   private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
     style = Paint.Style.STROKE
@@ -292,7 +389,7 @@ private class StripView(context: Context, private val d: Float) : View(context) 
 
   override fun onDraw(canvas: Canvas) {
     val s = snapshot ?: return
-    canvas.drawColor(Color.BLACK)
+    canvas.drawColor(barColor)
     val wpx = width.toFloat()
     val mid = height / 2f
 
@@ -446,7 +543,7 @@ private class StripView(context: Context, private val d: Float) : View(context) 
       else -> "0:00"
     }
     text.textSize = w(14f)
-    text.color = white
+    text.color = Color.WHITE
     text.textAlign = Paint.Align.RIGHT
     text.typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
     canvas.drawText(label, box.right - w(14f), mid - (text.ascent() + text.descent()) / 2f, text)
