@@ -51,8 +51,8 @@ function HomeScreen() {
     onDrawerOpened: settings.swipeHintSeen ? undefined : markSwipeHintSeen,
   });
   const { controller: drawerController, hide: hideDrawer } = drawer;
-  const { controller: controlsController, hide: hideControls } = controls;
-  const { controller: notificationsController, hide: hideNotifications } = notifications;
+  const { controller: controlsController, hide: hideControls, show: showControls } = controls;
+  const { controller: notificationsController, hide: hideNotifications, show: showNotifications } = notifications;
 
   // Home pressed (button or gesture bar): close everything, show the first home page.
   useEffect(() => {
@@ -172,9 +172,22 @@ function HomeScreen() {
         controller={notificationsController}
         open={notifications.open}
         onClose={hideNotifications}
+        onSwitch={() => {
+          hideNotifications();
+          showControls();
+        }}
         blurTarget={homeRef}
       />
-      <ControlCenter controller={controlsController} open={controls.open} onClose={hideControls} blurTarget={homeRef} />
+      <ControlCenter
+        controller={controlsController}
+        open={controls.open}
+        onClose={hideControls}
+        onSwitch={() => {
+          hideControls();
+          showNotifications();
+        }}
+        blurTarget={homeRef}
+      />
       <HomeMenu onOpenSettings={() => setSettingsOpen(true)} />
       <SettingsSheet
         visible={settingsOpen}

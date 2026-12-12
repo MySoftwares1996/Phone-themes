@@ -26,6 +26,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LauncherKit, type ControlStatus, type RingerMode, type SystemPanel } from '../../modules/launcher-kit';
 import { useTopEdge } from '../hooks/useEdgeTrigger';
+import { usePanelSwitch } from '../hooks/usePanelSwitch';
 import type { SheetController } from '../hooks/useHomeSheets';
 import { useNowPlaying } from '../widgets/useWidgetData';
 import { Frost } from './Frost';
@@ -177,11 +178,14 @@ export function ControlCenter({
   controller,
   open,
   onClose,
+  onSwitch,
   blurTarget,
 }: {
   controller: SheetController;
   open: boolean;
   onClose: () => void;
+  /** Swipe right: go to the notification centre. */
+  onSwitch?: () => void;
   /**
    * The home screen view to blur behind the control centre (Android). Absent
    * when opened over another app: the window itself blurs what's behind it.
@@ -196,6 +200,7 @@ export function ControlCenter({
   const blocked = useRef(false);
   const topEdge = useTopEdge(open);
   const music = useNowPlaying(open);
+  const panelSwitch = usePanelSwitch('right', onSwitch);
 
   const refresh = useCallback(() => setStatus(readStatus()), []);
 
@@ -320,6 +325,7 @@ export function ControlCenter({
       pointerEvents={open ? 'auto' : 'none'}
       accessibilityElementsHidden={!open}
       importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
+      {...panelSwitch}
       {...controller.sheetHandlers}
     >
       {/* The live home screen, blurred and darkened (Android 12+; older phones get a dark veil). */}

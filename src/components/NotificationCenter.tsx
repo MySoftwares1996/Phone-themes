@@ -19,6 +19,7 @@ import { LauncherKit, type AppNotification } from '../../modules/launcher-kit';
 import { useTopEdge } from '../hooks/useEdgeTrigger';
 import type { SheetController } from '../hooks/useHomeSheets';
 import { useNotifications } from '../hooks/useNotifications';
+import { claimTouch, usePanelSwitch } from '../hooks/usePanelSwitch';
 import { Frost } from './Frost';
 import { SheetGrabber } from './SheetGrabber';
 import { shortTime } from './Clock';
@@ -61,6 +62,7 @@ class SwipeAway {
     this.handlers = PanResponder.create({
       onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
       onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: () => claimTouch(),
       onPanResponderMove: (_, g) => this.x.setValue(g.dx),
       onPanResponderRelease: (_, g) => {
         if (Math.abs(g.dx) > width * 0.3 || Math.abs(g.vx) > 0.6) {
@@ -139,15 +141,19 @@ export function NotificationCenter({
   controller,
   open,
   onClose,
+  onSwitch,
   blurTarget,
 }: {
   controller: SheetController;
   open: boolean;
   onClose: () => void;
+  /** Swipe left: go to the control centre. */
+  onSwitch?: () => void;
   blurTarget?: RefObject<ComponentRef<typeof View> | null>;
 }) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
+  const panelSwitch = usePanelSwitch('left', onSwitch);
   const notifications = useNotifications(open);
   const now = useNow(open);
   const topEdge = useTopEdge(open);
@@ -215,7 +221,11 @@ export function NotificationCenter({
       accessibilityElementsHidden={!open}
       importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
       // Swipe up anywhere to close (the list's own touches are the exception, below).
-      onTouchStartCapture={() => controller.setAtScrollStart(true)}
+      onTouchStartCapture={(e) => {
+        controller.setAtScrollStart(true);
+        panelSwitch.onTouchStartCapture(e);
+      }}
+      onTouchEndCapture={panelSwitch.onTouchEndCapture}
       {...controller.sheetHandlers}
     >
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: progress }]}>

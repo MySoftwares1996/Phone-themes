@@ -18,6 +18,7 @@ import { defaultTheme } from './theme/themes';
  */
 export default function ControlCenterApp({ panel = 'controls' }: { panel?: 'controls' | 'notifications' }) {
   const { height } = useWindowDimensions();
+  const [shown, setShown] = useState(panel);
   const [controller] = useState(() => new SheetController(height, 'top'));
   const [open, setOpen] = useState(false);
 
@@ -42,14 +43,31 @@ export default function ControlCenterApp({ panel = 'controls' }: { panel?: 'cont
     };
   }, [controller]);
 
+  // Swipe sideways: the other panel settles in (the same screen, so no relaunch).
+  const switchTo = (next: 'controls' | 'notifications') => {
+    setShown(next);
+    controller.translateY.setValue(-height);
+    requestAnimationFrame(() => controller.settle(true));
+  };
+
   return (
     <SafeAreaProvider>
       <ThemeProvider theme={defaultTheme}>
         <StatusBar style="light" />
-        {panel === 'notifications' ? (
-          <NotificationCenter controller={controller} open={open} onClose={() => controller.settle(false)} />
+        {shown === 'notifications' ? (
+          <NotificationCenter
+            controller={controller}
+            open={open}
+            onClose={() => controller.settle(false)}
+            onSwitch={() => switchTo('controls')}
+          />
         ) : (
-          <ControlCenter controller={controller} open={open} onClose={() => controller.settle(false)} />
+          <ControlCenter
+            controller={controller}
+            open={open}
+            onClose={() => controller.settle(false)}
+            onSwitch={() => switchTo('notifications')}
+          />
         )}
       </ThemeProvider>
     </SafeAreaProvider>

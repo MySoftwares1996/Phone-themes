@@ -8,6 +8,8 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import { claimTouch } from '../hooks/usePanelSwitch';
+
 type Orientation = 'horizontal' | 'vertical';
 
 type Callbacks = {
@@ -33,6 +35,7 @@ class SliderGesture {
       // Keep the drag even if it wanders (don't let the sheet take it).
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: (e) => {
+        claimTouch();
         const { locationX, locationY } = e.nativeEvent;
         this.start = clamp(
           this.orientation === 'horizontal' ? locationX / this.width : 1 - locationY / this.height,
