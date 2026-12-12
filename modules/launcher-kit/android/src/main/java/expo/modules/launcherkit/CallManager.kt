@@ -40,8 +40,8 @@ object CallManager {
     /** The carrier tells us when the other person puts the call on hold, or takes it off. */
     override fun onConnectionEvent(call: Call, event: String?, extras: Bundle?) {
       when (event) {
-        Call.EVENT_CALL_REMOTELY_HELD -> remoteHeld.add(call)
-        // The SDK has no constant for this one; it is the carrier's "remotely unheld" event.
+        "android.telecom.event.CALL_REMOTELY_HELD" -> remoteHeld.add(call)
+        // The SDK has no public constants for these two events; they are the carrier's remote hold and unhold.
         "android.telecom.event.CALL_REMOTELY_UNHELD" -> remoteHeld.remove(call)
       }
       changed()
