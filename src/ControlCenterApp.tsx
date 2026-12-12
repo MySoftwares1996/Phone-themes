@@ -1,5 +1,5 @@
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { BackHandler, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -8,7 +8,8 @@ import { ControlCenter } from './components/ControlCenter';
 import { NotificationCenter } from './components/NotificationCenter';
 import { SheetController } from './hooks/useHomeSheets';
 import { ThemeProvider } from './theme/ThemeContext';
-import { defaultTheme } from './theme/themes';
+import { LauncherSettingsProvider, useLauncherSettings } from './settings/LauncherSettings';
+import { getTheme } from './theme/themes';
 
 /**
  * The control centre or notification centre on its own transparent screen,
@@ -16,6 +17,12 @@ import { defaultTheme } from './theme/themes';
  * Android 12+ blurs the app behind the window; closing finishes the screen and
  * returns to that app.
  */
+/** The chosen theme, so the panels over other apps match the home screen. */
+function ThemedOverlay({ children }: { children: ReactNode }) {
+  const { settings } = useLauncherSettings();
+  return <ThemeProvider theme={getTheme(settings.themeId)}>{children}</ThemeProvider>;
+}
+
 export default function ControlCenterApp({ panel = 'controls' }: { panel?: 'controls' | 'notifications' }) {
   const { height } = useWindowDimensions();
   const [shown, setShown] = useState(panel);
@@ -52,7 +59,8 @@ export default function ControlCenterApp({ panel = 'controls' }: { panel?: 'cont
 
   return (
     <SafeAreaProvider>
-      <ThemeProvider theme={defaultTheme}>
+      <LauncherSettingsProvider>
+      <ThemedOverlay>
         <StatusBar style="light" />
         {shown === 'notifications' ? (
           <NotificationCenter
@@ -69,7 +77,8 @@ export default function ControlCenterApp({ panel = 'controls' }: { panel?: 'cont
             onSwitch={() => switchTo('notifications')}
           />
         )}
-      </ThemeProvider>
+      </ThemedOverlay>
+      </LauncherSettingsProvider>
     </SafeAreaProvider>
   );
 }

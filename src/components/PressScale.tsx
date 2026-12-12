@@ -1,7 +1,7 @@
 import { useRef, type ReactNode } from 'react';
 import { Animated, Pressable, type StyleProp, type ViewStyle } from 'react-native';
 
-import { useLauncherSettings } from '../settings/LauncherSettings';
+import { useMotion } from '../hooks/useMotion';
 
 /**
  * A Pressable that sinks and springs back under the finger, like a real
@@ -21,7 +21,7 @@ export function PressScale({
   accessibilityRole?: 'button';
   accessibilityLabel?: string;
 }) {
-  const { animations } = useLauncherSettings().settings;
+  const { animations } = useMotion();
   const scale = useRef(new Animated.Value(1)).current;
   const to = (v: number) =>
     Animated.spring(scale, { toValue: v, useNativeDriver: true, speed: 40, bounciness: v === 1 ? 14 : 0 }).start();

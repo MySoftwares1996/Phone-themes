@@ -23,8 +23,14 @@ export function Clock({ compact = false }: { compact?: boolean }) {
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(id);
+    // The card shows hours and minutes: wake up once a minute, right on the minute.
+    let id: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      setNow(new Date());
+      id = setTimeout(tick, 60000 - (Date.now() % 60000) + 50);
+    };
+    id = setTimeout(tick, 60000 - (Date.now() % 60000) + 50);
+    return () => clearTimeout(id);
   }, []);
 
   const { time, date } = format(now);

@@ -22,7 +22,7 @@ function withAlpha(color: string, alpha: number) {
 function Glow({ size, color, alpha }: { size: number; color: string; alpha: number }) {
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-      {Array.from({ length: 14 }, (_, i) => 1 - i * 0.065).map((f) => (
+      {Array.from({ length: 9 }, (_, i) => 1 - i * 0.1).map((f) => (
         <View
           key={f}
           style={{
@@ -30,7 +30,7 @@ function Glow({ size, color, alpha }: { size: number; color: string; alpha: numb
             width: size * f,
             height: size * f,
             borderRadius: (size * f) / 2,
-            backgroundColor: withAlpha(color, alpha / 4),
+            backgroundColor: withAlpha(color, alpha / 3),
           }}
         />
       ))}
@@ -57,6 +57,8 @@ function Blob({ spec, running }: { spec: BlobSpec; running: boolean }) {
   return (
     <Animated.View
       pointerEvents="none"
+      // Drawn once as a texture, then only moved: the glow is cheap to animate.
+      renderToHardwareTextureAndroid
       style={{
         position: 'absolute',
         left: spec.left - spec.size / 2,

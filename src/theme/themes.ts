@@ -9,8 +9,6 @@ export type LauncherTheme = {
   name: string;
   /** Wallpaper preset (theme/wallpapers) this theme brings with it. */
   wallpaperId: string;
-  /** Wallpaper gradient, top to bottom. */
-  wallpaper: [string, string, ...string[]];
   statusBar: 'light' | 'dark';
   colors: {
     text: string;
@@ -48,7 +46,6 @@ function make(s: Spec): LauncherTheme {
     id: s.id,
     name: s.name,
     wallpaperId: s.wallpaperId,
-    wallpaper: ['#000000', '#000000'],
     statusBar: 'light',
     colors: {
       text: '#FFFFFF',

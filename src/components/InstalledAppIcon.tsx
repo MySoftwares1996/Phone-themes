@@ -35,6 +35,8 @@ export function useAppIcon(packageName: string, iconStyle: IconStyle, tint: stri
     let cancelled = false;
     LauncherKit.getAppIconAsync(packageName, iconStyle, tint, cornerRatio)
       .then((uri) => {
+        // Switching themes or styles makes new keys: forget the oldest icons past a limit.
+        if (iconCache.size >= 800) iconCache.delete(iconCache.keys().next().value as string);
         iconCache.set(cacheKey, uri);
         if (!cancelled) setLoaded({ key: cacheKey, uri });
       })

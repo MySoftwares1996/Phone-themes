@@ -324,7 +324,7 @@ function ThemeSection() {
             key={t.id}
             theme={t}
             selected={t.id === settings.themeId}
-            onPress={() => update({ themeId: t.id, homeWallpaper: t.wallpaperId, homePhoto: '' })}
+            onPress={() => update({ themeId: t.id, homeWallpaper: t.wallpaperId })}
           />
         ))}
       </ScrollView>
@@ -991,6 +991,16 @@ export function SettingsSheet({
                 }
                 onPress={() => (isDefaultDialer ? LauncherKit?.openDialer() : LauncherKit?.requestDefaultDialer())}
                 chevron
+              />
+              <Divider />
+              <Row
+                icon="refresh"
+                color="#8E8E93"
+                title="Show setup prompts again"
+                subtitle="Home app, Display over other apps, top swipe"
+                onPress={() =>
+                  update({ homeCardDismissed: false, overlayCardDismissed: false, topEdgeCardDismissed: false })
+                }
               />
             </Section>
           )}

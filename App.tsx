@@ -17,6 +17,7 @@ import { onAppLaunch } from './src/launchEvents';
 import { SettingsSheet } from './src/components/SettingsSheet';
 import { NotificationCenter } from './src/components/NotificationCenter';
 import { OverlayPermissionCard, SetupCard, TopEdgeCard } from './src/components/SetupCard';
+import { useMotion } from './src/hooks/useMotion';
 import { useHomeSheets } from './src/hooks/useHomeSheets';
 import { useInstalledApps } from './src/hooks/useInstalledApps';
 import { useEdgeTrigger } from './src/hooks/useEdgeTrigger';
@@ -48,18 +49,18 @@ function HomeScreen() {
   const homeRef = useRef<ComponentRef<typeof View>>(null);
   /** 0 at rest, 1 while an app is opening: the home screen zooms and fades away. */
   const launch = useRef(new Animated.Value(0)).current;
-  const launchedAt = useRef(0);
-  const { animations } = settings;
+  const giveUp = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const { animations, live } = useMotion();
   useEffect(() => {
     const settle = () =>
       Animated.spring(launch, { toValue: 0, useNativeDriver: true, speed: 14, bounciness: 6 }).start();
     const off = onAppLaunch(() => {
       if (!animations) return;
-      launchedAt.current = Date.now();
       Animated.timing(launch, { toValue: 1, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
       // If the app never took the screen (failed to open), come back by itself.
-      setTimeout(() => {
-        if (AppState.currentState === 'active' && Date.now() - launchedAt.current >= 1400) settle();
+      clearTimeout(giveUp.current);
+      giveUp.current = setTimeout(() => {
+        if (AppState.currentState === 'active') settle();
       }, 1500);
     });
     // Coming back from an app: the home screen springs back from its zoom.
@@ -68,6 +69,7 @@ function HomeScreen() {
     });
     return () => {
       off();
+      clearTimeout(giveUp.current);
       sub.remove();
     };
   }, [animations, launch]);
@@ -133,7 +135,7 @@ function HomeScreen() {
             colors={wallpapers.home}
             photo={wallpapers.homePhoto}
             accent={theme.colors.accent}
-            live={settings.liveWallpaper}
+            live={live}
             paused={drawer.open || controls.open || notifications.open || settingsOpen}
           />
           <Animated.View
@@ -167,7 +169,12 @@ function HomeScreen() {
                   onDismiss={() => update({ overlayCardDismissed: true })}
                 />
               )}
-              {status === 'ready' && edge.supported && !edge.topEdge && !settings.topEdgeCardDismissed && (
+              {status === 'ready' &&
+                edge.supported &&
+                !edge.topEdge &&
+                !settings.topEdgeCardDismissed &&
+                // One question at a time: this one waits for the overlay prompt above.
+                !(edge.enabled && !edge.permitted && !settings.overlayCardDismissed) && (
                 <TopEdgeCard
                   enabledButStopped={edge.topEdgeEnabled}
                   onAllowRestricted={edge.openAppSettings}
