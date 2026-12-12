@@ -68,8 +68,8 @@ const DEFAULTS: LauncherSettings = {
   clockMode: 'home',
   clockStyle: 'card',
   themeId: 'simple',
-  liveWallpaper: true,
-  animations: true,
+  liveWallpaper: false,
+  animations: false,
   layout: 'standard',
   columns: 4,
   rows: 5,
@@ -88,7 +88,7 @@ const DEFAULTS: LauncherSettings = {
 
 const STORAGE_KEY = 'launcherSettings';
 /** Bump to re-apply new defaults once to settings saved by older versions. */
-const SETTINGS_VERSION = 2;
+const SETTINGS_VERSION = 3;
 
 function load(): LauncherSettings {
   try {
@@ -99,7 +99,9 @@ function load(): LauncherSettings {
     const migrated = themedIcons === false && !saved.iconStyle ? { iconStyle: 'original' as const } : {};
     // Version 2 made glass icons the default for everyone.
     const glass = (version ?? 1) < 2 ? { iconStyle: 'glass' as const } : {};
-    return { ...DEFAULTS, ...saved, ...migrated, ...glass };
+    // Version 3 made the launcher plain by default: motion effects are opt-in.
+    const calm = (version ?? 1) < 3 ? { animations: false, liveWallpaper: false } : {};
+    return { ...DEFAULTS, ...saved, ...migrated, ...glass, ...calm };
   } catch {
     return DEFAULTS;
   }

@@ -334,7 +334,7 @@ function ThemeSection() {
         icon="sparkles"
         color="#BF5AF2"
         title="Live wallpaper"
-        subtitle="Soft light drifts across the home screen"
+        subtitle="Optional: soft moving light behind the icons"
         right={<IosSwitch value={settings.liveWallpaper} onChange={(v) => update({ liveWallpaper: v })} label="Live wallpaper" />}
       />
       <Divider />
@@ -342,7 +342,7 @@ function ThemeSection() {
         icon="flash"
         color="#FF9F0A"
         title="Animations"
-        subtitle="Springy icons, page effects, app launch zoom"
+        subtitle="Optional: icon bounce, page effects, launch zoom"
         right={<IosSwitch value={settings.animations} onChange={(v) => update({ animations: v })} label="Animations" />}
       />
     </Section>

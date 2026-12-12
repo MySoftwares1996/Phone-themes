@@ -48,6 +48,10 @@ export type ControlStatus = {
   mediaVolume: number;
   batteryLevel: number | null;
   charging: boolean;
+  /** Battery saver is on. Only reported by newer builds of the app. */
+  powerSave?: boolean;
+  /** Mobile data switch is on. Only reported by newer builds of the app. */
+  mobileData?: boolean;
   canWriteSettings: boolean;
   hasDndAccess: boolean;
 };

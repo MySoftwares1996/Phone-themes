@@ -107,7 +107,12 @@ function Toggle({
           color={on && lit === 'white' ? CC.blue : dim ? CC.iconDim : CC.text}
         />
       </Frost>
-      <Text numberOfLines={2} style={[styles.toggleLabel, { fontSize: Math.max(11, size * 0.15) }, dim && styles.dimText]}>
+      <Text
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.75}
+        style={[styles.toggleLabel, { fontSize: Math.max(11, size * 0.15) }, dim && styles.dimText]}
+      >
         {label}
       </Text>
     </Pressable>
@@ -247,6 +252,8 @@ export function ControlCenter({
   const gap = Math.round(24 * s);
   const half = (gridWidth - gap) / 2;
   const pillH = Math.round(92 * s);
+  // Older builds of the app can't read the data switch, so the tile only lights when it is known to be on.
+  const mobileDataOn = !status?.airplane && status?.mobileData === true;
   const block = Math.round(214 * s);
   const sliderW = (half - gap / 2) / 2;
   const circle = Math.round(96 * s);
@@ -285,11 +292,11 @@ export function ControlCenter({
           items: [
             <Toggle key="torch" icon="flashlight" label="Torch" size={circle} on={status.torch} dim={!status.hasTorch} onPress={() => status.hasTorch && act(() => LauncherKit?.setTorch(!status.torch))} />,
             <Toggle key="loc" icon="location" label="Location" size={circle} on={status.location} onPress={() => panel('location')} />,
-            <Toggle key="air" icon="airplane" label="Aeroplane mode" size={circle} on={status.airplane} onPress={() => panel('airplane')} />,
-            <Toggle key="data" icon="swap-vertical" label="Mobile data" size={circle} on={!status.airplane} tone="green" onPress={() => panel('internet')} />,
+            <Toggle key="air" icon="airplane" label="Aeroplane" size={circle} on={status.airplane} onPress={() => panel('airplane')} />,
+            <Toggle key="data" icon="swap-vertical" label="Mobile data" size={circle} on={mobileDataOn} tone="green" onPress={() => panel('internet')} />,
             <Toggle key="rot" icon="sync" label="Auto-rotate" size={circle} on={status.autoRotate} onPress={() => act(() => LauncherKit?.setAutoRotate(!status.autoRotate))} />,
             <Toggle key="dnd" icon="moon" label="Do Not Disturb" size={circle} on={status.doNotDisturb} tone="green" onPress={() => act(() => LauncherKit?.setDoNotDisturb(!status.doNotDisturb))} />,
-            <Toggle key="bat" icon="battery-charging" label="Power saving mode" size={circle} on={status.charging} tone="green" onPress={() => panel('battery')} />,
+            <Toggle key="bat" icon="battery-charging" label={status.powerSave === undefined ? 'Battery' : 'Power saver'} size={circle} on={status.powerSave ?? status.charging} tone="green" onPress={() => panel('battery')} />,
             <Toggle key="disp" icon="contrast" label="Display" size={circle} onPress={() => panel('display')} />,
             <Toggle key="snd" icon="volume-high" label="Sound" size={circle} onPress={() => panel('sound')} />,
             <Toggle key="alarm" icon="alarm" label="Alarms" size={circle} onPress={() => panel('alarms')} />,
@@ -499,8 +506,8 @@ export function ControlCenter({
               <PillTile
                 icon="swap-vertical"
                 title="Mobile"
-                subtitle={status.airplane ? 'Aeroplane mode' : 'Data on'}
-                on={!status.airplane}
+                subtitle={status.airplane ? 'Aeroplane mode' : status.mobileData === undefined ? 'Manage' : status.mobileData ? 'Data on' : 'Data off'}
+                on={mobileDataOn}
                 width={half}
                 height={pillH}
                 iconColor={CC.green}
