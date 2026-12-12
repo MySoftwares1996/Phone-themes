@@ -1,9 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as IntentLauncher from 'expo-intent-launcher';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { LauncherKit, type AppShortcut, type InstalledApp } from '../../modules/launcher-kit';
+import { APP_GROUPS, autoGroup, groupOf, setAppGroup, tint, useAppGroupChoices } from '../appGroups';
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import { useTheme } from '../theme/ThemeContext';
 import { Glass } from './Glass';
@@ -39,6 +40,9 @@ function AppMenu({ app, onClose }: { app: InstalledApp; onClose: () => void }) {
   const { settings } = useLauncherSettings();
   const icon = useAppIcon(app.packageName, settings.iconStyle, theme.colors.iconForeground, theme.radius.icon / 56);
   const [shortcuts, setShortcuts] = useState<AppShortcut[]>([]);
+  const [picking, setPicking] = useState(false);
+  const choices = useAppGroupChoices();
+  const current = groupOf(app, choices);
   const cloned = app.packageName.includes('@');
 
   // The shortcuts the app publishes ("New message", "Take a selfie", ...). Only newer builds can list them.
@@ -93,6 +97,35 @@ function AppMenu({ app, onClose }: { app: InstalledApp; onClose: () => void }) {
               }}
             />
           ))}
+          <Item icon="folder-open-outline" label={`Group: ${current.name}`} onPress={() => setPicking((p) => !p)} />
+          {picking && (
+            <ScrollView style={styles.groupList} showsVerticalScrollIndicator={false}>
+              {APP_GROUPS.map((g) => (
+                <Pressable
+                  key={g.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Move to ${g.name}`}
+                  onPress={() => {
+                    setAppGroup(app.packageName, g.id === autoGroup(app).id ? null : g.id);
+                    onClose();
+                  }}
+                  style={({ pressed }) => [
+                    styles.groupRow,
+                    { backgroundColor: tint(g.color, 0.16) },
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <View style={[styles.dot, { backgroundColor: g.color }]}>
+                    <Ionicons name={g.icon} size={14} color="#FFFFFF" />
+                  </View>
+                  <Text numberOfLines={1} style={styles.itemText}>
+                    {g.name}
+                  </Text>
+                  {g.id === current.id && <Ionicons name="checkmark-circle" size={20} color={g.color} />}
+                </Pressable>
+              ))}
+            </ScrollView>
+          )}
           {!cloned && <Item icon="information-circle-outline" label="App info" onPress={appInfo} />}
         </Glass>
       </View>
@@ -100,7 +133,15 @@ function AppMenu({ app, onClose }: { app: InstalledApp; onClose: () => void }) {
   );
 }
 
-function Item({ icon, label, onPress }: { icon: React.ComponentProps<typeof Ionicons>['name']; label: string; onPress: () => void }) {
+function Item({
+  icon,
+  label,
+  onPress,
+}: {
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  label: string;
+  onPress: () => void;
+}) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -117,12 +158,43 @@ function Item({ icon, label, onPress }: { icon: React.ComponentProps<typeof Ioni
 }
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.45)', padding: 28 },
+  wrap: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    padding: 28,
+  },
   card: { width: '100%', maxWidth: 320, padding: 8 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
   icon: { width: 44, height: 44, borderRadius: 11 },
   title: { flex: 1, color: '#FFFFFF', fontSize: 18, fontWeight: '700' },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 12, height: 48, borderRadius: 14 },
+  item: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingHorizontal: 12,
+    height: 48,
+    borderRadius: 14,
+  },
   itemText: { flex: 1, color: '#FFFFFF', fontSize: 16 },
   pressed: { backgroundColor: 'rgba(255,255,255,0.14)' },
+  groupList: { maxHeight: 250 },
+  groupRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 12,
+    height: 42,
+    borderRadius: 12,
+    marginHorizontal: 4,
+    marginBottom: 3,
+  },
+  dot: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

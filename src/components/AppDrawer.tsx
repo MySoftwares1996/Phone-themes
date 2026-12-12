@@ -17,7 +17,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import type { InstalledApp } from '../../modules/launcher-kit';
+import { LauncherKit, type InstalledApp } from '../../modules/launcher-kit';
+import { buildGroups, tint, useAppGroupChoices, type GroupSection } from '../appGroups';
 import type { SheetController } from '../hooks/useHomeSheets';
 import { ICON_SPACING, useLauncherSettings } from '../settings/LauncherSettings';
 import { useTheme } from '../theme/ThemeContext';
@@ -47,10 +48,12 @@ type Props = {
  * (the drawer's own handlers) and an upward drag is handled here, scrolling the
  * list by hand. Once the list leaves the top, native scrolling takes over again.
  */
+type ListItem = InstalledApp | GroupSection;
+
 class TopOfListGesture {
   readonly handlers: GestureResponderHandlers;
   private atTop = true;
-  private list: FlatList<InstalledApp> | null = null;
+  private list: FlatList<ListItem> | null = null;
   private onLeftTop: () => void = () => {};
 
   constructor() {
@@ -70,7 +73,7 @@ class TopOfListGesture {
     this.atTop = atTop;
   }
 
-  setList(list: FlatList<InstalledApp> | null) {
+  setList(list: FlatList<ListItem> | null) {
     this.list = list;
   }
 
@@ -112,6 +115,17 @@ export function AppDrawer({
   const spacing = ICON_SPACING[settings.iconSpacing];
 
   const results = useMemo(() => filterApps(apps, query), [apps, query]);
+
+  // "All apps" (A–Z) or "Groups" (by what the apps are for, each with its own colour).
+  const choices = useAppGroupChoices();
+  const [mode, setMode] = useState<'all' | 'groups'>(() => (LauncherKit?.getSetting('drawerMode') === 'groups' ? 'groups' : 'all'));
+  const pickMode = (m: 'all' | 'groups') => {
+    setMode(m);
+    LauncherKit?.setSetting('drawerMode', m);
+  };
+  const [folded, setFolded] = useState<Record<string, boolean>>({});
+  const sections = useMemo(() => buildGroups(apps, choices), [apps, choices]);
+  const grouped = mode === 'groups' && !query.trim();
 
   const [atTop, setAtTop] = useState(true);
   const [topGesture] = useState(() => new TopOfListGesture());
@@ -196,25 +210,70 @@ export function AppDrawer({
               <Clock compact />
             </View>
           )}
+          {available && (
+            <View style={styles.modeRow}>
+              {(['all', 'groups'] as const).map((m) => (
+                <Pressable
+                  key={m}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: mode === m }}
+                  onPress={() => pickMode(m)}
+                  style={[styles.modeChip, mode === m && styles.modeChipOn]}
+                >
+                  <Ionicons name={m === 'all' ? 'apps' : 'albums'} size={15} color={mode === m ? '#0B1020' : theme.colors.text} />
+                  <Text style={[styles.modeText, { color: mode === m ? '#0B1020' : theme.colors.text }]}>
+                    {m === 'all' ? 'All apps' : 'Groups'}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
           {available ? (
             <View style={styles.fill} {...topGesture.handlers}>
-              <FlatList
-                ref={(list) => topGesture.setList(list)}
-                key={settings.columns /* numColumns can't change on the fly */}
+              <FlatList<ListItem>
+                ref={(list) => topGesture.setList(list as FlatList<ListItem> | null)}
+                key={`${settings.columns}-${grouped}` /* numColumns can't change on the fly */}
                 scrollEnabled={!atTop}
-                data={results}
-                numColumns={settings.columns}
-                keyExtractor={(a) => a.packageName}
+                data={(grouped ? sections : results) as ListItem[]}
+                numColumns={grouped ? 1 : settings.columns}
+                keyExtractor={(a) => ('group' in a ? a.group.id : a.packageName)}
                 keyboardShouldPersistTaps="handled"
                 keyboardDismissMode="on-drag"
                 onScrollEndDrag={(e) => onScrollSettled(e.nativeEvent.contentOffset.y)}
                 onMomentumScrollEnd={(e) => onScrollSettled(e.nativeEvent.contentOffset.y)}
-                renderItem={({ item }) => (
+                renderItem={({ item }) =>
+                  'group' in item ? (
+                    <View style={[styles.groupCard, { backgroundColor: tint(item.group.color, 0.16), borderColor: tint(item.group.color, 0.5) }]}>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`${item.group.name}, ${item.apps.length} apps`}
+                        onPress={() => setFolded((f) => ({ ...f, [item.group.id]: !f[item.group.id] }))}
+                        style={styles.groupHead}
+                      >
+                        <View style={[styles.groupBadge, { backgroundColor: item.group.color }]}>
+                          <Ionicons name={item.group.icon} size={16} color="#FFFFFF" />
+                        </View>
+                        <Text style={[styles.groupName, { color: theme.colors.text }]}>{item.group.name}</Text>
+                        <Text style={[styles.groupCount, { color: item.group.color }]}>{item.apps.length}</Text>
+                        <Ionicons name={folded[item.group.id] ? 'chevron-down' : 'chevron-up'} size={18} color={theme.colors.textMuted} />
+                      </Pressable>
+                      {!folded[item.group.id] && (
+                        <View style={styles.groupApps}>
+                          {item.apps.map((a) => (
+                            <View key={a.packageName} style={{ width: cellWidth, marginBottom: spacing.gap }}>
+                              <InstalledAppIcon app={a} width="100%" onOpened={close} />
+                            </View>
+                          ))}
+                        </View>
+                      )}
+                    </View>
+                  ) : (
                   <View style={{ width: cellWidth, marginBottom: spacing.gap }}>
                     {/* Opening an app hides the drawer, so Home returns to the home screen. */}
                     <InstalledAppIcon app={item} width="100%" onOpened={close} />
                   </View>
-                )}
+                  )
+                }
                 ListEmptyComponent={
                   trimmed ? (
                     <Text style={[styles.empty, { color: theme.colors.textMuted }]}>
@@ -289,6 +348,16 @@ const styles = StyleSheet.create({
   searchIcon: { marginRight: 8 },
   input: { flex: 1, fontSize: 16, paddingVertical: 0 },
   list: { paddingBottom: 24 },
+  modeRow: { flexDirection: 'row', alignSelf: 'center', gap: 8, paddingTop: 22, paddingBottom: 8 },
+  modeChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.14)' },
+  modeChipOn: { backgroundColor: 'rgba(255,255,255,0.92)' },
+  modeText: { fontSize: 14, fontWeight: '600' },
+  groupCard: { borderWidth: 1, borderRadius: 24, marginBottom: 12, paddingTop: 6, paddingBottom: 4, overflow: 'hidden' },
+  groupHead: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10 },
+  groupBadge: { width: 28, height: 28, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  groupName: { flex: 1, fontSize: 17, fontWeight: '700' },
+  groupCount: { fontSize: 15, fontWeight: '700' },
+  groupApps: { flexDirection: 'row', flexWrap: 'wrap' },
   empty: { textAlign: 'center', marginTop: 32, paddingHorizontal: 32, fontSize: 15 },
   webSearch: { marginHorizontal: 12, marginTop: 8, paddingVertical: 14, paddingHorizontal: 18, borderRadius: 16 },
   webSearchText: { fontSize: 15, fontWeight: '600' },

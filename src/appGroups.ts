@@ -1,0 +1,200 @@
+import { useSyncExternalStore } from 'react';
+import type { ComponentProps } from 'react';
+import type Ionicons from '@expo/vector-icons/Ionicons';
+
+import { LauncherKit, type InstalledApp } from '../modules/launcher-kit';
+
+type IconName = ComponentProps<typeof Ionicons>['name'];
+
+export type AppGroup = { id: string; name: string; icon: IconName; color: string; match?: RegExp };
+
+/**
+ * The groups apps are sorted into by what they are for. The first one that matches the app's name or package
+ * wins, so the order matters. The user can move any app to another group (see `setAppGroup`).
+ */
+export const APP_GROUPS: AppGroup[] = [
+  {
+    id: 'finance',
+    name: 'Banking & Finance',
+    icon: 'card',
+    color: '#34C759',
+    match:
+      /\b(bank|banking|finance|financial|fintech|wallet|upi|bhim|paytm|phonepe|gpay|gpay|paisa|pay|payments?|loan|credit|debit|cred|insurance|invest\w*|stocks?|trading|demat|mutual|fund|groww|zerodha|kite|upstox|angel|tax|epf|nps|emi|forex|crypto|coin|sbi|yono|hdfc|icici|axis|kotak|pnb|canara|baroda|bob|idfc|indusind|federal|bandhan|rbl|mobikwik|freecharge|slice|jupiter|navi|fi money|billdesk|razorpay|amazonpay|sbicard|lic)\b/,
+  },
+  {
+    id: 'shopping',
+    name: 'Shopping',
+    icon: 'bag-handle',
+    color: '#FF9F0A',
+    match: /\b(shop|shopping|amazon|flipkart|myntra|meesho|ajio|nykaa|snapdeal|store|mart|bazaar|olx|deals?|offers?|sale|coupon|retail|jiomart|bigbasket|blinkit|zepto|instamart|lenskart|firstcry|tatacliq|croma|decathlon)\b/,
+  },
+  {
+    id: 'food',
+    name: 'Food & Delivery',
+    icon: 'restaurant',
+    color: '#FF6B35',
+    match: /\b(food|swiggy|zomato|dominos|pizza|kfc|mcdonalds|restaurant|eats|delivery|dineout|eatsure|cafe|starbucks|catering)\b/,
+  },
+  {
+    id: 'travel',
+    name: 'Travel & Maps',
+    icon: 'airplane',
+    color: '#0A84FF',
+    match:
+      /\b(travel|maps?|navigation|uber|ola|rapido|irctc|railway|rail|train|flight|airlines?|indigo|makemytrip|goibibo|cleartrip|redbus|abhibus|yatra|ixigo|booking|hotel|oyo|trip|taxi|cab|metro|fastag|waze|transit|bus)\b/,
+  },
+  {
+    id: 'social',
+    name: 'Social',
+    icon: 'people',
+    color: '#FF375F',
+    match:
+      /\b(facebook|instagram|snapchat|twitter|x|threads|linkedin|reddit|pinterest|tumblr|tiktok|sharechat|moj|koo|quora|social|dating|tinder|bumble|discord|clubhouse)\b/,
+  },
+  {
+    id: 'comms',
+    name: 'Messages & Calls',
+    icon: 'chatbubbles',
+    color: '#32ADE6',
+    match:
+      /\b(whatsapp|telegram|signal|messenger|messages?|messaging|sms|mms|chat|dialer|phone|contacts?|call|calls|truecaller|skype|zoom|meet|duo|hangouts|viber|line|wechat|mail|gmail|email|outlook)\b/,
+  },
+  {
+    id: 'media',
+    name: 'Video & Music',
+    icon: 'play-circle',
+    color: '#BF5AF2',
+    match:
+      /\b(youtube|netflix|prime video|hotstar|jiocinema|sonyliv|zee5|voot|spotify|gaana|wynk|saavn|jiosaavn|music|video|videos|player|vlc|mx|podcast|radio|audio|tv|movies?|cinema|stream\w*|ott|shorts|reels|anime)\b/,
+  },
+  {
+    id: 'games',
+    name: 'Games',
+    icon: 'game-controller',
+    color: '#FF453A',
+    match: /\b(game|games|gaming|play games|ludo|chess|pubg|bgmi|freefire|minecraft|roblox|candy|carrom|puzzle|racing|arcade|casino|cricket|dream11|mpl|clash|subway|temple run)\b/,
+  },
+  {
+    id: 'photo',
+    name: 'Photo & Camera',
+    icon: 'camera',
+    color: '#64D2FF',
+    match: /\b(camera|photos?|gallery|picture|pictures|image|images|editor|snapseed|lightroom|photoshop|canva|capcut|inshot|selfie|collage|wallpaper|wallpapers|filter)\b/,
+  },
+  {
+    id: 'work',
+    name: 'Work & Productivity',
+    icon: 'briefcase',
+    color: '#5E5CE6',
+    match:
+      /\b(office|word|excel|powerpoint|docs?|sheets?|slides|drive|notes?|keep|notion|evernote|calendar|tasks?|todo|teams|slack|trello|attendance|hr|payroll|pdf|scanner|files?|dropbox|onedrive|work|jira|github|code|keka|greythr|zoho|adobe)\b/,
+  },
+  {
+    id: 'news',
+    name: 'News & Reading',
+    icon: 'newspaper',
+    color: '#AC8E68',
+    match: /\b(news|times|hindu|dailyhunt|inshorts|magazine|read|reader|books?|kindle|pocket|medium|blog|wikipedia|epaper|newspaper|eenadu|sakshi)\b/,
+  },
+  {
+    id: 'health',
+    name: 'Health & Fitness',
+    icon: 'fitness',
+    color: '#00C7BE',
+    match: /\b(health|fit|fitness|workout|yoga|step|steps|tracker|pharmacy|pharmeasy|1mg|medicine|doctor|medical|hospital|diet|calorie|meditation|sleep|period|water|cult)\b/,
+  },
+  {
+    id: 'edu',
+    name: 'Education',
+    icon: 'school',
+    color: '#FFD60A',
+    match: /\b(learn|learning|education|school|college|university|course|courses|class|classes|exam|study|byju|unacademy|vedantu|duolingo|coursera|udemy|khan|dictionary|translate|nptel|edu|mba)\b/,
+  },
+  {
+    id: 'tools',
+    name: 'Tools & System',
+    icon: 'construct',
+    color: '#8E8E93',
+    match:
+      /\b(settings?|system|android|tools?|utility|utilities|clean\w*|cleaner|battery|calculator|clock|alarm|flashlight|torch|compass|weather|browser|chrome|firefox|vpn|security|antivirus|launcher|keyboard|gboard|backup|files|manager|store|play store|vending|theme|themes|oppo|coloros|oplus|miui|samsung|google)\b/,
+  },
+  { id: 'other', name: 'Other', icon: 'apps', color: '#98989F' },
+];
+
+const OTHER = APP_GROUPS[APP_GROUPS.length - 1];
+const KEY = 'appGroups';
+
+// ---- the user's own choices (an app moved from one group to another) ------------------------------
+
+let overrides: Record<string, string> = load();
+const listeners = new Set<() => void>();
+
+function load(): Record<string, string> {
+  try {
+    const raw = LauncherKit?.getSetting(KEY);
+    const parsed = raw ? (JSON.parse(raw) as unknown) : null;
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed as Record<string, string>;
+  } catch {
+    // fall back to the automatic groups
+  }
+  return {};
+}
+
+/** Move an app to a group; `null` puts it back where it belongs automatically. */
+export function setAppGroup(packageName: string, groupId: string | null) {
+  const next = { ...overrides };
+  if (groupId == null) delete next[packageName];
+  else next[packageName] = groupId;
+  overrides = next;
+  try {
+    LauncherKit?.setSetting(KEY, JSON.stringify(next));
+  } catch {
+    // kept for this run only
+  }
+  listeners.forEach((l) => l());
+}
+
+export function useAppGroupChoices(): Record<string, string> {
+  return useSyncExternalStore(
+    (cb) => {
+      listeners.add(cb);
+      return () => listeners.delete(cb);
+    },
+    () => overrides,
+    () => overrides,
+  );
+}
+
+/** The group an app is sorted into by itself (ignoring what the user chose). */
+export function autoGroup(app: InstalledApp): AppGroup {
+  const text = `${app.packageName.replace(/[._@]/g, ' ')} ${app.label}`.toLowerCase();
+  return APP_GROUPS.find((g) => g.match?.test(text)) ?? OTHER;
+}
+
+export function groupOf(app: InstalledApp, choices: Record<string, string>): AppGroup {
+  const picked = choices[app.packageName];
+  return APP_GROUPS.find((g) => g.id === picked) ?? autoGroup(app);
+}
+
+export type GroupSection = { group: AppGroup; apps: InstalledApp[] };
+
+/** Every group that has apps, in the fixed order, each with its apps by name. */
+export function buildGroups(apps: InstalledApp[], choices: Record<string, string>): GroupSection[] {
+  const map = new Map<string, InstalledApp[]>();
+  for (const app of apps) {
+    const g = groupOf(app, choices);
+    const list = map.get(g.id);
+    if (list) list.push(app);
+    else map.set(g.id, [app]);
+  }
+  return APP_GROUPS.filter((g) => map.has(g.id)).map((group) => ({
+    group,
+    apps: map.get(group.id)!.sort((a, b) => a.label.localeCompare(b.label)),
+  }));
+}
+
+/** "#RRGGBB" + alpha → rgba(). */
+export function tint(hex: string, alpha: number) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
+}
