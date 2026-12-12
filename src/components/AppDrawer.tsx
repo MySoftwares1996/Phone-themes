@@ -1,3 +1,4 @@
+import * as IntentLauncher from 'expo-intent-launcher';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
@@ -155,7 +156,10 @@ export function AppDrawer({
   const searchWeb = () => {
     if (!trimmed) return;
     close();
-    Linking.openURL(`https://www.google.com/search?q=${encodeURIComponent(trimmed)}`).catch(() => {});
+    // The phone's own search provider first; the web as a fallback.
+    IntentLauncher.startActivityAsync('android.intent.action.WEB_SEARCH', { extra: { query: trimmed } }).catch(() => {
+      Linking.openURL(`https://www.google.com/search?q=${encodeURIComponent(trimmed)}`).catch(() => {});
+    });
   };
 
   // Enter opens the top match, or searches the web when nothing matches.

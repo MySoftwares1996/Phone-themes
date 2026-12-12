@@ -8,7 +8,8 @@ function usePoll(active: boolean, ms: number, load: () => void) {
   useEffect(() => {
     if (!active) return;
     const first = setTimeout(load, 0);
-    const id = setInterval(load, ms);
+    // Nothing is on screen while the launcher is in the background: skip those ticks.
+    const id = setInterval(() => AppState.currentState === 'active' && load(), ms);
     const sub = AppState.addEventListener('change', (s) => s === 'active' && load());
     return () => {
       clearTimeout(first);
