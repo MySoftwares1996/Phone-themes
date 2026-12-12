@@ -14,6 +14,7 @@ import {
 } from 'react';
 import {
   Animated,
+  Image,
   LayoutAnimation,
   Pressable,
   ScrollView,
@@ -577,9 +578,20 @@ export function ControlCenter({
                 <RoundButton icon="bluetooth" label="Bluetooth" size={buttonSize} on={!!status.bluetooth} color="#0A84FF" onPress={() => flip('bluetooth', 'bluetooth')} />
               </Frost>
               <Frost radius={cell * 0.42} style={{ width: span(2), height: rowH, padding: cell * 0.2 }}>
+                {playing?.art ? (
+                  <>
+                    {/* The album art, blurred and darkened, fills the tile behind the controls. */}
+                    <Image source={{ uri: playing.art }} blurRadius={28} resizeMode="cover" style={[StyleSheet.absoluteFill, { opacity: 0.55 }]} />
+                    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(8,12,20,0.35)' }]} />
+                  </>
+                ) : null}
                 <View style={styles.mediaTop}>
-                  <View style={[styles.cover, { width: cell * 0.62, height: cell * 0.62, borderRadius: cell * 0.14 }]}>
-                    <Ionicons name="musical-notes" size={cell * 0.34} color={CC.iconDim} />
+                  <View style={[styles.cover, { width: cell * 0.62, height: cell * 0.62, borderRadius: cell * 0.14, boxShadow: playing?.art ? '0px 4px 12px rgba(0,0,0,0.5)' : undefined }]}>
+                    {playing?.art ? (
+                      <Image source={{ uri: playing.art }} resizeMode="cover" style={{ width: cell * 0.62, height: cell * 0.62 }} />
+                    ) : (
+                      <Ionicons name="musical-notes" size={cell * 0.34} color={CC.iconDim} />
+                    )}
                   </View>
                   <Ionicons name="radio" size={cell * 0.3} color={CC.textMuted} />
                 </View>
@@ -879,7 +891,7 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center' },
   pressed: { transform: [{ scale: 0.95 }], opacity: 0.88 },
   mediaTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  cover: { backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' },
+  cover: { backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   mediaTitle: { color: CC.text, marginTop: 'auto', fontWeight: '500' },
   mediaArtist: { color: CC.textMuted, marginTop: 2 },
   mediaControls: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 10, paddingHorizontal: 4 },
