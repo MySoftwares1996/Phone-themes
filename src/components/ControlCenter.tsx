@@ -419,10 +419,12 @@ export function ControlCenter({
       ? gridH - (Math.round(52 * s) + Math.round(28 * s) + blockH * 2 + gap * 2 + 22 + (topEdge ? 30 : 0) + (status && !status.canWriteSettings ? 60 : 0))
       : null;
   const tilesRoom = measuredRoom ?? height - insets.top - insets.bottom - Math.round(30 * s) - 20 - fixedH - blockH * 2;
-  const tileRows = Math.max(2, Math.min(5, Math.floor((tilesRoom + gap) / (cell + gap))));
-  // What is left after the last whole row is shared out between the rows.
-  const tileRowGap = gap + Math.min(cell * 0.3, Math.max(0, (tilesRoom - (cell * tileRows + gap * (tileRows - 1))) / (tileRows - 1)));
-  const tilesH = cell * tileRows + tileRowGap * (tileRows - 1);
+  // Rows are added while they fit even with the tiles up to 12% smaller; then the tiles are sized so the rows
+  // use the whole room. Each tile sits centred in its column.
+  const tileRows = Math.max(2, Math.min(6, Math.floor((tilesRoom + gap) / (cell * 0.88 + gap))));
+  const tcell = Math.min(cell, (tilesRoom - gap * (tileRows - 1)) / tileRows);
+  const tileRowGap = gap + Math.min(cell * 0.3, Math.max(0, (tilesRoom - (tcell * tileRows + gap * (tileRows - 1))) / (tileRows - 1)));
+  const tilesH = tcell * tileRows + tileRowGap * (tileRows - 1);
   const rowH = blockH;
 
   // Pull progress: 0 closed → 1 open. The backdrop fades in place; rows settle in one after another.
@@ -452,46 +454,48 @@ export function ControlCenter({
   // Every shortcut the user can show; the order they chose decides which appear, and where.
   const catalog: TileDef[] = status
     ? [
-      { id: 'torch', icon: 'flashlight', label: 'Torch', node: <Tile icon="flashlight" label="Torch" size={cell} on={status.torch} dim={!status.hasTorch} onColor="#FF9F0A" onPress={() => status.hasTorch && act(() => LauncherKit?.setTorch(!status.torch))} /> },
-      { id: 'calc', icon: 'calculator', label: 'Calculator', node: <Tile icon="calculator" label="Calculator" size={cell} onPress={() => openByCategory('android.intent.category.APP_CALCULATOR', onClose)} /> },
-      { id: 'cam', icon: 'camera', label: 'Camera', node: <Tile icon="camera" label="Camera" size={cell} onPress={() => { onClose(); IntentLauncher.startActivityAsync('android.media.action.STILL_IMAGE_CAMERA').catch(() => {}); }} /> },
-      { id: 'alarm', icon: 'alarm', label: 'Alarms', node: <Tile icon="alarm" label="Alarms" size={cell} onPress={() => panel('alarms')} /> },
-      { id: 'rec', icon: 'videocam', label: 'Screen recorder', node: <Tile icon="videocam" label="Screen recorder" size={cell} onPress={() => openScreenRecorder(onClose)} /> },
-      { id: 'loc', icon: 'location', label: 'Location', node: <Tile icon="location" label="Location" size={cell} on={status.location} onPress={() => flip('location', 'location')} /> },
-      { id: 'bat', icon: status.charging ? 'battery-charging' : 'battery-half', label: status.powerSave === undefined ? 'Battery' : 'Power saver', node: <Tile icon={status.charging ? 'battery-charging' : 'battery-half'} label={status.powerSave === undefined ? 'Battery' : 'Power saver'} size={cell} on={status.powerSave ?? status.charging} onColor={CC.green} onPress={() => (status.powerSave === undefined ? panel('battery') : flip('powersave', 'battery'))} /> },
-      { id: 'auto', icon: 'sunny-outline', label: 'Auto brightness', node: <Tile icon="sunny-outline" label="Auto brightness" size={cell} on={status.autoBrightness} onColor="#FF9F0A" onPress={() => (LauncherKit?.setAutoBrightness ? act(() => LauncherKit?.setAutoBrightness?.(!status.autoBrightness)) : panel('display'))} /> },
-      { id: 'snd', icon: 'volume-high', label: 'Sound', node: <Tile icon="volume-high" label="Sound" size={cell} onPress={() => panel('sound')} /> },
-      { id: 'disp', icon: 'contrast', label: 'Display', node: <Tile icon="contrast" label="Display" size={cell} onPress={() => panel('display')} /> },
-      { id: 'gal', icon: 'images', label: 'Gallery', node: <Tile icon="images" label="Gallery" size={cell} onPress={() => openByCategory('android.intent.category.APP_GALLERY', onClose)} /> },
-      { id: 'web', icon: 'globe', label: 'Browser', node: <Tile icon="globe" label="Browser" size={cell} onPress={() => openByCategory('android.intent.category.APP_BROWSER', onClose)} /> },
-      { id: 'map', icon: 'map', label: 'Maps', node: <Tile icon="map" label="Maps" size={cell} onPress={() => openByCategory('android.intent.category.APP_MAPS', onClose)} /> },
-      { id: 'msg', icon: 'chatbubble', label: 'Messages', node: <Tile icon="chatbubble" label="Messages" size={cell} onPress={() => openByCategory('android.intent.category.APP_MESSAGING', onClose)} /> },
-      { id: 'mail', icon: 'mail', label: 'Email', node: <Tile icon="mail" label="Email" size={cell} onPress={() => openByCategory('android.intent.category.APP_EMAIL', onClose)} /> },
-      { id: 'cal', icon: 'calendar', label: 'Calendar', node: <Tile icon="calendar" label="Calendar" size={cell} onPress={() => openByCategory('android.intent.category.APP_CALENDAR', onClose)} /> },
-      { id: 'mus', icon: 'musical-notes', label: 'Music', node: <Tile icon="musical-notes" label="Music" size={cell} onPress={() => openByCategory('android.intent.category.APP_MUSIC', onClose)} /> },
-      { id: 'hot', icon: 'link', label: 'Hotspot', node: <Tile icon="link" label="Hotspot" size={cell} onPress={() => flipOrOpen('hotspot', 'android.settings.TETHER_SETTINGS')} /> },
-      { id: 'nfc', icon: 'card', label: 'NFC', node: <Tile icon="card" label="NFC" size={cell} on={status.nfc} onPress={() => flipOrOpen('nfc', 'android.settings.NFC_SETTINGS')} /> },
-      { id: 'dark', icon: 'moon-outline', label: 'Dark theme', node: <Tile icon="moon-outline" label="Dark theme" size={cell} on={status.darkTheme} onColor="#5E5CE6" onPress={() => flipOrOpen('darktheme', 'android.settings.DISPLAY_SETTINGS')} /> },
-      { id: 'cast', icon: 'tv', label: 'Cast', node: <Tile icon="tv" label="Cast" size={cell} onPress={() => flipOrOpen(null, 'android.settings.CAST_SETTINGS')} /> },
-      { id: 'data', icon: 'stats-chart', label: 'Data usage', node: <Tile icon="stats-chart" label="Data usage" size={cell} onPress={() => flipOrOpen(null, 'android.settings.DATA_USAGE_SETTINGS')} /> },
-      { id: 'vpn', icon: 'shield-checkmark', label: 'VPN', node: <Tile icon="shield-checkmark" label="VPN" size={cell} onPress={() => flipOrOpen(null, 'android.settings.VPN_SETTINGS')} /> },
-      { id: 'phone', icon: 'call', label: 'Phone', node: <Tile icon="call" label="Phone" size={cell} onPress={() => { onClose(); LauncherKit?.openDialer(); }} /> },
-      { id: 'contacts', icon: 'people', label: 'Contacts', node: <Tile icon="people" label="Contacts" size={cell} onPress={() => openByCategory('android.intent.category.APP_CONTACTS', onClose)} /> },
-      { id: 'settings', icon: 'settings', label: 'Settings', node: <Tile icon="settings" label="Settings" size={cell} onPress={() => panel('settings')} /> },
+      { id: 'torch', icon: 'flashlight', label: 'Torch', node: <Tile icon="flashlight" label="Torch" size={tcell} on={status.torch} dim={!status.hasTorch} onColor="#FF9F0A" onPress={() => status.hasTorch && act(() => LauncherKit?.setTorch(!status.torch))} /> },
+      { id: 'calc', icon: 'calculator', label: 'Calculator', node: <Tile icon="calculator" label="Calculator" size={tcell} onPress={() => openByCategory('android.intent.category.APP_CALCULATOR', onClose)} /> },
+      { id: 'cam', icon: 'camera', label: 'Camera', node: <Tile icon="camera" label="Camera" size={tcell} onPress={() => { onClose(); IntentLauncher.startActivityAsync('android.media.action.STILL_IMAGE_CAMERA').catch(() => {}); }} /> },
+      { id: 'alarm', icon: 'alarm', label: 'Alarms', node: <Tile icon="alarm" label="Alarms" size={tcell} onPress={() => panel('alarms')} /> },
+      { id: 'rec', icon: 'videocam', label: 'Screen recorder', node: <Tile icon="videocam" label="Screen recorder" size={tcell} onPress={() => openScreenRecorder(onClose)} /> },
+      { id: 'loc', icon: 'location', label: 'Location', node: <Tile icon="location" label="Location" size={tcell} on={status.location} onPress={() => flip('location', 'location')} /> },
+      { id: 'bat', icon: status.charging ? 'battery-charging' : 'battery-half', label: status.powerSave === undefined ? 'Battery' : 'Power saver', node: <Tile icon={status.charging ? 'battery-charging' : 'battery-half'} label={status.powerSave === undefined ? 'Battery' : 'Power saver'} size={tcell} on={status.powerSave ?? status.charging} onColor={CC.green} onPress={() => (status.powerSave === undefined ? panel('battery') : flip('powersave', 'battery'))} /> },
+      { id: 'auto', icon: 'sunny-outline', label: 'Auto brightness', node: <Tile icon="sunny-outline" label="Auto brightness" size={tcell} on={status.autoBrightness} onColor="#FF9F0A" onPress={() => (LauncherKit?.setAutoBrightness ? act(() => LauncherKit?.setAutoBrightness?.(!status.autoBrightness)) : panel('display'))} /> },
+      { id: 'snd', icon: 'volume-high', label: 'Sound', node: <Tile icon="volume-high" label="Sound" size={tcell} onPress={() => panel('sound')} /> },
+      { id: 'disp', icon: 'contrast', label: 'Display', node: <Tile icon="contrast" label="Display" size={tcell} onPress={() => panel('display')} /> },
+      { id: 'gal', icon: 'images', label: 'Gallery', node: <Tile icon="images" label="Gallery" size={tcell} onPress={() => openByCategory('android.intent.category.APP_GALLERY', onClose)} /> },
+      { id: 'web', icon: 'globe', label: 'Browser', node: <Tile icon="globe" label="Browser" size={tcell} onPress={() => openByCategory('android.intent.category.APP_BROWSER', onClose)} /> },
+      { id: 'map', icon: 'map', label: 'Maps', node: <Tile icon="map" label="Maps" size={tcell} onPress={() => openByCategory('android.intent.category.APP_MAPS', onClose)} /> },
+      { id: 'msg', icon: 'chatbubble', label: 'Messages', node: <Tile icon="chatbubble" label="Messages" size={tcell} onPress={() => openByCategory('android.intent.category.APP_MESSAGING', onClose)} /> },
+      { id: 'mail', icon: 'mail', label: 'Email', node: <Tile icon="mail" label="Email" size={tcell} onPress={() => openByCategory('android.intent.category.APP_EMAIL', onClose)} /> },
+      { id: 'cal', icon: 'calendar', label: 'Calendar', node: <Tile icon="calendar" label="Calendar" size={tcell} onPress={() => openByCategory('android.intent.category.APP_CALENDAR', onClose)} /> },
+      { id: 'mus', icon: 'musical-notes', label: 'Music', node: <Tile icon="musical-notes" label="Music" size={tcell} onPress={() => openByCategory('android.intent.category.APP_MUSIC', onClose)} /> },
+      { id: 'hot', icon: 'link', label: 'Hotspot', node: <Tile icon="link" label="Hotspot" size={tcell} onPress={() => flipOrOpen('hotspot', 'android.settings.TETHER_SETTINGS')} /> },
+      { id: 'nfc', icon: 'card', label: 'NFC', node: <Tile icon="card" label="NFC" size={tcell} on={status.nfc} onPress={() => flipOrOpen('nfc', 'android.settings.NFC_SETTINGS')} /> },
+      { id: 'dark', icon: 'moon-outline', label: 'Dark theme', node: <Tile icon="moon-outline" label="Dark theme" size={tcell} on={status.darkTheme} onColor="#5E5CE6" onPress={() => flipOrOpen('darktheme', 'android.settings.DISPLAY_SETTINGS')} /> },
+      { id: 'cast', icon: 'tv', label: 'Cast', node: <Tile icon="tv" label="Cast" size={tcell} onPress={() => flipOrOpen(null, 'android.settings.CAST_SETTINGS')} /> },
+      { id: 'data', icon: 'stats-chart', label: 'Data usage', node: <Tile icon="stats-chart" label="Data usage" size={tcell} onPress={() => flipOrOpen(null, 'android.settings.DATA_USAGE_SETTINGS')} /> },
+      { id: 'vpn', icon: 'shield-checkmark', label: 'VPN', node: <Tile icon="shield-checkmark" label="VPN" size={tcell} onPress={() => flipOrOpen(null, 'android.settings.VPN_SETTINGS')} /> },
+      { id: 'phone', icon: 'call', label: 'Phone', node: <Tile icon="call" label="Phone" size={tcell} onPress={() => { onClose(); LauncherKit?.openDialer(); }} /> },
+      { id: 'contacts', icon: 'people', label: 'Contacts', node: <Tile icon="people" label="Contacts" size={tcell} onPress={() => openByCategory('android.intent.category.APP_CONTACTS', onClose)} /> },
+      { id: 'settings', icon: 'settings', label: 'Settings', node: <Tile icon="settings" label="Settings" size={tcell} onPress={() => panel('settings')} /> },
       ]
     : [];
   const visible = order.map((id) => catalog.find((d) => d.id === id)).filter((d): d is TileDef => !!d);
   const hidden = catalog.filter((d) => !order.includes(d.id));
   const allTiles: ReactNode[] = visible.map((d, n) =>
     editing ? (
-      <View key={d.id} style={{ width: cell, height: cell }}>
+      <View key={d.id} style={{ width: cell, height: tcell, alignItems: 'center' }}>
         <Jiggle seed={n}>
           <View pointerEvents="none">{d.node}</View>
         </Jiggle>
         <Badge label={`Remove ${d.label}`} onPress={() => saveOrder(order.filter((x) => x !== d.id))} />
       </View>
     ) : (
-      <View key={d.id}>{d.node}</View>
+      <View key={d.id} style={{ width: cell, height: tcell, alignItems: 'center' }}>
+        {d.node}
+      </View>
     ),
   );
   if (editing) {
@@ -501,10 +505,10 @@ export function ControlCenter({
         accessibilityRole="button"
         accessibilityLabel="Add a shortcut"
         onPress={() => setAddOpen(true)}
-        style={({ pressed }) => [{ width: cell, height: cell }, pressed && styles.pressed]}
+        style={({ pressed }) => [{ width: cell, height: tcell, alignItems: 'center' }, pressed && styles.pressed]}
       >
-        <View style={[styles.addTile, { width: cell, height: cell, borderRadius: cell * 0.34 }]}>
-          <Ionicons name="add" size={cell * 0.44} color={CC.text} />
+        <View style={[styles.addTile, { width: tcell, height: tcell, borderRadius: tcell * 0.34 }]}>
+          <Ionicons name="add" size={tcell * 0.44} color={CC.text} />
         </View>
       </Pressable>,
     );
