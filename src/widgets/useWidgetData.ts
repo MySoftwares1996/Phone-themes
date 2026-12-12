@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, PermissionsAndroid, Platform } from 'react-native';
 
 import { LauncherKit, type CalendarEvent, type ControlStatus, type NowPlaying } from '../../modules/launcher-kit';
@@ -71,7 +71,7 @@ export function useWeather(active: boolean) {
     return cached ? { kind: 'ready', weather: cached } : { kind: 'loading' };
   });
 
-  const load = useCallback(async (ask = false) => {
+  const loadWeather = useCallback(async (ask: boolean) => {
     if (!LauncherKit) return;
     const cached = cachedWeather();
     if (!ask && cached && Date.now() - cached.at < WEATHER_MAX_AGE) {
@@ -82,7 +82,7 @@ export function useWeather(active: boolean) {
       setState(cached ? { kind: 'ready', weather: cached } : { kind: 'needs-permission' });
       return;
     }
-    const loc = await LauncherKit.getLocationAsync();
+    const loc = await LauncherKit.getLocationAsync().catch(() => null);
     if (!loc) {
       setState(cached ? { kind: 'ready', weather: cached } : { kind: 'no-location' });
       return;
@@ -117,6 +117,17 @@ export function useWeather(active: boolean) {
       setState(cached ? { kind: 'ready', weather: cached } : { kind: 'error' });
     }
   }, []);
+
+  const busy = useRef(false);
+  const load = useCallback(async (ask = false) => {
+    if (!LauncherKit || busy.current) return;
+    busy.current = true;
+    try {
+      await loadWeather(ask);
+    } finally {
+      busy.current = false;
+    }
+  }, [loadWeather]);
 
   const poll = useCallback(() => void load(false), [load]);
   usePoll(active, 10 * 60 * 1000, poll);
@@ -153,7 +164,11 @@ export function useNextEvent(active: boolean) {
       setState({ kind: 'needs-permission' });
       return;
     }
-    setState({ kind: 'ready', event: await LauncherKit.getNextEventAsync() });
+    try {
+      setState({ kind: 'ready', event: await LauncherKit.getNextEventAsync() });
+    } catch {
+      setState({ kind: 'ready', event: null });
+    }
   }, []);
 
   const poll = useCallback(() => void load(false), [load]);
