@@ -35,6 +35,8 @@ export default function ControlCenterApp({ panel = 'controls' }: { panel?: 'cont
     let finishTimer: ReturnType<typeof setTimeout> | undefined;
     controller.setOnChange((isOpen) => {
       setOpen(isOpen);
+      // Opened again (a swipe that came back, or a switch): don't leave after all.
+      clearTimeout(finishTimer);
       // Let the closing animation play, then leave.
       if (!isOpen) finishTimer = setTimeout(() => LauncherKit?.finishControlCenter(), 240);
     });

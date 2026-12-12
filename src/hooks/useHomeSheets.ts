@@ -84,6 +84,15 @@ export class SheetController {
     if (!this.isOpen) this.translateY.setValue(this.dir * height);
   }
 
+  /** Close at once, without the slide: used when another panel takes over so the two never overlap. */
+  snapClosed() {
+    this.isOpen = false;
+    Keyboard.dismiss();
+    this.translateY.stopAnimation();
+    this.translateY.setValue(this.dir * this.height);
+    this.onChange(false);
+  }
+
   settle(open: boolean, velocity = 0) {
     this.isOpen = open;
     if (!open) Keyboard.dismiss();

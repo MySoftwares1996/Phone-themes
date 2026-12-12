@@ -13,3 +13,12 @@ top-swipe service tapping the real quick-settings tile).
   keep it on while setting a level), so the control centre gets an "Auto
   brightness" tile that switches it back on. Until an APK with this patch is
   installed the tile opens the Display settings page instead.
+
+- `notification-actions.patch` – the notification list carries each app's own
+  buttons and `performNotificationAction` answers inline replies. The
+  notification centre already draws them (it shows nothing extra until the APK
+  with this patch is installed).
+- `panel-takeover.patch` – Android's own panel is taken over only when its
+  window title says "notification shade / panel / centre" or "quick settings",
+  so another system window that merely mentions "notification" can no longer
+  pull the glass centre down by itself.

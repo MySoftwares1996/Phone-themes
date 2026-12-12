@@ -228,8 +228,9 @@ function HomeScreen() {
         open={notifications.open}
         onClose={hideNotifications}
         onSwitch={() => {
-          hideNotifications();
+          // The other panel slides in; this one leaves at once so the two never show together.
           showControls();
+          setTimeout(() => notificationsController.snapClosed(), 60);
         }}
         blurTarget={homeRef}
       />
@@ -238,8 +239,8 @@ function HomeScreen() {
         open={controls.open}
         onClose={hideControls}
         onSwitch={() => {
-          hideControls();
           showNotifications();
+          setTimeout(() => controlsController.snapClosed(), 60);
         }}
         blurTarget={homeRef}
       />
