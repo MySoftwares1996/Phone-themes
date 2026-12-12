@@ -11,39 +11,49 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import {
+  Animated,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LauncherKit, type ControlStatus, type RingerMode, type SystemPanel } from '../../modules/launcher-kit';
 import { useTopEdge } from '../hooks/useEdgeTrigger';
 import type { SheetController } from '../hooks/useHomeSheets';
-import { Glass } from './Glass';
+import { useNowPlaying } from '../widgets/useWidgetData';
+import { Frost } from './Frost';
 import { SheetGrabber } from './SheetGrabber';
 import { Slider } from './Slider';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
-/** iOS system colors (dark appearance). */
-const IOS = {
-  orange: '#FF9F0A',
-  green: '#30D158',
-  blue: '#0A84FF',
-  indigo: '#5E5CE6',
-  red: '#FF453A',
-  white: '#FFFFFF',
-  sliderTrack: 'rgba(255,255,255,0.08)',
-  sliderFill: 'rgba(255,255,255,0.92)',
+/** Colors of the dark frosted control centre. */
+const CC = {
+  blue: '#1B6CFF',
+  green: '#34C759',
+  red: '#E5322D',
+  white: '#F5F8FD',
   text: '#FFFFFF',
-  textMuted: 'rgba(255,255,255,0.6)',
-  iconOnLight: '#1C1C1E',
-  sliderIcon: '#8E8E93',
+  textMuted: 'rgba(255,255,255,0.62)',
+  textDim: 'rgba(255,255,255,0.34)',
+  iconDim: 'rgba(255,255,255,0.45)',
+  sliderTrack: 'rgba(24,30,40,0.72)',
+  sliderFill: '#F5F8FD',
+  darkIcon: '#222831',
 };
 
-const RINGER_NEXT: Record<RingerMode, RingerMode> = { normal: 'vibrate', vibrate: 'silent', silent: 'normal' };
-const RINGER: Record<RingerMode, { icon: IconName; label: string; color: string | null }> = {
-  normal: { icon: 'notifications', label: 'Ring', color: null },
-  vibrate: { icon: 'phone-portrait', label: 'Vibrate', color: IOS.orange },
-  silent: { icon: 'notifications-off', label: 'Silent', color: IOS.red },
+const RINGER_ORDER: RingerMode[] = ['normal', 'vibrate', 'silent'];
+const RINGER_ICON: Record<RingerMode, IconName> = {
+  normal: 'notifications',
+  vibrate: 'phone-portrait',
+  silent: 'notifications-off',
 };
 
 function readStatus(): ControlStatus | null {
@@ -54,84 +64,111 @@ function readStatus(): ControlStatus | null {
   }
 }
 
-/** A glass module that shrinks slightly while pressed, like iOS. */
-function Module({
-  onPress,
-  width,
-  height,
-  radius,
-  tint,
-  style,
-  children,
-  label,
-  selected,
-}: {
-  onPress?: () => void;
-  width: number;
-  height: number;
-  radius: number;
-  tint?: string;
-  style?: object;
-  children: ReactNode;
-  label?: string;
-  selected?: boolean;
-}) {
-  return (
-    <Pressable
-      accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={label}
-      accessibilityState={selected === undefined ? undefined : { selected }}
-      disabled={!onPress}
-      onPress={onPress}
-      style={({ pressed }) => [{ width, height }, pressed && styles.pressed]}
-    >
-      <Glass radius={radius} tint={tint} style={[{ width, height }, style]}>
-        {children}
-      </Glass>
-    </Pressable>
-  );
+/** Opens an app by its Android category (calculator, gallery, ...). */
+function openByCategory(category: string, onClose: () => void) {
+  onClose();
+  IntentLauncher.startActivityAsync('android.intent.action.MAIN', {
+    category,
+    flags: 0x10000000,
+  }).catch(() => {});
 }
 
-/** Round glass button: colored glass when active (or white glass, for flashlight-style toggles). */
-function Circle({
+/** A round toggle with a label under it. White disc = on; green glow = on (tinted). */
+function Toggle({
   icon,
-  size,
-  activeColor,
-  active,
   label,
+  size,
+  on,
+  tone,
+  dim,
   onPress,
-  lightWhenActive,
 }: {
   icon: IconName;
-  size: number;
-  activeColor?: string;
-  active: boolean;
   label: string;
+  size: number;
+  on?: boolean;
+  tone?: 'white' | 'green';
+  dim?: boolean;
   onPress: () => void;
-  /** iOS style for flashlight: white glass with a dark icon. */
-  lightWhenActive?: { iconColor: string };
 }) {
-  const tint = active ? (lightWhenActive ? IOS.white : activeColor) : undefined;
-  const fg = active && lightWhenActive ? lightWhenActive.iconColor : IOS.text;
+  const lit = on ? (tone ?? 'white') : dim ? 'dim' : 'smoke';
   return (
     <Pressable
       accessibilityRole="switch"
       accessibilityLabel={label}
-      accessibilityState={{ checked: active }}
+      accessibilityState={{ checked: !!on, disabled: dim }}
       onPress={onPress}
-      style={({ pressed }) => pressed && styles.pressed}
+      style={({ pressed }) => [styles.toggle, { width: size + 20 }, pressed && styles.pressed]}
     >
-      <Glass radius={size / 2} tint={tint} intensity={1.2} style={[{ width: size, height: size }, styles.center]}>
-        <Ionicons name={icon} size={size * 0.46} color={fg} />
-      </Glass>
+      <Frost radius={size / 2} tone={lit} style={[{ width: size, height: size }, styles.center]}>
+        <Ionicons
+          name={icon}
+          size={size * 0.42}
+          color={on && lit === 'white' ? CC.blue : dim ? CC.iconDim : CC.text}
+        />
+      </Frost>
+      <Text numberOfLines={2} style={[styles.toggleLabel, { fontSize: Math.max(11, size * 0.15) }, dim && styles.dimText]}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** A wide pill: round icon disc on the left, a title and a status line. */
+function PillTile({
+  icon,
+  title,
+  subtitle,
+  on,
+  width,
+  height,
+  iconColor,
+  onPress,
+}: {
+  icon: IconName;
+  title: string;
+  subtitle: string;
+  on: boolean;
+  width: number;
+  height: number;
+  iconColor: string;
+  onPress: () => void;
+}) {
+  const disc = height * 0.7;
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel={title}
+      accessibilityState={{ checked: on }}
+      onPress={onPress}
+      style={({ pressed }) => [{ width, height }, pressed && styles.pressed]}
+    >
+      <Frost radius={height / 2} style={[{ width, height }, styles.pill]}>
+        <View
+          style={[
+            styles.disc,
+            { width: disc, height: disc, borderRadius: disc / 2, backgroundColor: on ? CC.white : 'rgba(255,255,255,0.16)' },
+          ]}
+        >
+          <Ionicons name={icon} size={disc * 0.5} color={on ? iconColor : CC.iconDim} />
+        </View>
+        <View style={styles.pillText}>
+          <Text numberOfLines={1} style={[styles.pillTitle, { fontSize: height * 0.25 }]}>
+            {title}
+          </Text>
+          <Text numberOfLines={1} style={[styles.pillSub, { fontSize: height * 0.21 }]}>
+            {subtitle}
+          </Text>
+        </View>
+      </Frost>
     </Pressable>
   );
 }
 
 /**
- * iOS 26-style "liquid glass" control centre, pulled down from the top of the
- * home screen. The live home screen blurs behind it while glass modules drop in.
- * Live controls where Android allows apps to change the setting directly
+ * Dark frosted control centre, pulled down from the top of the home screen.
+ * The home screen blurs and darkens behind it; the controls settle in row by
+ * row. Live controls where Android lets apps change the setting directly
  * (flashlight, sound mode, Do Not Disturb, rotation lock, brightness, volume);
  * Wi-Fi, Bluetooth, mobile data, airplane mode and location show their state
  * and open Android's own panel.
@@ -154,9 +191,11 @@ export function ControlCenter({
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [status, setStatus] = useState<ControlStatus | null>(null);
+  const [page, setPage] = useState(0);
   /** Stops a slider drag from reopening the permission page on every move. */
   const blocked = useRef(false);
   const topEdge = useTopEdge(open);
+  const music = useNowPlaying(open);
 
   const refresh = useCallback(() => setStatus(readStatus()), []);
 
@@ -170,6 +209,14 @@ export function ControlCenter({
       clearInterval(id);
     };
   }, [open, refresh]);
+
+  // Start on the first page of toggles each time.
+  useEffect(() => {
+    if (!open) {
+      const t = setTimeout(() => setPage(0), 300);
+      return () => clearTimeout(t);
+    }
+  }, [open]);
 
   const act = (fn: () => unknown) => {
     fn();
@@ -189,38 +236,83 @@ export function ControlCenter({
     refresh();
   }, [refresh]);
 
-  // Grid: 4 columns of square units, like iOS.
-  const pad = 22;
-  const gap = 14;
-  const unit = Math.min(92, (width - pad * 2 - gap * 3) / 4);
-  const double = unit * 2 + gap;
-  const radius = unit * 0.32;
-  const circle = unit * 0.62;
-  const gridWidth = unit * 4 + gap * 3;
+  // Measurements follow a 562-wide design, scaled to this screen.
+  const s = Math.min(width / 562, (height - insets.top - insets.bottom) / 1130);
+  const pad = Math.round(55 * (width / 562));
+  const gridWidth = width - pad * 2;
+  const gap = Math.round(24 * s);
+  const half = (gridWidth - gap) / 2;
+  const pillH = Math.round(92 * s);
+  const block = Math.round(214 * s);
+  const sliderW = (half - gap / 2) / 2;
+  const circle = Math.round(96 * s);
+  const rowH = Math.round(144 * s);
 
-  // Pull progress: 0 closed → 1 open. The backdrop fades in place; modules drop in.
+  // Pull progress: 0 closed → 1 open. The backdrop fades in place; rows settle in one after another.
   const progress = controller.translateY.interpolate({
     inputRange: [-height, 0],
     outputRange: [0, 1],
     extrapolate: 'clamp',
   });
-  const contentStyle = {
-    opacity: progress.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 0.6, 1] }),
-    transform: [
-      { translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [-height * 0.25, 0] }) },
-      { scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] }) },
-    ],
+  const row = (i: number) => {
+    const from = 0.12 + i * 0.07;
+    const to = Math.min(1, from + 0.55);
+    return {
+      opacity: progress.interpolate({ inputRange: [from, to], outputRange: [0, 1], extrapolate: 'clamp' }),
+      transform: [
+        { translateY: progress.interpolate({ inputRange: [from, to], outputRange: [-30 * s - i * 6, 0], extrapolate: 'clamp' }) },
+        { scale: progress.interpolate({ inputRange: [from, to], outputRange: [0.93, 1], extrapolate: 'clamp' }) },
+      ],
+    };
   };
 
-  const ringer = RINGER[status?.ringerMode ?? 'normal'];
+  const ringerMode = status?.ringerMode ?? 'normal';
   const battery = status?.batteryLevel;
-  const batteryIcon: IconName = status?.charging
-    ? 'battery-charging'
-    : battery != null && battery > 60
-      ? 'battery-full'
-      : battery != null && battery < 15
-        ? 'battery-dead'
-        : 'battery-half';
+  const batteryIcon: IconName = status?.charging ? 'battery-charging' : battery != null && battery < 15 ? 'battery-dead' : 'battery-half';
+
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) =>
+    setPage(Math.round(e.nativeEvent.contentOffset.x / gridWidth));
+
+  // The two pages of round toggles.
+  const pages: { key: string; items: ReactNode[] }[] = status
+    ? [
+        {
+          key: 'a',
+          items: [
+            <Toggle key="torch" icon="flashlight" label="Torch" size={circle} on={status.torch} dim={!status.hasTorch} onPress={() => status.hasTorch && act(() => LauncherKit?.setTorch(!status.torch))} />,
+            <Toggle key="loc" icon="location" label="Location" size={circle} on={status.location} onPress={() => panel('location')} />,
+            <Toggle key="air" icon="airplane" label="Aeroplane mode" size={circle} on={status.airplane} onPress={() => panel('airplane')} />,
+            <Toggle key="data" icon="swap-vertical" label="Mobile data" size={circle} on={!status.airplane} tone="green" onPress={() => panel('internet')} />,
+            <Toggle key="rot" icon="sync" label="Auto-rotate" size={circle} on={status.autoRotate} onPress={() => act(() => LauncherKit?.setAutoRotate(!status.autoRotate))} />,
+            <Toggle key="dnd" icon="moon" label="Do Not Disturb" size={circle} on={status.doNotDisturb} tone="green" onPress={() => act(() => LauncherKit?.setDoNotDisturb(!status.doNotDisturb))} />,
+            <Toggle key="bat" icon="battery-charging" label="Power saving mode" size={circle} on={status.charging} tone="green" onPress={() => panel('battery')} />,
+            <Toggle key="disp" icon="contrast" label="Display" size={circle} onPress={() => panel('display')} />,
+            <Toggle key="snd" icon="volume-high" label="Sound" size={circle} onPress={() => panel('sound')} />,
+            <Toggle key="alarm" icon="alarm" label="Alarms" size={circle} onPress={() => panel('alarms')} />,
+            <Toggle key="cam" icon="camera" label="Camera" size={circle} onPress={() => {
+              onClose();
+              IntentLauncher.startActivityAsync('android.media.action.STILL_IMAGE_CAMERA').catch(() => {});
+            }} />,
+            <Toggle key="set" icon="settings-sharp" label="Settings" size={circle} onPress={() => panel('settings')} />,
+          ],
+        },
+        {
+          key: 'b',
+          items: [
+            <Toggle key="calc" icon="calculator" label="Calculator" size={circle} onPress={() => openByCategory('android.intent.category.APP_CALCULATOR', onClose)} />,
+            <Toggle key="gal" icon="images" label="Gallery" size={circle} onPress={() => openByCategory('android.intent.category.APP_GALLERY', onClose)} />,
+            <Toggle key="web" icon="globe" label="Browser" size={circle} onPress={() => openByCategory('android.intent.category.APP_BROWSER', onClose)} />,
+            <Toggle key="map" icon="map" label="Maps" size={circle} onPress={() => openByCategory('android.intent.category.APP_MAPS', onClose)} />,
+            <Toggle key="msg" icon="chatbubble" label="Messages" size={circle} onPress={() => openByCategory('android.intent.category.APP_MESSAGING', onClose)} />,
+            <Toggle key="mail" icon="mail" label="Email" size={circle} onPress={() => openByCategory('android.intent.category.APP_EMAIL', onClose)} />,
+            <Toggle key="cal" icon="calendar" label="Calendar" size={circle} onPress={() => openByCategory('android.intent.category.APP_CALENDAR', onClose)} />,
+            <Toggle key="mus" icon="musical-notes" label="Music" size={circle} onPress={() => openByCategory('android.intent.category.APP_MUSIC', onClose)} />,
+          ],
+        },
+      ]
+    : [];
+
+  const playing = music.playing;
 
   return (
     <View
@@ -230,14 +322,14 @@ export function ControlCenter({
       importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
       {...controller.sheetHandlers}
     >
-      {/* The live home screen, blurred (Android 12+; older phones get a tinted veil). */}
+      {/* The live home screen, blurred and darkened (Android 12+; older phones get a dark veil). */}
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: progress }]}>
         {blurTarget ? (
           <>
             <BlurView
               blurTarget={blurTarget}
               blurMethod="dimezisBlurViewSdk31Plus"
-              intensity={85}
+              intensity={100}
               tint="dark"
               style={StyleSheet.absoluteFill}
             />
@@ -250,183 +342,115 @@ export function ControlCenter({
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close control centre" />
       </Animated.View>
 
-      <Animated.View pointerEvents="box-none" style={[styles.content, { paddingTop: insets.top + 28 }, contentStyle]}>
+      <Animated.View
+        pointerEvents="box-none"
+        style={[
+          styles.content,
+          { paddingTop: insets.top + Math.round(30 * s) },
+          { opacity: progress.interpolate({ inputRange: [0, 0.1], outputRange: [0, 1], extrapolate: 'clamp' }) },
+        ]}
+      >
         {!status ? (
-          <Text style={styles.note}>The control centre is available in the Android build of the launcher.</Text>
+          LauncherKit ? null : (
+            <Text style={styles.note}>The control centre is available in the Android build of the launcher.</Text>
+          )
         ) : (
-          <View style={{ width: gridWidth, gap }}>
-            {/* Row 1: connectivity (2×2) | Do Not Disturb + sound mode */}
-            <View style={[styles.row, { gap }]}>
-              <Glass
-                radius={radius}
-                style={[styles.connectivity, { width: double, height: double, padding: (double - circle * 2) / 3 }]}
+          <View style={{ width: gridWidth }} pointerEvents="box-none">
+            {/* Top: battery, settings */}
+            <Animated.View style={[styles.topRow, row(0)]}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Battery"
+                onPress={() => panel('battery')}
+                style={({ pressed }) => pressed && styles.pressed}
               >
-                <View style={styles.connRow}>
-                  <Circle
-                    icon="airplane"
-                    size={circle}
-                    active={status.airplane}
-                    activeColor={IOS.orange}
-                    label="Airplane mode"
-                    onPress={() => panel('airplane')}
-                  />
-                  <Circle
-                    icon="cellular"
-                    size={circle}
-                    active={!status.airplane}
-                    activeColor={IOS.green}
-                    label="Mobile data"
-                    onPress={() => panel('internet')}
-                  />
+                <Frost radius={26 * s} style={[{ width: Math.round(52 * s) * 1.9, height: Math.round(52 * s) }, styles.topPill]}>
+                  <Ionicons name={batteryIcon} size={Math.round(24 * s)} color={status.charging ? CC.green : CC.text} />
+                  <Text style={[styles.topText, { fontSize: Math.round(22 * s) }]}>{battery != null ? `${battery}%` : '–'}</Text>
+                </Frost>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Settings"
+                onPress={() => panel('settings')}
+                style={({ pressed }) => pressed && styles.pressed}
+              >
+                <Frost radius={26 * s} style={[{ width: Math.round(52 * s), height: Math.round(52 * s) }, styles.center]}>
+                  <Ionicons name="settings-outline" size={Math.round(26 * s)} color={CC.text} />
+                </Frost>
+              </Pressable>
+            </Animated.View>
+
+            {/* Wi-Fi and Bluetooth */}
+            <Animated.View style={[styles.row, { gap, marginTop: Math.round(40 * s) }, row(1)]}>
+              <PillTile
+                icon="wifi"
+                title="Wi-Fi"
+                subtitle={status.wifi ? 'On' : 'Off'}
+                on={status.wifi}
+                width={half}
+                height={pillH}
+                iconColor={CC.blue}
+                onPress={() => panel('wifi')}
+              />
+              <PillTile
+                icon="bluetooth"
+                title="Bluetooth"
+                subtitle={status.bluetooth ? 'On' : 'Off'}
+                on={!!status.bluetooth}
+                width={half}
+                height={pillH}
+                iconColor={CC.blue}
+                onPress={() => panel('bluetooth')}
+              />
+            </Animated.View>
+
+            {/* Media card | brightness | volume */}
+            <Animated.View style={[styles.row, { gap, marginTop: gap }, row(2)]}>
+              <Frost radius={block * 0.2} style={{ width: half, height: block, padding: block * 0.09 }}>
+                <View style={styles.mediaTop}>
+                  <View style={[styles.cover, { width: block * 0.26, height: block * 0.26, borderRadius: block * 0.06 }]}>
+                    <Ionicons name="musical-notes" size={block * 0.15} color={CC.iconDim} />
+                  </View>
+                  <Ionicons name="radio" size={block * 0.13} color={CC.textMuted} />
                 </View>
-                <View style={styles.connRow}>
-                  <Circle
-                    icon="wifi"
-                    size={circle}
-                    active={status.wifi}
-                    activeColor={IOS.blue}
-                    label="Wi-Fi"
-                    onPress={() => panel('wifi')}
-                  />
-                  <Circle
-                    icon="bluetooth"
-                    size={circle}
-                    active={!!status.bluetooth}
-                    activeColor={IOS.blue}
-                    label="Bluetooth"
-                    onPress={() => panel('bluetooth')}
-                  />
+                <Text numberOfLines={1} style={[styles.mediaTitle, { fontSize: block * 0.095 }, !playing && styles.dimText]}>
+                  {playing ? playing.title || 'Playing' : 'Not playing'}
+                </Text>
+                {playing?.artist ? (
+                  <Text numberOfLines={1} style={[styles.mediaArtist, { fontSize: block * 0.075 }]}>
+                    {playing.artist}
+                  </Text>
+                ) : null}
+                <View style={styles.mediaControls}>
+                  {(['previous', playing?.playing ? 'pause' : 'play', 'next'] as const).map((a) => (
+                    <Pressable
+                      key={a}
+                      accessibilityRole="button"
+                      accessibilityLabel={a}
+                      disabled={!playing}
+                      hitSlop={8}
+                      onPress={() => music.control(a)}
+                    >
+                      <Ionicons
+                        name={a === 'previous' ? 'play-skip-back' : a === 'next' ? 'play-skip-forward' : a === 'pause' ? 'pause' : 'play'}
+                        size={block * 0.13}
+                        color={playing ? CC.text : CC.textDim}
+                      />
+                    </Pressable>
+                  ))}
                 </View>
-              </Glass>
-
-              <View style={{ width: double, gap }}>
-                <Module
-                  label="Do Not Disturb"
-                  selected={status.doNotDisturb}
-                  onPress={() => act(() => LauncherKit?.setDoNotDisturb(!status.doNotDisturb))}
-                  width={double}
-                  height={unit}
-                  radius={radius}
-                  tint={status.doNotDisturb ? IOS.white : undefined}
-                  style={styles.wide}
-                >
-                  <View
-                    style={[
-                      styles.wideIcon,
-                      {
-                        width: unit * 0.5,
-                        height: unit * 0.5,
-                        borderRadius: unit * 0.25,
-                        backgroundColor: status.doNotDisturb ? IOS.indigo : 'rgba(255,255,255,0.18)',
-                      },
-                    ]}
-                  >
-                    <Ionicons name="moon" size={unit * 0.26} color="#FFFFFF" />
-                  </View>
-                  <View style={styles.wideText}>
-                    <Text numberOfLines={1} style={[styles.title, status.doNotDisturb && styles.titleOnLight]}>
-                      Focus
-                    </Text>
-                    <Text numberOfLines={1} style={[styles.subtitle, status.doNotDisturb && styles.subtitleOnLight]}>
-                      {status.doNotDisturb ? 'Do Not Disturb' : 'Off'}
-                    </Text>
-                  </View>
-                </Module>
-
-                <Module
-                  label={`Sound mode: ${ringer.label}`}
-                  onPress={() => act(() => LauncherKit?.setRingerMode(RINGER_NEXT[status.ringerMode]))}
-                  width={double}
-                  height={unit}
-                  radius={radius}
-                  style={styles.wide}
-                >
-                  <View
-                    style={[
-                      styles.wideIcon,
-                      {
-                        width: unit * 0.5,
-                        height: unit * 0.5,
-                        borderRadius: unit * 0.25,
-                        backgroundColor: ringer.color ?? 'rgba(255,255,255,0.18)',
-                      },
-                    ]}
-                  >
-                    <Ionicons name={ringer.icon} size={unit * 0.26} color="#FFFFFF" />
-                  </View>
-                  <View style={styles.wideText}>
-                    <Text numberOfLines={1} style={styles.title}>
-                      {ringer.label}
-                    </Text>
-                    <Text numberOfLines={1} style={styles.subtitle}>
-                      Tap to change
-                    </Text>
-                  </View>
-                </Module>
-              </View>
-            </View>
-
-            {/* Row 2: rotation lock, location / battery | brightness | volume */}
-            <View style={[styles.row, { gap }]}>
-              <View style={{ width: double, gap }}>
-                <View style={[styles.row, { gap }]}>
-                  <Module
-                    label="Rotation lock"
-                    selected={!status.autoRotate}
-                    onPress={() => act(() => LauncherKit?.setAutoRotate(!status.autoRotate))}
-                    width={unit}
-                    height={unit}
-                    radius={radius}
-                    tint={status.autoRotate ? undefined : IOS.white}
-                    style={styles.center}
-                  >
-                    <Ionicons
-                      name={status.autoRotate ? 'lock-open' : 'lock-closed'}
-                      size={unit * 0.36}
-                      color={status.autoRotate ? IOS.text : IOS.red}
-                    />
-                  </Module>
-                  <Module
-                    label="Location"
-                    selected={status.location}
-                    onPress={() => panel('location')}
-                    width={unit}
-                    height={unit}
-                    radius={radius}
-                    tint={status.location ? IOS.blue : undefined}
-                    style={styles.center}
-                  >
-                    <Ionicons name="location" size={unit * 0.36} color={IOS.text} />
-                  </Module>
-                </View>
-                <Module
-                  label="Battery"
-                  onPress={() => panel('battery')}
-                  width={double}
-                  height={unit}
-                  radius={radius}
-                  style={styles.wide}
-                >
-                  <Ionicons name={batteryIcon} size={unit * 0.4} color={status.charging ? IOS.green : IOS.text} />
-                  <View style={styles.wideText}>
-                    <Text style={styles.big}>{battery != null ? `${battery}%` : '–'}</Text>
-                    <Text numberOfLines={1} style={styles.subtitle}>
-                      {status.charging ? 'Charging' : 'Battery'}
-                    </Text>
-                  </View>
-                </Module>
-              </View>
-
+              </Frost>
               <Slider
                 orientation="vertical"
                 accessibilityLabel="Brightness"
                 value={status.brightness}
                 onChange={onBrightness}
                 onEnd={onSliderEnd}
-                trackColor={IOS.sliderTrack}
-                fillColor={IOS.sliderFill}
-                style={[styles.sliderGlass, { width: unit, height: double, borderRadius: radius }]}
-                icon={(v) => <Ionicons name="sunny" size={unit * 0.3} color={v > 0.18 ? IOS.sliderIcon : IOS.text} />}
+                trackColor={CC.sliderTrack}
+                fillColor={CC.sliderFill}
+                style={[styles.sliderTrack, { width: sliderW, height: block, borderRadius: sliderW * 0.5 }]}
+                icon={(v) => <Ionicons name="sunny" size={sliderW * 0.36} color={v > 0.12 ? CC.darkIcon : CC.text} />}
               />
               <Slider
                 orientation="vertical"
@@ -434,57 +458,77 @@ export function ControlCenter({
                 value={status.mediaVolume}
                 onChange={onVolume}
                 onEnd={onSliderEnd}
-                trackColor={IOS.sliderTrack}
-                fillColor={IOS.sliderFill}
-                style={[styles.sliderGlass, { width: unit, height: double, borderRadius: radius }]}
+                trackColor={CC.sliderTrack}
+                fillColor={CC.sliderFill}
+                style={[styles.sliderTrack, { width: sliderW, height: block, borderRadius: sliderW * 0.5 }]}
                 icon={(v) => (
                   <Ionicons
                     name={v > 0 ? 'volume-high' : 'volume-mute'}
-                    size={unit * 0.3}
-                    color={v > 0.18 ? IOS.sliderIcon : IOS.text}
+                    size={sliderW * 0.36}
+                    color={v > 0.12 ? CC.blue : CC.text}
                   />
                 )}
               />
-            </View>
+            </Animated.View>
 
-            {/* Row 3: flashlight, alarms, camera, settings */}
-            <View style={[styles.row, { gap }]}>
-              {[
-                {
-                  icon: 'flashlight' as IconName,
-                  label: 'Flashlight',
-                  active: status.torch,
-                  onPress: () => status.hasTorch && act(() => LauncherKit?.setTorch(!status.torch)),
-                },
-                { icon: 'alarm' as IconName, label: 'Alarms', active: false, onPress: () => panel('alarms') },
-                {
-                  icon: 'camera' as IconName,
-                  label: 'Camera',
-                  active: false,
-                  onPress: () => {
-                    onClose();
-                    IntentLauncher.startActivityAsync('android.media.action.STILL_IMAGE_CAMERA').catch(() => {});
-                  },
-                },
-                {
-                  icon: 'settings-sharp' as IconName,
-                  label: 'Settings',
-                  active: false,
-                  onPress: () => panel('settings'),
-                },
-              ].map((b) => (
-                <View key={b.label} style={[styles.center, { width: unit, height: unit }]}>
-                  <Circle
-                    icon={b.icon}
-                    size={unit}
-                    active={b.active}
-                    label={b.label}
-                    onPress={b.onPress}
-                    lightWhenActive={{ iconColor: IOS.iconOnLight }}
-                  />
-                </View>
-              ))}
-            </View>
+            {/* Sound mode | mobile data */}
+            <Animated.View style={[styles.row, { gap, marginTop: gap }, row(3)]}>
+              <Frost radius={pillH / 2} style={[{ width: half, height: pillH }, styles.ringer]}>
+                {RINGER_ORDER.map((m) => {
+                  const active = m === ringerMode;
+                  const disc = pillH * 0.7;
+                  return (
+                    <Pressable
+                      key={m}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Sound mode: ${m}`}
+                      accessibilityState={{ selected: active }}
+                      onPress={() => act(() => LauncherKit?.setRingerMode(m))}
+                      style={[styles.ringerBtn, { width: disc, height: disc, borderRadius: disc / 2 }, active && { backgroundColor: CC.white }]}
+                    >
+                      <Ionicons name={RINGER_ICON[m]} size={disc * 0.5} color={active ? CC.red : CC.iconDim} />
+                    </Pressable>
+                  );
+                })}
+              </Frost>
+              <PillTile
+                icon="swap-vertical"
+                title="Mobile"
+                subtitle={status.airplane ? 'Aeroplane mode' : 'Data on'}
+                on={!status.airplane}
+                width={half}
+                height={pillH}
+                iconColor={CC.green}
+                onPress={() => panel('internet')}
+              />
+            </Animated.View>
+
+            {/* Round toggles, two pages */}
+            <Animated.View style={[{ marginTop: Math.round(36 * s) }, row(4)]}>
+              <ScrollView
+                horizontal
+                pagingEnabled
+                showsHorizontalScrollIndicator={false}
+                onScroll={onScroll}
+                scrollEventThrottle={32}
+                style={{ width: gridWidth, height: rowH * 3 }}
+              >
+                {pages.map((p) => (
+                  <View key={p.key} style={[styles.togglePage, { width: gridWidth, height: rowH * 3 }]}>
+                    {p.items.map((item, i) => (
+                      <View key={i} style={[styles.toggleCell, { width: gridWidth / 4, height: rowH }]}>
+                        {item}
+                      </View>
+                    ))}
+                  </View>
+                ))}
+              </ScrollView>
+              <View style={styles.dots}>
+                {pages.map((p, i) => (
+                  <View key={p.key} style={[styles.dot, i === page && styles.dotOn]} />
+                ))}
+              </View>
+            </Animated.View>
 
             {topEdge && (
               <Pressable
@@ -510,38 +554,41 @@ export function ControlCenter({
       </Animated.View>
 
       {/* Swipe up anywhere, or tap the pill, to close. */}
-      <SheetGrabber
-        opacity={progress}
-        onPress={onClose}
-        label="Close control centre"
-      />
+      <SheetGrabber opacity={progress} onPress={onClose} label="Close control centre" />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  dim: { backgroundColor: 'rgba(0,0,0,0.12)' },
-  dimOverApp: { backgroundColor: 'rgba(0,0,0,0.38)' },
+  dim: { backgroundColor: 'rgba(8,12,20,0.66)' },
+  dimOverApp: { backgroundColor: 'rgba(8,12,20,0.55)' },
   content: { position: 'absolute', left: 0, right: 0, top: 0, alignItems: 'center' },
   row: { flexDirection: 'row' },
+  topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  topPill: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  topText: { color: CC.text, fontWeight: '600' },
   center: { alignItems: 'center', justifyContent: 'center' },
-  pressed: { transform: [{ scale: 0.94 }], opacity: 0.85 },
-  connectivity: { justifyContent: 'space-between' },
-  connRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  wide: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, gap: 10 },
-  wideIcon: { alignItems: 'center', justifyContent: 'center' },
-  wideText: { flex: 1 },
-  sliderGlass: {
-    borderWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.7)',
-    borderLeftColor: 'rgba(255,255,255,0.45)',
-    borderRightColor: 'rgba(255,255,255,0.18)',
-    borderBottomColor: 'rgba(255,255,255,0.14)',
-  },
-  title: { color: IOS.text, fontSize: 14, fontWeight: '600' },
-  titleOnLight: { color: IOS.iconOnLight },
-  subtitle: { color: IOS.textMuted, fontSize: 12, marginTop: 1 },
-  subtitleOnLight: { color: 'rgba(28,28,30,0.6)' },
-  big: { color: IOS.text, fontSize: 20, fontWeight: '600' },
-  note: { color: IOS.textMuted, fontSize: 12, textAlign: 'center', lineHeight: 16, paddingHorizontal: 8 },
+  pressed: { transform: [{ scale: 0.95 }], opacity: 0.88 },
+  pill: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, gap: 10 },
+  disc: { alignItems: 'center', justifyContent: 'center' },
+  pillText: { flex: 1 },
+  pillTitle: { color: CC.text, fontWeight: '500' },
+  pillSub: { color: CC.textMuted, marginTop: 1 },
+  mediaTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  cover: { backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' },
+  mediaTitle: { color: CC.text, marginTop: 'auto', fontWeight: '500' },
+  mediaArtist: { color: CC.textMuted, marginTop: 2 },
+  mediaControls: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 10, paddingHorizontal: 4 },
+  sliderTrack: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' },
+  ringer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around' },
+  ringerBtn: { alignItems: 'center', justifyContent: 'center' },
+  togglePage: { flexDirection: 'row', flexWrap: 'wrap' },
+  toggleCell: { alignItems: 'center' },
+  toggle: { alignItems: 'center' },
+  toggleLabel: { color: CC.text, textAlign: 'center', marginTop: 6, lineHeight: 15 },
+  dimText: { color: CC.textDim },
+  dots: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 6 },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.3)' },
+  dotOn: { backgroundColor: '#FFFFFF' },
+  note: { color: CC.textMuted, fontSize: 12, textAlign: 'center', lineHeight: 16, paddingHorizontal: 8, marginTop: 12 },
 });

@@ -92,7 +92,19 @@ export function InstalledAppIcon({
         ]}
       >
         {iconStyle === 'glass' && <Glass radius={tile * cornerRatio} intensity={1.1} style={StyleSheet.absoluteFill} />}
-        {icon ? <Image source={{ uri: icon }} style={{ width: tile * glyphScale, height: tile * glyphScale }} /> : null}
+        {icon ? (
+          <Image source={{ uri: icon }} style={{ width: tile * glyphScale, height: tile * glyphScale }} />
+        ) : (
+          // While the icon is drawn: a soft tile, so the grid never looks empty.
+          <View
+            style={{
+              width: tile * 0.86,
+              height: tile * 0.86,
+              borderRadius: tile * cornerRatio,
+              backgroundColor: 'rgba(255,255,255,0.10)',
+            }}
+          />
+        )}
       </View>
       {showLabel && (
         <Text numberOfLines={1} style={[styles.label, { color: theme.colors.text, maxWidth: tile + 20 }]}>

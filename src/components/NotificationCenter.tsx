@@ -19,7 +19,7 @@ import { LauncherKit, type AppNotification } from '../../modules/launcher-kit';
 import { useTopEdge } from '../hooks/useEdgeTrigger';
 import type { SheetController } from '../hooks/useHomeSheets';
 import { useNotifications } from '../hooks/useNotifications';
-import { Glass } from './Glass';
+import { Frost } from './Frost';
 import { SheetGrabber } from './SheetGrabber';
 import { shortTime } from './Clock';
 import { useAppIcon } from './InstalledAppIcon';
@@ -109,27 +109,22 @@ function Card({
         onPress={onPress}
         style={({ pressed }) => pressed && styles.pressed}
       >
-        <Glass radius={24} intensity={1.1} style={styles.card}>
+        <Frost radius={28} style={styles.card}>
           <AppBadge packageName={item.packageName} />
           <View style={styles.cardBody}>
             <View style={styles.cardTop}>
-              <Text numberOfLines={1} style={styles.app}>
-                {item.appLabel}
+              <Text numberOfLines={1} style={styles.title}>
+                {item.title || item.appLabel}
               </Text>
               <Text style={styles.when}>{ago(item.postTime, now)}</Text>
             </View>
-            {!!item.title && (
-              <Text numberOfLines={1} style={styles.title}>
-                {item.title}
-              </Text>
-            )}
             {!!item.text && (
               <Text numberOfLines={3} style={styles.text}>
                 {item.text}
               </Text>
             )}
           </View>
-        </Glass>
+        </Frost>
       </Pressable>
     </Animated.View>
   );
@@ -182,10 +177,19 @@ export function NotificationCenter({
     outputRange: [0, 1],
     extrapolate: 'clamp',
   });
-  const contentStyle = {
-    opacity: progress.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 0.6, 1] }),
-    transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [-height * 0.3, 0] }) }],
+  // The header settles first, then each card a little after the one above it.
+  const settle = (i: number) => {
+    const from = 0.1 + Math.min(i, 6) * 0.07;
+    const to = Math.min(1, from + 0.55);
+    return {
+      opacity: progress.interpolate({ inputRange: [from, to], outputRange: [0, 1], extrapolate: 'clamp' }),
+      transform: [
+        { translateY: progress.interpolate({ inputRange: [from, to], outputRange: [-34, 0], extrapolate: 'clamp' }) },
+        { scale: progress.interpolate({ inputRange: [from, to], outputRange: [0.95, 1], extrapolate: 'clamp' }) },
+      ],
+    };
   };
+  const headerStyle = settle(0);
 
   const open_ = (n: AppNotification) => {
     notifications.open(n.key);
@@ -193,19 +197,15 @@ export function NotificationCenter({
   };
 
   // Every notification is its own card, newest first (no stacks).
-  const renderCards = (items: AppNotification[]) =>
-    items.map((n) => (
-      <Card
-        key={n.key}
-        item={n}
-        now={now.getTime()}
-        onPress={() => open_(n)}
-        onDismiss={() => notifications.dismiss(n.key)}
-      />
+  const renderCards = (items: AppNotification[], offset = 0) =>
+    items.map((n, i) => (
+      <Animated.View key={n.key} style={settle(i + 1 + offset)}>
+        <Card item={n} now={now.getTime()} onPress={() => open_(n)} onDismiss={() => notifications.dismiss(n.key)} />
+      </Animated.View>
     ));
 
   const time = shortTime(now);
-  const date = now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
+  const date = now.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
   const empty = notifications.access && notifications.items.length === 0;
 
   return (
@@ -224,7 +224,7 @@ export function NotificationCenter({
             <BlurView
               blurTarget={blurTarget}
               blurMethod="dimezisBlurViewSdk31Plus"
-              intensity={90}
+              intensity={100}
               tint="dark"
               style={StyleSheet.absoluteFill}
             />
@@ -236,12 +236,27 @@ export function NotificationCenter({
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close notification centre" />
       </Animated.View>
 
-      <Animated.View style={[styles.fill, contentStyle]} pointerEvents="box-none">
+      <Animated.View
+        style={[styles.fill, { opacity: progress.interpolate({ inputRange: [0, 0.12], outputRange: [0, 1], extrapolate: 'clamp' }) }]}
+        pointerEvents="box-none"
+      >
         {/* Swipe up on the clock (or the handle) to close. */}
-        <View style={[styles.header, { paddingTop: insets.top + 24 }]}>
-          <Text style={styles.date}>{date}</Text>
-          <Text style={styles.time}>{time}</Text>
-        </View>
+        <Animated.View style={[styles.header, { paddingTop: insets.top + 28 }, headerStyle]}>
+          <View>
+            <Text style={styles.date}>{date}</Text>
+            <Text style={styles.time}>{time}</Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Notification settings"
+            onPress={notifications.requestAccess}
+            style={({ pressed }) => pressed && styles.pressed}
+          >
+            <Frost radius={26} style={styles.bell}>
+              <Ionicons name="notifications" size={24} color={TEXT} />
+            </Frost>
+          </Pressable>
+        </Animated.View>
 
         <ScrollView
           style={styles.fill}
@@ -273,9 +288,9 @@ export function NotificationCenter({
                     setConfirmClear(false);
                   }}
                 >
-                  <Glass radius={15} style={styles.clearPill}>
+                  <Frost radius={15} style={styles.clearPill}>
                     <Text style={styles.clearText}>Clear all</Text>
-                  </Glass>
+                  </Frost>
                 </Pressable>
               ) : (
                 <Pressable
@@ -284,9 +299,9 @@ export function NotificationCenter({
                   onPress={() => setConfirmClear(true)}
                   hitSlop={8}
                 >
-                  <Glass radius={15} style={styles.clearCircle}>
+                  <Frost radius={15} style={styles.clearCircle}>
                     <Ionicons name="close" size={16} color={TEXT} />
-                  </Glass>
+                  </Frost>
                 </Pressable>
               ))}
           </View>
@@ -295,7 +310,7 @@ export function NotificationCenter({
             <Text style={styles.note}>The notification centre works in the Android build of the launcher.</Text>
           )}
           {notifications.access === false && (
-            <Glass radius={24} intensity={1.1} style={styles.setup}>
+            <Frost radius={28} style={styles.setup}>
               <Ionicons name="notifications" size={26} color={TEXT} />
               <Text style={styles.setupTitle}>See your notifications here</Text>
               <Text style={styles.setupBody}>
@@ -307,13 +322,13 @@ export function NotificationCenter({
                   <Text style={styles.setupButtonText}>Allow access</Text>
                 </View>
               </Pressable>
-            </Glass>
+            </Frost>
           )}
           {empty && <Text style={styles.empty}>No notifications</Text>}
 
           {renderCards(today)}
           {earlier.length > 0 && <Text style={styles.subheading}>Earlier</Text>}
-          {renderCards(earlier)}
+          {renderCards(earlier, today.length)}
           {topEdge && (
             <Pressable
               accessibilityRole="button"
@@ -338,12 +353,19 @@ export function NotificationCenter({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  dim: { backgroundColor: 'rgba(0,0,0,0.3)' },
-  dimOverApp: { backgroundColor: 'rgba(0,0,0,0.42)' },
-  header: { alignItems: 'center', paddingBottom: 12 },
+  dim: { backgroundColor: 'rgba(8,12,20,0.66)' },
+  dimOverApp: { backgroundColor: 'rgba(8,12,20,0.55)' },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    paddingHorizontal: 22,
+    paddingBottom: 14,
+  },
   date: { color: TEXT, fontSize: 16, fontWeight: '600' },
-  time: { color: TEXT, fontSize: 68, fontWeight: '600', letterSpacing: -2, lineHeight: 76 },
-  list: { paddingHorizontal: 14, paddingBottom: 24, gap: 8, flexGrow: 1 },
+  time: { color: TEXT, fontSize: 52, fontWeight: '700', letterSpacing: -1, lineHeight: 60 },
+  bell: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center' },
+  list: { paddingHorizontal: 16, paddingBottom: 24, gap: 10, flexGrow: 1 },
   closeArea: { flexGrow: 1, minHeight: 72 },
   sectionRow: {
     flexDirection: 'row',
@@ -352,7 +374,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     marginBottom: 2,
   },
-  heading: { color: TEXT, fontSize: 20, fontWeight: '700' },
+  heading: { color: TEXT, fontSize: 24, fontWeight: '700' },
   subheading: {
     color: MUTED,
     fontSize: 12,
@@ -365,15 +387,15 @@ const styles = StyleSheet.create({
   clearCircle: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
   clearPill: { height: 30, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
   clearText: { color: TEXT, fontSize: 13, fontWeight: '600' },
-  card: { flexDirection: 'row', gap: 12, padding: 12, paddingHorizontal: 14, alignItems: 'flex-start' },
+  card: { flexDirection: 'row', gap: 14, padding: 14, paddingHorizontal: 16, alignItems: 'flex-start' },
   cardBody: { flex: 1, minWidth: 0 },
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   app: { flex: 1, color: MUTED, fontSize: 12, fontWeight: '600' },
   when: { color: MUTED, fontSize: 12 },
-  title: { color: TEXT, fontSize: 15, fontWeight: '600', marginTop: 2 },
-  text: { color: 'rgba(255,255,255,0.88)', fontSize: 14, marginTop: 1, lineHeight: 19 },
-  badge: { width: 38, height: 38, borderRadius: 10, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.12)' },
-  badgeImage: { width: 38, height: 38 },
+  title: { flex: 1, color: TEXT, fontSize: 16, fontWeight: '700' },
+  text: { color: 'rgba(255,255,255,0.9)', fontSize: 15, marginTop: 2, lineHeight: 20 },
+  badge: { width: 40, height: 40, borderRadius: 11, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.12)' },
+  badgeImage: { width: 40, height: 40 },
   pressed: { opacity: 0.8, transform: [{ scale: 0.98 }] },
   setup: { padding: 18, gap: 8, alignItems: 'flex-start' },
   setupTitle: { color: TEXT, fontSize: 17, fontWeight: '700' },

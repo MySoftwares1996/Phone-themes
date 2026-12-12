@@ -13,9 +13,9 @@ export type ManualCheckResult = 'idle' | 'checking' | 'up-to-date' | 'downloaded
 /**
  * Over-the-air updates through EAS Update, fully automatic: checks on launch
  * and on resume, downloads in the background, and applies a downloaded update
- * without asking. To avoid restarting under the user's finger, it applies the
- * update when the launcher goes to the background (an app was opened), or,
- * if that didn't happen, as soon as the launcher comes back to the front.
+ * without asking. To never restart under the user's finger, it applies the
+ * update only while the launcher is in the background (an app was opened);
+ * coming back to the home screen never triggers a reload.
  */
 export function useOtaUpdates() {
   const { currentlyRunning, isUpdatePending, isChecking, isDownloading } = Updates.useUpdates();
@@ -59,12 +59,23 @@ export function useOtaUpdates() {
 
   useEffect(() => {
     if (!otaSupported || !isUpdatePending) return;
-    // Already in the background when the download finished: apply now.
-    if (AppState.currentState !== 'active') apply();
-    const sub = AppState.addEventListener('change', () => {
-      apply(); // leaving the home screen, or back to it with an update still pending
+    // Restarting is only ever done while the launcher is out of sight (an app is
+    // open on top of it), so the home screen never reloads in front of the user.
+    // If that never happens, the update simply starts with the next launch.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const schedule = () => {
+      clearTimeout(timer);
+      timer = setTimeout(apply, 2500);
+    };
+    if (AppState.currentState === 'background') schedule();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'background') schedule();
+      else clearTimeout(timer); // back on the home screen: leave it alone
     });
-    return () => sub.remove();
+    return () => {
+      clearTimeout(timer);
+      sub.remove();
+    };
   }, [isUpdatePending, apply]);
 
   return {
