@@ -31,6 +31,17 @@ async function ensure(kind: 'location' | 'calendar', ask: boolean) {
 
 // ---- Weather (Open-Meteo, no account needed) ----
 
+/** The few places that use °F; everywhere else °C. */
+const FAHRENHEIT_REGIONS = new Set(['US', 'LR', 'MM', 'BS', 'BZ', 'KY', 'PW']);
+function usesFahrenheit() {
+  try {
+    const region = new Intl.Locale(Intl.DateTimeFormat().resolvedOptions().locale).maximize().region;
+    return !!region && FAHRENHEIT_REGIONS.has(region);
+  } catch {
+    return false;
+  }
+}
+
 export type Weather = { place: string | null; temp: number; high: number; low: number; code: number; at: number };
 export type WeatherState =
   | { kind: 'unavailable' }
@@ -40,12 +51,13 @@ export type WeatherState =
   | { kind: 'error' }
   | { kind: 'ready'; weather: Weather };
 
-const WEATHER_KEY = 'weatherCache';
+/** Per unit, so a cached °C reading is never shown as °F. */
+const weatherKey = () => `weatherCache:${usesFahrenheit() ? 'f' : 'c'}`;
 const WEATHER_MAX_AGE = 30 * 60 * 1000;
 
 function cachedWeather(): Weather | null {
   try {
-    const raw = LauncherKit?.getSetting(WEATHER_KEY);
+    const raw = LauncherKit?.getSetting(weatherKey());
     return raw ? (JSON.parse(raw) as Weather) : null;
   } catch {
     return null;
@@ -78,9 +90,19 @@ export function useWeather(active: boolean) {
     try {
       const url =
         `https://api.open-meteo.com/v1/forecast?latitude=${loc.latitude.toFixed(3)}&longitude=${loc.longitude.toFixed(3)}` +
-        '&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto';
-      const res = await fetch(url);
-      const json = await res.json();
+        '&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto' +
+        `&temperature_unit=${usesFahrenheit() ? 'fahrenheit' : 'celsius'}`;
+      // A stalled connection must not leave the widget on "loading" for ever.
+      const abort = new AbortController();
+      const timer = setTimeout(() => abort.abort(), 12000);
+      let json;
+      try {
+        const res = await fetch(url, { signal: abort.signal });
+        if (!res.ok) throw new Error(`weather ${res.status}`);
+        json = await res.json();
+      } finally {
+        clearTimeout(timer);
+      }
       const weather: Weather = {
         place: loc.place,
         temp: Math.round(json.current.temperature_2m),
@@ -89,7 +111,7 @@ export function useWeather(active: boolean) {
         low: Math.round(json.daily.temperature_2m_min[0]),
         at: Date.now(),
       };
-      LauncherKit.setSetting(WEATHER_KEY, JSON.stringify(weather));
+      LauncherKit.setSetting(weatherKey(), JSON.stringify(weather));
       setState({ kind: 'ready', weather });
     } catch {
       setState(cached ? { kind: 'ready', weather: cached } : { kind: 'error' });
