@@ -61,7 +61,7 @@ export function PanelStatusBar({ show }: { show: boolean }) {
 
   if (!show) return null;
   return (
-    <View pointerEvents="none" style={[styles.row, { paddingTop: Math.max(insets.top, 24) - 8 }]}>
+    <View pointerEvents="none" style={[styles.row, { height: Math.max(insets.top, 28) }]}>
       <Text style={styles.time}>{shortTime(now)}</Text>
       <View style={styles.right}>
         {snap?.airplane && <Ionicons name="airplane" size={16} color="#FFFFFF" />}
@@ -85,7 +85,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 26,
-    paddingBottom: 6,
   },
   time: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
   right: { flexDirection: 'row', alignItems: 'center', gap: 8 },

@@ -25,6 +25,7 @@ import { useEdgeTrigger } from './src/hooks/useEdgeTrigger';
 import { useLauncherSetup } from './src/hooks/useLauncherSetup';
 import { useOtaUpdates } from './src/hooks/useOtaUpdates';
 import { WidgetsPage } from './src/widgets/WidgetsPage';
+import { PanelStatusBar } from './src/components/PanelStatusBar';
 import { HomeMenu, openHomeMenu } from './src/components/HomeMenu';
 import { AppMenuProvider } from './src/components/AppMenu';
 import { BadgeProvider } from './src/hooks/useBadges';
@@ -257,6 +258,8 @@ function HomeScreen() {
         blurTarget={homeRef}
         onClose={() => setSettingsOpen(false)}
       />
+      {/* The same iOS-style status row on the home screen itself (the panels draw their own while open). */}
+      <PanelStatusBar show={settings.homeStatusBar && !controls.open && !notifications.open && !settingsOpen} />
     </View>
   );
 }

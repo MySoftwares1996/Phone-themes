@@ -1083,7 +1083,7 @@ export function SettingsSheet({
                 <>
           <Section
             title="Status row"
-            footer="Android keeps its own status bar and cannot be restyled. In the home-screen panels it steps aside and this row shows the clock, Wi-Fi, Bluetooth and the battery. Mobile signal and app icons are not shown there. Over other apps the normal bar stays."
+            footer="Android keeps its own status bar and cannot be restyled. Here it steps aside and this row shows the clock, Wi-Fi, Bluetooth and the iOS 26 battery. Mobile signal, network speed and app notification icons are not shown while it is on. Inside other apps the normal bar stays."
           >
             <Row
               icon="battery-full"
@@ -1095,6 +1095,20 @@ export function SettingsSheet({
                   value={settings.panelStatusBar}
                   onChange={(panelStatusBar) => update({ panelStatusBar })}
                   label="iOS-style status row"
+                />
+              }
+            />
+            <Divider />
+            <Row
+              icon="home"
+              color="#0A84FF"
+              title="Also on the home screen"
+              subtitle="Replaces Android's bar while you are on the home screen"
+              right={
+                <IosSwitch
+                  value={settings.homeStatusBar}
+                  onChange={(homeStatusBar) => update({ homeStatusBar })}
+                  label="Status row on the home screen"
                 />
               }
             />
