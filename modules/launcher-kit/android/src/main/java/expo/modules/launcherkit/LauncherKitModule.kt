@@ -438,6 +438,56 @@ class LauncherKitModule : Module() {
       }
     }
 
+    /** True when the user has allowed "Usage access" for this app (needed to see apps opened elsewhere). */
+    Function("hasUsageAccess") {
+      try {
+        val ops = context.getSystemService(android.app.AppOpsManager::class.java)
+        @Suppress("DEPRECATION")
+        val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+          ops.unsafeCheckOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName)
+        } else {
+          ops.checkOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName)
+        }
+        mode == android.app.AppOpsManager.MODE_ALLOWED
+      } catch (e: Exception) {
+        false
+      }
+    }
+
+    /** Opens Android's "Usage access" page, where the user switches this app on. */
+    Function("requestUsageAccess") {
+      try {
+        val intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+        true
+      } catch (e: Exception) {
+        false
+      }
+    }
+
+    /**
+     * The apps used most recently on the phone, newest first (up to [limit]), read from Android's usage
+     * history on the phone itself. Empty without Usage access. Never includes this launcher.
+     */
+    Function("getRecentPackages") { limit: Int ->
+      try {
+        val usage = context.getSystemService(android.app.usage.UsageStatsManager::class.java)
+        val now = System.currentTimeMillis()
+        val events = usage.queryEvents(now - 3L * 24 * 60 * 60 * 1000, now)
+        val event = android.app.usage.UsageEvents.Event()
+        val lastSeen = LinkedHashMap<String, Long>()
+        while (events.hasNextEvent()) {
+          events.getNextEvent(event)
+          val foreground = event.eventType == android.app.usage.UsageEvents.Event.ACTIVITY_RESUMED ||
+            event.eventType == android.app.usage.UsageEvents.Event.MOVE_TO_FOREGROUND
+          if (foreground && event.packageName != context.packageName) lastSeen[event.packageName] = event.timeStamp
+        }
+        lastSeen.entries.sortedByDescending { it.value }.take(limit.coerceIn(1, 30)).map { it.key }
+      } catch (e: Exception) {
+        emptyList<String>()
+      }
+    }
+
     /** True when this app is the phone's default home screen. */
     Function("isDefaultLauncher") {
       isDefaultLauncher()
@@ -703,6 +753,25 @@ class LauncherKitModule : Module() {
     }
 
     /**
+     * The app's main color as "#RRGGBB", for the Glow icon style. Worked out from the icon itself, so any
+     * app, including one installed a minute ago, gets its own color. Empty when the icon can't be read.
+     */
+    AsyncFunction("getAppColorAsync") { packageName: String ->
+      val (pkg, user) = splitAppId(packageName)
+      try {
+        val icon = if (user != null) {
+          context.getSystemService(LauncherApps::class.java).getActivityList(pkg, user).firstOrNull()
+            ?.getIcon(0)?.mutate() ?: return@AsyncFunction ""
+        } else {
+          context.packageManager.getApplicationIcon(pkg).mutate()
+        }
+        dominantColor(icon)
+      } catch (e: Exception) {
+        ""
+      }
+    }
+
+    /**
      * Package names of the phone's default apps for the dock, or null where
      * there is none: phone, messages, browser, camera.
      */
@@ -784,6 +853,55 @@ class LauncherKitModule : Module() {
       canvas.drawBitmap(layer, 0f, 0f, null)
       layer.recycle()
     }
+  }
+
+  /**
+   * The most vivid, most common color of an icon. Colors are grouped by hue (twelve groups) and weighted by
+   * how saturated and bright they are, so a small colorful logo wins over a big grey background. An icon with
+   * no real color (Settings, Calculator) gets its average grey.
+   */
+  private fun dominantColor(icon: Drawable): String {
+    val n = 48
+    val bitmap = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
+    icon.setBounds(0, 0, n, n)
+    icon.draw(Canvas(bitmap))
+    val pixels = IntArray(n * n)
+    bitmap.getPixels(pixels, 0, n, 0, 0, n, n)
+    bitmap.recycle()
+    val weight = FloatArray(12)
+    val hue = FloatArray(12)
+    val sat = FloatArray(12)
+    val value = FloatArray(12)
+    var count = 0
+    var red = 0L
+    var green = 0L
+    var blue = 0L
+    val hsv = FloatArray(3)
+    for (p in pixels) {
+      if (android.graphics.Color.alpha(p) < 200) continue
+      count++
+      red += android.graphics.Color.red(p)
+      green += android.graphics.Color.green(p)
+      blue += android.graphics.Color.blue(p)
+      android.graphics.Color.colorToHSV(p, hsv)
+      if (hsv[1] < 0.28f || hsv[2] < 0.25f) continue
+      val w = hsv[1] * hsv[2]
+      val b = (hsv[0] / 30f).toInt().coerceIn(0, 11)
+      weight[b] += w
+      hue[b] += hsv[0] * w
+      sat[b] += hsv[1] * w
+      value[b] += hsv[2] * w
+    }
+    if (count == 0) return ""
+    var best = 0
+    for (i in 1 until 12) if (weight[i] > weight[best]) best = i
+    val color = if (weight[best] < count * 0.04f) {
+      android.graphics.Color.rgb((red / count).toInt(), (green / count).toInt(), (blue / count).toInt())
+    } else {
+      val w = weight[best]
+      android.graphics.Color.HSVToColor(floatArrayOf(hue[best] / w, (sat[best] / w).coerceAtMost(1f), (value[best] / w).coerceIn(0.7f, 1f)))
+    }
+    return String.format("#%06X", 0xFFFFFF and color)
   }
 
   /** "<package>@<serial>" → the package and its profile; a plain package → (package, null). */
@@ -996,6 +1114,9 @@ class LauncherKitModule : Module() {
       "charging" to plugged,
       "powerSave" to (ctx.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true),
       "mobileData" to (Settings.Global.getInt(resolver, "mobile_data", 1) == 1),
+      "nfc" to (android.nfc.NfcAdapter.getDefaultAdapter(ctx)?.isEnabled == true),
+      "darkTheme" to ((ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+        android.content.res.Configuration.UI_MODE_NIGHT_YES),
       "canWriteSettings" to Settings.System.canWrite(ctx),
       "hasDndAccess" to (nm?.isNotificationPolicyAccessGranted == true)
     )

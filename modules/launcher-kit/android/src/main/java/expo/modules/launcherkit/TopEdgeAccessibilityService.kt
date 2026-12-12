@@ -263,6 +263,10 @@ class TopEdgeAccessibilityService : AccessibilityService() {
       "location" ->
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) getSystemService(LocationManager::class.java)?.isLocationEnabled else null
       "powersave" -> getSystemService(PowerManager::class.java)?.isPowerSaveMode
+      "nfc" -> android.nfc.NfcAdapter.getDefaultAdapter(applicationContext)?.isEnabled
+      "darktheme" ->
+        (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+          android.content.res.Configuration.UI_MODE_NIGHT_YES
       else -> null
     }
   } catch (e: Exception) {
@@ -313,7 +317,10 @@ class TopEdgeAccessibilityService : AccessibilityService() {
       "bluetooth" to listOf("bluetooth"),
       "airplane" to listOf("airplane", "aeroplane", "flight mode"),
       "location" to listOf("location"),
-      "powersave" to listOf("battery saver", "power saving", "power saver", "battery saving")
+      "powersave" to listOf("battery saver", "power saving", "power saver", "battery saving"),
+      "hotspot" to listOf("hotspot", "tethering"),
+      "nfc" to listOf("nfc"),
+      "darktheme" to listOf("dark theme", "dark mode")
     )
 
     @Volatile var instance: TopEdgeAccessibilityService? = null
