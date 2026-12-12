@@ -73,6 +73,9 @@ export type AppNotification = {
   actions?: NotificationAction[];
 };
 
+/** A shortcut an app publishes for its icon's menu ("New message", "Take a selfie"). */
+export type AppShortcut = { id: string; label: string };
+
 export type NotificationAction = {
   /** Position in the notification's button list. */
   index: number;

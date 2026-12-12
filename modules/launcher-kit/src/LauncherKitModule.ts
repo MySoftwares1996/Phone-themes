@@ -2,6 +2,7 @@ import { NativeModule, requireOptionalNativeModule } from 'expo';
 
 import type {
   AppNotification,
+  AppShortcut,
   CallAudio,
   CallInfo,
   Contact,
@@ -77,6 +78,9 @@ declare class LauncherKitModule extends NativeModule<{ onHomePress(): void }> {
   requestNotificationAccess(): boolean;
   getNotificationsVersion(): number;
   getNotifications(): AppNotification[];
+  /** The shortcuts an app publishes for its icon menu. Only in newer builds of the app. */
+  getAppShortcutsAsync?(packageName: string): Promise<AppShortcut[]>;
+  startAppShortcut?(packageName: string, id: string): boolean;
   openNotification(key: string): boolean;
   /** Runs one of the notification's buttons; with text it is an inline reply. Only in newer builds of the app. */
   performNotificationAction?(key: string, index: number, reply?: string | null): boolean;

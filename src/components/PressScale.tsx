@@ -9,12 +9,14 @@ import { useMotion } from '../hooks/useMotion';
  */
 export function PressScale({
   onPress,
+  onLongPress,
   style,
   contentStyle,
   children,
   ...rest
 }: {
   onPress?: () => void;
+  onLongPress?: () => void;
   style?: StyleProp<ViewStyle>;
   contentStyle?: StyleProp<ViewStyle>;
   children: ReactNode;
@@ -30,6 +32,8 @@ export function PressScale({
     <Pressable
       {...rest}
       onPress={onPress}
+      onLongPress={onLongPress}
+      delayLongPress={350}
       onPressIn={() => animations && to(0.92)}
       onPressOut={() => animations && to(1)}
       style={style}

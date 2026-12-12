@@ -839,6 +839,14 @@ export function SettingsSheet({
                 label={(v) => ({ off: 'Off', home: 'Home', everywhere: 'Every screen' })[v]}
               />
             </PickerRow>
+            <Divider />
+            <Row
+              icon="notifications-circle"
+              color="#FF3B30"
+              title="Unread badges"
+              subtitle="Show how many notifications an app has on its icon"
+              right={<IosSwitch value={settings.badges} onChange={(badges) => update({ badges })} label="Unread badges" />}
+            />
             {settings.clockMode !== 'off' && (
               <>
                 <Divider />

@@ -1,0 +1,60 @@
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
+
+import { LauncherKit } from '../../modules/launcher-kit';
+import { useLauncherSettings } from '../settings/LauncherSettings';
+
+const BadgeContext = createContext<Record<string, number>>({});
+
+/**
+ * How many notifications each app has, for the red badge on its icon. Read from the same
+ * notification list as the notification centre (needs Notification access), and only checked
+ * while the launcher is on screen. A cheap version check first, so nothing is re-read unchanged.
+ */
+export function BadgeProvider({ children }: { children: ReactNode }) {
+  const { settings } = useLauncherSettings();
+  const [counts, setCounts] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    if (!LauncherKit || !settings.badges) {
+      const t = setTimeout(() => setCounts({}), 0);
+      return () => clearTimeout(t);
+    }
+    let lastVersion = -1;
+    const read = () => {
+      try {
+        if (AppState.currentState !== 'active' || !LauncherKit?.hasNotificationAccess()) return;
+        const version = LauncherKit.getNotificationsVersion();
+        if (version === lastVersion) return;
+        lastVersion = version;
+        const next: Record<string, number> = {};
+        for (const n of LauncherKit.getNotifications()) next[n.packageName] = (next[n.packageName] ?? 0) + 1;
+        setCounts(next);
+      } catch {
+        // The listener is reconnecting: try again on the next tick.
+        lastVersion = -1;
+      }
+    };
+    const first = setTimeout(read, 0);
+    const id = setInterval(read, 3000);
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') {
+        lastVersion = -1;
+        read();
+      }
+    });
+    return () => {
+      clearTimeout(first);
+      clearInterval(id);
+      sub.remove();
+    };
+  }, [settings.badges]);
+
+  return <BadgeContext.Provider value={counts}>{children}</BadgeContext.Provider>;
+}
+
+/** The number of notifications the app has (0 for none, and for cloned apps). */
+export function useBadge(packageName: string): number {
+  const counts = useContext(BadgeContext);
+  return counts[packageName] ?? 0;
+}

@@ -7,7 +7,9 @@ import { emitAppLaunch } from '../launchEvents';
 import { recordAppOpened } from '../recentApps';
 import { ICON_SIZES, useLauncherSettings } from '../settings/LauncherSettings';
 import { useTheme } from '../theme/ThemeContext';
+import { useAppMenu } from './AppMenu';
 import { Glass } from './Glass';
+import { useBadge } from '../hooks/useBadges';
 import { PressScale } from './PressScale';
 
 const iconCache = new Map<string, string>();
@@ -75,6 +77,8 @@ export function InstalledAppIcon({
   // Tinted and glass icons draw the app's symbol on a tile; the others are the whole icon.
   const glyphScale = iconStyle === 'tinted' ? 0.7 : iconStyle === 'glass' ? 0.86 : 1;
   const icon = useAppIcon(app.packageName, iconStyle, tint, cornerRatio);
+  const openMenu = useAppMenu();
+  const badge = useBadge(app.packageName);
 
   return (
     <PressScale
@@ -84,6 +88,7 @@ export function InstalledAppIcon({
         openApp(app.packageName);
         onOpened?.();
       }}
+      onLongPress={() => openMenu(app)}
       style={[styles.cell, { width }]}
     >
       <View
@@ -110,6 +115,11 @@ export function InstalledAppIcon({
             }}
           />
         )}
+        {badge > 0 && settings.badges && (
+          <View style={styles.badge} pointerEvents="none">
+            <Text style={styles.badgeText}>{badge > 99 ? '99+' : badge}</Text>
+          </View>
+        )}
       </View>
       {showLabel && (
         <Text numberOfLines={1} style={[styles.label, { color: theme.colors.text, maxWidth: tile + 20 }]}>
@@ -123,5 +133,18 @@ export function InstalledAppIcon({
 const styles = StyleSheet.create({
   cell: { alignItems: 'center' },
   tile: { alignItems: 'center', justifyContent: 'center' },
+  badge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    minWidth: 20,
+    height: 20,
+    paddingHorizontal: 5,
+    borderRadius: 10,
+    backgroundColor: '#FF3B30',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
   label: { fontSize: 12, marginTop: 6, textAlign: 'center' },
 });

@@ -25,6 +25,8 @@ import { useLauncherSetup } from './src/hooks/useLauncherSetup';
 import { useOtaUpdates } from './src/hooks/useOtaUpdates';
 import { WidgetsPage } from './src/widgets/WidgetsPage';
 import { HomeMenu, openHomeMenu } from './src/components/HomeMenu';
+import { AppMenuProvider } from './src/components/AppMenu';
+import { BadgeProvider } from './src/hooks/useBadges';
 import { LauncherSettingsProvider, useLauncherSettings } from './src/settings/LauncherSettings';
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 import { getTheme } from './src/theme/themes';
@@ -262,7 +264,11 @@ function Themed() {
   const { settings } = useLauncherSettings();
   return (
     <ThemeProvider theme={getTheme(settings.themeId)}>
-      <HomeScreen />
+      <BadgeProvider>
+        <AppMenuProvider>
+          <HomeScreen />
+        </AppMenuProvider>
+      </BadgeProvider>
     </ThemeProvider>
   );
 }
