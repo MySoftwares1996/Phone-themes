@@ -15,4 +15,5 @@ export type {
   RingerMode,
   RoughLocation,
   SystemPanel,
+  TileKind,
 } from './src/LauncherKit.types';

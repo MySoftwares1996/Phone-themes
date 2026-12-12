@@ -17,6 +17,9 @@ export type IconStyle = 'glass' | 'colorful' | 'tinted' | 'original';
 
 export type RingerMode = 'normal' | 'vibrate' | 'silent';
 
+/** Switches Android only lets the user flip: the launcher taps the real quick-settings tile. */
+export type TileKind = 'wifi' | 'bluetooth' | 'airplane' | 'location' | 'powersave';
+
 export type SystemPanel =
   | 'wifi'
   | 'internet'

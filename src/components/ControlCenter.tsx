@@ -24,7 +24,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { LauncherKit, type ControlStatus, type RingerMode, type SystemPanel } from '../../modules/launcher-kit';
+import { LauncherKit, type ControlStatus, type RingerMode, type SystemPanel, type TileKind } from '../../modules/launcher-kit';
 import { useTopEdge } from '../hooks/useEdgeTrigger';
 import { usePanelSwitch } from '../hooks/usePanelSwitch';
 import type { SheetController } from '../hooks/useHomeSheets';
@@ -201,6 +201,17 @@ export function ControlCenter({
     setTimeout(refresh, 150);
   };
   const panel = (kind: SystemPanel) => act(() => LauncherKit?.openSystemPanel(kind));
+  /**
+   * Flip the switch right away when this phone and build allow it (the top-swipe service taps the
+   * real quick-settings tile); otherwise, or if that didn't work, open the system panel for it.
+   */
+  const flip = async (kind: TileKind, fallback: SystemPanel) => {
+    const toggle = LauncherKit?.toggleSystemTileAsync;
+    if (!topEdge || !toggle || !LauncherKit) return panel(fallback);
+    const ok = await toggle.call(LauncherKit, kind).catch(() => false);
+    refresh();
+    if (!ok) panel(fallback);
+  };
 
   const onBrightness = useCallback((v: number) => {
     if (blocked.current || !LauncherKit) return;
@@ -264,8 +275,8 @@ export function ControlCenter({
               IntentLauncher.startActivityAsync('android.media.action.STILL_IMAGE_CAMERA').catch(() => {});
             }} />,
             <Tile key="alarm" icon="alarm" label="Alarms" size={cell} onPress={() => panel('alarms')} />,
-            <Tile key="loc" icon="location" label="Location" size={cell} on={status.location} onPress={() => panel('location')} />,
-            <Tile key="bat" icon={status.charging ? 'battery-charging' : 'battery-half'} label={status.powerSave === undefined ? 'Battery' : 'Power saver'} size={cell} on={status.powerSave ?? status.charging} onColor={CC.green} onPress={() => panel('battery')} />,
+            <Tile key="loc" icon="location" label="Location" size={cell} on={status.location} onPress={() => flip('location', 'location')} />,
+            <Tile key="bat" icon={status.charging ? 'battery-charging' : 'battery-half'} label={status.powerSave === undefined ? 'Battery' : 'Power saver'} size={cell} on={status.powerSave ?? status.charging} onColor={CC.green} onPress={() => (status.powerSave === undefined ? panel('battery') : flip('powersave', 'battery'))} />,
             <Tile key="disp" icon="contrast" label="Display" size={cell} onPress={() => panel('display')} />,
             <Tile key="snd" icon="volume-high" label="Sound" size={cell} onPress={() => panel('sound')} />,
           ],
@@ -359,10 +370,10 @@ export function ControlCenter({
             {/* Connectivity block | now playing */}
             <Animated.View style={[styles.row, { gap, marginTop: Math.round(28 * s) }, row(1)]}>
               <Frost radius={cell * 0.42} style={[{ width: span(2), height: span(2) }, styles.connect]}>
-                <RoundButton icon="airplane" label="Aeroplane mode" size={buttonSize} on={status.airplane} color="#FF9F0A" onPress={() => panel('airplane')} />
+                <RoundButton icon="airplane" label="Aeroplane mode" size={buttonSize} on={status.airplane} color="#FF9F0A" onPress={() => flip('airplane', 'airplane')} />
                 <RoundButton icon="swap-vertical" label="Mobile data" size={buttonSize} on={mobileDataOn} color={CC.green} onPress={() => panel('internet')} />
-                <RoundButton icon="wifi" label="Wi-Fi" size={buttonSize} on={status.wifi} color="#0A84FF" onPress={() => panel('wifi')} />
-                <RoundButton icon="bluetooth" label="Bluetooth" size={buttonSize} on={!!status.bluetooth} color="#0A84FF" onPress={() => panel('bluetooth')} />
+                <RoundButton icon="wifi" label="Wi-Fi" size={buttonSize} on={status.wifi} color="#0A84FF" onPress={() => flip('wifi', 'wifi')} />
+                <RoundButton icon="bluetooth" label="Bluetooth" size={buttonSize} on={!!status.bluetooth} color="#0A84FF" onPress={() => flip('bluetooth', 'bluetooth')} />
               </Frost>
               <Frost radius={cell * 0.42} style={{ width: span(2), height: span(2), padding: cell * 0.2 }}>
                 <View style={styles.mediaTop}>

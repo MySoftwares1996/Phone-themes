@@ -16,6 +16,7 @@ import type {
   RingerMode,
   RoughLocation,
   SystemPanel,
+  TileKind,
 } from './LauncherKit.types';
 
 declare class LauncherKitModule extends NativeModule<{ onHomePress(): void }> {
@@ -96,6 +97,8 @@ declare class LauncherKitModule extends NativeModule<{ onHomePress(): void }> {
   setMediaVolume(value: number): boolean;
   openSystemPanel(kind: SystemPanel): boolean;
   expandSystemShade(quick: boolean): boolean;
+  /** Flips the switch by tapping its quick-settings tile (needs the top-swipe service). Only in newer builds of the app. */
+  toggleSystemTileAsync?(kind: TileKind): Promise<boolean>;
 }
 
 // Optional: the module only exists in Android builds (not in Expo Go, iOS or web).
