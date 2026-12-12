@@ -77,9 +77,11 @@ class StatusStrip(private val service: AccessibilityService) {
   /** The app now in front: the home screen of this launcher draws its own row, so the strip steps aside there. */
   fun onWindow(packageName: String, className: String?) {
     if (packageName == "com.android.systemui" || packageName.contains("inputmethod") || packageName.contains("keyboard")) return
-    home = packageName == service.packageName &&
-      className?.endsWith("ControlCenterActivity") != true &&
-      className?.endsWith("DialerActivity") != true
+    // Only a real screen (an Activity) tells which app is in front. Dialogs, floating chips (the screen recorder's
+    // timer, bubbles) and this strip's own window also send events, and must not flip the answer: they made the
+    // strip vanish a moment after it appeared.
+    if (className == null || !className.endsWith("Activity")) return
+    home = packageName == service.packageName && className.endsWith("MainActivity")
     main.post { refresh() }
   }
 
@@ -101,7 +103,7 @@ class StatusStrip(private val service: AccessibilityService) {
       v.snapshot = read()
       v.invalidate()
     } catch (e: Exception) {
-      remove()
+      // Keep the strip on screen: the next tick reads again. (Taking it down here made it flash.)
     }
   }
 
@@ -265,6 +267,11 @@ class StatusStrip(private val service: AccessibilityService) {
 /** Draws the row. Sizes are in dp, scaled by [d]. */
 private class StripView(context: Context, private val d: Float) : View(context) {
   var snapshot: StatusStrip.Snapshot? = null
+
+  init {
+    // Not part of what accessibility services see: it must not report window changes about itself.
+    importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+  }
 
   private val white = Color.WHITE
   private val dim = Color.argb(115, 255, 255, 255)
