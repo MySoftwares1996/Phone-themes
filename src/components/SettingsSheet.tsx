@@ -3,6 +3,7 @@ import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState, type ComponentProps, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import {
+  Alert,
   Animated,
   AppState,
   Image,
@@ -28,7 +29,7 @@ import {
   type IconSpacing,
 } from '../settings/LauncherSettings';
 import { useTheme } from '../theme/ThemeContext';
-import { getWallpaper, WALLPAPERS, type Wallpaper } from '../theme/wallpapers';
+import { getWallpaper, resolveWallpapers, WALLPAPERS, type Wallpaper } from '../theme/wallpapers';
 import { Glass } from './Glass';
 import { useAppIcon } from './InstalledAppIcon';
 import { RESTRICTED_SETTINGS } from './SetupCard';
@@ -235,7 +236,7 @@ function PreviewIcon({ app }: { app: InstalledApp }) {
 // ---------- Wallpaper ----------
 
 /** A small phone showing the wallpaper, as it looks on the home or the lock screen. */
-function PhoneMini({ kind, wallpaper, selected, onPress }: { kind: 'home' | 'lock'; wallpaper: Wallpaper; selected: boolean; onPress: () => void }) {
+function PhoneMini({ kind, wallpaper, photo, selected, onPress }: { kind: 'home' | 'lock'; wallpaper: Wallpaper; photo: string | null; selected: boolean; onPress: () => void }) {
   const time = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M/i, '');
   return (
     <Pressable
@@ -247,6 +248,7 @@ function PhoneMini({ kind, wallpaper, selected, onPress }: { kind: 'home' | 'loc
     >
       <View style={[styles.mini, selected && styles.miniSelected]}>
         <LinearGradient colors={wallpaper.colors} style={StyleSheet.absoluteFill} />
+        {photo ? <Image source={{ uri: photo }} resizeMode="cover" style={StyleSheet.absoluteFill} /> : null}
         {kind === 'lock' ? (
           <View style={styles.miniLock}>
             <Ionicons name="lock-closed" size={11} color="rgba(255,255,255,0.85)" />
@@ -267,18 +269,42 @@ function PhoneMini({ kind, wallpaper, selected, onPress }: { kind: 'home' | 'loc
 
 function WallpaperSection() {
   const { settings, update } = useLauncherSettings();
-  // Older builds of the app can only set one wallpaper for both screens.
+  // Older builds of the app can only set one wallpaper for both screens, and have no photo picker.
   const canSplit = typeof LauncherKit?.setWallpaperAsync === 'function';
+  const canPhoto = typeof LauncherKit?.pickWallpaperPhotoAsync === 'function';
   const same = settings.lockWallpaper === 'same' || !canSplit;
   const [target, setTarget] = useState<'home' | 'lock'>('home');
+  const [busy, setBusy] = useState(false);
   const editing = same ? 'home' : target;
+  const resolved = resolveWallpapers(settings);
   const home = getWallpaper(settings.homeWallpaper);
   const lock = same ? home : getWallpaper(settings.lockWallpaper);
-  const current = editing === 'home' ? home.id : lock.id;
+  const photoNow = editing === 'home' ? resolved.homePhoto : resolved.lockPhoto;
+  const current = photoNow ? 'photo' : editing === 'home' ? home.id : lock.id;
 
   const pick = (id: string) => {
     if (editing === 'home') update({ homeWallpaper: id });
     else update({ lockWallpaper: id });
+  };
+
+  const pickPhoto = async () => {
+    if (!canPhoto || !LauncherKit?.pickWallpaperPhotoAsync) {
+      Alert.alert('Needs the next app build', 'Choosing your own photo is added by the next version of the app (an APK update).');
+      return;
+    }
+    setBusy(true);
+    try {
+      // Same wallpaper on both screens: one photo for both.
+      const uri = await LauncherKit.pickWallpaperPhotoAsync(same ? 'both' : editing);
+      if (uri) {
+        if (editing === 'home') update({ homeWallpaper: 'photo', homePhoto: uri });
+        else update({ lockWallpaper: 'photo', lockPhoto: uri });
+      }
+    } catch {
+      Alert.alert('Could not use that photo', 'Try another one.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -287,14 +313,45 @@ function WallpaperSection() {
       footer={
         canSplit
           ? 'Changes reach the phone a few seconds after you pick one. The system colors follow the wallpaper.'
-          : 'This version sets one wallpaper for both screens. The next app build adds a separate lock screen wallpaper.'
+          : 'This version sets one wallpaper for both screens. The next app build adds a separate lock screen wallpaper and your own photos.'
       }
     >
       <View style={styles.miniRow}>
-        <PhoneMini kind="home" wallpaper={home} selected={editing === 'home'} onPress={() => setTarget('home')} />
-        <PhoneMini kind="lock" wallpaper={lock} selected={editing === 'lock'} onPress={() => canSplit && (update({ lockWallpaper: same ? home.id : settings.lockWallpaper }), setTarget('lock'))} />
+        <PhoneMini kind="home" wallpaper={home} photo={resolved.homePhoto} selected={editing === 'home'} onPress={() => setTarget('home')} />
+        <PhoneMini
+          kind="lock"
+          wallpaper={lock}
+          photo={resolved.lockPhoto}
+          selected={editing === 'lock'}
+          onPress={() => {
+            if (!canSplit) return;
+            if (same) update({ lockWallpaper: home.id === 'photo' ? 'default' : home.id });
+            setTarget('lock');
+          }}
+        />
       </View>
       <View style={styles.swatches}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Choose one of your photos"
+          accessibilityState={{ selected: current === 'photo', busy }}
+          onPress={pickPhoto}
+          disabled={busy}
+          style={styles.swatchWrap}
+        >
+          <View style={[styles.swatchRing, current === 'photo' && styles.swatchRingOn]}>
+            <View style={[styles.swatch, styles.photoTile]}>
+              {photoNow ? (
+                <Image source={{ uri: photoNow }} resizeMode="cover" style={StyleSheet.absoluteFill} />
+              ) : (
+                <Ionicons name="images" size={22} color="#FFFFFF" />
+              )}
+            </View>
+          </View>
+          <Text numberOfLines={1} style={[styles.swatchName, current === 'photo' && styles.miniLabelOn]}>
+            {busy ? 'Opening…' : 'My photos'}
+          </Text>
+        </Pressable>
         {WALLPAPERS.map((w) => {
           const on = w.id === current;
           return (
@@ -327,7 +384,7 @@ function WallpaperSection() {
               <IosSwitch
                 value={settings.lockWallpaper === 'same'}
                 onChange={(v) => {
-                  update({ lockWallpaper: v ? 'same' : home.id });
+                  update({ lockWallpaper: v ? 'same' : home.id === 'photo' ? 'default' : home.id });
                   if (v) setTarget('home');
                 }}
                 label="Same wallpaper on lock screen"
@@ -730,6 +787,7 @@ const styles = StyleSheet.create({
   swatchRingOn: { borderColor: BLUE },
   swatch: { width: 52, height: 52, borderRadius: 14 },
   swatchName: { color: MUTED, fontSize: 11 },
+  photoTile: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.18)' },
   fill: { flex: 1 },
   dim: { backgroundColor: 'rgba(4,8,24,0.6)' },
   header: {

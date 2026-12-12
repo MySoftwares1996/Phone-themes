@@ -24,6 +24,8 @@ declare class LauncherKitModule extends NativeModule<{ onHomePress(): void }> {
   openHomeSettings(): void;
   applySystemThemeAsync(themeId: string, colors: string[]): Promise<boolean>;
   /** Builds that can set the home and lock screens apart; older builds don't have this. */
+  /** Opens the photo picker and sets the chosen photo as the wallpaper; resolves with a file:// URI, or null if cancelled. */
+  pickWallpaperPhotoAsync?(target: 'home' | 'lock' | 'both'): Promise<string | null>;
   setWallpaperAsync?(key: string, colors: string[], target: 'home' | 'lock' | 'both'): Promise<boolean>;
   getAppliedThemeId(): string | null;
   getInstalledAppsAsync(): Promise<InstalledApp[]>;

@@ -1,0 +1,146 @@
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
+index c911277..8166d60 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
+@@ -48,6 +48,7 @@ import expo.modules.kotlin.modules.ModuleDefinition
+ 
+ private const val REQUEST_HOME_ROLE = 4711
+ private const val REQUEST_DIALER_ROLE = 4712
++private const val REQUEST_WALLPAPER_PHOTO = 4713
+ private const val PREFS = "launcher_kit"
+ private const val KEY_APPLIED_THEME = "applied_theme_id"
+ private const val SETTINGS_PREFIX = "setting:"
+@@ -56,6 +57,8 @@ private const val ICON_SIZE = 144
+ 
+ class LauncherKitModule : Module() {
+   private var pendingRolePromise: Promise? = null
++  private var pendingPhotoPromise: Promise? = null
++  private var pendingPhotoTarget = "both"
+ 
+   // Flashlight state, kept current by the system's torch callback.
+   private var torchCameraId: String? = null
+@@ -438,6 +441,10 @@ class LauncherKitModule : Module() {
+     }
+ 
+     OnActivityResult { activity, payload ->
++      if (payload.requestCode == REQUEST_WALLPAPER_PHOTO) {
++        handlePhotoResult(payload.resultCode, payload.data?.data)
++        return@OnActivityResult
++      }
+       if (payload.requestCode != REQUEST_HOME_ROLE) return@OnActivityResult
+       val promise = pendingRolePromise ?: return@OnActivityResult
+       pendingRolePromise = null
+@@ -479,6 +486,25 @@ class LauncherKitModule : Module() {
+       true
+     }
+ 
++    /**
++     * Lets the user pick a photo and sets it as the wallpaper (cropped to fill the
++     * screen). target: "home", "lock" or "both". Resolves with a file:// URI of the
++     * saved copy (for the launcher's own background), or null if nothing was picked.
++     */
++    AsyncFunction("pickWallpaperPhotoAsync") { target: String, promise: Promise ->
++      val activity = appContext.currentActivity
++      if (activity == null) {
++        promise.reject("ERR_NO_ACTIVITY", "No foreground activity", null)
++        return@AsyncFunction
++      }
++      pendingPhotoPromise?.resolve(null)
++      pendingPhotoPromise = promise
++      pendingPhotoTarget = target
++      val pick = Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE)
++      val chooser = Intent.createChooser(pick, "Choose a photo")
++      activity.runOnUiThread { activity.startActivityForResult(chooser, REQUEST_WALLPAPER_PHOTO) }
++    }
++
+     /**
+      * Sets the home screen and/or lock screen wallpaper to a vertical gradient.
+      * target: "home", "lock" or "both". A non-empty key is remembered as the
+@@ -913,6 +939,87 @@ class LauncherKitModule : Module() {
+     return info?.activityInfo?.packageName == ctx.packageName
+   }
+ 
++  private fun handlePhotoResult(resultCode: Int, uri: Uri?) {
++    val promise = pendingPhotoPromise ?: return
++    val target = pendingPhotoTarget
++    pendingPhotoPromise = null
++    if (resultCode != Activity.RESULT_OK || uri == null) {
++      promise.resolve(null)
++      return
++    }
++    Thread {
++      try {
++        promise.resolve(applyPhotoWallpaper(uri, target))
++      } catch (e: Exception) {
++        promise.reject("ERR_PHOTO", e.message ?: "Could not use the photo", e)
++      }
++    }.start()
++  }
++
++  /** Crops the photo to the screen, saves a copy and sets it as the wallpaper. Returns the copy's file:// URI. */
++  private fun applyPhotoWallpaper(uri: Uri, target: String): String {
++    val resolver = context.contentResolver
++    val metrics = context.resources.displayMetrics
++    val w = maxOf(metrics.widthPixels, 1)
++    val h = maxOf(metrics.heightPixels, 1)
++
++    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
++    resolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
++    var sample = 1
++    while (bounds.outWidth / (sample * 2) >= w && bounds.outHeight / (sample * 2) >= h) sample *= 2
++    val options = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
++    val source = resolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, options) }
++      ?: throw IllegalStateException("Could not read the photo")
++
++    val orientation = try {
++      resolver.openInputStream(uri)?.use {
++        android.media.ExifInterface(it).getAttributeInt(
++          android.media.ExifInterface.TAG_ORIENTATION,
++          android.media.ExifInterface.ORIENTATION_NORMAL,
++        )
++      } ?: android.media.ExifInterface.ORIENTATION_NORMAL
++    } catch (e: Exception) {
++      android.media.ExifInterface.ORIENTATION_NORMAL
++    }
++    val degrees = when (orientation) {
++      android.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90f
++      android.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180f
++      android.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270f
++      else -> 0f
++    }
++    val upright = if (degrees == 0f) {
++      source
++    } else {
++      val turn = android.graphics.Matrix().apply { postRotate(degrees) }
++      Bitmap.createBitmap(source, 0, 0, source.width, source.height, turn, true)
++    }
++
++    val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
++    val scale = maxOf(w.toFloat() / upright.width, h.toFloat() / upright.height)
++    val fit = android.graphics.Matrix().apply {
++      postScale(scale, scale)
++      postTranslate((w - upright.width * scale) / 2f, (h - upright.height * scale) / 2f)
++    }
++    Canvas(out).drawBitmap(upright, fit, Paint(Paint.FILTER_BITMAP_FLAG))
++    if (upright !== source) source.recycle()
++    upright.recycle()
++
++    val tag = if (target == "lock") "lock" else "home"
++    val dir = context.filesDir
++    dir.listFiles()?.filter { it.name.startsWith("wallpaper_$tag") }?.forEach { it.delete() }
++    val file = java.io.File(dir, "wallpaper_${tag}_${System.currentTimeMillis()}.jpg")
++    java.io.FileOutputStream(file).use { out.compress(Bitmap.CompressFormat.JPEG, 92, it) }
++
++    val flags = when (target) {
++      "home" -> WallpaperManager.FLAG_SYSTEM
++      "lock" -> WallpaperManager.FLAG_LOCK
++      else -> WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK
++    }
++    WallpaperManager.getInstance(context).setBitmap(out, null, true, flags)
++    out.recycle()
++    return "file://" + file.absolutePath
++  }
++
+   private fun openHomeSettings(activity: Activity) {
+     val intent = Intent(Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+     try {

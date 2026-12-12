@@ -2,7 +2,7 @@ import { BlurTargetView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { BackHandler, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { LauncherKit } from './modules/launcher-kit';
@@ -32,8 +32,9 @@ function HomeScreen() {
   const theme = useTheme();
   const { settings, update } = useLauncherSettings();
   const wallpapers = useMemo(
-    () => resolveWallpapers(settings.homeWallpaper, settings.lockWallpaper),
-    [settings.homeWallpaper, settings.lockWallpaper],
+    () => resolveWallpapers(settings),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [settings.homeWallpaper, settings.lockWallpaper, settings.homePhoto, settings.lockPhoto],
   );
   const { status, requestDefault, applyTheme } = useLauncherSetup(wallpapers);
   const { apps, defaults, available } = useInstalledApps();
@@ -101,6 +102,9 @@ function HomeScreen() {
       <StatusBar style={theme.statusBar} />
       <BlurTargetView ref={homeRef} style={styles.fill}>
         <LinearGradient colors={wallpapers.home} style={styles.fill}>
+          {wallpapers.homePhoto ? (
+            <Image source={{ uri: wallpapers.homePhoto }} resizeMode="cover" style={StyleSheet.absoluteFill} />
+          ) : null}
           <View style={styles.fill}>
             {/* Touch and hold empty wallpaper for the home screen menu (settings). */}
             <Pressable

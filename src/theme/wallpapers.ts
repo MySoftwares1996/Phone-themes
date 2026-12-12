@@ -26,14 +26,28 @@ export function getWallpaper(id: string | undefined): Wallpaper {
 }
 
 /** What is on the home screen and lock screen right now, from the settings. */
-export function resolveWallpapers(homeId: string, lockId: string) {
-  const home = getWallpaper(homeId);
-  const lock = lockId === 'same' ? home : getWallpaper(lockId);
+export function resolveWallpapers(settings: {
+  homeWallpaper: string;
+  lockWallpaper: string;
+  homePhoto: string;
+  lockPhoto: string;
+}) {
+  const homeIsPhoto = settings.homeWallpaper === 'photo' && !!settings.homePhoto;
+  const lockSame = settings.lockWallpaper === 'same';
+  const lockIsPhoto = lockSame ? homeIsPhoto : settings.lockWallpaper === 'photo' && !!settings.lockPhoto;
+  const home = getWallpaper(settings.homeWallpaper);
+  const lock = lockSame ? home : getWallpaper(settings.lockWallpaper);
+  const homePhoto = homeIsPhoto ? settings.homePhoto : null;
+  const lockPhoto = lockIsPhoto ? (lockSame ? settings.homePhoto : settings.lockPhoto) : null;
   return {
-    /** Changes whenever either wallpaper changes; stored natively once applied. */
-    key: `wp:${home.id}:${lock.id}`,
+    /** Changes whenever either wallpaper changes; remembered once applied. */
+    key: `wp:${homePhoto ?? home.id}:${lockPhoto ?? lock.id}`,
+    /** Gradient colors (also the backdrop while a photo loads). */
     home: home.colors,
     lock: lock.colors,
+    /** A chosen photo (file:// URI) instead of the gradient, or null. */
+    homePhoto,
+    lockPhoto,
   };
 }
 

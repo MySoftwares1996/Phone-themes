@@ -37,6 +37,10 @@ export type LauncherSettings = {
   homeWallpaper: string;
   /** Wallpaper id on the lock screen, or "same" to follow the home screen. */
   lockWallpaper: string;
+  /** file:// URI of the chosen photo when the home wallpaper is "photo". */
+  homePhoto: string;
+  /** The same for the lock screen. */
+  lockPhoto: string;
 };
 
 export const COLUMN_OPTIONS = [3, 4, 5, 6];
@@ -51,6 +55,8 @@ const DEFAULTS: LauncherSettings = {
   topEdgeCardDismissed: false,
   homeWallpaper: 'default',
   lockWallpaper: 'same',
+  homePhoto: '',
+  lockPhoto: '',
   iconSize: 'medium',
   iconSpacing: 'normal',
 };

@@ -16,11 +16,15 @@ const WATCH_MS = 4000;
 /** A "not the default" answer must repeat after these delays before the app believes it. */
 const CONFIRM_MS = [500, 1500];
 
+/** Remembers which wallpapers the phone has been given (so they are set once per choice). */
+const APPLIED_KEY = 'appliedWallpaper';
+const appliedKey = () => LauncherKit?.getSetting(APPLIED_KEY) ?? null;
+
 function startStatus(theme: ResolvedWallpapers): SetupStatus {
   if (!LauncherKit) return 'unsupported';
   try {
     if (!LauncherKit.isDefaultLauncher()) return 'not-default';
-    return LauncherKit.getAppliedThemeId() === theme.key ? 'ready' : 'applying';
+    return appliedKey() === theme.key ? 'ready' : 'applying';
   } catch {
     return 'not-default';
   }
@@ -52,11 +56,13 @@ export function useLauncherSetup(theme: ResolvedWallpapers) {
     try {
       if (typeof LauncherKit.setWallpaperAsync === 'function') {
         // This build can set the home and lock screens separately.
-        await LauncherKit.setWallpaperAsync('', theme.home, 'home');
-        await LauncherKit.setWallpaperAsync(theme.key, theme.lock, 'lock');
+        // A chosen photo was already set on the phone when it was picked.
+        if (!theme.homePhoto) await LauncherKit.setWallpaperAsync('', theme.home, 'home');
+        if (!theme.lockPhoto) await LauncherKit.setWallpaperAsync('', theme.lock, 'lock');
       } else {
         await LauncherKit.applySystemThemeAsync(theme.key, theme.home);
       }
+      LauncherKit.setSetting(APPLIED_KEY, theme.key);
       setStatus('ready');
     } catch {
       setStatus('apply-failed');
@@ -68,7 +74,7 @@ export function useLauncherSetup(theme: ResolvedWallpapers) {
   /** We are the home screen: apply the theme if it isn't on yet, else we're ready. */
   const settle = useCallback(() => {
     if (!LauncherKit) return;
-    if (LauncherKit.getAppliedThemeId() !== theme.key) void applyTheme();
+    if (appliedKey() !== theme.key) void applyTheme();
     else if (!applying.current) setStatus('ready');
   }, [theme, applyTheme]);
 
