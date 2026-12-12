@@ -77,11 +77,16 @@ class StatusStrip(private val service: AccessibilityService) {
   /** The app now in front: the home screen of this launcher draws its own row, so the strip steps aside there. */
   fun onWindow(packageName: String, className: String?) {
     if (packageName == "com.android.systemui" || packageName.contains("inputmethod") || packageName.contains("keyboard")) return
-    // Only a real screen (an Activity) tells which app is in front. Dialogs, floating chips (the screen recorder's
-    // timer, bubbles) and this strip's own window also send events, and must not flip the answer: they made the
-    // strip vanish a moment after it appeared.
-    if (className == null || !className.endsWith("Activity")) return
-    home = packageName == service.packageName && className.endsWith("MainActivity")
+    if (packageName == service.packageName) {
+      // This launcher's own screens (home, control centre, dialer) draw their own row: step aside. Only real
+      // screens count: its floating chips and this strip's own window also send events and must not flip it.
+      if (className != null && className.endsWith("Activity")) home = true
+      else return
+    } else {
+      // Any other app's window means an app is in front, whatever its screen class is called (many apps
+      // don't end it with "Activity", and ignoring those left the strip hidden after leaving home).
+      home = false
+    }
     main.post { refresh() }
   }
 

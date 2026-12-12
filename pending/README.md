@@ -6,7 +6,7 @@ Apply with `git apply pending/<name>.patch`, then delete the file.
 
 Parked now: nothing.
 
-Applied in the latest APK build: the steadier status row over other apps (only real screens decide when it shows),
+Applied in the latest APK build: the steadier status row over other apps,
 and the notification centre passing on ongoing / "Silent" notifications and sale or promo notifications that have no
 plain title or text.
 
