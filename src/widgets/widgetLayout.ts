@@ -2,9 +2,27 @@ import { useCallback, useState } from 'react';
 
 import { LauncherKit } from '../../modules/launcher-kit';
 
-export type WidgetType = 'clock' | 'weather' | 'calendar' | 'music' | 'battery' | 'suggested' | 'notes' | 'weight';
+export type WidgetType =
+  | 'clock'
+  | 'weather'
+  | 'calendar'
+  | 'music'
+  | 'battery'
+  | 'suggested'
+  | 'notes'
+  | 'weight'
+  | 'app'
+  | 'worldclock'
+  | 'favourites'
+  | 'calls';
 export type WidgetSize = 'small' | 'medium' | 'large';
-export type PlacedWidget = { id: string; type: WidgetType; size: WidgetSize };
+export type PlacedWidget = {
+  id: string;
+  type: WidgetType;
+  size: WidgetSize;
+  /** The app an "App" widget shows (package name). */
+  app?: string;
+};
 
 export const WIDGET_INFO: Record<
   WidgetType,
@@ -72,6 +90,34 @@ export const WIDGET_INFO: Record<
     color: '#32ADE6',
     sizes: ['small', 'medium'],
   },
+  app: {
+    name: 'App',
+    description: 'Pick any installed app: its icon, its latest notification, one tap to open.',
+    icon: 'grid',
+    color: '#FF6B35',
+    sizes: ['small', 'medium'],
+  },
+  worldclock: {
+    name: 'World clock',
+    description: 'The time in other cities.',
+    icon: 'globe',
+    color: '#64D2FF',
+    sizes: ['small', 'medium'],
+  },
+  favourites: {
+    name: 'Favourites',
+    description: 'Your starred contacts: tap to call.',
+    icon: 'star',
+    color: '#FFD60A',
+    sizes: ['small', 'medium'],
+  },
+  calls: {
+    name: 'Recent calls',
+    description: 'Missed and recent calls, tap to call back.',
+    icon: 'call',
+    color: '#34C759',
+    sizes: ['medium', 'large'],
+  },
 };
 
 export const WIDGET_TYPES = Object.keys(WIDGET_INFO) as WidgetType[];
@@ -110,8 +156,8 @@ export function useWidgetLayout() {
 
   return {
     widgets,
-    add: (type: WidgetType, size: WidgetSize) =>
-      save((prev) => [...prev, { id: `w${Date.now().toString(36)}`, type, size }]),
+    add: (type: WidgetType, size: WidgetSize, app?: string) =>
+      save((prev) => [...prev, { id: `w${Date.now().toString(36)}`, type, size, ...(app ? { app } : {}) }]),
     remove: (id: string) => {
       LauncherKit?.setSetting(`note:${id}`, '');
       save((prev) => prev.filter((w) => w.id !== id));

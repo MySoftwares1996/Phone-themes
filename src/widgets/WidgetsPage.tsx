@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { InstalledApp } from '../../modules/launcher-kit';
 import { Glass } from '../components/Glass';
+import { InstalledAppIcon } from '../components/InstalledAppIcon';
 import { openHomeMenu } from '../components/HomeMenu';
 import {
   GAP,
@@ -408,10 +409,12 @@ function GalleryItem({
   previewWidth: number;
   apps: InstalledApp[];
   fits: (type: WidgetType, size: WidgetSize) => boolean;
-  onAdd: (size: WidgetSize) => void;
+  onAdd: (size: WidgetSize, app?: string) => void;
 }) {
   const info = WIDGET_INFO[type];
   const [size, setSize] = useState<WidgetSize>(info.sizes[0]);
+  // The App widget shows one installed app of your choice.
+  const [app, setApp] = useState<string | undefined>(apps[0]?.packageName);
   const unit = Math.min(160, (previewWidth - GAP) / 2);
   const frame = frameOf(size, unit);
   const ok = fits(type, size);
@@ -435,7 +438,7 @@ function GalleryItem({
         ]}
       >
         <WidgetView
-          widget={{ id: `preview-${type}`, type, size }}
+          widget={{ id: `preview-${type}`, type, size, ...(type === 'app' ? { app } : {}) }}
           width={frame.width}
           height={frame.height}
           active
@@ -443,11 +446,29 @@ function GalleryItem({
           editing
         />
       </View>
+      {type === 'app' && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.appPick}>
+          {apps.map((a) => (
+            <Pressable
+              key={a.packageName}
+              accessibilityRole="button"
+              accessibilityLabel={`Use ${a.label}`}
+              accessibilityState={{ selected: a.packageName === app }}
+              onPress={() => setApp(a.packageName)}
+              style={[styles.appPickItem, a.packageName === app && styles.appPickOn]}
+            >
+              <View pointerEvents="none">
+                <InstalledAppIcon app={a} width={56} tileSize={44} showLabel={false} />
+              </View>
+            </Pressable>
+          ))}
+        </ScrollView>
+      )}
       {info.sizes.length > 1 && <SizeChips sizes={info.sizes} value={size} onChange={setSize} />}
       <Pressable
         accessibilityRole="button"
         disabled={!ok}
-        onPress={() => onAdd(size)}
+        onPress={() => onAdd(size, type === 'app' ? app : undefined)}
         style={({ pressed }) => [styles.addButton, !ok && styles.addButtonOff, pressed && styles.pressed]}
       >
         <Ionicons name={ok ? 'add-circle' : 'alert-circle'} size={18} color={ok ? '#0B1B2B' : MUTED} />
@@ -469,7 +490,7 @@ function WidgetGallery({
   visible: boolean;
   apps: InstalledApp[];
   fits: (type: WidgetType, size: WidgetSize) => boolean;
-  onAdd: (type: WidgetType, size: WidgetSize) => void;
+  onAdd: (type: WidgetType, size: WidgetSize, app?: string) => void;
   onClose: () => void;
 }) {
   const insets = useSafeAreaInsets();
@@ -497,8 +518,8 @@ function WidgetGallery({
                 previewWidth={width - 32 - 32}
                 apps={apps}
                 fits={fits}
-                onAdd={(size) => {
-                  onAdd(type, size);
+                onAdd={(size, app) => {
+                  onAdd(type, size, app);
                   onClose();
                 }}
               />
@@ -705,7 +726,7 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
         visible={galleryOpen}
         apps={apps}
         fits={(type, size) => fitsList([...layout.widgets, { id: 'new', type, size }])}
-        onAdd={(type, size) => layout.add(type, size)}
+        onAdd={(type, size, app) => layout.add(type, size, app)}
         onClose={() => setGalleryOpen(false)}
       />
     </View>
@@ -713,6 +734,9 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
 }
 
 const styles = StyleSheet.create({
+  appPick: { gap: 8, paddingVertical: 6 },
+  appPickItem: { padding: 4, borderRadius: 16, borderWidth: 2, borderColor: 'transparent' },
+  appPickOn: { borderColor: '#FFFFFF', backgroundColor: 'rgba(255,255,255,0.14)' },
   page: {
     flex: 1,
     alignItems: 'center',

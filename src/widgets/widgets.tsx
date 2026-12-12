@@ -3,10 +3,12 @@ import * as IntentLauncher from 'expo-intent-launcher';
 import { useEffect, useMemo, useState, type ComponentProps, type ReactNode } from 'react';
 import { Image, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import type { InstalledApp } from '../../modules/launcher-kit';
 import { shortTime } from '../components/Clock';
 import { Glass } from '../components/Glass';
-import { InstalledAppIcon } from '../components/InstalledAppIcon';
+import { InstalledAppIcon, openApp } from '../components/InstalledAppIcon';
+import { LauncherKit, type Contact, type InstalledApp, type RecentCall } from '../../modules/launcher-kit';
+import { avatarColor, formatWhen, initials, placeCall } from '../dialer/useCalls';
+import { useNotifications } from '../hooks/useNotifications';
 import { getRecentApps } from '../recentApps';
 import { BatteryIcon } from '../components/BatteryIcon';
 import { describeWeather, useBattery, useNextEvent, useNowPlaying, useWeather } from './useWidgetData';
@@ -499,6 +501,232 @@ function SuggestedWidget({ widget, width, height, apps, editing, onLongPress: on
 }
 
 
+// ---------- App, world clock, favourites, recent calls ----------
+
+/** Any installed app: its icon, its latest notification, and one tap to open it. */
+function AppWidget({ widget, width, height, active, apps, editing, onLongPress: onHold }: WidgetProps) {
+  const app = apps.find((a) => a.packageName === widget.app);
+  const { items } = useNotifications(active);
+  if (!app) {
+    return (
+      <Shell width={width} height={height} label="App" editing={editing} onLongPress={onHold}>
+        <View style={styles.hint}>
+          <Ionicons name="grid" size={26} color={MUTED} />
+          <Text style={styles.hintText}>App not installed</Text>
+        </View>
+      </Shell>
+    );
+  }
+  const mine = items.filter((n) => n.packageName === app.packageName).sort((a, b) => b.postTime - a.postTime);
+  const latest = mine[0];
+  const wide = widget.size !== 'small';
+  const tile = Math.min(64, height - 40);
+  return (
+    <Shell
+      width={width}
+      height={height}
+      label={app.label}
+      editing={editing}
+      onLongPress={onHold}
+      onPress={() => openApp(app.packageName)}
+    >
+      <View style={wide ? styles.rowCenter : styles.between}>
+        <View pointerEvents="none">
+          <InstalledAppIcon app={app} width={tile} tileSize={tile} showLabel={false} />
+        </View>
+        {wide ? (
+          <View style={styles.flex}>
+            <Text numberOfLines={1} style={[styles.title, { fontSize: 16 }]}>
+              {app.label}
+            </Text>
+            {latest ? (
+              <>
+                <Text numberOfLines={1} style={[styles.title, { fontSize: 13, marginTop: 4 }]}>
+                  {latest.title}
+                </Text>
+                <Text numberOfLines={2} style={[styles.muted, { fontSize: 13 }]}>
+                  {latest.text}
+                </Text>
+              </>
+            ) : (
+              <Text numberOfLines={2} style={[styles.muted, { fontSize: 13, marginTop: 4 }]}>
+                No new notifications
+              </Text>
+            )}
+          </View>
+        ) : (
+          <View>
+            <Text numberOfLines={1} style={[styles.title, { fontSize: 14 }]}>
+              {app.label}
+            </Text>
+            <Text numberOfLines={1} style={[styles.muted, { fontSize: 12 }]}>
+              {mine.length > 0 ? `${mine.length} new` : 'Tap to open'}
+            </Text>
+          </View>
+        )}
+      </View>
+    </Shell>
+  );
+}
+
+const CITIES: { name: string; zone: string }[] = [
+  { name: 'New York', zone: 'America/New_York' },
+  { name: 'London', zone: 'Europe/London' },
+  { name: 'Dubai', zone: 'Asia/Dubai' },
+  { name: 'Tokyo', zone: 'Asia/Tokyo' },
+];
+
+function cityTime(now: Date, zone: string) {
+  try {
+    const time = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: zone }).format(now);
+    const day = new Intl.DateTimeFormat('en-US', { day: 'numeric', timeZone: zone }).format(now);
+    const here = String(now.getDate());
+    const offset = day === here ? 'Today' : Number(day) > Number(here) || (Number(day) === 1 && Number(here) > 27) ? 'Tomorrow' : 'Yesterday';
+    return { time, offset };
+  } catch {
+    return { time: '—', offset: '' };
+  }
+}
+
+function WorldClockWidget({ widget, width, height, active, editing, onLongPress: onHold }: WidgetProps) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    if (!active) return;
+    const id = setInterval(() => setNow(new Date()), 20000);
+    return () => clearInterval(id);
+  }, [active]);
+  const wide = widget.size !== 'small';
+  const list = wide ? CITIES : CITIES.slice(0, 3);
+  return (
+    <Shell width={width} height={height} label="World clock" editing={editing} onLongPress={onHold}>
+      <Text style={[styles.title, { fontSize: 13, color: '#8EE4FF' }]}>WORLD CLOCK</Text>
+      <View style={wide ? [styles.row, styles.bottom] : [styles.bottom, { gap: 4 }]}>
+        {list.map((c) => {
+          const t = cityTime(now, c.zone);
+          return wide ? (
+            <View key={c.name} style={styles.flex}>
+              <Text numberOfLines={1} style={[styles.muted, { fontSize: 12 }]}>
+                {c.name}
+              </Text>
+              <Text numberOfLines={1} style={[styles.title, { fontSize: 17 }]}>
+                {t.time}
+              </Text>
+              <Text style={[styles.muted, { fontSize: 11 }]}>{t.offset}</Text>
+            </View>
+          ) : (
+            <View key={c.name} style={styles.rowBetween}>
+              <Text numberOfLines={1} style={[styles.muted, { fontSize: 12.5 }]}>
+                {c.name}
+              </Text>
+              <Text style={[styles.title, { fontSize: 14 }]}>{t.time}</Text>
+            </View>
+          );
+        })}
+      </View>
+    </Shell>
+  );
+}
+
+/** Starred contacts as round avatars: tap to call. Needs the Contacts permission the Phone app asks for. */
+function FavouritesWidget({ widget, width, height, active, editing, onLongPress: onHold }: WidgetProps) {
+  const [people, setPeople] = useState<Contact[]>([]);
+  useEffect(() => {
+    if (!active) return;
+    let alive = true;
+    LauncherKit?.getContactsAsync()
+      .then((all) => {
+        if (!alive) return;
+        const starred = all.filter((c) => c.starred);
+        setPeople((starred.length ? starred : all).slice(0, 4));
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [active]);
+  const wide = widget.size !== 'small';
+  const cols = wide ? 4 : 2;
+  const size = Math.max(30, Math.min(wide ? 52 : 40, (width - 28) / cols - 10, (height - 56) / (wide ? 1 : 2) - 14));
+  return (
+    <Shell width={width} height={height} label="Favourites" editing={editing} onLongPress={onHold}>
+      <Text style={[styles.title, { fontSize: 13, color: '#FFE066' }]}>FAVOURITES</Text>
+      {people.length === 0 ? (
+        <View style={styles.hint}>
+          <Text style={[styles.muted, { fontSize: 12.5 }]}>Open Phone once and allow Contacts</Text>
+        </View>
+      ) : (
+        <View style={[styles.grid, { rowGap: 4 }]} pointerEvents={editing ? 'none' : 'auto'}>
+          {people.map((c) => (
+            <Pressable
+              key={c.id}
+              accessibilityRole="button"
+              accessibilityLabel={`Call ${c.name}`}
+              onPress={() => c.numbers[0] && placeCall(c.numbers[0].number)}
+              style={{ width: (width - 28) / cols, alignItems: 'center', gap: 2 }}
+            >
+              <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: avatarColor(c.name), alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ color: TEXT, fontSize: size * 0.38, fontWeight: '600' }}>{initials(c.name)}</Text>
+              </View>
+              {wide && (
+                <Text numberOfLines={1} style={[styles.muted, { fontSize: 11 }]}>
+                  {c.name.split(' ')[0]}
+                </Text>
+              )}
+            </Pressable>
+          ))}
+        </View>
+      )}
+    </Shell>
+  );
+}
+
+/** The latest calls; missed ones in red. Tap a row to call back. Needs the Call log permission the Phone app asks for. */
+function CallsWidget({ widget, width, height, active, editing, onLongPress: onHold }: WidgetProps) {
+  const [calls, setCalls] = useState<RecentCall[]>([]);
+  useEffect(() => {
+    if (!active) return;
+    let alive = true;
+    LauncherKit?.getRecentCallsAsync(8)
+      .then((r) => alive && setCalls(r))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [active]);
+  const rows = widget.size === 'large' ? 5 : 2;
+  const missed = calls.filter((c) => c.type === 'missed').length;
+  return (
+    <Shell width={width} height={height} label="Recent calls" editing={editing} onLongPress={onHold}>
+      <View style={styles.rowBetween}>
+        <Text style={[styles.title, { fontSize: 13, color: '#7CF5A5' }]}>RECENT CALLS</Text>
+        {missed > 0 && <Text style={[styles.title, { fontSize: 12, color: '#FF8A80' }]}>{missed} missed</Text>}
+      </View>
+      {calls.length === 0 ? (
+        <View style={styles.hint}>
+          <Text style={[styles.muted, { fontSize: 12.5 }]}>No calls yet, or open Phone once and allow Call log</Text>
+        </View>
+      ) : (
+        <View style={{ flex: 1, justifyContent: 'space-evenly' }} pointerEvents={editing ? 'none' : 'auto'}>
+          {calls.slice(0, rows).map((c) => (
+            <Pressable
+              key={c.id}
+              accessibilityRole="button"
+              onPress={() => c.number && placeCall(c.number)}
+              style={styles.rowBetween}
+            >
+              <Text numberOfLines={1} style={[styles.flex, { color: c.type === 'missed' ? '#FF453A' : TEXT, fontSize: 14, fontWeight: '600' }]}>
+                {c.name || c.number || 'Unknown'}
+              </Text>
+              <Text style={[styles.muted, { fontSize: 12 }]}>{formatWhen(c.date)}</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
+    </Shell>
+  );
+}
+
+
 // ---------- Editor popup (notes, weight) ----------
 
 function EditorModal({
@@ -719,6 +947,14 @@ export function WidgetView(props: WidgetProps) {
       return <NotesWidget {...props} />;
     case 'weight':
       return <WeightWidget {...props} />;
+    case 'app':
+      return <AppWidget {...props} />;
+    case 'worldclock':
+      return <WorldClockWidget {...props} />;
+    case 'favourites':
+      return <FavouritesWidget {...props} />;
+    case 'calls':
+      return <CallsWidget {...props} />;
   }
 }
 
