@@ -92,8 +92,8 @@ export function HomePages({
   const tile = ICON_SIZES[settings.iconSize];
   const rowHeight = (size.height - pad * 2) / settings.rows;
   const cellWidth = (size.width - pad * 2) / settings.columns;
-  // Drop labels when the rows are too short to fit icon + label.
-  const showLabels = rowHeight >= tile + 28;
+  // App names always show: when the rows are short, the icons shrink a little to make room for them.
+  const fitTile = Math.max(40, Math.min(tile, rowHeight - 30));
 
   return (
     <View style={styles.fill}>
@@ -179,7 +179,7 @@ export function HomePages({
                             justifyContent: 'center',
                           }}
                         >
-                          <InstalledAppIcon app={app} width="100%" showLabel={showLabels} />
+                          <InstalledAppIcon app={app} width="100%" tileSize={fitTile} />
                         </View>
                       ))}
                     </View>
