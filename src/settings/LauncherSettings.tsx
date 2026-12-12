@@ -33,6 +33,10 @@ export type LauncherSettings = {
   swipeHintSeen: boolean;
   /** "Not now" on the home card that sets up the top-edge takeover. */
   topEdgeCardDismissed: boolean;
+  /** Wallpaper id on the home screen (see theme/wallpapers). */
+  homeWallpaper: string;
+  /** Wallpaper id on the lock screen, or "same" to follow the home screen. */
+  lockWallpaper: string;
 };
 
 export const COLUMN_OPTIONS = [3, 4, 5, 6];
@@ -45,6 +49,8 @@ const DEFAULTS: LauncherSettings = {
   iconStyle: 'glass',
   swipeHintSeen: false,
   topEdgeCardDismissed: false,
+  homeWallpaper: 'default',
+  lockWallpaper: 'same',
   iconSize: 'medium',
   iconSpacing: 'normal',
 };

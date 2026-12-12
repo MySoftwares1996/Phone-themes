@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState, type ComponentProps, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import {
   Animated,
@@ -27,6 +28,7 @@ import {
   type IconSpacing,
 } from '../settings/LauncherSettings';
 import { useTheme } from '../theme/ThemeContext';
+import { getWallpaper, WALLPAPERS, type Wallpaper } from '../theme/wallpapers';
 import { Glass } from './Glass';
 import { useAppIcon } from './InstalledAppIcon';
 import { RESTRICTED_SETTINGS } from './SetupCard';
@@ -230,6 +232,114 @@ function PreviewIcon({ app }: { app: InstalledApp }) {
   );
 }
 
+// ---------- Wallpaper ----------
+
+/** A small phone showing the wallpaper, as it looks on the home or the lock screen. */
+function PhoneMini({ kind, wallpaper, selected, onPress }: { kind: 'home' | 'lock'; wallpaper: Wallpaper; selected: boolean; onPress: () => void }) {
+  const time = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M/i, '');
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${kind === 'home' ? 'Home screen' : 'Lock screen'} wallpaper`}
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={styles.miniWrap}
+    >
+      <View style={[styles.mini, selected && styles.miniSelected]}>
+        <LinearGradient colors={wallpaper.colors} style={StyleSheet.absoluteFill} />
+        {kind === 'lock' ? (
+          <View style={styles.miniLock}>
+            <Ionicons name="lock-closed" size={11} color="rgba(255,255,255,0.85)" />
+            <Text style={styles.miniTime}>{time}</Text>
+          </View>
+        ) : (
+          <View style={styles.miniIcons}>
+            {Array.from({ length: 8 }, (_, i) => (
+              <View key={i} style={styles.miniIcon} />
+            ))}
+          </View>
+        )}
+      </View>
+      <Text style={[styles.miniLabel, selected && styles.miniLabelOn]}>{kind === 'home' ? 'Home screen' : 'Lock screen'}</Text>
+    </Pressable>
+  );
+}
+
+function WallpaperSection() {
+  const { settings, update } = useLauncherSettings();
+  // Older builds of the app can only set one wallpaper for both screens.
+  const canSplit = typeof LauncherKit?.setWallpaperAsync === 'function';
+  const same = settings.lockWallpaper === 'same' || !canSplit;
+  const [target, setTarget] = useState<'home' | 'lock'>('home');
+  const editing = same ? 'home' : target;
+  const home = getWallpaper(settings.homeWallpaper);
+  const lock = same ? home : getWallpaper(settings.lockWallpaper);
+  const current = editing === 'home' ? home.id : lock.id;
+
+  const pick = (id: string) => {
+    if (editing === 'home') update({ homeWallpaper: id });
+    else update({ lockWallpaper: id });
+  };
+
+  return (
+    <Section
+      title="Wallpaper"
+      footer={
+        canSplit
+          ? 'Changes reach the phone a few seconds after you pick one. The system colors follow the wallpaper.'
+          : 'This version sets one wallpaper for both screens. The next app build adds a separate lock screen wallpaper.'
+      }
+    >
+      <View style={styles.miniRow}>
+        <PhoneMini kind="home" wallpaper={home} selected={editing === 'home'} onPress={() => setTarget('home')} />
+        <PhoneMini kind="lock" wallpaper={lock} selected={editing === 'lock'} onPress={() => canSplit && (update({ lockWallpaper: same ? home.id : settings.lockWallpaper }), setTarget('lock'))} />
+      </View>
+      <View style={styles.swatches}>
+        {WALLPAPERS.map((w) => {
+          const on = w.id === current;
+          return (
+            <Pressable
+              key={w.id}
+              accessibilityRole="button"
+              accessibilityLabel={`${w.name} wallpaper`}
+              accessibilityState={{ selected: on }}
+              onPress={() => pick(w.id)}
+              style={styles.swatchWrap}
+            >
+              <View style={[styles.swatchRing, on && styles.swatchRingOn]}>
+                <LinearGradient colors={w.colors} style={styles.swatch} />
+              </View>
+              <Text numberOfLines={1} style={[styles.swatchName, on && styles.miniLabelOn]}>
+                {w.name}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {canSplit && (
+        <>
+          <Divider />
+          <Row
+            icon="lock-closed"
+            color="#5E5CE6"
+            title="Same wallpaper on lock screen"
+            right={
+              <IosSwitch
+                value={settings.lockWallpaper === 'same'}
+                onChange={(v) => {
+                  update({ lockWallpaper: v ? 'same' : home.id });
+                  if (v) setTarget('home');
+                }}
+                label="Same wallpaper on lock screen"
+              />
+            }
+          />
+        </>
+      )}
+    </Section>
+  );
+}
+
 function Preview({ apps }: { apps: InstalledApp[] }) {
   const { settings } = useLauncherSettings();
   const shown = apps.slice(0, 4);
@@ -397,6 +507,8 @@ export function SettingsSheet({
           showsVerticalScrollIndicator={false}
         >
           <Preview apps={apps} />
+
+          <WallpaperSection />
 
           <Section title="Home screen" footer={LAYOUT_TEXT[settings.layout].hint}>
             <PickerRow icon="grid" color={BLUE} title="Layout">
@@ -595,6 +707,29 @@ export function SettingsSheet({
 }
 
 const styles = StyleSheet.create({
+  miniRow: { flexDirection: 'row', justifyContent: 'center', gap: 28, paddingTop: 16, paddingBottom: 6 },
+  miniWrap: { alignItems: 'center', gap: 6 },
+  mini: {
+    width: 84,
+    height: 150,
+    borderRadius: 16,
+    overflow: 'hidden',
+    borderWidth: 2,
+    borderColor: 'rgba(255,255,255,0.18)',
+  },
+  miniSelected: { borderColor: BLUE },
+  miniLabel: { color: MUTED, fontSize: 12, fontWeight: '500' },
+  miniLabelOn: { color: '#FFFFFF', fontWeight: '600' },
+  miniLock: { alignItems: 'center', paddingTop: 16, gap: 2 },
+  miniTime: { color: '#FFFFFF', fontSize: 26, fontWeight: '300' },
+  miniIcons: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, padding: 10, paddingTop: 22 },
+  miniIcon: { width: 14, height: 14, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.4)' },
+  swatches: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 10, paddingVertical: 10 },
+  swatchWrap: { width: '25%', alignItems: 'center', paddingVertical: 6, gap: 4 },
+  swatchRing: { padding: 3, borderRadius: 18, borderWidth: 2, borderColor: 'transparent' },
+  swatchRingOn: { borderColor: BLUE },
+  swatch: { width: 52, height: 52, borderRadius: 14 },
+  swatchName: { color: MUTED, fontSize: 11 },
   fill: { flex: 1 },
   dim: { backgroundColor: 'rgba(4,8,24,0.6)' },
   header: {

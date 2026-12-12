@@ -23,6 +23,8 @@ declare class LauncherKitModule extends NativeModule<{ onHomePress(): void }> {
   requestDefaultLauncherAsync(): Promise<boolean>;
   openHomeSettings(): void;
   applySystemThemeAsync(themeId: string, colors: string[]): Promise<boolean>;
+  /** Builds that can set the home and lock screens apart; older builds don't have this. */
+  setWallpaperAsync?(key: string, colors: string[], target: 'home' | 'lock' | 'both'): Promise<boolean>;
   getAppliedThemeId(): string | null;
   getInstalledAppsAsync(): Promise<InstalledApp[]>;
   getAppIconAsync(packageName: string, style: IconStyle, tintColor: string, cornerRatio: number): Promise<string>;

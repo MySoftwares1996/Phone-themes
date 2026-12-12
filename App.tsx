@@ -1,7 +1,7 @@
 import { BlurTargetView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { BackHandler, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
@@ -26,11 +26,16 @@ import { HomeMenu, openHomeMenu } from './src/components/HomeMenu';
 import { LauncherSettingsProvider, useLauncherSettings } from './src/settings/LauncherSettings';
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 import { defaultTheme } from './src/theme/themes';
+import { resolveWallpapers } from './src/theme/wallpapers';
 
 function HomeScreen() {
   const theme = useTheme();
   const { settings, update } = useLauncherSettings();
-  const { status, requestDefault, applyTheme } = useLauncherSetup(theme);
+  const wallpapers = useMemo(
+    () => resolveWallpapers(settings.homeWallpaper, settings.lockWallpaper),
+    [settings.homeWallpaper, settings.lockWallpaper],
+  );
+  const { status, requestDefault, applyTheme } = useLauncherSetup(wallpapers);
   const { apps, defaults, available } = useInstalledApps();
   const updates = useOtaUpdates();
   const edge = useEdgeTrigger();
@@ -95,7 +100,7 @@ function HomeScreen() {
     <View style={styles.fill} {...(settingsOpen ? undefined : homeHandlers)}>
       <StatusBar style={theme.statusBar} />
       <BlurTargetView ref={homeRef} style={styles.fill}>
-        <LinearGradient colors={theme.wallpaper} style={styles.fill}>
+        <LinearGradient colors={wallpapers.home} style={styles.fill}>
           <View style={styles.fill}>
             {/* Touch and hold empty wallpaper for the home screen menu (settings). */}
             <Pressable

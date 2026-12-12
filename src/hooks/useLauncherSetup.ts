@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { LauncherKit } from '../../modules/launcher-kit';
-import type { LauncherTheme } from '../theme/themes';
+import type { ResolvedWallpapers } from '../theme/wallpapers';
 
 export type SetupStatus =
   | 'unsupported' // no native module (Expo Go, iOS, web)
@@ -16,11 +16,11 @@ const WATCH_MS = 4000;
 /** A "not the default" answer must repeat after these delays before the app believes it. */
 const CONFIRM_MS = [500, 1500];
 
-function startStatus(theme: LauncherTheme): SetupStatus {
+function startStatus(theme: ResolvedWallpapers): SetupStatus {
   if (!LauncherKit) return 'unsupported';
   try {
     if (!LauncherKit.isDefaultLauncher()) return 'not-default';
-    return LauncherKit.getAppliedThemeId() === theme.id ? 'ready' : 'applying';
+    return LauncherKit.getAppliedThemeId() === theme.key ? 'ready' : 'applying';
   } catch {
     return 'not-default';
   }
@@ -28,14 +28,14 @@ function startStatus(theme: LauncherTheme): SetupStatus {
 
 /**
  * Tracks whether this app is the phone's default home screen. As soon as it
- * is, applies the theme to the whole phone (wallpaper + Material You colors),
- * once per theme.
+ * is, applies the chosen wallpapers to the phone (home and lock screen; the
+ * system derives its Material You colors from them), once per choice.
  *
  * The answer is read straight away (no flash of the "Set as default" card on
  * start), and one odd "not the default" reading right after coming back from
  * another app or the lock screen is double-checked before it is believed.
  */
-export function useLauncherSetup(theme: LauncherTheme) {
+export function useLauncherSetup(theme: ResolvedWallpapers) {
   const [status, setStatus] = useState<SetupStatus>(() => startStatus(theme));
   const applying = useRef(false);
   const statusRef = useRef(status);
@@ -50,7 +50,13 @@ export function useLauncherSetup(theme: LauncherTheme) {
     // Already the home screen with a theme on: re-apply quietly, no spinner card.
     if (statusRef.current !== 'ready') setStatus('applying');
     try {
-      await LauncherKit.applySystemThemeAsync(theme.id, theme.wallpaper);
+      if (typeof LauncherKit.setWallpaperAsync === 'function') {
+        // This build can set the home and lock screens separately.
+        await LauncherKit.setWallpaperAsync('', theme.home, 'home');
+        await LauncherKit.setWallpaperAsync(theme.key, theme.lock, 'lock');
+      } else {
+        await LauncherKit.applySystemThemeAsync(theme.key, theme.home);
+      }
       setStatus('ready');
     } catch {
       setStatus('apply-failed');
@@ -62,7 +68,7 @@ export function useLauncherSetup(theme: LauncherTheme) {
   /** We are the home screen: apply the theme if it isn't on yet, else we're ready. */
   const settle = useCallback(() => {
     if (!LauncherKit) return;
-    if (LauncherKit.getAppliedThemeId() !== theme.id) void applyTheme();
+    if (LauncherKit.getAppliedThemeId() !== theme.key) void applyTheme();
     else if (!applying.current) setStatus('ready');
   }, [theme, applyTheme]);
 
