@@ -32,6 +32,8 @@ declare class LauncherKitModule extends NativeModule<{ onHomePress(): void }> {
   getAppliedThemeId(): string | null;
   getInstalledAppsAsync(): Promise<InstalledApp[]>;
   getAppIconAsync(packageName: string, style: IconStyle, tintColor: string, cornerRatio: number): Promise<string>;
+  /** The app's main color as "#RRGGBB" (the Glow icon style). Only in newer builds of the app. */
+  getAppColorAsync?(packageName: string): Promise<string>;
   getDefaultAppsAsync(): Promise<DefaultApps>;
   getSetting(key: string): string | null;
   setSetting(key: string, value: string): void;

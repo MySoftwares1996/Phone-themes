@@ -8,6 +8,7 @@ import { recordAppOpened } from '../recentApps';
 import { ICON_SIZES, useLauncherSettings } from '../settings/LauncherSettings';
 import { useTheme } from '../theme/ThemeContext';
 import { useAppMenu } from './AppMenu';
+import { GlowTile, shownStyle, useAppColor } from './GlowIcon';
 import { Glass } from './Glass';
 import { useBadge } from '../hooks/useBadges';
 import { PressScale } from './PressScale';
@@ -35,7 +36,8 @@ export function useAppIcon(packageName: string, iconStyle: IconStyle, tint: stri
   useEffect(() => {
     if (iconCache.has(cacheKey) || !LauncherKit) return;
     let cancelled = false;
-    LauncherKit.getAppIconAsync(packageName, iconStyle, tint, cornerRatio)
+    // Glow draws its own tile; the app's glyph on it is the same light glyph as Glass.
+    LauncherKit.getAppIconAsync(packageName, iconStyle === 'glow' ? 'glass' : iconStyle, tint, cornerRatio)
       .then((uri) => {
         // Switching themes or styles makes new keys: forget the oldest icons past a limit.
         if (iconCache.size >= 800) iconCache.delete(iconCache.keys().next().value as string);
@@ -69,16 +71,17 @@ export function InstalledAppIcon({
 }) {
   const theme = useTheme();
   const { settings } = useLauncherSettings();
-  const { iconStyle } = settings;
+  const iconStyle = shownStyle(settings.iconStyle);
   const tint = theme.colors.iconForeground;
   // The theme's corner radius is defined for a 56dp tile; keep its proportion at any size.
   const cornerRatio = theme.radius.icon / 56;
   const tile = tileSize ?? ICON_SIZES[settings.iconSize];
   // Tinted and glass icons draw the app's symbol on a tile; the others are the whole icon.
-  const glyphScale = iconStyle === 'tinted' ? 0.7 : iconStyle === 'glass' ? 0.86 : 1;
+  const glyphScale = iconStyle === 'tinted' ? 0.7 : iconStyle === 'glass' || iconStyle === 'glow' ? 0.86 : 1;
   const icon = useAppIcon(app.packageName, iconStyle, tint, cornerRatio);
   const openMenu = useAppMenu();
   const badge = useBadge(app.packageName);
+  const glow = useAppColor(app.packageName, iconStyle === 'glow');
 
   return (
     <PressScale
@@ -102,6 +105,11 @@ export function InstalledAppIcon({
         ]}
       >
         {iconStyle === 'glass' && <Glass radius={tile * cornerRatio} intensity={1.1} style={StyleSheet.absoluteFill} />}
+        {iconStyle === 'glow' && (
+          <View style={StyleSheet.absoluteFill}>
+            <GlowTile size={tile} radius={tile * cornerRatio} color={glow} />
+          </View>
+        )}
         {icon ? (
           <Image source={{ uri: icon }} style={{ width: tile * glyphScale, height: tile * glyphScale }} />
         ) : (

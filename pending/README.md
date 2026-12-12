@@ -11,6 +11,11 @@ Apply with `git apply pending/<name>.patch`, then delete the file.
   are already in the app and fall back to opening the phone's own settings pages.
   Kotlin not compiled locally.
 
+- `glow-icons.patch` – `getAppColorAsync(package)`: each app's main color, worked out
+  from its own icon, for the Glow icon style (glass tile tinted in the app's color
+  with a halo). The style is already in the app; on an APK without this it shows
+  Glass. New apps get their color the first time they appear.
+
 The last APK build applied: app shortcuts in the icon menu, notification
 pictures, sender photos, progress bars and snooze.
 

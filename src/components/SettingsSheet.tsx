@@ -39,6 +39,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { getTheme, themeList, type LauncherTheme } from '../theme/themes';
 import { getWallpaper, resolveWallpapers, WALLPAPERS, type Wallpaper } from '../theme/wallpapers';
 import { Glass } from './Glass';
+import { GlowTile, shownStyle, useAppColor } from './GlowIcon';
 import { useAppIcon } from './InstalledAppIcon';
 import { buildFeatureChecks, buildSetupChecks, healthSummary } from '../settings/health';
 import { RESTRICTED_SETTINGS } from './SetupCard';
@@ -70,6 +71,7 @@ const LAYOUT_TEXT: Record<HomeLayout, { label: string; hint: string }> = {
 
 const ICON_STYLE_TEXT: Record<IconStyle, { label: string; hint: string }> = {
   glass: { label: 'Glass', hint: 'Clear crystal glass icons for every app, like iOS 26.' },
+  glow: { label: 'Glow', hint: 'Glass tiles tinted in each app’s color with a soft glow, like iOS 27. New apps join by themselves.' },
   colorful: { label: 'Colorful', hint: "Each app's own colors, in a rounded shape." },
   tinted: { label: 'Tinted', hint: 'Every icon redrawn in one color.' },
   original: { label: 'Original', hint: 'Icons exactly as each app ships them.' },
@@ -270,21 +272,28 @@ function PreviewIcon({ app }: { app: InstalledApp }) {
   const { settings } = useLauncherSettings();
   const tile = ICON_SIZES[settings.iconSize];
   const cornerRatio = theme.radius.icon / 56;
-  const icon = useAppIcon(app.packageName, settings.iconStyle, theme.colors.iconForeground, cornerRatio);
-  const scale = settings.iconStyle === 'tinted' ? 0.7 : settings.iconStyle === 'glass' ? 0.86 : 1;
+  const style = shownStyle(settings.iconStyle);
+  const icon = useAppIcon(app.packageName, style, theme.colors.iconForeground, cornerRatio);
+  const glow = useAppColor(app.packageName, style === 'glow');
+  const scale = style === 'tinted' ? 0.7 : style === 'glass' || style === 'glow' ? 0.86 : 1;
   return (
     <View style={styles.previewCell}>
       <View
         style={[
           styles.previewTile,
           { width: tile, height: tile },
-          settings.iconStyle === 'tinted' && {
+          style === 'tinted' && {
             backgroundColor: theme.colors.iconBackground,
             borderRadius: tile * cornerRatio,
           },
         ]}
       >
-        {settings.iconStyle === 'glass' && (
+        {style === 'glow' && (
+          <View style={StyleSheet.absoluteFill}>
+            <GlowTile size={tile} radius={tile * cornerRatio} color={glow} />
+          </View>
+        )}
+        {style === 'glass' && (
           <Glass radius={tile * cornerRatio} intensity={1.1} style={StyleSheet.absoluteFill} />
         )}
         {icon ? <Image source={{ uri: icon }} style={{ width: tile * scale, height: tile * scale }} /> : null}
