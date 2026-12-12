@@ -39,6 +39,8 @@ export type LauncherSettings = {
   panelStatusBar: boolean;
   /** The same status row on the home screen itself. */
   homeStatusBar: boolean;
+  /** The same row over every app (a strip over Android's bar; needs the "swipe from the very top" service). */
+  statusEverywhere: boolean;
   /** The home page Home (button or gesture bar) returns to: 0 is the widgets page, 1 the first apps page. */
   mainPage: number;
   /** Theme id (see theme/themes): colors, icon shape, clock and wallpaper together. */
@@ -89,6 +91,7 @@ const DEFAULTS: LauncherSettings = {
   edgeHandles: false,
   panelStatusBar: true,
   homeStatusBar: true,
+  statusEverywhere: true,
   mainPage: 1,
   themeId: 'simple',
   liveWallpaper: false,

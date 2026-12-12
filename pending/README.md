@@ -8,6 +8,10 @@ Parked now:
 - `cellular-signal.patch`: `getCellularStatus` (each SIM that is on: bars, 5G/4G tag) and `getPhoneCallStatus`
   (call in progress, any phone app) for the status row and its call pill. Needs the "Phone" permission (asked in Settings).
 
+- `status-bar-everywhere.patch`: `StatusStrip.kt`, a solid strip over Android's status bar in every app (accessibility
+  overlay, drawn natively: clock, SIM bars, Wi-Fi, Bluetooth, iOS 26 battery, call pill), plus `setStatusStrip`.
+  Apply after `cellular-signal.patch`; both apply cleanly in that order (checked). Kotlin is only compiled in CI.
+
 The last APK build applied: app shortcuts, rich
 notifications and snooze, Hotspot/NFC/Dark theme tiles, Usage-access Recents, and
 the Glow icon colors.

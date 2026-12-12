@@ -1114,7 +1114,7 @@ export function SettingsSheet({
                 <>
           <Section
             title="Status row"
-            footer="Android keeps its own status bar and cannot be restyled. Here it steps aside and this row shows the clock, the signal of each SIM that is on, Wi-Fi, Bluetooth and the iOS 26 battery, plus the call pill during a call. It shows only what fits, most important first. Network speed and app notification icons are not shown while it is on. Inside other apps the normal bar stays."
+            footer="Android keeps its own status bar and cannot be restyled. Here it steps aside and this row shows the clock, the signal of each SIM that is on, Wi-Fi, Bluetooth and the iOS 26 battery, plus the call pill during a call. It shows only what fits, most important first. Network speed and app notification icons are not shown while it is on. “Also in every app” covers Android’s bar in other apps with the same row (it steps aside on the home screen, the lock screen and when the phone is sideways)."
           >
             <Row
               icon="battery-full"
@@ -1140,6 +1140,26 @@ export function SettingsSheet({
                   value={settings.homeStatusBar}
                   onChange={(homeStatusBar) => update({ homeStatusBar })}
                   label="Status row on the home screen"
+                />
+              }
+            />
+            <Divider />
+            <Row
+              icon="apps"
+              color="#FF9F0A"
+              title="Also in every app"
+              subtitle={
+                !LauncherKit?.setStatusStrip
+                  ? 'Needs the newest version of the app'
+                  : !edge.topEdge
+                    ? 'Turn on “Swipe from the very top” below first'
+                    : 'A black strip over Android’s bar, with the same row'
+              }
+              right={
+                <IosSwitch
+                  value={settings.statusEverywhere}
+                  onChange={(statusEverywhere) => update({ statusEverywhere })}
+                  label="Status row in every app"
                 />
               }
             />

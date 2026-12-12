@@ -46,6 +46,10 @@ function HomeScreen() {
   const { apps, defaults, available } = useInstalledApps();
   const updates = useOtaUpdates();
   const edge = useEdgeTrigger();
+  // The status row over other apps is drawn by the app's native side; tell it whether it should show.
+  useEffect(() => {
+    LauncherKit?.setStatusStrip?.(settings.statusEverywhere);
+  }, [settings.statusEverywhere]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   /** Bumped when the Home button/bar is pressed: back to the first home page. */
   const [homeSignal, setHomeSignal] = useState(0);

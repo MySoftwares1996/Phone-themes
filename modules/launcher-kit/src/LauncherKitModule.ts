@@ -38,6 +38,8 @@ declare class LauncherKitModule extends NativeModule<{ onHomePress(): void }> {
   getAppColorAsync?(packageName: string): Promise<string>;
   /** The SIMs that are on and have service, with their bars and 5G/4G tag. Only in newer builds, and only once "Phone" access is allowed. */
   getCellularStatus?(): CellularSim[];
+  /** Shows or hides the iOS-style status row over other apps (needs the top-edge accessibility service). Only in newer builds. */
+  setStatusStrip?(on: boolean): void;
   /** Whether a call is in progress, whatever phone app handles it. Only in newer builds, and only once "Phone" access is allowed. */
   getPhoneCallStatus?(): PhoneCallStatus;
   getDefaultAppsAsync(): Promise<DefaultApps>;
