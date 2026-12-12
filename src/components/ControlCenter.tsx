@@ -37,6 +37,26 @@ import { Slider } from './Slider';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
+type TileDef = { id: string; icon: IconName; label: string; node: ReactNode };
+
+/** The shortcuts shown until the user changes them. */
+const DEFAULT_TILES = [
+  'torch', 'calc', 'cam', 'alarm', 'loc', 'bat', 'auto', 'snd', 'disp', 'gal', 'web', 'map',
+  'msg', 'mail', 'cal', 'mus', 'hot', 'nfc', 'dark', 'cast', 'data', 'vpn',
+];
+const TILES_KEY = 'controlTiles';
+
+function loadTiles(): string[] {
+  try {
+    const raw = LauncherKit?.getSetting(TILES_KEY);
+    const list = raw ? (JSON.parse(raw) as unknown) : null;
+    if (Array.isArray(list) && list.every((x) => typeof x === 'string')) return list as string[];
+  } catch {
+    // fall through to the defaults
+  }
+  return DEFAULT_TILES;
+}
+
 /** Colors of the dark frosted control centre. */
 const CC = {
   blue: '#1B6CFF',
@@ -177,6 +197,14 @@ export function ControlCenter({
   /** Touch and hold on the brightness bar: auto brightness and a wide brightness slider. */
   const [brightnessOpen, setBrightnessOpen] = useState(false);
   const [volumeOpen, setVolumeOpen] = useState(false);
+  // The user's own set of shortcut tiles: Edit shows a remove badge on each and a + to add more.
+  const [order, setOrder] = useState<string[]>(loadTiles);
+  const [editing, setEditing] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const saveOrder = (next: string[]) => {
+    setOrder(next);
+    LauncherKit?.setSetting(TILES_KEY, JSON.stringify(next));
+  };
   /** Stops a slider drag from reopening the permission page on every move. */
   const blocked = useRef(false);
   const topEdge = useTopEdge(open);
@@ -202,6 +230,8 @@ export function ControlCenter({
       const closeBrightness = setTimeout(() => {
         setBrightnessOpen(false);
         setVolumeOpen(false);
+        setAddOpen(false);
+        setEditing(false);
       }, 300);
       const t0 = setTimeout(() => setPage(0), 300);
       return () => {
@@ -298,56 +328,76 @@ export function ControlCenter({
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) =>
     setPage(Math.round(e.nativeEvent.contentOffset.x / gridWidth));
 
-  // The icon tiles (the long-tail shortcuts).
-  const tileGroups: { key: string; items: ReactNode[] }[] = status
+  // Every shortcut the user can show; the order they chose decides which appear, and where.
+  const catalog: TileDef[] = status
     ? [
-        {
-          key: 'a',
-          items: [
-            <Tile key="torch" icon="flashlight" label="Torch" size={cell} on={status.torch} dim={!status.hasTorch} onColor="#FF9F0A" onPress={() => status.hasTorch && act(() => LauncherKit?.setTorch(!status.torch))} />,
-            <Tile key="calc" icon="calculator" label="Calculator" size={cell} onPress={() => openByCategory('android.intent.category.APP_CALCULATOR', onClose)} />,
-            <Tile key="cam" icon="camera" label="Camera" size={cell} onPress={() => {
-              onClose();
-              IntentLauncher.startActivityAsync('android.media.action.STILL_IMAGE_CAMERA').catch(() => {});
-            }} />,
-            <Tile key="alarm" icon="alarm" label="Alarms" size={cell} onPress={() => panel('alarms')} />,
-            <Tile key="loc" icon="location" label="Location" size={cell} on={status.location} onPress={() => flip('location', 'location')} />,
-            <Tile key="bat" icon={status.charging ? 'battery-charging' : 'battery-half'} label={status.powerSave === undefined ? 'Battery' : 'Power saver'} size={cell} on={status.powerSave ?? status.charging} onColor={CC.green} onPress={() => (status.powerSave === undefined ? panel('battery') : flip('powersave', 'battery'))} />,
-            <Tile key="auto" icon="sunny-outline" label="Auto brightness" size={cell} on={status.autoBrightness} onColor="#FF9F0A" onPress={() => (LauncherKit?.setAutoBrightness ? act(() => LauncherKit?.setAutoBrightness?.(!status.autoBrightness)) : panel('display'))} />,
-            <Tile key="snd" icon="volume-high" label="Sound" size={cell} onPress={() => panel('sound')} />,
-          ],
-        },
-        {
-          key: 'b',
-          items: [
-            <Tile key="disp" icon="contrast" label="Display" size={cell} onPress={() => panel('display')} />,
-            <Tile key="gal" icon="images" label="Gallery" size={cell} onPress={() => openByCategory('android.intent.category.APP_GALLERY', onClose)} />,
-            <Tile key="web" icon="globe" label="Browser" size={cell} onPress={() => openByCategory('android.intent.category.APP_BROWSER', onClose)} />,
-            <Tile key="map" icon="map" label="Maps" size={cell} onPress={() => openByCategory('android.intent.category.APP_MAPS', onClose)} />,
-            <Tile key="msg" icon="chatbubble" label="Messages" size={cell} onPress={() => openByCategory('android.intent.category.APP_MESSAGING', onClose)} />,
-            <Tile key="mail" icon="mail" label="Email" size={cell} onPress={() => openByCategory('android.intent.category.APP_EMAIL', onClose)} />,
-            <Tile key="cal" icon="calendar" label="Calendar" size={cell} onPress={() => openByCategory('android.intent.category.APP_CALENDAR', onClose)} />,
-            <Tile key="mus" icon="musical-notes" label="Music" size={cell} onPress={() => openByCategory('android.intent.category.APP_MUSIC', onClose)} />,
-          ],
-        },
-        {
-          key: 'c',
-          items: [
-            <Tile key="hot" icon="link" label="Hotspot" size={cell} onPress={() => flipOrOpen('hotspot', 'android.settings.TETHER_SETTINGS')} />,
-            <Tile key="nfc" icon="card" label="NFC" size={cell} on={status.nfc} onPress={() => flipOrOpen('nfc', 'android.settings.NFC_SETTINGS')} />,
-            <Tile key="dark" icon="moon-outline" label="Dark theme" size={cell} on={status.darkTheme} onColor="#5E5CE6" onPress={() => flipOrOpen('darktheme', 'android.settings.DISPLAY_SETTINGS')} />,
-            <Tile key="cast" icon="tv" label="Cast" size={cell} onPress={() => flipOrOpen(null, 'android.settings.CAST_SETTINGS')} />,
-            <Tile key="data" icon="stats-chart" label="Data usage" size={cell} onPress={() => flipOrOpen(null, 'android.settings.DATA_USAGE_SETTINGS')} />,
-            <Tile key="vpn" icon="shield-checkmark" label="VPN" size={cell} onPress={() => flipOrOpen(null, 'android.settings.VPN_SETTINGS')} />,
-          ],
-        },
+      { id: 'torch', icon: 'flashlight', label: 'Torch', node: <Tile icon="flashlight" label="Torch" size={cell} on={status.torch} dim={!status.hasTorch} onColor="#FF9F0A" onPress={() => status.hasTorch && act(() => LauncherKit?.setTorch(!status.torch))} /> },
+      { id: 'calc', icon: 'calculator', label: 'Calculator', node: <Tile icon="calculator" label="Calculator" size={cell} onPress={() => openByCategory('android.intent.category.APP_CALCULATOR', onClose)} /> },
+      { id: 'cam', icon: 'camera', label: 'Camera', node: <Tile icon="camera" label="Camera" size={cell} onPress={() => { onClose(); IntentLauncher.startActivityAsync('android.media.action.STILL_IMAGE_CAMERA').catch(() => {}); }} /> },
+      { id: 'alarm', icon: 'alarm', label: 'Alarms', node: <Tile icon="alarm" label="Alarms" size={cell} onPress={() => panel('alarms')} /> },
+      { id: 'loc', icon: 'location', label: 'Location', node: <Tile icon="location" label="Location" size={cell} on={status.location} onPress={() => flip('location', 'location')} /> },
+      { id: 'bat', icon: status.charging ? 'battery-charging' : 'battery-half', label: status.powerSave === undefined ? 'Battery' : 'Power saver', node: <Tile icon={status.charging ? 'battery-charging' : 'battery-half'} label={status.powerSave === undefined ? 'Battery' : 'Power saver'} size={cell} on={status.powerSave ?? status.charging} onColor={CC.green} onPress={() => (status.powerSave === undefined ? panel('battery') : flip('powersave', 'battery'))} /> },
+      { id: 'auto', icon: 'sunny-outline', label: 'Auto brightness', node: <Tile icon="sunny-outline" label="Auto brightness" size={cell} on={status.autoBrightness} onColor="#FF9F0A" onPress={() => (LauncherKit?.setAutoBrightness ? act(() => LauncherKit?.setAutoBrightness?.(!status.autoBrightness)) : panel('display'))} /> },
+      { id: 'snd', icon: 'volume-high', label: 'Sound', node: <Tile icon="volume-high" label="Sound" size={cell} onPress={() => panel('sound')} /> },
+      { id: 'disp', icon: 'contrast', label: 'Display', node: <Tile icon="contrast" label="Display" size={cell} onPress={() => panel('display')} /> },
+      { id: 'gal', icon: 'images', label: 'Gallery', node: <Tile icon="images" label="Gallery" size={cell} onPress={() => openByCategory('android.intent.category.APP_GALLERY', onClose)} /> },
+      { id: 'web', icon: 'globe', label: 'Browser', node: <Tile icon="globe" label="Browser" size={cell} onPress={() => openByCategory('android.intent.category.APP_BROWSER', onClose)} /> },
+      { id: 'map', icon: 'map', label: 'Maps', node: <Tile icon="map" label="Maps" size={cell} onPress={() => openByCategory('android.intent.category.APP_MAPS', onClose)} /> },
+      { id: 'msg', icon: 'chatbubble', label: 'Messages', node: <Tile icon="chatbubble" label="Messages" size={cell} onPress={() => openByCategory('android.intent.category.APP_MESSAGING', onClose)} /> },
+      { id: 'mail', icon: 'mail', label: 'Email', node: <Tile icon="mail" label="Email" size={cell} onPress={() => openByCategory('android.intent.category.APP_EMAIL', onClose)} /> },
+      { id: 'cal', icon: 'calendar', label: 'Calendar', node: <Tile icon="calendar" label="Calendar" size={cell} onPress={() => openByCategory('android.intent.category.APP_CALENDAR', onClose)} /> },
+      { id: 'mus', icon: 'musical-notes', label: 'Music', node: <Tile icon="musical-notes" label="Music" size={cell} onPress={() => openByCategory('android.intent.category.APP_MUSIC', onClose)} /> },
+      { id: 'hot', icon: 'link', label: 'Hotspot', node: <Tile icon="link" label="Hotspot" size={cell} onPress={() => flipOrOpen('hotspot', 'android.settings.TETHER_SETTINGS')} /> },
+      { id: 'nfc', icon: 'card', label: 'NFC', node: <Tile icon="card" label="NFC" size={cell} on={status.nfc} onPress={() => flipOrOpen('nfc', 'android.settings.NFC_SETTINGS')} /> },
+      { id: 'dark', icon: 'moon-outline', label: 'Dark theme', node: <Tile icon="moon-outline" label="Dark theme" size={cell} on={status.darkTheme} onColor="#5E5CE6" onPress={() => flipOrOpen('darktheme', 'android.settings.DISPLAY_SETTINGS')} /> },
+      { id: 'cast', icon: 'tv', label: 'Cast', node: <Tile icon="tv" label="Cast" size={cell} onPress={() => flipOrOpen(null, 'android.settings.CAST_SETTINGS')} /> },
+      { id: 'data', icon: 'stats-chart', label: 'Data usage', node: <Tile icon="stats-chart" label="Data usage" size={cell} onPress={() => flipOrOpen(null, 'android.settings.DATA_USAGE_SETTINGS')} /> },
+      { id: 'vpn', icon: 'shield-checkmark', label: 'VPN', node: <Tile icon="shield-checkmark" label="VPN" size={cell} onPress={() => flipOrOpen(null, 'android.settings.VPN_SETTINGS')} /> },
+      { id: 'phone', icon: 'call', label: 'Phone', node: <Tile icon="call" label="Phone" size={cell} onPress={() => { onClose(); LauncherKit?.openDialer(); }} /> },
+      { id: 'contacts', icon: 'people', label: 'Contacts', node: <Tile icon="people" label="Contacts" size={cell} onPress={() => openByCategory('android.intent.category.APP_CONTACTS', onClose)} /> },
+      { id: 'settings', icon: 'settings', label: 'Settings', node: <Tile icon="settings" label="Settings" size={cell} onPress={() => panel('settings')} /> },
       ]
     : [];
+  const visible = order.map((id) => catalog.find((d) => d.id === id)).filter((d): d is TileDef => !!d);
+  const hidden = catalog.filter((d) => !order.includes(d.id));
+  const allTiles: ReactNode[] = visible.map((d) =>
+    editing ? (
+      <View key={d.id} style={{ width: cell, height: cell }}>
+        <View pointerEvents="none">{d.node}</View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Remove ${d.label}`}
+          hitSlop={8}
+          onPress={() => saveOrder(order.filter((x) => x !== d.id))}
+          style={styles.minus}
+        >
+          <Ionicons name="remove" size={18} color="#FFFFFF" />
+        </Pressable>
+      </View>
+    ) : (
+      <View key={d.id}>{d.node}</View>
+    ),
+  );
+  if (editing) {
+    allTiles.push(
+      <Pressable
+        key="__add"
+        accessibilityRole="button"
+        accessibilityLabel="Add a shortcut"
+        onPress={() => setAddOpen(true)}
+        style={({ pressed }) => [{ width: cell, height: cell }, pressed && styles.pressed]}
+      >
+        <View style={[styles.addTile, { width: cell, height: cell, borderRadius: cell * 0.34 }]}>
+          <Ionicons name="add" size={cell * 0.44} color={CC.text} />
+        </View>
+      </Pressable>,
+    );
+  }
   // The shortcuts flow into pages of however many rows fit.
-  const allTiles = tileGroups.flatMap((g) => g.items);
   const perPage = tileRows * 4;
   const pages: { key: string; items: ReactNode[] }[] = [];
   for (let i = 0; i < allTiles.length; i += perPage) pages.push({ key: `p${i / perPage}`, items: allTiles.slice(i, i + perPage) });
+  if (pages.length === 0) pages.push({ key: 'p0', items: [] });
 
   const playing = music.playing;
 
@@ -408,16 +458,28 @@ export function ControlCenter({
                   <Text style={[styles.topText, { fontSize: Math.round(22 * s) }]}>{battery != null ? `${battery}%` : '–'}</Text>
                 </Frost>
               </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Settings"
-                onPress={() => panel('settings')}
-                style={({ pressed }) => pressed && styles.pressed}
-              >
-                <Frost radius={26 * s} style={[{ width: Math.round(52 * s), height: Math.round(52 * s) }, styles.center]}>
-                  <Ionicons name="settings-outline" size={Math.round(26 * s)} color={CC.text} />
-                </Frost>
-              </Pressable>
+              <View style={[styles.row, { gap: Math.round(10 * s) }]}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={editing ? 'Done editing shortcuts' : 'Edit shortcuts'}
+                  onPress={() => setEditing((e) => !e)}
+                  style={({ pressed }) => pressed && styles.pressed}
+                >
+                  <Frost radius={26 * s} tone={editing ? 'white' : 'smoke'} style={[{ width: Math.round(52 * s), height: Math.round(52 * s) }, styles.center]}>
+                    <Ionicons name={editing ? 'checkmark' : 'create-outline'} size={Math.round(26 * s)} color={editing ? CC.blue : CC.text} />
+                  </Frost>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Settings"
+                  onPress={() => panel('settings')}
+                  style={({ pressed }) => pressed && styles.pressed}
+                >
+                  <Frost radius={26 * s} style={[{ width: Math.round(52 * s), height: Math.round(52 * s) }, styles.center]}>
+                    <Ionicons name="settings-outline" size={Math.round(26 * s)} color={CC.text} />
+                  </Frost>
+                </Pressable>
+              </View>
             </Animated.View>
 
             {/* Connectivity block | now playing */}
@@ -661,6 +723,46 @@ export function ControlCenter({
         </View>
       )}
 
+      {/* Add a shortcut: the ones that are switched off, tap to bring one back. */}
+      {addOpen && status && (
+        <View style={styles.optionsLayer} pointerEvents="box-none">
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setAddOpen(false)} accessibilityLabel="Close" />
+          <View style={[styles.optionsCard, { width: gridWidth, maxHeight: height * 0.7 }]}>
+            <Text style={styles.optionsTitle}>Add a shortcut</Text>
+            <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 4 }}>
+              {hidden.length === 0 && <Text style={styles.autoSub}>Every shortcut is already on.</Text>}
+              {hidden.map((d) => (
+                <Pressable
+                  key={d.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Add ${d.label}`}
+                  onPress={() => {
+                    saveOrder([...order, d.id]);
+                    if (hidden.length <= 1) setAddOpen(false);
+                  }}
+                  style={({ pressed }) => [styles.autoRow, pressed && styles.pressed]}
+                >
+                  <Ionicons name={d.icon} size={24} color={CC.text} />
+                  <View style={styles.autoText}>
+                    <Text style={styles.autoTitle}>{d.label}</Text>
+                  </View>
+                  <Ionicons name="add-circle" size={26} color={CC.green} />
+                </Pressable>
+              ))}
+            </ScrollView>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                saveOrder(DEFAULT_TILES);
+                setAddOpen(false);
+              }}
+            >
+              <Text style={[styles.autoSub, { textAlign: 'center' }]}>Reset to the original shortcuts</Text>
+            </Pressable>
+          </View>
+        </View>
+      )}
+
       {/* Swipe up anywhere to close. */}
     </View>
   );
@@ -674,6 +776,8 @@ const styles = StyleSheet.create({
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   optionsLayer: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.55)' },
   optionsCard: { padding: 20, gap: 18, borderRadius: 34, backgroundColor: 'rgba(30,36,52,0.97)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.3)', overflow: 'hidden' },
+  minus: { position: 'absolute', top: 5, left: 5, width: 26, height: 26, borderRadius: 13, backgroundColor: '#FF453A', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'rgba(10,14,26,0.9)' },
+  addTile: { alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.4)' },
   optionsLabel: { color: 'rgba(255,255,255,0.62)', fontSize: 13, fontWeight: '600', marginBottom: -6 },
   optionsTitle: { color: '#FFFFFF', fontSize: 20, fontWeight: '700' },
   autoRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 4 },
