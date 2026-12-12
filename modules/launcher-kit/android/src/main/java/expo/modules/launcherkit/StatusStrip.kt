@@ -12,10 +12,12 @@ import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.RectF
+import android.graphics.Shader
 import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.Build
@@ -32,6 +34,7 @@ import android.view.Display
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import org.json.JSONObject
 import java.util.Calendar
 import java.util.concurrent.Executors
 
@@ -42,8 +45,10 @@ import java.util.concurrent.Executors
  * pill itself. It does not read the screen: only the time, battery, radios and call state of the phone.
  * It steps aside on the home screen (the launcher draws the same row there), on the lock screen and when
  * the phone is turned sideways. It takes the colour of the app in front: a screenshot (Android 11+), read
- * only along a thin line just below the status bar and thrown away at once, gives the colour; light apps get a
- * light strip with dark icons, dark apps a dark one. Black until the first reading, and when it can't be read.
+ * only along a thin line just below the status bar and thrown away at once, gives the colour of every part of
+ * that line, and the strip copies it, so it looks see-through: a blue header goes on up behind the clock, a light
+ * app gets a light strip with dark icons. Black until the first reading, and when it can't be read. A Live
+ * Alerts capsule (a ride, an order, a timer) takes the middle when no call does.
  */
 class StatusStrip(private val service: AccessibilityService) {
   private val wm = service.getSystemService(Context.WINDOW_SERVICE) as WindowManager
@@ -54,6 +59,9 @@ class StatusStrip(private val service: AccessibilityService) {
   private var callSince: Long? = null
   @Volatile
   private var sampling = false
+  private val iconCache = HashMap<String, Bitmap>()
+  private var touch: View? = null
+  private var touchKey: String? = null
   private var lastSample = 0L
   private val sampler = Executors.newSingleThreadExecutor()
 
@@ -124,7 +132,7 @@ class StatusStrip(private val service: AccessibilityService) {
               if (hardware != null) {
                 val color = lineBelowBar(hardware)
                 hardware.recycle()
-                if (color != null) main.post { applyColor(color) }
+                if (color != null) main.post { applyColors(color) }
               }
             } catch (e: Exception) {
               // keep the colour it has
@@ -144,35 +152,46 @@ class StatusStrip(private val service: AccessibilityService) {
     }
   }
 
-  /** The average colour along a line a few pixels under the status bar, or null when it can't be read. */
-  private fun lineBelowBar(hardware: Bitmap): Int? {
+  /** The colours along a line a few pixels under the status bar, left to right, or null when it can't be read. */
+  private fun lineBelowBar(hardware: Bitmap): IntArray? {
     val y = statusBarHeight() + 6
     if (y >= hardware.height) return null
     val soft = hardware.copy(Bitmap.Config.ARGB_8888, false) ?: return null
     try {
-      var r = 0
-      var g = 0
-      var b = 0
-      val n = 9
-      for (i in 1..n) {
-        val px = soft.getPixel(soft.width * i / (n + 1), y)
-        r += Color.red(px)
-        g += Color.green(px)
-        b += Color.blue(px)
+      val n = COLUMNS
+      return IntArray(n) { i ->
+        // A few pixels in each part, averaged, so a thin line of text doesn't colour the bar.
+        var r = 0
+        var g = 0
+        var b = 0
+        for (k in 0 until 3) {
+          val px = soft.getPixel(((i + (k + 1) / 4f) * soft.width / n).toInt().coerceIn(0, soft.width - 1), y)
+          r += Color.red(px)
+          g += Color.green(px)
+          b += Color.blue(px)
+        }
+        Color.rgb(r / 3, g / 3, b / 3)
       }
-      return Color.rgb(r / n, g / n, b / n)
     } finally {
       soft.recycle()
     }
   }
 
-  private fun applyColor(color: Int) {
+  private fun applyColors(colors: IntArray) {
     val v = view ?: return
-    val current = v.barColor
-    val far = Math.abs(Color.red(color) - Color.red(current)) + Math.abs(Color.green(color) - Color.green(current)) +
-      Math.abs(Color.blue(color) - Color.blue(current))
+    val current = v.barColors
+    var far = 0
+    if (current != null && current.size == colors.size) {
+      for (i in colors.indices) {
+        far += Math.abs(Color.red(colors[i]) - Color.red(current[i])) + Math.abs(Color.green(colors[i]) - Color.green(current[i])) +
+          Math.abs(Color.blue(colors[i]) - Color.blue(current[i]))
+      }
+      far /= colors.size
+    } else {
+      far = 999
+    }
     // Small differences are noise (a gradient, a changing header): leave the strip as it is.
-    if (far > 24) v.barColor = color
+    if (far > 20) v.barColors = colors
   }
 
   private fun shouldShow(): Boolean {
@@ -192,6 +211,7 @@ class StatusStrip(private val service: AccessibilityService) {
       val v = view ?: add() ?: return
       v.snapshot = read()
       v.invalidate()
+      syncTouch(v)
       sampleBackground(1500)
     } catch (e: Exception) {
       // Keep the strip on screen: the next tick reads again. (Taking it down here made it flash.)
@@ -233,6 +253,58 @@ class StatusStrip(private val service: AccessibilityService) {
   private fun remove() {
     view?.let { runCatching { wm.removeView(it) } }
     view = null
+    removeTouch()
+  }
+
+  private fun removeTouch() {
+    touch?.let { runCatching { wm.removeView(it) } }
+    touch = null
+    touchKey = null
+  }
+
+  /** A small see-through window over the capsule that takes a tap (the strip itself lets touches through). */
+  private fun syncTouch(v: StripView) {
+    val live = v.snapshot?.live
+    val showing = live != null && v.snapshot?.call == "idle"
+    if (!showing || live == null) {
+      removeTouch()
+      return
+    }
+    val w = v.capsuleWidth(live).toInt()
+    val h = (CAPSULE_DP * density).toInt()
+    val screenW = service.resources.displayMetrics.widthPixels
+    val y = ((maxOf(statusBarHeight(), (28 * density).toInt())) - h) / 2
+    val params = WindowManager.LayoutParams(
+      w,
+      h,
+      WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+      WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+        WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+        WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+      PixelFormat.TRANSLUCENT
+    ).apply {
+      gravity = Gravity.TOP or Gravity.START
+      x = (screenW - w) / 2
+      this.y = y
+    }
+    touchKey = live.key
+    val existing = touch
+    if (existing != null) {
+      runCatching { wm.updateViewLayout(existing, params) }
+      return
+    }
+    val tap = View(service)
+    tap.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+    tap.setOnClickListener {
+      touchKey?.let { key -> NotificationCenterService.open(service.applicationContext, key) }
+    }
+    try {
+      wm.addView(tap, params)
+      touch = tap
+    } catch (e: Exception) {
+      touch = null
+    }
   }
 
   // ---- what the phone is doing --------------------------------------------------------------
@@ -267,8 +339,80 @@ class StatusStrip(private val service: AccessibilityService) {
       airplane = airplane,
       sims = if (airplane) emptyList() else sims(ctx),
       call = phone,
-      callSince = callSince
+      callSince = callSince,
+      live = if (phone == "idle") readLive(ctx) else null
     )
+  }
+
+  /** The ongoing thing to show in the capsule (a ride, an order, a timer), or null. Follows the app's Live Alerts settings. */
+  private fun readLive(ctx: Context): Live? {
+    try {
+      var enabled = true
+      val off = HashSet<String>()
+      ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("setting:liveAlerts", null)?.let { raw ->
+        val o = JSONObject(raw)
+        enabled = o.optBoolean("enabled", true)
+        o.optJSONArray("off")?.let { arr -> for (i in 0 until arr.length()) off.add(arr.getString(i)) }
+      }
+      if (!enabled) return null
+      val active = NotificationCenterService.instance?.activeNotifications ?: return null
+      val now = System.currentTimeMillis()
+      var best: android.service.notification.StatusBarNotification? = null
+      var bestScore = -1L
+      for (sbn in active) {
+        val n = sbn.notification
+        if (sbn.packageName == ctx.packageName || sbn.packageName in off) continue
+        if (n.flags and (android.app.Notification.FLAG_ONGOING_EVENT or android.app.Notification.FLAG_FOREGROUND_SERVICE) == 0) continue
+        if (n.category == "transport" || n.category == "call") continue
+        val e = n.extras
+        val max = e.getInt(android.app.Notification.EXTRA_PROGRESS_MAX, 0)
+        val determinate = max > 0 && !e.getBoolean(android.app.Notification.EXTRA_PROGRESS_INDETERMINATE, false)
+        val promoted = e.getBoolean("android.requestPromotedOngoing", false)
+        val short = e.getCharSequence("android.shortCriticalText")?.toString()
+        val chrono = e.getBoolean(android.app.Notification.EXTRA_SHOW_CHRONOMETER, false)
+        if (!(determinate || promoted || chrono || !short.isNullOrBlank())) continue
+        val score = (if (promoted) 1L shl 50 else 0L) + sbn.postTime
+        if (score > bestScore) {
+          bestScore = score
+          best = sbn
+        }
+      }
+      val sbn = best ?: return null
+      val n = sbn.notification
+      val e = n.extras
+      val max = e.getInt(android.app.Notification.EXTRA_PROGRESS_MAX, 0)
+      val determinate = max > 0 && !e.getBoolean(android.app.Notification.EXTRA_PROGRESS_INDETERMINATE, false)
+      val short = e.getCharSequence("android.shortCriticalText")?.toString()
+      val title = e.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
+      val text = when {
+        !short.isNullOrBlank() -> short
+        e.getBoolean(android.app.Notification.EXTRA_SHOW_CHRONOMETER, false) -> {
+          val mins = Math.abs(if (e.getBoolean(android.app.Notification.EXTRA_CHRONOMETER_COUNT_DOWN, false)) n.`when` - now else now - n.`when`) / 60000
+          "$mins min"
+        }
+        determinate -> "${(e.getInt(android.app.Notification.EXTRA_PROGRESS, 0) * 100 / max).coerceIn(0, 100)}%"
+        else -> title ?: ""
+      }
+      val progress = if (determinate) (e.getInt(android.app.Notification.EXTRA_PROGRESS, 0).toFloat() / max).coerceIn(0f, 1f) else null
+      return Live(sbn.key, text, progress, iconOf(ctx, sbn.packageName))
+    } catch (e: Exception) {
+      return null
+    }
+  }
+
+  private fun iconOf(ctx: Context, pkg: String): Bitmap? {
+    iconCache[pkg]?.let { return it }
+    return try {
+      val size = (22 * density).toInt()
+      val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+      val d = ctx.packageManager.getApplicationIcon(pkg)
+      d.setBounds(0, 0, size, size)
+      d.draw(Canvas(bmp))
+      iconCache[pkg] = bmp
+      bmp
+    } catch (e: Exception) {
+      null
+    }
   }
 
   private fun hasPhoneState(ctx: Context) =
@@ -342,12 +486,19 @@ class StatusStrip(private val service: AccessibilityService) {
     val airplane: Boolean,
     val sims: List<Sim>,
     val call: String,
-    val callSince: Long?
+    val callSince: Long?,
+    val live: Live?
   )
+
+  /** One Live Alerts capsule: what to write in it and where a tap goes. */
+  class Live(val key: String, val text: String, val progress: Float?, val icon: Bitmap?)
 
   companion object {
     private const val PREFS = "launcher_kit"
     private const val KEY_ENABLED = "status_strip_enabled"
+    /** How many parts of the line under the status bar are read for colour. */
+    const val COLUMNS = 24
+    const val CAPSULE_DP = 30f
 
     fun saveEnabled(context: Context, on: Boolean) {
       context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, on).apply()
@@ -364,19 +515,45 @@ private class StripView(context: Context, private val d: Float) : View(context) 
     importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
   }
 
-  /** The strip's colour; the icons turn dark on a light colour and white on a dark one. */
-  var barColor: Int = Color.BLACK
+  /**
+   * The colour of each part of the strip, left to right (null: plain black). The icons on each side turn
+   * dark on a light part and white on a dark part.
+   */
+  var barColors: IntArray? = null
     set(value) {
       field = value
-      val light = (Color.red(value) * 299 + Color.green(value) * 587 + Color.blue(value) * 114) / 1000 > 150
-      white = if (light) Color.rgb(17, 17, 17) else Color.WHITE
-      dim = Color.argb(115, Color.red(white), Color.green(white), Color.blue(white))
+      shader = null
       invalidate()
     }
+
+  private var shader: Shader? = null
+  private val bar = Paint()
 
   // "white" is the icon ink: white on a dark strip, near-black on a light one.
   private var white = Color.WHITE
   private var dim = Color.argb(115, 255, 255, 255)
+
+  private fun luminance(c: Int) = (Color.red(c) * 299 + Color.green(c) * 587 + Color.blue(c) * 114) / 1000
+
+  private fun ink(from: Float, to: Float) {
+    val colors = barColors
+    val light = if (colors == null) false else {
+      val a = (colors.size * from).toInt().coerceIn(0, colors.size - 1)
+      val b = (colors.size * to).toInt().coerceIn(a + 1, colors.size)
+      colors.slice(a until b).map { luminance(it) }.average() > 150
+    }
+    white = if (light) Color.rgb(17, 17, 17) else Color.WHITE
+    dim = Color.argb(115, Color.red(white), Color.green(white), Color.blue(white))
+  }
+
+  /** How wide the capsule is for this alert, in pixels. */
+  fun capsuleWidth(live: StatusStrip.Live): Float {
+    text.textSize = w(13f)
+    text.typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+    val textW = minOf(text.measureText(live.text), w(70f))
+    return w(5f) + w(22f) + w(7f) + textW + (if (live.progress != null) w(30f + 7f) else 0f) + w(12f)
+  }
+
   private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
   private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
     style = Paint.Style.STROKE
@@ -389,11 +566,19 @@ private class StripView(context: Context, private val d: Float) : View(context) 
 
   override fun onDraw(canvas: Canvas) {
     val s = snapshot ?: return
-    canvas.drawColor(barColor)
+    val colors = barColors
+    if (colors == null || colors.size < 2) {
+      canvas.drawColor(colors?.firstOrNull() ?: Color.BLACK)
+    } else {
+      val sh = shader ?: LinearGradient(0f, 0f, width.toFloat(), 0f, colors, null, Shader.TileMode.CLAMP).also { shader = it }
+      bar.shader = sh
+      canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bar)
+    }
     val wpx = width.toFloat()
     val mid = height / 2f
 
     // Clock.
+    ink(0f, 0.35f)
     text.textSize = w(16f)
     text.typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
     text.color = white
@@ -401,10 +586,12 @@ private class StripView(context: Context, private val d: Float) : View(context) 
     canvas.drawText(s.clock, w(28f), mid - (text.ascent() + text.descent()) / 2f, text)
 
     val pill = s.call != "idle"
-    if (pill) drawPill(canvas, s, wpx / 2f, mid)
+    val live = if (pill) null else s.live
+    if (pill) drawPill(canvas, s, wpx / 2f, mid) else if (live != null) drawCapsule(canvas, live, wpx / 2f, mid)
+    ink(0.65f, 1f)
 
     // Right side, most important first, as many as fit between the middle and the far edge.
-    var room = wpx / 2f - (if (pill) w(64f + 8f) else w(22f)) - w(36f)
+    var room = wpx / 2f - (if (pill) w(64f + 8f) else if (live != null) capsuleWidth(live) / 2f + w(8f) else w(22f)) - w(36f)
     val gap = w(7f)
     var x = wpx - w(36f)
     fun place(itemWidth: Float, draw: (Float) -> Unit): Boolean {
@@ -518,6 +705,40 @@ private class StripView(context: Context, private val d: Float) : View(context) 
     fill.color = dim
     val nub = RectF(left + bodyW + w(1f), mid - w(2.4f), left + bodyW + w(3f), mid + w(2.4f))
     canvas.drawRoundRect(nub, w(1f), w(1f), fill)
+  }
+
+  /** The Live Alerts capsule: the app's icon, a short text and a thin progress line, on black. */
+  private fun drawCapsule(canvas: Canvas, live: StatusStrip.Live, cx: Float, mid: Float) {
+    val ch = w(StatusStrip.CAPSULE_DP)
+    val cw = capsuleWidth(live)
+    val box = RectF(cx - cw / 2f, mid - ch / 2f, cx + cw / 2f, mid + ch / 2f)
+    fill.color = Color.BLACK
+    canvas.drawRoundRect(box, ch / 2f, ch / 2f, fill)
+    var x = box.left + w(5f)
+    live.icon?.let { icon ->
+      val dst = RectF(x, mid - w(11f), x + w(22f), mid + w(11f))
+      canvas.save()
+      val clip = Path()
+      clip.addRoundRect(dst, w(6f), w(6f), Path.Direction.CW)
+      canvas.clipPath(clip)
+      canvas.drawBitmap(icon, null, dst, null)
+      canvas.restore()
+    }
+    x += w(22f) + w(7f)
+    text.textSize = w(13f)
+    text.color = Color.WHITE
+    text.textAlign = Paint.Align.LEFT
+    text.typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+    var label = live.text
+    while (label.length > 1 && text.measureText(label) > w(70f)) label = label.dropLast(1)
+    canvas.drawText(label, x, mid - (text.ascent() + text.descent()) / 2f, text)
+    if (live.progress != null) {
+      val left = box.right - w(12f) - w(30f)
+      fill.color = Color.argb(70, 255, 255, 255)
+      canvas.drawRoundRect(RectF(left, mid - w(2f), left + w(30f), mid + w(2f)), w(2f), w(2f), fill)
+      fill.color = Color.rgb(48, 209, 88)
+      canvas.drawRoundRect(RectF(left, mid - w(2f), left + w(30f) * live.progress, mid + w(2f)), w(2f), w(2f), fill)
+    }
   }
 
   /** A black pill with a green handset and the call timer, in the middle where the camera is. */

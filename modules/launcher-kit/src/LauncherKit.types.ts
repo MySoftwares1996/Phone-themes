@@ -75,6 +75,19 @@ export type AppNotification = {
   clearable: boolean;
   /** Low-importance or ongoing ("Silent" in Android's panel). Only reported by newer builds of the app. */
   silent?: boolean;
+  /** Ongoing or a foreground service. Only reported by newer builds of the app. */
+  ongoing?: boolean;
+  /** The notification's category ("progress", "transport", "call", ...). */
+  category?: string | null;
+  /** The app asked to show it as a live update (Android 16). */
+  promoted?: boolean;
+  /** ms since epoch the notification is about (when it started, or when a countdown ends). */
+  when?: number;
+  /** The notification shows a running clock; `countDown` says it counts down to `when`. */
+  chrono?: boolean;
+  countDown?: boolean;
+  /** The short text the app wants in a live capsule ("4 min"). */
+  shortText?: string | null;
   /** The app's own buttons on the notification (Reply, Mark as read, ...). Only reported by newer builds of the app. */
   actions?: NotificationAction[];
   /** The notification's picture (a photo, a screenshot), as a data URI. Only reported by newer builds of the app. */

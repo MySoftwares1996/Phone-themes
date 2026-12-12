@@ -7,6 +7,8 @@ import { LauncherKit, type CellularSim } from '../../modules/launcher-kit';
 import { formatDuration, useCalls, useTicker } from '../dialer/useCalls';
 import { shortTime } from './Clock';
 import { BatteryIcon } from './BatteryIcon';
+import { LiveCapsule, CAPSULE_H, CAPSULE_W } from '../liveAlerts/LiveCapsule';
+import { useLiveAlerts } from '../liveAlerts/liveAlerts';
 
 type Snapshot = { battery: number | null; charging: boolean; wifi: boolean; bluetooth: boolean; airplane: boolean };
 
@@ -191,13 +193,16 @@ function Row() {
   const timer = pill?.since ? formatDuration((Math.max(tick, pill.since) - pill.since) / 1000) : pill?.label || '0:00';
 
   const height = Math.max(insets.top, 28);
+  // Live Alerts: a capsule for things that are going on, in the middle when no call is using it.
+  const alertsNow = useLiveAlerts(true);
+  const capsule = !pill && alertsNow.alerts.length > 0;
   const airplane = snap?.airplane === true;
   // SIMs that are off or have no service are not reported; airplane mode switches them all off.
   const live = airplane ? [] : sims.filter((s) => s.level >= 0);
 
   // Right side: what fits between the middle of the screen (past the camera, or the call pill) and the far
   // edge, filled most important first. It is drawn left to right in the usual order.
-  const middle = pill ? PILL_W / 2 + 8 : 22;
+  const middle = pill ? PILL_W / 2 + 8 : capsule ? CAPSULE_W / 2 + 8 : 22;
   const fits = fit(
     [
       { key: 'battery', w: snap ? W.battery + (snap.battery != null ? W.percent : 0) : 0, on: !!snap },
@@ -231,6 +236,12 @@ function Row() {
         </Pressable>
       )}
 
+      {capsule && (
+        <View pointerEvents="box-none" style={[styles.capsuleBox, { top: (height - CAPSULE_H) / 2 }]}>
+          <LiveCapsule alerts={alertsNow.alerts} hide={alertsNow.hide} />
+        </View>
+      )}
+
       <View style={styles.right}>
         {showAirplane && <Ionicons name="airplane" size={16} color="#FFFFFF" />}
         {showBluetooth && <Ionicons name="bluetooth" size={16} color="#FFFFFF" />}
@@ -262,6 +273,7 @@ const styles = StyleSheet.create({
   bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 1.5, height: 13 },
   sim: { flexDirection: 'row', alignItems: 'flex-end', gap: 3 },
   simType: { color: '#FFFFFF', fontSize: 10, fontWeight: '700', lineHeight: 12 },
+  capsuleBox: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   pill: {
     position: 'absolute',
     alignSelf: 'center',
