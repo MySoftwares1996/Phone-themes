@@ -26,6 +26,7 @@ import {
   ROW_OPTIONS,
   useLauncherSettings,
   type ClockMode,
+  type ClockStyle,
   type HomeLayout,
   type IconSize,
   type IconSpacing,
@@ -819,7 +820,7 @@ export function SettingsSheet({
               </>
             )}
             <Divider />
-            <PickerRow icon="time" color="#30B0C7" title="Clock card">
+            <PickerRow icon="time" color="#30B0C7" title="Clock">
               <Segmented<ClockMode>
                 options={['off', 'home', 'everywhere']}
                 value={settings.clockMode}
@@ -827,6 +828,19 @@ export function SettingsSheet({
                 label={(v) => ({ off: 'Off', home: 'Home', everywhere: 'Every screen' })[v]}
               />
             </PickerRow>
+            {settings.clockMode !== 'off' && (
+              <>
+                <Divider />
+                <PickerRow icon="text" color="#5E5CE6" title="Clock style">
+                  <Segmented<ClockStyle>
+                    options={['card', 'plain']}
+                    value={settings.clockStyle}
+                    onChange={(clockStyle) => update({ clockStyle })}
+                    label={(v) => ({ card: 'Glass card', plain: 'Plain' })[v]}
+                  />
+                </PickerRow>
+              </>
+            )}
           </Section>
                 </>
               )}

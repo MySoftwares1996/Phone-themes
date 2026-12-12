@@ -5,6 +5,8 @@ import { LauncherKit, type IconStyle } from '../../modules/launcher-kit';
 export type HomeLayout = 'drawer' | 'standard';
 /** Where the glass clock card shows: nowhere, on the home screen pages, or on every screen (also the app drawer). */
 export type ClockMode = 'off' | 'home' | 'everywhere';
+/** The clock on the home screen: a glass card, or plain text straight on the wallpaper. */
+export type ClockStyle = 'card' | 'plain';
 export type IconSize = 'small' | 'medium' | 'large';
 export type IconSpacing = 'compact' | 'normal' | 'wide';
 
@@ -21,6 +23,8 @@ export const ICON_SPACING: Record<IconSpacing, { pad: number; gap: number }> = {
 export type LauncherSettings = {
   /** The user's choice of where the clock card is shown. */
   clockMode: ClockMode;
+  /** How the clock looks. */
+  clockStyle: ClockStyle;
   /** Theme id (see theme/themes): colors, icon shape, clock and wallpaper together. */
   themeId: string;
   /** Slowly moving light on the home wallpaper. */
@@ -62,6 +66,7 @@ export const ROW_OPTIONS = [4, 5, 6, 7];
 
 const DEFAULTS: LauncherSettings = {
   clockMode: 'home',
+  clockStyle: 'card',
   themeId: 'simple',
   liveWallpaper: true,
   animations: true,

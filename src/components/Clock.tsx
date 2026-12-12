@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { useLauncherSettings } from '../settings/LauncherSettings';
 import { useTheme } from '../theme/ThemeContext';
 import { Glass } from './Glass';
 
@@ -20,6 +21,7 @@ function format(now: Date) {
 
 export function Clock({ compact = false }: { compact?: boolean }) {
   const theme = useTheme();
+  const { clockStyle } = useLauncherSettings().settings;
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
@@ -36,6 +38,15 @@ export function Clock({ compact = false }: { compact?: boolean }) {
   const { time, date } = format(now);
 
   // Standard layout: an iOS 26-style glass clock card above the app pages.
+  if (compact && clockStyle === 'plain') {
+    // No glass: just the time on the wallpaper (a soft shadow keeps it readable on photos).
+    return (
+      <View style={styles.plain}>
+        <Text style={[styles.plainDate, styles.shadow, { color: theme.colors.text }]}>{date}</Text>
+        <Text style={[styles.plainTime, styles.shadow, { color: theme.colors.text }]}>{time}</Text>
+      </View>
+    );
+  }
   if (compact) {
     return (
       <Glass radius={30} style={styles.card}>
@@ -70,6 +81,10 @@ const styles = StyleSheet.create({
   time: { letterSpacing: 1 },
   date: { fontSize: 16, marginTop: 4 },
   card: { marginHorizontal: 20, marginTop: 8, marginBottom: 12, paddingHorizontal: 24, paddingTop: 14, paddingBottom: 16 },
+  plain: { marginHorizontal: 28, marginTop: 8, marginBottom: 8 },
+  plainDate: { fontSize: 15, fontWeight: '500' },
+  plainTime: { fontSize: 72, fontWeight: '200', letterSpacing: -2, lineHeight: 78 },
+  shadow: { textShadowColor: 'rgba(0,0,0,0.35)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 8 },
   cardDate: { fontSize: 15, fontWeight: '500', opacity: 0.9 },
   cardTime: { fontSize: 64, fontWeight: '300', letterSpacing: -2, lineHeight: 70 },
 });
