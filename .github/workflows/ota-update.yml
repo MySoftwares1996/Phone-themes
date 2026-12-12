@@ -5,7 +5,8 @@ name: Publish over-the-air update
 # same native code (runtimeVersion policy "fingerprint"), so a change to native
 # code waits for a new APK instead of breaking older installs.
 on:
-  push: # publishes only from the repository's default branch (see below)
+  push: # only the default branch; work branches publish through one manual run ("Run workflow")
+    branches: [claude/nifty-johnson-5rdkll]
   workflow_dispatch:
     inputs:
       channel:
