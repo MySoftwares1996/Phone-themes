@@ -1,6 +1,7 @@
 export { default as LauncherKit } from './src/LauncherKitModule';
 export type {
   AppNotification,
+  NotificationAction,
   CallAudio,
   CallInfo,
   Contact,

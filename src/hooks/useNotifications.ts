@@ -49,6 +49,12 @@ export function useNotifications(active: boolean) {
       LauncherKit?.openNotification(key);
       later();
     },
+    /** Run one of a notification's buttons (with `reply` text for an inline reply). True when sent. */
+    act: (key: string, index: number, reply?: string) => {
+      const ok = LauncherKit?.performNotificationAction?.(key, index, reply ?? null) ?? false;
+      later();
+      return ok;
+    },
     dismiss: (key: string) => {
       // Hide at once; the system confirms on the next refresh.
       setState((s) => ({ ...s, items: s.items.filter((n) => n.key !== key) }));

@@ -78,6 +78,8 @@ declare class LauncherKitModule extends NativeModule<{ onHomePress(): void }> {
   getNotificationsVersion(): number;
   getNotifications(): AppNotification[];
   openNotification(key: string): boolean;
+  /** Runs one of the notification's buttons; with text it is an inline reply. Only in newer builds of the app. */
+  performNotificationAction?(key: string, index: number, reply?: string | null): boolean;
   dismissNotification(key: string): boolean;
   dismissAllNotifications(): boolean;
 

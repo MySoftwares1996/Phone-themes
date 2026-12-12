@@ -9,6 +9,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
   useWindowDimensions,
   type GestureResponderHandlers,
@@ -92,18 +93,33 @@ function Card({
   now,
   onPress,
   onDismiss,
+  onAction,
 }: {
   item: AppNotification;
   now: number;
   onPress: () => void;
   onDismiss: () => void;
+  /** Run one of the app's buttons; true when it was sent. */
+  onAction: (index: number, reply?: string) => boolean;
 }) {
   const { width } = useWindowDimensions();
   const [swipe] = useState(() => new SwipeAway(width));
   useEffect(() => swipe.setOnDismiss(onDismiss), [swipe, onDismiss]);
+  const actions = item.actions ?? [];
+  const [replying, setReplying] = useState<number | null>(null);
+  const [draft, setDraft] = useState('');
+  const replyAction = actions.find((a) => a.index === replying);
+  const send = () => {
+    const text = draft.trim();
+    if (!text || replying == null) return;
+    if (onAction(replying, text)) {
+      setDraft('');
+      setReplying(null);
+    }
+  };
 
   return (
-    <Animated.View style={{ transform: [{ translateX: swipe.x }] }} {...(item.clearable ? swipe.handlers : undefined)}>
+    <Animated.View style={{ transform: [{ translateX: swipe.x }] }} {...(item.clearable && replying == null ? swipe.handlers : undefined)}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${item.appLabel}: ${item.title}. ${item.text}`}
@@ -127,6 +143,50 @@ function Card({
           </View>
         </Frost>
       </Pressable>
+      {actions.length > 0 && (
+        <View style={styles.actions}>
+          {actions.map((a) => (
+            <Pressable
+              key={a.index}
+              accessibilityRole="button"
+              accessibilityLabel={`${a.title}, ${item.appLabel}`}
+              onPress={() => (a.reply ? setReplying(replying === a.index ? null : a.index) : onAction(a.index))}
+              style={({ pressed }) => [styles.chip, replying === a.index && styles.chipOn, pressed && styles.pressed]}
+            >
+              {a.reply && <Ionicons name="arrow-undo" size={14} color={replying === a.index ? '#0B1B2B' : TEXT} />}
+              <Text numberOfLines={1} style={[styles.chipText, replying === a.index && styles.chipTextOn]}>
+                {a.title}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
+      {replyAction && (
+        <Frost radius={22} style={styles.replyBox}>
+          <TextInput
+            value={draft}
+            onChangeText={setDraft}
+            autoFocus
+            multiline
+            placeholder={replyAction.hint || 'Reply'}
+            placeholderTextColor="rgba(255,255,255,0.5)"
+            style={styles.replyInput}
+            accessibilityLabel={`Reply to ${item.title || item.appLabel}`}
+            returnKeyType="send"
+            blurOnSubmit
+            onSubmitEditing={send}
+          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Send reply"
+            disabled={!draft.trim()}
+            onPress={send}
+            style={[styles.sendButton, !draft.trim() && styles.sendOff]}
+          >
+            <Ionicons name="arrow-up" size={18} color="#0B1B2B" />
+          </Pressable>
+        </Frost>
+      )}
     </Animated.View>
   );
 }
@@ -205,7 +265,13 @@ export function NotificationCenter({
   const renderCards = (items: AppNotification[], offset = 0) =>
     items.map((n, i) => (
       <Animated.View key={n.key} style={settle(i + 1 + offset)}>
-        <Card item={n} now={now.getTime()} onPress={() => open_(n)} onDismiss={() => notifications.dismiss(n.key)} />
+        <Card
+          item={n}
+          now={now.getTime()}
+          onPress={() => open_(n)}
+          onDismiss={() => notifications.dismiss(n.key)}
+          onAction={(index, reply) => notifications.act(n.key, index, reply)}
+        />
       </Animated.View>
     ));
 
@@ -271,6 +337,7 @@ export function NotificationCenter({
           style={styles.fill}
           contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 64 }]}
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
           scrollEventThrottle={16}
           onTouchStart={() => controller.setAtScrollStart(atEnd.current)}
           onScroll={(e) => {
@@ -402,6 +469,31 @@ const styles = StyleSheet.create({
   when: { color: MUTED, fontSize: 12 },
   title: { flex: 1, color: TEXT, fontSize: 16, fontWeight: '700' },
   text: { color: 'rgba(255,255,255,0.9)', fontSize: 15, marginTop: 2, lineHeight: 20 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8, paddingHorizontal: 6 },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 34,
+    paddingHorizontal: 14,
+    borderRadius: 17,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    maxWidth: '100%',
+  },
+  chipOn: { backgroundColor: 'rgba(255,255,255,0.92)' },
+  chipText: { color: TEXT, fontSize: 14, fontWeight: '600', flexShrink: 1 },
+  chipTextOn: { color: '#0B1B2B' },
+  replyBox: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginTop: 8, padding: 6, paddingLeft: 14 },
+  replyInput: { flex: 1, color: TEXT, fontSize: 15, maxHeight: 96, paddingVertical: 8 },
+  sendButton: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(255,255,255,0.92)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sendOff: { opacity: 0.4 },
   badge: { width: 40, height: 40, borderRadius: 11, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.12)' },
   badgeImage: { width: 40, height: 40 },
   pressed: { opacity: 0.8, transform: [{ scale: 0.98 }] },

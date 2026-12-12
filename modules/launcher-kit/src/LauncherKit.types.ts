@@ -69,6 +69,18 @@ export type AppNotification = {
   /** ms since epoch */
   postTime: number;
   clearable: boolean;
+  /** The app's own buttons on the notification (Reply, Mark as read, ...). Only reported by newer builds of the app. */
+  actions?: NotificationAction[];
+};
+
+export type NotificationAction = {
+  /** Position in the notification's button list. */
+  index: number;
+  title: string;
+  /** The button takes typed text (an inline reply). */
+  reply: boolean;
+  /** The reply box's hint, e.g. "Reply to Anna". */
+  hint?: string | null;
 };
 
 export type NowPlaying = {
