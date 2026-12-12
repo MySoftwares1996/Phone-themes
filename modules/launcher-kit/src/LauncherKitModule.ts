@@ -3,6 +3,7 @@ import { NativeModule, requireOptionalNativeModule } from 'expo';
 import type {
   AppNotification,
   AppShortcut,
+  AudioRoute,
   CallAudio,
   CallInfo,
   CellularSim,
@@ -76,6 +77,8 @@ declare class LauncherKitModule extends NativeModule<{ onHomePress(): void }> {
   sendDtmf(id: string, digit: string): void;
   setCallMuted(on: boolean): void;
   setCallSpeaker(on: boolean): void;
+  /** Sends the call's sound to the phone's earpiece, the speaker, Bluetooth earbuds or a wired headset. Only in newer builds. */
+  setCallAudioRoute?(route: AudioRoute): void;
   finishDialer(): void;
   openDialer(): void;
   getRecentCallsAsync(limit: number): Promise<RecentCall[]>;

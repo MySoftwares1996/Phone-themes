@@ -1,0 +1,72 @@
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/CallManager.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/CallManager.kt
+index 1355ec2..bbfc768 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/CallManager.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/CallManager.kt
+@@ -110,12 +110,33 @@ object CallManager {
+   }
+ 
+   @Suppress("DEPRECATION")
+-  fun audio(): Map<String, Any> {
++  fun audio(): Map<String, Any?> {
+     val state: CallAudioState? = service?.callAudioState
++    val mask = state?.supportedRouteMask ?: 0
++    val routes = mutableListOf<String>()
++    if (mask and CallAudioState.ROUTE_EARPIECE != 0) routes.add("earpiece")
++    if (mask and CallAudioState.ROUTE_WIRED_HEADSET != 0) routes.add("wired")
++    if (mask and CallAudioState.ROUTE_BLUETOOTH != 0) routes.add("bluetooth")
++    if (mask and CallAudioState.ROUTE_SPEAKER != 0) routes.add("speaker")
++    val route = when (state?.route) {
++      CallAudioState.ROUTE_SPEAKER -> "speaker"
++      CallAudioState.ROUTE_BLUETOOTH -> "bluetooth"
++      CallAudioState.ROUTE_WIRED_HEADSET -> "wired"
++      else -> "earpiece"
++    }
++    // The device's name needs the Bluetooth permission on newer Android; without it the screen says "Bluetooth earbuds".
++    val bluetoothName = try {
++      state?.activeBluetoothDevice?.name
++    } catch (e: SecurityException) {
++      null
++    }
+     return mapOf(
+       "muted" to (state?.isMuted ?: false),
+       "speaker" to (state?.route == CallAudioState.ROUTE_SPEAKER),
+-      "bluetooth" to (state?.route == CallAudioState.ROUTE_BLUETOOTH)
++      "bluetooth" to (state?.route == CallAudioState.ROUTE_BLUETOOTH),
++      "route" to route,
++      "routes" to routes,
++      "bluetoothName" to bluetoothName
+     )
+   }
+ 
+@@ -152,6 +173,19 @@ object CallManager {
+     version++
+   }
+ 
++  /** Sends the call's sound to "earpiece", "speaker", "bluetooth" or "wired". */
++  @Suppress("DEPRECATION")
++  fun setRoute(route: String) {
++    val target = when (route) {
++      "speaker" -> CallAudioState.ROUTE_SPEAKER
++      "bluetooth" -> CallAudioState.ROUTE_BLUETOOTH
++      "wired" -> CallAudioState.ROUTE_WIRED_HEADSET
++      else -> CallAudioState.ROUTE_EARPIECE
++    }
++    service?.setAudioRoute(target)
++    version++
++  }
++
+   fun showOverLockScreen(activity: Activity, show: Boolean) {
+     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+       activity.setShowWhenLocked(show)
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
+index adc0948..e24d74b 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
+@@ -189,6 +189,7 @@ class LauncherKitModule : Module() {
+     Function("sendDtmf") { id: String, digit: String -> digit.firstOrNull()?.let { CallManager.dtmf(id, it) } }
+     Function("setCallMuted") { on: Boolean -> CallManager.setMuted(on) }
+     Function("setCallSpeaker") { on: Boolean -> CallManager.setSpeaker(on) }
++    Function("setCallAudioRoute") { route: String -> CallManager.setRoute(route) }
+ 
+     /** Closes the Phone screen (after a call that opened it ends). */
+     Function("finishDialer") {

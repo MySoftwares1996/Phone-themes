@@ -12,6 +12,9 @@ Parked now:
   overlay, drawn natively: clock, SIM bars, Wi-Fi, Bluetooth, iOS 26 battery, call pill), plus `setStatusStrip`.
   Apply after `cellular-signal.patch`; both apply cleanly in that order (checked). Kotlin is only compiled in CI.
 
+- `call-audio-routes.patch`: the call's sound can go to the earpiece, speaker, Bluetooth earbuds or a wired headset
+  (`setCallAudioRoute`, and `route`/`routes` in the call audio state). All three patches apply in order (checked).
+
 The last APK build applied: app shortcuts, rich
 notifications and snooze, Hotspot/NFC/Dark theme tiles, Usage-access Recents, and
 the Glow icon colors.

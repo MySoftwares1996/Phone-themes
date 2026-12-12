@@ -3,7 +3,7 @@ import { useState, type ComponentProps } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { LauncherKit, type CallAudio, type CallInfo } from '../../modules/launcher-kit';
+import { LauncherKit, type AudioRoute, type CallAudio, type CallInfo } from '../../modules/launcher-kit';
 import { Keypad } from './Keypad';
 import { formatDuration, useTicker } from './useCalls';
 
@@ -18,12 +18,36 @@ const STATE_TEXT: Record<CallInfo['state'], string> = {
   selectSim: 'choose a SIM…',
 };
 
+const ROUTE_ICON: Record<AudioRoute, IconName> = {
+  earpiece: 'phone-portrait',
+  speaker: 'volume-high',
+  bluetooth: 'bluetooth',
+  wired: 'headset',
+};
+
+function routeName(route: AudioRoute, audio: CallAudio) {
+  if (route === 'earpiece') return 'Phone';
+  if (route === 'speaker') return 'Speaker';
+  if (route === 'wired') return 'Wired headset';
+  return audio.bluetoothName || 'Bluetooth earbuds';
+}
+
 /** The iPhone-style call screen: caller, status, the round glass controls and the end button. */
-export function CallScreen({ calls, audio, onHide }: { calls: CallInfo[]; audio: CallAudio; onHide: () => void }) {
+export function CallScreen({
+  calls,
+  audio,
+  onHide,
+}: {
+  calls: CallInfo[];
+  audio: CallAudio;
+  /** Back to the Phone app, optionally on its keypad (add a call) or contacts tab. */
+  onHide: (to?: 'keypad' | 'contacts') => void;
+}) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const [keypad, setKeypad] = useState(false);
   const [typed, setTyped] = useState('');
+  const [picker, setPicker] = useState(false);
 
   // The ringing call comes first, then the live one.
   const call = calls.find((c) => c.state === 'ringing') ?? calls.find((c) => c.state !== 'holding') ?? calls[0];
@@ -39,6 +63,25 @@ export function CallScreen({ calls, audio, onHide }: { calls: CallInfo[]; audio:
   const ringing = call.state === 'ringing';
   const button = Math.min(84, (width - 80) / 3.6);
 
+  // With earbuds or a wired headset connected the speaker button becomes an audio button that offers every
+  // place the sound can go; without them it stays a simple speaker switch.
+  const routes = audio.routes ?? [];
+  const canChoose = !!LauncherKit?.setCallAudioRoute && routes.some((r) => r === 'bluetooth' || r === 'wired');
+  const route: AudioRoute = audio.route ?? (audio.speaker ? 'speaker' : audio.bluetooth ? 'bluetooth' : 'earpiece');
+  const audioControl = canChoose
+    ? {
+        icon: ROUTE_ICON[route],
+        label: route === 'speaker' || route === 'earpiece' ? 'audio' : routeName(route, audio),
+        active: route !== 'earpiece',
+        onPress: () => setPicker(true),
+      }
+    : {
+        icon: 'volume-high' as IconName,
+        label: 'speaker',
+        active: audio.speaker,
+        onPress: () => LauncherKit?.setCallSpeaker(!audio.speaker),
+      };
+
   const controls: { icon: IconName; label: string; active: boolean; onPress: () => void; disabled?: boolean }[] = [
     {
       icon: audio.muted ? 'mic-off' : 'mic-off-outline',
@@ -47,12 +90,7 @@ export function CallScreen({ calls, audio, onHide }: { calls: CallInfo[]; audio:
       onPress: () => LauncherKit?.setCallMuted(!audio.muted),
     },
     { icon: 'keypad', label: 'keypad', active: keypad, onPress: () => setKeypad((k) => !k) },
-    {
-      icon: 'volume-high',
-      label: 'speaker',
-      active: audio.speaker,
-      onPress: () => LauncherKit?.setCallSpeaker(!audio.speaker),
-    },
+    audioControl,
     {
       icon: 'pause',
       label: call.state === 'holding' ? 'resume' : 'hold',
@@ -60,20 +98,28 @@ export function CallScreen({ calls, audio, onHide }: { calls: CallInfo[]; audio:
       onPress: () => LauncherKit?.holdCall(call.id, call.state !== 'holding'),
       disabled: !call.canHold,
     },
-    { icon: 'people', label: 'contacts', active: false, onPress: onHide },
+    { icon: 'person-add', label: 'add call', active: false, onPress: () => onHide('keypad') },
+    { icon: 'people', label: 'contacts', active: false, onPress: () => onHide('contacts') },
   ];
 
   return (
     <View style={[styles.fill, { paddingTop: insets.top + 36, paddingBottom: insets.bottom + 28 }]}>
       {other && (
-        <View style={styles.otherCall}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Swap calls"
+          disabled={other.state !== 'holding'}
+          onPress={() => LauncherKit?.holdCall(other.id, false)}
+          style={styles.otherCall}
+        >
           <Text style={styles.otherText} numberOfLines={1}>
             {other.name || other.number} · {STATE_TEXT[other.state] || 'active'}
+            {other.state === 'holding' ? '  ·  tap to swap' : ''}
           </Text>
-        </View>
+        </Pressable>
       )}
 
-      <View style={styles.header}>
+      <View style={[styles.header, other && { marginTop: 52 }]}>
         <Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit>
           {keypad && typed ? typed : title}
         </Text>
@@ -116,6 +162,31 @@ export function CallScreen({ calls, audio, onHide }: { calls: CallInfo[]; audio:
           </View>
         )}
       </View>
+
+      {picker && (
+        <View style={styles.pickerLayer}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setPicker(false)} accessibilityLabel="Close" />
+          <View style={[styles.picker, { marginBottom: insets.bottom + 120 }]}>
+            <Text style={styles.pickerTitle}>Audio</Text>
+            {routes.map((r) => (
+              <Pressable
+                key={r}
+                accessibilityRole="button"
+                accessibilityState={{ selected: r === route }}
+                onPress={() => {
+                  LauncherKit?.setCallAudioRoute?.(r);
+                  setPicker(false);
+                }}
+                style={({ pressed }) => [styles.pickerRow, pressed && styles.dim]}
+              >
+                <Ionicons name={ROUTE_ICON[r]} size={22} color="#FFFFFF" />
+                <Text style={styles.pickerText}>{routeName(r, audio)}</Text>
+                {r === route && <Ionicons name="checkmark" size={22} color="#0A84FF" />}
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      )}
 
       {ringing ? (
         <View style={styles.answerRow}>
@@ -212,4 +283,9 @@ const styles = StyleSheet.create({
   hideKeypadText: { color: '#FFFFFF', fontSize: 17 },
   otherCall: { position: 'absolute', top: 44, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 18, backgroundColor: '#1C1C1E' },
   otherText: { color: '#FFFFFF', fontSize: 14 },
+  pickerLayer: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.45)' },
+  picker: { width: '86%', borderRadius: 22, backgroundColor: '#1C1C1E', paddingVertical: 8 },
+  pickerTitle: { color: 'rgba(255,255,255,0.6)', fontSize: 13, fontWeight: '600', paddingHorizontal: 20, paddingTop: 10, paddingBottom: 6 },
+  pickerRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20, paddingVertical: 14 },
+  pickerText: { flex: 1, color: '#FFFFFF', fontSize: 17 },
 });

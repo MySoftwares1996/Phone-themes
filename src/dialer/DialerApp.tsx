@@ -125,7 +125,10 @@ function Dialer({ initialNumber, openedForCall }: { initialNumber?: string; open
     return () => back.remove();
   }, [live.length, hidden]);
 
-  if (showCall) return <CallScreen calls={live} audio={audio} onHide={() => setHidden(true)} />;
+  if (showCall) return <CallScreen calls={live} audio={audio} onHide={(to) => {
+    if (to) setTab(to);
+    setHidden(true);
+  }} />;
 
   return (
     <View style={styles.fill}>

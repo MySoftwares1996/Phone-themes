@@ -139,7 +139,19 @@ export type CallInfo = {
   outgoing: boolean;
 };
 
-export type CallAudio = { muted: boolean; speaker: boolean; bluetooth: boolean };
+export type CallAudio = {
+  muted: boolean;
+  speaker: boolean;
+  bluetooth: boolean;
+  /** Where the sound goes now. Only reported by newer builds of the app. */
+  route?: AudioRoute;
+  /** Where it can go right now (earpiece, speaker, plus Bluetooth earbuds / a wired headset when connected). */
+  routes?: AudioRoute[];
+  /** The Bluetooth device's name, when the phone lets the app read it. */
+  bluetoothName?: string | null;
+};
+
+export type AudioRoute = 'earpiece' | 'speaker' | 'bluetooth' | 'wired';
 
 export type RecentCall = {
   id: string;
