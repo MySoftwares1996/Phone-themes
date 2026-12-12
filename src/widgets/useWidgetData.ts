@@ -187,8 +187,12 @@ export function useNowPlaying(active: boolean) {
 
   const load = useCallback(() => {
     if (!LauncherKit) return;
-    const access = LauncherKit.hasNotificationAccess();
-    setState({ access, playing: access ? LauncherKit.getNowPlaying() : null });
+    try {
+      const access = LauncherKit.hasNotificationAccess();
+      setState({ access, playing: access ? LauncherKit.getNowPlaying() : null });
+    } catch {
+      // The notification listener is reconnecting: keep what is shown.
+    }
   }, []);
   usePoll(active, 2000, load);
 

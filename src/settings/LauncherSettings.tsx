@@ -20,7 +20,13 @@ export const ICON_SPACING: Record<IconSpacing, { pad: number; gap: number }> = {
   wide: { pad: 24, gap: 30 },
 };
 
+/** How the Settings screen itself looks. */
+export type SettingsStyle = 'glass' | 'classic' | 'material' | 'minimal';
+export const SETTINGS_STYLES: SettingsStyle[] = ['glass', 'classic', 'material', 'minimal'];
+
 export type LauncherSettings = {
+  /** Look of this Settings screen: glass cards, classic grouped list, Material tonal cards, or minimal flat list. */
+  settingsStyle: SettingsStyle;
   /** The user's choice of where the clock card is shown. */
   clockMode: ClockMode;
   /** How the clock looks. */
@@ -72,6 +78,7 @@ export const COLUMN_OPTIONS = [3, 4, 5, 6];
 export const ROW_OPTIONS = [4, 5, 6, 7];
 
 const DEFAULTS: LauncherSettings = {
+  settingsStyle: 'glass',
   clockMode: 'home',
   clockStyle: 'card',
   badges: true,

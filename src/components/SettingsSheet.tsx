@@ -26,23 +26,26 @@ import {
   MAIN_PAGE_OPTIONS,
   ICON_SIZES,
   ROW_OPTIONS,
+  SETTINGS_STYLES,
   useLauncherSettings,
   type ClockMode,
   type ClockStyle,
   type HomeLayout,
   type IconSize,
   type IconSpacing,
+  type SettingsStyle,
 } from '../settings/LauncherSettings';
 import { useTheme } from '../theme/ThemeContext';
 import { getTheme, themeList, type LauncherTheme } from '../theme/themes';
 import { getWallpaper, resolveWallpapers, WALLPAPERS, type Wallpaper } from '../theme/wallpapers';
 import { Glass } from './Glass';
 import { useAppIcon } from './InstalledAppIcon';
+import { buildFeatureChecks, buildSetupChecks, healthSummary } from '../settings/health';
 import { RESTRICTED_SETTINGS } from './SetupCard';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
-type Route = 'wallpaper' | 'theme' | 'home' | 'icons' | 'centres' | 'defaults' | 'updates';
+type Route = 'wallpaper' | 'theme' | 'home' | 'icons' | 'centres' | 'defaults' | 'updates' | 'health';
 const PAGE_TITLES: Record<Route, string> = {
   wallpaper: 'Wallpaper',
   theme: 'Theme',
@@ -51,6 +54,7 @@ const PAGE_TITLES: Record<Route, string> = {
   centres: 'Control & Notifications',
   defaults: 'Default Apps',
   updates: 'Software Update',
+  health: 'Setup & Health',
 };
 
 const TEXT = '#FFFFFF';
@@ -133,29 +137,71 @@ function IosSwitch({ value, onChange, label }: { value: boolean; onChange: (v: b
   );
 }
 
-/** Colored rounded-square icon, as in iOS Settings. */
+/** What each Settings style changes: the cards, the icons, the dividers and the dimming. */
+const LOOKS: Record<
+  SettingsStyle,
+  { label: string; hint: string; icon: number; iconRadius: number; divider: number; dim: string }
+> = {
+  glass: { label: 'Glass', hint: 'Frosted glass cards over your home screen.', icon: 32, iconRadius: 9, divider: 58, dim: 'rgba(4,8,24,0.6)' },
+  classic: { label: 'Classic', hint: 'A tidy grouped list on a solid background.', icon: 29, iconRadius: 7, divider: 54, dim: 'rgba(6,8,16,0.94)' },
+  material: { label: 'Material', hint: 'Soft rounded cards with round icons.', icon: 38, iconRadius: 19, divider: 66, dim: 'rgba(10,12,22,0.94)' },
+  minimal: { label: 'Minimal', hint: 'No cards: plain rows with colored symbols.', icon: 28, iconRadius: 0, divider: 52, dim: 'rgba(0,0,0,0.96)' },
+};
+
+function useLook() {
+  const { settings } = useLauncherSettings();
+  return { style: settings.settingsStyle, ...LOOKS[settings.settingsStyle] };
+}
+
+/** Colored icon: a rounded square (Glass, Classic), a circle (Material) or just the symbol (Minimal). */
 function RowIcon({ icon, color }: { icon: IconName; color: string }) {
+  const look = useLook();
+  if (look.style === 'minimal') {
+    return (
+      <View style={{ width: look.icon, alignItems: 'center' }}>
+        <Ionicons name={icon} size={23} color={color} />
+      </View>
+    );
+  }
   return (
-    <View style={[styles.rowIcon, { backgroundColor: color }]}>
-      <Ionicons name={icon} size={17} color={TEXT} />
+    <View
+      style={[
+        styles.rowIcon,
+        { backgroundColor: color, width: look.icon, height: look.icon, borderRadius: look.iconRadius },
+      ]}
+    >
+      <Ionicons name={icon} size={look.style === 'classic' ? 16 : look.style === 'material' ? 20 : 17} color={TEXT} />
     </View>
   );
 }
 
 function Section({ title, footer, children }: { title?: string; footer?: string; children: ReactNode }) {
+  const look = useLook();
+  const material = look.style === 'material';
   return (
     <View style={styles.section}>
-      {title ? <Text style={styles.sectionTitle}>{title}</Text> : null}
-      <Glass radius={24} intensity={0.95} style={styles.card}>
-        {children}
-      </Glass>
+      {title ? (
+        <Text style={[styles.sectionTitle, material && styles.sectionTitleMaterial]}>{title}</Text>
+      ) : null}
+      {look.style === 'glass' ? (
+        <Glass radius={24} intensity={0.95} style={styles.card}>
+          {children}
+        </Glass>
+      ) : look.style === 'classic' ? (
+        <View style={[styles.card, styles.classicCard]}>{children}</View>
+      ) : material ? (
+        <View style={[styles.card, styles.materialCard]}>{children}</View>
+      ) : (
+        <View style={[styles.card, styles.minimalCard]}>{children}</View>
+      )}
       {footer ? <Text style={styles.footer}>{footer}</Text> : null}
     </View>
   );
 }
 
 function Divider() {
-  return <View style={styles.divider} />;
+  const look = useLook();
+  return <View style={[styles.divider, { marginLeft: look.divider }]} />;
 }
 
 /** A row: icon, title, and something on the right (value, switch, chevron). */
@@ -331,6 +377,16 @@ function ThemeSection() {
           />
         ))}
       </ScrollView>
+      <Divider />
+      <PickerRow icon="albums" color="#5E5CE6" title="Settings style">
+        <Segmented<SettingsStyle>
+          options={SETTINGS_STYLES}
+          value={settings.settingsStyle}
+          onChange={(settingsStyle) => update({ settingsStyle })}
+          label={(v) => LOOKS[v].label}
+        />
+        <Text style={styles.rowSubtitle}>{LOOKS[settings.settingsStyle].hint}</Text>
+      </PickerRow>
       <Divider />
       <Row
         icon="sparkles"
@@ -564,6 +620,102 @@ function UpdatesSection({ updates }: { updates: ReturnType<typeof useOtaUpdates>
   );
 }
 
+
+function batteryScreen(edge: ReturnType<typeof useEdgeTrigger>) {
+  IntentLauncher.startActivityAsync('android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS').catch(() =>
+    edge.openAppSettings(),
+  );
+}
+
+/** One page for everything the phone must allow, and what this installed app can do. */
+function HealthSection({
+  updates,
+  edge,
+  isDefault,
+  notificationAccess,
+}: {
+  updates: ReturnType<typeof useOtaUpdates>;
+  edge: ReturnType<typeof useEdgeTrigger>;
+  isDefault: boolean;
+  notificationAccess: boolean;
+}) {
+  const checks = buildSetupChecks({
+    isDefault,
+    notificationAccess,
+    overlayWanted: edge.supported && edge.enabled,
+    overlayPermitted: edge.permitted,
+    topEdge: edge.topEdge,
+    topEdgeEnabled: edge.topEdgeEnabled,
+  });
+  const features = buildFeatureChecks();
+  const open: Record<string, () => void> = {
+    home: () => LauncherKit?.openHomeSettings(),
+    notifications: () => LauncherKit?.requestNotificationAccess(),
+    topEdge: () => edge.openAccessibilitySettings(),
+    overlay: () => edge.requestPermission(),
+    battery: () => batteryScreen(edge),
+  };
+  const icons: Record<string, IconName> = {
+    home: 'home',
+    notifications: 'notifications',
+    topEdge: 'swap-vertical',
+    overlay: 'layers',
+    battery: 'battery-charging',
+  };
+  const needsApp = features.some((f) => !f.available && f.inLatestApp);
+  return (
+    <>
+      <Section title="Setup" footer="Each item opens the one Android screen where it is switched on. Come back here and the tick appears by itself.">
+        {checks.map((c, i) => (
+          <View key={c.id}>
+            {i > 0 && <Divider />}
+            <Row
+              icon={icons[c.id] ?? 'checkmark'}
+              color={c.state === 'ok' ? GREEN : c.state === 'todo' ? '#FF9F0A' : '#8E8E93'}
+              title={c.title}
+              subtitle={c.detail}
+              right={
+                c.state === 'ok' ? (
+                  <Ionicons name="checkmark-circle" size={22} color={GREEN} />
+                ) : (
+                  <Text style={c.state === 'todo' ? styles.valueWarn : styles.value}>{c.label}</Text>
+                )
+              }
+              onPress={c.state === 'ok' ? undefined : open[c.id]}
+              chevron={c.state !== 'ok'}
+            />
+          </View>
+        ))}
+      </Section>
+      <Section
+        title="This installed app"
+        footer={
+          needsApp
+            ? 'Some features are not in the app installed on this phone. Install the newest app (APK) once and they switch on. Everything else updates by itself.'
+            : 'Updates arrive by themselves. Features marked “Next app” need a future app install.'
+        }
+      >
+        {features.map((f, i) => (
+          <View key={f.id}>
+            {i > 0 && <Divider />}
+            <Row
+              icon={f.available ? 'checkmark' : 'download'}
+              color={f.available ? GREEN : f.inLatestApp ? '#FF9F0A' : '#8E8E93'}
+              title={f.title}
+              right={
+                <Text style={f.available ? styles.value : f.inLatestApp ? styles.valueWarn : styles.value}>
+                  {f.available ? 'Ready' : f.inLatestApp ? 'Install app' : 'Next app'}
+                </Text>
+              }
+            />
+          </View>
+        ))}
+      </Section>
+      <UpdatesSection updates={updates} />
+    </>
+  );
+}
+
 // ---------- The screen ----------
 
 /**
@@ -608,6 +760,17 @@ export function SettingsSheet({
   const notificationAccess = useOnResume(readNotificationAccess);
   const isDefault = useOnResume(readDefaultLauncher);
   const isDefaultDialer = useOnResume(readDefaultDialer);
+  const health = healthSummary(
+    buildSetupChecks({
+      isDefault,
+      notificationAccess,
+      overlayWanted: edge.supported && edge.enabled,
+      overlayPermitted: edge.permitted,
+      topEdge: edge.topEdge,
+      topEdgeEnabled: edge.topEdgeEnabled,
+    }),
+    buildFeatureChecks(),
+  );
   const wallpaperName = resolveWallpapers(settings).homePhoto ? 'Photo' : getWallpaper(settings.homeWallpaper).name;
 
   // Android Back: out of a page first, then close Settings.
@@ -663,7 +826,7 @@ export function SettingsSheet({
             style={StyleSheet.absoluteFill}
           />
         ) : null}
-        <View style={[StyleSheet.absoluteFill, styles.dim]} />
+        <View style={[StyleSheet.absoluteFill, styles.dim, { backgroundColor: LOOKS[settings.settingsStyle].dim }]} />
       </Animated.View>
 
       <Animated.View style={[styles.fill, pageStyle]}>
@@ -716,6 +879,17 @@ export function SettingsSheet({
                 </Pressable>
               </Section>
             )}
+
+            <Section>
+              <Row
+                icon="shield-checkmark"
+                color={health.warn ? '#FF9F0A' : GREEN}
+                title="Setup & Health"
+                right={<Text style={health.warn ? styles.valueWarn : styles.value}>{health.text}</Text>}
+                onPress={() => go('health')}
+                chevron
+              />
+            </Section>
 
             <Section>
               <Row icon="image" color="#5AC8FA" title="Wallpaper" right={<Text style={styles.value}>{wallpaperName}</Text>} onPress={() => go('wallpaper')} chevron />
@@ -1028,11 +1202,7 @@ export function SettingsSheet({
                 color="#30D158"
                 title="Battery: no restrictions"
                 subtitle="Don't let the phone stop the launcher"
-                onPress={() =>
-                  IntentLauncher.startActivityAsync('android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS').catch(() =>
-                    edge.openAppSettings(),
-                  )
-                }
+                onPress={() => batteryScreen(edge)}
                 chevron
               />
               <Divider />
@@ -1095,6 +1265,9 @@ export function SettingsSheet({
                 </>
               )}
               {shown === 'updates' && <UpdatesSection updates={updates} />}
+              {shown === 'health' && (
+                <HealthSection updates={updates} edge={edge} isDefault={isDefault} notificationAccess={notificationAccess} />
+              )}
             </ScrollView>
           </Animated.View>
         )}
@@ -1175,6 +1348,16 @@ const styles = StyleSheet.create({
   },
   footer: { color: MUTED, fontSize: 13, lineHeight: 18, paddingHorizontal: 16 },
   card: { paddingVertical: 2 },
+  classicCard: { backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 12, overflow: 'hidden' },
+  materialCard: { backgroundColor: 'rgba(255,255,255,0.11)', borderRadius: 30, overflow: 'hidden', paddingVertical: 6 },
+  minimalCard: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: HAIRLINE,
+    marginHorizontal: -16,
+    paddingHorizontal: 16,
+  },
+  sectionTitleMaterial: { textTransform: 'none', fontSize: 15, letterSpacing: 0, color: '#8AB4FF' },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: HAIRLINE, marginLeft: 58 },
 
   row: {

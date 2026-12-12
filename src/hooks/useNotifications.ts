@@ -12,12 +12,17 @@ type State = {
 
 function read(prev?: State): State {
   if (!LauncherKit) return { access: null, items: [], version: -1 };
-  const access = LauncherKit.hasNotificationAccess();
-  if (!access) return { access, items: [], version: -1 };
-  const version = LauncherKit.getNotificationsVersion();
-  // An empty list is always re-read: the listener may have reconnected without a change.
-  if (prev && prev.access && prev.version === version && prev.items.length > 0) return prev;
-  return { access, items: LauncherKit.getNotifications(), version };
+  try {
+    const access = LauncherKit.hasNotificationAccess();
+    if (!access) return { access, items: [], version: -1 };
+    const version = LauncherKit.getNotificationsVersion();
+    // An empty list is always re-read: the listener may have reconnected without a change.
+    if (prev && prev.access && prev.version === version && prev.items.length > 0) return prev;
+    return { access, items: LauncherKit.getNotifications(), version };
+  } catch {
+    // The listener is reconnecting: keep what is shown and try again on the next tick.
+    return prev ?? { access: false, items: [], version: -1 };
+  }
 }
 
 /** The phone's notifications, kept live while `active` (the notification centre is open). */

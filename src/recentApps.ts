@@ -17,3 +17,13 @@ export function recordAppOpened(packageName: string) {
   const next = [packageName, ...getRecentApps().filter((p) => p !== packageName)].slice(0, MAX);
   LauncherKit?.setSetting(KEY, JSON.stringify(next));
 }
+
+/** Takes one app off the Recents list. It does not close the app or touch its data. */
+export function removeRecentApp(packageName: string) {
+  LauncherKit?.setSetting(KEY, JSON.stringify(getRecentApps().filter((p) => p !== packageName)));
+}
+
+/** Empties the Recents list (only the list; no app is closed and nothing is deleted). */
+export function clearRecentApps() {
+  LauncherKit?.setSetting(KEY, '[]');
+}
