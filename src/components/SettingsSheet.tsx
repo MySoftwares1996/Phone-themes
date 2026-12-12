@@ -343,7 +343,7 @@ function ThemeSection() {
         icon="flash"
         color="#FF9F0A"
         title="Animations"
-        subtitle="Optional: icon bounce, page effects, launch zoom"
+        subtitle="iOS-style taps, page parallax and app open zoom"
         right={<IosSwitch value={settings.animations} onChange={(v) => update({ animations: v })} label="Animations" />}
       />
     </Section>

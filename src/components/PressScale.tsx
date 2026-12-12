@@ -24,13 +24,13 @@ export function PressScale({
   const { animations } = useMotion();
   const scale = useRef(new Animated.Value(1)).current;
   const to = (v: number) =>
-    Animated.spring(scale, { toValue: v, useNativeDriver: true, speed: 40, bounciness: v === 1 ? 14 : 0 }).start();
+    Animated.spring(scale, { toValue: v, useNativeDriver: true, speed: 40, bounciness: v === 1 ? 6 : 0 }).start();
 
   return (
     <Pressable
       {...rest}
       onPress={onPress}
-      onPressIn={() => animations && to(0.88)}
+      onPressIn={() => animations && to(0.92)}
       onPressOut={() => animations && to(1)}
       style={style}
     >

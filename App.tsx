@@ -53,7 +53,7 @@ function HomeScreen() {
   const { animations, live } = useMotion();
   useEffect(() => {
     const settle = () =>
-      Animated.spring(launch, { toValue: 0, useNativeDriver: true, speed: 14, bounciness: 6 }).start();
+      Animated.spring(launch, { toValue: 0, useNativeDriver: true, stiffness: 260, damping: 30, mass: 1 }).start();
     const off = onAppLaunch(() => {
       if (!animations) return;
       Animated.timing(launch, { toValue: 1, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
@@ -86,7 +86,7 @@ function HomeScreen() {
   useEffect(() => {
     const sub = LauncherKit?.addListener('onHomePress', () => {
       setSettingsOpen(false);
-      Animated.spring(launch, { toValue: 0, useNativeDriver: true, speed: 14, bounciness: 6 }).start();
+      Animated.spring(launch, { toValue: 0, useNativeDriver: true, stiffness: 260, damping: 30, mass: 1 }).start();
       hideControls();
       hideNotifications();
       hideDrawer();
