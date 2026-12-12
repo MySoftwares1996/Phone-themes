@@ -45,7 +45,8 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-updates"
+      "expo-updates",
+      "./plugins/with-launcher-window"
     ],
     "extra": {
       "eas": {

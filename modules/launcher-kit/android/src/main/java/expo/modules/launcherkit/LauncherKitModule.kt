@@ -72,6 +72,13 @@ class LauncherKitModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("LauncherKit")
 
+    Events("onHomePress")
+
+    // Home button / gesture bar pressed: the home screen goes back to its first page.
+    OnNewIntent { intent ->
+      if (intent.hasCategory(Intent.CATEGORY_HOME)) sendEvent("onHomePress")
+    }
+
     OnCreate {
       try {
         val cm = context.getSystemService(CameraManager::class.java) ?: return@OnCreate
