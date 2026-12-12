@@ -2,14 +2,9 @@ package expo.modules.launcherkit
 
 import android.app.ActivityOptions
 import android.app.Notification
-import android.app.RemoteInput
 import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.drawable.BitmapDrawable
-import android.graphics.drawable.Drawable
-import android.graphics.drawable.Icon
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
@@ -80,82 +75,6 @@ class NotificationCenterService : NotificationListenerService() {
       }
     }
 
-    /** Encoded pictures and contact photos by notification, so a refresh doesn't draw them again. */
-    private val mediaCache = object : LinkedHashMap<String, String>(32, 0.75f, true) {
-      override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?) = size > 40
-    }
-
-    private fun cachedMedia(key: String, make: () -> String?): String? {
-      synchronized(mediaCache) { mediaCache[key]?.let { return it.ifEmpty { null } } }
-      val made = try { make() } catch (e: Exception) { null }
-      synchronized(mediaCache) { mediaCache[key] = made ?: "" }
-      return made
-    }
-
-    private fun drawableToBitmap(d: Drawable): Bitmap? {
-      if (d is BitmapDrawable && d.bitmap != null) return d.bitmap
-      val w = d.intrinsicWidth.coerceAtLeast(1)
-      val h = d.intrinsicHeight.coerceAtLeast(1)
-      val bitmap = Bitmap.createBitmap(w.coerceAtMost(1024), h.coerceAtMost(1024), Bitmap.Config.ARGB_8888)
-      val canvas = Canvas(bitmap)
-      d.setBounds(0, 0, canvas.width, canvas.height)
-      d.draw(canvas)
-      return bitmap
-    }
-
-    private fun encode(bitmap: Bitmap, maxSide: Int, quality: Int): String {
-      val scale = maxSide.toFloat() / maxOf(bitmap.width, bitmap.height)
-      val scaled = if (scale < 1f) {
-        Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt().coerceAtLeast(1), (bitmap.height * scale).toInt().coerceAtLeast(1), true)
-      } else bitmap
-      val out = ByteArrayOutputStream()
-      scaled.compress(Bitmap.CompressFormat.JPEG, quality, out)
-      return "data:image/jpeg;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
-    }
-
-    /** The picture of a "big picture" notification (a photo, a screenshot, a story). */
-    private fun pictureOf(context: Context, sbn: StatusBarNotification): String? =
-      cachedMedia("p|${sbn.key}|${sbn.postTime}") {
-        val extras = sbn.notification.extras
-        @Suppress("DEPRECATION")
-        val direct = extras.getParcelable<android.os.Parcelable>(Notification.EXTRA_PICTURE) as? Bitmap
-        @Suppress("DEPRECATION")
-        val iconPicture = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-          (extras.getParcelable<android.os.Parcelable>(Notification.EXTRA_PICTURE_ICON) as? Icon)
-            ?.loadDrawable(context)?.let { drawableToBitmap(it) }
-        } else {
-          null
-        }
-        val bitmap = direct ?: iconPicture
-        bitmap?.let { encode(it, 560, 72) }
-      }
-
-    /** The sender's photo or the app's large icon, small and square. */
-    private fun avatarOf(context: Context, sbn: StatusBarNotification): String? =
-      cachedMedia("a|${sbn.key}|${sbn.postTime}") {
-        sbn.notification.getLargeIcon()?.loadDrawable(context)?.let { drawableToBitmap(it) }?.let { encode(it, 96, 85) }
-      }
-
-    /** A download or sync bar: max, value, or indeterminate; null when the notification has none. */
-    private fun progressOf(extras: android.os.Bundle): Map<String, Any?>? {
-      val max = extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0)
-      val indeterminate = extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false)
-      if (max <= 0 && !indeterminate) return null
-      return mapOf("max" to max, "value" to extras.getInt(Notification.EXTRA_PROGRESS, 0), "indeterminate" to indeterminate)
-    }
-
-    /** Hides a notification for a while; Android brings it back after [minutes]. */
-    fun snooze(key: String, minutes: Int): Boolean {
-      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
-      val service = instance ?: return false
-      return try {
-        service.snoozeNotification(key, minutes.coerceIn(1, 24 * 60) * 60_000L)
-        true
-      } catch (e: Exception) {
-        false
-      }
-    }
-
     private fun lastLine(extras: android.os.Bundle): String? {
       val lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
       val inbox = lines?.lastOrNull { !it.isNullOrBlank() }?.toString()
@@ -164,56 +83,6 @@ class NotificationCenterService : NotificationListenerService() {
       val messages = extras.getParcelableArray(Notification.EXTRA_MESSAGES)
       val last = messages?.lastOrNull() as? android.os.Bundle ?: return null
       return last.getCharSequence("text")?.toString()
-    }
-
-    /**
-     * The buttons the app put on the notification (Reply, Mark as read, Archive, ...), at most
-     * three. `reply` is true when the button takes typed text (an inline reply).
-     */
-    private fun actionsOf(n: Notification): List<Map<String, Any?>> {
-      val actions = n.actions ?: return emptyList()
-      return actions.mapIndexedNotNull { index, a ->
-        val title = a.title?.toString()
-        if (title.isNullOrBlank() || a.actionIntent == null) return@mapIndexedNotNull null
-        val input = a.remoteInputs?.firstOrNull { it.allowFreeFormInput }
-        mapOf(
-          "index" to index,
-          "title" to title,
-          "reply" to (input != null),
-          "hint" to input?.label?.toString(),
-        )
-      }.take(3)
-    }
-
-    /**
-     * Runs one of a notification's buttons. With [reply] text, fills the button's reply field first
-     * (an inline reply), the same way the system shade does.
-     */
-    fun act(context: Context, key: String, index: Int, reply: String?): Boolean {
-      val service = instance ?: return false
-      val sbn = service.activeNotifications?.firstOrNull { it.key == key } ?: return false
-      val action = sbn.notification.actions?.getOrNull(index) ?: return false
-      val pending = action.actionIntent ?: return false
-      return try {
-        val fill = android.content.Intent()
-        val inputs = action.remoteInputs
-        if (reply != null && inputs != null && inputs.isNotEmpty()) {
-          val results = android.os.Bundle()
-          val target = inputs.firstOrNull { it.allowFreeFormInput } ?: inputs[0]
-          results.putCharSequence(target.resultKey, reply)
-          RemoteInput.addResultsToIntent(inputs, fill, results)
-        }
-        if (Build.VERSION.SDK_INT >= 34) {
-          val options = ActivityOptions.makeBasic()
-            .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
-          pending.send(context, 0, fill, null, null, null, options.toBundle())
-        } else {
-          pending.send(context, 0, fill)
-        }
-        true
-      } catch (e: Exception) {
-        false
-      }
     }
 
     fun list(context: Context): List<Map<String, Any?>> {
@@ -266,10 +135,6 @@ class NotificationCenterService : NotificationListenerService() {
             "text" to (text ?: ""),
             "postTime" to sbn.postTime.toDouble(),
             "clearable" to sbn.isClearable,
-            "actions" to actionsOf(sbn.notification),
-            "picture" to pictureOf(context, sbn),
-            "avatar" to avatarOf(context, sbn),
-            "progress" to progressOf(extras),
           )
         }
         .sortedByDescending { it["postTime"] as Double }
