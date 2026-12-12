@@ -1,13 +1,24 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
-import { AppState, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { AppState, PermissionsAndroid, Platform, Pressable, StatusBar, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { LauncherKit } from '../../modules/launcher-kit';
+import { LauncherKit, type CellularSim } from '../../modules/launcher-kit';
+import { formatDuration, useCalls, useTicker } from '../dialer/useCalls';
 import { shortTime } from './Clock';
 import { BatteryIcon } from './BatteryIcon';
 
 type Snapshot = { battery: number | null; charging: boolean; wifi: boolean; bluetooth: boolean; airplane: boolean };
+
+/** A phone call to show in the pill: what to write in it, and (when connected) since when. */
+type CallPill = { label: string; since: number | null };
+
+const SIDE_PAD = 28;
+/** Room kept on the right for the little dot Android draws on top of the bar (camera / microphone in use). */
+const RIGHT_PAD = 36;
+const GAP = 7;
+const PILL_W = 128;
+const PILL_H = 32;
 
 function read(): Snapshot | null {
   try {
@@ -25,28 +36,122 @@ function read(): Snapshot | null {
   }
 }
 
+function readSims(): CellularSim[] {
+  try {
+    return LauncherKit?.getCellularStatus?.() ?? [];
+  } catch {
+    return [];
+  }
+}
+
+function readCall(): { state: 'idle' | 'ringing' | 'offhook'; since: number | null } {
+  try {
+    return LauncherKit?.getPhoneCallStatus?.() ?? { state: 'idle', since: null };
+  } catch {
+    return { state: 'idle', since: null };
+  }
+}
+
+/** Asks Android for the "Phone" permission the SIM signal and the call pill need. True when it is allowed. */
+export async function requestPhoneAccess(): Promise<boolean> {
+  if (Platform.OS !== 'android') return false;
+  try {
+    const r = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.READ_PHONE_STATE);
+    return r === PermissionsAndroid.RESULTS.GRANTED;
+  } catch {
+    return false;
+  }
+}
+
+/** Whether the "Phone" permission is already allowed (no dialog). */
+export async function hasPhoneAccess(): Promise<boolean> {
+  if (Platform.OS !== 'android') return false;
+  try {
+    return await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.READ_PHONE_STATE);
+  } catch {
+    return false;
+  }
+}
+
+/** Rough widths, to decide what fits on the right. */
+const W = { battery: 14 * 2 + 4, percent: 20, wifi: 18, bluetooth: 12, airplane: 16, simBars: 17, simType: 14 };
+
+function simWidth(sim: CellularSim) {
+  return W.simBars + (sim.type ? W.simType + 3 : 0);
+}
+
+/** Takes the icons that are on, most important first, for as long as they fit in `room`. */
+function fit(items: { key: string; w: number; on: boolean }[], room: number) {
+  const out = new Set<string>();
+  for (const it of items) {
+    if (!it.on || it.w > room) continue;
+    out.add(it.key);
+    room -= it.w + GAP;
+  }
+  return out;
+}
+
+/** Four signal bars, filled up to `level`. */
+function Bars({ level }: { level: number }) {
+  return (
+    <View style={styles.bars}>
+      {[4, 7, 10, 13].map((h, i) => (
+        <View
+          key={h}
+          style={{
+            width: 3,
+            height: h,
+            borderRadius: 1,
+            backgroundColor: i < level ? '#FFFFFF' : 'rgba(255,255,255,0.35)',
+          }}
+        />
+      ))}
+    </View>
+  );
+}
+
+/** One SIM: "5G" and the bars. */
+function SimSignal({ sim }: { sim: CellularSim }) {
+  return (
+    <View style={styles.sim} accessible accessibilityLabel={`SIM ${sim.slot} ${sim.type} ${sim.level} of 4 bars`}>
+      {!!sim.type && <Text style={styles.simType}>{sim.type}</Text>}
+      <Bars level={sim.level} />
+    </View>
+  );
+}
+
 /**
- * The status row of the home-screen panels: the clock on the left, and on the right Wi-Fi, Bluetooth and
- * the iOS 26 battery with its percentage. Android draws its own status bar and does not let an app restyle
- * it, so while a panel is open on the home screen that bar is hidden and this row takes its place. It
- * leaves out the mobile signal and the small notification icons, which Android keeps to itself.
+ * The status row of the home-screen panels: the clock on the left; in the middle a call pill while a call is
+ * in progress; on the right the mobile signal of each SIM that is on, Wi-Fi, Bluetooth and the iOS 26 battery
+ * with its percentage. Android draws its own status bar and does not let an app restyle it, so while a panel
+ * is open on the home screen that bar is hidden and this row takes its place. It leaves out the small
+ * notification icons, which Android keeps to itself. The right side shows as many icons as fit, most
+ * important first, and never runs into the camera or the dot Android puts at the far right.
  */
 export function PanelStatusBar({ show }: { show: boolean }) {
+  if (!show) return null;
+  return <Row />;
+}
+
+function Row() {
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const [snap, setSnap] = useState<Snapshot | null>(null);
+  const [sims, setSims] = useState<CellularSim[]>([]);
   const [now, setNow] = useState(() => new Date());
+  const { calls } = useCalls();
+  const [phone, setPhone] = useState(readCall);
 
   // The system bar steps aside only while the row is up.
   useEffect(() => {
-    if (!show) return;
     StatusBar.setHidden(true, 'fade');
     return () => StatusBar.setHidden(false, 'fade');
-  }, [show]);
+  }, []);
 
   useEffect(() => {
-    if (!show) return;
     const refresh = () => {
       setSnap(read());
+      setSims(readSims());
       setNow(new Date());
     };
     const first = setTimeout(refresh, 0);
@@ -57,18 +162,82 @@ export function PanelStatusBar({ show }: { show: boolean }) {
       clearInterval(id);
       sub.remove();
     };
-  }, [show]);
+  }, []);
 
-  if (!show) return null;
+  // A call is quicker to come and go than the rest, so it is read more often.
+  useEffect(() => {
+    const check = () => setPhone((p) => {
+      const next = readCall();
+      return p.state === next.state && p.since === next.since ? p : next;
+    });
+    const id = setInterval(check, 1500);
+    return () => clearInterval(id);
+  }, []);
+
+  // A call this app handles itself knows exactly when it connected; any other phone app is seen by call state.
+  const own = calls.find((c) => c.state !== 'ended');
+  const pill: CallPill | null = own
+    ? {
+        label: own.state === 'ringing' ? 'Incoming' : own.state === 'holding' ? 'On hold' : own.state === 'dialing' ? 'Calling' : '',
+        since: own.state === 'active' ? own.connectedAt : null,
+      }
+    : phone.state === 'offhook'
+      ? { label: '', since: phone.since }
+      : phone.state === 'ringing'
+        ? { label: 'Incoming', since: null }
+        : null;
+  const ticking = !!pill?.since;
+  const tick = useTicker(ticking);
+  const timer = pill?.since ? formatDuration((Math.max(tick, pill.since) - pill.since) / 1000) : pill?.label || '0:00';
+
+  const height = Math.max(insets.top, 28);
+  const airplane = snap?.airplane === true;
+  // SIMs that are off or have no service are not reported; airplane mode switches them all off.
+  const live = airplane ? [] : sims.filter((s) => s.level >= 0);
+
+  // Right side: what fits between the middle of the screen (past the camera, or the call pill) and the far
+  // edge, filled most important first. It is drawn left to right in the usual order.
+  const middle = pill ? PILL_W / 2 + 8 : 22;
+  const fits = fit(
+    [
+      { key: 'battery', w: snap ? W.battery + (snap.battery != null ? W.percent : 0) : 0, on: !!snap },
+      { key: 'sim1', w: live[0] ? simWidth(live[0]) : 0, on: !!live[0] },
+      { key: 'sim2', w: live[1] ? simWidth(live[1]) : 0, on: !!live[1] },
+      { key: 'wifi', w: W.wifi, on: !!snap?.wifi && !airplane },
+      { key: 'bluetooth', w: W.bluetooth, on: !!snap?.bluetooth },
+      { key: 'airplane', w: W.airplane, on: airplane },
+    ],
+    width / 2 - middle - RIGHT_PAD,
+  );
+  const showBattery = fits.has('battery');
+  const showSim = [fits.has('sim1'), fits.has('sim2')];
+  const showWifi = fits.has('wifi');
+  const showBluetooth = fits.has('bluetooth');
+  const showAirplane = fits.has('airplane');
+
   return (
-    <View pointerEvents="none" style={[styles.row, { height: Math.max(insets.top, 28) }]}>
+    <View pointerEvents="box-none" style={[styles.row, { height }]}>
       <Text style={styles.time}>{shortTime(now)}</Text>
+
+      {pill && (
+        <Pressable
+          onPress={() => LauncherKit?.openDialer()}
+          accessibilityRole="button"
+          accessibilityLabel="Return to the call"
+          style={[styles.pill, { top: (height - PILL_H) / 2 }]}
+        >
+          <Ionicons name="call" size={16} color="#30D158" />
+          <Text style={styles.pillText}>{timer}</Text>
+        </Pressable>
+      )}
+
       <View style={styles.right}>
-        {snap?.airplane && <Ionicons name="airplane" size={16} color="#FFFFFF" />}
-        {snap?.wifi && !snap.airplane && <Ionicons name="wifi" size={17} color="#FFFFFF" />}
-        {snap?.bluetooth && <Ionicons name="bluetooth" size={16} color="#FFFFFF" />}
-        {snap && <BatteryIcon level={snap.battery} charging={snap.charging} height={14} color="#FFFFFF" />}
-        {snap?.battery != null && <Text style={styles.percent}>{snap.battery}</Text>}
+        {showAirplane && <Ionicons name="airplane" size={16} color="#FFFFFF" />}
+        {showBluetooth && <Ionicons name="bluetooth" size={16} color="#FFFFFF" />}
+        {live.map((s, i) => showSim[i] && <SimSignal key={s.slot} sim={s} />)}
+        {showWifi && <Ionicons name="wifi" size={17} color="#FFFFFF" />}
+        {showBattery && snap && <BatteryIcon level={snap.battery} charging={snap.charging} height={14} color="#FFFFFF" />}
+        {showBattery && snap && snap.battery != null && <Text style={styles.percent}>{snap.battery}</Text>}
       </View>
     </View>
   );
@@ -84,9 +253,28 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 26,
+    paddingLeft: SIDE_PAD,
+    paddingRight: RIGHT_PAD,
   },
   time: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
-  right: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  right: { flexDirection: 'row', alignItems: 'center', gap: GAP },
   percent: { color: '#FFFFFF', fontSize: 13, fontWeight: '600', marginLeft: -2 },
+  bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 1.5, height: 13 },
+  sim: { flexDirection: 'row', alignItems: 'flex-end', gap: 3 },
+  simType: { color: '#FFFFFF', fontSize: 10, fontWeight: '700', lineHeight: 12 },
+  pill: {
+    position: 'absolute',
+    alignSelf: 'center',
+    left: '50%',
+    marginLeft: -PILL_W / 2,
+    width: PILL_W,
+    height: PILL_H,
+    borderRadius: PILL_H / 2,
+    backgroundColor: '#000000',
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  pillText: { color: '#FFFFFF', fontSize: 14, fontWeight: '600', fontVariant: ['tabular-nums'] },
 });

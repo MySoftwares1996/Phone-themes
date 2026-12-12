@@ -39,6 +39,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { getTheme, themeList, type LauncherTheme } from '../theme/themes';
 import { getWallpaper, resolveWallpapers, WALLPAPERS, type Wallpaper } from '../theme/wallpapers';
 import { Glass } from './Glass';
+import { hasPhoneAccess, requestPhoneAccess } from './PanelStatusBar';
 import { GlowTile, shownStyle, useAppColor } from './GlowIcon';
 import { useAppIcon } from './InstalledAppIcon';
 import { buildFeatureChecks, buildSetupChecks, healthSummary } from '../settings/health';
@@ -198,6 +199,36 @@ function Section({ title, footer, children }: { title?: string; footer?: string;
       )}
       {footer ? <Text style={styles.footer}>{footer}</Text> : null}
     </View>
+  );
+}
+
+/** "Phone" access for the status row: mobile signal of each SIM, and the call pill. Stays on the phone. */
+function PhoneAccessRow() {
+  const [allowed, setAllowed] = useState<boolean | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const read = () => void hasPhoneAccess().then((v) => alive && setAllowed(v));
+    read();
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && read());
+    return () => {
+      alive = false;
+      sub.remove();
+    };
+  }, []);
+  const ask = () => void requestPhoneAccess().then(setAllowed);
+  return (
+    <Row
+      icon="cellular"
+      color="#34C759"
+      title="Mobile signal & call pill"
+      subtitle={
+        allowed
+          ? 'Allowed. Each SIM that is on shows its bars; a call shows a pill at the top'
+          : 'Allow “Phone” access to show each SIM’s signal and the call pill, like Android’s own bar'
+      }
+      onPress={allowed ? undefined : ask}
+      right={allowed ? <Ionicons name="checkmark-circle" size={22} color="#30D158" /> : <Text style={styles.valueWarn}>Allow</Text>}
+    />
   );
 }
 
@@ -1083,7 +1114,7 @@ export function SettingsSheet({
                 <>
           <Section
             title="Status row"
-            footer="Android keeps its own status bar and cannot be restyled. Here it steps aside and this row shows the clock, Wi-Fi, Bluetooth and the iOS 26 battery. Mobile signal, network speed and app notification icons are not shown while it is on. Inside other apps the normal bar stays."
+            footer="Android keeps its own status bar and cannot be restyled. Here it steps aside and this row shows the clock, the signal of each SIM that is on, Wi-Fi, Bluetooth and the iOS 26 battery, plus the call pill during a call. It shows only what fits, most important first. Network speed and app notification icons are not shown while it is on. Inside other apps the normal bar stays."
           >
             <Row
               icon="battery-full"
@@ -1112,6 +1143,8 @@ export function SettingsSheet({
                 />
               }
             />
+            <Divider />
+            <PhoneAccessRow />
           </Section>
           {edge.supported && (
             <Section

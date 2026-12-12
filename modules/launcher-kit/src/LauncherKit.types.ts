@@ -157,3 +157,21 @@ export type Contact = {
   starred: boolean;
   numbers: { number: string; label: string }[];
 };
+
+/** One SIM that is on and has service. Only reported by newer builds of the app, and only once "Phone" access is allowed. */
+export type CellularSim = {
+  /** 1 or 2. */
+  slot: number;
+  /** 0..4 bars. */
+  level: number;
+  /** "5G", "4G", "3G", "2G", or "" when unknown. */
+  type: string;
+};
+
+/** A phone call in progress, seen through the phone's own call state (any phone app). Only reported by newer builds of the app, and only once "Phone" access is allowed. */
+export type PhoneCallStatus = {
+  /** "idle", "ringing" (incoming) or "offhook" (dialling or talking). */
+  state: 'idle' | 'ringing' | 'offhook';
+  /** When this app first saw the call connected (ms since epoch), null when idle. */
+  since: number | null;
+};

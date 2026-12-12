@@ -5,6 +5,7 @@ import type {
   AppShortcut,
   CallAudio,
   CallInfo,
+  CellularSim,
   Contact,
   RecentCall,
   CalendarEvent,
@@ -14,6 +15,7 @@ import type {
   InstalledApp,
   MediaAction,
   NowPlaying,
+  PhoneCallStatus,
   RingerMode,
   RoughLocation,
   SystemPanel,
@@ -34,6 +36,10 @@ declare class LauncherKitModule extends NativeModule<{ onHomePress(): void }> {
   getAppIconAsync(packageName: string, style: IconStyle, tintColor: string, cornerRatio: number): Promise<string>;
   /** The app's main color as "#RRGGBB" (the Glow icon style). Only in newer builds of the app. */
   getAppColorAsync?(packageName: string): Promise<string>;
+  /** The SIMs that are on and have service, with their bars and 5G/4G tag. Only in newer builds, and only once "Phone" access is allowed. */
+  getCellularStatus?(): CellularSim[];
+  /** Whether a call is in progress, whatever phone app handles it. Only in newer builds, and only once "Phone" access is allowed. */
+  getPhoneCallStatus?(): PhoneCallStatus;
   getDefaultAppsAsync(): Promise<DefaultApps>;
   getSetting(key: string): string | null;
   setSetting(key: string, value: string): void;
