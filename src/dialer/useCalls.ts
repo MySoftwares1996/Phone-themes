@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { AppState } from 'react-native';
 
 import { LauncherKit, type CallAudio, type CallInfo, type Contact, type RecentCall } from '../../modules/launcher-kit';
 
@@ -11,6 +12,8 @@ export function useCalls() {
     if (!LauncherKit) return;
     let seen = -1;
     const read = () => {
+      // Nothing to show while the phone is asleep or another app is in front.
+      if (AppState.currentState !== 'active') return;
       const v = LauncherKit!.getCallsVersion();
       if (v === seen) return;
       seen = v;
@@ -18,9 +21,11 @@ export function useCalls() {
     };
     const first = setTimeout(read, 0);
     const id = setInterval(read, 400);
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && read());
     return () => {
       clearTimeout(first);
       clearInterval(id);
+      sub.remove();
     };
   }, []);
   return state;

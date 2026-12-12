@@ -176,6 +176,7 @@ export function ControlCenter({
   const [page, setPage] = useState(0);
   /** Touch and hold on the brightness bar: auto brightness and a wide brightness slider. */
   const [brightnessOpen, setBrightnessOpen] = useState(false);
+  const [volumeOpen, setVolumeOpen] = useState(false);
   /** Stops a slider drag from reopening the permission page on every move. */
   const blocked = useRef(false);
   const topEdge = useTopEdge(open);
@@ -198,7 +199,10 @@ export function ControlCenter({
   // Start on the first page of toggles each time.
   useEffect(() => {
     if (!open) {
-      const closeBrightness = setTimeout(() => setBrightnessOpen(false), 300);
+      const closeBrightness = setTimeout(() => {
+        setBrightnessOpen(false);
+        setVolumeOpen(false);
+      }, 300);
       const t0 = setTimeout(() => setPage(0), 300);
       return () => {
         clearTimeout(closeBrightness);
@@ -262,6 +266,15 @@ export function ControlCenter({
   // Older builds of the app can't read the data switch, so it only counts as on when known.
   const mobileDataOn = !status?.airplane && status?.mobileData === true;
   const buttonSize = cell * 0.8;
+  // Use the whole screen: when the phone is taller than the grid needs, every block grows
+  // taller (up to 45%) and whatever is left is shared out evenly between the rows.
+  const blockH = span(2);
+  const fixedH = Math.round(52 * s) + Math.round(28 * s) + gap * 2 + 36 + (topEdge ? 44 : 0) + (status && !status.canWriteSettings ? 44 : 0);
+  const room = height - insets.top - insets.bottom - Math.round(30 * s) - 20 - fixedH - blockH * 3;
+  const grow = Math.max(0, Math.min(0.4, room / (blockH * 3)));
+  const rowH = Math.round(blockH * (1 + grow));
+  // The icon tiles stay near square, so that block only takes half the growth.
+  const tilesH = Math.round(blockH * (1 + grow / 2));
 
   // Pull progress: 0 closed → 1 open. The backdrop fades in place; rows settle in one after another.
   const progress = controller.translateY.interpolate({
@@ -369,7 +382,7 @@ export function ControlCenter({
         pointerEvents="box-none"
         style={[
           styles.content,
-          { paddingTop: insets.top + Math.round(30 * s) },
+          { paddingTop: insets.top + Math.round(30 * s), paddingBottom: insets.bottom + 20 },
           { opacity: progress.interpolate({ inputRange: [0, 0.1], outputRange: [0, 1], extrapolate: 'clamp' }) },
         ]}
       >
@@ -378,7 +391,7 @@ export function ControlCenter({
             <Text style={styles.note}>The control centre is available in the Android build of the launcher.</Text>
           )
         ) : (
-          <View style={{ width: gridWidth }} pointerEvents="box-none">
+          <View style={{ width: gridWidth, flex: 1, justifyContent: 'space-between' }} pointerEvents="box-none">
             {/* Top: battery, settings */}
             <Animated.View style={[styles.topRow, row(0)]}>
               <Pressable
@@ -406,13 +419,13 @@ export function ControlCenter({
 
             {/* Connectivity block | now playing */}
             <Animated.View style={[styles.row, { gap, marginTop: Math.round(28 * s) }, row(1)]}>
-              <Frost radius={cell * 0.42} style={[{ width: span(2), height: span(2) }, styles.connect]}>
+              <Frost radius={cell * 0.42} style={[{ width: span(2), height: rowH }, styles.connect]}>
                 <RoundButton icon="airplane" label="Aeroplane mode" size={buttonSize} on={status.airplane} color="#FF9F0A" onPress={() => flip('airplane', 'airplane')} />
                 <RoundButton icon="swap-vertical" label="Mobile data" size={buttonSize} on={mobileDataOn} color={CC.green} onPress={() => panel('internet')} />
                 <RoundButton icon="wifi" label="Wi-Fi" size={buttonSize} on={status.wifi} color="#0A84FF" onPress={() => flip('wifi', 'wifi')} />
                 <RoundButton icon="bluetooth" label="Bluetooth" size={buttonSize} on={!!status.bluetooth} color="#0A84FF" onPress={() => flip('bluetooth', 'bluetooth')} />
               </Frost>
-              <Frost radius={cell * 0.42} style={{ width: span(2), height: span(2), padding: cell * 0.2 }}>
+              <Frost radius={cell * 0.42} style={{ width: span(2), height: rowH, padding: cell * 0.2 }}>
                 <View style={styles.mediaTop}>
                   <View style={[styles.cover, { width: cell * 0.62, height: cell * 0.62, borderRadius: cell * 0.14 }]}>
                     <Ionicons name="musical-notes" size={cell * 0.34} color={CC.iconDim} />
@@ -450,7 +463,7 @@ export function ControlCenter({
 
             {/* Rotation, Do Not Disturb, sound mode | brightness | volume */}
             <Animated.View style={[styles.row, { gap, marginTop: gap }, row(2)]}>
-              <View style={{ width: span(2), height: span(2), gap }}>
+              <View style={{ width: span(2), height: rowH, justifyContent: 'space-between' }}>
                 <View style={[styles.row, { gap }]}>
                   <Tile icon="sync" label="Auto-rotate" size={cell} on={status.autoRotate} onPress={() => act(() => LauncherKit?.setAutoRotate(!status.autoRotate))} />
                   <Tile icon="moon" label="Do Not Disturb" size={cell} on={status.doNotDisturb} onColor="#5E5CE6" onPress={() => act(() => LauncherKit?.setDoNotDisturb(!status.doNotDisturb))} />
@@ -483,7 +496,7 @@ export function ControlCenter({
                 onLongPress={() => setBrightnessOpen(true)}
                 trackColor={CC.sliderTrack}
                 fillColor={CC.sliderFill}
-                style={[styles.sliderTrack, { width: cell, height: span(2), borderRadius: cell * 0.42 }]}
+                style={[styles.sliderTrack, { width: cell, height: rowH, borderRadius: cell * 0.42 }]}
                 icon={(v) => <Ionicons name="sunny" size={cell * 0.38} color={v > 0.12 ? CC.darkIcon : CC.text} />}
               />
               <Slider
@@ -492,9 +505,10 @@ export function ControlCenter({
                 value={status.mediaVolume}
                 onChange={onVolume}
                 onEnd={onSliderEnd}
+                onLongPress={() => setVolumeOpen(true)}
                 trackColor={CC.sliderTrack}
                 fillColor={CC.sliderFill}
-                style={[styles.sliderTrack, { width: cell, height: span(2), borderRadius: cell * 0.42 }]}
+                style={[styles.sliderTrack, { width: cell, height: rowH, borderRadius: cell * 0.42 }]}
                 icon={(v) => (
                   <Ionicons name={v > 0 ? 'volume-high' : 'volume-mute'} size={cell * 0.38} color={v > 0.12 ? CC.blue : CC.text} />
                 )}
@@ -509,10 +523,10 @@ export function ControlCenter({
                 showsHorizontalScrollIndicator={false}
                 onScroll={onScroll}
                 scrollEventThrottle={32}
-                style={{ width: gridWidth, height: span(2) }}
+                style={{ width: gridWidth, height: tilesH }}
               >
                 {pages.map((p) => (
-                  <View key={p.key} style={[styles.tilePage, { width: gridWidth, height: span(2), gap }]}>
+                  <View key={p.key} style={[styles.tilePage, { width: gridWidth, height: tilesH, gap }]}>
                     {p.items}
                   </View>
                 ))}
@@ -593,6 +607,57 @@ export function ControlCenter({
         </View>
       )}
 
+      {/* Touch and hold on the volume bar: volume, and where the sound plays (phone, earbuds, other devices). */}
+      {volumeOpen && status && (
+        <View style={styles.optionsLayer} pointerEvents="box-none">
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setVolumeOpen(false)}
+            accessibilityLabel="Close sound options"
+          />
+          <View style={[styles.optionsCard, { width: gridWidth }]}>
+            <Text style={styles.optionsTitle}>Sound</Text>
+            <Slider
+              accessibilityLabel="Volume"
+              value={status.mediaVolume}
+              onChange={onVolume}
+              onEnd={onSliderEnd}
+              trackColor={CC.sliderTrack}
+              fillColor={CC.sliderFill}
+              style={{ height: Math.round(64 * s), borderRadius: Math.round(32 * s) }}
+              icon={(v) => <Ionicons name={v > 0 ? 'volume-high' : 'volume-mute'} size={Math.round(26 * s)} color={v > 0.08 ? CC.darkIcon : CC.text} />}
+            />
+            <Text style={styles.optionsLabel}>Play sound on</Text>
+            {(
+              [
+                { icon: 'phone-portrait-outline', title: 'This phone', sub: 'Speaker or earpiece' },
+                { icon: 'headset-outline', title: 'Earbuds & headphones', sub: 'Bluetooth or wired' },
+                { icon: 'tv-outline', title: 'Other connected devices', sub: 'Speakers, cars, cast' },
+              ] as const
+            ).map((o) => (
+              <Pressable
+                key={o.title}
+                accessibilityRole="button"
+                accessibilityLabel={`${o.title}: choose where sound plays`}
+                onPress={() => {
+                  setVolumeOpen(false);
+                  panel('sound');
+                }}
+                style={({ pressed }) => [styles.autoRow, pressed && styles.pressed]}
+              >
+                <Ionicons name={o.icon} size={24} color={CC.text} />
+                <View style={styles.autoText}>
+                  <Text style={styles.autoTitle}>{o.title}</Text>
+                  <Text style={styles.autoSub}>{o.sub}</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={CC.textMuted} />
+              </Pressable>
+            ))}
+            <Text style={styles.autoSub}>Opens Android&apos;s sound output switcher, where you tap the device to use.</Text>
+          </View>
+        </View>
+      )}
+
       {/* Swipe up anywhere to close. */}
     </View>
   );
@@ -601,11 +666,12 @@ export function ControlCenter({
 const styles = StyleSheet.create({
   dim: { backgroundColor: 'rgba(8,12,20,0.66)' },
   dimOverApp: { backgroundColor: 'rgba(8,12,20,0.55)' },
-  content: { position: 'absolute', left: 0, right: 0, top: 0, alignItems: 'center' },
+  content: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center' },
   row: { flexDirection: 'row' },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   optionsLayer: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.55)' },
   optionsCard: { padding: 20, gap: 18, borderRadius: 34, backgroundColor: 'rgba(30,36,52,0.97)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.3)', overflow: 'hidden' },
+  optionsLabel: { color: 'rgba(255,255,255,0.62)', fontSize: 13, fontWeight: '600', marginBottom: -6 },
   optionsTitle: { color: '#FFFFFF', fontSize: 20, fontWeight: '700' },
   autoRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 4 },
   autoText: { flex: 1 },

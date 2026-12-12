@@ -81,7 +81,9 @@ function Dialer({ initialNumber, openedForCall }: { initialNumber?: string; open
 
   useEffect(() => {
     const t = setTimeout(() => {
-      askPermissions().then(() => setRefresh((r) => r + 1));
+      askPermissions()
+        .then(() => setRefresh((r) => r + 1))
+        .catch(() => {});
     }, 300);
     const sub = AppState.addEventListener('change', (s) => {
       if (s !== 'active') return;

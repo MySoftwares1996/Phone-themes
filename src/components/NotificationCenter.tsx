@@ -510,7 +510,13 @@ export function NotificationCenter({
               </Pressable>
             </Frost>
           )}
-          {empty && <Text style={styles.empty}>No notifications</Text>}
+          {empty && (
+            <View style={[styles.emptyBox, { minHeight: height * 0.5 }]}>
+              <Ionicons name="notifications-off-outline" size={54} color="rgba(255,255,255,0.4)" />
+              <Text style={styles.empty}>You&apos;re all caught up</Text>
+              <Text style={styles.emptySub}>No notifications</Text>
+            </View>
+          )}
 
           {renderCards(today)}
           {earlier.length > 0 && <Text style={styles.subheading}>Earlier</Text>}
@@ -638,7 +644,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   setupButtonText: { color: '#0B1B2B', fontSize: 14, fontWeight: '700' },
-  empty: { color: MUTED, fontSize: 15, textAlign: 'center', marginTop: 40 },
+  emptyBox: { alignItems: 'center', justifyContent: 'center', gap: 6 },
+  empty: { color: TEXT, fontSize: 18, fontWeight: '600', textAlign: 'center', marginTop: 8 },
+  emptySub: { color: MUTED, fontSize: 14, textAlign: 'center' },
   note: { color: MUTED, fontSize: 13, textAlign: 'center' },
   systemLink: { color: MUTED, fontSize: 13, textAlign: 'center', paddingVertical: 18 },
 });
