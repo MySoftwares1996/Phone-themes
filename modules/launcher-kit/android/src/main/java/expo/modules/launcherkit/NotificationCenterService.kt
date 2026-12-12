@@ -2,7 +2,6 @@ package expo.modules.launcherkit
 
 import android.app.ActivityOptions
 import android.app.Notification
-import android.app.RemoteInput
 import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
@@ -86,56 +85,6 @@ class NotificationCenterService : NotificationListenerService() {
       return last.getCharSequence("text")?.toString()
     }
 
-    /**
-     * The buttons the app put on the notification (Reply, Mark as read, Archive, ...), at most
-     * three. `reply` is true when the button takes typed text (an inline reply).
-     */
-    private fun actionsOf(n: Notification): List<Map<String, Any?>> {
-      val actions = n.actions ?: return emptyList()
-      return actions.mapIndexedNotNull { index, a ->
-        val title = a.title?.toString()
-        if (title.isNullOrBlank() || a.actionIntent == null) return@mapIndexedNotNull null
-        val input = a.remoteInputs?.firstOrNull { it.allowFreeFormInput }
-        mapOf(
-          "index" to index,
-          "title" to title,
-          "reply" to (input != null),
-          "hint" to input?.label?.toString(),
-        )
-      }.take(3)
-    }
-
-    /**
-     * Runs one of a notification's buttons. With [reply] text, fills the button's reply field first
-     * (an inline reply), the same way the system shade does.
-     */
-    fun act(context: Context, key: String, index: Int, reply: String?): Boolean {
-      val service = instance ?: return false
-      val sbn = service.activeNotifications?.firstOrNull { it.key == key } ?: return false
-      val action = sbn.notification.actions?.getOrNull(index) ?: return false
-      val pending = action.actionIntent ?: return false
-      return try {
-        val fill = android.content.Intent()
-        val inputs = action.remoteInputs
-        if (reply != null && inputs != null && inputs.isNotEmpty()) {
-          val results = android.os.Bundle()
-          val target = inputs.firstOrNull { it.allowFreeFormInput } ?: inputs[0]
-          results.putCharSequence(target.resultKey, reply)
-          RemoteInput.addResultsToIntent(inputs, fill, results)
-        }
-        if (Build.VERSION.SDK_INT >= 34) {
-          val options = ActivityOptions.makeBasic()
-            .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
-          pending.send(context, 0, fill, null, null, null, options.toBundle())
-        } else {
-          pending.send(context, 0, fill)
-        }
-        true
-      } catch (e: Exception) {
-        false
-      }
-    }
-
     fun list(context: Context): List<Map<String, Any?>> {
       val service = instance
       if (service == null) {
@@ -186,7 +135,6 @@ class NotificationCenterService : NotificationListenerService() {
             "text" to (text ?: ""),
             "postTime" to sbn.postTime.toDouble(),
             "clearable" to sbn.isClearable,
-            "actions" to actionsOf(sbn.notification),
           )
         }
         .sortedByDescending { it["postTime"] as Double }

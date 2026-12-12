@@ -13,7 +13,6 @@ import android.media.AudioManager
 import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.Handler
-import android.os.PowerManager
 import android.os.Looper
 import android.provider.AlarmClock
 import android.content.Context
@@ -255,11 +254,6 @@ class LauncherKitModule : Module() {
       NotificationCenterService.open(context, key)
     }
 
-    /** Runs a button of a notification; with text it is an inline reply. */
-    Function("performNotificationAction") { key: String, index: Int, reply: String? ->
-      NotificationCenterService.act(context, key, index, reply)
-    }
-
     Function("dismissNotification") { key: String ->
       NotificationCenterService.dismiss(key)
     }
@@ -354,20 +348,6 @@ class LauncherKitModule : Module() {
       true
     }
 
-    /**
-     * Auto-brightness on/off. Needs "Modify system settings"; without it opens that page and returns false.
-     * (Moving the brightness slider switches auto-brightness off, so this is how it comes back.)
-     */
-    Function("setAutoBrightness") { on: Boolean ->
-      if (!canWriteSettings()) return@Function false
-      Settings.System.putInt(
-        context.contentResolver,
-        Settings.System.SCREEN_BRIGHTNESS_MODE,
-        if (on) Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC else Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
-      )
-      true
-    }
-
     /** Auto-rotate on/off. Needs "Modify system settings"; without it opens that page and returns false. */
     Function("setAutoRotate") { on: Boolean ->
       if (!canWriteSettings()) return@Function false
@@ -403,19 +383,6 @@ class LauncherKitModule : Module() {
         else -> Intent(Settings.ACTION_SETTINGS)
       }
       openSettings(intent)
-    }
-
-    /**
-     * Flips Wi-Fi, Bluetooth, Airplane mode, Location or Battery saver by tapping the real quick-settings
-     * tile (needs the top-swipe accessibility service). Resolves true when the switch changed.
-     */
-    AsyncFunction("toggleSystemTileAsync") { kind: String, promise: Promise ->
-      val service = TopEdgeAccessibilityService.instance
-      if (service == null) {
-        promise.resolve(false)
-      } else {
-        service.toggleTile(kind) { ok -> promise.resolve(ok) }
-      }
     }
 
     /** Pulls down the system notification shade (quick = true: the full quick settings). */
@@ -951,8 +918,6 @@ class LauncherKitModule : Module() {
       "mediaVolume" to ((am?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0).toDouble() / maxVolume.coerceAtLeast(1)),
       "batteryLevel" to (if (level >= 0) Math.round(level * 100f / scale) else null),
       "charging" to plugged,
-      "powerSave" to (ctx.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true),
-      "mobileData" to (Settings.Global.getInt(resolver, "mobile_data", 1) == 1),
       "canWriteSettings" to Settings.System.canWrite(ctx),
       "hasDndAccess" to (nm?.isNotificationPolicyAccessGranted == true)
     )
