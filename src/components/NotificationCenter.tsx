@@ -21,7 +21,6 @@ import type { SheetController } from '../hooks/useHomeSheets';
 import { useNotifications } from '../hooks/useNotifications';
 import { claimTouch, usePanelSwitch } from '../hooks/usePanelSwitch';
 import { Frost } from './Frost';
-import { SheetGrabber } from './SheetGrabber';
 import { shortTime } from './Clock';
 import { useAppIcon } from './InstalledAppIcon';
 
@@ -355,8 +354,7 @@ export function NotificationCenter({
         </ScrollView>
       </Animated.View>
 
-      {/* Swipe up anywhere, or tap the pill, to close. */}
-      <SheetGrabber opacity={progress} onPress={onClose} label="Close notification centre" />
+      {/* Swipe up anywhere to close. */}
     </View>
   );
 }

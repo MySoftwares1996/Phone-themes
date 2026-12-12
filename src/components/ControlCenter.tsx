@@ -30,7 +30,6 @@ import { usePanelSwitch } from '../hooks/usePanelSwitch';
 import type { SheetController } from '../hooks/useHomeSheets';
 import { useNowPlaying } from '../widgets/useWidgetData';
 import { Frost } from './Frost';
-import { SheetGrabber } from './SheetGrabber';
 import { Slider } from './Slider';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -559,8 +558,7 @@ export function ControlCenter({
         )}
       </Animated.View>
 
-      {/* Swipe up anywhere, or tap the pill, to close. */}
-      <SheetGrabber opacity={progress} onPress={onClose} label="Close control centre" />
+      {/* Swipe up anywhere to close. */}
     </View>
   );
 }
