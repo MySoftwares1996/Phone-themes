@@ -12,8 +12,6 @@
   <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
   <!-- Do Not Disturb and silent mode: the user grants Do Not Disturb access once. -->
   <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
-  <!-- Recent apps from outside this launcher: the user grants "Usage access" once, and it is only read on the phone. -->
-  <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
   <!-- Open the system notification shade / quick settings. -->
   <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
 

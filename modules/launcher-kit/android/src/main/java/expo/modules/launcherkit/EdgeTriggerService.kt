@@ -31,7 +31,6 @@ import kotlin.math.abs
  */
 class EdgeTriggerService : Service() {
   private val zones = mutableListOf<View>()
-  private val handles = mutableListOf<View>()
 
   override fun onBind(intent: Intent?): IBinder? = null
 
@@ -45,14 +44,12 @@ class EdgeTriggerService : Service() {
       return
     }
     ensureZones()
-    applyHandleVisibility()
   }
 
   // Also called on every later start (the launcher syncs whenever it comes to
   // the front), so handles that failed to show get another try.
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     ensureZones()
-    applyHandleVisibility()
     return START_STICKY
   }
 
@@ -60,7 +57,6 @@ class EdgeTriggerService : Service() {
     val wm = getSystemService(WINDOW_SERVICE) as WindowManager
     zones.forEach { runCatching { wm.removeView(it) } }
     zones.clear()
-    handles.clear()
     shownZones = 0
     super.onDestroy()
   }
@@ -80,12 +76,6 @@ class EdgeTriggerService : Service() {
       lastError = "The handles couldn't be shown: ${e.javaClass.simpleName}"
     }
     shownZones = zones.size
-  }
-
-  /** The small pills are drawn only when the user switched them on in Settings (off by default); the swipe zones work either way. */
-  private fun applyHandleVisibility() {
-    val show = getSharedPreferences("launcher_kit", MODE_PRIVATE).getString("setting:edgeHandlesVisible", "0") == "1"
-    handles.forEach { it.visibility = if (show) View.VISIBLE else View.INVISIBLE }
   }
 
   private fun startInForeground() {
@@ -134,7 +124,6 @@ class EdgeTriggerService : Service() {
         setStroke((1.2f * density).toInt().coerceAtLeast(1), 0x73000000)
       }
     }
-    handles.add(handle)
     view.addView(
       handle,
       FrameLayout.LayoutParams((52 * density).toInt(), (7 * density).toInt()).apply {
