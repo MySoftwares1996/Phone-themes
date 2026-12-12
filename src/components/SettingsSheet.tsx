@@ -1081,6 +1081,24 @@ export function SettingsSheet({
               )}
               {shown === 'centres' && (
                 <>
+          <Section
+            title="Status row"
+            footer="Android keeps its own status bar and cannot be restyled. In the home-screen panels it steps aside and this row shows the clock, Wi-Fi, Bluetooth and the battery. Mobile signal and app icons are not shown there. Over other apps the normal bar stays."
+          >
+            <Row
+              icon="battery-full"
+              color="#30D158"
+              title="iOS-style status row"
+              subtitle="In the notification and control centres"
+              right={
+                <IosSwitch
+                  value={settings.panelStatusBar}
+                  onChange={(panelStatusBar) => update({ panelStatusBar })}
+                  label="iOS-style status row"
+                />
+              }
+            />
+          </Section>
           {edge.supported && (
             <Section
               title="Control & notification centre"

@@ -29,7 +29,9 @@ import { useTopEdge } from '../hooks/useEdgeTrigger';
 import { usePanelSwitch } from '../hooks/usePanelSwitch';
 import type { SheetController } from '../hooks/useHomeSheets';
 import { useNowPlaying } from '../widgets/useWidgetData';
+import { useLauncherSettings } from '../settings/LauncherSettings';
 import { BatteryIcon } from './BatteryIcon';
+import { PanelStatusBar } from './PanelStatusBar';
 import { Frost } from './Frost';
 import { Slider } from './Slider';
 
@@ -169,6 +171,8 @@ export function ControlCenter({
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [status, setStatus] = useState<ControlStatus | null>(null);
+  const { settings: launcherSettings } = useLauncherSettings();
+  const ownStatusBar = open && !!blurTarget && launcherSettings.panelStatusBar;
   const [page, setPage] = useState(0);
   /** Touch and hold on the brightness bar: auto brightness and a wide brightness slider. */
   const [brightnessOpen, setBrightnessOpen] = useState(false);
@@ -360,6 +364,7 @@ export function ControlCenter({
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close control centre" />
       </Animated.View>
 
+      <PanelStatusBar show={ownStatusBar} />
       <Animated.View
         pointerEvents="box-none"
         style={[

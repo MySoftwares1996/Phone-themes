@@ -35,6 +35,8 @@ export type LauncherSettings = {
   badges: boolean;
   /** Show the small handle bars under the status bar (read by the native edge service). */
   edgeHandles: boolean;
+  /** Draw an iOS-style status row (clock, Wi-Fi, Bluetooth, battery) in the home-screen panels, in place of Android's own bar. */
+  panelStatusBar: boolean;
   /** The home page Home (button or gesture bar) returns to: 0 is the widgets page, 1 the first apps page. */
   mainPage: number;
   /** Theme id (see theme/themes): colors, icon shape, clock and wallpaper together. */
@@ -83,6 +85,7 @@ const DEFAULTS: LauncherSettings = {
   clockStyle: 'card',
   badges: true,
   edgeHandles: false,
+  panelStatusBar: true,
   mainPage: 1,
   themeId: 'simple',
   liveWallpaper: false,

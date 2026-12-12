@@ -24,7 +24,9 @@ import { useNotifications } from '../hooks/useNotifications';
 import { claimTouch, usePanelSwitch } from '../hooks/usePanelSwitch';
 import { useBattery } from '../widgets/useWidgetData';
 import { BatteryIcon } from './BatteryIcon';
+import { useLauncherSettings } from '../settings/LauncherSettings';
 import { Frost } from './Frost';
+import { PanelStatusBar } from './PanelStatusBar';
 import { shortTime } from './Clock';
 import { useAppIcon } from './InstalledAppIcon';
 
@@ -306,6 +308,8 @@ export function NotificationCenter({
   const panelSwitch = usePanelSwitch('left', onSwitch);
   const notifications = useNotifications(open);
   const battery = useBattery(open);
+  const { settings } = useLauncherSettings();
+  const ownStatusBar = open && !!blurTarget && settings.panelStatusBar;
   const now = useNow(open);
   const topEdge = useTopEdge(open);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -414,13 +418,16 @@ export function NotificationCenter({
         style={[styles.fill, { opacity: progress.interpolate({ inputRange: [0, 0.12], outputRange: [0, 1], extrapolate: 'clamp' }) }]}
         pointerEvents="box-none"
       >
+        <PanelStatusBar show={ownStatusBar} />
         {/* Swipe up on the clock (or the handle) to close. */}
         <Animated.View style={[styles.header, { paddingTop: insets.top + 28 }, headerStyle]}>
           <View>
             <View style={styles.dateRow}>
               <Text style={styles.date}>{date}</Text>
-              <BatteryIcon level={battery?.batteryLevel ?? null} charging={battery?.charging} height={15} color={TEXT} />
-              {battery?.batteryLevel != null && <Text style={styles.batteryText}>{battery.batteryLevel}%</Text>}
+              {!ownStatusBar && (
+                <BatteryIcon level={battery?.batteryLevel ?? null} charging={battery?.charging} height={15} color={TEXT} />
+              )}
+              {!ownStatusBar && battery?.batteryLevel != null && <Text style={styles.batteryText}>{battery.batteryLevel}%</Text>}
             </View>
             <Text style={styles.time}>{time}</Text>
           </View>
