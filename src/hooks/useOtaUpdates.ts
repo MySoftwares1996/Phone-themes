@@ -2,8 +2,8 @@ import * as Updates from 'expo-updates';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-/** A launcher is rarely restarted, so also check when it returns to the front, at most this often. */
-const RESUME_CHECK_INTERVAL_MS = 30 * 60 * 1000;
+/** A launcher is rarely restarted, so also check when it returns to the front, at most this often (a check is one small request). */
+const RESUME_CHECK_INTERVAL_MS = 60 * 1000;
 
 /** True in release builds that are wired to EAS Update (not in dev or Expo Go). */
 export const otaSupported = Updates.isEnabled && !__DEV__;
