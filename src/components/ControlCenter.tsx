@@ -170,6 +170,8 @@ export function ControlCenter({
   const { width, height } = useWindowDimensions();
   const [status, setStatus] = useState<ControlStatus | null>(null);
   const [page, setPage] = useState(0);
+  /** Touch and hold on the brightness bar: auto brightness and a wide brightness slider. */
+  const [brightnessOpen, setBrightnessOpen] = useState(false);
   /** Stops a slider drag from reopening the permission page on every move. */
   const blocked = useRef(false);
   const topEdge = useTopEdge(open);
@@ -192,8 +194,12 @@ export function ControlCenter({
   // Start on the first page of toggles each time.
   useEffect(() => {
     if (!open) {
-      const t = setTimeout(() => setPage(0), 300);
-      return () => clearTimeout(t);
+      const closeBrightness = setTimeout(() => setBrightnessOpen(false), 300);
+      const t0 = setTimeout(() => setPage(0), 300);
+      return () => {
+        clearTimeout(closeBrightness);
+        clearTimeout(t0);
+      };
     }
   }, [open]);
 
@@ -469,6 +475,7 @@ export function ControlCenter({
                 value={status.brightness}
                 onChange={onBrightness}
                 onEnd={onSliderEnd}
+                onLongPress={() => setBrightnessOpen(true)}
                 trackColor={CC.sliderTrack}
                 fillColor={CC.sliderFill}
                 style={[styles.sliderTrack, { width: cell, height: span(2), borderRadius: cell * 0.42 }]}
@@ -535,6 +542,52 @@ export function ControlCenter({
         )}
       </Animated.View>
 
+      {/* Touch and hold on the brightness bar: brightness and auto brightness, in one card. */}
+      {brightnessOpen && status && (
+        <View style={styles.optionsLayer} pointerEvents="box-none">
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setBrightnessOpen(false)}
+            accessibilityLabel="Close brightness options"
+          />
+          <View style={[styles.optionsCard, { width: gridWidth }]}>
+            <Text style={styles.optionsTitle}>Brightness</Text>
+            <Slider
+              accessibilityLabel="Brightness"
+              value={status.brightness}
+              onChange={onBrightness}
+              onEnd={onSliderEnd}
+              trackColor={CC.sliderTrack}
+              fillColor={CC.sliderFill}
+              style={{ height: Math.round(64 * s), borderRadius: Math.round(32 * s) }}
+              icon={(v) => <Ionicons name="sunny" size={Math.round(26 * s)} color={v > 0.08 ? CC.darkIcon : CC.text} />}
+            />
+            <Pressable
+              accessibilityRole="switch"
+              accessibilityState={{ checked: status.autoBrightness }}
+              accessibilityLabel="Auto brightness"
+              onPress={() =>
+                LauncherKit?.setAutoBrightness
+                  ? act(() => LauncherKit?.setAutoBrightness?.(!status.autoBrightness))
+                  : panel('display')
+              }
+              style={({ pressed }) => [styles.autoRow, pressed && styles.pressed]}
+            >
+              <Ionicons name="sunny-outline" size={22} color={CC.text} />
+              <View style={styles.autoText}>
+                <Text style={styles.autoTitle}>Auto brightness</Text>
+                <Text style={styles.autoSub}>
+                  {status.autoBrightness ? 'The phone adjusts to the light around you' : 'Brightness stays where you set it'}
+                </Text>
+              </View>
+              <View style={[styles.switchTrack, status.autoBrightness && styles.switchOn]}>
+                <View style={[styles.switchKnob, status.autoBrightness && styles.knobOn]} />
+              </View>
+            </Pressable>
+          </View>
+        </View>
+      )}
+
       {/* Swipe up anywhere to close. */}
     </View>
   );
@@ -546,6 +599,17 @@ const styles = StyleSheet.create({
   content: { position: 'absolute', left: 0, right: 0, top: 0, alignItems: 'center' },
   row: { flexDirection: 'row' },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  optionsLayer: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.55)' },
+  optionsCard: { padding: 20, gap: 18, borderRadius: 34, backgroundColor: 'rgba(30,36,52,0.97)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.3)', overflow: 'hidden' },
+  optionsTitle: { color: '#FFFFFF', fontSize: 20, fontWeight: '700' },
+  autoRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 4 },
+  autoText: { flex: 1 },
+  autoTitle: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
+  autoSub: { color: 'rgba(255,255,255,0.62)', fontSize: 12.5, marginTop: 2 },
+  switchTrack: { width: 52, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.22)', padding: 2, justifyContent: 'center' },
+  switchOn: { backgroundColor: '#34C759' },
+  switchKnob: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#FFFFFF', alignSelf: 'flex-start' },
+  knobOn: { alignSelf: 'flex-end' },
   topPill: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   topText: { color: CC.text, fontWeight: '600' },
   center: { alignItems: 'center', justifyContent: 'center' },

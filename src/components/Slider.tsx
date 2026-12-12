@@ -15,7 +15,13 @@ type Orientation = 'horizontal' | 'vertical';
 type Callbacks = {
   onChange: (value: number) => void;
   onEnd: () => void;
+  /** Touch and hold without moving. When given, a plain tap sets the value on release, not on touch. */
+  onLongPress?: () => void;
 };
+
+const HOLD_MS = 420;
+/** How far a finger may drift and still count as holding still. */
+const STILL_PX = 8;
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 
@@ -27,6 +33,9 @@ class SliderGesture {
   private orientation: Orientation = 'horizontal';
   private start = 0;
   private callbacks: Callbacks = { onChange: () => {}, onEnd: () => {} };
+  private moved = false;
+  private held = false;
+  private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
     this.handlers = PanResponder.create({
@@ -40,17 +49,43 @@ class SliderGesture {
         this.start = clamp(
           this.orientation === 'horizontal' ? locationX / this.width : 1 - locationY / this.height,
         );
-        this.callbacks.onChange(this.start);
+        this.moved = false;
+        this.held = false;
+        clearTimeout(this.timer);
+        if (this.callbacks.onLongPress) {
+          // Wait to see whether this is a hold (opens the options) or a drag (changes the value).
+          this.timer = setTimeout(() => {
+            if (this.moved) return;
+            this.held = true;
+            this.callbacks.onLongPress?.();
+          }, HOLD_MS);
+        } else {
+          this.callbacks.onChange(this.start);
+        }
       },
-      onPanResponderMove: (_, g) =>
+      onPanResponderMove: (_, g) => {
+        if (this.held) return;
+        if (this.callbacks.onLongPress && !this.moved) {
+          if (Math.abs(g.dx) < STILL_PX && Math.abs(g.dy) < STILL_PX) return;
+          this.moved = true;
+          clearTimeout(this.timer);
+        }
         this.callbacks.onChange(
           clamp(
             this.orientation === 'horizontal' ? this.start + g.dx / this.width : this.start - g.dy / this.height,
           ),
-        ),
-      onPanResponderRelease: () => this.callbacks.onEnd(),
-      onPanResponderTerminate: () => this.callbacks.onEnd(),
+        );
+      },
+      onPanResponderRelease: () => this.finish(true),
+      onPanResponderTerminate: () => this.finish(false),
     }).panHandlers;
+  }
+
+  private finish(released: boolean) {
+    clearTimeout(this.timer);
+    // A quick tap: set the value where it was touched.
+    if (released && this.callbacks.onLongPress && !this.moved && !this.held) this.callbacks.onChange(this.start);
+    this.callbacks.onEnd();
   }
 
   setLayout(width: number, height: number, orientation: Orientation) {
@@ -73,6 +108,7 @@ export function Slider({
   value,
   onChange,
   onEnd,
+  onLongPress,
   icon,
   accessibilityLabel,
   orientation = 'horizontal',
@@ -83,6 +119,8 @@ export function Slider({
   value: number;
   onChange: (value: number) => void;
   onEnd?: () => void;
+  /** Touch and hold without moving (optional). */
+  onLongPress?: () => void;
   icon: (shown: number) => ReactNode;
   accessibilityLabel: string;
   orientation?: Orientation;
@@ -103,8 +141,9 @@ export function Slider({
         setDragValue(null);
         onEnd?.();
       },
+      onLongPress,
     });
-  }, [gesture, onChange, onEnd]);
+  }, [gesture, onChange, onEnd, onLongPress]);
 
   const shown = dragValue ?? clamp(value);
   const vertical = orientation === 'vertical';
