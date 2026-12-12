@@ -1,119 +1,111 @@
+import { useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { LauncherKit } from '../../modules/launcher-kit';
 import type { SetupStatus } from '../hooks/useLauncherSetup';
 import { useTheme } from '../theme/ThemeContext';
 
-type Props = {
-  status: SetupStatus;
-  onSetDefault: () => void;
-  onRetry: () => void;
-};
+/** Android 13+ blocks accessibility switches for side-loaded apps until "Allow restricted settings". */
+export const RESTRICTED_SETTINGS = Platform.OS === 'android' && Number(Platform.Version) >= 33;
 
-export function SetupCard({ status, onSetDefault, onRetry }: Props) {
+/** One short question with two buttons: Allow, or Not allowed. */
+function PermissionCard({
+  title,
+  body,
+  allowLabel = 'Allow',
+  onAllow,
+  onDeny,
+}: {
+  title: string;
+  body: string;
+  allowLabel?: string;
+  onAllow: () => void;
+  onDeny: () => void;
+}) {
   const theme = useTheme();
-
-  if (status === 'ready' || status === 'unsupported') return null;
-
-  const content = {
-    'not-default': {
-      title: `Use the ${theme.name} theme on your whole phone`,
-      body: 'Set this app as your default home screen. Your home screen, wallpaper and system colors will switch to this theme.',
-      action: 'Set as default',
-      onPress: onSetDefault,
-    },
-    applying: {
-      title: 'Applying theme…',
-      body: 'Updating your wallpaper and system colors.',
-      action: null,
-      onPress: undefined,
-    },
-    'apply-failed': {
-      title: 'Could not apply the theme',
-      body: 'The wallpaper could not be changed. Try again.',
-      action: 'Try again',
-      onPress: onRetry,
-    },
-  }[status];
-
   return (
     <View style={[styles.card, { backgroundColor: theme.colors.dockBackground }]}>
-      <Text style={[styles.title, { color: theme.colors.text }]}>{content.title}</Text>
-      <Text style={[styles.body, { color: theme.colors.textMuted }]}>{content.body}</Text>
-      {content.action ? (
+      <Text style={[styles.title, { color: theme.colors.text }]}>{title}</Text>
+      <Text style={[styles.body, { color: theme.colors.textMuted }]}>{body}</Text>
+      <View style={styles.row}>
         <Pressable
           accessibilityRole="button"
-          onPress={content.onPress}
-          style={({ pressed }) => [
-            styles.button,
-            { backgroundColor: theme.colors.accent },
-            pressed && styles.pressed,
-          ]}
+          onPress={onDeny}
+          style={({ pressed }) => [styles.button, styles.deny, pressed && styles.pressed]}
         >
-          <Text style={styles.buttonText}>{content.action}</Text>
+          <Text style={[styles.buttonText, { color: theme.colors.text }]}>Not allowed</Text>
         </Pressable>
-      ) : (
-        <ActivityIndicator color={theme.colors.accent} style={styles.spinner} />
-      )}
-      {status === 'not-default' && (
-        <Pressable accessibilityRole="button" onPress={() => LauncherKit?.openHomeSettings()} style={styles.later}>
-          <Text style={[styles.laterText, { color: theme.colors.accent }]}>Choose home app…</Text>
-        </Pressable>
-      )}
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  later: { paddingHorizontal: 12, paddingVertical: 10, marginTop: 12 },
-  laterText: { fontSize: 14, fontWeight: '600' },
-  card: { marginHorizontal: 20, marginTop: 16, padding: 16, borderRadius: 20 },
-  title: { fontSize: 17, fontWeight: '600' },
-  body: { fontSize: 14, marginTop: 6, lineHeight: 20 },
-  button: { marginTop: 14, alignSelf: 'flex-start', paddingVertical: 10, paddingHorizontal: 18, borderRadius: 999 },
-  buttonText: { color: '#0B1B2B', fontWeight: '700' },
-  pressed: { opacity: 0.7 },
-  spinner: { marginTop: 14, alignSelf: 'flex-start' },
-  step: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 },
-  stepText: { flex: 1, fontSize: 13, lineHeight: 18 },
-  smallButton: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999 },
-  smallButtonPlain: { backgroundColor: 'rgba(255,255,255,0.14)' },
-});
-
-/** Asks for "Display over other apps" so the control centre opens from any app. */
-export function OverlayPermissionCard({ onAllow, onDismiss }: { onAllow: () => void; onDismiss: () => void }) {
-  const theme = useTheme();
-  return (
-    <View style={[styles.card, { backgroundColor: theme.colors.dockBackground }]}>
-      <Text style={[styles.title, { color: theme.colors.text }]}>Control centre in every app</Text>
-      <Text style={[styles.body, { color: theme.colors.textMuted }]}>
-        Allow &quot;Display over other apps&quot; to open the control centre with a swipe down from the top-right corner,
-        whatever app you are in.
-      </Text>
-      <View style={styles.row}>
         <Pressable
           accessibilityRole="button"
           onPress={onAllow}
           style={({ pressed }) => [styles.button, { backgroundColor: theme.colors.accent }, pressed && styles.pressed]}
         >
-          <Text style={styles.buttonText}>Allow</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" onPress={onDismiss} style={({ pressed }) => [styles.later, pressed && styles.pressed]}>
-          <Text style={[styles.laterText, { color: theme.colors.textMuted }]}>Not now</Text>
+          <Text style={[styles.buttonText, styles.allowText]}>{allowLabel}</Text>
         </Pressable>
       </View>
     </View>
   );
 }
 
-/** Android 13+ blocks accessibility switches for side-loaded apps until "Allow restricted settings". */
-export const RESTRICTED_SETTINGS = Platform.OS === 'android' && Number(Platform.Version) >= 33;
+type Props = {
+  status: SetupStatus;
+  onSetDefault: () => void;
+  onRetry: () => void;
+  onDeny: () => void;
+};
+
+/** Make this the phone's home app (the theme then reaches the whole phone). */
+export function SetupCard({ status, onSetDefault, onRetry, onDeny }: Props) {
+  const theme = useTheme();
+  if (status === 'ready' || status === 'unsupported') return null;
+
+  if (status === 'applying') {
+    return (
+      <View style={[styles.card, styles.applying, { backgroundColor: theme.colors.dockBackground }]}>
+        <ActivityIndicator color={theme.colors.accent} />
+        <Text style={[styles.body, styles.applyingText, { color: theme.colors.textMuted }]}>
+          Applying your wallpaper and colors…
+        </Text>
+      </View>
+    );
+  }
+  if (status === 'apply-failed') {
+    return (
+      <PermissionCard
+        title="Could not apply the wallpaper"
+        body="Try again?"
+        allowLabel="Try again"
+        onAllow={onRetry}
+        onDeny={onDeny}
+      />
+    );
+  }
+  return (
+    <PermissionCard
+      title="Use this as your home app?"
+      body="Your wallpaper and system colors will match the theme."
+      onAllow={onSetDefault}
+      onDeny={onDeny}
+    />
+  );
+}
+
+/** "Display over other apps", so the control centre opens from any app. */
+export function OverlayPermissionCard({ onAllow, onDismiss }: { onAllow: () => void; onDismiss: () => void }) {
+  return (
+    <PermissionCard
+      title="Control centre in every app?"
+      body="Allow “Display over other apps” to open it from the top-right corner."
+      onAllow={onAllow}
+      onDeny={onDismiss}
+    />
+  );
+}
 
 /**
- * Replaces Android's own notification shade and quick settings: the swipe from
- * the very top of the screen then opens the glass centres instead. Only an
- * accessibility service can cover the status bar, so the user switches it on.
+ * Replaces Android's own notification shade and quick settings. Only an
+ * accessibility service can cover the status bar, so Allow takes the user to
+ * that one switch. If Android blocks the switch (side-loaded apps), the card
+ * comes back with the one extra step and Allow goes there instead.
  */
 export function TopEdgeCard({
   enabledButStopped,
@@ -126,53 +118,50 @@ export function TopEdgeCard({
   onOpenAccessibility: () => void;
   onDismiss: () => void;
 }) {
-  const theme = useTheme();
-  const step = (n: number, text: string, action: string, onPress: () => void, primary: boolean) => (
-    <View style={styles.step}>
-      <Text style={[styles.stepText, { color: theme.colors.textMuted }]}>
-        <Text style={{ color: theme.colors.text, fontWeight: '700' }}>{n}. </Text>
-        {text}
-      </Text>
-      <Pressable
-        accessibilityRole="button"
-        onPress={onPress}
-        style={({ pressed }) => [
-          styles.smallButton,
-          primary ? { backgroundColor: theme.colors.accent } : styles.smallButtonPlain,
-          pressed && styles.pressed,
-        ]}
-      >
-        <Text style={primary ? styles.buttonText : [styles.buttonText, { color: theme.colors.text }]}>{action}</Text>
-      </Pressable>
-    </View>
-  );
+  const [asked, setAsked] = useState(false);
+  const needsRestricted = RESTRICTED_SETTINGS && asked && !enabledButStopped;
+
+  if (needsRestricted) {
+    return (
+      <PermissionCard
+        title="Still off"
+        body="If the switch was greyed out: App info → ⋮ → Allow restricted settings, then Allow again."
+        allowLabel="Open App info"
+        onAllow={() => {
+          setAsked(false);
+          onAllowRestricted();
+        }}
+        onDeny={onDismiss}
+      />
+    );
+  }
   return (
-    <View style={[styles.card, { backgroundColor: theme.colors.dockBackground }]}>
-      <Text style={[styles.title, { color: theme.colors.text }]}>Replace Android’s panels</Text>
-      <Text style={[styles.body, { color: theme.colors.textMuted }]}>
-        {enabledButStopped
-          ? 'Phone Themes top swipe is switched on but Android stopped it. Turn it off and on again.'
-          : 'Swipe down from the top of the screen, in any app, for this glass notification centre (left) and control centre (right) instead of Android’s.'}
-      </Text>
-      {RESTRICTED_SETTINGS &&
-        !enabledButStopped &&
-        step(
-          1,
-          'App info → ⋮ (top right) → Allow restricted settings. Skip if there is no such option.',
-          'App info',
-          onAllowRestricted,
-          false
-        )}
-      {step(
-        RESTRICTED_SETTINGS && !enabledButStopped ? 2 : 1,
-        'Accessibility → Downloaded apps (or Installed apps) → Phone Themes top swipe → On.',
-        'Accessibility',
-        onOpenAccessibility,
-        true
-      )}
-      <Pressable accessibilityRole="button" onPress={onDismiss} style={({ pressed }) => [styles.later, pressed && styles.pressed]}>
-        <Text style={[styles.laterText, { color: theme.colors.textMuted }]}>Not now</Text>
-      </Pressable>
-    </View>
+    <PermissionCard
+      title={enabledButStopped ? 'Top swipe was stopped' : 'Use these instead of Android’s panels?'}
+      body={
+        enabledButStopped
+          ? 'Android stopped it. Turn “Phone Themes top swipe” off and on again.'
+          : 'Swipe down from the top in any app: notifications on the left, controls on the right.'
+      }
+      onAllow={() => {
+        setAsked(true);
+        onOpenAccessibility();
+      }}
+      onDeny={onDismiss}
+    />
   );
 }
+
+const styles = StyleSheet.create({
+  card: { marginHorizontal: 20, marginTop: 12, paddingHorizontal: 16, paddingVertical: 14, borderRadius: 20 },
+  applying: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  applyingText: { marginTop: 0 },
+  title: { fontSize: 16, fontWeight: '600' },
+  body: { fontSize: 13, marginTop: 4, lineHeight: 18 },
+  row: { flexDirection: 'row', gap: 10, marginTop: 12 },
+  button: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 999 },
+  deny: { backgroundColor: 'rgba(255,255,255,0.14)' },
+  buttonText: { fontWeight: '700', fontSize: 14 },
+  allowText: { color: '#0B1B2B' },
+  pressed: { opacity: 0.7 },
+});

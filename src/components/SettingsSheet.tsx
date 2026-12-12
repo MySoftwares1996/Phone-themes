@@ -6,6 +6,7 @@ import {
   Alert,
   Animated,
   AppState,
+  BackHandler,
   Image,
   Pressable,
   ScrollView,
@@ -24,17 +25,30 @@ import {
   ICON_SIZES,
   ROW_OPTIONS,
   useLauncherSettings,
+  type ClockMode,
   type HomeLayout,
   type IconSize,
   type IconSpacing,
 } from '../settings/LauncherSettings';
 import { useTheme } from '../theme/ThemeContext';
+import { getTheme, themeList, type LauncherTheme } from '../theme/themes';
 import { getWallpaper, resolveWallpapers, WALLPAPERS, type Wallpaper } from '../theme/wallpapers';
 import { Glass } from './Glass';
 import { useAppIcon } from './InstalledAppIcon';
 import { RESTRICTED_SETTINGS } from './SetupCard';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
+
+type Route = 'wallpaper' | 'theme' | 'home' | 'icons' | 'centres' | 'defaults' | 'updates';
+const PAGE_TITLES: Record<Route, string> = {
+  wallpaper: 'Wallpaper',
+  theme: 'Theme',
+  home: 'Home Screen',
+  icons: 'App Icons',
+  centres: 'Control & Notifications',
+  defaults: 'Default Apps',
+  updates: 'Software Update',
+};
 
 const TEXT = '#FFFFFF';
 const MUTED = 'rgba(255,255,255,0.66)';
@@ -264,6 +278,73 @@ function PhoneMini({ kind, wallpaper, photo, selected, onPress }: { kind: 'home'
       </View>
       <Text style={[styles.miniLabel, selected && styles.miniLabelOn]}>{kind === 'home' ? 'Home screen' : 'Lock screen'}</Text>
     </Pressable>
+  );
+}
+
+function ThemeCard({ theme, selected, onPress }: { theme: LauncherTheme; selected: boolean; onPress: () => void }) {
+  const wp = getWallpaper(theme.wallpaperId);
+  // The icon shape, scaled down from the 56dp tile the theme is defined for.
+  const r = (theme.radius.icon / 56) * 22;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${theme.name} theme`}
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={styles.themeWrap}
+    >
+      <View style={[styles.themeRing, selected && { borderColor: theme.colors.accent }]}>
+        <LinearGradient colors={wp.colors} style={styles.themeCard}>
+          <Text style={[styles.themeClock, { fontWeight: theme.font.clockWeight }]}>9:41</Text>
+          <View style={styles.themeIcons}>
+            {[0, 1, 2, 3].map((i) => (
+              <View key={i} style={[styles.themeIcon, { borderRadius: r, backgroundColor: i === 0 ? theme.colors.accent : 'rgba(255,255,255,0.28)' }]} />
+            ))}
+          </View>
+          <View style={[styles.themeDock, { borderRadius: (theme.radius.dock / 34) * 8 }]} />
+        </LinearGradient>
+      </View>
+      <Text numberOfLines={1} style={[styles.swatchName, selected && styles.miniLabelOn]}>
+        {theme.name}
+      </Text>
+    </Pressable>
+  );
+}
+
+function ThemeSection() {
+  const { settings, update } = useLauncherSettings();
+  return (
+    <Section
+      title="Theme"
+      footer="A theme sets the colors, icon shape, clock style and wallpaper together. You can still change the wallpaper below."
+    >
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.themeRow}>
+        {themeList.map((t) => (
+          <ThemeCard
+            key={t.id}
+            theme={t}
+            selected={t.id === settings.themeId}
+            onPress={() => update({ themeId: t.id, homeWallpaper: t.wallpaperId, homePhoto: '' })}
+          />
+        ))}
+      </ScrollView>
+      <Divider />
+      <Row
+        icon="sparkles"
+        color="#BF5AF2"
+        title="Live wallpaper"
+        subtitle="Soft light drifts across the home screen"
+        right={<IosSwitch value={settings.liveWallpaper} onChange={(v) => update({ liveWallpaper: v })} label="Live wallpaper" />}
+      />
+      <Divider />
+      <Row
+        icon="flash"
+        color="#FF9F0A"
+        title="Animations"
+        subtitle="Springy icons, page effects, app launch zoom"
+        right={<IosSwitch value={settings.animations} onChange={(v) => update({ animations: v })} label="Animations" />}
+      />
+    </Section>
   );
 }
 
@@ -502,13 +583,52 @@ export function SettingsSheet({
   onClose: () => void;
 }) {
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { height, width } = useWindowDimensions();
   const { settings, update } = useLauncherSettings();
+  // iOS-style navigation: the list, and one page pushed on top of it.
+  const [route, setRoute] = useState<Route | null>(null);
+  const [shown, setShown] = useState<Route | null>(null);
+  const [push] = useState(() => new Animated.Value(0));
+  const go = (r: Route) => {
+    setShown(r);
+    setRoute(r);
+    Animated.spring(push, { toValue: 1, stiffness: 320, damping: 34, mass: 1, useNativeDriver: true }).start();
+  };
+  const back = () => {
+    setRoute(null);
+    Animated.timing(push, { toValue: 0, duration: 230, useNativeDriver: true }).start(({ finished }) => {
+      if (finished) setShown(null);
+    });
+  };
   const [anim] = useState(() => new Animated.Value(0));
   const [mounted, setMounted] = useState(visible);
   const notificationAccess = useOnResume(readNotificationAccess);
   const isDefault = useOnResume(readDefaultLauncher);
   const isDefaultDialer = useOnResume(readDefaultDialer);
+  const wallpaperName = resolveWallpapers(settings).homePhoto ? 'Photo' : getWallpaper(settings.homeWallpaper).name;
+
+  // Android Back: out of a page first, then close Settings.
+  useEffect(() => {
+    if (!visible) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (route) back();
+      else onClose();
+      return true;
+    });
+    return () => sub.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, route]);
+
+  // Closed: the next opening starts at the list.
+  useEffect(() => {
+    if (visible) return;
+    const t = setTimeout(() => {
+      setRoute(null);
+      setShown(null);
+      push.setValue(0);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [visible, push]);
 
   useEffect(() => {
     if (visible) {
@@ -544,30 +664,132 @@ export function SettingsSheet({
       </Animated.View>
 
       <Animated.View style={[styles.fill, pageStyle]}>
-        <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
-          <Text style={styles.title}>Settings</Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={onClose}
-            hitSlop={10}
-            style={({ pressed }) => pressed && styles.rowPressed}
-          >
-            <Glass radius={20} style={styles.donePill}>
-              <Text style={styles.doneText}>Done</Text>
-            </Glass>
-          </Pressable>
-        </View>
-
-        <ScrollView
-          style={styles.fill}
-          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}
-          showsVerticalScrollIndicator={false}
+        {/* Main list: iOS Settings. Each row opens its own page, sliding in from the right. */}
+        <Animated.View
+          style={[
+            styles.fill,
+            {
+              opacity: push.interpolate({ inputRange: [0, 0.6], outputRange: [1, 0], extrapolate: 'clamp' }),
+              transform: [{ translateX: push.interpolate({ inputRange: [0, 1], outputRange: [0, -width * 0.28] }) }],
+            },
+          ]}
+          pointerEvents={route ? 'none' : 'auto'}
         >
-          <Preview apps={apps} />
+          <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
+            <Text style={styles.title}>Settings</Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={onClose}
+              hitSlop={10}
+              style={({ pressed }) => pressed && styles.rowPressed}
+            >
+              <Glass radius={20} style={styles.donePill}>
+                <Text style={styles.doneText}>Done</Text>
+              </Glass>
+            </Pressable>
+          </View>
+          <ScrollView
+            style={styles.fill}
+            contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}
+            showsVerticalScrollIndicator={false}
+          >
+            {LauncherKit && (
+              <Section>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => LauncherKit?.openHomeSettings()}
+                  style={({ pressed }) => [styles.profile, pressed && styles.rowPressed]}
+                >
+                  <LinearGradient colors={['#64D2FF', '#0A84FF']} style={styles.profileIcon}>
+                    <Ionicons name="phone-portrait" size={30} color="#FFFFFF" />
+                  </LinearGradient>
+                  <View style={styles.rowText}>
+                    <Text style={styles.profileName}>Phone Themes Launcher</Text>
+                    <Text style={styles.rowSubtitle}>
+                      {isDefault ? 'Your home screen' : 'Not your home screen yet · tap to set'}
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={MUTED} />
+                </Pressable>
+              </Section>
+            )}
 
-          <WallpaperSection />
+            <Section>
+              <Row icon="image" color="#5AC8FA" title="Wallpaper" right={<Text style={styles.value}>{wallpaperName}</Text>} onPress={() => go('wallpaper')} chevron />
+              <Divider />
+              <Row icon="color-palette" color="#BF5AF2" title="Theme" right={<Text style={styles.value}>{getTheme(settings.themeId).name}</Text>} onPress={() => go('theme')} chevron />
+            </Section>
 
-          <Section title="Home screen" footer={LAYOUT_TEXT[settings.layout].hint}>
+            <Section>
+              <Row icon="home" color={BLUE} title="Home Screen" right={<Text style={styles.value}>{LAYOUT_TEXT[settings.layout].label}</Text>} onPress={() => go('home')} chevron />
+              <Divider />
+              <Row icon="apps" color="#FF9F0A" title="App Icons" right={<Text style={styles.value}>{ICON_STYLE_TEXT[settings.iconStyle].label}</Text>} onPress={() => go('icons')} chevron />
+            </Section>
+
+            {edge.supported && (
+              <Section>
+                <Row
+                  icon="toggle"
+                  color="#8E8E93"
+                  title="Control & Notification Centre"
+                  right={<Text style={edge.topEdge ? styles.value : styles.valueWarn}>{edge.topEdge ? 'On' : 'Off'}</Text>}
+                  onPress={() => go('centres')}
+                  chevron
+                />
+              </Section>
+            )}
+
+            <Section>
+              {LauncherKit && (
+                <>
+                  <Row icon="star" color="#34C759" title="Default Apps" onPress={() => go('defaults')} chevron />
+                  <Divider />
+                </>
+              )}
+              <Row icon="cloud-download" color="#8E8E93" title="Software Update" onPress={() => go('updates')} chevron />
+            </Section>
+
+            <Text style={styles.signature}>Phone Themes Launcher · iOS 26 glass</Text>
+          </ScrollView>
+        </Animated.View>
+
+        {/* Detail page. */}
+        {shown && (
+          <Animated.View
+            style={[
+              StyleSheet.absoluteFill,
+              {
+                opacity: push.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0, 1, 1] }),
+                transform: [{ translateX: push.interpolate({ inputRange: [0, 1], outputRange: [width, 0] }) }],
+              },
+            ]}
+            pointerEvents={route ? 'auto' : 'none'}
+          >
+            <View style={[styles.navBar, { paddingTop: insets.top + 10 }]}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Back to Settings"
+                onPress={back}
+                hitSlop={10}
+                style={({ pressed }) => [styles.backButton, pressed && styles.rowPressed]}
+              >
+                <Ionicons name="chevron-back" size={26} color={BLUE} />
+                <Text style={styles.backText}>Settings</Text>
+              </Pressable>
+              <Text pointerEvents="none" style={[styles.navTitle, { top: insets.top + 10 }]}>
+                {PAGE_TITLES[shown]}
+              </Text>
+            </View>
+            <ScrollView
+              style={styles.fill}
+              contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}
+              showsVerticalScrollIndicator={false}
+            >
+              {shown === 'wallpaper' && <WallpaperSection />}
+              {shown === 'theme' && <ThemeSection />}
+              {shown === 'home' && (
+                <>
+          <Section title="Layout" footer={LAYOUT_TEXT[settings.layout].hint}>
             <PickerRow icon="grid" color={BLUE} title="Layout">
               <Segmented<HomeLayout>
                 options={['standard', 'drawer']}
@@ -596,8 +818,21 @@ export function SettingsSheet({
                 </PickerRow>
               </>
             )}
+            <Divider />
+            <PickerRow icon="time" color="#30B0C7" title="Clock card">
+              <Segmented<ClockMode>
+                options={['off', 'home', 'everywhere']}
+                value={settings.clockMode}
+                onChange={(clockMode) => update({ clockMode })}
+                label={(v) => ({ off: 'Off', home: 'Home', everywhere: 'Every screen' })[v]}
+              />
+            </PickerRow>
           </Section>
-
+                </>
+              )}
+              {shown === 'icons' && (
+                <>
+                  <Preview apps={apps} />
           <Section title="App icons" footer={ICON_STYLE_TEXT[settings.iconStyle].hint}>
             <PickerRow icon="diamond" color="#64D2FF" title="Style">
               <Segmented<IconStyle>
@@ -626,7 +861,10 @@ export function SettingsSheet({
               />
             </PickerRow>
           </Section>
-
+                </>
+              )}
+              {shown === 'centres' && (
+                <>
           {edge.supported && (
             <Section
               title="Control & notification centre"
@@ -725,7 +963,10 @@ export function SettingsSheet({
               />
             </Section>
           )}
-
+                </>
+              )}
+              {shown === 'defaults' && (
+                <>
           {LauncherKit && (
             <Section title="Default apps">
               <Row
@@ -753,11 +994,12 @@ export function SettingsSheet({
               />
             </Section>
           )}
-
-          <UpdatesSection updates={updates} />
-
-          <Text style={styles.signature}>Phone Themes Launcher · iOS 26 glass</Text>
-        </ScrollView>
+                </>
+              )}
+              {shown === 'updates' && <UpdatesSection updates={updates} />}
+            </ScrollView>
+          </Animated.View>
+        )}
       </Animated.View>
     </View>
   );
@@ -783,12 +1025,27 @@ const styles = StyleSheet.create({
   miniIcon: { width: 14, height: 14, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.4)' },
   swatches: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 10, paddingVertical: 10 },
   swatchWrap: { width: '25%', alignItems: 'center', paddingVertical: 6, gap: 4 },
+  themeRow: { paddingHorizontal: 14, paddingVertical: 14, gap: 12 },
+  themeWrap: { width: 86, alignItems: 'center', gap: 6 },
+  themeRing: { padding: 3, borderRadius: 20, borderWidth: 2, borderColor: 'transparent' },
+  themeCard: { width: 74, height: 108, borderRadius: 15, alignItems: 'center', paddingTop: 10, overflow: 'hidden' },
+  themeClock: { color: '#FFFFFF', fontSize: 17 },
+  themeIcons: { flexDirection: 'row', flexWrap: 'wrap', width: 52, gap: 4, marginTop: 10, justifyContent: 'center' },
+  themeIcon: { width: 22, height: 22 },
+  themeDock: { position: 'absolute', bottom: 6, width: 62, height: 14, backgroundColor: 'rgba(255,255,255,0.22)' },
   swatchRing: { padding: 3, borderRadius: 18, borderWidth: 2, borderColor: 'transparent' },
   swatchRingOn: { borderColor: BLUE },
   swatch: { width: 52, height: 52, borderRadius: 14 },
   swatchName: { color: MUTED, fontSize: 11 },
   photoTile: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.18)' },
   fill: { flex: 1 },
+  profile: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 },
+  profileIcon: { width: 56, height: 56, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  profileName: { color: TEXT, fontSize: 18, fontWeight: '600' },
+  navBar: { paddingHorizontal: 8, paddingBottom: 8, minHeight: 56 },
+  backButton: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', paddingVertical: 4 },
+  backText: { color: BLUE, fontSize: 17 },
+  navTitle: { position: 'absolute', left: 0, right: 0, textAlign: 'center', color: TEXT, fontSize: 17, fontWeight: '600', lineHeight: 34 },
   dim: { backgroundColor: 'rgba(4,8,24,0.6)' },
   header: {
     flexDirection: 'row',

@@ -3,6 +3,8 @@ import { createContext, useCallback, useContext, useState, type ReactNode } from
 import { LauncherKit, type IconStyle } from '../../modules/launcher-kit';
 
 export type HomeLayout = 'drawer' | 'standard';
+/** Where the glass clock card shows: nowhere, on the home screen pages, or on every screen (also the app drawer). */
+export type ClockMode = 'off' | 'home' | 'everywhere';
 export type IconSize = 'small' | 'medium' | 'large';
 export type IconSpacing = 'compact' | 'normal' | 'wide';
 
@@ -17,6 +19,14 @@ export const ICON_SPACING: Record<IconSpacing, { pad: number; gap: number }> = {
 };
 
 export type LauncherSettings = {
+  /** The user's choice of where the clock card is shown. */
+  clockMode: ClockMode;
+  /** Theme id (see theme/themes): colors, icon shape, clock and wallpaper together. */
+  themeId: string;
+  /** Slowly moving light on the home wallpaper. */
+  liveWallpaper: boolean;
+  /** Springy icons, page effects and launch transitions. Off for a calmer, lighter phone. */
+  animations: boolean;
   /** drawer: clean home screen, apps in an "All apps" drawer. standard: all apps on home pages. */
   layout: HomeLayout;
   /** Icons per row on the home pages and in the drawer. */
@@ -31,7 +41,11 @@ export type LauncherSettings = {
   iconSpacing: IconSpacing;
   /** Hide the "Swipe up for all apps" hint once the user has swiped up. */
   swipeHintSeen: boolean;
-  /** "Not now" on the home card that sets up the top-edge takeover. */
+  /** "Not allowed" on the card that asks to be the home app. */
+  homeCardDismissed: boolean;
+  /** "Not allowed" on the card that asks for Display over other apps. */
+  overlayCardDismissed: boolean;
+  /** "Not allowed" on the home card that sets up the top-edge takeover. */
   topEdgeCardDismissed: boolean;
   /** Wallpaper id on the home screen (see theme/wallpapers). */
   homeWallpaper: string;
@@ -47,12 +61,18 @@ export const COLUMN_OPTIONS = [3, 4, 5, 6];
 export const ROW_OPTIONS = [4, 5, 6, 7];
 
 const DEFAULTS: LauncherSettings = {
+  clockMode: 'home',
+  themeId: 'simple',
+  liveWallpaper: true,
+  animations: true,
   layout: 'standard',
   columns: 4,
   rows: 5,
   iconStyle: 'glass',
   swipeHintSeen: false,
   topEdgeCardDismissed: false,
+  homeCardDismissed: false,
+  overlayCardDismissed: false,
   homeWallpaper: 'default',
   lockWallpaper: 'same',
   homePhoto: '',

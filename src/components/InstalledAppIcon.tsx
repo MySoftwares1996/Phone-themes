@@ -1,18 +1,21 @@
 import * as IntentLauncher from 'expo-intent-launcher';
 import { useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 
 import { LauncherKit, type IconStyle, type InstalledApp } from '../../modules/launcher-kit';
+import { emitAppLaunch } from '../launchEvents';
 import { recordAppOpened } from '../recentApps';
 import { ICON_SIZES, useLauncherSettings } from '../settings/LauncherSettings';
 import { useTheme } from '../theme/ThemeContext';
 import { Glass } from './Glass';
+import { PressScale } from './PressScale';
 
 const iconCache = new Map<string, string>();
 
 export function openApp(packageName: string) {
   try {
     // A cloned or work app ("<package>@<profile>") opens in its own profile.
+    emitAppLaunch();
     if (packageName.includes('@')) LauncherKit?.launchProfileApp(packageName);
     else IntentLauncher.openApplication(packageName);
     recordAppOpened(packageName);
@@ -72,14 +75,14 @@ export function InstalledAppIcon({
   const icon = useAppIcon(app.packageName, iconStyle, tint, cornerRatio);
 
   return (
-    <Pressable
+    <PressScale
       accessibilityRole="button"
       accessibilityLabel={app.label}
       onPress={() => {
         openApp(app.packageName);
         onOpened?.();
       }}
-      style={({ pressed }) => [styles.cell, { width }, pressed && styles.pressed]}
+      style={[styles.cell, { width }]}
     >
       <View
         style={[
@@ -111,13 +114,12 @@ export function InstalledAppIcon({
           {app.label}
         </Text>
       )}
-    </Pressable>
+    </PressScale>
   );
 }
 
 const styles = StyleSheet.create({
   cell: { alignItems: 'center' },
-  pressed: { opacity: 0.6, transform: [{ scale: 0.95 }] },
   tile: { alignItems: 'center', justifyContent: 'center' },
   label: { fontSize: 12, marginTop: 6, textAlign: 'center' },
 });

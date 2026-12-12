@@ -19,6 +19,7 @@ import type { InstalledApp } from '../../modules/launcher-kit';
 import type { SheetController } from '../hooks/useHomeSheets';
 import { ICON_SPACING, useLauncherSettings } from '../settings/LauncherSettings';
 import { useTheme } from '../theme/ThemeContext';
+import { Clock } from './Clock';
 import { Glass } from './Glass';
 import { InstalledAppIcon, openApp } from './InstalledAppIcon';
 
@@ -170,6 +171,11 @@ export function AppDrawer({
           <View style={styles.handleArea}>
             <View style={[styles.handle, { backgroundColor: theme.colors.textMuted }]} />
           </View>
+          {settings.clockMode === 'everywhere' && (
+            <View pointerEvents="none">
+              <Clock compact />
+            </View>
+          )}
           <View style={styles.header}>
             <Glass radius={23} style={styles.search}>
               <Text style={styles.searchIcon}>🔍</Text>

@@ -1,22 +1,35 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Animated,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  View,
+  type LayoutChangeEvent,
+} from "react-native";
 
-import { openHomeMenu } from './HomeMenu';
+import { openHomeMenu } from "./HomeMenu";
 
-import type { InstalledApp } from '../../modules/launcher-kit';
-import { ICON_SIZES, ICON_SPACING, useLauncherSettings } from '../settings/LauncherSettings';
-import { useTheme } from '../theme/ThemeContext';
-import { useWidgetEditing } from '../widgets/editState';
-import { WidgetsPage } from '../widgets/WidgetsPage';
-import { InstalledAppIcon } from './InstalledAppIcon';
+import type { InstalledApp } from "../../modules/launcher-kit";
+import {
+  ICON_SIZES,
+  ICON_SPACING,
+  useLauncherSettings,
+} from "../settings/LauncherSettings";
+import { useTheme } from "../theme/ThemeContext";
+import { useWidgetEditing } from "../widgets/editState";
+import { WidgetsPage } from "../widgets/WidgetsPage";
+import { InstalledAppIcon } from "./InstalledAppIcon";
+import { homeScroll } from "./LiveWallpaper";
 
 function chunk<T>(items: T[], size: number): T[][] {
   const pages: T[][] = [];
-  for (let i = 0; i < items.length; i += size) pages.push(items.slice(i, i + size));
+  for (let i = 0; i < items.length; i += size)
+    pages.push(items.slice(i, i + size));
   return pages.length ? pages : [[]];
 }
 
-type Page = { kind: 'widgets' } | { kind: 'apps'; apps: InstalledApp[] };
+type Page = { kind: "widgets" } | { kind: "apps"; apps: InstalledApp[] };
 
 /**
  * Standard layout: every app laid out on swipeable home pages, columns × rows
@@ -49,9 +62,9 @@ export function HomePages({
 
   const pages = useMemo<Page[]>(
     () => [
-      { kind: 'widgets' },
+      { kind: "widgets" },
       ...chunk(apps, settings.columns * settings.rows).map((p) => ({
-        kind: 'apps' as const,
+        kind: "apps" as const,
         apps: p,
       })),
     ],
@@ -61,7 +74,17 @@ export function HomePages({
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
     setSize({ width, height });
+    homeScroll.setValue(width * page);
   };
+
+  const { animations } = settings;
+  const onScroll = useMemo(
+    () =>
+      Animated.event([{ nativeEvent: { contentOffset: { x: homeScroll } } }], {
+        useNativeDriver: true,
+      }),
+    [],
+  );
 
   const { pad } = ICON_SPACING[settings.iconSpacing];
   const tile = ICON_SIZES[settings.iconSize];
@@ -74,8 +97,10 @@ export function HomePages({
     <View style={styles.fill}>
       <View style={styles.fill} onLayout={onLayout}>
         {size.width > 0 && (
-          <FlatList
-            ref={listRef}
+          <Animated.FlatList
+            ref={listRef as never}
+            onScroll={onScroll}
+            scrollEventThrottle={16}
             key={`${settings.columns}x${settings.rows}`}
             data={pages}
             horizontal
@@ -89,36 +114,89 @@ export function HomePages({
             })}
             showsHorizontalScrollIndicator={false}
             keyExtractor={(_, i) => String(i)}
-            onMomentumScrollEnd={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / size.width))}
-            renderItem={({ item }) =>
-              item.kind === 'widgets' ? (
-                <View style={{ width: size.width, height: size.height }}>
-                  <WidgetsPage apps={allApps} active={page === 0} />
-                </View>
-              ) : (
-                <View style={[styles.page, { width: size.width, height: size.height, padding: pad }]}>
-                  {/* Touch and hold empty space for the home screen menu. */}
-                  <Pressable
-                    style={StyleSheet.absoluteFill}
-                    onLongPress={(e) => openHomeMenu(e)}
-                    delayLongPress={450}
-                    accessibilityLabel="Home screen. Touch and hold for the menu"
-                  />
-                  {item.apps.map((app) => (
-                    <View
-                      key={app.packageName}
-                      style={{
-                        width: cellWidth,
-                        height: rowHeight,
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <InstalledAppIcon app={app} width="100%" showLabel={showLabels} />
-                    </View>
-                  ))}
-                </View>
-              )
+            onMomentumScrollEnd={(e) =>
+              setPage(Math.round(e.nativeEvent.contentOffset.x / size.width))
             }
+            renderItem={({ item, index }) => {
+              // Pages ease in and out as they slide: scale, fade and a small drift.
+              const at = size.width * index;
+              const range = [at - size.width, at, at + size.width];
+              const effect = animations
+                ? {
+                    opacity: homeScroll.interpolate({
+                      inputRange: range,
+                      outputRange: [0.25, 1, 0.25],
+                      extrapolate: "clamp",
+                    }),
+                    transform: [
+                      {
+                        scale: homeScroll.interpolate({
+                          inputRange: range,
+                          outputRange: [0.86, 1, 0.86],
+                          extrapolate: "clamp",
+                        }),
+                      },
+                      {
+                        translateX: homeScroll.interpolate({
+                          inputRange: range,
+                          outputRange: [
+                            size.width * 0.12,
+                            0,
+                            -size.width * 0.12,
+                          ],
+                          extrapolate: "clamp",
+                        }),
+                      },
+                    ],
+                  }
+                : null;
+              return (
+                <Animated.View
+                  style={[{ width: size.width, height: size.height }, effect]}
+                >
+                  {item.kind === "widgets" ? (
+                    <View style={{ width: size.width, height: size.height }}>
+                      <WidgetsPage apps={allApps} active={page === 0} />
+                    </View>
+                  ) : (
+                    <View
+                      style={[
+                        styles.page,
+                        {
+                          width: size.width,
+                          height: size.height,
+                          padding: pad,
+                        },
+                      ]}
+                    >
+                      {/* Touch and hold empty space for the home screen menu. */}
+                      <Pressable
+                        style={StyleSheet.absoluteFill}
+                        onLongPress={(e) => openHomeMenu(e)}
+                        delayLongPress={450}
+                        accessibilityLabel="Home screen. Touch and hold for the menu"
+                      />
+                      {item.apps.map((app) => (
+                        <View
+                          key={app.packageName}
+                          style={{
+                            width: cellWidth,
+                            height: rowHeight,
+                            justifyContent: "center",
+                          }}
+                        >
+                          <InstalledAppIcon
+                            app={app}
+                            width="100%"
+                            showLabel={showLabels}
+                          />
+                        </View>
+                      ))}
+                    </View>
+                  )}
+                </Animated.View>
+              );
+            }}
           />
         )}
       </View>
@@ -131,7 +209,10 @@ export function HomePages({
                 styles.dot,
                 i === 0 && styles.widgetsDot,
                 {
-                  backgroundColor: i === page ? theme.colors.text : theme.colors.iconBackground,
+                  backgroundColor:
+                    i === page
+                      ? theme.colors.text
+                      : theme.colors.iconBackground,
                 },
               ]}
             />
@@ -144,10 +225,10 @@ export function HomePages({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  page: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'flex-start' },
+  page: { flexDirection: "row", flexWrap: "wrap", alignContent: "flex-start" },
   dots: {
-    flexDirection: 'row',
-    justifyContent: 'center',
+    flexDirection: "row",
+    justifyContent: "center",
     marginVertical: 8,
     gap: 6,
   },

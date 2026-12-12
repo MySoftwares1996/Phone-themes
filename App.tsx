@@ -1,8 +1,7 @@
 import { BlurTargetView } from 'expo-blur';
-import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { BackHandler, Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, AppState, BackHandler, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { LauncherKit } from './modules/launcher-kit';
@@ -13,6 +12,8 @@ import { ControlCenter } from './src/components/ControlCenter';
 import { Clock } from './src/components/Clock';
 import { Dock } from './src/components/Dock';
 import { HomePages } from './src/components/HomePages';
+import { LiveWallpaper } from './src/components/LiveWallpaper';
+import { onAppLaunch } from './src/launchEvents';
 import { SettingsSheet } from './src/components/SettingsSheet';
 import { NotificationCenter } from './src/components/NotificationCenter';
 import { OverlayPermissionCard, SetupCard, TopEdgeCard } from './src/components/SetupCard';
@@ -25,7 +26,7 @@ import { WidgetsPage } from './src/widgets/WidgetsPage';
 import { HomeMenu, openHomeMenu } from './src/components/HomeMenu';
 import { LauncherSettingsProvider, useLauncherSettings } from './src/settings/LauncherSettings';
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
-import { defaultTheme } from './src/theme/themes';
+import { getTheme } from './src/theme/themes';
 import { resolveWallpapers } from './src/theme/wallpapers';
 
 function HomeScreen() {
@@ -40,12 +41,37 @@ function HomeScreen() {
   const { apps, defaults, available } = useInstalledApps();
   const updates = useOtaUpdates();
   const edge = useEdgeTrigger();
-  const [overlayCardDismissed, setOverlayCardDismissed] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   /** Bumped when the Home button/bar is pressed: back to the first home page. */
   const [homeSignal, setHomeSignal] = useState(0);
   /** The home screen, blurred behind the control centre and app drawer. */
   const homeRef = useRef<ComponentRef<typeof View>>(null);
+  /** 0 at rest, 1 while an app is opening: the home screen zooms and fades away. */
+  const launch = useRef(new Animated.Value(0)).current;
+  const launchedAt = useRef(0);
+  const { animations } = settings;
+  useEffect(() => {
+    const settle = () =>
+      Animated.spring(launch, { toValue: 0, useNativeDriver: true, speed: 14, bounciness: 6 }).start();
+    const off = onAppLaunch(() => {
+      if (!animations) return;
+      launchedAt.current = Date.now();
+      Animated.timing(launch, { toValue: 1, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+      // If the app never took the screen (failed to open), come back by itself.
+      setTimeout(() => {
+        if (AppState.currentState === 'active' && Date.now() - launchedAt.current >= 1400) settle();
+      }, 1500);
+    });
+    // Coming back from an app: the home screen springs back from its zoom.
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') settle();
+    });
+    return () => {
+      off();
+      sub.remove();
+    };
+  }, [animations, launch]);
+
   const markSwipeHintSeen = useCallback(() => update({ swipeHintSeen: true }), [update]);
   const { homeHandlers, drawer, controls, notifications } = useHomeSheets({
     onDrawerOpened: settings.swipeHintSeen ? undefined : markSwipeHintSeen,
@@ -58,13 +84,14 @@ function HomeScreen() {
   useEffect(() => {
     const sub = LauncherKit?.addListener('onHomePress', () => {
       setSettingsOpen(false);
+      Animated.spring(launch, { toValue: 0, useNativeDriver: true, speed: 14, bounciness: 6 }).start();
       hideControls();
       hideNotifications();
       hideDrawer();
       setHomeSignal((n) => n + 1);
     });
     return () => sub?.remove();
-  }, [hideControls, hideNotifications, hideDrawer]);
+  }, [hideControls, hideNotifications, hideDrawer, launch]);
 
   // A launcher is the home screen: Back closes an open sheet, but never the launcher.
   useEffect(() => {
@@ -101,11 +128,23 @@ function HomeScreen() {
     <View style={styles.fill} {...(settingsOpen ? undefined : homeHandlers)}>
       <StatusBar style={theme.statusBar} />
       <BlurTargetView ref={homeRef} style={styles.fill}>
-        <LinearGradient colors={wallpapers.home} style={styles.fill}>
-          {wallpapers.homePhoto ? (
-            <Image source={{ uri: wallpapers.homePhoto }} resizeMode="cover" style={StyleSheet.absoluteFill} />
-          ) : null}
-          <View style={styles.fill}>
+        <View style={styles.fill}>
+          <LiveWallpaper
+            colors={wallpapers.home}
+            photo={wallpapers.homePhoto}
+            accent={theme.colors.accent}
+            live={settings.liveWallpaper}
+            paused={drawer.open || controls.open || notifications.open || settingsOpen}
+          />
+          <Animated.View
+            style={[
+              styles.fill,
+              {
+                opacity: launch.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
+                transform: [{ scale: launch.interpolate({ inputRange: [0, 1], outputRange: [1, 1.14] }) }],
+              },
+            ]}
+          >
             {/* Touch and hold empty wallpaper for the home screen menu (settings). */}
             <Pressable
               style={StyleSheet.absoluteFill}
@@ -114,11 +153,18 @@ function HomeScreen() {
               accessibilityLabel="Home screen"
             />
             <SafeAreaView style={styles.fill} pointerEvents="box-none">
-              <SetupCard status={status} onSetDefault={requestDefault} onRetry={applyTheme} />
-              {status === 'ready' && edge.supported && edge.enabled && !edge.permitted && !overlayCardDismissed && (
+              {!settings.homeCardDismissed && (
+                <SetupCard
+                  status={status}
+                  onSetDefault={requestDefault}
+                  onRetry={applyTheme}
+                  onDeny={() => update({ homeCardDismissed: true })}
+                />
+              )}
+              {status === 'ready' && edge.supported && edge.enabled && !edge.permitted && !settings.overlayCardDismissed && (
                 <OverlayPermissionCard
                   onAllow={edge.requestPermission}
-                  onDismiss={() => setOverlayCardDismissed(true)}
+                  onDismiss={() => update({ overlayCardDismissed: true })}
                 />
               )}
               {status === 'ready' && edge.supported && !edge.topEdge && !settings.topEdgeCardDismissed && (
@@ -129,9 +175,11 @@ function HomeScreen() {
                   onDismiss={() => update({ topEdgeCardDismissed: true })}
                 />
               )}
-              <View pointerEvents="none">
-                <Clock compact />
-              </View>
+              {settings.clockMode !== 'off' && (
+                <View pointerEvents="none">
+                  <Clock compact />
+                </View>
+              )}
 
               {isStandard ? (
                 available ? (
@@ -155,8 +203,8 @@ function HomeScreen() {
               )}
               <Dock shortcuts={dockShortcuts} defaults={defaults} apps={apps} />
             </SafeAreaView>
-          </View>
-        </LinearGradient>
+          </Animated.View>
+        </View>
       </BlurTargetView>
 
       <AppDrawer
@@ -201,14 +249,22 @@ function HomeScreen() {
   );
 }
 
+/** The chosen theme (colors, icon shape, clock) for everything below it. */
+function Themed() {
+  const { settings } = useLauncherSettings();
+  return (
+    <ThemeProvider theme={getTheme(settings.themeId)}>
+      <HomeScreen />
+    </ThemeProvider>
+  );
+}
+
 export default function App() {
   return (
     <SafeAreaProvider>
-      <ThemeProvider theme={defaultTheme}>
-        <LauncherSettingsProvider>
-          <HomeScreen />
-        </LauncherSettingsProvider>
-      </ThemeProvider>
+      <LauncherSettingsProvider>
+        <Themed />
+      </LauncherSettingsProvider>
     </SafeAreaProvider>
   );
 }
