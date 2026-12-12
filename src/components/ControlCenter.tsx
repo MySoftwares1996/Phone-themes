@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
+import { LinearGradient } from 'expo-linear-gradient';
 import * as IntentLauncher from 'expo-intent-launcher';
 import {
   useCallback,
@@ -13,6 +14,7 @@ import {
 } from 'react';
 import {
   Animated,
+  LayoutAnimation,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -96,14 +98,33 @@ function openByCategory(category: string, onClose: () => void) {
   }).catch(() => {});
 }
 
-/** A square icon tile, as in iOS: smoky glass when off, white with a coloured icon when on. */
+/** Each shortcut's own colour: the glow behind its icon, and the icon itself when it is on. */
+const ACCENT: Partial<Record<string, string>> = {
+  flashlight: '#FFC21A', calculator: '#FF9F0A', camera: '#8E9AAF', alarm: '#FF9F0A', location: '#0A84FF',
+  'battery-half': '#30D158', 'battery-charging': '#30D158', 'sunny-outline': '#FFB020', 'volume-high': '#0A84FF',
+  contrast: '#BF5AF2', images: '#FF6482', globe: '#0A84FF', map: '#30D158', chatbubble: '#30D158',
+  mail: '#0A84FF', calendar: '#FF453A', 'musical-notes': '#FF375F', link: '#30D158', card: '#64D2FF',
+  'moon-outline': '#7D7AFF', tv: '#0A84FF', 'stats-chart': '#40C8E0', 'shield-checkmark': '#0A84FF',
+  call: '#30D158', people: '#FF9F0A', settings: '#98989F', sync: '#0A84FF', moon: '#7D7AFF',
+};
+
+/** "#RRGGBB" + alpha → rgba(). */
+function tint(hex: string, alpha: number) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
+}
+
+/**
+ * A square icon tile: smoky glass with a soft coloured glow behind the icon when off, a lit white tile with
+ * a coloured icon and glow when on. It sinks under the finger and springs back.
+ */
 function Tile({
   icon,
   label,
   size,
   on,
   dim,
-  onColor = CC.blue,
+  onColor,
   onPress,
 }: {
   icon: IconName;
@@ -114,18 +135,86 @@ function Tile({
   onColor?: string;
   onPress: () => void;
 }) {
+  const accent = onColor ?? ACCENT[icon] ?? CC.blue;
+  const [scale] = useState(() => new Animated.Value(1));
+  const to = (v: number) => Animated.spring(scale, { toValue: v, useNativeDriver: true, speed: 38, bounciness: v === 1 ? 9 : 0 }).start();
+  const radius = size * 0.34;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected: !!on, disabled: dim }}
       onPress={onPress}
-      style={({ pressed }) => [{ width: size, height: size }, pressed && styles.pressed]}
+      onPressIn={() => to(0.9)}
+      onPressOut={() => to(1)}
     >
-      <Frost radius={size * 0.34} tone={on ? 'white' : dim ? 'dim' : 'smoke'} style={[{ width: size, height: size }, styles.center]}>
-        <Ionicons name={icon} size={size * 0.44} color={on ? onColor : dim ? CC.iconDim : CC.text} />
-      </Frost>
+      <Animated.View
+        style={{
+          width: size,
+          height: size,
+          borderRadius: radius,
+          transform: [{ scale }],
+          boxShadow: on
+            ? `0px 3px 10px ${tint(accent, 0.42)}`
+            : '0px 3px 8px rgba(0,0,0,0.34)',
+        }}
+      >
+        <Frost radius={radius} tone={on ? 'white' : dim ? 'dim' : 'smoke'} style={[{ width: size, height: size }, styles.center]}>
+          {!on && !dim && (
+            <LinearGradient
+              pointerEvents="none"
+              colors={[tint(accent, 0), tint(accent, 0.26)]}
+              start={{ x: 0.5, y: 0.2 }}
+              end={{ x: 0.5, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
+          )}
+          <Ionicons
+            name={icon}
+            size={size * 0.44}
+            color={on ? accent : dim ? CC.iconDim : CC.text}
+            style={
+              on || dim
+                ? undefined
+                : { textShadowColor: tint(accent, 0.95), textShadowRadius: size * 0.22, textShadowOffset: { width: 0, height: 0 } }
+            }
+          />
+        </Frost>
+      </Animated.View>
     </Pressable>
+  );
+}
+
+/** The wobble of a tile while shortcuts are being edited, each a little out of step. */
+function Jiggle({ seed, children }: { seed: number; children: ReactNode }) {
+  const [a] = useState(() => new Animated.Value(((seed * 37) % 100) / 100));
+  useEffect(() => {
+    const swing = 105 + (seed % 4) * 14;
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(a, { toValue: 1, duration: swing, useNativeDriver: true }),
+        Animated.timing(a, { toValue: 0, duration: swing, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [a, seed]);
+  const rotate = a.interpolate({ inputRange: [0, 1], outputRange: ['-1.7deg', '1.7deg'] });
+  return <Animated.View style={{ transform: [{ rotate }] }}>{children}</Animated.View>;
+}
+
+/** The red remove badge: pops in with a spring. */
+function Badge({ label, onPress }: { label: string; onPress: () => void }) {
+  const [scale] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.spring(scale, { toValue: 1, useNativeDriver: true, speed: 20, bounciness: 14 }).start();
+  }, [scale]);
+  return (
+    <Animated.View style={[styles.minus, { transform: [{ scale }] }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={10} onPress={onPress} style={styles.center}>
+        <Ionicons name="remove" size={18} color="#FFFFFF" />
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -154,6 +243,7 @@ function RoundButton({
       style={({ pressed }) => [
         styles.center,
         { width: size, height: size, borderRadius: size / 2, backgroundColor: on ? color : 'rgba(255,255,255,0.16)' },
+        on && { boxShadow: `0px 4px 14px ${tint(color, 0.55)}` },
         pressed && styles.pressed,
       ]}
     >
@@ -202,6 +292,8 @@ export function ControlCenter({
   const [editing, setEditing] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const saveOrder = (next: string[]) => {
+    // The tiles slide into their new places instead of jumping.
+    LayoutAnimation.configureNext(LayoutAnimation.create(220, 'easeInEaseOut', 'opacity'));
     setOrder(next);
     LauncherKit?.setSetting(TILES_KEY, JSON.stringify(next));
   };
@@ -360,19 +452,13 @@ export function ControlCenter({
     : [];
   const visible = order.map((id) => catalog.find((d) => d.id === id)).filter((d): d is TileDef => !!d);
   const hidden = catalog.filter((d) => !order.includes(d.id));
-  const allTiles: ReactNode[] = visible.map((d) =>
+  const allTiles: ReactNode[] = visible.map((d, n) =>
     editing ? (
       <View key={d.id} style={{ width: cell, height: cell }}>
-        <View pointerEvents="none">{d.node}</View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Remove ${d.label}`}
-          hitSlop={8}
-          onPress={() => saveOrder(order.filter((x) => x !== d.id))}
-          style={styles.minus}
-        >
-          <Ionicons name="remove" size={18} color="#FFFFFF" />
-        </Pressable>
+        <Jiggle seed={n}>
+          <View pointerEvents="none">{d.node}</View>
+        </Jiggle>
+        <Badge label={`Remove ${d.label}`} onPress={() => saveOrder(order.filter((x) => x !== d.id))} />
       </View>
     ) : (
       <View key={d.id}>{d.node}</View>
@@ -776,8 +862,8 @@ const styles = StyleSheet.create({
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   optionsLayer: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.55)' },
   optionsCard: { padding: 20, gap: 18, borderRadius: 34, backgroundColor: 'rgba(30,36,52,0.97)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.3)', overflow: 'hidden' },
-  minus: { position: 'absolute', top: 5, left: 5, width: 26, height: 26, borderRadius: 13, backgroundColor: '#FF453A', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'rgba(10,14,26,0.9)' },
-  addTile: { alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.4)' },
+  minus: { position: 'absolute', top: 4, left: 4, width: 26, height: 26, borderRadius: 13, boxShadow: '0px 2px 6px rgba(0,0,0,0.5)', backgroundColor: '#FF453A', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'rgba(10,14,26,0.9)' },
+  addTile: { alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.4)', backgroundColor: 'rgba(255,255,255,0.06)' },
   optionsLabel: { color: 'rgba(255,255,255,0.62)', fontSize: 13, fontWeight: '600', marginBottom: -6 },
   optionsTitle: { color: '#FFFFFF', fontSize: 20, fontWeight: '700' },
   autoRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 4 },
