@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { LinearGradient } from 'expo-linear-gradient';
+import * as IntentLauncher from 'expo-intent-launcher';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import {
@@ -18,12 +18,11 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { LauncherKit, type Contact, type RecentCall } from '../../modules/launcher-kit';
-import { Glass } from '../components/Glass';
+import { LauncherKit, type Contact } from '../../modules/launcher-kit';
 import { CallScreen } from './CallScreen';
 import { Keypad } from './Keypad';
 import { CallHistory, type HistoryTarget } from './CallHistory';
-import { avatarColor, formatWhen, initials, placeCall, useCalls, useContacts, useRecents, useTicker } from './useCalls';
+import { formatWhen, placeCall, useCalls, useContacts, useRecents, useTicker } from './useCalls';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 type Tab = 'favourites' | 'recents' | 'contacts' | 'keypad';
@@ -35,9 +34,11 @@ const TABS: { key: Tab; label: string; icon: IconName }[] = [
   { key: 'keypad', label: 'Keypad', icon: 'keypad' },
 ];
 
-const BG = ['#0B1026', '#141B3A', '#1E2446'] as const;
+const BLUE = '#0A84FF';
+const GREEN = '#34C759';
 const MUTED = 'rgba(235,235,245,0.6)';
 const RED = '#FF453A';
+const SEPARATOR = 'rgba(84,84,88,0.65)';
 
 const call = placeCall;
 
@@ -58,9 +59,9 @@ export default function DialerApp({ number, call: openedForCall }: { number?: st
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />
-      <LinearGradient colors={BG} style={styles.fill}>
+      <View style={[styles.fill, styles.black]}>
         <Dialer initialNumber={number} openedForCall={!!openedForCall} />
-      </LinearGradient>
+      </View>
     </SafeAreaProvider>
   );
 }
@@ -145,11 +146,11 @@ function Dialer({ initialNumber, openedForCall }: { initialNumber?: string; open
           onPress={() => LauncherKit?.requestDefaultDialer()}
           style={({ pressed }) => [styles.defaultCard, { top: insets.top + 6 }, pressed && styles.pressed]}
         >
-          <Glass radius={18} style={styles.defaultInner}>
+          <View style={styles.defaultInner}>
             <Ionicons name="call" size={18} color="#34C759" />
             <Text style={styles.defaultText}>Make this your default phone app</Text>
             <Ionicons name="chevron-forward" size={16} color={MUTED} />
-          </Glass>
+          </View>
         </Pressable>
       )}
       <TabBar tab={tab} onTab={setTab} />
@@ -160,42 +161,41 @@ function Dialer({ initialNumber, openedForCall }: { initialNumber?: string; open
 function TabBar({ tab, onTab }: { tab: Tab; onTab: (t: Tab) => void }) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.tabWrap, { paddingBottom: insets.bottom + 8 }]}>
-      {/* Fades the list out behind the bar, so its text doesn't show through. */}
-      <LinearGradient
-        pointerEvents="none"
-        colors={['rgba(26,32,64,0)', 'rgba(26,32,64,0.96)', 'rgba(26,32,64,1)']}
-        locations={[0, 0.55, 1]}
-        style={StyleSheet.absoluteFill}
-      />
-      <Glass radius={30} intensity={1.1} style={styles.tabBar}>
-        {TABS.map((t) => {
-          const active = t.key === tab;
-          return (
-            <Pressable
-              key={t.key}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: active }}
-              onPress={() => onTab(t.key)}
-              style={[styles.tab, active && styles.tabActive]}
-            >
-              <Ionicons
-                name={active ? t.icon : (`${t.icon}-outline` as IconName)}
-                size={22}
-                color={active ? '#64D2FF' : '#FFFFFF'}
-              />
-              <Text style={[styles.tabLabel, active && styles.tabLabelActive]}>{t.label}</Text>
-            </Pressable>
-          );
-        })}
-      </Glass>
+    <View style={[styles.tabBar, { paddingBottom: insets.bottom + 4 }]}>
+      {TABS.map((t) => {
+        const active = t.key === tab;
+        return (
+          <Pressable
+            key={t.key}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
+            onPress={() => onTab(t.key)}
+            style={styles.tab}
+          >
+            <Ionicons name={t.icon} size={26} color={active ? BLUE : '#8E8E93'} />
+            <Text style={[styles.tabLabel, active && styles.tabLabelActive]}>{t.label}</Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
 
-function Header({ title }: { title: string }) {
+function Header({ title, top = true }: { title: string; top?: boolean }) {
   const insets = useSafeAreaInsets();
-  return <Text style={[styles.title, { paddingTop: insets.top + 18 }]}>{title}</Text>;
+  return <Text style={[styles.title, { paddingTop: top ? insets.top + 18 : 4 }]}>{title}</Text>;
+}
+
+/** iOS shows a contact's last name in bold. */
+function ContactName({ name }: { name: string }) {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length < 2) return <Text style={styles.contactName}>{name}</Text>;
+  const last = parts.pop();
+  return (
+    <Text style={styles.contactName} numberOfLines={1}>
+      {parts.join(' ')} <Text style={styles.contactLast}>{last}</Text>
+    </Text>
+  );
 }
 
 // ---------- Keypad ----------
@@ -204,16 +204,33 @@ function KeypadTab({ initialNumber }: { initialNumber?: string }) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [number, setNumber] = useState(initialNumber ?? '');
-  const size = Math.min(82, (width - 2 * 26 - 60) / 3, (height - 420) / 5.4);
+  const size = Math.min(80, (width - 2 * 36 - 44) / 3, (height - 380) / 5.2);
+
+  const addNumber = () => {
+    IntentLauncher.startActivityAsync('android.intent.action.INSERT', {
+      type: 'vnd.android.cursor.dir/contact',
+      extra: { phone: number },
+    }).catch(() => {});
+  };
 
   return (
-    <View style={[styles.fill, styles.keypadPage, { paddingTop: insets.top + 40, paddingBottom: insets.bottom + 84 }]}>
-      <Text style={styles.number} numberOfLines={1} adjustsFontSizeToFit>
-        {number}
-      </Text>
+    <View style={[styles.fill, styles.keypadPage, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 64 }]}>
+      <View style={styles.display}>
+        <Text style={styles.number} numberOfLines={1} adjustsFontSizeToFit>
+          {number}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={addNumber}
+          disabled={!number}
+          style={[styles.addNumber, !number && styles.hidden]}
+        >
+          <Text style={styles.addNumberText}>Add Number</Text>
+        </Pressable>
+      </View>
       <View style={styles.fill} />
       <Keypad size={size} onKey={(k) => setNumber((n) => n + k)} />
-      <View style={[styles.callRow, { width: size * 3 + 52 }]}>
+      <View style={[styles.callRow, { width: size * 3 + 44 }]}>
         <View style={{ width: size }} />
         <Pressable
           accessibilityRole="button"
@@ -225,7 +242,7 @@ function KeypadTab({ initialNumber }: { initialNumber?: string }) {
             pressed && styles.pressed,
           ]}
         >
-          <Ionicons name="call" size={size * 0.42} color="#FFFFFF" />
+          <Ionicons name="call" size={size * 0.46} color="#FFFFFF" />
         </Pressable>
         <View style={{ width: size, alignItems: 'center' }}>
           {number.length > 0 && (
@@ -236,26 +253,20 @@ function KeypadTab({ initialNumber }: { initialNumber?: string }) {
               onLongPress={() => setNumber('')}
               hitSlop={14}
             >
-              <Ionicons name="backspace" size={30} color="rgba(255,255,255,0.8)" />
+              <Ionicons name="backspace-outline" size={32} color="rgba(235,235,245,0.6)" />
             </Pressable>
           )}
         </View>
       </View>
-      <View style={{ height: 14 }} />
+      <View style={{ height: 8 }} />
     </View>
   );
 }
 
 // ---------- Recents ----------
 
-const TYPE_ICON: Record<RecentCall['type'], IconName | null> = {
-  outgoing: 'call-outline',
-  incoming: null,
-  missed: null,
-  declined: null,
-};
-
 function RecentsTab({ refresh }: { refresh: number }) {
+  const insets = useSafeAreaInsets();
   const recents = useRecents(refresh);
   const [missedOnly, setMissedOnly] = useState(false);
   const list = missedOnly ? recents.filter((r) => r.type === 'missed') : recents;
@@ -266,7 +277,7 @@ function RecentsTab({ refresh }: { refresh: number }) {
 
   return (
     <View style={styles.fill}>
-      <Header title="Recents" />
+      <View style={{ height: insets.top + 8 }} />
       <View style={styles.segment}>
         {(['All', 'Missed'] as const).map((s) => {
           const active = (s === 'Missed') === missedOnly;
@@ -285,6 +296,7 @@ function RecentsTab({ refresh }: { refresh: number }) {
         data={list}
         keyExtractor={(r) => r.id}
         contentContainerStyle={styles.listContent}
+        ListHeaderComponent={<Header title="Recents" top={false} />}
         ListEmptyComponent={<Text style={styles.empty}>No recent calls</Text>}
         renderItem={({ item }) => {
           const name = item.name || item.number || 'Unknown';
@@ -292,31 +304,33 @@ function RecentsTab({ refresh }: { refresh: number }) {
           return (
             <Pressable
               accessibilityRole="button"
-              accessibilityHint="Shows every call with this number"
-              onPress={() => setDetail({ name: item.name, numbers: [{ number: item.number }] })}
+              accessibilityLabel={`Call ${name}`}
+              onPress={() => call(item.number)}
               style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
             >
               <View style={styles.typeIcon}>
-                {TYPE_ICON[item.type] && <Ionicons name={TYPE_ICON[item.type]!} size={13} color={MUTED} />}
+                {item.type === 'outgoing' && <Ionicons name="call" size={12} color={MUTED} />}
               </View>
-              <View style={styles.rowText}>
-                <Text style={[styles.rowTitle, missed && { color: RED }]} numberOfLines={1}>
-                  {name}
-                </Text>
-                <Text style={styles.rowSub}>
-                  {item.name ? item.number : item.type === 'declined' ? 'declined' : 'phone'}
-                </Text>
+              <View style={[styles.rowText, styles.rowLine]}>
+                <View style={styles.fill}>
+                  <Text style={[styles.rowTitle, missed && { color: RED }]} numberOfLines={1}>
+                    {name}
+                  </Text>
+                  <Text style={styles.rowSub} numberOfLines={1}>
+                    {item.name ? item.number : item.type === 'declined' ? 'declined' : 'phone'}
+                  </Text>
+                </View>
+                <Text style={styles.when}>{formatWhen(item.date, now)}</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Call history of ${name}`}
+                  onPress={() => setDetail({ name: item.name, numbers: [{ number: item.number }] })}
+                  hitSlop={10}
+                  style={({ pressed }) => pressed && styles.pressed}
+                >
+                  <Ionicons name="information-circle-outline" size={26} color={BLUE} />
+                </Pressable>
               </View>
-              <Text style={styles.when}>{formatWhen(item.date, now)}</Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Call ${name}`}
-                onPress={() => call(item.number)}
-                hitSlop={10}
-                style={({ pressed }) => [styles.rowCall, pressed && styles.pressed]}
-              >
-                <Ionicons name="call" size={17} color="#FFFFFF" />
-              </Pressable>
             </Pressable>
           );
         }}
@@ -327,40 +341,37 @@ function RecentsTab({ refresh }: { refresh: number }) {
 
 // ---------- Contacts ----------
 
-function ContactRow({ contact, onOpen }: { contact: Contact; onOpen: (c: Contact) => void }) {
+function ContactRow({ contact, onOpen, subtitle }: { contact: Contact; onOpen: (c: Contact) => void; subtitle?: string }) {
   const first = contact.numbers[0];
   return (
-    <View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityHint="Shows the numbers and call history"
-        onPress={() => onOpen(contact)}
-        style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-      >
-        <View style={[styles.smallAvatar, { backgroundColor: avatarColor(contact.name) }]}>
-          <Text style={styles.smallAvatarText}>{initials(contact.name)}</Text>
-        </View>
-        <View style={styles.rowText}>
-          <Text style={styles.rowTitle} numberOfLines={1}>
-            {contact.name}
-          </Text>
-          {first && (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint="Shows the numbers and call history"
+      onPress={() => onOpen(contact)}
+      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+    >
+      <View style={[styles.rowText, styles.rowLine, styles.contactLine]}>
+        <View style={styles.fill}>
+          <ContactName name={contact.name} />
+          {subtitle ? (
             <Text style={styles.rowSub} numberOfLines={1}>
-              {contact.numbers.length > 1 ? `${contact.numbers.length} numbers` : first.number}
+              {subtitle}
             </Text>
-          )}
+          ) : null}
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Call ${contact.name}`}
-          onPress={() => (contact.numbers.length > 1 ? onOpen(contact) : first && call(first.number))}
-          hitSlop={10}
-          style={({ pressed }) => [styles.rowCall, pressed && styles.pressed]}
-        >
-          <Ionicons name="call" size={17} color="#FFFFFF" />
-        </Pressable>
-      </Pressable>
-    </View>
+        {first && subtitle ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Call ${contact.name}`}
+            onPress={() => (contact.numbers.length > 1 ? onOpen(contact) : call(first.number))}
+            hitSlop={10}
+            style={({ pressed }) => pressed && styles.pressed}
+          >
+            <Ionicons name="call-outline" size={22} color={BLUE} />
+          </Pressable>
+        ) : null}
+      </View>
+    </Pressable>
   );
 }
 
@@ -370,6 +381,7 @@ function ContactsTab({ refresh }: { refresh: number }) {
   const contacts = useContacts(refresh);
   const [query, setQuery] = useState('');
   const [detail, setDetail] = useState<HistoryTarget | null>(null);
+  const listRef = useRef<SectionList<Contact, { title: string; data: Contact[] }>>(null);
   const sections = useMemo(() => {
     const q = query.trim().toLowerCase();
     const digits = q.replace(/\D/g, '');
@@ -396,7 +408,7 @@ function ContactsTab({ refresh }: { refresh: number }) {
   return (
     <View style={styles.fill}>
       <Header title="Contacts" />
-      <Glass radius={14} style={styles.search}>
+      <View style={styles.search}>
         <Ionicons name="search" size={17} color={MUTED} />
         <TextInput
           value={query}
@@ -405,8 +417,9 @@ function ContactsTab({ refresh }: { refresh: number }) {
           placeholderTextColor={MUTED}
           style={styles.searchInput}
         />
-      </Glass>
+      </View>
       <SectionList
+        ref={listRef}
         sections={sections}
         keyExtractor={(c) => c.id}
         keyboardShouldPersistTaps="handled"
@@ -415,7 +428,24 @@ function ContactsTab({ refresh }: { refresh: number }) {
         ListEmptyComponent={<Text style={styles.empty}>{query ? 'No results' : 'No contacts'}</Text>}
         renderSectionHeader={({ section }) => <Text style={styles.sectionHeader}>{section.title}</Text>}
         renderItem={({ item }) => <ContactRow contact={item} onOpen={(c) => setDetail(targetOf(c))} />}
+        onScrollToIndexFailed={() => {}}
       />
+      {/* The letters down the side: tap one to jump there. */}
+      {!query && sections.length > 3 && (
+        <View style={styles.index} pointerEvents="box-none">
+          {sections.map((sec, i) => (
+            <Pressable
+              key={sec.title}
+              hitSlop={{ left: 14, right: 8 }}
+              onPress={() =>
+                listRef.current?.scrollToLocation({ sectionIndex: i, itemIndex: 0, animated: false, viewOffset: 24 })
+              }
+            >
+              <Text style={styles.indexLetter}>{sec.title}</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
     </View>
   );
 }
@@ -437,7 +467,9 @@ function FavouritesTab({ refresh }: { refresh: number }) {
         ListEmptyComponent={
           <Text style={styles.empty}>No favourites yet. Star a contact in your contacts app to add it here.</Text>
         }
-        renderItem={({ item }) => <ContactRow contact={item} onOpen={(c) => setDetail(targetOf(c))} />}
+        renderItem={({ item }) => (
+          <ContactRow contact={item} subtitle="mobile" onOpen={(c) => setDetail(targetOf(c))} />
+        )}
       />
     </View>
   );
@@ -445,13 +477,18 @@ function FavouritesTab({ refresh }: { refresh: number }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  black: { backgroundColor: '#000000' },
   pressed: { opacity: 0.6 },
-  title: { color: '#FFFFFF', fontSize: 34, fontWeight: '700', paddingHorizontal: 20, paddingBottom: 10 },
+  hidden: { opacity: 0 },
+  title: { color: '#FFFFFF', fontSize: 34, fontWeight: '700', paddingHorizontal: 20, paddingBottom: 6 },
 
   keypadPage: { alignItems: 'center' },
-  number: { color: '#FFFFFF', fontSize: 40, fontWeight: '400', paddingHorizontal: 24, minHeight: 52 },
-  callRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 18 },
-  callButton: { backgroundColor: '#34C759', alignItems: 'center', justifyContent: 'center' },
+  display: { alignItems: 'center', minHeight: 84, justifyContent: 'flex-end', alignSelf: 'stretch' },
+  number: { color: '#FFFFFF', fontSize: 38, fontWeight: '300', paddingHorizontal: 24, minHeight: 50 },
+  addNumber: { paddingVertical: 6 },
+  addNumberText: { color: BLUE, fontSize: 17 },
+  callRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 14 },
+  callButton: { backgroundColor: GREEN, alignItems: 'center', justifyContent: 'center' },
 
   segment: {
     flexDirection: 'row',
@@ -459,58 +496,87 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(118,118,128,0.24)',
     borderRadius: 9,
     padding: 2,
-    marginBottom: 8,
+    marginBottom: 4,
   },
   segmentItem: { paddingHorizontal: 34, paddingVertical: 6, borderRadius: 7 },
-  segmentActive: { backgroundColor: 'rgba(255,255,255,0.22)' },
+  segmentActive: { backgroundColor: '#636366' },
   segmentText: { color: '#FFFFFF', fontSize: 14, fontWeight: '500' },
   segmentTextActive: { fontWeight: '600' },
 
-  listContent: { paddingBottom: 140 },
-  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10, gap: 12 },
-  rowPressed: { backgroundColor: 'rgba(255,255,255,0.08)' },
-  rowCall: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#34C759', alignItems: 'center', justifyContent: 'center' },
+  listContent: { paddingBottom: 110 },
+  row: { flexDirection: 'row', alignItems: 'center', paddingLeft: 8, minHeight: 60 },
+  rowPressed: { backgroundColor: 'rgba(255,255,255,0.10)' },
   rowText: { flex: 1, minWidth: 0 },
+  rowLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingRight: 16,
+    paddingVertical: 9,
+    minHeight: 60,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: SEPARATOR,
+  },
+  contactLine: { paddingLeft: 8 },
   rowTitle: { color: '#FFFFFF', fontSize: 17, fontWeight: '600' },
-  rowSub: { color: MUTED, fontSize: 14, marginTop: 1 },
-  when: { color: MUTED, fontSize: 14 },
-  typeIcon: { width: 14, alignItems: 'center' },
-  subRow: { paddingLeft: 72, paddingRight: 16, paddingVertical: 8 },
-  subLabel: { color: MUTED, fontSize: 13 },
-  subNumber: { color: '#0A84FF', fontSize: 16 },
-  smallAvatar: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  smallAvatarText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
+  rowSub: { color: MUTED, fontSize: 15, marginTop: 1 },
+  when: { color: MUTED, fontSize: 15 },
+  typeIcon: { width: 18, alignItems: 'center' },
+  contactName: { color: '#FFFFFF', fontSize: 17, fontWeight: '400' },
+  contactLast: { fontWeight: '700' },
   sectionHeader: {
     color: MUTED,
-    fontSize: 13,
-    fontWeight: '600',
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 2,
+    fontSize: 14,
+    fontWeight: '700',
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 4,
+    backgroundColor: 'rgba(255,255,255,0.05)',
   },
   empty: { color: MUTED, fontSize: 15, textAlign: 'center', paddingHorizontal: 40, paddingTop: 60, lineHeight: 21 },
 
   search: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
     marginHorizontal: 16,
-    marginBottom: 6,
-    paddingHorizontal: 12,
+    marginBottom: 8,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    backgroundColor: 'rgba(118,118,128,0.24)',
   },
-  searchInput: { flex: 1, color: '#FFFFFF', fontSize: 17, paddingVertical: 9 },
+  searchInput: { flex: 1, color: '#FFFFFF', fontSize: 17, paddingVertical: 8 },
+
+  index: { position: 'absolute', right: 2, top: 120, bottom: 110, justifyContent: 'center', alignItems: 'center' },
+  indexLetter: { color: BLUE, fontSize: 11, fontWeight: '700', paddingHorizontal: 4, lineHeight: 14 },
 
   defaultCard: { position: 'absolute', left: 16, right: 16 },
-  defaultInner: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 13 },
+  defaultInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    borderRadius: 14,
+    backgroundColor: '#1C1C1E',
+  },
   defaultText: { flex: 1, color: '#FFFFFF', fontSize: 15, fontWeight: '500' },
 
-  returnBar: { backgroundColor: '#34C759', paddingTop: 40, paddingBottom: 8, alignItems: 'center' },
+  returnBar: { backgroundColor: GREEN, paddingTop: 40, paddingBottom: 8, alignItems: 'center' },
   returnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
 
-  tabWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center' },
-  tabBar: { flexDirection: 'row', padding: 5, gap: 2, backgroundColor: 'rgba(34,41,78,0.92)' },
-  tab: { alignItems: 'center', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 26, minWidth: 76 },
-  tabActive: { backgroundColor: 'rgba(255,255,255,0.22)' },
-  tabLabel: { color: '#FFFFFF', fontSize: 11, marginTop: 2, fontWeight: '500' },
-  tabLabelActive: { color: '#64D2FF', fontWeight: '600' },
+  tabBar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    flexDirection: 'row',
+    paddingTop: 7,
+    backgroundColor: 'rgba(22,22,24,0.96)',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: SEPARATOR,
+  },
+  tab: { flex: 1, alignItems: 'center', gap: 2 },
+  tabLabel: { color: '#8E8E93', fontSize: 10, fontWeight: '500' },
+  tabLabelActive: { color: BLUE },
 });

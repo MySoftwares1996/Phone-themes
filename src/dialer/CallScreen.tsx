@@ -4,9 +4,8 @@ import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LauncherKit, type CallAudio, type CallInfo } from '../../modules/launcher-kit';
-import { Glass } from '../components/Glass';
 import { Keypad } from './Keypad';
-import { avatarColor, formatDuration, initials, useTicker } from './useCalls';
+import { formatDuration, useTicker } from './useCalls';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -19,7 +18,7 @@ const STATE_TEXT: Record<CallInfo['state'], string> = {
   selectSim: 'choose a SIM…',
 };
 
-/** The iOS 26-style call screen: caller, status, the round glass controls and the end button. */
+/** The iPhone-style call screen: caller, status, the round glass controls and the end button. */
 export function CallScreen({ calls, audio, onHide }: { calls: CallInfo[]; audio: CallAudio; onHide: () => void }) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -67,19 +66,14 @@ export function CallScreen({ calls, audio, onHide }: { calls: CallInfo[]; audio:
   return (
     <View style={[styles.fill, { paddingTop: insets.top + 36, paddingBottom: insets.bottom + 28 }]}>
       {other && (
-        <Glass radius={18} style={styles.otherCall}>
+        <View style={styles.otherCall}>
           <Text style={styles.otherText} numberOfLines={1}>
             {other.name || other.number} · {STATE_TEXT[other.state] || 'active'}
           </Text>
-        </Glass>
+        </View>
       )}
 
       <View style={styles.header}>
-        {!keypad && (
-          <View style={[styles.avatar, { backgroundColor: avatarColor(title) }]}>
-            <Text style={styles.avatarText}>{call.name ? initials(call.name) : '#'}</Text>
-          </View>
-        )}
         <Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit>
           {keypad && typed ? typed : title}
         </Text>
@@ -112,9 +106,9 @@ export function CallScreen({ calls, audio, onHide }: { calls: CallInfo[]; audio:
                     <Ionicons name={c.icon} size={button * 0.4} color="#1C1C1E" />
                   </View>
                 ) : (
-                  <Glass radius={button / 2} style={[styles.round, { width: button, height: button }]}>
+                  <View style={[styles.round, styles.roundDark, { width: button, height: button, borderRadius: button / 2 }]}>
                     <Ionicons name={c.icon} size={button * 0.4} color="#FFFFFF" />
-                  </Glass>
+                  </View>
                 )}
                 <Text style={styles.controlLabel}>{c.label}</Text>
               </Pressable>
@@ -202,19 +196,20 @@ const styles = StyleSheet.create({
   header: { alignItems: 'center', paddingHorizontal: 28, gap: 6 },
   avatar: { width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
   avatarText: { color: '#FFFFFF', fontSize: 38, fontWeight: '600' },
-  name: { color: '#FFFFFF', fontSize: 34, fontWeight: '500', textAlign: 'center' },
+  name: { color: '#FFFFFF', fontSize: 34, fontWeight: '300', textAlign: 'center' },
   status: { color: 'rgba(255,255,255,0.7)', fontSize: 18, fontVariant: ['tabular-nums'] },
   middle: { flex: 1, justifyContent: 'center' },
   controls: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 40, rowGap: 22, justifyContent: 'center' },
   control: { alignItems: 'center', gap: 8 },
   round: { alignItems: 'center', justifyContent: 'center' },
   roundActive: { backgroundColor: '#FFFFFF', borderRadius: 999 },
+  roundDark: { backgroundColor: '#333333' },
   controlLabel: { color: '#FFFFFF', fontSize: 13, fontWeight: '500' },
   dim: { opacity: 0.45 },
   answerRow: { flexDirection: 'row', justifyContent: 'space-between', alignSelf: 'stretch', paddingHorizontal: 48 },
   endRow: { alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch' },
   hideKeypad: { position: 'absolute', right: 48, top: 22 },
   hideKeypadText: { color: '#FFFFFF', fontSize: 17 },
-  otherCall: { position: 'absolute', top: 44, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 8 },
+  otherCall: { position: 'absolute', top: 44, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 18, backgroundColor: '#1C1C1E' },
   otherText: { color: '#FFFFFF', fontSize: 14 },
 });
