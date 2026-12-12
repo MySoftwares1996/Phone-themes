@@ -386,6 +386,19 @@ class LauncherKitModule : Module() {
       openSettings(intent)
     }
 
+    /**
+     * Flips Wi-Fi, Bluetooth, Airplane mode, Location or Battery saver by tapping the real quick-settings
+     * tile (needs the top-swipe accessibility service). Resolves true when the switch changed.
+     */
+    AsyncFunction("toggleSystemTileAsync") { kind: String, promise: Promise ->
+      val service = TopEdgeAccessibilityService.instance
+      if (service == null) {
+        promise.resolve(false)
+      } else {
+        service.toggleTile(kind) { ok -> promise.resolve(ok) }
+      }
+    }
+
     /** Pulls down the system notification shade (quick = true: the full quick settings). */
     Function("expandSystemShade") { quick: Boolean ->
       TopEdgeAccessibilityService.instance?.let { return@Function it.openSystemPanel(quick) }
