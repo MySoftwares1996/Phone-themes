@@ -322,12 +322,14 @@ export function NotificationCenter({
     atEnd.current = m.content - m.layout - m.y <= 4;
   };
 
-  const { today, earlier } = useMemo(() => {
+  const { today, earlier, silent } = useMemo(() => {
     const start = new Date(now).setHours(0, 0, 0, 0);
     const newestFirst = [...notifications.items].sort((x, y) => y.postTime - x.postTime);
+    const loud = newestFirst.filter((n) => !n.silent);
     return {
-      today: newestFirst.filter((n) => n.postTime >= start),
-      earlier: newestFirst.filter((n) => n.postTime < start),
+      today: loud.filter((n) => n.postTime >= start),
+      earlier: loud.filter((n) => n.postTime < start),
+      silent: newestFirst.filter((n) => n.silent),
     };
   }, [notifications.items, now]);
 
@@ -519,6 +521,8 @@ export function NotificationCenter({
           {renderCards(today)}
           {earlier.length > 0 && <Text style={styles.subheading}>Earlier</Text>}
           {renderCards(earlier, today.length)}
+          {silent.length > 0 && <Text style={styles.subheading}>Silent</Text>}
+          {renderCards(silent, today.length + earlier.length)}
           {/* The rest of the screen: tap it to close. */}
           <Pressable style={styles.closeArea} onPress={onClose} accessibilityLabel="Close notification centre" />
         </ScrollView>

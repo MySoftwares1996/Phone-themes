@@ -1,0 +1,46 @@
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt
+index ba0dcbd..4b59a49 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt
+@@ -2,6 +2,7 @@ package expo.modules.launcherkit
+ 
+ import android.app.ActivityOptions
+ import android.app.Notification
++import android.app.NotificationManager
+ import android.app.RemoteInput
+ import android.content.ComponentName
+ import android.content.Context
+@@ -230,14 +231,22 @@ class NotificationCenterService : NotificationListenerService() {
+         .filter { it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
+         .map { it.packageName + "|" + it.notification.group }
+         .toSet()
++      val ranking = try { service.currentRanking } catch (e: Exception) { null }
++      val rank = Ranking()
++      // "Silent" in Android's panel: low importance, or ongoing / foreground-service notifications.
++      fun isSilent(sbn: StatusBarNotification): Boolean {
++        val n = sbn.notification
++        val ongoing = n.flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE) != 0
++        val low = ranking != null && ranking.getRanking(sbn.key, rank) && rank.importance < NotificationManager.IMPORTANCE_DEFAULT
++        return ongoing || low
++      }
+       return active
+         .filter { sbn ->
+           val n = sbn.notification
+           val summaryShown = n.flags and Notification.FLAG_GROUP_SUMMARY != 0 &&
+             (sbn.packageName + "|" + n.group) in groupsWithChildren
+-          !summaryShown &&
+-            n.flags and Notification.FLAG_FOREGROUND_SERVICE == 0 &&
+-            (sbn.isClearable || n.flags and Notification.FLAG_ONGOING_EVENT == 0)
++          // The launcher's own service notifications (control centre, incoming call) stay out.
++          !summaryShown && sbn.packageName != service.packageName
+         }
+         .mapNotNull { sbn ->
+           val extras = sbn.notification.extras
+@@ -266,6 +275,7 @@ class NotificationCenterService : NotificationListenerService() {
+             "text" to (text ?: ""),
+             "postTime" to sbn.postTime.toDouble(),
+             "clearable" to sbn.isClearable,
++            "silent" to isSilent(sbn),
+             "actions" to actionsOf(sbn.notification),
+             "picture" to pictureOf(context, sbn),
+             "avatar" to avatarOf(context, sbn),

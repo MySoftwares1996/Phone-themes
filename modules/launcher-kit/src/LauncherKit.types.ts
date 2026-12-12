@@ -73,6 +73,8 @@ export type AppNotification = {
   /** ms since epoch */
   postTime: number;
   clearable: boolean;
+  /** Low-importance or ongoing ("Silent" in Android's panel). Only reported by newer builds of the app. */
+  silent?: boolean;
   /** The app's own buttons on the notification (Reply, Mark as read, ...). Only reported by newer builds of the app. */
   actions?: NotificationAction[];
   /** The notification's picture (a photo, a screenshot), as a data URI. Only reported by newer builds of the app. */
