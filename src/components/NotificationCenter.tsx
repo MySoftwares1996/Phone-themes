@@ -445,7 +445,7 @@ export function NotificationCenter({
 
         <ScrollView
           style={styles.fill}
-          contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 64 }]}
+          contentContainerStyle={[styles.list, { paddingBottom: 24 }]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           scrollEventThrottle={16}
@@ -526,6 +526,12 @@ export function NotificationCenter({
           {/* The rest of the screen: tap it to close. */}
           <Pressable style={styles.closeArea} onPress={onClose} accessibilityLabel="Close notification centre" />
         </ScrollView>
+
+        {/* A swipe up on this bar always closes, however long the list is. */}
+        <View style={[styles.grabber, { paddingBottom: insets.bottom + 10 }]} accessibilityLabel="Swipe up to close">
+          <View style={styles.grabPill} />
+          <Text style={styles.grabHint}>Swipe up to close</Text>
+        </View>
       </Animated.View>
 
       {/* Swipe up anywhere to close. */}
@@ -551,6 +557,9 @@ const styles = StyleSheet.create({
   bell: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center' },
   list: { paddingHorizontal: 16, paddingBottom: 24, gap: 10, flexGrow: 1 },
   closeArea: { flexGrow: 1, minHeight: 72 },
+  grabber: { alignItems: 'center', paddingTop: 12, gap: 6 },
+  grabPill: { width: 44, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.5)' },
+  grabHint: { color: 'rgba(255,255,255,0.45)', fontSize: 12 },
   sectionRow: {
     flexDirection: 'row',
     alignItems: 'center',
