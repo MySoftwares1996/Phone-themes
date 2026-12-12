@@ -1,0 +1,443 @@
+package expo.modules.launcherkit
+
+import android.Manifest
+import android.accessibilityservice.AccessibilityService
+import android.app.KeyguardManager
+import android.bluetooth.BluetoothManager
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PixelFormat
+import android.graphics.RectF
+import android.net.wifi.WifiManager
+import android.os.BatteryManager
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.provider.Settings
+import android.telephony.ServiceState
+import android.telephony.SubscriptionManager
+import android.telephony.TelephonyManager
+import android.text.format.DateFormat
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
+import java.util.Calendar
+
+/**
+ * The iOS-style status row over every app. Android draws its own status bar and does not let an app restyle
+ * it, so this puts a solid strip over it (an accessibility overlay, the same kind the top-edge swipe uses)
+ * and draws the clock, the signal of each SIM that is on, Wi-Fi, Bluetooth, the iOS 26 battery and a call
+ * pill itself. It does not read the screen: only the time, battery, radios and call state of the phone.
+ * It steps aside on the home screen (the launcher draws the same row there), on the lock screen and when
+ * the phone is turned sideways. The strip is plain black: it cannot take the colour of the app under it.
+ */
+class StatusStrip(private val service: AccessibilityService) {
+  private val wm = service.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+  private val main = Handler(Looper.getMainLooper())
+  private val density = service.resources.displayMetrics.density
+  private var view: StripView? = null
+  private var home = false
+  private var callSince: Long? = null
+
+  @Volatile
+  var enabled: Boolean =
+    service.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_ENABLED, true)
+    private set
+
+  private val tick = object : Runnable {
+    override fun run() {
+      refresh()
+      main.postDelayed(this, 2000)
+    }
+  }
+
+  fun start() {
+    main.removeCallbacks(tick)
+    main.post(tick)
+  }
+
+  fun stop() {
+    main.removeCallbacks(tick)
+    remove()
+  }
+
+  fun setEnabled(on: Boolean) {
+    enabled = on
+    main.post { refresh() }
+  }
+
+  /** The app now in front: the home screen of this launcher draws its own row, so the strip steps aside there. */
+  fun onWindow(packageName: String, className: String?) {
+    if (packageName == "com.android.systemui" || packageName.contains("inputmethod") || packageName.contains("keyboard")) return
+    home = packageName == service.packageName &&
+      className?.endsWith("ControlCenterActivity") != true &&
+      className?.endsWith("DialerActivity") != true
+    main.post { refresh() }
+  }
+
+  private fun shouldShow(): Boolean {
+    if (!enabled || home) return false
+    if (service.resources.configuration.orientation != Configuration.ORIENTATION_PORTRAIT) return false
+    if (service.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true) return false
+    if (service.getSystemService(PowerManager::class.java)?.isInteractive == false) return false
+    return true
+  }
+
+  private fun refresh() {
+    try {
+      if (!shouldShow()) {
+        remove()
+        return
+      }
+      val v = view ?: add() ?: return
+      v.snapshot = read()
+      v.invalidate()
+    } catch (e: Exception) {
+      remove()
+    }
+  }
+
+  private fun statusBarHeight(): Int {
+    val id = service.resources.getIdentifier("status_bar_height", "dimen", "android")
+    return if (id > 0) service.resources.getDimensionPixelSize(id) else (28 * density).toInt()
+  }
+
+  private fun add(): StripView? {
+    val v = StripView(service, density)
+    val params = WindowManager.LayoutParams(
+      WindowManager.LayoutParams.MATCH_PARENT,
+      maxOf(statusBarHeight(), (28 * density).toInt()),
+      WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+      // Touches fall through to the top-edge swipe zones below it.
+      WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+        WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+        WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+      PixelFormat.OPAQUE
+    ).apply {
+      gravity = Gravity.TOP or Gravity.START
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+      }
+    }
+    return try {
+      wm.addView(v, params)
+      view = v
+      v
+    } catch (e: Exception) {
+      null
+    }
+  }
+
+  private fun remove() {
+    view?.let { runCatching { wm.removeView(it) } }
+    view = null
+  }
+
+  // ---- what the phone is doing --------------------------------------------------------------
+
+  private fun read(): Snapshot {
+    val ctx = service.applicationContext
+    val battery = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+    val level = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+    val scale = battery?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+    val status = battery?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+    val airplane = Settings.Global.getInt(ctx.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1
+    val wifi = try {
+      ctx.getSystemService(WifiManager::class.java)?.isWifiEnabled == true
+    } catch (e: Exception) {
+      false
+    }
+    val bluetooth = try {
+      ctx.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true
+    } catch (e: Exception) {
+      false
+    }
+    val cal = Calendar.getInstance()
+    val h = if (DateFormat.is24HourFormat(ctx)) cal.get(Calendar.HOUR_OF_DAY) else (cal.get(Calendar.HOUR).let { if (it == 0) 12 else it })
+    val clock = "%d:%02d".format(h, cal.get(Calendar.MINUTE))
+    val phone = callState(ctx)
+    return Snapshot(
+      clock = clock,
+      battery = if (level >= 0 && scale > 0) level * 100 / scale else -1,
+      charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL,
+      wifi = wifi && !airplane,
+      bluetooth = bluetooth,
+      airplane = airplane,
+      sims = if (airplane) emptyList() else sims(ctx),
+      call = phone,
+      callSince = callSince
+    )
+  }
+
+  private fun hasPhoneState(ctx: Context) =
+    ctx.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
+
+  /** "idle", "ringing" or "offhook"; keeps when the call was first seen for the timer. */
+  private fun callState(ctx: Context): String {
+    var state = "idle"
+    if (hasPhoneState(ctx)) {
+      try {
+        state = when (ctx.getSystemService(TelephonyManager::class.java).callState) {
+          TelephonyManager.CALL_STATE_RINGING -> "ringing"
+          TelephonyManager.CALL_STATE_OFFHOOK -> "offhook"
+          else -> "idle"
+        }
+      } catch (e: Exception) {
+        state = "idle"
+      }
+    }
+    if (state == "offhook") {
+      if (callSince == null) callSince = System.currentTimeMillis()
+    } else {
+      callSince = null
+    }
+    return state
+  }
+
+  /** The SIMs that are on and have service. */
+  private fun sims(ctx: Context): List<Sim> {
+    if (!hasPhoneState(ctx)) return emptyList()
+    return try {
+      val subs = ctx.getSystemService(SubscriptionManager::class.java)
+      val base = ctx.getSystemService(TelephonyManager::class.java)
+      val list = subs?.activeSubscriptionInfoList ?: return emptyList()
+      list.sortedBy { it.simSlotIndex }.mapNotNull { info ->
+        try {
+          val tm = base.createForSubscriptionId(info.subscriptionId)
+          if (tm.serviceState?.state != ServiceState.STATE_IN_SERVICE) return@mapNotNull null
+          val level = if (Build.VERSION.SDK_INT >= 28) (tm.signalStrength?.level ?: 0) else 0
+          val type = when (tm.dataNetworkType) {
+            TelephonyManager.NETWORK_TYPE_NR -> "5G"
+            TelephonyManager.NETWORK_TYPE_LTE -> "4G"
+            TelephonyManager.NETWORK_TYPE_HSPAP,
+            TelephonyManager.NETWORK_TYPE_HSPA,
+            TelephonyManager.NETWORK_TYPE_HSDPA,
+            TelephonyManager.NETWORK_TYPE_HSUPA,
+            TelephonyManager.NETWORK_TYPE_UMTS -> "3G"
+            TelephonyManager.NETWORK_TYPE_EDGE,
+            TelephonyManager.NETWORK_TYPE_GPRS -> "2G"
+            else -> ""
+          }
+          Sim(level, type)
+        } catch (e: Exception) {
+          null
+        }
+      }
+    } catch (e: Exception) {
+      emptyList()
+    }
+  }
+
+  data class Sim(val level: Int, val type: String)
+
+  data class Snapshot(
+    val clock: String,
+    /** 0..100, -1 when unknown. */
+    val battery: Int,
+    val charging: Boolean,
+    val wifi: Boolean,
+    val bluetooth: Boolean,
+    val airplane: Boolean,
+    val sims: List<Sim>,
+    val call: String,
+    val callSince: Long?
+  )
+
+  companion object {
+    private const val PREFS = "launcher_kit"
+    private const val KEY_ENABLED = "status_strip_enabled"
+
+    fun saveEnabled(context: Context, on: Boolean) {
+      context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, on).apply()
+    }
+  }
+}
+
+/** Draws the row. Sizes are in dp, scaled by [d]. */
+private class StripView(context: Context, private val d: Float) : View(context) {
+  var snapshot: StatusStrip.Snapshot? = null
+
+  private val white = Color.WHITE
+  private val dim = Color.argb(115, 255, 255, 255)
+  private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+  private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    style = Paint.Style.STROKE
+    strokeCap = Paint.Cap.ROUND
+    strokeJoin = Paint.Join.ROUND
+  }
+  private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = white }
+
+  private fun w(dp: Float) = dp * d
+
+  override fun onDraw(canvas: Canvas) {
+    val s = snapshot ?: return
+    canvas.drawColor(Color.BLACK)
+    val wpx = width.toFloat()
+    val mid = height / 2f
+
+    // Clock.
+    text.textSize = w(16f)
+    text.typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+    text.color = white
+    text.textAlign = Paint.Align.LEFT
+    canvas.drawText(s.clock, w(28f), mid - (text.ascent() + text.descent()) / 2f, text)
+
+    val pill = s.call != "idle"
+    if (pill) drawPill(canvas, s, wpx / 2f, mid)
+
+    // Right side, most important first, as many as fit between the middle and the far edge.
+    var room = wpx / 2f - (if (pill) w(64f + 8f) else w(22f)) - w(36f)
+    val gap = w(7f)
+    var x = wpx - w(36f)
+    fun place(itemWidth: Float, draw: (Float) -> Unit): Boolean {
+      if (itemWidth > room) return false
+      x -= itemWidth
+      draw(x)
+      x -= gap
+      room -= itemWidth + gap
+      return true
+    }
+    // They are drawn right to left, so the list below reads from the edge inwards.
+    run {
+      val pct = if (s.battery >= 0) s.battery.toString() else ""
+      text.textSize = w(13f)
+      text.typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+      val pctW = if (pct.isEmpty()) 0f else text.measureText(pct) + w(4f)
+      place(w(32f) + pctW) { left ->
+        drawBattery(canvas, left, mid, s)
+        if (pct.isNotEmpty()) {
+          text.color = white
+          text.textAlign = Paint.Align.LEFT
+          canvas.drawText(pct, left + w(32f) + w(4f), mid - (text.ascent() + text.descent()) / 2f, text)
+        }
+      }
+    }
+    for (sim in s.sims) {
+      val tagW = if (sim.type.isEmpty()) 0f else w(14f + 3f)
+      place(w(17f) + tagW) { left ->
+        var bx = left
+        if (sim.type.isNotEmpty()) {
+          text.textSize = w(10f)
+          text.color = white
+          text.textAlign = Paint.Align.LEFT
+          canvas.drawText(sim.type, bx, mid + w(6.5f) - 1f, text)
+          bx += tagW
+        }
+        drawBars(canvas, bx, mid, sim.level)
+      }
+    }
+    if (s.wifi) place(w(18f)) { left -> drawWifi(canvas, left, mid) }
+    if (s.bluetooth) place(w(12f)) { left -> drawBluetooth(canvas, left, mid) }
+    if (s.airplane) place(w(16f)) { left ->
+      text.textSize = w(14f)
+      text.color = white
+      text.textAlign = Paint.Align.LEFT
+      canvas.drawText("✈", left, mid - (text.ascent() + text.descent()) / 2f, text)
+    }
+  }
+
+  private fun drawBars(canvas: Canvas, left: Float, mid: Float, level: Int) {
+    val heights = floatArrayOf(4f, 7f, 10f, 13f)
+    for (i in heights.indices) {
+      fill.color = if (i < level) white else dim
+      val x = left + w(i * 4.5f)
+      val r = RectF(x, mid + w(6.5f) - w(heights[i]), x + w(3f), mid + w(6.5f))
+      canvas.drawRoundRect(r, w(1f), w(1f), fill)
+    }
+  }
+
+  private fun drawWifi(canvas: Canvas, left: Float, mid: Float) {
+    val cx = left + w(9f)
+    val base = mid + w(5f)
+    line.color = white
+    line.strokeWidth = w(1.8f)
+    for (r in floatArrayOf(4f, 8f, 12f)) {
+      val box = RectF(cx - w(r), base - w(r), cx + w(r), base + w(r))
+      canvas.drawArc(box, 225f, 90f, false, line)
+    }
+    fill.color = white
+    canvas.drawCircle(cx, base - w(0.5f), w(1.3f), fill)
+  }
+
+  private fun drawBluetooth(canvas: Canvas, left: Float, mid: Float) {
+    val p = Path()
+    val x = left + w(1f)
+    val y = mid - w(8f)
+    p.moveTo(x, y + w(4.5f))
+    p.lineTo(x + w(9f), y + w(11.5f))
+    p.lineTo(x + w(4.5f), y + w(16f))
+    p.lineTo(x + w(4.5f), y)
+    p.lineTo(x + w(9f), y + w(4.5f))
+    p.lineTo(x, y + w(11.5f))
+    line.color = white
+    line.strokeWidth = w(1.5f)
+    canvas.drawPath(p, line)
+  }
+
+  /** The iOS 26 battery: outlined body, the charge drawn inside from the left, a small nub. */
+  private fun drawBattery(canvas: Canvas, left: Float, mid: Float, s: StatusStrip.Snapshot) {
+    val h = w(14f)
+    val bodyW = w(28f)
+    val top = mid - h / 2f
+    val rim = w(1.4f)
+    line.color = dim
+    line.strokeWidth = rim
+    val body = RectF(left + rim / 2f, top + rim / 2f, left + bodyW - rim / 2f, top + h - rim / 2f)
+    canvas.drawRoundRect(body, h * 0.3f, h * 0.3f, line)
+    val pct = if (s.battery < 0) 0 else s.battery.coerceIn(0, 100)
+    val inset = rim + w(1.3f)
+    val inner = RectF(left + inset, top + inset, left + bodyW - inset, top + h - inset)
+    fill.color = Color.argb(70, 0, 0, 0)
+    canvas.drawRoundRect(inner, h * 0.2f, h * 0.2f, fill)
+    fill.color = if (s.charging) Color.rgb(48, 209, 88) else if (pct <= 20) Color.rgb(255, 69, 58) else white
+    val filled = RectF(inner.left, inner.top, inner.left + inner.width() * pct / 100f, inner.bottom)
+    canvas.save()
+    val clip = Path()
+    clip.addRoundRect(inner, h * 0.2f, h * 0.2f, Path.Direction.CW)
+    canvas.clipPath(clip)
+    canvas.drawRect(filled, fill)
+    canvas.restore()
+    fill.color = dim
+    val nub = RectF(left + bodyW + w(1f), mid - w(2.4f), left + bodyW + w(3f), mid + w(2.4f))
+    canvas.drawRoundRect(nub, w(1f), w(1f), fill)
+  }
+
+  /** A black pill with a green handset and the call timer, in the middle where the camera is. */
+  private fun drawPill(canvas: Canvas, s: StatusStrip.Snapshot, cx: Float, mid: Float) {
+    val ph = w(30f)
+    val pw = w(128f)
+    fill.color = Color.BLACK
+    val box = RectF(cx - pw / 2f, mid - ph / 2f, cx + pw / 2f, mid + ph / 2f)
+    canvas.drawRoundRect(box, ph / 2f, ph / 2f, fill)
+    // Handset.
+    line.color = Color.rgb(48, 209, 88)
+    line.strokeWidth = w(3.4f)
+    val hx = box.left + w(22f)
+    val arc = RectF(hx - w(6f), mid - w(6f), hx + w(6f), mid + w(6f))
+    canvas.drawArc(arc, 120f, 120f, false, line)
+    // Timer.
+    val label = when {
+      s.call == "ringing" -> "Incoming"
+      s.callSince != null -> {
+        val sec = ((System.currentTimeMillis() - s.callSince) / 1000).coerceAtLeast(0)
+        if (sec >= 3600) "%d:%02d:%02d".format(sec / 3600, sec % 3600 / 60, sec % 60) else "%d:%02d".format(sec / 60, sec % 60)
+      }
+      else -> "0:00"
+    }
+    text.textSize = w(14f)
+    text.color = white
+    text.textAlign = Paint.Align.RIGHT
+    text.typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+    canvas.drawText(label, box.right - w(14f), mid - (text.ascent() + text.descent()) / 2f, text)
+    text.textAlign = Paint.Align.LEFT
+  }
+}

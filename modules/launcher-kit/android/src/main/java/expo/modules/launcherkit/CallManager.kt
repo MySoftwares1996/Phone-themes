@@ -3,6 +3,7 @@ package expo.modules.launcherkit
 import android.app.Activity
 import android.content.Context
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.CallLog
@@ -21,6 +22,7 @@ import java.lang.ref.WeakReference
 object CallManager {
   private val calls = mutableListOf<Call>()
   private val ids = HashMap<Call, String>()
+  private val remoteHeld = HashSet<Call>()
   private var nextId = 1
 
   @Volatile var version = 0
@@ -34,6 +36,15 @@ object CallManager {
   private val callback = object : Call.Callback() {
     override fun onStateChanged(call: Call, state: Int) = changed()
     override fun onDetailsChanged(call: Call, details: Call.Details) = changed()
+
+    /** The carrier tells us when the other person puts the call on hold, or takes it off. */
+    override fun onConnectionEvent(call: Call, event: String?, extras: Bundle?) {
+      when (event) {
+        Call.EVENT_CALL_REMOTELY_HELD -> remoteHeld.add(call)
+        Call.EVENT_CALL_REMOTELY_UNHELD -> remoteHeld.remove(call)
+      }
+      changed()
+    }
   }
 
   fun changed() {
@@ -56,6 +67,7 @@ object CallManager {
     synchronized(calls) {
       calls.remove(call)
       ids.remove(call)
+      remoteHeld.remove(call)
     }
     changed()
   }
@@ -104,18 +116,43 @@ object CallManager {
         "state" to stateName(stateOf(call)),
         "connectedAt" to details.connectTimeMillis.takeIf { it > 0 }?.toDouble(),
         "canHold" to details.can(Call.Details.CAPABILITY_HOLD),
+        "canMerge" to details.can(Call.Details.CAPABILITY_MERGE_CONFERENCE),
+        "conference" to details.hasProperty(Call.Details.PROPERTY_CONFERENCE),
+        "parentId" to call.parent?.let { ids[it] },
+        "remoteHeld" to remoteHeld.contains(call),
         "outgoing" to (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && details.callDirection == Call.Details.DIRECTION_OUTGOING)
       )
     }
   }
 
   @Suppress("DEPRECATION")
-  fun audio(): Map<String, Any> {
+  fun audio(): Map<String, Any?> {
     val state: CallAudioState? = service?.callAudioState
+    val mask = state?.supportedRouteMask ?: 0
+    val routes = mutableListOf<String>()
+    if (mask and CallAudioState.ROUTE_EARPIECE != 0) routes.add("earpiece")
+    if (mask and CallAudioState.ROUTE_WIRED_HEADSET != 0) routes.add("wired")
+    if (mask and CallAudioState.ROUTE_BLUETOOTH != 0) routes.add("bluetooth")
+    if (mask and CallAudioState.ROUTE_SPEAKER != 0) routes.add("speaker")
+    val route = when (state?.route) {
+      CallAudioState.ROUTE_SPEAKER -> "speaker"
+      CallAudioState.ROUTE_BLUETOOTH -> "bluetooth"
+      CallAudioState.ROUTE_WIRED_HEADSET -> "wired"
+      else -> "earpiece"
+    }
+    // The device's name needs the Bluetooth permission on newer Android; without it the screen says "Bluetooth earbuds".
+    val bluetoothName = try {
+      state?.activeBluetoothDevice?.name
+    } catch (e: SecurityException) {
+      null
+    }
     return mapOf(
       "muted" to (state?.isMuted ?: false),
       "speaker" to (state?.route == CallAudioState.ROUTE_SPEAKER),
-      "bluetooth" to (state?.route == CallAudioState.ROUTE_BLUETOOTH)
+      "bluetooth" to (state?.route == CallAudioState.ROUTE_BLUETOOTH),
+      "route" to route,
+      "routes" to routes,
+      "bluetoothName" to bluetoothName
     )
   }
 
@@ -126,6 +163,22 @@ object CallManager {
   fun hangup(id: String) {
     val call = find(id) ?: return
     if (stateOf(call) == Call.STATE_RINGING) call.reject(false, null) else call.disconnect()
+  }
+
+  /** Joins the calls into one conference: the carrier's merge when offered, else this call with another one. */
+  fun merge(id: String) {
+    val call = find(id) ?: return
+    if (call.details.can(Call.Details.CAPABILITY_MERGE_CONFERENCE)) {
+      call.mergeConference()
+      return
+    }
+    val other = synchronized(calls) { calls.firstOrNull { it !== call && it.parent == null } } ?: return
+    call.conference(other)
+  }
+
+  /** Takes one person out of a conference to talk privately. */
+  fun split(id: String) {
+    find(id)?.splitFromConference()
   }
 
   fun declineRinging() = ringing()?.reject(false, null)
@@ -149,6 +202,19 @@ object CallManager {
   @Suppress("DEPRECATION")
   fun setSpeaker(on: Boolean) {
     service?.setAudioRoute(if (on) CallAudioState.ROUTE_SPEAKER else CallAudioState.ROUTE_WIRED_OR_EARPIECE)
+    version++
+  }
+
+  /** Sends the call's sound to "earpiece", "speaker", "bluetooth" or "wired". */
+  @Suppress("DEPRECATION")
+  fun setRoute(route: String) {
+    val target = when (route) {
+      "speaker" -> CallAudioState.ROUTE_SPEAKER
+      "bluetooth" -> CallAudioState.ROUTE_BLUETOOTH
+      "wired" -> CallAudioState.ROUTE_WIRED_HEADSET
+      else -> CallAudioState.ROUTE_EARPIECE
+    }
+    service?.setAudioRoute(target)
     version++
   }
 

@@ -189,10 +189,19 @@ class LauncherKitModule : Module() {
     Function("sendDtmf") { id: String, digit: String -> digit.firstOrNull()?.let { CallManager.dtmf(id, it) } }
     Function("setCallMuted") { on: Boolean -> CallManager.setMuted(on) }
     Function("setCallSpeaker") { on: Boolean -> CallManager.setSpeaker(on) }
+    Function("setCallAudioRoute") { route: String -> CallManager.setRoute(route) }
+    Function("mergeCalls") { id: String -> CallManager.merge(id) }
+    Function("splitCall") { id: String -> CallManager.split(id) }
 
     /** Closes the Phone screen (after a call that opened it ends). */
     Function("finishDialer") {
       (appContext.currentActivity as? DialerActivity)?.finish()
+    }
+
+    /** Shows or hides the iOS-style status row over other apps (needs the top-edge accessibility service). */
+    Function("setStatusStrip") { on: Boolean ->
+      StatusStrip.saveEnabled(context, on)
+      TopEdgeAccessibilityService.instance?.setStatusStrip(on)
     }
 
     /** Opens the Phone screen, e.g. from the dock. */
@@ -296,6 +305,16 @@ class LauncherKitModule : Module() {
     }
 
     // ---- Control centre ----
+
+    /** The SIMs that are on and have service: slot, 0..4 bars and the 5G/4G tag. Empty without "Phone" access. */
+    Function("getCellularStatus") {
+      cellularStatus()
+    }
+
+    /** Whether a call is in progress, whatever phone app handles it. Needs "Phone" access. */
+    Function("getPhoneCallStatus") {
+      phoneCallStatus()
+    }
 
     /** Current state of everything the control centre shows. */
     Function("getControlStatus") {
@@ -1060,6 +1079,67 @@ class LauncherKitModule : Module() {
       }
       false
     }
+  }
+
+  private fun hasPhoneState(): Boolean =
+    context.checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
+
+  private fun cellularStatus(): List<Map<String, Any?>> {
+    if (!hasPhoneState()) return emptyList()
+    return try {
+      val subs = context.getSystemService(android.telephony.SubscriptionManager::class.java)
+      val base = context.getSystemService(android.telephony.TelephonyManager::class.java)
+      val list = subs?.activeSubscriptionInfoList ?: return emptyList()
+      list.sortedBy { it.simSlotIndex }.mapNotNull { info ->
+        try {
+          val tm = base.createForSubscriptionId(info.subscriptionId)
+          // A SIM that is off, out of coverage or in airplane mode reports no service: leave it out.
+          if (tm.serviceState?.state != android.telephony.ServiceState.STATE_IN_SERVICE) return@mapNotNull null
+          val level = if (Build.VERSION.SDK_INT >= 28) tm.signalStrength?.level ?: 0 else 0
+          val type = when (tm.dataNetworkType) {
+            android.telephony.TelephonyManager.NETWORK_TYPE_NR -> "5G"
+            android.telephony.TelephonyManager.NETWORK_TYPE_LTE -> "4G"
+            android.telephony.TelephonyManager.NETWORK_TYPE_HSPAP,
+            android.telephony.TelephonyManager.NETWORK_TYPE_HSPA,
+            android.telephony.TelephonyManager.NETWORK_TYPE_HSDPA,
+            android.telephony.TelephonyManager.NETWORK_TYPE_HSUPA,
+            android.telephony.TelephonyManager.NETWORK_TYPE_UMTS -> "3G"
+            android.telephony.TelephonyManager.NETWORK_TYPE_EDGE,
+            android.telephony.TelephonyManager.NETWORK_TYPE_GPRS -> "2G"
+            else -> ""
+          }
+          mapOf("slot" to info.simSlotIndex + 1, "level" to level, "type" to type)
+        } catch (e: Exception) {
+          null
+        }
+      }
+    } catch (e: Exception) {
+      emptyList()
+    }
+  }
+
+  private var callSince: Long? = null
+
+  private fun phoneCallStatus(): Map<String, Any?> {
+    val state = if (!hasPhoneState()) {
+      "idle"
+    } else {
+      try {
+        when (context.getSystemService(android.telephony.TelephonyManager::class.java).callState) {
+          android.telephony.TelephonyManager.CALL_STATE_RINGING -> "ringing"
+          android.telephony.TelephonyManager.CALL_STATE_OFFHOOK -> "offhook"
+          else -> "idle"
+        }
+      } catch (e: Exception) {
+        "idle"
+      }
+    }
+    if (state == "offhook") {
+      if (callSince == null) callSince = System.currentTimeMillis()
+    } else {
+      callSince = null
+    }
+    return mapOf("state" to state, "since" to callSince)
   }
 
   private fun controlStatus(): Map<String, Any?> {

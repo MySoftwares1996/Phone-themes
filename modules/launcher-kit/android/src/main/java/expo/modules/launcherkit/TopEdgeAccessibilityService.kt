@@ -44,6 +44,7 @@ class TopEdgeAccessibilityService : AccessibilityService() {
   /** The user asked for Android's own panel (link in a centre): leave it open until it closes. */
   private var systemShadeAllowedAt = 0L
   private var lastTakeover = 0L
+  private var strip: StatusStrip? = null
 
   override fun onServiceConnected() {
     super.onServiceConnected()
@@ -51,10 +52,15 @@ class TopEdgeAccessibilityService : AccessibilityService() {
     addZones()
     // The handles under the status bar aren't needed while the top edge itself works.
     EdgeTriggerService.stop(this)
+    // The iOS-style status row over every app (the launcher draws its own on the home screen).
+    strip = StatusStrip(this).also { it.start() }
   }
 
   override fun onAccessibilityEvent(event: AccessibilityEvent?) {
     event ?: return
+    if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+      event.packageName?.toString()?.let { strip?.onWindow(it, event.className?.toString()) }
+    }
     val now = SystemClock.uptimeMillis()
     val panel = when (event.eventType) {
       AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ->
@@ -124,6 +130,8 @@ class TopEdgeAccessibilityService : AccessibilityService() {
 
   override fun onDestroy() {
     main.removeCallbacksAndMessages(null)
+    strip?.stop()
+    strip = null
     removeZones()
     if (instance === this) instance = null
     super.onDestroy()
@@ -192,6 +200,11 @@ class TopEdgeAccessibilityService : AccessibilityService() {
     }
     wm.addView(view, params)
     zones.add(view)
+  }
+
+  /** Turns the status row over other apps on or off. */
+  fun setStatusStrip(on: Boolean) {
+    strip?.setEnabled(on)
   }
 
   /** Opens Android's own panel (the control centre has a button for it). */
