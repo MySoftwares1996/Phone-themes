@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as IntentLauncher from 'expo-intent-launcher';
 import { useEffect, useMemo, useState, type ComponentProps, type ReactNode } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import type { InstalledApp } from '../../modules/launcher-kit';
 import { shortTime } from '../components/Clock';
@@ -9,6 +9,17 @@ import { Glass } from '../components/Glass';
 import { InstalledAppIcon } from '../components/InstalledAppIcon';
 import { getRecentApps } from '../recentApps';
 import { describeWeather, useBattery, useNextEvent, useNowPlaying, useWeather } from './useWidgetData';
+import {
+  WEIGHT_KEY,
+  fromDisplay,
+  formatWeight,
+  noteKey,
+  toDisplay,
+  useStored,
+  usesPounds,
+  withEntry,
+  type WeightEntry,
+} from './personalData';
 import type { PlacedWidget } from './widgetLayout';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -500,6 +511,209 @@ function SuggestedWidget({ widget, width, height, apps, editing, onLongPress: on
   );
 }
 
+
+// ---------- Editor popup (notes, weight) ----------
+
+function EditorModal({
+  visible,
+  title,
+  onClose,
+  children,
+}: {
+  visible: boolean;
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.editorWrap}>
+        <Pressable accessibilityLabel="Close" style={StyleSheet.absoluteFill} onPress={onClose} />
+        <View style={styles.editor}>
+          <View style={styles.editorHead}>
+            <Text style={styles.editorTitle}>{title}</Text>
+            <Pressable accessibilityRole="button" onPress={onClose} hitSlop={10}>
+              <Text style={styles.editorDone}>Done</Text>
+            </Pressable>
+          </View>
+          {children}
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+// ---------- Notes ----------
+
+function NotesWidget({ widget, width, height, editing, onLongPress: onHold }: WidgetProps) {
+  const [note, setNote] = useStored<string>(noteKey(widget.id), '');
+  const [open, setOpen] = useState(false);
+  const s = scaleOf(height);
+  const lines = widget.size === 'small' ? 4 : widget.size === 'medium' ? 5 : 14;
+  return (
+    <>
+      <Shell
+        onLongPress={onHold}
+        width={width}
+        height={height}
+        onPress={() => setOpen(true)}
+        label="Notes"
+        editing={editing}
+      >
+        <View style={styles.rowCenterTight}>
+          <Ionicons name="document-text" size={16 * s} color="#FFD60A" />
+          <Text style={[styles.title, { fontSize: 14 * s }]}>Notes</Text>
+        </View>
+        <Text
+          numberOfLines={lines}
+          style={[note ? styles.title : styles.muted, styles.noteText, { fontSize: 14 * s, lineHeight: 19 * s }]}
+        >
+          {note || 'Tap to write a note'}
+        </Text>
+      </Shell>
+      <EditorModal visible={open} title="Notes" onClose={() => setOpen(false)}>
+        <TextInput
+          value={note}
+          onChangeText={setNote}
+          multiline
+          autoFocus
+          placeholder="Write a note or a list…"
+          placeholderTextColor="rgba(255,255,255,0.4)"
+          style={styles.noteInput}
+          textAlignVertical="top"
+          accessibilityLabel="Note"
+        />
+      </EditorModal>
+    </>
+  );
+}
+
+// ---------- Weight ----------
+
+function WeightWidget({ widget, width, height, editing, onLongPress: onHold }: WidgetProps) {
+  const [log, setLog] = useStored<WeightEntry[]>(WEIGHT_KEY, []);
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState('');
+  const pounds = usesPounds();
+  const unit = pounds ? 'lb' : 'kg';
+  const s = scaleOf(height);
+  const last = log[log.length - 1];
+  const before = log[log.length - 2];
+  const delta = last && before ? toDisplay(last.kg, pounds) - toDisplay(before.kg, pounds) : null;
+  const recent = log.slice(-7);
+  const low = Math.min(...recent.map((e) => e.kg));
+  const high = Math.max(...recent.map((e) => e.kg));
+
+  const openEditor = () => {
+    setDraft(last ? formatWeight(last.kg, pounds) : '');
+    setOpen(true);
+  };
+  const value = parseFloat(draft.replace(',', '.'));
+  const valid = Number.isFinite(value) && value > 0 && fromDisplay(value, pounds) < 700;
+  const save = () => {
+    if (!valid) return;
+    setLog(withEntry(log, fromDisplay(value, pounds)));
+    setOpen(false);
+  };
+
+  return (
+    <>
+      <Shell
+        onLongPress={onHold}
+        width={width}
+        height={height}
+        onPress={openEditor}
+        label={last ? `Weight ${formatWeight(last.kg, pounds)} ${unit}` : 'Weight tracker'}
+        editing={editing}
+        style={widget.size === 'medium' ? styles.rowCenter : styles.between}
+      >
+        <View style={widget.size === 'medium' ? styles.flex : undefined}>
+          <View style={styles.rowCenterTight}>
+            <Ionicons name="barbell" size={16 * s} color="#32ADE6" />
+            <Text style={[styles.title, { fontSize: 14 * s }]}>Weight</Text>
+          </View>
+          {last ? (
+            <>
+              <Text style={[styles.bigNumber, { fontSize: 38 * s, marginTop: 6 }]}>
+                {formatWeight(last.kg, pounds)}
+                <Text style={[styles.muted, { fontSize: 15 * s }]}> {unit}</Text>
+              </Text>
+              <Text style={[styles.muted, { fontSize: 13 * s }]}>
+                {delta == null || Math.abs(delta) < 0.05
+                  ? 'Tap to update'
+                  : `${delta > 0 ? '▲' : '▼'} ${Math.abs(delta).toFixed(1)} ${unit} since last`}
+              </Text>
+            </>
+          ) : (
+            <Text style={[styles.muted, { fontSize: 14 * s, marginTop: 8 }]}>Tap to log your weight</Text>
+          )}
+        </View>
+        {widget.size === 'medium' && recent.length > 1 && (
+          <View style={styles.bars}>
+            {recent.map((e) => (
+              <View
+                key={e.day}
+                style={[
+                  styles.bar,
+                  { height: 14 + (high === low ? 0.5 : (e.kg - low) / (high - low)) * 36 * s },
+                ]}
+              />
+            ))}
+          </View>
+        )}
+      </Shell>
+      <EditorModal visible={open} title="Weight" onClose={() => setOpen(false)}>
+        <View style={styles.weightRow}>
+          <TextInput
+            value={draft}
+            onChangeText={setDraft}
+            keyboardType="decimal-pad"
+            autoFocus
+            selectTextOnFocus
+            placeholder="0.0"
+            placeholderTextColor="rgba(255,255,255,0.4)"
+            style={styles.weightInput}
+            accessibilityLabel={`Weight in ${unit}`}
+            onSubmitEditing={save}
+          />
+          <Text style={styles.weightUnit}>{unit}</Text>
+          <Pressable
+            accessibilityRole="button"
+            disabled={!valid}
+            onPress={save}
+            style={[styles.saveButton, !valid && styles.saveOff]}
+          >
+            <Text style={styles.saveText}>Save</Text>
+          </Pressable>
+        </View>
+        {log.length > 0 && (
+          <View style={styles.history}>
+            {log
+              .slice(-5)
+              .reverse()
+              .map((e) => (
+                <View key={e.day} style={styles.historyRow}>
+                  <Text style={styles.muted}>{e.day}</Text>
+                  <Text style={styles.title}>
+                    {formatWeight(e.kg, pounds)} {unit}
+                  </Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Delete ${e.day}`}
+                    hitSlop={10}
+                    onPress={() => setLog(log.filter((x) => x.day !== e.day))}
+                  >
+                    <Ionicons name="trash-outline" size={18} color={MUTED} />
+                  </Pressable>
+                </View>
+              ))}
+          </View>
+        )}
+      </EditorModal>
+    </>
+  );
+}
+
 export function WidgetView(props: WidgetProps) {
   switch (props.widget.type) {
     case 'clock':
@@ -514,10 +728,49 @@ export function WidgetView(props: WidgetProps) {
       return <BatteryWidget {...props} />;
     case 'suggested':
       return <SuggestedWidget {...props} />;
+    case 'notes':
+      return <NotesWidget {...props} />;
+    case 'weight':
+      return <WeightWidget {...props} />;
   }
 }
 
 const styles = StyleSheet.create({
+  noteText: { marginTop: 8 },
+  editorWrap: { flex: 1, justifyContent: 'center', padding: 24, backgroundColor: 'rgba(0,0,0,0.5)' },
+  editor: { alignSelf: 'stretch', backgroundColor: 'rgba(24,27,40,0.98)', borderRadius: 24, padding: 18, gap: 14, overflow: 'hidden' },
+  editorHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  editorTitle: { color: TEXT, fontSize: 18, fontWeight: '700' },
+  editorDone: { color: '#0A84FF', fontSize: 17, fontWeight: '600' },
+  noteInput: {
+    color: TEXT,
+    fontSize: 16,
+    lineHeight: 22,
+    minHeight: 180,
+    maxHeight: 360,
+    padding: 12,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+  },
+  weightRow: { flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'stretch' },
+  weightInput: {
+    flex: 1,
+    minWidth: 0,
+    color: TEXT,
+    fontSize: 30,
+    fontWeight: '300',
+    padding: 10,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+  },
+  weightUnit: { color: MUTED, fontSize: 18 },
+  saveButton: { backgroundColor: '#0A84FF', paddingHorizontal: 18, paddingVertical: 12, borderRadius: 14 },
+  saveOff: { backgroundColor: 'rgba(255,255,255,0.12)' },
+  saveText: { color: TEXT, fontWeight: '700', fontSize: 16 },
+  history: { gap: 10 },
+  historyRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: 56 },
+  bar: { width: 8, borderRadius: 4, backgroundColor: '#32ADE6' },
   pressed: { opacity: 0.85, transform: [{ scale: 0.97 }] },
   flex: { flex: 1, minWidth: 0 },
   flexEnd: { alignItems: 'flex-end', justifyContent: 'center', gap: 2 },

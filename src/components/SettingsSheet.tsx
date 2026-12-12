@@ -953,6 +953,28 @@ export function SettingsSheet({
                 <>
                   <Divider />
                   <Row
+                    icon="eye"
+                    color="#8E8E93"
+                    title="Show handles"
+                    subtitle="The small bars under the status bar. The swipe works without them."
+                    right={
+                      <IosSwitch
+                        value={settings.edgeHandles}
+                        onChange={(edgeHandles) => {
+                          update({ edgeHandles });
+                          LauncherKit?.setSetting('edgeHandlesVisible', edgeHandles ? '1' : '0');
+                          LauncherKit?.syncEdgeTrigger();
+                        }}
+                        label="Show handles"
+                      />
+                    }
+                  />
+                </>
+              )}
+              {edge.enabled && edge.permitted && !edge.topEdge && (
+                <>
+                  <Divider />
+                  <Row
                     icon="remove"
                     color={edge.showing ? '#30D158' : '#FF9F0A'}
                     title="Handles"

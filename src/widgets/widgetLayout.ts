@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 
 import { LauncherKit } from '../../modules/launcher-kit';
 
-export type WidgetType = 'clock' | 'weather' | 'calendar' | 'music' | 'battery' | 'suggested';
+export type WidgetType = 'clock' | 'weather' | 'calendar' | 'music' | 'battery' | 'suggested' | 'notes' | 'weight';
 export type WidgetSize = 'small' | 'medium' | 'large';
 export type PlacedWidget = { id: string; type: WidgetType; size: WidgetSize };
 
@@ -58,6 +58,20 @@ export const WIDGET_INFO: Record<
     color: '#5E5CE6',
     sizes: ['small', 'medium', 'large'],
   },
+  notes: {
+    name: 'Notes',
+    description: 'A quick note or list. Tap to write.',
+    icon: 'document-text',
+    color: '#FFB800',
+    sizes: ['small', 'medium', 'large'],
+  },
+  weight: {
+    name: 'Weight tracker',
+    description: 'Log your weight and see the change.',
+    icon: 'barbell',
+    color: '#32ADE6',
+    sizes: ['small', 'medium'],
+  },
 };
 
 export const WIDGET_TYPES = Object.keys(WIDGET_INFO) as WidgetType[];
@@ -98,7 +112,10 @@ export function useWidgetLayout() {
     widgets,
     add: (type: WidgetType, size: WidgetSize) =>
       save((prev) => [...prev, { id: `w${Date.now().toString(36)}`, type, size }]),
-    remove: (id: string) => save((prev) => prev.filter((w) => w.id !== id)),
+    remove: (id: string) => {
+      LauncherKit?.setSetting(`note:${id}`, '');
+      save((prev) => prev.filter((w) => w.id !== id));
+    },
     resize: (id: string, size: WidgetSize) => save((prev) => prev.map((w) => (w.id === id ? { ...w, size } : w))),
     /** Put widget `id` at position `to` (drag and drop). */
     reorder: (id: string, to: number) =>

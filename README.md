@@ -70,8 +70,10 @@ over-the-air (OTA) updates through EAS Update.
 - **Widgets page**: swipe right from the first home page (in the Drawer
   layout it is the home screen). Weather (Open-Meteo, from your rough
   location; asks once), calendar with your next event (asks once), music
-  now playing with controls, phone battery, and suggested apps from what you
-  open most recently.
+  now playing with controls, phone battery, suggested apps from what you
+  open most recently, Notes (tap to write; saved on the phone) and a Weight
+  tracker (tap to log today's weight; kg or lb by region; recent entries
+  shown, delete any entry).
 - **Edit widgets like iOS 26**: touch and hold a widget (or empty space on
   the widgets page). Widgets jiggle; drag a widget to move it, drag its
   ⌟ corner to resize it (an outline shows the size it will snap to); − removes

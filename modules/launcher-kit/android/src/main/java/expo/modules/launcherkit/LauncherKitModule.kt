@@ -13,6 +13,7 @@ import android.media.AudioManager
 import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.Handler
+import android.os.PowerManager
 import android.os.Looper
 import android.provider.AlarmClock
 import android.content.Context
@@ -918,6 +919,8 @@ class LauncherKitModule : Module() {
       "mediaVolume" to ((am?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0).toDouble() / maxVolume.coerceAtLeast(1)),
       "batteryLevel" to (if (level >= 0) Math.round(level * 100f / scale) else null),
       "charging" to plugged,
+      "powerSave" to (ctx.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true),
+      "mobileData" to (Settings.Global.getInt(resolver, "mobile_data", 1) == 1),
       "canWriteSettings" to Settings.System.canWrite(ctx),
       "hasDndAccess" to (nm?.isNotificationPolicyAccessGranted == true)
     )

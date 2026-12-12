@@ -25,6 +25,8 @@ export type LauncherSettings = {
   clockMode: ClockMode;
   /** How the clock looks. */
   clockStyle: ClockStyle;
+  /** Show the small handle bars under the status bar (read by the native edge service). */
+  edgeHandles: boolean;
   /** The home page Home (button or gesture bar) returns to: 0 is the widgets page, 1 the first apps page. */
   mainPage: number;
   /** Theme id (see theme/themes): colors, icon shape, clock and wallpaper together. */
@@ -70,6 +72,7 @@ export const ROW_OPTIONS = [4, 5, 6, 7];
 const DEFAULTS: LauncherSettings = {
   clockMode: 'home',
   clockStyle: 'card',
+  edgeHandles: false,
   mainPage: 1,
   themeId: 'simple',
   liveWallpaper: false,
