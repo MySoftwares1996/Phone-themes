@@ -93,6 +93,8 @@ declare class LauncherKitModule extends NativeModule<{ onHomePress(): void }> {
   setRingerMode(mode: RingerMode): boolean;
   setDoNotDisturb(on: boolean): boolean;
   setBrightness(value: number): boolean;
+  /** Turns auto-brightness on or off. Only in newer builds of the app. */
+  setAutoBrightness?(on: boolean): boolean;
   setAutoRotate(on: boolean): boolean;
   setMediaVolume(value: number): boolean;
   openSystemPanel(kind: SystemPanel): boolean;

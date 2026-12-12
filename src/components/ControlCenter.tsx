@@ -277,14 +277,14 @@ export function ControlCenter({
             <Tile key="alarm" icon="alarm" label="Alarms" size={cell} onPress={() => panel('alarms')} />,
             <Tile key="loc" icon="location" label="Location" size={cell} on={status.location} onPress={() => flip('location', 'location')} />,
             <Tile key="bat" icon={status.charging ? 'battery-charging' : 'battery-half'} label={status.powerSave === undefined ? 'Battery' : 'Power saver'} size={cell} on={status.powerSave ?? status.charging} onColor={CC.green} onPress={() => (status.powerSave === undefined ? panel('battery') : flip('powersave', 'battery'))} />,
-            <Tile key="disp" icon="contrast" label="Display" size={cell} onPress={() => panel('display')} />,
+            <Tile key="auto" icon="sunny-outline" label="Auto brightness" size={cell} on={status.autoBrightness} onColor="#FF9F0A" onPress={() => (LauncherKit?.setAutoBrightness ? act(() => LauncherKit?.setAutoBrightness?.(!status.autoBrightness)) : panel('display'))} />,
             <Tile key="snd" icon="volume-high" label="Sound" size={cell} onPress={() => panel('sound')} />,
           ],
         },
         {
           key: 'b',
           items: [
-            <Tile key="set" icon="settings-sharp" label="Settings" size={cell} onPress={() => panel('settings')} />,
+            <Tile key="disp" icon="contrast" label="Display" size={cell} onPress={() => panel('display')} />,
             <Tile key="gal" icon="images" label="Gallery" size={cell} onPress={() => openByCategory('android.intent.category.APP_GALLERY', onClose)} />,
             <Tile key="web" icon="globe" label="Browser" size={cell} onPress={() => openByCategory('android.intent.category.APP_BROWSER', onClose)} />,
             <Tile key="map" icon="map" label="Maps" size={cell} onPress={() => openByCategory('android.intent.category.APP_MAPS', onClose)} />,
