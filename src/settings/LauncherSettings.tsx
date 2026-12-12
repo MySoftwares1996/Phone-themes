@@ -25,6 +25,8 @@ export type LauncherSettings = {
   clockMode: ClockMode;
   /** How the clock looks. */
   clockStyle: ClockStyle;
+  /** The home page Home (button or gesture bar) returns to: 0 is the widgets page, 1 the first apps page. */
+  mainPage: number;
   /** Theme id (see theme/themes): colors, icon shape, clock and wallpaper together. */
   themeId: string;
   /** Slowly moving light on the home wallpaper. */
@@ -61,12 +63,14 @@ export type LauncherSettings = {
   lockPhoto: string;
 };
 
+export const MAIN_PAGE_OPTIONS = [0, 1, 2, 3];
 export const COLUMN_OPTIONS = [3, 4, 5, 6];
 export const ROW_OPTIONS = [4, 5, 6, 7];
 
 const DEFAULTS: LauncherSettings = {
   clockMode: 'home',
   clockStyle: 'card',
+  mainPage: 1,
   themeId: 'simple',
   liveWallpaper: false,
   animations: false,

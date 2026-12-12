@@ -38,17 +38,9 @@ export function HomePages({
   const { settings } = useLauncherSettings();
   const [size, setSize] = useState({ width: 0, height: 0 });
   const editingWidgets = useWidgetEditing();
-  // Page 0 is the widgets page; the home screen opens on page 1.
-  const [page, setPage] = useState(1);
+  // Page 0 is the widgets page. The home screen opens on the page the user chose as the main one.
+  const [page, setPage] = useState(settings.mainPage);
   const listRef = useRef<FlatList<Page>>(null);
-  const lastSignal = useRef(homeSignal);
-  useEffect(() => {
-    if (lastSignal.current === homeSignal) return;
-    lastSignal.current = homeSignal;
-    listRef.current?.scrollToIndex({ index: 1, animated: true });
-    setPage(1);
-  }, [homeSignal]);
-
   const pages = useMemo<Page[]>(
     () => [
       { kind: 'widgets' },
@@ -60,21 +52,31 @@ export function HomePages({
     [apps, settings.columns, settings.rows],
   );
 
+  // The chosen main page, kept inside the pages that exist (few apps means few pages).
+  const mainPage = Math.min(settings.mainPage, pages.length - 1);
+  const lastSignal = useRef(homeSignal);
+  useEffect(() => {
+    if (lastSignal.current === homeSignal) return;
+    lastSignal.current = homeSignal;
+    listRef.current?.scrollToIndex({ index: mainPage, animated: true });
+    setPage(mainPage);
+  }, [homeSignal, mainPage]);
+
   // The list restarts on the first home page when its grid changes, and when
   // leaving: keep the wallpaper's parallax in step with it.
   const gridKey = `${settings.columns}x${settings.rows}`;
   const [syncedKey, setSyncedKey] = useState(gridKey);
   if (syncedKey !== gridKey) {
     setSyncedKey(gridKey);
-    setPage(1);
-    homeScroll.setValue(size.width);
+    setPage(mainPage);
+    homeScroll.setValue(size.width * mainPage);
   }
   useEffect(() => () => homeScroll.setValue(0), []);
 
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
     setSize({ width, height });
-    homeScroll.setValue(width * page);
+    homeScroll.setValue(width * Math.min(page, pages.length - 1));
   };
 
   const { animations } = useMotion();
@@ -106,7 +108,7 @@ export function HomePages({
             horizontal
             pagingEnabled
             scrollEnabled={!editingWidgets}
-            initialScrollIndex={1}
+            initialScrollIndex={mainPage}
             getItemLayout={(_, index) => ({
               length: size.width,
               offset: size.width * index,

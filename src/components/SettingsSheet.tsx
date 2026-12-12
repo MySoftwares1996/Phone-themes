@@ -22,6 +22,7 @@ import type { useEdgeTrigger } from '../hooks/useEdgeTrigger';
 import type { useOtaUpdates } from '../hooks/useOtaUpdates';
 import {
   COLUMN_OPTIONS,
+  MAIN_PAGE_OPTIONS,
   ICON_SIZES,
   ROW_OPTIONS,
   useLauncherSettings,
@@ -809,6 +810,15 @@ export function SettingsSheet({
             </PickerRow>
             {settings.layout === 'standard' && (
               <>
+                <Divider />
+                <PickerRow icon="home" color="#34C759" title="Main home screen">
+                  <Segmented
+                    options={MAIN_PAGE_OPTIONS}
+                    value={settings.mainPage}
+                    onChange={(mainPage) => update({ mainPage })}
+                    label={(v) => (v === 0 ? 'Widgets' : `Page ${v}`)}
+                  />
+                </PickerRow>
                 <Divider />
                 <PickerRow
                   icon="albums"
