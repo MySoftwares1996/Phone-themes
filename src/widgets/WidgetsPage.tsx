@@ -21,6 +21,7 @@ import { InstalledAppIcon } from '../components/InstalledAppIcon';
 import { openHomeMenu } from '../components/HomeMenu';
 import {
   GAP,
+  measure,
   MIN_UNIT,
   WIDGET_INFO,
   WIDGET_TYPES,
@@ -569,6 +570,10 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
   const fitsList = (list: PlacedWidget[]) => unitFor(toRows(list), areaWidth, areaHeight) >= MIN_UNIT;
   const rows = toRows(layout.widgets);
   const unit = Math.max(MIN_UNIT * 0.8, unitFor(rows, areaWidth, editing ? areaHeight : box.height - 16));
+  // Room left under the widgets: offer it as an "Add a widget" card instead of leaving the page empty.
+  const measured = measure(rows);
+  const leftover = box.height - 16 - (measured.units * unit + measured.gaps * GAP);
+  const spare = !editing && rows.length > 0 && leftover >= 72 + GAP ? Math.min(leftover - GAP, unit) : 0;
 
   // Where each widget sits (relative to the widget block), for drag and drop.
   const frames = new Map<string, { x: number; y: number; w: number; h: number }>();
@@ -688,6 +693,23 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
               </View>
             );
           })}
+          {spare > 0 && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Add a widget"
+              onPress={() => {
+                setEditing(true);
+                setGalleryOpen(true);
+              }}
+              style={({ pressed }) => pressed && styles.pressed}
+            >
+              <Glass radius={Math.min(28, spare * 0.2)} style={[styles.spare, { width: unit * 2 + GAP, height: spare }]}>
+                <Ionicons name="add-circle" size={30} color={TEXT} />
+                <Text style={styles.emptyText}>Add a widget</Text>
+                <Text style={styles.spareHint}>Weather, calendar, favourites, any app and more</Text>
+              </Glass>
+            </Pressable>
+          )}
           {layout.widgets.length === 0 && (
             <Pressable
               accessibilityRole="button"
@@ -734,6 +756,8 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
 }
 
 const styles = StyleSheet.create({
+  spare: { alignItems: 'center', justifyContent: 'center', gap: 4, borderStyle: 'dashed', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.35)' },
+  spareHint: { color: MUTED, fontSize: 12.5, textAlign: 'center', paddingHorizontal: 16 },
   appPick: { gap: 8, paddingVertical: 6 },
   appPickItem: { padding: 4, borderRadius: 16, borderWidth: 2, borderColor: 'transparent' },
   appPickOn: { borderColor: '#FFFFFF', backgroundColor: 'rgba(255,255,255,0.14)' },

@@ -219,7 +219,7 @@ export function measure(rows: Row[]) {
 
 export const GAP = 12;
 export const MIN_UNIT = 84;
-export const MAX_UNIT = 175;
+export const MAX_UNIT = 240;
 
 /** Side of a small widget that fits `rows` into width × height. */
 export function unitFor(rows: Row[], width: number, height: number) {
