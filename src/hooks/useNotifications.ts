@@ -55,6 +55,14 @@ export function useNotifications(active: boolean) {
       later();
       return ok;
     },
+    /** Hide a notification for a while; false when this build can't. */
+    snooze: (key: string, minutes: number) => {
+      if (!LauncherKit?.snoozeNotification) return false;
+      setState((s) => ({ ...s, items: s.items.filter((n) => n.key !== key) }));
+      LauncherKit.snoozeNotification(key, minutes);
+      later();
+      return true;
+    },
     dismiss: (key: string) => {
       // Hide at once; the system confirms on the next refresh.
       setState((s) => ({ ...s, items: s.items.filter((n) => n.key !== key) }));

@@ -12,3 +12,9 @@ and the tighter takeover of Android's own panel.
   app publishes ("New message", "Take a selfie") and starts them. Needs this app
   to be the default home app. The menu itself (Open, App info) and the unread
   badges already work in JavaScript.
+
+- `rich-notifications.patch` – the notification list also carries each
+  notification's picture, the sender's photo and any progress bar, and
+  `snoozeNotification` hides one for 15 minutes, 1 or 3 hours. The notification
+  centre already draws all of it (and the long-press options row); with the old
+  APK it just shows what it did before.

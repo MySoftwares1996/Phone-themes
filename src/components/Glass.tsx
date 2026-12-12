@@ -53,7 +53,7 @@ export function Glass({
         colors={['rgba(255,255,255,0.38)', 'rgba(255,255,255,0)']}
         style={[styles.highlight, { borderTopLeftRadius: radius, borderTopRightRadius: radius }]}
       />
-      {/* Rim light: brightest top-left, fading toward bottom-right. */}
+      {/* Rim: a thin line, equally strong on every side. */}
       <View
         pointerEvents="none"
         style={[
@@ -70,17 +70,12 @@ export function Glass({
 
 const styles = StyleSheet.create({
   highlight: { position: 'absolute', left: 0, right: 0, top: 0, height: '42%' },
+  // One thin line, the same strength all the way round (no side fades out).
   rim: {
-    borderWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.75)',
-    borderLeftColor: 'rgba(255,255,255,0.5)',
-    borderRightColor: 'rgba(255,255,255,0.18)',
-    borderBottomColor: 'rgba(255,255,255,0.14)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.5)',
   },
   rimTinted: {
-    borderTopColor: 'rgba(255,255,255,0.8)',
-    borderLeftColor: 'rgba(255,255,255,0.55)',
-    borderRightColor: 'rgba(255,255,255,0.25)',
-    borderBottomColor: 'rgba(255,255,255,0.2)',
+    borderColor: 'rgba(255,255,255,0.55)',
   },
 });

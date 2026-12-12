@@ -529,7 +529,7 @@ const styles = StyleSheet.create({
   mediaTitle: { color: CC.text, marginTop: 'auto', fontWeight: '500' },
   mediaArtist: { color: CC.textMuted, marginTop: 2 },
   mediaControls: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 10, paddingHorizontal: 4 },
-  sliderTrack: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' },
+  sliderTrack: { borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.3)' },
   ringer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-evenly' },
   ringerBtn: { alignItems: 'center', justifyContent: 'center' },
   tilePage: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'flex-start' },

@@ -52,11 +52,9 @@ export function Frost({
           StyleSheet.absoluteFill,
           {
             borderRadius: radius,
-            borderWidth: 1,
-            borderTopColor: 'rgba(255,255,255,0.34)',
-            borderLeftColor: 'rgba(255,255,255,0.22)',
-            borderRightColor: 'rgba(255,255,255,0.10)',
-            borderBottomColor: 'rgba(255,255,255,0.08)',
+            // One thin line, the same strength all the way round.
+            borderWidth: StyleSheet.hairlineWidth,
+            borderColor: 'rgba(255,255,255,0.3)',
           },
         ]}
       />

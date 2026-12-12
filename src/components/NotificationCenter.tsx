@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
+import * as IntentLauncher from 'expo-intent-launcher';
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
 import {
   Animated,
@@ -83,10 +84,25 @@ class SwipeAway {
   }
 }
 
-function AppBadge({ packageName }: { packageName: string }) {
+function AppBadge({ packageName, avatar }: { packageName: string; avatar?: string | null }) {
   const icon = useAppIcon(packageName, 'colorful', '#FFFFFF', 0.28);
+  if (avatar) {
+    // A contact's photo, with the app's icon small in the corner.
+    return (
+      <View style={styles.avatarWrap}>
+        <Image source={{ uri: avatar }} style={styles.avatar} />
+        <View style={styles.avatarApp}>{icon ? <Image source={{ uri: icon }} style={styles.avatarAppImage} /> : null}</View>
+      </View>
+    );
+  }
   return <View style={styles.badge}>{icon ? <Image source={{ uri: icon }} style={styles.badgeImage} /> : null}</View>;
 }
+
+const SNOOZE_CHOICES = [
+  { minutes: 15, label: '15 min' },
+  { minutes: 60, label: '1 hour' },
+  { minutes: 180, label: '3 hours' },
+];
 
 function Card({
   item,
@@ -94,6 +110,8 @@ function Card({
   onPress,
   onDismiss,
   onAction,
+  onSnooze,
+  onManage,
 }: {
   item: AppNotification;
   now: number;
@@ -101,11 +119,17 @@ function Card({
   onDismiss: () => void;
   /** Run one of the app's buttons; true when it was sent. */
   onAction: (index: number, reply?: string) => boolean;
+  /** Hide it for a while; false when this build can't. */
+  onSnooze: (minutes: number) => boolean;
+  /** Open the app's notification settings. */
+  onManage: () => void;
 }) {
   const { width } = useWindowDimensions();
   const [swipe] = useState(() => new SwipeAway(width));
   useEffect(() => swipe.setOnDismiss(onDismiss), [swipe, onDismiss]);
   const actions = item.actions ?? [];
+  const [options, setOptions] = useState(false);
+  const canSnooze = typeof LauncherKit?.snoozeNotification === 'function' && item.clearable;
   const [replying, setReplying] = useState<number | null>(null);
   const [draft, setDraft] = useState('');
   const replyAction = actions.find((a) => a.index === replying);
@@ -124,10 +148,12 @@ function Card({
         accessibilityRole="button"
         accessibilityLabel={`${item.appLabel}: ${item.title}. ${item.text}`}
         onPress={onPress}
+        onLongPress={() => setOptions((o) => !o)}
+        delayLongPress={350}
         style={({ pressed }) => pressed && styles.pressed}
       >
         <Frost radius={28} style={styles.card}>
-          <AppBadge packageName={item.packageName} />
+          <AppBadge packageName={item.packageName} avatar={item.avatar} />
           <View style={styles.cardBody}>
             <View style={styles.cardTop}>
               <Text numberOfLines={1} style={styles.title}>
@@ -140,9 +166,52 @@ function Card({
                 {item.text}
               </Text>
             )}
+            {item.progress && (
+              <View style={styles.progress} accessibilityRole="progressbar">
+                <View
+                  style={[
+                    styles.progressFill,
+                    {
+                      width: item.progress.indeterminate
+                        ? '40%'
+                        : `${Math.min(100, Math.round((item.progress.value / Math.max(1, item.progress.max)) * 100))}%`,
+                    },
+                  ]}
+                />
+              </View>
+            )}
+            {!!item.picture && <Image source={{ uri: item.picture }} style={styles.picture} resizeMode="cover" />}
           </View>
         </Frost>
       </Pressable>
+      {options && (
+        <View style={styles.actions}>
+          {canSnooze &&
+            SNOOZE_CHOICES.map((c) => (
+              <Pressable
+                key={c.minutes}
+                accessibilityRole="button"
+                accessibilityLabel={`Snooze ${c.label}`}
+                onPress={() => onSnooze(c.minutes)}
+                style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
+              >
+                <Ionicons name="alarm-outline" size={14} color={TEXT} />
+                <Text style={styles.chipText}>{c.label}</Text>
+              </Pressable>
+            ))}
+          {!item.packageName.includes('@') && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Notification settings for ${item.appLabel}`}
+              onPress={onManage}
+              style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
+            >
+              <Ionicons name="settings-outline" size={14} color={TEXT} />
+              <Text style={styles.chipText}>Settings</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
       {actions.length > 0 && (
         <View style={styles.actions}>
           {actions.map((a) => (
@@ -271,6 +340,13 @@ export function NotificationCenter({
           onPress={() => open_(n)}
           onDismiss={() => notifications.dismiss(n.key)}
           onAction={(index, reply) => notifications.act(n.key, index, reply)}
+          onSnooze={(minutes) => notifications.snooze(n.key, minutes)}
+          onManage={() => {
+            onClose();
+            IntentLauncher.startActivityAsync('android.settings.APP_NOTIFICATION_SETTINGS', {
+              extra: { 'android.provider.extra.APP_PACKAGE': n.packageName },
+            }).catch(() => {});
+          }}
         />
       </Animated.View>
     ));
@@ -494,6 +570,22 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   sendOff: { opacity: 0.4 },
+  avatarWrap: { width: 40, height: 40 },
+  avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.12)' },
+  avatarApp: {
+    position: 'absolute',
+    right: -4,
+    bottom: -4,
+    width: 18,
+    height: 18,
+    borderRadius: 5,
+    overflow: 'hidden',
+    backgroundColor: 'rgba(0,0,0,0.3)',
+  },
+  avatarAppImage: { width: 18, height: 18 },
+  progress: { height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.25)', marginTop: 8, overflow: 'hidden' },
+  progressFill: { height: 4, borderRadius: 2, backgroundColor: TEXT },
+  picture: { width: '100%', height: 150, borderRadius: 14, marginTop: 8, backgroundColor: 'rgba(255,255,255,0.08)' },
   badge: { width: 40, height: 40, borderRadius: 11, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.12)' },
   badgeImage: { width: 40, height: 40 },
   pressed: { opacity: 0.8, transform: [{ scale: 0.98 }] },
