@@ -82,7 +82,10 @@ class TopEdgeAccessibilityService : AccessibilityService() {
     val text = (event.text.joinToString(" ") + " " + (event.contentDescription ?: "")).lowercase()
     return when {
       "quick setting" in text || "control cent" in text -> EdgeTriggerService.PANEL_CONTROLS
-      "notification" in text || "shade" in text -> EdgeTriggerService.PANEL_NOTIFICATIONS
+      // Only the panel's own title: any other system window that merely mentions "notification"
+      // (a dialog, a heads-up, a settings hint) must not pull the glass centre down by itself.
+      "notification shade" in text || "notification panel" in text || "notification cent" in text ->
+        EdgeTriggerService.PANEL_NOTIFICATIONS
       else -> null
     }
   }

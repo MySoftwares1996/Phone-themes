@@ -255,6 +255,11 @@ class LauncherKitModule : Module() {
       NotificationCenterService.open(context, key)
     }
 
+    /** Runs a button of a notification; with text it is an inline reply. */
+    Function("performNotificationAction") { key: String, index: Int, reply: String? ->
+      NotificationCenterService.act(context, key, index, reply)
+    }
+
     Function("dismissNotification") { key: String ->
       NotificationCenterService.dismiss(key)
     }
@@ -346,6 +351,20 @@ class LauncherKitModule : Module() {
       val resolver = context.contentResolver
       Settings.System.putInt(resolver, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
       Settings.System.putInt(resolver, Settings.System.SCREEN_BRIGHTNESS, (value.coerceIn(0.0, 1.0) * 254 + 1).toInt())
+      true
+    }
+
+    /**
+     * Auto-brightness on/off. Needs "Modify system settings"; without it opens that page and returns false.
+     * (Moving the brightness slider switches auto-brightness off, so this is how it comes back.)
+     */
+    Function("setAutoBrightness") { on: Boolean ->
+      if (!canWriteSettings()) return@Function false
+      Settings.System.putInt(
+        context.contentResolver,
+        Settings.System.SCREEN_BRIGHTNESS_MODE,
+        if (on) Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC else Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
+      )
       true
     }
 

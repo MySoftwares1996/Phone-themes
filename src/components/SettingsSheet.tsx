@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
+import * as IntentLauncher from 'expo-intent-launcher';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState, type ComponentProps, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import {
@@ -1005,6 +1006,39 @@ export function SettingsSheet({
                   </Text>
                 }
                 onPress={() => LauncherKit?.requestNotificationAccess()}
+                chevron
+              />
+            </Section>
+          )}
+          {LauncherKit && (
+            <Section
+              title="Keep it running"
+              footer="Oppo, Realme, OnePlus, Xiaomi and Samsung phones stop background apps to save battery, which can switch off the swipe from the top and the edge handles. Allow this app to run in the background."
+            >
+              <Row
+                icon="battery-charging"
+                color="#30D158"
+                title="Battery: no restrictions"
+                subtitle="Don't let the phone stop the launcher"
+                onPress={() =>
+                  IntentLauncher.startActivityAsync('android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS').catch(() =>
+                    edge.openAppSettings(),
+                  )
+                }
+                chevron
+              />
+              <Divider />
+              <Row
+                icon="rocket"
+                color="#FF9F0A"
+                title="Auto-start (ColorOS)"
+                subtitle="Allow the launcher to start by itself"
+                onPress={() =>
+                  IntentLauncher.startActivityAsync('android.intent.action.MAIN', {
+                    packageName: 'com.coloros.safecenter',
+                    className: 'com.coloros.safecenter.startupapp.StartupAppListActivity',
+                  }).catch(() => edge.openAppSettings())
+                }
                 chevron
               />
             </Section>
