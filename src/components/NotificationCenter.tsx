@@ -545,7 +545,7 @@ export function NotificationCenter({
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   dim: { backgroundColor: 'rgba(8,12,20,0.66)' },
-  dimOverApp: { backgroundColor: 'rgba(8,12,20,0.55)' },
+  dimOverApp: { backgroundColor: 'rgba(10,14,26,0.95)' },
   header: {
     flexDirection: 'row',
     alignItems: 'flex-start',

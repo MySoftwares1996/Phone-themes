@@ -665,7 +665,7 @@ export function ControlCenter({
 
 const styles = StyleSheet.create({
   dim: { backgroundColor: 'rgba(8,12,20,0.66)' },
-  dimOverApp: { backgroundColor: 'rgba(8,12,20,0.55)' },
+  dimOverApp: { backgroundColor: 'rgba(10,14,26,0.95)' },
   content: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center' },
   row: { flexDirection: 'row' },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
