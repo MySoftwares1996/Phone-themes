@@ -7,6 +7,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { LauncherKit } from './modules/launcher-kit';
 import { dockShortcuts, homeShortcuts } from './src/apps';
 import { AppDrawer } from './src/components/AppDrawer';
+import { SearchPill } from './src/components/SearchPill';
 import { AppGrid } from './src/components/AppGrid';
 import { ControlCenter } from './src/components/ControlCenter';
 import { Clock } from './src/components/Clock';
@@ -216,6 +217,7 @@ function HomeScreen() {
                   Swipe up for apps · Swipe down: left for notifications, right for controls
                 </Text>
               )}
+              <SearchPill onPress={() => drawer.openDrawer(true)} />
               <Dock shortcuts={dockShortcuts} defaults={defaults} apps={apps} />
             </SafeAreaView>
           </Animated.View>

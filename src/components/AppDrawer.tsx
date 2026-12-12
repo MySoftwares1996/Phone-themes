@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
 import {
@@ -22,6 +23,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { Clock } from './Clock';
 import { Glass } from './Glass';
 import { InstalledAppIcon, openApp } from './InstalledAppIcon';
+import { SearchPill } from './SearchPill';
 
 type Props = {
   /** Whether the drawer is (or is settling) open. */
@@ -102,6 +104,8 @@ export function AppDrawer({
   const theme = useTheme();
   const { settings } = useLauncherSettings();
   const [query, setQuery] = useState('');
+  /** The search field is up (otherwise only the small Search capsule shows at the bottom). */
+  const [searching, setSearching] = useState(false);
   const inputRef = useRef<TextInputInstance>(null);
   const cellWidth = `${100 / settings.columns}%` as const;
   const spacing = ICON_SPACING[settings.iconSpacing];
@@ -120,6 +124,7 @@ export function AppDrawer({
 
   const close = () => {
     setQuery('');
+    setSearching(false);
     onClose();
   };
 
@@ -127,14 +132,25 @@ export function AppDrawer({
   const [wasOpen, setWasOpen] = useState(open);
   if (wasOpen !== open) {
     setWasOpen(open);
-    if (!open) setQuery('');
+    if (!open) {
+      setQuery('');
+      setSearching(false);
+    }
   }
 
-  useEffect(() => {
-    if (!open || !focusSearch) return;
-    const t = setTimeout(() => inputRef.current?.focus(), 150);
-    return () => clearTimeout(t);
-  }, [open, focusSearch]);
+  // Opened from the home screen's Search capsule: straight into the search field.
+  const wantsSearch = open && focusSearch;
+  const [wasWanting, setWasWanting] = useState(false);
+  if (wantsSearch !== wasWanting) {
+    setWasWanting(wantsSearch);
+    if (wantsSearch) setSearching(true);
+  }
+
+  const endSearch = () => {
+    setQuery('');
+    setSearching(false);
+    inputRef.current?.blur();
+  };
 
   const searchWeb = () => {
     if (!trimmed) return;
@@ -176,32 +192,6 @@ export function AppDrawer({
               <Clock compact />
             </View>
           )}
-          <View style={styles.header}>
-            <Glass radius={23} style={styles.search}>
-              <Text style={styles.searchIcon}>🔍</Text>
-              <TextInput
-                ref={inputRef}
-                value={query}
-                onChangeText={setQuery}
-                onSubmitEditing={submit}
-                placeholder="Search apps"
-                placeholderTextColor={theme.colors.textMuted}
-                returnKeyType="search"
-                autoCorrect={false}
-                autoCapitalize="none"
-                style={[styles.input, { color: theme.colors.text }]}
-              />
-              {query ? (
-                <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setQuery('')} hitSlop={10}>
-                  <Text style={[styles.clear, { color: theme.colors.textMuted }]}>✕</Text>
-                </Pressable>
-              ) : null}
-            </Glass>
-            <Pressable accessibilityRole="button" onPress={close} hitSlop={12}>
-              <Text style={[styles.close, { color: theme.colors.accent }]}>Done</Text>
-            </Pressable>
-          </View>
-
           {available ? (
             <View style={styles.fill} {...topGesture.handlers}>
               <FlatList
@@ -249,6 +239,37 @@ export function AppDrawer({
               The app list is available in the Android build of the launcher.
             </Text>
           )}
+          {available &&
+            (searching ? (
+              <View style={styles.bar}>
+                <Glass radius={23} style={styles.search}>
+                  <Ionicons name="search" size={16} color={theme.colors.textMuted} style={styles.searchIcon} />
+                  <TextInput
+                    ref={inputRef}
+                    autoFocus
+                    value={query}
+                    onChangeText={setQuery}
+                    onSubmitEditing={submit}
+                    placeholder="Search"
+                    placeholderTextColor={theme.colors.textMuted}
+                    returnKeyType="search"
+                    autoCorrect={false}
+                    autoCapitalize="none"
+                    style={[styles.input, { color: theme.colors.text }]}
+                  />
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={query ? 'Clear search' : 'Close search'}
+                    onPress={() => (query ? setQuery('') : endSearch())}
+                    hitSlop={12}
+                  >
+                    <Ionicons name="close-circle" size={20} color={theme.colors.textMuted} />
+                  </Pressable>
+                </Glass>
+              </View>
+            ) : (
+              <SearchPill onPress={() => setSearching(true)} />
+            ))}
         </SafeAreaView>
       </BlurView>
     </Animated.View>
@@ -259,12 +280,10 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   handleArea: { alignItems: 'center', paddingTop: 8 },
   handle: { width: 40, height: 4, borderRadius: 2, opacity: 0.6 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 14 },
-  search: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, height: 46 },
-  searchIcon: { fontSize: 15, marginRight: 8 },
+  bar: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 8 },
+  search: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, height: 46 },
+  searchIcon: { marginRight: 8 },
   input: { flex: 1, fontSize: 16, paddingVertical: 0 },
-  clear: { fontSize: 16, paddingLeft: 8 },
-  close: { fontSize: 16, fontWeight: '600' },
   list: { paddingBottom: 24 },
   empty: { textAlign: 'center', marginTop: 32, paddingHorizontal: 32, fontSize: 15 },
   webSearch: { marginHorizontal: 12, marginTop: 8, paddingVertical: 14, paddingHorizontal: 18, borderRadius: 16 },
