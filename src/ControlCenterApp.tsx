@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState, type ReactNode } from 'react';
-import { BackHandler, useWindowDimensions } from 'react-native';
+import { AppState, BackHandler, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { LauncherKit } from '../modules/launcher-kit';
@@ -41,14 +41,30 @@ export default function ControlCenterApp({ panel = 'controls' }: { panel?: 'cont
       if (!isOpen) finishTimer = setTimeout(() => LauncherKit?.finishControlCenter(), 240);
     });
     const opening = setTimeout(() => controller.settle(true), 0);
-    const back = BackHandler.addEventListener('hardwareBackPress', () => {
-      controller.settle(false);
-      return true;
-    });
+    // Every screen of the app shares one JavaScript runtime, and Back goes to the handler added last. So this
+    // handler is added again each time this screen is shown or gains focus, and always ends up on top.
+    let back: { remove: () => void } | undefined;
+    let hardFinish: ReturnType<typeof setTimeout> | undefined;
+    const listen = () => {
+      back?.remove();
+      back = BackHandler.addEventListener('hardwareBackPress', () => {
+        controller.settle(false);
+        // The slide-away normally ends the screen; if that ever fails, leave anyway.
+        clearTimeout(hardFinish);
+        hardFinish = setTimeout(() => LauncherKit?.finishControlCenter(), 700);
+        return true;
+      });
+    };
+    listen();
+    const states = [AppState.addEventListener('change', (s) => s === 'active' && listen())];
+    const focus = AppState.addEventListener('focus', listen);
     return () => {
       clearTimeout(opening);
       clearTimeout(finishTimer);
-      back.remove();
+      clearTimeout(hardFinish);
+      back?.remove();
+      states.forEach((s) => s.remove());
+      focus.remove();
     };
   }, [controller]);
 

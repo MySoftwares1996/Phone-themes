@@ -28,6 +28,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LauncherKit, type ControlStatus, type RingerMode, type SystemPanel, type TileKind } from '../../modules/launcher-kit';
+import { openApp } from './InstalledAppIcon';
 import { useTopEdge } from '../hooks/useEdgeTrigger';
 import { usePanelSwitch } from '../hooks/usePanelSwitch';
 import type { SheetController } from '../hooks/useHomeSheets';
@@ -44,7 +45,7 @@ type TileDef = { id: string; icon: IconName; label: string; node: ReactNode };
 
 /** The shortcuts shown until the user changes them. */
 const DEFAULT_TILES = [
-  'torch', 'calc', 'cam', 'alarm', 'loc', 'bat', 'auto', 'snd', 'disp', 'gal', 'web', 'map',
+  'torch', 'calc', 'cam', 'rec', 'alarm', 'loc', 'bat', 'auto', 'snd', 'disp', 'gal', 'web', 'map',
   'msg', 'mail', 'cal', 'mus', 'hot', 'nfc', 'dark', 'cast', 'data', 'vpn',
 ];
 const TILES_KEY = 'controlTiles';
@@ -99,6 +100,25 @@ function openByCategory(category: string, onClose: () => void) {
   }).catch(() => {});
 }
 
+/**
+ * The phone's own screen recorder: its app when there is one, else the quick settings, where the
+ * "Screen record" tile is. (Android gives apps no way to start a recording themselves.)
+ */
+async function openScreenRecorder(onClose: () => void) {
+  onClose();
+  try {
+    const apps = (await LauncherKit?.getInstalledAppsAsync()) ?? [];
+    const rec = apps.find((a) => /screen\s*-?record|recorder/i.test(a.label) && !/voice|call|sound|audio/i.test(a.label));
+    if (rec) {
+      openApp(rec.packageName);
+      return;
+    }
+  } catch {
+    // fall through to the quick settings
+  }
+  LauncherKit?.expandSystemShade(true);
+}
+
 /** Each shortcut's own colour: the glow behind its icon, and the icon itself when it is on. */
 const ACCENT: Partial<Record<string, string>> = {
   flashlight: '#FFC21A', calculator: '#FF9F0A', camera: '#8E9AAF', alarm: '#FF9F0A', location: '#0A84FF',
@@ -106,7 +126,7 @@ const ACCENT: Partial<Record<string, string>> = {
   contrast: '#BF5AF2', images: '#FF6482', globe: '#0A84FF', map: '#30D158', chatbubble: '#30D158',
   mail: '#0A84FF', calendar: '#FF453A', 'musical-notes': '#FF375F', link: '#30D158', card: '#64D2FF',
   'moon-outline': '#7D7AFF', tv: '#0A84FF', 'stats-chart': '#40C8E0', 'shield-checkmark': '#0A84FF',
-  call: '#30D158', people: '#FF9F0A', settings: '#98989F', sync: '#0A84FF', moon: '#7D7AFF',
+  videocam: '#FF453A', call: '#30D158', people: '#FF9F0A', settings: '#98989F', sync: '#0A84FF', moon: '#7D7AFF',
 };
 
 /** "#RRGGBB" + alpha → rgba(). */
@@ -288,6 +308,7 @@ export function ControlCenter({
   /** Touch and hold on the brightness bar: auto brightness and a wide brightness slider. */
   const [brightnessOpen, setBrightnessOpen] = useState(false);
   const [volumeOpen, setVolumeOpen] = useState(false);
+  const [gridH, setGridH] = useState(0);
   // The user's own set of shortcut tiles: Edit shows a remove badge on each and a + to add more.
   const [order, setOrder] = useState<string[]>(loadTiles);
   const [editing, setEditing] = useState(false);
@@ -392,9 +413,16 @@ export function ControlCenter({
   // Use the whole screen: the blocks keep their size and the icon tiles gain rows (2 to 5) to fill what is left.
   const blockH = span(2);
   const fixedH = Math.round(52 * s) + Math.round(28 * s) + gap * 2 + 36 + (topEdge ? 44 : 0) + (status && !status.canWriteSettings ? 44 : 0);
-  const tilesRoom = height - insets.top - insets.bottom - Math.round(30 * s) - 20 - fixedH - blockH * 2;
+  // The room the grid really has once it has been laid out; the estimate is only for the first frame.
+  const measuredRoom =
+    gridH > 0
+      ? gridH - (Math.round(52 * s) + Math.round(28 * s) + blockH * 2 + gap * 2 + 22 + (topEdge ? 30 : 0) + (status && !status.canWriteSettings ? 60 : 0))
+      : null;
+  const tilesRoom = measuredRoom ?? height - insets.top - insets.bottom - Math.round(30 * s) - 20 - fixedH - blockH * 2;
   const tileRows = Math.max(2, Math.min(5, Math.floor((tilesRoom + gap) / (cell + gap))));
-  const tilesH = cell * tileRows + gap * (tileRows - 1);
+  // What is left after the last whole row is shared out between the rows.
+  const tileRowGap = gap + Math.min(cell * 0.3, Math.max(0, (tilesRoom - (cell * tileRows + gap * (tileRows - 1))) / (tileRows - 1)));
+  const tilesH = cell * tileRows + tileRowGap * (tileRows - 1);
   const rowH = blockH;
 
   // Pull progress: 0 closed → 1 open. The backdrop fades in place; rows settle in one after another.
@@ -428,6 +456,7 @@ export function ControlCenter({
       { id: 'calc', icon: 'calculator', label: 'Calculator', node: <Tile icon="calculator" label="Calculator" size={cell} onPress={() => openByCategory('android.intent.category.APP_CALCULATOR', onClose)} /> },
       { id: 'cam', icon: 'camera', label: 'Camera', node: <Tile icon="camera" label="Camera" size={cell} onPress={() => { onClose(); IntentLauncher.startActivityAsync('android.media.action.STILL_IMAGE_CAMERA').catch(() => {}); }} /> },
       { id: 'alarm', icon: 'alarm', label: 'Alarms', node: <Tile icon="alarm" label="Alarms" size={cell} onPress={() => panel('alarms')} /> },
+      { id: 'rec', icon: 'videocam', label: 'Screen recorder', node: <Tile icon="videocam" label="Screen recorder" size={cell} onPress={() => openScreenRecorder(onClose)} /> },
       { id: 'loc', icon: 'location', label: 'Location', node: <Tile icon="location" label="Location" size={cell} on={status.location} onPress={() => flip('location', 'location')} /> },
       { id: 'bat', icon: status.charging ? 'battery-charging' : 'battery-half', label: status.powerSave === undefined ? 'Battery' : 'Power saver', node: <Tile icon={status.charging ? 'battery-charging' : 'battery-half'} label={status.powerSave === undefined ? 'Battery' : 'Power saver'} size={cell} on={status.powerSave ?? status.charging} onColor={CC.green} onPress={() => (status.powerSave === undefined ? panel('battery') : flip('powersave', 'battery'))} /> },
       { id: 'auto', icon: 'sunny-outline', label: 'Auto brightness', node: <Tile icon="sunny-outline" label="Auto brightness" size={cell} on={status.autoBrightness} onColor="#FF9F0A" onPress={() => (LauncherKit?.setAutoBrightness ? act(() => LauncherKit?.setAutoBrightness?.(!status.autoBrightness)) : panel('display'))} /> },
@@ -531,7 +560,11 @@ export function ControlCenter({
             <Text style={styles.note}>The control centre is available in the Android build of the launcher.</Text>
           )
         ) : (
-          <View style={{ width: gridWidth, flex: 1, justifyContent: 'space-between' }} pointerEvents="box-none">
+          <View
+            style={{ width: gridWidth, flex: 1, justifyContent: 'space-between' }}
+            pointerEvents="box-none"
+            onLayout={(e) => setGridH(Math.round(e.nativeEvent.layout.height))}
+          >
             {/* Top: battery, settings */}
             <Animated.View style={[styles.topRow, row(0)]}>
               <Pressable
@@ -689,7 +722,7 @@ export function ControlCenter({
                 style={{ width: gridWidth, height: tilesH }}
               >
                 {pages.map((p) => (
-                  <View key={p.key} style={[styles.tilePage, { width: gridWidth, height: tilesH, gap }]}>
+                  <View key={p.key} style={[styles.tilePage, { width: gridWidth, height: tilesH, columnGap: gap, rowGap: tileRowGap }]}>
                     {p.items}
                   </View>
                 ))}
