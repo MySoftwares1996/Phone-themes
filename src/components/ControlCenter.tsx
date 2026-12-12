@@ -20,6 +20,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
   useWindowDimensions,
   type NativeScrollEvent,
@@ -49,6 +50,43 @@ const DEFAULT_TILES = [
   'msg', 'mail', 'cal', 'mus', 'hot', 'nfc', 'dark', 'cast', 'data', 'vpn',
 ];
 const TILES_KEY = 'controlTiles';
+
+/** Every other system shortcut the user can add: a label, an icon, and the Android screen it opens. */
+const SYSTEM_SHORTCUTS: { id: string; icon: IconName; label: string; action: string; color: string }[] = [
+  { id: 'x-network', icon: 'cellular', label: 'Network', action: 'android.settings.WIRELESS_SETTINGS', color: '#0A84FF' },
+  { id: 'x-mobile', icon: 'cellular-outline', label: 'Mobile network', action: 'android.settings.NETWORK_OPERATOR_SETTINGS', color: '#30D158' },
+  { id: 'x-roaming', icon: 'earth', label: 'Roaming', action: 'android.settings.DATA_ROAMING_SETTINGS', color: '#40C8E0' },
+  { id: 'x-wifi-list', icon: 'wifi-outline', label: 'Wi‑Fi networks', action: 'android.settings.WIFI_SETTINGS', color: '#0A84FF' },
+  { id: 'x-night', icon: 'partly-sunny', label: 'Night light', action: 'android.settings.NIGHT_DISPLAY_SETTINGS', color: '#FF9F0A' },
+  { id: 'x-saver', icon: 'leaf', label: 'Battery saver', action: 'android.settings.BATTERY_SAVER_SETTINGS', color: '#30D158' },
+  { id: 'x-optimise', icon: 'speedometer', label: 'Battery usage', action: 'android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS', color: '#30D158' },
+  { id: 'x-dnd', icon: 'notifications-off', label: 'Do not disturb', action: 'android.settings.ZEN_MODE_SETTINGS', color: '#7D7AFF' },
+  { id: 'x-notif', icon: 'notifications', label: 'Notifications', action: 'android.settings.ALL_APPS_NOTIFICATION_SETTINGS', color: '#FF453A' },
+  { id: 'x-apps', icon: 'apps', label: 'Apps', action: 'android.settings.APPLICATION_SETTINGS', color: '#0A84FF' },
+  { id: 'x-allapps', icon: 'grid', label: 'All apps', action: 'android.settings.MANAGE_ALL_APPLICATIONS_SETTINGS', color: '#BF5AF2' },
+  { id: 'x-default', icon: 'checkmark-done', label: 'Default apps', action: 'android.settings.MANAGE_DEFAULT_APPS_SETTINGS', color: '#30D158' },
+  { id: 'x-home', icon: 'home', label: 'Home app', action: 'android.settings.HOME_SETTINGS', color: '#FF9F0A' },
+  { id: 'x-storage', icon: 'server', label: 'Storage', action: 'android.settings.INTERNAL_STORAGE_SETTINGS', color: '#64D2FF' },
+  { id: 'x-security', icon: 'lock-closed', label: 'Security', action: 'android.settings.SECURITY_SETTINGS', color: '#30D158' },
+  { id: 'x-privacy', icon: 'eye-off', label: 'Privacy', action: 'android.settings.PRIVACY_SETTINGS', color: '#5E5CE6' },
+  { id: 'x-finger', icon: 'finger-print', label: 'Fingerprint', action: 'android.settings.FINGERPRINT_ENROLL', color: '#FF375F' },
+  { id: 'x-access', icon: 'accessibility', label: 'Accessibility', action: 'android.settings.ACCESSIBILITY_SETTINGS', color: '#0A84FF' },
+  { id: 'x-caption', icon: 'chatbox-ellipses', label: 'Captions', action: 'android.settings.CAPTIONING_SETTINGS', color: '#64D2FF' },
+  { id: 'x-date', icon: 'time', label: 'Date & time', action: 'android.settings.DATE_SETTINGS', color: '#FF9F0A' },
+  { id: 'x-lang', icon: 'language', label: 'Language', action: 'android.settings.LOCALE_SETTINGS', color: '#BF5AF2' },
+  { id: 'x-keyboard', icon: 'keypad', label: 'Keyboard', action: 'android.settings.INPUT_METHOD_SETTINGS', color: '#8E9AAF' },
+  { id: 'x-voice', icon: 'mic', label: 'Voice input', action: 'android.settings.VOICE_INPUT_SETTINGS', color: '#FF453A' },
+  { id: 'x-sync', icon: 'sync', label: 'Accounts & sync', action: 'android.settings.SYNC_SETTINGS', color: '#0A84FF' },
+  { id: 'x-print', icon: 'print', label: 'Printing', action: 'android.settings.ACTION_PRINT_SETTINGS', color: '#8E9AAF' },
+  { id: 'x-dream', icon: 'cloudy-night', label: 'Screen saver', action: 'android.settings.DREAM_SETTINGS', color: '#7D7AFF' },
+  { id: 'x-usage', icon: 'bar-chart', label: 'Usage access', action: 'android.settings.USAGE_ACCESS_SETTINGS', color: '#40C8E0' },
+  { id: 'x-about', icon: 'information-circle', label: 'About phone', action: 'android.settings.DEVICE_INFO_SETTINGS', color: '#98989F' },
+  { id: 'x-dev', icon: 'code-slash', label: 'Developer options', action: 'android.settings.APPLICATION_DEVELOPMENT_SETTINGS', color: '#30D158' },
+  { id: 'x-wallpaper', icon: 'image', label: 'Wallpaper', action: 'android.intent.action.SET_WALLPAPER', color: '#FF6482' },
+  { id: 'x-video', icon: 'film', label: 'Video camera', action: 'android.media.action.VIDEO_CAMERA', color: '#FF453A' },
+  { id: 'x-assist', icon: 'sparkles', label: 'Voice assistant', action: 'android.intent.action.VOICE_COMMAND', color: '#BF5AF2' },
+  { id: 'x-dial', icon: 'keypad-outline', label: 'Keypad', action: 'android.intent.action.DIAL', color: '#30D158' },
+];
 
 function loadTiles(): string[] {
   try {
@@ -313,6 +351,7 @@ export function ControlCenter({
   const [order, setOrder] = useState<string[]>(loadTiles);
   const [editing, setEditing] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [addQuery, setAddQuery] = useState('');
   const saveOrder = (next: string[]) => {
     // The tiles slide into their new places instead of jumping.
     LayoutAnimation.configureNext(LayoutAnimation.create(220, 'easeInEaseOut', 'opacity'));
@@ -480,6 +519,15 @@ export function ControlCenter({
       { id: 'phone', icon: 'call', label: 'Phone', node: <Tile icon="call" label="Phone" size={tcell} onPress={() => { onClose(); LauncherKit?.openDialer(); }} /> },
       { id: 'contacts', icon: 'people', label: 'Contacts', node: <Tile icon="people" label="Contacts" size={tcell} onPress={() => openByCategory('android.intent.category.APP_CONTACTS', onClose)} /> },
       { id: 'settings', icon: 'settings', label: 'Settings', node: <Tile icon="settings" label="Settings" size={tcell} onPress={() => panel('settings')} /> },
+      { id: 'x-wifi', icon: 'wifi', label: 'Wi‑Fi', node: <Tile icon="wifi" label="Wi‑Fi" size={tcell} on={status.wifi} onPress={() => flipOrOpen('wifi', 'android.settings.WIFI_SETTINGS')} /> },
+      { id: 'x-bt', icon: 'bluetooth', label: 'Bluetooth', node: <Tile icon="bluetooth" label="Bluetooth" size={tcell} on={!!status.bluetooth} onPress={() => flipOrOpen('bluetooth', 'android.settings.BLUETOOTH_SETTINGS')} /> },
+      { id: 'x-air', icon: 'airplane', label: 'Airplane mode', node: <Tile icon="airplane" label="Airplane mode" size={tcell} on={status.airplane} onColor="#FF9F0A" onPress={() => flipOrOpen('airplane', 'android.settings.AIRPLANE_MODE_SETTINGS')} /> },
+      ...SYSTEM_SHORTCUTS.map((s): TileDef => ({
+        id: s.id,
+        icon: s.icon,
+        label: s.label,
+        node: <Tile icon={s.icon} label={s.label} size={tcell} onColor={s.color} onPress={() => flipOrOpen(null, s.action)} />,
+      })),
       ]
     : [];
   const visible = order.map((id) => catalog.find((d) => d.id === id)).filter((d): d is TileDef => !!d);
@@ -504,7 +552,7 @@ export function ControlCenter({
         key="__add"
         accessibilityRole="button"
         accessibilityLabel="Add a shortcut"
-        onPress={() => setAddOpen(true)}
+        onPress={() => { setAddQuery(""); setAddOpen(true); }}
         style={({ pressed }) => [{ width: cell, height: tcell, alignItems: 'center' }, pressed && styles.pressed]}
       >
         <View style={[styles.addTile, { width: tcell, height: tcell, borderRadius: tcell * 0.34 }]}>
@@ -849,12 +897,20 @@ export function ControlCenter({
       {/* Add a shortcut: the ones that are switched off, tap to bring one back. */}
       {addOpen && status && (
         <View style={styles.optionsLayer} pointerEvents="box-none">
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setAddOpen(false)} accessibilityLabel="Close" />
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => { setAddOpen(false); setAddQuery(''); }} accessibilityLabel="Close" />
           <View style={[styles.optionsCard, { width: gridWidth, maxHeight: height * 0.7 }]}>
             <Text style={styles.optionsTitle}>Add a shortcut</Text>
+            <TextInput
+              value={addQuery}
+              onChangeText={setAddQuery}
+              placeholder="Search shortcuts"
+              placeholderTextColor="rgba(255,255,255,0.45)"
+              autoCorrect={false}
+              style={styles.addSearch}
+            />
             <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 4 }}>
               {hidden.length === 0 && <Text style={styles.autoSub}>Every shortcut is already on.</Text>}
-              {hidden.map((d) => (
+              {hidden.filter((d) => d.label.toLowerCase().includes(addQuery.trim().toLowerCase())).map((d) => (
                 <Pressable
                   key={d.id}
                   accessibilityRole="button"
@@ -897,6 +953,7 @@ const styles = StyleSheet.create({
   content: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center' },
   row: { flexDirection: 'row' },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  addSearch: { color: CC.text, fontSize: 16, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.1)' },
   optionsLayer: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.55)' },
   optionsCard: { padding: 20, gap: 18, borderRadius: 34, backgroundColor: 'rgba(30,36,52,0.97)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.3)', overflow: 'hidden' },
   minus: { position: 'absolute', top: 4, left: 4, width: 26, height: 26, borderRadius: 13, boxShadow: '0px 2px 6px rgba(0,0,0,0.5)', backgroundColor: '#FF453A', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'rgba(10,14,26,0.9)' },
