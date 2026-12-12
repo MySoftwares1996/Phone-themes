@@ -41,7 +41,8 @@ object CallManager {
     override fun onConnectionEvent(call: Call, event: String?, extras: Bundle?) {
       when (event) {
         Call.EVENT_CALL_REMOTELY_HELD -> remoteHeld.add(call)
-        Call.EVENT_CALL_REMOTELY_UNHELD -> remoteHeld.remove(call)
+        // The SDK has no constant for this one; it is the carrier's "remotely unheld" event.
+        "android.telecom.event.CALL_REMOTELY_UNHELD" -> remoteHeld.remove(call)
       }
       changed()
     }
