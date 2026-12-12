@@ -13,6 +13,7 @@ import android.media.AudioManager
 import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.Handler
+import android.os.PowerManager
 import android.os.Looper
 import android.provider.AlarmClock
 import android.content.Context
@@ -383,6 +384,19 @@ class LauncherKitModule : Module() {
         else -> Intent(Settings.ACTION_SETTINGS)
       }
       openSettings(intent)
+    }
+
+    /**
+     * Flips Wi-Fi, Bluetooth, Airplane mode, Location or Battery saver by tapping the real quick-settings
+     * tile (needs the top-swipe accessibility service). Resolves true when the switch changed.
+     */
+    AsyncFunction("toggleSystemTileAsync") { kind: String, promise: Promise ->
+      val service = TopEdgeAccessibilityService.instance
+      if (service == null) {
+        promise.resolve(false)
+      } else {
+        service.toggleTile(kind) { ok -> promise.resolve(ok) }
+      }
     }
 
     /** Pulls down the system notification shade (quick = true: the full quick settings). */
@@ -918,6 +932,8 @@ class LauncherKitModule : Module() {
       "mediaVolume" to ((am?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0).toDouble() / maxVolume.coerceAtLeast(1)),
       "batteryLevel" to (if (level >= 0) Math.round(level * 100f / scale) else null),
       "charging" to plugged,
+      "powerSave" to (ctx.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true),
+      "mobileData" to (Settings.Global.getInt(resolver, "mobile_data", 1) == 1),
       "canWriteSettings" to Settings.System.canWrite(ctx),
       "hasDndAccess" to (nm?.isNotificationPolicyAccessGranted == true)
     )
