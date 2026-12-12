@@ -137,6 +137,14 @@ export type CallInfo = {
   connectedAt: number | null;
   canHold: boolean;
   outgoing: boolean;
+  /** Two calls can be joined into one conference. Only reported by newer builds of the app. */
+  canMerge?: boolean;
+  /** This call is a conference (its people are the calls whose parentId is this call's id). */
+  conference?: boolean;
+  /** Set on a person inside a conference: the conference call's id. */
+  parentId?: string | null;
+  /** The other person put this call on hold (only when the carrier reports it). */
+  remoteHeld?: boolean;
 };
 
 export type CallAudio = {

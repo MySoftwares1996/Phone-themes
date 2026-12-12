@@ -15,6 +15,9 @@ Parked now:
 - `call-audio-routes.patch`: the call's sound can go to the earpiece, speaker, Bluetooth earbuds or a wired headset
   (`setCallAudioRoute`, and `route`/`routes` in the call audio state). All three patches apply in order (checked).
 
+- `conference-and-hold.patch`: merge calls / conference people (`mergeCalls`, `splitCall`, `canMerge`, `conference`,
+  `parentId`) and "they put you on hold" (`remoteHeld`). Apply last; all four call/status patches apply in order (checked).
+
 The last APK build applied: app shortcuts, rich
 notifications and snooze, Hotspot/NFC/Dark theme tiles, Usage-access Recents, and
 the Glow icon colors.

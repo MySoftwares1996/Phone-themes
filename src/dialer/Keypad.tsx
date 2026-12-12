@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { GlassCircle } from './glass';
+
 const KEYS: [string, string][] = [
   ['1', ''],
   ['2', 'ABC'],
@@ -30,16 +32,13 @@ export function Keypad({ size, onKey }: { size: number; onKey: (key: string) => 
           onPressIn={() => setDown(key)}
           onPressOut={() => setDown(null)}
           onLongPress={key === '0' ? () => onKey('+') : undefined}
-          style={[
-            styles.key,
-            { width: size, height: size, borderRadius: size / 2 },
-            down === key && styles.keyDown,
-          ]}
         >
-          <Text style={[styles.digit, { fontSize: size * 0.5 }, (key === '*' || key === '#') && styles.symbol]}>
-            {key}
-          </Text>
-          {letters ? <Text style={[styles.letters, { fontSize: size * 0.135 }]}>{letters}</Text> : null}
+          <GlassCircle size={size} pressed={down === key}>
+            <Text style={[styles.digit, { fontSize: size * 0.5 }, (key === '*' || key === '#') && styles.symbol]}>
+              {key}
+            </Text>
+            {letters ? <Text style={[styles.letters, { fontSize: size * 0.135 }]}>{letters}</Text> : null}
+          </GlassCircle>
         </Pressable>
       ))}
     </View>
@@ -50,8 +49,6 @@ const GAP = 22;
 
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: GAP, alignSelf: 'center' },
-  key: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#333333' },
-  keyDown: { backgroundColor: '#7B7B7D' },
   digit: { color: '#FFFFFF', fontWeight: '300' },
   symbol: { marginTop: 6 },
   letters: { color: '#FFFFFF', fontWeight: '700', letterSpacing: 2.2, marginTop: -3 },

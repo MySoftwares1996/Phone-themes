@@ -16,10 +16,11 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaInsetsContext, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LauncherKit, type Contact } from '../../modules/launcher-kit';
 import { CallScreen } from './CallScreen';
+import { DialerBackdrop, GlassCircle, GlassPane } from './glass';
 import { Keypad } from './Keypad';
 import { CallHistory, type HistoryTarget } from './CallHistory';
 import { formatWhen, placeCall, useCalls, useContacts, useRecents, useTicker } from './useCalls';
@@ -38,7 +39,7 @@ const BLUE = '#0A84FF';
 const GREEN = '#34C759';
 const MUTED = 'rgba(235,235,245,0.6)';
 const RED = '#FF453A';
-const SEPARATOR = 'rgba(84,84,88,0.65)';
+const SEPARATOR = 'rgba(255,255,255,0.16)';
 
 const call = placeCall;
 
@@ -59,9 +60,9 @@ export default function DialerApp({ number, call: openedForCall }: { number?: st
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />
-      <View style={[styles.fill, styles.black]}>
+      <DialerBackdrop>
         <Dialer initialNumber={number} openedForCall={!!openedForCall} />
-      </View>
+      </DialerBackdrop>
     </SafeAreaProvider>
   );
 }
@@ -137,12 +138,22 @@ function Dialer({ initialNumber, openedForCall }: { initialNumber?: string; open
           <Text style={styles.returnText}>Touch to return to call</Text>
         </Pressable>
       )}
-      <View style={styles.fill}>
-        {tab === 'keypad' && <KeypadTab initialNumber={initialNumber} />}
-        {tab === 'recents' && <RecentsTab refresh={refresh} />}
-        {tab === 'contacts' && <ContactsTab refresh={refresh} />}
-        {tab === 'favourites' && <FavouritesTab refresh={refresh} />}
-      </View>
+      {tab === 'keypad' ? (
+        <View style={styles.fill}>
+          <KeypadTab initialNumber={initialNumber} />
+        </View>
+      ) : (
+        // The lists sit on one big frosted glass sheet; inside it the top inset is already taken.
+        <View style={[styles.fill, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 92, paddingHorizontal: 12 }]}>
+          <GlassPane radius={32} intensity={0.9} style={styles.fill}>
+            <SafeAreaInsetsContext.Provider value={{ ...insets, top: 0 }}>
+              {tab === 'recents' && <RecentsTab refresh={refresh} />}
+              {tab === 'contacts' && <ContactsTab refresh={refresh} />}
+              {tab === 'favourites' && <FavouritesTab refresh={refresh} />}
+            </SafeAreaInsetsContext.Provider>
+          </GlassPane>
+        </View>
+      )}
       {!isDefault && LauncherKit && (
         <Pressable
           accessibilityRole="button"
@@ -164,7 +175,8 @@ function Dialer({ initialNumber, openedForCall }: { initialNumber?: string; open
 function TabBar({ tab, onTab }: { tab: Tab; onTab: (t: Tab) => void }) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.tabBar, { paddingBottom: insets.bottom + 4 }]}>
+    <View style={[styles.tabBar, { paddingBottom: insets.bottom + 8 }]} pointerEvents="box-none">
+      <GlassPane radius={32} intensity={1.2} style={styles.tabGlass}>
       {TABS.map((t) => {
         const active = t.key === tab;
         return (
@@ -175,11 +187,12 @@ function TabBar({ tab, onTab }: { tab: Tab; onTab: (t: Tab) => void }) {
             onPress={() => onTab(t.key)}
             style={styles.tab}
           >
-            <Ionicons name={t.icon} size={26} color={active ? BLUE : '#8E8E93'} />
+            <Ionicons name={t.icon} size={26} color={active ? '#5AC8FA' : 'rgba(255,255,255,0.72)'} />
             <Text style={[styles.tabLabel, active && styles.tabLabelActive]}>{t.label}</Text>
           </Pressable>
         );
       })}
+      </GlassPane>
     </View>
   );
 }
@@ -239,13 +252,11 @@ function KeypadTab({ initialNumber }: { initialNumber?: string }) {
           accessibilityRole="button"
           accessibilityLabel="Call"
           onPress={() => call(number)}
-          style={({ pressed }) => [
-            styles.callButton,
-            { width: size, height: size, borderRadius: size / 2 },
-            pressed && styles.pressed,
-          ]}
+          style={({ pressed }) => pressed && styles.pressed}
         >
-          <Ionicons name="call" size={size * 0.46} color="#FFFFFF" />
+          <GlassCircle size={size} tint={GREEN}>
+            <Ionicons name="call" size={size * 0.46} color="#FFFFFF" />
+          </GlassCircle>
         </Pressable>
         <View style={{ width: size, alignItems: 'center' }}>
           {number.length > 0 && (
@@ -496,13 +507,13 @@ const styles = StyleSheet.create({
   segment: {
     flexDirection: 'row',
     alignSelf: 'center',
-    backgroundColor: 'rgba(118,118,128,0.24)',
-    borderRadius: 9,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    borderRadius: 12,
     padding: 2,
     marginBottom: 4,
   },
   segmentItem: { paddingHorizontal: 34, paddingVertical: 6, borderRadius: 7 },
-  segmentActive: { backgroundColor: '#636366' },
+  segmentActive: { backgroundColor: 'rgba(255,255,255,0.30)' },
   segmentText: { color: '#FFFFFF', fontSize: 14, fontWeight: '500' },
   segmentTextActive: { fontWeight: '600' },
 
@@ -534,7 +545,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 14,
     paddingBottom: 4,
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    backgroundColor: 'rgba(255,255,255,0.08)',
   },
   empty: { color: MUTED, fontSize: 15, textAlign: 'center', paddingHorizontal: 40, paddingTop: 60, lineHeight: 21 },
 
@@ -545,8 +556,8 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginBottom: 8,
     paddingHorizontal: 10,
-    borderRadius: 10,
-    backgroundColor: 'rgba(118,118,128,0.24)',
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.14)',
   },
   searchInput: { flex: 1, color: '#FFFFFF', fontSize: 17, paddingVertical: 8 },
 
@@ -560,26 +571,17 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingHorizontal: 16,
     paddingVertical: 13,
-    borderRadius: 14,
-    backgroundColor: '#1C1C1E',
+    borderRadius: 18,
+    backgroundColor: 'rgba(20,24,40,0.82)',
   },
   defaultText: { flex: 1, color: '#FFFFFF', fontSize: 15, fontWeight: '500' },
 
   returnBar: { backgroundColor: GREEN, paddingTop: 40, paddingBottom: 8, alignItems: 'center' },
   returnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
 
-  tabBar: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    flexDirection: 'row',
-    paddingTop: 7,
-    backgroundColor: 'rgba(22,22,24,0.96)',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: SEPARATOR,
-  },
+  tabBar: { position: 'absolute', left: 14, right: 14, bottom: 0 },
+  tabGlass: { flexDirection: 'row', paddingTop: 9, paddingBottom: 7 },
   tab: { flex: 1, alignItems: 'center', gap: 2 },
-  tabLabel: { color: '#8E8E93', fontSize: 10, fontWeight: '500' },
-  tabLabelActive: { color: BLUE },
+  tabLabel: { color: 'rgba(255,255,255,0.72)', fontSize: 10, fontWeight: '600' },
+  tabLabelActive: { color: '#5AC8FA' },
 });

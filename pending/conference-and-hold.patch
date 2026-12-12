@@ -1,0 +1,91 @@
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/CallManager.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/CallManager.kt
+index bbfc768..6ec17e5 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/CallManager.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/CallManager.kt
+@@ -3,6 +3,7 @@ package expo.modules.launcherkit
+ import android.app.Activity
+ import android.content.Context
+ import android.os.Build
++import android.os.Bundle
+ import android.os.Handler
+ import android.os.Looper
+ import android.provider.CallLog
+@@ -21,6 +22,7 @@ import java.lang.ref.WeakReference
+ object CallManager {
+   private val calls = mutableListOf<Call>()
+   private val ids = HashMap<Call, String>()
++  private val remoteHeld = HashSet<Call>()
+   private var nextId = 1
+ 
+   @Volatile var version = 0
+@@ -34,6 +36,15 @@ object CallManager {
+   private val callback = object : Call.Callback() {
+     override fun onStateChanged(call: Call, state: Int) = changed()
+     override fun onDetailsChanged(call: Call, details: Call.Details) = changed()
++
++    /** The carrier tells us when the other person puts the call on hold, or takes it off. */
++    override fun onConnectionEvent(call: Call, event: String?, extras: Bundle?) {
++      when (event) {
++        Call.EVENT_CALL_REMOTELY_HELD -> remoteHeld.add(call)
++        Call.EVENT_CALL_REMOTELY_UNHELD -> remoteHeld.remove(call)
++      }
++      changed()
++    }
+   }
+ 
+   fun changed() {
+@@ -56,6 +67,7 @@ object CallManager {
+     synchronized(calls) {
+       calls.remove(call)
+       ids.remove(call)
++      remoteHeld.remove(call)
+     }
+     changed()
+   }
+@@ -104,6 +116,10 @@ object CallManager {
+         "state" to stateName(stateOf(call)),
+         "connectedAt" to details.connectTimeMillis.takeIf { it > 0 }?.toDouble(),
+         "canHold" to details.can(Call.Details.CAPABILITY_HOLD),
++        "canMerge" to details.can(Call.Details.CAPABILITY_MERGE_CONFERENCE),
++        "conference" to details.hasProperty(Call.Details.PROPERTY_CONFERENCE),
++        "parentId" to call.parent?.let { ids[it] },
++        "remoteHeld" to remoteHeld.contains(call),
+         "outgoing" to (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && details.callDirection == Call.Details.DIRECTION_OUTGOING)
+       )
+     }
+@@ -149,6 +165,22 @@ object CallManager {
+     if (stateOf(call) == Call.STATE_RINGING) call.reject(false, null) else call.disconnect()
+   }
+ 
++  /** Joins the calls into one conference: the carrier's merge when offered, else this call with another one. */
++  fun merge(id: String) {
++    val call = find(id) ?: return
++    if (call.details.can(Call.Details.CAPABILITY_MERGE_CONFERENCE)) {
++      call.mergeConference()
++      return
++    }
++    val other = synchronized(calls) { calls.firstOrNull { it !== call && it.parent == null } } ?: return
++    call.conference(other)
++  }
++
++  /** Takes one person out of a conference to talk privately. */
++  fun split(id: String) {
++    find(id)?.splitFromConference()
++  }
++
+   fun declineRinging() = ringing()?.reject(false, null)
+ 
+   fun hold(id: String, on: Boolean) {
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
+index 5582080..21467f9 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
+@@ -190,6 +190,8 @@ class LauncherKitModule : Module() {
+     Function("setCallMuted") { on: Boolean -> CallManager.setMuted(on) }
+     Function("setCallSpeaker") { on: Boolean -> CallManager.setSpeaker(on) }
+     Function("setCallAudioRoute") { route: String -> CallManager.setRoute(route) }
++    Function("mergeCalls") { id: String -> CallManager.merge(id) }
++    Function("splitCall") { id: String -> CallManager.split(id) }
+ 
+     /** Closes the Phone screen (after a call that opened it ends). */
+     Function("finishDialer") {

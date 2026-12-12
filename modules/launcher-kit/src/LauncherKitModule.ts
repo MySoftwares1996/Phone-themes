@@ -79,6 +79,10 @@ declare class LauncherKitModule extends NativeModule<{ onHomePress(): void }> {
   setCallSpeaker(on: boolean): void;
   /** Sends the call's sound to the phone's earpiece, the speaker, Bluetooth earbuds or a wired headset. Only in newer builds. */
   setCallAudioRoute?(route: AudioRoute): void;
+  /** Joins the calls into one conference (merge). Only in newer builds. */
+  mergeCalls?(id: string): void;
+  /** Takes one person out of a conference to talk privately. Only in newer builds. */
+  splitCall?(id: string): void;
   finishDialer(): void;
   openDialer(): void;
   getRecentCallsAsync(limit: number): Promise<RecentCall[]>;
