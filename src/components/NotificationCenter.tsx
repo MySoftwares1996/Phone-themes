@@ -22,6 +22,8 @@ import { useTopEdge } from '../hooks/useEdgeTrigger';
 import type { SheetController } from '../hooks/useHomeSheets';
 import { useNotifications } from '../hooks/useNotifications';
 import { claimTouch, usePanelSwitch } from '../hooks/usePanelSwitch';
+import { useBattery } from '../widgets/useWidgetData';
+import { BatteryIcon } from './BatteryIcon';
 import { Frost } from './Frost';
 import { shortTime } from './Clock';
 import { useAppIcon } from './InstalledAppIcon';
@@ -283,6 +285,7 @@ export function NotificationCenter({
   const { height } = useWindowDimensions();
   const panelSwitch = usePanelSwitch('left', onSwitch);
   const notifications = useNotifications(open);
+  const battery = useBattery(open);
   const now = useNow(open);
   const topEdge = useTopEdge(open);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -394,7 +397,11 @@ export function NotificationCenter({
         {/* Swipe up on the clock (or the handle) to close. */}
         <Animated.View style={[styles.header, { paddingTop: insets.top + 28 }, headerStyle]}>
           <View>
-            <Text style={styles.date}>{date}</Text>
+            <View style={styles.dateRow}>
+              <Text style={styles.date}>{date}</Text>
+              <BatteryIcon level={battery?.batteryLevel ?? null} charging={battery?.charging} height={15} color={TEXT} />
+              {battery?.batteryLevel != null && <Text style={styles.batteryText}>{battery.batteryLevel}%</Text>}
+            </View>
             <Text style={styles.time}>{time}</Text>
           </View>
           <Pressable
@@ -514,6 +521,8 @@ const styles = StyleSheet.create({
     paddingBottom: 14,
   },
   date: { color: TEXT, fontSize: 16, fontWeight: '600' },
+  dateRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  batteryText: { color: TEXT, fontSize: 14, fontWeight: '600', marginLeft: -4 },
   time: { color: TEXT, fontSize: 52, fontWeight: '700', letterSpacing: -1, lineHeight: 60 },
   bell: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center' },
   list: { paddingHorizontal: 16, paddingBottom: 24, gap: 10, flexGrow: 1 },
