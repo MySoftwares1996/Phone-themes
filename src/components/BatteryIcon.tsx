@@ -2,8 +2,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { StyleSheet, View } from 'react-native';
 
 /**
- * The iOS 27 battery: one solid rounded body (no outline) with a small nub, filled from the left
- * to the charge level over a soft track. Green while charging, red when low.
+ * The iOS 26 battery: a rounded outline with a small nub, and the charge drawn inside it from the
+ * left. The fill is white, green while charging and red when low.
  */
 export function BatteryIcon({
   level,
@@ -20,30 +20,45 @@ export function BatteryIcon({
 }) {
   const pct = level == null ? 0 : Math.max(0, Math.min(100, level));
   const fill = charging ? '#30D158' : pct <= 20 ? '#FF453A' : color;
-  const bodyW = height * 1.85;
-  const radius = height * 0.34;
+  const rim = height * 0.1;
+  const gap = height * 0.09;
+  const bodyW = height * 2;
+  const radius = height * 0.3;
+  const innerRadius = Math.max(1, radius - rim - gap * 0.6);
+  const rimColor = 'rgba(255,255,255,0.5)';
   return (
     <View
       accessible
       accessibilityLabel={level == null ? 'Battery' : `Battery ${pct}%${charging ? ', charging' : ''}`}
       style={styles.row}
     >
-      <View style={{ width: bodyW, height, borderRadius: radius, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.34)' }}>
-        <View style={{ width: `${pct}%`, height, backgroundColor: fill }} />
-        {charging && (
-          <View style={[StyleSheet.absoluteFill, styles.center]}>
-            <Ionicons name="flash" size={height * 0.78} color="rgba(0,0,0,0.72)" />
-          </View>
-        )}
+      <View
+        style={{
+          width: bodyW,
+          height,
+          borderRadius: radius,
+          borderWidth: rim,
+          borderColor: rimColor,
+          padding: gap,
+        }}
+      >
+        <View style={{ flex: 1, borderRadius: innerRadius, overflow: 'hidden', backgroundColor: 'rgba(0,0,0,0.28)' }}>
+          <View style={{ width: `${pct}%`, height: '100%', backgroundColor: fill }} />
+          {charging && (
+            <View style={[StyleSheet.absoluteFill, styles.center]}>
+              <Ionicons name="flash" size={height * 0.62} color="rgba(0,0,0,0.7)" />
+            </View>
+          )}
+        </View>
       </View>
       <View
         style={{
-          width: height * 0.17,
-          height: height * 0.36,
-          marginLeft: height * 0.07,
-          borderTopRightRadius: height * 0.18,
-          borderBottomRightRadius: height * 0.18,
-          backgroundColor: pct >= 99 ? fill : 'rgba(255,255,255,0.34)',
+          width: height * 0.14,
+          height: height * 0.34,
+          marginLeft: height * 0.06,
+          borderTopRightRadius: height * 0.16,
+          borderBottomRightRadius: height * 0.16,
+          backgroundColor: rimColor,
         }}
       />
     </View>

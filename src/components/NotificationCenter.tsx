@@ -131,6 +131,11 @@ function Card({
   useEffect(() => swipe.setOnDismiss(onDismiss), [swipe, onDismiss]);
   const actions = item.actions ?? [];
   const [options, setOptions] = useState(false);
+  // Like Android's own shade: a card with buttons or a picture starts open, the rest start as one line.
+  // The arrow beside the time opens or closes it.
+  const hasMore = actions.length > 0 || !!item.picture || (item.text?.length ?? 0) > 44;
+  const [expanded, setExpanded] = useState(() => actions.length > 0 || !!item.picture);
+  const open = expanded && hasMore;
   const canSnooze = typeof LauncherKit?.snoozeNotification === 'function' && item.clearable;
   const [replying, setReplying] = useState<number | null>(null);
   const [draft, setDraft] = useState('');
@@ -162,9 +167,24 @@ function Card({
                 {item.title || item.appLabel}
               </Text>
               <Text style={styles.when}>{ago(item.postTime, now)}</Text>
+              {hasMore && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={open ? 'Collapse notification' : 'Expand notification'}
+                  accessibilityState={{ expanded: open }}
+                  hitSlop={12}
+                  onPress={() => {
+                    if (open) setReplying(null);
+                    setExpanded(!open);
+                  }}
+                  style={({ pressed }) => [styles.chevron, pressed && styles.pressed]}
+                >
+                  <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color="rgba(255,255,255,0.75)" />
+                </Pressable>
+              )}
             </View>
             {!!item.text && (
-              <Text numberOfLines={3} style={styles.text}>
+              <Text numberOfLines={open ? 12 : 1} style={styles.text}>
                 {item.text}
               </Text>
             )}
@@ -182,7 +202,7 @@ function Card({
                 />
               </View>
             )}
-            {!!item.picture && <Image source={{ uri: item.picture }} style={styles.picture} resizeMode="cover" />}
+            {open && !!item.picture && <Image source={{ uri: item.picture }} style={styles.picture} resizeMode="cover" />}
           </View>
         </Frost>
       </Pressable>
@@ -214,7 +234,7 @@ function Card({
           )}
         </View>
       )}
-      {actions.length > 0 && (
+      {open && actions.length > 0 && (
         <View style={styles.actions}>
           {actions.map((a) => (
             <Pressable
@@ -232,7 +252,7 @@ function Card({
           ))}
         </View>
       )}
-      {replyAction && (
+      {open && replyAction && (
         <Frost radius={22} style={styles.replyBox}>
           <TextInput
             value={draft}
@@ -553,6 +573,7 @@ const styles = StyleSheet.create({
   app: { flex: 1, color: MUTED, fontSize: 12, fontWeight: '600' },
   when: { color: MUTED, fontSize: 12 },
   title: { flex: 1, color: TEXT, fontSize: 16, fontWeight: '700' },
+  chevron: { marginLeft: 8, width: 22, height: 22, alignItems: 'center', justifyContent: 'center' },
   text: { color: 'rgba(255,255,255,0.9)', fontSize: 15, marginTop: 2, lineHeight: 20 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8, paddingHorizontal: 6 },
   chip: {

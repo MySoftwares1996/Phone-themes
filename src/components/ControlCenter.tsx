@@ -376,8 +376,8 @@ export function ControlCenter({
                 onPress={() => panel('battery')}
                 style={({ pressed }) => pressed && styles.pressed}
               >
-                <Frost radius={26 * s} style={[{ width: Math.round(52 * s) * 1.9, height: Math.round(52 * s) }, styles.topPill]}>
-                  <BatteryIcon level={battery ?? null} charging={status.charging} height={Math.round(20 * s)} color={CC.text} />
+                <Frost radius={26 * s} style={[{ minWidth: Math.round(52 * s) * 1.9, height: Math.round(52 * s), paddingHorizontal: Math.round(16 * s) }, styles.topPill]}>
+                  <BatteryIcon level={battery ?? null} charging={status.charging} height={Math.round(18 * s)} color={CC.text} />
                   <Text style={[styles.topText, { fontSize: Math.round(22 * s) }]}>{battery != null ? `${battery}%` : '–'}</Text>
                 </Frost>
               </Pressable>
