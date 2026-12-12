@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 
 import { LauncherKit, type AppNotification, type InstalledApp } from '../../modules/launcher-kit';
-import { clearRecentApps, getRecentApps, removeRecentApp } from '../recentApps';
+import { clearRecentApps, getRecentList, removeRecentApp, usageAccessState } from '../recentApps';
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import { useTheme } from '../theme/ThemeContext';
 import { Glass } from './Glass';
@@ -67,7 +67,8 @@ export function RecentApps({ apps }: { apps: InstalledApp[] }) {
 
 function RecentsModal({ apps }: { apps: InstalledApp[] }) {
   const close = useCallback(() => set(false), []);
-  const [list, setList] = useState(getRecentApps);
+  const [list, setList] = useState(getRecentList);
+  const usage = usageAccessState();
   const [notes] = useState(latestNotifications);
   const { width, height } = useWindowDimensions();
 
@@ -115,11 +116,24 @@ function RecentsModal({ apps }: { apps: InstalledApp[] }) {
                 }}
                 onRemove={() => {
                   removeRecentApp(app.packageName);
-                  setList(getRecentApps());
+                  setList(getRecentList());
                 }}
               />
             ))}
           </ScrollView>
+        )}
+        {usage === 'needs-access' && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              close();
+              LauncherKit?.requestUsageAccess?.();
+            }}
+            style={({ pressed }) => [styles.usage, pressed && styles.pressed]}
+          >
+            <Text style={styles.usageText}>Also show apps opened outside the launcher →</Text>
+            <Text style={styles.usageSub}>Turn on “Usage access”. It is only read on this phone.</Text>
+          </Pressable>
         )}
         <Pressable
           accessibilityRole="button"
@@ -240,6 +254,9 @@ const styles = StyleSheet.create({
   previewText: { color: 'rgba(255,255,255,0.86)', fontSize: 14, marginTop: 3, lineHeight: 19 },
   openHint: { marginTop: 'auto', alignSelf: 'center', color: 'rgba(255,255,255,0.6)', fontSize: 14, paddingBottom: 6 },
   clear: { position: 'absolute', bottom: 56, alignSelf: 'center' },
+  usage: { position: 'absolute', bottom: 124, left: 24, right: 24, alignItems: 'center' },
+  usageText: { color: '#8AB4FF', fontSize: 14, fontWeight: '600', textAlign: 'center' },
+  usageSub: { color: 'rgba(255,255,255,0.55)', fontSize: 12, marginTop: 2, textAlign: 'center' },
   clearGlass: { paddingHorizontal: 44, paddingVertical: 14 },
   clearText: { color: '#FFFFFF', fontSize: 18, fontWeight: '600' },
   empty: { alignItems: 'center', paddingHorizontal: 40, gap: 8 },

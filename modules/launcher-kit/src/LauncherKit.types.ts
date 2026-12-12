@@ -18,7 +18,7 @@ export type IconStyle = 'glass' | 'colorful' | 'tinted' | 'original';
 export type RingerMode = 'normal' | 'vibrate' | 'silent';
 
 /** Switches Android only lets the user flip: the launcher taps the real quick-settings tile. */
-export type TileKind = 'wifi' | 'bluetooth' | 'airplane' | 'location' | 'powersave';
+export type TileKind = 'wifi' | 'bluetooth' | 'airplane' | 'location' | 'powersave' | 'hotspot' | 'nfc' | 'darktheme';
 
 export type SystemPanel =
   | 'wifi'
@@ -55,6 +55,10 @@ export type ControlStatus = {
   powerSave?: boolean;
   /** Mobile data switch is on. Only reported by newer builds of the app. */
   mobileData?: boolean;
+  /** NFC is on. Only reported by newer builds of the app. */
+  nfc?: boolean;
+  /** Dark theme is on. Only reported by newer builds of the app. */
+  darkTheme?: boolean;
   canWriteSettings: boolean;
   hasDndAccess: boolean;
 };

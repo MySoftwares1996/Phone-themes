@@ -83,6 +83,10 @@ declare class LauncherKitModule extends NativeModule<{ onHomePress(): void }> {
   startAppShortcut?(packageName: string, id: string): boolean;
   /** Hides a notification for a number of minutes. Only in newer builds of the app. */
   snoozeNotification?(key: string, minutes: number): boolean;
+  /** Usage access (apps opened outside this launcher, for Recent apps). Only in newer builds of the app. */
+  hasUsageAccess?(): boolean;
+  requestUsageAccess?(): boolean;
+  getRecentPackages?(limit: number): string[];
   openNotification(key: string): boolean;
   /** Runs one of the notification's buttons; with text it is an inline reply. Only in newer builds of the app. */
   performNotificationAction?(key: string, index: number, reply?: string | null): boolean;

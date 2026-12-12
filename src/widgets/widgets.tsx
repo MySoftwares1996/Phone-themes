@@ -8,6 +8,7 @@ import { shortTime } from '../components/Clock';
 import { Glass } from '../components/Glass';
 import { InstalledAppIcon } from '../components/InstalledAppIcon';
 import { getRecentApps } from '../recentApps';
+import { BatteryIcon } from '../components/BatteryIcon';
 import { describeWeather, useBattery, useNextEvent, useNowPlaying, useWeather } from './useWidgetData';
 import {
   WEIGHT_KEY,
@@ -428,21 +429,7 @@ function BatteryWidget({ widget, width, height, active, editing, onLongPress: on
   const s = scaleOf(height);
   const level = battery?.batteryLevel ?? null;
   const color = level != null && level <= 20 ? '#FF453A' : '#30D158';
-  const badge = (
-    <View
-      style={[
-        styles.batteryBadge,
-        {
-          backgroundColor: color,
-          width: 30 * s,
-          height: 30 * s,
-          borderRadius: 15 * s,
-        },
-      ]}
-    >
-      <Ionicons name={battery?.charging ? 'battery-charging' : 'phone-portrait'} size={17 * s} color={TEXT} />
-    </View>
-  );
+  const badge = <BatteryIcon level={level} charging={battery?.charging} height={20 * s} color={TEXT} />;
   const bar = (
     <View style={styles.track}>
       <View style={[styles.trackFill, { width: `${level ?? 0}%`, backgroundColor: color }]} />

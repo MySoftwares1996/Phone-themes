@@ -29,6 +29,7 @@ import { useTopEdge } from '../hooks/useEdgeTrigger';
 import { usePanelSwitch } from '../hooks/usePanelSwitch';
 import type { SheetController } from '../hooks/useHomeSheets';
 import { useNowPlaying } from '../widgets/useWidgetData';
+import { BatteryIcon } from './BatteryIcon';
 import { Frost } from './Frost';
 import { Slider } from './Slider';
 
@@ -213,6 +214,21 @@ export function ControlCenter({
     if (!ok) panel(fallback);
   };
 
+  /**
+   * The same for switches that have no panel of their own in the app: flip the real tile when this
+   * build can, otherwise open the phone's own settings page for it (and Settings itself if that is missing).
+   */
+  const flipOrOpen = async (kind: TileKind | null, action: string) => {
+    const toggle = LauncherKit?.toggleSystemTileAsync;
+    if (kind && topEdge && toggle && LauncherKit) {
+      const ok = await toggle.call(LauncherKit, kind).catch(() => false);
+      refresh();
+      if (ok) return;
+    }
+    onClose();
+    IntentLauncher.startActivityAsync(action).catch(() => IntentLauncher.startActivityAsync('android.settings.SETTINGS').catch(() => {}));
+  };
+
   const onBrightness = useCallback((v: number) => {
     if (blocked.current || !LauncherKit) return;
     if (!LauncherKit.setBrightness(v)) blocked.current = true; // permission page opened
@@ -257,7 +273,6 @@ export function ControlCenter({
 
   const ringerMode = status?.ringerMode ?? 'normal';
   const battery = status?.batteryLevel;
-  const batteryIcon: IconName = status?.charging ? 'battery-charging' : battery != null && battery < 15 ? 'battery-dead' : 'battery-half';
 
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) =>
     setPage(Math.round(e.nativeEvent.contentOffset.x / gridWidth));
@@ -292,6 +307,17 @@ export function ControlCenter({
             <Tile key="mail" icon="mail" label="Email" size={cell} onPress={() => openByCategory('android.intent.category.APP_EMAIL', onClose)} />,
             <Tile key="cal" icon="calendar" label="Calendar" size={cell} onPress={() => openByCategory('android.intent.category.APP_CALENDAR', onClose)} />,
             <Tile key="mus" icon="musical-notes" label="Music" size={cell} onPress={() => openByCategory('android.intent.category.APP_MUSIC', onClose)} />,
+          ],
+        },
+        {
+          key: 'c',
+          items: [
+            <Tile key="hot" icon="link" label="Hotspot" size={cell} onPress={() => flipOrOpen('hotspot', 'android.settings.TETHER_SETTINGS')} />,
+            <Tile key="nfc" icon="card" label="NFC" size={cell} on={status.nfc} onPress={() => flipOrOpen('nfc', 'android.settings.NFC_SETTINGS')} />,
+            <Tile key="dark" icon="moon-outline" label="Dark theme" size={cell} on={status.darkTheme} onColor="#5E5CE6" onPress={() => flipOrOpen('darktheme', 'android.settings.DISPLAY_SETTINGS')} />,
+            <Tile key="cast" icon="tv" label="Cast" size={cell} onPress={() => flipOrOpen(null, 'android.settings.CAST_SETTINGS')} />,
+            <Tile key="data" icon="stats-chart" label="Data usage" size={cell} onPress={() => flipOrOpen(null, 'android.settings.DATA_USAGE_SETTINGS')} />,
+            <Tile key="vpn" icon="shield-checkmark" label="VPN" size={cell} onPress={() => flipOrOpen(null, 'android.settings.VPN_SETTINGS')} />,
           ],
         },
       ]
@@ -351,7 +377,7 @@ export function ControlCenter({
                 style={({ pressed }) => pressed && styles.pressed}
               >
                 <Frost radius={26 * s} style={[{ width: Math.round(52 * s) * 1.9, height: Math.round(52 * s) }, styles.topPill]}>
-                  <Ionicons name={batteryIcon} size={Math.round(24 * s)} color={status.charging ? CC.green : CC.text} />
+                  <BatteryIcon level={battery ?? null} charging={status.charging} height={Math.round(20 * s)} color={CC.text} />
                   <Text style={[styles.topText, { fontSize: Math.round(22 * s) }]}>{battery != null ? `${battery}%` : '–'}</Text>
                 </Frost>
               </Pressable>
