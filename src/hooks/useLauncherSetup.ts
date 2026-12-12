@@ -149,5 +149,18 @@ export function useLauncherSetup(theme: ResolvedWallpapers) {
     return () => clearTimeout(t);
   }, [status, applyTheme]);
 
+  // Not the default home app: Android keeps showing its "Open with" chooser on every Home press. Ask once per
+  // start (the one-tap system dialog) so the chooser goes away; if it is declined, the card stays as a reminder.
+  const asked = useRef(false);
+  useEffect(() => {
+    if (status !== 'not-default' || asked.current) return;
+    const t = setTimeout(() => {
+      if (AppState.currentState !== 'active' || statusRef.current !== 'not-default') return;
+      asked.current = true;
+      void requestDefault();
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [status, requestDefault]);
+
   return { status, requestDefault, applyTheme };
 }
