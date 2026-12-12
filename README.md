@@ -5,8 +5,12 @@ over-the-air (OTA) updates through EAS Update.
 
 ## What's here
 
-- **Simple theme** (`src/theme/themes.ts`): gradient wallpaper, clock and date,
-  an app shortcut grid, a search bar and a dock.
+- **Themes** (`src/theme/themes.ts`): eight themes (Simple, Midnight, Ocean,
+  Aurora, Sunset, Rose, Forest, Mono) picked in Settings → Theme. Each sets the
+  gradient wallpaper, accent, icon shape and type; the home screen has a clock
+  and date, app pages, a search bar and a dock. iOS-style motion (springy taps,
+  app open zoom, page parallax) is on by default; the moving wallpaper light is
+  optional.
 - **Launcher registration**: `app.json` adds a `MAIN` + `HOME` + `DEFAULT`
   intent filter, so Android offers the app as the home screen.
 - **Whole-phone theming** (`modules/launcher-kit`, a local Android module):
@@ -154,12 +158,13 @@ From a computer instead: `npx eas-cli@latest update --channel production --platf
 
 ## Adding a theme
 
-Add a `LauncherTheme` object to `src/theme/themes.ts`, register it in
-`themes`, and pass it to `ThemeProvider` in `App.tsx`.
+Add a spec to the `LIST` in `src/theme/themes.ts` (it goes through `make()`),
+with a `wallpaperId` that exists in the wallpaper list. It then shows up in
+Settings → Theme; nothing else needs registering.
 
 ### Swipe from the very top (optional)
 
-Android's status bar sits above every normal app window, so by default a swipe from the very top opens Android's own panel. To use the glass centres there instead, turn on **Settings → Control & notification centre → Swipe from the very top**, which opens Android's accessibility settings: choose **Phone Themes top swipe** and switch it on. It places an invisible touch strip over the status bar (left half: notifications, right half: controls) and reads nothing on the screen. Android's own panel stays one tap away at the bottom of each centre.
+Android's status bar sits above every normal app window, so by default a swipe from the very top opens Android's own panel. To use the glass centres there instead, turn on **Settings → Control & notification centre → Swipe from the very top**, which opens Android's accessibility settings: choose **Phone Themes top swipe** and switch it on. It places an invisible touch strip over the status bar (left half: notifications, right half: controls) and reads nothing on the screen.
 While it is on, Android's own shade is also closed whenever it opens anyway (a swipe the strip missed, or a phone that handles the status bar itself), and the glass centre opens in its place; the lock screen's pull-down is left to Android.
 The home screen shows a card with these steps until it is on. On Android 13 and later, Android greys the switch out for apps installed outside the Play Store: first open **App info → ⋮ → Allow restricted settings** (the card and Settings have a button for it).
 Once the next APK includes `pending/hide-system-shade.patch`, Android's own shade is also closed whenever it opens anyway, and the glass centre opens in its place.
