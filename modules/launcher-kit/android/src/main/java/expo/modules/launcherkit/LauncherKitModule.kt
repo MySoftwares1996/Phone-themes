@@ -130,6 +130,7 @@ class LauncherKitModule : Module() {
     }
 
     OnCreate {
+      appContext.reactContext?.let { CrashLog.install(it) }
       try {
         val cm = context.getSystemService(CameraManager::class.java) ?: return@OnCreate
         torchCameraId = cm.cameraIdList.firstOrNull { id ->
@@ -163,6 +164,28 @@ class LauncherKitModule : Module() {
 
     OnActivityEntersBackground {
       appContext.reactContext?.let { WidgetHost.stopListening(it) }
+    }
+
+    /** The launcher's last crash (time and what failed), or null. */
+    Function("getLastProblem") {
+      CrashLog.read(context)
+    }
+
+    Function("clearLastProblem") {
+      CrashLog.clear(context)
+      true
+    }
+
+    /** Whether Android lets the launcher keep running in the background without battery limits. */
+    Function("isIgnoringBatteryOptimizations") {
+      context.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(context.packageName) == true
+    }
+
+    /** Asks Android (one dialog) to stop limiting the launcher in the background, so it isn't closed. */
+    Function("requestIgnoreBatteryOptimizations") {
+      @Suppress("BatteryLife")
+      val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}"))
+      openSettings(intent) || openSettings(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
     }
 
     /** Every widget the installed apps offer. */

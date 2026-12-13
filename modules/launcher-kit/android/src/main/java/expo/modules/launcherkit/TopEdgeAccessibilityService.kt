@@ -6,6 +6,8 @@ import android.app.KeyguardManager
 import android.bluetooth.BluetoothManager
 import android.content.ComponentName
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.location.LocationManager
@@ -16,10 +18,12 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
+import android.view.Display
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.widget.ImageView
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
@@ -45,9 +49,13 @@ class TopEdgeAccessibilityService : AccessibilityService() {
   private var systemShadeAllowedAt = 0L
   private var lastTakeover = 0L
   private var strip: StatusStrip? = null
+  /** A cover over the whole screen while Android's own panel is open underneath (see [showVeil]). */
+  private var veil: View? = null
+  private val dropVeil = Runnable { removeVeil() }
 
   override fun onServiceConnected() {
     super.onServiceConnected()
+    CrashLog.install(this)
     instance = this
     addZones()
     // The handles under the status bar aren't needed while the top edge itself works.
@@ -57,7 +65,15 @@ class TopEdgeAccessibilityService : AccessibilityService() {
   }
 
   override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-    event ?: return
+    // This runs for every window change in every app, in the launcher's own process: an error here must never
+    // crash the launcher (the phone would then fall back to its own home screen).
+    try {
+      handleEvent(event ?: return)
+    } catch (e: Exception) {
+    }
+  }
+
+  private fun handleEvent(event: AccessibilityEvent) {
     if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
       event.packageName?.toString()?.let { strip?.onWindow(it, event.className?.toString()) }
     }
@@ -79,8 +95,112 @@ class TopEdgeAccessibilityService : AccessibilityService() {
     // The lock screen's pull-down is Android's; nothing can open over it.
     if (getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true) return
     lastTakeover = now
-    closeSystemShade()
-    main.postDelayed({ EdgeTriggerService.openPanel(this, panel) }, 120)
+    // Cover Android's panel at once while it closes and the glass centre opens over it.
+    showVeil(picture = false) {
+      closeSystemShade()
+      main.postDelayed({ EdgeTriggerService.openPanel(this, panel) }, 120)
+      main.postDelayed({ removeVeil() }, 450)
+    }
+  }
+
+  /**
+   * Covers the whole screen so Android's own panel, open underneath for a moment, is never seen. With [picture]
+   * the cover is a still picture of the screen as it is now (taken just before, thrown away when the cover goes);
+   * otherwise, or where no picture can be taken, it is the dark colour of the glass panels. [then] runs once the
+   * cover is up. Touches on it are swallowed, and it goes by itself after 5 s at the latest.
+   */
+  private fun showVeil(picture: Boolean, then: () -> Unit) {
+    removeVeil()
+    if (picture && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+      try {
+        takeScreenshot(
+          Display.DEFAULT_DISPLAY,
+          mainExecutor,
+          object : TakeScreenshotCallback {
+            override fun onSuccess(result: ScreenshotResult) {
+              val still = try {
+                Bitmap.wrapHardwareBuffer(result.hardwareBuffer, result.colorSpace)?.let { hw ->
+                  hw.copy(Bitmap.Config.ARGB_8888, false).also { hw.recycle() }
+                }
+              } catch (e: Exception) {
+                null
+              } finally {
+                try { result.hardwareBuffer.close() } catch (e: Exception) { }
+              }
+              addVeil(still)
+              then()
+            }
+
+            override fun onFailure(errorCode: Int) {
+              addVeil(null)
+              then()
+            }
+          }
+        )
+        return
+      } catch (e: Exception) {
+        // no picture: the plain cover below
+      }
+    }
+    addVeil(null)
+    then()
+  }
+
+  @SuppressLint("ClickableViewAccessibility")
+  private fun addVeil(still: Bitmap?) {
+    val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+    val view: View = if (still != null) {
+      ImageView(this).apply {
+        scaleType = ImageView.ScaleType.FIT_XY
+        setImageBitmap(still)
+      }
+    } else {
+      View(this).apply { setBackgroundColor(Color.rgb(12, 15, 26)) }
+    }
+    view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+    view.setOnTouchListener { _, _ -> true }
+    val size = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+      wm.maximumWindowMetrics.bounds.let { it.width() to it.height() }
+    } else {
+      resources.displayMetrics.let { it.widthPixels to it.heightPixels }
+    }
+    val params = WindowManager.LayoutParams(
+      size.first,
+      size.second,
+      WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+      WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+        WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+        WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+      PixelFormat.OPAQUE
+    ).apply {
+      gravity = Gravity.TOP or Gravity.START
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+      } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+      }
+    }
+    try {
+      wm.addView(view, params)
+      veil = view
+      main.removeCallbacks(dropVeil)
+      main.postDelayed(dropVeil, 5000)
+    } catch (e: Exception) {
+      veil = null
+    }
+  }
+
+  /** Takes the cover away with a short fade. */
+  private fun removeVeil() {
+    main.removeCallbacks(dropVeil)
+    val v = veil ?: return
+    veil = null
+    val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+    v.animate().alpha(0f).setDuration(180).withEndAction {
+      runCatching { wm.removeView(v) }
+      ((v as? ImageView)?.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap?.recycle()
+    }.start()
   }
 
   /** From the window title Android announces: "Quick settings" → controls, "Notification shade" → notifications. */
@@ -130,6 +250,8 @@ class TopEdgeAccessibilityService : AccessibilityService() {
 
   override fun onDestroy() {
     main.removeCallbacksAndMessages(null)
+    veil?.let { v -> runCatching { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(v) } }
+    veil = null
     strip?.stop()
     strip = null
     removeZones()
@@ -229,17 +351,27 @@ class TopEdgeAccessibilityService : AccessibilityService() {
     }
     main.post {
       val before = tileState(kind)
+      // A still picture of the screen covers Android's quick settings while the tile is tapped underneath.
+      showVeil(picture = true) { flipUnderVeil(kind, labels, before, done) }
+    }
+  }
+
+  private fun flipUnderVeil(kind: String, labels: List<String>, before: Boolean?, done: (Boolean) -> Unit) {
+    run {
       systemShadeAllowedAt = SystemClock.uptimeMillis()
       if (!performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)) {
         systemShadeAllowedAt = 0L
+        removeVeil()
         done(false)
-        return@post
+        return
       }
       var finished = false
       val finish = { ok: Boolean ->
         if (!finished) {
           finished = true
           closeSystemShade()
+          // The cover stays until Android's panel has slid away.
+          main.postDelayed({ removeVeil() }, 380)
           main.postDelayed({ systemShadeAllowedAt = 0L }, 700)
           done(ok)
         }
@@ -251,9 +383,11 @@ class TopEdgeAccessibilityService : AccessibilityService() {
           if (finished) return
           tries++
           if (clickedAt == 0L) {
-            // Wait for the panel to open, then tap the tile (about 2.5 s at most).
+            // Wait for the panel to open, then tap the tile (about 3 s at most). A tile that isn't on the
+            // first page of quick settings is looked for on the next pages.
             if (clickTile(labels)) clickedAt = SystemClock.uptimeMillis()
-            else if (tries > 25) return finish(false)
+            else if (tries > 30) return finish(false)
+            else if (tries == 12 || tries == 20) nextQuickSettingsPage()
           } else {
             // Wait for the switch to flip (up to 2 s); unknown state counts as done.
             val now = tileState(kind)
@@ -265,6 +399,30 @@ class TopEdgeAccessibilityService : AccessibilityService() {
       }
       main.postDelayed(step, 300)
     }
+  }
+
+  /** Moves Android's quick settings on to its next page (where the tile may be). */
+  private fun nextQuickSettingsPage() {
+    val roots = try {
+      windows.mapNotNull { it.root }
+    } catch (e: Exception) {
+      return
+    }
+    for (root in roots) {
+      if (root.packageName?.toString() != SYSTEM_UI) continue
+      val pager = findScrollable(root, 0) ?: continue
+      if (pager.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) return
+    }
+  }
+
+  private fun findScrollable(node: AccessibilityNodeInfo, depth: Int): AccessibilityNodeInfo? {
+    if (depth > 30) return null
+    if (node.isScrollable && node.isVisibleToUser) return node
+    for (i in 0 until node.childCount) {
+      val found = node.getChild(i)?.let { findScrollable(it, depth + 1) }
+      if (found != null) return found
+    }
+    return null
   }
 
   /** The current state of the switch behind a tile, or null when it can't be read. */
@@ -293,32 +451,50 @@ class TopEdgeAccessibilityService : AccessibilityService() {
     } catch (e: Exception) {
       return false
     }
-    for (root in roots) {
-      if (root.packageName?.toString() != SYSTEM_UI) continue
-      val tile = findTile(root, labels, 0) ?: continue
-      if (tile.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+    // First a real tile (tappable and long-pressable); some phones' tiles (ColorOS) are only tappable, so then
+    // any tappable button with the name below the status bar.
+    for (strict in listOf(true, false)) {
+      for (root in roots) {
+        if (root.packageName?.toString() != SYSTEM_UI) continue
+        val tile = findTile(root, labels, 0, strict) ?: continue
+        if (tile.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+      }
     }
     return false
   }
 
   /** A visible tile (tappable and long-pressable, which status icons are not) named like a label. */
-  private fun findTile(node: AccessibilityNodeInfo, labels: List<String>, depth: Int): AccessibilityNodeInfo? {
+  private fun findTile(node: AccessibilityNodeInfo, labels: List<String>, depth: Int, strict: Boolean): AccessibilityNodeInfo? {
     if (depth > 30) return null
     val text = ((node.text?.toString() ?: "") + " " + (node.contentDescription?.toString() ?: "")).lowercase()
     if (text.isNotBlank() && labels.any { it in text }) {
       var n: AccessibilityNodeInfo? = node
       var up = 0
+      val bounds = Rect()
+      val barBottom = statusBarHeight()
       while (n != null && up < 4) {
-        if (n.isClickable && n.isLongClickable && n.isVisibleToUser) return n
+        if (n.isClickable && n.isVisibleToUser) {
+          if (strict && n.isLongClickable) return n
+          if (!strict) {
+            // Not a status bar icon ("Airplane mode on"): those sit in the top strip.
+            n.getBoundsInScreen(bounds)
+            if (bounds.top >= barBottom) return n
+          }
+        }
         n = n.parent
         up++
       }
     }
     for (i in 0 until node.childCount) {
-      val found = node.getChild(i)?.let { findTile(it, labels, depth + 1) }
+      val found = node.getChild(i)?.let { findTile(it, labels, depth + 1, strict) }
       if (found != null) return found
     }
     return null
+  }
+
+  private fun statusBarHeight(): Int {
+    val id = resources.getIdentifier("status_bar_height", "dimen", "android")
+    return if (id > 0) resources.getDimensionPixelSize(id) else (24 * resources.displayMetrics.density).toInt()
   }
 
   companion object {
@@ -328,7 +504,7 @@ class TopEdgeAccessibilityService : AccessibilityService() {
     private val TILE_LABELS = mapOf(
       "wifi" to listOf("wi-fi", "wifi", "wlan", "internet"),
       "bluetooth" to listOf("bluetooth"),
-      "airplane" to listOf("airplane", "aeroplane", "flight mode"),
+      "airplane" to listOf("airplane", "aeroplane", "flight mode", "flight"),
       "location" to listOf("location"),
       "powersave" to listOf("battery saver", "power saving", "power saver", "battery saving"),
       "hotspot" to listOf("hotspot", "tethering"),

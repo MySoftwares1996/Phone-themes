@@ -78,7 +78,10 @@ class StatusStrip(private val service: AccessibilityService) {
 
   private val tick = object : Runnable {
     override fun run() {
-      refresh()
+      try {
+        refresh()
+      } catch (e: Exception) {
+      }
       main.postDelayed(this, 2000)
     }
   }
@@ -310,7 +313,7 @@ class StatusStrip(private val service: AccessibilityService) {
       override fun onDown(e: MotionEvent) = true
 
       override fun onSingleTapUp(e: MotionEvent): Boolean {
-        touchKey?.let { key -> NotificationCenterService.open(service.applicationContext, key) }
+        touchKey?.let { key -> runCatching { NotificationCenterService.open(service.applicationContext, key) } }
         return true
       }
 
@@ -326,7 +329,7 @@ class StatusStrip(private val service: AccessibilityService) {
       }
     })
     tap.setOnTouchListener { v, event ->
-      val handled = gestures.onTouchEvent(event)
+      val handled = try { gestures.onTouchEvent(event) } catch (e: Exception) { false }
       if (event.action == MotionEvent.ACTION_UP) v.performClick()
       handled
     }
@@ -628,7 +631,14 @@ private class StripView(context: Context, private val d: Float) : View(context) 
   private fun w(dp: Float) = dp * d
 
   override fun onDraw(canvas: Canvas) {
-    val s = snapshot ?: return
+    // Drawn over every app many times a second: a drawing error must never crash the launcher.
+    try {
+      draw(canvas, snapshot ?: return)
+    } catch (e: Exception) {
+    }
+  }
+
+  private fun draw(canvas: Canvas, s: StatusStrip.Snapshot) {
     val colors = barColors
     if (colors == null || colors.size < 2) {
       canvas.drawColor(colors?.firstOrNull() ?: Color.BLACK)

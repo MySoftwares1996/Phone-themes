@@ -29,6 +29,7 @@ import java.io.ByteArrayOutputStream
  */
 class NotificationCenterService : NotificationListenerService() {
   override fun onListenerConnected() {
+    CrashLog.install(this)
     instance = this
     version++ // the list was empty while we were disconnected: have callers read it again
   }

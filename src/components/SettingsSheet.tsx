@@ -258,6 +258,66 @@ function LiveAlertsSection() {
   );
 }
 
+/**
+ * Keeping the launcher on the phone: Android (ColorOS above all) closes apps it limits in the background, and a home
+ * screen that is closed or crashes is replaced by the phone's own launcher. The last crash, if any, is shown so it
+ * can be sent and fixed.
+ */
+function ReliabilitySection() {
+  const [unlimited, setUnlimited] = useState<boolean | null>(null);
+  const [problem, setProblem] = useState<{ time: number; text: string } | null>(null);
+  useEffect(() => {
+    const read = () => {
+      try {
+        setUnlimited(LauncherKit?.isIgnoringBatteryOptimizations?.() ?? null);
+        setProblem(LauncherKit?.getLastProblem?.() ?? null);
+      } catch {
+        // older build: nothing to show
+      }
+    };
+    const first = setTimeout(read, 0);
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && read());
+    return () => {
+      clearTimeout(first);
+      sub.remove();
+    };
+  }, []);
+  if (unlimited === null && !problem) return null;
+  return (
+    <Section
+      title="Keep the launcher on"
+      footer="If the phone goes back to its own launcher by itself, the launcher was closed or crashed. Allow it to run without battery limits, and in ColorOS also lock it in Recents (pull its card down). A crash is shown below: send a screenshot of it so it can be fixed."
+    >
+      {unlimited !== null && (
+        <Row
+          icon="battery-charging"
+          color="#30D158"
+          title="Run without battery limits"
+          subtitle={unlimited ? 'Allowed: Android won’t close the launcher to save battery' : 'Android may close the launcher in the background'}
+          onPress={unlimited ? undefined : () => LauncherKit?.requestIgnoreBatteryOptimizations?.()}
+          right={unlimited ? <Ionicons name="checkmark-circle" size={22} color="#30D158" /> : <Text style={styles.valueWarn}>Allow</Text>}
+        />
+      )}
+      {problem && (
+        <>
+          {unlimited !== null && <Divider />}
+          <Row
+            icon="bug"
+            color="#FF453A"
+            title={`Last crash: ${new Date(problem.time).toLocaleString()}`}
+            subtitle={problem.text.split('\n').slice(0, 6).join('\n')}
+            onPress={() => {
+              LauncherKit?.clearLastProblem?.();
+              setProblem(null);
+            }}
+            right={<Text style={styles.valueWarn}>Clear</Text>}
+          />
+        </>
+      )}
+    </Section>
+  );
+}
+
 function PhoneAccessRow() {
   const [allowed, setAllowed] = useState<boolean | null>(null);
   useEffect(() => {
@@ -1222,6 +1282,7 @@ export function SettingsSheet({
             <PhoneAccessRow />
           </Section>
           <LiveAlertsSection />
+          <ReliabilitySection />
           {edge.supported && (
             <Section
               title="Control & notification centre"

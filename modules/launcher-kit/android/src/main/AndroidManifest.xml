@@ -21,6 +21,8 @@
   <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+  <!-- Lets Settings ask Android (one dialog) not to close the launcher in the background. -->
+  <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
   <!-- Home screen widgets: next calendar event and local weather (asked for when tapped). -->
   <uses-permission android:name="android.permission.READ_CALENDAR" />

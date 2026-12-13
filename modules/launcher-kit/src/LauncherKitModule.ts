@@ -131,6 +131,14 @@ declare class LauncherKitModule extends NativeModule<{ onHomePress(): void }> {
   setAutoRotate(on: boolean): boolean;
   setMediaVolume(value: number): boolean;
   openSystemPanel(kind: SystemPanel): boolean;
+  /** The launcher's last crash (time in ms, what failed), or null. Only in newer builds of the app. */
+  getLastProblem?(): { time: number; text: string } | null;
+  clearLastProblem?(): boolean;
+  /** Whether Android lets the launcher run without battery limits. Only in newer builds of the app. */
+  isIgnoringBatteryOptimizations?(): boolean;
+  /** Asks Android (one dialog) to stop limiting the launcher in the background. */
+  requestIgnoreBatteryOptimizations?(): boolean;
+
   // Widgets from other apps (only in newer builds of the app)
   /** Every widget the installed apps offer. */
   getWidgetProviders?(): WidgetProvider[];
