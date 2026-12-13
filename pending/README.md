@@ -18,4 +18,4 @@ app: favourites, suggested people, recents with SIM 1/SIM 2, contacts with My ca
 a SIM choice, the call screen in the caller's colour, Remind me on incoming calls, and the contact card with
 favourite (needs WRITE_CONTACTS and READ_PHONE_NUMBERS).
 
-Not written (needs the owner first): call recording and decline-with-SMS (privacy, legal and cost questions),.
+Not written (needs the owner first): call recording and decline-with-SMS (privacy, legal and cost questions).
