@@ -10,6 +10,7 @@ import { SheetController } from './hooks/useHomeSheets';
 import { ThemeProvider } from './theme/ThemeContext';
 import { LauncherSettingsProvider, useLauncherSettings } from './settings/LauncherSettings';
 import { getTheme } from './theme/themes';
+import { PanelStatusBar } from './components/PanelStatusBar';
 
 /**
  * The control centre or notification centre on its own transparent screen,
@@ -17,6 +18,15 @@ import { getTheme } from './theme/themes';
  * Android 12+ blurs the app behind the window; closing finishes the screen and
  * returns to that app.
  */
+/**
+ * The launcher's status row over the panels, from the moment this screen opens until it is gone, so Android's own
+ * bar never shows through while a panel slides in or out.
+ */
+function OverlayStatusRow() {
+  const { settings } = useLauncherSettings();
+  return <PanelStatusBar show={settings.panelStatusBar} />;
+}
+
 /** The chosen theme, so the panels over other apps match the home screen. */
 function ThemedOverlay({ children }: { children: ReactNode }) {
   const { settings } = useLauncherSettings();
@@ -95,6 +105,7 @@ export default function ControlCenterApp({ panel = 'controls' }: { panel?: 'cont
             onSwitch={() => switchTo('notifications')}
           />
         )}
+        <OverlayStatusRow />
       </ThemedOverlay>
       </LauncherSettingsProvider>
     </SafeAreaProvider>

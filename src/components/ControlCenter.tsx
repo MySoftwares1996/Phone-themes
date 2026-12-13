@@ -355,7 +355,9 @@ export function ControlCenter({
   const { width, height } = useWindowDimensions();
   const [status, setStatus] = useState<ControlStatus | null>(null);
   const { settings: launcherSettings } = useLauncherSettings();
-  const ownStatusBar = open && !!blurTarget && launcherSettings.panelStatusBar;
+  // Our status row is on top (never Android's): on the home screen this panel draws it while open; over other apps
+  // the screen that holds the panel draws it the whole time.
+  const ownStatusBar = launcherSettings.panelStatusBar && (open || !blurTarget);
   const [page, setPage] = useState(0);
   /** Touch and hold on the brightness bar: auto brightness and a wide brightness slider. */
   const [brightnessOpen, setBrightnessOpen] = useState(false);
@@ -640,7 +642,7 @@ export function ControlCenter({
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close control centre" />
       </Animated.View>
 
-      <PanelStatusBar show={ownStatusBar} />
+      <PanelStatusBar show={!!blurTarget && ownStatusBar} />
       <Animated.View
         pointerEvents="box-none"
         style={[

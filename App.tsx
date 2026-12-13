@@ -264,8 +264,8 @@ function HomeScreen() {
         blurTarget={homeRef}
         onClose={() => setSettingsOpen(false)}
       />
-      {/* The same iOS-style status row on the home screen itself (the panels draw their own while open). */}
-      <PanelStatusBar show={settings.homeStatusBar && !controls.open && !notifications.open && !settingsOpen} />
+      {/* The same iOS-style status row on the home screen and in settings (the panels draw their own while open). */}
+      <PanelStatusBar show={settings.homeStatusBar && !controls.open && !notifications.open} />
     </View>
   );
 }

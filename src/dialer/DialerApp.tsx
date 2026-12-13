@@ -20,6 +20,8 @@ import { SafeAreaInsetsContext, SafeAreaProvider, useSafeAreaInsets } from 'reac
 
 import { LauncherKit, type Contact } from '../../modules/launcher-kit';
 import { CallScreen } from './CallScreen';
+import { PanelStatusBar } from '../components/PanelStatusBar';
+import { LauncherSettingsProvider, useLauncherSettings } from '../settings/LauncherSettings';
 import { DialerBackdrop, GlassCircle, GlassPane } from './glass';
 import { Keypad } from './Keypad';
 import { CallHistory, type HistoryTarget } from './CallHistory';
@@ -59,12 +61,21 @@ async function askPermissions() {
 export default function DialerApp({ number, call: openedForCall }: { number?: string; call?: boolean }) {
   return (
     <SafeAreaProvider>
-      <StatusBar style="light" />
-      <DialerBackdrop>
-        <Dialer initialNumber={number} openedForCall={!!openedForCall} />
-      </DialerBackdrop>
+      <LauncherSettingsProvider>
+        <StatusBar style="light" />
+        <DialerBackdrop>
+          <Dialer initialNumber={number} openedForCall={!!openedForCall} />
+        </DialerBackdrop>
+        <DialerStatusRow />
+      </LauncherSettingsProvider>
     </SafeAreaProvider>
   );
+}
+
+/** The launcher's status row in the Phone app too, in place of Android's bar. */
+function DialerStatusRow() {
+  const { settings } = useLauncherSettings();
+  return <PanelStatusBar show={settings.statusEverywhere} />;
 }
 
 function Dialer({ initialNumber, openedForCall }: { initialNumber?: string; openedForCall: boolean }) {

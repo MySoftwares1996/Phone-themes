@@ -308,7 +308,9 @@ export function NotificationCenter({
   const notifications = useNotifications(open);
   const battery = useBattery(open);
   const { settings } = useLauncherSettings();
-  const ownStatusBar = open && !!blurTarget && settings.panelStatusBar;
+  // Our status row is on top (never Android's): on the home screen this panel draws it while open; over other apps
+  // the screen that holds the panel draws it the whole time, so the two bars never swap while it opens or closes.
+  const ownStatusBar = settings.panelStatusBar && (open || !blurTarget);
   const now = useNow(open);
   const [confirmClear, setConfirmClear] = useState(false);
 
@@ -418,7 +420,7 @@ export function NotificationCenter({
         style={[styles.fill, { opacity: progress.interpolate({ inputRange: [0, 0.12], outputRange: [0, 1], extrapolate: 'clamp' }) }]}
         pointerEvents="box-none"
       >
-        <PanelStatusBar show={ownStatusBar} />
+        <PanelStatusBar show={!!blurTarget && ownStatusBar} />
         {/* Swipe up on the clock (or the handle) to close. */}
         <Animated.View style={[styles.header, { paddingTop: insets.top + 28 }, headerStyle]}>
           <View>
