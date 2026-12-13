@@ -65,8 +65,8 @@ class StatusStrip(private val service: AccessibilityService) {
   private var touch: View? = null
   private var touchKey: String? = null
   private var lastSample = 0L
-  /** Live Alerts hidden by a swipe to the right over other apps, until they end. */
-  private val hiddenLive = HashSet<String>()
+  /** Live Alerts put away by a swipe to the right (here or on the home screen), until they end. Shared with the app. */
+  private val hiddenLive = LinkedHashSet<String>()
   /** Which Live Alert shows when there are several (a swipe to the left moves on). */
   private var liveIndex = 0
   private val sampler = Executors.newSingleThreadExecutor()
@@ -82,7 +82,8 @@ class StatusStrip(private val service: AccessibilityService) {
         refresh()
       } catch (e: Exception) {
       }
-      main.postDelayed(this, 2000)
+      // A running clock in the capsule needs a tick each second; otherwise every two seconds is enough.
+      main.postDelayed(this, if (view?.snapshot?.live?.clock == true) 1000L else 2000L)
     }
   }
 
@@ -323,7 +324,7 @@ class StatusStrip(private val service: AccessibilityService) {
 
       override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
         if (Math.abs(velocityX) < Math.abs(velocityY)) return false
-        if (velocityX < 0) liveIndex++ else touchKey?.let { hiddenLive.add(it) }
+        if (velocityX < 0) liveIndex++ else touchKey?.let { hideLive(it) }
         main.post { refresh() }
         return true
       }
@@ -419,16 +420,23 @@ class StatusStrip(private val service: AccessibilityService) {
       if (!enabled) return null
       val active = NotificationCenterService.instance?.activeNotifications ?: return null
       val now = System.currentTimeMillis()
+      loadHiddenLive(ctx)
+      // A group's summary repeats its own notifications: leave it out when they are there.
+      val groupsWithChildren = active
+        .filter { it.notification.flags and android.app.Notification.FLAG_GROUP_SUMMARY == 0 }
+        .map { it.packageName + "|" + it.notification.group }
+        .toSet()
       val found = ArrayList<Pair<Long, android.service.notification.StatusBarNotification>>()
       for (sbn in active) {
         val n = sbn.notification
         if (sbn.packageName == ctx.packageName || sbn.packageName in off) continue
+        if (n.flags and android.app.Notification.FLAG_GROUP_SUMMARY != 0 && (sbn.packageName + "|" + n.group) in groupsWithChildren) continue
         if (n.flags and (android.app.Notification.FLAG_ONGOING_EVENT or android.app.Notification.FLAG_FOREGROUND_SERVICE) == 0) continue
         if (n.category == "transport" || n.category == "call") continue
         val e = n.extras
         val max = e.getInt(android.app.Notification.EXTRA_PROGRESS_MAX, 0)
         val determinate = max > 0 && !e.getBoolean(android.app.Notification.EXTRA_PROGRESS_INDETERMINATE, false)
-        val promoted = e.getBoolean("android.requestPromotedOngoing", false)
+        val promoted = isPromoted(n)
         val short = e.getCharSequence("android.shortCriticalText")?.toString()
         val chrono = e.getBoolean(android.app.Notification.EXTRA_SHOW_CHRONOMETER, false)
         if (!(determinate || promoted || chrono || !short.isNullOrBlank())) continue
@@ -436,7 +444,7 @@ class StatusStrip(private val service: AccessibilityService) {
       }
       // Alerts that ended no longer need to stay hidden.
       val keys = found.map { it.second.key }.toSet()
-      hiddenLive.retainAll(keys)
+      if (hiddenLive.retainAll(keys)) saveHiddenLive(ctx)
       val shown = found.filter { it.second.key !in hiddenLive }.sortedByDescending { it.first }.map { it.second }
       if (shown.isEmpty()) return null
       if (liveIndex >= shown.size) liveIndex = 0
@@ -447,20 +455,58 @@ class StatusStrip(private val service: AccessibilityService) {
       val determinate = max > 0 && !e.getBoolean(android.app.Notification.EXTRA_PROGRESS_INDETERMINATE, false)
       val short = e.getCharSequence("android.shortCriticalText")?.toString()
       val title = e.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
+      val clock = short.isNullOrBlank() && e.getBoolean(android.app.Notification.EXTRA_SHOW_CHRONOMETER, false)
       val text = when {
         !short.isNullOrBlank() -> short
-        e.getBoolean(android.app.Notification.EXTRA_SHOW_CHRONOMETER, false) -> {
-          val mins = Math.abs(if (e.getBoolean(android.app.Notification.EXTRA_CHRONOMETER_COUNT_DOWN, false)) n.`when` - now else now - n.`when`) / 60000
-          "$mins min"
+        clock -> {
+          // The same running clock the app shows: 4:07, or 1:02:09 past an hour.
+          val countDown = e.getBoolean(android.app.Notification.EXTRA_CHRONOMETER_COUNT_DOWN, false)
+          val secs = (Math.max(0L, if (countDown) n.`when` - now else now - n.`when`) + 500) / 1000
+          val h = secs / 3600
+          val m = (secs % 3600) / 60
+          val sec = secs % 60
+          if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
         }
         determinate -> "${(e.getInt(android.app.Notification.EXTRA_PROGRESS, 0) * 100 / max).coerceIn(0, 100)}%"
         else -> title ?: ""
       }
       val progress = if (determinate) (e.getInt(android.app.Notification.EXTRA_PROGRESS, 0).toFloat() / max).coerceIn(0f, 1f) else null
-      return Live(sbn.key, text, progress, iconOf(ctx, sbn.packageName), shown.size)
+      return Live(sbn.key, text, progress, iconOf(ctx, sbn.packageName), shown.size, clock)
     } catch (e: Exception) {
       return null
     }
+  }
+
+  /** Android 16+ marks a promoted Live Update with a flag; apps also ask for it in the extras. */
+  private fun isPromoted(n: android.app.Notification): Boolean =
+    n.extras.getBoolean("android.requestPromotedOngoing", false) || n.flags and FLAG_PROMOTED_ONGOING != 0
+
+  /** The put-away alerts, as the app last wrote them (a swipe on the home screen counts too). */
+  private fun loadHiddenLive(ctx: Context) {
+    try {
+      val raw = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_LIVE_HIDDEN, null) ?: return
+      val arr = org.json.JSONArray(raw)
+      hiddenLive.clear()
+      for (i in 0 until arr.length()) hiddenLive.add(arr.getString(i))
+    } catch (e: Exception) {
+    }
+  }
+
+  private fun saveHiddenLive(ctx: Context) {
+    try {
+      val arr = org.json.JSONArray()
+      hiddenLive.toList().takeLast(30).forEach { arr.put(it) }
+      ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_LIVE_HIDDEN, arr.toString()).apply()
+    } catch (e: Exception) {
+    }
+  }
+
+  private fun hideLive(key: String) {
+    val ctx = service.applicationContext
+    loadHiddenLive(ctx)
+    hiddenLive.remove(key)
+    hiddenLive.add(key)
+    saveHiddenLive(ctx)
   }
 
   private fun iconOf(ctx: Context, pkg: String): Bitmap? {
@@ -556,10 +602,13 @@ class StatusStrip(private val service: AccessibilityService) {
   )
 
   /** One Live Alerts capsule: what to write in it and where a tap goes. */
-  class Live(val key: String, val text: String, val progress: Float?, val icon: Bitmap?, val count: Int)
+  class Live(val key: String, val text: String, val progress: Float?, val icon: Bitmap?, val count: Int, val clock: Boolean = false)
 
   companion object {
     private const val PREFS = "launcher_kit"
+    /** Shared with the app's Live Alerts (its setting "liveHidden"). */
+    private const val KEY_LIVE_HIDDEN = "setting:liveHidden"
+    private const val FLAG_PROMOTED_ONGOING = 0x00040000
     private const val KEY_ENABLED = "status_strip_enabled"
     /** How many parts of the line under the status bar are read for colour. */
     const val COLUMNS = 24

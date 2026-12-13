@@ -290,7 +290,9 @@ class NotificationCenterService : NotificationListenerService() {
             // For Live Alerts: ongoing things with a clock, a progress bar or a short text.
             "ongoing" to (sbn.notification.flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE) != 0),
             "category" to sbn.notification.category,
-            "promoted" to extras.getBoolean("android.requestPromotedOngoing", false),
+            // Asked for by the app, or (Android 16+) granted by the system as a Live Update.
+            "promoted" to (extras.getBoolean("android.requestPromotedOngoing", false) ||
+              sbn.notification.flags and 0x00040000 != 0),
             "when" to sbn.notification.`when`.toDouble(),
             "chrono" to extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false),
             "countDown" to extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN, false),

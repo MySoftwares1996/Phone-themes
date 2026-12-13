@@ -66,14 +66,16 @@ export function LiveCapsule({ alerts, hide }: { alerts: AppNotification[]; hide:
   // A clock only needs a tick each second while the capsule counts time.
   const now = useTicker(ticking);
 
-  // Shrinks to a bubble when nothing about it has changed for a while; any change brings it back.
+  // Shrinks to a bubble when nothing about it has changed for a while; any change brings it back. A running
+  // clock (a timer, a stopwatch, a call-like count) never shrinks: the time is the point.
   const signature = current ? `${current.key}|${current.postTime}|${current.progress?.value ?? ''}|${current.shortText ?? ''}` : '';
+  const canShrink = settings.bubble && !ticking && signature !== '';
   useEffect(() => {
-    if (!settings.bubble || !signature) return;
+    if (!canShrink) return;
     const id = setTimeout(() => setShrunkFor(signature), SHRINK_AFTER);
     return () => clearTimeout(id);
-  }, [signature, settings.bubble]);
-  const shrunk = settings.bubble && shrunkFor === signature && signature !== '';
+  }, [signature, canShrink]);
+  const shrunk = canShrink && shrunkFor === signature;
 
   const [gestures] = useState(() => new CapsuleGestures(x));
   useEffect(

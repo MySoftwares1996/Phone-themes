@@ -6,11 +6,14 @@ Apply with `git apply pending/<name>.patch`, then delete the file.
 
 Parked now: nothing.
 
-Applied for the next APK build (after 6c4d5776): the steadier status-bar colour reading (was
-`sampler-guard.patch`), app icons of new notifications on the status bar, Live Alerts gestures over other apps
-(swipe left: next, swipe right: hide, hold: notification centre), a lighter Live Alerts read without pictures,
-the list of connected sound outputs with Android's output switcher, and real widgets from other apps
-(AppWidgetHost).
+In the installed APK (runtime 0a7c3df6): the steadier status-bar colour reading, app icons of new notifications on
+the status bar, Live Alerts gestures over other apps, the list of sound outputs, and widgets from other apps.
+
+Applied for the next APK build (after 0a7c3df6): switches in the control centre flipped behind a cover so Android's
+panel is not seen (ColorOS tile finding, second page of tiles), crash guards with a "Last crash" report in
+Settings, the "Run without battery limits" switch, and Live Alerts fixes (a put-away capsule stays away until it
+ends and in every place, Android 16 Live Updates recognised by their flag, group summaries no longer counted
+twice, and a running clock shown as 4:07 ticking each second instead of "0 min").
 
 Not written (needs the owner first): call recording and decline-with-SMS (privacy, legal and cost questions), and
 the iOS-style dialer redesign (needs a reference screenshot).

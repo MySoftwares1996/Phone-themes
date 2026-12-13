@@ -54,8 +54,53 @@ export function useLiveSettings(): LiveSettings {
   );
 }
 
-/** Capsules put away for now (until the app posts something new). */
-const hidden = new Map<string, number>();
+/**
+ * Capsules put away with a swipe, until they end. Kept as the setting "liveHidden", which the capsule over other
+ * apps reads and writes too, so putting one away in either place puts it away in both.
+ */
+const HIDDEN_KEY = 'liveHidden';
+const MAX_HIDDEN = 30;
+
+function readHidden(): string[] {
+  try {
+    const raw = LauncherKit?.getSetting(HIDDEN_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((k): k is string => typeof k === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+let hiddenNow: string[] = readHidden();
+const hiddenListeners = new Set<() => void>();
+
+function setHidden(keys: string[]) {
+  const next = keys.slice(-MAX_HIDDEN);
+  if (next.length === hiddenNow.length && next.every((k, i) => k === hiddenNow[i])) return;
+  hiddenNow = next;
+  try {
+    LauncherKit?.setSetting(HIDDEN_KEY, JSON.stringify(next));
+  } catch {
+    // kept for this run only
+  }
+  hiddenListeners.forEach((l) => l());
+}
+
+/** Puts a capsule away until it ends, everywhere it shows. */
+export function hideLiveAlert(key: string) {
+  setHidden([...readHidden().filter((k) => k !== key), key]);
+}
+
+function useHidden(): string[] {
+  return useSyncExternalStore(
+    (cb) => {
+      hiddenListeners.add(cb);
+      return () => hiddenListeners.delete(cb);
+    },
+    () => hiddenNow,
+    () => hiddenNow,
+  );
+}
 
 /** Something going on that has a clock, a progress bar or a short text: a ride, an order, a timer. */
 export function isLive(n: AppNotification): boolean {
@@ -91,7 +136,7 @@ export function progressOf(n: AppNotification): number | null {
 export function useLiveAlerts(active: boolean) {
   const settings = useLiveSettings();
   const [items, setItems] = useState<AppNotification[]>([]);
-  const [hiddenCount, bump] = useState(0);
+  const hidden = useHidden();
 
   useEffect(() => {
     if (!active || !settings.enabled || !LauncherKit) return;
@@ -104,7 +149,13 @@ export function useLiveAlerts(active: boolean) {
         version = v;
         // Newer builds hand over just the ongoing ones, without pictures; older ones the whole list.
         const list = LauncherKit.getLiveAlerts ? LauncherKit.getLiveAlerts() : LauncherKit.getNotifications();
-        setItems(list.filter(isLive));
+        const live = list.filter(isLive);
+        // Put-away capsules that have ended no longer need remembering.
+        const keys = new Set(live.map((n) => n.key));
+        // (Read from storage: the capsule over other apps may have put some away meanwhile.)
+        const stored = readHidden();
+        setHidden(live.length > 0 ? stored.filter((k) => keys.has(k)) : stored);
+        setItems(live);
       } catch {
         // the listener is reconnecting; try again next time
       }
@@ -133,21 +184,15 @@ export function useLiveAlerts(active: boolean) {
     setLiveSettings({ seen });
   }, [items, settings.seen]);
 
-  // Nothing shows while it is off; `hiddenCount` makes this read the put-away list again.
+  // Nothing shows while it is off. A put-away capsule stays away while its app keeps updating it, until it ends.
   const shown = active && settings.enabled ? items : [];
-  const alerts =
-    hiddenCount >= 0
-      ? shown
-          .filter((n) => !settings.off.includes(n.packageName))
-          .filter((n) => (hidden.get(n.key) ?? -1) < n.postTime)
-          .sort((a, b) => Number(!!b.promoted) - Number(!!a.promoted) || b.postTime - a.postTime)
-      : [];
+  const alerts = shown
+    .filter((n) => !settings.off.includes(n.packageName))
+    .filter((n) => !hidden.includes(n.key))
+    .sort((a, b) => Number(!!b.promoted) - Number(!!a.promoted) || b.postTime - a.postTime);
 
   return {
     alerts,
-    hide: (n: AppNotification) => {
-      hidden.set(n.key, Date.now() + 1);
-      bump((x) => x + 1);
-    },
+    hide: (n: AppNotification) => hideLiveAlert(n.key),
   };
 }
