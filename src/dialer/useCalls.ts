@@ -70,10 +70,12 @@ export function useContacts(refreshKey: number) {
   return contacts;
 }
 
-/** Starts a call (digits, + * #); opens Android's dialer if calling isn't allowed yet. */
-export function placeCall(number: string) {
+/** Starts a call (digits, + * #), on SIM 1 or 2 when given; opens Android's dialer if calling isn't allowed yet. */
+export function placeCall(number: string, sim?: number | null) {
   const clean = number.replace(/[^\d+*#]/g, '');
-  if (clean) LauncherKit?.placeCall(clean);
+  if (!clean) return;
+  if (sim && LauncherKit?.placeCallOnSim) LauncherKit.placeCallOnSim(clean, sim);
+  else LauncherKit?.placeCall(clean);
 }
 
 export function formatDuration(seconds: number) {
@@ -105,10 +107,30 @@ export function initials(name: string) {
   return letters.toUpperCase() || '#';
 }
 
-/** A soft color per name, for the avatar circles. */
-export function avatarColor(name: string) {
-  const colors = ['#5E5CE6', '#0A84FF', '#30B0C7', '#34C759', '#FF9F0A', '#FF375F', '#BF5AF2', '#64D2FF'];
+/** Two-tone colours for the avatar circles: light at the top, deeper below. */
+const AVATAR_COLORS: [string, string][] = [
+  ['#FF6B7A', '#D9264A'],
+  ['#4DA3FF', '#2F5BFF'],
+  ['#3BE08A', '#14A85A'],
+  ['#FFB347', '#F07B12'],
+  ['#B48CFF', '#7B4DE8'],
+  ['#FF8FA3', '#E4456A'],
+  ['#4FD8E8', '#1798B8'],
+  ['#FFD25E', '#E0A019'],
+];
+
+function hashOf(name: string) {
   let h = 0;
   for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) | 0;
-  return colors[Math.abs(h) % colors.length];
+  return Math.abs(h);
+}
+
+/** The pair of colours for a person's avatar (the same name always gets the same pair). */
+export function avatarColors(name: string): [string, string] {
+  return AVATAR_COLORS[hashOf(name) % AVATAR_COLORS.length];
+}
+
+/** A soft color per name, for the avatar circles. */
+export function avatarColor(name: string) {
+  return avatarColors(name)[1];
 }

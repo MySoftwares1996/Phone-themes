@@ -18,11 +18,11 @@ const KEYS: [string, string][] = [
   ['#', ''],
 ];
 
-/** The iPhone keypad: round dark-grey keys that light up while pressed. Holding 0 types "+". */
+/** The keypad: round glass keys that light up while pressed. Holding 0 types "+". */
 export function Keypad({ size, onKey }: { size: number; onKey: (key: string) => void }) {
   const [down, setDown] = useState<string | null>(null);
   return (
-    <View style={[styles.grid, { width: size * 3 + GAP * 2, rowGap: GAP * 0.62 }]}>
+    <View style={[styles.grid, { width: size * 3 + GAP * 2, rowGap: size * 0.2 }]}>
       {KEYS.map(([key, letters]) => (
         <Pressable
           key={key}
@@ -34,10 +34,10 @@ export function Keypad({ size, onKey }: { size: number; onKey: (key: string) => 
           onLongPress={key === '0' ? () => onKey('+') : undefined}
         >
           <GlassCircle size={size} pressed={down === key}>
-            <Text style={[styles.digit, { fontSize: size * 0.5 }, (key === '*' || key === '#') && styles.symbol]}>
+            <Text style={[styles.digit, { fontSize: size * 0.43 }, (key === '*' || key === '#') && styles.symbol]}>
               {key}
             </Text>
-            {letters ? <Text style={[styles.letters, { fontSize: size * 0.135 }]}>{letters}</Text> : null}
+            {letters ? <Text style={[styles.letters, { fontSize: size * 0.12 }]}>{letters}</Text> : null}
           </GlassCircle>
         </Pressable>
       ))}
@@ -45,11 +45,12 @@ export function Keypad({ size, onKey }: { size: number; onKey: (key: string) => 
   );
 }
 
-const GAP = 22;
+export const KEY_GAP = 26;
+const GAP = KEY_GAP;
 
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: GAP, alignSelf: 'center' },
-  digit: { color: '#FFFFFF', fontWeight: '300' },
-  symbol: { marginTop: 6 },
-  letters: { color: '#FFFFFF', fontWeight: '700', letterSpacing: 2.2, marginTop: -3 },
+  digit: { color: '#FFFFFF', fontWeight: '400' },
+  symbol: { marginTop: 4 },
+  letters: { color: 'rgba(255,255,255,0.7)', fontWeight: '700', letterSpacing: 2, marginTop: -2 },
 });

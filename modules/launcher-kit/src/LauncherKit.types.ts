@@ -160,6 +160,8 @@ export type CallInfo = {
   parentId?: string | null;
   /** The other person put this call on hold (only when the carrier reports it). */
   remoteHeld?: boolean;
+  /** The SIM the call is on (1 or 2). Only in newer builds. */
+  sim?: number | null;
 };
 
 export type CallAudio = {
@@ -205,7 +207,24 @@ export type RecentCall = {
   date: number;
   /** Seconds. */
   duration: number;
+  /** The SIM used (1 or 2). Only in newer builds. */
+  sim?: number | null;
+  /** "mobile", "work"… for a saved number. Only in newer builds. */
+  label?: string | null;
+  /** Where an unknown number is from ("India"). Only in newer builds. */
+  geo?: string | null;
 };
+
+/** A SIM that can make calls. */
+export type SimCard = {
+  /** 1 or 2. */
+  slot: number;
+  /** The carrier's name ("Jio"), or "SIM 1". */
+  name: string;
+};
+
+/** The phone owner's own card. */
+export type MyCard = { name: string | null; numbers: { number: string; label: string }[] };
 
 export type Contact = {
   id: string;

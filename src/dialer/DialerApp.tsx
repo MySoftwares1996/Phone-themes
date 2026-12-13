@@ -6,25 +6,30 @@ import {
   AppState,
   BackHandler,
   FlatList,
+  Modal,
   PermissionsAndroid,
   Platform,
   Pressable,
+  ScrollView,
   SectionList,
+  Share,
   StyleSheet,
   Text,
   TextInput,
+  type TextInputInstance,
   useWindowDimensions,
   View,
 } from 'react-native';
-import { SafeAreaInsetsContext, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { LauncherKit, type Contact } from '../../modules/launcher-kit';
-import { CallScreen } from './CallScreen';
+import { LauncherKit, type Contact, type MyCard, type RecentCall, type SimCard } from '../../modules/launcher-kit';
 import { PanelStatusBar } from '../components/PanelStatusBar';
 import { LauncherSettingsProvider, useLauncherSettings } from '../settings/LauncherSettings';
-import { DialerBackdrop, GlassCircle, GlassPane } from './glass';
-import { Keypad } from './Keypad';
-import { CallHistory, type HistoryTarget } from './CallHistory';
+import { CallScreen } from './CallScreen';
+import { ContactCard, setFavourite, type CardTarget } from './ContactCard';
+import { Avatar, CallButton, DialerBackdrop, GlassCard, GlassPane } from './glass';
+import { Keypad, KEY_GAP } from './Keypad';
+import { groupRecents, keyOf, matchKeypad, simLabel, suggestions, useContactIndex, useSims, useTopInset, type Person } from './people';
 import { formatWhen, placeCall, useCalls, useContacts, useRecents, useTicker } from './useCalls';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -32,27 +37,30 @@ type Tab = 'favourites' | 'recents' | 'contacts' | 'keypad';
 
 const TABS: { key: Tab; label: string; icon: IconName }[] = [
   { key: 'favourites', label: 'Favourites', icon: 'star' },
-  { key: 'recents', label: 'Recents', icon: 'time' },
-  { key: 'contacts', label: 'Contacts', icon: 'person-circle' },
+  { key: 'recents', label: 'Recents', icon: 'time-outline' },
+  { key: 'contacts', label: 'Contacts', icon: 'person' },
   { key: 'keypad', label: 'Keypad', icon: 'keypad' },
 ];
 
-const BLUE = '#0A84FF';
-const GREEN = '#34C759';
-const MUTED = 'rgba(235,235,245,0.6)';
-const RED = '#FF453A';
-const SEPARATOR = 'rgba(255,255,255,0.16)';
-
-const call = placeCall;
+const BLUE = '#3E8BFF';
+const MUTED = 'rgba(255,255,255,0.55)';
+const RED = '#FF5A52';
+const CARD_BG = 'rgba(255,255,255,0.07)';
+const CARD_RIM = 'rgba(255,255,255,0.16)';
+const DIVIDER = 'rgba(255,255,255,0.07)';
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ#'.split('');
+const SIM_KEY = 'dialerSim';
 
 async function askPermissions() {
   if (Platform.OS !== 'android') return;
   const P = PermissionsAndroid.PERMISSIONS;
-  const wanted = [P.READ_CALL_LOG, P.READ_CONTACTS, P.CALL_PHONE, P.POST_NOTIFICATIONS].filter(Boolean);
+  const wanted = [P.READ_CALL_LOG, P.READ_CONTACTS, P.CALL_PHONE, P.READ_PHONE_STATE, P.POST_NOTIFICATIONS].filter(Boolean);
   const missing: (typeof wanted)[number][] = [];
   for (const p of wanted) if (!(await PermissionsAndroid.check(p))) missing.push(p);
   if (missing.length) await PermissionsAndroid.requestMultiple(missing);
 }
+
+const contactTarget = (c: Contact): CardTarget => ({ name: c.name, numbers: c.numbers, contactId: c.id, starred: c.starred });
 
 /**
  * The Phone app (native DialerActivity, component "dialer"): Favourites,
@@ -83,9 +91,16 @@ function Dialer({ initialNumber, openedForCall }: { initialNumber?: string; open
   const [tab, setTab] = useState<Tab>('keypad');
   const [hidden, setHidden] = useState(false);
   const [refresh, setRefresh] = useState(0);
+  const [card, setCard] = useState<CardTarget | null>(null);
+  const [searchKey, setSearchKey] = useState(0);
   const [isDefault, setIsDefault] = useState(() => LauncherKit?.isDefaultDialer() ?? true);
   const hadCall = useRef(false);
-  const insets = useSafeAreaInsets();
+  const top = useTopInset();
+
+  const contacts = useContacts(refresh);
+  const recents = useRecents(refresh);
+  const sims = useSims();
+  const index = useContactIndex(contacts);
 
   const live = calls.filter((c) => c.state !== 'ended');
   const showCall = live.length > 0 && !hidden;
@@ -139,10 +154,26 @@ function Dialer({ initialNumber, openedForCall }: { initialNumber?: string; open
     return () => back.remove();
   }, [live.length, hidden]);
 
-  if (showCall) return <CallScreen calls={live} audio={audio} onHide={(to) => {
-    if (to) setTab(to);
-    setHidden(true);
-  }} />;
+  if (showCall) {
+    return (
+      <CallScreen
+        calls={live}
+        audio={audio}
+        index={index}
+        sims={sims}
+        onHide={(to) => {
+          if (to) setTab(to);
+          setCard(null);
+          setHidden(true);
+        }}
+      />
+    );
+  }
+
+  const openNumber = (number: string, name: string | null) => {
+    const person = index.get(keyOf(number));
+    setCard(person ? contactTarget(person.contact) : { name, numbers: [{ number }] });
+  };
 
   return (
     <View style={styles.fill}>
@@ -151,264 +182,393 @@ function Dialer({ initialNumber, openedForCall }: { initialNumber?: string; open
           <Text style={styles.returnText}>Touch to return to call</Text>
         </Pressable>
       )}
-      {tab === 'keypad' ? (
-        <View style={styles.fill}>
-          <KeypadTab initialNumber={initialNumber} />
-        </View>
+      {card ? (
+        <ContactCard target={card} sims={sims} onBack={() => setCard(null)} onChanged={() => setRefresh((r) => r + 1)} />
       ) : (
-        // The lists sit on one big frosted glass sheet; inside it the top inset is already taken.
-        <View style={[styles.fill, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 92, paddingHorizontal: 12 }]}>
-          <GlassPane radius={32} intensity={0.9} style={styles.fill}>
-            <SafeAreaInsetsContext.Provider value={{ ...insets, top: 0 }}>
-              {tab === 'recents' && <RecentsTab refresh={refresh} />}
-              {tab === 'contacts' && <ContactsTab refresh={refresh} />}
-              {tab === 'favourites' && <FavouritesTab refresh={refresh} />}
-            </SafeAreaInsetsContext.Provider>
-          </GlassPane>
-        </View>
-      )}
-      {!isDefault && LauncherKit && (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => LauncherKit?.requestDefaultDialer()}
-          style={({ pressed }) => [styles.defaultCard, { top: insets.top + 6 }, pressed && styles.pressed]}
-        >
-          <View style={styles.defaultInner}>
-            <Ionicons name="call" size={18} color="#34C759" />
-            <Text style={styles.defaultText}>Make this your default phone app</Text>
-            <Ionicons name="chevron-forward" size={16} color={MUTED} />
-          </View>
-        </Pressable>
-      )}
-      <TabBar tab={tab} onTab={setTab} />
-    </View>
-  );
-}
-
-function TabBar({ tab, onTab }: { tab: Tab; onTab: (t: Tab) => void }) {
-  const insets = useSafeAreaInsets();
-  return (
-    <View style={[styles.tabBar, { paddingBottom: insets.bottom + 8 }]} pointerEvents="box-none">
-      <GlassPane radius={32} intensity={1.2} style={styles.tabGlass}>
-      {TABS.map((t) => {
-        const active = t.key === tab;
-        return (
-          <Pressable
-            key={t.key}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: active }}
-            onPress={() => onTab(t.key)}
-            style={styles.tab}
-          >
-            <Ionicons name={t.icon} size={26} color={active ? '#5AC8FA' : 'rgba(255,255,255,0.72)'} />
-            <Text style={[styles.tabLabel, active && styles.tabLabelActive]}>{t.label}</Text>
-          </Pressable>
-        );
-      })}
-      </GlassPane>
-    </View>
-  );
-}
-
-function Header({ title, top = true }: { title: string; top?: boolean }) {
-  const insets = useSafeAreaInsets();
-  return <Text style={[styles.title, { paddingTop: top ? insets.top + 18 : 4 }]}>{title}</Text>;
-}
-
-/** iOS shows a contact's last name in bold. */
-function ContactName({ name }: { name: string }) {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length < 2) return <Text style={styles.contactName}>{name}</Text>;
-  const last = parts.pop();
-  return (
-    <Text style={styles.contactName} numberOfLines={1}>
-      {parts.join(' ')} <Text style={styles.contactLast}>{last}</Text>
-    </Text>
-  );
-}
-
-// ---------- Keypad ----------
-
-function KeypadTab({ initialNumber }: { initialNumber?: string }) {
-  const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
-  const [number, setNumber] = useState(initialNumber ?? '');
-  const size = Math.min(80, (width - 2 * 36 - 44) / 3, (height - 380) / 5.2);
-
-  const addNumber = () => {
-    IntentLauncher.startActivityAsync('android.intent.action.INSERT', {
-      type: 'vnd.android.cursor.dir/contact',
-      extra: { phone: number },
-    }).catch(() => {});
-  };
-
-  return (
-    <View style={[styles.fill, styles.keypadPage, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 64 }]}>
-      <View style={styles.display}>
-        <Text style={styles.number} numberOfLines={1} adjustsFontSizeToFit>
-          {number}
-        </Text>
-        <Pressable
-          accessibilityRole="button"
-          onPress={addNumber}
-          disabled={!number}
-          style={[styles.addNumber, !number && styles.hidden]}
-        >
-          <Text style={styles.addNumberText}>Add Number</Text>
-        </Pressable>
-      </View>
-      <View style={styles.fill} />
-      <Keypad size={size} onKey={(k) => setNumber((n) => n + k)} />
-      <View style={[styles.callRow, { width: size * 3 + 44 }]}>
-        <View style={{ width: size }} />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Call"
-          onPress={() => call(number)}
-          style={({ pressed }) => pressed && styles.pressed}
-        >
-          <GlassCircle size={size} tint={GREEN}>
-            <Ionicons name="call" size={size * 0.46} color="#FFFFFF" />
-          </GlassCircle>
-        </Pressable>
-        <View style={{ width: size, alignItems: 'center' }}>
-          {number.length > 0 && (
+        <>
+          {tab === 'keypad' && <KeypadTab initialNumber={initialNumber} contacts={contacts} sims={sims} onOpen={(c) => setCard(contactTarget(c))} />}
+          {tab === 'recents' && <RecentsTab recents={recents} index={index} sims={sims} onOpen={openNumber} />}
+          {tab === 'contacts' && (
+            <ContactsTab contacts={contacts} searchKey={searchKey} onOpen={(c) => setCard(contactTarget(c))} />
+          )}
+          {tab === 'favourites' && (
+            <FavouritesTab
+              contacts={contacts}
+              recents={recents}
+              index={index}
+              onOpen={(c) => setCard(contactTarget(c))}
+              onChanged={() => setRefresh((r) => r + 1)}
+            />
+          )}
+          {!isDefault && LauncherKit && (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Delete"
-              onPress={() => setNumber((n) => n.slice(0, -1))}
-              onLongPress={() => setNumber('')}
-              hitSlop={14}
+              onPress={() => LauncherKit?.requestDefaultDialer()}
+              style={({ pressed }) => [styles.defaultCard, { top: top + 6 }, pressed && styles.pressed]}
             >
-              <Ionicons name="backspace-outline" size={32} color="rgba(235,235,245,0.6)" />
+              <View style={styles.defaultInner}>
+                <Ionicons name="call" size={18} color="#34C759" />
+                <Text style={styles.defaultText}>Make this your default phone app</Text>
+                <Ionicons name="chevron-forward" size={16} color={MUTED} />
+              </View>
             </Pressable>
           )}
+          <TabBar
+            tab={tab}
+            onTab={setTab}
+            onSearch={() => {
+              setTab('contacts');
+              setSearchKey((k) => k + 1);
+            }}
+          />
+        </>
+      )}
+    </View>
+  );
+}
+
+/** The floating glass tab bar, with the search button in its own circle beside it. */
+function TabBar({ tab, onTab, onSearch }: { tab: Tab; onTab: (t: Tab) => void; onSearch: () => void }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.tabBar, { bottom: insets.bottom + 14 }]} pointerEvents="box-none">
+      <GlassPane radius={32} intensity={1.1} style={styles.tabGlass}>
+        {TABS.map((t) => {
+          const active = t.key === tab;
+          return (
+            <Pressable
+              key={t.key}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
+              onPress={() => onTab(t.key)}
+              style={[styles.tab, active && styles.tabActive]}
+            >
+              <Ionicons name={t.icon} size={23} color={active ? BLUE : 'rgba(255,255,255,0.75)'} />
+              <Text style={[styles.tabLabel, active && styles.tabLabelActive]} numberOfLines={1}>
+                {t.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </GlassPane>
+      <Pressable accessibilityRole="button" accessibilityLabel="Search" onPress={onSearch} style={({ pressed }) => pressed && styles.pressed}>
+        <GlassPane radius={32} intensity={1.1} style={styles.searchCircle}>
+          <Ionicons name="search" size={25} color="#FFFFFF" />
+        </GlassPane>
+      </Pressable>
+    </View>
+  );
+}
+
+function Title({ text }: { text: string }) {
+  return <Text style={styles.title}>{text}</Text>;
+}
+
+/** Rows that together look like one glass card: rounded first and last rows, thin lines between. */
+function cardRow(i: number, count: number) {
+  return [styles.cardRow, i === 0 && styles.cardFirst, i === count - 1 && styles.cardLast, i > 0 && styles.cardDivider];
+}
+
+// ---------- Favourites ----------
+
+function FavouritesTab({
+  contacts,
+  recents,
+  index,
+  onOpen,
+  onChanged,
+}: {
+  contacts: Contact[];
+  recents: RecentCall[];
+  index: Map<string, Person>;
+  onOpen: (c: Contact) => void;
+  onChanged: () => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const top = useTopInset();
+  const { width } = useWindowDimensions();
+  const favourites = contacts.filter((c) => c.starred);
+  const [picking, setPicking] = useState(false);
+  const [now] = useState(() => Date.now());
+  const suggested = useMemo(() => suggestions(recents, index, now), [recents, index, now]);
+  const tile = Math.min(82, (width - 36 - 12) / 3 - 24);
+
+  return (
+    <ScrollView style={styles.fill} contentContainerStyle={{ paddingTop: top + 10, paddingBottom: insets.bottom + 120 }}>
+      <Title text="Favourites" />
+      <View style={styles.favGrid}>
+        {favourites.map((c) => {
+          const n = c.numbers[0];
+          return (
+            <Pressable
+              key={c.id}
+              accessibilityRole="button"
+              accessibilityLabel={`Call ${c.name}`}
+              accessibilityHint="Hold for the contact card"
+              onPress={() => (n ? placeCall(n.number) : onOpen(c))}
+              onLongPress={() => onOpen(c)}
+              style={({ pressed }) => [styles.fav, pressed && styles.pressed]}
+            >
+              <Avatar name={c.name} size={tile} />
+              <Text style={styles.favName} numberOfLines={1}>
+                {c.name.split(/\s+/)[0]}
+              </Text>
+              <View style={styles.favKind}>
+                <Ionicons name="call" size={10} color={MUTED} />
+                <Text style={styles.favKindText} numberOfLines={1}>
+                  {n?.label || 'phone'}
+                </Text>
+              </View>
+            </Pressable>
+          );
+        })}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Add a favourite"
+          onPress={() => setPicking(true)}
+          style={({ pressed }) => [styles.fav, pressed && styles.pressed]}
+        >
+          <View style={[styles.addTile, { width: tile, height: tile, borderRadius: tile / 2 }]}>
+            <Ionicons name="add" size={tile * 0.44} color={BLUE} />
+          </View>
+          <Text style={[styles.favName, { color: BLUE }]}>Add</Text>
+        </Pressable>
+      </View>
+
+      {suggested.length > 0 && (
+        <>
+          <Text style={styles.section}>Suggested</Text>
+          <GlassCard style={styles.cardMargin}>
+            {suggested.map((s, i) => (
+              <Pressable
+                key={s.person.contact.id}
+                accessibilityRole="button"
+                onPress={() => onOpen(s.person.contact)}
+                style={({ pressed }) => [styles.row, i > 0 && styles.cardDivider, pressed && styles.rowPressed]}
+              >
+                <Avatar name={s.person.contact.name} size={40} />
+                <View style={styles.rowText}>
+                  <Text style={styles.rowName} numberOfLines={1}>
+                    {s.person.contact.name}
+                  </Text>
+                  <Text style={styles.rowSub}>{s.why}</Text>
+                </View>
+                <Pressable accessibilityRole="button" accessibilityLabel={`Call ${s.person.contact.name}`} hitSlop={12} onPress={() => placeCall(s.number)}>
+                  <Ionicons name="call" size={22} color={BLUE} />
+                </Pressable>
+              </Pressable>
+            ))}
+          </GlassCard>
+        </>
+      )}
+
+      {favourites.length === 0 && (
+        <Text style={styles.empty}>Touch Add to put the people you call most here. Touch a favourite to call, hold for their card.</Text>
+      )}
+
+      <FavouritePicker
+        visible={picking}
+        contacts={contacts.filter((c) => !c.starred)}
+        onClose={() => setPicking(false)}
+        onPick={async (c) => {
+          setPicking(false);
+          if (await setFavourite(c.id, true).catch(() => false)) onChanged();
+        }}
+      />
+    </ScrollView>
+  );
+}
+
+function FavouritePicker({
+  visible,
+  contacts,
+  onClose,
+  onPick,
+}: {
+  visible: boolean;
+  contacts: Contact[];
+  onClose: () => void;
+  onPick: (c: Contact) => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const top = useTopInset();
+  const [query, setQuery] = useState('');
+  const q = query.trim().toLowerCase();
+  const list = q ? contacts.filter((c) => c.name.toLowerCase().includes(q)) : contacts;
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+      <View style={[styles.sheet, { paddingTop: top + 30 }]}>
+        <View style={styles.sheetInner}>
+          <View style={styles.sheetHead}>
+            <Text style={styles.sheetTitle}>Add a favourite</Text>
+            <Pressable accessibilityRole="button" onPress={onClose} hitSlop={10}>
+              <Text style={styles.sheetDone}>Cancel</Text>
+            </Pressable>
+          </View>
+          <View style={[styles.searchBar, styles.sheetSearch]}>
+            <Ionicons name="search" size={17} color={MUTED} />
+            <TextInput value={query} onChangeText={setQuery} placeholder="Search" placeholderTextColor={MUTED} style={styles.searchInput} />
+          </View>
+          <FlatList
+            data={list}
+            keyExtractor={(c) => c.id}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ paddingBottom: insets.bottom + 20 }}
+            renderItem={({ item }) => (
+              <Pressable onPress={() => onPick(item)} style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
+                <Avatar name={item.name} size={36} />
+                <Text style={[styles.rowName, styles.rowText]} numberOfLines={1}>
+                  {item.name}
+                </Text>
+                <Ionicons name="star-outline" size={20} color={BLUE} />
+              </Pressable>
+            )}
+          />
         </View>
       </View>
-      <View style={{ height: 8 }} />
-    </View>
+    </Modal>
   );
 }
 
 // ---------- Recents ----------
 
-function RecentsTab({ refresh }: { refresh: number }) {
-  const insets = useSafeAreaInsets();
-  const recents = useRecents(refresh);
-  const [missedOnly, setMissedOnly] = useState(false);
-  const list = missedOnly ? recents.filter((r) => r.type === 'missed') : recents;
-  const now = useTicker(false);
-  const [detail, setDetail] = useState<HistoryTarget | null>(null);
+type Filter = 'all' | 'missed' | 1 | 2;
 
-  if (detail) return <CallHistory target={detail} onBack={() => setDetail(null)} />;
+function RecentsTab({
+  recents,
+  index,
+  sims,
+  onOpen,
+}: {
+  recents: RecentCall[];
+  index: Map<string, Person>;
+  sims: SimCard[];
+  onOpen: (number: string, name: string | null) => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const top = useTopInset();
+  const [filter, setFilter] = useState<Filter>('all');
+  const now = useTicker(false);
+  const dual = sims.length > 1;
+  const groups = useMemo(() => {
+    const list = recents.filter((r) =>
+      filter === 'all' ? true : filter === 'missed' ? r.type === 'missed' : r.sim === filter,
+    );
+    return groupRecents(list);
+  }, [recents, filter]);
+  const chips: { key: Filter; label: string }[] = [
+    { key: 'all', label: 'All' },
+    { key: 'missed', label: 'Missed' },
+    ...(dual ? sims.slice(0, 2).map((s) => ({ key: s.slot as Filter, label: `SIM ${s.slot}` })) : []),
+  ];
 
   return (
-    <View style={styles.fill}>
-      <View style={{ height: insets.top + 8 }} />
-      <View style={styles.segment}>
-        {(['All', 'Missed'] as const).map((s) => {
-          const active = (s === 'Missed') === missedOnly;
-          return (
-            <Pressable
-              key={s}
-              onPress={() => setMissedOnly(s === 'Missed')}
-              style={[styles.segmentItem, active && styles.segmentActive]}
-            >
-              <Text style={[styles.segmentText, active && styles.segmentTextActive]}>{s}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-      <FlatList
-        data={list}
-        keyExtractor={(r) => r.id}
-        contentContainerStyle={styles.listContent}
-        ListHeaderComponent={<Header title="Recents" top={false} />}
-        ListEmptyComponent={<Text style={styles.empty}>No recent calls</Text>}
-        renderItem={({ item }) => {
-          const name = item.name || item.number || 'Unknown';
-          const missed = item.type === 'missed';
-          return (
+    <FlatList
+      style={styles.fill}
+      data={groups}
+      keyExtractor={(g) => g.id}
+      contentContainerStyle={{ paddingTop: top + 10, paddingBottom: insets.bottom + 120 }}
+      ListHeaderComponent={
+        <>
+          <Title text="Recents" />
+          <View style={styles.chips}>
+            {chips.map((c) => {
+              const on = c.key === filter;
+              return (
+                <Pressable
+                  key={String(c.key)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  onPress={() => setFilter(c.key)}
+                  style={[styles.chip, on && styles.chipOn]}
+                >
+                  <Text style={[styles.chipText, on && styles.chipTextOn]}>{c.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </>
+      }
+      ListEmptyComponent={<Text style={styles.empty}>{filter === 'missed' ? 'No missed calls' : 'No recent calls'}</Text>}
+      renderItem={({ item, index: i }) => {
+        const r = item.first;
+        const person = index.get(keyOf(r.number));
+        const name = person?.contact.name || r.name || r.number || 'Unknown';
+        const missed = r.type === 'missed';
+        const kind = person?.label || r.label || (r.name ? 'phone' : r.geo || 'phone');
+        const sim = dual ? simLabel(r.sim, sims) : '';
+        return (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Call ${name}`}
+            onPress={() => placeCall(r.number, dual ? r.sim : null)}
+            onLongPress={() => onOpen(r.number, person?.contact.name ?? r.name)}
+            style={({ pressed }) => [...cardRow(i, groups.length), pressed && styles.rowPressed]}
+          >
+            <Avatar name={name} size={40} unknown={!person && !r.name} />
+            <View style={styles.rowText}>
+              <View style={styles.nameRow}>
+                <Text style={[styles.rowName, styles.shrink, missed && { color: RED }]} numberOfLines={1}>
+                  {name}
+                </Text>
+                {item.count > 1 ? <Text style={[styles.rowName, styles.count]}>({item.count})</Text> : null}
+              </View>
+              <View style={styles.subRow}>
+                <Ionicons
+                  name={r.type === 'outgoing' ? 'arrow-up' : 'arrow-down'}
+                  size={12}
+                  color={missed ? RED : MUTED}
+                  style={{ transform: [{ rotate: '45deg' }] }}
+                />
+                <Text style={styles.rowSub} numberOfLines={1}>
+                  {[kind, sim, r.type === 'declined' ? 'declined' : ''].filter(Boolean).join(' · ')}
+                </Text>
+              </View>
+            </View>
+            <Text style={styles.when}>{formatWhen(r.date, now)}</Text>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Call ${name}`}
-              onPress={() => call(item.number)}
-              style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+              accessibilityLabel={`Details of ${name}`}
+              onPress={() => onOpen(r.number, person?.contact.name ?? r.name)}
+              hitSlop={10}
+              style={({ pressed }) => pressed && styles.pressed}
             >
-              <View style={styles.typeIcon}>
-                {item.type === 'outgoing' && <Ionicons name="call" size={12} color={MUTED} />}
-              </View>
-              <View style={[styles.rowText, styles.rowLine]}>
-                <View style={styles.fill}>
-                  <Text style={[styles.rowTitle, missed && { color: RED }]} numberOfLines={1}>
-                    {name}
-                  </Text>
-                  <Text style={styles.rowSub} numberOfLines={1}>
-                    {item.name ? item.number : item.type === 'declined' ? 'declined' : 'phone'}
-                  </Text>
-                </View>
-                <Text style={styles.when}>{formatWhen(item.date, now)}</Text>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Call history of ${name}`}
-                  onPress={() => setDetail({ name: item.name, numbers: [{ number: item.number }] })}
-                  hitSlop={10}
-                  style={({ pressed }) => pressed && styles.pressed}
-                >
-                  <Ionicons name="information-circle-outline" size={26} color={BLUE} />
-                </Pressable>
-              </View>
+              <Ionicons name="information-circle-outline" size={28} color={BLUE} />
             </Pressable>
-          );
-        }}
-      />
-    </View>
+          </Pressable>
+        );
+      }}
+    />
   );
 }
 
 // ---------- Contacts ----------
 
-function ContactRow({ contact, onOpen, subtitle }: { contact: Contact; onOpen: (c: Contact) => void; subtitle?: string }) {
-  const first = contact.numbers[0];
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityHint="Shows the numbers and call history"
-      onPress={() => onOpen(contact)}
-      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-    >
-      <View style={[styles.rowText, styles.rowLine, styles.contactLine]}>
-        <View style={styles.fill}>
-          <ContactName name={contact.name} />
-          {subtitle ? (
-            <Text style={styles.rowSub} numberOfLines={1}>
-              {subtitle}
-            </Text>
-          ) : null}
-        </View>
-        {first && subtitle ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Call ${contact.name}`}
-            onPress={() => (contact.numbers.length > 1 ? onOpen(contact) : call(first.number))}
-            hitSlop={10}
-            style={({ pressed }) => pressed && styles.pressed}
-          >
-            <Ionicons name="call-outline" size={22} color={BLUE} />
-          </Pressable>
-        ) : null}
-      </View>
-    </Pressable>
-  );
-}
-
-const targetOf = (c: Contact): HistoryTarget => ({ name: c.name, numbers: c.numbers });
-
-function ContactsTab({ refresh }: { refresh: number }) {
-  const contacts = useContacts(refresh);
+function ContactsTab({ contacts, searchKey, onOpen }: { contacts: Contact[]; searchKey: number; onOpen: (c: Contact) => void }) {
+  const insets = useSafeAreaInsets();
+  const top = useTopInset();
   const [query, setQuery] = useState('');
-  const [detail, setDetail] = useState<HistoryTarget | null>(null);
+  const [me, setMe] = useState<MyCard | null>(null);
+  const input = useRef<TextInputInstance>(null);
   const listRef = useRef<SectionList<Contact, { title: string; data: Contact[] }>>(null);
+
+  useEffect(() => {
+    let alive = true;
+    LauncherKit?.getMyCardAsync?.()
+      .then((c) => alive && setMe(c))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // The search button in the tab bar lands here with the keyboard up.
+  useEffect(() => {
+    if (searchKey === 0) return;
+    const t = setTimeout(() => input.current?.focus(), 250);
+    return () => clearTimeout(t);
+  }, [searchKey]);
+
   const sections = useMemo(() => {
     const q = query.trim().toLowerCase();
     const digits = q.replace(/\D/g, '');
@@ -430,45 +590,90 @@ function ContactsTab({ refresh }: { refresh: number }) {
       .map(([title, data]) => ({ title, data }));
   }, [contacts, query]);
 
-  if (detail) return <CallHistory target={detail} onBack={() => setDetail(null)} />;
+  const jump = (letter: string) => {
+    const i = sections.findIndex((s) => s.title === '#' || s.title >= letter);
+    if (i < 0) return;
+    listRef.current?.scrollToLocation({ sectionIndex: i, itemIndex: 0, animated: false, viewOffset: 30 });
+  };
+
+  const myNumber = me?.numbers[0]?.number;
+  const openMe = () => {
+    if (myNumber) {
+      Share.share({ message: me?.name ? `${me.name}: ${myNumber}` : myNumber }).catch(() => {});
+      return;
+    }
+    IntentLauncher.startActivityAsync('android.intent.action.VIEW', { data: 'content://com.android.contacts/profile' }).catch(() => {});
+  };
 
   return (
     <View style={styles.fill}>
-      <Header title="Contacts" />
-      <View style={styles.search}>
-        <Ionicons name="search" size={17} color={MUTED} />
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Search"
-          placeholderTextColor={MUTED}
-          style={styles.searchInput}
-        />
-      </View>
       <SectionList
         ref={listRef}
         sections={sections}
         keyExtractor={(c) => c.id}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={{ paddingTop: top + 10, paddingBottom: insets.bottom + 120 }}
         stickySectionHeadersEnabled={false}
-        ListEmptyComponent={<Text style={styles.empty}>{query ? 'No results' : 'No contacts'}</Text>}
-        renderSectionHeader={({ section }) => <Text style={styles.sectionHeader}>{section.title}</Text>}
-        renderItem={({ item }) => <ContactRow contact={item} onOpen={(c) => setDetail(targetOf(c))} />}
         onScrollToIndexFailed={() => {}}
+        ListHeaderComponent={
+          <>
+            <Title text="Contacts" />
+            <View style={styles.searchBar}>
+              <Ionicons name="search" size={17} color={MUTED} />
+              <TextInput
+                ref={input}
+                value={query}
+                onChangeText={setQuery}
+                placeholder={contacts.length ? `Search ${contacts.length} contacts` : 'Search'}
+                placeholderTextColor={MUTED}
+                style={styles.searchInput}
+              />
+              {query ? (
+                <Pressable accessibilityRole="button" accessibilityLabel="Clear" onPress={() => setQuery('')} hitSlop={10}>
+                  <Ionicons name="close-circle" size={18} color={MUTED} />
+                </Pressable>
+              ) : null}
+            </View>
+            {!query && (
+              <Pressable accessibilityRole="button" onPress={openMe} style={({ pressed }) => pressed && styles.pressed}>
+                <GlassCard style={[styles.cardMargin, styles.me]}>
+                  <Avatar name={me?.name || 'Me'} size={56} />
+                  <View style={styles.rowText}>
+                    <Text style={[styles.rowName, { fontSize: 18 }]} numberOfLines={1}>
+                      {me?.name || 'My card'}
+                    </Text>
+                    <Text style={styles.rowSub} numberOfLines={1}>
+                      {myNumber ? `Share your number · ${myNumber}` : 'Set up your card'}
+                    </Text>
+                  </View>
+                </GlassCard>
+              </Pressable>
+            )}
+          </>
+        }
+        ListEmptyComponent={<Text style={styles.empty}>{query ? 'No results' : 'No contacts'}</Text>}
+        renderSectionHeader={({ section }) => <Text style={styles.letter}>{section.title}</Text>}
+        renderItem={({ item, index, section }) => (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint="Shows the numbers and recent calls"
+            onPress={() => onOpen(item)}
+            style={({ pressed }) => [...cardRow(index, section.data.length), pressed && styles.rowPressed]}
+          >
+            <Avatar name={item.name} size={36} />
+            <Text style={[styles.contactName, styles.rowText]} numberOfLines={1}>
+              {item.name}
+            </Text>
+            {item.starred && <Ionicons name="star" size={14} color="#FFD60A" />}
+          </Pressable>
+        )}
       />
-      {/* The letters down the side: tap one to jump there. */}
+      {/* The letters down the side: touch one to jump there. */}
       {!query && sections.length > 3 && (
-        <View style={styles.index} pointerEvents="box-none">
-          {sections.map((sec, i) => (
-            <Pressable
-              key={sec.title}
-              hitSlop={{ left: 14, right: 8 }}
-              onPress={() =>
-                listRef.current?.scrollToLocation({ sectionIndex: i, itemIndex: 0, animated: false, viewOffset: 24 })
-              }
-            >
-              <Text style={styles.indexLetter}>{sec.title}</Text>
+        <View style={[styles.alpha, { top: top + 160, bottom: insets.bottom + 110 }]} pointerEvents="box-none">
+          {LETTERS.map((l) => (
+            <Pressable key={l} hitSlop={{ left: 14, right: 6 }} onPress={() => jump(l)}>
+              <Text style={styles.alphaLetter}>{l}</Text>
             </Pressable>
           ))}
         </View>
@@ -477,106 +682,300 @@ function ContactsTab({ refresh }: { refresh: number }) {
   );
 }
 
-// ---------- Favourites ----------
+// ---------- Keypad ----------
 
-function FavouritesTab({ refresh }: { refresh: number }) {
-  const contacts = useContacts(refresh);
-  const favourites = contacts.filter((c) => c.starred);
-  const [detail, setDetail] = useState<HistoryTarget | null>(null);
-  if (detail) return <CallHistory target={detail} onBack={() => setDetail(null)} />;
+function KeypadTab({
+  initialNumber,
+  contacts,
+  sims,
+  onOpen,
+}: {
+  initialNumber?: string;
+  contacts: Contact[];
+  sims: SimCard[];
+  onOpen: (c: Contact) => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const top = useTopInset();
+  const { width, height } = useWindowDimensions();
+  const [number, setNumber] = useState(initialNumber ?? '');
+  const [pick, setPick] = useState(0);
+  const [sim, setSim] = useState<number | null>(() => {
+    const saved = Number(LauncherKit?.getSetting(SIM_KEY) ?? 0);
+    return saved > 0 ? saved : null;
+  });
+  const size = Math.min(84, (width - 2 * 40 - 2 * KEY_GAP) / 3, (height - 420) / 5.1);
+  const matches = useMemo(() => matchKeypad(number, contacts), [number, contacts]);
+  const match = matches.length ? matches[pick % matches.length] : null;
+  const dual = sims.length > 1;
+  const chosen = dual ? (sims.some((s) => s.slot === sim) ? sim : sims[0].slot) : null;
+
+  const type = (k: string) => {
+    setPick(0);
+    setNumber((n) => n + k);
+  };
+
+  const addNumber = () => {
+    IntentLauncher.startActivityAsync('android.intent.action.INSERT', {
+      type: 'vnd.android.cursor.dir/contact',
+      extra: { phone: number },
+    }).catch(() => {});
+  };
+
+  const chooseSim = (slot: number) => {
+    setSim(slot);
+    try {
+      LauncherKit?.setSetting(SIM_KEY, String(slot));
+    } catch {
+      // kept for this visit
+    }
+  };
+
+  // Bold the typed digits inside the matching number.
+  const matchNumber = match ? (
+    match.at ? (
+      <Text style={styles.matchSub}>
+        {match.label} · {match.number.slice(0, match.at[0])}
+        <Text style={styles.matchBold}>{match.number.slice(match.at[0], match.at[1])}</Text>
+        {match.number.slice(match.at[1])}
+      </Text>
+    ) : (
+      <Text style={styles.matchSub}>
+        {match.label} · {match.number}
+      </Text>
+    )
+  ) : null;
+
   return (
-    <View style={styles.fill}>
-      <Header title="Favourites" />
-      <FlatList
-        data={favourites}
-        keyExtractor={(c) => c.id}
-        contentContainerStyle={styles.listContent}
-        ListEmptyComponent={
-          <Text style={styles.empty}>No favourites yet. Star a contact in your contacts app to add it here.</Text>
-        }
-        renderItem={({ item }) => (
-          <ContactRow contact={item} subtitle="mobile" onOpen={(c) => setDetail(targetOf(c))} />
+    <View style={[styles.fill, styles.keypadPage, { paddingTop: top + 30, paddingBottom: insets.bottom + 100 }]}>
+      <Text style={styles.number} numberOfLines={1} adjustsFontSizeToFit>
+        {number}
+      </Text>
+      <View style={styles.matchArea}>
+        {match ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Use ${match.contact.name}, ${match.number}`}
+            accessibilityHint="Hold for the contact card"
+            onPress={() => setNumber(match.number.replace(/[^\d+*#]/g, ''))}
+            onLongPress={() => onOpen(match.contact)}
+            style={({ pressed }) => pressed && styles.pressed}
+          >
+            <GlassCard radius={26} style={styles.match}>
+              <Avatar name={match.contact.name} size={40} />
+              <View style={styles.matchText}>
+                <Text style={styles.matchName} numberOfLines={1}>
+                  {match.contact.name}
+                </Text>
+                {matchNumber}
+              </View>
+              {matches.length > 1 && (
+                <Pressable accessibilityRole="button" onPress={() => setPick((p) => p + 1)} hitSlop={10}>
+                  <Text style={styles.more}>+{matches.length - 1} more</Text>
+                </Pressable>
+              )}
+            </GlassCard>
+          </Pressable>
+        ) : number.length > 2 ? (
+          <Pressable accessibilityRole="button" onPress={addNumber} style={styles.addNumber}>
+            <Text style={styles.addNumberText}>Add number</Text>
+          </Pressable>
+        ) : null}
+        {dual && (
+          <View style={styles.simPick}>
+            {sims.slice(0, 2).map((s) => {
+              const on = s.slot === chosen;
+              return (
+                <Pressable
+                  key={s.slot}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  onPress={() => chooseSim(s.slot)}
+                  style={[styles.simChip, on && styles.chipOn]}
+                >
+                  <Text style={[styles.simChipText, on && styles.chipTextOn]} numberOfLines={1}>
+                    SIM {s.slot} · {s.name}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
         )}
-      />
+      </View>
+      <View style={styles.fill} />
+      <Keypad size={size} onKey={type} />
+      <View style={[styles.callRow, { width: size * 3 + KEY_GAP * 2, marginTop: size * 0.26 }]}>
+        <View style={{ width: size }} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={dual ? `Call on SIM ${chosen}` : 'Call'}
+          onPress={() => placeCall(number, chosen)}
+          style={({ pressed }) => pressed && styles.pressed}
+        >
+          <CallButton size={size} kind="call">
+            <Ionicons name="call" size={size * 0.44} color="#FFFFFF" />
+          </CallButton>
+        </Pressable>
+        <View style={{ width: size, alignItems: 'center' }}>
+          {number.length > 0 && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Delete"
+              onPress={() => {
+                setPick(0);
+                setNumber((n) => n.slice(0, -1));
+              }}
+              onLongPress={() => setNumber('')}
+              hitSlop={14}
+            >
+              <Ionicons name="backspace-outline" size={30} color="rgba(255,255,255,0.8)" />
+            </Pressable>
+          )}
+        </View>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  black: { backgroundColor: '#000000' },
-  pressed: { opacity: 0.6 },
-  hidden: { opacity: 0 },
-  title: { color: '#FFFFFF', fontSize: 34, fontWeight: '700', paddingHorizontal: 20, paddingBottom: 6 },
-
-  keypadPage: { alignItems: 'center' },
-  display: { alignItems: 'center', minHeight: 84, justifyContent: 'flex-end', alignSelf: 'stretch' },
-  number: { color: '#FFFFFF', fontSize: 38, fontWeight: '300', paddingHorizontal: 24, minHeight: 50 },
-  addNumber: { paddingVertical: 6 },
-  addNumberText: { color: BLUE, fontSize: 17 },
-  callRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 14 },
-  callButton: { backgroundColor: GREEN, alignItems: 'center', justifyContent: 'center' },
-
-  segment: {
-    flexDirection: 'row',
-    alignSelf: 'center',
-    backgroundColor: 'rgba(255,255,255,0.14)',
-    borderRadius: 12,
-    padding: 2,
-    marginBottom: 4,
+  pressed: { opacity: 0.55 },
+  title: { color: '#FFFFFF', fontSize: 34, fontWeight: '700', letterSpacing: 0.3, paddingHorizontal: 20, paddingTop: 6, paddingBottom: 10 },
+  section: {
+    color: 'rgba(255,255,255,0.5)',
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    paddingHorizontal: 20,
+    paddingTop: 4,
+    paddingBottom: 8,
   },
-  segmentItem: { paddingHorizontal: 34, paddingVertical: 6, borderRadius: 7 },
-  segmentActive: { backgroundColor: 'rgba(255,255,255,0.30)' },
-  segmentText: { color: '#FFFFFF', fontSize: 14, fontWeight: '500' },
-  segmentTextActive: { fontWeight: '600' },
+  empty: { color: MUTED, fontSize: 15, textAlign: 'center', paddingHorizontal: 40, paddingTop: 40, lineHeight: 21 },
 
-  listContent: { paddingBottom: 110 },
-  row: { flexDirection: 'row', alignItems: 'center', paddingLeft: 8, minHeight: 60 },
-  rowPressed: { backgroundColor: 'rgba(255,255,255,0.10)' },
-  rowText: { flex: 1, minWidth: 0 },
-  rowLine: {
+  // Rows and cards
+  cardMargin: { marginHorizontal: 14, marginBottom: 12 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10 },
+  cardRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingRight: 16,
-    paddingVertical: 9,
-    minHeight: 60,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginHorizontal: 14,
+    backgroundColor: CARD_BG,
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderRightWidth: StyleSheet.hairlineWidth,
+    borderColor: CARD_RIM,
+  },
+  cardFirst: {
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(255,255,255,0.28)',
+    paddingTop: 13,
+  },
+  cardLast: {
+    borderBottomLeftRadius: 26,
+    borderBottomRightRadius: 26,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: SEPARATOR,
+    paddingBottom: 13,
+    marginBottom: 12,
   },
-  contactLine: { paddingLeft: 8 },
-  rowTitle: { color: '#FFFFFF', fontSize: 17, fontWeight: '600' },
-  rowSub: { color: MUTED, fontSize: 15, marginTop: 1 },
-  when: { color: MUTED, fontSize: 15 },
-  typeIcon: { width: 18, alignItems: 'center' },
-  contactName: { color: '#FFFFFF', fontSize: 17, fontWeight: '400' },
-  contactLast: { fontWeight: '700' },
-  sectionHeader: {
-    color: MUTED,
-    fontSize: 14,
-    fontWeight: '700',
-    paddingHorizontal: 16,
-    paddingTop: 14,
-    paddingBottom: 4,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-  },
-  empty: { color: MUTED, fontSize: 15, textAlign: 'center', paddingHorizontal: 40, paddingTop: 60, lineHeight: 21 },
+  cardDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: DIVIDER },
+  rowPressed: { backgroundColor: 'rgba(255,255,255,0.12)' },
+  rowText: { flex: 1, minWidth: 0 },
+  rowName: { color: '#FFFFFF', fontSize: 16.5, fontWeight: '600' },
+  rowSub: { color: MUTED, fontSize: 13, marginTop: 2, flexShrink: 1 },
+  subRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  count: { color: 'rgba(255,255,255,0.5)', fontWeight: '500' },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  shrink: { flexShrink: 1 },
+  when: { color: 'rgba(255,255,255,0.5)', fontSize: 13 },
+  contactName: { color: '#FFFFFF', fontSize: 16.5, fontWeight: '500' },
 
-  search: {
+  // Favourites
+  favGrid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 18, paddingTop: 4, paddingBottom: 18, rowGap: 18 },
+  fav: { width: '33.33%', alignItems: 'center', gap: 6 },
+  favName: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '600', maxWidth: '92%' },
+  favKind: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: -3 },
+  favKindText: { color: MUTED, fontSize: 11.5, fontWeight: '500' },
+  addTile: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.07)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: CARD_RIM,
+  },
+
+  // Recents
+  chips: { flexDirection: 'row', gap: 8, paddingHorizontal: 20, paddingBottom: 12 },
+  chip: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255,255,255,0.09)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: CARD_RIM,
+  },
+  chipOn: { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' },
+  chipText: { color: 'rgba(255,255,255,0.75)', fontSize: 14, fontWeight: '600' },
+  chipTextOn: { color: '#0B1020' },
+
+  // Contacts
+  searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginHorizontal: 16,
-    marginBottom: 8,
-    paddingHorizontal: 10,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.14)',
+    gap: 8,
+    marginHorizontal: 20,
+    marginBottom: 14,
+    paddingHorizontal: 14,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: 'rgba(255,255,255,0.09)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: CARD_RIM,
   },
-  searchInput: { flex: 1, color: '#FFFFFF', fontSize: 17, paddingVertical: 8 },
+  searchInput: { flex: 1, color: '#FFFFFF', fontSize: 16, paddingVertical: 0 },
+  me: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 12, paddingHorizontal: 14 },
+  letter: { color: 'rgba(255,255,255,0.5)', fontSize: 13, fontWeight: '700', paddingHorizontal: 20, paddingTop: 4, paddingBottom: 8 },
+  alpha: { position: 'absolute', right: 2, justifyContent: 'center', alignItems: 'center' },
+  alphaLetter: { color: BLUE, fontSize: 10, fontWeight: '600', paddingHorizontal: 3, lineHeight: 13.5 },
 
-  index: { position: 'absolute', right: 2, top: 120, bottom: 110, justifyContent: 'center', alignItems: 'center' },
-  indexLetter: { color: BLUE, fontSize: 11, fontWeight: '700', paddingHorizontal: 4, lineHeight: 14 },
+  // Favourite picker
+  sheet: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
+  sheetInner: { flex: 1, backgroundColor: '#0D1222', borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 14 },
+  sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 12 },
+  sheetTitle: { color: '#FFFFFF', fontSize: 20, fontWeight: '700' },
+  sheetDone: { color: BLUE, fontSize: 16, fontWeight: '600' },
+  sheetSearch: { marginHorizontal: 16 },
 
+  // Keypad
+  keypadPage: { alignItems: 'center' },
+  number: { color: '#FFFFFF', fontSize: 40, fontWeight: '300', letterSpacing: 1, paddingHorizontal: 24, minHeight: 50 },
+  matchArea: { alignItems: 'center', minHeight: 110, paddingTop: 12, gap: 12 },
+  match: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingLeft: 8, paddingRight: 16, maxWidth: 340 },
+  matchText: { flexShrink: 1 },
+  matchName: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
+  matchSub: { color: MUTED, fontSize: 13, marginTop: 1 },
+  matchBold: { color: '#FFFFFF', fontWeight: '700' },
+  more: { color: 'rgba(255,255,255,0.5)', fontSize: 13, marginLeft: 6 },
+  addNumber: { paddingVertical: 6 },
+  addNumberText: { color: BLUE, fontSize: 16, fontWeight: '500' },
+  simPick: { flexDirection: 'row', gap: 8 },
+  simChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.09)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: CARD_RIM,
+    maxWidth: 160,
+  },
+  simChipText: { color: '#FFFFFF', fontSize: 12, fontWeight: '600' },
+  callRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+
+  // Default phone app, return to call
   defaultCard: { position: 'absolute', left: 16, right: 16 },
   defaultInner: {
     flexDirection: 'row',
@@ -585,16 +984,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 13,
     borderRadius: 18,
-    backgroundColor: 'rgba(20,24,40,0.82)',
+    backgroundColor: 'rgba(20,24,40,0.9)',
   },
   defaultText: { flex: 1, color: '#FFFFFF', fontSize: 15, fontWeight: '500' },
-
-  returnBar: { backgroundColor: GREEN, paddingTop: 40, paddingBottom: 8, alignItems: 'center' },
+  returnBar: { backgroundColor: '#30D158', paddingTop: 40, paddingBottom: 8, alignItems: 'center' },
   returnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
 
-  tabBar: { position: 'absolute', left: 14, right: 14, bottom: 0 },
-  tabGlass: { flexDirection: 'row', paddingTop: 9, paddingBottom: 7 },
-  tab: { flex: 1, alignItems: 'center', gap: 2 },
-  tabLabel: { color: 'rgba(255,255,255,0.72)', fontSize: 10, fontWeight: '600' },
-  tabLabelActive: { color: '#5AC8FA' },
+  // Tab bar
+  tabBar: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  tabGlass: { flex: 1, height: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 6 },
+  tab: { alignItems: 'center', gap: 2, paddingVertical: 6, paddingHorizontal: 8, borderRadius: 24, minWidth: 66 },
+  tabActive: { backgroundColor: 'rgba(255,255,255,0.12)' },
+  tabLabel: { color: 'rgba(255,255,255,0.72)', fontSize: 10.5, fontWeight: '600' },
+  tabLabelActive: { color: BLUE },
+  searchCircle: { width: 64, height: 64, alignItems: 'center', justifyContent: 'center' },
 });

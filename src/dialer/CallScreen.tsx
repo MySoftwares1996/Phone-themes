@@ -3,10 +3,11 @@ import { useState, type ComponentProps } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { LauncherKit, type AudioRoute, type CallAudio, type CallInfo } from '../../modules/launcher-kit';
-import { GlassCircle, GlassPane } from './glass';
+import { LauncherKit, type AudioRoute, type CallAudio, type CallInfo, type SimCard } from '../../modules/launcher-kit';
+import { Avatar, CallButton, GlassCircle, GlassPane, useBackdropTint } from './glass';
 import { Keypad } from './Keypad';
-import { formatDuration, useTicker } from './useCalls';
+import { keyOf, useTopInset, type Person } from './people';
+import { avatarColor, formatDuration, useTicker } from './useCalls';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -26,6 +27,12 @@ const ROUTE_ICON: Record<AudioRoute, IconName> = {
   wired: 'headset',
 };
 
+const REMIND = [
+  { minutes: 15, label: 'In 15 minutes' },
+  { minutes: 60, label: 'In 1 hour' },
+  { minutes: 180, label: 'In 3 hours' },
+];
+
 function routeName(route: AudioRoute, audio: CallAudio) {
   if (route === 'earpiece') return 'Phone';
   if (route === 'speaker') return 'Speaker';
@@ -33,22 +40,31 @@ function routeName(route: AudioRoute, audio: CallAudio) {
   return audio.bluetoothName || 'Bluetooth earbuds';
 }
 
-/** The iPhone-style call screen: caller, status, the round glass controls and the end button. */
+/**
+ * The call screen: the caller's picture on their own colour, who and how long, where the sound goes, six round
+ * glass controls and the end button. An incoming call offers Remind me, Decline and Accept.
+ */
 export function CallScreen({
   calls,
   audio,
+  index,
+  sims,
   onHide,
 }: {
   calls: CallInfo[];
   audio: CallAudio;
+  index: Map<string, Person>;
+  sims: SimCard[];
   /** Back to the Phone app, optionally on its keypad (add a call) or contacts tab. */
   onHide: (to?: 'keypad' | 'contacts') => void;
 }) {
+  const topInset = useTopInset();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const [keypad, setKeypad] = useState(false);
   const [typed, setTyped] = useState('');
   const [picker, setPicker] = useState(false);
+  const [remind, setRemind] = useState(false);
 
   // People inside a conference are listed under it; the calls themselves are the top-level ones.
   const top = calls.filter((c) => !c.parentId);
@@ -57,6 +73,8 @@ export function CallScreen({
   const other = top.find((c) => c !== call && c.state !== 'ended');
   const people = call ? calls.filter((c) => c.parentId === call.id && c.state !== 'ended') : [];
   const now = useTicker(call?.state === 'active');
+  const tintName = call ? (call.conference ? 'Conference call' : call.name || call.number || 'Unknown') : null;
+  useBackdropTint(tintName ? avatarColor(tintName) : null);
   if (!call) return null;
 
   const title = call.conference ? 'Conference call' : call.name || call.number || 'Unknown';
@@ -64,7 +82,7 @@ export function CallScreen({
     call.state === 'active' && call.connectedAt ? formatDuration((now - call.connectedAt) / 1000) : STATE_TEXT[call.state];
   const status = call.conference && people.length ? `${people.length + 1} people · ${timer}` : timer;
   const ringing = call.state === 'ringing';
-  const button = Math.min(84, (width - 80) / 3.6);
+  const button = Math.min(78, (width - 100) / 3.6);
 
   // With earbuds or a wired headset connected the speaker button becomes an audio button that offers every
   // place the sound can go; without them it stays a simple speaker switch.
@@ -74,8 +92,8 @@ export function CallScreen({
   const audioControl = canChoose
     ? {
         icon: ROUTE_ICON[route],
-        label: route === 'speaker' || route === 'earpiece' ? 'audio' : routeName(route, audio),
-        active: route !== 'earpiece',
+        label: 'audio',
+        active: route === 'speaker',
         onPress: () => setPicker(true),
       }
     : {
@@ -89,6 +107,7 @@ export function CallScreen({
   const canMerge = !!LauncherKit?.mergeCalls && (call.canMerge === true || (!!other && !call.conference && other.state === 'holding'));
 
   const controls: { icon: IconName; label: string; active: boolean; onPress: () => void; disabled?: boolean }[] = [
+    audioControl,
     {
       icon: audio.muted ? 'mic-off' : 'mic-off-outline',
       label: 'mute',
@@ -96,7 +115,9 @@ export function CallScreen({
       onPress: () => LauncherKit?.setCallMuted(!audio.muted),
     },
     { icon: 'keypad', label: 'keypad', active: keypad, onPress: () => setKeypad((k) => !k) },
-    audioControl,
+    canMerge
+      ? { icon: 'git-merge', label: 'merge calls', active: false, onPress: () => LauncherKit?.mergeCalls?.(call.id) }
+      : { icon: 'person-add', label: 'add call', active: false, onPress: () => onHide('keypad') },
     {
       icon: 'pause',
       label: call.state === 'holding' ? 'resume' : 'hold',
@@ -104,21 +125,27 @@ export function CallScreen({
       onPress: () => LauncherKit?.holdCall(call.id, call.state !== 'holding'),
       disabled: !call.canHold,
     },
-    canMerge
-      ? { icon: 'git-merge', label: 'merge calls', active: false, onPress: () => LauncherKit?.mergeCalls?.(call.id) }
-      : { icon: 'person-add', label: 'add call', active: false, onPress: () => onHide('keypad') },
-    { icon: 'people', label: 'contacts', active: false, onPress: () => onHide('contacts') },
+    { icon: 'person', label: 'contacts', active: false, onPress: () => onHide('contacts') },
   ];
 
+  const person = index.get(keyOf(call.number));
+  const kind = person?.label || (call.name ? 'mobile' : '');
+  const sim = sims.length > 1 && call.sim ? sims.find((s) => s.slot === call.sim) : undefined;
+  const simText = sim ? `SIM ${sim.slot} · ${sim.name}` : '';
+  const line = ringing
+    ? [kind || call.number, simText].filter(Boolean).join(' · ')
+    : [call.conference ? '' : kind, status || (call.name ? call.number : '')].filter(Boolean).join(' · ');
+  const showRoute = !ringing && route !== 'earpiece';
+
   return (
-    <View style={[styles.fill, { paddingTop: insets.top + 36, paddingBottom: insets.bottom + 28 }]}>
+    <View style={[styles.fill, { paddingTop: topInset + 24, paddingBottom: insets.bottom + 28 }]}>
       {other && (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Swap calls"
           disabled={other.state !== 'holding'}
           onPress={() => LauncherKit?.holdCall(other.id, false)}
-          style={styles.otherCall}
+          style={[styles.otherCall, { top: topInset + 4 }]}
         >
           <Text style={styles.otherText} numberOfLines={1}>
             {other.name || other.number} · {STATE_TEXT[other.state] || 'active'}
@@ -127,11 +154,27 @@ export function CallScreen({
         </Pressable>
       )}
 
-      <View style={[styles.header, other && { marginTop: 52 }]}>
+      <View style={[styles.header, other && { marginTop: 40 }, ringing && { marginTop: 40 }]}>
+        {!keypad && <Avatar name={title} size={ringing ? 130 : 112} unknown={!call.name && !call.conference} />}
         <Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit>
           {keypad && typed ? typed : title}
         </Text>
-        <Text style={styles.status}>{keypad && typed ? title : status || (call.name ? call.number : '')}</Text>
+        <Text style={styles.status} numberOfLines={1}>
+          {keypad && typed ? title : line}
+        </Text>
+        {showRoute && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Sound: ${routeName(route, audio)}`}
+            onPress={audioControl.onPress}
+            style={styles.routePill}
+          >
+            <Ionicons name={ROUTE_ICON[route]} size={14} color="#FFFFFF" />
+            <Text style={styles.routeText} numberOfLines={1}>
+              {routeName(route, audio)}
+            </Text>
+          </Pressable>
+        )}
       </View>
 
       {audio.muted && !ringing && (
@@ -194,7 +237,7 @@ export function CallScreen({
             }}
           />
         ) : ringing ? null : (
-          <View style={[styles.controls, { width: button * 3 + 40 * 2 }]}>
+          <View style={[styles.controls, { width: (button + 6) * 3 + 24 * 2 }]}>
             {controls.map((c) => (
               <Pressable
                 key={c.label}
@@ -203,12 +246,14 @@ export function CallScreen({
                 accessibilityState={{ selected: c.active, disabled: c.disabled }}
                 disabled={c.disabled}
                 onPress={c.onPress}
-                style={({ pressed }) => [styles.control, { width: button }, (pressed || c.disabled) && styles.dim]}
+                style={({ pressed }) => [styles.control, { width: button + 6 }, (pressed || c.disabled) && styles.dim]}
               >
                 <GlassCircle size={button} tint={c.active ? '#FFFFFF' : undefined}>
-                  <Ionicons name={c.icon} size={button * 0.4} color={c.active ? '#1C1C1E' : '#FFFFFF'} />
+                  <Ionicons name={c.icon} size={button * 0.38} color={c.active ? '#0B1020' : '#FFFFFF'} />
                 </GlassCircle>
-                <Text style={styles.controlLabel}>{c.label}</Text>
+                <Text style={styles.controlLabel} numberOfLines={1}>
+                  {c.label}
+                </Text>
               </Pressable>
             ))}
           </View>
@@ -233,7 +278,31 @@ export function CallScreen({
               >
                 <Ionicons name={ROUTE_ICON[r]} size={22} color="#FFFFFF" />
                 <Text style={styles.pickerText}>{routeName(r, audio)}</Text>
-                {r === route && <Ionicons name="checkmark" size={22} color="#0A84FF" />}
+                {r === route && <Ionicons name="checkmark" size={22} color="#3E8BFF" />}
+              </Pressable>
+            ))}
+          </GlassPane>
+        </View>
+      )}
+
+      {remind && (
+        <View style={styles.pickerLayer}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setRemind(false)} accessibilityLabel="Close" />
+          <GlassPane radius={26} style={[styles.picker, { marginBottom: insets.bottom + 120 }]}>
+            <Text style={styles.pickerTitle}>Decline and remind me to call back</Text>
+            {REMIND.map((r) => (
+              <Pressable
+                key={r.minutes}
+                accessibilityRole="button"
+                onPress={() => {
+                  LauncherKit?.remindCallBack?.(call.name, call.number, r.minutes);
+                  LauncherKit?.endCall(call.id);
+                  setRemind(false);
+                }}
+                style={({ pressed }) => [styles.pickerRow, pressed && styles.dim]}
+              >
+                <Ionicons name="alarm-outline" size={22} color="#FFFFFF" />
+                <Text style={styles.pickerText}>{r.label}</Text>
               </Pressable>
             ))}
           </GlassPane>
@@ -242,35 +311,34 @@ export function CallScreen({
 
       {ringing ? (
         <View style={styles.ringingBottom}>
-        {other && (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              LauncherKit?.endCall(other.id);
-              setTimeout(() => LauncherKit?.answerCall(call.id), 450);
-            }}
-            style={styles.endAccept}
-          >
-            <Text style={styles.endAcceptText}>End current call & accept</Text>
-          </Pressable>
-        )}
-        <View style={styles.answerRow}>
-          <RoundAction
-            color="#FF3B30"
-            icon="call"
-            rotate
-            label="Decline"
-            size={button}
-            onPress={() => LauncherKit?.endCall(call.id)}
-          />
-          <RoundAction
-            color="#34C759"
-            icon="call"
-            label={other ? 'Hold & accept' : 'Accept'}
-            size={button}
-            onPress={() => LauncherKit?.answerCall(call.id)}
-          />
-        </View>
+          <View style={styles.smallRow}>
+            {!!LauncherKit?.remindCallBack && !!call.number && (
+              <SmallAction icon="alarm-outline" label="Remind me" onPress={() => setRemind(true)} />
+            )}
+            {/* Declining with a text message waits for the owner's go-ahead (it sends an SMS). */}
+            <SmallAction icon="chatbubble" label="Message" disabled />
+          </View>
+          {other && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                LauncherKit?.endCall(other.id);
+                setTimeout(() => LauncherKit?.answerCall(call.id), 450);
+              }}
+              style={styles.endAccept}
+            >
+              <Text style={styles.endAcceptText}>End current call & accept</Text>
+            </Pressable>
+          )}
+          <View style={styles.answerRow}>
+            <RoundAction kind="end" label="Decline" size={84} onPress={() => LauncherKit?.endCall(call.id)} />
+            <RoundAction
+              kind="call"
+              label={other ? 'Hold & accept' : 'Accept'}
+              size={84}
+              onPress={() => LauncherKit?.answerCall(call.id)}
+            />
+          </View>
         </View>
       ) : (
         <View style={styles.endRow}>
@@ -279,72 +347,88 @@ export function CallScreen({
               <Text style={styles.hideKeypadText}>Hide</Text>
             </Pressable>
           )}
-          <RoundAction
-            color="#FF3B30"
-            icon="call"
-            rotate
-            label="End call"
-            size={button}
-            onPress={() => LauncherKit?.endCall(call.id)}
-          />
+          <RoundAction kind="end" label="" size={80} onPress={() => LauncherKit?.endCall(call.id)} />
         </View>
       )}
     </View>
   );
 }
 
-function RoundAction({
-  color,
-  icon,
-  label,
-  size,
-  rotate,
-  onPress,
-}: {
-  color: string;
-  icon: IconName;
-  label: string;
-  size: number;
-  rotate?: boolean;
-  onPress: () => void;
-}) {
+function SmallAction({ icon, label, onPress, disabled }: { icon: IconName; label: string; onPress?: () => void; disabled?: boolean }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.control, pressed && styles.dim]}
+      style={({ pressed }) => [styles.control, (pressed || disabled) && styles.dim]}
     >
-      <GlassCircle size={size} tint={color}>
-        <Ionicons
-          name={icon}
-          size={size * 0.42}
-          color="#FFFFFF"
-          style={rotate ? { transform: [{ rotate: '135deg' }] } : undefined}
-        />
+      <GlassCircle size={62}>
+        <Ionicons name={icon} size={24} color="#FFFFFF" />
       </GlassCircle>
       <Text style={styles.controlLabel}>{label}</Text>
     </Pressable>
   );
 }
 
+function RoundAction({
+  kind,
+  label,
+  size,
+  onPress,
+}: {
+  kind: 'call' | 'end';
+  label: string;
+  size: number;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label || (kind === 'end' ? 'End call' : 'Call')}
+      onPress={onPress}
+      style={({ pressed }) => [styles.control, pressed && styles.dim]}
+    >
+      <CallButton size={size} kind={kind}>
+        <Ionicons
+          name="call"
+          size={size * 0.44}
+          color="#FFFFFF"
+          style={kind === 'end' ? { transform: [{ rotate: '135deg' }] } : undefined}
+        />
+      </CallButton>
+      {label ? <Text style={styles.controlLabel}>{label}</Text> : null}
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   fill: { flex: 1, alignItems: 'center' },
-  header: { alignItems: 'center', paddingHorizontal: 28, gap: 6 },
-  avatar: { width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
-  avatarText: { color: '#FFFFFF', fontSize: 38, fontWeight: '600' },
-  name: { color: '#FFFFFF', fontSize: 34, fontWeight: '300', textAlign: 'center' },
-  status: { color: 'rgba(255,255,255,0.7)', fontSize: 18, fontVariant: ['tabular-nums'] },
+  header: { alignItems: 'center', paddingHorizontal: 28, gap: 10, marginTop: 10 },
+  name: { color: '#FFFFFF', fontSize: 32, fontWeight: '600', textAlign: 'center' },
+  status: { color: 'rgba(255,255,255,0.7)', fontSize: 17, fontVariant: ['tabular-nums'], marginTop: -4 },
+  routePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.25)',
+    maxWidth: 220,
+  },
+  routeText: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '600' },
   middle: { flex: 1, justifyContent: 'center' },
-  controls: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 40, rowGap: 22, justifyContent: 'center' },
+  controls: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 24, rowGap: 22, justifyContent: 'center' },
   control: { alignItems: 'center', gap: 8 },
-  round: { alignItems: 'center', justifyContent: 'center' },
-  roundActive: { backgroundColor: '#FFFFFF', borderRadius: 999 },
-  roundDark: { backgroundColor: '#333333' },
-  controlLabel: { color: '#FFFFFF', fontSize: 13, fontWeight: '500' },
+  controlLabel: { color: 'rgba(255,255,255,0.85)', fontSize: 13, fontWeight: '500' },
   dim: { opacity: 0.45 },
-  answerRow: { flexDirection: 'row', justifyContent: 'space-between', alignSelf: 'stretch', paddingHorizontal: 48 },
-  ringingBottom: { alignSelf: 'stretch', gap: 6 },
+  answerRow: { flexDirection: 'row', justifyContent: 'space-around', alignSelf: 'stretch', paddingHorizontal: 30 },
+  ringingBottom: { alignSelf: 'stretch', gap: 30 },
+  smallRow: { flexDirection: 'row', justifyContent: 'center', gap: 90 },
   endAccept: { alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 16 },
   endAcceptText: { color: 'rgba(255,255,255,0.75)', fontSize: 15, fontWeight: '500' },
   mutedBanner: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'center', marginTop: 14, paddingVertical: 9, paddingHorizontal: 14, borderRadius: 18, backgroundColor: '#FF453A' },
@@ -353,11 +437,11 @@ const styles = StyleSheet.create({
   people: { alignSelf: 'stretch', marginTop: 14, marginHorizontal: 28, paddingVertical: 4 },
   person: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 16, paddingVertical: 10 },
   personName: { flex: 1, color: '#FFFFFF', fontSize: 16 },
-  personAction: { color: '#0A84FF', fontSize: 14, fontWeight: '600' },
+  personAction: { color: '#3E8BFF', fontSize: 14, fontWeight: '600' },
   endRow: { alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch' },
   hideKeypad: { position: 'absolute', right: 48, top: 22 },
   hideKeypadText: { color: '#FFFFFF', fontSize: 17 },
-  otherCall: { position: 'absolute', top: 44, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.4)' },
+  otherCall: { position: 'absolute', alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.4)' },
   otherText: { color: '#FFFFFF', fontSize: 14 },
   pickerLayer: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.45)' },
   picker: { width: '86%', paddingVertical: 8 },

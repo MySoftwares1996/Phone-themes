@@ -121,6 +121,8 @@ object CallManager {
         "conference" to details.hasProperty(Call.Details.PROPERTY_CONFERENCE),
         "parentId" to call.parent?.let { ids[it] },
         "remoteHeld" to remoteHeld.contains(call),
+        // Which SIM the call is on (1, 2), when the phone has more than one.
+        "sim" to details.accountHandle?.id?.let { Sims.slotOf(context, it) },
         "outgoing" to (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && details.callDirection == Call.Details.DIRECTION_OUTGOING)
       )
     }
@@ -234,8 +236,11 @@ object DialerData {
     val out = mutableListOf<Map<String, Any?>>()
     val projection = arrayOf(
       CallLog.Calls._ID, CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME,
-      CallLog.Calls.TYPE, CallLog.Calls.DATE, CallLog.Calls.DURATION
+      CallLog.Calls.TYPE, CallLog.Calls.DATE, CallLog.Calls.DURATION,
+      CallLog.Calls.PHONE_ACCOUNT_ID, CallLog.Calls.CACHED_NUMBER_TYPE, CallLog.Calls.CACHED_NUMBER_LABEL,
+      CallLog.Calls.GEOCODED_LOCATION
     )
+    val sims = Sims.list(context)
     context.contentResolver.query(
       CallLog.Calls.CONTENT_URI, projection, null, null, "${CallLog.Calls.DATE} DESC"
     )?.use { c ->
@@ -253,7 +258,15 @@ object DialerData {
             "name" to c.getString(2)?.takeIf { it.isNotBlank() },
             "type" to type,
             "date" to c.getLong(4).toDouble(),
-            "duration" to c.getLong(5).toDouble()
+            "duration" to c.getLong(5).toDouble(),
+            "sim" to c.getString(6)?.let { id -> sims.firstOrNull { it.handle.id == id }?.slot },
+            // "mobile", "work"… for a saved number; the place ("India") for an unknown one.
+            "label" to (if (c.getString(2).isNullOrBlank()) null else {
+              val t = c.getInt(7)
+              val l = c.getString(8)
+              if (t > 0 || !l.isNullOrBlank()) Phone.getTypeLabel(context.resources, t, l).toString() else null
+            }),
+            "geo" to c.getString(9)?.takeIf { it.isNotBlank() }
           )
         )
       }

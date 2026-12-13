@@ -326,6 +326,30 @@ class LauncherKitModule : Module() {
       }
     }
 
+    /** Starts a call on SIM 1 or 2 (null: Android's choice). */
+    Function("placeCallOnSim") { number: String, slot: Int? ->
+      try {
+        Sims.placeCall(context, number, slot)
+      } catch (e: SecurityException) {
+        openSettings(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)))
+        false
+      }
+    }
+
+    /** The SIMs that can call: slot and carrier name. Empty without "Phone" access. */
+    Function("getSimCards") { Sims.toMaps(context) }
+
+    /** Adds a contact to favourites or takes it off. Needs contacts write access. */
+    Function("setContactStarred") { id: String, starred: Boolean -> ContactEdits.setStarred(context, id, starred) }
+
+    /** The owner's own card: name and numbers, as far as Android knows them. */
+    AsyncFunction("getMyCardAsync") { ContactEdits.myCard(context) }
+
+    /** "Remind me" on an incoming call: a call-back notification after [minutes]. */
+    Function("remindCallBack") { name: String?, number: String, minutes: Int ->
+      CallReminders.schedule(context, name, number, minutes)
+    }
+
     Function("getCallsVersion") { CallManager.version }
     Function("getCalls") { CallManager.snapshot(context) }
     Function("getCallAudio") { CallManager.audio() }

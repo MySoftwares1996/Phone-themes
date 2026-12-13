@@ -1,55 +1,57 @@
 import { BlurTargetView, BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
-import { createContext, useContext, useMemo, useRef, type ComponentRef, type ReactNode, type RefObject } from 'react';
-import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { createContext, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { LauncherKit } from '../../modules/launcher-kit';
 import { Glass } from '../components/Glass';
-import { resolveWallpapers } from '../theme/wallpapers';
+import { avatarColors, initials } from './useCalls';
 
 const BlurContext = createContext<RefObject<ComponentRef<typeof View> | null> | null>(null);
+const TintContext = createContext<(color: string | null) => void>(() => {});
 
-/** The home screen's wallpaper (gradient or photo) as the dialer's backdrop, read from the saved settings. */
-function useWallpaper() {
-  return useMemo(() => {
-    let saved: Record<string, string> = {};
-    try {
-      const raw = LauncherKit?.getSetting('launcherSettings');
-      if (raw) saved = JSON.parse(raw);
-    } catch {
-      saved = {};
-    }
-    return resolveWallpapers({
-      homeWallpaper: saved.homeWallpaper ?? '',
-      lockWallpaper: saved.lockWallpaper ?? 'same',
-      homePhoto: saved.homePhoto ?? '',
-      lockPhoto: saved.lockPhoto ?? '',
-    });
-  }, []);
+/** Washes the top of the backdrop with a person's colour while the calling screen is shown. */
+export function useBackdropTint(color: string | null) {
+  const set = useContext(TintContext);
+  useEffect(() => {
+    set(color);
+    return () => set(null);
+  }, [set, color]);
 }
 
 /**
- * The crystal backdrop of the Phone app: the home wallpaper with soft coloured lights in it, so the frosted
- * glass panels on top have something to refract. The backdrop is the blur target for every GlassPane.
+ * The Phone app's backdrop: deep navy, lit from the top left, with soft coloured lights low down so the frosted
+ * glass on top has something to catch. `tint` (a contact's colour) washes the top of it during a call and on a
+ * contact's card. It is the blur target of every GlassPane.
  */
 export function DialerBackdrop({ children }: { children: ReactNode }) {
-  const wp = useWallpaper();
   const target = useRef<ComponentRef<typeof View>>(null);
-  const colors = (wp.home.length >= 2 ? wp.home : [...wp.home, '#0B1020']) as [string, string, ...string[]];
+  const [tint, setTint] = useState<string | null>(null);
   return (
+    <TintContext.Provider value={setTint}>
     <BlurContext.Provider value={target}>
       <View style={styles.fill}>
         <BlurTargetView ref={target} style={StyleSheet.absoluteFill}>
-          <LinearGradient colors={colors} style={StyleSheet.absoluteFill} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} />
-          {wp.homePhoto ? <Image source={{ uri: wp.homePhoto }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
+          <LinearGradient
+            colors={['#1D2A4A', '#0B0F1C', '#06070C']}
+            locations={[0, 0.55, 1]}
+            start={{ x: 0.2, y: 0 }}
+            end={{ x: 0.5, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
           <View style={[styles.light, styles.lightA]} />
           <View style={[styles.light, styles.lightB]} />
-          <View style={[styles.light, styles.lightC]} />
-          <View style={[StyleSheet.absoluteFill, styles.scrim]} />
+          {tint ? (
+            <LinearGradient
+              colors={[`${tint}99`, `${tint}26`, 'rgba(20,26,46,0)']}
+              locations={[0, 0.32, 0.6]}
+              style={StyleSheet.absoluteFill}
+            />
+          ) : null}
         </BlurTargetView>
         {children}
       </View>
     </BlurContext.Provider>
+    </TintContext.Provider>
   );
 }
 
@@ -85,6 +87,14 @@ export function GlassPane({
   );
 }
 
+/**
+ * A light glass card for lists (no blur, so long lists stay smooth): a faint white body, a thin rim and a
+ * highlight along the top edge.
+ */
+export function GlassCard({ radius = 26, style, children }: { radius?: number; style?: StyleProp<ViewStyle>; children?: ReactNode }) {
+  return <View style={[styles.card, { borderRadius: radius }, style]}>{children}</View>;
+}
+
 /** A round glass key or button. `tint` gives coloured glass (call, end call). */
 export function GlassCircle({
   size,
@@ -98,35 +108,84 @@ export function GlassCircle({
   children?: ReactNode;
 }) {
   return (
-    <Glass radius={size / 2} tint={tint} intensity={pressed ? 2.4 : 1.5} style={{ width: size, height: size }}>
+    <Glass radius={size / 2} tint={tint} intensity={pressed ? 2.4 : 1.1} style={{ width: size, height: size }}>
       <View style={styles.center}>{children}</View>
     </Glass>
   );
 }
 
+/** The green call or red end-call button: a glossy gradient circle with a soft glow. */
+export function CallButton({ size, kind, children }: { size: number; kind: 'call' | 'end'; children: ReactNode }) {
+  const colors: [string, string] = kind === 'call' ? ['#4BE07A', '#20B455'] : ['#FF6259', '#E5322D'];
+  const glow = kind === 'call' ? 'rgba(48,209,88,0.35)' : 'rgba(255,69,58,0.4)';
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        boxShadow: [{ offsetX: 0, offsetY: 10, blurRadius: 30, color: glow }],
+      }}
+    >
+      <LinearGradient
+        colors={colors}
+        start={{ x: 0.2, y: 0 }}
+        end={{ x: 0.8, y: 1 }}
+        style={[styles.center, { borderRadius: size / 2 }]}
+      >
+        {children}
+      </LinearGradient>
+    </View>
+  );
+}
+
+/** A person's round picture: their initials on two-tone colour ("#" for a number nobody saved). */
+export function Avatar({ name, size, unknown }: { name: string; size: number; unknown?: boolean }) {
+  const [top, bottom] = avatarColors(name);
+  return (
+    <LinearGradient
+      colors={[top, bottom]}
+      start={{ x: 0.3, y: 0 }}
+      end={{ x: 0.7, y: 1 }}
+      style={[styles.avatar, { width: size, height: size, borderRadius: size / 2 }]}
+    >
+      <Text style={[styles.avatarText, { fontSize: size * (unknown ? 0.42 : 0.4) }]} numberOfLines={1}>
+        {unknown ? '#' : initials(name)}
+      </Text>
+    </LinearGradient>
+  );
+}
+
 const styles = StyleSheet.create({
-  fill: { flex: 1, backgroundColor: '#000000' },
-  scrim: { backgroundColor: 'rgba(5,8,20,0.22)' },
+  fill: { flex: 1, backgroundColor: '#06070C' },
   fallback: { backgroundColor: 'rgba(30,36,56,0.6)' },
   // A tiny view with a huge soft shadow reads as a blurred light.
   light: { position: 'absolute', width: 6, height: 6, borderRadius: 3 },
   lightA: {
-    top: 120,
-    left: 30,
-    backgroundColor: 'rgba(90,150,255,0.55)',
-    boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: 220, spreadDistance: 120, color: 'rgba(90,150,255,0.55)' }],
+    top: 90,
+    left: 20,
+    backgroundColor: 'rgba(70,110,220,0.35)',
+    boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: 220, spreadDistance: 110, color: 'rgba(70,110,220,0.35)' }],
   },
   lightB: {
-    top: 430,
-    right: 20,
-    backgroundColor: 'rgba(190,110,255,0.42)',
-    boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: 200, spreadDistance: 100, color: 'rgba(190,110,255,0.42)' }],
+    bottom: 160,
+    right: 30,
+    backgroundColor: 'rgba(120,80,220,0.22)',
+    boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: 200, spreadDistance: 90, color: 'rgba(120,80,220,0.22)' }],
   },
-  lightC: {
-    bottom: 120,
-    left: 60,
-    backgroundColor: 'rgba(255,120,170,0.34)',
-    boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: 200, spreadDistance: 90, color: 'rgba(255,120,170,0.34)' }],
+  card: {
+    backgroundColor: 'rgba(255,255,255,0.07)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.16)',
+    borderTopColor: 'rgba(255,255,255,0.28)',
+    overflow: 'hidden',
   },
   center: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+  avatar: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(255,255,255,0.45)',
+  },
+  avatarText: { color: '#FFFFFF', fontWeight: '600' },
 });

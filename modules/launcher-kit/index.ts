@@ -8,6 +8,8 @@ export type {
   CallAudio,
   CallInfo,
   Contact,
+  MyCard,
+  SimCard,
   RecentCall,
   CalendarEvent,
   CellularSim,

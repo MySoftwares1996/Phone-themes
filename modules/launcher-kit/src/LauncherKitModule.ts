@@ -9,6 +9,8 @@ import type {
   CallInfo,
   CellularSim,
   Contact,
+  MyCard,
+  SimCard,
   RecentCall,
   CalendarEvent,
   ControlStatus,
@@ -70,6 +72,16 @@ declare class LauncherKitModule extends NativeModule<{ onHomePress(): void }> {
   isDefaultDialer(): boolean;
   requestDefaultDialer(): boolean;
   placeCall(number: string): boolean;
+  /** Calls on SIM 1 or 2 (null: Android's choice). Only in newer builds. */
+  placeCallOnSim?(number: string, slot: number | null): boolean;
+  /** The SIMs that can call. Only in newer builds. */
+  getSimCards?(): SimCard[];
+  /** Stars a contact (favourites). Needs contacts write access. Only in newer builds. */
+  setContactStarred?(id: string, starred: boolean): boolean;
+  /** The owner's own card. Only in newer builds. */
+  getMyCardAsync?(): Promise<MyCard>;
+  /** A call-back reminder notification after some minutes. Only in newer builds. */
+  remindCallBack?(name: string | null, number: string, minutes: number): boolean;
   getCallsVersion(): number;
   getCalls(): CallInfo[];
   getCallAudio(): CallAudio;

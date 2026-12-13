@@ -75,9 +75,15 @@ class DialerActivity : ReactActivity() {
 /** "Decline" on the incoming call notification. */
 class CallActionReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
-    if (intent.action == ACTION_DECLINE) {
-      CallManager.declineRinging()
-      DialerCallService.cancelIncoming(context)
+    when (intent.action) {
+      ACTION_DECLINE -> {
+        CallManager.declineRinging()
+        DialerCallService.cancelIncoming(context)
+      }
+      CallReminders.ACTION_REMIND ->
+        intent.getStringExtra("number")?.let { CallReminders.show(context, intent.getStringExtra("name"), it) }
+      CallReminders.ACTION_CALL_BACK ->
+        intent.getStringExtra("number")?.let { CallReminders.callBack(context, it) }
     }
   }
 
