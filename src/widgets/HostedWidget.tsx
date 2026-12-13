@@ -1,0 +1,58 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { requireNativeView } from 'expo';
+import type { ComponentType } from 'react';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+
+import { LauncherKit } from '../../modules/launcher-kit';
+import { Glass } from '../components/Glass';
+import type { WidgetProps } from './widgets';
+
+type NativeProps = { widgetId: number; onHold?: () => void; style?: StyleProp<ViewStyle> };
+
+/** The native widget view; null on builds of the app that can't host widgets from other apps. */
+const Native: ComponentType<NativeProps> | null = (() => {
+  try {
+    return LauncherKit?.addHostedWidgetAsync ? requireNativeView<NativeProps>('LauncherKit') : null;
+  } catch {
+    return null;
+  }
+})();
+
+/** Whether this build of the app can put widgets from other apps on the widgets page. */
+export function canHostWidgets() {
+  return !!LauncherKit?.getWidgetProviders && Native !== null;
+}
+
+/**
+ * A widget from another app (a bank, a music player, Google search), drawn by that app through Android.
+ * Touch and hold starts editing, like the launcher's own widgets; while editing it takes no touches.
+ */
+export function HostedWidget({ widget, width, height, editing, onLongPress }: WidgetProps) {
+  const radius = Math.min(28, height * 0.2);
+  if (!Native || widget.hostId == null) {
+    return (
+      <Glass radius={radius} intensity={1.1} style={[styles.missing, { width, height }]}>
+        <Ionicons name="apps" size={26} color="rgba(255,255,255,0.74)" />
+        <Text style={styles.missingText} numberOfLines={2}>
+          {widget.label ?? 'App widget'}
+        </Text>
+        <Text style={styles.missingSub}>Needs the newest app update</Text>
+      </Glass>
+    );
+  }
+  return (
+    <View
+      accessibilityLabel={widget.label ?? 'App widget'}
+      pointerEvents={editing ? 'none' : 'auto'}
+      style={{ width, height, borderRadius: radius, overflow: 'hidden' }}
+    >
+      <Native widgetId={widget.hostId} onHold={onLongPress} style={{ width, height }} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  missing: { alignItems: 'center', justifyContent: 'center', gap: 6, padding: 12 },
+  missingText: { color: '#FFFFFF', fontWeight: '600', textAlign: 'center' },
+  missingSub: { color: 'rgba(255,255,255,0.6)', fontSize: 12, textAlign: 'center' },
+});

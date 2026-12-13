@@ -176,6 +176,27 @@ export type CallAudio = {
 
 export type AudioRoute = 'earpiece' | 'speaker' | 'bluetooth' | 'wired';
 
+/** A widget an installed app offers (Android home screen widgets). Sizes in dp. */
+export type WidgetProvider = {
+  /** Identifies the widget ("package/class"). */
+  provider: string;
+  packageName: string;
+  appLabel: string;
+  label: string;
+  minWidth: number;
+  minHeight: number;
+  /** The app shows its own settings screen for the widget when it is added. */
+  configurable: boolean;
+};
+
+/** A place sound can play: this phone or a connected device. */
+export type AudioOutput = {
+  name: string;
+  kind: 'phone' | 'bluetooth' | 'wired' | 'speaker';
+  /** Media plays here now. */
+  active: boolean;
+};
+
 export type RecentCall = {
   id: string;
   number: string;

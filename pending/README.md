@@ -6,14 +6,11 @@ Apply with `git apply pending/<name>.patch`, then delete the file.
 
 Parked now: nothing.
 
-Applied in the latest APK build: the steadier status row over other apps,
-and the notification centre passing on ongoing / "Silent" notifications and sale or promo notifications that have no
-plain title or text.
+Applied for the next APK build (after 6c4d5776): the steadier status-bar colour reading (was
+`sampler-guard.patch`), app icons of new notifications on the status bar, Live Alerts gestures over other apps
+(swipe left: next, swipe right: hide, hold: notification centre), a lighter Live Alerts read without pictures,
+the list of connected sound outputs with Android's output switcher, and real widgets from other apps
+(AppWidgetHost).
 
-Not written yet (native code needed): real widgets from other apps (AppWidgetHost); a list of connected sound
-output devices for the control centre.
-
-Parked now (after the 6c4d5776 build):
-- `sampler-guard.patch`: the status bar's colour reading could stay blocked for good if one screenshot never came
-  back, and it read the screen every 1.5 s (a full-screen copy each time). It now gives up on a stuck reading after
-  5 s and reads every 4 s. Needs an APK build (change the runtime), so it waits for the next one.
+Not written (needs the owner first): call recording and decline-with-SMS (privacy, legal and cost questions), and
+the iOS-style dialer redesign (needs a reference screenshot).

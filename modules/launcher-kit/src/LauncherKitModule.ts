@@ -3,6 +3,7 @@ import { NativeModule, requireOptionalNativeModule } from 'expo';
 import type {
   AppNotification,
   AppShortcut,
+  AudioOutput,
   AudioRoute,
   CallAudio,
   CallInfo,
@@ -21,6 +22,7 @@ import type {
   RoughLocation,
   SystemPanel,
   TileKind,
+  WidgetProvider,
 } from './LauncherKit.types';
 
 declare class LauncherKitModule extends NativeModule<{ onHomePress(): void }> {
@@ -95,6 +97,8 @@ declare class LauncherKitModule extends NativeModule<{ onHomePress(): void }> {
   requestNotificationAccess(): boolean;
   getNotificationsVersion(): number;
   getNotifications(): AppNotification[];
+  /** Only ongoing notifications, without pictures or buttons (for Live Alerts). Only in newer builds of the app. */
+  getLiveAlerts?(): AppNotification[];
   /** The shortcuts an app publishes for its icon menu. Only in newer builds of the app. */
   getAppShortcutsAsync?(packageName: string): Promise<AppShortcut[]>;
   startAppShortcut?(packageName: string, id: string): boolean;
@@ -127,6 +131,19 @@ declare class LauncherKitModule extends NativeModule<{ onHomePress(): void }> {
   setAutoRotate(on: boolean): boolean;
   setMediaVolume(value: number): boolean;
   openSystemPanel(kind: SystemPanel): boolean;
+  // Widgets from other apps (only in newer builds of the app)
+  /** Every widget the installed apps offer. */
+  getWidgetProviders?(): WidgetProvider[];
+  /** A widget's picture for the gallery (data URI), null when it has none. */
+  getWidgetPreviewAsync?(provider: string): Promise<string | null>;
+  /** Asks Android to allow the widget (and opens its settings screen); the widget's id, or -1 when not added. */
+  addHostedWidgetAsync?(provider: string): Promise<number>;
+  removeHostedWidget?(id: number): boolean;
+
+  /** This phone and the connected sound outputs, the one media plays on marked. Only in newer builds of the app. */
+  getAudioOutputs?(): AudioOutput[];
+  /** Android's own "play sound on" switcher (volume panel where missing). Only in newer builds of the app. */
+  showOutputSwitcher?(): boolean;
   expandSystemShade(quick: boolean): boolean;
   /** Flips the switch by tapping its quick-settings tile (needs the top-swipe service). Only in newer builds of the app. */
   toggleSystemTileAsync?(kind: TileKind): Promise<boolean>;

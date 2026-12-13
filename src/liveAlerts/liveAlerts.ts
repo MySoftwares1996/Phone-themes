@@ -102,7 +102,9 @@ export function useLiveAlerts(active: boolean) {
         const v = LauncherKit.getNotificationsVersion();
         if (v === version && AppState.currentState === 'active') return;
         version = v;
-        setItems(LauncherKit.getNotifications().filter(isLive));
+        // Newer builds hand over just the ongoing ones, without pictures; older ones the whole list.
+        const list = LauncherKit.getLiveAlerts ? LauncherKit.getLiveAlerts() : LauncherKit.getNotifications();
+        setItems(list.filter(isLive));
       } catch {
         // the listener is reconnecting; try again next time
       }

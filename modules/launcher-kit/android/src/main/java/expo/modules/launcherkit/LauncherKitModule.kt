@@ -9,6 +9,7 @@ import android.content.IntentFilter
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.location.LocationManager
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.net.wifi.WifiManager
 import android.os.BatteryManager
@@ -50,6 +51,8 @@ import expo.modules.kotlin.modules.ModuleDefinition
 private const val REQUEST_HOME_ROLE = 4711
 private const val REQUEST_DIALER_ROLE = 4712
 private const val REQUEST_WALLPAPER_PHOTO = 4713
+private const val REQUEST_WIDGET_BIND = 4714
+private const val REQUEST_WIDGET_CONFIGURE = 4715
 private const val PREFS = "launcher_kit"
 private const val KEY_APPLIED_THEME = "applied_theme_id"
 private const val SETTINGS_PREFIX = "setting:"
@@ -60,6 +63,9 @@ class LauncherKitModule : Module() {
   private var pendingRolePromise: Promise? = null
   private var pendingPhotoPromise: Promise? = null
   private var pendingPhotoTarget = "both"
+  /** A widget being added: its id and the promise that gets the id (or -1 when the user said no). */
+  private var pendingWidgetId = -1
+  private var pendingWidgetPromise: Promise? = null
 
   // Flashlight state, kept current by the system's torch callback.
   private var torchCameraId: String? = null
@@ -72,6 +78,46 @@ class LauncherKitModule : Module() {
 
   private val context: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+
+  /** After the widget is allowed: its own settings screen when it needs one, else it is ready. */
+  private fun configureOrFinish(activity: Activity, id: Int) {
+    val info = try {
+      WidgetHost.manager(context).getAppWidgetInfo(id)
+    } catch (e: Exception) {
+      null
+    }
+    if (info == null) {
+      finishWidget(-1)
+      return
+    }
+    if (!WidgetHost.needsConfigure(info)) {
+      finishWidget(id)
+      return
+    }
+    activity.runOnUiThread {
+      try {
+        WidgetHost.host(context).startAppWidgetConfigureActivityForResult(activity, id, 0, REQUEST_WIDGET_CONFIGURE, null)
+      } catch (e: Exception) {
+        // The app's settings screen can't be opened from here: place the widget as it is.
+        finishWidget(id)
+      }
+    }
+  }
+
+  /** Ends an add: hands the id to the page, or gives it back to Android when it is -1. */
+  private fun finishWidget(result: Int) {
+    val promise = pendingWidgetPromise ?: return
+    val id = pendingWidgetId
+    pendingWidgetPromise = null
+    pendingWidgetId = -1
+    if (result < 0 && id >= 0) {
+      try {
+        WidgetHost.delete(context, id)
+      } catch (e: Exception) {
+      }
+    }
+    promise.resolve(result)
+  }
 
   override fun definition() = ModuleDefinition {
     Name("LauncherKit")
@@ -100,6 +146,83 @@ class LauncherKitModule : Module() {
         appContext.reactContext?.getSystemService(CameraManager::class.java)?.unregisterTorchCallback(torchCallback)
       } catch (e: Exception) {
       }
+    }
+
+    // ---- Widgets from other apps ----
+
+    View(HostedWidgetView::class) {
+      Events("onHold")
+      Prop("widgetId") { view: HostedWidgetView, id: Int ->
+        view.setWidgetId(id)
+      }
+    }
+
+    OnActivityEntersForeground {
+      appContext.reactContext?.let { WidgetHost.startListening(it) }
+    }
+
+    OnActivityEntersBackground {
+      appContext.reactContext?.let { WidgetHost.stopListening(it) }
+    }
+
+    /** Every widget the installed apps offer. */
+    Function("getWidgetProviders") {
+      WidgetHost.providers(context)
+    }
+
+    /** A widget's picture for the gallery, as a data URI (null when it has none). */
+    AsyncFunction("getWidgetPreviewAsync") { provider: String ->
+      WidgetHost.preview(context, provider)
+    }
+
+    /**
+     * Puts a widget from another app on the home screen: asks Android once for permission to show that app's
+     * widgets, then opens the widget's own settings screen when it has one. Resolves the widget's id, or -1 when
+     * the user said no (or the widget is gone).
+     */
+    AsyncFunction("addHostedWidgetAsync") { provider: String, promise: Promise ->
+      val activity = appContext.currentActivity
+      val info = WidgetHost.providerInfo(context, provider)
+      if (activity == null || info == null) {
+        promise.resolve(-1)
+        return@AsyncFunction
+      }
+      // One at a time: an earlier unfinished request gives up its id.
+      if (pendingWidgetPromise != null) finishWidget(-1)
+      val id = try {
+        WidgetHost.host(context).allocateAppWidgetId()
+      } catch (e: Exception) {
+        promise.resolve(-1)
+        return@AsyncFunction
+      }
+      pendingWidgetId = id
+      pendingWidgetPromise = promise
+      val bound = try {
+        WidgetHost.manager(context).bindAppWidgetIdIfAllowed(id, info.profile, info.provider, null)
+      } catch (e: Exception) {
+        false
+      }
+      if (bound) {
+        configureOrFinish(activity, id)
+      } else {
+        val intent = Intent(android.appwidget.AppWidgetManager.ACTION_APPWIDGET_BIND)
+          .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+          .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, info.provider)
+          .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE, info.profile)
+        activity.runOnUiThread {
+          try {
+            activity.startActivityForResult(intent, REQUEST_WIDGET_BIND)
+          } catch (e: Exception) {
+            finishWidget(-1)
+          }
+        }
+      }
+    }
+
+    /** Takes a widget off the home screen and gives its id back to Android. */
+    Function("removeHostedWidget") { id: Int ->
+      WidgetHost.delete(context, id)
+      true
     }
 
     // ---- Control centre in every app ----
@@ -260,6 +383,11 @@ class LauncherKitModule : Module() {
       NotificationCenterService.list(context)
     }
 
+    /** Only the ongoing notifications, without pictures or buttons: what Live Alerts needs, read often. */
+    Function("getLiveAlerts") {
+      NotificationCenterService.list(context, ongoingOnly = true)
+    }
+
     Function("openNotification") { key: String ->
       NotificationCenterService.open(context, key)
     }
@@ -408,6 +536,55 @@ class LauncherKitModule : Module() {
     }
 
     /**
+     * Where sound can play now: this phone and each connected output (Bluetooth earbuds, wired headphones, USB or
+     * HDMI speakers), with the one media plays on marked. Android plays media on the newest external device, so a
+     * connected Bluetooth device comes first, then wired, then other speakers, then the phone itself.
+     */
+    Function("getAudioOutputs") {
+      val am = context.getSystemService(AudioManager::class.java) ?: return@Function emptyList<Map<String, Any?>>()
+      val rank = mapOf("bluetooth" to 0, "wired" to 1, "speaker" to 2, "phone" to 3)
+      val found = LinkedHashMap<String, Pair<String, String>>()
+      for (d in am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+        val kind = when (d.type) {
+          AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "phone"
+          AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_USB_HEADSET -> "wired"
+          AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_HEARING_AID, AudioDeviceInfo.TYPE_BLE_HEADSET,
+          AudioDeviceInfo.TYPE_BLE_SPEAKER -> "bluetooth"
+          AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_ACCESSORY, AudioDeviceInfo.TYPE_DOCK,
+          AudioDeviceInfo.TYPE_LINE_ANALOG, AudioDeviceInfo.TYPE_LINE_DIGITAL, AudioDeviceInfo.TYPE_HDMI -> "speaker"
+          else -> null
+        } ?: continue
+        val product = d.productName?.toString()?.trim().orEmpty()
+        val name = when {
+          kind == "phone" -> "This phone"
+          product.isNotEmpty() && product != Build.MODEL -> product
+          kind == "wired" -> "Headphones"
+          kind == "bluetooth" -> "Bluetooth device"
+          else -> "Speaker"
+        }
+        found.putIfAbsent("$kind|$name", kind to name)
+      }
+      val list = found.values.sortedBy { rank[it.first] ?: 9 }
+      list.mapIndexed { i, (kind, name) -> mapOf("name" to name, "kind" to kind, "active" to (i == 0)) }
+    }
+
+    /**
+     * Android's own "play sound on" switcher (Android 14+), where the user picks the device; older phones and
+     * phones that don't offer it get the volume panel instead.
+     */
+    Function("showOutputSwitcher") {
+      if (Build.VERSION.SDK_INT >= 34) {
+        val shown = try {
+          android.media.MediaRouter2.getInstance(context).showSystemOutputSwitcher()
+        } catch (e: Exception) {
+          false
+        }
+        if (shown) return@Function true
+      }
+      openSettings(Intent(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) Settings.Panel.ACTION_VOLUME else Settings.ACTION_SOUND_SETTINGS))
+    }
+
+    /**
      * Opens a system panel or settings page for things apps can't switch directly:
      * wifi, internet, bluetooth, location, airplane, display, sound, battery, alarms, settings.
      * Android 10+ shows Wi-Fi and Internet as a pop-up panel over the launcher.
@@ -548,6 +725,18 @@ class LauncherKitModule : Module() {
     }
 
     OnActivityResult { activity, payload ->
+      if (payload.requestCode == REQUEST_WIDGET_BIND || payload.requestCode == REQUEST_WIDGET_CONFIGURE) {
+        val id = pendingWidgetId
+        if (id < 0 || pendingWidgetPromise == null) return@OnActivityResult
+        if (payload.resultCode != Activity.RESULT_OK) {
+          finishWidget(-1)
+        } else if (payload.requestCode == REQUEST_WIDGET_BIND) {
+          configureOrFinish(activity, id)
+        } else {
+          finishWidget(id)
+        }
+        return@OnActivityResult
+      }
       if (payload.requestCode == REQUEST_WALLPAPER_PHOTO) {
         handlePhotoResult(payload.resultCode, payload.data?.data)
         return@OnActivityResult

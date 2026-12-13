@@ -28,7 +28,14 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { LauncherKit, type ControlStatus, type RingerMode, type SystemPanel, type TileKind } from '../../modules/launcher-kit';
+import {
+  LauncherKit,
+  type AudioOutput,
+  type ControlStatus,
+  type RingerMode,
+  type SystemPanel,
+  type TileKind,
+} from '../../modules/launcher-kit';
 import { openApp } from './InstalledAppIcon';
 import { useTopEdge } from '../hooks/useEdgeTrigger';
 import { usePanelSwitch } from '../hooks/usePanelSwitch';
@@ -112,6 +119,13 @@ const CC = {
   sliderTrack: 'rgba(24,30,40,0.72)',
   sliderFill: '#F5F8FD',
   darkIcon: '#222831',
+};
+
+const OUTPUT_ICONS: Record<AudioOutput['kind'], IconName> = {
+  phone: 'phone-portrait-outline',
+  bluetooth: 'bluetooth',
+  wired: 'headset-outline',
+  speaker: 'tv-outline',
 };
 
 const RINGER_ORDER: RingerMode[] = ['normal', 'vibrate', 'silent'];
@@ -346,6 +360,8 @@ export function ControlCenter({
   /** Touch and hold on the brightness bar: auto brightness and a wide brightness slider. */
   const [brightnessOpen, setBrightnessOpen] = useState(false);
   const [volumeOpen, setVolumeOpen] = useState(false);
+  /** Where sound can play (newer builds only): read while the sound options are open. */
+  const [outputs, setOutputs] = useState<AudioOutput[] | null>(null);
   const [gridH, setGridH] = useState(0);
   // The user's own set of shortcut tiles: Edit shows a remove badge on each and a + to add more.
   const [order, setOrder] = useState<string[]>(loadTiles);
@@ -376,6 +392,32 @@ export function ControlCenter({
       clearInterval(id);
     };
   }, [open, refresh]);
+
+  // The connected sound outputs, kept up to date while the sound options are open (earbuds connect and go).
+  useEffect(() => {
+    const read = LauncherKit?.getAudioOutputs;
+    if (!volumeOpen || !read || !LauncherKit) return;
+    const load = () => {
+      try {
+        setOutputs(read.call(LauncherKit));
+      } catch {
+        setOutputs(null);
+      }
+    };
+    const first = setTimeout(load, 0);
+    const id = setInterval(load, 2000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(id);
+    };
+  }, [volumeOpen]);
+
+  /** Android's own "play sound on" switcher; the volume panel on builds or phones without it. */
+  const chooseOutput = () => {
+    setVolumeOpen(false);
+    if (LauncherKit?.showOutputSwitcher) act(() => LauncherKit?.showOutputSwitcher?.());
+    else panel('sound');
+  };
 
   // Start on the first page of toggles each time.
   useEffect(() => {
@@ -864,31 +906,62 @@ export function ControlCenter({
               icon={(v) => <Ionicons name={v > 0 ? 'volume-high' : 'volume-mute'} size={Math.round(26 * s)} color={v > 0.08 ? CC.darkIcon : CC.text} />}
             />
             <Text style={styles.optionsLabel}>Play sound on</Text>
-            {(
-              [
-                { icon: 'phone-portrait-outline', title: 'This phone', sub: 'Speaker or earpiece' },
-                { icon: 'headset-outline', title: 'Earbuds & headphones', sub: 'Bluetooth or wired' },
-                { icon: 'tv-outline', title: 'Other connected devices', sub: 'Speakers, cars, cast' },
-              ] as const
-            ).map((o) => (
+            {outputs && outputs.length > 0
+              ? outputs.map((o) => (
+                  <Pressable
+                    key={`${o.kind}|${o.name}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${o.name}${o.active ? ', playing now' : ''}: choose where sound plays`}
+                    onPress={chooseOutput}
+                    style={({ pressed }) => [styles.autoRow, pressed && styles.pressed]}
+                  >
+                    <Ionicons name={OUTPUT_ICONS[o.kind]} size={24} color={o.active ? CC.blue : CC.text} />
+                    <View style={styles.autoText}>
+                      <Text style={styles.autoTitle} numberOfLines={1}>
+                        {o.name}
+                      </Text>
+                      <Text style={styles.autoSub}>{o.active ? 'Playing now' : 'Connected'}</Text>
+                    </View>
+                    {o.active ? (
+                      <Ionicons name="checkmark-circle" size={22} color={CC.blue} />
+                    ) : (
+                      <Ionicons name="chevron-forward" size={18} color={CC.textMuted} />
+                    )}
+                  </Pressable>
+                ))
+              : (
+                [
+                  { icon: 'phone-portrait-outline', title: 'This phone', sub: 'Speaker or earpiece' },
+                  { icon: 'headset-outline', title: 'Earbuds & headphones', sub: 'Bluetooth or wired' },
+                  { icon: 'tv-outline', title: 'Other connected devices', sub: 'Speakers, cars, cast' },
+                ] as const
+              ).map((o) => (
+                <Pressable
+                  key={o.title}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${o.title}: choose where sound plays`}
+                  onPress={chooseOutput}
+                  style={({ pressed }) => [styles.autoRow, pressed && styles.pressed]}
+                >
+                  <Ionicons name={o.icon} size={24} color={CC.text} />
+                  <View style={styles.autoText}>
+                    <Text style={styles.autoTitle}>{o.title}</Text>
+                    <Text style={styles.autoSub}>{o.sub}</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={CC.textMuted} />
+                </Pressable>
+              ))}
+            {outputs && (
               <Pressable
-                key={o.title}
                 accessibilityRole="button"
-                accessibilityLabel={`${o.title}: choose where sound plays`}
-                onPress={() => {
-                  setVolumeOpen(false);
-                  panel('sound');
-                }}
-                style={({ pressed }) => [styles.autoRow, pressed && styles.pressed]}
+                accessibilityLabel="Choose where sound plays"
+                onPress={chooseOutput}
+                style={({ pressed }) => [styles.outputButton, pressed && styles.pressed]}
               >
-                <Ionicons name={o.icon} size={24} color={CC.text} />
-                <View style={styles.autoText}>
-                  <Text style={styles.autoTitle}>{o.title}</Text>
-                  <Text style={styles.autoSub}>{o.sub}</Text>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color={CC.textMuted} />
+                <Ionicons name="swap-horizontal" size={18} color={CC.text} />
+                <Text style={styles.autoTitle}>Choose where sound plays</Text>
               </Pressable>
-            ))}
+            )}
             <Text style={styles.autoSub}>Opens Android&apos;s sound output switcher, where you tap the device to use.</Text>
           </View>
         </View>
@@ -961,6 +1034,15 @@ const styles = StyleSheet.create({
   optionsLabel: { color: 'rgba(255,255,255,0.62)', fontSize: 13, fontWeight: '600', marginBottom: -6 },
   optionsTitle: { color: '#FFFFFF', fontSize: 20, fontWeight: '700' },
   autoRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 4 },
+  outputButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 12,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+  },
   autoText: { flex: 1 },
   autoTitle: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
   autoSub: { color: 'rgba(255,255,255,0.62)', fontSize: 12.5, marginTop: 2 },

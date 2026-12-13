@@ -217,7 +217,11 @@ class NotificationCenterService : NotificationListenerService() {
       }
     }
 
-    fun list(context: Context): List<Map<String, Any?>> {
+    /**
+     * The notifications to show. [ongoingOnly]: just the ongoing ones, without pictures, avatars or buttons,
+     * for Live Alerts, which reads often and needs none of those.
+     */
+    fun list(context: Context, ongoingOnly: Boolean = false): List<Map<String, Any?>> {
       val service = instance
       if (service == null) {
         rebindIfNeeded(context)
@@ -246,7 +250,8 @@ class NotificationCenterService : NotificationListenerService() {
           val summaryShown = n.flags and Notification.FLAG_GROUP_SUMMARY != 0 &&
             (sbn.packageName + "|" + n.group) in groupsWithChildren
           // The launcher's own service notifications (control centre, incoming call) stay out.
-          !summaryShown && sbn.packageName != service.packageName
+          val ongoing = n.flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE) != 0
+          !summaryShown && sbn.packageName != service.packageName && (!ongoingOnly || ongoing)
         }
         .mapNotNull { sbn ->
           val extras = sbn.notification.extras
@@ -272,7 +277,7 @@ class NotificationCenterService : NotificationListenerService() {
           if (blank && sbn.notification.contentIntent == null && sbn.notification.contentView == null &&
             sbn.notification.bigContentView == null
           ) return@mapNotNull null
-          mapOf(
+          mapOf<String, Any?>(
             "key" to sbn.key,
             "packageName" to sbn.packageName,
             "appLabel" to label,
@@ -289,9 +294,9 @@ class NotificationCenterService : NotificationListenerService() {
             "chrono" to extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false),
             "countDown" to extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN, false),
             "shortText" to extras.getCharSequence("android.shortCriticalText")?.toString(),
-            "actions" to actionsOf(sbn.notification),
-            "picture" to pictureOf(context, sbn),
-            "avatar" to avatarOf(context, sbn),
+            "actions" to (if (ongoingOnly) emptyList() else actionsOf(sbn.notification)),
+            "picture" to (if (ongoingOnly) null else pictureOf(context, sbn)),
+            "avatar" to (if (ongoingOnly) null else avatarOf(context, sbn)),
             "progress" to progressOf(extras),
           )
         }

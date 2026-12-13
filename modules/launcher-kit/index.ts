@@ -2,6 +2,7 @@ export { default as LauncherKit } from './src/LauncherKitModule';
 export type {
   AppNotification,
   AppShortcut,
+  AudioOutput,
   AudioRoute,
   NotificationAction,
   CallAudio,
@@ -21,4 +22,5 @@ export type {
   RoughLocation,
   SystemPanel,
   TileKind,
+  WidgetProvider,
 } from './src/LauncherKit.types';

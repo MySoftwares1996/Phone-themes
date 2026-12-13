@@ -14,7 +14,8 @@ export type WidgetType =
   | 'app'
   | 'worldclock'
   | 'favourites'
-  | 'calls';
+  | 'calls'
+  | 'android';
 export type WidgetSize = 'small' | 'medium' | 'large';
 export type PlacedWidget = {
   id: string;
@@ -22,6 +23,10 @@ export type PlacedWidget = {
   size: WidgetSize;
   /** The app an "App" widget shows (package name). */
   app?: string;
+  /** A widget from another app: its id with Android, which widget it is, and its name. */
+  hostId?: number;
+  provider?: string;
+  label?: string;
 };
 
 export const WIDGET_INFO: Record<
@@ -118,9 +123,17 @@ export const WIDGET_INFO: Record<
     color: '#34C759',
     sizes: ['medium', 'large'],
   },
+  android: {
+    name: 'App widget',
+    description: 'A widget from one of your apps, drawn by the app itself.',
+    icon: 'apps',
+    color: '#8E8E93',
+    sizes: ['small', 'medium', 'large'],
+  },
 };
 
-export const WIDGET_TYPES = Object.keys(WIDGET_INFO) as WidgetType[];
+/** The launcher's own widgets, for the gallery (widgets from other apps are listed separately). */
+export const WIDGET_TYPES = (Object.keys(WIDGET_INFO) as WidgetType[]).filter((t) => t !== 'android');
 
 const DEFAULT: PlacedWidget[] = [
   { id: 'w1', type: 'weather', size: 'small' },
@@ -158,8 +171,14 @@ export function useWidgetLayout() {
     widgets,
     add: (type: WidgetType, size: WidgetSize, app?: string) =>
       save((prev) => [...prev, { id: `w${Date.now().toString(36)}`, type, size, ...(app ? { app } : {}) }]),
+    /** A widget from another app that Android has allowed (its id from addHostedWidgetAsync). */
+    addHosted: (hostId: number, provider: string, label: string, size: WidgetSize) =>
+      save((prev) => [...prev, { id: `w${Date.now().toString(36)}`, type: 'android', size, hostId, provider, label }]),
     remove: (id: string) => {
       LauncherKit?.setSetting(`note:${id}`, '');
+      // A widget from another app also gives its id back to Android.
+      const hosted = widgets.find((w) => w.id === id)?.hostId;
+      if (hosted != null) LauncherKit?.removeHostedWidget?.(hosted);
       save((prev) => prev.filter((w) => w.id !== id));
     },
     resize: (id: string, size: WidgetSize) => save((prev) => prev.map((w) => (w.id === id ? { ...w, size } : w))),

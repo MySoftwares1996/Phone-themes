@@ -24,6 +24,7 @@ import {
   type WeightEntry,
 } from './personalData';
 import type { PlacedWidget } from './widgetLayout';
+import { HostedWidget } from './HostedWidget';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -955,6 +956,8 @@ export function WidgetView(props: WidgetProps) {
       return <FavouritesWidget {...props} />;
     case 'calls':
       return <CallsWidget {...props} />;
+    case 'android':
+      return <HostedWidget {...props} />;
   }
 }
 

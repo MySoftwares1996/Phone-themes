@@ -1,12 +1,24 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
-import { AppState, PermissionsAndroid, Platform, Pressable, StatusBar, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import {
+  AppState,
+  Image,
+  PermissionsAndroid,
+  Platform,
+  Pressable,
+  StatusBar,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LauncherKit, type CellularSim } from '../../modules/launcher-kit';
 import { formatDuration, useCalls, useTicker } from '../dialer/useCalls';
 import { shortTime } from './Clock';
 import { BatteryIcon } from './BatteryIcon';
+import { useAppIcon } from './InstalledAppIcon';
 import { LiveCapsule, CAPSULE_H, CAPSULE_W } from '../liveAlerts/LiveCapsule';
 import { useLiveAlerts } from '../liveAlerts/liveAlerts';
 
@@ -21,6 +33,12 @@ const RIGHT_PAD = 36;
 const GAP = 7;
 const PILL_W = 128;
 const PILL_H = 32;
+/** Notification icons after the clock: at most this many apps, each this wide. */
+const MAX_NOTE_ICONS = 4;
+const NOTE_ICON = 15;
+const NOTE_GAP = 4;
+/** Rough width of the clock ("12:45"). */
+const CLOCK_W = 46;
 
 function read(): Snapshot | null {
   try {
@@ -52,6 +70,51 @@ function readCall(): { state: 'idle' | 'ringing' | 'offhook'; since: number | nu
   } catch {
     return { state: 'idle', since: null };
   }
+}
+
+/**
+ * The apps that have new notifications, newest first, one each (like the icons Android shows after its clock).
+ * Silent ones (ongoing, low importance) are left out. Read again only when the notifications change.
+ */
+function useNoteApps(): string[] {
+  const [apps, setApps] = useState<string[]>([]);
+  useEffect(() => {
+    let version = -1;
+    const read = () => {
+      try {
+        if (!LauncherKit?.hasNotificationAccess()) return;
+        const v = LauncherKit.getNotificationsVersion();
+        if (v === version) return;
+        version = v;
+        const next: string[] = [];
+        const list = [...LauncherKit.getNotifications()].sort((a, b) => b.postTime - a.postTime);
+        for (const n of list) {
+          if (n.silent || n.ongoing || next.includes(n.packageName)) continue;
+          next.push(n.packageName);
+          if (next.length >= MAX_NOTE_ICONS) break;
+        }
+        setApps((prev) => (prev.join('|') === next.join('|') ? prev : next));
+      } catch {
+        // the listener is reconnecting; try again next time
+      }
+    };
+    const first = setTimeout(read, 0);
+    const id = setInterval(read, 3000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(id);
+    };
+  }, []);
+  return apps;
+}
+
+function NoteIcon({ packageName }: { packageName: string }) {
+  const uri = useAppIcon(packageName, 'original', '#FFFFFF', 0.22);
+  return uri ? (
+    <Image source={{ uri }} style={styles.noteIcon} />
+  ) : (
+    <View style={[styles.noteIcon, { backgroundColor: 'rgba(255,255,255,0.25)' }]} />
+  );
 }
 
 /** Asks Android for the "Phone" permission the SIM signal and the call pill need. True when it is allowed. */
@@ -126,8 +189,8 @@ function SimSignal({ sim }: { sim: CellularSim }) {
  * The status row of the home-screen panels: the clock on the left; in the middle a call pill while a call is
  * in progress; on the right the mobile signal of each SIM that is on, Wi-Fi, Bluetooth and the iOS 26 battery
  * with its percentage. Android draws its own status bar and does not let an app restyle it, so while a panel
- * is open on the home screen that bar is hidden and this row takes its place. It leaves out the small
- * notification icons, which Android keeps to itself. The right side shows as many icons as fit, most
+ * is open on the home screen that bar is hidden and this row takes its place. After the clock come the
+ * icons of the apps with new notifications, as many as fit before the middle. The right side shows as many icons as fit, most
  * important first, and never runs into the camera or the dot Android puts at the far right.
  */
 export function PanelStatusBar({ show }: { show: boolean }) {
@@ -219,10 +282,22 @@ function Row() {
   const showWifi = fits.has('wifi');
   const showBluetooth = fits.has('bluetooth');
   const showAirplane = fits.has('airplane');
+  const noteApps = useNoteApps();
+  const noteRoom = width / 2 - middle - SIDE_PAD - CLOCK_W - 8;
+  const notes = noteApps.slice(0, Math.max(0, Math.floor((noteRoom + NOTE_GAP) / (NOTE_ICON + NOTE_GAP))));
 
   return (
     <View pointerEvents="box-none" style={[styles.row, { height }]}>
-      <Text style={styles.time}>{shortTime(now)}</Text>
+      <View style={styles.left}>
+        <Text style={styles.time}>{shortTime(now)}</Text>
+        {notes.length > 0 && (
+          <View style={styles.notes} accessible accessibilityLabel={`Notifications from ${notes.length} apps`}>
+            {notes.map((p) => (
+              <NoteIcon key={p} packageName={p} />
+            ))}
+          </View>
+        )}
+      </View>
 
       {pill && (
         <Pressable
@@ -268,6 +343,9 @@ const styles = StyleSheet.create({
     paddingRight: RIGHT_PAD,
   },
   time: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
+  left: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  notes: { flexDirection: 'row', alignItems: 'center', gap: NOTE_GAP },
+  noteIcon: { width: NOTE_ICON, height: NOTE_ICON, borderRadius: 4 },
   right: { flexDirection: 'row', alignItems: 'center', gap: GAP },
   percent: { color: '#FFFFFF', fontSize: 13, fontWeight: '600', marginLeft: -2 },
   bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 1.5, height: 13 },

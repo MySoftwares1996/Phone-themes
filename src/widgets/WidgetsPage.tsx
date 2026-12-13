@@ -34,6 +34,7 @@ import {
 } from './widgetLayout';
 import { setWidgetEditing } from './editState';
 import { WidgetView } from './widgets';
+import { AppWidgetPicker } from './AppWidgetPicker';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -254,7 +255,7 @@ function EditableWidget({
             <Pressable
               style={StyleSheet.absoluteFill}
               accessibilityRole="button"
-              accessibilityLabel={`Edit ${WIDGET_INFO[widget.type].name} widget`}
+              accessibilityLabel={`Edit ${widget.label ?? WIDGET_INFO[widget.type].name} widget`}
               accessibilityHint="Drag to move. Drag the corner to resize."
               onPress={onEdit}
             />
@@ -276,7 +277,7 @@ function EditableWidget({
             )}
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Remove ${WIDGET_INFO[widget.type].name} widget`}
+              accessibilityLabel={`Remove ${widget.label ?? WIDGET_INFO[widget.type].name} widget`}
               onPress={onRemove}
               hitSlop={10}
               style={styles.minus}
@@ -486,12 +487,14 @@ function WidgetGallery({
   apps,
   fits,
   onAdd,
+  onAddHosted,
   onClose,
 }: {
   visible: boolean;
   apps: InstalledApp[];
   fits: (type: WidgetType, size: WidgetSize) => boolean;
   onAdd: (type: WidgetType, size: WidgetSize, app?: string) => void;
+  onAddHosted: (hostId: number, provider: string, label: string, size: WidgetSize) => void;
   onClose: () => void;
 }) {
   const insets = useSafeAreaInsets();
@@ -525,6 +528,14 @@ function WidgetGallery({
                 }}
               />
             ))}
+          <AppWidgetPicker
+            visible={visible}
+            fits={(size) => fits('android', size)}
+            onAdded={(hostId, provider, label, size) => {
+              onAddHosted(hostId, provider, label, size);
+              onClose();
+            }}
+          />
         </ScrollView>
       </View>
     </Modal>
@@ -749,6 +760,7 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
         apps={apps}
         fits={(type, size) => fitsList([...layout.widgets, { id: 'new', type, size }])}
         onAdd={(type, size, app) => layout.add(type, size, app)}
+        onAddHosted={layout.addHosted}
         onClose={() => setGalleryOpen(false)}
       />
     </View>
