@@ -26,7 +26,7 @@ export const APP_GROUPS: AppGroup[] = [
     name: 'Shopping',
     icon: 'bag-handle',
     color: '#FF9F0A',
-    match: /\b(shop|shopping|amazon|flipkart|myntra|meesho|ajio|nykaa|snapdeal|store|mart|bazaar|olx|deals?|offers?|sale|coupon|retail|jiomart|bigbasket|blinkit|zepto|instamart|lenskart|firstcry|tatacliq|croma|decathlon)\b/,
+    match: /\b(shop|shopping|amazon|flipkart|myntra|meesho|ajio|nykaa|snapdeal|mart|bazaar|olx|deals?|offers?|sale|coupon|retail|jiomart|bigbasket|blinkit|zepto|instamart|lenskart|firstcry|tatacliq|croma|decathlon)\b/,
   },
   {
     id: 'food',
@@ -49,7 +49,7 @@ export const APP_GROUPS: AppGroup[] = [
     icon: 'people',
     color: '#FF375F',
     match:
-      /\b(facebook|instagram|snapchat|twitter|x|threads|linkedin|reddit|pinterest|tumblr|tiktok|sharechat|moj|koo|quora|social|dating|tinder|bumble|discord|clubhouse)\b/,
+      /\b(facebook|instagram|snapchat|twitter|threads|linkedin|reddit|pinterest|tumblr|tiktok|sharechat|moj|koo|quora|social|dating|tinder|bumble|discord|clubhouse)\b/,
   },
   {
     id: 'comms',

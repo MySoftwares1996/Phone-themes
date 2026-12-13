@@ -63,7 +63,8 @@ export function LiveCapsule({ alerts, hide }: { alerts: AppNotification[]; hide:
 
   const current = alerts.length > 0 ? alerts[index % alerts.length] : null;
   const ticking = !!current?.chrono;
-  const now = useTicker(ticking || !!current);
+  // A clock only needs a tick each second while the capsule counts time.
+  const now = useTicker(ticking);
 
   // Shrinks to a bubble when nothing about it has changed for a while; any change brings it back.
   const signature = current ? `${current.key}|${current.postTime}|${current.progress?.value ?? ''}|${current.shortText ?? ''}` : '';

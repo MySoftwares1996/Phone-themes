@@ -1,0 +1,26 @@
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
+index 826c833..e5abcd6 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
+@@ -116,8 +116,11 @@ class StatusStrip(private val service: AccessibilityService) {
+    * screenshot may be taken). Where it can't be taken the strip keeps its colour.
+    */
+   private fun sampleBackground(minGap: Long) {
+-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || sampling || view == null) return
++    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || view == null) return
+     val now = SystemClock.uptimeMillis()
++    // A reading that never came back (the service was restarted) must not block the next ones for good.
++    if (sampling && now - lastSample > 5000) sampling = false
++    if (sampling) return
+     if (now - lastSample < maxOf(minGap, 400L)) return
+     lastSample = now
+     sampling = true
+@@ -212,7 +215,7 @@ class StatusStrip(private val service: AccessibilityService) {
+       v.snapshot = read()
+       v.invalidate()
+       syncTouch(v)
+-      sampleBackground(1500)
++      sampleBackground(4000)
+     } catch (e: Exception) {
+       // Keep the strip on screen: the next tick reads again. (Taking it down here made it flash.)
+     }
