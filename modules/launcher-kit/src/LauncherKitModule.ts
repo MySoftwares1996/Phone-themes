@@ -109,6 +109,8 @@ declare class LauncherKitModule extends NativeModule<{ onHomePress(): void }> {
   requestNotificationAccess(): boolean;
   getNotificationsVersion(): number;
   getNotifications(): AppNotification[];
+  /** Every notification without pictures, avatars or buttons (for badges and icons). Only in newer builds. */
+  getNotificationsLight?(): AppNotification[];
   /** Only ongoing notifications, without pictures or buttons (for Live Alerts). Only in newer builds of the app. */
   getLiveAlerts?(): AppNotification[];
   /** The shortcuts an app publishes for its icon menu. Only in newer builds of the app. */

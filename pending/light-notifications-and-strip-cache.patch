@@ -1,0 +1,115 @@
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
+index 6cee05f..3d4cf5d 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
+@@ -435,6 +435,11 @@ class LauncherKitModule : Module() {
+       NotificationCenterService.list(context, ongoingOnly = true)
+     }
+ 
++    /** Every notification without pictures, avatars or buttons: for badges and the status row's app icons. */
++    Function("getNotificationsLight") {
++      NotificationCenterService.list(context, light = true)
++    }
++
+     Function("openNotification") { key: String ->
+       NotificationCenterService.open(context, key)
+     }
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt
+index 70a8804..91a6da6 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt
+@@ -219,10 +219,11 @@ class NotificationCenterService : NotificationListenerService() {
+     }
+ 
+     /**
+-     * The notifications to show. [ongoingOnly]: just the ongoing ones, without pictures, avatars or buttons,
++     * The notifications to show. [light]: without pictures, avatars or buttons (for counts and icons).
++     * [ongoingOnly]: just the ongoing ones, light,
+      * for Live Alerts, which reads often and needs none of those.
+      */
+-    fun list(context: Context, ongoingOnly: Boolean = false): List<Map<String, Any?>> {
++    fun list(context: Context, ongoingOnly: Boolean = false, light: Boolean = ongoingOnly): List<Map<String, Any?>> {
+       val service = instance
+       if (service == null) {
+         rebindIfNeeded(context)
+@@ -297,9 +298,9 @@ class NotificationCenterService : NotificationListenerService() {
+             "chrono" to extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false),
+             "countDown" to extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN, false),
+             "shortText" to extras.getCharSequence("android.shortCriticalText")?.toString(),
+-            "actions" to (if (ongoingOnly) emptyList() else actionsOf(sbn.notification)),
+-            "picture" to (if (ongoingOnly) null else pictureOf(context, sbn)),
+-            "avatar" to (if (ongoingOnly) null else avatarOf(context, sbn)),
++            "actions" to (if (light) emptyList() else actionsOf(sbn.notification)),
++            "picture" to (if (light) null else pictureOf(context, sbn)),
++            "avatar" to (if (light) null else avatarOf(context, sbn)),
+             "progress" to progressOf(extras),
+           )
+         }
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
+index b425c60..01896ea 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
+@@ -372,7 +372,7 @@ class StatusStrip(private val service: AccessibilityService) {
+       wifi = wifi && !airplane,
+       bluetooth = bluetooth,
+       airplane = airplane,
+-      sims = if (airplane) emptyList() else sims(ctx),
++      sims = if (airplane) emptyList() else cachedSims(ctx),
+       call = phone,
+       callSince = callSince,
+       live = if (phone == "idle") readLive(ctx) else null,
+@@ -387,7 +387,7 @@ class StatusStrip(private val service: AccessibilityService) {
+   private fun noteIcons(ctx: Context): List<Bitmap> {
+     return try {
+       val listener = NotificationCenterService.instance ?: return emptyList()
+-      val active = listener.activeNotifications ?: return emptyList()
++      val active = activeNotifications() ?: return emptyList()
+       val ranking = try { listener.currentRanking } catch (e: Exception) { null }
+       val rank = android.service.notification.NotificationListenerService.Ranking()
+       val apps = LinkedHashSet<String>()
+@@ -418,7 +418,7 @@ class StatusStrip(private val service: AccessibilityService) {
+         o.optJSONArray("off")?.let { arr -> for (i in 0 until arr.length()) off.add(arr.getString(i)) }
+       }
+       if (!enabled) return null
+-      val active = NotificationCenterService.instance?.activeNotifications ?: return null
++      val active = activeNotifications() ?: return null
+       val now = System.currentTimeMillis()
+       loadHiddenLive(ctx)
+       // A group's summary repeats its own notifications: leave it out when they are there.
+@@ -549,6 +549,36 @@ class StatusStrip(private val service: AccessibilityService) {
+     return state
+   }
+ 
++  private var simsCache: List<Sim> = emptyList()
++  private var simsAt = 0L
++
++  /** SIM bars change slowly: read them at most every 5 s (each read is several calls into the phone service). */
++  private fun cachedSims(ctx: Context): List<Sim> {
++    val now = SystemClock.uptimeMillis()
++    if (simsAt == 0L || now - simsAt > 5000) {
++      simsCache = sims(ctx)
++      simsAt = now
++    }
++    return simsCache
++  }
++
++  private var notesCache: Array<android.service.notification.StatusBarNotification>? = null
++  private var notesVersion = -1
++
++  /**
++   * The phone's notifications, read again only when one was posted or removed. Reading them is a call into
++   * Android that copies every notification (pictures too), and the strip ticks every second or two.
++   */
++  private fun activeNotifications(): Array<android.service.notification.StatusBarNotification>? {
++    val listener = NotificationCenterService.instance ?: return null
++    val v = NotificationCenterService.version
++    if (v != notesVersion || notesCache == null) {
++      notesCache = try { listener.activeNotifications } catch (e: Exception) { null }
++      notesVersion = v
++    }
++    return notesCache
++  }
++
+   /** The SIMs that are on and have service. */
+   private fun sims(ctx: Context): List<Sim> {
+     if (!hasPhoneState(ctx)) return emptyList()

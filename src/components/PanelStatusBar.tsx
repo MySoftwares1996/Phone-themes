@@ -87,7 +87,7 @@ function useNoteApps(): string[] {
         if (v === version) return;
         version = v;
         const next: string[] = [];
-        const list = [...LauncherKit.getNotifications()].sort((a, b) => b.postTime - a.postTime);
+        const list = [...(LauncherKit.getNotificationsLight?.() ?? LauncherKit.getNotifications())].sort((a, b) => b.postTime - a.postTime);
         for (const n of list) {
           if (n.silent || n.ongoing || next.includes(n.packageName)) continue;
           next.push(n.packageName);
@@ -193,6 +193,29 @@ function SimSignal({ sim }: { sim: CellularSim }) {
  * icons of the apps with new notifications, as many as fit before the middle. The right side shows as many icons as fit, most
  * important first, and never runs into the camera or the dot Android puts at the far right.
  */
+/**
+ * Several rows can be up at once or swap places in one step (home → notification centre). Android's own bar
+ * comes back only once the last one has gone, and a moment later, so a hand-over never shows it in between.
+ */
+let rowsUp = 0;
+let showLater: ReturnType<typeof setTimeout> | null = null;
+
+function hideSystemBar() {
+  rowsUp++;
+  if (showLater) clearTimeout(showLater);
+  showLater = null;
+  // Always: the Phone app and the control centre are other windows on the same JavaScript.
+  StatusBar.setHidden(true, 'none');
+  return () => {
+    rowsUp--;
+    if (rowsUp > 0) return;
+    showLater = setTimeout(() => {
+      showLater = null;
+      if (rowsUp === 0) StatusBar.setHidden(false, 'fade');
+    }, 250);
+  };
+}
+
 export function PanelStatusBar({ show }: { show: boolean }) {
   if (!show) return null;
   return <Row />;
@@ -207,11 +230,8 @@ function Row() {
   const { calls } = useCalls();
   const [phone, setPhone] = useState(readCall);
 
-  // The system bar steps aside only while the row is up.
-  useEffect(() => {
-    StatusBar.setHidden(true, 'fade');
-    return () => StatusBar.setHidden(false, 'fade');
-  }, []);
+  // The system bar steps aside only while a row is up.
+  useEffect(hideSystemBar, []);
 
   useEffect(() => {
     const refresh = () => {

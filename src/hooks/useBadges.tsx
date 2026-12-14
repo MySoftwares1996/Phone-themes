@@ -28,7 +28,7 @@ export function BadgeProvider({ children }: { children: ReactNode }) {
         if (version === lastVersion) return;
         lastVersion = version;
         const next: Record<string, number> = {};
-        for (const n of LauncherKit.getNotifications()) next[n.packageName] = (next[n.packageName] ?? 0) + 1;
+        for (const n of LauncherKit.getNotificationsLight?.() ?? LauncherKit.getNotifications()) next[n.packageName] = (next[n.packageName] ?? 0) + 1;
         setCounts(next);
       } catch {
         // The listener is reconnecting: try again on the next tick.
