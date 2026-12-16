@@ -100,6 +100,8 @@ declare class LauncherKitModule extends NativeModule<{ onHomePress(): void }> {
   finishDialer(): void;
   openDialer(): void;
   getRecentCallsAsync(limit: number): Promise<RecentCall[]>;
+  /** One person's recent calls, by number key (last 10 digits). Newer builds only. */
+  getRecentCallsForAsync?(numbers: string[], limit: number): Promise<RecentCall[]>;
   getContactsAsync(): Promise<Contact[]>;
   openAppSettings(): boolean;
   finishControlCenter(): void;

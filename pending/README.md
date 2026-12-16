@@ -4,7 +4,9 @@ Patches here change native code, so they need a new APK (and change the runtime
 fingerprint). They are NOT applied until the owner approves an APK build.
 Apply with `git apply pending/<name>.patch`, then delete the file.
 
-Parked now: nothing.
+Parked now:
+- `contact-calls.patch`: a contact's card reads only that person's calls (`getRecentCallsForAsync`), instead of
+  the app reading up to 3000 calls and picking theirs out. Until it is in an APK, the card works as before.
 
 Applied for the next APK build (after 6ec0684a): switches in the control centre that tap Android's own
 quick-settings tile (Wi-Fi, Bluetooth, Aeroplane mode, Location, Hotspot, Mobile data, Screen recording...) tap the

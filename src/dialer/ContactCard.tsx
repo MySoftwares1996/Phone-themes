@@ -88,8 +88,12 @@ export function ContactCard({
 
   useEffect(() => {
     let alive = true;
-    LauncherKit?.getRecentCallsAsync(3000)
-      .then((all) => alive && setCalls(all.filter((c) => keys.has(keyOf(c.number))).slice(0, 30)))
+    // Newer builds read just this person's calls; older ones read the log and pick them out here.
+    const read = LauncherKit?.getRecentCallsForAsync
+      ? LauncherKit.getRecentCallsForAsync([...keys], 30)
+      : LauncherKit?.getRecentCallsAsync(3000).then((all) => all.filter((c) => keys.has(keyOf(c.number))).slice(0, 30));
+    read
+      ?.then((mine) => alive && setCalls(mine))
       .catch(() => alive && setCalls([]));
     return () => {
       alive = false;
