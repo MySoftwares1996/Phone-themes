@@ -1,9 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import * as IntentLauncher from 'expo-intent-launcher';
 import { useEffect, useMemo, useState, type ComponentProps } from 'react';
 import { BackHandler, Linking, PermissionsAndroid, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { launchIntent } from '../launch';
 import { LauncherKit, type RecentCall, type SimCard } from '../../modules/launcher-kit';
 import { Avatar, GlassCard, useBackdropTint } from './glass';
 import { keyOf, simLabel, useTopInset } from './people';
@@ -102,13 +102,13 @@ export function ContactCard({
 
   const edit = () => {
     if (!target.contactId) {
-      IntentLauncher.startActivityAsync('android.intent.action.INSERT', {
+      launchIntent('android.intent.action.INSERT', {
         type: 'vnd.android.cursor.dir/contact',
         extra: { phone: first },
       }).catch(() => {});
       return;
     }
-    IntentLauncher.startActivityAsync('android.intent.action.EDIT', {
+    launchIntent('android.intent.action.EDIT', {
       data: `content://com.android.contacts/contacts/${target.contactId}`,
     }).catch(() => {});
   };

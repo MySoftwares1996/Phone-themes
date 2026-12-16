@@ -1,4 +1,3 @@
-import * as IntentLauncher from 'expo-intent-launcher';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
@@ -18,6 +17,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { launchIntent } from '../launch';
 import type { InstalledApp } from '../../modules/launcher-kit';
 import { buildGroups, tint, useAppGroupChoices, type GroupSection } from '../appGroups';
 import { getRecentList } from '../recentApps';
@@ -191,7 +191,7 @@ export function AppDrawer({
     if (!trimmed) return;
     close();
     // The phone's own search provider first; the web as a fallback.
-    IntentLauncher.startActivityAsync('android.intent.action.WEB_SEARCH', { extra: { query: trimmed } }).catch(() => {
+    launchIntent('android.intent.action.WEB_SEARCH', { extra: { query: trimmed } }).catch(() => {
       Linking.openURL(`https://www.google.com/search?q=${encodeURIComponent(trimmed)}`).catch(() => {});
     });
   };

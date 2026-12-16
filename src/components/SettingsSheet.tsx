@@ -1,6 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
-import * as IntentLauncher from 'expo-intent-launcher';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState, type ComponentProps, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import {
@@ -19,6 +18,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { launchIntent } from '../launch';
 import { LauncherKit, type IconStyle, type InstalledApp } from '../../modules/launcher-kit';
 import type { useEdgeTrigger } from '../hooks/useEdgeTrigger';
 import type { useOtaUpdates } from '../hooks/useOtaUpdates';
@@ -831,7 +831,7 @@ function UpdatesSection({ updates }: { updates: ReturnType<typeof useOtaUpdates>
 
 
 function batteryScreen(edge: ReturnType<typeof useEdgeTrigger>) {
-  IntentLauncher.startActivityAsync('android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS').catch(() =>
+  launchIntent('android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS').catch(() =>
     edge.openAppSettings(),
   );
 }
@@ -1539,7 +1539,7 @@ export function SettingsSheet({
                 title="Auto-start (ColorOS)"
                 subtitle="Allow the launcher to start by itself"
                 onPress={() =>
-                  IntentLauncher.startActivityAsync('android.intent.action.MAIN', {
+                  launchIntent('android.intent.action.MAIN', {
                     packageName: 'com.coloros.safecenter',
                     className: 'com.coloros.safecenter.startupapp.StartupAppListActivity',
                   }).catch(() => edge.openAppSettings())

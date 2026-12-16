@@ -1,8 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import * as IntentLauncher from 'expo-intent-launcher';
 import { useEffect, useMemo, useState, type ComponentProps, type ReactNode } from 'react';
 import { Image, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { launchIntent, openClockApp } from '../launch';
 import { shortTime } from '../components/Clock';
 import { Glass } from '../components/Glass';
 import { InstalledAppIcon, openApp } from '../components/InstalledAppIcon';
@@ -119,7 +119,7 @@ function ClockWidget({ widget, width, height, editing, onLongPress: onHold }: Wi
     return () => clearInterval(id);
   }, []);
   const s = scaleOf(height);
-  const openClock = () => IntentLauncher.startActivityAsync('android.intent.action.SHOW_ALARMS').catch(() => {});
+  const openClock = () => openClockApp();
   const weekday = now.toLocaleDateString([], { weekday: 'long' });
   const date = now.toLocaleDateString([], { day: 'numeric', month: 'long' });
   if (widget.size === 'medium') {
@@ -255,7 +255,7 @@ function CalendarWidget({ widget, width, height, active, editing, onLongPress: o
   const s = scaleOf(height);
   const now = new Date();
   const openCalendar = () =>
-    IntentLauncher.startActivityAsync('android.intent.action.VIEW', {
+    launchIntent('android.intent.action.VIEW', {
       data: `content://com.android.calendar/time/${Date.now()}`,
     }).catch(() => {});
   const event = state.kind === 'ready' ? state.event : null;

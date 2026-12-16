@@ -1,6 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
-import * as IntentLauncher from 'expo-intent-launcher';
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
 import {
   Animated,
@@ -18,6 +17,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { launchIntent } from '../launch';
 import { LauncherKit, type AppNotification } from '../../modules/launcher-kit';
 import { backdropOpacity, type SheetController } from '../hooks/useHomeSheets';
 import { useNotifications } from '../hooks/useNotifications';
@@ -498,7 +498,7 @@ export function NotificationCenter({
 
   const manage = (n: AppNotification) => {
     onClose();
-    IntentLauncher.startActivityAsync('android.settings.APP_NOTIFICATION_SETTINGS', {
+    launchIntent('android.settings.APP_NOTIFICATION_SETTINGS', {
       extra: { 'android.provider.extra.APP_PACKAGE': n.packageName },
     }).catch(() => {});
   };

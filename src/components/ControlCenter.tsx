@@ -1,7 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
-import * as IntentLauncher from 'expo-intent-launcher';
 import {
   useCallback,
   useEffect,
@@ -37,6 +36,7 @@ import {
   type SystemPanel,
   type TileKind,
 } from '../../modules/launcher-kit';
+import { launchIntent, openClockApp } from '../launch';
 import { openApp } from './InstalledAppIcon';
 import { useTopEdge } from '../hooks/useEdgeTrigger';
 import { usePanelSwitch } from '../hooks/usePanelSwitch';
@@ -160,7 +160,7 @@ function sameStatus(a: ControlStatus | null, b: ControlStatus | null) {
 /** Opens an app by its Android category (calculator, gallery, ...). */
 function openByCategory(category: string, onClose: () => void) {
   onClose();
-  IntentLauncher.startActivityAsync('android.intent.action.MAIN', {
+  launchIntent('android.intent.action.MAIN', {
     category,
     flags: 0x10000000,
   }).catch(() => {});
@@ -525,7 +525,7 @@ export function ControlCenter({
       if (ok) return;
     }
     onClose();
-    IntentLauncher.startActivityAsync(action).catch(() => IntentLauncher.startActivityAsync('android.settings.SETTINGS').catch(() => {}));
+    launchIntent(action).catch(() => launchIntent('android.settings.SETTINGS').catch(() => {}));
   };
 
   /** Auto brightness: switched here when this build can (shown at once when allowed), else Display settings. */
@@ -636,8 +636,8 @@ export function ControlCenter({
     ? [
           t('torch', 'flashlight', 'Torch', 'Torch', () => status.hasTorch && act(() => LauncherKit?.setTorch(!status.torch), { torch: !status.torch }), { on: status.torch, dim: !status.hasTorch, onColor: '#FF9F0A' }),
           t('calc', 'calculator', 'Calculator', 'Calculator', app('APP_CALCULATOR')),
-          t('cam', 'camera', 'Camera', 'Camera', () => { onClose(); IntentLauncher.startActivityAsync('android.media.action.STILL_IMAGE_CAMERA').catch(() => {}); }),
-          t('alarm', 'alarm', 'Alarms', 'Alarms', () => panel('alarms')),
+          t('cam', 'camera', 'Camera', 'Camera', () => { onClose(); launchIntent('android.media.action.STILL_IMAGE_CAMERA').catch(() => {}); }),
+          t('alarm', 'alarm', 'Alarms', 'Alarms', () => { onClose(); openClockApp(); }),
           t('rec', 'videocam', 'Screen recorder', 'Screen rec', screenRecord),
           t('loc', 'location', 'Location', 'Location', () => flip('location', 'location', { location: !status.location }), { on: status.location }),
           status.powerSave === undefined

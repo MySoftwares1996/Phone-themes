@@ -1,5 +1,4 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import * as IntentLauncher from 'expo-intent-launcher';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import {
@@ -22,6 +21,7 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { launchIntent } from '../launch';
 import { LauncherKit, type Contact, type MyCard, type RecentCall, type SimCard } from '../../modules/launcher-kit';
 import { PanelStatusBar } from '../components/PanelStatusBar';
 import { LauncherSettingsProvider, useLauncherSettings } from '../settings/LauncherSettings';
@@ -609,7 +609,7 @@ function ContactsTab({ contacts, searchKey, onOpen }: { contacts: Contact[]; sea
       Share.share({ message: me?.name ? `${me.name}: ${myNumber}` : myNumber }).catch(() => {});
       return;
     }
-    IntentLauncher.startActivityAsync('android.intent.action.VIEW', { data: 'content://com.android.contacts/profile' }).catch(() => {});
+    launchIntent('android.intent.action.VIEW', { data: 'content://com.android.contacts/profile' }).catch(() => {});
   };
 
   return (
@@ -723,7 +723,7 @@ function KeypadTab({
   };
 
   const addNumber = () => {
-    IntentLauncher.startActivityAsync('android.intent.action.INSERT', {
+    launchIntent('android.intent.action.INSERT', {
       type: 'vnd.android.cursor.dir/contact',
       extra: { phone: number },
     }).catch(() => {});

@@ -1,8 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import * as IntentLauncher from 'expo-intent-launcher';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { launchIntent } from '../launch';
 import { LauncherKit, type AppShortcut, type InstalledApp } from '../../modules/launcher-kit';
 import { APP_GROUPS, autoGroup, groupOf, setAppGroup, tint, useAppGroupChoices } from '../appGroups';
 import { useLauncherSettings } from '../settings/LauncherSettings';
@@ -62,7 +62,7 @@ function AppMenu({ app, onClose }: { app: InstalledApp; onClose: () => void }) {
   const appInfo = () => {
     onClose();
     if (cloned) return;
-    IntentLauncher.startActivityAsync('android.settings.APPLICATION_DETAILS_SETTINGS', {
+    launchIntent('android.settings.APPLICATION_DETAILS_SETTINGS', {
       data: `package:${app.packageName}`,
     }).catch(() => {});
   };
