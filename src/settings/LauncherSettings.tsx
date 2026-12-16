@@ -88,7 +88,7 @@ export const COLUMN_OPTIONS = [3, 4, 5, 6];
 export const ROW_OPTIONS = [4, 5, 6, 7];
 
 const DEFAULTS: LauncherSettings = {
-  settingsStyle: 'glass',
+  settingsStyle: 'classic',
   clockMode: 'home',
   clockStyle: 'card',
   badges: true,
@@ -119,7 +119,7 @@ const DEFAULTS: LauncherSettings = {
 
 const STORAGE_KEY = 'launcherSettings';
 /** Bump to re-apply new defaults once to settings saved by older versions. */
-const SETTINGS_VERSION = 4;
+const SETTINGS_VERSION = 5;
 
 function load(): LauncherSettings {
   try {
@@ -132,7 +132,9 @@ function load(): LauncherSettings {
     const glass = (version ?? 1) < 2 ? { iconStyle: 'glass' as const } : {};
     // Version 4: iOS-style motion is on by default, the decorative moving wallpaper light is opt-in.
     const calm = (version ?? 1) < 4 ? { animations: true, liveWallpaper: false } : {};
-    return { ...DEFAULTS, ...saved, ...migrated, ...glass, ...calm };
+    // Version 5: Settings looks like the iPhone's (a solid grouped list); the glass look stays one tap away.
+    const solid = (version ?? 1) < 5 && (saved.settingsStyle ?? 'glass') === 'glass' ? { settingsStyle: 'classic' as const } : {};
+    return { ...DEFAULTS, ...saved, ...migrated, ...glass, ...calm, ...solid };
   } catch {
     return DEFAULTS;
   }

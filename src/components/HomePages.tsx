@@ -1,5 +1,6 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, FlatList, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Animated, FlatList, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 
 import { openHomeMenu } from './HomeMenu';
 
@@ -11,6 +12,14 @@ import { useWidgetEditing } from '../widgets/editState';
 import { WidgetsPage } from '../widgets/WidgetsPage';
 import { InstalledAppIcon } from './InstalledAppIcon';
 import { homeScroll } from './LiveWallpaper';
+import { Glass } from './Glass';
+
+/**
+ * 1 while the home pages are being swiped, 0 at rest. Like the iPhone, the page dots show only then, in the
+ * place of the Search pill, which fades out meanwhile (App passes this to it).
+ */
+export const pageSwipe = new Animated.Value(0);
+const showDots = () => Animated.timing(pageSwipe, { toValue: 1, duration: 120, useNativeDriver: true }).start();
 
 function chunk<T>(items: T[], size: number): T[][] {
   const pages: T[][] = [];
@@ -18,19 +27,23 @@ function chunk<T>(items: T[], size: number): T[][] {
   return pages.length ? pages : [[]];
 }
 
-type Page = { kind: 'widgets' } | { kind: 'apps'; apps: InstalledApp[] };
+type Page = { kind: 'widgets' } | { kind: 'apps'; apps: InstalledApp[] } | { kind: 'library' };
 
 /**
  * Standard layout: every app laid out on swipeable home pages, columns × rows
- * per page, with the widgets page to the left of the first one.
+ * per page, with the widgets page to the left of the first one and, like the
+ * iPhone, the App Library past the last one.
  */
 export function HomePages({
   apps,
   allApps,
   homeSignal = 0,
+  onOpenLibrary,
 }: {
   apps: InstalledApp[];
   allApps: InstalledApp[];
+  /** Swiped past the last page: open the App Library (the app drawer). */
+  onOpenLibrary?: () => void;
   /** Changes each time Home is pressed: go back to the first home page. */
   homeSignal?: number;
 }) {
@@ -48,12 +61,15 @@ export function HomePages({
         kind: 'apps' as const,
         apps: p,
       })),
+      ...(onOpenLibrary ? [{ kind: 'library' as const }] : []),
     ],
-    [apps, settings.columns, settings.rows],
+    [apps, settings.columns, settings.rows, onOpenLibrary],
   );
+  /** The last real home page (the App Library page after it only opens the library). */
+  const lastPage = onOpenLibrary ? pages.length - 2 : pages.length - 1;
 
   // The chosen main page, kept inside the pages that exist (few apps means few pages).
-  const mainPage = Math.min(settings.mainPage, pages.length - 1);
+  const mainPage = Math.min(settings.mainPage, lastPage);
   const lastSignal = useRef(homeSignal);
   useEffect(() => {
     if (lastSignal.current === homeSignal) return;
@@ -76,7 +92,36 @@ export function HomePages({
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
     setSize({ width, height });
-    homeScroll.setValue(width * Math.min(page, pages.length - 1));
+    homeScroll.setValue(width * Math.min(page, lastPage));
+  };
+
+  // The dots fade back into the Search pill a moment after the pages come to rest.
+  const hideDots = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const back = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(
+    () => () => {
+      clearTimeout(hideDots.current);
+      clearTimeout(back.current);
+      pageSwipe.setValue(0);
+    },
+    [],
+  );
+  const settled = (index: number) => {
+    setPage(index);
+    clearTimeout(hideDots.current);
+    hideDots.current = setTimeout(
+      () => Animated.timing(pageSwipe, { toValue: 0, duration: 260, useNativeDriver: true }).start(),
+      700,
+    );
+    if (index > lastPage && onOpenLibrary) {
+      // Past the last page: the App Library slides up, and the home screen waits on its last page behind it.
+      onOpenLibrary();
+      clearTimeout(back.current);
+      back.current = setTimeout(() => {
+        listRef.current?.scrollToIndex({ index: lastPage, animated: false });
+        setPage(lastPage);
+      }, 450);
+    }
   };
 
   const { animations } = useMotion();
@@ -116,7 +161,11 @@ export function HomePages({
             })}
             showsHorizontalScrollIndicator={false}
             keyExtractor={(_, i) => String(i)}
-            onMomentumScrollEnd={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / size.width))}
+            onScrollBeginDrag={() => {
+              clearTimeout(hideDots.current);
+              showDots();
+            }}
+            onMomentumScrollEnd={(e) => settled(Math.round(e.nativeEvent.contentOffset.x / size.width))}
             renderItem={({ item, index }) => {
               // Pages ease in and out as they slide: scale, fade and a small drift.
               const at = size.width * index;
@@ -148,7 +197,16 @@ export function HomePages({
                 : null;
               return (
                 <Animated.View style={[{ width: size.width, height: size.height }, effect]}>
-                  {item.kind === 'widgets' ? (
+                  {item.kind === 'library' ? (
+                    <View style={[styles.libraryPage, { width: size.width, height: size.height }]}>
+                      <Glass radius={30} style={styles.libraryIcon}>
+                        <Ionicons name="apps" size={28} color={theme.colors.text} />
+                      </Glass>
+                      <Text style={[styles.libraryLabel, { color: theme.colors.text }]}>
+                        {settings.drawerStyle === 'library' ? 'App Library' : 'All apps'}
+                      </Text>
+                    </View>
+                  ) : item.kind === 'widgets' ? (
                     <View style={{ width: size.width, height: size.height }}>
                       <WidgetsPage apps={allApps} active={page === 0} />
                     </View>
@@ -190,9 +248,9 @@ export function HomePages({
           />
         )}
       </View>
-      {pages.length > 1 && (
-        <View style={styles.dots}>
-          {pages.map((_, i) => (
+      {lastPage > 0 && (
+        <Animated.View pointerEvents="none" style={[styles.dots, { opacity: pageSwipe }]}>
+          {pages.slice(0, lastPage + 1).map((_, i) => (
             <View
               key={i}
               style={[
@@ -204,7 +262,7 @@ export function HomePages({
               ]}
             />
           ))}
-        </View>
+        </Animated.View>
       )}
     </View>
   );
@@ -213,12 +271,20 @@ export function HomePages({
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   page: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'flex-start' },
+  // Over the Search pill just below the pages (App draws it there), shown only while swiping.
   dots: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: -27,
     flexDirection: 'row',
     justifyContent: 'center',
-    marginVertical: 8,
+    alignItems: 'center',
     gap: 6,
   },
+  libraryPage: { alignItems: 'center', justifyContent: 'center', gap: 12 },
+  libraryIcon: { width: 60, height: 60, alignItems: 'center', justifyContent: 'center' },
+  libraryLabel: { fontSize: 15, fontWeight: '600' },
   dot: { width: 7, height: 7, borderRadius: 4 },
   widgetsDot: { width: 5, height: 5, borderRadius: 3, marginTop: 1 },
 });

@@ -98,7 +98,9 @@ export function buildFeatureChecks(): FeatureCheck[] {
 export function healthSummary(checks: SetupCheck[], features: FeatureCheck[]) {
   const todo = checks.filter((c) => c.state === 'todo').length;
   const missing = features.filter((f) => !f.available && f.inLatestApp).length;
-  if (todo > 0) return { text: `${todo} to do`, warn: true };
-  if (missing > 0) return { text: 'Install the newest app', warn: true };
-  return { text: 'All set', warn: false };
+  // count: the red badge on the Settings row (each thing to do, and the newest app as one more).
+  const count = todo + (missing > 0 ? 1 : 0);
+  if (todo > 0) return { text: `${todo} to do`, warn: true, count };
+  if (missing > 0) return { text: 'Install the newest app', warn: true, count };
+  return { text: 'All set', warn: false, count };
 }

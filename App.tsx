@@ -12,7 +12,7 @@ import { AppGrid } from './src/components/AppGrid';
 import { ControlCenter } from './src/components/ControlCenter';
 import { Clock } from './src/components/Clock';
 import { Dock } from './src/components/Dock';
-import { HomePages } from './src/components/HomePages';
+import { HomePages, pageSwipe } from './src/components/HomePages';
 import { LiveWallpaper } from './src/components/LiveWallpaper';
 import { onAppLaunch } from './src/launchEvents';
 import { SettingsSheet } from './src/components/SettingsSheet';
@@ -90,6 +90,9 @@ function HomeScreen() {
   const { controller: drawerController, hide: hideDrawer } = drawer;
   const { controller: controlsController, hide: hideControls, show: showControls } = controls;
   const { controller: notificationsController, hide: hideNotifications, show: showNotifications } = notifications;
+  // Swiping past the last home page opens the App Library, as on the iPhone.
+  const { openDrawer } = drawer;
+  const openLibrary = useCallback(() => openDrawer(false), [openDrawer]);
 
   // Home pressed (button or gesture bar): close everything, show the first home page.
   useEffect(() => {
@@ -199,7 +202,7 @@ function HomeScreen() {
 
               {isStandard ? (
                 available ? (
-                  <HomePages apps={pageApps} allApps={apps} homeSignal={homeSignal} />
+                  <HomePages apps={pageApps} allApps={apps} homeSignal={homeSignal} onOpenLibrary={openLibrary} />
                 ) : (
                   <View style={styles.fill} pointerEvents="box-none">
                     <View style={styles.fill} pointerEvents="none" />
@@ -217,7 +220,7 @@ function HomeScreen() {
                   Swipe up for apps · Swipe down: left for notifications, right for controls
                 </Text>
               )}
-              <SearchPill onPress={() => drawer.openDrawer(true)} />
+              <SearchPill onPress={() => drawer.openDrawer(true)} swipe={isStandard && available ? pageSwipe : undefined} />
               <Dock shortcuts={dockShortcuts} defaults={defaults} apps={apps} />
             </SafeAreaView>
           </Animated.View>

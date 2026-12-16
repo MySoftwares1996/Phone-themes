@@ -13,6 +13,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
   useWindowDimensions,
 } from 'react-native';
@@ -61,6 +62,45 @@ const PAGE_TITLES: Record<Route, string> = {
   updates: 'Software Update',
   health: 'Setup & Health',
 };
+
+/** Everything the Settings search finds: a name, the page it is on, and other words people may type. */
+const SEARCH: { title: string; route: Route; words?: string }[] = [
+  { title: 'Setup & Health', route: 'health', words: 'permissions setup install newest app apk features check' },
+  { title: 'Wallpaper', route: 'wallpaper', words: 'background photo lock screen picture' },
+  { title: 'Same wallpaper on lock screen', route: 'wallpaper', words: 'lock' },
+  { title: 'Theme', route: 'theme', words: 'colours colors look style' },
+  { title: 'Settings style', route: 'theme', words: 'glass classic material minimal' },
+  { title: 'Animations', route: 'theme', words: 'motion parallax zoom' },
+  { title: 'Live wallpaper', route: 'theme', words: 'moving light' },
+  { title: 'Layout', route: 'home', words: 'home screen pages widgets standard' },
+  { title: 'App drawer', route: 'home', words: 'app library all apps groups' },
+  { title: 'Icons per row', route: 'home', words: 'columns rows grid' },
+  { title: 'Main home screen', route: 'home', words: 'first page start' },
+  { title: 'Clock', route: 'home', words: 'clock style time date' },
+  { title: 'Unread badges', route: 'home', words: 'notification count dots' },
+  { title: 'App icon style', route: 'icons', words: 'glass original themed' },
+  { title: 'Icon size', route: 'icons', words: 'big small' },
+  { title: 'Icon spacing', route: 'icons', words: 'gap padding' },
+  { title: 'Status row', route: 'centres', words: 'status bar battery signal clock every app' },
+  { title: 'Mobile signal & call pill', route: 'centres', words: 'sim phone access' },
+  { title: 'Live Alerts', route: 'centres', words: 'capsule bubble island progress' },
+  { title: 'Run without battery limits', route: 'centres', words: 'battery keep running closes' },
+  { title: 'Send report to Claude', route: 'centres', words: 'problem report crash log bug' },
+  { title: 'Control & notification centre', route: 'centres', words: 'swipe top edge panel quick settings' },
+  { title: 'Notification access', route: 'centres', words: 'notifications music playing' },
+  { title: 'Auto-start', route: 'centres', words: 'colorOS start by itself' },
+  { title: 'Default apps', route: 'defaults', words: 'home app phone dialer launcher' },
+  { title: 'Show setup prompts again', route: 'defaults', words: 'cards prompts' },
+  { title: 'Software Update', route: 'updates', words: 'version runtime check restart ota' },
+];
+
+function searchSettings(query: string) {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  return SEARCH.filter((e) => {
+    const hay = `${e.title} ${PAGE_TITLES[e.route]} ${e.words ?? ''}`.toLowerCase();
+    return words.every((w) => hay.includes(w));
+  });
+}
 
 const TEXT = '#FFFFFF';
 const MUTED = 'rgba(255,255,255,0.66)';
@@ -149,7 +189,7 @@ const LOOKS: Record<
   { label: string; hint: string; icon: number; iconRadius: number; divider: number; dim: string }
 > = {
   glass: { label: 'Glass', hint: 'Frosted glass cards over your home screen.', icon: 32, iconRadius: 9, divider: 58, dim: 'rgba(4,8,24,0.6)' },
-  classic: { label: 'Classic', hint: 'A tidy grouped list on a solid background.', icon: 29, iconRadius: 7, divider: 54, dim: 'rgba(6,8,16,0.94)' },
+  classic: { label: 'Classic', hint: 'A tidy grouped list on a solid background, like the iPhone.', icon: 29, iconRadius: 7, divider: 54, dim: '#000000' },
   material: { label: 'Material', hint: 'Soft rounded cards with round icons.', icon: 38, iconRadius: 19, divider: 66, dim: 'rgba(10,12,22,0.94)' },
   minimal: { label: 'Minimal', hint: 'No cards: plain rows with colored symbols.', icon: 28, iconRadius: 0, divider: 52, dim: 'rgba(0,0,0,0.96)' },
 };
@@ -273,7 +313,9 @@ function ReliabilitySection() {
     const read = () => {
       try {
         setUnlimited(LauncherKit?.isIgnoringBatteryOptimizations?.() ?? null);
-        setProblem(LauncherKit?.getLastProblem?.() ?? null);
+        // Only a complete record is shown (anything else must not take the whole Settings page down).
+        const last = LauncherKit?.getLastProblem?.();
+        setProblem(last && typeof last.text === 'string' && typeof last.time === 'number' ? last : null);
       } catch {
         // older build: nothing to show
       }
@@ -924,6 +966,9 @@ export function SettingsSheet({
   };
   const [anim] = useState(() => new Animated.Value(0));
   const [mounted, setMounted] = useState(visible);
+  const [query, setQuery] = useState('');
+  const results = query.trim() ? searchSettings(query) : null;
+  const classic = settings.settingsStyle !== 'glass';
   const notificationAccess = useOnResume(readNotificationAccess);
   const isDefault = useOnResume(readDefaultLauncher);
   const isDefaultDialer = useOnResume(readDefaultDialer);
@@ -958,6 +1003,7 @@ export function SettingsSheet({
     const t = setTimeout(() => {
       setRoute(null);
       setShown(null);
+      setQuery('');
       push.setValue(0);
     }, 300);
     return () => clearTimeout(t);
@@ -1016,16 +1062,55 @@ export function SettingsSheet({
               hitSlop={10}
               style={({ pressed }) => pressed && styles.rowPressed}
             >
-              <Glass radius={20} style={styles.donePill}>
-                <Text style={styles.doneText}>Done</Text>
-              </Glass>
+              {classic ? (
+                <Text style={styles.doneLink}>Done</Text>
+              ) : (
+                <Glass radius={20} style={styles.donePill}>
+                  <Text style={styles.doneText}>Done</Text>
+                </Glass>
+              )}
             </Pressable>
+          </View>
+          {/* Search: finds any setting and opens the page it is on. */}
+          <View style={[styles.searchBox, classic ? styles.searchSolid : styles.searchGlass]}>
+            <Ionicons name="search" size={17} color={MUTED} />
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Search"
+              placeholderTextColor={MUTED}
+              style={styles.searchInput}
+              returnKeyType="search"
+              autoCorrect={false}
+              accessibilityLabel="Search settings"
+            />
+            {query ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setQuery('')} hitSlop={10}>
+                <Ionicons name="close-circle" size={17} color={MUTED} />
+              </Pressable>
+            ) : null}
           </View>
           <ScrollView
             style={styles.fill}
             contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}
             showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
           >
+            {results ? (
+              results.length ? (
+                <Section>
+                  {results.map((r, i) => (
+                    <View key={r.title}>
+                      {i > 0 && <Divider />}
+                      <Row icon="search" color="#636366" title={r.title} subtitle={PAGE_TITLES[r.route]} onPress={() => go(r.route)} chevron />
+                    </View>
+                  ))}
+                </Section>
+              ) : (
+                <Text style={styles.noResults}>No settings match “{query.trim()}”</Text>
+              )
+            ) : (
+            <>
             {LauncherKit && (
               <Section>
                 <Pressable
@@ -1052,7 +1137,15 @@ export function SettingsSheet({
                 icon="shield-checkmark"
                 color={health.warn ? '#FF9F0A' : GREEN}
                 title="Setup & Health"
-                right={<Text style={health.warn ? styles.valueWarn : styles.value}>{health.text}</Text>}
+                right={
+                  health.count > 0 ? (
+                    <View style={styles.badge} accessibilityLabel={health.text}>
+                      <Text style={styles.badgeText}>{health.count}</Text>
+                    </View>
+                  ) : (
+                    <Text style={styles.value}>{health.text}</Text>
+                  )
+                }
                 onPress={() => go('health')}
                 chevron
               />
@@ -1094,6 +1187,8 @@ export function SettingsSheet({
             </Section>
 
             <Text style={styles.signature}>Phone Themes Launcher · iOS 26 glass</Text>
+            </>
+            )}
           </ScrollView>
         </Animated.View>
 
@@ -1580,7 +1675,7 @@ const styles = StyleSheet.create({
   },
   footer: { color: MUTED, fontSize: 13, lineHeight: 18, paddingHorizontal: 16 },
   card: { paddingVertical: 2 },
-  classicCard: { backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 12, overflow: 'hidden' },
+  classicCard: { backgroundColor: '#1C1C1E', borderRadius: 12, overflow: 'hidden' },
   materialCard: { backgroundColor: 'rgba(255,255,255,0.11)', borderRadius: 30, overflow: 'hidden', paddingVertical: 6 },
   minimalCard: {
     borderTopWidth: StyleSheet.hairlineWidth,
@@ -1606,6 +1701,14 @@ const styles = StyleSheet.create({
   rowTitle: { color: TEXT, fontSize: 16, fontWeight: '500' },
   rowSubtitle: { color: MUTED, fontSize: 12.5, marginTop: 1 },
   value: { color: MUTED, fontSize: 15 },
+  badge: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: '#FF3B30', alignItems: 'center', justifyContent: 'center' },
+  badgeText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
+  doneLink: { color: BLUE, fontSize: 17, fontWeight: '600', paddingVertical: 6 },
+  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginBottom: 6, height: 38, borderRadius: 11, paddingHorizontal: 10 },
+  searchSolid: { backgroundColor: '#1C1C1E' },
+  searchGlass: { backgroundColor: 'rgba(255,255,255,0.12)' },
+  searchInput: { flex: 1, color: TEXT, fontSize: 16, paddingVertical: 0 },
+  noResults: { color: MUTED, fontSize: 15, textAlign: 'center', marginTop: 30 },
   valueWarn: { color: '#FF9F0A', fontSize: 15, fontWeight: '600' },
 
   pickerRow: { paddingHorizontal: 14, paddingVertical: 12, gap: 10 },
