@@ -4,10 +4,11 @@ Patches here change native code, so they need a new APK (and change the runtime
 fingerprint). They are NOT applied until the owner approves an APK build.
 Apply with `git apply pending/<name>.patch`, then delete the file.
 
-Parked now: `safe-pause.patch` (fingerprint after applying: 6ec0684a). Stops the crash "Pausing an activity
-that is not the current activity" (16 Dec, 11:53 pm): Home, the Phone app and the control centre share one
-React Native engine, and Android can show Home before the Phone app has finished pausing. All three screens
-now skip React Native's strict order check instead of crashing (MainActivity through `plugins/with-safe-pause.js`).
+Parked now: nothing.
+
+Applied for the next APK build (after 7526f490): Home, the Phone app and the control centre skip React Native's
+strict "pausing an activity that is not the current activity" check instead of crashing (the crash of 16 Dec,
+11:53 pm; MainActivity through `plugins/with-safe-pause.js`).
 
 In the APK 7526f490 (built 16 Dec): the status row over other apps reads the notifications again
 only when one arrives or goes and the SIM bars at most every 5 s; badges and the row's app icons read

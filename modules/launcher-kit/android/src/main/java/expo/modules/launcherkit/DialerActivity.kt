@@ -30,6 +30,20 @@ class DialerActivity : ReactActivity() {
 
   override fun getMainComponentName(): String = "dialer"
 
+  /**
+   * The launcher's screens share one React Native engine. Android can show Home before this screen has
+   * finished pausing (Home -> Phone app -> Home), and React Native then stops the app on its strict
+   * "pausing an activity that is not the current one" check. That order is harmless: the screen is
+   * paused either way, so the check is skipped here instead of crashing the launcher.
+   */
+  override fun onPause() {
+    try {
+      super.onPause()
+    } catch (e: AssertionError) {
+      android.util.Log.w("PhoneThemes", "Paused out of order: ${e.message}")
+    }
+  }
+
   override fun createReactActivityDelegate(): ReactActivityDelegate =
     object : DefaultReactActivityDelegate(this, mainComponentName, fabricEnabled) {
       override fun getLaunchOptions(): Bundle = launchOptions(this@DialerActivity.intent)

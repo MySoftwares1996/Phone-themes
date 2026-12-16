@@ -46,7 +46,8 @@
     },
     "plugins": [
       "expo-updates",
-      "./plugins/with-launcher-window"
+      "./plugins/with-launcher-window",
+      "./plugins/with-safe-pause"
     ],
     "extra": {
       "eas": {
