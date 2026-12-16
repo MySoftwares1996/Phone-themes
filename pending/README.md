@@ -7,6 +7,9 @@ Apply with `git apply pending/<name>.patch`, then delete the file.
 Parked now:
 - `contact-calls.patch`: a contact's card reads only that person's calls (`getRecentCallsForAsync`), instead of
   the app reading up to 3000 calls and picking theirs out. Until it is in an APK, the card works as before.
+- `tile-notes.patch`: the problem report always shows the launcher's own notes (each switch tap: found or not,
+  what was tapped, what Android showed) ahead of the phone's log noise, which pushed them out before; and a
+  switch tap waits up to 2.6 s (was 1.2 s) for Wi-Fi or Bluetooth to finish switching before calling it failed.
 
 Applied for the next APK build (after 6ec0684a): switches in the control centre that tap Android's own
 quick-settings tile (Wi-Fi, Bluetooth, Aeroplane mode, Location, Hotspot, Mobile data, Screen recording...) tap the

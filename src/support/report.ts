@@ -2,6 +2,7 @@ import * as Updates from 'expo-updates';
 import { Dimensions, Platform } from 'react-native';
 
 import { LauncherKit } from '../../modules/launcher-kit';
+import { tileTapLines } from './tileLog';
 
 /**
  * A problem report the owner can send with Android's share sheet: which build is running, the phone, what the
@@ -92,6 +93,10 @@ export async function buildReport(): Promise<string> {
   add('[JavaScript errors since the launcher started]');
   if (errors.length === 0) add('none');
   for (const e of errors) add(`${when(e.time)}${e.fatal ? ' (fatal)' : ''}: ${e.text}`);
+  add();
+  add('[Recent Control Centre switch taps]');
+  const taps = tileTapLines();
+  add(taps.length ? taps.join('\n') : 'none');
   const log = LauncherKit?.getRecentLogAsync ? await LauncherKit.getRecentLogAsync(250).catch(() => null) : null;
   if (log) {
     add();

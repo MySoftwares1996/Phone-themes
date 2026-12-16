@@ -37,6 +37,7 @@ import {
   type TileKind,
 } from '../../modules/launcher-kit';
 import { launchIntent, openClockApp } from '../launch';
+import { recordTileTap } from '../support/tileLog';
 import { openApp } from './InstalledAppIcon';
 import { useTopEdge } from '../hooks/useEdgeTrigger';
 import { usePanelSwitch } from '../hooks/usePanelSwitch';
@@ -155,6 +156,14 @@ function sameStatus(a: ControlStatus | null, b: ControlStatus | null) {
   if (!a || !b) return false;
   const ka = Object.keys(a) as (keyof ControlStatus)[];
   return ka.length === Object.keys(b).length && ka.every((k) => a[k] === b[k]);
+}
+
+/** Taps the phone's own quick-settings tile and notes the outcome and its time for the problem report. */
+async function timedTap(toggle: NonNullable<NonNullable<typeof LauncherKit>['toggleSystemTileAsync']>, kind: TileKind) {
+  const started = Date.now();
+  const ok = await toggle.call(LauncherKit, kind).catch(() => false);
+  recordTileTap(kind, ok, Date.now() - started);
+  return ok;
 }
 
 /** Opens an app by its Android category (calculator, gallery, ...). */
@@ -505,7 +514,7 @@ export function ControlCenter({
     const toggle = LauncherKit?.toggleSystemTileAsync;
     if (!topEdge || !toggle || !LauncherKit) return panel(fallback);
     if (patch) optimistic(patch);
-    const ok = await toggle.call(LauncherKit, kind).catch(() => false);
+    const ok = await timedTap(toggle, kind);
     if (!ok && patch) Object.keys(patch).forEach((k) => forget(k as keyof ControlStatus));
     refresh();
     if (!ok) panel(fallback);
@@ -519,7 +528,7 @@ export function ControlCenter({
     const toggle = LauncherKit?.toggleSystemTileAsync;
     if (kind && topEdge && toggle && LauncherKit) {
       if (patch) optimistic(patch);
-      const ok = await toggle.call(LauncherKit, kind).catch(() => false);
+      const ok = await timedTap(toggle, kind);
       if (!ok && patch) Object.keys(patch).forEach((k) => forget(k as keyof ControlStatus));
       refresh();
       if (ok) return;
@@ -544,7 +553,7 @@ export function ControlCenter({
   const screenRecord = async () => {
     const toggle = LauncherKit?.toggleSystemTileAsync;
     if (topEdge && toggle && LauncherKit) {
-      const ok = await toggle.call(LauncherKit, 'screenrecord').catch(() => false);
+      const ok = await timedTap(toggle, 'screenrecord');
       if (ok) return onClose();
     }
     openScreenRecorder(onClose);
