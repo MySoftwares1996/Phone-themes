@@ -13,15 +13,18 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
   type TextInputInstance,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { LauncherKit, type InstalledApp } from '../../modules/launcher-kit';
+import type { InstalledApp } from '../../modules/launcher-kit';
 import { buildGroups, tint, useAppGroupChoices, type GroupSection } from '../appGroups';
+import { getRecentList } from '../recentApps';
 import type { SheetController } from '../hooks/useHomeSheets';
 import { ICON_SPACING, useLauncherSettings } from '../settings/LauncherSettings';
 import { useTheme } from '../theme/ThemeContext';
+import { LibraryFolderView, LibraryList, LibraryTile, type LibraryFolder } from './AppLibrary';
 import { Clock } from './Clock';
 import { Glass } from './Glass';
 import { InstalledAppIcon, openApp } from './InstalledAppIcon';
@@ -48,7 +51,11 @@ type Props = {
  * (the drawer's own handlers) and an upward drag is handled here, scrolling the
  * list by hand. Once the list leaves the top, native scrolling takes over again.
  */
-type ListItem = InstalledApp | GroupSection;
+type ListItem = InstalledApp | GroupSection | LibraryFolder;
+
+/** Room between and around the App Library's tiles. */
+const LIBRARY_PAD = 20;
+const LIBRARY_GAP = 20;
 
 class TopOfListGesture {
   readonly handlers: GestureResponderHandlers;
@@ -116,16 +123,28 @@ export function AppDrawer({
 
   const results = useMemo(() => filterApps(apps, query), [apps, query]);
 
-  // "All apps" (A–Z) or "Groups" (by what the apps are for, each with its own colour).
+  // The App Library (iPhone style), "All apps" (A–Z grid) or "Groups" (by what the apps are for, each with its
+  // own colour): chosen in Settings > Home screen.
   const choices = useAppGroupChoices();
-  const [mode, setMode] = useState<'all' | 'groups'>(() => (LauncherKit?.getSetting('drawerMode') === 'groups' ? 'groups' : 'all'));
-  const pickMode = (m: 'all' | 'groups') => {
-    setMode(m);
-    LauncherKit?.setSetting('drawerMode', m);
-  };
+  const library = settings.drawerStyle === 'library';
   const [folded, setFolded] = useState<Record<string, boolean>>({});
   const sections = useMemo(() => buildGroups(apps, choices), [apps, choices]);
-  const grouped = mode === 'groups' && !query.trim();
+  const grouped = settings.drawerStyle === 'groups' && !query.trim();
+  const { width } = useWindowDimensions();
+  const tileSize = (width - LIBRARY_PAD * 2 - LIBRARY_GAP) / 2;
+  /** The category opened from its tile in the App Library. */
+  const [folder, setFolder] = useState<LibraryFolder | null>(null);
+  // Suggestions: the apps used most recently, read each time the drawer opens.
+  const recent = useMemo(() => (open && library ? getRecentList() : []), [open, library]);
+  const folders = useMemo((): LibraryFolder[] => {
+    if (!library) return [];
+    const byPackage = new Map(apps.map((a) => [a.packageName, a]));
+    const suggested = recent.map((p) => byPackage.get(p)).filter((a): a is InstalledApp => !!a).slice(0, 8);
+    const groups = sections.map((s) => ({ libraryId: s.group.id, name: s.group.name, color: s.group.color, apps: s.apps }));
+    return suggested.length > 0
+      ? [{ libraryId: 'suggestions', name: 'Suggestions', color: '#0A84FF', apps: suggested }, ...groups]
+      : groups;
+  }, [library, apps, recent, sections]);
 
   const [atTop, setAtTop] = useState(true);
   const [topGesture] = useState(() => new TopOfListGesture());
@@ -150,6 +169,7 @@ export function AppDrawer({
     if (!open) {
       setQuery('');
       setSearching(false);
+      setFolder(null);
     }
   }
 
@@ -210,39 +230,83 @@ export function AppDrawer({
               <Clock compact />
             </View>
           )}
-          {available && (
-            <View style={styles.modeRow}>
-              {(['all', 'groups'] as const).map((m) => (
+          {available && library && (
+            <View style={styles.libTop}>
+              {searching ? (
+                <>
+                  <Glass radius={13} style={[styles.libSearch, styles.grow]}>
+                    <Ionicons name="search" size={17} color={theme.colors.textMuted} />
+                    <TextInput
+                      ref={inputRef}
+                      autoFocus
+                      value={query}
+                      onChangeText={setQuery}
+                      onSubmitEditing={submit}
+                      placeholder="Search apps"
+                      placeholderTextColor={theme.colors.textMuted}
+                      returnKeyType="search"
+                      autoCorrect={false}
+                      autoCapitalize="none"
+                      style={[styles.input, { color: theme.colors.text }]}
+                    />
+                    {query ? (
+                      <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setQuery('')} hitSlop={12}>
+                        <Ionicons name="close-circle" size={18} color={theme.colors.textMuted} />
+                      </Pressable>
+                    ) : null}
+                  </Glass>
+                  <Pressable accessibilityRole="button" onPress={endSearch} hitSlop={10}>
+                    <Text style={styles.cancel}>Cancel</Text>
+                  </Pressable>
+                </>
+              ) : (
                 <Pressable
-                  key={m}
                   accessibilityRole="button"
-                  accessibilityState={{ selected: mode === m }}
-                  onPress={() => pickMode(m)}
-                  style={[styles.modeChip, mode === m && styles.modeChipOn]}
+                  accessibilityLabel="Search apps"
+                  onPress={() => setSearching(true)}
+                  style={({ pressed }) => [styles.fill, pressed && styles.dim]}
                 >
-                  <Ionicons name={m === 'all' ? 'apps' : 'albums'} size={15} color={mode === m ? '#0B1020' : theme.colors.text} />
-                  <Text style={[styles.modeText, { color: mode === m ? '#0B1020' : theme.colors.text }]}>
-                    {m === 'all' ? 'All apps' : 'Groups'}
-                  </Text>
+                  <Glass radius={13} style={styles.libSearch}>
+                    <Ionicons name="search" size={17} color={theme.colors.textMuted} />
+                    <Text style={[styles.libPlaceholder, { color: theme.colors.textMuted }]}>App Library</Text>
+                  </Glass>
                 </Pressable>
-              ))}
+              )}
             </View>
           )}
-          {available ? (
+          {available && library && searching ? (
+            <>
+              <LibraryList apps={apps} filtered={trimmed ? results : null} onOpened={close} />
+              {trimmed ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={searchWeb}
+                  style={[styles.webSearch, styles.webSearchBottom, { backgroundColor: theme.colors.searchBackground }]}
+                >
+                  <Text style={[styles.webSearchText, { color: theme.colors.text }]} numberOfLines={1}>
+                    🌐  Search the web for “{trimmed}”
+                  </Text>
+                </Pressable>
+              ) : null}
+            </>
+          ) : available ? (
             <View style={styles.fill} {...topGesture.handlers}>
               <FlatList<ListItem>
                 ref={(list) => topGesture.setList(list as FlatList<ListItem> | null)}
-                key={`${settings.columns}-${grouped}` /* numColumns can't change on the fly */}
+                key={`${settings.columns}-${settings.drawerStyle}-${grouped}` /* numColumns can't change on the fly */}
                 scrollEnabled={!atTop}
-                data={(grouped ? sections : results) as ListItem[]}
-                numColumns={grouped ? 1 : settings.columns}
-                keyExtractor={(a) => ('group' in a ? a.group.id : a.packageName)}
+                data={(library ? folders : grouped ? sections : results) as ListItem[]}
+                numColumns={library ? 2 : grouped ? 1 : settings.columns}
+                columnWrapperStyle={library ? styles.libRow : undefined}
+                keyExtractor={(a) => ('libraryId' in a ? a.libraryId : 'group' in a ? a.group.id : a.packageName)}
                 keyboardShouldPersistTaps="handled"
                 keyboardDismissMode="on-drag"
                 onScrollEndDrag={(e) => onScrollSettled(e.nativeEvent.contentOffset.y)}
                 onMomentumScrollEnd={(e) => onScrollSettled(e.nativeEvent.contentOffset.y)}
                 renderItem={({ item }) =>
-                  'group' in item ? (
+                  'libraryId' in item ? (
+                    <LibraryTile folder={item} size={tileSize} onOpened={close} onOpenFolder={setFolder} />
+                  ) : 'group' in item ? (
                     <View style={[styles.groupCard, { backgroundColor: tint(item.group.color, 0.16), borderColor: tint(item.group.color, 0.5) }]}>
                       <Pressable
                         accessibilityRole="button"
@@ -294,7 +358,7 @@ export function AppDrawer({
                     </Pressable>
                   ) : undefined
                 }
-                contentContainerStyle={[styles.list, { paddingHorizontal: spacing.pad }]}
+                contentContainerStyle={[styles.list, { paddingHorizontal: library ? LIBRARY_PAD : spacing.pad }, library && styles.libList]}
               />
             </View>
           ) : (
@@ -303,6 +367,7 @@ export function AppDrawer({
             </Text>
           )}
           {available &&
+            !library &&
             (searching ? (
               <View style={styles.bar}>
                 <Glass radius={23} style={styles.search}>
@@ -334,6 +399,7 @@ export function AppDrawer({
               <SearchPill onPress={() => setSearching(true)} />
             ))}
         </SafeAreaView>
+        {folder && <LibraryFolderView folder={folder} onClose={() => setFolder(null)} onOpened={close} />}
       </BlurView>
     </Animated.View>
   );
@@ -348,10 +414,15 @@ const styles = StyleSheet.create({
   searchIcon: { marginRight: 8 },
   input: { flex: 1, fontSize: 16, paddingVertical: 0 },
   list: { paddingBottom: 24 },
-  modeRow: { flexDirection: 'row', alignSelf: 'center', gap: 8, paddingTop: 22, paddingBottom: 8 },
-  modeChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.14)' },
-  modeChipOn: { backgroundColor: 'rgba(255,255,255,0.92)' },
-  modeText: { fontSize: 14, fontWeight: '600' },
+  libTop: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, paddingTop: 14, paddingBottom: 12 },
+  libSearch: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 42, paddingHorizontal: 12 },
+  grow: { flex: 1 },
+  libPlaceholder: { fontSize: 16 },
+  cancel: { color: '#64A8FF', fontSize: 16 },
+  libRow: { gap: LIBRARY_GAP, marginBottom: 16 },
+  libList: { paddingTop: 4 },
+  dim: { opacity: 0.7 },
+  webSearchBottom: { marginBottom: 10 },
   groupCard: { borderWidth: 1, borderRadius: 24, marginBottom: 12, paddingTop: 6, paddingBottom: 4, overflow: 'hidden' },
   groupHead: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10 },
   groupBadge: { width: 28, height: 28, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },

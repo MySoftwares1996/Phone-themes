@@ -30,6 +30,7 @@ import {
   useLauncherSettings,
   type ClockMode,
   type ClockStyle,
+  type DrawerStyle,
   type HomeLayout,
   type IconSize,
   type IconSpacing,
@@ -1139,6 +1140,15 @@ export function SettingsSheet({
                 value={settings.layout}
                 onChange={(layout) => update({ layout })}
                 label={(v) => LAYOUT_TEXT[v].label}
+              />
+            </PickerRow>
+            <Divider />
+            <PickerRow icon="library" color="#0A84FF" title="App drawer">
+              <Segmented<DrawerStyle>
+                options={['library', 'all', 'groups']}
+                value={settings.drawerStyle}
+                onChange={(drawerStyle) => update({ drawerStyle })}
+                label={(v) => ({ library: 'App Library', all: 'All apps', groups: 'Groups' })[v]}
               />
             </PickerRow>
             <Divider />

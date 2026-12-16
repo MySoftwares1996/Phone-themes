@@ -3,6 +3,8 @@ import { createContext, useCallback, useContext, useState, type ReactNode } from
 import { LauncherKit, type IconStyle } from '../../modules/launcher-kit';
 
 export type HomeLayout = 'drawer' | 'standard';
+/** How the app drawer shows the apps: the iPhone-style App Library, one A–Z grid, or coloured groups. */
+export type DrawerStyle = 'library' | 'all' | 'groups';
 /** Where the glass clock card shows: nowhere, on the home screen pages, or on every screen (also the app drawer). */
 export type ClockMode = 'off' | 'home' | 'everywhere';
 /** The clock on the home screen: a glass card, or plain text straight on the wallpaper. */
@@ -51,6 +53,8 @@ export type LauncherSettings = {
   animations: boolean;
   /** drawer: clean home screen, apps in an "All apps" drawer. standard: all apps on home pages. */
   layout: HomeLayout;
+  /** How the app drawer shows the apps. */
+  drawerStyle: DrawerStyle;
   /** Icons per row on the home pages and in the drawer. */
   columns: number;
   /** Rows of icons per home page (standard layout). */
@@ -97,6 +101,7 @@ const DEFAULTS: LauncherSettings = {
   liveWallpaper: false,
   animations: true,
   layout: 'standard',
+  drawerStyle: 'library',
   columns: 4,
   rows: 5,
   iconStyle: 'glass',
