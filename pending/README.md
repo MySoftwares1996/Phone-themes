@@ -4,24 +4,14 @@ Patches here change native code, so they need a new APK (and change the runtime
 fingerprint). They are NOT applied until the owner approves an APK build.
 Apply with `git apply pending/<name>.patch`, then delete the file.
 
-Parked now:
-- `contact-calls.patch`: a contact's card reads only that person's calls (`getRecentCallsForAsync`), instead of
-  the app reading up to 3000 calls and picking theirs out. Until it is in an APK, the card works as before.
-- `app-icon.patch`: the app's own icon (option A, "Glass phone": a glass phone with four coloured tiles and a
-  dock on a blue-to-purple gradient) in place of Expo's template icon, with Android's adaptive and themed
-  (monochrome) layers.
-- `status-row.patch`: the app's own status row over other apps:
-  - built around the front camera's hole, as an iPhone's island is: the Live Alert capsule and the call pill are
-    centred on the camera and tall enough to surround it, with their content on both sides of it, so the camera
-    never cuts through the text (Android tells apps where the hole is);
-  - also shown on the lock screen (network name in the time's place, no notification icons, the capsule shown but
-    not tappable there);
-  - an app's own Live Alert isn't repeated in the capsule while that app is open (a download while in Chrome).
-- `tile-notes.patch`: the problem report always shows the launcher's own notes (each switch tap: found or not,
-  what was tapped, what Android showed) ahead of the phone's log noise, which pushed them out before; and a
-  switch tap waits up to 2.6 s (was 1.2 s) for Wi-Fi or Bluetooth to finish switching before calling it failed.
+Parked now: nothing.
 
-Applied for the next APK build (after 6ec0684a): switches in the control centre that tap Android's own
+Applied for the next APK build (after e437a598, owner's go-ahead 17 Dec): the app's own icon (Glass phone);
+the status row over other apps built around the front camera (capsule and call pill), shown on the lock screen
+too, and without the Live Alert of the app in front; the launcher's own notes always in the problem report and a
+longer wait for Wi-Fi and Bluetooth to switch; a contact's card reading only that person's calls.
+
+In the APK e437a598 (built 17 Dec): switches in the control centre that tap Android's own
 quick-settings tile (Wi-Fi, Bluetooth, Aeroplane mode, Location, Hotspot, Mobile data, Screen recording...) tap the
 part of a split tile that flips the switch (ColorOS: the round icon, not the name with "›" that opens a pop-up),
 keep Android's panel open as briefly as possible and close it surely (Back while a system window has the focus),

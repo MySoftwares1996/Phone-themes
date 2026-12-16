@@ -354,7 +354,7 @@ class TopEdgeAccessibilityService : AccessibilityService() {
       done(false)
       return
     }
-    tileBusyUntil = SystemClock.uptimeMillis() + 7000
+    tileBusyUntil = SystemClock.uptimeMillis() + 8500
     main.post {
       val before = tileState(kind)
       // A still picture of the screen covers Android's quick settings while the tile is tapped underneath.
@@ -431,7 +431,8 @@ class TopEdgeAccessibilityService : AccessibilityService() {
             // instead would be the very thing the button is meant to avoid).
             if (now - clickedAt > 1200) return finish(true, "tapped (no visible change)")
           }
-          if (now - clickedAt > 1200) return finish(false, "no change")
+          // Wi-Fi and Bluetooth take a second or two to finish switching on; give them that before giving up.
+          if (now - clickedAt > 2600) return finish(false, "no change")
         }
         main.postDelayed(this, 50)
       }

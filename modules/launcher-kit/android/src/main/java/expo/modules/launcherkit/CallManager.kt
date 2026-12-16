@@ -232,7 +232,17 @@ object CallManager {
 /** Contacts and call history for the dialer. */
 object DialerData {
   /** The latest calls, newest first (needs READ_CALL_LOG). */
-  fun recents(context: Context, limit: Int): List<Map<String, Any?>> {
+  /** The same number key the app uses: the last 10 digits (a short code as it is). */
+  private fun keyOf(number: String): String {
+    val digits = number.filter { it.isDigit() }
+    return if (digits.length >= 7) digits.takeLast(10) else number.trim()
+  }
+
+  /**
+   * Recent calls, newest first. With [only] (number keys, see [keyOf]) just the calls with those numbers:
+   * one person's history is read without handing every call in the log to the app.
+   */
+  fun recents(context: Context, limit: Int, only: Set<String>? = null): List<Map<String, Any?>> {
     val out = mutableListOf<Map<String, Any?>>()
     val projection = arrayOf(
       CallLog.Calls._ID, CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME,
@@ -245,6 +255,7 @@ object DialerData {
       CallLog.Calls.CONTENT_URI, projection, null, null, "${CallLog.Calls.DATE} DESC"
     )?.use { c ->
       while (c.moveToNext() && out.size < limit) {
+        if (only != null && keyOf(c.getString(1) ?: "") !in only) continue
         val type = when (c.getInt(3)) {
           CallLog.Calls.OUTGOING_TYPE -> "outgoing"
           CallLog.Calls.MISSED_TYPE -> "missed"

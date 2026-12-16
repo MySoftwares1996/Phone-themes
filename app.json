@@ -25,7 +25,7 @@
     "android": {
       "package": "com.phonethemes.launcher",
       "adaptiveIcon": {
-        "backgroundColor": "#2E4057",
+        "backgroundColor": "#3A2F96",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"

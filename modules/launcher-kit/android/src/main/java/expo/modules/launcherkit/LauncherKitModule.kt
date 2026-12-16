@@ -209,7 +209,19 @@ class LauncherKitModule : Module() {
         ).redirectErrorStream(true).start()
         val out = process.inputStream.bufferedReader().use { it.readText() }
         process.waitFor()
-        out.takeLast(20_000).ifBlank { null }
+        // The launcher's own notes (switch taps, panel take-overs) first: the phone's screen-animation noise
+        // otherwise pushes them out of the last few seconds kept below.
+        val own = try {
+          val p = ProcessBuilder("logcat", "-d", "-t", "400", "--pid=${android.os.Process.myPid()}", "-s", "PhoneThemes:W")
+            .redirectErrorStream(true).start()
+          val text = p.inputStream.bufferedReader().use { it.readText() }
+          p.waitFor()
+          text.lines().filter { it.contains("PhoneThemes") }.takeLast(40).joinToString("\n")
+        } catch (e: Exception) {
+          ""
+        }
+        val tail = out.takeLast(if (own.isBlank()) 20_000 else 14_000)
+        (if (own.isBlank()) tail else "Launcher notes:\n$own\n\nEverything recent:\n$tail").ifBlank { null }
       } catch (e: Exception) {
         null
       }
@@ -430,6 +442,15 @@ class LauncherKitModule : Module() {
     AsyncFunction("getRecentCallsAsync") { limit: Int ->
       try {
         DialerData.recents(context, limit)
+      } catch (e: SecurityException) {
+        emptyList<Map<String, Any?>>()
+      }
+    }
+
+    /** One person's recent calls: only those with one of these numbers (keyed as the app does). */
+    AsyncFunction("getRecentCallsForAsync") { numbers: List<String>, limit: Int ->
+      try {
+        DialerData.recents(context, limit, numbers.toSet())
       } catch (e: SecurityException) {
         emptyList<Map<String, Any?>>()
       }
