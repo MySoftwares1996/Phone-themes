@@ -7,6 +7,8 @@ Apply with `git apply pending/<name>.patch`, then delete the file.
 Parked now:
 - `exit-reasons.patch`: `getExitReasons`, why the launcher's process ended the last few times (Android 11+:
   killed by the system, low memory, not responding, crash, closed by the user), shown in the problem report.
+- `live-alerts-finished-bars.patch`: over other apps, a Live Alert that is only a progress bar shows while it is
+  unfinished and updated in the last 2 minutes (no more "100%" capsules from finished or stuck tasks).
 
 Applied for the next APK build (after b61d0ccb): the status row over other apps reads the notifications again
 only when one arrives or goes and the SIM bars at most every 5 s; badges and the row's app icons read

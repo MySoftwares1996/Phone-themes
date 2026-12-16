@@ -102,13 +102,22 @@ function useHidden(): string[] {
   );
 }
 
-/** Something going on that has a clock, a progress bar or a short text: a ride, an order, a timer. */
-export function isLive(n: AppNotification): boolean {
+/** A progress bar alone counts only while it moves: one not updated for this long is stuck or forgotten. */
+export const STALE_PROGRESS_MS = 2 * 60 * 1000;
+
+/**
+ * Something going on that has a clock, a progress bar or a short text: a ride, an order, a timer. A bar on its
+ * own (no clock, no short text, not a Live Update) must be unfinished and recently updated: a download left at
+ * 100% or a sync bar that stopped moving is not going on.
+ */
+export function isLive(n: AppNotification, now = Date.now()): boolean {
   if (!n.ongoing) return false;
   // Media controls and calls have their own places.
   if (n.category === 'transport' || n.category === 'call') return false;
-  const progress = !!n.progress && !n.progress.indeterminate && n.progress.max > 0;
-  return !!(n.chrono || progress || n.promoted || n.shortText);
+  if (n.chrono || n.promoted || n.shortText) return true;
+  const p = n.progress;
+  if (!p || p.indeterminate || p.max <= 0) return false;
+  return p.value < p.max && now - n.postTime < STALE_PROGRESS_MS;
 }
 
 /** The text in the capsule: the app's own short text, a clock, a percentage, or the title. */
@@ -141,15 +150,24 @@ export function useLiveAlerts(active: boolean) {
   useEffect(() => {
     if (!active || !settings.enabled || !LauncherKit) return;
     let version = -1;
+    let list: AppNotification[] = [];
+    let shownKeys = '';
     const read = () => {
       try {
         if (!LauncherKit?.hasNotificationAccess()) return;
         const v = LauncherKit.getNotificationsVersion();
-        if (v === version && AppState.currentState === 'active') return;
-        version = v;
-        // Newer builds hand over just the ongoing ones, without pictures; older ones the whole list.
-        const list = LauncherKit.getLiveAlerts ? LauncherKit.getLiveAlerts() : LauncherKit.getNotifications();
-        const live = list.filter(isLive);
+        if (v !== version || AppState.currentState !== 'active') {
+          version = v;
+          // Newer builds hand over just the ongoing ones, without pictures; older ones the whole list.
+          list = LauncherKit.getLiveAlerts ? LauncherKit.getLiveAlerts() : LauncherKit.getNotifications();
+          shownKeys = '';
+        }
+        // Checked on every tick even when nothing new was posted: a bar that stops moving drops out.
+        const now = Date.now();
+        const live = list.filter((n) => isLive(n, now));
+        const keysNow = live.map((n) => `${n.key}@${n.postTime}`).join('|');
+        if (keysNow === shownKeys) return;
+        shownKeys = keysNow;
         // Put-away capsules that have ended no longer need remembering.
         const keys = new Set(live.map((n) => n.key));
         // (Read from storage: the capsule over other apps may have put some away meanwhile.)
