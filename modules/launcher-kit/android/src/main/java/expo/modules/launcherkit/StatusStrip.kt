@@ -439,7 +439,13 @@ class StatusStrip(private val service: AccessibilityService) {
         val promoted = isPromoted(n)
         val short = e.getCharSequence("android.shortCriticalText")?.toString()
         val chrono = e.getBoolean(android.app.Notification.EXTRA_SHOW_CHRONOMETER, false)
-        if (!(determinate || promoted || chrono || !short.isNullOrBlank())) continue
+        if (!(promoted || chrono || !short.isNullOrBlank())) {
+          // A bar on its own counts only while it moves: not finished (a download left at 100%) and updated
+          // in the last two minutes (not a sync bar that stopped).
+          if (!determinate) continue
+          if (e.getInt(android.app.Notification.EXTRA_PROGRESS, 0) >= max) continue
+          if (now - sbn.postTime > STALE_PROGRESS_MS) continue
+        }
         found.add(((if (promoted) 1L shl 50 else 0L) + sbn.postTime) to sbn)
       }
       // Alerts that ended no longer need to stay hidden.
@@ -639,6 +645,8 @@ class StatusStrip(private val service: AccessibilityService) {
     /** Shared with the app's Live Alerts (its setting "liveHidden"). */
     private const val KEY_LIVE_HIDDEN = "setting:liveHidden"
     private const val FLAG_PROMOTED_ONGOING = 0x00040000
+    /** Same as the app's Live Alerts (STALE_PROGRESS_MS in liveAlerts.ts). */
+    private const val STALE_PROGRESS_MS = 2 * 60 * 1000L
     private const val KEY_ENABLED = "status_strip_enabled"
     /** How many parts of the line under the status bar are read for colour. */
     const val COLUMNS = 24
