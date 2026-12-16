@@ -10,9 +10,13 @@ Parked now:
 - `app-icon.patch`: the app's own icon (option A, "Glass phone": a glass phone with four coloured tiles and a
   dock on a blue-to-purple gradient) in place of Expo's template icon, with Android's adaptive and themed
   (monochrome) layers.
-- `lockscreen-live.patch`: the app's own status row also shows on the lock screen (network name in the time's
-  place, no notification icons, the Live Alert capsule shown but not tappable there), and an app's own Live Alert
-  isn't repeated in the capsule while that app is open (a download while in Chrome), as on an iPhone.
+- `status-row.patch`: the app's own status row over other apps:
+  - built around the front camera's hole, as an iPhone's island is: the Live Alert capsule and the call pill are
+    centred on the camera and tall enough to surround it, with their content on both sides of it, so the camera
+    never cuts through the text (Android tells apps where the hole is);
+  - also shown on the lock screen (network name in the time's place, no notification icons, the capsule shown but
+    not tappable there);
+  - an app's own Live Alert isn't repeated in the capsule while that app is open (a download while in Chrome).
 - `tile-notes.patch`: the problem report always shows the launcher's own notes (each switch tap: found or not,
   what was tapped, what Android showed) ahead of the phone's log noise, which pushed them out before; and a
   switch tap waits up to 2.6 s (was 1.2 s) for Wi-Fi or Bluetooth to finish switching before calling it failed.

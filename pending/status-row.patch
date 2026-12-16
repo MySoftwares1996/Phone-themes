@@ -1,0 +1,296 @@
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
+index aa62b8d..2b65e4c 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
+@@ -58,6 +58,8 @@ class StatusStrip(private val service: AccessibilityService) {
+   private val density = service.resources.displayMetrics.density
+   private var view: StripView? = null
+   private var home = false
++  /** The app in front. Its own Live Alert stays out of the capsule while it is open (it already shows it). */
++  @Volatile private var frontPackage: String? = null
+   private var callSince: Long? = null
+   @Volatile
+   private var sampling = false
+@@ -108,12 +110,15 @@ class StatusStrip(private val service: AccessibilityService) {
+     if (packageName == service.packageName) {
+       // This launcher's own screens (home, control centre, dialer) draw their own row: step aside. Only real
+       // screens count: its floating chips and this strip's own window also send events and must not flip it.
+-      if (className != null && className.endsWith("Activity")) home = true
+-      else return
++      if (className != null && className.endsWith("Activity")) {
++        home = true
++        frontPackage = packageName
++      } else return
+     } else {
+       // Any other app's window means an app is in front, whatever its screen class is called (many apps
+       // don't end it with "Activity", and ignoring those left the strip hidden after leaving home).
+       home = false
++      frontPackage = packageName
+     }
+     main.post { refresh() }
+     // The new app needs a moment to draw before its colour can be read.
+@@ -207,11 +212,14 @@ class StatusStrip(private val service: AccessibilityService) {
+     if (far > 20) v.barColors = colors
+   }
+ 
++  private fun locked(): Boolean = service.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
++
+   private fun shouldShow(): Boolean {
+-    if (!enabled || home) return false
++    if (!enabled) return false
+     if (service.resources.configuration.orientation != Configuration.ORIENTATION_PORTRAIT) return false
+-    if (service.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true) return false
+     if (service.getSystemService(PowerManager::class.java)?.isInteractive == false) return false
++    // The lock screen gets this row too (the launcher's home, which draws its own, is hidden behind it there).
++    if (home && !locked()) return false
+     return true
+   }
+ 
+@@ -278,15 +286,15 @@ class StatusStrip(private val service: AccessibilityService) {
+   /** A small see-through window over the capsule that takes a tap (the strip itself lets touches through). */
+   private fun syncTouch(v: StripView) {
+     val live = v.snapshot?.live
+-    val showing = live != null && v.snapshot?.call == "idle"
++    // On the lock screen the capsule is only shown: what it opens needs the phone unlocked.
++    val showing = live != null && v.snapshot?.call == "idle" && !locked()
+     if (!showing || live == null) {
+       removeTouch()
+       return
+     }
+-    val w = v.capsuleWidth(live).toInt()
+-    val h = (CAPSULE_DP * density).toInt()
+-    val screenW = service.resources.displayMetrics.widthPixels
+-    val y = ((maxOf(statusBarHeight(), (28 * density).toInt())) - h) / 2
++    val frame = v.capsuleFrame(live)
++    val w = frame.width().toInt()
++    val h = frame.height().toInt()
+     val params = WindowManager.LayoutParams(
+       w,
+       h,
+@@ -298,8 +306,9 @@ class StatusStrip(private val service: AccessibilityService) {
+       PixelFormat.TRANSLUCENT
+     ).apply {
+       gravity = Gravity.TOP or Gravity.START
+-      x = (screenW - w) / 2
+-      this.y = y
++      // The strip sits at the very top left of the screen, so its own coordinates are the screen's.
++      x = frame.left.toInt()
++      this.y = frame.top.toInt().coerceAtLeast(0)
+     }
+     touchKey = live.key
+     val existing = touch
+@@ -363,7 +372,9 @@ class StatusStrip(private val service: AccessibilityService) {
+     }
+     val cal = Calendar.getInstance()
+     val h = if (DateFormat.is24HourFormat(ctx)) cal.get(Calendar.HOUR_OF_DAY) else (cal.get(Calendar.HOUR).let { if (it == 0) 12 else it })
+-    val clock = "%d:%02d".format(h, cal.get(Calendar.MINUTE))
++    val onLock = locked()
++    // The lock screen has its own big clock: the network's name takes the time's place there, as on an iPhone.
++    val clock = if (onLock) carrierName(ctx) else "%d:%02d".format(h, cal.get(Calendar.MINUTE))
+     val phone = callState(ctx)
+     return Snapshot(
+       clock = clock,
+@@ -375,11 +386,19 @@ class StatusStrip(private val service: AccessibilityService) {
+       sims = if (airplane) emptyList() else cachedSims(ctx),
+       call = phone,
+       callSince = callSince,
+-      live = if (phone == "idle") readLive(ctx) else null,
+-      notes = noteIcons(ctx)
++      live = if (phone == "idle") readLive(ctx, onLock) else null,
++      // Which apps have new notifications is not shown on the lock screen.
++      notes = if (onLock) emptyList() else noteIcons(ctx)
+     )
+   }
+ 
++  /** The mobile network's name (airtel, Jio...), or "" with no SIM or in airplane mode. */
++  private fun carrierName(ctx: Context): String = try {
++    ctx.getSystemService(android.telephony.TelephonyManager::class.java)?.networkOperatorName?.trim()?.take(14) ?: ""
++  } catch (e: Exception) {
++    ""
++  }
++
+   /**
+    * The apps that have new notifications, newest first, one icon each (like the icons Android shows on the left
+    * of its own status bar). Silent ones (ongoing, low importance) and this launcher's own are left out.
+@@ -408,7 +427,7 @@ class StatusStrip(private val service: AccessibilityService) {
+   }
+ 
+   /** The ongoing thing to show in the capsule (a ride, an order, a timer), or null. Follows the app's Live Alerts settings. */
+-  private fun readLive(ctx: Context): Live? {
++  private fun readLive(ctx: Context, onLock: Boolean = false): Live? {
+     try {
+       var enabled = true
+       val off = HashSet<String>()
+@@ -451,7 +470,13 @@ class StatusStrip(private val service: AccessibilityService) {
+       // Alerts that ended no longer need to stay hidden.
+       val keys = found.map { it.second.key }.toSet()
+       if (hiddenLive.retainAll(keys)) saveHiddenLive(ctx)
+-      val shown = found.filter { it.second.key !in hiddenLive }.sortedByDescending { it.first }.map { it.second }
++      // As on an iPhone, an app's own alert isn't repeated in the capsule while that app is open (a download
++      // in Chrome, a ride in its app); it comes back as soon as the user leaves the app.
++      val front = if (onLock) null else frontPackage
++      val shown = found
++        .filter { it.second.key !in hiddenLive && it.second.packageName != front }
++        .sortedByDescending { it.first }
++        .map { it.second }
+       if (shown.isEmpty()) return null
+       if (liveIndex >= shown.size) liveIndex = 0
+       val sbn = shown[liveIndex]
+@@ -699,14 +724,61 @@ private class StripView(context: Context, private val d: Float) : View(context)
+     dim = Color.argb(115, Color.red(white), Color.green(white), Color.blue(white))
+   }
+ 
+-  /** How wide the capsule is for this alert, in pixels. */
+-  fun capsuleWidth(live: StatusStrip.Live): Float {
++  /**
++   * The front camera's hole where it falls in this row (view coordinates), or null on phones without one there.
++   * The capsule and the call pill are built around it, as an iPhone's island is, so the camera never cuts
++   * through what they show.
++   */
++  fun cameraHole(): RectF? {
++    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P || width == 0) return null
++    val cut = try { rootWindowInsets?.displayCutout } catch (e: Exception) { null } ?: return null
++    for (r in cut.boundingRects) {
++      val f = RectF(r)
++      // A hole near the middle of the top edge; not a full-width strip some phones report.
++      if (f.top < height && f.bottom > 0 && f.width() < width * 0.3f && Math.abs(f.centerX() - width / 2f) < width * 0.2f) return f
++    }
++    return null
++  }
++
++  private fun labelWidth(live: StatusStrip.Live): Float {
+     text.textSize = w(13f)
+     text.typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+-    val textW = minOf(text.measureText(live.text), w(70f))
+-    return w(5f) + w(22f) + w(7f) + textW + (if (live.progress != null) w(30f + 7f) else 0f) + (if (live.count > 1) w(18f) else 0f) + w(12f)
++    return minOf(text.measureText(live.text), w(70f))
++  }
++
++  /** Left of the camera: the icon, and the text when there is a progress line; right: the rest. */
++  private fun capsuleSides(live: StatusStrip.Live): Pair<Float, Float> {
++    val textW = labelWidth(live)
++    val tail = (if (live.count > 1) w(18f) else 0f) + w(12f)
++    return if (live.progress != null) {
++      Pair(w(5f) + w(22f) + w(7f) + textW + w(6f), w(6f) + w(30f) + tail)
++    } else {
++      Pair(w(5f) + w(22f) + w(6f), w(6f) + textW + tail)
++    }
+   }
+ 
++  /** Where the capsule is drawn for this alert, in this row's (and the screen's) pixels. */
++  fun capsuleFrame(live: StatusStrip.Live): RectF {
++    val hole = cameraHole()
++    val textW = labelWidth(live)
++    if (hole == null) {
++      val cw = w(5f) + w(22f) + w(7f) + textW + (if (live.progress != null) w(30f + 7f) else 0f) + (if (live.count > 1) w(18f) else 0f) + w(12f)
++      val ch = w(StatusStrip.CAPSULE_DP)
++      // Before the row is laid out (its first moment on screen), the screen's own size stands in.
++      val cx = (if (width > 0) width else resources.displayMetrics.widthPixels) / 2f
++      val mid = if (height > 0) height / 2f else ch / 2f
++      return RectF(cx - cw / 2f, mid - ch / 2f, cx + cw / 2f, mid + ch / 2f)
++    }
++    val (left, right) = capsuleSides(live)
++    val gapHalf = hole.width() / 2f + w(4f)
++    val half = maxOf(left, right) + gapHalf
++    val ch = maxOf(w(StatusStrip.CAPSULE_DP), hole.height() + w(8f))
++    return RectF(hole.centerX() - half, hole.centerY() - ch / 2f, hole.centerX() + half, hole.centerY() + ch / 2f)
++  }
++
++  /** How wide the capsule is for this alert, in pixels. */
++  fun capsuleWidth(live: StatusStrip.Live): Float = capsuleFrame(live).width()
++
+   private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+   private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+     style = Paint.Style.STROKE
+@@ -766,7 +838,7 @@ private class StripView(context: Context, private val d: Float) : View(context)
+         nx += size + w(4f)
+       }
+     }
+-    if (pill) drawPill(canvas, s, wpx / 2f, mid) else if (live != null) drawCapsule(canvas, live, wpx / 2f, mid)
++    if (pill) drawPill(canvas, s, wpx / 2f, mid) else if (live != null) drawCapsule(canvas, live)
+     ink(0.65f, 1f)
+ 
+     // Right side, most important first, as many as fit between the middle and the far edge.
+@@ -887,12 +959,14 @@ private class StripView(context: Context, private val d: Float) : View(context)
+   }
+ 
+   /** The Live Alerts capsule: the app's icon, a short text and a thin progress line, on black. */
+-  private fun drawCapsule(canvas: Canvas, live: StatusStrip.Live, cx: Float, mid: Float) {
+-    val ch = w(StatusStrip.CAPSULE_DP)
+-    val cw = capsuleWidth(live)
+-    val box = RectF(cx - cw / 2f, mid - ch / 2f, cx + cw / 2f, mid + ch / 2f)
++  private fun drawCapsule(canvas: Canvas, live: StatusStrip.Live) {
++    val box = capsuleFrame(live)
++    val ch = box.height()
++    val mid = box.centerY()
++    val hole = cameraHole()
+     fill.color = Color.BLACK
+     canvas.drawRoundRect(box, ch / 2f, ch / 2f, fill)
++    if (hole != null) return drawAroundCamera(canvas, live, box, hole)
+     var x = box.left + w(5f)
+     live.icon?.let { icon ->
+       val dst = RectF(x, mid - w(11f), x + w(22f), mid + w(11f))
+@@ -928,12 +1002,60 @@ private class StripView(context: Context, private val d: Float) : View(context)
+     }
+   }
+ 
++  /** The capsule's content on both sides of the camera: nothing is drawn where the camera is. */
++  private fun drawAroundCamera(canvas: Canvas, live: StatusStrip.Live, box: RectF, hole: RectF) {
++    val mid = box.centerY()
++    val gapHalf = hole.width() / 2f + w(4f)
++    val leftEnd = hole.centerX() - gapHalf
++    var x = box.left + w(5f)
++    live.icon?.let { icon ->
++      val dst = RectF(x, mid - w(11f), x + w(22f), mid + w(11f))
++      canvas.save()
++      val clip = Path()
++      clip.addRoundRect(dst, w(6f), w(6f), Path.Direction.CW)
++      canvas.clipPath(clip)
++      canvas.drawBitmap(icon, null, dst, null)
++      canvas.restore()
++    }
++    text.textSize = w(13f)
++    text.color = Color.WHITE
++    text.typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
++    var label = live.text
++    while (label.length > 1 && text.measureText(label) > w(70f)) label = label.dropLast(1)
++    val baseline = mid - (text.ascent() + text.descent()) / 2f
++    var rx = hole.centerX() + gapHalf + w(6f)
++    if (live.progress != null) {
++      // Text next to the camera on the left, the progress line on the right.
++      text.textAlign = Paint.Align.RIGHT
++      canvas.drawText(label, leftEnd - w(6f), baseline, text)
++      fill.color = Color.argb(70, 255, 255, 255)
++      canvas.drawRoundRect(RectF(rx, mid - w(2f), rx + w(30f), mid + w(2f)), w(2f), w(2f), fill)
++      fill.color = Color.rgb(48, 209, 88)
++      canvas.drawRoundRect(RectF(rx, mid - w(2f), rx + w(30f) * live.progress, mid + w(2f)), w(2f), w(2f), fill)
++    } else {
++      text.textAlign = Paint.Align.LEFT
++      canvas.drawText(label, rx, baseline, text)
++    }
++    if (live.count > 1) {
++      text.textSize = w(11f)
++      text.color = Color.argb(160, 255, 255, 255)
++      text.textAlign = Paint.Align.RIGHT
++      canvas.drawText(live.count.toString(), box.right - w(10f), mid - (text.ascent() + text.descent()) / 2f, text)
++    }
++    text.textAlign = Paint.Align.LEFT
++  }
++
+   /** A black pill with a green handset and the call timer, in the middle where the camera is. */
+-  private fun drawPill(canvas: Canvas, s: StatusStrip.Snapshot, cx: Float, mid: Float) {
+-    val ph = w(30f)
++  private fun drawPill(canvas: Canvas, s: StatusStrip.Snapshot, cx: Float, rowMid: Float) {
++    // Around the camera when there is one there: the handset left of it, the timer right of it.
++    val hole = cameraHole()
++    val ph = maxOf(w(30f), (hole?.height() ?: 0f) + w(8f))
+     val pw = w(128f)
++    val px = hole?.centerX() ?: cx
++    val py = hole?.centerY() ?: rowMid
++    val mid = py
+     fill.color = Color.BLACK
+-    val box = RectF(cx - pw / 2f, mid - ph / 2f, cx + pw / 2f, mid + ph / 2f)
++    val box = RectF(px - pw / 2f, py - ph / 2f, px + pw / 2f, py + ph / 2f)
+     canvas.drawRoundRect(box, ph / 2f, ph / 2f, fill)
+     // Handset.
+     line.color = Color.rgb(48, 209, 88)
