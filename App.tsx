@@ -238,9 +238,10 @@ function HomeScreen() {
         open={notifications.open}
         onClose={hideNotifications}
         onSwitch={() => {
-          // The other panel slides in; this one leaves at once so the two never show together.
+          // Hand over in one frame: the backdrop stays put, this panel's content goes and the other's settles in.
+          controlsController.holdBackdrop();
+          notificationsController.snapClosed();
           showControls();
-          setTimeout(() => notificationsController.snapClosed(), 60);
         }}
         blurTarget={homeRef}
       />
@@ -249,8 +250,9 @@ function HomeScreen() {
         open={controls.open}
         onClose={hideControls}
         onSwitch={() => {
+          notificationsController.holdBackdrop();
+          controlsController.snapClosed();
           showNotifications();
-          setTimeout(() => controlsController.snapClosed(), 60);
         }}
         blurTarget={homeRef}
       />

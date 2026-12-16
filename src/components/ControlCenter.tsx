@@ -40,7 +40,7 @@ import {
 import { openApp } from './InstalledAppIcon';
 import { useTopEdge } from '../hooks/useEdgeTrigger';
 import { usePanelSwitch } from '../hooks/usePanelSwitch';
-import type { SheetController } from '../hooks/useHomeSheets';
+import { backdropOpacity, type SheetController } from '../hooks/useHomeSheets';
 import { useNowPlaying } from '../widgets/useWidgetData';
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import { BatteryIcon } from './BatteryIcon';
@@ -536,6 +536,20 @@ export function ControlCenter({
     act(() => LauncherKit?.setAutoBrightness?.(next), status.canWriteSettings ? { autoBrightness: next } : undefined);
   };
 
+  /**
+   * Screen recording: Android lets only the phone's own recorder start one, from its quick-settings tile. Tap
+   * that tile (as for Wi-Fi) and get out of the way so the recording shows the screen, not this panel; a tap
+   * while recording stops it. Without the top-swipe service, or on builds that can't, open the recorder app.
+   */
+  const screenRecord = async () => {
+    const toggle = LauncherKit?.toggleSystemTileAsync;
+    if (topEdge && toggle && LauncherKit) {
+      const ok = await toggle.call(LauncherKit, 'screenrecord').catch(() => false);
+      if (ok) return onClose();
+    }
+    openScreenRecorder(onClose);
+  };
+
   const onBrightness = useCallback((v: number) => {
     if (blocked.current || !LauncherKit) return;
     if (!LauncherKit.setBrightness(v)) blocked.current = true; // permission page opened
@@ -624,7 +638,7 @@ export function ControlCenter({
           t('calc', 'calculator', 'Calculator', 'Calculator', app('APP_CALCULATOR')),
           t('cam', 'camera', 'Camera', 'Camera', () => { onClose(); IntentLauncher.startActivityAsync('android.media.action.STILL_IMAGE_CAMERA').catch(() => {}); }),
           t('alarm', 'alarm', 'Alarms', 'Alarms', () => panel('alarms')),
-          t('rec', 'videocam', 'Screen recorder', 'Screen rec', () => openScreenRecorder(onClose)),
+          t('rec', 'videocam', 'Screen recorder', 'Screen rec', screenRecord),
           t('loc', 'location', 'Location', 'Location', () => flip('location', 'location', { location: !status.location }), { on: status.location }),
           status.powerSave === undefined
             ? t('bat', batteryIcon, 'Battery', 'Battery', () => panel('battery'), { on: status.charging, onColor: CC.green })
@@ -704,7 +718,7 @@ export function ControlCenter({
       {...controller.sheetHandlers}
     >
       {/* The live home screen, blurred and darkened (Android 12+; older phones get a dark veil). */}
-      <Animated.View style={[StyleSheet.absoluteFill, { opacity: progress }]}>
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: backdropOpacity(controller, height) }]}>
         {blurTarget ? (
           <>
             <BlurView

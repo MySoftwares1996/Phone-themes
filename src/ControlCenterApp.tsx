@@ -79,9 +79,10 @@ export default function ControlCenterApp({ panel = 'controls' }: { panel?: 'cont
   }, [controller]);
 
   // Swipe sideways: the other panel settles in (the same screen, so no relaunch).
+  // The backdrop stays fully in throughout, so the app behind never flashes between the two panels.
   const switchTo = (next: 'controls' | 'notifications') => {
+    controller.holdBackdrop();
     setShown(next);
-    controller.translateY.setValue(-height);
     requestAnimationFrame(() => controller.settle(true));
   };
 

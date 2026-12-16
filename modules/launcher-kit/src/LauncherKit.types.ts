@@ -18,7 +18,17 @@ export type IconStyle = 'glass' | 'glow' | 'colorful' | 'tinted' | 'original';
 export type RingerMode = 'normal' | 'vibrate' | 'silent';
 
 /** Switches Android only lets the user flip: the launcher taps the real quick-settings tile. */
-export type TileKind = 'wifi' | 'bluetooth' | 'airplane' | 'location' | 'powersave' | 'hotspot' | 'nfc' | 'darktheme';
+export type TileKind =
+  | 'wifi'
+  | 'bluetooth'
+  | 'airplane'
+  | 'location'
+  | 'powersave'
+  | 'hotspot'
+  | 'nfc'
+  | 'darktheme'
+  /** The phone's own screen recorder tile (newer builds; older ones report false). */
+  | 'screenrecord';
 
 export type SystemPanel =
   | 'wifi'

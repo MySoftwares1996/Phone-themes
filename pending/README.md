@@ -4,9 +4,12 @@ Patches here change native code, so they need a new APK (and change the runtime
 fingerprint). They are NOT applied until the owner approves an APK build.
 Apply with `git apply pending/<name>.patch`, then delete the file.
 
-Parked now: nothing.
+Parked now:
+- `screen-record-tile.patch`: the control centre's Screen rec button taps the phone's own Screen recording
+  tile (behind the same cover as the other switches) instead of opening the recorder app, which refused to
+  start ("Unable to start here", 16 Dec). Until it is in an APK, the button opens the recorder app as before.
 
-Applied for the next APK build (after 7526f490): Home, the Phone app and the control centre skip React Native's
+In the APK 6ec0684a (built 16 Dec): Home, the Phone app and the control centre skip React Native's
 strict "pausing an activity that is not the current activity" check instead of crashing (the crash of 16 Dec,
 11:53 pm; MainActivity through `plugins/with-safe-pause.js`).
 

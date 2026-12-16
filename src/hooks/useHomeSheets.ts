@@ -30,6 +30,12 @@ function isVertical(g: PanResponderGestureState) {
  */
 export class SheetController {
   readonly translateY: Animated.Value;
+  /**
+   * 1 while a panel switch brings this sheet in: the backdrop stays fully in, so
+   * what is behind (the home screen or an app) never flashes between the two panels.
+   * Panels draw their backdrop with backdropOpacity(), which adds this to the pull.
+   */
+  readonly hold = new Animated.Value(0);
   /** Handlers for the sheet itself: swipe back towards its edge to close. */
   readonly sheetHandlers: GestureResponderHandlers;
   isOpen = false;
@@ -49,7 +55,10 @@ export class SheetController {
       onMoveShouldSetPanResponderCapture: (_, g) =>
         this.isOpen && this.atScrollStart && this.dir * g.dy > 0 && isVertical(g),
       onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: () => Keyboard.dismiss(),
+      onPanResponderGrant: () => {
+        Keyboard.dismiss();
+        this.hold.setValue(0);
+      },
       onPanResponderMove: (_, g) =>
         this.translateY.setValue(this.dir === 1 ? Math.max(0, g.dy) : Math.min(0, g.dy)),
       onPanResponderRelease: (_, g) => {
@@ -84,9 +93,20 @@ export class SheetController {
     if (!this.isOpen) this.translateY.setValue(this.dir * height);
   }
 
+  /**
+   * Start over from closed for a panel switch, with the backdrop already fully in.
+   * Call settle(true) after it: only the content then settles in.
+   */
+  holdBackdrop() {
+    this.translateY.stopAnimation();
+    this.hold.setValue(1);
+    this.translateY.setValue(this.dir * this.height);
+  }
+
   /** Close at once, without the slide: used when another panel takes over so the two never overlap. */
   snapClosed() {
     this.isOpen = false;
+    this.hold.setValue(0);
     Keyboard.dismiss();
     this.translateY.stopAnimation();
     this.translateY.setValue(this.dir * this.height);
@@ -95,7 +115,10 @@ export class SheetController {
 
   settle(open: boolean, velocity = 0) {
     this.isOpen = open;
-    if (!open) Keyboard.dismiss();
+    if (!open) {
+      Keyboard.dismiss();
+      this.hold.setValue(0);
+    }
     this.onChange(open);
     Animated.spring(this.translateY, {
       toValue: open ? 0 : this.dir * this.height,
@@ -105,8 +128,20 @@ export class SheetController {
       damping: 40,
       mass: 1,
       useNativeDriver: true,
-    }).start();
+    }).start(({ finished }) => {
+      // Fully in now: let the backdrop follow the pull again.
+      if (finished && open) this.hold.setValue(0);
+    });
   }
+}
+
+/**
+ * A top sheet's backdrop opacity: 0 closed → 1 open, following the pull,
+ * and fully in while holdBackdrop() is in effect.
+ */
+export function backdropOpacity(controller: SheetController, height: number) {
+  const pull = controller.translateY.interpolate({ inputRange: [-height, 0], outputRange: [0, 1], extrapolate: 'clamp' });
+  return Animated.add(pull, controller.hold).interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' });
 }
 
 /**

@@ -19,7 +19,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LauncherKit, type AppNotification } from '../../modules/launcher-kit';
-import type { SheetController } from '../hooks/useHomeSheets';
+import { backdropOpacity, type SheetController } from '../hooks/useHomeSheets';
 import { useNotifications } from '../hooks/useNotifications';
 import { claimTouch, usePanelSwitch } from '../hooks/usePanelSwitch';
 import { useBattery } from '../widgets/useWidgetData';
@@ -578,7 +578,7 @@ export function NotificationCenter({
       onTouchEndCapture={panelSwitch.onTouchEndCapture}
       {...controller.sheetHandlers}
     >
-      <Animated.View style={[StyleSheet.absoluteFill, { opacity: progress }]}>
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: backdropOpacity(controller, height) }]}>
         {blurTarget ? (
           <>
             <BlurView
