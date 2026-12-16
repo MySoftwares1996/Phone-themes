@@ -244,7 +244,14 @@ function TabBar({ tab, onTab, onSearch }: { tab: Tab; onTab: (t: Tab) => void; o
               style={[styles.tab, active && styles.tabActive]}
             >
               <Ionicons name={t.icon} size={23} color={active ? BLUE : 'rgba(255,255,255,0.75)'} />
-              <Text style={[styles.tabLabel, active && styles.tabLabelActive]} numberOfLines={1}>
+              <Text
+                style={[styles.tabLabel, active && styles.tabLabelActive]}
+                numberOfLines={1}
+                // Large system text must not cut the names off ("Keypac"): grow a little, then shrink to fit.
+                maxFontSizeMultiplier={1.15}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+              >
                 {t.label}
               </Text>
             </Pressable>
@@ -992,8 +999,9 @@ const styles = StyleSheet.create({
 
   // Tab bar
   tabBar: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  tabGlass: { flex: 1, height: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 6 },
-  tab: { alignItems: 'center', gap: 2, paddingVertical: 6, paddingHorizontal: 8, borderRadius: 24, minWidth: 66 },
+  tabGlass: { flex: 1, height: 64, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 5 },
+  // Four equal shares of the bar, so the last tab is never pushed past its edge.
+  tab: { flex: 1, minWidth: 0, alignItems: 'center', gap: 2, paddingVertical: 6, paddingHorizontal: 2, marginHorizontal: 1, borderRadius: 24 },
   tabActive: { backgroundColor: 'rgba(255,255,255,0.12)' },
   tabLabel: { color: 'rgba(255,255,255,0.72)', fontSize: 10.5, fontWeight: '600' },
   tabLabelActive: { color: BLUE },

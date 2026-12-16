@@ -38,8 +38,8 @@ export function DialerBackdrop({ children }: { children: ReactNode }) {
             end={{ x: 0.5, y: 1 }}
             style={StyleSheet.absoluteFill}
           />
-          <View style={[styles.light, styles.lightA]} />
-          <View style={[styles.light, styles.lightB]} />
+          <View pointerEvents="none" style={[styles.light, styles.lightA]} />
+          <View pointerEvents="none" style={[styles.light, styles.lightB]} />
           {tint ? (
             <LinearGradient
               colors={[`${tint}99`, `${tint}26`, 'rgba(20,26,46,0)']}
@@ -159,19 +159,20 @@ export function Avatar({ name, size, unknown }: { name: string; size: number; un
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: '#06070C' },
   fallback: { backgroundColor: 'rgba(30,36,56,0.6)' },
-  // A tiny view with a huge soft shadow reads as a blurred light.
-  light: { position: 'absolute', width: 6, height: 6, borderRadius: 3 },
+  // Soft coloured lights: a radial gradient that fades out to nothing (a tiny view with a huge shadow, used
+  // before, showed as a small square on the phone).
+  light: { position: 'absolute', width: 560, height: 560 },
   lightA: {
-    top: 90,
-    left: 20,
-    backgroundColor: 'rgba(70,110,220,0.35)',
-    boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: 220, spreadDistance: 110, color: 'rgba(70,110,220,0.35)' }],
+    top: 90 - 280,
+    left: 20 - 280,
+    backgroundImage: 'radial-gradient(circle closest-side, rgba(70,110,220,0.32), rgba(70,110,220,0.12) 45%, rgba(70,110,220,0) 100%)',
   },
   lightB: {
-    bottom: 160,
-    right: 30,
-    backgroundColor: 'rgba(120,80,220,0.22)',
-    boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: 200, spreadDistance: 90, color: 'rgba(120,80,220,0.22)' }],
+    bottom: 160 - 260,
+    right: 30 - 260,
+    width: 520,
+    height: 520,
+    backgroundImage: 'radial-gradient(circle closest-side, rgba(120,80,220,0.22), rgba(120,80,220,0.08) 45%, rgba(120,80,220,0) 100%)',
   },
   card: {
     backgroundColor: 'rgba(255,255,255,0.07)',
