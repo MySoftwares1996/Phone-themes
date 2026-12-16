@@ -4,7 +4,9 @@ Patches here change native code, so they need a new APK (and change the runtime
 fingerprint). They are NOT applied until the owner approves an APK build.
 Apply with `git apply pending/<name>.patch`, then delete the file.
 
-Parked now: nothing.
+Parked now:
+- `exit-reasons.patch`: `getExitReasons`, why the launcher's process ended the last few times (Android 11+:
+  killed by the system, low memory, not responding, crash, closed by the user), shown in the problem report.
 
 Applied for the next APK build (after b61d0ccb): the status row over other apps reads the notifications again
 only when one arrives or goes and the SIM bars at most every 5 s; badges and the row's app icons read

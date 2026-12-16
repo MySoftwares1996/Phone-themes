@@ -82,6 +82,12 @@ export async function buildReport(): Promise<string> {
     const e = safe(() => JSON.parse(lastFatal) as JsError, null);
     if (e) add(`Last fatal JavaScript error, ${when(e.time)}:\n${e.text}`);
   }
+  const exits = safe(() => LauncherKit?.getExitReasons?.(8) ?? null, null);
+  if (exits) {
+    add();
+    add('[Why the launcher last closed]');
+    add(exits.length ? exits.join('\n') : 'nothing recorded');
+  }
   add();
   add('[JavaScript errors since the launcher started]');
   if (errors.length === 0) add('none');

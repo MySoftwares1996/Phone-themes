@@ -146,6 +146,8 @@ declare class LauncherKitModule extends NativeModule<{ onHomePress(): void }> {
   setMediaVolume(value: number): boolean;
   openSystemPanel(kind: SystemPanel): boolean;
   /** The launcher's last crash (time in ms, what failed), or null. Only in newer builds of the app. */
+  /** Why the launcher's process ended the last few times (Android 11+), newest first. Only in newer builds. */
+  getExitReasons?(count: number): string[];
   /** The app's own recent warnings and errors from Android's log (up to [lines]). Only in newer builds. */
   getRecentLogAsync?(lines: number): Promise<string | null>;
   getLastProblem?(): { time: number; text: string } | null;
