@@ -28,7 +28,9 @@ export type TileKind =
   | 'nfc'
   | 'darktheme'
   /** The phone's own screen recorder tile (newer builds; older ones report false). */
-  | 'screenrecord';
+  | 'screenrecord'
+  /** Mobile data (newer builds; older ones report false and the Internet panel opens instead). */
+  | 'mobiledata';
 
 export type SystemPanel =
   | 'wifi'

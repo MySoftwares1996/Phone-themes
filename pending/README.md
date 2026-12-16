@@ -5,9 +5,16 @@ fingerprint). They are NOT applied until the owner approves an APK build.
 Apply with `git apply pending/<name>.patch`, then delete the file.
 
 Parked now:
-- `screen-record-tile.patch`: the control centre's Screen rec button taps the phone's own Screen recording
-  tile (behind the same cover as the other switches) instead of opening the recorder app, which refused to
-  start ("Unable to start here", 16 Dec). Until it is in an APK, the button opens the recorder app as before.
+- `quick-settings-tiles.patch`: switches in the control centre that work by tapping Android's own quick-settings
+  tile (Wi-Fi, Bluetooth, Aeroplane mode, Location, Hotspot, Mobile data, Screen recording...):
+  - taps the part of a split tile that flips the switch (ColorOS: the round icon), not the name with "›" that
+    opens a detail pop-up (Personal hotspot showed its settings pop-up instead of turning on, 17 Dec);
+  - Android's panel is open for as short a time as possible (the tile is tapped as soon as it shows, polled
+    every 50 ms) and is surely closed afterwards (Back while a system window still has the focus);
+  - the takeover of Android's panel stays off while a tile is flipped, so the centre doesn't blink and reopen;
+  - Mobile data and the phone's own Screen recording tile can be flipped this way;
+  - each flip writes one line to the app's log for the problem report (what was tapped, the cover, the windows).
+  Until it is in an APK, these buttons behave as before.
 
 In the APK 6ec0684a (built 16 Dec): Home, the Phone app and the control centre skip React Native's
 strict "pausing an activity that is not the current activity" check instead of crashing (the crash of 16 Dec,

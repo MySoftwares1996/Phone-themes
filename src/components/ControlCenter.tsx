@@ -802,7 +802,7 @@ export function ControlCenter({
             <Animated.View style={[styles.row, { gap, marginTop: Math.round(28 * s) }, row(1)]}>
               <Frost radius={cell * 0.42} style={[{ width: span(2), height: rowH }, styles.connect]}>
                 <RoundButton icon="airplane" label="Aeroplane mode" size={buttonSize} on={status.airplane} color="#FF9F0A" onPress={() => flip('airplane', 'airplane', { airplane: !status.airplane })} />
-                <RoundButton icon="swap-vertical" label="Mobile data" size={buttonSize} on={mobileDataOn} color={CC.green} onPress={() => panel('internet')} />
+                <RoundButton icon="swap-vertical" label="Mobile data" size={buttonSize} on={mobileDataOn} color={CC.green} onPress={() => flip('mobiledata', 'internet', status.airplane ? undefined : { mobileData: !mobileDataOn })} />
                 <RoundButton icon="wifi" label="Wi-Fi" size={buttonSize} on={status.wifi} color="#0A84FF" onPress={() => flip('wifi', 'wifi', { wifi: !status.wifi })} />
                 <RoundButton icon="bluetooth" label="Bluetooth" size={buttonSize} on={!!status.bluetooth} color="#0A84FF" onPress={() => flip('bluetooth', 'bluetooth', { bluetooth: !status.bluetooth })} />
               </Frost>

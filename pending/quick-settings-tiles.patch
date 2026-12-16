@@ -1,0 +1,299 @@
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt
+index f1c0d72..06dd22e 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt
+@@ -18,6 +18,8 @@ import android.os.Looper
+ import android.os.PowerManager
+ import android.os.SystemClock
+ import android.provider.Settings
++import android.telephony.TelephonyManager
++import android.util.Log
+ import android.view.Display
+ import android.view.Gravity
+ import android.view.MotionEvent
+@@ -48,6 +50,8 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+   /** The user asked for Android's own panel (link in a centre): leave it open until it closes. */
+   private var systemShadeAllowedAt = 0L
+   private var lastTakeover = 0L
++  /** While a tile is being flipped (and a moment after), Android's panel is open on purpose: never taken over. */
++  private var tileBusyUntil = 0L
+   private var strip: StatusStrip? = null
+   /** A cover over the whole screen while Android's own panel is open underneath (see [showVeil]). */
+   private var veil: View? = null
+@@ -78,6 +82,7 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+       event.packageName?.toString()?.let { strip?.onWindow(it, event.className?.toString()) }
+     }
+     val now = SystemClock.uptimeMillis()
++    if (now < tileBusyUntil) return
+     val panel = when (event.eventType) {
+       AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ->
+         if (event.packageName?.toString() == SYSTEM_UI) panelFromText(event) ?: panelFromWindows() else null
+@@ -349,6 +354,7 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+       done(false)
+       return
+     }
++    tileBusyUntil = SystemClock.uptimeMillis() + 7000
+     main.post {
+       val before = tileState(kind)
+       // A still picture of the screen covers Android's quick settings while the tile is tapped underneath.
+@@ -357,48 +363,126 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+   }
+ 
+   private fun flipUnderVeil(kind: String, labels: List<String>, before: Boolean?, done: (Boolean) -> Unit) {
+-    run {
+-      systemShadeAllowedAt = SystemClock.uptimeMillis()
+-      if (!performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)) {
+-        systemShadeAllowedAt = 0L
+-        removeVeil()
+-        done(false)
+-        return
+-      }
+-      var finished = false
+-      val finish = { ok: Boolean ->
+-        if (!finished) {
+-          finished = true
+-          closeSystemShade()
+-          // The cover stays until Android's panel has slid away.
+-          main.postDelayed({ removeVeil() }, 380)
+-          main.postDelayed({ systemShadeAllowedAt = 0L }, 700)
+-          done(ok)
+-        }
++    val started = SystemClock.uptimeMillis()
++    systemShadeAllowedAt = started
++    if (!performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)) {
++      systemShadeAllowedAt = 0L
++      tileBusyUntil = 0L
++      removeVeil()
++      Log.w(TAG, "Tile $kind: quick settings would not open")
++      done(false)
++      return
++    }
++    var finished = false
++    var note = ""
++    val finish = { ok: Boolean, why: String ->
++      if (!finished) {
++        finished = true
++        tileBusyUntil = SystemClock.uptimeMillis() + 1200
++        closeShadeSurely()
++        // The cover stays until Android's panel has slid away.
++        main.postDelayed({ removeVeil() }, 380)
++        main.postDelayed({ systemShadeAllowedAt = 0L }, 900)
++        Log.w(TAG, "Tile $kind: $why in ${SystemClock.uptimeMillis() - started} ms; $note")
++        done(ok)
+       }
+-      var tries = 0
+-      var clickedAt = 0L
+-      val step = object : Runnable {
+-        override fun run() {
+-          if (finished) return
+-          tries++
+-          if (clickedAt == 0L) {
+-            // Wait for the panel to open, then tap the tile (about 3 s at most). A tile that isn't on the
+-            // first page of quick settings is looked for on the next pages.
+-            if (clickTile(labels)) clickedAt = SystemClock.uptimeMillis()
+-            else if (tries > 30) return finish(false)
+-            else if (tries == 12 || tries == 20) nextQuickSettingsPage()
++    }
++    var tries = 0
++    var clicked: AccessibilityNodeInfo? = null
++    var checkedBefore: Boolean? = null
++    var stateBefore: String? = null
++    var clickedAt = 0L
++    val step = object : Runnable {
++      override fun run() {
++        if (finished) return
++        tries++
++        val now = SystemClock.uptimeMillis()
++        if (clickedAt == 0L) {
++          // Tap the tile the moment the panel shows it (3 s at most). A tile that isn't on the first page of
++          // quick settings is looked for on the next pages.
++          val tile = findTileNode(labels)
++          if (tile != null) {
++            checkedBefore = if (tile.isCheckable) tile.isChecked else null
++            stateBefore = stateText(tile)
++            note = "tapped ${describe(tile)}; veil ${veilNote()}; windows ${windowsNote()}"
++            if (tile.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
++              clicked = tile
++              clickedAt = now
++            }
++          } else if (now - started > 3000) {
++            note = "veil ${veilNote()}; windows ${windowsNote()}"
++            return finish(false, "tile not found")
++          } else if (tries == 24 || tries == 40) {
++            nextQuickSettingsPage()
++          }
++        } else {
++          val state = tileState(kind)
++          if (before != null && state != null) {
++            if (state != before) return finish(true, "switched")
+           } else {
+-            // Wait for the switch to flip (up to 2 s); unknown state counts as done.
+-            val now = tileState(kind)
+-            if (before == null || now == null || now != before) return finish(true)
+-            if (SystemClock.uptimeMillis() - clickedAt > 2000) return finish(false)
++            // The phone doesn't say: read the tile itself (on/off, or its spoken state).
++            val c = clicked
++            if (c != null && c.refresh()) {
++              if (checkedBefore != null && c.isChecked != checkedBefore) return finish(true, "tile switched")
++              if (stateBefore != null && stateText(c) != stateBefore) return finish(true, "tile switched")
++            }
++            if (checkedBefore == null && stateBefore == null && now - clickedAt > 300) return finish(true, "tapped (state unknown)")
+           }
+-          main.postDelayed(this, 100)
++          if (now - clickedAt > 1200) return finish(false, "no change")
+         }
++        main.postDelayed(this, 50)
+       }
+-      main.postDelayed(step, 300)
+     }
++    main.postDelayed(step, 120)
++  }
++
++  /**
++   * Closes Android's panel and anything it opened (a tile's detail pop-up). Back is pressed only while a
++   * system UI window still has the focus, so the app underneath (or this centre) is never closed by it.
++   */
++  private fun closeShadeSurely() {
++    closeSystemShade()
++    for (delay in listOf(260L, 560L)) {
++      main.postDelayed({
++        if (systemUiFocused()) {
++          Log.w(TAG, "Android's panel still open: pressing Back")
++          performGlobalAction(GLOBAL_ACTION_BACK)
++        }
++      }, delay)
++    }
++  }
++
++  private fun systemUiFocused(): Boolean = try {
++    windows.any { w -> w.isFocused && w.root?.packageName?.toString() == SYSTEM_UI }
++  } catch (e: Exception) {
++    false
++  }
++
++  /** What the cover is (for the problem report): a picture, plain, or missing. */
++  private fun veilNote(): String {
++    val v = veil ?: return "none"
++    val kind = if (v is ImageView) "picture" else "plain"
++    return "$kind shown=${v.isShown} attached=${v.isAttachedToWindow}"
++  }
++
++  /** The windows on screen, top first, with their layers (for the problem report). */
++  private fun windowsNote(): String = try {
++    windows.sortedByDescending { it.layer }.take(6).joinToString(", ") { w ->
++      val title = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) w.title?.toString()?.take(24) else null
++      "${w.type}/${w.layer}/${title ?: w.root?.packageName ?: "?"}"
++    }
++  } catch (e: Exception) {
++    "?"
++  }
++
++  private fun describe(n: AccessibilityNodeInfo): String {
++    val name = (n.contentDescription ?: n.text)?.toString()?.take(30)
++    return "${n.className?.toString()?.substringAfterLast('.')} \"$name\" checkable=${n.isCheckable}"
++  }
++
++  private fun stateText(n: AccessibilityNodeInfo): String? {
++    val state = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) n.stateDescription?.toString() else null
++    return state ?: n.contentDescription?.toString()
+   }
+ 
+   /** Moves Android's quick settings on to its next page (where the tile may be). */
+@@ -435,6 +519,7 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) getSystemService(LocationManager::class.java)?.isLocationEnabled else null
+       "powersave" -> getSystemService(PowerManager::class.java)?.isPowerSaveMode
+       "nfc" -> android.nfc.NfcAdapter.getDefaultAdapter(applicationContext)?.isEnabled
++      "mobiledata" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) getSystemService(TelephonyManager::class.java)?.isDataEnabled else null
+       "darktheme" ->
+         (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+           android.content.res.Configuration.UI_MODE_NIGHT_YES
+@@ -444,12 +529,12 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+     null
+   }
+ 
+-  /** Taps the quick-settings tile whose name matches one of [labels]. */
+-  private fun clickTile(labels: List<String>): Boolean {
++  /** The quick-settings tile whose name matches one of [labels]: the part of it that flips the switch. */
++  private fun findTileNode(labels: List<String>): AccessibilityNodeInfo? {
+     val roots = try {
+       windows.mapNotNull { it.root }
+     } catch (e: Exception) {
+-      return false
++      return null
+     }
+     // First a real tile (tappable and long-pressable); some phones' tiles (ColorOS) are only tappable, so then
+     // any tappable button with the name below the status bar.
+@@ -457,10 +542,51 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+       for (root in roots) {
+         if (root.packageName?.toString() != SYSTEM_UI) continue
+         val tile = findTile(root, labels, 0, strict) ?: continue
+-        if (tile.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
++        return switchPart(tile)
+       }
+     }
+-    return false
++    return null
++  }
++
++  /**
++   * Some phones split a tile in two (ColorOS: the round icon flips the switch, the name with a "›" opens a
++   * detail pop-up, as for Personal hotspot). Given the part found by name, this finds the part that flips:
++   * an on/off control first, else a tappable part beside it (above or to the left of the name).
++   */
++  private fun switchPart(found: AccessibilityNodeInfo): AccessibilityNodeInfo {
++    if (found.isCheckable) return found
++    val screen = resources.displayMetrics
++    val at = Rect().also { found.getBoundsInScreen(it) }
++    // The tile itself: the nearest parent that is still tile-sized.
++    var tile: AccessibilityNodeInfo = found
++    var p = found.parent
++    var up = 0
++    val r = Rect()
++    while (p != null && up < 2) {
++      p.getBoundsInScreen(r)
++      if (r.width() > screen.widthPixels * 0.55 || r.height() > screen.heightPixels * 0.3) break
++      tile = p
++      p = p.parent
++      up++
++    }
++    val parts = mutableListOf<AccessibilityNodeInfo>()
++    collectTappable(tile, 0, parts)
++    parts.firstOrNull { it.isCheckable }?.let { return it }
++    val beside = parts.filter { n ->
++      if (n == found) return@filter false
++      n.getBoundsInScreen(r)
++      val above = r.bottom <= at.top + 8 && r.right > at.left - 8 && r.left < at.right + 8
++      val left = r.right <= at.left + 8 && r.bottom > at.top && r.top < at.bottom
++      above || left
++    }
++    return beside.minByOrNull { n -> n.getBoundsInScreen(r); abs(r.centerX() - at.centerX()) + abs(r.centerY() - at.centerY()) }
++      ?: found
++  }
++
++  private fun collectTappable(node: AccessibilityNodeInfo, depth: Int, into: MutableList<AccessibilityNodeInfo>) {
++    if (depth > 5) return
++    if (node.isClickable && node.isVisibleToUser) into.add(node)
++    for (i in 0 until node.childCount) node.getChild(i)?.let { collectTappable(it, depth + 1, into) }
+   }
+ 
+   /** A visible tile (tappable and long-pressable, which status icons are not) named like a label. */
+@@ -499,6 +625,7 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+ 
+   companion object {
+     private const val SYSTEM_UI = "com.android.systemui"
++    private const val TAG = "PhoneThemes"
+ 
+     /** What each tile is called in Android's quick settings (lower case; the phone's language is English or close). */
+     private val TILE_LABELS = mapOf(
+@@ -509,7 +636,10 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+       "powersave" to listOf("battery saver", "power saving", "power saver", "battery saving"),
+       "hotspot" to listOf("hotspot", "tethering"),
+       "nfc" to listOf("nfc"),
+-      "darktheme" to listOf("dark theme", "dark mode")
++      "darktheme" to listOf("dark theme", "dark mode"),
++      "mobiledata" to listOf("mobile data", "cellular data", "sim1", "sim 1"),
++      // Starts (or stops) the phone's own recorder: apps can't start a screen recording themselves.
++      "screenrecord" to listOf("screen recording", "screen record", "screen recorder", "screenrecord")
+     )
+ 
+     @Volatile var instance: TopEdgeAccessibilityService? = null
