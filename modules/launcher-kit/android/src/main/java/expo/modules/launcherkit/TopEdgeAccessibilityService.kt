@@ -427,6 +427,9 @@ class TopEdgeAccessibilityService : AccessibilityService() {
               if (stateBefore != null && stateText(c) != stateBefore) return finish(true, "tile switched")
             }
             if (checkedBefore == null && stateBefore == null && now - clickedAt > 300) return finish(true, "tapped (state unknown)")
+            // The tile doesn't show its state either: the tap is taken as done (opening the settings page
+            // instead would be the very thing the button is meant to avoid).
+            if (now - clickedAt > 1200) return finish(true, "tapped (no visible change)")
           }
           if (now - clickedAt > 1200) return finish(false, "no change")
         }
@@ -519,6 +522,10 @@ class TopEdgeAccessibilityService : AccessibilityService() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) getSystemService(LocationManager::class.java)?.isLocationEnabled else null
       "powersave" -> getSystemService(PowerManager::class.java)?.isPowerSaveMode
       "nfc" -> android.nfc.NfcAdapter.getDefaultAdapter(applicationContext)?.isEnabled
+      // Not public; where the phone allows reading it, the flip can be confirmed.
+      "hotspot" -> applicationContext.getSystemService(WifiManager::class.java)?.let { wm ->
+        WifiManager::class.java.getMethod("isWifiApEnabled").invoke(wm) as? Boolean
+      }
       "mobiledata" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) getSystemService(TelephonyManager::class.java)?.isDataEnabled else null
       "darktheme" ->
         (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
