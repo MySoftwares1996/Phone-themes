@@ -1,0 +1,115 @@
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
+index aa62b8d..2676abf 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
+@@ -58,6 +58,8 @@ class StatusStrip(private val service: AccessibilityService) {
+   private val density = service.resources.displayMetrics.density
+   private var view: StripView? = null
+   private var home = false
++  /** The app in front. Its own Live Alert stays out of the capsule while it is open (it already shows it). */
++  @Volatile private var frontPackage: String? = null
+   private var callSince: Long? = null
+   @Volatile
+   private var sampling = false
+@@ -108,12 +110,15 @@ class StatusStrip(private val service: AccessibilityService) {
+     if (packageName == service.packageName) {
+       // This launcher's own screens (home, control centre, dialer) draw their own row: step aside. Only real
+       // screens count: its floating chips and this strip's own window also send events and must not flip it.
+-      if (className != null && className.endsWith("Activity")) home = true
+-      else return
++      if (className != null && className.endsWith("Activity")) {
++        home = true
++        frontPackage = packageName
++      } else return
+     } else {
+       // Any other app's window means an app is in front, whatever its screen class is called (many apps
+       // don't end it with "Activity", and ignoring those left the strip hidden after leaving home).
+       home = false
++      frontPackage = packageName
+     }
+     main.post { refresh() }
+     // The new app needs a moment to draw before its colour can be read.
+@@ -207,11 +212,14 @@ class StatusStrip(private val service: AccessibilityService) {
+     if (far > 20) v.barColors = colors
+   }
+ 
++  private fun locked(): Boolean = service.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
++
+   private fun shouldShow(): Boolean {
+-    if (!enabled || home) return false
++    if (!enabled) return false
+     if (service.resources.configuration.orientation != Configuration.ORIENTATION_PORTRAIT) return false
+-    if (service.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true) return false
+     if (service.getSystemService(PowerManager::class.java)?.isInteractive == false) return false
++    // The lock screen gets this row too (the launcher's home, which draws its own, is hidden behind it there).
++    if (home && !locked()) return false
+     return true
+   }
+ 
+@@ -278,7 +286,8 @@ class StatusStrip(private val service: AccessibilityService) {
+   /** A small see-through window over the capsule that takes a tap (the strip itself lets touches through). */
+   private fun syncTouch(v: StripView) {
+     val live = v.snapshot?.live
+-    val showing = live != null && v.snapshot?.call == "idle"
++    // On the lock screen the capsule is only shown: what it opens needs the phone unlocked.
++    val showing = live != null && v.snapshot?.call == "idle" && !locked()
+     if (!showing || live == null) {
+       removeTouch()
+       return
+@@ -363,7 +372,9 @@ class StatusStrip(private val service: AccessibilityService) {
+     }
+     val cal = Calendar.getInstance()
+     val h = if (DateFormat.is24HourFormat(ctx)) cal.get(Calendar.HOUR_OF_DAY) else (cal.get(Calendar.HOUR).let { if (it == 0) 12 else it })
+-    val clock = "%d:%02d".format(h, cal.get(Calendar.MINUTE))
++    val onLock = locked()
++    // The lock screen has its own big clock: the network's name takes the time's place there, as on an iPhone.
++    val clock = if (onLock) carrierName(ctx) else "%d:%02d".format(h, cal.get(Calendar.MINUTE))
+     val phone = callState(ctx)
+     return Snapshot(
+       clock = clock,
+@@ -375,11 +386,19 @@ class StatusStrip(private val service: AccessibilityService) {
+       sims = if (airplane) emptyList() else cachedSims(ctx),
+       call = phone,
+       callSince = callSince,
+-      live = if (phone == "idle") readLive(ctx) else null,
+-      notes = noteIcons(ctx)
++      live = if (phone == "idle") readLive(ctx, onLock) else null,
++      // Which apps have new notifications is not shown on the lock screen.
++      notes = if (onLock) emptyList() else noteIcons(ctx)
+     )
+   }
+ 
++  /** The mobile network's name (airtel, Jio...), or "" with no SIM or in airplane mode. */
++  private fun carrierName(ctx: Context): String = try {
++    ctx.getSystemService(android.telephony.TelephonyManager::class.java)?.networkOperatorName?.trim()?.take(14) ?: ""
++  } catch (e: Exception) {
++    ""
++  }
++
+   /**
+    * The apps that have new notifications, newest first, one icon each (like the icons Android shows on the left
+    * of its own status bar). Silent ones (ongoing, low importance) and this launcher's own are left out.
+@@ -408,7 +427,7 @@ class StatusStrip(private val service: AccessibilityService) {
+   }
+ 
+   /** The ongoing thing to show in the capsule (a ride, an order, a timer), or null. Follows the app's Live Alerts settings. */
+-  private fun readLive(ctx: Context): Live? {
++  private fun readLive(ctx: Context, onLock: Boolean = false): Live? {
+     try {
+       var enabled = true
+       val off = HashSet<String>()
+@@ -451,7 +470,13 @@ class StatusStrip(private val service: AccessibilityService) {
+       // Alerts that ended no longer need to stay hidden.
+       val keys = found.map { it.second.key }.toSet()
+       if (hiddenLive.retainAll(keys)) saveHiddenLive(ctx)
+-      val shown = found.filter { it.second.key !in hiddenLive }.sortedByDescending { it.first }.map { it.second }
++      // As on an iPhone, an app's own alert isn't repeated in the capsule while that app is open (a download
++      // in Chrome, a ride in its app); it comes back as soon as the user leaves the app.
++      val front = if (onLock) null else frontPackage
++      val shown = found
++        .filter { it.second.key !in hiddenLive && it.second.packageName != front }
++        .sortedByDescending { it.first }
++        .map { it.second }
+       if (shown.isEmpty()) return null
+       if (liveIndex >= shown.size) liveIndex = 0
+       val sbn = shown[liveIndex]

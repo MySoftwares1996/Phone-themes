@@ -7,6 +7,9 @@ Apply with `git apply pending/<name>.patch`, then delete the file.
 Parked now:
 - `contact-calls.patch`: a contact's card reads only that person's calls (`getRecentCallsForAsync`), instead of
   the app reading up to 3000 calls and picking theirs out. Until it is in an APK, the card works as before.
+- `lockscreen-live.patch`: the app's own status row also shows on the lock screen (network name in the time's
+  place, no notification icons, the Live Alert capsule shown but not tappable there), and an app's own Live Alert
+  isn't repeated in the capsule while that app is open (a download while in Chrome), as on an iPhone.
 - `tile-notes.patch`: the problem report always shows the launcher's own notes (each switch tap: found or not,
   what was tapped, what Android showed) ahead of the phone's log noise, which pushed them out before; and a
   switch tap waits up to 2.6 s (was 1.2 s) for Wi-Fi or Bluetooth to finish switching before calling it failed.
