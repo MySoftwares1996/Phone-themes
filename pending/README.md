@@ -7,6 +7,9 @@ Apply with `git apply pending/<name>.patch`, then delete the file.
 Parked now:
 - `contact-calls.patch`: a contact's card reads only that person's calls (`getRecentCallsForAsync`), instead of
   the app reading up to 3000 calls and picking theirs out. Until it is in an APK, the card works as before.
+- `app-icon.patch`: the app's own icon (option A, "Glass phone": a glass phone with four coloured tiles and a
+  dock on a blue-to-purple gradient) in place of Expo's template icon, with Android's adaptive and themed
+  (monochrome) layers.
 - `lockscreen-live.patch`: the app's own status row also shows on the lock screen (network name in the time's
   place, no notification icons, the Live Alert capsule shown but not tappable there), and an app's own Live Alert
   isn't repeated in the capsule while that app is open (a download while in Chrome), as on an iPhone.
