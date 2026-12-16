@@ -4,16 +4,12 @@ Patches here change native code, so they need a new APK (and change the runtime
 fingerprint). They are NOT applied until the owner approves an APK build.
 Apply with `git apply pending/<name>.patch`, then delete the file.
 
-Parked now:
-- `light-notifications-and-strip-cache.patch`: the status row over other apps reads the notifications again only
-  when one arrives or goes (not every 1-2 s), and the SIM bars at most every 5 s; badges and the status row's app
-  icons read the notifications without pictures, avatars or buttons (`getNotificationsLight`). Less battery and
-  smoother scrolling; nothing looks different.
-- `report-android-log.patch`: `getRecentLogAsync`, the app's own recent warnings and errors from Android's log for
-  Settings > Send report to Claude (the report works without it, minus that part).
+Parked now: nothing.
 
-In the installed APK (runtime 0a7c3df6): the steadier status-bar colour reading, app icons of new notifications on
-the status bar, Live Alerts gestures over other apps, the list of sound outputs, and widgets from other apps.
+Applied for the next APK build (after b61d0ccb): the status row over other apps reads the notifications again
+only when one arrives or goes and the SIM bars at most every 5 s; badges and the row's app icons read
+notifications without pictures (`getNotificationsLight`); the app's own Android log in the problem report
+(`getRecentLogAsync`).
 
 In the APK b61d0ccb (built 13 Dec): switches in the control centre flipped behind a cover so Android's
 panel is not seen (ColorOS tile finding, second page of tiles), crash guards with a "Last crash" report in

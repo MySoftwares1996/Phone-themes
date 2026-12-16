@@ -167,6 +167,20 @@ class LauncherKitModule : Module() {
     }
 
     /** The launcher's last crash (time and what failed), or null. */
+    /** This app's own recent warnings and errors from Android's log, for the problem report. */
+    AsyncFunction("getRecentLogAsync") { lines: Int ->
+      try {
+        val process = ProcessBuilder(
+          "logcat", "-d", "-t", lines.coerceIn(20, 1000).toString(), "--pid=${android.os.Process.myPid()}", "*:W"
+        ).redirectErrorStream(true).start()
+        val out = process.inputStream.bufferedReader().use { it.readText() }
+        process.waitFor()
+        out.takeLast(20_000).ifBlank { null }
+      } catch (e: Exception) {
+        null
+      }
+    }
+
     Function("getLastProblem") {
       CrashLog.read(context)
     }
@@ -433,6 +447,11 @@ class LauncherKitModule : Module() {
     /** Only the ongoing notifications, without pictures or buttons: what Live Alerts needs, read often. */
     Function("getLiveAlerts") {
       NotificationCenterService.list(context, ongoingOnly = true)
+    }
+
+    /** Every notification without pictures, avatars or buttons: for badges and the status row's app icons. */
+    Function("getNotificationsLight") {
+      NotificationCenterService.list(context, light = true)
     }
 
     Function("openNotification") { key: String ->

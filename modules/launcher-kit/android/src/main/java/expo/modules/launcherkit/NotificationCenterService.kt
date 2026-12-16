@@ -219,10 +219,11 @@ class NotificationCenterService : NotificationListenerService() {
     }
 
     /**
-     * The notifications to show. [ongoingOnly]: just the ongoing ones, without pictures, avatars or buttons,
+     * The notifications to show. [light]: without pictures, avatars or buttons (for counts and icons).
+     * [ongoingOnly]: just the ongoing ones, light,
      * for Live Alerts, which reads often and needs none of those.
      */
-    fun list(context: Context, ongoingOnly: Boolean = false): List<Map<String, Any?>> {
+    fun list(context: Context, ongoingOnly: Boolean = false, light: Boolean = ongoingOnly): List<Map<String, Any?>> {
       val service = instance
       if (service == null) {
         rebindIfNeeded(context)
@@ -297,9 +298,9 @@ class NotificationCenterService : NotificationListenerService() {
             "chrono" to extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false),
             "countDown" to extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN, false),
             "shortText" to extras.getCharSequence("android.shortCriticalText")?.toString(),
-            "actions" to (if (ongoingOnly) emptyList() else actionsOf(sbn.notification)),
-            "picture" to (if (ongoingOnly) null else pictureOf(context, sbn)),
-            "avatar" to (if (ongoingOnly) null else avatarOf(context, sbn)),
+            "actions" to (if (light) emptyList() else actionsOf(sbn.notification)),
+            "picture" to (if (light) null else pictureOf(context, sbn)),
+            "avatar" to (if (light) null else avatarOf(context, sbn)),
             "progress" to progressOf(extras),
           )
         }
