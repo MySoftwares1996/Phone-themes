@@ -28,6 +28,8 @@ export function usePanelSwitch(direction: 'left' | 'right', onSwitch?: () => voi
       if (!onSwitch || touch.claimed) return;
       const dx = e.nativeEvent.pageX - start.current.x;
       const dy = e.nativeEvent.pageY - start.current.y;
+      // A touch that ends without a position (some input methods) is never a swipe.
+      if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
       if (Math.abs(dx) < MIN_DISTANCE || Math.abs(dx) < Math.abs(dy) * 2) return;
       if ((direction === 'left') === dx < 0) onSwitch();
     },

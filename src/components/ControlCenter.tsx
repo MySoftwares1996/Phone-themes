@@ -5,6 +5,7 @@ import * as IntentLauncher from 'expo-intent-launcher';
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ComponentProps,
@@ -49,13 +50,18 @@ import { Slider } from './Slider';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
-type TileDef = { id: string; icon: IconName; label: string; node: ReactNode };
+/** A shortcut the user can show: built only when it is on screen. */
+type TileDef = { id: string; icon: IconName; label: string; render: () => ReactNode };
 
-/** The shortcuts shown until the user changes them. */
-const DEFAULT_TILES = [
-  'torch', 'calc', 'cam', 'rec', 'alarm', 'loc', 'bat', 'auto', 'snd', 'disp', 'gal', 'web', 'map',
-  'msg', 'mail', 'cal', 'mus', 'hot', 'nfc', 'dark', 'cast', 'data', 'vpn',
-];
+/**
+ * The shortcuts shown until the user changes them: the switches people reach for, all on one page. Shortcuts
+ * that only open an app (already on the home screen) can be added back with Edit.
+ */
+const DEFAULT_TILES = ['torch', 'calc', 'cam', 'rec', 'alarm', 'loc', 'bat', 'auto', 'hot', 'dark', 'nfc', 'cast'];
+/** Room under each shortcut for its name. */
+const LABEL_H = 17;
+/** How long a switch shows the new state while the phone catches up. */
+const OPTIMISTIC_MS = 4000;
 const TILES_KEY = 'controlTiles';
 
 /** Every other system shortcut the user can add: a label, an icon, and the Android screen it opens. */
@@ -143,6 +149,14 @@ function readStatus(): ControlStatus | null {
   }
 }
 
+/** Shallow equality of two status reads, so an unchanged read doesn't redraw the panel. */
+function sameStatus(a: ControlStatus | null, b: ControlStatus | null) {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const ka = Object.keys(a) as (keyof ControlStatus)[];
+  return ka.length === Object.keys(b).length && ka.every((k) => a[k] === b[k]);
+}
+
 /** Opens an app by its Android category (calculator, gallery, ...). */
 function openByCategory(category: string, onClose: () => void) {
   onClose();
@@ -199,6 +213,7 @@ function Tile({
   dim,
   onColor,
   onPress,
+  caption,
 }: {
   icon: IconName;
   label: string;
@@ -207,6 +222,8 @@ function Tile({
   dim?: boolean;
   onColor?: string;
   onPress: () => void;
+  /** The short name shown under the tile (the shortcut grid); none for the big switches. */
+  caption?: string;
 }) {
   const accent = onColor ?? ACCENT[icon] ?? CC.blue;
   const [scale] = useState(() => new Animated.Value(1));
@@ -254,6 +271,11 @@ function Tile({
           />
         </Frost>
       </Animated.View>
+      {caption ? (
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.caption, dim && styles.dimText]}>
+          {caption}
+        </Text>
+      ) : null}
     </Pressable>
   );
 }
@@ -353,7 +375,8 @@ export function ControlCenter({
 }) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const [status, setStatus] = useState<ControlStatus | null>(null);
+  // Read before the first frame, so the panel slides in already drawn.
+  const [status, setStatus] = useState<ControlStatus | null>(readStatus);
   const { settings: launcherSettings } = useLauncherSettings();
   // Our status row is on top (never Android's): on the home screen this panel draws it while open; over other apps
   // the screen that holds the panel draws it the whole time.
@@ -382,17 +405,46 @@ export function ControlCenter({
   const music = useNowPlaying(open);
   const panelSwitch = usePanelSwitch('right', onSwitch);
 
-  const refresh = useCallback(() => setStatus(readStatus()), []);
+  /**
+   * Switches flipped by a tap show their new state at once; the phone's own reading takes over when it agrees,
+   * or after a few seconds if it never does (the change didn't happen).
+   */
+  // Kept outside rendering (like the sheet controllers): a tap writes it, each reading of the phone prunes it.
+  const [pending] = useState(() => new Map<keyof ControlStatus, { value: unknown; until: number }>());
+  const withPending = useCallback((next: ControlStatus | null) => {
+    if (!next || pending.size === 0) return next;
+    const now = Date.now();
+    const shown: Record<string, unknown> = { ...next };
+    for (const [k, p] of pending) {
+      if (next[k] === p.value || now > p.until) pending.delete(k);
+      else shown[k] = p.value;
+    }
+    return shown as ControlStatus;
+  }, [pending]);
+  const refresh = useCallback(() => {
+    const next = withPending(readStatus());
+    // Only redraw when something really changed.
+    setStatus((prev) => (sameStatus(prev, next) ? prev : next));
+  }, [withPending]);
+  const optimistic = useCallback((patch: Partial<ControlStatus>) => {
+    const until = Date.now() + OPTIMISTIC_MS;
+    for (const [k, v] of Object.entries(patch)) pending.set(k as keyof ControlStatus, { value: v, until });
+    setStatus((s) => (s ? { ...s, ...patch } : s));
+  }, [pending]);
+  const forget = useCallback((key: keyof ControlStatus) => pending.delete(key), [pending]);
+
+  // Fresh state before the first frame of the opening slide is drawn, not one frame later.
+  useLayoutEffect(() => {
+    // A deliberate second render before the first frame is painted: that frame then shows the current state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (open) refresh();
+  }, [open, refresh]);
 
   // Keep the state live while open (it can also change from the system shade).
   useEffect(() => {
     if (!open) return;
-    const first = setTimeout(refresh, 0);
     const id = setInterval(refresh, 1500);
-    return () => {
-      clearTimeout(first);
-      clearInterval(id);
-    };
+    return () => clearInterval(id);
   }, [open, refresh]);
 
   // The connected sound outputs, kept up to date while the sound options are open (earbuds connect and go).
@@ -438,7 +490,9 @@ export function ControlCenter({
     }
   }, [open]);
 
-  const act = (fn: () => unknown) => {
+  /** Change a setting; `patch` is the new state to show at once. */
+  const act = (fn: () => unknown, patch?: Partial<ControlStatus>) => {
+    if (patch) optimistic(patch);
     fn();
     setTimeout(refresh, 150);
   };
@@ -447,10 +501,12 @@ export function ControlCenter({
    * Flip the switch right away when this phone and build allow it (the top-swipe service taps the
    * real quick-settings tile); otherwise, or if that didn't work, open the system panel for it.
    */
-  const flip = async (kind: TileKind, fallback: SystemPanel) => {
+  const flip = async (kind: TileKind, fallback: SystemPanel, patch?: Partial<ControlStatus>) => {
     const toggle = LauncherKit?.toggleSystemTileAsync;
     if (!topEdge || !toggle || !LauncherKit) return panel(fallback);
+    if (patch) optimistic(patch);
     const ok = await toggle.call(LauncherKit, kind).catch(() => false);
+    if (!ok && patch) Object.keys(patch).forEach((k) => forget(k as keyof ControlStatus));
     refresh();
     if (!ok) panel(fallback);
   };
@@ -459,15 +515,25 @@ export function ControlCenter({
    * The same for switches that have no panel of their own in the app: flip the real tile when this
    * build can, otherwise open the phone's own settings page for it (and Settings itself if that is missing).
    */
-  const flipOrOpen = async (kind: TileKind | null, action: string) => {
+  const flipOrOpen = async (kind: TileKind | null, action: string, patch?: Partial<ControlStatus>) => {
     const toggle = LauncherKit?.toggleSystemTileAsync;
     if (kind && topEdge && toggle && LauncherKit) {
+      if (patch) optimistic(patch);
       const ok = await toggle.call(LauncherKit, kind).catch(() => false);
+      if (!ok && patch) Object.keys(patch).forEach((k) => forget(k as keyof ControlStatus));
       refresh();
       if (ok) return;
     }
     onClose();
     IntentLauncher.startActivityAsync(action).catch(() => IntentLauncher.startActivityAsync('android.settings.SETTINGS').catch(() => {}));
+  };
+
+  /** Auto brightness: switched here when this build can (shown at once when allowed), else Display settings. */
+  const toggleAutoBrightness = () => {
+    if (!status) return;
+    if (!LauncherKit?.setAutoBrightness) return panel('display');
+    const next = !status.autoBrightness;
+    act(() => LauncherKit?.setAutoBrightness?.(next), status.canWriteSettings ? { autoBrightness: next } : undefined);
   };
 
   const onBrightness = useCallback((v: number) => {
@@ -502,12 +568,14 @@ export function ControlCenter({
       ? gridH - (Math.round(52 * s) + Math.round(28 * s) + blockH * 2 + gap * 2 + 22 + (status && !status.canWriteSettings ? 60 : 0))
       : null;
   const tilesRoom = measuredRoom ?? height - insets.top - insets.bottom - Math.round(30 * s) - 20 - fixedH - blockH * 2;
-  // Rows are added while they fit even with the tiles up to 12% smaller; then the tiles are sized so the rows
-  // use the whole room. Each tile sits centred in its column.
-  const tileRows = Math.max(2, Math.min(6, Math.floor((tilesRoom + gap) / (cell * 0.88 + gap))));
-  const tcell = Math.min(cell, (tilesRoom - gap * (tileRows - 1)) / tileRows);
-  const tileRowGap = gap + Math.min(cell * 0.3, Math.max(0, (tilesRoom - (tcell * tileRows + gap * (tileRows - 1))) / (tileRows - 1)));
-  const tilesH = tcell * tileRows + tileRowGap * (tileRows - 1);
+  // Each shortcut is a tile with its name under it. Rows are added while they fit with the tiles at 72% of a
+  // cell; then the tiles are sized so the rows use the whole room (at most 82% of a cell, so names fit beside
+  // each other). Each tile sits centred in its column.
+  const tileRows = Math.max(2, Math.min(6, Math.floor((tilesRoom + gap) / (cell * 0.72 + LABEL_H + gap))));
+  const tcell = Math.min(cell * 0.82, (tilesRoom - gap * (tileRows - 1)) / tileRows - LABEL_H);
+  const trow = tcell + LABEL_H;
+  const tileRowGap = gap + Math.min(cell * 0.3, Math.max(0, (tilesRoom - (trow * tileRows + gap * (tileRows - 1))) / (tileRows - 1)));
+  const tilesH = trow * tileRows + tileRowGap * (tileRows - 1);
   const rowH = blockH;
 
   // Pull progress: 0 closed → 1 open. The backdrop fades in place; rows settle in one after another.
@@ -535,58 +603,70 @@ export function ControlCenter({
     setPage(Math.round(e.nativeEvent.contentOffset.x / gridWidth));
 
   // Every shortcut the user can show; the order they chose decides which appear, and where.
+  const t = (
+    id: string,
+    icon: IconName,
+    label: string,
+    caption: string,
+    onPress: () => void,
+    more?: { on?: boolean; dim?: boolean; onColor?: string },
+  ): TileDef => ({
+    id,
+    icon,
+    label,
+    render: () => <Tile icon={icon} label={label} caption={caption} size={tcell} onPress={onPress} {...more} />,
+  });
+  const app = (category: string) => () => openByCategory(`android.intent.category.${category}`, onClose);
+  const batteryIcon: IconName = status?.charging ? 'battery-charging' : 'battery-half';
   const catalog: TileDef[] = status
     ? [
-      { id: 'torch', icon: 'flashlight', label: 'Torch', node: <Tile icon="flashlight" label="Torch" size={tcell} on={status.torch} dim={!status.hasTorch} onColor="#FF9F0A" onPress={() => status.hasTorch && act(() => LauncherKit?.setTorch(!status.torch))} /> },
-      { id: 'calc', icon: 'calculator', label: 'Calculator', node: <Tile icon="calculator" label="Calculator" size={tcell} onPress={() => openByCategory('android.intent.category.APP_CALCULATOR', onClose)} /> },
-      { id: 'cam', icon: 'camera', label: 'Camera', node: <Tile icon="camera" label="Camera" size={tcell} onPress={() => { onClose(); IntentLauncher.startActivityAsync('android.media.action.STILL_IMAGE_CAMERA').catch(() => {}); }} /> },
-      { id: 'alarm', icon: 'alarm', label: 'Alarms', node: <Tile icon="alarm" label="Alarms" size={tcell} onPress={() => panel('alarms')} /> },
-      { id: 'rec', icon: 'videocam', label: 'Screen recorder', node: <Tile icon="videocam" label="Screen recorder" size={tcell} onPress={() => openScreenRecorder(onClose)} /> },
-      { id: 'loc', icon: 'location', label: 'Location', node: <Tile icon="location" label="Location" size={tcell} on={status.location} onPress={() => flip('location', 'location')} /> },
-      { id: 'bat', icon: status.charging ? 'battery-charging' : 'battery-half', label: status.powerSave === undefined ? 'Battery' : 'Power saver', node: <Tile icon={status.charging ? 'battery-charging' : 'battery-half'} label={status.powerSave === undefined ? 'Battery' : 'Power saver'} size={tcell} on={status.powerSave ?? status.charging} onColor={CC.green} onPress={() => (status.powerSave === undefined ? panel('battery') : flip('powersave', 'battery'))} /> },
-      { id: 'auto', icon: 'sunny-outline', label: 'Auto brightness', node: <Tile icon="sunny-outline" label="Auto brightness" size={tcell} on={status.autoBrightness} onColor="#FF9F0A" onPress={() => (LauncherKit?.setAutoBrightness ? act(() => LauncherKit?.setAutoBrightness?.(!status.autoBrightness)) : panel('display'))} /> },
-      { id: 'snd', icon: 'volume-high', label: 'Sound', node: <Tile icon="volume-high" label="Sound" size={tcell} onPress={() => panel('sound')} /> },
-      { id: 'disp', icon: 'contrast', label: 'Display', node: <Tile icon="contrast" label="Display" size={tcell} onPress={() => panel('display')} /> },
-      { id: 'gal', icon: 'images', label: 'Gallery', node: <Tile icon="images" label="Gallery" size={tcell} onPress={() => openByCategory('android.intent.category.APP_GALLERY', onClose)} /> },
-      { id: 'web', icon: 'globe', label: 'Browser', node: <Tile icon="globe" label="Browser" size={tcell} onPress={() => openByCategory('android.intent.category.APP_BROWSER', onClose)} /> },
-      { id: 'map', icon: 'map', label: 'Maps', node: <Tile icon="map" label="Maps" size={tcell} onPress={() => openByCategory('android.intent.category.APP_MAPS', onClose)} /> },
-      { id: 'msg', icon: 'chatbubble', label: 'Messages', node: <Tile icon="chatbubble" label="Messages" size={tcell} onPress={() => openByCategory('android.intent.category.APP_MESSAGING', onClose)} /> },
-      { id: 'mail', icon: 'mail', label: 'Email', node: <Tile icon="mail" label="Email" size={tcell} onPress={() => openByCategory('android.intent.category.APP_EMAIL', onClose)} /> },
-      { id: 'cal', icon: 'calendar', label: 'Calendar', node: <Tile icon="calendar" label="Calendar" size={tcell} onPress={() => openByCategory('android.intent.category.APP_CALENDAR', onClose)} /> },
-      { id: 'mus', icon: 'musical-notes', label: 'Music', node: <Tile icon="musical-notes" label="Music" size={tcell} onPress={() => openByCategory('android.intent.category.APP_MUSIC', onClose)} /> },
-      { id: 'hot', icon: 'link', label: 'Hotspot', node: <Tile icon="link" label="Hotspot" size={tcell} onPress={() => flipOrOpen('hotspot', 'android.settings.TETHER_SETTINGS')} /> },
-      { id: 'nfc', icon: 'card', label: 'NFC', node: <Tile icon="card" label="NFC" size={tcell} on={status.nfc} onPress={() => flipOrOpen('nfc', 'android.settings.NFC_SETTINGS')} /> },
-      { id: 'dark', icon: 'moon-outline', label: 'Dark theme', node: <Tile icon="moon-outline" label="Dark theme" size={tcell} on={status.darkTheme} onColor="#5E5CE6" onPress={() => flipOrOpen('darktheme', 'android.settings.DISPLAY_SETTINGS')} /> },
-      { id: 'cast', icon: 'tv', label: 'Cast', node: <Tile icon="tv" label="Cast" size={tcell} onPress={() => flipOrOpen(null, 'android.settings.CAST_SETTINGS')} /> },
-      { id: 'data', icon: 'stats-chart', label: 'Data usage', node: <Tile icon="stats-chart" label="Data usage" size={tcell} onPress={() => flipOrOpen(null, 'android.settings.DATA_USAGE_SETTINGS')} /> },
-      { id: 'vpn', icon: 'shield-checkmark', label: 'VPN', node: <Tile icon="shield-checkmark" label="VPN" size={tcell} onPress={() => flipOrOpen(null, 'android.settings.VPN_SETTINGS')} /> },
-      { id: 'phone', icon: 'call', label: 'Phone', node: <Tile icon="call" label="Phone" size={tcell} onPress={() => { onClose(); LauncherKit?.openDialer(); }} /> },
-      { id: 'contacts', icon: 'people', label: 'Contacts', node: <Tile icon="people" label="Contacts" size={tcell} onPress={() => openByCategory('android.intent.category.APP_CONTACTS', onClose)} /> },
-      { id: 'settings', icon: 'settings', label: 'Settings', node: <Tile icon="settings" label="Settings" size={tcell} onPress={() => panel('settings')} /> },
-      { id: 'x-wifi', icon: 'wifi', label: 'Wi‑Fi', node: <Tile icon="wifi" label="Wi‑Fi" size={tcell} on={status.wifi} onPress={() => flipOrOpen('wifi', 'android.settings.WIFI_SETTINGS')} /> },
-      { id: 'x-bt', icon: 'bluetooth', label: 'Bluetooth', node: <Tile icon="bluetooth" label="Bluetooth" size={tcell} on={!!status.bluetooth} onPress={() => flipOrOpen('bluetooth', 'android.settings.BLUETOOTH_SETTINGS')} /> },
-      { id: 'x-air', icon: 'airplane', label: 'Airplane mode', node: <Tile icon="airplane" label="Airplane mode" size={tcell} on={status.airplane} onColor="#FF9F0A" onPress={() => flipOrOpen('airplane', 'android.settings.AIRPLANE_MODE_SETTINGS')} /> },
-      ...SYSTEM_SHORTCUTS.map((s): TileDef => ({
-        id: s.id,
-        icon: s.icon,
-        label: s.label,
-        node: <Tile icon={s.icon} label={s.label} size={tcell} onColor={s.color} onPress={() => flipOrOpen(null, s.action)} />,
-      })),
+          t('torch', 'flashlight', 'Torch', 'Torch', () => status.hasTorch && act(() => LauncherKit?.setTorch(!status.torch), { torch: !status.torch }), { on: status.torch, dim: !status.hasTorch, onColor: '#FF9F0A' }),
+          t('calc', 'calculator', 'Calculator', 'Calculator', app('APP_CALCULATOR')),
+          t('cam', 'camera', 'Camera', 'Camera', () => { onClose(); IntentLauncher.startActivityAsync('android.media.action.STILL_IMAGE_CAMERA').catch(() => {}); }),
+          t('alarm', 'alarm', 'Alarms', 'Alarms', () => panel('alarms')),
+          t('rec', 'videocam', 'Screen recorder', 'Screen rec', () => openScreenRecorder(onClose)),
+          t('loc', 'location', 'Location', 'Location', () => flip('location', 'location', { location: !status.location }), { on: status.location }),
+          status.powerSave === undefined
+            ? t('bat', batteryIcon, 'Battery', 'Battery', () => panel('battery'), { on: status.charging, onColor: CC.green })
+            : t('bat', batteryIcon, 'Power saver', 'Power saver', () => flip('powersave', 'battery', { powerSave: !status.powerSave }), { on: status.powerSave, onColor: CC.green }),
+          t('auto', 'sunny-outline', 'Auto brightness', 'Auto bright', toggleAutoBrightness, { on: status.autoBrightness, onColor: '#FF9F0A' }),
+          t('snd', 'volume-high', 'Sound', 'Sound', () => panel('sound')),
+          t('disp', 'contrast', 'Display', 'Display', () => panel('display')),
+          t('gal', 'images', 'Gallery', 'Gallery', app('APP_GALLERY')),
+          t('web', 'globe', 'Browser', 'Browser', app('APP_BROWSER')),
+          t('map', 'map', 'Maps', 'Maps', app('APP_MAPS')),
+          t('msg', 'chatbubble', 'Messages', 'Messages', app('APP_MESSAGING')),
+          t('mail', 'mail', 'Email', 'Email', app('APP_EMAIL')),
+          t('cal', 'calendar', 'Calendar', 'Calendar', app('APP_CALENDAR')),
+          t('mus', 'musical-notes', 'Music', 'Music', app('APP_MUSIC')),
+          t('hot', 'link', 'Hotspot', 'Hotspot', () => flipOrOpen('hotspot', 'android.settings.TETHER_SETTINGS')),
+          t('nfc', 'card', 'NFC', 'NFC', () => flipOrOpen('nfc', 'android.settings.NFC_SETTINGS', status.nfc === undefined ? undefined : { nfc: !status.nfc }), { on: status.nfc }),
+          t('dark', 'moon-outline', 'Dark theme', 'Dark theme', () => flipOrOpen('darktheme', 'android.settings.DISPLAY_SETTINGS', status.darkTheme === undefined ? undefined : { darkTheme: !status.darkTheme }), { on: status.darkTheme, onColor: '#5E5CE6' }),
+          t('cast', 'tv', 'Cast', 'Cast', () => flipOrOpen(null, 'android.settings.CAST_SETTINGS')),
+          t('data', 'stats-chart', 'Data usage', 'Data usage', () => flipOrOpen(null, 'android.settings.DATA_USAGE_SETTINGS')),
+          t('vpn', 'shield-checkmark', 'VPN', 'VPN', () => flipOrOpen(null, 'android.settings.VPN_SETTINGS')),
+          t('phone', 'call', 'Phone', 'Phone', () => { onClose(); LauncherKit?.openDialer(); }),
+          t('contacts', 'people', 'Contacts', 'Contacts', app('APP_CONTACTS')),
+          t('settings', 'settings', 'Settings', 'Settings', () => panel('settings')),
+          t('x-wifi', 'wifi', 'Wi‑Fi', 'Wi‑Fi', () => flipOrOpen('wifi', 'android.settings.WIFI_SETTINGS', { wifi: !status.wifi }), { on: status.wifi }),
+          t('x-bt', 'bluetooth', 'Bluetooth', 'Bluetooth', () => flipOrOpen('bluetooth', 'android.settings.BLUETOOTH_SETTINGS', { bluetooth: !status.bluetooth }), { on: !!status.bluetooth }),
+          t('x-air', 'airplane', 'Airplane mode', 'Airplane', () => flipOrOpen('airplane', 'android.settings.AIRPLANE_MODE_SETTINGS', { airplane: !status.airplane }), { on: status.airplane, onColor: '#FF9F0A' }),
+          ...SYSTEM_SHORTCUTS.map((x) => t(x.id, x.icon, x.label, x.label, () => flipOrOpen(null, x.action), { onColor: x.color })),
       ]
     : [];
   const visible = order.map((id) => catalog.find((d) => d.id === id)).filter((d): d is TileDef => !!d);
   const hidden = catalog.filter((d) => !order.includes(d.id));
   const allTiles: ReactNode[] = visible.map((d, n) =>
     editing ? (
-      <View key={d.id} style={{ width: cell, height: tcell, alignItems: 'center' }}>
+      <View key={d.id} style={{ width: cell, height: trow, alignItems: 'center' }}>
         <Jiggle seed={n}>
-          <View pointerEvents="none">{d.node}</View>
+          <View pointerEvents="none">{d.render()}</View>
         </Jiggle>
         <Badge label={`Remove ${d.label}`} onPress={() => saveOrder(order.filter((x) => x !== d.id))} />
       </View>
     ) : (
-      <View key={d.id} style={{ width: cell, height: tcell, alignItems: 'center' }}>
-        {d.node}
+      <View key={d.id} style={{ width: cell, height: trow, alignItems: 'center' }}>
+        {d.render()}
       </View>
     ),
   );
@@ -597,11 +677,12 @@ export function ControlCenter({
         accessibilityRole="button"
         accessibilityLabel="Add a shortcut"
         onPress={() => { setAddQuery(""); setAddOpen(true); }}
-        style={({ pressed }) => [{ width: cell, height: tcell, alignItems: 'center' }, pressed && styles.pressed]}
+        style={({ pressed }) => [{ width: cell, height: trow, alignItems: 'center' }, pressed && styles.pressed]}
       >
         <View style={[styles.addTile, { width: tcell, height: tcell, borderRadius: tcell * 0.34 }]}>
           <Ionicons name="add" size={tcell * 0.44} color={CC.text} />
         </View>
+        <Text numberOfLines={1} style={styles.caption}>Add</Text>
       </Pressable>,
     );
   }
@@ -681,8 +762,13 @@ export function ControlCenter({
                   onPress={() => setEditing((e) => !e)}
                   style={({ pressed }) => pressed && styles.pressed}
                 >
-                  <Frost radius={26 * s} tone={editing ? 'white' : 'smoke'} style={[{ width: Math.round(52 * s), height: Math.round(52 * s) }, styles.center]}>
-                    <Ionicons name={editing ? 'checkmark' : 'create-outline'} size={Math.round(26 * s)} color={editing ? CC.blue : CC.text} />
+                  <Frost
+                    radius={26 * s}
+                    tone={editing ? 'white' : 'smoke'}
+                    style={[{ height: Math.round(52 * s), paddingHorizontal: Math.round(16 * s), gap: Math.round(6 * s) }, styles.topPill]}
+                  >
+                    <Ionicons name={editing ? 'checkmark' : 'create-outline'} size={Math.round(22 * s)} color={editing ? CC.blue : CC.text} />
+                    <Text style={[styles.topText, { fontSize: Math.round(17 * s) }, editing && { color: CC.blue }]}>{editing ? 'Done' : 'Edit'}</Text>
                   </Frost>
                 </Pressable>
                 <Pressable
@@ -701,10 +787,10 @@ export function ControlCenter({
             {/* Connectivity block | now playing */}
             <Animated.View style={[styles.row, { gap, marginTop: Math.round(28 * s) }, row(1)]}>
               <Frost radius={cell * 0.42} style={[{ width: span(2), height: rowH }, styles.connect]}>
-                <RoundButton icon="airplane" label="Aeroplane mode" size={buttonSize} on={status.airplane} color="#FF9F0A" onPress={() => flip('airplane', 'airplane')} />
+                <RoundButton icon="airplane" label="Aeroplane mode" size={buttonSize} on={status.airplane} color="#FF9F0A" onPress={() => flip('airplane', 'airplane', { airplane: !status.airplane })} />
                 <RoundButton icon="swap-vertical" label="Mobile data" size={buttonSize} on={mobileDataOn} color={CC.green} onPress={() => panel('internet')} />
-                <RoundButton icon="wifi" label="Wi-Fi" size={buttonSize} on={status.wifi} color="#0A84FF" onPress={() => flip('wifi', 'wifi')} />
-                <RoundButton icon="bluetooth" label="Bluetooth" size={buttonSize} on={!!status.bluetooth} color="#0A84FF" onPress={() => flip('bluetooth', 'bluetooth')} />
+                <RoundButton icon="wifi" label="Wi-Fi" size={buttonSize} on={status.wifi} color="#0A84FF" onPress={() => flip('wifi', 'wifi', { wifi: !status.wifi })} />
+                <RoundButton icon="bluetooth" label="Bluetooth" size={buttonSize} on={!!status.bluetooth} color="#0A84FF" onPress={() => flip('bluetooth', 'bluetooth', { bluetooth: !status.bluetooth })} />
               </Frost>
               <Frost radius={cell * 0.42} style={{ width: span(2), height: rowH, padding: cell * 0.2 }}>
                 {playing?.art ? (
@@ -757,8 +843,8 @@ export function ControlCenter({
             <Animated.View style={[styles.row, { gap, marginTop: gap }, row(2)]}>
               <View style={{ width: span(2), height: rowH, justifyContent: 'space-between' }}>
                 <View style={[styles.row, { gap }]}>
-                  <Tile icon="sync" label="Auto-rotate" size={cell} on={status.autoRotate} onPress={() => act(() => LauncherKit?.setAutoRotate(!status.autoRotate))} />
-                  <Tile icon="moon" label="Do Not Disturb" size={cell} on={status.doNotDisturb} onColor="#5E5CE6" onPress={() => act(() => LauncherKit?.setDoNotDisturb(!status.doNotDisturb))} />
+                  <Tile icon="sync" label="Auto-rotate" size={cell} on={status.autoRotate} onPress={() => act(() => LauncherKit?.setAutoRotate(!status.autoRotate), status.canWriteSettings ? { autoRotate: !status.autoRotate } : undefined)} />
+                  <Tile icon="moon" label="Do Not Disturb" size={cell} on={status.doNotDisturb} onColor="#5E5CE6" onPress={() => act(() => LauncherKit?.setDoNotDisturb(!status.doNotDisturb), status.hasDndAccess ? { doNotDisturb: !status.doNotDisturb } : undefined)} />
                 </View>
                 <Frost radius={cell * 0.34} style={[{ width: span(2), height: cell }, styles.ringer]}>
                   {RINGER_ORDER.map((m) => {
@@ -770,7 +856,7 @@ export function ControlCenter({
                         accessibilityRole="button"
                         accessibilityLabel={`Sound mode: ${m}`}
                         accessibilityState={{ selected: active }}
-                        onPress={() => act(() => LauncherKit?.setRingerMode(m))}
+                        onPress={() => act(() => LauncherKit?.setRingerMode(m), status.hasDndAccess ? { ringerMode: m } : undefined)}
                         style={[styles.ringerBtn, { width: disc, height: disc, borderRadius: disc * 0.34 }, active && { backgroundColor: CC.white }]}
                       >
                         <Ionicons name={RINGER_ICON[m]} size={disc * 0.5} color={active ? CC.red : CC.iconDim} />
@@ -812,6 +898,7 @@ export function ControlCenter({
               <ScrollView
                 horizontal
                 pagingEnabled
+                scrollEnabled={pages.length > 1}
                 showsHorizontalScrollIndicator={false}
                 onScroll={onScroll}
                 scrollEventThrottle={32}
@@ -823,11 +910,13 @@ export function ControlCenter({
                   </View>
                 ))}
               </ScrollView>
-              <View style={styles.dots}>
-                {pages.map((p, i) => (
-                  <View key={p.key} style={[styles.dot, i === page && styles.dotOn]} />
-                ))}
-              </View>
+              {pages.length > 1 && (
+                <View style={styles.dots}>
+                  {pages.map((p, i) => (
+                    <View key={p.key} style={[styles.dot, i === page && styles.dotOn]} />
+                  ))}
+                </View>
+              )}
             </Animated.View>
 
             {!status.canWriteSettings && (
@@ -866,9 +955,7 @@ export function ControlCenter({
               accessibilityState={{ checked: status.autoBrightness }}
               accessibilityLabel="Auto brightness"
               onPress={() =>
-                LauncherKit?.setAutoBrightness
-                  ? act(() => LauncherKit?.setAutoBrightness?.(!status.autoBrightness))
-                  : panel('display')
+                toggleAutoBrightness()
               }
               style={({ pressed }) => [styles.autoRow, pressed && styles.pressed]}
             >
@@ -1067,6 +1154,7 @@ const styles = StyleSheet.create({
   tilePage: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'flex-start' },
   connect: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-evenly', alignContent: 'space-evenly' },
   dimText: { color: CC.textDim },
+  caption: { color: 'rgba(255,255,255,0.86)', fontSize: 11, fontWeight: '500', marginTop: 4, height: LABEL_H - 4, lineHeight: LABEL_H - 4, textAlign: 'center' },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 6 },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.3)' },
   dotOn: { backgroundColor: '#FFFFFF' },

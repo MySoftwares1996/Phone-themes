@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { AppState } from 'react-native';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { AppState, LayoutAnimation } from 'react-native';
 
 import { LauncherKit, type AppNotification } from '../../modules/launcher-kit';
 
@@ -25,20 +25,30 @@ function read(prev?: State): State {
   }
 }
 
+/** The cards below a removed one slide up into its place instead of jumping. */
+function glide() {
+  LayoutAnimation.configureNext(LayoutAnimation.create(220, 'easeInEaseOut', 'opacity'));
+}
+
 /** The phone's notifications, kept live while `active` (the notification centre is open). */
 export function useNotifications(active: boolean) {
   const [state, setState] = useState<State>(() => ({ access: LauncherKit ? false : null, items: [], version: -1 }));
 
   const refresh = useCallback(() => setState((prev) => read(prev)), []);
 
+  // Read before the first frame of the opening slide is painted, so the cards are there from the start.
+  useLayoutEffect(() => {
+    // A deliberate extra render before paint: the opening frame then shows the cards.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (active) refresh();
+  }, [active, refresh]);
+
   useEffect(() => {
     if (!active) return;
-    const first = setTimeout(refresh, 0);
     const id = setInterval(refresh, 1200);
     // Coming back from the "Notification access" settings page.
     const sub = AppState.addEventListener('change', (s) => s === 'active' && refresh());
     return () => {
-      clearTimeout(first);
       clearInterval(id);
       sub.remove();
     };
@@ -63,6 +73,7 @@ export function useNotifications(active: boolean) {
     /** Hide a notification for a while; false when this build can't. */
     snooze: (key: string, minutes: number) => {
       if (!LauncherKit?.snoozeNotification) return false;
+      glide();
       setState((s) => ({ ...s, items: s.items.filter((n) => n.key !== key) }));
       LauncherKit.snoozeNotification(key, minutes);
       later();
@@ -70,11 +81,13 @@ export function useNotifications(active: boolean) {
     },
     dismiss: (key: string) => {
       // Hide at once; the system confirms on the next refresh.
+      glide();
       setState((s) => ({ ...s, items: s.items.filter((n) => n.key !== key) }));
       LauncherKit?.dismissNotification(key);
       later();
     },
     dismissAll: () => {
+      glide();
       setState((s) => ({ ...s, items: s.items.filter((n) => !n.clearable) }));
       LauncherKit?.dismissAllNotifications();
       later();

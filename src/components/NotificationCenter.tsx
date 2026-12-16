@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject
 import {
   Animated,
   Image,
+  LayoutAnimation,
   PanResponder,
   Pressable,
   ScrollView,
@@ -56,30 +57,67 @@ function ago(time: number, now: number) {
   return new Date(time).toLocaleDateString([], { day: 'numeric', month: 'short' });
 }
 
-/** Horizontal swipe to dismiss a card; vertical moves are left to the list. */
+/** How far a card slides left to show its buttons: Options and Clear, or Options alone. */
+const REVEAL_BOTH = 148;
+const REVEAL_ONE = 76;
+/** How far the cards folded under a stack peek out below it. */
+const STACK_PEEK = 12;
+
+/**
+ * Sideways swipes on a card. Right: dismiss. Left: the card stops part-way to show Options and Clear behind
+ * it; a long or fast swipe left dismisses straight away. Vertical moves are left to the list.
+ */
 class SwipeAway {
   readonly x = new Animated.Value(0);
   readonly handlers: GestureResponderHandlers;
+  /** The buttons behind the card are showing. */
+  revealed = false;
   private onDismiss: () => void = () => {};
 
-  constructor(width: number) {
+  constructor(
+    private readonly width: number,
+    readonly reveal: number,
+    private readonly canDismiss: boolean,
+  ) {
     this.handlers = PanResponder.create({
       onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => claimTouch(),
-      onPanResponderMove: (_, g) => this.x.setValue(g.dx),
-      onPanResponderRelease: (_, g) => {
-        if (Math.abs(g.dx) > width * 0.3 || Math.abs(g.vx) > 0.6) {
-          const dir = (g.dx || g.vx) > 0 ? 1 : -1;
-          Animated.timing(this.x, { toValue: dir * width, duration: 160, useNativeDriver: true }).start(() =>
-            this.onDismiss(),
-          );
-        } else {
-          Animated.spring(this.x, { toValue: 0, useNativeDriver: true }).start();
-        }
+      onPanResponderMove: (_, g) => {
+        const at = this.base + g.dx;
+        // Without a dismiss, the card only slides left, and no further than its buttons (with some give).
+        this.x.setValue(this.canDismiss ? at : Math.min(0, Math.max(-this.reveal * 1.25, at)));
       },
-      onPanResponderTerminate: () => Animated.spring(this.x, { toValue: 0, useNativeDriver: true }).start(),
+      onPanResponderRelease: (_, g) => {
+        const at = this.base + g.dx;
+        if (this.canDismiss && (at > width * 0.3 || (g.vx > 0.6 && !this.revealed))) this.away(1);
+        else if (this.canDismiss && (at < -width * 0.55 || g.vx < -1.4)) this.away(-1);
+        else if (at < -this.reveal / 3) this.settle(-this.reveal);
+        else this.settle(0);
+      },
+      onPanResponderTerminate: () => this.settle(this.revealed ? -this.reveal : 0),
     }).panHandlers;
+  }
+
+  private get base() {
+    return this.revealed ? -this.reveal : 0;
+  }
+
+  private settle(to: number) {
+    this.revealed = to !== 0;
+    Animated.spring(this.x, { toValue: to, useNativeDriver: true, speed: 22, bounciness: 0 }).start();
+  }
+
+  close() {
+    this.settle(0);
+  }
+
+  /** Slide the card off the screen, then dismiss it. */
+  away(dir: 1 | -1) {
+    this.revealed = false;
+    Animated.timing(this.x, { toValue: dir * this.width, duration: 170, useNativeDriver: true }).start(() =>
+      this.onDismiss(),
+    );
   }
 
   setOnDismiss(fn: () => void) {
@@ -110,6 +148,7 @@ const SNOOZE_CHOICES = [
 function Card({
   item,
   now,
+  stack,
   onPress,
   onDismiss,
   onAction,
@@ -118,6 +157,8 @@ function Card({
 }: {
   item: AppNotification;
   now: number;
+  /** The newest of several from one app, folded into a stack: a tap opens the stack, Clear clears them all. */
+  stack?: { count: number; clearable: boolean };
   onPress: () => void;
   onDismiss: () => void;
   /** Run one of the app's buttons; true when it was sent. */
@@ -128,13 +169,14 @@ function Card({
   onManage: () => void;
 }) {
   const { width } = useWindowDimensions();
-  const [swipe] = useState(() => new SwipeAway(width));
+  const clearable = stack ? stack.clearable : item.clearable;
+  const [swipe] = useState(() => new SwipeAway(width, clearable ? REVEAL_BOTH : REVEAL_ONE, clearable));
   useEffect(() => swipe.setOnDismiss(onDismiss), [swipe, onDismiss]);
-  const actions = item.actions ?? [];
+  const actions = stack ? [] : (item.actions ?? []);
   const [options, setOptions] = useState(false);
   // Like Android's own shade: a card with buttons or a picture starts open, the rest start as one line.
-  // The arrow beside the time opens or closes it.
-  const hasMore = actions.length > 0 || !!item.picture || (item.text?.length ?? 0) > 44;
+  // The arrow beside the time opens or closes it. A folded stack is always one line.
+  const hasMore = !stack && (actions.length > 0 || !!item.picture || (item.text?.length ?? 0) > 44);
   const [expanded, setExpanded] = useState(() => actions.length > 0 || !!item.picture);
   const open = expanded && hasMore;
   const canSnooze = typeof LauncherKit?.snoozeNotification === 'function' && item.clearable;
@@ -150,16 +192,66 @@ function Card({
     }
   };
 
+  // The card fades as it leaves the screen; the buttons behind it appear as it slides left.
+  const fade = swipe.x.interpolate({
+    inputRange: [-width, -swipe.reveal, 0, width],
+    outputRange: [0, 1, 1, 0],
+    extrapolate: 'clamp',
+  });
+  const showButtons = swipe.x.interpolate({ inputRange: [-swipe.reveal, -24, 0], outputRange: [1, 0, 0], extrapolate: 'clamp' });
+  /** A tap on a card whose buttons are showing just slides it back. */
+  const tap = (fn: () => void) => () => (swipe.revealed ? swipe.close() : fn());
+
   return (
-    <Animated.View style={{ transform: [{ translateX: swipe.x }] }} {...(item.clearable && replying == null ? swipe.handlers : undefined)}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${item.appLabel}: ${item.title}. ${item.text}`}
-        onPress={onPress}
-        onLongPress={() => setOptions((o) => !o)}
-        delayLongPress={350}
-        style={({ pressed }) => pressed && styles.pressed}
-      >
+    <Animated.View style={{ opacity: fade }}>
+      <View>
+        <Animated.View style={[styles.behind, { bottom: stack ? STACK_PEEK : 0, opacity: showButtons }]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Options for ${item.appLabel}`}
+            onPress={() => {
+              setOptions((o) => !o);
+              swipe.close();
+            }}
+            style={({ pressed }) => [styles.behindButton, styles.behindOptions, pressed && styles.pressed]}
+          >
+            <Ionicons name="ellipsis-horizontal" size={20} color={TEXT} />
+            <Text style={styles.behindText}>Options</Text>
+          </Pressable>
+          {clearable && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={stack ? `Clear all ${stack.count} from ${item.appLabel}` : `Clear ${item.title || item.appLabel}`}
+              onPress={() => swipe.away(-1)}
+              style={({ pressed }) => [styles.behindButton, styles.behindClear, pressed && styles.pressed]}
+            >
+              <Ionicons name="trash-outline" size={19} color={TEXT} />
+              <Text style={styles.behindText}>Clear</Text>
+            </Pressable>
+          )}
+        </Animated.View>
+        <Animated.View
+          style={[{ transform: [{ translateX: swipe.x }] }, stack && { paddingBottom: STACK_PEEK }]}
+          {...(replying == null ? swipe.handlers : undefined)}
+        >
+          {stack && (
+            <>
+              <View pointerEvents="none" style={[styles.peek, styles.peekFar]} />
+              <View pointerEvents="none" style={[styles.peek, styles.peekNear]} />
+            </>
+          )}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              stack
+                ? `${item.appLabel}, ${stack.count} notifications. ${item.title}. ${item.text}. Tap to show all`
+                : `${item.appLabel}: ${item.title}. ${item.text}`
+            }
+            onPress={tap(onPress)}
+            onLongPress={() => setOptions((o) => !o)}
+            delayLongPress={350}
+            style={({ pressed }) => pressed && styles.pressed}
+          >
         <Frost radius={28} style={styles.card}>
           <AppBadge packageName={item.packageName} avatar={item.avatar} />
           <View style={styles.cardBody}>
@@ -206,7 +298,14 @@ function Card({
             {open && !!item.picture && <Image source={{ uri: item.picture }} style={styles.picture} resizeMode="cover" />}
           </View>
         </Frost>
-      </Pressable>
+          </Pressable>
+        </Animated.View>
+      </View>
+      {stack && (
+        <Text style={styles.stackNote} numberOfLines={1}>
+          {item.appLabel} · {stack.count - 1} more
+        </Text>
+      )}
       {options && (
         <View style={styles.actions}>
           {canSnooze &&
@@ -283,6 +382,19 @@ function Card({
   );
 }
 
+/** Several notifications from one app, newest first; groups are in the order of their newest. */
+type AppGroup = { packageName: string; items: AppNotification[] };
+
+function byApp(items: AppNotification[]): AppGroup[] {
+  const groups = new Map<string, AppGroup>();
+  for (const n of items) {
+    const g = groups.get(n.packageName);
+    if (g) g.items.push(n);
+    else groups.set(n.packageName, { packageName: n.packageName, items: [n] });
+  }
+  return [...groups.values()];
+}
+
 /**
  * iOS 26-style notification centre: pulled down from the top-left of the home
  * screen (or of any app). The phone's notifications on clear glass cards,
@@ -313,6 +425,31 @@ export function NotificationCenter({
   const ownStatusBar = settings.panelStatusBar && (open || !blurTarget);
   const now = useNow(open);
   const [confirmClear, setConfirmClear] = useState(false);
+  // "Tap to clear" goes back to "Clear all" if the second tap doesn't come.
+  useEffect(() => {
+    if (!confirmClear) return;
+    const t = setTimeout(() => setConfirmClear(false), 3000);
+    return () => clearTimeout(t);
+  }, [confirmClear]);
+  /** The app stacks opened by a tap ("section|package"); all fold again when the centre closes. */
+  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(() => new Set());
+  const fold = (id: string, show: boolean) => {
+    LayoutAnimation.configureNext(LayoutAnimation.create(240, 'easeInEaseOut', 'opacity'));
+    setUnfolded((prev) => {
+      const next = new Set(prev);
+      if (show) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  };
+  useEffect(() => {
+    if (open) return;
+    const t = setTimeout(() => {
+      setUnfolded(new Set());
+      setConfirmClear(false);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [open]);
 
   // A swipe up closes the centre unless the list is in the way: it may scroll
   // further (a long list not yet at its end). Decided when each touch starts,
@@ -359,26 +496,69 @@ export function NotificationCenter({
     onClose();
   };
 
-  // Every notification is its own card, newest first (no stacks).
-  const renderCards = (items: AppNotification[], offset = 0) =>
-    items.map((n, i) => (
-      <Animated.View key={n.key} style={settle(i + 1 + offset)}>
-        <Card
-          item={n}
-          now={now.getTime()}
-          onPress={() => open_(n)}
-          onDismiss={() => notifications.dismiss(n.key)}
-          onAction={(index, reply) => notifications.act(n.key, index, reply)}
-          onSnooze={(minutes) => notifications.snooze(n.key, minutes)}
-          onManage={() => {
-            onClose();
-            IntentLauncher.startActivityAsync('android.settings.APP_NOTIFICATION_SETTINGS', {
-              extra: { 'android.provider.extra.APP_PACKAGE': n.packageName },
-            }).catch(() => {});
-          }}
-        />
-      </Animated.View>
-    ));
+  const manage = (n: AppNotification) => {
+    onClose();
+    IntentLauncher.startActivityAsync('android.settings.APP_NOTIFICATION_SETTINGS', {
+      extra: { 'android.provider.extra.APP_PACKAGE': n.packageName },
+    }).catch(() => {});
+  };
+  const card = (n: AppNotification, i: number) => (
+    <Animated.View key={n.key} style={settle(i)}>
+      <Card
+        item={n}
+        now={now.getTime()}
+        onPress={() => open_(n)}
+        onDismiss={() => notifications.dismiss(n.key)}
+        onAction={(index, reply) => notifications.act(n.key, index, reply)}
+        onSnooze={(minutes) => notifications.snooze(n.key, minutes)}
+        onManage={() => manage(n)}
+      />
+    </Animated.View>
+  );
+
+  // Newest first. Several from one app fold into one stack: a tap opens it, "Show less" folds it again.
+  let index = 0;
+  const renderSection = (section: string, items: AppNotification[]) =>
+    byApp(items).flatMap((g) => {
+      const [top] = g.items;
+      if (g.items.length === 1) return [card(top, ++index)];
+      const id = `${section}|${g.packageName}`;
+      if (!unfolded.has(id)) {
+        const clearable = g.items.filter((n) => n.clearable);
+        return [
+          <Animated.View key={`stack:${id}`} style={settle(++index)}>
+            <Card
+              item={top}
+              now={now.getTime()}
+              stack={{ count: g.items.length, clearable: clearable.length > 0 }}
+              onPress={() => fold(id, true)}
+              onDismiss={() => clearable.forEach((n) => notifications.dismiss(n.key))}
+              onAction={() => false}
+              onSnooze={(minutes) => notifications.snooze(top.key, minutes)}
+              onManage={() => manage(top)}
+            />
+          </Animated.View>,
+        ];
+      }
+      return [
+        <Animated.View key={`head:${id}`} style={[styles.stackHead, settle(++index)]}>
+          <Text style={styles.stackTitle} numberOfLines={1}>
+            {top.appLabel}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Show less from ${top.appLabel}`}
+            hitSlop={8}
+            onPress={() => fold(id, false)}
+          >
+            <Frost radius={15} style={styles.clearPill}>
+              <Text style={styles.clearText}>Show less</Text>
+            </Frost>
+          </Pressable>
+        </Animated.View>,
+        ...g.items.map((n) => card(n, ++index)),
+      ];
+    });
 
   const time = shortTime(now);
   const date = now.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
@@ -467,31 +647,31 @@ export function NotificationCenter({
         >
           <View style={styles.sectionRow}>
             <Text style={styles.heading}>Notifications</Text>
-            {notifications.items.some((n) => n.clearable) &&
-              (confirmClear ? (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => {
-                    notifications.dismissAll();
-                    setConfirmClear(false);
-                  }}
-                >
-                  <Frost radius={15} style={styles.clearPill}>
+            {notifications.items.some((n) => n.clearable) && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={confirmClear ? 'Tap again to clear all notifications' : 'Clear all notifications'}
+                hitSlop={8}
+                onPress={() => {
+                  if (!confirmClear) return setConfirmClear(true);
+                  notifications.dismissAll();
+                  setConfirmClear(false);
+                }}
+                style={({ pressed }) => pressed && styles.pressed}
+              >
+                {confirmClear ? (
+                  <View style={[styles.clearAll, styles.clearConfirm]}>
+                    <Ionicons name="trash-outline" size={16} color={TEXT} />
+                    <Text style={styles.clearText}>Tap to clear</Text>
+                  </View>
+                ) : (
+                  <Frost radius={17} style={styles.clearAll}>
+                    <Ionicons name="close-circle" size={17} color={TEXT} />
                     <Text style={styles.clearText}>Clear all</Text>
                   </Frost>
-                </Pressable>
-              ) : (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Clear notifications"
-                  onPress={() => setConfirmClear(true)}
-                  hitSlop={8}
-                >
-                  <Frost radius={15} style={styles.clearCircle}>
-                    <Ionicons name="close" size={16} color={TEXT} />
-                  </Frost>
-                </Pressable>
-              ))}
+                )}
+              </Pressable>
+            )}
           </View>
 
           {notifications.access === null && (
@@ -520,11 +700,11 @@ export function NotificationCenter({
             </View>
           )}
 
-          {renderCards(today)}
+          {renderSection('today', today)}
           {earlier.length > 0 && <Text style={styles.subheading}>Earlier</Text>}
-          {renderCards(earlier, today.length)}
+          {renderSection('earlier', earlier)}
           {silent.length > 0 && <Text style={styles.subheading}>Silent</Text>}
-          {renderCards(silent, today.length + earlier.length)}
+          {renderSection('silent', silent)}
           {/* The rest of the screen: tap it to close. */}
           <Pressable style={styles.closeArea} onPress={onClose} accessibilityLabel="Close notification centre" />
         </ScrollView>
@@ -532,7 +712,6 @@ export function NotificationCenter({
         {/* A swipe up on this bar always closes, however long the list is. */}
         <View style={[styles.grabber, { paddingBottom: insets.bottom + 10 }]} accessibilityLabel="Swipe up to close">
           <View style={styles.grabPill} />
-          <Text style={styles.grabHint}>Swipe up to close</Text>
         </View>
       </Animated.View>
 
@@ -561,7 +740,6 @@ const styles = StyleSheet.create({
   closeArea: { flexGrow: 1, minHeight: 72 },
   grabber: { alignItems: 'center', paddingTop: 12, gap: 6 },
   grabPill: { width: 44, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.5)' },
-  grabHint: { color: 'rgba(255,255,255,0.45)', fontSize: 12 },
   sectionRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -579,7 +757,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     marginTop: 8,
   },
-  clearCircle: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
+  clearAll: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 14 },
+  clearConfirm: { borderRadius: 17, backgroundColor: '#E5322D' },
+  behind: { position: 'absolute', top: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  behindButton: { width: 66, alignSelf: 'stretch', minHeight: 56, borderRadius: 22, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  behindOptions: { backgroundColor: 'rgba(255,255,255,0.2)' },
+  behindClear: { backgroundColor: '#E5322D' },
+  behindText: { color: TEXT, fontSize: 11.5, fontWeight: '600' },
+  peek: { position: 'absolute', height: 14, borderBottomLeftRadius: 16, borderBottomRightRadius: 16 },
+  peekNear: { left: 10, right: 10, bottom: STACK_PEEK - 7, backgroundColor: 'rgba(255,255,255,0.13)' },
+  peekFar: { left: 22, right: 22, bottom: 0, backgroundColor: 'rgba(255,255,255,0.07)' },
+  stackNote: { color: MUTED, fontSize: 12, paddingLeft: 70, marginTop: 4 },
+  stackHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 6, marginTop: 4 },
+  stackTitle: { flex: 1, color: TEXT, fontSize: 17, fontWeight: '700' },
   clearPill: { height: 30, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
   clearText: { color: TEXT, fontSize: 13, fontWeight: '600' },
   card: { flexDirection: 'row', gap: 14, padding: 14, paddingHorizontal: 16, alignItems: 'flex-start' },
