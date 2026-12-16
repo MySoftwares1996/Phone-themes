@@ -9,6 +9,8 @@ Parked now:
   when one arrives or goes (not every 1-2 s), and the SIM bars at most every 5 s; badges and the status row's app
   icons read the notifications without pictures, avatars or buttons (`getNotificationsLight`). Less battery and
   smoother scrolling; nothing looks different.
+- `report-android-log.patch`: `getRecentLogAsync`, the app's own recent warnings and errors from Android's log for
+  Settings > Send report to Claude (the report works without it, minus that part).
 
 In the installed APK (runtime 0a7c3df6): the steadier status-bar colour reading, app icons of new notifications on
 the status bar, Live Alerts gestures over other apps, the list of sound outputs, and widgets from other apps.

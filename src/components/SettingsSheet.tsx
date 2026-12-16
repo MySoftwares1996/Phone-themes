@@ -45,6 +45,7 @@ import { GlowTile, shownStyle, useAppColor } from './GlowIcon';
 import { useAppIcon } from './InstalledAppIcon';
 import { buildFeatureChecks, buildSetupChecks, healthSummary } from '../settings/health';
 import { RESTRICTED_SETTINGS } from './SetupCard';
+import { ReportSheet } from '../support/ReportSheet';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -266,6 +267,7 @@ function LiveAlertsSection() {
 function ReliabilitySection() {
   const [unlimited, setUnlimited] = useState<boolean | null>(null);
   const [problem, setProblem] = useState<{ time: number; text: string } | null>(null);
+  const [report, setReport] = useState(false);
   useEffect(() => {
     const read = () => {
       try {
@@ -282,11 +284,10 @@ function ReliabilitySection() {
       sub.remove();
     };
   }, []);
-  if (unlimited === null && !problem) return null;
   return (
     <Section
       title="Keep the launcher on"
-      footer="If the phone goes back to its own launcher by itself, the launcher was closed or crashed. Allow it to run without battery limits, and in ColorOS also lock it in Recents (pull its card down). A crash is shown below: send a screenshot of it so it can be fixed."
+      footer="If the phone goes back to its own launcher by itself, the launcher was closed or crashed. Allow it to run without battery limits, and in ColorOS also lock it in Recents (pull its card down). Something wrong? Send a report: you see all of it first, and you choose where it goes."
     >
       {unlimited !== null && (
         <Row
@@ -314,6 +315,16 @@ function ReliabilitySection() {
           />
         </>
       )}
+      {(unlimited !== null || problem) && <Divider />}
+      <Row
+        icon="paper-plane"
+        color="#0A84FF"
+        title="Send report to Claude"
+        subtitle="App version, phone model, permissions, the last crash and recent errors. Nothing personal."
+        onPress={() => setReport(true)}
+        chevron
+      />
+      <ReportSheet visible={report} onClose={() => setReport(false)} />
     </Section>
   );
 }
