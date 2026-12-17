@@ -103,7 +103,7 @@ function useNoteApps(): string[] {
       }
     };
     const first = setTimeout(read, 0);
-    const id = setInterval(read, every(3000));
+    const id = setInterval(() => AppState.currentState === 'active' && read(), every(3000));
     const off = onNotificationsChanged(read);
     const sub = AppState.addEventListener('change', (st) => st === 'active' && read());
     return () => {

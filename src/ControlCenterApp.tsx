@@ -33,6 +33,9 @@ function ThemedOverlay({ children }: { children: ReactNode }) {
   return <ThemeProvider theme={getTheme(settings.themeId)}>{children}</ThemeProvider>;
 }
 
+/** A panel screen that only becomes visible this long after it was opened was opened behind the lock. */
+const STALE_MS = 1500;
+
 export default function ControlCenterApp({ panel = 'controls' }: { panel?: 'controls' | 'notifications' }) {
   const { height } = useWindowDimensions();
   const [shown, setShown] = useState(panel);
@@ -50,7 +53,18 @@ export default function ControlCenterApp({ panel = 'controls' }: { panel?: 'cont
       // Let the closing animation play, then leave.
       if (!isOpen) finishTimer = setTimeout(() => LauncherKit?.finishControlCenter(), 240);
     });
-    const opening = setTimeout(() => controller.settle(true), 0);
+    // Opened behind the lock (a pull-down on Android's lock screen also crossed the theme's top edge): Android
+    // keeps the screen waiting and shows it on unlock, long after the swipe. Such a stale opening closes unseen.
+    const mountedAt = Date.now();
+    let seen = AppState.currentState === 'active';
+    let opening = seen ? setTimeout(() => controller.settle(true), 0) : undefined;
+    // In case the change to "active" came before the listener below was added.
+    const recheck = setTimeout(() => {
+      if (!seen && AppState.currentState === 'active') {
+        seen = true;
+        controller.settle(true);
+      }
+    }, 400);
     // Every screen of the app shares one JavaScript runtime, and Back goes to the handler added last. So this
     // handler is added again each time this screen is shown or gains focus, and always ends up on top.
     let back: { remove: () => void } | undefined;
@@ -66,10 +80,24 @@ export default function ControlCenterApp({ panel = 'controls' }: { panel?: 'cont
       });
     };
     listen();
-    const states = [AppState.addEventListener('change', (s) => s === 'active' && listen())];
+    const states = [
+      AppState.addEventListener('change', (s) => {
+        if (s !== 'active') return;
+        if (!seen) {
+          seen = true;
+          if (Date.now() - mountedAt > STALE_MS) {
+            LauncherKit?.finishControlCenter();
+            return;
+          }
+          opening = setTimeout(() => controller.settle(true), 0);
+        }
+        listen();
+      }),
+    ];
     const focus = AppState.addEventListener('focus', listen);
     return () => {
       clearTimeout(opening);
+      clearTimeout(recheck);
       clearTimeout(finishTimer);
       clearTimeout(hardFinish);
       back?.remove();

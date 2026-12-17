@@ -29,6 +29,9 @@ Parked now (one patch, `next-apk.patch`):
   Bluetooth headset battery, needs BLUETOOTH_CONNECT, asked when the Earbuds widget is added).
 - Timer presets: `SET_ALARM` permission so the Clock app's timer can be started directly.
 - Glass icons: apps without a monochrome symbol show their own colour icon inside the glass (were grey boxes).
+- Nothing opens the control or notification centre behind the lock (a pull-down on Android's lock screen also
+  crossed the theme's top edge, and the centre then appeared on unlock): `openPanel` and `ControlCenterActivity`
+  check the lock first.
 
 Applied for the next APK build (after e437a598, owner's go-ahead 17 Dec): the app's own icon (Glass phone);
 the status row over other apps built around the front camera (capsule and call pill), shown on the lock screen

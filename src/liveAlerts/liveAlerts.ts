@@ -184,7 +184,7 @@ export function useLiveAlerts(active: boolean) {
     };
     const first = setTimeout(read, 0);
     // With change events the timer only has to notice a progress bar that stopped moving.
-    const id = setInterval(read, every(1500));
+    const id = setInterval(() => AppState.currentState === 'active' && read(), every(1500));
     const off = onNotificationsChanged(read);
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'active') {

@@ -32,6 +32,32 @@ index 4bbda5b..bae4b92 100644
      <service
        android:name="expo.modules.launcherkit.EdgeTriggerService"
        android:exported="false"
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterActivity.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterActivity.kt
+index c9de4bf..1f901c5 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterActivity.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterActivity.kt
+@@ -16,6 +16,8 @@ class ControlCenterActivity : ReactActivity() {
+   override fun onCreate(savedInstanceState: Bundle?) {
+     super.onCreate(null)
+     overridePendingTransition(0, 0)
++    // Opened behind the lock anyway: leave rather than appear on unlock.
++    if (getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true) finish()
+   }
+ 
+   override fun getMainComponentName(): String = "controlcenter"
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/EdgeTriggerService.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/EdgeTriggerService.kt
+index a2543cf..baf4667 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/EdgeTriggerService.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/EdgeTriggerService.kt
+@@ -203,6 +203,8 @@ class EdgeTriggerService : Service() {
+     const val PANEL_NOTIFICATIONS = "notifications"
+ 
+     fun openPanel(context: Context, panel: String) {
++      // Never behind the lock: Android would keep the panel waiting and show it on unlock, long after the swipe.
++      if (context.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true) return
+       context.startActivity(
+         Intent(context, ControlCenterActivity::class.java)
+           .putExtra(ControlCenterActivity.EXTRA_PANEL, panel)
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
 index dac3db6..3abf9d6 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
