@@ -124,7 +124,8 @@ shot home
 if sh_ dumpsys accessibility | grep -q "TopEdgeAccessibilityService"; then
   pass "Top-swipe service bound"
 else
-  fail "Top-swipe service not bound"
+  # Android sometimes drops the setting made during setup (it reads "null" here); set it again before judging.
+  note "Top-swipe service not bound yet: setting it again"
   note "enabled_accessibility_services=$(setting secure enabled_accessibility_services)"
   sh_ dumpsys accessibility | grep -iE "enabled|bound|crashed|phonethemes" | head -8 | while read -r l; do note "  $l"; done
   adb shell settings put secure accessibility_enabled 0; sleep 1
