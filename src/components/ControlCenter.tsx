@@ -206,7 +206,7 @@ const RINGER_ICON: Record<RingerMode, IconName> = {
   silent: 'notifications-off',
 };
 
-function readStatus(): ControlStatus | null {
+export function readStatus(): ControlStatus | null {
   try {
     return LauncherKit?.getControlStatus() ?? null;
   } catch {
@@ -223,7 +223,7 @@ function sameStatus(a: ControlStatus | null, b: ControlStatus | null) {
 }
 
 /** Taps the phone's own quick-settings tile and notes the outcome and its time for the problem report. */
-async function timedTap(toggle: NonNullable<NonNullable<typeof LauncherKit>['toggleSystemTileAsync']>, kind: TileKind) {
+export async function timedTap(toggle: NonNullable<NonNullable<typeof LauncherKit>['toggleSystemTileAsync']>, kind: TileKind) {
   const started = Date.now();
   const ok = await toggle.call(LauncherKit, kind).catch(() => false);
   recordTileTap(kind, ok, Date.now() - started);
@@ -245,7 +245,7 @@ async function timedInstant(kind: TileKind, on: boolean) {
 }
 
 /** Opens an app by its Android category (calculator, gallery, ...). */
-function openByCategory(category: string, onClose: () => void) {
+export function openByCategory(category: string, onClose: () => void) {
   onClose();
   launchIntent('android.intent.action.MAIN', {
     category,
@@ -257,7 +257,7 @@ function openByCategory(category: string, onClose: () => void) {
  * The phone's own screen recorder app, when there is one. (Android gives apps no way to start a recording
  * themselves.)
  */
-async function openScreenRecorder(onClose: () => void) {
+export async function openScreenRecorder(onClose: () => void) {
   onClose();
   try {
     const apps = (await LauncherKit?.getInstalledAppsAsync()) ?? [];
@@ -525,81 +525,13 @@ function RoundButton({
 }
 
 /**
- * Dark frosted control centre, pulled down from the top of the home screen.
- * The home screen blurs and darkens behind it; the controls settle in row by
- * row. Live controls where Android lets apps change the setting directly
- * (flashlight, sound mode, Do Not Disturb, rotation lock, brightness, volume);
- * Wi-Fi, Bluetooth, mobile data, airplane mode and location show their state
- * and open Android's own panel.
+ * The phone's switches as the panels show and change them: the live state (read before the first frame, kept up to
+ * date while open) and the ways to flip a switch right here (Shizuku, the real quick-settings tile, then Android's
+ * own panel). Shared by the iPhone-style control centre and Pixel's shade and quick settings.
  */
-export function ControlCenter({
-  controller,
-  open,
-  onClose,
-  onSwitch,
-  blurTarget,
-}: {
-  controller: SheetController;
-  open: boolean;
-  onClose: () => void;
-  /** Swipe right: go to the notification centre. */
-  onSwitch?: () => void;
-  /**
-   * The home screen view to blur behind the control centre (Android). Absent
-   * when opened over another app: the window itself blurs what's behind it.
-   */
-  blurTarget?: RefObject<ComponentRef<typeof View> | null>;
-}) {
-  const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
-  // Read before the first frame, so the panel slides in already drawn.
+export function useQuickControls(open: boolean, onClose: () => void) {
   const [status, setStatus] = useState<ControlStatus | null>(readStatus);
-  const { settings: launcherSettings } = useLauncherSettings();
-  const pixel = launcherSettings.design === 'pixel';
-  // Our status row is on top (never Android's): on the home screen this panel draws it while open; over other apps
-  // the screen that holds the panel draws it the whole time.
-  const ownStatusBar = launcherSettings.panelStatusBar && (open || !blurTarget);
-  const saving = usePowerSave();
-  const [page, setPage] = useState(0);
-  /** Touch and hold on the brightness bar: auto brightness and a wide brightness slider. */
-  const [brightnessOpen, setBrightnessOpen] = useState(false);
-  const [volumeOpen, setVolumeOpen] = useState(false);
-  /** Where sound can play (newer builds only): read while the sound options are open. */
-  const [outputs, setOutputs] = useState<AudioOutput[] | null>(null);
-  const [gridH, setGridH] = useState(0);
-  // The user's own set of shortcut tiles: Edit shows a remove badge on each and a + to add more.
-  const [order, setOrder] = useState<string[]>(loadTiles);
-  const [editing, setEditing] = useState(false);
-  const [sizes, setSizes] = useState<Record<string, 'wide'>>(loadSizes);
-  const toggleWide = (id: string) => {
-    LayoutAnimation.configureNext(LayoutAnimation.create(220, 'easeInEaseOut', 'opacity'));
-    setSizes((prev) => {
-      const next = { ...prev };
-      if (next[id]) delete next[id];
-      else next[id] = 'wide';
-      LauncherKit?.setSetting(SIZES_KEY, JSON.stringify(next));
-      return next;
-    });
-  };
-  const [focus, setFocusState] = useState<Focus>(loadFocus);
-  const [focusOpen, setFocusOpen] = useState(false);
-  const focusDef = FOCUS.find((f) => f.id === focus) ?? FOCUS[0];
-  const focusOn = focus !== 'off' || !!status?.doNotDisturb;
-  const [timerOpen, setTimerOpen] = useState(false);
-  const [addOpen, setAddOpen] = useState(false);
-  const [addQuery, setAddQuery] = useState('');
-  const saveOrder = (next: string[]) => {
-    // The tiles slide into their new places instead of jumping.
-    LayoutAnimation.configureNext(LayoutAnimation.create(220, 'easeInEaseOut', 'opacity'));
-    setOrder(next);
-    LauncherKit?.setSetting(TILES_KEY, JSON.stringify(next));
-  };
-  /** Stops a slider drag from reopening the permission page on every move. */
-  const blocked = useRef(false);
   const topEdge = useTopEdge(open);
-  const music = useNowPlaying(open);
-  const panelSwitch = usePanelSwitch('right', onSwitch);
-
   /**
    * Switches flipped by a tap show their new state at once; the phone's own reading takes over when it agrees,
    * or after a few seconds if it never does (the change didn't happen).
@@ -646,49 +578,6 @@ export function ControlCenter({
       off();
     };
   }, [open, refresh]);
-
-  // The connected sound outputs, kept up to date while the sound options are open (earbuds connect and go).
-  useEffect(() => {
-    const read = LauncherKit?.getAudioOutputs;
-    if (!volumeOpen || !read || !LauncherKit) return;
-    const load = () => {
-      try {
-        setOutputs(read.call(LauncherKit));
-      } catch {
-        setOutputs(null);
-      }
-    };
-    const first = setTimeout(load, 0);
-    const id = setInterval(load, 2000);
-    return () => {
-      clearTimeout(first);
-      clearInterval(id);
-    };
-  }, [volumeOpen]);
-
-  /** Android's own "play sound on" switcher; the volume panel on builds or phones without it. */
-  const chooseOutput = () => {
-    setVolumeOpen(false);
-    if (LauncherKit?.showOutputSwitcher) act(() => LauncherKit?.showOutputSwitcher?.());
-    else panel('sound');
-  };
-
-  // Start on the first page of toggles each time.
-  useEffect(() => {
-    if (!open) {
-      const closeBrightness = setTimeout(() => {
-        setBrightnessOpen(false);
-        setVolumeOpen(false);
-        setAddOpen(false);
-        setEditing(false);
-      }, 300);
-      const t0 = setTimeout(() => setPage(0), 300);
-      return () => {
-        clearTimeout(closeBrightness);
-        clearTimeout(t0);
-      };
-    }
-  }, [open]);
 
   /** Change a setting; `patch` is the new state to show at once. */
   const act = (fn: () => unknown, patch?: Partial<ControlStatus>) => {
@@ -754,12 +643,137 @@ export function ControlCenter({
     onClose();
     launchIntent(action).catch(() => launchIntent('android.settings.SETTINGS').catch(() => {}));
   };
+
   /** Touch and hold a switch: its full settings page (Wi-Fi networks, Bluetooth devices). */
   const settingsPage = (action: string) => () => {
     haptic('medium');
     onClose();
     launchIntent(action).catch(() => launchIntent('android.settings.SETTINGS').catch(() => {}));
   };
+
+  return { status, refresh, optimistic, forget, act, panel, tip, setTip, tipFor, flipSwitch, flip, flipOrOpen, settingsPage, topEdge };
+}
+
+/**
+ * Dark frosted control centre, pulled down from the top of the home screen.
+ * The home screen blurs and darkens behind it; the controls settle in row by
+ * row. Live controls where Android lets apps change the setting directly
+ * (flashlight, sound mode, Do Not Disturb, rotation lock, brightness, volume);
+ * Wi-Fi, Bluetooth, mobile data, airplane mode and location show their state
+ * and open Android's own panel.
+ */
+export function ControlCenter({
+  controller,
+  open,
+  onClose,
+  onSwitch,
+  blurTarget,
+}: {
+  controller: SheetController;
+  open: boolean;
+  onClose: () => void;
+  /** Swipe right: go to the notification centre. */
+  onSwitch?: () => void;
+  /**
+   * The home screen view to blur behind the control centre (Android). Absent
+   * when opened over another app: the window itself blurs what's behind it.
+   */
+  blurTarget?: RefObject<ComponentRef<typeof View> | null>;
+}) {
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  // Read before the first frame, so the panel slides in already drawn.
+  const { status, refresh, act, panel, tip, flip, flipOrOpen, settingsPage, topEdge } = useQuickControls(open, onClose);
+  const { settings: launcherSettings } = useLauncherSettings();
+  const pixel = launcherSettings.design === 'pixel';
+  // Our status row is on top (never Android's): on the home screen this panel draws it while open; over other apps
+  // the screen that holds the panel draws it the whole time.
+  const ownStatusBar = launcherSettings.panelStatusBar && (open || !blurTarget);
+  const saving = usePowerSave();
+  const [page, setPage] = useState(0);
+  /** Touch and hold on the brightness bar: auto brightness and a wide brightness slider. */
+  const [brightnessOpen, setBrightnessOpen] = useState(false);
+  const [volumeOpen, setVolumeOpen] = useState(false);
+  /** Where sound can play (newer builds only): read while the sound options are open. */
+  const [outputs, setOutputs] = useState<AudioOutput[] | null>(null);
+  const [gridH, setGridH] = useState(0);
+  // The user's own set of shortcut tiles: Edit shows a remove badge on each and a + to add more.
+  const [order, setOrder] = useState<string[]>(loadTiles);
+  const [editing, setEditing] = useState(false);
+  const [sizes, setSizes] = useState<Record<string, 'wide'>>(loadSizes);
+  const toggleWide = (id: string) => {
+    LayoutAnimation.configureNext(LayoutAnimation.create(220, 'easeInEaseOut', 'opacity'));
+    setSizes((prev) => {
+      const next = { ...prev };
+      if (next[id]) delete next[id];
+      else next[id] = 'wide';
+      LauncherKit?.setSetting(SIZES_KEY, JSON.stringify(next));
+      return next;
+    });
+  };
+  const [focus, setFocusState] = useState<Focus>(loadFocus);
+  const [focusOpen, setFocusOpen] = useState(false);
+  const focusDef = FOCUS.find((f) => f.id === focus) ?? FOCUS[0];
+  const focusOn = focus !== 'off' || !!status?.doNotDisturb;
+  const [timerOpen, setTimerOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const [addQuery, setAddQuery] = useState('');
+  const saveOrder = (next: string[]) => {
+    // The tiles slide into their new places instead of jumping.
+    LayoutAnimation.configureNext(LayoutAnimation.create(220, 'easeInEaseOut', 'opacity'));
+    setOrder(next);
+    LauncherKit?.setSetting(TILES_KEY, JSON.stringify(next));
+  };
+  /** Stops a slider drag from reopening the permission page on every move. */
+  const blocked = useRef(false);
+  const music = useNowPlaying(open);
+  const panelSwitch = usePanelSwitch('right', onSwitch);
+
+
+
+
+  // The connected sound outputs, kept up to date while the sound options are open (earbuds connect and go).
+  useEffect(() => {
+    const read = LauncherKit?.getAudioOutputs;
+    if (!volumeOpen || !read || !LauncherKit) return;
+    const load = () => {
+      try {
+        setOutputs(read.call(LauncherKit));
+      } catch {
+        setOutputs(null);
+      }
+    };
+    const first = setTimeout(load, 0);
+    const id = setInterval(load, 2000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(id);
+    };
+  }, [volumeOpen]);
+
+  /** Android's own "play sound on" switcher; the volume panel on builds or phones without it. */
+  const chooseOutput = () => {
+    setVolumeOpen(false);
+    if (LauncherKit?.showOutputSwitcher) act(() => LauncherKit?.showOutputSwitcher?.());
+    else panel('sound');
+  };
+
+  // Start on the first page of toggles each time.
+  useEffect(() => {
+    if (!open) {
+      const closeBrightness = setTimeout(() => {
+        setBrightnessOpen(false);
+        setVolumeOpen(false);
+        setAddOpen(false);
+        setEditing(false);
+      }, 300);
+      const t0 = setTimeout(() => setPage(0), 300);
+      return () => {
+        clearTimeout(closeBrightness);
+        clearTimeout(t0);
+      };
+    }
+  }, [open]);
 
   /** Auto brightness: switched here when this build can (shown at once when allowed), else Display settings. */
   const toggleAutoBrightness = () => {

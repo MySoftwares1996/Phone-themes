@@ -8,6 +8,7 @@ import { LauncherKit, type RecentCall, type SimCard } from '../../modules/launch
 import { Avatar, GlassCard, useBackdropTint } from './glass';
 import { keyOf, simLabel, useTopInset } from './people';
 import { avatarColor, formatDuration, placeCall } from './useCalls';
+import { ink, themed } from '../pixel/md';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -19,7 +20,6 @@ export type CardTarget = {
   starred?: boolean;
 };
 
-const MUTED = 'rgba(255,255,255,0.55)';
 const RED = '#FF5A52';
 const BLUE = '#3E8BFF';
 
@@ -134,7 +134,7 @@ export function ContactCard({
     <ScrollView style={styles.fill} contentContainerStyle={{ paddingTop: top + 8, paddingBottom: insets.bottom + 120 }}>
       <View style={styles.topRow}>
         <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} style={({ pressed }) => [styles.pill, pressed && styles.pressed]}>
-          <Ionicons name="chevron-back" size={18} color="#FFFFFF" />
+          <Ionicons name="chevron-back" size={18} color={ink.text} />
           <Text style={styles.pillText}>Back</Text>
         </Pressable>
         <Pressable accessibilityRole="button" onPress={edit} style={({ pressed }) => [styles.pill, pressed && styles.pressed]}>
@@ -161,7 +161,7 @@ export function ContactCard({
             style={({ pressed }) => [(pressed || a.disabled) && styles.pressed]}
           >
             <GlassCard radius={18} style={styles.action}>
-              <Ionicons name={a.icon} size={22} color={a.on ? '#FFD60A' : '#FFFFFF'} />
+              <Ionicons name={a.icon} size={22} color={a.on ? '#FFD60A' : ink.text} />
               <Text style={styles.actionText}>{a.label}</Text>
             </GlassCard>
           </Pressable>
@@ -200,7 +200,7 @@ export function ContactCard({
                       <Ionicons
                         name={c.type === 'outgoing' ? 'arrow-up' : 'arrow-down'}
                         size={12}
-                        color={missed ? RED : MUTED}
+                        color={missed ? RED : ink.a(0.55)}
                         style={{ transform: [{ rotate: '45deg' }] }}
                       />
                       <Text style={styles.callText}>
@@ -219,7 +219,7 @@ export function ContactCard({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   fill: { flex: 1 },
   pressed: { opacity: 0.5 },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 18 },
@@ -230,24 +230,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.12)',
+    backgroundColor: ink.a(0.12),
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,255,255,0.22)',
+    borderColor: ink.a(0.22),
   },
-  pillText: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
+  pillText: { color: ink.text, fontSize: 15, fontWeight: '600' },
   head: { alignItems: 'center', gap: 10, marginTop: 16, paddingHorizontal: 24 },
-  name: { color: '#FFFFFF', fontSize: 30, fontWeight: '700', textAlign: 'center' },
+  name: { color: ink.text, fontSize: 30, fontWeight: '700', textAlign: 'center' },
   actions: { flexDirection: 'row', justifyContent: 'center', gap: 12, marginTop: 18 },
   action: { width: 96, height: 66, alignItems: 'center', justifyContent: 'center', gap: 4 },
-  actionText: { color: '#FFFFFF', fontSize: 13 },
+  actionText: { color: ink.text, fontSize: 13 },
   list: { paddingHorizontal: 14, marginTop: 20 },
   numberRow: { paddingHorizontal: 18, paddingVertical: 11 },
-  rowPressed: { backgroundColor: 'rgba(255,255,255,0.08)' },
-  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.1)' },
-  numberLabel: { color: MUTED, fontSize: 13 },
+  rowPressed: { backgroundColor: ink.a(0.08) },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: ink.a(0.1) },
+  numberLabel: { color: ink.a(0.55), fontSize: 13 },
   number: { color: BLUE, fontSize: 17, marginTop: 3 },
   section: {
-    color: 'rgba(255,255,255,0.5)',
+    color: ink.a(0.5),
     fontSize: 13,
     fontWeight: '700',
     letterSpacing: 0.6,
@@ -257,8 +257,8 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   callRow: { paddingHorizontal: 18, paddingVertical: 10 },
-  callDay: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
+  callDay: { color: ink.text, fontSize: 15, fontWeight: '600' },
   callSub: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
-  callText: { color: MUTED, fontSize: 13 },
-  empty: { color: MUTED, fontSize: 15, textAlign: 'center', paddingTop: 30 },
-});
+  callText: { color: ink.a(0.55), fontSize: 13 },
+  empty: { color: ink.a(0.55), fontSize: 15, textAlign: 'center', paddingTop: 30 },
+}));

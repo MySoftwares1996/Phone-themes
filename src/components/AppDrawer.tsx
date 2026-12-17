@@ -24,8 +24,9 @@ import { getRecentList } from '../recentApps';
 import type { SheetController } from '../hooks/useHomeSheets';
 import { usePowerSave } from '../hooks/powerSave';
 import { ICON_SPACING, useLauncherSettings } from '../settings/LauncherSettings';
-import { md } from '../pixel/md';
-import { useTheme } from '../theme/ThemeContext';
+import { md, ink, themed } from '../pixel/md';
+import { ThemeProvider, useTheme } from '../theme/ThemeContext';
+import { useLightScheme } from '../pixel/scheme';
 import { LibraryFolderView, LibraryList, LibraryTile, type LibraryFolder } from './AppLibrary';
 import { Clock } from './Clock';
 import { Glass } from './Glass';
@@ -117,9 +118,19 @@ export function AppDrawer({
   focusSearch = false,
   onClose,
 }: Props) {
-  const theme = useTheme();
+  const baseTheme = useTheme();
   const { settings } = useLauncherSettings();
   const pixel = settings.design === 'pixel';
+  const light = useLightScheme();
+  // Pixel in the light scheme: a light sheet, so app names and text are dark (the icons draw their names in the
+  // theme's text colour).
+  const theme = useMemo(
+    () =>
+      pixel && light
+        ? { ...baseTheme, colors: { ...baseTheme.colors, text: ink.text, textMuted: ink.muted, searchBackground: ink.a(0.06) } }
+        : baseTheme,
+    [baseTheme, pixel, light],
+  );
   const saving = usePowerSave();
   const [query, setQuery] = useState('');
   /** The search field is up (otherwise only the small Search capsule shows at the bottom). */
@@ -222,6 +233,7 @@ export function AppDrawer({
   };
 
   return (
+    <ThemeProvider theme={theme}>
     <Animated.View
       style={[StyleSheet.absoluteFill, { transform: [{ translateY: controller.translateY }] }]}
       pointerEvents={open ? 'auto' : 'none'}
@@ -251,7 +263,7 @@ export function AppDrawer({
             <View style={styles.libTop}>
               {searching ? (
                 <>
-                  <Glass radius={13} style={[styles.libSearch, styles.grow]}>
+                  <Glass themed radius={13} style={[styles.libSearch, styles.grow]}>
                     <Ionicons name="search" size={17} color={theme.colors.textMuted} />
                     <TextInput
                       ref={inputRef}
@@ -283,7 +295,7 @@ export function AppDrawer({
                   onPress={() => setSearching(true)}
                   style={({ pressed }) => [styles.fill, pressed && styles.dim]}
                 >
-                  <Glass radius={13} style={styles.libSearch}>
+                  <Glass themed radius={13} style={styles.libSearch}>
                     <Ionicons name="search" size={17} color={theme.colors.textMuted} />
                     <Text style={[styles.libPlaceholder, { color: theme.colors.textMuted }]}>App Library</Text>
                   </Glass>
@@ -342,7 +354,7 @@ export function AppDrawer({
                         style={styles.groupHead}
                       >
                         <View style={[styles.groupBadge, { backgroundColor: item.group.color }]}>
-                          <Ionicons name={item.group.icon} size={16} color="#FFFFFF" />
+                          <Ionicons name={item.group.icon} size={16} color={ink.text} />
                         </View>
                         <Text style={[styles.groupName, { color: theme.colors.text }]}>{item.group.name}</Text>
                         <Text style={[styles.groupCount, { color: item.group.color }]}>{item.apps.length}</Text>
@@ -397,7 +409,7 @@ export function AppDrawer({
             !library &&
             (searching ? (
               <View style={styles.bar}>
-                <Glass radius={23} style={styles.search}>
+                <Glass themed radius={23} style={styles.search}>
                   <Ionicons name="search" size={16} color={theme.colors.textMuted} style={styles.searchIcon} />
                   <TextInput
                     ref={inputRef}
@@ -429,10 +441,11 @@ export function AppDrawer({
         {folder && <LibraryFolderView folder={folder} onClose={() => setFolder(null)} onOpened={close} />}
       </BlurView>
     </Animated.View>
+    </ThemeProvider>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   fill: { flex: 1 },
   frosted: { backgroundColor: 'rgba(14,18,30,0.9)' },
   handleArea: { alignItems: 'center', paddingTop: 8 },
@@ -460,4 +473,4 @@ const styles = StyleSheet.create({
   empty: { textAlign: 'center', marginTop: 32, paddingHorizontal: 32, fontSize: 15 },
   webSearch: { marginHorizontal: 12, marginTop: 8, paddingVertical: 14, paddingHorizontal: 18, borderRadius: 16 },
   webSearchText: { fontSize: 15, fontWeight: '600' },
-});
+}));

@@ -42,7 +42,8 @@ import {
   type IconSpacing,
   type SettingsStyle,
 } from '../settings/LauncherSettings';
-import { md, usePixel } from '../pixel/md';
+import { md, usePixel, ink, themed } from '../pixel/md';
+import { useLightScheme, type SchemeChoice } from '../pixel/scheme';
 import { useTheme } from '../theme/ThemeContext';
 import { getTheme, themeList, type LauncherTheme } from '../theme/themes';
 import { getWallpaper, resolveWallpapers, WALLPAPERS, type Wallpaper } from '../theme/wallpapers';
@@ -111,9 +112,6 @@ function searchSettings(query: string) {
   });
 }
 
-const TEXT = '#FFFFFF';
-const MUTED = 'rgba(255,255,255,0.66)';
-const HAIRLINE = 'rgba(255,255,255,0.14)';
 const BLUE = '#0A84FF';
 const GREEN = '#30D158';
 
@@ -218,7 +216,7 @@ function IosSwitch({ value, onChange, label }: { value: boolean; onChange: (v: b
         onChange(!value);
       }}
       hitSlop={8}
-      style={[styles.switch, { backgroundColor: value ? GREEN : 'rgba(255,255,255,0.22)' }, value && styles.switchOn]}
+      style={[styles.switch, { backgroundColor: value ? GREEN : ink.a(0.22) }, value && styles.switchOn]}
     >
       <View style={styles.knob} />
     </Pressable>
@@ -226,6 +224,8 @@ function IosSwitch({ value, onChange, label }: { value: boolean; onChange: (v: b
 }
 
 const DESIGNS: Design[] = ['pixel', 'ios'];
+/** Pixel's colours: with the phone's dark theme (Auto), or always light or dark. */
+const SCHEMES: SchemeChoice[] = ['auto', 'light', 'dark'];
 
 /** What each Settings style changes: the cards, the icons, the dividers and the dimming. */
 const LOOKS: Record<
@@ -260,7 +260,7 @@ function RowIcon({ icon, color }: { icon: IconName; color: string }) {
         { backgroundColor: color, width: look.icon, height: look.icon, borderRadius: look.iconRadius },
       ]}
     >
-      <Ionicons name={icon} size={look.style === 'classic' ? 16 : look.style === 'material' ? 20 : 17} color={TEXT} />
+      <Ionicons name={icon} size={look.style === 'classic' ? 16 : look.style === 'material' ? 20 : 17} color="#FFFFFF" />
     </View>
   );
 }
@@ -275,7 +275,7 @@ function Section({ title, footer, children }: { title?: string; footer?: string;
         <Text style={[styles.sectionTitle, material && styles.sectionTitleMaterial, material && pixel && { color: md.primary }]}>{title}</Text>
       ) : null}
       {look.style === 'glass' ? (
-        <Glass radius={24} intensity={0.95} style={styles.card}>
+        <Glass themed radius={24} intensity={0.95} style={styles.card}>
           {children}
         </Glass>
       ) : look.style === 'classic' ? (
@@ -556,7 +556,7 @@ function Row({
         {subtitle ? <Text style={styles.rowSubtitle}>{subtitle}</Text> : null}
       </View>
       {right}
-      {chevron ? <Ionicons name="chevron-forward" size={18} color={MUTED} /> : null}
+      {chevron ? <Ionicons name="chevron-forward" size={18} color={ink.muted} /> : null}
     </Pressable>
   );
 }
@@ -613,7 +613,7 @@ function PreviewIcon({ app }: { app: InstalledApp }) {
           </View>
         )}
         {style === 'glass' && (
-          <Glass radius={tile * cornerRatio} intensity={1.1} style={StyleSheet.absoluteFill} />
+          <Glass themed radius={tile * cornerRatio} intensity={1.1} style={StyleSheet.absoluteFill} />
         )}
         {icon ? <Image source={{ uri: icon }} style={{ width: tile * scale, height: tile * scale }} /> : null}
       </View>
@@ -642,7 +642,7 @@ function PhoneMini({ kind, wallpaper, photo, selected, onPress }: { kind: 'home'
         {photo ? <Image source={{ uri: photo }} resizeMode="cover" style={StyleSheet.absoluteFill} /> : null}
         {kind === 'lock' ? (
           <View style={styles.miniLock}>
-            <Ionicons name="lock-closed" size={11} color="rgba(255,255,255,0.85)" />
+            <Ionicons name="lock-closed" size={11} color={ink.a(0.85)} />
             <Text style={styles.miniTime}>{time}</Text>
           </View>
         ) : (
@@ -675,7 +675,7 @@ function ThemeCard({ theme, selected, onPress }: { theme: LauncherTheme; selecte
           <Text style={[styles.themeClock, { fontWeight: theme.font.clockWeight }]}>9:41</Text>
           <View style={styles.themeIcons}>
             {[0, 1, 2, 3].map((i) => (
-              <View key={i} style={[styles.themeIcon, { borderRadius: r, backgroundColor: i === 0 ? theme.colors.accent : 'rgba(255,255,255,0.28)' }]} />
+              <View key={i} style={[styles.themeIcon, { borderRadius: r, backgroundColor: i === 0 ? theme.colors.accent : ink.a(0.28) }]} />
             ))}
           </View>
           <View style={[styles.themeDock, { borderRadius: (theme.radius.dock / 34) * 8 }]} />
@@ -812,7 +812,7 @@ function WallpaperSection() {
               {photoNow ? (
                 <Image source={{ uri: photoNow }} resizeMode="cover" style={StyleSheet.absoluteFill} />
               ) : (
-                <Ionicons name="images" size={22} color="#FFFFFF" />
+                <Ionicons name="images" size={22} color={ink.text} />
               )}
             </View>
           </View>
@@ -870,7 +870,7 @@ function Preview({ apps }: { apps: InstalledApp[] }) {
   const shown = apps.slice(0, 4);
   if (!shown.length) return null;
   return (
-    <Glass radius={28} intensity={0.8} style={styles.preview}>
+    <Glass themed radius={28} intensity={0.8} style={styles.preview}>
       <View style={[styles.previewRow, { gap: { compact: 4, normal: 12, wide: 22 }[settings.iconSpacing] }]}>
         {shown.map((a) => (
           <PreviewIcon key={a.packageName} app={a} />
@@ -1065,6 +1065,7 @@ export function SettingsSheet({
   blurTarget?: RefObject<ComponentRef<typeof View> | null>;
   onClose: () => void;
 }) {
+  useLightScheme(); // redraw in the other colours when the phone's theme changes
   const insets = useSafeAreaInsets();
   const { height, width } = useWindowDimensions();
   const { settings, update } = useLauncherSettings();
@@ -1192,7 +1193,7 @@ export function SettingsSheet({
               {classic ? (
                 <Text style={styles.doneLink}>Done</Text>
               ) : (
-                <Glass radius={20} style={styles.donePill}>
+                <Glass themed radius={20} style={styles.donePill}>
                   <Text style={styles.doneText}>Done</Text>
                 </Glass>
               )}
@@ -1200,12 +1201,12 @@ export function SettingsSheet({
           </View>
           {/* Search: finds any setting and opens the page it is on. */}
           <View style={[styles.searchBox, classic ? styles.searchSolid : styles.searchGlass]}>
-            <Ionicons name="search" size={17} color={MUTED} />
+            <Ionicons name="search" size={17} color={ink.muted} />
             <TextInput
               value={query}
               onChangeText={setQuery}
               placeholder="Search"
-              placeholderTextColor={MUTED}
+              placeholderTextColor={ink.muted}
               style={styles.searchInput}
               returnKeyType="search"
               autoCorrect={false}
@@ -1213,7 +1214,7 @@ export function SettingsSheet({
             />
             {query ? (
               <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setQuery('')} hitSlop={10}>
-                <Ionicons name="close-circle" size={17} color={MUTED} />
+                <Ionicons name="close-circle" size={17} color={ink.muted} />
               </Pressable>
             ) : null}
           </View>
@@ -1246,7 +1247,7 @@ export function SettingsSheet({
                   style={({ pressed }) => [styles.profile, pressed && styles.rowPressed]}
                 >
                   <LinearGradient colors={['#64D2FF', '#0A84FF']} style={styles.profileIcon}>
-                    <Ionicons name="phone-portrait" size={30} color="#FFFFFF" />
+                    <Ionicons name="phone-portrait" size={30} color={ink.text} />
                   </LinearGradient>
                   <View style={styles.rowText}>
                     <Text style={styles.profileName}>Phone Themes Launcher</Text>
@@ -1254,7 +1255,7 @@ export function SettingsSheet({
                       {isDefault ? 'Your home screen' : 'Not your home screen yet · tap to set'}
                     </Text>
                   </View>
-                  <Ionicons name="chevron-forward" size={18} color={MUTED} />
+                  <Ionicons name="chevron-forward" size={18} color={ink.muted} />
                 </Pressable>
               </Section>
             )}
@@ -1278,7 +1279,7 @@ export function SettingsSheet({
               />
             </Section>
 
-            <Section footer="Pixel: Material You colours from your wallpaper, flat tonal panels and round icons. iPhone: the frosted glass look.">
+            <Section footer="Pixel: Material You colours from your wallpaper, light or dark with your phone, round icons. iPhone: the frosted glass look.">
               <PickerRow icon="phone-portrait" color="#34A853" title="Design">
                 <Segmented
                   options={DESIGNS}
@@ -1291,6 +1292,19 @@ export function SettingsSheet({
                   }}
                 />
               </PickerRow>
+              {settings.design === 'pixel' && (
+                <>
+                  <Divider />
+                  <PickerRow icon="contrast" color="#5E5CE6" title="Colours">
+                    <Segmented
+                      options={SCHEMES}
+                      value={settings.pixelColors}
+                      label={(c) => (c === 'auto' ? 'Auto' : c === 'light' ? 'Light' : 'Dark')}
+                      onChange={(pixelColors) => update({ pixelColors })}
+                    />
+                  </PickerRow>
+                </>
+              )}
             </Section>
 
             <Section>
@@ -1798,7 +1812,7 @@ export function SettingsSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   miniRow: { flexDirection: 'row', justifyContent: 'center', gap: 28, paddingTop: 16, paddingBottom: 6 },
   miniWrap: { alignItems: 'center', gap: 6 },
   mini: {
@@ -1807,38 +1821,38 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     overflow: 'hidden',
     borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.18)',
+    borderColor: ink.a(0.18),
   },
   miniSelected: { borderColor: BLUE },
-  miniLabel: { color: MUTED, fontSize: 12, fontWeight: '500' },
-  miniLabelOn: { color: '#FFFFFF', fontWeight: '600' },
+  miniLabel: { color: ink.muted, fontSize: 12, fontWeight: '500' },
+  miniLabelOn: { color: ink.text, fontWeight: '600' },
   miniLock: { alignItems: 'center', paddingTop: 16, gap: 2 },
-  miniTime: { color: '#FFFFFF', fontSize: 26, fontWeight: '300' },
+  miniTime: { color: ink.text, fontSize: 26, fontWeight: '300' },
   miniIcons: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, padding: 10, paddingTop: 22 },
-  miniIcon: { width: 14, height: 14, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.4)' },
+  miniIcon: { width: 14, height: 14, borderRadius: 4, backgroundColor: ink.a(0.4) },
   swatches: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 10, paddingVertical: 10 },
   swatchWrap: { width: '25%', alignItems: 'center', paddingVertical: 6, gap: 4 },
   themeRow: { paddingHorizontal: 14, paddingVertical: 14, gap: 12 },
   themeWrap: { width: 86, alignItems: 'center', gap: 6 },
   themeRing: { padding: 3, borderRadius: 20, borderWidth: 2, borderColor: 'transparent' },
   themeCard: { width: 74, height: 108, borderRadius: 15, alignItems: 'center', paddingTop: 10, overflow: 'hidden' },
-  themeClock: { color: '#FFFFFF', fontSize: 17 },
+  themeClock: { color: ink.text, fontSize: 17 },
   themeIcons: { flexDirection: 'row', flexWrap: 'wrap', width: 52, gap: 4, marginTop: 10, justifyContent: 'center' },
   themeIcon: { width: 22, height: 22 },
-  themeDock: { position: 'absolute', bottom: 6, width: 62, height: 14, backgroundColor: 'rgba(255,255,255,0.22)' },
+  themeDock: { position: 'absolute', bottom: 6, width: 62, height: 14, backgroundColor: ink.a(0.22) },
   swatchRing: { padding: 3, borderRadius: 18, borderWidth: 2, borderColor: 'transparent' },
   swatchRingOn: { borderColor: BLUE },
   swatch: { width: 52, height: 52, borderRadius: 14 },
-  swatchName: { color: MUTED, fontSize: 11 },
-  photoTile: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.18)' },
+  swatchName: { color: ink.muted, fontSize: 11 },
+  photoTile: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: ink.a(0.18) },
   fill: { flex: 1 },
   profile: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 },
   profileIcon: { width: 56, height: 56, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  profileName: { color: TEXT, fontSize: 18, fontWeight: '600' },
+  profileName: { color: ink.text, fontSize: 18, fontWeight: '600' },
   navBar: { paddingHorizontal: 8, paddingBottom: 8, minHeight: 56 },
   backButton: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', paddingVertical: 4 },
   backText: { color: BLUE, fontSize: 17 },
-  navTitle: { position: 'absolute', left: 0, right: 0, textAlign: 'center', color: TEXT, fontSize: 17, fontWeight: '600', lineHeight: 34 },
+  navTitle: { position: 'absolute', left: 0, right: 0, textAlign: 'center', color: ink.text, fontSize: 17, fontWeight: '600', lineHeight: 34 },
   dim: { backgroundColor: 'rgba(4,8,24,0.6)' },
   header: {
     flexDirection: 'row',
@@ -1847,40 +1861,40 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 8,
   },
-  title: { color: TEXT, fontSize: 34, fontWeight: '700', letterSpacing: -0.5 },
+  title: { color: ink.text, fontSize: 34, fontWeight: '700', letterSpacing: -0.5 },
   donePill: { height: 40, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
-  doneText: { color: TEXT, fontSize: 16, fontWeight: '600' },
+  doneText: { color: ink.text, fontSize: 16, fontWeight: '600' },
   content: { paddingHorizontal: 16, paddingTop: 8, gap: 22 },
 
   preview: { paddingVertical: 18, paddingHorizontal: 12, alignItems: 'center', gap: 12 },
   previewRow: { flexDirection: 'row', justifyContent: 'center' },
   previewCell: { width: 72, alignItems: 'center', gap: 6 },
   previewTile: { alignItems: 'center', justifyContent: 'center' },
-  previewLabel: { color: TEXT, fontSize: 11.5, fontWeight: '500', maxWidth: 72 },
-  previewCaption: { color: MUTED, fontSize: 12.5, fontWeight: '600' },
+  previewLabel: { color: ink.text, fontSize: 11.5, fontWeight: '500', maxWidth: 72 },
+  previewCaption: { color: ink.muted, fontSize: 12.5, fontWeight: '600' },
 
   section: { gap: 7 },
   sectionTitle: {
-    color: MUTED,
+    color: ink.muted,
     fontSize: 13,
     fontWeight: '600',
     textTransform: 'uppercase',
     letterSpacing: 0.4,
     paddingHorizontal: 16,
   },
-  footer: { color: MUTED, fontSize: 13, lineHeight: 18, paddingHorizontal: 16 },
+  footer: { color: ink.muted, fontSize: 13, lineHeight: 18, paddingHorizontal: 16 },
   card: { paddingVertical: 2 },
-  classicCard: { backgroundColor: '#1C1C1E', borderRadius: 12, overflow: 'hidden' },
-  materialCard: { backgroundColor: 'rgba(255,255,255,0.11)', borderRadius: 30, overflow: 'hidden', paddingVertical: 6 },
+  classicCard: { backgroundColor: ink.card, borderRadius: 12, overflow: 'hidden' },
+  materialCard: { backgroundColor: ink.a(0.11), borderRadius: 30, overflow: 'hidden', paddingVertical: 6 },
   minimalCard: {
     borderTopWidth: StyleSheet.hairlineWidth,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: HAIRLINE,
+    borderColor: ink.a(0.14),
     marginHorizontal: -16,
     paddingHorizontal: 16,
   },
   sectionTitleMaterial: { textTransform: 'none', fontSize: 15, letterSpacing: 0, color: '#8AB4FF' },
-  divider: { height: StyleSheet.hairlineWidth, backgroundColor: HAIRLINE, marginLeft: 58 },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: ink.a(0.14), marginLeft: 58 },
 
   row: {
     flexDirection: 'row',
@@ -1893,34 +1907,34 @@ const styles = StyleSheet.create({
   rowPressed: { opacity: 0.6 },
   rowIcon: { width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   rowText: { flex: 1, minWidth: 0 },
-  rowTitle: { color: TEXT, fontSize: 16, fontWeight: '500' },
-  rowSubtitle: { color: MUTED, fontSize: 12.5, marginTop: 1 },
-  value: { color: MUTED, fontSize: 15 },
+  rowTitle: { color: ink.text, fontSize: 16, fontWeight: '500' },
+  rowSubtitle: { color: ink.muted, fontSize: 12.5, marginTop: 1 },
+  value: { color: ink.muted, fontSize: 15 },
   badge: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: '#FF3B30', alignItems: 'center', justifyContent: 'center' },
-  badgeText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
+  badgeText: { color: ink.text, fontSize: 13, fontWeight: '700' },
   doneLink: { color: BLUE, fontSize: 17, fontWeight: '600', paddingVertical: 6 },
   searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginBottom: 6, height: 38, borderRadius: 11, paddingHorizontal: 10 },
-  searchSolid: { backgroundColor: '#1C1C1E' },
-  searchGlass: { backgroundColor: 'rgba(255,255,255,0.12)' },
-  searchInput: { flex: 1, color: TEXT, fontSize: 16, paddingVertical: 0 },
-  noResults: { color: MUTED, fontSize: 15, textAlign: 'center', marginTop: 30 },
+  searchSolid: { backgroundColor: ink.card },
+  searchGlass: { backgroundColor: ink.a(0.12) },
+  searchInput: { flex: 1, color: ink.text, fontSize: 16, paddingVertical: 0 },
+  noResults: { color: ink.muted, fontSize: 15, textAlign: 'center', marginTop: 30 },
   valueWarn: { color: '#FF9F0A', fontSize: 15, fontWeight: '600' },
 
   pickerRow: { paddingHorizontal: 14, paddingVertical: 12, gap: 10 },
   pickerHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
 
-  segmented: { flexDirection: 'row', borderRadius: 14, padding: 3, backgroundColor: 'rgba(255,255,255,0.1)' },
+  segmented: { flexDirection: 'row', borderRadius: 14, padding: 3, backgroundColor: ink.a(0.1) },
   segment: { flex: 1, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   segmentOn: {
-    backgroundColor: 'rgba(255,255,255,0.94)',
+    backgroundColor: ink.a(0.94),
     shadowColor: '#000',
     shadowOpacity: 0.25,
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },
     elevation: 3,
   },
-  segmentText: { color: TEXT, fontSize: 14, fontWeight: '600' },
-  segmentTextOn: { color: '#0B1B2B' },
+  segmentText: { color: ink.text, fontSize: 14, fontWeight: '600' },
+  segmentTextOn: { color: ink.inverse },
 
   switch: { width: 52, height: 32, borderRadius: 16, padding: 3, justifyContent: 'center' },
   switchOn: { alignItems: 'flex-end' },
@@ -1928,12 +1942,12 @@ const styles = StyleSheet.create({
     width: 26,
     height: 26,
     borderRadius: 13,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: ink.text,
     shadowColor: '#000',
     shadowOpacity: 0.25,
     shadowRadius: 3,
     shadowOffset: { width: 0, height: 1 },
     elevation: 2,
   },
-  signature: { color: 'rgba(255,255,255,0.4)', fontSize: 12, textAlign: 'center', marginTop: 4 },
-});
+  signature: { color: ink.a(0.4), fontSize: 12, textAlign: 'center', marginTop: 4 },
+}));

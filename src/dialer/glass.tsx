@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ComponentR
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Glass } from '../components/Glass';
-import { md, usePixel } from '../pixel/md';
+import { md, usePixel, ink, themed } from '../pixel/md';
 import { avatarColors, initials } from './useCalls';
 
 const BlurContext = createContext<RefObject<ComponentRef<typeof View> | null> | null>(null);
@@ -92,7 +92,7 @@ export function GlassPane({
       ) : (
         <View style={[StyleSheet.absoluteFill, styles.fallback]} />
       )}
-      <Glass radius={radius} intensity={intensity} style={StyleSheet.absoluteFill} />
+      <Glass themed radius={radius} intensity={intensity} style={StyleSheet.absoluteFill} />
       {children}
     </View>
   );
@@ -122,7 +122,7 @@ export function GlassCircle({
   children?: ReactNode;
 }) {
   return (
-    <Glass radius={size / 2} tint={tint} intensity={pressed ? 2.4 : 1.1} style={{ width: size, height: size }}>
+    <Glass themed radius={size / 2} tint={tint} intensity={pressed ? 2.4 : 1.1} style={{ width: size, height: size }}>
       <View style={styles.center}>{children}</View>
     </Glass>
   );
@@ -170,7 +170,7 @@ export function Avatar({ name, size, unknown }: { name: string; size: number; un
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   fill: { flex: 1, backgroundColor: '#06070C' },
   fallback: { backgroundColor: 'rgba(30,36,56,0.6)' },
   // Soft coloured lights: a radial gradient that fades out to nothing (a tiny view with a huge shadow, used
@@ -189,10 +189,10 @@ const styles = StyleSheet.create({
     backgroundImage: 'radial-gradient(circle closest-side, rgba(120,80,220,0.22), rgba(120,80,220,0.08) 45%, rgba(120,80,220,0) 100%)',
   },
   card: {
-    backgroundColor: 'rgba(255,255,255,0.07)',
+    backgroundColor: ink.a(0.07),
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,255,255,0.16)',
-    borderTopColor: 'rgba(255,255,255,0.28)',
+    borderColor: ink.a(0.16),
+    borderTopColor: ink.a(0.28),
     overflow: 'hidden',
   },
   center: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
@@ -200,7 +200,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: 'rgba(255,255,255,0.45)',
+    borderTopColor: ink.a(0.45),
   },
-  avatarText: { color: '#FFFFFF', fontWeight: '600' },
-});
+  avatarText: { color: ink.text, fontWeight: '600' },
+}));

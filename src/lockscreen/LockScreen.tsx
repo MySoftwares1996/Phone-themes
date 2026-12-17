@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { md, usePixel } from '../pixel/md';
+import { mdDark as md, usePixel } from '../pixel/md';
 import { LauncherKit, type AppNotification } from '../../modules/launcher-kit';
 import { ChargeOnPlugIn } from '../components/ChargeAnimation';
 import { IncomingCallCard, useRingingCall } from './IncomingCall';

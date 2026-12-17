@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useState, type ReactNode } from
 
 import { LauncherKit, type IconStyle } from '../../modules/launcher-kit';
 import { setLiveSettings } from '../liveAlerts/liveAlerts';
+import { setSchemeChoice, type SchemeChoice } from '../pixel/scheme';
 
 export type HomeLayout = 'drawer' | 'standard';
 /** How the app drawer shows the apps: the iPhone-style App Library, one A–Z grid, or coloured groups. */
@@ -34,6 +35,8 @@ export type Design = 'pixel' | 'ios';
 export type LauncherSettings = {
   /** Pixel (Material You colours from the wallpaper, flat surfaces) or the iPhone-style glass look. */
   design: Design;
+  /** Pixel's colours: light or dark with the phone (auto), or always light or dark. */
+  pixelColors: SchemeChoice;
   /** Look of this Settings screen: glass cards, classic grouped list, Material tonal cards, or minimal flat list. */
   settingsStyle: SettingsStyle;
   /** The user's choice of where the clock card is shown. */
@@ -102,6 +105,7 @@ export const ROW_OPTIONS = [4, 5, 6, 7];
 
 const DEFAULTS: LauncherSettings = {
   design: 'pixel',
+  pixelColors: 'auto',
   settingsStyle: 'material',
   clockMode: 'home',
   clockStyle: 'card',
@@ -188,12 +192,20 @@ type ContextValue = {
 
 const SettingsContext = createContext<ContextValue>({ settings: DEFAULTS, update: () => {} });
 
+/** Loads the saved settings and applies the colour scheme they choose. */
+function loadAndApply() {
+  const s = load();
+  setSchemeChoice(s.pixelColors, s.design === 'pixel');
+  return s;
+}
+
 export function LauncherSettingsProvider({ children }: { children: ReactNode }) {
-  const [settings, setSettings] = useState(load);
+  const [settings, setSettings] = useState(loadAndApply);
 
   const update = useCallback((patch: Partial<LauncherSettings>) => {
     setSettings((prev) => {
       const next = { ...prev, ...patch };
+      if (patch.design !== undefined || patch.pixelColors !== undefined) setSchemeChoice(next.pixelColors, next.design === 'pixel');
       LauncherKit?.setSetting(STORAGE_KEY, JSON.stringify({ ...next, version: SETTINGS_VERSION }));
       // The native side decides on its own whether to show the lock screen when the screen goes off.
       if (patch.lockScreen !== undefined) LauncherKit?.setSetting('lockScreen', patch.lockScreen ? 'on' : 'off');

@@ -27,15 +27,15 @@ import { usePowerSave } from '../hooks/powerSave';
 import { claimTouch, usePanelSwitch } from '../hooks/usePanelSwitch';
 import { useBattery } from '../widgets/useWidgetData';
 import { BatteryIcon } from './BatteryIcon';
-import { md } from '../pixel/md';
+import { PixelShadeHeader } from '../pixel/PixelShadeHeader';
+import { md, ink, themed } from '../pixel/md';
+import { useLightScheme } from '../pixel/scheme';
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import { Frost } from './Frost';
 import { PanelStatusBar } from './PanelStatusBar';
 import { shortTime } from './Clock';
 import { useAppIcon } from './InstalledAppIcon';
 
-const TEXT = '#FFFFFF';
-const MUTED = 'rgba(255,255,255,0.68)';
 
 function useNow(active: boolean) {
   const [now, setNow] = useState(() => new Date());
@@ -130,7 +130,7 @@ class SwipeAway {
 }
 
 function AppBadge({ packageName, avatar }: { packageName: string; avatar?: string | null }) {
-  const icon = useAppIcon(packageName, 'colorful', '#FFFFFF', 0.28);
+  const icon = useAppIcon(packageName, 'colorful', ink.text, 0.28);
   if (avatar) {
     // A contact's photo, with the app's icon small in the corner.
     return (
@@ -225,7 +225,7 @@ function Card({
             }}
             style={({ pressed }) => [styles.behindButton, styles.behindOptions, pressed && styles.pressed]}
           >
-            <Ionicons name="ellipsis-horizontal" size={20} color={TEXT} />
+            <Ionicons name="ellipsis-horizontal" size={20} color={ink.text} />
             <Text style={styles.behindText}>Options</Text>
           </Pressable>
           {clearable && (
@@ -235,7 +235,7 @@ function Card({
               onPress={() => swipe.away(-1)}
               style={({ pressed }) => [styles.behindButton, styles.behindClear, pressed && styles.pressed]}
             >
-              <Ionicons name="trash-outline" size={19} color={TEXT} />
+              <Ionicons name="trash-outline" size={19} color={ink.text} />
               <Text style={styles.behindText}>Clear</Text>
             </Pressable>
           )}
@@ -282,7 +282,7 @@ function Card({
                   }}
                   style={({ pressed }) => [styles.chevron, pressed && styles.pressed]}
                 >
-                  <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color="rgba(255,255,255,0.75)" />
+                  <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={ink.a(0.75)} />
                 </Pressable>
               )}
             </View>
@@ -327,7 +327,7 @@ function Card({
                 onPress={() => onSnooze(c.minutes)}
                 style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
               >
-                <Ionicons name="alarm-outline" size={14} color={TEXT} />
+                <Ionicons name="alarm-outline" size={14} color={ink.text} />
                 <Text style={styles.chipText}>{c.label}</Text>
               </Pressable>
             ))}
@@ -349,7 +349,7 @@ function Card({
                 }}
                 style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
               >
-                <Ionicons name={m.hours ? 'notifications-off-outline' : 'notifications-outline'} size={14} color={TEXT} />
+                <Ionicons name={m.hours ? 'notifications-off-outline' : 'notifications-outline'} size={14} color={ink.text} />
                 <Text style={styles.chipText}>{m.label}</Text>
               </Pressable>
             ))}
@@ -360,7 +360,7 @@ function Card({
               onPress={onManage}
               style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
             >
-              <Ionicons name="settings-outline" size={14} color={TEXT} />
+              <Ionicons name="settings-outline" size={14} color={ink.text} />
               <Text style={styles.chipText}>Settings</Text>
             </Pressable>
           )}
@@ -376,7 +376,7 @@ function Card({
               onPress={() => (a.reply ? setReplying(replying === a.index ? null : a.index) : onAction(a.index))}
               style={({ pressed }) => [styles.chip, replying === a.index && styles.chipOn, pressed && styles.pressed]}
             >
-              {a.reply && <Ionicons name="arrow-undo" size={14} color={replying === a.index ? '#0B1B2B' : TEXT} />}
+              {a.reply && <Ionicons name="arrow-undo" size={14} color={replying === a.index ? ink.inverse : ink.text} />}
               <Text numberOfLines={1} style={[styles.chipText, replying === a.index && styles.chipTextOn]}>
                 {a.title}
               </Text>
@@ -392,7 +392,7 @@ function Card({
             autoFocus
             multiline
             placeholder={replyAction.hint || 'Reply'}
-            placeholderTextColor="rgba(255,255,255,0.5)"
+            placeholderTextColor={ink.a(0.5)}
             style={styles.replyInput}
             accessibilityLabel={`Reply to ${item.title || item.appLabel}`}
             returnKeyType="send"
@@ -406,7 +406,7 @@ function Card({
             onPress={send}
             style={[styles.sendButton, !draft.trim() && styles.sendOff]}
           >
-            <Ionicons name="arrow-up" size={18} color="#0B1B2B" />
+            <Ionicons name="arrow-up" size={18} color={ink.inverse} />
           </Pressable>
         </Frost>
       )}
@@ -452,6 +452,8 @@ export function NotificationCenter({
   const notifications = useNotifications(open);
   const battery = useBattery(open);
   const { settings } = useLauncherSettings();
+  const pixel = settings.design === 'pixel';
+  useLightScheme(); // redraw in the other colours when the phone's theme changes
   // Our status row is on top (never Android's): on the home screen this panel draws it while open; over other apps
   // the screen that holds the panel draws it the whole time, so the two bars never swap while it opens or closes.
   const ownStatusBar = settings.panelStatusBar && (open || !blurTarget);
@@ -640,7 +642,7 @@ export function NotificationCenter({
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: backdropOpacity(controller, height) }]}>
         {settings.design === 'pixel' ? (
           // Pixel: the shade is a near-solid surface in the wallpaper's colours, no blur.
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: md.surface, opacity: 0.96 }]} />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: md.surface }]} />
         ) : blurTarget && !saving ? (
           <>
             <BlurView
@@ -663,14 +665,20 @@ export function NotificationCenter({
         style={[styles.fill, { opacity: progress.interpolate({ inputRange: [0, 0.12], outputRange: [0, 1], extrapolate: 'clamp' }) }]}
         pointerEvents="box-none"
       >
-        <PanelStatusBar show={!!blurTarget && ownStatusBar} />
+        <PanelStatusBar show={!!blurTarget && ownStatusBar} surface />
         {/* Swipe up on the clock (or the handle) to close. */}
+        {pixel ? (
+          // Pixel: the date, round quick tiles that flip right here, the brightness bar, then the notifications.
+          <Animated.View style={[styles.pixelHeader, { paddingTop: insets.top + 20 }, headerStyle]}>
+            <PixelShadeHeader open={open} onClose={onClose} onExpand={onSwitch} />
+          </Animated.View>
+        ) : (
         <Animated.View style={[styles.header, { paddingTop: insets.top + 28 }, headerStyle]}>
           <View>
             <View style={styles.dateRow}>
               <Text style={styles.date}>{date}</Text>
               {!ownStatusBar && (
-                <BatteryIcon level={battery?.batteryLevel ?? null} charging={battery?.charging} height={15} color={TEXT} />
+                <BatteryIcon level={battery?.batteryLevel ?? null} charging={battery?.charging} height={15} color={ink.text} />
               )}
               {!ownStatusBar && battery?.batteryLevel != null && <Text style={styles.batteryText}>{battery.batteryLevel}%</Text>}
             </View>
@@ -683,10 +691,11 @@ export function NotificationCenter({
             style={({ pressed }) => pressed && styles.pressed}
           >
             <Frost radius={26} style={styles.bell}>
-              <Ionicons name="notifications" size={24} color={TEXT} />
+              <Ionicons name="notifications" size={24} color={ink.text} />
             </Frost>
           </Pressable>
         </Animated.View>
+        )}
 
         <ScrollView
           style={styles.fill}
@@ -709,7 +718,7 @@ export function NotificationCenter({
           }}
         >
           <View style={styles.sectionRow}>
-            <Text style={styles.heading}>Notifications</Text>
+            <Text style={[styles.heading, pixel && { fontSize: 15, fontWeight: '500', color: md.onSurfaceVariant }]}>Notifications</Text>
             {notifications.items.some((n) => n.clearable) && (
               <Pressable
                 accessibilityRole="button"
@@ -724,12 +733,12 @@ export function NotificationCenter({
               >
                 {confirmClear ? (
                   <View style={[styles.clearAll, styles.clearConfirm]}>
-                    <Ionicons name="trash-outline" size={16} color={TEXT} />
+                    <Ionicons name="trash-outline" size={16} color={ink.text} />
                     <Text style={styles.clearText}>Tap to clear</Text>
                   </View>
                 ) : (
                   <Frost radius={17} style={styles.clearAll}>
-                    <Ionicons name="close-circle" size={17} color={TEXT} />
+                    <Ionicons name="close-circle" size={17} color={ink.text} />
                     <Text style={styles.clearText}>Clear all</Text>
                   </Frost>
                 )}
@@ -742,7 +751,7 @@ export function NotificationCenter({
           )}
           {notifications.access === false && (
             <Frost radius={28} style={styles.setup}>
-              <Ionicons name="notifications" size={26} color={TEXT} />
+              <Ionicons name="notifications" size={26} color={ink.text} />
               <Text style={styles.setupTitle}>See your notifications here</Text>
               <Text style={styles.setupBody}>
                 Turn on &quot;Notification access&quot; for Phone Themes Launcher. It also lets the music widget show
@@ -757,7 +766,7 @@ export function NotificationCenter({
           )}
           {empty && (
             <View style={[styles.emptyBox, { minHeight: height * 0.5 }]}>
-              <Ionicons name="notifications-off-outline" size={54} color="rgba(255,255,255,0.4)" />
+              <Ionicons name="notifications-off-outline" size={54} color={ink.a(0.4)} />
               <Text style={styles.empty}>You&apos;re all caught up</Text>
               <Text style={styles.emptySub}>No notifications</Text>
             </View>
@@ -819,11 +828,12 @@ export function NotificationCenter({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   fill: { flex: 1 },
   dim: { backgroundColor: 'rgba(8,12,20,0.66)' },
   dimOverApp: { backgroundColor: 'rgba(10,14,26,0.95)' },
   frosted: { backgroundColor: 'rgba(14,18,30,0.92)' },
+  pixelHeader: { paddingHorizontal: 16, paddingBottom: 12, height: undefined },
   header: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -831,15 +841,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 22,
     paddingBottom: 14,
   },
-  date: { color: TEXT, fontSize: 16, fontWeight: '600' },
+  date: { color: ink.text, fontSize: 16, fontWeight: '600' },
   dateRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  batteryText: { color: TEXT, fontSize: 14, fontWeight: '600', marginLeft: -4 },
-  time: { color: TEXT, fontSize: 52, fontWeight: '700', letterSpacing: -1, lineHeight: 60 },
+  batteryText: { color: ink.text, fontSize: 14, fontWeight: '600', marginLeft: -4 },
+  time: { color: ink.text, fontSize: 52, fontWeight: '700', letterSpacing: -1, lineHeight: 60 },
   bell: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center', boxShadow: '0px 6px 14px rgba(0,0,0,0.28)' },
   list: { paddingHorizontal: 16, paddingBottom: 24, gap: 10, flexGrow: 1 },
   closeArea: { flexGrow: 1, minHeight: 72 },
   grabber: { alignItems: 'center', paddingTop: 12, gap: 6 },
-  grabPill: { width: 44, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.5)' },
+  grabPill: { width: 44, height: 5, borderRadius: 3, backgroundColor: ink.a(0.5) },
   sectionRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -847,14 +857,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     marginBottom: 2,
   },
-  heading: { color: TEXT, fontSize: 24, fontWeight: '700' },
+  heading: { color: ink.text, fontSize: 24, fontWeight: '700' },
   summary: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, marginBottom: 10, backgroundColor: 'rgba(10,132,255,0.22)', boxShadow: '0px 8px 20px rgba(0,0,0,0.25)' },
-  summaryTitle: { color: TEXT, fontSize: 15, fontWeight: '700' },
-  summaryText: { color: MUTED, fontSize: 13, marginTop: 2 },
+  summaryTitle: { color: ink.text, fontSize: 15, fontWeight: '700' },
+  summaryText: { color: ink.muted, fontSize: 13, marginTop: 2 },
   lessRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingRight: 8 },
   lessToggle: { color: '#9CC9FF', fontSize: 14, fontWeight: '600', marginTop: 14 },
   subheading: {
-    color: MUTED,
+    color: ink.muted,
     fontSize: 12,
     fontWeight: '700',
     letterSpacing: 0.5,
@@ -866,26 +876,26 @@ const styles = StyleSheet.create({
   clearConfirm: { borderRadius: 17, backgroundColor: '#E5322D' },
   behind: { position: 'absolute', top: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
   behindButton: { width: 66, alignSelf: 'stretch', minHeight: 56, borderRadius: 22, alignItems: 'center', justifyContent: 'center', gap: 3 },
-  behindOptions: { backgroundColor: 'rgba(255,255,255,0.2)' },
+  behindOptions: { backgroundColor: ink.a(0.2) },
   behindClear: { backgroundColor: '#E5322D' },
-  behindText: { color: TEXT, fontSize: 11.5, fontWeight: '600' },
+  behindText: { color: ink.text, fontSize: 11.5, fontWeight: '600' },
   peek: { position: 'absolute', height: 14, borderBottomLeftRadius: 16, borderBottomRightRadius: 16 },
-  peekNear: { left: 10, right: 10, bottom: STACK_PEEK - 7, backgroundColor: 'rgba(255,255,255,0.13)', borderWidth: StyleSheet.hairlineWidth, borderTopWidth: 0, borderColor: 'rgba(255,255,255,0.18)' },
-  peekFar: { left: 22, right: 22, bottom: 0, backgroundColor: 'rgba(255,255,255,0.07)', borderWidth: StyleSheet.hairlineWidth, borderTopWidth: 0, borderColor: 'rgba(255,255,255,0.12)' },
-  stackNote: { color: MUTED, fontSize: 12, paddingLeft: 70, marginTop: 4 },
+  peekNear: { left: 10, right: 10, bottom: STACK_PEEK - 7, backgroundColor: ink.a(0.13), borderWidth: StyleSheet.hairlineWidth, borderTopWidth: 0, borderColor: ink.a(0.18) },
+  peekFar: { left: 22, right: 22, bottom: 0, backgroundColor: ink.a(0.07), borderWidth: StyleSheet.hairlineWidth, borderTopWidth: 0, borderColor: ink.a(0.12) },
+  stackNote: { color: ink.muted, fontSize: 12, paddingLeft: 70, marginTop: 4 },
   stackHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 6, marginTop: 4 },
-  stackTitle: { flex: 1, color: TEXT, fontSize: 17, fontWeight: '700' },
+  stackTitle: { flex: 1, color: ink.text, fontSize: 17, fontWeight: '700' },
   clearPill: { height: 30, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
-  clearText: { color: TEXT, fontSize: 13, fontWeight: '600' },
+  clearText: { color: ink.text, fontSize: 13, fontWeight: '600' },
   // Glass cards float a little above the blurred screen, as on the iPhone.
   card: { flexDirection: 'row', gap: 14, padding: 14, paddingHorizontal: 16, alignItems: 'flex-start', boxShadow: '0px 8px 20px rgba(0,0,0,0.22)' },
   cardBody: { flex: 1, minWidth: 0 },
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
-  app: { flex: 1, color: MUTED, fontSize: 12, fontWeight: '600' },
-  when: { color: MUTED, fontSize: 12 },
-  title: { flex: 1, color: TEXT, fontSize: 16, fontWeight: '700' },
+  app: { flex: 1, color: ink.muted, fontSize: 12, fontWeight: '600' },
+  when: { color: ink.muted, fontSize: 12 },
+  title: { flex: 1, color: ink.text, fontSize: 16, fontWeight: '700' },
   chevron: { marginLeft: 8, width: 22, height: 22, alignItems: 'center', justifyContent: 'center' },
-  text: { color: 'rgba(255,255,255,0.9)', fontSize: 15, marginTop: 2, lineHeight: 20 },
+  text: { color: ink.a(0.9), fontSize: 15, marginTop: 2, lineHeight: 20 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8, paddingHorizontal: 6 },
   chip: {
     flexDirection: 'row',
@@ -894,25 +904,25 @@ const styles = StyleSheet.create({
     height: 34,
     paddingHorizontal: 14,
     borderRadius: 17,
-    backgroundColor: 'rgba(255,255,255,0.18)',
+    backgroundColor: ink.a(0.18),
     maxWidth: '100%',
   },
-  chipOn: { backgroundColor: 'rgba(255,255,255,0.92)' },
-  chipText: { color: TEXT, fontSize: 14, fontWeight: '600', flexShrink: 1 },
-  chipTextOn: { color: '#0B1B2B' },
+  chipOn: { backgroundColor: ink.a(0.92) },
+  chipText: { color: ink.text, fontSize: 14, fontWeight: '600', flexShrink: 1 },
+  chipTextOn: { color: ink.inverse },
   replyBox: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginTop: 8, padding: 6, paddingLeft: 14 },
-  replyInput: { flex: 1, color: TEXT, fontSize: 15, maxHeight: 96, paddingVertical: 8 },
+  replyInput: { flex: 1, color: ink.text, fontSize: 15, maxHeight: 96, paddingVertical: 8 },
   sendButton: {
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: 'rgba(255,255,255,0.92)',
+    backgroundColor: ink.a(0.92),
     alignItems: 'center',
     justifyContent: 'center',
   },
   sendOff: { opacity: 0.4 },
   avatarWrap: { width: 40, height: 40 },
-  avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.12)' },
+  avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: ink.a(0.12) },
   avatarApp: {
     position: 'absolute',
     right: -4,
@@ -924,26 +934,26 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.3)',
   },
   avatarAppImage: { width: 18, height: 18 },
-  progress: { height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.25)', marginTop: 8, overflow: 'hidden' },
-  progressFill: { height: 4, borderRadius: 2, backgroundColor: TEXT },
-  picture: { width: '100%', height: 150, borderRadius: 14, marginTop: 8, backgroundColor: 'rgba(255,255,255,0.08)' },
-  badge: { width: 40, height: 40, borderRadius: 11, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.12)', boxShadow: '0px 3px 8px rgba(0,0,0,0.3)' },
+  progress: { height: 4, borderRadius: 2, backgroundColor: ink.a(0.25), marginTop: 8, overflow: 'hidden' },
+  progressFill: { height: 4, borderRadius: 2, backgroundColor: ink.text },
+  picture: { width: '100%', height: 150, borderRadius: 14, marginTop: 8, backgroundColor: ink.a(0.08) },
+  badge: { width: 40, height: 40, borderRadius: 11, overflow: 'hidden', backgroundColor: ink.a(0.12), boxShadow: '0px 3px 8px rgba(0,0,0,0.3)' },
   badgeImage: { width: 40, height: 40 },
   pressed: { opacity: 0.8, transform: [{ scale: 0.98 }] },
   setup: { padding: 18, gap: 8, alignItems: 'flex-start' },
-  setupTitle: { color: TEXT, fontSize: 17, fontWeight: '700' },
-  setupBody: { color: MUTED, fontSize: 14, lineHeight: 19 },
+  setupTitle: { color: ink.text, fontSize: 17, fontWeight: '700' },
+  setupBody: { color: ink.muted, fontSize: 14, lineHeight: 19 },
   setupButton: {
     marginTop: 6,
-    backgroundColor: 'rgba(255,255,255,0.92)',
+    backgroundColor: ink.a(0.92),
     borderRadius: 18,
     height: 36,
     paddingHorizontal: 16,
     justifyContent: 'center',
   },
-  setupButtonText: { color: '#0B1B2B', fontSize: 14, fontWeight: '700' },
+  setupButtonText: { color: ink.inverse, fontSize: 14, fontWeight: '700' },
   emptyBox: { alignItems: 'center', justifyContent: 'center', gap: 6 },
-  empty: { color: TEXT, fontSize: 18, fontWeight: '600', textAlign: 'center', marginTop: 8 },
-  emptySub: { color: MUTED, fontSize: 14, textAlign: 'center' },
-  note: { color: MUTED, fontSize: 13, textAlign: 'center' },
-});
+  empty: { color: ink.text, fontSize: 18, fontWeight: '600', textAlign: 'center', marginTop: 8 },
+  emptySub: { color: ink.muted, fontSize: 14, textAlign: 'center' },
+  note: { color: ink.muted, fontSize: 13, textAlign: 'center' },
+}));

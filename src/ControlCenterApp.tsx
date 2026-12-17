@@ -4,7 +4,7 @@ import { AppState, BackHandler, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { LauncherKit } from '../modules/launcher-kit';
-import { ControlCenter } from './components/ControlCenter';
+import { QuickPanel } from './pixel/QuickPanel';
 import { NotificationCenter } from './components/NotificationCenter';
 import { SheetController } from './hooks/useHomeSheets';
 import { ThemeProvider } from './theme/ThemeContext';
@@ -24,7 +24,7 @@ import { PanelStatusBar } from './components/PanelStatusBar';
  */
 function OverlayStatusRow() {
   const { settings } = useLauncherSettings();
-  return <PanelStatusBar show={settings.panelStatusBar} />;
+  return <PanelStatusBar show={settings.panelStatusBar} surface />;
 }
 
 /** The chosen theme, so the panels over other apps match the home screen. */
@@ -127,7 +127,7 @@ export default function ControlCenterApp({ panel = 'controls' }: { panel?: 'cont
             onSwitch={() => switchTo('controls')}
           />
         ) : (
-          <ControlCenter
+          <QuickPanel
             controller={controller}
             open={open}
             onClose={() => controller.settle(false)}

@@ -4,6 +4,7 @@ import {
   StyleSheet,
   Text,
   View,
+  type ColorValue,
   type GestureResponderHandlers,
   type StyleProp,
   type ViewStyle,
@@ -134,8 +135,8 @@ export function Slider({
   gloss?: boolean;
   accessibilityLabel: string;
   orientation?: Orientation;
-  trackColor: string;
-  fillColor: string;
+  trackColor: ColorValue;
+  fillColor: ColorValue;
   style?: StyleProp<ViewStyle>;
 }) {
   const [gesture] = useState(() => new SliderGesture());

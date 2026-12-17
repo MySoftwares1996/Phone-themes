@@ -31,6 +31,8 @@ import { Avatar, CallButton, DialerBackdrop, GlassCard, GlassPane } from './glas
 import { Keypad, KEY_GAP } from './Keypad';
 import { groupRecents, keyOf, matchKeypad, simLabel, suggestions, useContactIndex, useSims, useTopInset, type Person } from './people';
 import { formatWhen, placeCall, useCalls, useContacts, useRecents, useTicker } from './useCalls';
+import { ink, themed } from '../pixel/md';
+import { isLightScheme, useLightScheme } from '../pixel/scheme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 type Tab = 'favourites' | 'recents' | 'contacts' | 'keypad';
@@ -43,11 +45,7 @@ const TABS: { key: Tab; label: string; icon: IconName }[] = [
 ];
 
 const BLUE = '#3E8BFF';
-const MUTED = 'rgba(255,255,255,0.55)';
 const RED = '#FF5A52';
-const CARD_BG = 'rgba(255,255,255,0.07)';
-const CARD_RIM = 'rgba(255,255,255,0.16)';
-const DIVIDER = 'rgba(255,255,255,0.07)';
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ#'.split('');
 const SIM_KEY = 'dialerSim';
 
@@ -83,10 +81,11 @@ export default function DialerApp({ number, call: openedForCall }: { number?: st
 /** The launcher's status row in the Phone app too, in place of Android's bar. */
 function DialerStatusRow() {
   const { settings } = useLauncherSettings();
-  return <PanelStatusBar show={settings.statusEverywhere} />;
+  return <PanelStatusBar show={settings.statusEverywhere} surface />;
 }
 
 function Dialer({ initialNumber, openedForCall }: { initialNumber?: string; openedForCall: boolean }) {
+  useLightScheme(); // redraw in the other colours when the phone's theme changes
   const { calls, audio } = useCalls();
   const [tab, setTab] = useState<Tab>('keypad');
   const [hidden, setHidden] = useState(false);
@@ -209,7 +208,7 @@ function Dialer({ initialNumber, openedForCall }: { initialNumber?: string; open
               <View style={styles.defaultInner}>
                 <Ionicons name="call" size={18} color="#34C759" />
                 <Text style={styles.defaultText}>Make this your default phone app</Text>
-                <Ionicons name="chevron-forward" size={16} color={MUTED} />
+                <Ionicons name="chevron-forward" size={16} color={ink.a(0.55)} />
               </View>
             </Pressable>
           )}
@@ -243,7 +242,7 @@ function TabBar({ tab, onTab, onSearch }: { tab: Tab; onTab: (t: Tab) => void; o
               onPress={() => onTab(t.key)}
               style={[styles.tab, active && styles.tabActive]}
             >
-              <Ionicons name={t.icon} size={23} color={active ? BLUE : 'rgba(255,255,255,0.75)'} />
+              <Ionicons name={t.icon} size={23} color={active ? BLUE : ink.a(0.75)} />
               <Text
                 style={[styles.tabLabel, active && styles.tabLabelActive]}
                 numberOfLines={1}
@@ -260,7 +259,7 @@ function TabBar({ tab, onTab, onSearch }: { tab: Tab; onTab: (t: Tab) => void; o
       </GlassPane>
       <Pressable accessibilityRole="button" accessibilityLabel="Search" onPress={onSearch} style={({ pressed }) => pressed && styles.pressed}>
         <GlassPane radius={32} intensity={1.1} style={styles.searchCircle}>
-          <Ionicons name="search" size={25} color="#FFFFFF" />
+          <Ionicons name="search" size={25} color={ink.text} />
         </GlassPane>
       </Pressable>
     </View>
@@ -321,7 +320,7 @@ function FavouritesTab({
                 {c.name.split(/\s+/)[0]}
               </Text>
               <View style={styles.favKind}>
-                <Ionicons name="call" size={10} color={MUTED} />
+                <Ionicons name="call" size={10} color={ink.a(0.55)} />
                 <Text style={styles.favKindText} numberOfLines={1}>
                   {n?.label || 'phone'}
                 </Text>
@@ -413,8 +412,8 @@ function FavouritePicker({
             </Pressable>
           </View>
           <View style={[styles.searchBar, styles.sheetSearch]}>
-            <Ionicons name="search" size={17} color={MUTED} />
-            <TextInput value={query} onChangeText={setQuery} placeholder="Search" placeholderTextColor={MUTED} style={styles.searchInput} />
+            <Ionicons name="search" size={17} color={ink.a(0.55)} />
+            <TextInput value={query} onChangeText={setQuery} placeholder="Search" placeholderTextColor={ink.a(0.55)} style={styles.searchInput} />
           </View>
           <FlatList
             data={list}
@@ -524,7 +523,7 @@ function RecentsTab({
                 <Ionicons
                   name={r.type === 'outgoing' ? 'arrow-up' : 'arrow-down'}
                   size={12}
-                  color={missed ? RED : MUTED}
+                  color={missed ? RED : ink.a(0.55)}
                   style={{ transform: [{ rotate: '45deg' }] }}
                 />
                 <Text style={styles.rowSub} numberOfLines={1}>
@@ -626,18 +625,18 @@ function ContactsTab({ contacts, searchKey, onOpen }: { contacts: Contact[]; sea
           <>
             <Title text="Contacts" />
             <View style={styles.searchBar}>
-              <Ionicons name="search" size={17} color={MUTED} />
+              <Ionicons name="search" size={17} color={ink.a(0.55)} />
               <TextInput
                 ref={input}
                 value={query}
                 onChangeText={setQuery}
                 placeholder={contacts.length ? `Search ${contacts.length} contacts` : 'Search'}
-                placeholderTextColor={MUTED}
+                placeholderTextColor={ink.a(0.55)}
                 style={styles.searchInput}
               />
               {query ? (
                 <Pressable accessibilityRole="button" accessibilityLabel="Clear" onPress={() => setQuery('')} hitSlop={10}>
-                  <Ionicons name="close-circle" size={18} color={MUTED} />
+                  <Ionicons name="close-circle" size={18} color={ink.a(0.55)} />
                 </Pressable>
               ) : null}
             </View>
@@ -820,7 +819,7 @@ function KeypadTab({
           style={({ pressed }) => pressed && styles.pressed}
         >
           <CallButton size={size} kind="call">
-            <Ionicons name="call" size={size * 0.44} color="#FFFFFF" />
+            <Ionicons name="call" size={size * 0.44} color={ink.text} />
           </CallButton>
         </Pressable>
         <View style={{ width: size, alignItems: 'center' }}>
@@ -835,7 +834,7 @@ function KeypadTab({
               onLongPress={() => setNumber('')}
               hitSlop={14}
             >
-              <Ionicons name="backspace-outline" size={30} color="rgba(255,255,255,0.8)" />
+              <Ionicons name="backspace-outline" size={30} color={ink.a(0.8)} />
             </Pressable>
           )}
         </View>
@@ -844,12 +843,12 @@ function KeypadTab({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   fill: { flex: 1 },
   pressed: { opacity: 0.55 },
-  title: { color: '#FFFFFF', fontSize: 34, fontWeight: '700', letterSpacing: 0.3, paddingHorizontal: 20, paddingTop: 6, paddingBottom: 10 },
+  title: { color: ink.text, fontSize: 34, fontWeight: '700', letterSpacing: 0.3, paddingHorizontal: 20, paddingTop: 6, paddingBottom: 10 },
   section: {
-    color: 'rgba(255,255,255,0.5)',
+    color: ink.a(0.5),
     fontSize: 13,
     fontWeight: '700',
     letterSpacing: 0.6,
@@ -858,7 +857,7 @@ const styles = StyleSheet.create({
     paddingTop: 4,
     paddingBottom: 8,
   },
-  empty: { color: MUTED, fontSize: 15, textAlign: 'center', paddingHorizontal: 40, paddingTop: 40, lineHeight: 21 },
+  empty: { color: ink.a(0.55), fontSize: 15, textAlign: 'center', paddingHorizontal: 40, paddingTop: 40, lineHeight: 21 },
 
   // Rows and cards
   cardMargin: { marginHorizontal: 14, marginBottom: 12 },
@@ -870,16 +869,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
     marginHorizontal: 14,
-    backgroundColor: CARD_BG,
+    backgroundColor: ink.a(0.07),
     borderLeftWidth: StyleSheet.hairlineWidth,
     borderRightWidth: StyleSheet.hairlineWidth,
-    borderColor: CARD_RIM,
+    borderColor: ink.a(0.16),
   },
   cardFirst: {
     borderTopLeftRadius: 26,
     borderTopRightRadius: 26,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: 'rgba(255,255,255,0.28)',
+    borderTopColor: ink.a(0.28),
     paddingTop: 13,
   },
   cardLast: {
@@ -889,30 +888,30 @@ const styles = StyleSheet.create({
     paddingBottom: 13,
     marginBottom: 12,
   },
-  cardDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: DIVIDER },
-  rowPressed: { backgroundColor: 'rgba(255,255,255,0.12)' },
+  cardDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: ink.a(0.07) },
+  rowPressed: { backgroundColor: ink.a(0.12) },
   rowText: { flex: 1, minWidth: 0 },
-  rowName: { color: '#FFFFFF', fontSize: 16.5, fontWeight: '600' },
-  rowSub: { color: MUTED, fontSize: 13, marginTop: 2, flexShrink: 1 },
+  rowName: { color: ink.text, fontSize: 16.5, fontWeight: '600' },
+  rowSub: { color: ink.a(0.55), fontSize: 13, marginTop: 2, flexShrink: 1 },
   subRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  count: { color: 'rgba(255,255,255,0.5)', fontWeight: '500' },
+  count: { color: ink.a(0.5), fontWeight: '500' },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   shrink: { flexShrink: 1 },
-  when: { color: 'rgba(255,255,255,0.5)', fontSize: 13 },
-  contactName: { color: '#FFFFFF', fontSize: 16.5, fontWeight: '500' },
+  when: { color: ink.a(0.5), fontSize: 13 },
+  contactName: { color: ink.text, fontSize: 16.5, fontWeight: '500' },
 
   // Favourites
   favGrid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 18, paddingTop: 4, paddingBottom: 18, rowGap: 18 },
   fav: { width: '33.33%', alignItems: 'center', gap: 6 },
-  favName: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '600', maxWidth: '92%' },
+  favName: { color: ink.text, fontSize: 13.5, fontWeight: '600', maxWidth: '92%' },
   favKind: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: -3 },
-  favKindText: { color: MUTED, fontSize: 11.5, fontWeight: '500' },
+  favKindText: { color: ink.a(0.55), fontSize: 11.5, fontWeight: '500' },
   addTile: {
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.07)',
+    backgroundColor: ink.a(0.07),
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: CARD_RIM,
+    borderColor: ink.a(0.16),
   },
 
   // Recents
@@ -921,13 +920,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.09)',
+    backgroundColor: ink.a(0.09),
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: CARD_RIM,
+    borderColor: ink.a(0.16),
   },
-  chipOn: { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' },
-  chipText: { color: 'rgba(255,255,255,0.75)', fontSize: 14, fontWeight: '600' },
-  chipTextOn: { color: '#0B1020' },
+  chipOn: { backgroundColor: ink.text, borderColor: ink.text },
+  chipText: { color: ink.a(0.75), fontSize: 14, fontWeight: '600' },
+  chipTextOn: { color: ink.inverse },
 
   // Contacts
   searchBar: {
@@ -939,34 +938,34 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     height: 42,
     borderRadius: 21,
-    backgroundColor: 'rgba(255,255,255,0.09)',
+    backgroundColor: ink.a(0.09),
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: CARD_RIM,
+    borderColor: ink.a(0.16),
   },
-  searchInput: { flex: 1, color: '#FFFFFF', fontSize: 16, paddingVertical: 0 },
+  searchInput: { flex: 1, color: ink.text, fontSize: 16, paddingVertical: 0 },
   me: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 12, paddingHorizontal: 14 },
-  letter: { color: 'rgba(255,255,255,0.5)', fontSize: 13, fontWeight: '700', paddingHorizontal: 20, paddingTop: 4, paddingBottom: 8 },
+  letter: { color: ink.a(0.5), fontSize: 13, fontWeight: '700', paddingHorizontal: 20, paddingTop: 4, paddingBottom: 8 },
   alpha: { position: 'absolute', right: 2, justifyContent: 'center', alignItems: 'center' },
   alphaLetter: { color: BLUE, fontSize: 10, fontWeight: '600', paddingHorizontal: 3, lineHeight: 13.5 },
 
   // Favourite picker
   sheet: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
-  sheetInner: { flex: 1, backgroundColor: '#0D1222', borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 14 },
+  sheetInner: { flex: 1, backgroundColor: isLightScheme() ? '#F3F3FA' : '#0D1222', borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 14 },
   sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 12 },
-  sheetTitle: { color: '#FFFFFF', fontSize: 20, fontWeight: '700' },
+  sheetTitle: { color: ink.text, fontSize: 20, fontWeight: '700' },
   sheetDone: { color: BLUE, fontSize: 16, fontWeight: '600' },
   sheetSearch: { marginHorizontal: 16 },
 
   // Keypad
   keypadPage: { alignItems: 'center' },
-  number: { color: '#FFFFFF', fontSize: 40, fontWeight: '300', letterSpacing: 1, paddingHorizontal: 24, minHeight: 50 },
+  number: { color: ink.text, fontSize: 40, fontWeight: '300', letterSpacing: 1, paddingHorizontal: 24, minHeight: 50 },
   matchArea: { alignItems: 'center', minHeight: 110, paddingTop: 12, gap: 12 },
   match: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingLeft: 8, paddingRight: 16, maxWidth: 340 },
   matchText: { flexShrink: 1 },
-  matchName: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
-  matchSub: { color: MUTED, fontSize: 13, marginTop: 1 },
-  matchBold: { color: '#FFFFFF', fontWeight: '700' },
-  more: { color: 'rgba(255,255,255,0.5)', fontSize: 13, marginLeft: 6 },
+  matchName: { color: ink.text, fontSize: 15, fontWeight: '600' },
+  matchSub: { color: ink.a(0.55), fontSize: 13, marginTop: 1 },
+  matchBold: { color: ink.text, fontWeight: '700' },
+  more: { color: ink.a(0.5), fontSize: 13, marginLeft: 6 },
   addNumber: { paddingVertical: 6 },
   addNumberText: { color: BLUE, fontSize: 16, fontWeight: '500' },
   simPick: { flexDirection: 'row', gap: 8 },
@@ -974,12 +973,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.09)',
+    backgroundColor: ink.a(0.09),
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: CARD_RIM,
+    borderColor: ink.a(0.16),
     maxWidth: 160,
   },
-  simChipText: { color: '#FFFFFF', fontSize: 12, fontWeight: '600' },
+  simChipText: { color: ink.text, fontSize: 12, fontWeight: '600' },
   callRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
 
   // Default phone app, return to call
@@ -993,17 +992,17 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     backgroundColor: 'rgba(20,24,40,0.9)',
   },
-  defaultText: { flex: 1, color: '#FFFFFF', fontSize: 15, fontWeight: '500' },
+  defaultText: { flex: 1, color: ink.text, fontSize: 15, fontWeight: '500' },
   returnBar: { backgroundColor: '#30D158', paddingTop: 40, paddingBottom: 8, alignItems: 'center' },
-  returnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
+  returnText: { color: ink.text, fontSize: 14, fontWeight: '600' },
 
   // Tab bar
   tabBar: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: 10 },
   tabGlass: { flex: 1, height: 64, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 5 },
   // Four equal shares of the bar, so the last tab is never pushed past its edge.
   tab: { flex: 1, minWidth: 0, alignItems: 'center', gap: 2, paddingVertical: 6, paddingHorizontal: 2, marginHorizontal: 1, borderRadius: 24 },
-  tabActive: { backgroundColor: 'rgba(255,255,255,0.12)' },
-  tabLabel: { color: 'rgba(255,255,255,0.72)', fontSize: 10.5, fontWeight: '600' },
+  tabActive: { backgroundColor: ink.a(0.12) },
+  tabLabel: { color: ink.a(0.72), fontSize: 10.5, fontWeight: '600' },
   tabLabelActive: { color: BLUE },
   searchCircle: { width: 64, height: 64, alignItems: 'center', justifyContent: 'center' },
-});
+}));

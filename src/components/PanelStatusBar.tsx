@@ -14,6 +14,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { ink, usePixel } from '../pixel/md';
 import { LauncherKit, type CellularSim } from '../../modules/launcher-kit';
 import { formatDuration, useCalls, useTicker } from '../dialer/useCalls';
 import { shortTime } from './Clock';
@@ -165,7 +167,7 @@ function fit(items: { key: string; w: number; on: boolean }[], room: number) {
 }
 
 /** Four signal bars, filled up to `level`. */
-function Bars({ level }: { level: number }) {
+function Bars({ level, fg }: { level: number; fg: string }) {
   return (
     <View style={styles.bars}>
       {[4, 7, 10, 13].map((h, i) => (
@@ -175,7 +177,7 @@ function Bars({ level }: { level: number }) {
             width: 3,
             height: h,
             borderRadius: 1,
-            backgroundColor: i < level ? '#FFFFFF' : 'rgba(255,255,255,0.35)',
+            backgroundColor: i < level ? fg : fg === '#FFFFFF' ? 'rgba(255,255,255,0.35)' : 'rgba(27,27,31,0.3)',
           }}
         />
       ))}
@@ -184,11 +186,11 @@ function Bars({ level }: { level: number }) {
 }
 
 /** One SIM: "5G" and the bars. */
-function SimSignal({ sim }: { sim: CellularSim }) {
+function SimSignal({ sim, fg }: { sim: CellularSim; fg: string }) {
   return (
     <View style={styles.sim} accessible accessibilityLabel={`SIM ${sim.slot} ${sim.type} ${sim.level} of 4 bars`}>
-      {!!sim.type && <Text style={styles.simType}>{sim.type}</Text>}
-      <Bars level={sim.level} />
+      {!!sim.type && <Text style={[styles.simType, { color: fg }]}>{sim.type}</Text>}
+      <Bars level={sim.level} fg={fg} />
     </View>
   );
 }
@@ -228,9 +230,17 @@ function hideSystemBar() {
  * `lock`: the theme's lock screen. The carrier's name sits on the left instead of the time (the big clock is
  * right below), and no notification icons.
  */
-export function PanelStatusBar({ show, lock }: { show: boolean; lock?: boolean }) {
+export function PanelStatusBar({ show, lock, surface }: { show: boolean; lock?: boolean; surface?: boolean }) {
   if (!show) return null;
-  return <Row lock={lock} />;
+  return <Row lock={lock} surface={surface} />;
+}
+
+/** Pixel's battery: an upright battery filled to the level (MaterialIcons has it in sevenths). */
+function pixelBattery(level: number | null, charging?: boolean): keyof typeof MaterialIcons.glyphMap {
+  if (charging) return 'battery-charging-full';
+  if (level == null) return 'battery-full';
+  if (level >= 95) return 'battery-full';
+  return `battery-${Math.max(0, Math.min(6, Math.round((level / 100) * 7)))}-bar` as keyof typeof MaterialIcons.glyphMap;
 }
 
 /** The first SIM's carrier ("airtel"), read once. */
@@ -243,8 +253,11 @@ function carrierName(): string {
   }
 }
 
-function Row({ lock }: { lock?: boolean }) {
+function Row({ lock, surface }: { lock?: boolean; surface?: boolean }) {
   const [carrier] = useState(() => (lock ? carrierName() : ''));
+  const pixel = usePixel();
+  // On a Pixel panel the row takes the panel's text colour (dark on the light panels); elsewhere it is white.
+  const fg = surface && pixel ? ink.text : '#FFFFFF';
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const [snap, setSnap] = useState<Snapshot | null>(null);
@@ -342,11 +355,11 @@ function Row({ lock }: { lock?: boolean }) {
     <View pointerEvents="box-none" style={[styles.row, { height }]}>
       <View style={styles.left}>
         {lock ? (
-          <Text numberOfLines={1} style={[styles.time, styles.carrier]}>
+          <Text numberOfLines={1} style={[styles.time, styles.carrier, { color: fg }]}>
             {carrier}
           </Text>
         ) : (
-          <Text style={styles.time}>{shortTime(now)}</Text>
+          <Text style={[styles.time, { color: fg }, pixel && styles.timePixel]}>{shortTime(now)}</Text>
         )}
         {!lock && notes.length > 0 && (
           <View style={styles.notes} accessible accessibilityLabel={`Notifications from ${notes.length} apps`}>
@@ -376,12 +389,22 @@ function Row({ lock }: { lock?: boolean }) {
       )}
 
       <View style={styles.right}>
-        {showAirplane && <Ionicons name="airplane" size={16} color="#FFFFFF" />}
-        {showBluetooth && <Ionicons name="bluetooth" size={16} color="#FFFFFF" />}
-        {live.map((s, i) => showSim[i] && <SimSignal key={s.slot} sim={s} />)}
-        {showWifi && <Ionicons name="wifi" size={17} color="#FFFFFF" />}
-        {showBattery && snap && <BatteryIcon level={snap.battery} charging={snap.charging} height={14} color="#FFFFFF" />}
-        {showBattery && snap && snap.battery != null && <Text style={styles.percent}>{snap.battery}</Text>}
+        {showAirplane && (pixel ? <MaterialIcons name="airplanemode-active" size={16} color={fg} /> : <Ionicons name="airplane" size={16} color={fg} />)}
+        {showBluetooth && <Ionicons name="bluetooth" size={16} color={fg} />}
+        {live.map((s, i) => showSim[i] && <SimSignal key={s.slot} sim={s} fg={fg} />)}
+        {showWifi && (pixel ? <MaterialIcons name="network-wifi" size={17} color={fg} /> : <Ionicons name="wifi" size={17} color={fg} />)}
+        {pixel ? (
+          // Pixel: the percentage first, then an upright battery.
+          <>
+            {showBattery && snap && snap.battery != null && <Text style={[styles.percent, styles.percentPixel, { color: fg }]}>{snap.battery}%</Text>}
+            {showBattery && snap && <MaterialIcons name={pixelBattery(snap.battery, snap.charging)} size={17} color={fg} style={styles.batteryPixel} />}
+          </>
+        ) : (
+          <>
+            {showBattery && snap && <BatteryIcon level={snap.battery} charging={snap.charging} height={14} color={fg} />}
+            {showBattery && snap && snap.battery != null && <Text style={[styles.percent, { color: fg }]}>{snap.battery}</Text>}
+          </>
+        )}
       </View>
     </View>
   );
@@ -402,6 +425,9 @@ const styles = StyleSheet.create({
     paddingRight: RIGHT_PAD,
   },
   time: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
+  timePixel: { fontSize: 15, fontWeight: '500' },
+  percentPixel: { fontWeight: '500', marginLeft: 0 },
+  batteryPixel: { marginLeft: -4 },
   left: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   notes: { flexDirection: 'row', alignItems: 'center', gap: NOTE_GAP },
   noteIcon: { width: NOTE_ICON, height: NOTE_ICON, borderRadius: 4 },

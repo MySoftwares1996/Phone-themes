@@ -8,6 +8,7 @@ import { Avatar, CallButton, GlassCircle, GlassPane, useBackdropTint } from './g
 import { Keypad } from './Keypad';
 import { keyOf, useTopInset, type Person } from './people';
 import { avatarColor, formatDuration, useTicker } from './useCalls';
+import { ink, themed } from '../pixel/md';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -169,7 +170,7 @@ export function CallScreen({
             onPress={audioControl.onPress}
             style={styles.routePill}
           >
-            <Ionicons name={ROUTE_ICON[route]} size={14} color="#FFFFFF" />
+            <Ionicons name={ROUTE_ICON[route]} size={14} color={ink.text} />
             <Text style={styles.routeText} numberOfLines={1}>
               {routeName(route, audio)}
             </Text>
@@ -184,7 +185,7 @@ export function CallScreen({
           onPress={() => LauncherKit?.setCallMuted(false)}
           style={styles.mutedBanner}
         >
-          <Ionicons name="mic-off" size={16} color="#FFFFFF" />
+          <Ionicons name="mic-off" size={16} color={ink.text} />
           <Text style={styles.mutedText}>You’re muted · they can’t hear you · tap to unmute</Text>
         </Pressable>
       )}
@@ -196,14 +197,14 @@ export function CallScreen({
           onPress={() => LauncherKit?.holdCall(call.id, false)}
           style={[styles.mutedBanner, styles.holdBanner]}
         >
-          <Ionicons name="pause" size={16} color="#1C1C1E" />
-          <Text style={[styles.mutedText, { color: '#1C1C1E' }]}>On hold · tap to resume</Text>
+          <Ionicons name="pause" size={16} color={ink.inverse} />
+          <Text style={[styles.mutedText, { color: ink.inverse }]}>On hold · tap to resume</Text>
         </Pressable>
       )}
       {call.remoteHeld && call.state === 'active' && (
         <View style={[styles.mutedBanner, styles.holdBanner]}>
-          <Ionicons name="pause-circle" size={16} color="#1C1C1E" />
-          <Text style={[styles.mutedText, { color: '#1C1C1E' }]}>They put you on hold</Text>
+          <Ionicons name="pause-circle" size={16} color={ink.inverse} />
+          <Text style={[styles.mutedText, { color: ink.inverse }]}>They put you on hold</Text>
         </View>
       )}
 
@@ -248,8 +249,8 @@ export function CallScreen({
                 onPress={c.onPress}
                 style={({ pressed }) => [styles.control, { width: button + 6 }, (pressed || c.disabled) && styles.dim]}
               >
-                <GlassCircle size={button} tint={c.active ? '#FFFFFF' : undefined}>
-                  <Ionicons name={c.icon} size={button * 0.38} color={c.active ? '#0B1020' : '#FFFFFF'} />
+                <GlassCircle size={button} tint={c.active ? ink.text : undefined}>
+                  <Ionicons name={c.icon} size={button * 0.38} color={c.active ? ink.inverse : ink.text} />
                 </GlassCircle>
                 <Text style={styles.controlLabel} numberOfLines={1}>
                   {c.label}
@@ -276,7 +277,7 @@ export function CallScreen({
                 }}
                 style={({ pressed }) => [styles.pickerRow, pressed && styles.dim]}
               >
-                <Ionicons name={ROUTE_ICON[r]} size={22} color="#FFFFFF" />
+                <Ionicons name={ROUTE_ICON[r]} size={22} color={ink.text} />
                 <Text style={styles.pickerText}>{routeName(r, audio)}</Text>
                 {r === route && <Ionicons name="checkmark" size={22} color="#3E8BFF" />}
               </Pressable>
@@ -301,7 +302,7 @@ export function CallScreen({
                 }}
                 style={({ pressed }) => [styles.pickerRow, pressed && styles.dim]}
               >
-                <Ionicons name="alarm-outline" size={22} color="#FFFFFF" />
+                <Ionicons name="alarm-outline" size={22} color={ink.text} />
                 <Text style={styles.pickerText}>{r.label}</Text>
               </Pressable>
             ))}
@@ -365,7 +366,7 @@ function SmallAction({ icon, label, onPress, disabled }: { icon: IconName; label
       style={({ pressed }) => [styles.control, (pressed || disabled) && styles.dim]}
     >
       <GlassCircle size={62}>
-        <Ionicons name={icon} size={24} color="#FFFFFF" />
+        <Ionicons name={icon} size={24} color={ink.text} />
       </GlassCircle>
       <Text style={styles.controlLabel}>{label}</Text>
     </Pressable>
@@ -394,7 +395,7 @@ function RoundAction({
         <Ionicons
           name="call"
           size={size * 0.44}
-          color="#FFFFFF"
+          color={ink.text}
           style={kind === 'end' ? { transform: [{ rotate: '135deg' }] } : undefined}
         />
       </CallButton>
@@ -403,11 +404,11 @@ function RoundAction({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   fill: { flex: 1, alignItems: 'center' },
   header: { alignItems: 'center', paddingHorizontal: 28, gap: 10, marginTop: 10 },
-  name: { color: '#FFFFFF', fontSize: 32, fontWeight: '600', textAlign: 'center' },
-  status: { color: 'rgba(255,255,255,0.7)', fontSize: 17, fontVariant: ['tabular-nums'], marginTop: -4 },
+  name: { color: ink.text, fontSize: 32, fontWeight: '600', textAlign: 'center' },
+  status: { color: ink.a(0.7), fontSize: 17, fontVariant: ['tabular-nums'], marginTop: -4 },
   routePill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -415,37 +416,37 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.12)',
+    backgroundColor: ink.a(0.12),
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,255,255,0.25)',
+    borderColor: ink.a(0.25),
     maxWidth: 220,
   },
-  routeText: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '600' },
+  routeText: { color: ink.text, fontSize: 12.5, fontWeight: '600' },
   middle: { flex: 1, justifyContent: 'center' },
   controls: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 24, rowGap: 22, justifyContent: 'center' },
   control: { alignItems: 'center', gap: 8 },
-  controlLabel: { color: 'rgba(255,255,255,0.85)', fontSize: 13, fontWeight: '500' },
+  controlLabel: { color: ink.a(0.85), fontSize: 13, fontWeight: '500' },
   dim: { opacity: 0.45 },
   answerRow: { flexDirection: 'row', justifyContent: 'space-around', alignSelf: 'stretch', paddingHorizontal: 30 },
   ringingBottom: { alignSelf: 'stretch', gap: 30 },
   smallRow: { flexDirection: 'row', justifyContent: 'center', gap: 90 },
   endAccept: { alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 16 },
-  endAcceptText: { color: 'rgba(255,255,255,0.75)', fontSize: 15, fontWeight: '500' },
+  endAcceptText: { color: ink.a(0.75), fontSize: 15, fontWeight: '500' },
   mutedBanner: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'center', marginTop: 14, paddingVertical: 9, paddingHorizontal: 14, borderRadius: 18, backgroundColor: '#FF453A' },
   holdBanner: { backgroundColor: '#FF9F0A' },
-  mutedText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
+  mutedText: { color: ink.text, fontSize: 13, fontWeight: '600' },
   people: { alignSelf: 'stretch', marginTop: 14, marginHorizontal: 28, paddingVertical: 4 },
   person: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 16, paddingVertical: 10 },
-  personName: { flex: 1, color: '#FFFFFF', fontSize: 16 },
+  personName: { flex: 1, color: ink.text, fontSize: 16 },
   personAction: { color: '#3E8BFF', fontSize: 14, fontWeight: '600' },
   endRow: { alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch' },
   hideKeypad: { position: 'absolute', right: 48, top: 22 },
-  hideKeypadText: { color: '#FFFFFF', fontSize: 17 },
-  otherCall: { position: 'absolute', alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.4)' },
-  otherText: { color: '#FFFFFF', fontSize: 14 },
+  hideKeypadText: { color: ink.text, fontSize: 17 },
+  otherCall: { position: 'absolute', alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 18, backgroundColor: ink.a(0.16), borderWidth: StyleSheet.hairlineWidth, borderColor: ink.a(0.4) },
+  otherText: { color: ink.text, fontSize: 14 },
   pickerLayer: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.45)' },
   picker: { width: '86%', paddingVertical: 8 },
-  pickerTitle: { color: 'rgba(255,255,255,0.6)', fontSize: 13, fontWeight: '600', paddingHorizontal: 20, paddingTop: 10, paddingBottom: 6 },
+  pickerTitle: { color: ink.a(0.6), fontSize: 13, fontWeight: '600', paddingHorizontal: 20, paddingTop: 10, paddingBottom: 6 },
   pickerRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20, paddingVertical: 14 },
-  pickerText: { flex: 1, color: '#FFFFFF', fontSize: 17 },
-});
+  pickerText: { flex: 1, color: ink.text, fontSize: 17 },
+}));

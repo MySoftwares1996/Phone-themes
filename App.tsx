@@ -9,7 +9,7 @@ import { dockShortcuts, homeShortcuts } from './src/apps';
 import { AppDrawer } from './src/components/AppDrawer';
 import { SearchPill } from './src/components/SearchPill';
 import { AppGrid } from './src/components/AppGrid';
-import { ControlCenter } from './src/components/ControlCenter';
+import { QuickPanel } from './src/pixel/QuickPanel';
 import { Clock } from './src/components/Clock';
 import { Dock } from './src/components/Dock';
 import { HomePages, pageSwipe } from './src/components/HomePages';
@@ -272,7 +272,7 @@ function HomeScreen() {
         }}
         blurTarget={homeRef}
       />
-      <ControlCenter
+      <QuickPanel
         controller={controlsController}
         open={controls.open}
         onClose={hideControls}
