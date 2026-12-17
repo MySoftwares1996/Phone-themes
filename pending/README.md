@@ -23,6 +23,8 @@ Parked now (one patch, `next-apk.patch`):
   (`showWhenLocked`); swipe up calls `unlockLockScreen` = `requestDismissKeyguard` (fingerprint, face or PIN);
   it closes on unlock however that happens. Notifications show app name and count only.
 - Haptic taps (`haptic(kind)` = Android's own touch feedback) on switches, slider steps and long-presses.
+- The status row over other apps redraws only when something it shows changed (was every 1 to 2 s) and works out
+  its notification icons only when a notification came or went.
 
 Applied for the next APK build (after e437a598, owner's go-ahead 17 Dec): the app's own icon (Glass phone);
 the status row over other apps built around the front camera (capsule and call pill), shown on the lock screen

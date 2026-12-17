@@ -8,6 +8,7 @@ import { Glass } from '../components/Glass';
 import { InstalledAppIcon, openApp } from '../components/InstalledAppIcon';
 import { LauncherKit, type Contact, type InstalledApp, type RecentCall } from '../../modules/launcher-kit';
 import { avatarColor, formatWhen, initials, placeCall } from '../dialer/useCalls';
+import { useMinute } from '../hooks/useMinute';
 import { useNotifications } from '../hooks/useNotifications';
 import { getRecentApps } from '../recentApps';
 import { BatteryIcon } from '../components/BatteryIcon';
@@ -113,11 +114,7 @@ function Hint({ icon, text, s }: { icon: IconName; text: string; s: number }) {
 // ---------- Clock ----------
 
 function ClockWidget({ widget, width, height, editing, onLongPress: onHold }: WidgetProps) {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 10000);
-    return () => clearInterval(id);
-  }, []);
+  const now = useMinute();
   const s = scaleOf(height);
   const openClock = () => openClockApp();
   const weekday = now.toLocaleDateString([], { weekday: 'long' });
@@ -596,12 +593,7 @@ function cityTime(now: Date, zone: string) {
 }
 
 function WorldClockWidget({ widget, width, height, active, editing, onLongPress: onHold }: WidgetProps) {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    if (!active) return;
-    const id = setInterval(() => setNow(new Date()), 20000);
-    return () => clearInterval(id);
-  }, [active]);
+  const now = useMinute(active);
   const wide = widget.size !== 'small';
   const list = wide ? CITIES : CITIES.slice(0, 3);
   return (

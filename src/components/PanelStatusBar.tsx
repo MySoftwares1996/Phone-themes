@@ -235,7 +235,7 @@ function Row() {
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [sims, setSims] = useState<CellularSim[]>([]);
   const [now, setNow] = useState(() => new Date());
-  const { calls } = useCalls();
+  const { calls } = useCalls(2000);
   const [phone, setPhone] = useState(readCall);
 
   // The system bar steps aside only while a row is up.

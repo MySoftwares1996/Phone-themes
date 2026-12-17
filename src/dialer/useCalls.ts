@@ -6,7 +6,12 @@ import { LauncherKit, type CallAudio, type CallInfo, type Contact, type RecentCa
 const NO_AUDIO: CallAudio = { muted: false, speaker: false, bluetooth: false };
 
 /** The calls in progress and the audio state, kept live (polled, cheap: skipped while unchanged). */
-export function useCalls() {
+/**
+ * The calls this app handles. `idleMs`: how often to look while no call is going on (the Phone app keeps it quick
+ * for an incoming call; the status row, which is on screen all the time, looks every 2 s instead of 2.5 times a
+ * second, and quickly again once a call is on).
+ */
+export function useCalls(idleMs = 400) {
   const [state, setState] = useState<{ calls: CallInfo[]; audio: CallAudio }>({ calls: [], audio: NO_AUDIO });
   useEffect(() => {
     if (!LauncherKit) return;
@@ -17,17 +22,24 @@ export function useCalls() {
       const v = LauncherKit!.getCallsVersion();
       if (v === seen) return;
       seen = v;
-      setState({ calls: LauncherKit!.getCalls(), audio: LauncherKit!.getCallAudio() });
+      const calls = LauncherKit!.getCalls();
+      busy = calls.some((c) => c.state !== 'ended');
+      setState({ calls, audio: LauncherKit!.getCallAudio() });
     };
-    const first = setTimeout(read, 0);
-    const id = setInterval(read, 400);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let busy = false;
+    const loop = () => {
+      read();
+      timer = setTimeout(loop, busy ? 400 : idleMs);
+    };
+    const first = setTimeout(loop, 0);
     const sub = AppState.addEventListener('change', (s) => s === 'active' && read());
     return () => {
       clearTimeout(first);
-      clearInterval(id);
+      clearTimeout(timer);
       sub.remove();
     };
-  }, []);
+  }, [idleMs]);
   return state;
 }
 

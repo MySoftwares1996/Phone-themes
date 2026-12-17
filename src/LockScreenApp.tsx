@@ -19,6 +19,7 @@ import { LauncherKit, type AppNotification } from '../modules/launcher-kit';
 import { useAppIcon } from './components/InstalledAppIcon';
 import { haptic as tap } from './haptics';
 import { every, onNotificationsChanged } from './hooks/changeEvents';
+import { useMinute } from './hooks/useMinute';
 import { usePowerSave } from './hooks/powerSave';
 import { launchIntent } from './launch';
 import { capsuleText, progressOf, useLiveAlerts } from './liveAlerts/liveAlerts';
@@ -41,27 +42,6 @@ function unlock() {
   } catch {
     // keep the page; the next swipe tries again
   }
-}
-
-/** The time, updated on the minute (not every second) while the screen is on. */
-function useMinute() {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const schedule = () => {
-      clearTimeout(timer);
-      const d = new Date();
-      setNow(d);
-      timer = setTimeout(schedule, 60_000 - (d.getSeconds() * 1000 + d.getMilliseconds()) + 50);
-    };
-    schedule();
-    const sub = AppState.addEventListener('change', (s) => (s === 'active' ? schedule() : clearTimeout(timer)));
-    return () => {
-      clearTimeout(timer);
-      sub.remove();
-    };
-  }, []);
-  return now;
 }
 
 type Stack = { packageName: string; appLabel: string; count: number; latest: number };

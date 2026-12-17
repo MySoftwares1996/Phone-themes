@@ -336,7 +336,7 @@ index 91a6da6..4fda2bb 100644
        val enabled = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners") ?: return false
        val me = ComponentName(context, NotificationCenterService::class.java)
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
-index 2b65e4c..4b04c05 100644
+index 2b65e4c..32cca43 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
 +++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
 @@ -12,12 +12,17 @@ import android.content.res.Configuration
@@ -486,9 +486,18 @@ index 2b65e4c..4b04c05 100644
    /** The colours along a line a few pixels under the status bar, left to right, or null when it can't be read. */
    private fun lineBelowBar(hardware: Bitmap): IntArray? {
      val y = statusBarHeight() + 6
-@@ -233,7 +323,10 @@ class StatusStrip(private val service: AccessibilityService) {
-       v.snapshot = read()
-       v.invalidate()
+@@ -230,10 +320,17 @@ class StatusStrip(private val service: AccessibilityService) {
+         return
+       }
+       val v = view ?: add() ?: return
+-      v.snapshot = read()
+-      v.invalidate()
++      val next = read()
++      // Redrawn only when something shown changed (it was redrawn every 1 to 2 s whatever happened).
++      if (!same(v.snapshot, next)) {
++        v.snapshot = next
++        v.invalidate()
++      }
        syncTouch(v)
 -      sampleBackground(4000)
 +      // A screen picture is real work for the phone (it heats up when this runs every few seconds): the colour is
@@ -498,7 +507,27 @@ index 2b65e4c..4b04c05 100644
      } catch (e: Exception) {
        // Keep the strip on screen: the next tick reads again. (Taking it down here made it flash.)
      }
-@@ -426,17 +519,27 @@ class StatusStrip(private val service: AccessibilityService) {
+@@ -403,7 +500,19 @@ class StatusStrip(private val service: AccessibilityService) {
+    * The apps that have new notifications, newest first, one icon each (like the icons Android shows on the left
+    * of its own status bar). Silent ones (ongoing, low importance) and this launcher's own are left out.
+    */
++  private var noteIconsVersion = -1L
++  private var noteIconsCache: List<Bitmap> = emptyList()
++
++  /** The row's notification icons, worked out again only when a notification came or went. */
+   private fun noteIcons(ctx: Context): List<Bitmap> {
++    val v = NotificationCenterService.version.toLong()
++    if (v == noteIconsVersion && NotificationCenterService.instance != null) return noteIconsCache
++    noteIconsVersion = v
++    noteIconsCache = readNoteIcons(ctx)
++    return noteIconsCache
++  }
++
++  private fun readNoteIcons(ctx: Context): List<Bitmap> {
+     return try {
+       val listener = NotificationCenterService.instance ?: return emptyList()
+       val active = activeNotifications() ?: return emptyList()
+@@ -426,17 +535,27 @@ class StatusStrip(private val service: AccessibilityService) {
      }
    }
  
@@ -533,6 +562,27 @@ index 2b65e4c..4b04c05 100644
        val active = activeNotifications() ?: return null
        val now = System.currentTimeMillis()
        loadHiddenLive(ctx)
+@@ -646,6 +765,20 @@ class StatusStrip(private val service: AccessibilityService) {
+ 
+   data class Sim(val level: Int, val type: String)
+ 
++  /** Whether two readings would draw the same row (pictures compared by identity: they come from a cache). */
++  private fun same(a: Snapshot?, b: Snapshot): Boolean {
++    if (a == null) return false
++    if (a.clock != b.clock || a.battery != b.battery || a.charging != b.charging || a.wifi != b.wifi ||
++      a.bluetooth != b.bluetooth || a.airplane != b.airplane || a.sims != b.sims || a.call != b.call ||
++      a.callSince != b.callSince
++    ) return false
++    if (a.notes.size != b.notes.size || a.notes.indices.any { a.notes[it] !== b.notes[it] }) return false
++    val x = a.live
++    val y = b.live
++    if (x == null || y == null) return x == null && y == null
++    return x.key == y.key && x.text == y.text && x.progress == y.progress && x.icon === y.icon && x.count == y.count && x.clock == y.clock
++  }
++
+   data class Snapshot(
+     val clock: String,
+     /** 0..100, -1 when unknown. */
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt
 index c4c051b..c6896e1 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt
