@@ -1,6 +1,8 @@
 package expo.modules.launcherkit
 
+import android.app.ActivityOptions
 import android.app.KeyguardManager
+import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -30,6 +32,9 @@ class LockScreenActivity : ReactActivity() {
   /** This screen is visible (not covered by the camera or another app opened from it). */
   private var inFront = false
   private var left = false
+  /** This screen is the one in front, with the focus (between onResume and onPause). */
+  private var resumed = false
+  private val handler = android.os.Handler(android.os.Looper.getMainLooper())
 
   /**
    * The phone was unlocked from this screen: go straight to the home screen (not the app that was open before the
@@ -78,6 +83,7 @@ class LockScreenActivity : ReactActivity() {
 
   override fun onResume() {
     super.onResume()
+    resumed = true
     // Unlocked while this screen was hidden (the phone unlocked by face before it came up): leave at once. Not
     // while the screen is off: Android may lock a moment after the screen goes dark.
     val awake = getSystemService(PowerManager::class.java)?.isInteractive == true
@@ -103,6 +109,7 @@ class LockScreenActivity : ReactActivity() {
   }
 
   override fun onPause() {
+    resumed = false
     try {
       super.onPause()
     } catch (e: AssertionError) {
@@ -132,7 +139,36 @@ class LockScreenActivity : ReactActivity() {
     }
   }
 
+  /**
+   * An app's full-screen alert arrived (an alarm, a timer, a reminder, a call) while this screen is up. Android puts
+   * it up itself when the screen is off; with this screen in front it shows only a banner. So after a moment, if
+   * this screen is still the one in front, open the alert's own screen as Android would over its lock. This screen
+   * stays underneath: closing the alert comes back here.
+   */
+  fun fullScreenAlert(key: String, intent: PendingIntent?) {
+    if (intent == null) return
+    handler.postDelayed({
+      if (!resumed || left || isFinishing) return@postDelayed
+      // Gone already (answered, dismissed or snoozed from the banner): nothing to open.
+      val still = runCatching { NotificationCenterService.instance?.activeNotifications?.any { it.key == key } }.getOrNull()
+      if (still == false) return@postDelayed
+      try {
+        if (Build.VERSION.SDK_INT >= 34) {
+          val options = ActivityOptions.makeBasic()
+            .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+          intent.send(this, 0, null, null, null, null, options.toBundle())
+        } else {
+          intent.send()
+        }
+        android.util.Log.i("PhoneThemes", "Full-screen alert opened over the theme's lock screen")
+      } catch (e: Exception) {
+        android.util.Log.w("PhoneThemes", "Full-screen alert couldn't open: ${e.javaClass.simpleName}")
+      }
+    }, FULL_SCREEN_WAIT_MS)
+  }
+
   override fun onDestroy() {
+    handler.removeCallbacksAndMessages(null)
     if (watching) runCatching { unregisterReceiver(unlocked) }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
       runCatching {
@@ -156,6 +192,8 @@ class LockScreenActivity : ReactActivity() {
       private set
 
     private const val PREFS = "launcher_kit"
+    /** How long Android gets to open a full-screen alert itself before this screen does. */
+    private const val FULL_SCREEN_WAIT_MS = 1200L
 
     fun inCall(mode: Int?): Boolean =
       mode == AudioManager.MODE_RINGTONE || mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION

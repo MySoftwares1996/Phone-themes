@@ -53,6 +53,7 @@ class NotificationCenterService : NotificationListenerService() {
   override fun onNotificationPosted(sbn: StatusBarNotification?, rankingMap: RankingMap?) {
     if (sbn != null) {
       val peek = peekFor(sbn, rankingMap)
+      if (wantsFullScreen(sbn, rankingMap)) LockScreenActivity.current?.fullScreenAlert(sbn.key, sbn.notification.fullScreenIntent)
       seenKeys[sbn.key] = true
       if (peek > 0) {
         peekUntil = maxOf(peekUntil, System.currentTimeMillis() + peek)
@@ -92,6 +93,22 @@ class NotificationCenterService : NotificationListenerService() {
     if (!r.matchesInterruptionFilter()) return 0
     if (r.suppressedVisualEffects and NotificationManager.Policy.SUPPRESSED_EFFECT_PEEK != 0) return 0
     return if (call || n.fullScreenIntent != null) 30_000 else 7_000
+  }
+
+  /**
+   * A new alert that asks for the whole screen (an alarm, a timer, a reminder, a call): Android opens it over its own
+   * lock, but shows only a banner while the theme's lock screen is in front. Same rules as Android's: high
+   * importance, not silenced by Do Not Disturb, not an update, the phone locked.
+   */
+  private fun wantsFullScreen(sbn: StatusBarNotification, rankingMap: RankingMap?): Boolean {
+    if (sbn.packageName == packageName) return false
+    val n = sbn.notification
+    if (n.fullScreenIntent == null || seenKeys.containsKey(sbn.key)) return false
+    val r = Ranking()
+    if (rankingMap == null || !rankingMap.getRanking(sbn.key, r)) return false
+    if (r.importance < NotificationManager.IMPORTANCE_HIGH || !r.matchesInterruptionFilter()) return false
+    if (r.suppressedVisualEffects and NotificationManager.Policy.SUPPRESSED_EFFECT_FULL_SCREEN_INTENT != 0) return false
+    return getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true
   }
 
   private fun changed() {

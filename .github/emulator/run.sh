@@ -490,6 +490,38 @@ for round in 1 2 3; do
   shot "r$round-unlocked-3s"
 done
 
+# A full-screen alert (the Clock's timer ringing) while the theme's lock screen is up: the alert's own screen
+# must come to the front, as over Android's own lock, not only a banner.
+log "== Full-screen alerts over the theme's lock screen"
+adb shell am start -a android.intent.action.SET_TIMER --ei android.intent.extra.alarm.LENGTH 25 --ez android.intent.extra.alarm.SKIP_UI true >/dev/null 2>&1
+sleep 3
+home; sleep 1
+power; sleep 4
+power; sleep 3
+front=$(resumed)
+case "$front" in *LockScreenActivity*) pass "Theme lock screen up before the timer rings" ;; *) note "Before the timer: front is $front" ;; esac
+fsi=0
+for i in $(seq 1 30); do
+  sleep 1
+  case "$(resumed)" in *LockScreenActivity* | *NotificationShade* | "") ;; *) fsi=1; break ;; esac
+done
+sleep 2
+shot fsi-alert
+front=$(resumed)
+if [ $fsi = 1 ] && ! echo "$front" | grep -q LockScreenActivity; then pass "Full-screen alert shows over the theme's lock screen ($front)"; else fail "Full-screen alert didn't come up over the theme's lock screen (front: $front)"; fi
+sh_ logcat -d -s PhoneThemes | grep -i "full-screen" | tail -2 | while read -r l; do note "  $l"; done
+# Stop the timer, then unlock.
+tap_node "^(Stop|STOP|Dismiss)$" || adb shell input keyevent KEYCODE_BACK
+sleep 2
+shot fsi-after-stop
+case "$(resumed)" in *LockScreenActivity*) pass "Back on the theme's lock screen after the alert" ;; *) note "After the alert: front is $(resumed)" ;; esac
+adb shell input swipe $((W / 2)) $((H * 85 / 100)) $((W / 2)) $((H * 30 / 100)) 250
+sleep 2
+adb shell input text $PIN; adb shell input keyevent KEYCODE_ENTER
+sleep 4
+locked && { adb shell input text $PIN; adb shell input keyevent KEYCODE_ENTER; sleep 3; }
+home
+
 # Fingerprint: enrol one on the emulator (its virtual sensor), then unlock with it.
 log "== Fingerprint"
 adb shell am start -a android.settings.FINGERPRINT_ENROLL >/dev/null 2>&1
