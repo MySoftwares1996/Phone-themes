@@ -33,7 +33,9 @@ function glide() {
 
 /** The phone's notifications, kept live while `active` (the notification centre is open). */
 export function useNotifications(active: boolean) {
-  const [state, setState] = useState<State>(() => ({ access: LauncherKit ? false : null, items: [], version: -1 }));
+  // Read at once: until then the panel showed "See your notifications here" (no access, nothing read yet) while
+  // it slid in.
+  const [state, setState] = useState<State>(() => read());
 
   const refresh = useCallback(() => setState((prev) => read(prev)), []);
 

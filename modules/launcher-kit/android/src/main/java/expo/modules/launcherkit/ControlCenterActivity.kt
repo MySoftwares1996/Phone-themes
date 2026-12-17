@@ -2,6 +2,7 @@ package expo.modules.launcherkit
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
 import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnabled
@@ -15,6 +16,7 @@ import com.facebook.react.defaults.DefaultReactActivityDelegate
 class ControlCenterActivity : ReactActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(null)
+    openedAt = SystemClock.uptimeMillis()
     overridePendingTransition(0, 0)
     // Opened behind the lock anyway: leave rather than appear on unlock.
     if (getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true) finish()
@@ -28,6 +30,16 @@ class ControlCenterActivity : ReactActivity() {
    * "pausing an activity that is not the current one" check. That order is harmless: the screen is
    * paused either way, so the check is skipped here instead of crashing the launcher.
    */
+  override fun onStart() {
+    super.onStart()
+    visible = true
+  }
+
+  override fun onStop() {
+    visible = false
+    super.onStop()
+  }
+
   override fun onPause() {
     try {
       super.onPause()
@@ -45,7 +57,14 @@ class ControlCenterActivity : ReactActivity() {
   /** Already open and the other corner was swiped: show that panel instead. */
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
+    // The same pull reported twice (the top edge, then Android's own shade it set off): keep the panel that opened.
+    // Rebuilding the screen for the other one made it flicker, come late or swap by itself.
+    if (SystemClock.uptimeMillis() - openedAt < SAME_SWIPE_MS) {
+      android.util.Log.i("PhoneThemes", "Panel: second open within ${SAME_SWIPE_MS} ms ignored")
+      return
+    }
     if (intent.getStringExtra(EXTRA_PANEL) != this.intent.getStringExtra(EXTRA_PANEL)) {
+      openedAt = SystemClock.uptimeMillis()
       setIntent(intent)
       recreate()
     }
@@ -53,6 +72,16 @@ class ControlCenterActivity : ReactActivity() {
 
   companion object {
     const val EXTRA_PANEL = "panel"
+    private const val SAME_SWIPE_MS = 1500L
+
+    /** When the panel screen opened (or last swapped panels). */
+    @Volatile
+    private var openedAt = 0L
+
+    /** The panel screen is on screen now. */
+    @Volatile
+    var visible = false
+      private set
   }
 
   override fun finish() {

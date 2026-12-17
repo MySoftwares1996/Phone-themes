@@ -216,6 +216,13 @@ class TopEdgeAccessibilityService : AccessibilityService() {
     }
     if (now - lockSeenAt < UNLOCK_GRACE_MS || !shadeGoneSinceLock) return
     lastTakeover = now
+    // The theme's panel is already up (this pull opened it from the top edge): only put Android's shade away.
+    if (ControlCenterActivity.visible) {
+      Log.i(TAG, "Panel: Android's shade over the theme's panel, closed")
+      closeSystemShade()
+      return
+    }
+    Log.i(TAG, "Panel: $panel (Android's shade taken over)")
     // Cover Android's panel at once while it closes and the glass centre opens over it.
     showVeil(picture = false) {
       closeSystemShade()
@@ -433,6 +440,7 @@ class TopEdgeAccessibilityService : AccessibilityService() {
           val dy = e.rawY - startY
           if (!fired && dy > trigger && dy > abs(e.rawX - startX) && !locked()) {
             fired = true
+            Log.i(TAG, "Panel: $panel (top edge)")
             EdgeTriggerService.openPanel(this, panel)
           }
         }

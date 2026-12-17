@@ -311,7 +311,9 @@ if tap_node "^All quick settings\$"; then
 fi
 back; sleep 2; home
 
-# Quick Settings: every kind of switch, each there and back.
+# Quick Settings: every kind of switch, each there and back. (Battery saver can't go on while charging, and the
+# emulator always charges: unplug it for this part.)
+adb shell dumpsys battery unplug
 open_cc; sleep 2; shot qs
 for t in "Do Not Disturb:global:zen_mode" "Auto-rotate:system:accelerometer_rotation" "Battery Saver:global:low_power" "Location:secure:location_mode" "Aeroplane mode:global:airplane_mode_on" "Mobile data:global:mobile_data"; do
   label=${t%%:*}; rest=${t#*:}
@@ -325,6 +327,7 @@ if tap_node "^Dark theme\$"; then
   tap_node "^Dark theme\$" && sleep 3
   [ "$(sh_ cmd uimode night)" = "$dark1" ] && pass "Quick Settings: Dark theme switched back" || fail "Quick Settings: Dark theme did not switch back"
 fi
+adb shell dumpsys battery reset
 
 # Brightness: dragging the bar changes the screen's brightness.
 b1=$(setting system screen_brightness)
@@ -343,8 +346,9 @@ fi
 
 # Pages: a swipe left turns to the next page, a swipe right comes back (and doesn't jump to the shade).
 dump
-if xy=$(find_node '^Internet$|^Wi-Fi$'); then
+if xy=$(find_node '^Mobile data$'); then
   set -- $xy; y=$2
+  note "Page swipes at y=$y"
   adb shell input swipe $((W * 85 / 100)) "$y" $((W * 15 / 100)) "$y" 300
   sleep 2; shot qs-page-2
   screen_has 'Adaptive brightness|"NFC"|"Sound"|"Camera"' && pass "Second page of tiles" || fail "No second page of tiles after a swipe left"
@@ -412,7 +416,14 @@ home
 # Over another app: both panels open there, switches work, Back returns to the app.
 adb shell am start -a android.settings.SETTINGS >/dev/null 2>&1; sleep 3
 app=$(resumed)
-open_cc; sleep 2; shot qs-over-app
+opens0=$(sh_ logcat -d -s PhoneThemes | grep -cE "Panel: (controls|notifications)")
+open_cc
+burst qs-over-app-open
+sleep 1; shot qs-over-app
+opens1=$(sh_ logcat -d -s PhoneThemes | grep -cE "Panel: (controls|notifications)")
+sh_ logcat -d -s PhoneThemes | grep "Panel:" | tail -4 | while read -r l; do note "  $l"; done
+[ $((opens1 - opens0)) -le 1 ] && pass "One pull over an app opens the panel once ($((opens1 - opens0)))" || fail "One pull over an app opened the panel $((opens1 - opens0)) times"
+screen_has 'Edit tiles' && pass "Quick Settings (not the shade) after a pull on the right over an app" || fail "A pull on the right over an app didn't end in Quick Settings"
 front_is_panel && pass "Quick Settings opens over an app" || fail "Quick Settings over an app: front is $(resumed)"
 flip_check "Bluetooth" global bluetooth_on "Over an app"
 back; sleep 2
@@ -428,9 +439,10 @@ sleep 2
 open_nc; sleep 2; shot shade-clear-before
 shell_count() { sh_ dumpsys notification --noredact | grep -cE "pkg=com.android.shell.*(clear-|nc-test|quiet-test)" ; }
 n1=$(shell_count)
+note "Shell notifications: $(sh_ dumpsys notification --noredact | grep -E 'pkg=com.android.shell' | grep -oE 'tag=[^ ]+|flags=0x[0-9a-f]+' | tr '\n' ' ' | head -c 400)"
 if tap_node "^Clear all notifications\$"; then
   sleep 1
-  tap_node "^Tap again to clear all notifications\$"
+  if tap_node "^Tap again to clear all notifications\$"; then note "Clear all asked for the second tap, tapped"; else note "Clear all: no second-tap button ($(grep -oE 'content-desc=\"[^\"]*[Cc]lear[^\"]*\"' "$LAST_XML" | head -3 | tr '\n' ' '))"; fi
   sleep 3; shot shade-cleared
   n2=$(shell_count)
   [ "$n2" -lt "$n1" ] && pass "Clear all clears notifications ($n1 -> $n2)" || fail "Clear all left them ($n1 -> $n2)"
