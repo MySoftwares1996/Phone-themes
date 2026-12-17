@@ -64,6 +64,8 @@ class TopEdgeAccessibilityService : AccessibilityService() {
    * "shade" is the lock screen going away (ColorOS can take longer than the grace to slide it off), never a pull-down.
    */
   private var shadeGoneSinceLock = true
+  /** Locked at the last window change: the unlock is noticed here, not only when Android's (late) broadcast comes. */
+  private var wasLocked = false
   /** While a tile is being flipped (and a moment after), Android's panel is open on purpose: never taken over. */
   private var tileBusyUntil = 0L
   private var strip: StatusStrip? = null
@@ -178,6 +180,16 @@ class TopEdgeAccessibilityService : AccessibilityService() {
       event.packageName?.toString()?.let { strip?.onWindow(it, event.className?.toString()) }
     }
     val now = SystemClock.uptimeMillis()
+    if (windowEvent(event)) {
+      // Locked, or unlocked just now: the grace runs from here. Android's "unlocked" broadcast can come a moment
+      // after the lock screen starts sliding away, and that slide looks like a pulled-down shade.
+      val isLocked = locked()
+      if (isLocked || wasLocked) {
+        lockSeenAt = now
+        shadeGoneSinceLock = false
+      }
+      wasLocked = isLocked
+    }
     if (now < tileBusyUntil) return
     val panel = when (event.eventType) {
       AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ->
@@ -186,7 +198,8 @@ class TopEdgeAccessibilityService : AccessibilityService() {
       else -> null
     }
     if (panel == null) {
-      if (!shadeGoneSinceLock && !locked() && windowEvent(event) && !systemShadeOpen()) shadeGoneSinceLock = true
+      // Gone for good only once the unlock has settled (the lock window can drop focus for a moment while it slides).
+      if (!shadeGoneSinceLock && now - lockSeenAt > 900 && windowEvent(event) && !locked() && !systemShadeOpen()) shadeGoneSinceLock = true
       // Android's panel closed: the next one is taken over again. (Not right after
       // the link opened it: it takes a moment to appear.)
       if (systemShadeAllowedAt != 0L && now - systemShadeAllowedAt > 1500 && !systemShadeOpen()) systemShadeAllowedAt = 0L
@@ -306,8 +319,12 @@ class TopEdgeAccessibilityService : AccessibilityService() {
     veil = null
     val wm = getSystemService(WINDOW_SERVICE) as WindowManager
     v.animate().alpha(0f).setDuration(180).withEndAction {
-      runCatching { wm.removeView(v) }
-      ((v as? ImageView)?.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap?.recycle()
+      // The picture is taken off the view before the window goes (a last frame drawn after a recycle crashed the
+      // whole launcher), and only freed a moment later.
+      val still = ((v as? ImageView)?.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
+      (v as? ImageView)?.setImageDrawable(null)
+      runCatching { wm.removeViewImmediate(v) }.onFailure { runCatching { wm.removeView(v) } }
+      if (still != null) main.postDelayed({ runCatching { if (!still.isRecycled) still.recycle() } }, 1000)
     }.start()
   }
 

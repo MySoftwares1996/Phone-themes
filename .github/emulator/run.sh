@@ -76,7 +76,7 @@ print_results() {
   for f in "$OUT"/*.png; do
     [ -f "$f" ] || continue
     j="${f%.png}.jpg"
-    convert "$f" -resize 360x -quality 62 "$j" 2>/dev/null || ffmpeg -loglevel error -y -i "$f" -vf scale=360:-1 -q:v 7 "$j" 2>/dev/null
+    python3 -c "import sys; from PIL import Image; im=Image.open(sys.argv[1]).convert('RGB'); im.thumbnail((360,800)); im.save(sys.argv[2], quality=60)" "$f" "$j" 2>/dev/null
     [ -f "$j" ] && { echo "@@IMG $(basename "$j")@@"; base64 -w0 "$j"; echo; echo "@@IMG-END@@"; }
   done
   echo "@@LOG-BEGIN@@"
@@ -136,7 +136,7 @@ sh_ dumpsys notification | grep -q "NotificationCenterService" && pass "Notifica
 
 ########## 2. Notifications ##########
 log "== Notifications"
-adb shell cmd notification post -S bigtext -t "Emulator test" nc-test "Message from the emulator test" >/dev/null
+adb shell "cmd notification post -S bigtext -t 'Emulator test' nc-test 'Message from the emulator test'" >/dev/null
 sleep 1
 shot notification-banner
 sleep 6
@@ -150,7 +150,7 @@ if screen_has "Message from the emulator test|Emulator test"; then pass "Posted 
 fi
 case "$(resumed)" in *ControlCenterActivity* | *MainActivity*) pass "Notification centre is the theme's ($(resumed))" ;; *) note "Front after pull-down: $(resumed)" ;; esac
 # A silent one (low importance) must show too.
-adb shell cmd notification post -S bigtext -t "Quiet test" quiet-test "A silent notification" >/dev/null
+adb shell "cmd notification post -S bigtext -t 'Quiet test' quiet-test 'A second notification'" >/dev/null
 sleep 2
 shot notification-centre-2
 back
@@ -310,11 +310,26 @@ if sh_ dumpsys fingerprint | grep -qE '"count":[1-9]|count=[1-9]|prints=[1-9]'; 
   power; sleep 4
   power; sleep 3
   shot fp-woken
+  # Finger on the sensor while the theme's lock screen shows.
   adb emu finger touch 1 >/dev/null 2>&1; sleep 1; adb emu finger remove 1 >/dev/null 2>&1
-  sleep 4
+  sleep 3
+  shot fp-touch-on-theme-lock
+  if locked; then
+    note "Fingerprint on the theme's lock screen: Android only reads the sensor once its own unlock is up"
+    # Swipe up (Android's unlock comes up), then the finger.
+    adb shell input swipe $((W / 2)) $((H * 85 / 100)) $((W / 2)) $((H * 30 / 100)) 250
+    sleep 2
+    adb emu finger touch 1 >/dev/null 2>&1; sleep 1; adb emu finger remove 1 >/dev/null 2>&1
+    sleep 4
+  fi
   shot fp-unlocked
-  locked && fail "Fingerprint did not unlock" || pass "Unlocked with the fingerprint"
-  case "$(resumed)" in *"$PKG/.MainActivity"* | *MainActivity*) pass "Home screen in front after fingerprint unlock" ;; *) fail "Front after fingerprint unlock: $(resumed)" ;; esac
+  if locked; then
+    fail "Fingerprint did not unlock (even after swiping up)"
+    adb shell input text $PIN; adb shell input keyevent KEYCODE_ENTER; sleep 3
+  else
+    pass "Unlocked with the fingerprint"
+  fi
+  case "$(resumed)" in *MainActivity*) pass "Home screen in front after fingerprint unlock" ;; *) fail "Front after fingerprint unlock: $(resumed)" ;; esac
 else
   note "Fingerprint enrolment could not be automated here; not tested"
   home
