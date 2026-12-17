@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 
 import { LauncherKit } from '../../modules/launcher-kit';
 import { useLauncherSettings } from '../settings/LauncherSettings';
+import { slowTicks } from './powerSave';
 
 const BadgeContext = createContext<Record<string, number>>({});
 
@@ -21,9 +22,10 @@ export function BadgeProvider({ children }: { children: ReactNode }) {
       return () => clearTimeout(t);
     }
     let lastVersion = -1;
+    const slow = slowTicks();
     const read = () => {
       try {
-        if (AppState.currentState !== 'active' || !LauncherKit?.hasNotificationAccess()) return;
+        if (AppState.currentState !== 'active' || slow() || !LauncherKit?.hasNotificationAccess()) return;
         const version = LauncherKit.getNotificationsVersion();
         if (version === lastVersion) return;
         lastVersion = version;

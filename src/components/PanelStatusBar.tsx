@@ -21,6 +21,7 @@ import { BatteryIcon } from './BatteryIcon';
 import { useAppIcon } from './InstalledAppIcon';
 import { LiveCapsule, CAPSULE_H, CAPSULE_W } from '../liveAlerts/LiveCapsule';
 import { useLiveAlerts } from '../liveAlerts/liveAlerts';
+import { slowTicks } from '../hooks/powerSave';
 
 type Snapshot = { battery: number | null; charging: boolean; wifi: boolean; bluetooth: boolean; airplane: boolean };
 
@@ -80,10 +81,11 @@ function useNoteApps(): string[] {
   const [apps, setApps] = useState<string[]>([]);
   useEffect(() => {
     let version = -1;
+    const slow = slowTicks();
     const read = () => {
       try {
         // Not on screen while another app is in front: nothing to read until the launcher is back.
-        if (AppState.currentState !== 'active' || !LauncherKit?.hasNotificationAccess()) return;
+        if (AppState.currentState !== 'active' || slow() || !LauncherKit?.hasNotificationAccess()) return;
         const v = LauncherKit.getNotificationsVersion();
         if (v === version) return;
         version = v;
@@ -244,7 +246,8 @@ function Row() {
     };
     const first = setTimeout(refresh, 0);
     // Read only while on screen (an app in front hides this row); caught up at once on return.
-    const id = setInterval(() => AppState.currentState === 'active' && refresh(), 5000);
+    const slow = slowTicks();
+    const id = setInterval(() => AppState.currentState === 'active' && !slow() && refresh(), 5000);
     const sub = AppState.addEventListener('change', (s) => s === 'active' && refresh());
     return () => {
       clearTimeout(first);

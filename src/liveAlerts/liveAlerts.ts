@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
 import { LauncherKit, type AppNotification } from '../../modules/launcher-kit';
+import { slowTicks } from '../hooks/powerSave';
 
 /** What the user chose for Live Alerts (the capsule at the top for things that are going on). */
 export type LiveSettings = {
@@ -152,10 +153,11 @@ export function useLiveAlerts(active: boolean) {
     let version = -1;
     let list: AppNotification[] = [];
     let shownKeys = '';
+    const slow = slowTicks();
     const read = () => {
       try {
         // Not on screen while another app is in front (the row over other apps draws its own capsule).
-        if (AppState.currentState !== 'active' || !LauncherKit?.hasNotificationAccess()) return;
+        if (AppState.currentState !== 'active' || slow() || !LauncherKit?.hasNotificationAccess()) return;
         const v = LauncherKit.getNotificationsVersion();
         if (v !== version) {
           version = v;

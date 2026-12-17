@@ -1,6 +1,6 @@
 import * as IntentLauncher from 'expo-intent-launcher';
 import { useEffect, useState } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { AppState, Image, StyleSheet, Text, View } from 'react-native';
 
 import { LauncherKit, type IconStyle, type InstalledApp } from '../../modules/launcher-kit';
 import { emitAppLaunch } from '../launchEvents';
@@ -51,6 +51,54 @@ export function useAppIcon(packageName: string, iconStyle: IconStyle, tint: stri
   }, [cacheKey, packageName, iconStyle, tint, cornerRatio]);
 
   return icon;
+}
+
+/**
+ * Draws every app's icon quietly in the background a little after the home screen is up, so the first swipe
+ * into the app drawer finds them ready instead of blank tiles filling in. Two at a time, only while the
+ * launcher is in front, and only icons not drawn yet (a change of theme or icon style starts over).
+ */
+export function useIconPreload(apps: InstalledApp[]) {
+  const theme = useTheme();
+  const { settings } = useLauncherSettings();
+  const iconStyle = shownStyle(settings.iconStyle);
+  const tint = theme.colors.iconForeground;
+  const cornerRatio = theme.radius.icon / 56;
+  useEffect(() => {
+    const kit = LauncherKit;
+    if (!kit || apps.length === 0) return;
+    let stopped = false;
+    const style = iconStyle === 'glow' ? 'glass' : iconStyle;
+    const queue = apps.map((a) => a.packageName);
+    const worker = async () => {
+      while (!stopped && queue.length > 0) {
+        if (AppState.currentState !== 'active') {
+          await new Promise((r) => setTimeout(r, 1500));
+          continue;
+        }
+        const pkg = queue.shift()!;
+        const key = `${pkg}|${iconStyle}|${tint}|${cornerRatio}`;
+        if (iconCache.has(key)) continue;
+        try {
+          const uri = await kit.getAppIconAsync(pkg, style, tint, cornerRatio);
+          if (stopped) return;
+          if (iconCache.size >= 800) iconCache.delete(iconCache.keys().next().value as string);
+          iconCache.set(key, uri);
+        } catch {
+          // Uninstalled meanwhile: skip it.
+        }
+      }
+    };
+    // After the home screen has settled, so it never competes with the first frames.
+    const start = setTimeout(() => {
+      void worker();
+      void worker();
+    }, 2500);
+    return () => {
+      stopped = true;
+      clearTimeout(start);
+    };
+  }, [apps, iconStyle, tint, cornerRatio]);
 }
 
 /** An installed app's icon, redrawn in the theme's style when themed icons are on. */

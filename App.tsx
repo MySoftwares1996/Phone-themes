@@ -22,6 +22,7 @@ import { OverlayPermissionCard, SetupCard, TopEdgeCard } from './src/components/
 import { useMotion } from './src/hooks/useMotion';
 import { useHomeSheets } from './src/hooks/useHomeSheets';
 import { useInstalledApps } from './src/hooks/useInstalledApps';
+import { useIconPreload } from './src/components/InstalledAppIcon';
 import { useEdgeTrigger } from './src/hooks/useEdgeTrigger';
 import { useLauncherSetup } from './src/hooks/useLauncherSetup';
 import { useOtaUpdates } from './src/hooks/useOtaUpdates';
@@ -45,6 +46,7 @@ function HomeScreen() {
   );
   const { status, requestDefault, applyTheme } = useLauncherSetup(wallpapers);
   const { apps, defaults, available } = useInstalledApps();
+  useIconPreload(apps);
   const updates = useOtaUpdates();
   const edge = useEdgeTrigger();
   // The status row over other apps is drawn by the app's native side; tell it whether it should show.
