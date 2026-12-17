@@ -83,6 +83,12 @@ hold_node() {
   adb shell input swipe "$1" "$2" "$1" "$2" 900
 }
 front_is_panel() { resumed | grep -q ControlCenterActivity; }
+# Google Play services' own "No location access" dialog (shown when location goes off): not the theme's, close it.
+close_gms_dialog() {
+  case "$(resumed)" in
+    *com.google.android.gms*) tap_node "^(Close|CLOSE|No thanks|NO THANKS)$" || back; sleep 1; note "Closed a Google Play services dialog" ;;
+  esac
+}
 resumed() { sh_ dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity" | sed 's/.*{//;s/}.*//'; }
 locked() { sh_ dumpsys window | grep -qE "mDreamingLockscreen=true|isKeyguardShowing=true|mShowingLockscreen=true|KeyguardShowing=true"; }
 alive() { [ -n "$(sh_ pidof $PKG)" ]; }
@@ -318,10 +324,12 @@ flip_check() {
   a=$(setting "$ns" "$key")
   if ! tap_node "^$label\$"; then fail "$4: no $label switch on screen"; return; fi
   sleep 3
+  close_gms_dialog
   b=$(setting "$ns" "$key")
   [ "$a" != "$b" ] && pass "$4: $label switched ($a -> $b)" || fail "$4: $label did not switch ($a)"
   front_is_panel && pass "$4: $label stayed in the panel" || fail "$4: after $label the front is $(resumed)"
   tap_node "^$label\$" && sleep 3
+  close_gms_dialog
   c=$(setting "$ns" "$key")
   [ "$c" = "$a" ] && pass "$4: $label switched back ($b -> $c)" || fail "$4: $label did not switch back ($c)"
 }
@@ -472,9 +480,10 @@ note "ongoing/no-clear check: $(sh_ dumpsys notification --noredact | grep -A14 
 # One card: Clear from its own menu path is a swipe; the reader's single dismiss works when it goes.
 c0=$(shell_count)
 sh_ cmd notification list 2>/dev/null | grep -c shell | xargs -I{} note "shell notifications listed by Android: {}"
-if tap_node "^Clear all notifications\$"; then
-  sleep 1
-  if tap_node "^Tap again to clear all notifications\$"; then note "Clear all asked for the second tap, tapped"; else note "Clear all: no second-tap button ($(grep -oE 'content-desc=\"[^\"]*[Cc]lear[^\"]*\"' "$LAST_XML" | head -3 | tr '\n' ' '))"; fi
+dump
+if xy=$(find_node '^Clear all notifications$'); then
+  # Two quick taps, as a person does ("Clear all", then "Tap to clear" in the same place within 3 s).
+  adb shell input tap $xy; sleep 0.8; adb shell input tap $xy
   sleep 3; shot shade-cleared
   n2=$(shell_count)
   [ "$n2" -lt "$n1" ] && pass "Clear all clears notifications ($n1 -> $n2)" || fail "Clear all left them ($n1 -> $n2)"

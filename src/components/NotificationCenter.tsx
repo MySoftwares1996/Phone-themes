@@ -772,47 +772,55 @@ export function NotificationCenter({
             </View>
           )}
 
-          {summary && (
-            <Animated.View style={settle(1)}>
-              <Frost radius={22} style={styles.summary}>
-                <Ionicons name="sparkles" size={18} color="#9CC9FF" />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.summaryTitle}>
-                    {summary.count} notifications from {summary.apps.length} {summary.apps.length === 1 ? 'app' : 'apps'}
-                  </Text>
-                  <Text style={styles.summaryText} numberOfLines={2}>
-                    {summary.apps
-                      .slice(0, 5)
-                      .map((a) => `${a.label} ${a.count}`)
-                      .join(' · ')}
-                  </Text>
-                </View>
-              </Frost>
-            </Animated.View>
+          {pixel ? (
+            // Pixel: one list, every notification in the same style. Ongoing ones first, then people, then the
+            // rest newest first, silent ones last; no section headings, nothing folded away.
+            renderSection('all', [...live, ...people, ...today, ...earlier, ...less])
+          ) : (
+            <>
+            {summary && (
+              <Animated.View style={settle(1)}>
+                <Frost radius={22} style={styles.summary}>
+                  <Ionicons name="sparkles" size={18} color="#9CC9FF" />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.summaryTitle}>
+                      {summary.count} notifications from {summary.apps.length} {summary.apps.length === 1 ? 'app' : 'apps'}
+                    </Text>
+                    <Text style={styles.summaryText} numberOfLines={2}>
+                      {summary.apps
+                        .slice(0, 5)
+                        .map((a) => `${a.label} ${a.count}`)
+                        .join(' · ')}
+                    </Text>
+                  </View>
+                </Frost>
+              </Animated.View>
+            )}
+            {live.length > 0 && <Text style={styles.subheading}>Live</Text>}
+            {renderSection('live', live)}
+            {people.length > 0 && <Text style={styles.subheading}>People</Text>}
+            {renderSection('people', people)}
+            {today.length > 0 && (live.length > 0 || people.length > 0) && <Text style={styles.subheading}>Today</Text>}
+            {renderSection('today', today)}
+            {earlier.length > 0 && <Text style={styles.subheading}>Earlier</Text>}
+            {renderSection('earlier', earlier)}
+            {less.length > 0 && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={showLess ? 'Hide less important notifications' : `Show ${less.length} less important notifications`}
+                onPress={() => {
+                  LayoutAnimation.configureNext(LayoutAnimation.create(220, 'easeInEaseOut', 'opacity'));
+                  setShowLess((v) => !v);
+                }}
+                style={styles.lessRow}
+              >
+                <Text style={styles.subheading}>Less important · {less.length}</Text>
+                <Text style={styles.lessToggle}>{showLess ? 'Hide' : 'Show'}</Text>
+              </Pressable>
+            )}
+            {showLess && renderSection('less', less)}
+            </>
           )}
-          {live.length > 0 && <Text style={styles.subheading}>Live</Text>}
-          {renderSection('live', live)}
-          {people.length > 0 && <Text style={styles.subheading}>People</Text>}
-          {renderSection('people', people)}
-          {today.length > 0 && (live.length > 0 || people.length > 0) && <Text style={styles.subheading}>Today</Text>}
-          {renderSection('today', today)}
-          {earlier.length > 0 && <Text style={styles.subheading}>Earlier</Text>}
-          {renderSection('earlier', earlier)}
-          {less.length > 0 && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={showLess ? 'Hide less important notifications' : `Show ${less.length} less important notifications`}
-              onPress={() => {
-                LayoutAnimation.configureNext(LayoutAnimation.create(220, 'easeInEaseOut', 'opacity'));
-                setShowLess((v) => !v);
-              }}
-              style={styles.lessRow}
-            >
-              <Text style={styles.subheading}>Less important · {less.length}</Text>
-              <Text style={styles.lessToggle}>{showLess ? 'Hide' : 'Show'}</Text>
-            </Pressable>
-          )}
-          {showLess && renderSection('less', less)}
           {/* The rest of the screen: tap it to close. */}
           <Pressable style={styles.closeArea} onPress={onClose} accessibilityLabel="Close notification centre" />
         </ScrollView>
