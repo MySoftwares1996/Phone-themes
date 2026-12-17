@@ -4,7 +4,9 @@ Patches here change native code, so they need a new APK (and change the runtime
 fingerprint). They are NOT applied until the owner approves an APK build.
 Apply with `git apply pending/<name>.patch`, then delete the file.
 
-Parked now: `next-apk.patch` (after the APK built 17 Dec, runtime 1dee3ed5):
+Parked now: nothing.
+
+In the APK built 17 Dec after 17aebaa (owner's go-ahead 17 Dec):
 - Incoming calls always show: on a ringing call the call screen opens straight away (Telecom binds the call
   service, so Android allows the start), not only through the full-screen notification, which Android shows as a
   mere banner while the theme's lock screen fills the screen and drops silently when notifications are off.

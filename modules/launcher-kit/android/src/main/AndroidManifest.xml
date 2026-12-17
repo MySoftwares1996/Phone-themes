@@ -91,6 +91,8 @@
       android:name="expo.modules.launcherkit.DialerActivity"
       android:theme="@style/LauncherKit.Dialer"
       android:label="Phone"
+      android:icon="@mipmap/phone_app_icon"
+      android:roundIcon="@mipmap/phone_app_icon"
       android:taskAffinity="${applicationId}.dialer"
       android:launchMode="singleTask"
       android:exported="true"

@@ -34,7 +34,13 @@ class DialerCallService : InCallService() {
     super.onCallAdded(call)
     CallManager.add(call)
     call.registerCallback(ringingWatcher)
-    if (CallManager.hasRinging()) showIncoming(call) else openCallScreen(this)
+    if (CallManager.hasRinging()) {
+      showIncoming(call)
+      // Also open the call screen straight away (Telecom binds this service, so Android allows the start). A
+      // full-screen notification alone is not enough: Android shows it only as a banner while an app (the theme's
+      // lock screen) fills the screen, and drops it silently when notifications are off for this app.
+      openCallScreen(this)
+    } else openCallScreen(this)
   }
 
   override fun onCallRemoved(call: Call) {
@@ -81,6 +87,7 @@ class DialerCallService : InCallService() {
     val builder = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL)
     else @Suppress("DEPRECATION") Notification.Builder(this))
       .setSmallIcon(android.R.drawable.sym_call_incoming)
+      .setColor(0xFF1FA83F.toInt())
       .setContentTitle(name)
       .setContentText("Incoming call")
       .setCategory(Notification.CATEGORY_CALL)
@@ -94,6 +101,7 @@ class DialerCallService : InCallService() {
       builder.addAction(Notification.Action.Builder(null, "Answer", answer).build())
     }
     try {
+      if (!nm.areNotificationsEnabled()) openCallScreen(this)
       nm.notify(NOTIFICATION_ID, builder.build())
     } catch (e: SecurityException) {
       // Notifications not allowed: open the call screen directly.
