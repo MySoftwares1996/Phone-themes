@@ -110,6 +110,11 @@ trap print_results EXIT
 W=$(sh_ wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | cut -dx -f1)
 H=$(sh_ wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | cut -dx -f2)
 note "Screen ${W}x${H}, Android $(sh_ getprop ro.build.version.release) (API $(sh_ getprop ro.build.version.sdk))"
+# Which parts run: all of them, or only those named in the commit message, e.g. [emulator-test: panels fsi].
+# Parts: notifications controls switches panels lock fsi fingerprint settings (setup always runs).
+ONLY=${ONLY:-}
+want() { [ -z "$ONLY" ] || [[ " $ONLY " == *" $1 "* ]]; }
+[ -n "$ONLY" ] && note "Only these parts: $ONLY"
 
 pull_down() { adb shell input swipe "$1" 2 "$1" $((H * 55 / 100)) 350; }
 open_nc() { pull_down $((W / 5)); }
@@ -157,6 +162,7 @@ fi
 sh_ dumpsys notification | grep -q "NotificationCenterService" && pass "Notification reader bound" || note "Notification reader not listed as bound"
 
 ########## 2. Notifications ##########
+if want notifications; then
 log "== Notifications"
 adb shell "cmd notification post -S bigtext -t 'Emulator test' nc-test 'Message from the emulator test'" >/dev/null
 sleep 1
@@ -180,7 +186,10 @@ shot notification-centre-2
 back
 home
 
+fi
+
 ########## 3. Control centre, without Shizuku (tile tap / panel) ##########
+if want controls; then
 log "== Control centre (no Shizuku)"
 open_cc
 sleep 2
@@ -203,7 +212,10 @@ else
 fi
 home
 
+fi
+
 ########## 4. Shizuku: instant switches ##########
+if want switches || want panels; then
 log "== Instant switches (Shizuku)"
 if [ -f "$SHIZUKU_APK" ] && adb install -r "$SHIZUKU_APK" >/dev/null 2>&1; then
   pass "Shizuku installed"
@@ -224,7 +236,20 @@ if [ -f "$SHIZUKU_APK" ] && adb install -r "$SHIZUKU_APK" >/dev/null 2>&1; then
   if sh_ ps -A | grep -q shizuku_server; then pass "Shizuku started"; else fail "Shizuku did not start ($(tail -3 "$OUT/shizuku-start.txt" 2>/dev/null | tr '\n' ' '))"; fi
   home
   sleep 2
+  if ! want switches; then
+    # Only the panels: one tap to give Shizuku's permission (its own prompt), Wi-Fi put back as it was.
+    open_cc; sleep 2
+    w0=$(setting global wifi_on)
+    if tap_node "^Wi-Fi\$"; then
+      sleep 2
+      if resumed | grep -qi shizuku && tap_node "^(Allow all the time|Allow|ALLOW)$"; then note "Shizuku's permission prompt shown and allowed"; sleep 3; fi
+      sleep 2
+      [ "$(setting global wifi_on)" != "$w0" ] && tap_node "^Wi-Fi\$" && sleep 3
+    fi
+    home
+  fi
   # The first tap asks for Shizuku's permission (its own prompt), then switches.
+  if want switches; then
   for kind in "Wi-Fi:global:wifi_on" "Aeroplane mode:global:airplane_mode_on" "Mobile data:global:mobile_data" "Bluetooth:global:bluetooth_on"; do
     label=${kind%%:*}
     rest=${kind#*:}
@@ -272,11 +297,14 @@ if [ -f "$SHIZUKU_APK" ] && adb install -r "$SHIZUKU_APK" >/dev/null 2>&1; then
   fi
   shot control-centre-after
   home
+  fi
 else
   fail "Shizuku APK missing or did not install"
 fi
+fi
 
 ########## 4b. The panels in depth (Pixel: notification shade and Quick Settings) ##########
+if want panels; then
 log "== Panels in depth"
 adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1
 adb shell svc wifi enable; adb shell svc data enable
@@ -464,6 +492,8 @@ back; sleep 1
 adb shell cmd uimode night no >/dev/null; sleep 2
 home
 
+fi
+
 ########## 5. Lock screen: screen off, power button, unlock with the PIN ##########
 log "== Lock screen"
 adb shell locksettings set-pin $PIN >/dev/null 2>&1 && pass "PIN set (like the owner's phone)" || note "Could not set a PIN"
@@ -472,6 +502,7 @@ adb shell settings put secure lock_screen_lock_after_timeout 0
 adb shell settings put secure power_button_instantly_locks 1
 screen_on() { sh_ dumpsys power | grep -qE "mWakefulness=Awake|Display Power: state=ON"; }
 power() { adb shell input keyevent KEYCODE_POWER; }
+if want lock; then
 for round in 1 2 3; do
   home
   sleep 1
@@ -505,9 +536,11 @@ for round in 1 2 3; do
   sleep 3
   shot "r$round-unlocked-3s"
 done
+fi
 
 # A full-screen alert (the Clock's timer ringing) while the theme's lock screen is up: the alert's own screen
 # must come to the front, as over Android's own lock, not only a banner.
+if want fsi; then
 log "== Full-screen alerts over the theme's lock screen"
 adb shell am start -a android.intent.action.SET_TIMER --ei android.intent.extra.alarm.LENGTH 25 --ez android.intent.extra.alarm.SKIP_UI true >/dev/null 2>&1
 sleep 3
@@ -538,8 +571,10 @@ adb shell input text $PIN; adb shell input keyevent KEYCODE_ENTER
 sleep 4
 locked && { adb shell input text $PIN; adb shell input keyevent KEYCODE_ENTER; sleep 3; }
 home
+fi
 
 # Fingerprint: enrol one on the emulator (its virtual sensor), then unlock with it.
+if want fingerprint; then
 log "== Fingerprint"
 adb shell am start -a android.settings.FINGERPRINT_ENROLL >/dev/null 2>&1
 sleep 3
@@ -581,7 +616,10 @@ else
 fi
 note "Face unlock: the emulator has no face sensor, so it can't be tested here (Android handles it the same way as the fingerprint)"
 
+fi
+
 ########## 6. Pull-down after unlock still works (on purpose) ##########
+if want lock || want fingerprint; then
 log "== Panels after unlock"
 home
 open_nc; sleep 2; shot nc-on-purpose
@@ -590,7 +628,10 @@ back; home
 open_cc; sleep 2; shot cc-on-purpose
 back; home
 
+fi
+
 ########## 7. Settings: Instant switches page ##########
+if want settings; then
 log "== Settings"
 adb shell input swipe $((W / 2)) $((H / 2)) $((W / 2)) $((H / 2)) 900
 sleep 2
@@ -601,6 +642,8 @@ if tap_node "^(Settings|Launcher settings)$"; then
   if tap_node "Control & Notification"; then sleep 2; shot settings-centres; screen_has "Instant switches" && pass "Instant switches section in Settings" || fail "Instant switches section missing"; fi
 fi
 home
+
+fi
 
 ########## Crashes and errors ##########
 log "== Crashes"

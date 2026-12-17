@@ -1,9 +1,13 @@
 name: Emulator test
 
-# Builds a test APK of this branch for the emulator's processor, runs it on an Android emulator and drives
-# it like a person (home, notifications, control centre switches, lock screen with PIN and fingerprint),
-# saving a screenshot of every step and a PASS/FAIL report. It is not the APK for the phone. Runs when
-# started by hand, or for a push whose commit message contains [emulator-test].
+# Runs the theme on an Android emulator and drives it like a person (home, notifications, the panels and their
+# switches, lock screen with PIN and fingerprint), saving a screenshot of every step and a PASS/FAIL report. It is
+# not the APK for the phone. Runs when started by hand, or for a push whose commit message contains
+# [emulator-test] (every part) or [emulator-test: panels fsi] (only those parts; see .github/emulator/run.sh).
+#
+# Fast path: the test APK is cached by the native fingerprint. When only JavaScript changed, this commit's
+# bundle (Hermes bytecode, as in a real build) is put into the cached APK instead of building again, and the
+# emulator starts from a saved snapshot instead of booting cold.
 
 on:
   push:
@@ -13,13 +17,16 @@ on:
       api:
         description: Android API level of the emulator
         default: '35'
+      parts:
+        description: Only these parts (empty = all), e.g. "panels fsi"
+        default: ''
 
 permissions:
   contents: read
 
 jobs:
   test:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[emulator-test]')
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[emulator-test')
     # Only test runs queue here (a push that runs no test never cancels one that is running).
     concurrency:
       group: emulator-${{ github.ref }}
@@ -37,27 +44,85 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Which parts to test
+        id: parts
+        env:
+          MSG: ${{ github.event.head_commit.message }}
+          INPUT: ${{ inputs.parts }}
+        run: |
+          only="$INPUT"
+          if [ -z "$only" ]; then
+            only=$(printf '%s' "$MSG" | grep -oE '\[emulator-test:[^]]*\]' | head -1 | sed -E 's/^\[emulator-test:[[:space:]]*//; s/\]$//')
+          fi
+          only=$(printf '%s' "$only" | tr -cd 'a-z ')
+          echo "only=$only" >> "$GITHUB_OUTPUT"
+          echo "Parts: ${only:-all}"
+
+      - name: This commit's JavaScript, and the key of the native part
+        id: key
+        run: |
+          mkdir -p embed/res
+          npx expo export:embed --platform android --dev false --bytecode --bundle-output embed/index.android.bundle --assets-dest embed/res
+          fp=$(npx expo-updates fingerprint:generate --platform android | python3 -c "import sys,json; print(json.load(sys.stdin)['hash'])")
+          assets=$(cd embed/res && find . -type f | sort | xargs sha256sum | sha256sum | cut -c1-16)
+          echo "key=emu-apk-v1-$fp-$assets" >> "$GITHUB_OUTPUT"
+          echo "Native fingerprint $fp, assets $assets"
+
+      - name: Test APK from the cache
+        id: apk
+        uses: actions/cache/restore@v4
+        with:
+          path: cached-apk
+          key: ${{ steps.key.outputs.key }}
+
       - uses: actions/setup-java@v4
+        if: steps.apk.outputs.cache-hit != 'true'
         with:
           distribution: temurin
           java-version: 21
 
       - uses: gradle/actions/setup-gradle@v4
+        if: steps.apk.outputs.cache-hit != 'true'
 
       - name: Generate native Android project
+        if: steps.apk.outputs.cache-hit != 'true'
         run: npx expo prebuild --platform android --no-install
         env:
           CI: 1
 
       - name: Build test APK (emulator processor only)
+        if: steps.apk.outputs.cache-hit != 'true'
         working-directory: android
-        run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
+        run: |
+          ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
+          mkdir -p ../cached-apk
+          cp app/build/outputs/apk/release/app-release.apk ../cached-apk/app.apk
+          cp ../cached-apk/app.apk ../app.apk
+
+      - name: Keep the test APK for the next runs
+        if: steps.apk.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: cached-apk
+          key: ${{ steps.key.outputs.key }}
+
+      - name: Put this commit's JavaScript into the cached APK
+        if: steps.apk.outputs.cache-hit == 'true'
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          cp cached-apk/app.apk work.apk
+          zip -q -d work.apk 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.EC' 'META-INF/*.DSA' 2>/dev/null || true
+          mkdir -p z/assets && cp embed/index.android.bundle z/assets/
+          (cd z && zip -q -0 ../work.apk assets/index.android.bundle)
+          "$BT/zipalign" -p -f 4 work.apk aligned.apk
+          keytool -genkeypair -keystore t.jks -storepass android -keypass android -alias t -keyalg RSA -keysize 2048 -validity 1000 -dname "CN=Emulator test" >/dev/null
+          "$BT/apksigner" sign --ks t.jks --ks-pass pass:android --key-pass pass:android --out app.apk aligned.apk
+          ls -la app.apk
 
       - name: Get Shizuku (for the instant switches test)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp android/app/build/outputs/apk/release/app-release.apk app.apk
           gh release download -R RikkaApps/Shizuku --pattern '*.apk' --output shizuku.apk || echo "Shizuku download failed"
           ls -la app.apk shizuku.apk || true
 
@@ -70,7 +135,17 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Run on the emulator
+      - name: Emulator snapshot from the cache
+        id: avd
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-v1-${{ inputs.api || '35' }}-pixel6
+
+      - name: Make the emulator snapshot (first time only)
+        if: steps.avd.outputs.cache-hit != 'true'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ inputs.api || '35' }}
@@ -79,8 +154,25 @@ jobs:
           profile: pixel_6
           ram-size: 4096M
           disk-size: 6000M
+          force-avd-creation: false
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: echo "Emulator snapshot made"
+
+      - name: Run on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ONLY: ${{ steps.parts.outputs.only }}
+        with:
+          api-level: ${{ inputs.api || '35' }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          disk-size: 6000M
+          force-avd-creation: false
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash .github/emulator/run.sh
 
       - name: Upload screenshots and report

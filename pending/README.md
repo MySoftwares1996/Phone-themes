@@ -6,6 +6,15 @@ Apply with `git apply pending/<name>.patch`, then delete the file.
 
 Parked now: nothing.
 
+In the APK built 17 Dec after the "faster emulator test" commit (owner's go-ahead 17 Dec; runtime 2de0e258):
+- Full-screen alerts (alarms, timers, reminders, calls from other apps) open over the theme's lock screen. Android
+  only shows them as a banner while that screen is in front; when one arrives (high importance, not silenced, not
+  an update, phone locked) and the lock screen is still in front 1.2 s later, it sends the alert's own
+  full-screen intent. The lock screen stays underneath. Emulator: the Clock's "Time's up" came to the front.
+- One pull over an app opens the panel once: the top edge and Android's shade it set off both asked for a panel,
+  and the panel screen rebuilt itself for the other one (flicker, late, swapped). A second open within 1.5 s is
+  ignored and Android's shade over the theme's panel is only closed. Emulator: one open per pull.
+
 In the APK built 17 Dec after caeddfa (owner's go-ahead 17 Dec; runtime 5e66cf43; emulator test 47/47 passed):
 - No centre after unlocking (the service notices the unlock itself; the shade counts as gone only once it settled),
   and unlocking from the theme's lock screen lands on the home screen (Settings: "After unlocking, go to").
