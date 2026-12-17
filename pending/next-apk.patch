@@ -1,0 +1,96 @@
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/DialerCallService.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/DialerCallService.kt
+index 1b5f155..9936fa7 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/DialerCallService.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/DialerCallService.kt
+@@ -34,7 +34,13 @@ class DialerCallService : InCallService() {
+     super.onCallAdded(call)
+     CallManager.add(call)
+     call.registerCallback(ringingWatcher)
+-    if (CallManager.hasRinging()) showIncoming(call) else openCallScreen(this)
++    if (CallManager.hasRinging()) {
++      showIncoming(call)
++      // Also open the call screen straight away (Telecom binds this service, so Android allows the start). A
++      // full-screen notification alone is not enough: Android shows it only as a banner while an app (the theme's
++      // lock screen) fills the screen, and drops it silently when notifications are off for this app.
++      openCallScreen(this)
++    } else openCallScreen(this)
+   }
+ 
+   override fun onCallRemoved(call: Call) {
+@@ -94,6 +100,7 @@ class DialerCallService : InCallService() {
+       builder.addAction(Notification.Action.Builder(null, "Answer", answer).build())
+     }
+     try {
++      if (!nm.areNotificationsEnabled()) openCallScreen(this)
+       nm.notify(NOTIFICATION_ID, builder.build())
+     } catch (e: SecurityException) {
+       // Notifications not allowed: open the call screen directly.
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenActivity.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenActivity.kt
+index 507ac59..88ca186 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenActivity.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenActivity.kt
+@@ -28,6 +28,10 @@ class LockScreenActivity : ReactActivity() {
+   }
+   private var watching = false
+ 
++  /** A call rings or starts: step aside, so the call screen (this app's or another phone app's) is on top. */
++  private val callWatcher: Any? =
++    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) AudioManager.OnModeChangedListener { mode -> if (inCall(mode)) finish() } else null
++
+   override fun onCreate(savedInstanceState: Bundle?) {
+     super.onCreate(null)
+     overridePendingTransition(0, 0)
+@@ -38,6 +42,12 @@ class LockScreenActivity : ReactActivity() {
+       watching = true
+     } catch (e: Exception) {
+     }
++    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
++      runCatching {
++        getSystemService(AudioManager::class.java)
++          ?.addOnModeChangedListener(mainExecutor, callWatcher as AudioManager.OnModeChangedListener)
++      }
++    }
+   }
+ 
+   override fun onResume() {
+@@ -46,6 +56,7 @@ class LockScreenActivity : ReactActivity() {
+     // while the screen is off: Android may lock a moment after the screen goes dark.
+     val awake = getSystemService(PowerManager::class.java)?.isInteractive == true
+     if (awake && getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != true) finish()
++    else if (inCall(getSystemService(AudioManager::class.java)?.mode)) finish()
+   }
+ 
+   override fun getMainComponentName(): String = "lockscreen"
+@@ -86,6 +97,12 @@ class LockScreenActivity : ReactActivity() {
+ 
+   override fun onDestroy() {
+     if (watching) runCatching { unregisterReceiver(unlocked) }
++    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
++      runCatching {
++        getSystemService(AudioManager::class.java)
++          ?.removeOnModeChangedListener(callWatcher as AudioManager.OnModeChangedListener)
++      }
++    }
+     watching = false
+     if (current === this) current = null
+     super.onDestroy()
+@@ -103,6 +120,9 @@ class LockScreenActivity : ReactActivity() {
+ 
+     private const val PREFS = "launcher_kit"
+ 
++    fun inCall(mode: Int?): Boolean =
++      mode == AudioManager.MODE_RINGTONE || mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION
++
+     /** On unless switched off in the launcher's settings. */
+     fun enabled(context: Context): Boolean =
+       context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("setting:lockScreen", null) != "off"
+@@ -113,8 +133,7 @@ class LockScreenActivity : ReactActivity() {
+      */
+     fun show(context: Context) {
+       if (!enabled(context) || current != null) return
+-      val mode = context.getSystemService(AudioManager::class.java)?.mode
+-      if (mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION || mode == AudioManager.MODE_RINGTONE) return
++      if (inCall(context.getSystemService(AudioManager::class.java)?.mode)) return
+       try {
+         context.startActivity(
+           Intent(context, LockScreenActivity::class.java)

@@ -46,6 +46,8 @@ function MiniIcon({ app, size }: { app: InstalledApp; size: number }) {
   );
 }
 
+const ALL_BORDER = 1.5;
+
 /**
  * A category tile, as in the iPhone's App Library: three big icons that open their app straight away, and a
  * corner of four small ones that opens the whole category. Four apps or fewer are all big.
@@ -67,8 +69,10 @@ export function LibraryTile({
   const theme = useTheme();
   const pad = size * 0.1;
   const gap = size * 0.08;
-  // A little slack, so the thin border never pushes the second icon onto its own row.
-  const big = Math.floor((size - pad * 2 - gap - 2) / 2);
+  // The border sits inside the tile: take both sides off, plus a pixel of slack, so the second icon never
+  // wraps onto its own row (the All apps tile's thicker 1.5 dp border used to push every icon into one column).
+  const border = count != null ? ALL_BORDER : StyleSheet.hairlineWidth;
+  const big = Math.floor((size - pad * 2 - gap - border * 2 - 1) / 2);
   const allBig = folder.apps.length <= 4;
   const bigApps = folder.apps.slice(0, allBig ? 4 : 3);
   const minis = allBig ? [] : folder.apps.slice(3, 7);
@@ -81,6 +85,7 @@ export function LibraryTile({
           styles.tile,
           { width: size, height: size, borderRadius: size * 0.22, padding: pad, gap, alignContent: 'flex-start' },
           count != null && styles.tileAll,
+          { overflow: 'hidden' },
         ]}
       >
         {bigApps.map((a) => (
@@ -291,7 +296,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(255,255,255,0.24)',
   },
-  tileAll: { backgroundColor: 'rgba(10,132,255,0.2)', borderColor: 'rgba(100,168,255,0.75)', borderWidth: 1.5 },
+  tileAll: { backgroundColor: 'rgba(10,132,255,0.2)', borderColor: 'rgba(100,168,255,0.75)', borderWidth: ALL_BORDER },
   count: { position: 'absolute', top: 6, right: 6, minWidth: 26, height: 20, borderRadius: 10, paddingHorizontal: 6, backgroundColor: '#0A84FF', alignItems: 'center', justifyContent: 'center' },
   countText: { color: '#FFFFFF', fontSize: 11.5, fontWeight: '800' },
   minis: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'center', justifyContent: 'center' },

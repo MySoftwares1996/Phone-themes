@@ -43,7 +43,20 @@ function usesFahrenheit() {
   }
 }
 
-export type Weather = { place: string | null; temp: number; high: number; low: number; code: number; at: number };
+/** One hour of the forecast: the hour of day (0–23) there, its temperature and weather. */
+export type WeatherHour = { hour: number; temp: number; code: number; day: boolean };
+export type Weather = {
+  place: string | null;
+  temp: number;
+  high: number;
+  low: number;
+  code: number;
+  at: number;
+  /** Daylight now. Missing in readings saved by older versions. */
+  day?: boolean;
+  /** Now and the next 4 hours. Missing in readings saved by older versions. */
+  hours?: WeatherHour[];
+};
 export type WeatherState =
   | { kind: 'unavailable' }
   | { kind: 'needs-permission' }
@@ -92,7 +105,8 @@ export function useWeather(active: boolean) {
     try {
       const url =
         `https://api.open-meteo.com/v1/forecast?latitude=${loc.latitude.toFixed(3)}&longitude=${loc.longitude.toFixed(3)}` +
-        '&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto' +
+        '&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day' +
+        '&daily=temperature_2m_max,temperature_2m_min&forecast_days=2&timezone=auto' +
         `&temperature_unit=${usesFahrenheit() ? 'fahrenheit' : 'celsius'}`;
       // A stalled connection must not leave the widget on "loading" for ever.
       const abort = new AbortController();
@@ -112,6 +126,8 @@ export function useWeather(active: boolean) {
         high: Math.round(json.daily.temperature_2m_max[0]),
         low: Math.round(json.daily.temperature_2m_min[0]),
         at: Date.now(),
+        day: json.current.is_day !== 0,
+        hours: nextHours(json),
       };
       LauncherKit.setSetting(weatherKey(), JSON.stringify(weather));
       setState({ kind: 'ready', weather });
@@ -137,10 +153,34 @@ export function useWeather(active: boolean) {
   return { state, request: () => void load(true) };
 }
 
-/** WMO weather code → icon and words. */
-export function describeWeather(code: number): { icon: string; label: string } {
-  if (code === 0) return { icon: 'sunny', label: 'Clear' };
-  if (code <= 2) return { icon: 'partly-sunny', label: 'Partly cloudy' };
+type HourlyJson = {
+  current?: { time?: string };
+  hourly?: { time?: string[]; temperature_2m?: number[]; weather_code?: number[]; is_day?: number[] };
+};
+
+/** This hour and the next 4, from Open-Meteo's hourly lists (times are local to the place, like current.time). */
+function nextHours(json: HourlyJson): WeatherHour[] {
+  const h = json.hourly;
+  const now = json.current?.time?.slice(0, 13);
+  if (!h?.time || !h.temperature_2m || !h.weather_code || !now) return [];
+  const start = h.time.findIndex((t) => t.slice(0, 13) === now);
+  if (start < 0) return [];
+  const out: WeatherHour[] = [];
+  for (let i = start; i < Math.min(start + 5, h.time.length); i++) {
+    out.push({
+      hour: Number(h.time[i].slice(11, 13)),
+      temp: Math.round(h.temperature_2m[i]),
+      code: h.weather_code[i],
+      day: (h.is_day?.[i] ?? 1) !== 0,
+    });
+  }
+  return out;
+}
+
+/** WMO weather code → icon and words. At night clear skies get the moon. */
+export function describeWeather(code: number, day = true): { icon: string; label: string } {
+  if (code === 0) return { icon: day ? 'sunny' : 'moon', label: 'Clear' };
+  if (code <= 2) return { icon: day ? 'partly-sunny' : 'cloudy-night', label: 'Partly cloudy' };
   if (code === 3) return { icon: 'cloudy', label: 'Cloudy' };
   if (code <= 48) return { icon: 'cloudy', label: 'Fog' };
   if (code <= 57) return { icon: 'rainy', label: 'Drizzle' };
@@ -181,6 +221,32 @@ export function useNextEvent(active: boolean) {
 
 // ---- Now playing ----
 
+export type LastMusic = { packageName: string; title: string };
+const LAST_MUSIC_KEY = 'lastMusic';
+let lastMusicMemo: string | null = null;
+
+/** Saved only when it changes, so the 2-second poll doesn't write to storage each time. */
+function rememberMusic(p: NowPlaying) {
+  const value = JSON.stringify({ packageName: p.packageName, title: p.title ?? '' });
+  if (value === lastMusicMemo) return;
+  lastMusicMemo = value;
+  try {
+    LauncherKit?.setSetting(LAST_MUSIC_KEY, value);
+  } catch {
+    // ignore
+  }
+}
+
+/** The app and song that played last, for the "Resume" card when nothing is playing. */
+export function lastMusic(): LastMusic | null {
+  try {
+    const raw = lastMusicMemo ?? LauncherKit?.getSetting(LAST_MUSIC_KEY);
+    return raw ? (JSON.parse(raw) as LastMusic) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function useNowPlaying(active: boolean) {
   const [state, setState] = useState<{ access: boolean | null; playing: NowPlaying | null }>({
     access: null,
@@ -191,7 +257,9 @@ export function useNowPlaying(active: boolean) {
     if (!LauncherKit) return;
     try {
       const access = LauncherKit.hasNotificationAccess();
-      setState({ access, playing: access ? LauncherKit.getNowPlaying() : null });
+      const playing = access ? LauncherKit.getNowPlaying() : null;
+      if (playing?.packageName) rememberMusic(playing);
+      setState({ access, playing });
     } catch {
       // The notification listener is reconnecting: keep what is shown.
     }
@@ -208,12 +276,67 @@ export function useNowPlaying(active: boolean) {
 
 // ---- Battery ----
 
+/** Where this discharge started (level and time), saved so the estimate survives the launcher restarting. */
+type DrainStart = { level: number; at: number };
+const DRAIN_KEY = 'batteryDrain';
+
+function readDrain(): DrainStart | null {
+  try {
+    const raw = LauncherKit?.getSetting(DRAIN_KEY);
+    return raw ? (JSON.parse(raw) as DrainStart) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Rough hours left from how fast the battery has dropped since it was last unplugged: null until it has
+ * dropped at least 3% over 20 minutes or more, or while charging. Readings older than 12 hours start over.
+ */
+function hoursLeft(level: number | null, charging: boolean | undefined, now: number): number | null {
+  if (level == null) return null;
+  let start = readDrain();
+  if (charging || !start || level > start.level || now - start.at > 12 * 3600_000) {
+    start = { level, at: now };
+    try {
+      LauncherKit?.setSetting(DRAIN_KEY, JSON.stringify(start));
+    } catch {
+      // ignore
+    }
+    return null;
+  }
+  const dropped = start.level - level;
+  const hours = (now - start.at) / 3600_000;
+  if (charging || dropped < 3 || hours < 1 / 3) return null;
+  return Math.max(0, Math.round(level / (dropped / hours)));
+}
+
+export type BatteryStatus = Pick<ControlStatus, 'batteryLevel' | 'charging'> & {
+  /** Earbuds' level (0–100), or null with none connected or on older builds. */
+  buds: number | null;
+  /** Rough hours left, or null when it can't be told yet. */
+  hoursLeft: number | null;
+};
+
 export function useBattery(active: boolean) {
-  const [status, setStatus] = useState<Pick<ControlStatus, 'batteryLevel' | 'charging'> | null>(null);
+  const [status, setStatus] = useState<BatteryStatus | null>(null);
   const load = useCallback(() => {
     try {
       const s = LauncherKit?.getControlStatus();
-      if (s) setStatus({ batteryLevel: s.batteryLevel, charging: s.charging });
+      if (!s) return;
+      let buds: number | null = null;
+      try {
+        const b = LauncherKit?.getBudsBattery?.();
+        buds = typeof b === 'number' && b >= 0 && b <= 100 ? b : null;
+      } catch {
+        buds = null;
+      }
+      setStatus({
+        batteryLevel: s.batteryLevel,
+        charging: s.charging,
+        buds,
+        hoursLeft: hoursLeft(s.batteryLevel, s.charging, Date.now()),
+      });
     } catch {
       // ignore
     }

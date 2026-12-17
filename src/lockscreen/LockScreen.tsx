@@ -19,6 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LauncherKit, type AppNotification } from '../../modules/launcher-kit';
 import { ChargeOnPlugIn } from '../components/ChargeAnimation';
+import { IncomingCallCard, useRingingCall } from './IncomingCall';
 import { openApp, useAppIcon } from '../components/InstalledAppIcon';
 import { haptic as tap } from '../haptics';
 import { every, onNotificationsChanged, onStatusChanged } from '../hooks/changeEvents';
@@ -221,7 +222,7 @@ function WidgetTile({ id, ctx }: { id: LockWidget; ctx: WidgetCtx }) {
       } else {
         icon = 'partly-sunny';
         big = '';
-        small = 'Weather';
+        small = ctx.weatherNote;
       }
       break;
     case 'battery':
@@ -278,6 +279,8 @@ function WidgetTile({ id, ctx }: { id: LockWidget; ctx: WidgetCtx }) {
 type WidgetCtx = {
   now: Date;
   weather: { temp: number; code: number } | null;
+  /** Why there is no weather yet, in two words. */
+  weatherNote: string;
   battery: number | null;
   charging: boolean;
   buds: number | null;
@@ -588,6 +591,8 @@ export function LockScreen({
   const buds = useOptional(() => LauncherKit?.getBudsBattery?.(), minute);
 
   const lockState = useLockState(!preview);
+  // A ringing call is shown on top, so it is never hidden behind the theme's lock screen.
+  const ringing = useRingingCall(!preview);
 
   // Swipe up: the page follows the finger, the wallpaper zooms in, then Android's unlock takes over.
   // Swipe left: the camera.
@@ -678,6 +683,16 @@ export function LockScreen({
   const ctx: WidgetCtx = {
     now,
     weather,
+    // The lock screen can't ask for location: say where to set it up instead of a bare "Weather".
+    weatherNote:
+      {
+        'needs-permission': 'Allow on home',
+        loading: 'Loading…',
+        'no-location': 'No location',
+        error: 'Offline',
+        unavailable: 'Weather',
+        ready: 'Weather',
+      }[weatherState.kind] ?? 'Weather',
     battery: status?.battery ?? null,
     charging: !!status?.charging,
     buds: typeof buds === 'number' && buds >= 0 ? buds : null,
@@ -824,7 +839,8 @@ export function LockScreen({
         )}
         {!preview && <View style={styles.homeBar} />}
       </View>
-      <ChargeOnPlugIn enabled={config.chargeRing && !preview} />
+      <ChargeOnPlugIn enabled={config.chargeRing && !preview && !ringing} />
+      {ringing && <IncomingCallCard ringing={ringing} />}
     </View>
   );
 }

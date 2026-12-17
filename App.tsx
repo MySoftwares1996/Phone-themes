@@ -1,7 +1,7 @@
 import { BlurTargetView } from 'expo-blur';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Animated, AppState, BackHandler, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, AppState, BackHandler, Easing, PermissionsAndroid, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { LauncherKit } from './modules/launcher-kit';
@@ -55,6 +55,16 @@ function HomeScreen() {
   useEffect(() => {
     LauncherKit?.setStatusStrip?.(settings.statusEverywhere);
   }, [settings.statusEverywhere]);
+  // As the phone app, incoming calls come as a notification: without notification access Android drops it
+  // silently and a call shows nowhere. Ask once from home too, not only when the Phone app is opened.
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !LauncherKit?.isDefaultDialer?.()) return;
+    const P = PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS;
+    if (!P) return;
+    PermissionsAndroid.check(P)
+      .then((ok) => (ok ? undefined : PermissionsAndroid.request(P)))
+      .catch(() => {});
+  }, []);
   const [settingsOpen, setSettingsOpen] = useState(false);
   /** Bumped when the Home button/bar is pressed: back to the first home page. */
   const [homeSignal, setHomeSignal] = useState(0);

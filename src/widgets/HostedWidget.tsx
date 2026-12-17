@@ -5,6 +5,7 @@ import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-na
 
 import { LauncherKit } from '../../modules/launcher-kit';
 import { Glass } from '../components/Glass';
+import { widgetRadius } from './widgetLayout';
 import type { WidgetProps } from './widgets';
 
 type NativeProps = { widgetId: number; onHold?: () => void; style?: StyleProp<ViewStyle> };
@@ -28,7 +29,7 @@ export function canHostWidgets() {
  * Touch and hold starts editing, like the launcher's own widgets; while editing it takes no touches.
  */
 export function HostedWidget({ widget, width, height, editing, onLongPress }: WidgetProps) {
-  const radius = Math.min(28, height * 0.2);
+  const radius = widgetRadius(height);
   if (!Native || widget.hostId == null) {
     return (
       <Glass radius={radius} intensity={1.1} style={[styles.missing, { width, height }]}>
@@ -44,14 +45,21 @@ export function HostedWidget({ widget, width, height, editing, onLongPress }: Wi
     <View
       accessibilityLabel={widget.label ?? 'App widget'}
       pointerEvents={editing ? 'none' : 'auto'}
-      style={{ width, height, borderRadius: radius, overflow: 'hidden' }}
+      style={[styles.frame, { width, height, borderRadius: radius }]}
     >
-      <Native widgetId={widget.hostId} onHold={onLongPress} style={{ width, height }} />
+      {/* The same rounded glass frame and shadow as the launcher's own widgets. */}
+      <Glass radius={radius} intensity={0.6} style={StyleSheet.absoluteFill} />
+      <View style={{ width, height, borderRadius: radius, overflow: 'hidden' }}>
+        <Native widgetId={widget.hostId} onHold={onLongPress} style={{ width, height }} />
+      </View>
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.rim, { borderRadius: radius }]} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  frame: { boxShadow: '0px 8px 20px rgba(0,0,0,0.26)' },
+  rim: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' },
   missing: { alignItems: 'center', justifyContent: 'center', gap: 6, padding: 12 },
   missingText: { color: '#FFFFFF', fontWeight: '600', textAlign: 'center' },
   missingSub: { color: 'rgba(255,255,255,0.6)', fontSize: 12, textAlign: 'center' },

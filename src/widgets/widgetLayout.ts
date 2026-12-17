@@ -247,3 +247,6 @@ export function unitFor(rows: Row[], width: number, height: number) {
   const byHeight = units ? (height - gaps * GAP) / units : MAX_UNIT;
   return Math.min(byWidth, byHeight, MAX_UNIT);
 }
+
+/** The corner radius every widget shares (hosted Android widgets too). */
+export const widgetRadius = (height: number) => Math.min(26, height * 0.19);
