@@ -21,7 +21,7 @@ import { PanelStatusBar } from '../components/PanelStatusBar';
 import { haptic } from '../haptics';
 import { backdropOpacity, type SheetController } from '../hooks/useHomeSheets';
 import { useMinute } from '../hooks/useMinute';
-import { usePanelSwitch } from '../hooks/usePanelSwitch';
+import { claimTouch, usePanelSwitch } from '../hooks/usePanelSwitch';
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import { useNowPlaying } from '../widgets/useWidgetData';
 import { md } from './md';
@@ -29,6 +29,9 @@ import { BrightnessBar, loadPixelTiles, PillTile, PIXEL_TILES_KEY, useQuickTiles
 
 const TILE_H = 72;
 const GAP = 10;
+/** The media card with its margin, and the page dots with theirs. */
+const MEDIA_H = 86 + 14;
+const DOTS_H = 6 + 12;
 
 /**
  * Pixel's Quick Settings, pulled down from the top (the second pull, or the right half): the brightness bar,
@@ -58,6 +61,7 @@ export function PixelQuickSettings({
   const [order, setOrder] = useState<string[]>(loadPixelTiles);
   const [editing, setEditing] = useState(false);
   const [page, setPage] = useState(0);
+  /** The height left for the tiles, the dots and the media card (measured once laid out). */
   const [roomH, setRoomH] = useState(0);
   const ownStatusBar = settings.panelStatusBar && (open || !blurTarget);
 
@@ -82,8 +86,12 @@ export function PixelQuickSettings({
   const shown = order.map((id) => all.find((t) => t.id === id)).filter((t): t is QuickTile => !!t);
   const hidden = all.filter((t) => !order.includes(t.id));
 
-  // As many rows as fit in the room left (at least 2, at most 6); the rest go on further pages.
-  const rows = Math.max(2, Math.min(6, Math.floor(((roomH || height * 0.5) + GAP) / (TILE_H + GAP))));
+  // Only a session with something to show (Android keeps empty, stopped ones around).
+  const playing = music.playing && (music.playing.title || music.playing.playing) ? music.playing : null;
+  // As many rows as fit in the room left once the dots and the media card have theirs (at least 2, at most 6);
+  // the rest go on further pages. Worked out on every draw, so the card coming or going never cuts a row off.
+  const room = (roomH || height * 0.5) - (playing ? MEDIA_H : 0) - DOTS_H;
+  const rows = Math.max(2, Math.min(6, Math.floor((room + GAP) / (TILE_H + GAP))));
   const perPage = rows * 2;
   const items: { key: string; node: ReactNode }[] = shown.map((t) => ({
     key: t.id,
@@ -134,7 +142,6 @@ export function PixelQuickSettings({
 
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => setPage(Math.round(e.nativeEvent.contentOffset.x / gridW));
   const progress = controller.translateY.interpolate({ inputRange: [-height, 0], outputRange: [0, 1], extrapolate: 'clamp' });
-  const playing = music.playing;
   const now = useMinute(open);
   const clock = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AaPp]\.?\s?[Mm]\.?$/, '');
   const date = now.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
@@ -188,13 +195,15 @@ export function PixelQuickSettings({
             <View style={{ marginTop: 14 }}>
               <BrightnessBar controls={controls} />
             </View>
-            <View style={{ flex: 1, marginTop: 14 }} onLayout={(e) => setRoomH(Math.round(e.nativeEvent.layout.height) - (playing ? 108 : 0) - 24)}>
+            <View style={{ flex: 1, marginTop: 14 }} onLayout={(e) => setRoomH(Math.round(e.nativeEvent.layout.height))}>
               <ScrollView
                 horizontal
                 pagingEnabled
                 scrollEnabled={pages.length > 1}
                 showsHorizontalScrollIndicator={false}
                 onScroll={onScroll}
+                // Back to an earlier page is a swipe right too: that one turns the page, it doesn't switch panels.
+                onScrollBeginDrag={(e) => e.nativeEvent.contentOffset.x > 4 && claimTouch()}
                 scrollEventThrottle={32}
                 style={{ width: gridW, flexGrow: 0 }}
               >

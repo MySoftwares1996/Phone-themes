@@ -36,10 +36,12 @@ import { BadgeProvider } from './src/hooks/useBadges';
 import { LauncherSettingsProvider, useLauncherSettings } from './src/settings/LauncherSettings';
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 import { themeFor } from './src/theme/themes';
+import { useLightScheme } from './src/pixel/scheme';
 import { resolveWallpapers } from './src/theme/wallpapers';
 
 function HomeScreen() {
   const theme = useTheme();
+  const lightScheme = useLightScheme();
   const { settings, update } = useLauncherSettings();
   const wallpapers = useMemo(
     () => resolveWallpapers(settings),
@@ -154,7 +156,8 @@ function HomeScreen() {
     // The gesture lives on the outermost view, outside the blur target, so the
     // blur layer can't get between it and the touches.
     <View style={styles.fill} {...(settingsOpen ? undefined : homeHandlers)}>
-      <StatusBar style={theme.statusBar} />
+      {/* Over Pixel's light panels and sheets, dark status icons; over the wallpaper, the theme's. */}
+      <StatusBar style={lightScheme && (controls.open || notifications.open || drawer.open || settingsOpen) ? 'dark' : theme.statusBar} />
       <BlurTargetView ref={homeRef} style={styles.fill}>
         <View style={styles.fill}>
           <LiveWallpaper

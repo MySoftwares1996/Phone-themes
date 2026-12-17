@@ -39,15 +39,17 @@ try:
 except Exception:
     sys.exit(1)
 pat = re.compile(sys.argv[2], re.I)
-for n in root.iter('node'):
-    label = (n.get('content-desc') or '') + '|' + (n.get('text') or '')
-    if pat.search(n.get('content-desc') or '') or pat.search(n.get('text') or ''):
-        b = re.findall(r'\d+', n.get('bounds', ''))
-        if len(b) == 4:
-            x1, y1, x2, y2 = map(int, b)
-            if x2 > x1 and y2 > y1:
-                print((x1 + x2) // 2, (y1 + y2) // 2)
-                sys.exit(0)
+# A control's own name (its description) first, then any text: a tile's second line can repeat another
+# tile's name ("Aeroplane mode" under Internet while aeroplane mode is on).
+for attr in ('content-desc', 'text'):
+    for n in root.iter('node'):
+        if pat.search(n.get(attr) or ''):
+            b = re.findall(r'\d+', n.get('bounds', ''))
+            if len(b) == 4:
+                x1, y1, x2, y2 = map(int, b)
+                if x2 > x1 and y2 > y1:
+                    print((x1 + x2) // 2, (y1 + y2) // 2)
+                    sys.exit(0)
 sys.exit(1)
 EOF
 }
@@ -62,6 +64,25 @@ tap_node() {
 }
 
 screen_has() { grep -qiE "$1" "$LAST_XML" 2>/dev/null; }
+# Quick screenshots one after another (no screen dump), to see how a panel comes in.
+burst() {
+  local i
+  for i in a b c d; do
+    N=$((N + 1))
+    adb exec-out screencap -p >"$(printf "%s/%02d-%s-%s" "$OUT" "$N" "$1" "$i").png" 2>/dev/null
+  done
+}
+# Dumps the screen (no screenshot) into LAST_XML.
+dump() { adb shell uiautomator dump --compressed /sdcard/ui.xml >/dev/null 2>&1 && adb pull /sdcard/ui.xml "$OUT/_tap.xml" >/dev/null 2>&1; LAST_XML="$OUT/_tap.xml"; }
+# Press and hold the node matching $1.
+hold_node() {
+  dump
+  local xy
+  xy=$(find_node "$1") || return 1
+  set -- $xy
+  adb shell input swipe "$1" "$2" "$1" "$2" 900
+}
+front_is_panel() { resumed | grep -q ControlCenterActivity; }
 resumed() { sh_ dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity" | sed 's/.*{//;s/}.*//'; }
 locked() { sh_ dumpsys window | grep -qE "mDreamingLockscreen=true|isKeyguardShowing=true|mShowingLockscreen=true|KeyguardShowing=true"; }
 alive() { [ -n "$(sh_ pidof $PKG)" ]; }
@@ -142,7 +163,9 @@ sleep 1
 shot notification-banner
 sleep 6
 open_nc
-sleep 2
+# The first opening, frame by frame: the shade must be drawn within a moment, not seconds.
+burst nc-first-open
+sleep 1
 shot notification-centre
 if screen_has "Message from the emulator test|Emulator test"; then pass "Posted notification shows in the theme's notification centre"; else
   fail "Posted notification missing from the theme's notification centre"
@@ -252,6 +275,178 @@ if [ -f "$SHIZUKU_APK" ] && adb install -r "$SHIZUKU_APK" >/dev/null 2>&1; then
 else
   fail "Shizuku APK missing or did not install"
 fi
+
+########## 4b. The panels in depth (Pixel: notification shade and Quick Settings) ##########
+log "== Panels in depth"
+adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1
+adb shell svc wifi enable; adb shell svc data enable
+adb shell cmd bluetooth_manager enable >/dev/null 2>&1
+adb shell settings put secure location_mode 3
+sleep 4
+home
+# Flip a switch by its name and back again; $2/$3 is the setting that must change.
+flip_check() {
+  local label=$1 ns=$2 key=$3 a b c
+  a=$(setting "$ns" "$key")
+  if ! tap_node "^$label\$"; then fail "$4: no $label switch on screen"; return; fi
+  sleep 3
+  b=$(setting "$ns" "$key")
+  [ "$a" != "$b" ] && pass "$4: $label switched ($a -> $b)" || fail "$4: $label did not switch ($a)"
+  front_is_panel && pass "$4: $label stayed in the panel" || fail "$4: after $label the front is $(resumed)"
+  tap_node "^$label\$" && sleep 3
+  c=$(setting "$ns" "$key")
+  [ "$c" = "$a" ] && pass "$4: $label switched back ($b -> $c)" || fail "$4: $label did not switch back ($c)"
+}
+
+# The shade: round tiles that flip right here, and the chevron to all of Quick Settings.
+open_nc; sleep 2; shot shade
+screen_has 'All quick settings' && pass "Shade shows the chevron to Quick Settings" || fail "Shade without the chevron"
+screen_has 'content-desc="Brightness"' && pass "Shade shows the brightness bar" || fail "Shade without the brightness bar"
+flip_check "Bluetooth" global bluetooth_on "Shade"
+flip_check "Wi-Fi" global wifi_on "Shade"
+if tap_node "^All quick settings\$"; then
+  sleep 2; shot shade-chevron
+  screen_has 'Edit tiles' && pass "Chevron opens Quick Settings" || fail "Chevron did not open Quick Settings"
+  front_is_panel && pass "Chevron stays in the panel screen" || fail "Chevron: front is $(resumed)"
+fi
+back; sleep 2; home
+
+# Quick Settings: every kind of switch, each there and back.
+open_cc; sleep 2; shot qs
+for t in "Do Not Disturb:global:zen_mode" "Auto-rotate:system:accelerometer_rotation" "Battery Saver:global:low_power" "Location:secure:location_mode" "Aeroplane mode:global:airplane_mode_on" "Mobile data:global:mobile_data"; do
+  label=${t%%:*}; rest=${t#*:}
+  flip_check "$label" "${rest%%:*}" "${rest#*:}" "Quick Settings"
+done
+dark1=$(sh_ cmd uimode night)
+if tap_node "^Dark theme\$"; then
+  sleep 3; shot qs-dark-theme
+  dark2=$(sh_ cmd uimode night)
+  [ "$dark1" != "$dark2" ] && pass "Quick Settings: Dark theme switched ($dark2)" || fail "Quick Settings: Dark theme did not switch ($dark1)"
+  tap_node "^Dark theme\$" && sleep 3
+  [ "$(sh_ cmd uimode night)" = "$dark1" ] && pass "Quick Settings: Dark theme switched back" || fail "Quick Settings: Dark theme did not switch back"
+fi
+
+# Brightness: dragging the bar changes the screen's brightness.
+b1=$(setting system screen_brightness)
+dump
+if xy=$(find_node '^Brightness$'); then
+  set -- $xy
+  if [ "$b1" -gt 128 ] 2>/dev/null; then to=$((W / 8)); else to=$((W * 7 / 8)); fi
+  adb shell input swipe "$1" "$2" "$to" "$2" 500
+  sleep 2
+  b2=$(setting system screen_brightness)
+  [ "$b1" != "$b2" ] && pass "Brightness bar changes the brightness ($b1 -> $b2)" || fail "Brightness bar did not change the brightness ($b1)"
+  front_is_panel && pass "Brightness drag stayed in Quick Settings" || fail "Brightness drag: front is $(resumed)"
+else
+  fail "No brightness bar in Quick Settings"
+fi
+
+# Pages: a swipe left turns to the next page, a swipe right comes back (and doesn't jump to the shade).
+dump
+if xy=$(find_node '^Internet$|^Wi-Fi$'); then
+  set -- $xy; y=$2
+  adb shell input swipe $((W * 85 / 100)) "$y" $((W * 15 / 100)) "$y" 300
+  sleep 2; shot qs-page-2
+  screen_has 'Adaptive brightness|"NFC"|"Sound"|"Camera"' && pass "Second page of tiles" || fail "No second page of tiles after a swipe left"
+  adb shell input swipe $((W * 15 / 100)) "$y" $((W * 85 / 100)) "$y" 300
+  sleep 2; shot qs-page-back
+  screen_has 'Edit tiles' && pass "Swipe right turns back a page (stays in Quick Settings)" || fail "Swipe right on page 2 left Quick Settings"
+  screen_has 'Wi-Fi' && pass "Back on the first page" || fail "Not back on the first page"
+fi
+
+# Edit: remove a tile, add it back.
+if tap_node "^Edit tiles\$"; then
+  sleep 2; shot qs-edit
+  screen_has 'Remove Torch' && pass "Edit shows remove badges" || fail "Edit without remove badges"
+  if tap_node "^Remove Torch\$"; then
+    sleep 2; dump
+    screen_has 'Remove Torch' && fail "Torch still there after Remove" || pass "Remove takes the tile away"
+    found=0
+    for i in 1 2 3; do
+      dump; if find_node '^Add Torch$' >/dev/null; then found=1; break; fi
+      adb shell input swipe $((W * 85 / 100)) $((H / 2)) $((W * 15 / 100)) $((H / 2)) 300; sleep 2
+    done
+    if [ $found = 1 ] && tap_node "^Add Torch\$"; then sleep 2; dump; screen_has 'Remove Torch' && pass "Add puts the tile back" || fail "Add did not put the tile back"; else fail "No Add Torch tile in Edit"; fi
+  fi
+  tap_node "^Done editing tiles\$" && sleep 2
+  dump; screen_has 'Edit tiles' && pass "Done leaves Edit" || fail "Done did not leave Edit"
+fi
+shot qs-after-edit
+
+# Closing: Back, and a swipe up.
+back; sleep 2
+front_is_panel && fail "Back did not close Quick Settings" || pass "Back closes Quick Settings"
+home
+open_cc; sleep 2
+adb shell input swipe $((W / 2)) $((H * 92 / 100)) $((W / 2)) $((H * 10 / 100)) 250
+sleep 2
+front_is_panel && fail "Swipe up did not close Quick Settings" || pass "Swipe up closes Quick Settings"
+home
+
+# Sideways between the two: shade -> Quick Settings with a swipe left, back with a swipe right on the header.
+open_nc; sleep 2
+adb shell input swipe $((W * 85 / 100)) $((H * 70 / 100)) $((W * 15 / 100)) $((H * 70 / 100)) 250
+sleep 2; dump
+screen_has 'Edit tiles' && pass "Swipe left in the shade goes to Quick Settings" || fail "Swipe left in the shade did not go to Quick Settings"
+adb shell input swipe $((W * 15 / 100)) $((H * 12 / 100)) $((W * 85 / 100)) $((H * 12 / 100)) 250
+sleep 2; dump
+screen_has 'All quick settings' && pass "Swipe right in Quick Settings goes back to the shade" || fail "Swipe right in Quick Settings did not go to the shade"
+back; sleep 1; home
+
+# Touch and hold a tile: its settings page.
+open_cc; sleep 2
+if hold_node '^Wi-Fi$'; then
+  sleep 3
+  case "$(resumed)" in *settings* | *Settings*) pass "Touch and hold Internet opens Wi-Fi settings" ;; *) fail "Touch and hold Internet: front is $(resumed)" ;; esac
+fi
+home
+
+# Settings button.
+open_cc; sleep 2
+if tap_node "^Settings\$"; then
+  sleep 3
+  case "$(resumed)" in *settings* | *Settings*) pass "Settings button opens Settings" ;; *) fail "Settings button: front is $(resumed)" ;; esac
+fi
+home
+
+# Over another app: both panels open there, switches work, Back returns to the app.
+adb shell am start -a android.settings.SETTINGS >/dev/null 2>&1; sleep 3
+app=$(resumed)
+open_cc; sleep 2; shot qs-over-app
+front_is_panel && pass "Quick Settings opens over an app" || fail "Quick Settings over an app: front is $(resumed)"
+flip_check "Bluetooth" global bluetooth_on "Over an app"
+back; sleep 2
+[ "$(resumed)" = "$app" ] && pass "Back returns to the app" || fail "Back over an app: front is $(resumed), was $app"
+open_nc; sleep 2; shot shade-over-app
+screen_has 'All quick settings' && pass "Shade opens over an app" || fail "Shade over an app did not open"
+back; sleep 2
+home
+
+# Notifications: Clear all (two taps) clears them; a single swipe dismisses one.
+for i in 1 2 3; do adb shell "cmd notification post -t 'Clear test $i' clear-$i 'Clear me $i'" >/dev/null; done
+sleep 2
+open_nc; sleep 2; shot shade-clear-before
+shell_count() { sh_ dumpsys notification --noredact | grep -cE "pkg=com.android.shell.*(clear-|nc-test|quiet-test)" ; }
+n1=$(shell_count)
+if tap_node "^Clear all notifications\$"; then
+  sleep 1
+  tap_node "^Tap again to clear all notifications\$"
+  sleep 3; shot shade-cleared
+  n2=$(shell_count)
+  [ "$n2" -lt "$n1" ] && pass "Clear all clears notifications ($n1 -> $n2)" || fail "Clear all left them ($n1 -> $n2)"
+else
+  fail "No Clear all in the shade"
+fi
+back; home
+
+# Dark: the panels in the phone's dark theme.
+adb shell cmd uimode night yes >/dev/null; sleep 3
+open_cc; sleep 2; shot qs-dark
+back; sleep 1
+open_nc; sleep 2; shot shade-dark
+back; sleep 1
+adb shell cmd uimode night no >/dev/null; sleep 2
+home
 
 ########## 5. Lock screen: screen off, power button, unlock with the PIN ##########
 log "== Lock screen"

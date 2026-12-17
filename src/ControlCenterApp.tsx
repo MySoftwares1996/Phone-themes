@@ -11,6 +11,7 @@ import { ThemeProvider } from './theme/ThemeContext';
 import { LauncherSettingsProvider, useLauncherSettings } from './settings/LauncherSettings';
 import { themeFor } from './theme/themes';
 import { PanelStatusBar } from './components/PanelStatusBar';
+import { useLightScheme } from './pixel/scheme';
 
 /**
  * The control centre or notification centre on its own transparent screen,
@@ -25,6 +26,11 @@ import { PanelStatusBar } from './components/PanelStatusBar';
 function OverlayStatusRow() {
   const { settings } = useLauncherSettings();
   return <PanelStatusBar show={settings.panelStatusBar} surface />;
+}
+
+/** Android's own status icons (when the theme's row is off): dark on Pixel's light panels, light otherwise. */
+function PanelStatusIcons() {
+  return <StatusBar style={useLightScheme() ? 'dark' : 'light'} />;
 }
 
 /** The chosen theme, so the panels over other apps match the home screen. */
@@ -118,7 +124,7 @@ export default function ControlCenterApp({ panel = 'controls' }: { panel?: 'cont
     <SafeAreaProvider>
       <LauncherSettingsProvider>
       <ThemedOverlay>
-        <StatusBar style="light" />
+        <PanelStatusIcons />
         {shown === 'notifications' ? (
           <NotificationCenter
             controller={controller}

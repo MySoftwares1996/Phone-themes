@@ -1,5 +1,5 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { useQuickControls } from '../components/ControlCenter';
@@ -15,8 +15,13 @@ export function PixelShadeHeader({ open, onClose, onExpand }: { open: boolean; o
   const { width } = useWindowDimensions();
   const controls = useQuickControls(open, onClose);
   const tiles = useQuickTiles(controls, onClose);
-  // Read once per opening: the order is changed in Quick Settings' Edit.
-  const [order] = useState(loadPixelTiles);
+  // Read again at each opening: the order is changed in Quick Settings' Edit (on the home screen this header
+  // stays mounted between openings).
+  const [order, setOrder] = useState(loadPixelTiles);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (open) setOrder(loadPixelTiles());
+  }, [open]);
   const now = useMinute(open);
   const count = width >= 380 ? 6 : 5;
   const first = order
