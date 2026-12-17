@@ -224,12 +224,27 @@ function hideSystemBar() {
   };
 }
 
-export function PanelStatusBar({ show }: { show: boolean }) {
+/**
+ * `lock`: the theme's lock screen. The carrier's name sits on the left instead of the time (the big clock is
+ * right below), and no notification icons.
+ */
+export function PanelStatusBar({ show, lock }: { show: boolean; lock?: boolean }) {
   if (!show) return null;
-  return <Row />;
+  return <Row lock={lock} />;
 }
 
-function Row() {
+/** The first SIM's carrier ("airtel"), read once. */
+function carrierName(): string {
+  try {
+    const name = LauncherKit?.getSimCards?.()?.[0]?.name ?? '';
+    return /^SIM \d$/.test(name) ? '' : name;
+  } catch {
+    return '';
+  }
+}
+
+function Row({ lock }: { lock?: boolean }) {
+  const [carrier] = useState(() => (lock ? carrierName() : ''));
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const [snap, setSnap] = useState<Snapshot | null>(null);
@@ -326,8 +341,14 @@ function Row() {
   return (
     <View pointerEvents="box-none" style={[styles.row, { height }]}>
       <View style={styles.left}>
-        <Text style={styles.time}>{shortTime(now)}</Text>
-        {notes.length > 0 && (
+        {lock ? (
+          <Text numberOfLines={1} style={[styles.time, styles.carrier]}>
+            {carrier}
+          </Text>
+        ) : (
+          <Text style={styles.time}>{shortTime(now)}</Text>
+        )}
+        {!lock && notes.length > 0 && (
           <View style={styles.notes} accessible accessibilityLabel={`Notifications from ${notes.length} apps`}>
             {notes.map((p) => (
               <NoteIcon key={p} packageName={p} />
@@ -367,6 +388,7 @@ function Row() {
 }
 
 const styles = StyleSheet.create({
+  carrier: { fontWeight: '500', maxWidth: 120 },
   row: {
     position: 'absolute',
     top: 0,

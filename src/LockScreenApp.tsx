@@ -1,6 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { PanelStatusBar } from './components/PanelStatusBar';
 import { LockScreen } from './lockscreen/LockScreen';
 import { LauncherSettingsProvider, useLauncherSettings } from './settings/LauncherSettings';
 
@@ -10,7 +11,14 @@ import { LauncherSettingsProvider, useLauncherSettings } from './settings/Launch
  */
 function Configured() {
   const { settings } = useLauncherSettings();
-  return <LockScreen config={settings.lock} />;
+  return (
+    <>
+      <LockScreen config={settings.lock} />
+      {/* The theme's own status row in place of Android's lock-screen bar (which drew a black strip on top, so
+          two lock screens showed at once). */}
+      <PanelStatusBar show lock />
+    </>
+  );
 }
 
 export default function LockScreenApp() {
