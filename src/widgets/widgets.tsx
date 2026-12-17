@@ -567,14 +567,14 @@ function AppWidget({ widget, width, height, active, apps, editing, onLongPress: 
   );
 }
 
-const CITIES: { name: string; zone: string }[] = [
+export const CITIES: { name: string; zone: string }[] = [
   { name: 'New York', zone: 'America/New_York' },
   { name: 'London', zone: 'Europe/London' },
   { name: 'Dubai', zone: 'Asia/Dubai' },
   { name: 'Tokyo', zone: 'Asia/Tokyo' },
 ];
 
-function cityTime(now: Date, zone: string) {
+export function cityTime(now: Date, zone: string) {
   try {
     // The phone's own way of writing the time (its language, 12 or 24 hours), not always the American one.
     const time = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZone: zone }).format(now);

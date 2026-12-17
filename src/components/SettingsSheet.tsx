@@ -22,6 +22,7 @@ import { launchIntent } from '../launch';
 import { LauncherKit, type IconStyle, type InstalledApp } from '../../modules/launcher-kit';
 import type { useEdgeTrigger } from '../hooks/useEdgeTrigger';
 import { haptic } from '../haptics';
+import { openLockEditor } from '../lockscreen/LockEditor';
 import { usePowerSave } from '../hooks/powerSave';
 import type { useOtaUpdates } from '../hooks/useOtaUpdates';
 import {
@@ -119,7 +120,7 @@ const LAYOUT_TEXT: Record<HomeLayout, { label: string; hint: string }> = {
 const ICON_STYLE_TEXT: Record<IconStyle, { label: string; hint: string }> = {
   glass: { label: 'Glass', hint: 'Clear crystal glass icons for every app, like iOS 26.' },
   glow: { label: 'Glow', hint: 'Glass tiles tinted in each app’s color with a soft glow, like iOS 27. New apps join by themselves.' },
-  colorful: { label: 'Colorful', hint: "Each app's own colors, in a rounded shape." },
+  colorful: { label: 'Vivid', hint: "Each app in its own colours, the same rounded shape, with a soft shine and shadow. Easy to tell apart at a glance." },
   tinted: { label: 'Tinted', hint: 'Every icon redrawn in one color.' },
   original: { label: 'Original', hint: 'Icons exactly as each app ships them.' },
 };
@@ -1353,7 +1354,7 @@ export function SettingsSheet({
                 <>
           <Section
             title="Lock screen"
-            footer="When you wake the phone, the theme's lock screen shows the clock, weather, battery, Live Alerts and which apps have notifications. What notifications say stays hidden until you unlock. Swipe up to unlock with your fingerprint, face or PIN as usual: Android's own lock stays in charge, so the phone is exactly as safe. It stays away during calls."
+            footer="When you wake the phone, the theme's lock screen shows the clock, your widgets, Now playing, Live Alerts and which apps have notifications (their text stays hidden until you unlock, unless you choose otherwise). Swipe up to unlock with your fingerprint, face or PIN as usual: Android's own lock stays in charge, so the phone is exactly as safe. Swipe left for the camera; touch and hold to customize. It stays away during calls."
           >
             <Row
               icon="lock-closed"
@@ -1373,6 +1374,15 @@ export function SettingsSheet({
                   label="Theme lock screen"
                 />
               }
+            />
+            <Divider />
+            <Row
+              icon="color-palette"
+              color="#FF375F"
+              title="Customize"
+              subtitle="Clock, widgets, notifications, buttons and wallpaper"
+              onPress={openLockEditor}
+              chevron
             />
           </Section>
           <Section

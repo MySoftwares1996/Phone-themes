@@ -40,6 +40,10 @@ declare class LauncherKitModule extends NativeModule<{
   unlockLockScreen?(): boolean;
   /** A short tap felt in the hand; follows the phone's own touch-feedback setting. Only in newer builds. */
   haptic?(kind: 'light' | 'medium' | 'heavy' | 'select' | 'long'): boolean;
+  /** When the next alarm rings (ms since epoch), or null. Only in newer builds. */
+  getNextAlarm?(): number | null;
+  /** The battery of connected Bluetooth earbuds or headphones (0..100), or -1 when none report it. Only in newer builds. */
+  getBudsBattery?(): number;
   isDefaultLauncher(): boolean;
   requestDefaultLauncherAsync(): Promise<boolean>;
   openHomeSettings(): void;

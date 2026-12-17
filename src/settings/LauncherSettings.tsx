@@ -1,3 +1,4 @@
+import { DEFAULT_LOCK, normalizeLock, type LockConfig } from '../lockscreen/config';
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 
 import { LauncherKit, type IconStyle } from '../../modules/launcher-kit';
@@ -45,6 +46,8 @@ export type LauncherSettings = {
   statusEverywhere: boolean;
   /** The theme's own lock screen over Android's when the phone is woken (newer builds; read natively). */
   lockScreen: boolean;
+  /** How the lock screen looks and what it shows (Settings › Lock screen › Customize). */
+  lock: LockConfig;
   /** The home page Home (button or gesture bar) returns to: 0 is the widgets page, 1 the first apps page. */
   mainPage: number;
   /** Theme id (see theme/themes): colors, icon shape, clock and wallpaper together. */
@@ -99,6 +102,7 @@ const DEFAULTS: LauncherSettings = {
   homeStatusBar: true,
   statusEverywhere: true,
   lockScreen: true,
+  lock: DEFAULT_LOCK,
   mainPage: 1,
   themeId: 'simple',
   liveWallpaper: false,
@@ -107,7 +111,7 @@ const DEFAULTS: LauncherSettings = {
   drawerStyle: 'library',
   columns: 4,
   rows: 5,
-  iconStyle: 'glass',
+  iconStyle: 'colorful',
   swipeHintSeen: false,
   topEdgeCardDismissed: false,
   homeCardDismissed: false,
@@ -122,7 +126,7 @@ const DEFAULTS: LauncherSettings = {
 
 const STORAGE_KEY = 'launcherSettings';
 /** Bump to re-apply new defaults once to settings saved by older versions. */
-const SETTINGS_VERSION = 5;
+const SETTINGS_VERSION = 6;
 
 function load(): LauncherSettings {
   try {
@@ -137,7 +141,9 @@ function load(): LauncherSettings {
     const calm = (version ?? 1) < 4 ? { animations: true, liveWallpaper: false } : {};
     // Version 5: Settings looks like the iPhone's (a solid grouped list); the glass look stays one tap away.
     const solid = (version ?? 1) < 5 && (saved.settingsStyle ?? 'glass') === 'glass' ? { settingsStyle: 'classic' as const } : {};
-    return { ...DEFAULTS, ...saved, ...migrated, ...glass, ...calm, ...solid };
+    // Version 6: colourful (Vivid) icons are the default; the grey Glass look is one tap away.
+    const vivid = (version ?? 1) < 6 && (saved.iconStyle ?? 'glass') === 'glass' ? { iconStyle: 'colorful' as const } : {};
+    return { ...DEFAULTS, ...saved, ...migrated, ...glass, ...calm, ...solid, ...vivid, lock: normalizeLock(saved.lock) };
   } catch {
     return DEFAULTS;
   }

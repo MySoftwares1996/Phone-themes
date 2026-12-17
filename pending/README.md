@@ -25,6 +25,10 @@ Parked now (one patch, `next-apk.patch`):
 - Haptic taps (`haptic(kind)` = Android's own touch feedback) on switches, slider steps and long-presses.
 - The status row over other apps redraws only when something it shows changed (was every 1 to 2 s) and works out
   its notification icons only when a notification came or went.
+- Lock screen 2.0 helpers: `getNextAlarm` (AlarmManager's next alarm clock) and `getBudsBattery` (connected
+  Bluetooth headset battery, needs BLUETOOTH_CONNECT, asked when the Earbuds widget is added).
+- Timer presets: `SET_ALARM` permission so the Clock app's timer can be started directly.
+- Glass icons: apps without a monochrome symbol show their own colour icon inside the glass (were grey boxes).
 
 Applied for the next APK build (after e437a598, owner's go-ahead 17 Dec): the app's own icon (Glass phone);
 the status row over other apps built around the front camera (capsule and call pill), shown on the lock screen

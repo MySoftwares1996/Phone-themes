@@ -55,13 +55,24 @@ import { Slider } from './Slider';
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
 /** A shortcut the user can show: built only when it is on screen. */
-type TileDef = { id: string; icon: IconName; label: string; render: () => ReactNode };
+type TileDef = { id: string; icon: IconName; label: string; render: (wide: boolean) => ReactNode };
 
 /**
  * The shortcuts shown until the user changes them: the switches people reach for, all on one page. Shortcuts
  * that only open an app (already on the home screen) can be added back with Edit.
  */
-const DEFAULT_TILES = ['torch', 'calc', 'cam', 'rec', 'alarm', 'loc', 'bat', 'auto', 'hot', 'dark', 'nfc', 'cast'];
+const DEFAULT_TILES = ['torch', 'calc', 'cam', 'rec', 'alarm', 'timer', 'loc', 'bat', 'auto', 'hot', 'dark', 'nfc'];
+const SIZES_KEY = 'controlTileSizes';
+const FOCUS_KEY = 'focusMode';
+
+type Focus = 'off' | 'dnd' | 'sleep' | 'work';
+const FOCUS: { id: Focus; label: string; icon: IconName; note: string }[] = [
+  { id: 'off', label: 'Off', icon: 'moon-outline', note: 'Everything as usual' },
+  { id: 'dnd', label: 'Do Not Disturb', icon: 'moon', note: 'Calls and alerts stay quiet' },
+  { id: 'sleep', label: 'Sleep', icon: 'bed', note: 'Quiet, screen dimmed, dark theme' },
+  { id: 'work', label: 'Work', icon: 'briefcase', note: 'Vibrate only, alerts still come in' },
+];
+const TIMER_PRESETS = [1, 5, 10, 15];
 /** Room under each shortcut for its name. */
 const LABEL_H = 17;
 /** How long a switch shows the new state while the phone catches up. */
@@ -105,11 +116,52 @@ const SYSTEM_SHORTCUTS: { id: string; icon: IconName; label: string; action: str
   { id: 'x-dial', icon: 'keypad-outline', label: 'Keypad', action: 'android.intent.action.DIAL', color: '#30D158' },
 ];
 
+function loadSizes(): Record<string, 'wide'> {
+  try {
+    const raw = LauncherKit?.getSetting(SIZES_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, 'wide'>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function loadFocus(): Focus {
+  const v = LauncherKit?.getSetting(FOCUS_KEY);
+  return v === 'dnd' || v === 'sleep' || v === 'work' ? v : 'off';
+}
+
+/** Starts a timer in the phone's Clock app; opens its timers page where it can't be started directly. */
+async function startTimer(minutes: number) {
+  try {
+    await launchIntent('android.intent.action.SET_TIMER', {
+      extra: {
+        'android.intent.extra.alarm.LENGTH': minutes * 60,
+        'android.intent.extra.alarm.SKIP_UI': true,
+        'android.intent.extra.alarm.MESSAGE': `${minutes} min`,
+      },
+      flags: 0x10000000,
+    });
+    return true;
+  } catch {
+    await launchIntent('android.intent.action.SHOW_TIMERS').catch(() => {});
+    return false;
+  }
+}
+
 function loadTiles(): string[] {
   try {
     const raw = LauncherKit?.getSetting(TILES_KEY);
     const list = raw ? (JSON.parse(raw) as unknown) : null;
-    if (Array.isArray(list) && list.every((x) => typeof x === 'string')) return list as string[];
+    if (Array.isArray(list) && list.every((x) => typeof x === 'string')) {
+      // The Timer shortcut is new: added once after Alarms for people who already arranged their tiles.
+      if (!list.includes('timer') && LauncherKit?.getSetting('ccTimerAdded') !== '1') {
+        LauncherKit?.setSetting('ccTimerAdded', '1');
+        const at = list.indexOf('alarm');
+        list.splice(at >= 0 ? at + 1 : list.length, 0, 'timer');
+        LauncherKit?.setSetting(TILES_KEY, JSON.stringify(list));
+      }
+      return list as string[];
+    }
   } catch {
     // fall through to the defaults
   }
@@ -292,6 +344,50 @@ function Tile({
   );
 }
 
+/** A shortcut made wide in Edit: the icon and its name side by side, two cells across. */
+function WideTile({
+  icon,
+  label,
+  width,
+  height,
+  on,
+  dim,
+  onColor,
+  onPress,
+}: {
+  icon: IconName;
+  label: string;
+  width: number;
+  height: number;
+  on?: boolean;
+  dim?: boolean;
+  onColor?: string;
+  onPress: () => void;
+}) {
+  const accent = onColor ?? ACCENT[icon] ?? CC.blue;
+  const radius = height * 0.34;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: !!on, disabled: dim }}
+      onPress={onPress}
+      style={({ pressed }) => pressed && { transform: [{ scale: 0.95 }] }}
+    >
+      <Frost
+        radius={radius}
+        tone={on ? 'white' : dim ? 'dim' : 'smoke'}
+        style={[{ width, height, flexDirection: 'row', alignItems: 'center', paddingHorizontal: height * 0.24, gap: height * 0.18 }]}
+      >
+        <Ionicons name={icon} size={height * 0.42} color={on ? accent : dim ? CC.iconDim : CC.text} />
+        <Text numberOfLines={1} style={[styles.wideLabel, { fontSize: Math.max(12, height * 0.2) }, on && { color: '#1C1C1E' }]}>
+          {label}
+        </Text>
+      </Frost>
+    </Pressable>
+  );
+}
+
 /** The wobble of a tile while shortcuts are being edited, each a little out of step. */
 function Jiggle({ seed, children }: { seed: number; children: ReactNode }) {
   const [a] = useState(() => new Animated.Value(((seed * 37) % 100) / 100));
@@ -404,6 +500,20 @@ export function ControlCenter({
   // The user's own set of shortcut tiles: Edit shows a remove badge on each and a + to add more.
   const [order, setOrder] = useState<string[]>(loadTiles);
   const [editing, setEditing] = useState(false);
+  const [sizes, setSizes] = useState<Record<string, 'wide'>>(loadSizes);
+  const toggleWide = (id: string) => {
+    LayoutAnimation.configureNext(LayoutAnimation.create(220, 'easeInEaseOut', 'opacity'));
+    setSizes((prev) => {
+      const next = { ...prev };
+      if (next[id]) delete next[id];
+      else next[id] = 'wide';
+      LauncherKit?.setSetting(SIZES_KEY, JSON.stringify(next));
+      return next;
+    });
+  };
+  const [focus, setFocusState] = useState<Focus>(loadFocus);
+  const [focusOpen, setFocusOpen] = useState(false);
+  const [timerOpen, setTimerOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [addQuery, setAddQuery] = useState('');
   const saveOrder = (next: string[]) => {
@@ -572,6 +682,33 @@ export function ControlCenter({
     openScreenRecorder(onClose);
   };
 
+  /** Focus modes: one tap sets Do Not Disturb, the ringer, brightness and dark theme together; Off puts them back. */
+  const applyFocus = (next: Focus) => {
+    setFocusOpen(false);
+    if (!status || !LauncherKit) return;
+    haptic('medium');
+    const kit = LauncherKit;
+    const prevBright = kit.getSetting('focusBrightness');
+    if (next === 'sleep' && status.canWriteSettings) {
+      if (!prevBright) kit.setSetting('focusBrightness', String(status.brightness));
+      kit.setBrightness(0.08);
+    } else if (prevBright) {
+      if (status.canWriteSettings) kit.setBrightness(Number(prevBright) || 0.5);
+      kit.setSetting('focusBrightness', '');
+    }
+    act(() => kit.setDoNotDisturb(next === 'dnd' || next === 'sleep'), status.hasDndAccess ? { doNotDisturb: next === 'dnd' || next === 'sleep' } : undefined);
+    if (next === 'work') act(() => kit.setRingerMode('vibrate'), status.hasDndAccess ? { ringerMode: 'vibrate' } : undefined);
+    if (next === 'off' && status.ringerMode === 'vibrate' && focus === 'work') act(() => kit.setRingerMode('normal'), status.hasDndAccess ? { ringerMode: 'normal' } : undefined);
+    // Dark theme only where the switch can be flipped without leaving the control centre.
+    const wantDark = next === 'sleep';
+    const toggle = kit.toggleSystemTileAsync;
+    if (status.darkTheme !== undefined && topEdge && toggle && (wantDark ? !status.darkTheme : focus === 'sleep' && status.darkTheme)) {
+      void timedTap(toggle, 'darktheme').then(() => refresh());
+    }
+    kit.setSetting(FOCUS_KEY, next);
+    setFocusState(next);
+  };
+
   const onBrightness = useCallback((v: number) => {
     if (blocked.current || !LauncherKit) return;
     if (!LauncherKit.setBrightness(v)) blocked.current = true; // permission page opened
@@ -650,7 +787,12 @@ export function ControlCenter({
     id,
     icon,
     label,
-    render: () => <Tile icon={icon} label={label} caption={caption} size={tcell} onPress={onPress} {...more} />,
+    render: (wide) =>
+      wide ? (
+        <WideTile icon={icon} label={caption} width={span(2) - (cell - tcell)} height={tcell} onPress={onPress} {...more} />
+      ) : (
+        <Tile icon={icon} label={label} caption={caption} size={tcell} onPress={onPress} {...more} />
+      ),
   });
   const app = (category: string) => () => openByCategory(`android.intent.category.${category}`, onClose);
   const batteryIcon: IconName = status?.charging ? 'battery-charging' : 'battery-half';
@@ -660,6 +802,7 @@ export function ControlCenter({
           t('calc', 'calculator', 'Calculator', 'Calculator', app('APP_CALCULATOR')),
           t('cam', 'camera', 'Camera', 'Camera', () => { onClose(); launchIntent('android.media.action.STILL_IMAGE_CAMERA').catch(() => {}); }),
           t('alarm', 'alarm', 'Alarms', 'Alarms', () => { onClose(); openClockApp(); }),
+          t('timer', 'timer-outline', 'Timer', 'Timer', () => setTimerOpen(true), { onColor: '#FF9F0A' }),
           t('rec', 'videocam', 'Screen recorder', 'Screen rec', screenRecord),
           t('loc', 'location', 'Location', 'Location', () => flip('location', 'location', { location: !status.location }), { on: status.location }),
           status.powerSave === undefined
@@ -692,22 +835,36 @@ export function ControlCenter({
     : [];
   const visible = order.map((id) => catalog.find((d) => d.id === id)).filter((d): d is TileDef => !!d);
   const hidden = catalog.filter((d) => !order.includes(d.id));
-  const allTiles: ReactNode[] = visible.map((d, n) =>
-    editing ? (
-      <View key={d.id} style={{ width: cell, height: trow, alignItems: 'center' }}>
-        <Jiggle seed={n}>
-          <View pointerEvents="none">{d.render()}</View>
-        </Jiggle>
-        <Badge label={`Remove ${d.label}`} onPress={() => saveOrder(order.filter((x) => x !== d.id))} />
-      </View>
-    ) : (
-      <View key={d.id} style={{ width: cell, height: trow, alignItems: 'center' }}>
-        {d.render()}
-      </View>
-    ),
-  );
+  const allTiles: { node: ReactNode; wide: boolean }[] = visible.map((d, n) => {
+    const wide = sizes[d.id] === 'wide';
+    const box = { width: wide ? span(2) : cell, height: trow, alignItems: 'center' as const };
+    return {
+      wide,
+      node: editing ? (
+        <View key={d.id} style={box}>
+          <Jiggle seed={n}>
+            <View pointerEvents="none">{d.render(wide)}</View>
+          </Jiggle>
+          <Badge label={`Remove ${d.label}`} onPress={() => saveOrder(order.filter((x) => x !== d.id))} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={wide ? `Make ${d.label} small` : `Make ${d.label} wide`}
+            hitSlop={6}
+            onPress={() => toggleWide(d.id)}
+            style={[styles.resize, { top: tcell - 22 }]}
+          >
+            <Ionicons name={wide ? 'contract' : 'expand'} size={14} color="#1C1C1E" />
+          </Pressable>
+        </View>
+      ) : (
+        <View key={d.id} style={box}>
+          {d.render(wide)}
+        </View>
+      ),
+    };
+  });
   if (editing) {
-    allTiles.push(
+    allTiles.push({ wide: false, node: (
       <Pressable
         key="__add"
         accessibilityRole="button"
@@ -719,16 +876,63 @@ export function ControlCenter({
           <Ionicons name="add" size={tcell * 0.44} color={CC.text} />
         </View>
         <Text numberOfLines={1} style={styles.caption}>Add</Text>
-      </Pressable>,
-    );
+      </Pressable>
+    ) });
   }
-  // The shortcuts flow into pages of however many rows fit.
-  const perPage = tileRows * 4;
+  // The shortcuts flow into pages of however many rows fit; a wide one takes two cells (and starts a new row
+  // when only one cell is left in the row).
   const pages: { key: string; items: ReactNode[] }[] = [];
-  for (let i = 0; i < allTiles.length; i += perPage) pages.push({ key: `p${i / perPage}`, items: allTiles.slice(i, i + perPage) });
-  if (pages.length === 0) pages.push({ key: 'p0', items: [] });
+  let col = 0;
+  let rowN = 0;
+  let current: ReactNode[] = [];
+  for (const tile of allTiles) {
+    const w = tile.wide ? 2 : 1;
+    if (col + w > 4) {
+      col = 0;
+      rowN += 1;
+    }
+    if (rowN >= tileRows) {
+      pages.push({ key: `p${pages.length}`, items: current });
+      current = [];
+      rowN = 0;
+      col = 0;
+    }
+    current.push(tile.node);
+    col += w;
+  }
+  if (current.length > 0 || pages.length === 0) pages.push({ key: `p${pages.length}`, items: current });
 
   const playing = music.playing;
+  // A last page with a big Now playing card while something plays (swipe the shortcuts sideways to reach it).
+  if (playing && !editing) {
+    pages.push({
+      key: 'media',
+      items: [
+        <View key="media" style={[styles.bigMedia, { width: gridWidth, height: tilesH }]}>
+          {playing.art ? (
+            <Image source={{ uri: playing.art }} style={{ width: tilesH * 0.5, height: tilesH * 0.5, borderRadius: 16 }} />
+          ) : (
+            <View style={[styles.bigArt, { width: tilesH * 0.5, height: tilesH * 0.5 }]}>
+              <Ionicons name="musical-notes" size={tilesH * 0.2} color={CC.text} />
+            </View>
+          )}
+          <Text numberOfLines={1} style={styles.bigTitle}>{playing.title || 'Playing'}</Text>
+          {!!playing.artist && <Text numberOfLines={1} style={styles.bigArtist}>{playing.artist}</Text>}
+          <View style={styles.bigControls}>
+            {(['previous', playing.playing ? 'pause' : 'play', 'next'] as const).map((a) => (
+              <Pressable key={a} accessibilityRole="button" accessibilityLabel={a} hitSlop={10} onPress={() => { haptic('light'); music.control(a); }}>
+                <Ionicons
+                  name={a === 'previous' ? 'play-skip-back' : a === 'next' ? 'play-skip-forward' : a === 'pause' ? 'pause' : 'play'}
+                  size={a === 'previous' || a === 'next' ? 30 : 42}
+                  color={CC.text}
+                />
+              </Pressable>
+            ))}
+          </View>
+        </View>,
+      ],
+    });
+  }
 
   return (
     <View
@@ -881,7 +1085,19 @@ export function ControlCenter({
               <View style={{ width: span(2), height: rowH, justifyContent: 'space-between' }}>
                 <View style={[styles.row, { gap }]}>
                   <Tile icon="sync" label="Auto-rotate" size={cell} on={status.autoRotate} onPress={() => act(() => LauncherKit?.setAutoRotate(!status.autoRotate), status.canWriteSettings ? { autoRotate: !status.autoRotate } : undefined)} />
-                  <Tile icon="moon" label="Do Not Disturb" size={cell} on={status.doNotDisturb} onColor="#5E5CE6" onPress={() => act(() => LauncherKit?.setDoNotDisturb(!status.doNotDisturb), status.hasDndAccess ? { doNotDisturb: !status.doNotDisturb } : undefined)} />
+                  <Pressable onLongPress={() => { haptic('long'); setFocusOpen(true); }} delayLongPress={350}>
+                    <Tile
+                      icon={focus === 'off' ? 'moon' : FOCUS.find((f) => f.id === focus)!.icon}
+                      label={focus === 'off' ? 'Do Not Disturb. Touch and hold for Focus modes' : `Focus: ${FOCUS.find((f) => f.id === focus)!.label}`}
+                      size={cell}
+                      on={status.doNotDisturb || focus !== 'off'}
+                      onColor="#5E5CE6"
+                      onPress={() => {
+                        if (focus !== 'off') return applyFocus('off');
+                        act(() => LauncherKit?.setDoNotDisturb(!status.doNotDisturb), status.hasDndAccess ? { doNotDisturb: !status.doNotDisturb } : undefined);
+                      }}
+                    />
+                  </Pressable>
                 </View>
                 <Frost radius={cell * 0.34} style={[{ width: span(2), height: cell }, styles.ringer]}>
                   {RINGER_ORDER.map((m) => {
@@ -909,6 +1125,7 @@ export function ControlCenter({
                 onChange={onBrightness}
                 onEnd={onSliderEnd}
                 onLongPress={() => setBrightnessOpen(true)}
+                showValue
                 trackColor={CC.sliderTrack}
                 fillColor={CC.sliderFill}
                 style={[styles.sliderTrack, { width: cell, height: rowH, borderRadius: cell * 0.42 }]}
@@ -921,6 +1138,7 @@ export function ControlCenter({
                 onChange={onVolume}
                 onEnd={onSliderEnd}
                 onLongPress={() => setVolumeOpen(true)}
+                showValue
                 trackColor={CC.sliderTrack}
                 fillColor={CC.sliderFill}
                 style={[styles.sliderTrack, { width: cell, height: rowH, borderRadius: cell * 0.42 }]}
@@ -966,6 +1184,75 @@ export function ControlCenter({
           </View>
         )}
       </Animated.View>
+
+      {/* Touch and hold on the moon: Focus modes. */}
+      {focusOpen && status && (
+        <View style={styles.optionsLayer} pointerEvents="box-none">
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setFocusOpen(false)} accessibilityLabel="Close Focus" />
+          <View style={[styles.optionsCard, { width: gridWidth }]}>
+            <Text style={styles.optionsTitle}>Focus</Text>
+            {FOCUS.map((f) => (
+              <Pressable
+                key={f.id}
+                accessibilityRole="button"
+                accessibilityState={{ selected: focus === f.id }}
+                onPress={() => applyFocus(f.id)}
+                style={({ pressed }) => [styles.focusRow, focus === f.id && styles.focusRowOn, pressed && styles.pressed]}
+              >
+                <Ionicons name={f.icon} size={22} color={focus === f.id ? '#1C1C1E' : CC.text} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.focusLabel, focus === f.id && { color: '#1C1C1E' }]}>{f.label}</Text>
+                  <Text style={[styles.focusNote, focus === f.id && { color: '#3A3A3C' }]}>{f.note}</Text>
+                </View>
+              </Pressable>
+            ))}
+            {!status.hasDndAccess && (
+              <Text style={styles.focusNote}>Allow Do Not Disturb access when asked, so Focus can quiet the phone.</Text>
+            )}
+          </View>
+        </View>
+      )}
+
+      {/* The Timer shortcut: start one in a tap. */}
+      {timerOpen && (
+        <View style={styles.optionsLayer} pointerEvents="box-none">
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setTimerOpen(false)} accessibilityLabel="Close timer" />
+          <View style={[styles.optionsCard, { width: gridWidth }]}>
+            <Text style={styles.optionsTitle}>Timer</Text>
+            <View style={styles.timerRow}>
+              {TIMER_PRESETS.map((m) => (
+                <Pressable
+                  key={m}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Start a ${m} minute timer`}
+                  onPress={() => {
+                    haptic('medium');
+                    setTimerOpen(false);
+                    onClose();
+                    void startTimer(m);
+                  }}
+                  style={({ pressed }) => [styles.timerChip, pressed && styles.pressed]}
+                >
+                  <Text style={styles.timerNum}>{m}</Text>
+                  <Text style={styles.timerUnit}>min</Text>
+                </Pressable>
+              ))}
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                setTimerOpen(false);
+                onClose();
+                launchIntent('android.intent.action.SHOW_TIMERS').catch(() => openClockApp());
+              }}
+              style={({ pressed }) => [styles.autoRow, pressed && styles.pressed]}
+            >
+              <Ionicons name="time-outline" size={22} color={CC.text} />
+              <Text style={styles.focusLabel}>Open Clock timers</Text>
+            </Pressable>
+          </View>
+        </View>
+      )}
 
       {/* Touch and hold on the brightness bar: brightness and auto brightness, in one card. */}
       {brightnessOpen && status && (
@@ -1160,6 +1447,21 @@ const styles = StyleSheet.create({
   addTile: { alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.4)', backgroundColor: 'rgba(255,255,255,0.06)' },
   optionsLabel: { color: 'rgba(255,255,255,0.62)', fontSize: 13, fontWeight: '600', marginBottom: -6 },
   optionsTitle: { color: '#FFFFFF', fontSize: 20, fontWeight: '700' },
+  wideLabel: { color: '#FFFFFF', fontWeight: '600', flexShrink: 1 },
+  resize: { position: 'absolute', right: 2, width: 22, height: 22, borderRadius: 11, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', boxShadow: '0px 2px 6px rgba(0,0,0,0.5)' },
+  focusRow: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 12, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.08)', marginTop: -8 },
+  focusRowOn: { backgroundColor: '#FFFFFF' },
+  focusLabel: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
+  focusNote: { color: 'rgba(255,255,255,0.6)', fontSize: 12.5, marginTop: 1 },
+  timerRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
+  timerChip: { flex: 1, aspectRatio: 1, borderRadius: 999, backgroundColor: 'rgba(255,159,10,0.22)', alignItems: 'center', justifyContent: 'center' },
+  timerNum: { color: '#FF9F0A', fontSize: 26, fontWeight: '700' },
+  timerUnit: { color: 'rgba(255,255,255,0.7)', fontSize: 12 },
+  bigMedia: { alignItems: 'center', justifyContent: 'center', gap: 6 },
+  bigArt: { borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
+  bigTitle: { color: '#FFFFFF', fontSize: 18, fontWeight: '700', marginTop: 6, maxWidth: '86%' },
+  bigArtist: { color: 'rgba(255,255,255,0.65)', fontSize: 14, maxWidth: '86%' },
+  bigControls: { flexDirection: 'row', alignItems: 'center', gap: 36, marginTop: 8 },
   autoRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 4 },
   outputButton: {
     flexDirection: 'row',

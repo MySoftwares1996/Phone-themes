@@ -1,3 +1,5 @@
+import { endOfToday, muteApp, unmuteApp, useMutedApps } from '../notifyMute';
+import { isLive } from '../liveAlerts/liveAlerts';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
@@ -155,6 +157,8 @@ function Card({
   onAction,
   onSnooze,
   onManage,
+  muted,
+  onMute,
 }: {
   item: AppNotification;
   now: number;
@@ -168,6 +172,10 @@ function Card({
   onSnooze: (minutes: number) => boolean;
   /** Open the app's notification settings. */
   onManage: () => void;
+  /** The app is muted here for now. */
+  muted?: boolean;
+  /** Mute the app until a time (0: unmute). */
+  onMute?: (until: number) => void;
 }) {
   const { width } = useWindowDimensions();
   const clearable = stack ? stack.clearable : item.clearable;
@@ -322,6 +330,28 @@ function Card({
                 <Text style={styles.chipText}>{c.label}</Text>
               </Pressable>
             ))}
+          {onMute &&
+            (muted
+              ? [{ label: 'Unmute', hours: 0 }]
+              : [
+                  { label: 'Mute 1 hour', hours: 1 },
+                  { label: 'Mute today', hours: -1 },
+                ]
+            ).map((m) => (
+              <Pressable
+                key={m.label}
+                accessibilityRole="button"
+                accessibilityLabel={`${m.label}: ${item.appLabel}`}
+                onPress={() => {
+                  setOptions(false);
+                  onMute(m.hours === 0 ? 0 : m.hours > 0 ? Date.now() + m.hours * 3600 * 1000 : endOfToday());
+                }}
+                style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
+              >
+                <Ionicons name={m.hours ? 'notifications-off-outline' : 'notifications-outline'} size={14} color={TEXT} />
+                <Text style={styles.chipText}>{m.label}</Text>
+              </Pressable>
+            ))}
           {!item.packageName.includes('@') && (
             <Pressable
               accessibilityRole="button"
@@ -463,16 +493,37 @@ export function NotificationCenter({
     atEnd.current = m.content - m.layout - m.y <= 4;
   };
 
-  const { today, earlier, silent } = useMemo(() => {
+  const mutedApps = useMutedApps();
+  const [showLess, setShowLess] = useState(false);
+  /**
+   * Live things first (a ride, a download, a timer), then people (messages, calls), then the rest of today and
+   * earlier; silent ones, promotions and muted apps fold into "Less important".
+   */
+  const { live, people, today, earlier, less, summary } = useMemo(() => {
+    const t = now.getTime();
     const start = new Date(now).setHours(0, 0, 0, 0);
     const newestFirst = [...notifications.items].sort((x, y) => y.postTime - x.postTime);
-    const loud = newestFirst.filter((n) => !n.silent);
+    const liveNow = newestFirst.filter((n) => isLive(n, t));
+    const rest = newestFirst.filter((n) => !isLive(n, t));
+    const quiet = (n: AppNotification) =>
+      n.silent || n.category === 'promo' || (mutedApps[n.packageName] ?? 0) > t;
+    const loud = rest.filter((n) => !quiet(n));
+    const person = (n: AppNotification) => n.category === 'msg' || n.category === 'call' || n.category === 'missed_call';
+    const apps = new Map<string, { label: string; count: number }>();
+    for (const n of loud) {
+      const a = apps.get(n.packageName);
+      if (a) a.count += 1;
+      else apps.set(n.packageName, { label: n.appLabel, count: 1 });
+    }
     return {
-      today: loud.filter((n) => n.postTime >= start),
-      earlier: loud.filter((n) => n.postTime < start),
-      silent: newestFirst.filter((n) => n.silent),
+      live: liveNow,
+      people: loud.filter(person),
+      today: loud.filter((n) => !person(n) && n.postTime >= start),
+      earlier: loud.filter((n) => !person(n) && n.postTime < start),
+      less: rest.filter(quiet),
+      summary: loud.length >= 6 ? { count: loud.length, apps: Array.from(apps.values()).sort((a, b) => b.count - a.count) } : null,
     };
-  }, [notifications.items, now]);
+  }, [notifications.items, now, mutedApps]);
 
   const progress = controller.translateY.interpolate({
     inputRange: [-height, 0],
@@ -514,6 +565,8 @@ export function NotificationCenter({
         onAction={(index, reply) => notifications.act(n.key, index, reply)}
         onSnooze={(minutes) => notifications.snooze(n.key, minutes)}
         onManage={() => manage(n)}
+        muted={(mutedApps[n.packageName] ?? 0) > now.getTime()}
+        onMute={(until) => (until ? muteApp(n.packageName, until) : unmuteApp(n.packageName))}
       />
     </Animated.View>
   );
@@ -538,6 +591,8 @@ export function NotificationCenter({
               onAction={() => false}
               onSnooze={(minutes) => notifications.snooze(top.key, minutes)}
               onManage={() => manage(top)}
+              muted={(mutedApps[top.packageName] ?? 0) > now.getTime()}
+              onMute={(until) => (until ? muteApp(top.packageName, until) : unmuteApp(top.packageName))}
             />
           </Animated.View>,
         ];
@@ -703,11 +758,47 @@ export function NotificationCenter({
             </View>
           )}
 
+          {summary && (
+            <Animated.View style={settle(1)}>
+              <Frost radius={22} style={styles.summary}>
+                <Ionicons name="sparkles" size={18} color="#9CC9FF" />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.summaryTitle}>
+                    {summary.count} notifications from {summary.apps.length} {summary.apps.length === 1 ? 'app' : 'apps'}
+                  </Text>
+                  <Text style={styles.summaryText} numberOfLines={2}>
+                    {summary.apps
+                      .slice(0, 5)
+                      .map((a) => `${a.label} ${a.count}`)
+                      .join(' · ')}
+                  </Text>
+                </View>
+              </Frost>
+            </Animated.View>
+          )}
+          {live.length > 0 && <Text style={styles.subheading}>Live</Text>}
+          {renderSection('live', live)}
+          {people.length > 0 && <Text style={styles.subheading}>People</Text>}
+          {renderSection('people', people)}
+          {today.length > 0 && (live.length > 0 || people.length > 0) && <Text style={styles.subheading}>Today</Text>}
           {renderSection('today', today)}
           {earlier.length > 0 && <Text style={styles.subheading}>Earlier</Text>}
           {renderSection('earlier', earlier)}
-          {silent.length > 0 && <Text style={styles.subheading}>Silent</Text>}
-          {renderSection('silent', silent)}
+          {less.length > 0 && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={showLess ? 'Hide less important notifications' : `Show ${less.length} less important notifications`}
+              onPress={() => {
+                LayoutAnimation.configureNext(LayoutAnimation.create(220, 'easeInEaseOut', 'opacity'));
+                setShowLess((v) => !v);
+              }}
+              style={styles.lessRow}
+            >
+              <Text style={styles.subheading}>Less important · {less.length}</Text>
+              <Text style={styles.lessToggle}>{showLess ? 'Hide' : 'Show'}</Text>
+            </Pressable>
+          )}
+          {showLess && renderSection('less', less)}
           {/* The rest of the screen: tap it to close. */}
           <Pressable style={styles.closeArea} onPress={onClose} accessibilityLabel="Close notification centre" />
         </ScrollView>
@@ -752,6 +843,11 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   heading: { color: TEXT, fontSize: 24, fontWeight: '700' },
+  summary: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, marginBottom: 10, backgroundColor: 'rgba(10,132,255,0.22)' },
+  summaryTitle: { color: TEXT, fontSize: 15, fontWeight: '700' },
+  summaryText: { color: MUTED, fontSize: 13, marginTop: 2 },
+  lessRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingRight: 8 },
+  lessToggle: { color: '#9CC9FF', fontSize: 14, fontWeight: '600', marginTop: 14 },
   subheading: {
     color: MUTED,
     fontSize: 12,

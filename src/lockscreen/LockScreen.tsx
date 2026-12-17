@@ -1,0 +1,818 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  Animated,
+  AppState,
+  Image,
+  PanResponder,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { LauncherKit, type AppNotification } from '../../modules/launcher-kit';
+import { openApp, useAppIcon } from '../components/InstalledAppIcon';
+import { haptic as tap } from '../haptics';
+import { every, onNotificationsChanged, onStatusChanged } from '../hooks/changeEvents';
+import { useMinute } from '../hooks/useMinute';
+import { launchIntent } from '../launch';
+import { capsuleText, progressOf, useLiveAlerts } from '../liveAlerts/liveAlerts';
+import { useMutedApps } from '../notifyMute';
+import { resolveWallpapers } from '../theme/wallpapers';
+import { useLauncherSettings } from '../settings/LauncherSettings';
+import { describeWeather, useNextEvent, useNowPlaying, useWeather } from '../widgets/useWidgetData';
+import { CITIES, cityTime } from '../widgets/widgets';
+import { BUTTONS, type LockButton, type LockConfig, type LockWidget } from './config';
+import { LockClock } from './LockClock';
+
+/**
+ * The theme's lock screen. Anyone holding the phone can see it, so by default notifications show only their app and
+ * how many there are. Swiping up hands over to Android's own unlock (fingerprint, face or PIN).
+ *
+ * `preview`: drawn inside the Customize editor (no swipes, no unlock); tapping a part calls `onRegion`.
+ */
+export type LockRegion = 'clock' | 'widgets' | 'notes' | 'buttons';
+
+function unlock() {
+  try {
+    LauncherKit?.unlockLockScreen?.();
+  } catch {
+    // keep the page; the next swipe tries again
+  }
+}
+
+/** Opens the Customize editor on the home screen once the phone is unlocked. */
+function customize() {
+  try {
+    LauncherKit?.setSetting('openLockEditor', String(Date.now()));
+  } catch {
+    // older build
+  }
+  tap('long');
+  // The home screen comes up behind Android's unlock and opens the editor when it is shown.
+  launchIntent('android.intent.action.MAIN', { category: 'android.intent.category.HOME', flags: 0x10000000 }).catch(() => {});
+  unlock();
+}
+
+/** Battery, charging, torch and Do Not Disturb, read when the phone says they changed. */
+function useLockStatus() {
+  const read = () => {
+    try {
+      const s = LauncherKit?.getControlStatus?.();
+      return s ? { battery: s.batteryLevel, charging: s.charging, torch: s.torch, dnd: s.doNotDisturb } : null;
+    } catch {
+      return null;
+    }
+  };
+  const [status, setStatus] = useState(read);
+  useEffect(() => {
+    const refresh = () => AppState.currentState === 'active' && setStatus(read());
+    const id = setInterval(refresh, every(10000, 30000));
+    const off = onStatusChanged(refresh);
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && setStatus(read()));
+    return () => {
+      clearInterval(id);
+      off();
+      sub.remove();
+    };
+  }, []);
+  return [status, () => setStatus(read())] as const;
+}
+
+/** A reading from a function only newer builds have (next alarm, earbud battery), refreshed each minute. */
+function useOptional<T>(fn: () => T | null | undefined, now: Date): T | null {
+  return useMemo(() => {
+    try {
+      return fn() ?? null;
+    } catch {
+      return null;
+    }
+    // Read again on the minute.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [now]);
+}
+
+/** Waiting notifications (not ongoing ones, not muted apps), newest first. */
+function useWaiting(enabled: boolean, now: Date): AppNotification[] {
+  const [items, setItems] = useState<AppNotification[]>([]);
+  const muted = useMutedApps();
+  useEffect(() => {
+    if (!LauncherKit || !enabled) return;
+    let version = -1;
+    const read = () => {
+      try {
+        if (AppState.currentState !== 'active' || !LauncherKit?.hasNotificationAccess()) return;
+        const v = LauncherKit.getNotificationsVersion();
+        if (v === version) return;
+        version = v;
+        const light = LauncherKit.getNotificationsLight?.();
+        const list: AppNotification[] = Array.isArray(light) ? light : LauncherKit.getNotifications();
+        setItems(
+          list
+            .filter((n) => !n.ongoing && n.category !== 'transport' && n.category !== 'call')
+            .sort((a, b) => b.postTime - a.postTime),
+        );
+      } catch {
+        // the listener is reconnecting; read again next time
+      }
+    };
+    read();
+    const id = setInterval(read, every(4000, 15000));
+    const off = onNotificationsChanged(read);
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') {
+        version = -1;
+        read();
+      }
+    });
+    return () => {
+      clearInterval(id);
+      off();
+      sub.remove();
+    };
+  }, [enabled]);
+  // Muted apps stay off until their time is up (checked each minute; a mute or unmute shows at once).
+  return useMemo(() => items.filter((n) => !((muted[n.packageName] ?? 0) > now.getTime())), [items, muted, now]);
+}
+
+type Stack = { packageName: string; appLabel: string; count: number; latest: number };
+
+function stacksOf(items: AppNotification[]): Stack[] {
+  const byApp = new Map<string, Stack>();
+  for (const n of items) {
+    const s = byApp.get(n.packageName);
+    if (s) {
+      s.count += 1;
+      s.latest = Math.max(s.latest, n.postTime);
+    } else byApp.set(n.packageName, { packageName: n.packageName, appLabel: n.appLabel, count: 1, latest: n.postTime });
+  }
+  return Array.from(byApp.values()).sort((a, b) => b.latest - a.latest);
+}
+
+function ago(at: number, now: number): string {
+  const mins = Math.floor((now - at) / 60000);
+  if (mins < 1) return 'now';
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  return hours < 24 ? `${hours}h ago` : `${Math.floor(hours / 24)}d ago`;
+}
+
+const timeOf = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+function AppBadge({ packageName, size }: { packageName: string; size: number }) {
+  const uri = useAppIcon(packageName, 'colorful', '#FFFFFF', 0.24);
+  return uri ? (
+    <Image source={{ uri }} style={{ width: size, height: size, borderRadius: size * 0.24 }} />
+  ) : (
+    <View style={{ width: size, height: size, borderRadius: size * 0.24, backgroundColor: 'rgba(255,255,255,0.2)' }} />
+  );
+}
+
+function Card({ children, style, dark }: { children: ReactNode; style?: StyleProp<ViewStyle>; dark?: boolean }) {
+  return <View style={[styles.card, dark && styles.cardDark, style]}>{children}</View>;
+}
+
+/** In the editor: a dashed outline around a part, tap to edit it. */
+function Region({
+  preview,
+  id,
+  selected,
+  onRegion,
+  children,
+  style,
+}: {
+  preview: boolean;
+  id: LockRegion;
+  selected?: LockRegion | null;
+  onRegion?: (r: LockRegion) => void;
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
+  if (!preview) return <View style={style}>{children}</View>;
+  return (
+    <Pressable
+      onPress={() => onRegion?.(id)}
+      accessibilityRole="button"
+      accessibilityLabel={`Edit ${id}`}
+      style={[style, styles.region, selected === id && styles.regionOn]}
+    >
+      <View pointerEvents="none">{children}</View>
+    </Pressable>
+  );
+}
+
+function WidgetTile({ id, ctx }: { id: LockWidget; ctx: WidgetCtx }) {
+  let big: string;
+  let small: string;
+  let icon: keyof typeof Ionicons.glyphMap | null = null;
+  switch (id) {
+    case 'weather':
+      if (ctx.weather) {
+        big = `${ctx.weather.temp}°`;
+        small = describeWeather(ctx.weather.code).label;
+      } else {
+        icon = 'partly-sunny';
+        big = '';
+        small = 'Weather';
+      }
+      break;
+    case 'battery':
+      big = ctx.battery == null ? '–' : `${ctx.battery}%`;
+      small = ctx.charging ? 'Charging' : 'Phone';
+      break;
+    case 'buds':
+      big = ctx.buds == null ? '–' : `${ctx.buds}%`;
+      small = 'Earbuds';
+      break;
+    case 'event':
+      big = ctx.event ? timeOf(ctx.event).replace(/\s?[AP]M$/i, '') : String(ctx.now.getDate());
+      small = ctx.event ? 'Next event' : 'No events';
+      break;
+    case 'alarm':
+      big = ctx.alarm ? timeOf(ctx.alarm).replace(/\s?[AP]M$/i, '') : '–';
+      small = ctx.alarm ? 'Alarm' : 'No alarm';
+      break;
+    case 'world': {
+      const city = CITIES.find((c) => c.zone === ctx.worldZone) ?? CITIES[1];
+      big = cityTime(ctx.now, city.zone).time.replace(/\s?[AP]M$/i, '');
+      small = city.name;
+      break;
+    }
+    case 'unread':
+      big = String(ctx.unread);
+      small = 'Unread';
+      break;
+    default:
+      big = String(ctx.now.getDate());
+      small = ctx.now.toLocaleDateString([], { weekday: 'short' });
+  }
+  return (
+    <Card style={styles.widget}>
+      {icon ? <Ionicons name={icon} size={20} color="#fff" /> : <Text style={styles.widgetBig}>{big}</Text>}
+      <Text style={styles.widgetSmall} numberOfLines={1}>
+        {small}
+      </Text>
+      {id === 'battery' && ctx.battery != null && (
+        <View style={styles.widgetBar}>
+          <View
+            style={{
+              width: `${ctx.battery}%`,
+              height: '100%',
+              backgroundColor: ctx.charging || ctx.battery > 20 ? '#30D158' : '#FF453A',
+            }}
+          />
+        </View>
+      )}
+    </Card>
+  );
+}
+
+type WidgetCtx = {
+  now: Date;
+  weather: { temp: number; code: number } | null;
+  battery: number | null;
+  charging: boolean;
+  buds: number | null;
+  event: number | null;
+  alarm: number | null;
+  worldZone: string;
+  unread: number;
+};
+
+function LiveCard({ n, now, dark }: { n: AppNotification; now: number; dark: boolean }) {
+  const progress = progressOf(n);
+  const text = capsuleText(n, now);
+  // A clock or percentage is fine to show; the app's own title or text is not.
+  const value = text === n.title || text === n.appLabel ? '' : text;
+  return (
+    <Card dark style={[styles.live, !dark && { backgroundColor: 'rgba(12,12,20,0.5)' }]}>
+      <AppBadge packageName={n.packageName} size={40} />
+      <View style={{ flex: 1 }}>
+        <Text style={styles.liveTitle} numberOfLines={1}>{n.appLabel}</Text>
+        <Text style={styles.liveSub} numberOfLines={1}>{progress != null ? 'In progress' : 'Live'}</Text>
+        {progress != null && (
+          <View style={styles.bar}>
+            <View style={[styles.barFill, { width: `${Math.round(progress * 100)}%` }]} />
+          </View>
+        )}
+      </View>
+      {!!value && <Text style={styles.liveValue}>{value}</Text>}
+    </Card>
+  );
+}
+
+function NowPlayingCard({ dark }: { dark: boolean }) {
+  const music = useNowPlaying(true);
+  const p = music.playing;
+  if (!p) return null;
+  return (
+    <Card dark style={[styles.media, !dark && { backgroundColor: 'rgba(12,12,20,0.5)' }]}>
+      {p.art ? (
+        <Image source={{ uri: p.art }} style={styles.art} />
+      ) : (
+        <View style={[styles.art, styles.artEmpty]}>
+          <Ionicons name="musical-notes" size={22} color="#fff" />
+        </View>
+      )}
+      <View style={{ flex: 1 }}>
+        <Text style={styles.liveTitle} numberOfLines={1}>{p.title || 'Playing'}</Text>
+        {!!p.artist && <Text style={styles.liveSub} numberOfLines={1}>{p.artist}</Text>}
+      </View>
+      {(['previous', p.playing ? 'pause' : 'play', 'next'] as const).map((a) => (
+        <Pressable
+          key={a}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={a}
+          onPress={() => {
+            tap('light');
+            music.control(a);
+          }}
+          style={{ paddingHorizontal: 6 }}
+        >
+          <Ionicons
+            name={a === 'previous' ? 'play-skip-back' : a === 'next' ? 'play-skip-forward' : a === 'pause' ? 'pause' : 'play'}
+            size={a === 'pause' || a === 'play' ? 26 : 20}
+            color="#fff"
+          />
+        </Pressable>
+      ))}
+    </Card>
+  );
+}
+
+function Notes({
+  items,
+  config,
+  now,
+  preview,
+}: {
+  items: AppNotification[];
+  config: LockConfig;
+  now: number;
+  preview: boolean;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  if (config.privacy === 'none' || items.length === 0) return null;
+  const dark = config.shade;
+  const open = () => {
+    if (preview) return;
+    tap();
+    unlock();
+  };
+  const hidden = config.privacy === 'hide';
+  const stacks = stacksOf(items);
+
+  if (config.notes === 'count' && !expanded) {
+    return (
+      <Pressable
+        onPress={() => {
+          tap('select');
+          setExpanded(true);
+        }}
+        style={{ alignSelf: 'center' }}
+        accessibilityRole="button"
+        accessibilityLabel={`${items.length} notifications. Tap to show`}
+      >
+        <Card dark={dark} style={styles.countPill}>
+          <Ionicons name="notifications" size={15} color="#fff" />
+          <Text style={styles.countText}>
+            {items.length} {items.length === 1 ? 'notification' : 'notifications'}
+          </Text>
+        </Card>
+      </Pressable>
+    );
+  }
+
+  if (config.notes === 'list') {
+    const shown = items.slice(0, 4);
+    const more = items.length - shown.length;
+    return (
+      <View style={styles.notes}>
+        {shown.map((n) => (
+          <Pressable key={n.key} onPress={open} accessibilityLabel={hidden ? `${n.appLabel} notification` : `${n.appLabel}: ${n.title}`}>
+            <Card dark={dark} style={styles.note}>
+              <AppBadge packageName={n.packageName} size={34} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.noteTitle} numberOfLines={1}>
+                  {hidden ? n.appLabel : n.title || n.appLabel}
+                </Text>
+                <Text style={styles.noteSub} numberOfLines={hidden ? 1 : 2}>
+                  {hidden ? 'Notification' : n.text || n.appLabel}
+                </Text>
+              </View>
+              <Text style={styles.noteWhen}>{ago(n.postTime, now)}</Text>
+            </Card>
+          </Pressable>
+        ))}
+        {more > 0 && <Text style={styles.more}>+{more} more</Text>}
+      </View>
+    );
+  }
+
+  const shown = stacks.slice(0, 3);
+  const more = stacks.length - shown.length;
+  return (
+    <View style={styles.notes}>
+      {shown.map((s) => {
+        const newest = items.find((n) => n.packageName === s.packageName);
+        return (
+          <Pressable key={s.packageName} onPress={open} accessibilityLabel={`${s.appLabel}, ${s.count} notifications`}>
+            <Card dark={dark} style={styles.note}>
+              <AppBadge packageName={s.packageName} size={36} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.noteTitle} numberOfLines={1}>
+                  {s.appLabel} · {s.count} {s.count === 1 ? 'notification' : 'notifications'}
+                </Text>
+                <Text style={styles.noteSub} numberOfLines={1}>
+                  {hidden ? 'Unlock to see them' : newest?.title || newest?.text || 'Unlock to see them'}
+                </Text>
+              </View>
+              <Text style={styles.noteWhen}>{ago(s.latest, now)}</Text>
+            </Card>
+            {s.count > 1 && <View style={[styles.peek, dark && { backgroundColor: 'rgba(12,12,20,0.4)' }]} />}
+          </Pressable>
+        );
+      })}
+      {more > 0 && <Text style={styles.more}>+{more} more {more === 1 ? 'app' : 'apps'}</Text>}
+      {config.notes === 'count' && (
+        <Pressable onPress={() => setExpanded(false)} accessibilityRole="button" style={{ alignSelf: 'center' }}>
+          <Text style={styles.more}>Show less</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+function CornerButton({
+  kind,
+  on,
+  onPress,
+  preview,
+}: {
+  kind: LockButton;
+  on?: boolean;
+  onPress: () => void;
+  preview: boolean;
+}) {
+  if (kind === 'none') return <View style={{ width: 50 }} />;
+  const def = BUTTONS.find((b) => b.id === kind)!;
+  return (
+    <Pressable
+      disabled={preview}
+      onPress={() => {
+        tap('medium');
+        onPress();
+      }}
+      accessibilityLabel={def.label}
+      style={({ pressed }) => [styles.corner, on && styles.cornerOn, pressed && { transform: [{ scale: 0.9 }] }]}
+    >
+      <Ionicons name={def.icon as keyof typeof Ionicons.glyphMap} size={22} color={on ? '#000' : '#fff'} />
+    </Pressable>
+  );
+}
+
+/** Two seconds of a filling orb when the charger goes in. */
+function ChargeOrb({ level }: { level: number }) {
+  const [fill] = useState(() => new Animated.Value(0));
+  const [fade] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(fade, { toValue: 1, duration: 180, useNativeDriver: true }),
+      Animated.timing(fill, { toValue: 1, duration: 900, useNativeDriver: true }),
+    ]).start();
+    const t = setTimeout(() => Animated.timing(fade, { toValue: 0, duration: 300, useNativeDriver: true }).start(), 1900);
+    return () => clearTimeout(t);
+  }, [fade, fill]);
+  const size = 150;
+  const h = size * (Math.max(6, level) / 100);
+  return (
+    <Animated.View pointerEvents="none" style={[styles.orbWrap, { opacity: fade }]}>
+      <View style={[styles.orb, { width: size, height: size, borderRadius: size / 2 }]}>
+        <Animated.View
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: h,
+            backgroundColor: level > 20 ? '#30D158' : '#FF9F0A',
+            opacity: 0.85,
+            transform: [{ translateY: fill.interpolate({ inputRange: [0, 1], outputRange: [h, 0] }) }],
+          }}
+        />
+        <Ionicons name="flash" size={28} color="#fff" />
+        <Text style={styles.orbText}>{level}%</Text>
+      </View>
+    </Animated.View>
+  );
+}
+
+/** Whether the finger has just gone past the unlock point (one haptic tap each time it does). */
+class Crossing {
+  private over = false;
+  cross(over: boolean): boolean {
+    const now = over && !this.over;
+    this.over = over;
+    return now;
+  }
+  reset() {
+    this.over = false;
+  }
+}
+
+export function LockScreen({
+  config,
+  preview = false,
+  selected,
+  onRegion,
+}: {
+  config: LockConfig;
+  preview?: boolean;
+  selected?: LockRegion | null;
+  onRegion?: (r: LockRegion) => void;
+}) {
+  const { settings } = useLauncherSettings();
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const resolved = resolveWallpapers(settings);
+  const minute = useMinute();
+  const [second, setSecond] = useState(() => new Date());
+  useEffect(() => {
+    if (!config.seconds) return;
+    const id = setInterval(() => AppState.currentState === 'active' && setSecond(new Date()), 1000);
+    return () => clearInterval(id);
+  }, [config.seconds]);
+  const now = config.seconds ? second : minute;
+  const items = useWaiting(config.privacy !== 'none' || config.widgets.includes('unread'), minute);
+  const { alerts } = useLiveAlerts(config.live);
+  const [status, refreshStatus] = useLockStatus();
+  const weatherState = useWeather(config.info === 'weather' || config.widgets.includes('weather')).state;
+  const weather = weatherState.kind === 'ready' ? weatherState.weather : null;
+  const next = useNextEvent(config.info === 'event' || config.widgets.includes('event'));
+  const event = next.state.kind === 'ready' && next.state.event ? next.state.event.begin : null;
+  const alarm = useOptional(() => LauncherKit?.getNextAlarm?.(), minute);
+  const buds = useOptional(() => LauncherKit?.getBudsBattery?.(), minute);
+
+  // Charger plugged in: the orb fills for two seconds.
+  const [orb, setOrb] = useState(false);
+  const wasCharging = useRef<boolean | null>(null);
+  useEffect(() => {
+    const c = !!status?.charging;
+    if (wasCharging.current === false && c && config.chargeRing && !preview) {
+      setOrb(true);
+      tap('light');
+    }
+    wasCharging.current = c;
+  }, [status?.charging, config.chargeRing, preview]);
+  useEffect(() => {
+    if (!orb) return;
+    const t = setTimeout(() => setOrb(false), 2300);
+    return () => clearTimeout(t);
+  }, [orb]);
+
+  // Swipe up: the page follows the finger, the wallpaper zooms in, then Android's unlock takes over.
+  // Swipe left: the camera.
+  const [lift] = useState(() => new Animated.Value(0));
+  const [gesture] = useState(() => new Crossing());
+  const settleBack = useCallback(() => {
+    gesture.reset();
+    Animated.spring(lift, { toValue: 0, useNativeDriver: true, bounciness: 6 }).start();
+  }, [lift, gesture]);
+  const threshold = height * 0.18;
+  const pan = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_e, g) =>
+          !preview && ((g.dy < -8 && Math.abs(g.dy) > Math.abs(g.dx)) || (g.dx < -14 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5)),
+        onPanResponderMove: (_e, g) => {
+          if (Math.abs(g.dx) > Math.abs(g.dy)) return;
+          lift.setValue(Math.min(0, g.dy));
+          if (gesture.cross(g.dy < -threshold)) tap('select');
+        },
+        onPanResponderRelease: (_e, g) => {
+          if (Math.abs(g.dx) > Math.abs(g.dy) && g.dx < -width * 0.25) {
+            tap('medium');
+            settleBack();
+            launchIntent('android.media.action.STILL_IMAGE_CAMERA_SECURE').catch(() => {});
+            return;
+          }
+          if (g.dy < -threshold || g.vy < -0.6) {
+            Animated.timing(lift, { toValue: -height * 0.35, duration: 160, useNativeDriver: true }).start();
+            unlock();
+            // Back down if the fingerprint, face or PIN prompt was cancelled (the page stays then).
+            setTimeout(settleBack, 900);
+          } else {
+            settleBack();
+          }
+        },
+        onPanResponderTerminate: settleBack,
+      }),
+    [height, width, lift, settleBack, threshold, preview, gesture],
+  );
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && lift.setValue(0));
+    return () => sub.remove();
+  }, [lift]);
+
+  const fade = lift.interpolate({ inputRange: [-height * 0.35, 0], outputRange: [0, 1], extrapolate: 'clamp' });
+  const zoom = lift.interpolate({ inputRange: [-height * 0.35, 0], outputRange: [1.12, 1], extrapolate: 'clamp' });
+  const hour = now.getHours();
+  const dim = config.dim + (config.nightDim && (hour >= 20 || hour < 6) ? 0.28 : 0);
+  const date = now.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  const extra =
+    config.info === 'weather' && weather
+      ? `  ·  ${describeWeather(weather.code).label} ${weather.temp}°`
+      : config.info === 'alarm' && alarm
+        ? `  ·  ⏰ ${timeOf(alarm)}`
+        : config.info === 'event' && event
+          ? `  ·  Next ${timeOf(event)}`
+          : '';
+  const time = now
+    .toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: config.seconds ? '2-digit' : undefined })
+    .replace(/\s?[AP]M$/i, '');
+
+  const ctx: WidgetCtx = {
+    now,
+    weather,
+    battery: status?.battery ?? null,
+    charging: !!status?.charging,
+    buds: typeof buds === 'number' && buds >= 0 ? buds : null,
+    event,
+    alarm: typeof alarm === 'number' && alarm > 0 ? alarm : null,
+    worldZone: config.worldZone,
+    unread: items.length,
+  };
+
+  const press = (kind: LockButton) => {
+    switch (kind) {
+      case 'torch':
+        try {
+          LauncherKit?.setTorch(!status?.torch);
+        } catch {
+          // no torch
+        }
+        setTimeout(refreshStatus, 150);
+        break;
+      case 'camera':
+        launchIntent('android.media.action.STILL_IMAGE_CAMERA_SECURE').catch(() => {});
+        break;
+      case 'timer':
+        launchIntent('android.intent.action.SHOW_TIMERS').catch(() => {});
+        break;
+      case 'calculator':
+        launchIntent('android.intent.action.MAIN', { category: 'android.intent.category.APP_CALCULATOR', flags: 0x10000000 }).catch(() => {});
+        break;
+      case 'dnd':
+        try {
+          LauncherKit?.setDoNotDisturb(!status?.dnd);
+        } catch {
+          // no access
+        }
+        setTimeout(refreshStatus, 150);
+        break;
+      case 'lens':
+        openApp('com.google.ar.lens');
+        break;
+      case 'recorder':
+        launchIntent('android.provider.MediaStore.RECORD_SOUND').catch(() => {});
+        break;
+    }
+  };
+  const isOn = (kind: LockButton) => (kind === 'torch' ? !!status?.torch : kind === 'dnd' ? !!status?.dnd : false);
+
+  return (
+    <View style={StyleSheet.absoluteFill} {...(preview ? {} : pan.panHandlers)}>
+      <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ scale: zoom }] }]}>
+        {resolved.lockPhoto ? (
+          <Image source={{ uri: resolved.lockPhoto }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+        ) : (
+          <LinearGradient colors={resolved.lock} style={StyleSheet.absoluteFill} />
+        )}
+      </Animated.View>
+      <LinearGradient colors={['rgba(0,0,0,0.25)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.35)']} style={StyleSheet.absoluteFill} />
+      {dim > 0 && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0,0,0,${Math.min(0.7, dim)})` }]} />}
+
+      <Animated.View style={[styles.page, { paddingTop: insets.top + 8, opacity: fade, transform: [{ translateY: lift }] }]}>
+        <Pressable
+          onLongPress={preview ? undefined : customize}
+          delayLongPress={600}
+          accessibilityHint="Touch and hold to customize the lock screen"
+        >
+          <Ionicons name="lock-closed" size={15} color="rgba(255,255,255,0.9)" style={{ alignSelf: 'center' }} />
+          <Region preview={preview} id="clock" selected={selected} onRegion={onRegion} style={styles.clockArea}>
+            <Text style={styles.info} numberOfLines={1}>
+              {date}
+              {extra}
+            </Text>
+            <LockClock text={time} font={config.font} color={config.color} tall={config.size === 'tall'} />
+          </Region>
+        </Pressable>
+        <Region preview={preview} id="widgets" selected={selected} onRegion={onRegion} style={styles.widgetsArea}>
+          <View style={styles.widgets}>
+            {config.widgets.length === 0 && preview ? (
+              <Text style={styles.more}>Tap to add widgets</Text>
+            ) : (
+              config.widgets.map((w) => <WidgetTile key={w} id={w} ctx={ctx} />)
+            )}
+          </View>
+        </Region>
+        <View style={{ flex: 1 }} />
+        {config.media && <NowPlayingCard dark={config.shade} />}
+        {config.live && alerts[0] && <LiveCard n={alerts[0]} now={now.getTime()} dark={config.shade} />}
+        <Region preview={preview} id="notes" selected={selected} onRegion={onRegion}>
+          {preview && (config.privacy === 'none' || items.length === 0) ? (
+            <Text style={[styles.more, { paddingVertical: 10 }]}>
+              {config.privacy === 'none' ? 'Notifications: off' : 'Notifications show here'}
+            </Text>
+          ) : (
+            <Notes items={items} config={config} now={now.getTime()} preview={preview} />
+          )}
+        </Region>
+      </Animated.View>
+
+      <View style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, 12) }]} pointerEvents="box-none">
+        <Region preview={preview} id="buttons" selected={selected} onRegion={onRegion} style={styles.corners}>
+          <View style={styles.cornersRow} pointerEvents="box-none">
+            <CornerButton kind={config.left} on={isOn(config.left)} onPress={() => press(config.left)} preview={preview} />
+            <CornerButton kind={config.right} on={isOn(config.right)} onPress={() => press(config.right)} preview={preview} />
+          </View>
+        </Region>
+        {!preview && <Text style={styles.hint}>Swipe up to unlock</Text>}
+        {!preview && <View style={styles.homeBar} />}
+      </View>
+      {orb && status?.battery != null && <ChargeOrb level={status.battery} />}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, paddingHorizontal: 14, paddingBottom: 150 },
+  clockArea: { marginTop: 6, paddingVertical: 2 },
+  info: { color: 'rgba(255,255,255,0.95)', fontSize: 17, fontWeight: '600', textAlign: 'center' },
+  widgetsArea: { marginTop: 4, paddingVertical: 2 },
+  widgets: { flexDirection: 'row', gap: 8, paddingHorizontal: 10, justifyContent: 'center', minHeight: 40, alignItems: 'center' },
+  widget: { flex: 1, maxWidth: 110, height: 64, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  widgetBig: { color: '#fff', fontSize: 18, fontWeight: '700' },
+  widgetSmall: { color: 'rgba(235,240,255,0.92)', fontSize: 11.5, marginTop: 1 },
+  widgetBar: { width: '62%', height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.22)', overflow: 'hidden', marginTop: 4 },
+  card: {
+    borderRadius: 22,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.22)',
+  },
+  cardDark: { backgroundColor: 'rgba(12,12,20,0.62)', borderColor: 'rgba(255,255,255,0.12)' },
+  region: { borderWidth: 2, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.55)', borderRadius: 18 },
+  regionOn: { borderColor: '#0A84FF', backgroundColor: 'rgba(10,132,255,0.10)' },
+  live: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, height: 72, marginBottom: 10, borderRadius: 26 },
+  media: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, height: 76, marginBottom: 10, borderRadius: 26 },
+  art: { width: 50, height: 50, borderRadius: 10 },
+  artEmpty: { backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
+  liveTitle: { color: '#fff', fontSize: 14, fontWeight: '600' },
+  liveSub: { color: 'rgba(200,210,235,0.9)', fontSize: 12, marginTop: 1 },
+  liveValue: { color: '#fff', fontSize: 20, fontWeight: '700' },
+  bar: { height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.2)', marginTop: 6, overflow: 'hidden' },
+  barFill: { height: '100%', backgroundColor: '#30D158' },
+  notes: { gap: 8 },
+  note: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 13, paddingVertical: 11 },
+  noteTitle: { color: '#fff', fontSize: 14, fontWeight: '600' },
+  noteSub: { color: 'rgba(220,228,245,0.92)', fontSize: 12.5, marginTop: 1 },
+  noteWhen: { color: 'rgba(205,214,235,0.9)', fontSize: 11, alignSelf: 'flex-start' },
+  peek: { height: 9, marginHorizontal: 12, borderBottomLeftRadius: 16, borderBottomRightRadius: 16, backgroundColor: 'rgba(255,255,255,0.1)' },
+  more: { color: 'rgba(255,255,255,0.75)', fontSize: 12, textAlign: 'center' },
+  countPill: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 16, paddingVertical: 9, borderRadius: 20 },
+  countText: { color: '#fff', fontSize: 14, fontWeight: '600' },
+  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center' },
+  corners: { alignSelf: 'stretch', marginHorizontal: 26, marginBottom: 10 },
+  cornersRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 2 },
+  corner: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: 'rgba(255,255,255,0.17)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.22)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cornerOn: { backgroundColor: '#fff' },
+  hint: { color: 'rgba(255,255,255,0.72)', fontSize: 12, marginBottom: 10 },
+  homeBar: { width: 130, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.85)' },
+  orbWrap: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)' },
+  orb: {
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    borderWidth: 3,
+    borderColor: 'rgba(255,255,255,0.5)',
+  },
+  orbText: { color: '#fff', fontSize: 30, fontWeight: '700' },
+});

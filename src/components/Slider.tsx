@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   PanResponder,
   StyleSheet,
+  Text,
   View,
   type GestureResponderHandlers,
   type StyleProp,
@@ -116,6 +117,7 @@ export function Slider({
   trackColor,
   fillColor,
   style,
+  showValue,
 }: {
   value: number;
   onChange: (value: number) => void;
@@ -123,6 +125,8 @@ export function Slider({
   /** Touch and hold without moving (optional). */
   onLongPress?: () => void;
   icon: (shown: number) => ReactNode;
+  /** While dragging, the value as a percentage at the far end of the track. */
+  showValue?: boolean;
   accessibilityLabel: string;
   orientation?: Orientation;
   trackColor: string;
@@ -184,6 +188,11 @@ export function Slider({
       <View pointerEvents="none" style={vertical ? styles.iconVertical : styles.iconHorizontal}>
         {icon(shown)}
       </View>
+      {showValue && dragValue != null && (
+        <View pointerEvents="none" style={vertical ? styles.valueVertical : styles.valueHorizontal}>
+          <Text style={[styles.value, { color: shown > (vertical ? 0.85 : 0.8) ? '#1C1C1E' : '#FFFFFF' }]}>{Math.round(shown * 100)}%</Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -194,4 +203,7 @@ const styles = StyleSheet.create({
   fillVertical: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   iconHorizontal: { position: 'absolute', left: 16, top: 0, bottom: 0, justifyContent: 'center' },
   iconVertical: { position: 'absolute', left: 0, right: 0, bottom: 18, alignItems: 'center' },
+  valueVertical: { position: 'absolute', left: 0, right: 0, top: 14, alignItems: 'center' },
+  valueHorizontal: { position: 'absolute', right: 16, top: 0, bottom: 0, justifyContent: 'center' },
+  value: { fontSize: 14, fontWeight: '700' },
 });

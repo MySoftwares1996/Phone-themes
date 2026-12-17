@@ -1,5 +1,6 @@
 import * as IntentLauncher from 'expo-intent-launcher';
 import { useEffect, useState } from 'react';
+import { LinearGradient } from 'expo-linear-gradient';
 import { AppState, Image, StyleSheet, Text, View } from 'react-native';
 
 import { LauncherKit, type IconStyle, type InstalledApp } from '../../modules/launcher-kit';
@@ -101,6 +102,22 @@ export function useIconPreload(apps: InstalledApp[]) {
   }, [apps, iconStyle, tint, cornerRatio]);
 }
 
+/** Vivid icons: light falling on the top edge and a thin bright rim, like a polished iPhone icon. */
+export function Shine({ radius }: { radius: number }) {
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden' }]}>
+      <LinearGradient
+        colors={['rgba(255,255,255,0.30)', 'rgba(255,255,255,0.06)', 'rgba(255,255,255,0)']}
+        locations={[0, 0.38, 0.6]}
+        start={{ x: 0.2, y: 0 }}
+        end={{ x: 0.6, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
+      <View style={[StyleSheet.absoluteFill, { borderRadius: radius, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' }]} />
+    </View>
+  );
+}
+
 /** An installed app's icon, redrawn in the theme's style when themed icons are on. */
 export function InstalledAppIcon({
   app,
@@ -150,6 +167,11 @@ export function InstalledAppIcon({
             backgroundColor: theme.colors.iconBackground,
             borderRadius: tile * cornerRatio,
           },
+          // Vivid: a soft shadow under each icon so it sits on the wallpaper instead of looking flat.
+          iconStyle === 'colorful' && !!icon && {
+            borderRadius: tile * cornerRatio,
+            boxShadow: `0px ${Math.round(tile * 0.06)}px ${Math.round(tile * 0.16)}px rgba(0,0,0,0.30)`,
+          },
         ]}
       >
         {iconStyle === 'glass' && <Glass radius={tile * cornerRatio} intensity={1.1} style={StyleSheet.absoluteFill} />}
@@ -171,6 +193,7 @@ export function InstalledAppIcon({
             }}
           />
         )}
+        {iconStyle === 'colorful' && !!icon && <Shine radius={tile * cornerRatio} />}
         {badge > 0 && settings.badges && (
           <View style={styles.badge} pointerEvents="none">
             <Text style={styles.badgeText}>{badge > 99 ? '99+' : badge}</Text>

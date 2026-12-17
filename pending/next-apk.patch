@@ -1,8 +1,19 @@
 diff --git a/modules/launcher-kit/android/src/main/AndroidManifest.xml b/modules/launcher-kit/android/src/main/AndroidManifest.xml
-index 4bbda5b..475f389 100644
+index 4bbda5b..bae4b92 100644
 --- a/modules/launcher-kit/android/src/main/AndroidManifest.xml
 +++ b/modules/launcher-kit/android/src/main/AndroidManifest.xml
-@@ -60,6 +60,18 @@
+@@ -39,6 +39,10 @@
+   <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+   <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
++  <!-- Timer presets in the control centre start the Clock app's timer directly. -->
++  <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
++  <!-- Earbud battery on the lock screen (asked only when that widget is added). -->
++  <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+ 
+   <!-- Android 11+ package visibility: lets the launcher see apps that have a launcher icon. -->
+   <queries>
+@@ -60,6 +64,18 @@
        android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode"
        android:windowSoftInputMode="adjustResize" />
  
@@ -22,7 +33,7 @@ index 4bbda5b..475f389 100644
        android:name="expo.modules.launcherkit.EdgeTriggerService"
        android:exported="false"
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
-index dac3db6..8f2ea7f 100644
+index dac3db6..3abf9d6 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
 +++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
 @@ -37,6 +37,7 @@ import android.graphics.PorterDuff
@@ -33,7 +44,7 @@ index dac3db6..8f2ea7f 100644
  import android.os.Bundle
  import android.os.Process
  import android.os.UserHandle
-@@ -119,10 +120,64 @@ class LauncherKitModule : Module() {
+@@ -119,10 +120,99 @@ class LauncherKitModule : Module() {
      promise.resolve(result)
    }
  
@@ -76,6 +87,41 @@ index dac3db6..8f2ea7f 100644
 +    /** This build has the theme's own lock screen. */
 +    Function("supportsLockScreen") { true }
 +
++    /** When the next alarm rings (ms since epoch), whichever clock app set it, or null. */
++    Function("getNextAlarm") {
++      try {
++        context.getSystemService(android.app.AlarmManager::class.java)?.nextAlarmClock?.triggerTime
++      } catch (e: Exception) {
++        null
++      }
++    }
++
++    /** The battery (0..100) of a connected Bluetooth headset or earbuds that report it, or -1. */
++    Function("getBudsBattery") {
++      try {
++        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
++          context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
++        ) return@Function -1
++        val adapter = context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter ?: return@Function -1
++        // Android reports a headset's battery through a method it keeps for itself; read it where it is there.
++        val level = android.bluetooth.BluetoothDevice::class.java.getMethod("getBatteryLevel")
++        var best = -1
++        for (device in adapter.bondedDevices ?: emptySet()) {
++          val connected = try {
++            android.bluetooth.BluetoothDevice::class.java.getMethod("isConnected").invoke(device) as? Boolean == true
++          } catch (e: Exception) {
++            false
++          }
++          if (!connected) continue
++          val v = (level.invoke(device) as? Int) ?: -1
++          if (v in 0..100) best = maxOf(best, v)
++        }
++        best
++      } catch (e: Exception) {
++        -1
++      }
++    }
++
 +    /** Swipe up on the lock screen: Android's own unlock (fingerprint, face or PIN), then the lock screen goes. */
 +    Function("unlockLockScreen") {
 +      val lock = LockScreenActivity.current ?: return@Function false
@@ -99,7 +145,7 @@ index dac3db6..8f2ea7f 100644
  
      // Home button / gesture bar pressed: the home screen goes back to its first page.
      OnNewIntent { intent ->
-@@ -131,6 +186,29 @@ class LauncherKitModule : Module() {
+@@ -131,6 +221,29 @@ class LauncherKitModule : Module() {
  
      OnCreate {
        appContext.reactContext?.let { CrashLog.install(it) }
@@ -129,7 +175,7 @@ index dac3db6..8f2ea7f 100644
        try {
          val cm = context.getSystemService(CameraManager::class.java) ?: return@OnCreate
          torchCameraId = cm.cameraIdList.firstOrNull { id ->
-@@ -143,6 +221,15 @@ class LauncherKitModule : Module() {
+@@ -143,6 +256,15 @@ class LauncherKitModule : Module() {
      }
  
      OnDestroy {
@@ -145,7 +191,55 @@ index dac3db6..8f2ea7f 100644
        try {
          appContext.reactContext?.getSystemService(CameraManager::class.java)?.unregisterTorchCallback(torchCallback)
        } catch (e: Exception) {
-@@ -1503,6 +1590,11 @@ class LauncherKitModule : Module() {
+@@ -1148,40 +1270,13 @@ class LauncherKitModule : Module() {
+         return
+       }
+     }
+-    // Light frosted grays: luminance kept for detail, lifted toward white.
+-    val light = ColorMatrix().apply { setSaturation(0f) }
+-    light.postConcat(
+-      ColorMatrix(
+-        floatArrayOf(
+-          0.55f, 0f, 0f, 0f, 115f,
+-          0f, 0.55f, 0f, 0f, 115f,
+-          0f, 0f, 0.55f, 0f, 115f,
+-          0f, 0f, 0f, 0.95f, 0f
+-        )
+-      )
+-    )
+-    val filter = ColorMatrixColorFilter(light)
+-    if (icon is AdaptiveIconDrawable && icon.foreground != null) {
+-      val fg = icon.foreground.mutate()
+-      fg.setBounds(-inset, -inset, size + inset, size + inset)
+-      fg.colorFilter = filter
+-      fg.draw(canvas)
+-      fg.colorFilter = null
+-    } else {
+-      // Legacy icon: shrink it and round its corners so it sits inside the glass tile.
+-      val pad = (size * 0.14f).toInt()
+-      val layer = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+-      val c = Canvas(layer)
+-      icon.setBounds(pad, pad, size - pad, size - pad)
+-      icon.colorFilter = filter
+-      icon.draw(c)
+-      icon.colorFilter = null
+-      val mask = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }
+-      val r = (size - 2 * pad) * 0.22f
+-      c.drawRoundRect(pad.toFloat(), pad.toFloat(), (size - pad).toFloat(), (size - pad).toFloat(), r, r, mask)
+-      canvas.drawBitmap(layer, 0f, 0f, null)
+-      layer.recycle()
+-    }
++    // No simple symbol to draw (the app ships none): its own colour icon, smaller, inside the glass. (Drawing such
++    // icons in grey turned many into plain grey boxes.)
++    val layer = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
++    drawColorfulIcon(Canvas(layer), icon, 0.24f)
++    val pad = size * 0.17f
++    canvas.drawBitmap(layer, null, android.graphics.RectF(pad, pad, size - pad, size - pad), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
++    layer.recycle()
+   }
+ 
+   /**
+@@ -1503,6 +1598,11 @@ class LauncherKitModule : Module() {
        "batteryLevel" to (if (level >= 0) Math.round(level * 100f / scale) else null),
        "charging" to plugged,
        "powerSave" to (ctx.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true),
