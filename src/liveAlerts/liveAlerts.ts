@@ -154,9 +154,10 @@ export function useLiveAlerts(active: boolean) {
     let shownKeys = '';
     const read = () => {
       try {
-        if (!LauncherKit?.hasNotificationAccess()) return;
+        // Not on screen while another app is in front (the row over other apps draws its own capsule).
+        if (AppState.currentState !== 'active' || !LauncherKit?.hasNotificationAccess()) return;
         const v = LauncherKit.getNotificationsVersion();
-        if (v !== version || AppState.currentState !== 'active') {
+        if (v !== version) {
           version = v;
           // Newer builds hand over just the ongoing ones, without pictures; older ones the whole list.
           list = LauncherKit.getLiveAlerts ? LauncherKit.getLiveAlerts() : LauncherKit.getNotifications();

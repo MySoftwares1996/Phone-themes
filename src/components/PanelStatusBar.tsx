@@ -82,7 +82,8 @@ function useNoteApps(): string[] {
     let version = -1;
     const read = () => {
       try {
-        if (!LauncherKit?.hasNotificationAccess()) return;
+        // Not on screen while another app is in front: nothing to read until the launcher is back.
+        if (AppState.currentState !== 'active' || !LauncherKit?.hasNotificationAccess()) return;
         const v = LauncherKit.getNotificationsVersion();
         if (v === version) return;
         version = v;
@@ -100,9 +101,11 @@ function useNoteApps(): string[] {
     };
     const first = setTimeout(read, 0);
     const id = setInterval(read, 3000);
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && read());
     return () => {
       clearTimeout(first);
       clearInterval(id);
+      sub.remove();
     };
   }, []);
   return apps;
@@ -240,7 +243,8 @@ function Row() {
       setNow(new Date());
     };
     const first = setTimeout(refresh, 0);
-    const id = setInterval(refresh, 5000);
+    // Read only while on screen (an app in front hides this row); caught up at once on return.
+    const id = setInterval(() => AppState.currentState === 'active' && refresh(), 5000);
     const sub = AppState.addEventListener('change', (s) => s === 'active' && refresh());
     return () => {
       clearTimeout(first);
@@ -255,8 +259,12 @@ function Row() {
       const next = readCall();
       return p.state === next.state && p.since === next.since ? p : next;
     });
-    const id = setInterval(check, 1500);
-    return () => clearInterval(id);
+    const id = setInterval(() => AppState.currentState === 'active' && check(), 1500);
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && check());
+    return () => {
+      clearInterval(id);
+      sub.remove();
+    };
   }, []);
 
   // A call this app handles itself knows exactly when it connected; any other phone app is seen by call state.
