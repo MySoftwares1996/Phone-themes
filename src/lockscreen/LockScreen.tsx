@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   Animated,
   AppState,
@@ -17,6 +18,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LauncherKit, type AppNotification } from '../../modules/launcher-kit';
+import { ChargeOnPlugIn } from '../components/ChargeAnimation';
 import { openApp, useAppIcon } from '../components/InstalledAppIcon';
 import { haptic as tap } from '../haptics';
 import { every, onNotificationsChanged, onStatusChanged } from '../hooks/changeEvents';
@@ -28,8 +30,8 @@ import { resolveWallpapers } from '../theme/wallpapers';
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import { describeWeather, useNextEvent, useNowPlaying, useWeather } from '../widgets/useWidgetData';
 import { CITIES, cityTime } from '../widgets/widgets';
-import { BUTTONS, type LockButton, type LockConfig, type LockWidget } from './config';
-import { LockClock } from './LockClock';
+import { BUTTONS, clockText, type LockButton, type LockConfig, type LockWidget } from './config';
+import { LockClock, type ClockLook } from './LockClock';
 
 /**
  * The theme's lock screen. Anyone holding the phone can see it, so by default notifications show only their app and
@@ -478,39 +480,71 @@ function CornerButton({
   );
 }
 
-/** Two seconds of a filling orb when the charger goes in. */
-function ChargeOrb({ level }: { level: number }) {
-  const [fill] = useState(() => new Animated.Value(0));
-  const [fade] = useState(() => new Animated.Value(0));
+/**
+ * Whether the phone is still locked, as Android sees it: a recognised face or fingerprint (or a trusted place or
+ * device) opens it while this screen is still up. Read often for the first seconds after waking, then rarely.
+ * Builds without the check report "unknown" and the padlock just stays closed.
+ */
+function useLockState(enabled: boolean): 'unknown' | 'locked' | 'open' {
+  const read = (): 'unknown' | 'locked' | 'open' => {
+    try {
+      const s = LauncherKit?.getLockState?.();
+      if (!s) return 'unknown';
+      return s.secure && s.locked ? 'locked' : 'open';
+    } catch {
+      return 'unknown';
+    }
+  };
+  const [state, setState] = useState(read);
   useEffect(() => {
-    Animated.parallel([
-      Animated.timing(fade, { toValue: 1, duration: 180, useNativeDriver: true }),
-      Animated.timing(fill, { toValue: 1, duration: 900, useNativeDriver: true }),
-    ]).start();
-    const t = setTimeout(() => Animated.timing(fade, { toValue: 0, duration: 300, useNativeDriver: true }).start(), 1900);
-    return () => clearTimeout(t);
-  }, [fade, fill]);
-  const size = 150;
-  const h = size * (Math.max(6, level) / 100);
+    if (!enabled || !LauncherKit?.getLockState) return;
+    let since = Date.now();
+    let last = 0;
+    const id = setInterval(() => {
+      if (AppState.currentState !== 'active') return;
+      // Every 0.6 s for 15 s after waking (when a face is looked for), then every 3 s.
+      if (Date.now() - since > 15000 && Date.now() - last < 3000) return;
+      last = Date.now();
+      setState(read());
+    }, 600);
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') {
+        since = Date.now();
+        setState(read());
+      }
+    });
+    return () => {
+      clearInterval(id);
+      sub.remove();
+    };
+  }, [enabled]);
+  return state;
+}
+
+/** The padlock: springs open with a tap felt in the hand once Android recognises the owner. Tap it to unlock. */
+function Padlock({ open, onPress }: { open: boolean; onPress: () => void }) {
+  const [pop] = useState(() => new Animated.Value(1));
+  const [was, setWas] = useState(open);
+  if (was !== open) {
+    setWas(open);
+    if (open) {
+      tap('select');
+      pop.setValue(0.6);
+      Animated.spring(pop, { toValue: 1, useNativeDriver: true, speed: 14, bounciness: 14 }).start();
+    }
+  }
   return (
-    <Animated.View pointerEvents="none" style={[styles.orbWrap, { opacity: fade }]}>
-      <View style={[styles.orb, { width: size, height: size, borderRadius: size / 2 }]}>
-        <Animated.View
-          style={{
-            position: 'absolute',
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: h,
-            backgroundColor: level > 20 ? '#30D158' : '#FF9F0A',
-            opacity: 0.85,
-            transform: [{ translateY: fill.interpolate({ inputRange: [0, 1], outputRange: [h, 0] }) }],
-          }}
-        />
-        <Ionicons name="flash" size={28} color="#fff" />
-        <Text style={styles.orbText}>{level}%</Text>
-      </View>
-    </Animated.View>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={open ? 'Unlocked. Swipe up to open' : 'Locked. Tap to unlock with your face, fingerprint or PIN'}
+      hitSlop={14}
+      onPress={onPress}
+      style={{ alignSelf: 'center' }}
+    >
+      <Animated.View style={{ transform: [{ scale: pop }] }}>
+        <Ionicons name={open ? 'lock-open' : 'lock-closed'} size={open ? 17 : 15} color={open ? '#FFFFFF' : 'rgba(255,255,255,0.9)'} />
+      </Animated.View>
+    </Pressable>
   );
 }
 
@@ -560,22 +594,7 @@ export function LockScreen({
   const alarm = useOptional(() => LauncherKit?.getNextAlarm?.(), minute);
   const buds = useOptional(() => LauncherKit?.getBudsBattery?.(), minute);
 
-  // Charger plugged in: the orb fills for two seconds.
-  const [orb, setOrb] = useState(false);
-  const wasCharging = useRef<boolean | null>(null);
-  useEffect(() => {
-    const c = !!status?.charging;
-    if (wasCharging.current === false && c && config.chargeRing && !preview) {
-      setOrb(true);
-      tap('light');
-    }
-    wasCharging.current = c;
-  }, [status?.charging, config.chargeRing, preview]);
-  useEffect(() => {
-    if (!orb) return;
-    const t = setTimeout(() => setOrb(false), 2300);
-    return () => clearTimeout(t);
-  }, [orb]);
+  const lockState = useLockState(!preview);
 
   // Swipe up: the page follows the finger, the wallpaper zooms in, then Android's unlock takes over.
   // Swipe left: the camera.
@@ -634,9 +653,35 @@ export function LockScreen({
         : config.info === 'event' && event
           ? `  ·  Next ${timeOf(event)}`
           : '';
-  const time = now
-    .toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: config.seconds ? '2-digit' : undefined })
-    .replace(/\s?[AP]M$/i, '');
+  const time = clockText(now, config);
+  const look: ClockLook = {
+    style: config.style,
+    font: config.font,
+    color: config.color,
+    weight: config.weight,
+    align: config.align,
+    size: config.clockSize,
+  };
+  const textAlign = config.align;
+  const clockTop = config.position === 'middle' ? height * 0.12 : config.position === 'lower' ? height * 0.24 : 6;
+  // The clock rises a little faster than the page on the swipe up, for depth.
+  const clockLift = lift.interpolate({ inputRange: [-height, 0], outputRange: [-height * 0.15, 0], extrapolate: 'clamp' });
+  const editorial = config.style === 'editorial';
+  const infoLine = (
+    <Text style={[styles.info, { textAlign }]} numberOfLines={1}>
+      {date}
+      {extra}
+    </Text>
+  );
+  const clock = (
+    <LockClock
+      now={now}
+      text={time}
+      look={look}
+      maxWidth={(editorial ? width * 0.62 : width) - 40}
+      seconds={config.seconds}
+    />
+  );
 
   const ctx: WidgetCtx = {
     now,
@@ -705,13 +750,34 @@ export function LockScreen({
           delayLongPress={600}
           accessibilityHint="Touch and hold to customize the lock screen"
         >
-          <Ionicons name="lock-closed" size={15} color="rgba(255,255,255,0.9)" style={{ alignSelf: 'center' }} />
-          <Region preview={preview} id="clock" selected={selected} onRegion={onRegion} style={styles.clockArea}>
-            <Text style={styles.info} numberOfLines={1}>
-              {date}
-              {extra}
-            </Text>
-            <LockClock text={time} font={config.font} color={config.color} tall={config.size === 'tall'} />
+          <Padlock open={lockState === 'open'} onPress={preview ? () => {} : unlock} />
+          <Region preview={preview} id="clock" selected={selected} onRegion={onRegion} style={[styles.clockArea, { marginTop: clockTop }]}>
+            <Animated.View style={{ transform: [{ translateY: clockLift }] }}>
+              {editorial ? (
+                <View style={styles.editorial}>
+                  {clock}
+                  {config.date !== 'hidden' && (
+                    <View style={styles.editorialSide}>
+                      <Text style={styles.editorialText}>{now.toLocaleDateString(undefined, { weekday: 'short' }).toUpperCase()}</Text>
+                      <Text style={styles.editorialText}>
+                        {now.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }).toUpperCase()}
+                      </Text>
+                      {!!extra && (
+                        <Text style={[styles.editorialText, { opacity: 0.85 }]} numberOfLines={2}>
+                          {extra.replace(/^\s*·\s*/, '')}
+                        </Text>
+                      )}
+                    </View>
+                  )}
+                </View>
+              ) : (
+                <>
+                  {config.date === 'above' && infoLine}
+                  {clock}
+                  {config.date === 'below' && infoLine}
+                </>
+              )}
+            </Animated.View>
           </Region>
         </Pressable>
         <Region preview={preview} id="widgets" selected={selected} onRegion={onRegion} style={styles.widgetsArea}>
@@ -744,10 +810,29 @@ export function LockScreen({
             <CornerButton kind={config.right} on={isOn(config.right)} onPress={() => press(config.right)} preview={preview} />
           </View>
         </Region>
-        {!preview && <Text style={styles.hint}>Swipe up to unlock</Text>}
+        {!preview && (
+          <View style={styles.hintRow}>
+            {lockState !== 'open' && (
+              // Face unlock: Android's own face (or fingerprint) check, without swiping.
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Unlock with your face"
+                hitSlop={10}
+                onPress={() => {
+                  tap('light');
+                  unlock();
+                }}
+                style={({ pressed }) => [styles.face, pressed && { opacity: 0.6 }]}
+              >
+                <MaterialCommunityIcons name="face-recognition" size={18} color="#FFFFFF" />
+              </Pressable>
+            )}
+            <Text style={styles.hint}>{lockState === 'open' ? 'Swipe up to open' : 'Swipe up or tap the face to unlock'}</Text>
+          </View>
+        )}
         {!preview && <View style={styles.homeBar} />}
       </View>
-      {orb && status?.battery != null && <ChargeOrb level={status.battery} />}
+      <ChargeOnPlugIn enabled={config.chargeRing && !preview} />
     </View>
   );
 }
@@ -755,7 +840,10 @@ export function LockScreen({
 const styles = StyleSheet.create({
   page: { flex: 1, paddingHorizontal: 14, paddingBottom: 150 },
   clockArea: { marginTop: 6, paddingVertical: 2 },
-  info: { color: 'rgba(255,255,255,0.95)', fontSize: 17, fontWeight: '600', textAlign: 'center' },
+  info: { color: 'rgba(255,255,255,0.95)', fontSize: 17, fontWeight: '600', textAlign: 'center', paddingHorizontal: 12 },
+  editorial: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 12 },
+  editorialSide: { flex: 1, alignItems: 'flex-end', paddingTop: 18, gap: 2 },
+  editorialText: { color: 'rgba(255,255,255,0.92)', fontSize: 15, fontWeight: '700', letterSpacing: 0.5, textAlign: 'right' },
   widgetsArea: { marginTop: 4, paddingVertical: 2 },
   widgets: { flexDirection: 'row', gap: 8, paddingHorizontal: 10, justifyContent: 'center', minHeight: 40, alignItems: 'center' },
   widget: { flex: 1, maxWidth: 110, height: 64, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
@@ -803,7 +891,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   cornerOn: { backgroundColor: '#fff' },
-  hint: { color: 'rgba(255,255,255,0.72)', fontSize: 12, marginBottom: 10 },
+  hint: { color: 'rgba(255,255,255,0.72)', fontSize: 12 },
+  hintRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
+  face: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.3)',
+  },
   homeBar: { width: 130, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.85)' },
   orbWrap: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)' },
   orb: {

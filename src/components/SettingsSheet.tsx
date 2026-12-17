@@ -1380,9 +1380,23 @@ export function SettingsSheet({
               icon="color-palette"
               color="#FF375F"
               title="Customize"
-              subtitle="Clock, widgets, notifications, buttons and wallpaper"
+              subtitle="Style, clock, widgets, notifications, buttons and wallpaper"
               onPress={openLockEditor}
               chevron
+            />
+            <Divider />
+            <Row
+              icon="battery-charging"
+              color="#30D158"
+              title="Charging animation"
+              subtitle="When the charger goes in: home, other apps and the lock screen"
+              right={
+                <IosSwitch
+                  value={settings.chargeAnimation}
+                  onChange={(chargeAnimation) => update({ chargeAnimation, lock: { ...settings.lock, chargeRing: chargeAnimation } })}
+                  label="Charging animation"
+                />
+              }
             />
           </Section>
           <Section

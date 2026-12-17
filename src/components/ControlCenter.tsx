@@ -61,7 +61,7 @@ type TileDef = { id: string; icon: IconName; label: string; render: (wide: boole
  * The shortcuts shown until the user changes them: the switches people reach for, all on one page. Shortcuts
  * that only open an app (already on the home screen) can be added back with Edit.
  */
-const DEFAULT_TILES = ['torch', 'calc', 'cam', 'rec', 'alarm', 'timer', 'loc', 'bat', 'auto', 'hot', 'dark', 'nfc'];
+const DEFAULT_TILES = ['torch', 'calc', 'cam', 'rec', 'rotate', 'alarm', 'timer', 'loc', 'bat', 'auto', 'hot', 'dark', 'nfc'];
 const SIZES_KEY = 'controlTileSizes';
 const FOCUS_KEY = 'focusMode';
 
@@ -160,6 +160,13 @@ function loadTiles(): string[] {
         list.splice(at >= 0 ? at + 1 : list.length, 0, 'timer');
         LauncherKit?.setSetting(TILES_KEY, JSON.stringify(list));
       }
+      // Auto-rotate moved from beside Focus into the shortcuts (once; it can be removed like any other).
+      if (!list.includes('rotate') && LauncherKit?.getSetting('ccRotateAdded') !== '1') {
+        LauncherKit?.setSetting('ccRotateAdded', '1');
+        const at = list.indexOf('rec');
+        list.splice(at >= 0 ? at + 1 : 0, 0, 'rotate');
+        LauncherKit?.setSetting(TILES_KEY, JSON.stringify(list));
+      }
       return list as string[];
     }
   } catch {
@@ -178,7 +185,7 @@ const CC = {
   textMuted: 'rgba(255,255,255,0.62)',
   textDim: 'rgba(255,255,255,0.34)',
   iconDim: 'rgba(255,255,255,0.45)',
-  sliderTrack: 'rgba(24,30,40,0.72)',
+  sliderTrack: 'rgba(255,255,255,0.11)',
   sliderFill: '#F5F8FD',
   darkIcon: '#222831',
 };
@@ -259,6 +266,20 @@ const ACCENT: Partial<Record<string, string>> = {
   videocam: '#FF453A', call: '#30D158', people: '#FF9F0A', settings: '#98989F', sync: '#0A84FF', moon: '#7D7AFF',
 };
 
+/** A colour mixed toward white (`by` 0..1). */
+function lighten(hex: string, by: number) {
+  const n = parseInt(hex.slice(1), 16);
+  const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => Math.round(v + (255 - v) * by));
+  return `rgb(${c.join(',')})`;
+}
+
+/** A colour mixed toward black (`by` 0..1). */
+function darken(hex: string, by: number) {
+  const n = parseInt(hex.slice(1), 16);
+  const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => Math.round(v * (1 - by)));
+  return `rgb(${c.join(',')})`;
+}
+
 /** "#RRGGBB" + alpha → rgba(). */
 function tint(hex: string, alpha: number) {
   const n = parseInt(hex.slice(1), 16);
@@ -309,29 +330,16 @@ function Tile({
           borderRadius: radius,
           transform: [{ scale }],
           boxShadow: on
-            ? `0px 3px 10px ${tint(accent, 0.42)}`
-            : '0px 3px 8px rgba(0,0,0,0.34)',
+            ? `0px 4px 14px ${tint(accent, 0.45)}`
+            : '0px 6px 14px rgba(0,0,0,0.30)',
         }}
       >
         <Frost radius={radius} tone={on ? 'white' : dim ? 'dim' : 'smoke'} style={[{ width: size, height: size }, styles.center]}>
-          {!on && !dim && (
-            <LinearGradient
-              pointerEvents="none"
-              colors={[tint(accent, 0), tint(accent, 0.26)]}
-              start={{ x: 0.5, y: 0.2 }}
-              end={{ x: 0.5, y: 1 }}
-              style={StyleSheet.absoluteFill}
-            />
-          )}
           <Ionicons
             name={icon}
             size={size * 0.44}
             color={on ? accent : dim ? CC.iconDim : CC.text}
-            style={
-              on || dim
-                ? undefined
-                : { textShadowColor: tint(accent, 0.95), textShadowRadius: size * 0.22, textShadowOffset: { width: 0, height: 0 } }
-            }
+            style={on || dim ? undefined : styles.iconShadow}
           />
         </Frost>
       </Animated.View>
@@ -445,12 +453,25 @@ function RoundButton({
       onPress={onPress}
       style={({ pressed }) => [
         styles.center,
-        { width: size, height: size, borderRadius: size / 2, backgroundColor: on ? color : 'rgba(255,255,255,0.16)' },
-        on && { boxShadow: `0px 4px 14px ${tint(color, 0.55)}` },
+        { width: size, height: size, borderRadius: size / 2, overflow: 'hidden', backgroundColor: on ? color : 'rgba(255,255,255,0.14)' },
+        on ? { boxShadow: `0px 4px 14px ${tint(color, 0.55)}` } : { boxShadow: 'inset 0px 1px 0px rgba(255,255,255,0.3)' },
         pressed && styles.pressed,
       ]}
     >
-      <Ionicons name={icon} size={size * 0.46} color={CC.text} />
+      {/* A lit switch is a glossy bead of its colour: lighter at the top, a soft highlight, a darker rim below. */}
+      <LinearGradient
+        pointerEvents="none"
+        colors={on ? [lighten(color, 0.28), color, darken(color, 0.12)] : ['rgba(255,255,255,0.16)', 'rgba(255,255,255,0.04)']}
+        style={StyleSheet.absoluteFill}
+      />
+      {on && (
+        <LinearGradient
+          pointerEvents="none"
+          colors={['rgba(255,255,255,0.45)', 'rgba(255,255,255,0)']}
+          style={[styles.gloss, { top: size * 0.05, left: size * 0.17, right: size * 0.17, height: size * 0.42, borderRadius: size * 0.3 }]}
+        />
+      )}
+      <Ionicons name={icon} size={size * 0.46} color={CC.text} style={styles.iconShadow} />
     </Pressable>
   );
 }
@@ -513,6 +534,8 @@ export function ControlCenter({
   };
   const [focus, setFocusState] = useState<Focus>(loadFocus);
   const [focusOpen, setFocusOpen] = useState(false);
+  const focusDef = FOCUS.find((f) => f.id === focus) ?? FOCUS[0];
+  const focusOn = focus !== 'off' || !!status?.doNotDisturb;
   const [timerOpen, setTimerOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [addQuery, setAddQuery] = useState('');
@@ -802,13 +825,14 @@ export function ControlCenter({
           t('calc', 'calculator', 'Calculator', 'Calculator', app('APP_CALCULATOR')),
           t('cam', 'camera', 'Camera', 'Camera', () => { onClose(); launchIntent('android.media.action.STILL_IMAGE_CAMERA').catch(() => {}); }),
           t('alarm', 'alarm', 'Alarms', 'Alarms', () => { onClose(); openClockApp(); }),
-          t('timer', 'timer-outline', 'Timer', 'Timer', () => setTimerOpen(true), { onColor: '#FF9F0A' }),
+          t('timer', 'timer', 'Timer', 'Timer', () => setTimerOpen(true), { onColor: '#FF9F0A' }),
           t('rec', 'videocam', 'Screen recorder', 'Screen rec', screenRecord),
+          t('rotate', 'sync', 'Auto-rotate', 'Rotation', () => act(() => LauncherKit?.setAutoRotate(!status.autoRotate), status.canWriteSettings ? { autoRotate: !status.autoRotate } : undefined), { on: status.autoRotate }),
           t('loc', 'location', 'Location', 'Location', () => flip('location', 'location', { location: !status.location }), { on: status.location }),
           status.powerSave === undefined
             ? t('bat', batteryIcon, 'Battery', 'Battery', () => panel('battery'), { on: status.charging, onColor: CC.green })
             : t('bat', batteryIcon, 'Power saver', 'Power saver', () => flip('powersave', 'battery', { powerSave: !status.powerSave }), { on: status.powerSave, onColor: CC.green }),
-          t('auto', 'sunny-outline', 'Auto brightness', 'Auto bright', toggleAutoBrightness, { on: status.autoBrightness, onColor: '#FF9F0A' }),
+          t('auto', 'sunny', 'Auto brightness', 'Auto bright', toggleAutoBrightness, { on: status.autoBrightness, onColor: '#FF9F0A' }),
           t('snd', 'volume-high', 'Sound', 'Sound', () => panel('sound')),
           t('disp', 'contrast', 'Display', 'Display', () => panel('display')),
           t('gal', 'images', 'Gallery', 'Gallery', app('APP_GALLERY')),
@@ -820,7 +844,7 @@ export function ControlCenter({
           t('mus', 'musical-notes', 'Music', 'Music', app('APP_MUSIC')),
           t('hot', 'link', 'Hotspot', 'Hotspot', () => flipOrOpen('hotspot', 'android.settings.TETHER_SETTINGS')),
           t('nfc', 'card', 'NFC', 'NFC', () => flipOrOpen('nfc', 'android.settings.NFC_SETTINGS', status.nfc === undefined ? undefined : { nfc: !status.nfc }), { on: status.nfc }),
-          t('dark', 'moon-outline', 'Dark theme', 'Dark theme', () => flipOrOpen('darktheme', 'android.settings.DISPLAY_SETTINGS', status.darkTheme === undefined ? undefined : { darkTheme: !status.darkTheme }), { on: status.darkTheme, onColor: '#5E5CE6' }),
+          t('dark', 'contrast', 'Dark theme', 'Dark theme', () => flipOrOpen('darktheme', 'android.settings.DISPLAY_SETTINGS', status.darkTheme === undefined ? undefined : { darkTheme: !status.darkTheme }), { on: status.darkTheme, onColor: '#5E5CE6' }),
           t('cast', 'tv', 'Cast', 'Cast', () => flipOrOpen(null, 'android.settings.CAST_SETTINGS')),
           t('data', 'stats-chart', 'Data usage', 'Data usage', () => flipOrOpen(null, 'android.settings.DATA_USAGE_SETTINGS')),
           t('vpn', 'shield-checkmark', 'VPN', 'VPN', () => flipOrOpen(null, 'android.settings.VPN_SETTINGS')),
@@ -1029,7 +1053,7 @@ export function ControlCenter({
             <Animated.View style={[styles.row, { gap, marginTop: Math.round(28 * s) }, row(1)]}>
               <Frost radius={cell * 0.42} style={[{ width: span(2), height: rowH }, styles.connect]}>
                 <RoundButton icon="airplane" label="Aeroplane mode" size={buttonSize} on={status.airplane} color="#FF9F0A" onPress={() => flip('airplane', 'airplane', { airplane: !status.airplane })} />
-                <RoundButton icon="swap-vertical" label="Mobile data" size={buttonSize} on={mobileDataOn} color={CC.green} onPress={() => flip('mobiledata', 'internet', status.airplane ? undefined : { mobileData: !mobileDataOn })} />
+                <RoundButton icon="cellular" label="Mobile data" size={buttonSize} on={mobileDataOn} color={CC.green} onPress={() => flip('mobiledata', 'internet', status.airplane ? undefined : { mobileData: !mobileDataOn })} />
                 <RoundButton icon="wifi" label="Wi-Fi" size={buttonSize} on={status.wifi} color="#0A84FF" onPress={() => flip('wifi', 'wifi', { wifi: !status.wifi })} />
                 <RoundButton icon="bluetooth" label="Bluetooth" size={buttonSize} on={!!status.bluetooth} color="#0A84FF" onPress={() => flip('bluetooth', 'bluetooth', { bluetooth: !status.bluetooth })} />
               </Frost>
@@ -1083,22 +1107,32 @@ export function ControlCenter({
             {/* Rotation, Do Not Disturb, sound mode | brightness | volume */}
             <Animated.View style={[styles.row, { gap, marginTop: gap }, row(2)]}>
               <View style={{ width: span(2), height: rowH, justifyContent: 'space-between' }}>
-                <View style={[styles.row, { gap }]}>
-                  <Tile icon="sync" label="Auto-rotate" size={cell} on={status.autoRotate} onPress={() => act(() => LauncherKit?.setAutoRotate(!status.autoRotate), status.canWriteSettings ? { autoRotate: !status.autoRotate } : undefined)} />
-                  <Pressable onLongPress={() => { haptic('long'); setFocusOpen(true); }} delayLongPress={350}>
-                    <Tile
-                      icon={focus === 'off' ? 'moon' : FOCUS.find((f) => f.id === focus)!.icon}
-                      label={focus === 'off' ? 'Do Not Disturb. Touch and hold for Focus modes' : `Focus: ${FOCUS.find((f) => f.id === focus)!.label}`}
-                      size={cell}
-                      on={status.doNotDisturb || focus !== 'off'}
-                      onColor="#5E5CE6"
-                      onPress={() => {
-                        if (focus !== 'off') return applyFocus('off');
-                        act(() => LauncherKit?.setDoNotDisturb(!status.doNotDisturb), status.hasDndAccess ? { doNotDisturb: !status.doNotDisturb } : undefined);
-                      }}
-                    />
-                  </Pressable>
-                </View>
+                {/* Focus: what's on, in its own colour. Tap: Do Not Disturb (or Focus off); touch and hold: the modes. */}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={focus === 'off' ? 'Do Not Disturb. Touch and hold for Focus modes' : `Focus: ${focusDef.label}`}
+                  accessibilityState={{ selected: focusOn }}
+                  onPress={() => {
+                    if (focus !== 'off') return applyFocus('off');
+                    act(() => LauncherKit?.setDoNotDisturb(!status.doNotDisturb), status.hasDndAccess ? { doNotDisturb: !status.doNotDisturb } : undefined);
+                  }}
+                  onLongPress={() => { haptic('long'); setFocusOpen(true); }}
+                  delayLongPress={350}
+                  style={({ pressed }) => pressed && styles.pressed}
+                >
+                  <Frost radius={cell * 0.34} style={[{ width: span(2), height: cell, paddingHorizontal: cell * 0.16, gap: cell * 0.16 }, styles.focusPill]}>
+                    <View style={[styles.focusDisc, { width: cell * 0.62, height: cell * 0.62, borderRadius: cell * 0.31, backgroundColor: focusOn ? '#5E5CE6' : 'rgba(255,255,255,0.14)' }, focusOn && { boxShadow: '0px 4px 12px rgba(94,92,230,0.55)' }]}>
+                      {focusOn && <LinearGradient pointerEvents="none" colors={['#8E7CFF', '#5E4BE0']} style={StyleSheet.absoluteFill} />}
+                      <Ionicons name={focus === 'off' ? 'moon' : focusDef.icon} size={cell * 0.32} color="#FFFFFF" />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text numberOfLines={1} style={[styles.focusTitle, { fontSize: Math.max(13, cell * 0.2) }]}>Focus</Text>
+                      <Text numberOfLines={1} style={[styles.focusSub, { fontSize: Math.max(11, cell * 0.16) }]}>
+                        {focus !== 'off' ? focusDef.label : status.doNotDisturb ? 'Do Not Disturb' : 'Off'}
+                      </Text>
+                    </View>
+                  </Frost>
+                </Pressable>
                 <Frost radius={cell * 0.34} style={[{ width: span(2), height: cell }, styles.ringer]}>
                   {RINGER_ORDER.map((m) => {
                     const active = m === ringerMode;
@@ -1110,7 +1144,7 @@ export function ControlCenter({
                         accessibilityLabel={`Sound mode: ${m}`}
                         accessibilityState={{ selected: active }}
                         onPress={() => act(() => LauncherKit?.setRingerMode(m), status.hasDndAccess ? { ringerMode: m } : undefined)}
-                        style={[styles.ringerBtn, { width: disc, height: disc, borderRadius: disc * 0.34 }, active && { backgroundColor: CC.white }]}
+                        style={[styles.ringerBtn, { width: disc, height: disc, borderRadius: disc / 2 }, active && { backgroundColor: CC.white, boxShadow: '0px 3px 10px rgba(0,0,0,0.25)' }]}
                       >
                         <Ionicons name={RINGER_ICON[m]} size={disc * 0.5} color={active ? CC.red : CC.iconDim} />
                       </Pressable>
@@ -1129,7 +1163,11 @@ export function ControlCenter({
                 trackColor={CC.sliderTrack}
                 fillColor={CC.sliderFill}
                 style={[styles.sliderTrack, { width: cell, height: rowH, borderRadius: cell * 0.42 }]}
-                icon={(v) => <Ionicons name="sunny" size={cell * 0.38} color={v > 0.12 ? CC.darkIcon : CC.text} />}
+                gloss
+                icon={(v) => (
+                  // The sun grows with the brightness.
+                  <Ionicons name={v < 0.3 ? 'sunny-outline' : 'sunny'} size={cell * (0.3 + v * 0.14)} color={v > 0.12 ? CC.darkIcon : CC.text} />
+                )}
               />
               <Slider
                 orientation="vertical"
@@ -1142,8 +1180,14 @@ export function ControlCenter({
                 trackColor={CC.sliderTrack}
                 fillColor={CC.sliderFill}
                 style={[styles.sliderTrack, { width: cell, height: rowH, borderRadius: cell * 0.42 }]}
+                gloss
                 icon={(v) => (
-                  <Ionicons name={v > 0 ? 'volume-high' : 'volume-mute'} size={cell * 0.38} color={v > 0.12 ? CC.blue : CC.text} />
+                  // More waves as the volume goes up.
+                  <Ionicons
+                    name={v <= 0 ? 'volume-mute' : v < 0.34 ? 'volume-low' : v < 0.67 ? 'volume-medium' : 'volume-high'}
+                    size={cell * 0.38}
+                    color={v > 0.12 ? CC.darkIcon : CC.text}
+                  />
                 )}
               />
             </Animated.View>
@@ -1483,12 +1527,18 @@ const styles = StyleSheet.create({
   topText: { color: CC.text, fontWeight: '600' },
   center: { alignItems: 'center', justifyContent: 'center' },
   pressed: { transform: [{ scale: 0.95 }], opacity: 0.88 },
+  iconShadow: { textShadowColor: 'rgba(0,0,0,0.28)', textShadowRadius: 3, textShadowOffset: { width: 0, height: 1 } },
+  gloss: { position: 'absolute' },
+  focusPill: { flexDirection: 'row', alignItems: 'center' },
+  focusDisc: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  focusTitle: { color: '#FFFFFF', fontWeight: '700' },
+  focusSub: { color: 'rgba(255,255,255,0.7)', marginTop: 1 },
   mediaTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   cover: { backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   mediaTitle: { color: CC.text, marginTop: 'auto', fontWeight: '500' },
   mediaArtist: { color: CC.textMuted, marginTop: 2 },
   mediaControls: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 10, paddingHorizontal: 4 },
-  sliderTrack: { borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.3)' },
+  sliderTrack: { borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.3)', boxShadow: '0px 6px 14px rgba(0,0,0,0.28)' },
   ringer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-evenly' },
   ringerBtn: { alignItems: 'center', justifyContent: 'center' },
   tilePage: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'flex-start' },

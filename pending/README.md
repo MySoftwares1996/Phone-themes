@@ -32,6 +32,11 @@ Parked now (one patch, `next-apk.patch`):
 - Nothing opens the control or notification centre behind the lock (a pull-down on Android's lock screen also
   crossed the theme's top edge, and the centre then appeared on unlock): `openPanel` and `ControlCenterActivity`
   check the lock first.
+- Lock screen padlock: `getLockState` (Android's own "still locked?" and "any secure lock?"), so the padlock
+  springs open when a face or fingerprint is recognised; the face button calls the same unlock as the swipe.
+- The charging animation over other apps (`ChargeOverlay`): a glass orb filling to the battery level for about two
+  seconds when the charger goes in, screen on only, never on the launcher's own screens (they draw their own), off
+  with Settings > Lock screen > Charging animation (`setting:chargeAnimation`).
 
 Applied for the next APK build (after e437a598, owner's go-ahead 17 Dec): the app's own icon (Glass phone);
 the status row over other apps built around the front camera (capsule and call pill), shown on the lock screen

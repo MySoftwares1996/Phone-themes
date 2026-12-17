@@ -46,6 +46,8 @@ export type LauncherSettings = {
   statusEverywhere: boolean;
   /** The theme's own lock screen over Android's when the phone is woken (newer builds; read natively). */
   lockScreen: boolean;
+  /** The charging animation when the charger goes in: home screen, other apps (newer builds) and the lock screen. */
+  chargeAnimation: boolean;
   /** How the lock screen looks and what it shows (Settings › Lock screen › Customize). */
   lock: LockConfig;
   /** The home page Home (button or gesture bar) returns to: 0 is the widgets page, 1 the first apps page. */
@@ -102,6 +104,7 @@ const DEFAULTS: LauncherSettings = {
   homeStatusBar: true,
   statusEverywhere: true,
   lockScreen: true,
+  chargeAnimation: true,
   lock: DEFAULT_LOCK,
   mainPage: 1,
   themeId: 'simple',
@@ -165,6 +168,7 @@ export function LauncherSettingsProvider({ children }: { children: ReactNode }) 
       LauncherKit?.setSetting(STORAGE_KEY, JSON.stringify({ ...next, version: SETTINGS_VERSION }));
       // The native side decides on its own whether to show the lock screen when the screen goes off.
       if (patch.lockScreen !== undefined) LauncherKit?.setSetting('lockScreen', patch.lockScreen ? 'on' : 'off');
+      if (patch.chargeAnimation !== undefined) LauncherKit?.setSetting('chargeAnimation', patch.chargeAnimation ? 'on' : 'off');
       return next;
     });
   }, []);

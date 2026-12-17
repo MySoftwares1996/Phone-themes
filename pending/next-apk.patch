@@ -32,6 +32,157 @@ index 4bbda5b..bae4b92 100644
      <service
        android:name="expo.modules.launcherkit.EdgeTriggerService"
        android:exported="false"
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ChargeOverlay.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ChargeOverlay.kt
+new file mode 100644
+index 0000000..ccd014c
+--- /dev/null
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ChargeOverlay.kt
+@@ -0,0 +1,145 @@
++package expo.modules.launcherkit
++
++import android.accessibilityservice.AccessibilityService
++import android.animation.ValueAnimator
++import android.content.Context
++import android.graphics.Canvas
++import android.graphics.Color
++import android.graphics.Paint
++import android.graphics.Path
++import android.graphics.PixelFormat
++import android.graphics.RectF
++import android.graphics.Typeface
++import android.os.BatteryManager
++import android.os.Handler
++import android.os.Looper
++import android.view.View
++import android.view.WindowManager
++import android.view.animation.DecelerateInterpolator
++import kotlin.math.min
++
++/**
++ * The charging animation over other apps (the home screen and the theme's lock screen draw their own): a glass
++ * orb that fills to the battery level with a ring pulsing out, the bolt and the percentage, for about two seconds.
++ * It never takes a touch, and it's skipped while the screen is off or the user turned it off in Settings.
++ */
++object ChargeOverlay {
++  private const val SHOW_MS = 2300L
++  private var view: View? = null
++  private val main = Handler(Looper.getMainLooper())
++
++  fun enabled(context: Context): Boolean =
++    context.getSharedPreferences("launcher_kit", Context.MODE_PRIVATE).getString("setting:chargeAnimation", null) != "off"
++
++  fun show(service: AccessibilityService) {
++    if (view != null || !enabled(service)) return
++    val level = service.getSystemService(BatteryManager::class.java)
++      ?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: return
++    if (level !in 0..100) return
++    val wm = service.getSystemService(Context.WINDOW_SERVICE) as WindowManager
++    val orb = OrbView(service, level)
++    val params = WindowManager.LayoutParams(
++      WindowManager.LayoutParams.MATCH_PARENT,
++      WindowManager.LayoutParams.MATCH_PARENT,
++      WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
++      WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
++        WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
++        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
++      PixelFormat.TRANSLUCENT,
++    )
++    try {
++      wm.addView(orb, params)
++      view = orb
++      orb.start()
++      main.postDelayed({ hide(service) }, SHOW_MS)
++    } catch (e: Exception) {
++      view = null
++    }
++  }
++
++  fun hide(context: Context) {
++    val v = view ?: return
++    view = null
++    runCatching { (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(v) }
++  }
++
++  private class OrbView(context: Context, private val level: Int) : View(context) {
++    private val density = resources.displayMetrics.density
++    private val color = if (level > 20) Color.rgb(48, 209, 88) else Color.rgb(255, 159, 10)
++    private var t = 0f
++    private val animator = ValueAnimator.ofFloat(0f, 1f).apply {
++      duration = SHOW_MS
++      interpolator = DecelerateInterpolator()
++      addUpdateListener {
++        t = it.animatedValue as Float
++        invalidate()
++      }
++    }
++    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
++    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
++      color = Color.WHITE
++      textAlign = Paint.Align.CENTER
++      typeface = Typeface.create("sans-serif", Typeface.BOLD)
++      setShadowLayer(4 * density, 0f, 1 * density, Color.argb(90, 0, 0, 0))
++    }
++    private val clip = Path()
++
++    fun start() = animator.start()
++
++    override fun onDetachedFromWindow() {
++      animator.cancel()
++      super.onDetachedFromWindow()
++    }
++
++    override fun onDraw(canvas: Canvas) {
++      val cx = width / 2f
++      val cy = height / 2f
++      val r = 78 * density
++      // Fade in fast, hold, fade out over the last fifth.
++      val alpha = when {
++        t < 0.08f -> t / 0.08f
++        t > 0.8f -> (1f - t) / 0.2f
++        else -> 1f
++      }.coerceIn(0f, 1f)
++      paint.style = Paint.Style.FILL
++      paint.color = Color.argb((90 * alpha).toInt(), 0, 0, 0)
++      canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
++
++      // The ring pulsing out.
++      val pulse = min(1f, t / 0.55f)
++      paint.style = Paint.Style.STROKE
++      paint.strokeWidth = 3 * density
++      paint.color = Color.argb((200 * (1 - pulse) * alpha).toInt(), Color.red(color), Color.green(color), Color.blue(color))
++      canvas.drawCircle(cx, cy, r * (1 + 0.7f * pulse), paint)
++
++      // Glass body and the rising liquid.
++      paint.style = Paint.Style.FILL
++      paint.color = Color.argb((40 * alpha).toInt(), 255, 255, 255)
++      canvas.drawCircle(cx, cy, r, paint)
++      val rise = min(1f, t / 0.45f)
++      val top = cy + r - 2 * r * (level.coerceAtLeast(6) / 100f) * rise
++      clip.reset()
++      clip.addCircle(cx, cy, r, Path.Direction.CW)
++      canvas.save()
++      canvas.clipPath(clip)
++      paint.color = Color.argb((225 * alpha).toInt(), Color.red(color), Color.green(color), Color.blue(color))
++      canvas.drawRect(RectF(cx - r, top, cx + r, cy + r), paint)
++      paint.color = Color.argb((150 * alpha).toInt(), 255, 255, 255)
++      canvas.drawRect(RectF(cx - r, top, cx + r, top + 3 * density), paint)
++      canvas.restore()
++      paint.style = Paint.Style.STROKE
++      paint.strokeWidth = 3 * density
++      paint.color = Color.argb((140 * alpha).toInt(), 255, 255, 255)
++      canvas.drawCircle(cx, cy, r, paint)
++
++      // The bolt, the percentage and "Charging".
++      text.alpha = (255 * alpha).toInt()
++      text.textSize = 30 * density
++      canvas.drawText("⚡", cx, cy - 14 * density, text)
++      text.textSize = 32 * density
++      canvas.drawText("$level%", cx, cy + 24 * density, text)
++      text.textSize = 12 * density
++      canvas.drawText("Charging", cx, cy + 42 * density, text)
++    }
++  }
++}
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterActivity.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterActivity.kt
 index c9de4bf..1f901c5 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterActivity.kt
@@ -59,7 +210,7 @@ index a2543cf..baf4667 100644
          Intent(context, ControlCenterActivity::class.java)
            .putExtra(ControlCenterActivity.EXTRA_PANEL, panel)
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
-index dac3db6..3abf9d6 100644
+index dac3db6..5b517d1 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
 +++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
 @@ -37,6 +37,7 @@ import android.graphics.PorterDuff
@@ -70,7 +221,7 @@ index dac3db6..3abf9d6 100644
  import android.os.Bundle
  import android.os.Process
  import android.os.UserHandle
-@@ -119,10 +120,99 @@ class LauncherKitModule : Module() {
+@@ -119,10 +120,108 @@ class LauncherKitModule : Module() {
      promise.resolve(result)
    }
  
@@ -148,6 +299,15 @@ index dac3db6..3abf9d6 100644
 +      }
 +    }
 +
++    /**
++     * Whether Android still wants the PIN, face or fingerprint (`locked`), and whether any secure lock is set. A
++     * recognised face or fingerprint (or a trusted place or device) clears `locked` while the lock screen is up.
++     */
++    Function("getLockState") {
++      val km = context.getSystemService(android.app.KeyguardManager::class.java) ?: return@Function null
++      mapOf("locked" to km.isDeviceLocked, "secure" to km.isKeyguardSecure)
++    }
++
 +    /** Swipe up on the lock screen: Android's own unlock (fingerprint, face or PIN), then the lock screen goes. */
 +    Function("unlockLockScreen") {
 +      val lock = LockScreenActivity.current ?: return@Function false
@@ -171,7 +331,7 @@ index dac3db6..3abf9d6 100644
  
      // Home button / gesture bar pressed: the home screen goes back to its first page.
      OnNewIntent { intent ->
-@@ -131,6 +221,29 @@ class LauncherKitModule : Module() {
+@@ -131,6 +230,29 @@ class LauncherKitModule : Module() {
  
      OnCreate {
        appContext.reactContext?.let { CrashLog.install(it) }
@@ -201,7 +361,7 @@ index dac3db6..3abf9d6 100644
        try {
          val cm = context.getSystemService(CameraManager::class.java) ?: return@OnCreate
          torchCameraId = cm.cameraIdList.firstOrNull { id ->
-@@ -143,6 +256,15 @@ class LauncherKitModule : Module() {
+@@ -143,6 +265,15 @@ class LauncherKitModule : Module() {
      }
  
      OnDestroy {
@@ -217,7 +377,7 @@ index dac3db6..3abf9d6 100644
        try {
          appContext.reactContext?.getSystemService(CameraManager::class.java)?.unregisterTorchCallback(torchCallback)
        } catch (e: Exception) {
-@@ -1148,40 +1270,13 @@ class LauncherKitModule : Module() {
+@@ -1148,40 +1279,13 @@ class LauncherKitModule : Module() {
          return
        }
      }
@@ -265,7 +425,7 @@ index dac3db6..3abf9d6 100644
    }
  
    /**
-@@ -1503,6 +1598,11 @@ class LauncherKitModule : Module() {
+@@ -1503,6 +1607,11 @@ class LauncherKitModule : Module() {
        "batteryLevel" to (if (level >= 0) Math.round(level * 100f / scale) else null),
        "charging" to plugged,
        "powerSave" to (ctx.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true),
@@ -456,7 +616,7 @@ index 91a6da6..4fda2bb 100644
        val enabled = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners") ?: return false
        val me = ComponentName(context, NotificationCenterService::class.java)
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
-index 2b65e4c..32cca43 100644
+index 2b65e4c..8323c64 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
 +++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
 @@ -12,12 +12,17 @@ import android.content.res.Configuration
@@ -488,7 +648,17 @@ index 2b65e4c..32cca43 100644
  
  /**
   * The iOS-style status row over every app. Android draws its own status bar and does not let an app restyle
-@@ -94,9 +99,29 @@ class StatusStrip(private val service: AccessibilityService) {
+@@ -58,6 +63,9 @@ class StatusStrip(private val service: AccessibilityService) {
+   private val density = service.resources.displayMetrics.density
+   private var view: StripView? = null
+   private var home = false
++
++  /** One of this launcher's own screens is in front (they draw their own status row and charging animation). */
++  val ownScreenInFront: Boolean get() = home
+   /** The app in front. Its own Live Alert stays out of the capsule while it is open (it already shows it). */
+   @Volatile private var frontPackage: String? = null
+   private var callSince: Long? = null
+@@ -94,9 +102,29 @@ class StatusStrip(private val service: AccessibilityService) {
      main.post(tick)
    }
  
@@ -518,7 +688,7 @@ index 2b65e4c..32cca43 100644
    }
  
    fun setEnabled(on: Boolean) {
-@@ -125,6 +150,15 @@ class StatusStrip(private val service: AccessibilityService) {
+@@ -125,6 +153,15 @@ class StatusStrip(private val service: AccessibilityService) {
      main.postDelayed({ sampleBackground(0) }, 450)
    }
  
@@ -534,7 +704,7 @@ index 2b65e4c..32cca43 100644
    /**
     * Reads the colour of the app just below the status bar: one thin line of a screenshot, thrown away
     * at once. [minGap] is how long since the last reading must have passed (the phone limits how often a
-@@ -148,7 +182,7 @@ class StatusStrip(private val service: AccessibilityService) {
+@@ -148,7 +185,7 @@ class StatusStrip(private val service: AccessibilityService) {
              try {
                val hardware = Bitmap.wrapHardwareBuffer(result.hardwareBuffer, result.colorSpace)
                if (hardware != null) {
@@ -543,7 +713,7 @@ index 2b65e4c..32cca43 100644
                  hardware.recycle()
                  if (color != null) main.post { applyColors(color) }
                }
-@@ -170,6 +204,62 @@ class StatusStrip(private val service: AccessibilityService) {
+@@ -170,6 +207,62 @@ class StatusStrip(private val service: AccessibilityService) {
      }
    }
  
@@ -606,7 +776,7 @@ index 2b65e4c..32cca43 100644
    /** The colours along a line a few pixels under the status bar, left to right, or null when it can't be read. */
    private fun lineBelowBar(hardware: Bitmap): IntArray? {
      val y = statusBarHeight() + 6
-@@ -230,10 +320,17 @@ class StatusStrip(private val service: AccessibilityService) {
+@@ -230,10 +323,17 @@ class StatusStrip(private val service: AccessibilityService) {
          return
        }
        val v = view ?: add() ?: return
@@ -627,7 +797,7 @@ index 2b65e4c..32cca43 100644
      } catch (e: Exception) {
        // Keep the strip on screen: the next tick reads again. (Taking it down here made it flash.)
      }
-@@ -403,7 +500,19 @@ class StatusStrip(private val service: AccessibilityService) {
+@@ -403,7 +503,19 @@ class StatusStrip(private val service: AccessibilityService) {
     * The apps that have new notifications, newest first, one icon each (like the icons Android shows on the left
     * of its own status bar). Silent ones (ongoing, low importance) and this launcher's own are left out.
     */
@@ -647,7 +817,7 @@ index 2b65e4c..32cca43 100644
      return try {
        val listener = NotificationCenterService.instance ?: return emptyList()
        val active = activeNotifications() ?: return emptyList()
-@@ -426,17 +535,27 @@ class StatusStrip(private val service: AccessibilityService) {
+@@ -426,17 +538,27 @@ class StatusStrip(private val service: AccessibilityService) {
      }
    }
  
@@ -682,7 +852,7 @@ index 2b65e4c..32cca43 100644
        val active = activeNotifications() ?: return null
        val now = System.currentTimeMillis()
        loadHiddenLive(ctx)
-@@ -646,6 +765,20 @@ class StatusStrip(private val service: AccessibilityService) {
+@@ -646,6 +768,20 @@ class StatusStrip(private val service: AccessibilityService) {
  
    data class Sim(val level: Int, val type: String)
  
@@ -704,7 +874,7 @@ index 2b65e4c..32cca43 100644
      val clock: String,
      /** 0..100, -1 when unknown. */
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt
-index c4c051b..c6896e1 100644
+index c4c051b..ba884ad 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt
 +++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt
 @@ -4,8 +4,11 @@ import android.accessibilityservice.AccessibilityService
@@ -719,7 +889,7 @@ index c4c051b..c6896e1 100644
  import android.graphics.Bitmap
  import android.graphics.Color
  import android.graphics.PixelFormat
-@@ -57,11 +60,64 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+@@ -57,11 +60,72 @@ class TopEdgeAccessibilityService : AccessibilityService() {
    private var veil: View? = null
    private val dropVeil = Runnable { removeVeil() }
  
@@ -733,7 +903,14 @@ index c4c051b..c6896e1 100644
 +        syncZoneTouch(off = intent?.action == Intent.ACTION_SCREEN_OFF || locked())
 +        // The status row does no work while the screen is off.
 +        when (intent?.action) {
++          Intent.ACTION_POWER_CONNECTED -> {
++            // Over other apps only, with the screen on: home and the theme's lock screen draw their own.
++            val awake = getSystemService(PowerManager::class.java)?.isInteractive == true
++            if (awake && strip?.ownScreenInFront != true && LockScreenActivity.current == null) ChargeOverlay.show(this@TopEdgeAccessibilityService)
++            return@post
++          }
 +          Intent.ACTION_SCREEN_OFF -> {
++            ChargeOverlay.hide(this@TopEdgeAccessibilityService)
 +            strip?.pause()
 +            // Ready behind the dark screen, so the theme's lock screen is the first thing seen on waking.
 +            LockScreenActivity.show(this@TopEdgeAccessibilityService)
@@ -775,6 +952,7 @@ index c4c051b..c6896e1 100644
 +        addAction(Intent.ACTION_SCREEN_OFF)
 +        addAction(Intent.ACTION_SCREEN_ON)
 +        addAction(Intent.ACTION_USER_PRESENT)
++        addAction(Intent.ACTION_POWER_CONNECTED)
 +      }
 +      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) registerReceiver(lockWatch, filter, Context.RECEIVER_NOT_EXPORTED)
 +      else registerReceiver(lockWatch, filter)
@@ -784,7 +962,7 @@ index c4c051b..c6896e1 100644
      // The handles under the status bar aren't needed while the top edge itself works.
      EdgeTriggerService.stop(this)
      // The iOS-style status row over every app (the launcher draws its own on the home screen).
-@@ -78,6 +134,10 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+@@ -78,6 +142,10 @@ class TopEdgeAccessibilityService : AccessibilityService() {
    }
  
    private fun handleEvent(event: AccessibilityEvent) {
@@ -795,16 +973,17 @@ index c4c051b..c6896e1 100644
      if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
        event.packageName?.toString()?.let { strip?.onWindow(it, event.className?.toString()) }
      }
-@@ -255,6 +315,8 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+@@ -255,6 +323,9 @@ class TopEdgeAccessibilityService : AccessibilityService() {
  
    override fun onDestroy() {
      main.removeCallbacksAndMessages(null)
++    ChargeOverlay.hide(this)
 +    if (watchingLock) runCatching { unregisterReceiver(lockWatch) }
 +    watchingLock = false
      veil?.let { v -> runCatching { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(v) } }
      veil = null
      strip?.stop()
-@@ -281,6 +343,8 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+@@ -281,6 +352,8 @@ class TopEdgeAccessibilityService : AccessibilityService() {
        addZone(wm, Gravity.TOP or Gravity.START, half, statusBar, EdgeTriggerService.PANEL_NOTIFICATIONS)
        addZone(wm, Gravity.TOP or Gravity.END, metrics.widthPixels - half, statusBar, EdgeTriggerService.PANEL_CONTROLS)
        EdgeTriggerService.lastError = null
@@ -813,7 +992,7 @@ index c4c051b..c6896e1 100644
      } catch (e: Exception) {
        EdgeTriggerService.lastError = "The top edge couldn't be taken over: ${e.javaClass.simpleName}"
      }
-@@ -302,7 +366,7 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+@@ -302,7 +375,7 @@ class TopEdgeAccessibilityService : AccessibilityService() {
          }
          MotionEvent.ACTION_MOVE -> {
            val dy = e.rawY - startY

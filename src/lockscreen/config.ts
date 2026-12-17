@@ -7,12 +7,25 @@ export type LockWidget = 'weather' | 'battery' | 'buds' | 'event' | 'alarm' | 'w
 export type LockButton = 'torch' | 'camera' | 'timer' | 'calculator' | 'dnd' | 'lens' | 'recorder' | 'none';
 export type NoteStyle = 'count' | 'stack' | 'list';
 export type NotePrivacy = 'hide' | 'show' | 'none';
+export type ClockStyle = 'classic' | 'stacked' | 'analog' | 'minimal' | 'outline' | 'neon' | 'editorial' | 'digital';
+export type ClockWeight = 'thin' | 'light' | 'regular' | 'bold' | 'heavy';
+export type ClockPlace = 'top' | 'middle' | 'lower';
+export type ClockAlign = 'left' | 'center' | 'right';
+export type DatePlace = 'above' | 'below' | 'hidden';
 
 export type LockConfig = {
+  /** The whole look of the clock; picking one also sets the fine-tuning below to that look's own. */
+  style: ClockStyle;
   font: ClockFont;
   color: ClockColor;
-  /** Tall: a bigger, narrower clock. */
-  size: 'normal' | 'tall';
+  /** The clock's text size (the dial's size for Analog), CLOCK_MIN to CLOCK_MAX; shrunk to fit the width. */
+  clockSize: number;
+  weight: ClockWeight;
+  position: ClockPlace;
+  align: ClockAlign;
+  date: DatePlace;
+  hour24: boolean;
+  leadingZero: boolean;
   seconds: boolean;
   /** The line above the clock: the date, plus one more thing. */
   info: InfoLine;
@@ -39,11 +52,29 @@ export type LockConfig = {
 };
 
 export const MAX_WIDGETS = 4;
+export const CLOCK_MIN = 40;
+export const CLOCK_MAX = 210;
+
+/** The size slider's quick picks. */
+export const SIZE_PICKS: { label: string; size: number }[] = [
+  { label: 'S', size: 56 },
+  { label: 'M', size: 80 },
+  { label: 'L', size: 104 },
+  { label: 'XL', size: 136 },
+  { label: 'Fill', size: CLOCK_MAX },
+];
 
 export const DEFAULT_LOCK: LockConfig = {
+  style: 'classic',
   font: 'bold',
   color: 'white',
-  size: 'normal',
+  clockSize: 104,
+  weight: 'bold',
+  position: 'top',
+  align: 'center',
+  date: 'above',
+  hour24: false,
+  leadingZero: false,
   seconds: false,
   info: 'weather',
   widgets: ['weather', 'battery', 'event'],
@@ -62,15 +93,25 @@ export const DEFAULT_LOCK: LockConfig = {
 
 /** Saved settings from any version, made whole (new fields get their defaults, unknown values are dropped). */
 export function normalizeLock(saved: unknown): LockConfig {
-  const s = (saved && typeof saved === 'object' ? saved : {}) as Partial<LockConfig>;
+  const s = (saved && typeof saved === 'object' ? saved : {}) as Partial<LockConfig> & { size?: string };
   const pick = <T extends string>(v: unknown, ok: readonly T[], d: T): T => (ok.includes(v as T) ? (v as T) : d);
   const widgets = Array.isArray(s.widgets)
     ? s.widgets.filter((w): w is LockWidget => WIDGET_IDS.includes(w as LockWidget)).slice(0, MAX_WIDGETS)
     : DEFAULT_LOCK.widgets;
+  const bool = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d);
+  // Saved before clock sizes: Normal and Tall become 104 and 136.
+  const size = typeof s.clockSize === 'number' ? s.clockSize : s.size === 'tall' ? 136 : DEFAULT_LOCK.clockSize;
   return {
+    style: pick(s.style, STYLE_IDS, DEFAULT_LOCK.style),
     font: pick(s.font, FONT_IDS, DEFAULT_LOCK.font),
     color: pick(s.color, COLOR_IDS, DEFAULT_LOCK.color),
-    size: pick(s.size, ['normal', 'tall'] as const, DEFAULT_LOCK.size),
+    clockSize: Math.round(Math.min(CLOCK_MAX, Math.max(CLOCK_MIN, size))),
+    weight: pick(s.weight, WEIGHT_IDS, DEFAULT_LOCK.weight),
+    position: pick(s.position, ['top', 'middle', 'lower'] as const, DEFAULT_LOCK.position),
+    align: pick(s.align, ['left', 'center', 'right'] as const, DEFAULT_LOCK.align),
+    date: pick(s.date, ['above', 'below', 'hidden'] as const, DEFAULT_LOCK.date),
+    hour24: bool(s.hour24, DEFAULT_LOCK.hour24),
+    leadingZero: bool(s.leadingZero, DEFAULT_LOCK.leadingZero),
     seconds: typeof s.seconds === 'boolean' ? s.seconds : DEFAULT_LOCK.seconds,
     info: pick(s.info, ['weather', 'alarm', 'event', 'date'] as const, DEFAULT_LOCK.info),
     widgets: Array.from(new Set(widgets)),
@@ -86,6 +127,84 @@ export function normalizeLock(saved: unknown): LockConfig {
     nightDim: typeof s.nightDim === 'boolean' ? s.nightDim : DEFAULT_LOCK.nightDim,
     chargeRing: typeof s.chargeRing === 'boolean' ? s.chargeRing : DEFAULT_LOCK.chargeRing,
   };
+}
+
+/** The styles, each with the fine-tuning it brings (colours, widgets, notifications and buttons stay). */
+export const STYLES: { id: ClockStyle; label: string; hint: string; icon: string; preset: Partial<LockConfig> }[] = [
+  {
+    id: 'classic',
+    label: 'Classic',
+    hint: 'The clock as it was',
+    icon: 'time',
+    preset: { font: 'bold', weight: 'bold', clockSize: 104, position: 'top', align: 'center', date: 'above', seconds: false, leadingZero: false },
+  },
+  {
+    id: 'stacked',
+    label: 'Stacked',
+    hint: 'Hours above minutes, huge',
+    icon: 'reorder-two',
+    preset: { font: 'bold', weight: 'heavy', clockSize: 150, position: 'top', align: 'center', date: 'above', seconds: false, leadingZero: true },
+  },
+  {
+    id: 'analog',
+    label: 'Analog',
+    hint: 'A dial with hands',
+    icon: 'stopwatch',
+    preset: { clockSize: 104, position: 'top', align: 'center', date: 'above', seconds: false, leadingZero: false },
+  },
+  {
+    id: 'minimal',
+    label: 'Minimal',
+    hint: 'Small, top-left, quiet',
+    icon: 'remove',
+    preset: { font: 'light', weight: 'light', clockSize: 56, position: 'top', align: 'left', date: 'above', seconds: false, leadingZero: false },
+  },
+  {
+    id: 'outline',
+    label: 'Outline',
+    hint: 'Hollow digits',
+    icon: 'ellipse-outline',
+    preset: { font: 'bold', weight: 'bold', clockSize: 112, position: 'top', align: 'center', date: 'above', seconds: false, leadingZero: false },
+  },
+  {
+    id: 'neon',
+    label: 'Neon',
+    hint: 'A glowing tube',
+    icon: 'flash',
+    preset: { font: 'light', weight: 'light', clockSize: 108, position: 'top', align: 'center', date: 'above', color: 'rose', seconds: false, leadingZero: false },
+  },
+  {
+    id: 'editorial',
+    label: 'Editorial',
+    hint: 'Big on the left, date on the right',
+    icon: 'newspaper',
+    preset: { font: 'bold', weight: 'heavy', clockSize: 130, position: 'top', align: 'left', date: 'above', leadingZero: false, seconds: false },
+  },
+  {
+    id: 'digital',
+    label: 'Digital',
+    hint: 'A mono display with seconds',
+    icon: 'keypad',
+    preset: { font: 'mono', weight: 'regular', clockSize: 84, position: 'top', align: 'center', date: 'above', seconds: true, leadingZero: true, color: 'mint' },
+  },
+];
+const STYLE_IDS = STYLES.map((s) => s.id);
+
+export const WEIGHTS: { id: ClockWeight; label: string }[] = [
+  { id: 'thin', label: 'Thin' },
+  { id: 'light', label: 'Light' },
+  { id: 'regular', label: 'Regular' },
+  { id: 'bold', label: 'Bold' },
+  { id: 'heavy', label: 'Heavy' },
+];
+const WEIGHT_IDS = WEIGHTS.map((w) => w.id);
+
+/** "9:04", "09:04" or "21:04", as chosen; with seconds when asked. */
+export function clockText(now: Date, config: Pick<LockConfig, 'hour24' | 'leadingZero'>, seconds = false): string {
+  const h = config.hour24 ? now.getHours() : now.getHours() % 12 || 12;
+  const two = (n: number) => String(n).padStart(2, '0');
+  const hh = config.leadingZero ? two(h) : String(h);
+  return `${hh}:${two(now.getMinutes())}${seconds ? `:${two(now.getSeconds())}` : ''}`;
 }
 
 export const FONTS: { id: ClockFont; label: string }[] = [

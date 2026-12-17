@@ -9,6 +9,8 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import { LinearGradient } from 'expo-linear-gradient';
+
 import { claimTouch } from '../hooks/usePanelSwitch';
 import { haptic } from '../haptics';
 
@@ -118,6 +120,7 @@ export function Slider({
   fillColor,
   style,
   showValue,
+  gloss,
 }: {
   value: number;
   onChange: (value: number) => void;
@@ -127,6 +130,8 @@ export function Slider({
   icon: (shown: number) => ReactNode;
   /** While dragging, the value as a percentage at the far end of the track. */
   showValue?: boolean;
+  /** Glass track with a lit edge and a glossy fill (the control centre). */
+  gloss?: boolean;
   accessibilityLabel: string;
   orientation?: Orientation;
   trackColor: string;
@@ -177,14 +182,21 @@ export function Slider({
       style={[styles.track, { backgroundColor: trackColor }, style]}
       {...gesture.handlers}
     >
+      {gloss && (
+        <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0.14)', 'rgba(255,255,255,0.03)']} style={StyleSheet.absoluteFill} />
+      )}
       <View
         pointerEvents="none"
         style={[
           vertical ? styles.fillVertical : styles.fillHorizontal,
           vertical ? { height: `${shown * 100}%` } : { width: `${shown * 100}%` },
           { backgroundColor: fillColor },
+          gloss && styles.fillEdge,
         ]}
-      />
+      >
+        {gloss && <LinearGradient colors={['#FFFFFF', '#E6EAF1']} style={StyleSheet.absoluteFill} />}
+      </View>
+      {gloss && <View pointerEvents="none" style={styles.edge} />}
       <View pointerEvents="none" style={vertical ? styles.iconVertical : styles.iconHorizontal}>
         {icon(shown)}
       </View>
@@ -206,4 +218,6 @@ const styles = StyleSheet.create({
   valueVertical: { position: 'absolute', left: 0, right: 0, top: 14, alignItems: 'center' },
   valueHorizontal: { position: 'absolute', right: 16, top: 0, bottom: 0, justifyContent: 'center' },
   value: { fontSize: 14, fontWeight: '700' },
+  fillEdge: { overflow: 'hidden', boxShadow: '0px -1px 0px rgba(255,255,255,0.9)' },
+  edge: { position: 'absolute', top: 0, left: '22%', right: '22%', height: 1, backgroundColor: 'rgba(255,255,255,0.4)' },
 });

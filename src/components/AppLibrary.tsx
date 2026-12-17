@@ -55,11 +55,14 @@ export function LibraryTile({
   size,
   onOpened,
   onOpenFolder,
+  count,
 }: {
   folder: LibraryFolder;
   size: number;
   onOpened: () => void;
   onOpenFolder: (folder: LibraryFolder) => void;
+  /** A count in the corner (the All apps tile). */
+  count?: number;
 }) {
   const theme = useTheme();
   const pad = size * 0.1;
@@ -73,7 +76,13 @@ export function LibraryTile({
   const mini = (big - miniGap) / 2;
   return (
     <View style={{ width: size, alignItems: 'center' }}>
-      <View style={[styles.tile, { width: size, height: size, borderRadius: size * 0.22, padding: pad, gap, alignContent: 'flex-start' }]}>
+      <View
+        style={[
+          styles.tile,
+          { width: size, height: size, borderRadius: size * 0.22, padding: pad, gap, alignContent: 'flex-start' },
+          count != null && styles.tileAll,
+        ]}
+      >
         {bigApps.map((a) => (
           <View key={a.packageName} style={{ width: big, height: big }}>
             <InstalledAppIcon app={a} showLabel={false} width={big} tileSize={big} onOpened={onOpened} />
@@ -91,6 +100,11 @@ export function LibraryTile({
               <MiniIcon key={a.packageName} app={a} size={mini} />
             ))}
           </Pressable>
+        )}
+        {count != null && (
+          <View pointerEvents="none" style={styles.count}>
+            <Text style={styles.countText}>{count}</Text>
+          </View>
         )}
       </View>
       <Pressable
@@ -277,6 +291,9 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(255,255,255,0.24)',
   },
+  tileAll: { backgroundColor: 'rgba(10,132,255,0.2)', borderColor: 'rgba(100,168,255,0.75)', borderWidth: 1.5 },
+  count: { position: 'absolute', top: 6, right: 6, minWidth: 26, height: 20, borderRadius: 10, paddingHorizontal: 6, backgroundColor: '#0A84FF', alignItems: 'center', justifyContent: 'center' },
+  countText: { color: '#FFFFFF', fontSize: 11.5, fontWeight: '800' },
   minis: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'center', justifyContent: 'center' },
   tileName: { fontSize: 12.5, fontWeight: '500', marginTop: 6, textAlign: 'center' },
   pressed: { opacity: 0.7, transform: [{ scale: 0.94 }] },

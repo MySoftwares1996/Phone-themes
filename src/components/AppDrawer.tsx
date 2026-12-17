@@ -31,6 +31,9 @@ import { Glass } from './Glass';
 import { InstalledAppIcon, openApp } from './InstalledAppIcon';
 import { SearchPill } from './SearchPill';
 
+/** The App Library's group of every app. */
+const ALL_APPS = 'all-apps';
+
 type Props = {
   /** Whether the drawer is (or is settling) open. */
   open: boolean;
@@ -119,6 +122,8 @@ export function AppDrawer({
   const [query, setQuery] = useState('');
   /** The search field is up (otherwise only the small Search capsule shows at the bottom). */
   const [searching, setSearching] = useState(false);
+  /** The A–Z list opened from the All apps tile: the same list as search, without the keyboard popping up. */
+  const [browsing, setBrowsing] = useState(false);
   const inputRef = useRef<TextInputInstance>(null);
   const cellWidth = `${100 / settings.columns}%` as const;
   const spacing = ICON_SPACING[settings.iconSpacing];
@@ -143,9 +148,12 @@ export function AppDrawer({
     const byPackage = new Map(apps.map((a) => [a.packageName, a]));
     const suggested = recent.map((p) => byPackage.get(p)).filter((a): a is InstalledApp => !!a).slice(0, 8);
     const groups = sections.map((s) => ({ libraryId: s.group.id, name: s.group.name, color: s.group.color, apps: s.apps }));
+    // Every app in one group: its tile opens the full A–Z list.
+    const everyApp = [...apps].sort((a, b) => a.label.localeCompare(b.label));
+    const all: LibraryFolder = { libraryId: ALL_APPS, name: 'All apps', color: '#0A84FF', apps: everyApp };
     return suggested.length > 0
-      ? [{ libraryId: 'suggestions', name: 'Suggestions', color: '#0A84FF', apps: suggested }, ...groups]
-      : groups;
+      ? [{ libraryId: 'suggestions', name: 'Suggestions', color: '#0A84FF', apps: suggested }, all, ...groups]
+      : [all, ...groups];
   }, [library, apps, recent, sections]);
 
   const [atTop, setAtTop] = useState(true);
@@ -161,6 +169,7 @@ export function AppDrawer({
   const close = () => {
     setQuery('');
     setSearching(false);
+    setBrowsing(false);
     onClose();
   };
 
@@ -171,6 +180,7 @@ export function AppDrawer({
     if (!open) {
       setQuery('');
       setSearching(false);
+      setBrowsing(false);
       setFolder(null);
     }
   }
@@ -186,6 +196,7 @@ export function AppDrawer({
   const endSearch = () => {
     setQuery('');
     setSearching(false);
+    setBrowsing(false);
     inputRef.current?.blur();
   };
 
@@ -241,11 +252,11 @@ export function AppDrawer({
                     <Ionicons name="search" size={17} color={theme.colors.textMuted} />
                     <TextInput
                       ref={inputRef}
-                      autoFocus
+                      autoFocus={!browsing}
                       value={query}
                       onChangeText={setQuery}
                       onSubmitEditing={submit}
-                      placeholder="Search apps"
+                      placeholder={browsing ? `Search ${apps.length} apps` : 'Search apps'}
                       placeholderTextColor={theme.colors.textMuted}
                       returnKeyType="search"
                       autoCorrect={false}
@@ -259,7 +270,7 @@ export function AppDrawer({
                     ) : null}
                   </Glass>
                   <Pressable accessibilityRole="button" onPress={endSearch} hitSlop={10}>
-                    <Text style={styles.cancel}>Cancel</Text>
+                    <Text style={styles.cancel}>{browsing ? 'Done' : 'Cancel'}</Text>
                   </Pressable>
                 </>
               ) : (
@@ -308,7 +319,17 @@ export function AppDrawer({
                 onMomentumScrollEnd={(e) => onScrollSettled(e.nativeEvent.contentOffset.y)}
                 renderItem={({ item }) =>
                   'libraryId' in item ? (
-                    <LibraryTile folder={item} size={tileSize} onOpened={close} onOpenFolder={setFolder} />
+                    <LibraryTile
+                      folder={item}
+                      size={tileSize}
+                      onOpened={close}
+                      count={item.libraryId === ALL_APPS ? item.apps.length : undefined}
+                      onOpenFolder={(f) => {
+                        if (f.libraryId !== ALL_APPS) return setFolder(f);
+                        setBrowsing(true);
+                        setSearching(true);
+                      }}
+                    />
                   ) : 'group' in item ? (
                     <View style={[styles.groupCard, { backgroundColor: tint(item.group.color, 0.16), borderColor: tint(item.group.color, 0.5) }]}>
                       <Pressable

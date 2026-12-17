@@ -16,6 +16,7 @@ import { HomePages, pageSwipe } from './src/components/HomePages';
 import { LiveWallpaper } from './src/components/LiveWallpaper';
 import { onAppLaunch } from './src/launchEvents';
 import { SettingsSheet } from './src/components/SettingsSheet';
+import { ChargeOnPlugIn } from './src/components/ChargeAnimation';
 import { LockEditor } from './src/lockscreen/LockEditor';
 import { NotificationCenter } from './src/components/NotificationCenter';
 import { RecentApps } from './src/components/RecentApps';
@@ -274,6 +275,8 @@ function HomeScreen() {
       />
       {/* Customize the lock screen (from Settings, or touch and hold on the lock screen). */}
       <LockEditor />
+      {/* The charging animation when the charger goes in. */}
+      <ChargeOnPlugIn enabled={settings.chargeAnimation} />
       {/* The same iOS-style status row on the home screen and in settings (the panels draw their own while open). */}
       <PanelStatusBar show={settings.homeStatusBar && !controls.open && !notifications.open} />
     </View>

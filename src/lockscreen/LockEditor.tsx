@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
+  Animated,
   AppState,
   BackHandler,
   Modal,
@@ -17,18 +18,26 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LauncherKit } from '../../modules/launcher-kit';
+import { Slider } from '../components/Slider';
 import { haptic } from '../haptics';
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import { WALLPAPERS } from '../theme/wallpapers';
 import { CITIES } from '../widgets/widgets';
 import {
   BUTTONS,
+  CLOCK_MAX,
+  CLOCK_MIN,
   COLORS,
   DEFAULT_LOCK,
   FONTS,
   INFO_LINES,
   MAX_WIDGETS,
+  SIZE_PICKS,
+  STYLES,
+  WEIGHTS,
   WIDGETS,
+  type ClockFont,
+  type ClockWeight,
   type LockConfig,
 } from './config';
 import { LockScreen, type LockRegion } from './LockScreen';
@@ -72,9 +81,10 @@ function useLockScreenRequest() {
   }, []);
 }
 
-type Section = LockRegion | 'look';
+type Section = LockRegion | 'look' | 'style';
 const SHEET_H = 330;
 const SECTIONS: { id: Section; label: string }[] = [
+  { id: 'style', label: 'Style' },
   { id: 'clock', label: 'Clock' },
   { id: 'widgets', label: 'Widgets' },
   { id: 'notes', label: 'Notifications' },
@@ -112,16 +122,104 @@ function Toggle({ label, value, onChange }: { label: string; value: boolean; onC
   return <Chip label={`${value ? '✓ ' : ''}${label}`} on={value} onPress={() => onChange(!value)} wide />;
 }
 
+/** The weight that goes with a font, so picking Thin or Light shows them as they are. */
+const FONT_WEIGHT: Partial<Record<ClockFont, ClockWeight>> = { thin: 'thin', light: 'light', bold: 'bold', glass: 'bold' };
+
+/** The clock's size: drag for any size, or tap a quick pick. */
+function SizeControl({ value, set }: { value: number; set: (size: number) => void }) {
+  const toValue = (v: number) => Math.round(CLOCK_MIN + v * (CLOCK_MAX - CLOCK_MIN));
+  return (
+    <View style={{ marginTop: 12 }}>
+      <Text style={styles.groupTitle}>Size · {value}</Text>
+      <Slider
+        value={(value - CLOCK_MIN) / (CLOCK_MAX - CLOCK_MIN)}
+        onChange={(v) => {
+          const next = toValue(v);
+          if (next !== value) set(next);
+        }}
+        icon={() => null}
+        accessibilityLabel="Clock size"
+        orientation="horizontal"
+        trackColor="rgba(255,255,255,0.12)"
+        fillColor="#0A84FF"
+        style={styles.sizeTrack}
+      />
+      <View style={styles.chips}>
+        {SIZE_PICKS.map((p) => (
+          <Chip key={p.label} label={p.label} on={value === p.size} onPress={() => set(p.size)} />
+        ))}
+      </View>
+    </View>
+  );
+}
+
 function Options({ section, lock, set }: { section: Section; lock: LockConfig; set: (p: Partial<LockConfig>) => void }) {
   const { settings, update } = useLauncherSettings();
   const newer = !!LauncherKit?.supportsLockScreen;
   switch (section) {
+    case 'style':
+      return (
+        <>
+          <Group title="Style" note="Sets the whole look in one tap; your colours, widgets and buttons stay.">
+            {STYLES.map((st) => (
+              <Pressable
+                key={st.id}
+                accessibilityRole="button"
+                accessibilityState={{ selected: lock.style === st.id }}
+                accessibilityHint={st.hint}
+                onPress={() => {
+                  haptic('select');
+                  // A style's own colour (Neon, Digital) only replaces plain white: a colour the user chose stays.
+                  const { color, ...rest } = st.preset;
+                  set({ ...rest, ...(color && lock.color === 'white' ? { color } : {}), style: st.id });
+                }}
+                style={({ pressed }) => [styles.styleCard, lock.style === st.id && styles.chipOn, pressed && { opacity: 0.7 }]}
+              >
+                <Ionicons name={st.icon as keyof typeof Ionicons.glyphMap} size={18} color={lock.style === st.id ? '#000' : '#fff'} />
+                <Text style={[styles.chipText, lock.style === st.id && styles.chipTextOn]}>{st.label}</Text>
+              </Pressable>
+            ))}
+          </Group>
+          <SizeControl value={lock.clockSize} set={(clockSize) => set({ clockSize })} />
+          <Group title="Position">
+            <Chip label="Top" on={lock.position === 'top'} onPress={() => set({ position: 'top' })} />
+            <Chip label="Middle" on={lock.position === 'middle'} onPress={() => set({ position: 'middle' })} />
+            <Chip label="Lower" on={lock.position === 'lower'} onPress={() => set({ position: 'lower' })} />
+          </Group>
+          <Group title="Align">
+            <Chip label="Left" on={lock.align === 'left'} onPress={() => set({ align: 'left' })} />
+            <Chip label="Centre" on={lock.align === 'center'} onPress={() => set({ align: 'center' })} />
+            <Chip label="Right" on={lock.align === 'right'} onPress={() => set({ align: 'right' })} />
+          </Group>
+          <Group title="Weight">
+            {WEIGHTS.map((w) => (
+              <Chip key={w.id} label={w.label} on={lock.weight === w.id} onPress={() => set({ weight: w.id })} />
+            ))}
+          </Group>
+          <Group title="Date">
+            <Chip label="Above" on={lock.date === 'above'} onPress={() => set({ date: 'above' })} />
+            <Chip label="Below" on={lock.date === 'below'} onPress={() => set({ date: 'below' })} />
+            <Chip label="Hidden" on={lock.date === 'hidden'} onPress={() => set({ date: 'hidden' })} />
+          </Group>
+          <Group title="Time">
+            <Chip label="12-hour" on={!lock.hour24} onPress={() => set({ hour24: false })} />
+            <Chip label="24-hour" on={lock.hour24} onPress={() => set({ hour24: true })} />
+            <Toggle label="Leading zero" value={lock.leadingZero} onChange={(leadingZero) => set({ leadingZero })} />
+            <Toggle label="Seconds" value={lock.seconds} onChange={(seconds) => set({ seconds })} />
+          </Group>
+        </>
+      );
     case 'clock':
       return (
         <>
           <Group title="Font">
             {FONTS.map((f) => (
-              <Chip key={f.id} label={f.label} on={lock.font === f.id} onPress={() => set({ font: f.id })} />
+              <Chip
+                key={f.id}
+                label={f.label}
+                on={lock.font === f.id}
+                onPress={() => set({ font: f.id, ...(FONT_WEIGHT[f.id] ? { weight: FONT_WEIGHT[f.id] } : {}) })}
+              />
             ))}
           </Group>
           <Group title="Colour">
@@ -143,12 +241,7 @@ function Options({ section, lock, set }: { section: Section; lock: LockConfig; s
               </Pressable>
             ))}
           </Group>
-          <Group title="Size and seconds">
-            <Chip label="Normal" on={lock.size === 'normal'} onPress={() => set({ size: 'normal' })} />
-            <Chip label="Tall" on={lock.size === 'tall'} onPress={() => set({ size: 'tall' })} />
-            <Toggle label="Seconds" value={lock.seconds} onChange={(seconds) => set({ seconds })} />
-          </Group>
-          <Group title="Line above the clock">
+          <Group title="Line with the date">
             {INFO_LINES.map((i) => (
               <Chip key={i.id} label={i.label} on={lock.info === i.id} onPress={() => set({ info: i.id })} />
             ))}
@@ -275,13 +368,23 @@ function Options({ section, lock, set }: { section: Section; lock: LockConfig; s
   }
 }
 
+/** Changing styles: the new look settles in with a short fade and lift instead of jumping. */
+function StyleChange({ children }: { children: ReactNode }) {
+  const [t] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.timing(t, { toValue: 1, duration: 260, useNativeDriver: true }).start();
+  }, [t]);
+  const scale = t.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1] });
+  return <Animated.View style={{ flex: 1, opacity: t, transform: [{ scale }] }}>{children}</Animated.View>;
+}
+
 /** Customize the lock screen on a live copy of it: tap a part (or a tab) and pick from the sheet. Saved as you go. */
 export function LockEditor() {
   useLockScreenRequest();
   const visible = useShown();
   const insets = useSafeAreaInsets();
   const { settings, update } = useLauncherSettings();
-  const [section, setSection] = useState<Section>('clock');
+  const [section, setSection] = useState<Section>('style');
   const lock = settings.lock;
   const set = (patch: Partial<LockConfig>) => update({ lock: { ...lock, ...patch } });
   const close = () => setShown(false);
@@ -315,15 +418,17 @@ export function LockEditor() {
             },
           ]}
         >
+          <StyleChange key={lock.style}>
           <LockScreen
             config={lock}
             preview
-            selected={section === 'look' ? null : section}
+            selected={section === 'look' ? null : section === 'style' ? 'clock' : section}
             onRegion={(r) => {
               haptic('select');
               setSection(r);
             }}
           />
+          </StyleChange>
         </View>
         <View style={[styles.top, { paddingTop: insets.top + 6 }]}>
           <Text style={styles.topTitle}>Customize lock screen</Text>
@@ -386,4 +491,6 @@ const styles = StyleSheet.create({
   slot: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   swatch: { width: 32, height: 32, borderRadius: 16, overflow: 'hidden', borderWidth: 2, borderColor: 'rgba(255,255,255,0.25)' },
   swatchOn: { borderColor: '#0A84FF', borderWidth: 3 },
+  styleCard: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.1)' },
+  sizeTrack: { height: 30, borderRadius: 15, marginTop: 8 },
 });

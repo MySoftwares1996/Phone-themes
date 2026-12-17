@@ -44,6 +44,8 @@ declare class LauncherKitModule extends NativeModule<{
   getNextAlarm?(): number | null;
   /** The battery of connected Bluetooth earbuds or headphones (0..100), or -1 when none report it. Only in newer builds. */
   getBudsBattery?(): number;
+  /** Whether Android still wants the PIN, face or fingerprint (`locked`) and whether any secure lock is set. */
+  getLockState?(): { locked: boolean; secure: boolean } | null;
   isDefaultLauncher(): boolean;
   requestDefaultLauncherAsync(): Promise<boolean>;
   openHomeSettings(): void;

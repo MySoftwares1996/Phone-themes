@@ -46,6 +46,17 @@ export function Frost({
           style={StyleSheet.absoluteFill}
         />
       )}
+      {tone !== 'white' && (
+        // Real glass is lit along its top edge and a touch darker at the bottom, which gives it depth.
+        <LinearGradient
+          pointerEvents="none"
+          colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.10)']}
+          start={{ x: 0.5, y: 0.55 }}
+          end={{ x: 0.5, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+      )}
+      <View pointerEvents="none" style={[styles.edge, { left: radius * 0.5, right: radius * 0.5 }, tone === 'white' && styles.edgeLit]} />
       <View
         pointerEvents="none"
         style={[
@@ -62,3 +73,9 @@ export function Frost({
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  // The bright line where light catches the top edge of the glass.
+  edge: { position: 'absolute', top: 0, height: 1, backgroundColor: 'rgba(255,255,255,0.42)' },
+  edgeLit: { backgroundColor: 'rgba(255,255,255,1)' },
+});
