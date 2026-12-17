@@ -23,10 +23,36 @@ import com.facebook.react.defaults.DefaultReactActivityDelegate
 class LockScreenActivity : ReactActivity() {
   private val unlocked = object : BroadcastReceiver() {
     override fun onReceive(context: Context?, intent: Intent?) {
-      finish()
+      leaveUnlocked()
     }
   }
   private var watching = false
+  /** This screen is visible (not covered by the camera or another app opened from it). */
+  private var inFront = false
+  private var left = false
+
+  /**
+   * The phone was unlocked from this screen: go straight to the home screen (not the app that was open before the
+   * phone was locked, nor anything else), unless the owner chose "last app" or a call is on.
+   */
+  private fun leaveUnlocked() {
+    if (left) return
+    left = true
+    val toHome = inFront && unlockToHome(this) && !inCall(getSystemService(AudioManager::class.java)?.mode)
+    if (toHome) {
+      try {
+        startActivity(
+          Intent(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_HOME)
+            .setPackage(packageName)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+        )
+      } catch (e: Exception) {
+        android.util.Log.w("PhoneThemes", "Home after unlock failed: ${e.javaClass.simpleName}")
+      }
+    }
+    finish()
+  }
 
   /** A call rings or starts: step aside, so the call screen (this app's or another phone app's) is on top. */
   private val callWatcher: Any? =
@@ -55,7 +81,7 @@ class LockScreenActivity : ReactActivity() {
     // Unlocked while this screen was hidden (the phone unlocked by face before it came up): leave at once. Not
     // while the screen is off: Android may lock a moment after the screen goes dark.
     val awake = getSystemService(PowerManager::class.java)?.isInteractive == true
-    if (awake && getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != true) finish()
+    if (awake && getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != true) leaveUnlocked()
     else if (inCall(getSystemService(AudioManager::class.java)?.mode)) finish()
   }
 
@@ -65,6 +91,17 @@ class LockScreenActivity : ReactActivity() {
     object : DefaultReactActivityDelegate(this, mainComponentName, fabricEnabled) {}
 
   /** See ControlCenterActivity: the shared engine's strict pause-order check is skipped, not crashed on. */
+  // Seen (Android's PIN pad over it still counts); the camera or another app opened from it doesn't.
+  override fun onStart() {
+    super.onStart()
+    inFront = true
+  }
+
+  override fun onStop() {
+    inFront = false
+    super.onStop()
+  }
+
   override fun onPause() {
     try {
       super.onPause()
@@ -81,17 +118,17 @@ class LockScreenActivity : ReactActivity() {
   fun unlock() {
     val km = getSystemService(KeyguardManager::class.java)
     if (km == null || !km.isKeyguardLocked) {
-      finish()
+      leaveUnlocked()
       return
     }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
       km.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
         override fun onDismissSucceeded() {
-          finish()
+          leaveUnlocked()
         }
       })
     } else {
-      finish()
+      leaveUnlocked()
     }
   }
 
@@ -122,6 +159,10 @@ class LockScreenActivity : ReactActivity() {
 
     fun inCall(mode: Int?): Boolean =
       mode == AudioManager.MODE_RINGTONE || mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION
+
+    /** After unlocking: the home screen (default) or, when the owner chose it, the app that was open before. */
+    fun unlockToHome(context: Context): Boolean =
+      context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("setting:unlockTo", null) != "last"
 
     /** On unless switched off in the launcher's settings. */
     fun enabled(context: Context): Boolean =

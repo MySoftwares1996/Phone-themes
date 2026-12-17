@@ -59,6 +59,11 @@ class TopEdgeAccessibilityService : AccessibilityService() {
    * for a moment, and the glass notification centre opened by itself. Nothing is taken over until a little after.
    */
   private var lockSeenAt = 0L
+  /**
+   * Whether Android's shade window has been seen closed since the phone was last locked or woken. Until then a
+   * "shade" is the lock screen going away (ColorOS can take longer than the grace to slide it off), never a pull-down.
+   */
+  private var shadeGoneSinceLock = true
   /** While a tile is being flipped (and a moment after), Android's panel is open on purpose: never taken over. */
   private var tileBusyUntil = 0L
   private var strip: StatusStrip? = null
@@ -73,6 +78,7 @@ class TopEdgeAccessibilityService : AccessibilityService() {
   private val lockWatch = object : BroadcastReceiver() {
     override fun onReceive(context: Context?, intent: Intent?) {
       lockSeenAt = SystemClock.uptimeMillis()
+      shadeGoneSinceLock = false
       main.post {
         syncZoneTouch(off = intent?.action == Intent.ACTION_SCREEN_OFF || locked())
         // The status row does no work while the screen is off.
@@ -180,6 +186,7 @@ class TopEdgeAccessibilityService : AccessibilityService() {
       else -> null
     }
     if (panel == null) {
+      if (!shadeGoneSinceLock && !locked() && windowEvent(event) && !systemShadeOpen()) shadeGoneSinceLock = true
       // Android's panel closed: the next one is taken over again. (Not right after
       // the link opened it: it takes a moment to appear.)
       if (systemShadeAllowedAt != 0L && now - systemShadeAllowedAt > 1500 && !systemShadeOpen()) systemShadeAllowedAt = 0L
@@ -191,9 +198,10 @@ class TopEdgeAccessibilityService : AccessibilityService() {
     // lock screen sliding away is the same window as the shade, not a pull-down.
     if (locked()) {
       lockSeenAt = now
+      shadeGoneSinceLock = false
       return
     }
-    if (now - lockSeenAt < UNLOCK_GRACE_MS) return
+    if (now - lockSeenAt < UNLOCK_GRACE_MS || !shadeGoneSinceLock) return
     lastTakeover = now
     // Cover Android's panel at once while it closes and the glass centre opens over it.
     showVeil(picture = false) {
@@ -317,6 +325,9 @@ class TopEdgeAccessibilityService : AccessibilityService() {
   }
 
   /** The shade's window is open and in use (not just a heads-up notification): notifications. */
+  private fun windowEvent(e: AccessibilityEvent) =
+    e.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED || e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+
   private fun panelFromWindows(): String? =
     if (systemShadeOpen()) EdgeTriggerService.PANEL_NOTIFICATIONS else null
 

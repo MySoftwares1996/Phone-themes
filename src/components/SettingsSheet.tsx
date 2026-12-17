@@ -86,6 +86,7 @@ const SEARCH: { title: string; route: Route; words?: string }[] = [
   { title: 'Icon size', route: 'icons', words: 'big small' },
   { title: 'Icon spacing', route: 'icons', words: 'gap padding' },
   { title: 'Instant switches', route: 'centres', words: 'shizuku wifi bluetooth data airplane toggle control centre direct' },
+  { title: 'After unlocking, go to', route: 'centres', words: 'unlock home screen last app open' },
   { title: 'Lock screen', route: 'centres', words: 'lockscreen wake unlock clock privacy customize edit style' },
   { title: 'Status row', route: 'centres', words: 'status bar battery signal clock every app' },
   { title: 'Mobile signal & call pill', route: 'centres', words: 'sim phone access' },
@@ -308,6 +309,24 @@ function InstantSwitchesSection() {
       <Divider />
       {step(ready, 'Allow Phone Themes', 'One tap in Shizuku’s prompt', running ? { label: 'Allow', onPress: allow } : undefined)}
     </Section>
+  );
+}
+
+/** Where unlocking from the theme's lock screen lands: the home screen (default) or the app that was open before. */
+function UnlockToRow() {
+  const [to, setTo] = useState<'home' | 'last'>(() => (LauncherKit?.getSetting('unlockTo') === 'last' ? 'last' : 'home'));
+  return (
+    <PickerRow icon="home" color="#0A84FF" title="After unlocking, go to">
+      <Segmented<'home' | 'last'>
+        options={['home', 'last']}
+        value={to}
+        onChange={(v) => {
+          setTo(v);
+          LauncherKit?.setSetting('unlockTo', v);
+        }}
+        label={(v) => ({ home: 'Home screen', last: 'Last app' })[v]}
+      />
+    </PickerRow>
   );
 }
 
@@ -1446,6 +1465,8 @@ export function SettingsSheet({
               onPress={openLockEditor}
               chevron
             />
+            <Divider />
+            <UnlockToRow />
             <Divider />
             <Row
               icon="battery-charging"

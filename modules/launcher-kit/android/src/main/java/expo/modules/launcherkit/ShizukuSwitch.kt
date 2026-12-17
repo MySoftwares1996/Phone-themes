@@ -24,6 +24,7 @@ object ShizukuSwitch {
   private const val REQUEST_CODE = 4711
 
   private val worker = Executors.newSingleThreadExecutor()
+  private val readers = Executors.newCachedThreadPool()
 
   /** Switches this can flip, with the commands for on and for off (the first that works wins). */
   private fun commands(kind: String, on: Boolean): List<String>? = when (kind) {
@@ -150,18 +151,21 @@ object ShizukuSwitch {
   private fun run(cmd: String): Boolean = try {
     val service = IShizukuService.Stub.asInterface(Shizuku.getBinder())
     val process = service.newProcess(arrayOf("sh", "-c", cmd), null, null)
-    val err = process.errorStream
-    val out = process.inputStream
-    val reader = Executors.newSingleThreadExecutor()
-    val text = reader.submit<String> {
-      val a = ParcelFileDescriptor.AutoCloseInputStream(out).bufferedReader().readText()
-      val b = ParcelFileDescriptor.AutoCloseInputStream(err).bufferedReader().readText()
+    // Both outputs are read on a helper thread (and closed), so a command that prints a lot can't stall.
+    val out = ParcelFileDescriptor.AutoCloseInputStream(process.inputStream)
+    val err = ParcelFileDescriptor.AutoCloseInputStream(process.errorStream)
+    val text = readers.submit<String> {
+      val a = out.use { it.bufferedReader().readText() }
+      val b = err.use { it.bufferedReader().readText() }
       (a + "\n" + b).trim()
     }
     val finished = process.waitForTimeout(4000, TimeUnit.MILLISECONDS.name)
-    val output = try { text.get(1, TimeUnit.SECONDS) } catch (e: Exception) { "" }
-    reader.shutdownNow()
     if (!finished) process.destroy()
+    val output = try { text.get(1, TimeUnit.SECONDS) } catch (e: Exception) {
+      runCatching { out.close() }
+      runCatching { err.close() }
+      ""
+    }
     val code = if (finished) process.exitValue() else -1
     val failed = code != 0 || Regex("(?i)(exception|error|unknown|not found|usage:|can't find)").containsMatchIn(output)
     if (failed) Log.w(TAG, "`$cmd` -> $code ${output.take(200)}")
