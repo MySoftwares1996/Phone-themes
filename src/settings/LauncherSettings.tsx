@@ -141,7 +141,14 @@ const SETTINGS_VERSION = 7;
 function load(): LauncherSettings {
   try {
     const raw = LauncherKit?.getSetting(STORAGE_KEY);
-    if (!raw) return DEFAULTS;
+    if (!raw) {
+      // First start: Pixel, so no Live Alert capsule over the status bar (it can be turned on in Settings).
+      if (LauncherKit) {
+        setLiveSettings({ enabled: false });
+        LauncherKit.setSetting(STORAGE_KEY, JSON.stringify({ ...DEFAULTS, version: SETTINGS_VERSION }));
+      }
+      return DEFAULTS;
+    }
     const { themedIcons, version, ...saved } = JSON.parse(raw);
     // Earlier versions stored an on/off switch; "off" meant original icons.
     const migrated = themedIcons === false && !saved.iconStyle ? { iconStyle: 'original' as const } : {};
