@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 import { LauncherKit } from '../../modules/launcher-kit';
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import { slowTicks } from './powerSave';
+import { every, onNotificationsChanged } from './changeEvents';
 
 const BadgeContext = createContext<Record<string, number>>({});
 
@@ -38,7 +39,8 @@ export function BadgeProvider({ children }: { children: ReactNode }) {
       }
     };
     const first = setTimeout(read, 0);
-    const id = setInterval(read, 3000);
+    const id = setInterval(read, every(3000));
+    const off = onNotificationsChanged(read);
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'active') {
         lastVersion = -1;
@@ -48,6 +50,7 @@ export function BadgeProvider({ children }: { children: ReactNode }) {
     return () => {
       clearTimeout(first);
       clearInterval(id);
+      off();
       sub.remove();
     };
   }, [settings.badges]);

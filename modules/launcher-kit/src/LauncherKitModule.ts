@@ -27,7 +27,13 @@ import type {
   WidgetProvider,
 } from './LauncherKit.types';
 
-declare class LauncherKitModule extends NativeModule<{ onHomePress(): void }> {
+declare class LauncherKitModule extends NativeModule<{
+  onHomePress(): void;
+  onNotificationsChanged(): void;
+  onStatusChanged(): void;
+}> {
+  /** Builds that send onNotificationsChanged and onStatusChanged as things change. Older builds don't have this. */
+  supportsChangeEvents?(): boolean;
   isDefaultLauncher(): boolean;
   requestDefaultLauncherAsync(): Promise<boolean>;
   openHomeSettings(): void;

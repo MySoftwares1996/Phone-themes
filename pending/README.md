@@ -5,6 +5,11 @@ fingerprint). They are NOT applied until the owner approves an APK build.
 Apply with `git apply pending/<name>.patch`, then delete the file.
 
 Parked now:
+- `change-events.patch`: the app is told the moment a notification arrives or goes, or a switch changes (Wi-Fi,
+  Bluetooth, airplane, battery percentage, charging, ringer, volume, Battery saver, Do Not Disturb, location),
+  so its screens read then instead of every 1 to 5 seconds (`supportsChangeEvents`, events
+  `onNotificationsChanged` and `onStatusChanged`). The app's side is already out: it keeps its timers until a
+  build says it sends these.
 - `lockscreen-swipe.patch`: the top-edge zones step aside while the phone is locked (they took the swipe from
   Android's own lock-screen pull-down, and the glass centres can't open before unlock), back once it is unlocked.
 

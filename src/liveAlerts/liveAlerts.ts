@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 
 import { LauncherKit, type AppNotification } from '../../modules/launcher-kit';
 import { slowTicks } from '../hooks/powerSave';
+import { every, onNotificationsChanged } from '../hooks/changeEvents';
 
 /** What the user chose for Live Alerts (the capsule at the top for things that are going on). */
 export type LiveSettings = {
@@ -182,7 +183,9 @@ export function useLiveAlerts(active: boolean) {
       }
     };
     const first = setTimeout(read, 0);
-    const id = setInterval(read, 1500);
+    // With change events the timer only has to notice a progress bar that stopped moving.
+    const id = setInterval(read, every(1500));
+    const off = onNotificationsChanged(read);
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'active') {
         version = -1;
@@ -192,6 +195,7 @@ export function useLiveAlerts(active: boolean) {
     return () => {
       clearTimeout(first);
       clearInterval(id);
+      off();
       sub.remove();
     };
   }, [active, settings.enabled]);

@@ -22,6 +22,7 @@ import { useAppIcon } from './InstalledAppIcon';
 import { LiveCapsule, CAPSULE_H, CAPSULE_W } from '../liveAlerts/LiveCapsule';
 import { useLiveAlerts } from '../liveAlerts/liveAlerts';
 import { slowTicks } from '../hooks/powerSave';
+import { every, onNotificationsChanged, onStatusChanged } from '../hooks/changeEvents';
 
 type Snapshot = { battery: number | null; charging: boolean; wifi: boolean; bluetooth: boolean; airplane: boolean };
 
@@ -102,11 +103,13 @@ function useNoteApps(): string[] {
       }
     };
     const first = setTimeout(read, 0);
-    const id = setInterval(read, 3000);
+    const id = setInterval(read, every(3000));
+    const off = onNotificationsChanged(read);
     const sub = AppState.addEventListener('change', (st) => st === 'active' && read());
     return () => {
       clearTimeout(first);
       clearInterval(id);
+      off();
       sub.remove();
     };
   }, []);
@@ -247,11 +250,14 @@ function Row() {
     const first = setTimeout(refresh, 0);
     // Read only while on screen (an app in front hides this row); caught up at once on return.
     const slow = slowTicks();
-    const id = setInterval(() => AppState.currentState === 'active' && !slow() && refresh(), 5000);
+    // Switches and battery are sent as they change on newer builds; the timer still catches the signal bars.
+    const id = setInterval(() => AppState.currentState === 'active' && !slow() && refresh(), every(5000));
+    const off = onStatusChanged(() => AppState.currentState === 'active' && refresh());
     const sub = AppState.addEventListener('change', (s) => s === 'active' && refresh());
     return () => {
       clearTimeout(first);
       clearInterval(id);
+      off();
       sub.remove();
     };
   }, []);

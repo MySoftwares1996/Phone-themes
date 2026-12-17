@@ -1,0 +1,136 @@
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
+index dac3db6..b295444 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
+@@ -119,10 +119,40 @@ class LauncherKitModule : Module() {
+     promise.resolve(result)
+   }
+ 
++  // ---- Change events: the app reads when something changed instead of checking every second or two ----
++
++  private val changes = Handler(Looper.getMainLooper())
++  private val sendNotes = Runnable { runCatching { sendEvent("onNotificationsChanged") } }
++  private val sendStatus = Runnable { runCatching { sendEvent("onStatusChanged") } }
++  private var lastBattery = -1
++  private var statusWatching = false
++
++  /** A burst of changes (an app posting several notifications) is sent as one event. */
++  private val notesListener: () -> Unit = {
++    changes.removeCallbacks(sendNotes)
++    changes.postDelayed(sendNotes, 150)
++  }
++
++  private val statusReceiver = object : android.content.BroadcastReceiver() {
++    override fun onReceive(c: Context?, intent: Intent?) {
++      if (intent?.action == Intent.ACTION_BATTERY_CHANGED) {
++        // Sent for every small voltage or temperature change: only a new percentage counts.
++        val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
++        if (level == lastBattery) return
++        lastBattery = level
++      }
++      changes.removeCallbacks(sendStatus)
++      changes.postDelayed(sendStatus, 200)
++    }
++  }
++
+   override fun definition() = ModuleDefinition {
+     Name("LauncherKit")
+ 
+-    Events("onHomePress")
++    Events("onHomePress", "onNotificationsChanged", "onStatusChanged")
++
++    /** This build tells the app when notifications or the phone's switches change (no need to check so often). */
++    Function("supportsChangeEvents") { true }
+ 
+     // Home button / gesture bar pressed: the home screen goes back to its first page.
+     OnNewIntent { intent ->
+@@ -131,6 +161,29 @@ class LauncherKitModule : Module() {
+ 
+     OnCreate {
+       appContext.reactContext?.let { CrashLog.install(it) }
++      NotificationCenterService.listeners.add(notesListener)
++      try {
++        val filter = IntentFilter().apply {
++          addAction(android.net.wifi.WifiManager.WIFI_STATE_CHANGED_ACTION)
++          addAction(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED)
++          addAction(Intent.ACTION_AIRPLANE_MODE_CHANGED)
++          addAction(Intent.ACTION_BATTERY_CHANGED)
++          addAction(Intent.ACTION_POWER_CONNECTED)
++          addAction(Intent.ACTION_POWER_DISCONNECTED)
++          addAction(AudioManager.RINGER_MODE_CHANGED_ACTION)
++          addAction("android.media.VOLUME_CHANGED_ACTION")
++          addAction(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
++          addAction(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED)
++          addAction(android.location.LocationManager.MODE_CHANGED_ACTION)
++        }
++        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
++          context.registerReceiver(statusReceiver, filter, Context.RECEIVER_EXPORTED)
++        } else {
++          context.registerReceiver(statusReceiver, filter)
++        }
++        statusWatching = true
++      } catch (e: Exception) {
++      }
+       try {
+         val cm = context.getSystemService(CameraManager::class.java) ?: return@OnCreate
+         torchCameraId = cm.cameraIdList.firstOrNull { id ->
+@@ -143,6 +196,15 @@ class LauncherKitModule : Module() {
+     }
+ 
+     OnDestroy {
++      NotificationCenterService.listeners.remove(notesListener)
++      changes.removeCallbacksAndMessages(null)
++      if (statusWatching) {
++        try {
++          context.unregisterReceiver(statusReceiver)
++        } catch (e: Exception) {
++        }
++        statusWatching = false
++      }
+       try {
+         appContext.reactContext?.getSystemService(CameraManager::class.java)?.unregisterTorchCallback(torchCallback)
+       } catch (e: Exception) {
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt
+index 91a6da6..4fda2bb 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt
+@@ -32,6 +32,7 @@ class NotificationCenterService : NotificationListenerService() {
+     CrashLog.install(this)
+     instance = this
+     version++ // the list was empty while we were disconnected: have callers read it again
++    changed()
+   }
+ 
+   override fun onListenerDisconnected() {
+@@ -51,10 +52,21 @@ class NotificationCenterService : NotificationListenerService() {
+ 
+   override fun onNotificationPosted(sbn: StatusBarNotification?) {
+     version++
++    changed()
+   }
+ 
+   override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+     version++
++    changed()
++  }
++
++  private fun changed() {
++    for (l in listeners) {
++      try {
++        l()
++      } catch (e: Exception) {
++      }
++    }
+   }
+ 
+   companion object {
+@@ -67,6 +79,9 @@ class NotificationCenterService : NotificationListenerService() {
+     var version = 0
+       private set
+ 
++    /** Told at once when a notification arrives or goes (the app's screens then read instead of checking on a timer). */
++    val listeners = java.util.concurrent.CopyOnWriteArraySet<() -> Unit>()
++
+     fun hasAccess(context: Context): Boolean {
+       val enabled = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners") ?: return false
+       val me = ComponentName(context, NotificationCenterService::class.java)

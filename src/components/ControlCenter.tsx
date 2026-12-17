@@ -38,6 +38,7 @@ import {
 } from '../../modules/launcher-kit';
 import { launchIntent, openClockApp } from '../launch';
 import { recordTileTap } from '../support/tileLog';
+import { every, onStatusChanged } from '../hooks/changeEvents';
 import { openApp } from './InstalledAppIcon';
 import { useTopEdge } from '../hooks/useEdgeTrigger';
 import { usePanelSwitch } from '../hooks/usePanelSwitch';
@@ -452,8 +453,13 @@ export function ControlCenter({
   // Keep the state live while open (it can also change from the system shade).
   useEffect(() => {
     if (!open) return;
-    const id = setInterval(refresh, 1500);
-    return () => clearInterval(id);
+    // Newer builds say when a switch changes; then the timer only catches brightness and the like.
+    const id = setInterval(refresh, every(1500, 3000));
+    const off = onStatusChanged(refresh);
+    return () => {
+      clearInterval(id);
+      off();
+    };
   }, [open, refresh]);
 
   // The connected sound outputs, kept up to date while the sound options are open (earbuds connect and go).
