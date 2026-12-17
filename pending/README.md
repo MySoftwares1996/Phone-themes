@@ -4,7 +4,9 @@ Patches here change native code, so they need a new APK (and change the runtime
 fingerprint). They are NOT applied until the owner approves an APK build.
 Apply with `git apply pending/<name>.patch`, then delete the file.
 
-Parked now: nothing.
+Parked now:
+- `lockscreen-swipe.patch`: the top-edge zones step aside while the phone is locked (they took the swipe from
+  Android's own lock-screen pull-down, and the glass centres can't open before unlock), back once it is unlocked.
 
 Applied for the next APK build (after e437a598, owner's go-ahead 17 Dec): the app's own icon (Glass phone);
 the status row over other apps built around the front camera (capsule and call pill), shown on the lock screen

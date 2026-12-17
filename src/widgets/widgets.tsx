@@ -579,10 +579,16 @@ const CITIES: { name: string; zone: string }[] = [
 
 function cityTime(now: Date, zone: string) {
   try {
-    const time = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: zone }).format(now);
-    const day = new Intl.DateTimeFormat('en-US', { day: 'numeric', timeZone: zone }).format(now);
-    const here = String(now.getDate());
-    const offset = day === here ? 'Today' : Number(day) > Number(here) || (Number(day) === 1 && Number(here) > 27) ? 'Tomorrow' : 'Yesterday';
+    // The phone's own way of writing the time (its language, 12 or 24 hours), not always the American one.
+    const time = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZone: zone }).format(now);
+    // Whole dates compared (year, month, day), so a month's end ("31st there, 1st here") isn't read as tomorrow.
+    const [m, d, y] = new Intl.DateTimeFormat('en-US', { year: 'numeric', month: 'numeric', day: 'numeric', timeZone: zone })
+      .format(now)
+      .split('/')
+      .map(Number);
+    const there = y * 10000 + m * 100 + d;
+    const here = now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
+    const offset = !there || there === here ? 'Today' : there > here ? 'Tomorrow' : 'Yesterday';
     return { time, offset };
   } catch {
     return { time: '—', offset: '' };
