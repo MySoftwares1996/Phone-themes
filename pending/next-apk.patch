@@ -1,50 +1,3 @@
-diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
-index 8323c64..1db3f62 100644
---- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
-+++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
-@@ -573,7 +573,8 @@ class StatusStrip(private val service: AccessibilityService) {
-         if (sbn.packageName == ctx.packageName || sbn.packageName in off) continue
-         if (n.flags and android.app.Notification.FLAG_GROUP_SUMMARY != 0 && (sbn.packageName + "|" + n.group) in groupsWithChildren) continue
-         if (n.flags and (android.app.Notification.FLAG_ONGOING_EVENT or android.app.Notification.FLAG_FOREGROUND_SERVICE) == 0) continue
--        if (n.category == "transport" || n.category == "call") continue
-+        // Media has its own place; a call (another phone app's, ringing or with its timer) is shown, as on home.
-+        if (n.category == "transport") continue
-         val e = n.extras
-         val max = e.getInt(android.app.Notification.EXTRA_PROGRESS_MAX, 0)
-         val determinate = max > 0 && !e.getBoolean(android.app.Notification.EXTRA_PROGRESS_INDETERMINATE, false)
-@@ -584,7 +585,9 @@ class StatusStrip(private val service: AccessibilityService) {
-           // A bar on its own counts only while it moves: not finished (a download left at 100%) and updated
-           // in the last two minutes (not a sync bar that stopped).
-           if (!determinate) continue
--          if (e.getInt(android.app.Notification.EXTRA_PROGRESS, 0) >= max) continue
-+          // Started and not finished: a bar parked at 0% (an idle VPN or security "scan") is not going on.
-+          val value = e.getInt(android.app.Notification.EXTRA_PROGRESS, 0)
-+          if (value <= 0 || value >= max) continue
-           if (now - sbn.postTime > STALE_PROGRESS_MS) continue
-         }
-         found.add(((if (promoted) 1L shl 50 else 0L) + sbn.postTime) to sbn)
-@@ -609,6 +612,8 @@ class StatusStrip(private val service: AccessibilityService) {
-       val short = e.getCharSequence("android.shortCriticalText")?.toString()
-       val title = e.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
-       val clock = short.isNullOrBlank() && e.getBoolean(android.app.Notification.EXTRA_SHOW_CHRONOMETER, false)
-+      // A percentage and a progress line only once the bar has started: "0%" says nothing, the title does.
-+      val started = determinate && e.getInt(android.app.Notification.EXTRA_PROGRESS, 0) > 0
-       val text = when {
-         !short.isNullOrBlank() -> short
-         clock -> {
-@@ -620,10 +625,10 @@ class StatusStrip(private val service: AccessibilityService) {
-           val sec = secs % 60
-           if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
-         }
--        determinate -> "${(e.getInt(android.app.Notification.EXTRA_PROGRESS, 0) * 100 / max).coerceIn(0, 100)}%"
-+        started -> "${(e.getInt(android.app.Notification.EXTRA_PROGRESS, 0) * 100 / max).coerceIn(0, 100)}%"
-         else -> title ?: ""
-       }
--      val progress = if (determinate) (e.getInt(android.app.Notification.EXTRA_PROGRESS, 0).toFloat() / max).coerceIn(0f, 1f) else null
-+      val progress = if (started) (e.getInt(android.app.Notification.EXTRA_PROGRESS, 0).toFloat() / max).coerceIn(0f, 1f) else null
-       return Live(sbn.key, text, progress, iconOf(ctx, sbn.packageName), shown.size, clock)
-     } catch (e: Exception) {
-       return null
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt
 index 4fda2bb..1123ed3 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt
@@ -144,7 +97,7 @@ index 4fda2bb..1123ed3 100644
        try {
          NotificationListenerService.requestRebind(ComponentName(context, NotificationCenterService::class.java))
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
-index 8323c64..a51bc72 100644
+index 8323c64..dcea8f7 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
 +++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
 @@ -97,9 +97,21 @@ class StatusStrip(private val service: AccessibilityService) {
@@ -187,11 +140,75 @@ index 8323c64..a51bc72 100644
      // The lock screen gets this row too (the launcher's home, which draws its own, is hidden behind it there).
      if (home && !locked()) return false
      return true
+@@ -573,7 +589,8 @@ class StatusStrip(private val service: AccessibilityService) {
+         if (sbn.packageName == ctx.packageName || sbn.packageName in off) continue
+         if (n.flags and android.app.Notification.FLAG_GROUP_SUMMARY != 0 && (sbn.packageName + "|" + n.group) in groupsWithChildren) continue
+         if (n.flags and (android.app.Notification.FLAG_ONGOING_EVENT or android.app.Notification.FLAG_FOREGROUND_SERVICE) == 0) continue
+-        if (n.category == "transport" || n.category == "call") continue
++        // Media has its own place; a call (another phone app's, ringing or with its timer) is shown, as on home.
++        if (n.category == "transport") continue
+         val e = n.extras
+         val max = e.getInt(android.app.Notification.EXTRA_PROGRESS_MAX, 0)
+         val determinate = max > 0 && !e.getBoolean(android.app.Notification.EXTRA_PROGRESS_INDETERMINATE, false)
+@@ -584,7 +601,9 @@ class StatusStrip(private val service: AccessibilityService) {
+           // A bar on its own counts only while it moves: not finished (a download left at 100%) and updated
+           // in the last two minutes (not a sync bar that stopped).
+           if (!determinate) continue
+-          if (e.getInt(android.app.Notification.EXTRA_PROGRESS, 0) >= max) continue
++          // Started and not finished: a bar parked at 0% (an idle VPN or security "scan") is not going on.
++          val value = e.getInt(android.app.Notification.EXTRA_PROGRESS, 0)
++          if (value <= 0 || value >= max) continue
+           if (now - sbn.postTime > STALE_PROGRESS_MS) continue
+         }
+         found.add(((if (promoted) 1L shl 50 else 0L) + sbn.postTime) to sbn)
+@@ -609,6 +628,8 @@ class StatusStrip(private val service: AccessibilityService) {
+       val short = e.getCharSequence("android.shortCriticalText")?.toString()
+       val title = e.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
+       val clock = short.isNullOrBlank() && e.getBoolean(android.app.Notification.EXTRA_SHOW_CHRONOMETER, false)
++      // A percentage and a progress line only once the bar has started: "0%" says nothing, the title does.
++      val started = determinate && e.getInt(android.app.Notification.EXTRA_PROGRESS, 0) > 0
+       val text = when {
+         !short.isNullOrBlank() -> short
+         clock -> {
+@@ -620,10 +641,10 @@ class StatusStrip(private val service: AccessibilityService) {
+           val sec = secs % 60
+           if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
+         }
+-        determinate -> "${(e.getInt(android.app.Notification.EXTRA_PROGRESS, 0) * 100 / max).coerceIn(0, 100)}%"
++        started -> "${(e.getInt(android.app.Notification.EXTRA_PROGRESS, 0) * 100 / max).coerceIn(0, 100)}%"
+         else -> title ?: ""
+       }
+-      val progress = if (determinate) (e.getInt(android.app.Notification.EXTRA_PROGRESS, 0).toFloat() / max).coerceIn(0f, 1f) else null
++      val progress = if (started) (e.getInt(android.app.Notification.EXTRA_PROGRESS, 0).toFloat() / max).coerceIn(0f, 1f) else null
+       return Live(sbn.key, text, progress, iconOf(ctx, sbn.packageName), shown.size, clock)
+     } catch (e: Exception) {
+       return null
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt
-index ba884ad..fa643cf 100644
+index ba884ad..9b2f68e 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt
 +++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt
-@@ -84,6 +84,9 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+@@ -53,6 +53,12 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+   /** The user asked for Android's own panel (link in a centre): leave it open until it closes. */
+   private var systemShadeAllowedAt = 0L
+   private var lastTakeover = 0L
++  /**
++   * When the phone was last seen locked, woken or unlocked (uptime). Android's lock screen lives in the same
++   * SystemUI window as the notification shade: as it slides away after an unlock it looks like a pulled-down shade
++   * for a moment, and the glass notification centre opened by itself. Nothing is taken over until a little after.
++   */
++  private var lockSeenAt = 0L
+   /** While a tile is being flipped (and a moment after), Android's panel is open on purpose: never taken over. */
+   private var tileBusyUntil = 0L
+   private var strip: StatusStrip? = null
+@@ -66,6 +72,7 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+    */
+   private val lockWatch = object : BroadcastReceiver() {
+     override fun onReceive(context: Context?, intent: Intent?) {
++      lockSeenAt = SystemClock.uptimeMillis()
+       main.post {
+         syncZoneTouch(off = intent?.action == Intent.ACTION_SCREEN_OFF || locked())
+         // The status row does no work while the screen is off.
+@@ -84,6 +91,9 @@ class TopEdgeAccessibilityService : AccessibilityService() {
            }
            Intent.ACTION_SCREEN_ON -> {
              strip?.resume()
@@ -201,7 +218,7 @@ index ba884ad..fa643cf 100644
              // Woken without a lock (no lock set, or still within its delay): no lock screen. Locked a moment after
              // the screen went off: it comes up now instead.
              if (!locked()) LockScreenActivity.current?.finish() else LockScreenActivity.show(this@TopEdgeAccessibilityService)
-@@ -96,7 +99,18 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+@@ -96,7 +106,18 @@ class TopEdgeAccessibilityService : AccessibilityService() {
  
    private fun locked(): Boolean = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
  
@@ -221,7 +238,7 @@ index ba884ad..fa643cf 100644
      val wm = getSystemService(WINDOW_SERVICE) as WindowManager
      for (z in zones) {
        val p = z.layoutParams as? WindowManager.LayoutParams ?: continue
-@@ -130,6 +144,7 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+@@ -130,6 +151,7 @@ class TopEdgeAccessibilityService : AccessibilityService() {
      EdgeTriggerService.stop(this)
      // The iOS-style status row over every app (the launcher draws its own on the home screen).
      strip = StatusStrip(this).also { it.start() }
@@ -229,7 +246,23 @@ index ba884ad..fa643cf 100644
    }
  
    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-@@ -328,6 +343,7 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+@@ -165,8 +187,13 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+     }
+     if (systemShadeAllowedAt != 0L) return
+     if (now - lastTakeover < 800) return
+-    // The lock screen's pull-down is Android's; nothing can open over it.
+-    if (getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true) return
++    // The lock screen's pull-down is Android's; nothing can open over it. Nor right after waking or unlocking: the
++    // lock screen sliding away is the same window as the shade, not a pull-down.
++    if (locked()) {
++      lockSeenAt = now
++      return
++    }
++    if (now - lockSeenAt < UNLOCK_GRACE_MS) return
+     lastTakeover = now
+     // Cover Android's panel at once while it closes and the glass centre opens over it.
+     showVeil(picture = false) {
+@@ -328,6 +355,7 @@ class TopEdgeAccessibilityService : AccessibilityService() {
      watchingLock = false
      veil?.let { v -> runCatching { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(v) } }
      veil = null
@@ -237,3 +270,13 @@ index ba884ad..fa643cf 100644
      strip?.stop()
      strip = null
      removeZones()
+@@ -705,6 +733,9 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+   }
+ 
+   companion object {
++    /** How long after waking or unlocking a "shade" window is taken for the lock screen going away. */
++    private const val UNLOCK_GRACE_MS = 2500L
++
+     private const val SYSTEM_UI = "com.android.systemui"
+     private const val TAG = "PhoneThemes"
+ 

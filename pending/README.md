@@ -13,6 +13,9 @@ Parked now: `next-apk.patch` (after the APK built 17 Dec, runtime 443a6c08):
   banner's top and took taps on it. They now step aside while a banner is up (high-importance post, not silenced
   by Do Not Disturb, not an alert-once update: 7 s, a call 30 s, back early when it goes). The notification reader
   is asked to rebind whenever the screen comes on, as some phones unbind it in the background.
+- The notification centre no longer opens by itself after unlocking: Android's lock screen lives in the same
+  SystemUI window as the shade, and as it slid away it looked like a pulled-down shade, which the top-edge service
+  replaced with the glass centre. Nothing is taken over while locked or for 2.5 s after waking or unlocking.
 
 In the APK built 17 Dec after 17aebaa (owner's go-ahead 17 Dec):
 - Incoming calls always show: on a ringing call the call screen opens straight away (Telecom binds the call
