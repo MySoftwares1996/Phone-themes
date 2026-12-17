@@ -32,6 +32,7 @@ class NotificationCenterService : NotificationListenerService() {
     CrashLog.install(this)
     instance = this
     version++ // the list was empty while we were disconnected: have callers read it again
+    changed()
   }
 
   override fun onListenerDisconnected() {
@@ -51,10 +52,21 @@ class NotificationCenterService : NotificationListenerService() {
 
   override fun onNotificationPosted(sbn: StatusBarNotification?) {
     version++
+    changed()
   }
 
   override fun onNotificationRemoved(sbn: StatusBarNotification?) {
     version++
+    changed()
+  }
+
+  private fun changed() {
+    for (l in listeners) {
+      try {
+        l()
+      } catch (e: Exception) {
+      }
+    }
   }
 
   companion object {
@@ -66,6 +78,9 @@ class NotificationCenterService : NotificationListenerService() {
     @Volatile
     var version = 0
       private set
+
+    /** Told at once when a notification arrives or goes (the app's screens then read instead of checking on a timer). */
+    val listeners = java.util.concurrent.CopyOnWriteArraySet<() -> Unit>()
 
     fun hasAccess(context: Context): Boolean {
       val enabled = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners") ?: return false

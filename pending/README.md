@@ -4,7 +4,9 @@ Patches here change native code, so they need a new APK (and change the runtime
 fingerprint). They are NOT applied until the owner approves an APK build.
 Apply with `git apply pending/<name>.patch`, then delete the file.
 
-Parked now (one patch, `next-apk.patch`):
+Parked now: nothing.
+
+In the APK built 17 Dec after 5a9b6fe (owner's go-ahead 17 Dec):
 - The top-edge zones step aside while the phone is locked (they took the swipe from Android's own lock-screen
   pull-down, and the glass centres can't open before unlock), back once it is unlocked.
 - Change events: the app is told the moment a notification arrives or goes, or a switch changes (Wi-Fi,
@@ -38,10 +40,10 @@ Parked now (one patch, `next-apk.patch`):
   seconds when the charger goes in, screen on only, never on the launcher's own screens (they draw their own), off
   with Settings > Lock screen > Charging animation (`setting:chargeAnimation`).
 
-Applied for the next APK build (after e437a598, owner's go-ahead 17 Dec): the app's own icon (Glass phone);
-the status row over other apps built around the front camera (capsule and call pill), shown on the lock screen
-too, and without the Live Alert of the app in front; the launcher's own notes always in the problem report and a
-longer wait for Wi-Fi and Bluetooth to switch; a contact's card reading only that person's calls.
+In the APK b86707d5 (built 17 Dec): the app's own icon (Glass phone); the status row over other apps built around the
+front camera (capsule and call pill), shown on the lock screen too, and without the Live Alert of the app in front; the
+launcher's own notes always in the problem report and a longer wait for Wi-Fi and Bluetooth to switch; a contact's card
+reading only that person's calls.
 
 In the APK e437a598 (built 17 Dec): switches in the control centre that tap Android's own
 quick-settings tile (Wi-Fi, Bluetooth, Aeroplane mode, Location, Hotspot, Mobile data, Screen recording...) tap the

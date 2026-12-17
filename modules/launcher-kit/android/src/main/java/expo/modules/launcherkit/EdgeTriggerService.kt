@@ -203,6 +203,8 @@ class EdgeTriggerService : Service() {
     const val PANEL_NOTIFICATIONS = "notifications"
 
     fun openPanel(context: Context, panel: String) {
+      // Never behind the lock: Android would keep the panel waiting and show it on unlock, long after the swipe.
+      if (context.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true) return
       context.startActivity(
         Intent(context, ControlCenterActivity::class.java)
           .putExtra(ControlCenterActivity.EXTRA_PANEL, panel)

@@ -37,6 +37,7 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Shader
 import android.os.Build
+import android.view.HapticFeedbackConstants
 import android.os.Bundle
 import android.os.Process
 import android.os.UserHandle
@@ -119,10 +120,108 @@ class LauncherKitModule : Module() {
     promise.resolve(result)
   }
 
+  // ---- Change events: the app reads when something changed instead of checking every second or two ----
+
+  private val changes = Handler(Looper.getMainLooper())
+  private val sendNotes = Runnable { runCatching { sendEvent("onNotificationsChanged") } }
+  private val sendStatus = Runnable { runCatching { sendEvent("onStatusChanged") } }
+  private var lastBattery = -1
+  private var statusWatching = false
+
+  /** A burst of changes (an app posting several notifications) is sent as one event. */
+  private val notesListener: () -> Unit = {
+    changes.removeCallbacks(sendNotes)
+    changes.postDelayed(sendNotes, 150)
+  }
+
+  private val statusReceiver = object : android.content.BroadcastReceiver() {
+    override fun onReceive(c: Context?, intent: Intent?) {
+      if (intent?.action == Intent.ACTION_BATTERY_CHANGED) {
+        // Sent for every small voltage or temperature change: only a new percentage counts.
+        val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        if (level == lastBattery) return
+        lastBattery = level
+      }
+      changes.removeCallbacks(sendStatus)
+      changes.postDelayed(sendStatus, 200)
+    }
+  }
+
   override fun definition() = ModuleDefinition {
     Name("LauncherKit")
 
-    Events("onHomePress")
+    Events("onHomePress", "onNotificationsChanged", "onStatusChanged")
+
+    /** This build tells the app when notifications or the phone's switches change (no need to check so often). */
+    Function("supportsChangeEvents") { true }
+
+    /** This build has the theme's own lock screen. */
+    Function("supportsLockScreen") { true }
+
+    /** When the next alarm rings (ms since epoch), whichever clock app set it, or null. */
+    Function("getNextAlarm") {
+      try {
+        context.getSystemService(android.app.AlarmManager::class.java)?.nextAlarmClock?.triggerTime
+      } catch (e: Exception) {
+        null
+      }
+    }
+
+    /** The battery (0..100) of a connected Bluetooth headset or earbuds that report it, or -1. */
+    Function("getBudsBattery") {
+      try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+          context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+        ) return@Function -1
+        val adapter = context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter ?: return@Function -1
+        // Android reports a headset's battery through a method it keeps for itself; read it where it is there.
+        val level = android.bluetooth.BluetoothDevice::class.java.getMethod("getBatteryLevel")
+        var best = -1
+        for (device in adapter.bondedDevices ?: emptySet()) {
+          val connected = try {
+            android.bluetooth.BluetoothDevice::class.java.getMethod("isConnected").invoke(device) as? Boolean == true
+          } catch (e: Exception) {
+            false
+          }
+          if (!connected) continue
+          val v = (level.invoke(device) as? Int) ?: -1
+          if (v in 0..100) best = maxOf(best, v)
+        }
+        best
+      } catch (e: Exception) {
+        -1
+      }
+    }
+
+    /**
+     * Whether Android still wants the PIN, face or fingerprint (`locked`), and whether any secure lock is set. A
+     * recognised face or fingerprint (or a trusted place or device) clears `locked` while the lock screen is up.
+     */
+    Function("getLockState") {
+      val km = context.getSystemService(android.app.KeyguardManager::class.java) ?: return@Function null
+      mapOf("locked" to km.isDeviceLocked, "secure" to km.isKeyguardSecure)
+    }
+
+    /** Swipe up on the lock screen: Android's own unlock (fingerprint, face or PIN), then the lock screen goes. */
+    Function("unlockLockScreen") {
+      val lock = LockScreenActivity.current ?: return@Function false
+      lock.runOnUiThread { lock.unlock() }
+      true
+    }
+
+    /** A short tap felt in the hand ("light", "medium", "heavy", "select", "long"); respects the phone's own setting. */
+    Function("haptic") { kind: String ->
+      val view = appContext.currentActivity?.window?.decorView ?: return@Function false
+      val effect = when (kind) {
+        "heavy" -> HapticFeedbackConstants.LONG_PRESS
+        "long" -> HapticFeedbackConstants.LONG_PRESS
+        "medium" -> HapticFeedbackConstants.VIRTUAL_KEY
+        "select" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) HapticFeedbackConstants.TEXT_HANDLE_MOVE else HapticFeedbackConstants.CLOCK_TICK
+        else -> HapticFeedbackConstants.CONTEXT_CLICK
+      }
+      view.post { view.performHapticFeedback(effect) }
+      true
+    }
 
     // Home button / gesture bar pressed: the home screen goes back to its first page.
     OnNewIntent { intent ->
@@ -131,6 +230,29 @@ class LauncherKitModule : Module() {
 
     OnCreate {
       appContext.reactContext?.let { CrashLog.install(it) }
+      NotificationCenterService.listeners.add(notesListener)
+      try {
+        val filter = IntentFilter().apply {
+          addAction(android.net.wifi.WifiManager.WIFI_STATE_CHANGED_ACTION)
+          addAction(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED)
+          addAction(Intent.ACTION_AIRPLANE_MODE_CHANGED)
+          addAction(Intent.ACTION_BATTERY_CHANGED)
+          addAction(Intent.ACTION_POWER_CONNECTED)
+          addAction(Intent.ACTION_POWER_DISCONNECTED)
+          addAction(AudioManager.RINGER_MODE_CHANGED_ACTION)
+          addAction("android.media.VOLUME_CHANGED_ACTION")
+          addAction(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+          addAction(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED)
+          addAction(android.location.LocationManager.MODE_CHANGED_ACTION)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+          context.registerReceiver(statusReceiver, filter, Context.RECEIVER_EXPORTED)
+        } else {
+          context.registerReceiver(statusReceiver, filter)
+        }
+        statusWatching = true
+      } catch (e: Exception) {
+      }
       try {
         val cm = context.getSystemService(CameraManager::class.java) ?: return@OnCreate
         torchCameraId = cm.cameraIdList.firstOrNull { id ->
@@ -143,6 +265,15 @@ class LauncherKitModule : Module() {
     }
 
     OnDestroy {
+      NotificationCenterService.listeners.remove(notesListener)
+      changes.removeCallbacksAndMessages(null)
+      if (statusWatching) {
+        try {
+          context.unregisterReceiver(statusReceiver)
+        } catch (e: Exception) {
+        }
+        statusWatching = false
+      }
       try {
         appContext.reactContext?.getSystemService(CameraManager::class.java)?.unregisterTorchCallback(torchCallback)
       } catch (e: Exception) {
@@ -1148,40 +1279,13 @@ class LauncherKitModule : Module() {
         return
       }
     }
-    // Light frosted grays: luminance kept for detail, lifted toward white.
-    val light = ColorMatrix().apply { setSaturation(0f) }
-    light.postConcat(
-      ColorMatrix(
-        floatArrayOf(
-          0.55f, 0f, 0f, 0f, 115f,
-          0f, 0.55f, 0f, 0f, 115f,
-          0f, 0f, 0.55f, 0f, 115f,
-          0f, 0f, 0f, 0.95f, 0f
-        )
-      )
-    )
-    val filter = ColorMatrixColorFilter(light)
-    if (icon is AdaptiveIconDrawable && icon.foreground != null) {
-      val fg = icon.foreground.mutate()
-      fg.setBounds(-inset, -inset, size + inset, size + inset)
-      fg.colorFilter = filter
-      fg.draw(canvas)
-      fg.colorFilter = null
-    } else {
-      // Legacy icon: shrink it and round its corners so it sits inside the glass tile.
-      val pad = (size * 0.14f).toInt()
-      val layer = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-      val c = Canvas(layer)
-      icon.setBounds(pad, pad, size - pad, size - pad)
-      icon.colorFilter = filter
-      icon.draw(c)
-      icon.colorFilter = null
-      val mask = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }
-      val r = (size - 2 * pad) * 0.22f
-      c.drawRoundRect(pad.toFloat(), pad.toFloat(), (size - pad).toFloat(), (size - pad).toFloat(), r, r, mask)
-      canvas.drawBitmap(layer, 0f, 0f, null)
-      layer.recycle()
-    }
+    // No simple symbol to draw (the app ships none): its own colour icon, smaller, inside the glass. (Drawing such
+    // icons in grey turned many into plain grey boxes.)
+    val layer = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    drawColorfulIcon(Canvas(layer), icon, 0.24f)
+    val pad = size * 0.17f
+    canvas.drawBitmap(layer, null, android.graphics.RectF(pad, pad, size - pad, size - pad), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+    layer.recycle()
   }
 
   /**
@@ -1503,6 +1607,11 @@ class LauncherKitModule : Module() {
       "batteryLevel" to (if (level >= 0) Math.round(level * 100f / scale) else null),
       "charging" to plugged,
       "powerSave" to (ctx.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true),
+      // How hot the phone runs: 0 none, 1 light, 2 moderate, 3 severe and up (Android 10+). The launcher eases off
+      // from moderate on, as an iPhone does when it heats up.
+      "thermal" to (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        try { ctx.getSystemService(PowerManager::class.java)?.currentThermalStatus ?: 0 } catch (e: Exception) { 0 }
+      } else 0),
       "mobileData" to (Settings.Global.getInt(resolver, "mobile_data", 1) == 1),
       "nfc" to (android.nfc.NfcAdapter.getDefaultAdapter(ctx)?.isEnabled == true),
       "darkTheme" to ((ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==

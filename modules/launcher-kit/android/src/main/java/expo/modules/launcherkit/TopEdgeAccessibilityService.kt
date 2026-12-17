@@ -4,8 +4,11 @@ import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.bluetooth.BluetoothManager
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.PixelFormat
@@ -57,11 +60,72 @@ class TopEdgeAccessibilityService : AccessibilityService() {
   private var veil: View? = null
   private val dropVeil = Runnable { removeVeil() }
 
+  /**
+   * The top-edge zones step aside on the lock screen: they would take the swipe from Android's own lock-screen
+   * pull-down, and the glass centres can't open before the phone is unlocked. Back once it is.
+   */
+  private val lockWatch = object : BroadcastReceiver() {
+    override fun onReceive(context: Context?, intent: Intent?) {
+      main.post {
+        syncZoneTouch(off = intent?.action == Intent.ACTION_SCREEN_OFF || locked())
+        // The status row does no work while the screen is off.
+        when (intent?.action) {
+          Intent.ACTION_POWER_CONNECTED -> {
+            // Over other apps only, with the screen on: home and the theme's lock screen draw their own.
+            val awake = getSystemService(PowerManager::class.java)?.isInteractive == true
+            if (awake && strip?.ownScreenInFront != true && LockScreenActivity.current == null) ChargeOverlay.show(this@TopEdgeAccessibilityService)
+            return@post
+          }
+          Intent.ACTION_SCREEN_OFF -> {
+            ChargeOverlay.hide(this@TopEdgeAccessibilityService)
+            strip?.pause()
+            // Ready behind the dark screen, so the theme's lock screen is the first thing seen on waking.
+            LockScreenActivity.show(this@TopEdgeAccessibilityService)
+          }
+          Intent.ACTION_SCREEN_ON -> {
+            strip?.resume()
+            // Woken without a lock (no lock set, or still within its delay): no lock screen. Locked a moment after
+            // the screen went off: it comes up now instead.
+            if (!locked()) LockScreenActivity.current?.finish() else LockScreenActivity.show(this@TopEdgeAccessibilityService)
+          }
+        }
+      }
+    }
+  }
+  private var watchingLock = false
+
+  private fun locked(): Boolean = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
+
+  private fun syncZoneTouch(off: Boolean = locked()) {
+    val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+    for (z in zones) {
+      val p = z.layoutParams as? WindowManager.LayoutParams ?: continue
+      val flags = if (off) p.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+      else p.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+      if (flags != p.flags) {
+        p.flags = flags
+        runCatching { wm.updateViewLayout(z, p) }
+      }
+    }
+  }
+
   override fun onServiceConnected() {
     super.onServiceConnected()
     CrashLog.install(this)
     instance = this
     addZones()
+    try {
+      val filter = IntentFilter().apply {
+        addAction(Intent.ACTION_SCREEN_OFF)
+        addAction(Intent.ACTION_SCREEN_ON)
+        addAction(Intent.ACTION_USER_PRESENT)
+        addAction(Intent.ACTION_POWER_CONNECTED)
+      }
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) registerReceiver(lockWatch, filter, Context.RECEIVER_NOT_EXPORTED)
+      else registerReceiver(lockWatch, filter)
+      watchingLock = true
+    } catch (e: Exception) {
+    }
     // The handles under the status bar aren't needed while the top edge itself works.
     EdgeTriggerService.stop(this)
     // The iOS-style status row over every app (the launcher draws its own on the home screen).
@@ -78,6 +142,10 @@ class TopEdgeAccessibilityService : AccessibilityService() {
   }
 
   private fun handleEvent(event: AccessibilityEvent) {
+    if (event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
+      strip?.onScrolled()
+      return
+    }
     if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
       event.packageName?.toString()?.let { strip?.onWindow(it, event.className?.toString()) }
     }
@@ -255,6 +323,9 @@ class TopEdgeAccessibilityService : AccessibilityService() {
 
   override fun onDestroy() {
     main.removeCallbacksAndMessages(null)
+    ChargeOverlay.hide(this)
+    if (watchingLock) runCatching { unregisterReceiver(lockWatch) }
+    watchingLock = false
     veil?.let { v -> runCatching { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(v) } }
     veil = null
     strip?.stop()
@@ -281,6 +352,8 @@ class TopEdgeAccessibilityService : AccessibilityService() {
       addZone(wm, Gravity.TOP or Gravity.START, half, statusBar, EdgeTriggerService.PANEL_NOTIFICATIONS)
       addZone(wm, Gravity.TOP or Gravity.END, metrics.widthPixels - half, statusBar, EdgeTriggerService.PANEL_CONTROLS)
       EdgeTriggerService.lastError = null
+      // Added while the phone is locked (the service starting at boot): stay out of the way until unlocked.
+      syncZoneTouch()
     } catch (e: Exception) {
       EdgeTriggerService.lastError = "The top edge couldn't be taken over: ${e.javaClass.simpleName}"
     }
@@ -302,7 +375,7 @@ class TopEdgeAccessibilityService : AccessibilityService() {
         }
         MotionEvent.ACTION_MOVE -> {
           val dy = e.rawY - startY
-          if (!fired && dy > trigger && dy > abs(e.rawX - startX)) {
+          if (!fired && dy > trigger && dy > abs(e.rawX - startX) && !locked()) {
             fired = true
             EdgeTriggerService.openPanel(this, panel)
           }

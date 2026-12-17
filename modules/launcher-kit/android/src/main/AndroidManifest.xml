@@ -39,6 +39,10 @@
   <uses-permission android:name="android.permission.READ_PHONE_STATE" />
   <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <!-- Timer presets in the control centre start the Clock app's timer directly. -->
+  <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+  <!-- Earbud battery on the lock screen (asked only when that widget is added). -->
+  <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
   <!-- Android 11+ package visibility: lets the launcher see apps that have a launcher icon. -->
   <queries>
@@ -59,6 +63,18 @@
       android:exported="false"
       android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode"
       android:windowSoftInputMode="adjustResize" />
+
+    <!-- The theme's lock screen, shown over Android's own when the phone is woken. Own task, never in Recents. -->
+    <activity
+      android:name="expo.modules.launcherkit.LockScreenActivity"
+      android:theme="@style/LauncherKit.LockScreen"
+      android:taskAffinity="${applicationId}.lockscreen"
+      android:launchMode="singleInstance"
+      android:excludeFromRecents="true"
+      android:showWhenLocked="true"
+      android:screenOrientation="portrait"
+      android:exported="false"
+      android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode" />
 
     <service
       android:name="expo.modules.launcherkit.EdgeTriggerService"

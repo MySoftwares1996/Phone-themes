@@ -16,6 +16,8 @@ class ControlCenterActivity : ReactActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(null)
     overridePendingTransition(0, 0)
+    // Opened behind the lock anyway: leave rather than appear on unlock.
+    if (getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true) finish()
   }
 
   override fun getMainComponentName(): String = "controlcenter"

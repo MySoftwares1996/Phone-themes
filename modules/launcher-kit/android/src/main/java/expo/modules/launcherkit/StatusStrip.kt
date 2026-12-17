@@ -12,12 +12,17 @@ import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.HardwareRenderer
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.RenderNode
 import android.graphics.Shader
+import android.hardware.HardwareBuffer
+import android.media.ImageReader
 import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.Build
@@ -36,9 +41,9 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
-import org.json.JSONObject
 import java.util.Calendar
 import java.util.concurrent.Executors
+import org.json.JSONObject
 
 /**
  * The iOS-style status row over every app. Android draws its own status bar and does not let an app restyle
@@ -58,6 +63,9 @@ class StatusStrip(private val service: AccessibilityService) {
   private val density = service.resources.displayMetrics.density
   private var view: StripView? = null
   private var home = false
+
+  /** One of this launcher's own screens is in front (they draw their own status row and charging animation). */
+  val ownScreenInFront: Boolean get() = home
   /** The app in front. Its own Live Alert stays out of the capsule while it is open (it already shows it). */
   @Volatile private var frontPackage: String? = null
   private var callSince: Long? = null
@@ -94,9 +102,29 @@ class StatusStrip(private val service: AccessibilityService) {
     main.post(tick)
   }
 
+  /** The screen went off: nothing to draw or read until it is back on. */
+  fun pause() {
+    main.removeCallbacks(tick)
+    main.removeCallbacks(afterScroll)
+    remove()
+  }
+
+  /** The screen is on again. */
+  fun resume() {
+    if (!enabled) return
+    start()
+  }
+
   fun stop() {
     main.removeCallbacks(tick)
+    main.removeCallbacks(afterScroll)
     remove()
+    sampler.execute {
+      runCatching { gpuRenderer?.destroy() }
+      runCatching { gpuReader?.close() }
+      gpuRenderer = null
+      gpuReader = null
+    }
   }
 
   fun setEnabled(on: Boolean) {
@@ -125,6 +153,15 @@ class StatusStrip(private val service: AccessibilityService) {
     main.postDelayed({ sampleBackground(0) }, 450)
   }
 
+  private val afterScroll = Runnable { if (!home && !locked()) sampleBackground(2500) }
+
+  /** A page in the app in front scrolled: its colour under the bar may have changed. Read once it settles. */
+  fun onScrolled() {
+    if (home || view == null) return
+    main.removeCallbacks(afterScroll)
+    main.postDelayed(afterScroll, 600)
+  }
+
   /**
    * Reads the colour of the app just below the status bar: one thin line of a screenshot, thrown away
    * at once. [minGap] is how long since the last reading must have passed (the phone limits how often a
@@ -148,7 +185,7 @@ class StatusStrip(private val service: AccessibilityService) {
             try {
               val hardware = Bitmap.wrapHardwareBuffer(result.hardwareBuffer, result.colorSpace)
               if (hardware != null) {
-                val color = lineBelowBar(hardware)
+                val color = runCatching { lineBelowBarGpu(hardware) }.getOrNull() ?: lineBelowBar(hardware)
                 hardware.recycle()
                 if (color != null) main.post { applyColors(color) }
               }
@@ -167,6 +204,62 @@ class StatusStrip(private val service: AccessibilityService) {
       )
     } catch (e: Exception) {
       sampling = false
+    }
+  }
+
+  // Reused for every reading (only ever touched on the [sampler] thread).
+  private var gpuReader: ImageReader? = null
+  private var gpuRenderer: HardwareRenderer? = null
+
+  /**
+   * The same line read by the graphics chip: it shrinks a few rows under the status bar to [COLUMNS] x 4 pixels
+   * and only those (under 1 KB) are copied out, instead of copying the whole screen (about 10 MB) to read one
+   * line. Null where it can't, and the full copy is used instead.
+   */
+  private fun lineBelowBarGpu(hardware: Bitmap): IntArray? {
+    val y = statusBarHeight() + 4
+    if (y + 4 >= hardware.height) return null
+    val w = COLUMNS * 4
+    val reader = gpuReader ?: ImageReader.newInstance(
+      w, 1, PixelFormat.RGBA_8888, 1,
+      HardwareBuffer.USAGE_CPU_READ_OFTEN or HardwareBuffer.USAGE_GPU_COLOR_OUTPUT
+    ).also { gpuReader = it }
+    val renderer = gpuRenderer ?: HardwareRenderer().also {
+      it.setSurface(reader.surface)
+      gpuRenderer = it
+    }
+    val node = RenderNode("statusStripSample")
+    node.setPosition(0, 0, w, 1)
+    val canvas = node.beginRecording()
+    try {
+      canvas.drawBitmap(hardware, Rect(0, y, hardware.width, y + 4), Rect(0, 0, w, 1), Paint(Paint.FILTER_BITMAP_FLAG))
+    } finally {
+      node.endRecording()
+    }
+    renderer.setContentRoot(node)
+    val drawn = renderer.createRenderRequest().setWaitForPresent(true).syncAndDraw()
+    val failed = HardwareRenderer.SYNC_LOST_SURFACE_REWARD_IF_FOUND or HardwareRenderer.SYNC_CONTEXT_IS_STOPPED or HardwareRenderer.SYNC_FRAME_DROPPED
+    if ((drawn and failed) != 0) return null
+    val image = reader.acquireLatestImage() ?: return null
+    try {
+      val plane = image.planes[0]
+      val buf = plane.buffer
+      val step = plane.pixelStride
+      return IntArray(COLUMNS) { i ->
+        // Four shrunk pixels per part, averaged, so a thin line of text doesn't colour the bar.
+        var r = 0
+        var g = 0
+        var b = 0
+        for (k in 0 until 4) {
+          val at = (i * 4 + k) * step
+          r += buf.get(at).toInt() and 0xff
+          g += buf.get(at + 1).toInt() and 0xff
+          b += buf.get(at + 2).toInt() and 0xff
+        }
+        Color.rgb(r / 4, g / 4, b / 4)
+      }
+    } finally {
+      image.close()
     }
   }
 
@@ -230,10 +323,17 @@ class StatusStrip(private val service: AccessibilityService) {
         return
       }
       val v = view ?: add() ?: return
-      v.snapshot = read()
-      v.invalidate()
+      val next = read()
+      // Redrawn only when something shown changed (it was redrawn every 1 to 2 s whatever happened).
+      if (!same(v.snapshot, next)) {
+        v.snapshot = next
+        v.invalidate()
+      }
       syncTouch(v)
-      sampleBackground(4000)
+      // A screen picture is real work for the phone (it heats up when this runs every few seconds): the colour is
+      // read when the app in front changes (onWindow) or a page stops scrolling (onScrolled), with a check once a
+      // minute for anything else; on the lock screen, which doesn't change, once.
+      if (!locked()) sampleBackground(60_000) else if (v.barColors == null) sampleBackground(0)
     } catch (e: Exception) {
       // Keep the strip on screen: the next tick reads again. (Taking it down here made it flash.)
     }
@@ -403,7 +503,19 @@ class StatusStrip(private val service: AccessibilityService) {
    * The apps that have new notifications, newest first, one icon each (like the icons Android shows on the left
    * of its own status bar). Silent ones (ongoing, low importance) and this launcher's own are left out.
    */
+  private var noteIconsVersion = -1L
+  private var noteIconsCache: List<Bitmap> = emptyList()
+
+  /** The row's notification icons, worked out again only when a notification came or went. */
   private fun noteIcons(ctx: Context): List<Bitmap> {
+    val v = NotificationCenterService.version.toLong()
+    if (v == noteIconsVersion && NotificationCenterService.instance != null) return noteIconsCache
+    noteIconsVersion = v
+    noteIconsCache = readNoteIcons(ctx)
+    return noteIconsCache
+  }
+
+  private fun readNoteIcons(ctx: Context): List<Bitmap> {
     return try {
       val listener = NotificationCenterService.instance ?: return emptyList()
       val active = activeNotifications() ?: return emptyList()
@@ -426,17 +538,27 @@ class StatusStrip(private val service: AccessibilityService) {
     }
   }
 
+  private var liveSettingsRaw: String? = "unread"
+  private var liveEnabled = true
+  private val liveOff = HashSet<String>()
+
   /** The ongoing thing to show in the capsule (a ride, an order, a timer), or null. Follows the app's Live Alerts settings. */
   private fun readLive(ctx: Context, onLock: Boolean = false): Live? {
     try {
-      var enabled = true
-      val off = HashSet<String>()
-      ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("setting:liveAlerts", null)?.let { raw ->
-        val o = JSONObject(raw)
-        enabled = o.optBoolean("enabled", true)
-        o.optJSONArray("off")?.let { arr -> for (i in 0 until arr.length()) off.add(arr.getString(i)) }
+      // The settings are read again only when they changed (this runs every two seconds).
+      val raw = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("setting:liveAlerts", null)
+      if (raw != liveSettingsRaw) {
+        liveSettingsRaw = raw
+        liveOff.clear()
+        liveEnabled = true
+        if (raw != null) {
+          val o = JSONObject(raw)
+          liveEnabled = o.optBoolean("enabled", true)
+          o.optJSONArray("off")?.let { arr -> for (i in 0 until arr.length()) liveOff.add(arr.getString(i)) }
+        }
       }
-      if (!enabled) return null
+      if (!liveEnabled) return null
+      val off = liveOff
       val active = activeNotifications() ?: return null
       val now = System.currentTimeMillis()
       loadHiddenLive(ctx)
@@ -645,6 +767,20 @@ class StatusStrip(private val service: AccessibilityService) {
   }
 
   data class Sim(val level: Int, val type: String)
+
+  /** Whether two readings would draw the same row (pictures compared by identity: they come from a cache). */
+  private fun same(a: Snapshot?, b: Snapshot): Boolean {
+    if (a == null) return false
+    if (a.clock != b.clock || a.battery != b.battery || a.charging != b.charging || a.wifi != b.wifi ||
+      a.bluetooth != b.bluetooth || a.airplane != b.airplane || a.sims != b.sims || a.call != b.call ||
+      a.callSince != b.callSince
+    ) return false
+    if (a.notes.size != b.notes.size || a.notes.indices.any { a.notes[it] !== b.notes[it] }) return false
+    val x = a.live
+    val y = b.live
+    if (x == null || y == null) return x == null && y == null
+    return x.key == y.key && x.text == y.text && x.progress == y.progress && x.icon === y.icon && x.count == y.count && x.clock == y.clock
+  }
 
   data class Snapshot(
     val clock: String,
