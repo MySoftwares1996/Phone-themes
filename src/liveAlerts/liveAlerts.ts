@@ -121,7 +121,9 @@ export function isLive(n: AppNotification, now = Date.now()): boolean {
   if (n.chrono || n.promoted || n.shortText) return true;
   const p = n.progress;
   if (!p || p.indeterminate || p.max <= 0) return false;
-  return p.value < p.max && now - n.postTime < STALE_PROGRESS_MS;
+  // Started and not finished: a bar parked at 0% (a VPN or security app's idle "scan" bar, a queued
+  // download) is not something going on, nor is one left at 100%.
+  return p.value > 0 && p.value < p.max && now - n.postTime < STALE_PROGRESS_MS;
 }
 
 /** The text in the capsule: the app's own short text, a clock, a percentage, or the title. */
@@ -134,7 +136,8 @@ export function capsuleText(n: AppNotification, now: number): string {
     const s = secs % 60;
     return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`;
   }
-  if (n.progress && !n.progress.indeterminate && n.progress.max > 0) {
+  // A percentage only once it has started: "0%" says nothing, the title does.
+  if (n.progress && !n.progress.indeterminate && n.progress.max > 0 && n.progress.value > 0) {
     return `${Math.round((n.progress.value / n.progress.max) * 100)}%`;
   }
   return n.title || n.appLabel;
@@ -142,7 +145,8 @@ export function capsuleText(n: AppNotification, now: number): string {
 
 export function progressOf(n: AppNotification): number | null {
   const p = n.progress;
-  return p && !p.indeterminate && p.max > 0 ? Math.min(1, Math.max(0, p.value / p.max)) : null;
+  // No empty progress line for a bar that hasn't started.
+  return p && !p.indeterminate && p.max > 0 && p.value > 0 ? Math.min(1, Math.max(0, p.value / p.max)) : null;
 }
 
 /** The phone's live things, kept up to date while `active` (the home screen is in front). */
