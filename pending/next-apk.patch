@@ -45,3 +45,195 @@ index 8323c64..1db3f62 100644
        return Live(sbn.key, text, progress, iconOf(ctx, sbn.packageName), shown.size, clock)
      } catch (e: Exception) {
        return null
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt
+index 4fda2bb..1123ed3 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt
+@@ -50,16 +50,50 @@ class NotificationCenterService : NotificationListenerService() {
+     super.onDestroy()
+   }
+ 
+-  override fun onNotificationPosted(sbn: StatusBarNotification?) {
++  override fun onNotificationPosted(sbn: StatusBarNotification?, rankingMap: RankingMap?) {
++    if (sbn != null) {
++      val peek = peekFor(sbn, rankingMap)
++      seenKeys[sbn.key] = true
++      if (peek > 0) {
++        peekUntil = maxOf(peekUntil, System.currentTimeMillis() + peek)
++        peekKey = sbn.key
++        tellPeek()
++      }
++    }
+     version++
+     changed()
+   }
+ 
+-  override fun onNotificationRemoved(sbn: StatusBarNotification?) {
++  override fun onNotificationRemoved(sbn: StatusBarNotification?, rankingMap: RankingMap?) {
++    // Its banner went with it (a call answered or declined): the theme's top row comes back at once.
++    if (sbn != null && sbn.key == peekKey && peekUntil > System.currentTimeMillis()) {
++      peekUntil = System.currentTimeMillis()
++      tellPeek()
++    }
+     version++
+     changed()
+   }
+ 
++  /**
++   * How long Android shows this notification as a banner at the top (ms), or 0 when it doesn't: high importance,
++   * not silenced by Do Not Disturb, not an update that alerts only once, not ongoing (except a call).
++   */
++  private fun peekFor(sbn: StatusBarNotification, rankingMap: RankingMap?): Long {
++    if (sbn.packageName == packageName) return 0
++    val n = sbn.notification
++    val call = n.category == Notification.CATEGORY_CALL
++    val ongoing = n.flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE) != 0
++    if (ongoing && !call) return 0
++    if (n.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0 && seenKeys.containsKey(sbn.key)) return 0
++    if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0 && n.groupAlertBehavior == Notification.GROUP_ALERT_CHILDREN) return 0
++    val r = Ranking()
++    if (rankingMap == null || !rankingMap.getRanking(sbn.key, r)) return 0
++    if (r.importance < NotificationManager.IMPORTANCE_HIGH) return 0
++    if (!r.matchesInterruptionFilter()) return 0
++    if (r.suppressedVisualEffects and NotificationManager.Policy.SUPPRESSED_EFFECT_PEEK != 0) return 0
++    return if (call || n.fullScreenIntent != null) 30_000 else 7_000
++  }
++
+   private fun changed() {
+     for (l in listeners) {
+       try {
+@@ -82,6 +116,31 @@ class NotificationCenterService : NotificationListenerService() {
+     /** Told at once when a notification arrives or goes (the app's screens then read instead of checking on a timer). */
+     val listeners = java.util.concurrent.CopyOnWriteArraySet<() -> Unit>()
+ 
++    /**
++     * Until when (ms since epoch) Android is likely showing a notification banner at the top. The theme's status
++     * row and top-edge swipe zones sit above every window, banners included: they step aside until then, so the
++     * banner can be read and tapped.
++     */
++    @Volatile
++    var peekUntil = 0L
++      private set
++    @Volatile
++    private var peekKey: String? = null
++
++    /** Told when a banner starts or ends early. */
++    val peekListeners = java.util.concurrent.CopyOnWriteArraySet<() -> Unit>()
++
++    private fun tellPeek() {
++      for (l in peekListeners) runCatching { l() }
++    }
++
++    /** Keys seen lately, so an update that alerts only once isn't taken for a new banner. */
++    private val seenKeys = object : LinkedHashMap<String, Boolean>(64, 0.75f, true) {
++      override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Boolean>?) = size > 200
++    }
++
++    fun peeking(): Boolean = System.currentTimeMillis() < peekUntil
++
+     fun hasAccess(context: Context): Boolean {
+       val enabled = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners") ?: return false
+       val me = ComponentName(context, NotificationCenterService::class.java)
+@@ -89,7 +148,7 @@ class NotificationCenterService : NotificationListenerService() {
+     }
+ 
+     /** Asks Android to bind the listener again when access is on but it isn't connected. */
+-    private fun rebindIfNeeded(context: Context) {
++    fun rebindIfNeeded(context: Context) {
+       if (instance != null || !hasAccess(context)) return
+       try {
+         NotificationListenerService.requestRebind(ComponentName(context, NotificationCenterService::class.java))
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
+index 8323c64..a51bc72 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
+@@ -97,9 +97,21 @@ class StatusStrip(private val service: AccessibilityService) {
+     }
+   }
+ 
++  /** A notification banner starts or ends: step aside at once, and come back the moment it ends. */
++  private val peekEnd = Runnable { refresh() }
++  private val onPeek: () -> Unit = {
++    main.post {
++      refresh()
++      main.removeCallbacks(peekEnd)
++      val left = NotificationCenterService.peekUntil - System.currentTimeMillis()
++      if (left > 0) main.postDelayed(peekEnd, left + 50)
++    }
++  }
++
+   fun start() {
+     main.removeCallbacks(tick)
+     main.post(tick)
++    NotificationCenterService.peekListeners.add(onPeek)
+   }
+ 
+   /** The screen went off: nothing to draw or read until it is back on. */
+@@ -116,6 +128,8 @@ class StatusStrip(private val service: AccessibilityService) {
+   }
+ 
+   fun stop() {
++    NotificationCenterService.peekListeners.remove(onPeek)
++    main.removeCallbacks(peekEnd)
+     main.removeCallbacks(tick)
+     main.removeCallbacks(afterScroll)
+     remove()
+@@ -311,6 +325,8 @@ class StatusStrip(private val service: AccessibilityService) {
+     if (!enabled) return false
+     if (service.resources.configuration.orientation != Configuration.ORIENTATION_PORTRAIT) return false
+     if (service.getSystemService(PowerManager::class.java)?.isInteractive == false) return false
++    // Android's notification banner is up: the strip would cover its top (it sits above every window).
++    if (NotificationCenterService.peeking()) return false
+     // The lock screen gets this row too (the launcher's home, which draws its own, is hidden behind it there).
+     if (home && !locked()) return false
+     return true
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt
+index ba884ad..fa643cf 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt
+@@ -84,6 +84,9 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+           }
+           Intent.ACTION_SCREEN_ON -> {
+             strip?.resume()
++            // Some phones unbind the notification reader in the background (then new notifications reach neither
++            // the status row nor the notification centre): ask Android to bind it again.
++            NotificationCenterService.rebindIfNeeded(this@TopEdgeAccessibilityService)
+             // Woken without a lock (no lock set, or still within its delay): no lock screen. Locked a moment after
+             // the screen went off: it comes up now instead.
+             if (!locked()) LockScreenActivity.current?.finish() else LockScreenActivity.show(this@TopEdgeAccessibilityService)
+@@ -96,7 +99,18 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+ 
+   private fun locked(): Boolean = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
+ 
+-  private fun syncZoneTouch(off: Boolean = locked()) {
++  /** A notification banner is up: the swipe zones let touches through to it, then take the top edge back. */
++  private val zonesBack = Runnable { syncZoneTouch() }
++  private val onPeek: () -> Unit = {
++    main.post {
++      syncZoneTouch()
++      main.removeCallbacks(zonesBack)
++      val left = NotificationCenterService.peekUntil - System.currentTimeMillis()
++      if (left > 0) main.postDelayed(zonesBack, left + 50)
++    }
++  }
++
++  private fun syncZoneTouch(off: Boolean = locked() || NotificationCenterService.peeking()) {
+     val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+     for (z in zones) {
+       val p = z.layoutParams as? WindowManager.LayoutParams ?: continue
+@@ -130,6 +144,7 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+     EdgeTriggerService.stop(this)
+     // The iOS-style status row over every app (the launcher draws its own on the home screen).
+     strip = StatusStrip(this).also { it.start() }
++    NotificationCenterService.peekListeners.add(onPeek)
+   }
+ 
+   override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+@@ -328,6 +343,7 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+     watchingLock = false
+     veil?.let { v -> runCatching { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(v) } }
+     veil = null
++    NotificationCenterService.peekListeners.remove(onPeek)
+     strip?.stop()
+     strip = null
+     removeZones()

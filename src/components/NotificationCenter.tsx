@@ -494,7 +494,8 @@ export function NotificationCenter({
   };
 
   const mutedApps = useMutedApps();
-  const [showLess, setShowLess] = useState(false);
+  // Open by default, as Android's own panel shows its silent ones: folded away they looked missing.
+  const [showLess, setShowLess] = useState(true);
   /**
    * Live things first (a ride, a download, a timer), then people (messages, calls), then the rest of today and
    * earlier; silent ones, promotions and muted apps fold into "Less important".

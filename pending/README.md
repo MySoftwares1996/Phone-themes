@@ -8,6 +8,11 @@ Parked now: `next-apk.patch` (after the APK built 17 Dec, runtime 443a6c08):
 - Live Alerts over other apps: a progress bar parked at 0% (an idle VPN or security "scan") no longer shows a
   "0%" capsule, the percentage and line appear only once a bar has started, and another phone app's call shows
   as on home. The home capsule already has this (JS).
+- Notifications not seen while the theme is on: the status row over other apps and the top-edge swipe zones are
+  accessibility overlays, above every window, Android's notification banners included, so they covered the
+  banner's top and took taps on it. They now step aside while a banner is up (high-importance post, not silenced
+  by Do Not Disturb, not an alert-once update: 7 s, a call 30 s, back early when it goes). The notification reader
+  is asked to rebind whenever the screen comes on, as some phones unbind it in the background.
 
 In the APK built 17 Dec after 17aebaa (owner's go-ahead 17 Dec):
 - Incoming calls always show: on a ringing call the call screen opens straight away (Telecom binds the call
