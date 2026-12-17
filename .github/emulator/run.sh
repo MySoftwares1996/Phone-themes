@@ -434,12 +434,16 @@ back; sleep 2
 home
 
 # Notifications: Clear all (two taps) clears them; a single swipe dismisses one.
+shell_count() { sh_ cmd notification list 2>/dev/null | grep -cE "com.android.shell\|.*(clear-|nc-test|quiet-test)" ; }
 for i in 1 2 3; do adb shell "cmd notification post -t 'Clear test $i' clear-$i 'Clear me $i'" >/dev/null; done
 sleep 2
 open_nc; sleep 2; shot shade-clear-before
-shell_count() { sh_ dumpsys notification --noredact | grep -cE "pkg=com.android.shell.*(clear-|nc-test|quiet-test)" ; }
 n1=$(shell_count)
-note "Shell notifications: $(sh_ dumpsys notification --noredact | grep -E 'pkg=com.android.shell' | grep -oE 'tag=[^ ]+|flags=0x[0-9a-f]+' | tr '\n' ' ' | head -c 400)"
+note "Android's flags for clear-1: $(sh_ dumpsys notification --noredact | grep -A14 'tag=clear-1' | grep -oE 'flags=[^ ]+|isClearable=[a-z]+|mustNotHaveFlags=[^ ]+' | head -4 | tr '\n' ' ')"
+note "ongoing/no-clear check: $(sh_ dumpsys notification --noredact | grep -A14 'tag=clear-1' | grep -ciE 'ONGOING|NO_CLEAR') lines"
+# One card: Clear from its own menu path is a swipe; the reader's single dismiss works when it goes.
+c0=$(shell_count)
+sh_ cmd notification list 2>/dev/null | grep -c shell | xargs -I{} note "shell notifications listed by Android: {}"
 if tap_node "^Clear all notifications\$"; then
   sleep 1
   if tap_node "^Tap again to clear all notifications\$"; then note "Clear all asked for the second tap, tapped"; else note "Clear all: no second-tap button ($(grep -oE 'content-desc=\"[^\"]*[Cc]lear[^\"]*\"' "$LAST_XML" | head -3 | tr '\n' ' '))"; fi
@@ -522,9 +526,10 @@ shot fsi-alert
 front=$(resumed)
 if [ $fsi = 1 ] && ! echo "$front" | grep -q LockScreenActivity; then pass "Full-screen alert shows over the theme's lock screen ($front)"; else fail "Full-screen alert didn't come up over the theme's lock screen (front: $front)"; fi
 sh_ logcat -d -s PhoneThemes | grep -i "full-screen" | tail -2 | while read -r l; do note "  $l"; done
-# Stop the timer, then unlock.
-tap_node "^(Stop|STOP|Dismiss)$" || adb shell input keyevent KEYCODE_BACK
-sleep 2
+# Stop the timer (Android's "Viewing full screen" hint can be over it), then unlock.
+tap_node "^(Got it|GOT IT)$" && sleep 1
+tap_node "^(Stop|STOP|Dismiss)$" && sleep 2
+case "$(resumed)" in *deskclock*) adb shell am force-stop com.google.android.deskclock; sleep 2 ;; esac
 shot fsi-after-stop
 case "$(resumed)" in *LockScreenActivity*) pass "Back on the theme's lock screen after the alert" ;; *) note "After the alert: front is $(resumed)" ;; esac
 adb shell input swipe $((W / 2)) $((H * 85 / 100)) $((W / 2)) $((H * 30 / 100)) 250

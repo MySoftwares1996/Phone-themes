@@ -69,6 +69,9 @@ class SliderGesture {
         }
       },
       onPanResponderMove: (_, g) => {
+        // Again on every move: the panel's sideways-swipe check starts afresh when the touch starts (after the grant
+        // above), and a drag to the right on the brightness bar also switched to the notification shade.
+        claimTouch();
         if (this.held) return;
         if (this.callbacks.onLongPress && !this.moved) {
           if (Math.abs(g.dx) < STILL_PX && Math.abs(g.dy) < STILL_PX) return;
