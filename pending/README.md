@@ -4,7 +4,13 @@ Patches here change native code, so they need a new APK (and change the runtime
 fingerprint). They are NOT applied until the owner approves an APK build.
 Apply with `git apply pending/<name>.patch`, then delete the file.
 
-Parked now: `next-apk.patch` (after the APK built 17 Dec, runtime 443a6c08):
+Parked now: nothing.
+
+In the next APK (owner's go-ahead 17 Dec; applied to the code, runtime 9a0ce8e0):
+- Instant control-centre switches through Shizuku (`ShizukuSwitch`, `getInstantSwitches`,
+  `requestInstantSwitchesAsync`, `openShizuku`, `setSwitchAsync`): Wi-Fi, Bluetooth, mobile data, airplane mode,
+  location, NFC, Battery saver and Dark theme flip in place. Without Shizuku the quick-settings tile tap and then
+  Android's panel remain. Libraries `dev.rikka.shizuku:api` and `provider` 13.1.5, provider in the manifest.
 - Live Alerts over other apps: a progress bar parked at 0% (an idle VPN or security "scan") no longer shows a
   "0%" capsule, the percentage and line appear only once a bar has started, and another phone app's call shows
   as on home. The home capsule already has this (JS).

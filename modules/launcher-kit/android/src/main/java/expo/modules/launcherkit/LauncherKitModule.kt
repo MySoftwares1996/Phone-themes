@@ -871,6 +871,40 @@ class LauncherKitModule : Module() {
       }
     }
 
+    /**
+     * Instant switches through the Shizuku helper app: "missing" (not installed), "stopped" (installed, not
+     * started), "denied" (started, this app not allowed yet) or "ready".
+     */
+    Function("getInstantSwitches") {
+      ShizukuSwitch.state(context)
+    }
+
+    /** Shows Shizuku's "allow Phone Themes?" prompt (when Shizuku runs); resolves the state afterwards. */
+    AsyncFunction("requestInstantSwitchesAsync") { promise: Promise ->
+      ShizukuSwitch.requestPermission(context) { state -> promise.resolve(state) }
+    }
+
+    /** Opens Shizuku to start it, or its download page when it isn't installed. */
+    Function("openShizuku") {
+      ShizukuSwitch.open(context)
+    }
+
+    /**
+     * Turns Wi-Fi, Bluetooth, mobile data, airplane mode, location, NFC, Battery saver or Dark theme on or off
+     * right here, without any Android panel (needs Shizuku, see getInstantSwitches). Resolves true when it
+     * switched; false means the caller falls back to the quick-settings tile or the panel.
+     */
+    AsyncFunction("setSwitchAsync") { kind: String, on: Boolean, promise: Promise ->
+      val ctx = context
+      ShizukuSwitch.set(ctx, kind, on, { TopEdgeAccessibilityService.switchState(ctx, kind) }) { ok ->
+        if (ok) {
+          changes.removeCallbacks(sendStatus)
+          changes.postDelayed(sendStatus, 50)
+        }
+        promise.resolve(ok)
+      }
+    }
+
     /** Pulls down the system notification shade (quick = true: the full quick settings). */
     Function("expandSystemShade") { quick: Boolean ->
       TopEdgeAccessibilityService.instance?.let { return@Function it.openSystemPanel(quick) }

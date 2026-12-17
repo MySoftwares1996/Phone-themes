@@ -97,9 +97,21 @@ class StatusStrip(private val service: AccessibilityService) {
     }
   }
 
+  /** A notification banner starts or ends: step aside at once, and come back the moment it ends. */
+  private val peekEnd = Runnable { refresh() }
+  private val onPeek: () -> Unit = {
+    main.post {
+      refresh()
+      main.removeCallbacks(peekEnd)
+      val left = NotificationCenterService.peekUntil - System.currentTimeMillis()
+      if (left > 0) main.postDelayed(peekEnd, left + 50)
+    }
+  }
+
   fun start() {
     main.removeCallbacks(tick)
     main.post(tick)
+    NotificationCenterService.peekListeners.add(onPeek)
   }
 
   /** The screen went off: nothing to draw or read until it is back on. */
@@ -116,6 +128,8 @@ class StatusStrip(private val service: AccessibilityService) {
   }
 
   fun stop() {
+    NotificationCenterService.peekListeners.remove(onPeek)
+    main.removeCallbacks(peekEnd)
     main.removeCallbacks(tick)
     main.removeCallbacks(afterScroll)
     remove()
@@ -311,6 +325,8 @@ class StatusStrip(private val service: AccessibilityService) {
     if (!enabled) return false
     if (service.resources.configuration.orientation != Configuration.ORIENTATION_PORTRAIT) return false
     if (service.getSystemService(PowerManager::class.java)?.isInteractive == false) return false
+    // Android's notification banner is up: the strip would cover its top (it sits above every window).
+    if (NotificationCenterService.peeking()) return false
     // The lock screen gets this row too (the launcher's home, which draws its own, is hidden behind it there).
     if (home && !locked()) return false
     return true
@@ -573,7 +589,8 @@ class StatusStrip(private val service: AccessibilityService) {
         if (sbn.packageName == ctx.packageName || sbn.packageName in off) continue
         if (n.flags and android.app.Notification.FLAG_GROUP_SUMMARY != 0 && (sbn.packageName + "|" + n.group) in groupsWithChildren) continue
         if (n.flags and (android.app.Notification.FLAG_ONGOING_EVENT or android.app.Notification.FLAG_FOREGROUND_SERVICE) == 0) continue
-        if (n.category == "transport" || n.category == "call") continue
+        // Media has its own place; a call (another phone app's, ringing or with its timer) is shown, as on home.
+        if (n.category == "transport") continue
         val e = n.extras
         val max = e.getInt(android.app.Notification.EXTRA_PROGRESS_MAX, 0)
         val determinate = max > 0 && !e.getBoolean(android.app.Notification.EXTRA_PROGRESS_INDETERMINATE, false)
@@ -584,7 +601,9 @@ class StatusStrip(private val service: AccessibilityService) {
           // A bar on its own counts only while it moves: not finished (a download left at 100%) and updated
           // in the last two minutes (not a sync bar that stopped).
           if (!determinate) continue
-          if (e.getInt(android.app.Notification.EXTRA_PROGRESS, 0) >= max) continue
+          // Started and not finished: a bar parked at 0% (an idle VPN or security "scan") is not going on.
+          val value = e.getInt(android.app.Notification.EXTRA_PROGRESS, 0)
+          if (value <= 0 || value >= max) continue
           if (now - sbn.postTime > STALE_PROGRESS_MS) continue
         }
         found.add(((if (promoted) 1L shl 50 else 0L) + sbn.postTime) to sbn)
@@ -609,6 +628,8 @@ class StatusStrip(private val service: AccessibilityService) {
       val short = e.getCharSequence("android.shortCriticalText")?.toString()
       val title = e.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
       val clock = short.isNullOrBlank() && e.getBoolean(android.app.Notification.EXTRA_SHOW_CHRONOMETER, false)
+      // A percentage and a progress line only once the bar has started: "0%" says nothing, the title does.
+      val started = determinate && e.getInt(android.app.Notification.EXTRA_PROGRESS, 0) > 0
       val text = when {
         !short.isNullOrBlank() -> short
         clock -> {
@@ -620,10 +641,10 @@ class StatusStrip(private val service: AccessibilityService) {
           val sec = secs % 60
           if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
         }
-        determinate -> "${(e.getInt(android.app.Notification.EXTRA_PROGRESS, 0) * 100 / max).coerceIn(0, 100)}%"
+        started -> "${(e.getInt(android.app.Notification.EXTRA_PROGRESS, 0) * 100 / max).coerceIn(0, 100)}%"
         else -> title ?: ""
       }
-      val progress = if (determinate) (e.getInt(android.app.Notification.EXTRA_PROGRESS, 0).toFloat() / max).coerceIn(0f, 1f) else null
+      val progress = if (started) (e.getInt(android.app.Notification.EXTRA_PROGRESS, 0).toFloat() / max).coerceIn(0f, 1f) else null
       return Live(sbn.key, text, progress, iconOf(ctx, sbn.packageName), shown.size, clock)
     } catch (e: Exception) {
       return null

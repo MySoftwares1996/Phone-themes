@@ -53,6 +53,12 @@ class TopEdgeAccessibilityService : AccessibilityService() {
   /** The user asked for Android's own panel (link in a centre): leave it open until it closes. */
   private var systemShadeAllowedAt = 0L
   private var lastTakeover = 0L
+  /**
+   * When the phone was last seen locked, woken or unlocked (uptime). Android's lock screen lives in the same
+   * SystemUI window as the notification shade: as it slides away after an unlock it looks like a pulled-down shade
+   * for a moment, and the glass notification centre opened by itself. Nothing is taken over until a little after.
+   */
+  private var lockSeenAt = 0L
   /** While a tile is being flipped (and a moment after), Android's panel is open on purpose: never taken over. */
   private var tileBusyUntil = 0L
   private var strip: StatusStrip? = null
@@ -66,6 +72,7 @@ class TopEdgeAccessibilityService : AccessibilityService() {
    */
   private val lockWatch = object : BroadcastReceiver() {
     override fun onReceive(context: Context?, intent: Intent?) {
+      lockSeenAt = SystemClock.uptimeMillis()
       main.post {
         syncZoneTouch(off = intent?.action == Intent.ACTION_SCREEN_OFF || locked())
         // The status row does no work while the screen is off.
@@ -84,6 +91,9 @@ class TopEdgeAccessibilityService : AccessibilityService() {
           }
           Intent.ACTION_SCREEN_ON -> {
             strip?.resume()
+            // Some phones unbind the notification reader in the background (then new notifications reach neither
+            // the status row nor the notification centre): ask Android to bind it again.
+            NotificationCenterService.rebindIfNeeded(this@TopEdgeAccessibilityService)
             // Woken without a lock (no lock set, or still within its delay): no lock screen. Locked a moment after
             // the screen went off: it comes up now instead.
             if (!locked()) LockScreenActivity.current?.finish() else LockScreenActivity.show(this@TopEdgeAccessibilityService)
@@ -96,7 +106,18 @@ class TopEdgeAccessibilityService : AccessibilityService() {
 
   private fun locked(): Boolean = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
 
-  private fun syncZoneTouch(off: Boolean = locked()) {
+  /** A notification banner is up: the swipe zones let touches through to it, then take the top edge back. */
+  private val zonesBack = Runnable { syncZoneTouch() }
+  private val onPeek: () -> Unit = {
+    main.post {
+      syncZoneTouch()
+      main.removeCallbacks(zonesBack)
+      val left = NotificationCenterService.peekUntil - System.currentTimeMillis()
+      if (left > 0) main.postDelayed(zonesBack, left + 50)
+    }
+  }
+
+  private fun syncZoneTouch(off: Boolean = locked() || NotificationCenterService.peeking()) {
     val wm = getSystemService(WINDOW_SERVICE) as WindowManager
     for (z in zones) {
       val p = z.layoutParams as? WindowManager.LayoutParams ?: continue
@@ -130,6 +151,7 @@ class TopEdgeAccessibilityService : AccessibilityService() {
     EdgeTriggerService.stop(this)
     // The iOS-style status row over every app (the launcher draws its own on the home screen).
     strip = StatusStrip(this).also { it.start() }
+    NotificationCenterService.peekListeners.add(onPeek)
   }
 
   override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -165,8 +187,13 @@ class TopEdgeAccessibilityService : AccessibilityService() {
     }
     if (systemShadeAllowedAt != 0L) return
     if (now - lastTakeover < 800) return
-    // The lock screen's pull-down is Android's; nothing can open over it.
-    if (getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true) return
+    // The lock screen's pull-down is Android's; nothing can open over it. Nor right after waking or unlocking: the
+    // lock screen sliding away is the same window as the shade, not a pull-down.
+    if (locked()) {
+      lockSeenAt = now
+      return
+    }
+    if (now - lockSeenAt < UNLOCK_GRACE_MS) return
     lastTakeover = now
     // Cover Android's panel at once while it closes and the glass centre opens over it.
     showVeil(picture = false) {
@@ -328,6 +355,7 @@ class TopEdgeAccessibilityService : AccessibilityService() {
     watchingLock = false
     veil?.let { v -> runCatching { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(v) } }
     veil = null
+    NotificationCenterService.peekListeners.remove(onPeek)
     strip?.stop()
     strip = null
     removeZones()
@@ -587,28 +615,7 @@ class TopEdgeAccessibilityService : AccessibilityService() {
   }
 
   /** The current state of the switch behind a tile, or null when it can't be read. */
-  private fun tileState(kind: String): Boolean? = try {
-    when (kind) {
-      "wifi" -> applicationContext.getSystemService(WifiManager::class.java)?.isWifiEnabled
-      "bluetooth" -> getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled
-      "airplane" -> Settings.Global.getInt(contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1
-      "location" ->
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) getSystemService(LocationManager::class.java)?.isLocationEnabled else null
-      "powersave" -> getSystemService(PowerManager::class.java)?.isPowerSaveMode
-      "nfc" -> android.nfc.NfcAdapter.getDefaultAdapter(applicationContext)?.isEnabled
-      // Not public; where the phone allows reading it, the flip can be confirmed.
-      "hotspot" -> applicationContext.getSystemService(WifiManager::class.java)?.let { wm ->
-        WifiManager::class.java.getMethod("isWifiApEnabled").invoke(wm) as? Boolean
-      }
-      "mobiledata" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) getSystemService(TelephonyManager::class.java)?.isDataEnabled else null
-      "darktheme" ->
-        (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
-          android.content.res.Configuration.UI_MODE_NIGHT_YES
-      else -> null
-    }
-  } catch (e: Exception) {
-    null
-  }
+  private fun tileState(kind: String): Boolean? = switchState(this, kind)
 
   /** The quick-settings tile whose name matches one of [labels]: the part of it that flips the switch. */
   private fun findTileNode(labels: List<String>): AccessibilityNodeInfo? {
@@ -705,6 +712,9 @@ class TopEdgeAccessibilityService : AccessibilityService() {
   }
 
   companion object {
+    /** How long after waking or unlocking a "shade" window is taken for the lock screen going away. */
+    private const val UNLOCK_GRACE_MS = 2500L
+
     private const val SYSTEM_UI = "com.android.systemui"
     private const val TAG = "PhoneThemes"
 
@@ -722,6 +732,30 @@ class TopEdgeAccessibilityService : AccessibilityService() {
       // Starts (or stops) the phone's own recorder: apps can't start a screen recording themselves.
       "screenrecord" to listOf("screen recording", "screen record", "screen recorder", "screenrecord")
     )
+
+    /** Whether a switch is on, where the phone says (null when it doesn't). */
+    fun switchState(ctx: Context, kind: String): Boolean? = try {
+      when (kind) {
+        "wifi" -> ctx.applicationContext.getSystemService(WifiManager::class.java)?.isWifiEnabled
+        "bluetooth" -> ctx.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled
+        "airplane" -> Settings.Global.getInt(ctx.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1
+        "location" ->
+          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) ctx.getSystemService(LocationManager::class.java)?.isLocationEnabled else null
+        "powersave" -> ctx.getSystemService(PowerManager::class.java)?.isPowerSaveMode
+        "nfc" -> android.nfc.NfcAdapter.getDefaultAdapter(ctx.applicationContext)?.isEnabled
+        // Not public; where the phone allows reading it, the flip can be confirmed.
+        "hotspot" -> ctx.applicationContext.getSystemService(WifiManager::class.java)?.let { wm ->
+          WifiManager::class.java.getMethod("isWifiApEnabled").invoke(wm) as? Boolean
+        }
+        "mobiledata" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ctx.getSystemService(TelephonyManager::class.java)?.isDataEnabled else null
+        "darktheme" ->
+          (ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        else -> null
+      }
+    } catch (e: Exception) {
+      null
+    }
 
     @Volatile var instance: TopEdgeAccessibilityService? = null
 

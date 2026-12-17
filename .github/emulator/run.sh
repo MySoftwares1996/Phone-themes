@@ -1,0 +1,321 @@
+#!/bin/bash
+# Drives the launcher on an Android emulator like a person would and records what the screen shows.
+# Every step saves a screenshot (out/NN-name.png) and, where it checks something, a PASS/FAIL line in
+# out/report.txt. Runs inside the emulator job of .github/workflows/emulator-test.yml.
+set -u
+PKG=com.phonethemes.launcher
+KIT=expo.modules.launcherkit
+OUT=${OUT:-out}
+APK=${APK:-app.apk}
+SHIZUKU_APK=${SHIZUKU_APK:-shizuku.apk}
+PIN=1234
+mkdir -p "$OUT"
+REPORT="$OUT/report.txt"
+: >"$REPORT"
+N=0
+
+log() { echo "$*" | tee -a "$REPORT"; }
+pass() { log "PASS  $*"; }
+fail() { log "FAIL  $*"; }
+note() { log "NOTE  $*"; }
+sh_() { adb shell "$@" 2>/dev/null | tr -d '\r'; }
+
+shot() {
+  N=$((N + 1))
+  local f
+  f=$(printf "%s/%02d-%s" "$OUT" "$N" "$1")
+  adb exec-out screencap -p >"$f.png" 2>/dev/null
+  adb shell uiautomator dump --compressed /sdcard/ui.xml >/dev/null 2>&1 && adb pull /sdcard/ui.xml "$f.xml" >/dev/null 2>&1
+  LAST_XML="$f.xml"
+  echo "  shot $f"
+}
+
+# The centre of the first node whose text or description matches (case-insensitive regex) in the last dump.
+find_node() {
+  python3 - "$LAST_XML" "$1" <<'EOF'
+import re, sys, xml.etree.ElementTree as ET
+try:
+    root = ET.parse(sys.argv[1]).getroot()
+except Exception:
+    sys.exit(1)
+pat = re.compile(sys.argv[2], re.I)
+for n in root.iter('node'):
+    label = (n.get('content-desc') or '') + '|' + (n.get('text') or '')
+    if pat.search(n.get('content-desc') or '') or pat.search(n.get('text') or ''):
+        b = re.findall(r'\d+', n.get('bounds', ''))
+        if len(b) == 4:
+            x1, y1, x2, y2 = map(int, b)
+            if x2 > x1 and y2 > y1:
+                print((x1 + x2) // 2, (y1 + y2) // 2)
+                sys.exit(0)
+sys.exit(1)
+EOF
+}
+
+# Taps the node matching $1 (dumping the screen first). Returns 1 when it isn't on screen.
+tap_node() {
+  adb shell uiautomator dump --compressed /sdcard/ui.xml >/dev/null 2>&1 && adb pull /sdcard/ui.xml "$OUT/_tap.xml" >/dev/null 2>&1
+  LAST_XML="$OUT/_tap.xml"
+  local xy
+  xy=$(find_node "$1") || return 1
+  adb shell input tap $xy
+}
+
+screen_has() { grep -qiE "$1" "$LAST_XML" 2>/dev/null; }
+resumed() { sh_ dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity" | sed 's/.*{//;s/}.*//'; }
+locked() { sh_ dumpsys window | grep -qE "mDreamingLockscreen=true|isKeyguardShowing=true|mShowingLockscreen=true|KeyguardShowing=true"; }
+alive() { [ -n "$(sh_ pidof $PKG)" ]; }
+crash_count() { adb logcat -b crash -d 2>/dev/null | grep -c "Process: $PKG" ; }
+wifi_on() { [ "$(sh_ settings get global wifi_on)" != 0 ]; }
+setting() { sh_ settings get "$1" "$2"; }
+
+W=$(sh_ wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | cut -dx -f1)
+H=$(sh_ wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | cut -dx -f2)
+note "Screen ${W}x${H}, Android $(sh_ getprop ro.build.version.release) (API $(sh_ getprop ro.build.version.sdk))"
+
+pull_down() { adb shell input swipe "$1" 2 "$1" $((H * 55 / 100)) 350; }
+open_nc() { pull_down $((W / 5)); }
+open_cc() { pull_down $((W * 4 / 5)); }
+home() { adb shell input keyevent KEYCODE_HOME; sleep 2; }
+back() { adb shell input keyevent KEYCODE_BACK; sleep 1; }
+
+########## 1. Install and set up as a person would after reading Setup & Health ##########
+log "== Install and setup"
+adb install -r -g "$APK" >/dev/null && pass "APK installed" || fail "APK did not install"
+adb shell cmd role add-role-holder android.app.role.HOME $PKG >/dev/null 2>&1
+adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow
+adb shell appops set $PKG WRITE_SETTINGS allow
+adb shell appops set $PKG GET_USAGE_STATS allow
+adb shell cmd notification allow_listener $PKG/$KIT.NotificationCenterService
+adb shell cmd notification allow_dnd $PKG >/dev/null 2>&1
+adb shell dumpsys deviceidle whitelist +$PKG >/dev/null 2>&1
+adb shell settings put secure enabled_accessibility_services $PKG/$KIT.TopEdgeAccessibilityService
+adb shell settings put secure accessibility_enabled 1
+# Phone-like: stay awake while testing, no screen saver.
+adb shell settings put system screen_off_timeout 600000
+adb shell settings put secure screensaver_enabled 0
+adb logcat -c
+home
+sleep 6
+if [ "$(sh_ cmd role get-role-holders android.app.role.HOME)" = "$PKG" ]; then pass "Set as the home app"; else fail "Not the home app: $(sh_ cmd role get-role-holders android.app.role.HOME)"; fi
+shot home-first
+alive && pass "Launcher running after start" || fail "Launcher not running after start"
+sleep 4
+shot home
+sh_ dumpsys accessibility | grep -q "TopEdgeAccessibilityService" && pass "Top-swipe service bound" || fail "Top-swipe service not bound"
+sh_ dumpsys notification | grep -q "NotificationCenterService" && pass "Notification reader bound" || note "Notification reader not listed as bound"
+
+########## 2. Notifications ##########
+log "== Notifications"
+adb shell cmd notification post -S bigtext -t "Emulator test" nc-test "Message from the emulator test" >/dev/null
+sleep 1
+shot notification-banner
+sleep 6
+open_nc
+sleep 2
+shot notification-centre
+if screen_has "Message from the emulator test|Emulator test"; then pass "Posted notification shows in the theme's notification centre"; else fail "Posted notification missing from the theme's notification centre"; fi
+case "$(resumed)" in *ControlCenterActivity* | *MainActivity*) pass "Notification centre is the theme's ($(resumed))" ;; *) note "Front after pull-down: $(resumed)" ;; esac
+# A silent one (low importance) must show too.
+adb shell cmd notification post -S bigtext -t "Quiet test" quiet-test "A silent notification" >/dev/null
+sleep 2
+shot notification-centre-2
+back
+home
+
+########## 3. Control centre, without Shizuku (tile tap / panel) ##########
+log "== Control centre (no Shizuku)"
+open_cc
+sleep 2
+shot control-centre
+screen_has "Wi-Fi" && pass "Control centre opened" || fail "Control centre did not open (no Wi-Fi switch on screen)"
+before=$(setting global wifi_on)
+if tap_node "^Wi-Fi$"; then
+  sleep 4
+  shot cc-wifi-tap-no-shizuku
+  after=$(setting global wifi_on)
+  if [ "$before" != "$after" ]; then pass "Wi-Fi switched without Shizuku ($before -> $after, quick-settings tile tap)"; else note "Wi-Fi unchanged without Shizuku ($before): fell back to Android's panel"; fi
+  case "$(resumed)" in *Settings* | *settings*) note "A settings screen opened: $(resumed)" ;; esac
+  back
+  # Put Wi-Fi back as it was for the next steps.
+  if [ "$(setting global wifi_on)" != "$before" ]; then
+    if [ "$before" = 0 ]; then adb shell svc wifi disable; else adb shell svc wifi enable; fi
+  fi
+else
+  fail "No Wi-Fi switch to tap"
+fi
+home
+
+########## 4. Shizuku: instant switches ##########
+log "== Instant switches (Shizuku)"
+if [ -f "$SHIZUKU_APK" ] && adb install -r "$SHIZUKU_APK" >/dev/null 2>&1; then
+  pass "Shizuku installed"
+  adb shell monkey -p moe.shizuku.privileged.api -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+  sleep 6
+  shot shizuku-app
+  started=0
+  for script in /sdcard/Android/data/moe.shizuku.privileged.api/start.sh /storage/emulated/0/Android/data/moe.shizuku.privileged.api/start.sh; do
+    if [ "$(sh_ "[ -f $script ] && echo y")" = y ]; then adb shell sh "$script" >"$OUT/shizuku-start.txt" 2>&1 && started=1 && break; fi
+  done
+  if [ $started = 0 ]; then
+    # Newer Shizuku: run its starter from the app's native library folder.
+    dir=$(sh_ pm path moe.shizuku.privileged.api | head -1 | sed 's/package://;s/base.apk//')
+    lib=$(sh_ "ls ${dir}lib/*/libshizuku.so 2>/dev/null" | head -1)
+    [ -n "$lib" ] && adb shell "$lib" >"$OUT/shizuku-start.txt" 2>&1 && started=1
+  fi
+  sleep 4
+  if sh_ ps -A | grep -q shizuku_server; then pass "Shizuku started"; else fail "Shizuku did not start ($(tail -3 "$OUT/shizuku-start.txt" 2>/dev/null | tr '\n' ' '))"; fi
+  home
+  sleep 2
+  # The first tap asks for Shizuku's permission (its own prompt), then switches.
+  for kind in "Wi-Fi:global:wifi_on" "Aeroplane mode:global:airplane_mode_on" "Mobile data:global:mobile_data" "Bluetooth:global:bluetooth_on"; do
+    label=${kind%%:*}
+    rest=${kind#*:}
+    ns=${rest%%:*}
+    key=${rest#*:}
+    open_cc
+    sleep 2
+    v1=$(setting "$ns" "$key")
+    if ! tap_node "^$label\$"; then fail "$label: no switch on screen"; home; continue; fi
+    sleep 2
+    if tap_node "^(Allow all the time|Allow|ALLOW)$"; then
+      note "Shizuku's permission prompt shown and allowed"
+      sleep 3
+    fi
+    sleep 2
+    shot "instant-$(echo "$label" | tr ' A-Z' '-a-z')-1"
+    v2=$(setting "$ns" "$key")
+    if [ "$v1" != "$v2" ]; then pass "$label switched in place ($v1 -> $v2)"; else fail "$label did not switch ($v1)"; fi
+    case "$(resumed)" in *ControlCenterActivity* | *MainActivity*) pass "$label: no settings screen opened" ;; *) fail "$label: front is $(resumed)" ;; esac
+    # And back again.
+    tap_node "^$label\$" && sleep 4
+    v3=$(setting "$ns" "$key")
+    if [ "$v3" = "$v1" ]; then pass "$label switched back ($v2 -> $v3)"; else fail "$label did not switch back ($v3)"; fi
+    home
+  done
+  open_cc
+  sleep 2
+  loc1=$(setting secure location_mode)
+  if tap_node "^Location$"; then
+    sleep 3
+    loc2=$(setting secure location_mode)
+    [ "$loc1" != "$loc2" ] && pass "Location switched in place ($loc1 -> $loc2)" || fail "Location did not switch ($loc1)"
+    tap_node "^Location$" && sleep 3
+  else
+    note "Location shortcut not on the first page of shortcuts"
+  fi
+  dark1=$(sh_ cmd uimode night)
+  if tap_node "^Dark theme$"; then
+    sleep 3
+    dark2=$(sh_ cmd uimode night)
+    [ "$dark1" != "$dark2" ] && pass "Dark theme switched in place" || fail "Dark theme did not switch ($dark1)"
+    tap_node "^Dark theme$" && sleep 3
+  else
+    note "Dark theme shortcut not on the first page of shortcuts"
+  fi
+  shot control-centre-after
+  home
+else
+  fail "Shizuku APK missing or did not install"
+fi
+
+########## 5. Lock screen: screen off, power button, unlock with the PIN ##########
+log "== Lock screen"
+adb shell locksettings set-pin $PIN >/dev/null 2>&1 && pass "PIN set (like the owner's phone)" || note "Could not set a PIN"
+# Like a phone: the power button locks at once.
+adb shell settings put secure lock_screen_lock_after_timeout 0
+adb shell settings put secure power_button_instantly_locks 1
+screen_on() { sh_ dumpsys power | grep -qE "mWakefulness=Awake|Display Power: state=ON"; }
+power() { adb shell input keyevent KEYCODE_POWER; }
+for round in 1 2 3; do
+  home
+  sleep 1
+  power
+  sleep 4
+  screen_on && fail "Round $round: screen still on after the power button" || pass "Round $round: screen off with the power button"
+  shot "r$round-screen-off"
+  power
+  sleep 3
+  screen_on && pass "Round $round: screen on with the power button" || fail "Round $round: screen didn't come on" 
+  shot "r$round-woken"
+  front=$(resumed)
+  case "$front" in *LockScreenActivity*) pass "Round $round: theme lock screen shows on wake" ;; *) fail "Round $round: theme lock screen not in front on wake ($front)" ;; esac
+  locked && pass "Round $round: Android's lock is still in charge underneath" || note "Round $round: keyguard state not reported"
+  # Swipe up on the theme's lock screen: Android asks for the PIN.
+  adb shell input swipe $((W / 2)) $((H * 85 / 100)) $((W / 2)) $((H * 30 / 100)) 250
+  sleep 2
+  shot "r$round-after-swipe-up"
+  adb shell input text $PIN
+  adb shell input keyevent KEYCODE_ENTER
+  sleep 4
+  shot "r$round-unlocked"
+  front=$(resumed)
+  case "$front" in
+    *"$PKG/.MainActivity"* | *"$PKG/com.phonethemes.launcher.MainActivity"*) pass "Round $round: home screen in front after unlock" ;;
+    *ControlCenterActivity*) fail "Round $round: a centre opened by itself after unlock ($front)" ;;
+    *) fail "Round $round: front after unlock is $front" ;;
+  esac
+  if screen_has "Notification Centre|Clear all|No notifications|Control Centre"; then fail "Round $round: notification/control centre on screen after unlock"; fi
+  locked && fail "Round $round: still locked after PIN" || pass "Round $round: unlocked with the PIN"
+  sleep 3
+  shot "r$round-unlocked-3s"
+done
+
+# Fingerprint: enrol one on the emulator (its virtual sensor), then unlock with it.
+log "== Fingerprint"
+adb shell am start -a android.settings.FINGERPRINT_ENROLL >/dev/null 2>&1
+sleep 3
+adb shell input text $PIN; adb shell input keyevent KEYCODE_ENTER
+sleep 3
+for b in "I agree|Agree|More|Next" "I agree|Agree|Next|Start" "Start|Next"; do tap_node "^($b)$" && sleep 2; done
+for i in $(seq 1 14); do adb emu finger touch 1 >/dev/null 2>&1; sleep 1; adb emu finger remove 1 >/dev/null 2>&1; sleep 1; done
+shot fingerprint-enrol
+tap_node "^(Done|DONE)$" && sleep 1
+if sh_ dumpsys fingerprint | grep -qE '"count":[1-9]|count=[1-9]|prints=[1-9]'; then
+  pass "Fingerprint enrolled on the emulator"
+  home
+  power; sleep 4
+  power; sleep 3
+  shot fp-woken
+  adb emu finger touch 1 >/dev/null 2>&1; sleep 1; adb emu finger remove 1 >/dev/null 2>&1
+  sleep 4
+  shot fp-unlocked
+  locked && fail "Fingerprint did not unlock" || pass "Unlocked with the fingerprint"
+  case "$(resumed)" in *"$PKG/.MainActivity"* | *MainActivity*) pass "Home screen in front after fingerprint unlock" ;; *) fail "Front after fingerprint unlock: $(resumed)" ;; esac
+else
+  note "Fingerprint enrolment could not be automated here; not tested"
+  home
+fi
+note "Face unlock: the emulator has no face sensor, so it can't be tested here (Android handles it the same way as the fingerprint)"
+
+########## 6. Pull-down after unlock still works (on purpose) ##########
+log "== Panels after unlock"
+home
+open_nc; sleep 2; shot nc-on-purpose
+case "$(resumed)" in *ControlCenterActivity* | *MainActivity*) pass "Notification centre opens when pulled down" ;; *) fail "Pull-down opened $(resumed)" ;; esac
+back; home
+open_cc; sleep 2; shot cc-on-purpose
+back; home
+
+########## 7. Settings: Instant switches page ##########
+log "== Settings"
+adb shell input swipe $((W / 2)) $((H / 2)) $((W / 2)) $((H / 2)) 900
+sleep 2
+shot home-long-press
+if tap_node "^(Settings|Launcher settings)$"; then
+  sleep 2
+  shot settings
+  if tap_node "Control & Notification"; then sleep 2; shot settings-centres; screen_has "Instant switches" && pass "Instant switches section in Settings" || fail "Instant switches section missing"; fi
+fi
+home
+
+########## Crashes and errors ##########
+log "== Crashes"
+c=$(crash_count)
+[ "$c" = 0 ] && pass "No crashes" || fail "$c crash(es): see crash.txt"
+adb logcat -b crash -d >"$OUT/crash.txt" 2>&1
+adb logcat -d -v time >"$OUT/logcat.txt" 2>&1
+grep -E "ReactNativeJS|$KIT|ShizukuSwitch|TopEdge|LockScreen|AndroidRuntime" "$OUT/logcat.txt" >"$OUT/logcat-app.txt"
+grep -c "ReactNativeJS.*Error\|E ReactNativeJS" "$OUT/logcat.txt" | xargs -I{} note "{} JavaScript error lines in the log"
+log "== Done: $(grep -c '^PASS' "$REPORT") passed, $(grep -c '^FAIL' "$REPORT") failed"
+exit 0

@@ -32,6 +32,9 @@ export type TileKind =
   /** Mobile data (newer builds; older ones report false and the Internet panel opens instead). */
   | 'mobiledata';
 
+/** Instant switches (Shizuku): missing = not installed, stopped = not started, denied = not allowed, ready. */
+export type InstantSwitchState = 'missing' | 'stopped' | 'denied' | 'ready';
+
 export type SystemPanel =
   | 'wifi'
   | 'internet'

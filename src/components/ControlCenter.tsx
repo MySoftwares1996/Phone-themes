@@ -40,6 +40,7 @@ import {
 } from '../../modules/launcher-kit';
 import { launchIntent, openClockApp } from '../launch';
 import { recordTileTap } from '../support/tileLog';
+import { INSTANT_KINDS, readInstantSwitches, setSwitchInstantly } from '../hooks/instantSwitches';
 import { every, onStatusChanged } from '../hooks/changeEvents';
 import { openApp } from './InstalledAppIcon';
 import { useTopEdge } from '../hooks/useEdgeTrigger';
@@ -228,6 +229,20 @@ async function timedTap(toggle: NonNullable<NonNullable<typeof LauncherKit>['tog
   return ok;
 }
 
+/** The new position of a switch from its optimistic patch ({ wifi: true } → true). */
+function firstFlag(patch?: Partial<ControlStatus>): boolean | undefined {
+  const v = patch ? Object.values(patch)[0] : undefined;
+  return typeof v === 'boolean' ? v : undefined;
+}
+
+/** Flips a switch through Shizuku and notes a success and its time for the problem report. */
+async function timedInstant(kind: TileKind, on: boolean) {
+  const started = Date.now();
+  const ok = await setSwitchInstantly(kind, on);
+  if (ok) recordTileTap(`${kind} (instant)`, true, Date.now() - started);
+  return ok;
+}
+
 /** Opens an app by its Android category (calculator, gallery, ...). */
 function openByCategory(category: string, onClose: () => void) {
   onClose();
@@ -298,6 +313,7 @@ function Tile({
   dim,
   onColor,
   onPress,
+  onLongPress,
   caption,
 }: {
   icon: IconName;
@@ -307,6 +323,8 @@ function Tile({
   dim?: boolean;
   onColor?: string;
   onPress: () => void;
+  /** Touch and hold: the switch's full settings (Wi-Fi networks, Bluetooth devices). */
+  onLongPress?: () => void;
   /** The short name shown under the tile (the shortcut grid); none for the big switches. */
   caption?: string;
 }) {
@@ -320,6 +338,7 @@ function Tile({
       accessibilityLabel={label}
       accessibilityState={{ selected: !!on, disabled: dim }}
       onPress={onPress}
+      onLongPress={onLongPress}
       onPressIn={() => to(0.9)}
       onPressOut={() => to(1)}
     >
@@ -362,6 +381,7 @@ function WideTile({
   dim,
   onColor,
   onPress,
+  onLongPress,
 }: {
   icon: IconName;
   label: string;
@@ -371,6 +391,7 @@ function WideTile({
   dim?: boolean;
   onColor?: string;
   onPress: () => void;
+  onLongPress?: () => void;
 }) {
   const accent = onColor ?? ACCENT[icon] ?? CC.blue;
   const radius = height * 0.34;
@@ -380,6 +401,7 @@ function WideTile({
       accessibilityLabel={label}
       accessibilityState={{ selected: !!on, disabled: dim }}
       onPress={onPress}
+      onLongPress={onLongPress}
       style={({ pressed }) => pressed && { transform: [{ scale: 0.95 }] }}
     >
       <Frost
@@ -437,6 +459,7 @@ function RoundButton({
   on,
   color,
   onPress,
+  onLongPress,
 }: {
   icon: IconName;
   label: string;
@@ -444,6 +467,7 @@ function RoundButton({
   on: boolean;
   color: string;
   onPress: () => void;
+  onLongPress?: () => void;
 }) {
   return (
     <Pressable
@@ -451,6 +475,7 @@ function RoundButton({
       accessibilityLabel={label}
       accessibilityState={{ checked: on }}
       onPress={onPress}
+      onLongPress={onLongPress}
       style={({ pressed }) => [
         styles.center,
         { width: size, height: size, borderRadius: size / 2, overflow: 'hidden', backgroundColor: on ? color : 'rgba(255,255,255,0.14)' },
@@ -651,34 +676,63 @@ export function ControlCenter({
     setTimeout(refresh, 150);
   };
   const panel = (kind: SystemPanel) => act(() => LauncherKit?.openSystemPanel(kind));
-  /**
-   * Flip the switch right away when this phone and build allow it (the top-swipe service taps the
-   * real quick-settings tile); otherwise, or if that didn't work, open the system panel for it.
-   */
-  const flip = async (kind: TileKind, fallback: SystemPanel, patch?: Partial<ControlStatus>) => {
-    const toggle = LauncherKit?.toggleSystemTileAsync;
-    if (!topEdge || !toggle || !LauncherKit) return panel(fallback);
-    haptic('light');
-    if (patch) optimistic(patch);
-    const ok = await timedTap(toggle, kind);
-    if (!ok && patch) Object.keys(patch).forEach((k) => forget(k as keyof ControlStatus));
-    refresh();
-    if (!ok) panel(fallback);
+  /** A one-line tip at the top of the panel, gone after a few seconds. */
+  const [tip, setTip] = useState<string | null>(null);
+  useEffect(() => {
+    if (!tip) return;
+    const id = setTimeout(() => setTip(null), 4500);
+    return () => clearTimeout(id);
+  }, [tip]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (!open) setTip(null);
+  }, [open]);
+  /** When a switch had to open Android's panel, say how to make it flip right here instead. */
+  const tipFor = (kind: TileKind) => {
+    const state = readInstantSwitches();
+    if (state && state !== 'ready' && INSTANT_KINDS.includes(kind)) {
+      setTip(state === 'stopped' || state === 'denied' ? 'Start Shizuku to switch this right here' : 'Settings › Control & Notifications › Instant switches: flip this right here');
+    }
   };
 
   /**
-   * The same for switches that have no panel of their own in the app: flip the real tile when this
-   * build can, otherwise open the phone's own settings page for it (and Settings itself if that is missing).
+   * Turn a switch on or off right here. In order: Shizuku (instant, when set up), the real quick-settings tile
+   * tapped by the top-swipe service, and only then Android's own panel for it.
    */
-  const flipOrOpen = async (kind: TileKind | null, action: string, patch?: Partial<ControlStatus>) => {
-    const toggle = LauncherKit?.toggleSystemTileAsync;
-    if (kind && topEdge && toggle && LauncherKit) {
-      if (patch) optimistic(patch);
-      const ok = await timedTap(toggle, kind);
-      if (!ok && patch) Object.keys(patch).forEach((k) => forget(k as keyof ControlStatus));
-      refresh();
-      if (ok) return;
+  const flipSwitch = async (kind: TileKind, next: boolean | undefined, patch?: Partial<ControlStatus>) => {
+    haptic('light');
+    if (patch) optimistic(patch);
+    if (next !== undefined) {
+      if (await timedInstant(kind, next)) {
+        refresh();
+        return true;
+      }
     }
+    const toggle = LauncherKit?.toggleSystemTileAsync;
+    const ok = topEdge && toggle && LauncherKit ? await timedTap(toggle, kind) : false;
+    if (!ok && patch) Object.keys(patch).forEach((k) => forget(k as keyof ControlStatus));
+    refresh();
+    return ok;
+  };
+  const flip = async (kind: TileKind, fallback: SystemPanel, patch?: Partial<ControlStatus>, next?: boolean) => {
+    if (await flipSwitch(kind, next ?? firstFlag(patch), patch)) return;
+    tipFor(kind);
+    panel(fallback);
+  };
+
+  /**
+   * The same for switches that have no panel of their own in the app: when it can't be flipped here, open the
+   * phone's own settings page for it (and Settings itself if that is missing).
+   */
+  const flipOrOpen = async (kind: TileKind | null, action: string, patch?: Partial<ControlStatus>, next?: boolean) => {
+    if (kind && (await flipSwitch(kind, next ?? firstFlag(patch), patch))) return;
+    if (kind) tipFor(kind);
+    onClose();
+    launchIntent(action).catch(() => launchIntent('android.settings.SETTINGS').catch(() => {}));
+  };
+  /** Touch and hold a switch: its full settings page (Wi-Fi networks, Bluetooth devices). */
+  const settingsPage = (action: string) => () => {
+    haptic('medium');
     onClose();
     launchIntent(action).catch(() => launchIntent('android.settings.SETTINGS').catch(() => {}));
   };
@@ -725,7 +779,10 @@ export function ControlCenter({
     // Dark theme only where the switch can be flipped without leaving the control centre.
     const wantDark = next === 'sleep';
     const toggle = kit.toggleSystemTileAsync;
-    if (status.darkTheme !== undefined && topEdge && toggle && (wantDark ? !status.darkTheme : focus === 'sleep' && status.darkTheme)) {
+    const flipDark = status.darkTheme !== undefined && (wantDark ? !status.darkTheme : focus === 'sleep' && status.darkTheme);
+    if (flipDark && readInstantSwitches() === 'ready') {
+      void timedInstant('darktheme', wantDark).then(() => refresh());
+    } else if (flipDark && topEdge && toggle) {
       void timedTap(toggle, 'darktheme').then(() => refresh());
     }
     kit.setSetting(FOCUS_KEY, next);
@@ -805,7 +862,7 @@ export function ControlCenter({
     label: string,
     caption: string,
     onPress: () => void,
-    more?: { on?: boolean; dim?: boolean; onColor?: string },
+    more?: { on?: boolean; dim?: boolean; onColor?: string; onLongPress?: () => void },
   ): TileDef => ({
     id,
     icon,
@@ -828,10 +885,10 @@ export function ControlCenter({
           t('timer', 'timer', 'Timer', 'Timer', () => setTimerOpen(true), { onColor: '#FF9F0A' }),
           t('rec', 'videocam', 'Screen recorder', 'Screen rec', screenRecord),
           t('rotate', 'sync', 'Auto-rotate', 'Rotation', () => act(() => LauncherKit?.setAutoRotate(!status.autoRotate), status.canWriteSettings ? { autoRotate: !status.autoRotate } : undefined), { on: status.autoRotate }),
-          t('loc', 'location', 'Location', 'Location', () => flip('location', 'location', { location: !status.location }), { on: status.location }),
+          t('loc', 'location', 'Location', 'Location', () => flip('location', 'location', { location: !status.location }), { on: status.location, onLongPress: settingsPage('android.settings.LOCATION_SOURCE_SETTINGS') }),
           status.powerSave === undefined
             ? t('bat', batteryIcon, 'Battery', 'Battery', () => panel('battery'), { on: status.charging, onColor: CC.green })
-            : t('bat', batteryIcon, 'Power saver', 'Power saver', () => flip('powersave', 'battery', { powerSave: !status.powerSave }), { on: status.powerSave, onColor: CC.green }),
+            : t('bat', batteryIcon, 'Power saver', 'Power saver', () => flip('powersave', 'battery', { powerSave: !status.powerSave }), { on: status.powerSave, onColor: CC.green, onLongPress: settingsPage('android.settings.BATTERY_SAVER_SETTINGS') }),
           t('auto', 'sunny', 'Auto brightness', 'Auto bright', toggleAutoBrightness, { on: status.autoBrightness, onColor: '#FF9F0A' }),
           t('snd', 'volume-high', 'Sound', 'Sound', () => panel('sound')),
           t('disp', 'contrast', 'Display', 'Display', () => panel('display')),
@@ -843,17 +900,17 @@ export function ControlCenter({
           t('cal', 'calendar', 'Calendar', 'Calendar', app('APP_CALENDAR')),
           t('mus', 'musical-notes', 'Music', 'Music', app('APP_MUSIC')),
           t('hot', 'link', 'Hotspot', 'Hotspot', () => flipOrOpen('hotspot', 'android.settings.TETHER_SETTINGS')),
-          t('nfc', 'card', 'NFC', 'NFC', () => flipOrOpen('nfc', 'android.settings.NFC_SETTINGS', status.nfc === undefined ? undefined : { nfc: !status.nfc }), { on: status.nfc }),
-          t('dark', 'contrast', 'Dark theme', 'Dark theme', () => flipOrOpen('darktheme', 'android.settings.DISPLAY_SETTINGS', status.darkTheme === undefined ? undefined : { darkTheme: !status.darkTheme }), { on: status.darkTheme, onColor: '#5E5CE6' }),
+          t('nfc', 'card', 'NFC', 'NFC', () => flipOrOpen('nfc', 'android.settings.NFC_SETTINGS', status.nfc === undefined ? undefined : { nfc: !status.nfc }), { on: status.nfc, onLongPress: settingsPage('android.settings.NFC_SETTINGS') }),
+          t('dark', 'contrast', 'Dark theme', 'Dark theme', () => flipOrOpen('darktheme', 'android.settings.DISPLAY_SETTINGS', status.darkTheme === undefined ? undefined : { darkTheme: !status.darkTheme }), { on: status.darkTheme, onColor: '#5E5CE6', onLongPress: settingsPage('android.settings.DARK_THEME_SETTINGS') }),
           t('cast', 'tv', 'Cast', 'Cast', () => flipOrOpen(null, 'android.settings.CAST_SETTINGS')),
           t('data', 'stats-chart', 'Data usage', 'Data usage', () => flipOrOpen(null, 'android.settings.DATA_USAGE_SETTINGS')),
           t('vpn', 'shield-checkmark', 'VPN', 'VPN', () => flipOrOpen(null, 'android.settings.VPN_SETTINGS')),
           t('phone', 'call', 'Phone', 'Phone', () => { onClose(); LauncherKit?.openDialer(); }),
           t('contacts', 'people', 'Contacts', 'Contacts', app('APP_CONTACTS')),
           t('settings', 'settings', 'Settings', 'Settings', () => panel('settings')),
-          t('x-wifi', 'wifi', 'Wi‑Fi', 'Wi‑Fi', () => flipOrOpen('wifi', 'android.settings.WIFI_SETTINGS', { wifi: !status.wifi }), { on: status.wifi }),
-          t('x-bt', 'bluetooth', 'Bluetooth', 'Bluetooth', () => flipOrOpen('bluetooth', 'android.settings.BLUETOOTH_SETTINGS', { bluetooth: !status.bluetooth }), { on: !!status.bluetooth }),
-          t('x-air', 'airplane', 'Airplane mode', 'Airplane', () => flipOrOpen('airplane', 'android.settings.AIRPLANE_MODE_SETTINGS', { airplane: !status.airplane }), { on: status.airplane, onColor: '#FF9F0A' }),
+          t('x-wifi', 'wifi', 'Wi‑Fi', 'Wi‑Fi', () => flipOrOpen('wifi', 'android.settings.WIFI_SETTINGS', { wifi: !status.wifi }), { on: status.wifi, onLongPress: settingsPage('android.settings.WIFI_SETTINGS') }),
+          t('x-bt', 'bluetooth', 'Bluetooth', 'Bluetooth', () => flipOrOpen('bluetooth', 'android.settings.BLUETOOTH_SETTINGS', { bluetooth: !status.bluetooth }), { on: !!status.bluetooth, onLongPress: settingsPage('android.settings.BLUETOOTH_SETTINGS') }),
+          t('x-air', 'airplane', 'Airplane mode', 'Airplane', () => flipOrOpen('airplane', 'android.settings.AIRPLANE_MODE_SETTINGS', { airplane: !status.airplane }), { on: status.airplane, onColor: '#FF9F0A', onLongPress: settingsPage('android.settings.AIRPLANE_MODE_SETTINGS') }),
           ...SYSTEM_SHORTCUTS.map((x) => t(x.id, x.icon, x.label, x.label, () => flipOrOpen(null, x.action), { onColor: x.color })),
       ]
     : [];
@@ -989,6 +1046,11 @@ export function ControlCenter({
       </Animated.View>
 
       <PanelStatusBar show={!!blurTarget && ownStatusBar} />
+      {tip ? (
+        <View pointerEvents="none" style={[styles.tipWrap, { top: insets.top + 6 }]}>
+          <Text numberOfLines={2} style={styles.tip}>{tip}</Text>
+        </View>
+      ) : null}
       <Animated.View
         pointerEvents="box-none"
         style={[
@@ -1052,10 +1114,10 @@ export function ControlCenter({
             {/* Connectivity block | now playing */}
             <Animated.View style={[styles.row, { gap, marginTop: Math.round(28 * s) }, row(1)]}>
               <Frost radius={cell * 0.42} style={[{ width: span(2), height: rowH }, styles.connect]}>
-                <RoundButton icon="airplane" label="Aeroplane mode" size={buttonSize} on={status.airplane} color="#FF9F0A" onPress={() => flip('airplane', 'airplane', { airplane: !status.airplane })} />
-                <RoundButton icon="cellular" label="Mobile data" size={buttonSize} on={mobileDataOn} color={CC.green} onPress={() => flip('mobiledata', 'internet', status.airplane ? undefined : { mobileData: !mobileDataOn })} />
-                <RoundButton icon="wifi" label="Wi-Fi" size={buttonSize} on={status.wifi} color="#0A84FF" onPress={() => flip('wifi', 'wifi', { wifi: !status.wifi })} />
-                <RoundButton icon="bluetooth" label="Bluetooth" size={buttonSize} on={!!status.bluetooth} color="#0A84FF" onPress={() => flip('bluetooth', 'bluetooth', { bluetooth: !status.bluetooth })} />
+                <RoundButton icon="airplane" label="Aeroplane mode" size={buttonSize} on={status.airplane} color="#FF9F0A" onPress={() => flip('airplane', 'airplane', { airplane: !status.airplane })} onLongPress={settingsPage('android.settings.AIRPLANE_MODE_SETTINGS')} />
+                <RoundButton icon="cellular" label="Mobile data" size={buttonSize} on={mobileDataOn} color={CC.green} onPress={() => flip('mobiledata', 'internet', status.airplane ? undefined : { mobileData: !mobileDataOn }, !mobileDataOn)} onLongPress={settingsPage('android.settings.DATA_ROAMING_SETTINGS')} />
+                <RoundButton icon="wifi" label="Wi-Fi" size={buttonSize} on={status.wifi} color="#0A84FF" onPress={() => flip('wifi', 'wifi', { wifi: !status.wifi })} onLongPress={settingsPage('android.settings.WIFI_SETTINGS')} />
+                <RoundButton icon="bluetooth" label="Bluetooth" size={buttonSize} on={!!status.bluetooth} color="#0A84FF" onPress={() => flip('bluetooth', 'bluetooth', { bluetooth: !status.bluetooth })} onLongPress={settingsPage('android.settings.BLUETOOTH_SETTINGS')} />
               </Frost>
               <Frost radius={cell * 0.42} style={{ width: span(2), height: rowH, padding: cell * 0.2 }}>
                 {playing?.art ? (
@@ -1484,6 +1546,19 @@ const styles = StyleSheet.create({
   content: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center' },
   row: { flexDirection: 'row' },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  tipWrap: { position: 'absolute', left: 24, right: 24, alignItems: 'center', zIndex: 20 },
+  tip: {
+    backgroundColor: 'rgba(255,255,255,0.95)',
+    color: '#111111',
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    fontSize: 13,
+    fontWeight: '700',
+    textAlign: 'center',
+    overflow: 'hidden',
+    boxShadow: '0px 6px 18px rgba(0,0,0,0.35)',
+  },
   addSearch: { color: CC.text, fontSize: 16, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.1)' },
   optionsLayer: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.55)' },
   optionsCard: { padding: 20, gap: 18, borderRadius: 34, backgroundColor: 'rgba(30,36,52,0.97)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.3)', overflow: 'hidden' },

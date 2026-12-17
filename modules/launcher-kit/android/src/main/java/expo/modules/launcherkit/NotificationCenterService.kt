@@ -50,14 +50,48 @@ class NotificationCenterService : NotificationListenerService() {
     super.onDestroy()
   }
 
-  override fun onNotificationPosted(sbn: StatusBarNotification?) {
+  override fun onNotificationPosted(sbn: StatusBarNotification?, rankingMap: RankingMap?) {
+    if (sbn != null) {
+      val peek = peekFor(sbn, rankingMap)
+      seenKeys[sbn.key] = true
+      if (peek > 0) {
+        peekUntil = maxOf(peekUntil, System.currentTimeMillis() + peek)
+        peekKey = sbn.key
+        tellPeek()
+      }
+    }
     version++
     changed()
   }
 
-  override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+  override fun onNotificationRemoved(sbn: StatusBarNotification?, rankingMap: RankingMap?) {
+    // Its banner went with it (a call answered or declined): the theme's top row comes back at once.
+    if (sbn != null && sbn.key == peekKey && peekUntil > System.currentTimeMillis()) {
+      peekUntil = System.currentTimeMillis()
+      tellPeek()
+    }
     version++
     changed()
+  }
+
+  /**
+   * How long Android shows this notification as a banner at the top (ms), or 0 when it doesn't: high importance,
+   * not silenced by Do Not Disturb, not an update that alerts only once, not ongoing (except a call).
+   */
+  private fun peekFor(sbn: StatusBarNotification, rankingMap: RankingMap?): Long {
+    if (sbn.packageName == packageName) return 0
+    val n = sbn.notification
+    val call = n.category == Notification.CATEGORY_CALL
+    val ongoing = n.flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE) != 0
+    if (ongoing && !call) return 0
+    if (n.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0 && seenKeys.containsKey(sbn.key)) return 0
+    if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0 && n.groupAlertBehavior == Notification.GROUP_ALERT_CHILDREN) return 0
+    val r = Ranking()
+    if (rankingMap == null || !rankingMap.getRanking(sbn.key, r)) return 0
+    if (r.importance < NotificationManager.IMPORTANCE_HIGH) return 0
+    if (!r.matchesInterruptionFilter()) return 0
+    if (r.suppressedVisualEffects and NotificationManager.Policy.SUPPRESSED_EFFECT_PEEK != 0) return 0
+    return if (call || n.fullScreenIntent != null) 30_000 else 7_000
   }
 
   private fun changed() {
@@ -82,6 +116,31 @@ class NotificationCenterService : NotificationListenerService() {
     /** Told at once when a notification arrives or goes (the app's screens then read instead of checking on a timer). */
     val listeners = java.util.concurrent.CopyOnWriteArraySet<() -> Unit>()
 
+    /**
+     * Until when (ms since epoch) Android is likely showing a notification banner at the top. The theme's status
+     * row and top-edge swipe zones sit above every window, banners included: they step aside until then, so the
+     * banner can be read and tapped.
+     */
+    @Volatile
+    var peekUntil = 0L
+      private set
+    @Volatile
+    private var peekKey: String? = null
+
+    /** Told when a banner starts or ends early. */
+    val peekListeners = java.util.concurrent.CopyOnWriteArraySet<() -> Unit>()
+
+    private fun tellPeek() {
+      for (l in peekListeners) runCatching { l() }
+    }
+
+    /** Keys seen lately, so an update that alerts only once isn't taken for a new banner. */
+    private val seenKeys = object : LinkedHashMap<String, Boolean>(64, 0.75f, true) {
+      override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Boolean>?) = size > 200
+    }
+
+    fun peeking(): Boolean = System.currentTimeMillis() < peekUntil
+
     fun hasAccess(context: Context): Boolean {
       val enabled = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners") ?: return false
       val me = ComponentName(context, NotificationCenterService::class.java)
@@ -89,7 +148,7 @@ class NotificationCenterService : NotificationListenerService() {
     }
 
     /** Asks Android to bind the listener again when access is on but it isn't connected. */
-    private fun rebindIfNeeded(context: Context) {
+    fun rebindIfNeeded(context: Context) {
       if (instance != null || !hasAccess(context)) return
       try {
         NotificationListenerService.requestRebind(ComponentName(context, NotificationCenterService::class.java))
