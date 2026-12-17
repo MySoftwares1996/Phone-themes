@@ -84,7 +84,7 @@ const SEARCH: { title: string; route: Route; words?: string }[] = [
   { title: 'App icon style', route: 'icons', words: 'glass original themed' },
   { title: 'Icon size', route: 'icons', words: 'big small' },
   { title: 'Icon spacing', route: 'icons', words: 'gap padding' },
-  { title: 'Lock screen', route: 'centres', words: 'lockscreen wake unlock clock privacy' },
+  { title: 'Lock screen', route: 'centres', words: 'lockscreen wake unlock clock privacy customize edit style' },
   { title: 'Status row', route: 'centres', words: 'status bar battery signal clock every app' },
   { title: 'Mobile signal & call pill', route: 'centres', words: 'sim phone access' },
   { title: 'Live Alerts', route: 'centres', words: 'capsule bubble island progress' },
@@ -1168,6 +1168,9 @@ export function SettingsSheet({
 
             <Section>
               <Row icon="home" color={BLUE} title="Home Screen" right={<Text style={styles.value}>{LAYOUT_TEXT[settings.layout].label}</Text>} onPress={() => go('home')} chevron />
+              <Divider />
+              {/* Straight to the lock screen editor (it was only reachable inside Control & Notification Centre). */}
+              <Row icon="lock-closed" color="#5E5CE6" title="Lock Screen" right={<Text style={styles.value}>{settings.lockScreen ? 'Customize' : 'Off'}</Text>} onPress={openLockEditor} chevron />
               <Divider />
               <Row icon="apps" color="#FF9F0A" title="App Icons" right={<Text style={styles.value}>{ICON_STYLE_TEXT[settings.iconStyle].label}</Text>} onPress={() => go('icons')} chevron />
             </Section>
