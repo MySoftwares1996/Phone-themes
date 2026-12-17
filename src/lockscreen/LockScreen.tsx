@@ -1,5 +1,4 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
@@ -17,6 +16,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { md, usePixel } from '../pixel/md';
 import { LauncherKit, type AppNotification } from '../../modules/launcher-kit';
 import { ChargeOnPlugIn } from '../components/ChargeAnimation';
 import { IncomingCallCard, useRingingCall } from './IncomingCall';
@@ -178,7 +178,14 @@ function AppBadge({ packageName, size }: { packageName: string; size: number }) 
 }
 
 function Card({ children, style, dark }: { children: ReactNode; style?: StyleProp<ViewStyle>; dark?: boolean }) {
-  return <View style={[styles.card, dark && styles.cardDark, style]}>{children}</View>;
+  const pixel = usePixel();
+  return (
+    <View
+      style={[styles.card, dark && styles.cardDark, pixel && { backgroundColor: md.surfaceContainer, borderWidth: 0, borderRadius: 24 }, style]}
+    >
+      {children}
+    </View>
+  );
 }
 
 /** In the editor: a dashed outline around a part, tap to edit it. */
@@ -466,6 +473,7 @@ function CornerButton({
   onPress: () => void;
   preview: boolean;
 }) {
+  const pixel = usePixel();
   if (kind === 'none') return <View style={{ width: 50 }} />;
   const def = BUTTONS.find((b) => b.id === kind)!;
   return (
@@ -476,9 +484,19 @@ function CornerButton({
         onPress();
       }}
       accessibilityLabel={def.label}
-      style={({ pressed }) => [styles.corner, on && styles.cornerOn, pressed && { transform: [{ scale: 0.9 }] }]}
+      style={({ pressed }) => [
+        styles.corner,
+        // Pixel: tonal circles, the primary colour while on (torch lit).
+        pixel && { width: 56, height: 56, borderRadius: 28, borderWidth: 0, backgroundColor: on ? md.primary : md.surfaceContainerHigh },
+        !pixel && on && styles.cornerOn,
+        pressed && { transform: [{ scale: 0.9 }] },
+      ]}
     >
-      <Ionicons name={def.icon as keyof typeof Ionicons.glyphMap} size={22} color={on ? '#000' : '#fff'} />
+      <Ionicons
+        name={def.icon as keyof typeof Ionicons.glyphMap}
+        size={22}
+        color={pixel ? (on ? md.onPrimary : md.onSurface) : on ? '#000' : '#fff'}
+      />
     </Pressable>
   );
 }
@@ -817,27 +835,6 @@ export function LockScreen({
             <CornerButton kind={config.right} on={isOn(config.right)} onPress={() => press(config.right)} preview={preview} />
           </View>
         </Region>
-        {!preview && (
-          <View style={styles.hintRow}>
-            {lockState !== 'open' && (
-              // Face unlock: Android's own face (or fingerprint) check, without swiping.
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Unlock with your face"
-                hitSlop={10}
-                onPress={() => {
-                  tap('light');
-                  unlock();
-                }}
-                style={({ pressed }) => [styles.face, pressed && { opacity: 0.6 }]}
-              >
-                <MaterialCommunityIcons name="face-recognition" size={18} color="#FFFFFF" />
-              </Pressable>
-            )}
-            <Text style={styles.hint}>{lockState === 'open' ? 'Swipe up to open' : 'Swipe up or tap the face to unlock'}</Text>
-          </View>
-        )}
-        {!preview && <View style={styles.homeBar} />}
       </View>
       <ChargeOnPlugIn enabled={config.chargeRing && !preview && !ringing} />
       {ringing && <IncomingCallCard ringing={ringing} />}
@@ -899,19 +896,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   cornerOn: { backgroundColor: '#fff' },
-  hint: { color: 'rgba(255,255,255,0.72)', fontSize: 12 },
-  hintRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
-  face: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.16)',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,255,255,0.3)',
-  },
-  homeBar: { width: 130, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.85)' },
   orbWrap: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)' },
   orb: {
     overflow: 'hidden',

@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ComponentR
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Glass } from '../components/Glass';
+import { md, usePixel } from '../pixel/md';
 import { avatarColors, initials } from './useCalls';
 
 const BlurContext = createContext<RefObject<ComponentRef<typeof View> | null> | null>(null);
@@ -26,20 +27,28 @@ export function useBackdropTint(color: string | null) {
 export function DialerBackdrop({ children }: { children: ReactNode }) {
   const target = useRef<ComponentRef<typeof View>>(null);
   const [tint, setTint] = useState<string | null>(null);
+  const pixel = usePixel();
   return (
     <TintContext.Provider value={setTint}>
     <BlurContext.Provider value={target}>
       <View style={styles.fill}>
         <BlurTargetView ref={target} style={StyleSheet.absoluteFill}>
-          <LinearGradient
-            colors={['#1D2A4A', '#0B0F1C', '#06070C']}
-            locations={[0, 0.55, 1]}
-            start={{ x: 0.2, y: 0 }}
-            end={{ x: 0.5, y: 1 }}
-            style={StyleSheet.absoluteFill}
-          />
-          <View pointerEvents="none" style={[styles.light, styles.lightA]} />
-          <View pointerEvents="none" style={[styles.light, styles.lightB]} />
+          {pixel ? (
+            // Pixel: a plain surface in the wallpaper's colours.
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: md.surface }]} />
+          ) : (
+            <>
+              <LinearGradient
+                colors={['#1D2A4A', '#0B0F1C', '#06070C']}
+                locations={[0, 0.55, 1]}
+                start={{ x: 0.2, y: 0 }}
+                end={{ x: 0.5, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
+              <View pointerEvents="none" style={[styles.light, styles.lightA]} />
+              <View pointerEvents="none" style={[styles.light, styles.lightB]} />
+            </>
+          )}
           {tint ? (
             <LinearGradient
               colors={[`${tint}99`, `${tint}26`, 'rgba(20,26,46,0)']}
@@ -68,6 +77,8 @@ export function GlassPane({
   children?: ReactNode;
 }) {
   const target = useContext(BlurContext);
+  const pixel = usePixel();
+  if (pixel) return <View style={[{ borderRadius: radius, overflow: 'hidden', backgroundColor: md.surfaceContainer }, style]}>{children}</View>;
   return (
     <View style={[{ borderRadius: radius, overflow: 'hidden' }, style]}>
       {target ? (
@@ -92,7 +103,10 @@ export function GlassPane({
  * highlight along the top edge.
  */
 export function GlassCard({ radius = 26, style, children }: { radius?: number; style?: StyleProp<ViewStyle>; children?: ReactNode }) {
-  return <View style={[styles.card, { borderRadius: radius }, style]}>{children}</View>;
+  const pixel = usePixel();
+  return (
+    <View style={[styles.card, { borderRadius: radius }, pixel && { backgroundColor: md.surfaceContainer, borderWidth: 0 }, style]}>{children}</View>
+  );
 }
 
 /** A round glass key or button. `tint` gives coloured glass (call, end call). */

@@ -64,17 +64,20 @@ export const SIZE_PICKS: { label: string; size: number }[] = [
   { label: 'Fill', size: CLOCK_MAX },
 ];
 
+/** Pixel's lock-screen clock: hours above minutes, big, regular weight. */
+export const PIXEL_LOCK_CLOCK: Partial<LockConfig> = { style: 'stacked', font: 'bold', weight: 'regular', clockSize: 150, leadingZero: true, date: 'above' };
+
 export const DEFAULT_LOCK: LockConfig = {
-  style: 'classic',
+  style: 'stacked',
   font: 'bold',
   color: 'white',
-  clockSize: 104,
-  weight: 'bold',
+  clockSize: 150,
+  weight: 'regular',
   position: 'top',
   align: 'center',
   date: 'above',
   hour24: false,
-  leadingZero: false,
+  leadingZero: true,
   seconds: false,
   info: 'weather',
   widgets: ['weather', 'battery', 'event'],

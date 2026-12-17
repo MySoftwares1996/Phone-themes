@@ -1,7 +1,9 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { useLauncherSettings } from '../settings/LauncherSettings';
+import { cachedWeather, describeWeather, useNextEvent } from '../widgets/useWidgetData';
 import { useTheme } from '../theme/ThemeContext';
 import { Glass } from './Glass';
 
@@ -21,7 +23,7 @@ function format(now: Date) {
 
 export function Clock({ compact = false }: { compact?: boolean }) {
   const theme = useTheme();
-  const { clockStyle } = useLauncherSettings().settings;
+  const { clockStyle, design } = useLauncherSettings().settings;
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
@@ -36,6 +38,8 @@ export function Clock({ compact = false }: { compact?: boolean }) {
   }, []);
 
   const { time, date } = format(now);
+
+  if (compact && design === 'pixel') return <AtAGlance now={now} />;
 
   // Standard layout: an iOS 26-style glass clock card above the app pages.
   if (compact && clockStyle === 'plain') {
@@ -75,7 +79,49 @@ export function Clock({ compact = false }: { compact?: boolean }) {
   );
 }
 
+/**
+ * Pixel's "At a glance": the date and the weather on one line, the next calendar event under it, straight on the
+ * wallpaper. Reads only what is already allowed (saved weather, calendar if permitted); it never asks for anything.
+ */
+function AtAGlance({ now }: { now: Date }) {
+  const weather = cachedWeather();
+  const sky = weather ? describeWeather(weather.code, weather.day ?? true) : null;
+  const { state } = useNextEvent(true);
+  const event = state.kind === 'ready' ? state.event : null;
+  const day = now.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+  let next: string | null = null;
+  if (event) {
+    const at = new Date(event.begin);
+    const sameDay = at.toDateString() === now.toDateString();
+    if (sameDay && event.allDay) next = event.title;
+    else if (sameDay && at.getTime() > now.getTime() - 15 * 60000) next = `${event.title} · ${shortTime(at)}`;
+  }
+  return (
+    <View style={styles.glance} accessibilityRole="header" accessibilityLabel={[day, weather && `${Math.round(weather.temp)}°`, next].filter(Boolean).join(', ')}>
+      <View style={styles.glanceRow}>
+        <Text style={[styles.glanceDate, styles.shadow]}>{day}</Text>
+        {weather && sky && (
+          <View style={styles.glanceWeather}>
+            <Ionicons name={sky.icon as keyof typeof Ionicons.glyphMap} size={20} color="#FFFFFF" style={styles.shadow} />
+            <Text style={[styles.glanceDate, styles.shadow]}>{Math.round(weather.temp)}°</Text>
+          </View>
+        )}
+      </View>
+      {next && (
+        <Text numberOfLines={1} style={[styles.glanceNext, styles.shadow]}>
+          {next}
+        </Text>
+      )}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  glance: { paddingHorizontal: 24, paddingTop: 18, paddingBottom: 18 },
+  glanceRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  glanceWeather: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  glanceDate: { color: '#FFFFFF', fontSize: 24, fontWeight: '400', letterSpacing: 0.1 },
+  glanceNext: { color: 'rgba(255,255,255,0.92)', fontSize: 15, marginTop: 4 },
   container: { alignItems: 'center', marginTop: 48 },
   compact: { marginTop: 8, marginBottom: 16 },
   time: { letterSpacing: 1 },

@@ -24,6 +24,7 @@ import { getRecentList } from '../recentApps';
 import type { SheetController } from '../hooks/useHomeSheets';
 import { usePowerSave } from '../hooks/powerSave';
 import { ICON_SPACING, useLauncherSettings } from '../settings/LauncherSettings';
+import { md } from '../pixel/md';
 import { useTheme } from '../theme/ThemeContext';
 import { LibraryFolderView, LibraryList, LibraryTile, type LibraryFolder } from './AppLibrary';
 import { Clock } from './Clock';
@@ -118,6 +119,7 @@ export function AppDrawer({
 }: Props) {
   const theme = useTheme();
   const { settings } = useLauncherSettings();
+  const pixel = settings.design === 'pixel';
   const saving = usePowerSave();
   const [query, setQuery] = useState('');
   /** The search field is up (otherwise only the small Search capsule shows at the bottom). */
@@ -230,10 +232,11 @@ export function AppDrawer({
       {/* Hot or on Battery saver: a frosted tint instead of the live blur, which is real work for the phone. */}
       <BlurView
         blurTarget={blurTarget}
-        blurMethod={saving ? 'none' : 'dimezisBlurViewSdk31Plus'}
+        blurMethod={saving || pixel ? 'none' : 'dimezisBlurViewSdk31Plus'}
         intensity={90}
         tint="dark"
-        style={[styles.fill, saving && styles.frosted]}
+        // Pixel: the drawer is a solid sheet in the wallpaper's colours with rounded top corners.
+        style={[styles.fill, saving && styles.frosted, pixel && { backgroundColor: md.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: 'hidden' }]}
       >
         <SafeAreaView style={styles.fill}>
           <View style={styles.handleArea}>

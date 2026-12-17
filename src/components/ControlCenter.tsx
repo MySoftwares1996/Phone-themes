@@ -48,6 +48,7 @@ import { usePanelSwitch } from '../hooks/usePanelSwitch';
 import { backdropOpacity, type SheetController } from '../hooks/useHomeSheets';
 import { useNowPlaying } from '../widgets/useWidgetData';
 import { useLauncherSettings } from '../settings/LauncherSettings';
+import { md, usePixel } from '../pixel/md';
 import { BatteryIcon } from './BatteryIcon';
 import { PanelStatusBar } from './PanelStatusBar';
 import { Frost } from './Frost';
@@ -328,10 +329,11 @@ function Tile({
   /** The short name shown under the tile (the shortcut grid); none for the big switches. */
   caption?: string;
 }) {
+  const pixel = usePixel();
   const accent = onColor ?? ACCENT[icon] ?? CC.blue;
   const [scale] = useState(() => new Animated.Value(1));
   const to = (v: number) => Animated.spring(scale, { toValue: v, useNativeDriver: true, speed: 38, bounciness: v === 1 ? 9 : 0 }).start();
-  const radius = size * 0.34;
+  const radius = pixel ? size * 0.3 : size * 0.34;
   return (
     <Pressable
       accessibilityRole="button"
@@ -348,17 +350,15 @@ function Tile({
           height: size,
           borderRadius: radius,
           transform: [{ scale }],
-          boxShadow: on
-            ? `0px 4px 14px ${tint(accent, 0.45)}`
-            : '0px 6px 14px rgba(0,0,0,0.30)',
+          boxShadow: pixel ? undefined : on ? `0px 4px 14px ${tint(accent, 0.45)}` : '0px 6px 14px rgba(0,0,0,0.30)',
         }}
       >
         <Frost radius={radius} tone={on ? 'white' : dim ? 'dim' : 'smoke'} style={[{ width: size, height: size }, styles.center]}>
           <Ionicons
             name={icon}
             size={size * 0.44}
-            color={on ? accent : dim ? CC.iconDim : CC.text}
-            style={on || dim ? undefined : styles.iconShadow}
+            color={on ? (pixel ? md.onPrimary : accent) : dim ? CC.iconDim : pixel ? md.onSurface : CC.text}
+            style={on || dim || pixel ? undefined : styles.iconShadow}
           />
         </Frost>
       </Animated.View>
@@ -393,8 +393,9 @@ function WideTile({
   onPress: () => void;
   onLongPress?: () => void;
 }) {
+  const pixel = usePixel();
   const accent = onColor ?? ACCENT[icon] ?? CC.blue;
-  const radius = height * 0.34;
+  const radius = pixel ? height / 2 : height * 0.34;
   return (
     <Pressable
       accessibilityRole="button"
@@ -409,8 +410,11 @@ function WideTile({
         tone={on ? 'white' : dim ? 'dim' : 'smoke'}
         style={[{ width, height, flexDirection: 'row', alignItems: 'center', paddingHorizontal: height * 0.24, gap: height * 0.18 }]}
       >
-        <Ionicons name={icon} size={height * 0.42} color={on ? accent : dim ? CC.iconDim : CC.text} />
-        <Text numberOfLines={1} style={[styles.wideLabel, { fontSize: Math.max(12, height * 0.2) }, on && { color: '#1C1C1E' }]}>
+        <Ionicons name={icon} size={height * 0.42} color={on ? (pixel ? md.onPrimary : accent) : dim ? CC.iconDim : pixel ? md.onSurface : CC.text} />
+        <Text
+          numberOfLines={1}
+          style={[styles.wideLabel, { fontSize: Math.max(12, height * 0.2) }, pixel && { color: md.onSurface }, on && { color: pixel ? md.onPrimary : '#1C1C1E' }]}
+        >
           {label}
         </Text>
       </Frost>
@@ -469,6 +473,25 @@ function RoundButton({
   onPress: () => void;
   onLongPress?: () => void;
 }) {
+  const pixel = usePixel();
+  if (pixel) {
+    return (
+      <Pressable
+        accessibilityRole="switch"
+        accessibilityLabel={label}
+        accessibilityState={{ checked: on }}
+        onPress={onPress}
+        onLongPress={onLongPress}
+        style={({ pressed }) => [
+          styles.center,
+          { width: size, height: size, borderRadius: size / 2, backgroundColor: on ? md.primary : md.surfaceContainerHighest },
+          pressed && styles.pressed,
+        ]}
+      >
+        <Ionicons name={icon} size={size * 0.44} color={on ? md.onPrimary : md.onSurface} />
+      </Pressable>
+    );
+  }
   return (
     <Pressable
       accessibilityRole="switch"
@@ -532,6 +555,7 @@ export function ControlCenter({
   // Read before the first frame, so the panel slides in already drawn.
   const [status, setStatus] = useState<ControlStatus | null>(readStatus);
   const { settings: launcherSettings } = useLauncherSettings();
+  const pixel = launcherSettings.design === 'pixel';
   // Our status row is on top (never Android's): on the home screen this panel draws it while open; over other apps
   // the screen that holds the panel draws it the whole time.
   const ownStatusBar = launcherSettings.panelStatusBar && (open || !blurTarget);
@@ -1026,7 +1050,10 @@ export function ControlCenter({
     >
       {/* The live home screen, blurred and darkened (Android 12+; older phones get a dark veil). */}
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: backdropOpacity(controller, height) }]}>
-        {blurTarget && !saving ? (
+        {pixel ? (
+          // Pixel: the shade is a near-solid surface in the wallpaper's colours, no blur.
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: md.surface, opacity: 0.96 }]} />
+        ) : blurTarget && !saving ? (
           <>
             <BlurView
               blurTarget={blurTarget}

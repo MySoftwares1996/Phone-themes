@@ -2,6 +2,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { md, usePixel } from '../pixel/md';
+
 /**
  * Dark frosted glass, as on the ColorOS control and notification centres: a
  * smoky translucent body, a soft glow along the top-left edge and a thin
@@ -20,6 +22,13 @@ export function Frost({
   style?: StyleProp<ViewStyle>;
   children?: ReactNode;
 }) {
+  const pixel = usePixel();
+  if (pixel) {
+    // Pixel: flat tonal surfaces. "white" (lit) is the primary colour, as on Pixel's Quick Settings.
+    const bg =
+      tone === 'white' ? md.primary : tone === 'green' ? md.primaryContainer : tone === 'dim' ? md.surfaceContainer : md.surfaceContainerHighest;
+    return <View style={[{ borderRadius: radius, overflow: 'hidden', backgroundColor: bg }, style]}>{children}</View>;
+  }
   const colors: [string, string] =
     tone === 'white'
       ? ['rgba(255,255,255,0.98)', 'rgba(236,242,252,0.94)']

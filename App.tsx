@@ -35,7 +35,7 @@ import { AppMenuProvider } from './src/components/AppMenu';
 import { BadgeProvider } from './src/hooks/useBadges';
 import { LauncherSettingsProvider, useLauncherSettings } from './src/settings/LauncherSettings';
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
-import { getTheme } from './src/theme/themes';
+import { themeFor } from './src/theme/themes';
 import { resolveWallpapers } from './src/theme/wallpapers';
 
 function HomeScreen() {
@@ -234,8 +234,18 @@ function HomeScreen() {
                   Swipe up for apps · Swipe down: left for notifications, right for controls
                 </Text>
               )}
-              <SearchPill onPress={() => drawer.openDrawer(true)} swipe={isStandard && available ? pageSwipe : undefined} />
-              <Dock shortcuts={dockShortcuts} defaults={defaults} apps={apps} />
+              {settings.design === 'pixel' ? (
+                // Pixel: the dock, then the search bar along the bottom.
+                <>
+                  <Dock shortcuts={dockShortcuts} defaults={defaults} apps={apps} />
+                  <SearchPill onPress={() => drawer.openDrawer(true)} />
+                </>
+              ) : (
+                <>
+                  <SearchPill onPress={() => drawer.openDrawer(true)} swipe={isStandard && available ? pageSwipe : undefined} />
+                  <Dock shortcuts={dockShortcuts} defaults={defaults} apps={apps} />
+                </>
+              )}
             </SafeAreaView>
           </Animated.View>
         </View>
@@ -297,7 +307,7 @@ function HomeScreen() {
 function Themed() {
   const { settings } = useLauncherSettings();
   return (
-    <ThemeProvider theme={getTheme(settings.themeId)}>
+    <ThemeProvider theme={themeFor(settings.themeId, settings.design)}>
       <BadgeProvider>
         <AppMenuProvider>
           <HomeScreen />

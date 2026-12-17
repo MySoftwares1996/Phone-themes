@@ -27,6 +27,7 @@ import { usePowerSave } from '../hooks/powerSave';
 import { claimTouch, usePanelSwitch } from '../hooks/usePanelSwitch';
 import { useBattery } from '../widgets/useWidgetData';
 import { BatteryIcon } from './BatteryIcon';
+import { md } from '../pixel/md';
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import { Frost } from './Frost';
 import { PanelStatusBar } from './PanelStatusBar';
@@ -637,7 +638,10 @@ export function NotificationCenter({
       {...controller.sheetHandlers}
     >
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: backdropOpacity(controller, height) }]}>
-        {blurTarget && !saving ? (
+        {settings.design === 'pixel' ? (
+          // Pixel: the shade is a near-solid surface in the wallpaper's colours, no blur.
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: md.surface, opacity: 0.96 }]} />
+        ) : blurTarget && !saving ? (
           <>
             <BlurView
               blurTarget={blurTarget}

@@ -1,7 +1,8 @@
-import { DEFAULT_LOCK, normalizeLock, type LockConfig } from '../lockscreen/config';
+import { DEFAULT_LOCK, normalizeLock, PIXEL_LOCK_CLOCK, type LockConfig } from '../lockscreen/config';
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 
 import { LauncherKit, type IconStyle } from '../../modules/launcher-kit';
+import { setLiveSettings } from '../liveAlerts/liveAlerts';
 
 export type HomeLayout = 'drawer' | 'standard';
 /** How the app drawer shows the apps: the iPhone-style App Library, one A–Z grid, or coloured groups. */
@@ -27,7 +28,12 @@ export const ICON_SPACING: Record<IconSpacing, { pad: number; gap: number }> = {
 export type SettingsStyle = 'glass' | 'classic' | 'material' | 'minimal';
 export const SETTINGS_STYLES: SettingsStyle[] = ['glass', 'classic', 'material', 'minimal'];
 
+/** The whole look: Pixel (Material You, the default) or the iPhone-style glass look. */
+export type Design = 'pixel' | 'ios';
+
 export type LauncherSettings = {
+  /** Pixel (Material You colours from the wallpaper, flat surfaces) or the iPhone-style glass look. */
+  design: Design;
   /** Look of this Settings screen: glass cards, classic grouped list, Material tonal cards, or minimal flat list. */
   settingsStyle: SettingsStyle;
   /** The user's choice of where the clock card is shown. */
@@ -95,7 +101,8 @@ export const COLUMN_OPTIONS = [3, 4, 5, 6];
 export const ROW_OPTIONS = [4, 5, 6, 7];
 
 const DEFAULTS: LauncherSettings = {
-  settingsStyle: 'classic',
+  design: 'pixel',
+  settingsStyle: 'material',
   clockMode: 'home',
   clockStyle: 'card',
   badges: true,
@@ -111,7 +118,7 @@ const DEFAULTS: LauncherSettings = {
   liveWallpaper: false,
   animations: true,
   layout: 'standard',
-  drawerStyle: 'library',
+  drawerStyle: 'all',
   columns: 4,
   rows: 5,
   iconStyle: 'colorful',
@@ -129,7 +136,7 @@ const DEFAULTS: LauncherSettings = {
 
 const STORAGE_KEY = 'launcherSettings';
 /** Bump to re-apply new defaults once to settings saved by older versions. */
-const SETTINGS_VERSION = 6;
+const SETTINGS_VERSION = 7;
 
 function load(): LauncherSettings {
   try {
@@ -146,7 +153,22 @@ function load(): LauncherSettings {
     const solid = (version ?? 1) < 5 && (saved.settingsStyle ?? 'glass') === 'glass' ? { settingsStyle: 'classic' as const } : {};
     // Version 6: colourful (Vivid) icons are the default; the grey Glass look is one tap away.
     const vivid = (version ?? 1) < 6 && (saved.iconStyle ?? 'glass') === 'glass' ? { iconStyle: 'colorful' as const } : {};
-    return { ...DEFAULTS, ...saved, ...migrated, ...glass, ...calm, ...solid, ...vivid, lock: normalizeLock(saved.lock) };
+    // Version 7: the Pixel (Material You) design is the default; the iPhone look stays in Settings › Wallpaper & style.
+    const pixel =
+      (version ?? 1) < 7
+        ? { design: 'pixel' as const, settingsStyle: 'material' as const, ...(saved.drawerStyle === 'groups' ? {} : { drawerStyle: 'all' as const }) }
+        : {};
+    let lock = normalizeLock(saved.lock);
+    // …and the lock screen's clock becomes Pixel's: hours above minutes, regular weight (only if never restyled).
+    if ((version ?? 1) < 7 && lock.style === 'classic') lock = { ...lock, ...PIXEL_LOCK_CLOCK };
+    const result: LauncherSettings = { ...DEFAULTS, ...saved, ...migrated, ...glass, ...calm, ...solid, ...vivid, ...pixel, lock };
+    if ((version ?? 1) < 7) {
+      // Once, on moving to Pixel: no iPhone-style Live Alert "island" over the status bar (Pixel keeps ongoing
+      // things in the notification shade). Saved right away, so turning it back on in Settings sticks.
+      setLiveSettings({ enabled: false });
+      LauncherKit?.setSetting(STORAGE_KEY, JSON.stringify({ ...result, version: SETTINGS_VERSION }));
+    }
+    return result;
   } catch {
     return DEFAULTS;
   }

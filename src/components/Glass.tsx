@@ -2,6 +2,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { md, usePixel } from '../pixel/md';
+
 /** Turn "#RRGGBB" into rgba() with the given alpha. */
 function withAlpha(hex: string, alpha: number) {
   const n = parseInt(hex.slice(1), 16);
@@ -29,6 +31,20 @@ export function Glass({
   style?: StyleProp<ViewStyle>;
   children?: ReactNode;
 }) {
+  const pixel = usePixel();
+  if (pixel) {
+    // Pixel: a flat Material surface, no sheen or rim. A tinted (active) pane is the primary container.
+    return (
+      <View
+        style={[
+          { borderRadius: radius, overflow: 'hidden', backgroundColor: tint ? md.primaryContainer : intensity < 0.6 ? md.surfaceContainer : md.surfaceContainerHigh },
+          style,
+        ]}
+      >
+        {children}
+      </View>
+    );
+  }
   const body: [string, string, string] = tint
     ? [withAlpha(tint, 0.95), withAlpha(tint, 0.78), withAlpha(tint, 0.88)]
     : [

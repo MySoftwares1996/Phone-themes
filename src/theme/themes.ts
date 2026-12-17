@@ -81,3 +81,20 @@ export const defaultTheme = simpleTheme;
 export function getTheme(id: string | undefined): LauncherTheme {
   return (id && themes[id]) || defaultTheme;
 }
+
+const pixelCache = new Map<string, LauncherTheme>();
+
+/**
+ * The theme as the chosen design draws it. Pixel keeps the theme's colours and wallpaper but uses Material
+ * shapes: round app icons, a borderless dock and a lighter, left-aligned clock.
+ */
+export function themeFor(id: string | undefined, design: 'pixel' | 'ios'): LauncherTheme {
+  const base = getTheme(id);
+  if (design !== 'pixel') return base;
+  let t = pixelCache.get(base.id);
+  if (!t) {
+    t = { ...base, radius: { icon: 28, dock: 28 }, font: { clockSize: base.font.clockSize, clockWeight: '400' } };
+    pixelCache.set(base.id, t);
+  }
+  return t;
+}

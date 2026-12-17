@@ -34,6 +34,7 @@ import {
   SETTINGS_STYLES,
   useLauncherSettings,
   type ClockMode,
+  type Design,
   type ClockStyle,
   type DrawerStyle,
   type HomeLayout,
@@ -41,6 +42,7 @@ import {
   type IconSpacing,
   type SettingsStyle,
 } from '../settings/LauncherSettings';
+import { md, usePixel } from '../pixel/md';
 import { useTheme } from '../theme/ThemeContext';
 import { getTheme, themeList, type LauncherTheme } from '../theme/themes';
 import { getWallpaper, resolveWallpapers, WALLPAPERS, type Wallpaper } from '../theme/wallpapers';
@@ -152,6 +154,7 @@ function Segmented<T extends string | number>({
   onChange: (v: T) => void;
   label?: (v: T) => string;
 }) {
+  const pixel = usePixel();
   return (
     <View style={styles.segmented}>
       {options.map((opt) => {
@@ -162,9 +165,9 @@ function Segmented<T extends string | number>({
             accessibilityRole="button"
             accessibilityState={{ selected }}
             onPress={() => onChange(opt)}
-            style={[styles.segment, selected && styles.segmentOn]}
+            style={[styles.segment, selected && styles.segmentOn, pixel && selected && { backgroundColor: md.secondaryContainer, boxShadow: undefined }]}
           >
-            <Text numberOfLines={1} style={[styles.segmentText, selected && styles.segmentTextOn]}>
+            <Text numberOfLines={1} style={[styles.segmentText, selected && styles.segmentTextOn, pixel && selected && { color: md.onSecondaryContainer }]}>
               {label(opt)}
             </Text>
           </Pressable>
@@ -176,6 +179,35 @@ function Segmented<T extends string | number>({
 
 /** iOS switch: green track, white knob. */
 function IosSwitch({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
+  const pixel = usePixel();
+  if (pixel) {
+    // Material 3 switch: a filled primary track while on, an outlined track with a small knob while off.
+    return (
+      <Pressable
+        accessibilityRole="switch"
+        accessibilityLabel={label}
+        accessibilityState={{ checked: value }}
+        onPress={() => {
+          haptic('select');
+          onChange(!value);
+        }}
+        hitSlop={8}
+        style={[
+          styles.switch,
+          { backgroundColor: value ? md.primary : md.surfaceContainerHighest, borderWidth: 2, borderColor: value ? md.primary : md.outline, padding: 4 },
+          value && styles.switchOn,
+        ]}
+      >
+        <View
+          style={
+            value
+              ? { width: 22, height: 22, borderRadius: 11, backgroundColor: md.onPrimary }
+              : { width: 14, height: 14, borderRadius: 7, marginLeft: 2, backgroundColor: md.outline }
+          }
+        />
+      </Pressable>
+    );
+  }
   return (
     <Pressable
       accessibilityRole="switch"
@@ -192,6 +224,8 @@ function IosSwitch({ value, onChange, label }: { value: boolean; onChange: (v: b
     </Pressable>
   );
 }
+
+const DESIGNS: Design[] = ['pixel', 'ios'];
 
 /** What each Settings style changes: the cards, the icons, the dividers and the dimming. */
 const LOOKS: Record<
@@ -233,11 +267,12 @@ function RowIcon({ icon, color }: { icon: IconName; color: string }) {
 
 function Section({ title, footer, children }: { title?: string; footer?: string; children: ReactNode }) {
   const look = useLook();
+  const pixel = usePixel();
   const material = look.style === 'material';
   return (
     <View style={styles.section}>
       {title ? (
-        <Text style={[styles.sectionTitle, material && styles.sectionTitleMaterial]}>{title}</Text>
+        <Text style={[styles.sectionTitle, material && styles.sectionTitleMaterial, material && pixel && { color: md.primary }]}>{title}</Text>
       ) : null}
       {look.style === 'glass' ? (
         <Glass radius={24} intensity={0.95} style={styles.card}>
@@ -246,7 +281,7 @@ function Section({ title, footer, children }: { title?: string; footer?: string;
       ) : look.style === 'classic' ? (
         <View style={[styles.card, styles.classicCard]}>{children}</View>
       ) : material ? (
-        <View style={[styles.card, styles.materialCard]}>{children}</View>
+        <View style={[styles.card, styles.materialCard, pixel && { backgroundColor: md.surfaceContainer }]}>{children}</View>
       ) : (
         <View style={[styles.card, styles.minimalCard]}>{children}</View>
       )}
@@ -1125,7 +1160,13 @@ export function SettingsSheet({
             style={StyleSheet.absoluteFill}
           />
         ) : null}
-        <View style={[StyleSheet.absoluteFill, styles.dim, { backgroundColor: LOOKS[settings.settingsStyle].dim }]} />
+        <View
+          style={[
+            StyleSheet.absoluteFill,
+            styles.dim,
+            { backgroundColor: settings.design === 'pixel' && settings.settingsStyle === 'material' ? md.surface : LOOKS[settings.settingsStyle].dim },
+          ]}
+        />
       </Animated.View>
 
       <Animated.View style={[styles.fill, pageStyle]}>
@@ -1235,6 +1276,21 @@ export function SettingsSheet({
                 onPress={() => go('health')}
                 chevron
               />
+            </Section>
+
+            <Section footer="Pixel: Material You colours from your wallpaper, flat tonal panels and round icons. iPhone: the frosted glass look.">
+              <PickerRow icon="phone-portrait" color="#34A853" title="Design">
+                <Segmented
+                  options={DESIGNS}
+                  value={settings.design}
+                  label={(d) => (d === 'pixel' ? 'Pixel' : 'iPhone')}
+                  onChange={(design) => {
+                    update(design === 'pixel' ? { design, settingsStyle: 'material', drawerStyle: 'all' } : { design, settingsStyle: 'classic', drawerStyle: 'library' });
+                    // The Live Alert capsule at the top is part of the iPhone look.
+                    setLiveSettings({ enabled: design === 'ios' });
+                  }}
+                />
+              </PickerRow>
             </Section>
 
             <Section>

@@ -9,7 +9,7 @@ import { NotificationCenter } from './components/NotificationCenter';
 import { SheetController } from './hooks/useHomeSheets';
 import { ThemeProvider } from './theme/ThemeContext';
 import { LauncherSettingsProvider, useLauncherSettings } from './settings/LauncherSettings';
-import { getTheme } from './theme/themes';
+import { themeFor } from './theme/themes';
 import { PanelStatusBar } from './components/PanelStatusBar';
 
 /**
@@ -30,7 +30,7 @@ function OverlayStatusRow() {
 /** The chosen theme, so the panels over other apps match the home screen. */
 function ThemedOverlay({ children }: { children: ReactNode }) {
   const { settings } = useLauncherSettings();
-  return <ThemeProvider theme={getTheme(settings.themeId)}>{children}</ThemeProvider>;
+  return <ThemeProvider theme={themeFor(settings.themeId, settings.design)}>{children}</ThemeProvider>;
 }
 
 /** A panel screen that only becomes visible this long after it was opened was opened behind the lock. */
