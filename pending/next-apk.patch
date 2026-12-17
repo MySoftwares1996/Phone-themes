@@ -1,0 +1,317 @@
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
+index dac3db6..a3e8545 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
+@@ -119,10 +119,40 @@ class LauncherKitModule : Module() {
+     promise.resolve(result)
+   }
+ 
++  // ---- Change events: the app reads when something changed instead of checking every second or two ----
++
++  private val changes = Handler(Looper.getMainLooper())
++  private val sendNotes = Runnable { runCatching { sendEvent("onNotificationsChanged") } }
++  private val sendStatus = Runnable { runCatching { sendEvent("onStatusChanged") } }
++  private var lastBattery = -1
++  private var statusWatching = false
++
++  /** A burst of changes (an app posting several notifications) is sent as one event. */
++  private val notesListener: () -> Unit = {
++    changes.removeCallbacks(sendNotes)
++    changes.postDelayed(sendNotes, 150)
++  }
++
++  private val statusReceiver = object : android.content.BroadcastReceiver() {
++    override fun onReceive(c: Context?, intent: Intent?) {
++      if (intent?.action == Intent.ACTION_BATTERY_CHANGED) {
++        // Sent for every small voltage or temperature change: only a new percentage counts.
++        val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
++        if (level == lastBattery) return
++        lastBattery = level
++      }
++      changes.removeCallbacks(sendStatus)
++      changes.postDelayed(sendStatus, 200)
++    }
++  }
++
+   override fun definition() = ModuleDefinition {
+     Name("LauncherKit")
+ 
+-    Events("onHomePress")
++    Events("onHomePress", "onNotificationsChanged", "onStatusChanged")
++
++    /** This build tells the app when notifications or the phone's switches change (no need to check so often). */
++    Function("supportsChangeEvents") { true }
+ 
+     // Home button / gesture bar pressed: the home screen goes back to its first page.
+     OnNewIntent { intent ->
+@@ -131,6 +161,29 @@ class LauncherKitModule : Module() {
+ 
+     OnCreate {
+       appContext.reactContext?.let { CrashLog.install(it) }
++      NotificationCenterService.listeners.add(notesListener)
++      try {
++        val filter = IntentFilter().apply {
++          addAction(android.net.wifi.WifiManager.WIFI_STATE_CHANGED_ACTION)
++          addAction(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED)
++          addAction(Intent.ACTION_AIRPLANE_MODE_CHANGED)
++          addAction(Intent.ACTION_BATTERY_CHANGED)
++          addAction(Intent.ACTION_POWER_CONNECTED)
++          addAction(Intent.ACTION_POWER_DISCONNECTED)
++          addAction(AudioManager.RINGER_MODE_CHANGED_ACTION)
++          addAction("android.media.VOLUME_CHANGED_ACTION")
++          addAction(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
++          addAction(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED)
++          addAction(android.location.LocationManager.MODE_CHANGED_ACTION)
++        }
++        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
++          context.registerReceiver(statusReceiver, filter, Context.RECEIVER_EXPORTED)
++        } else {
++          context.registerReceiver(statusReceiver, filter)
++        }
++        statusWatching = true
++      } catch (e: Exception) {
++      }
+       try {
+         val cm = context.getSystemService(CameraManager::class.java) ?: return@OnCreate
+         torchCameraId = cm.cameraIdList.firstOrNull { id ->
+@@ -143,6 +196,15 @@ class LauncherKitModule : Module() {
+     }
+ 
+     OnDestroy {
++      NotificationCenterService.listeners.remove(notesListener)
++      changes.removeCallbacksAndMessages(null)
++      if (statusWatching) {
++        try {
++          context.unregisterReceiver(statusReceiver)
++        } catch (e: Exception) {
++        }
++        statusWatching = false
++      }
+       try {
+         appContext.reactContext?.getSystemService(CameraManager::class.java)?.unregisterTorchCallback(torchCallback)
+       } catch (e: Exception) {
+@@ -1503,6 +1565,11 @@ class LauncherKitModule : Module() {
+       "batteryLevel" to (if (level >= 0) Math.round(level * 100f / scale) else null),
+       "charging" to plugged,
+       "powerSave" to (ctx.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true),
++      // How hot the phone runs: 0 none, 1 light, 2 moderate, 3 severe and up (Android 10+). The launcher eases off
++      // from moderate on, as an iPhone does when it heats up.
++      "thermal" to (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
++        try { ctx.getSystemService(PowerManager::class.java)?.currentThermalStatus ?: 0 } catch (e: Exception) { 0 }
++      } else 0),
+       "mobileData" to (Settings.Global.getInt(resolver, "mobile_data", 1) == 1),
+       "nfc" to (android.nfc.NfcAdapter.getDefaultAdapter(ctx)?.isEnabled == true),
+       "darkTheme" to ((ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt
+index 91a6da6..4fda2bb 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt
+@@ -32,6 +32,7 @@ class NotificationCenterService : NotificationListenerService() {
+     CrashLog.install(this)
+     instance = this
+     version++ // the list was empty while we were disconnected: have callers read it again
++    changed()
+   }
+ 
+   override fun onListenerDisconnected() {
+@@ -51,10 +52,21 @@ class NotificationCenterService : NotificationListenerService() {
+ 
+   override fun onNotificationPosted(sbn: StatusBarNotification?) {
+     version++
++    changed()
+   }
+ 
+   override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+     version++
++    changed()
++  }
++
++  private fun changed() {
++    for (l in listeners) {
++      try {
++        l()
++      } catch (e: Exception) {
++      }
++    }
+   }
+ 
+   companion object {
+@@ -67,6 +79,9 @@ class NotificationCenterService : NotificationListenerService() {
+     var version = 0
+       private set
+ 
++    /** Told at once when a notification arrives or goes (the app's screens then read instead of checking on a timer). */
++    val listeners = java.util.concurrent.CopyOnWriteArraySet<() -> Unit>()
++
+     fun hasAccess(context: Context): Boolean {
+       val enabled = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners") ?: return false
+       val me = ComponentName(context, NotificationCenterService::class.java)
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
+index 2b65e4c..4c3a427 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
+@@ -94,6 +94,18 @@ class StatusStrip(private val service: AccessibilityService) {
+     main.post(tick)
+   }
+ 
++  /** The screen went off: nothing to draw or read until it is back on. */
++  fun pause() {
++    main.removeCallbacks(tick)
++    remove()
++  }
++
++  /** The screen is on again. */
++  fun resume() {
++    if (!enabled) return
++    start()
++  }
++
+   fun stop() {
+     main.removeCallbacks(tick)
+     remove()
+@@ -233,7 +245,10 @@ class StatusStrip(private val service: AccessibilityService) {
+       v.snapshot = read()
+       v.invalidate()
+       syncTouch(v)
+-      sampleBackground(4000)
++      // A full-screen picture is real work for the phone (it heats up when this runs every few seconds): the
++      // colour is read when the app in front changes (see onWindow) and otherwise only every 12 s, and on the lock
++      // screen, which doesn't change, once.
++      if (!locked()) sampleBackground(12_000) else if (v.barColors == null) sampleBackground(0)
+     } catch (e: Exception) {
+       // Keep the strip on screen: the next tick reads again. (Taking it down here made it flash.)
+     }
+@@ -426,17 +441,27 @@ class StatusStrip(private val service: AccessibilityService) {
+     }
+   }
+ 
++  private var liveSettingsRaw: String? = "unread"
++  private var liveEnabled = true
++  private val liveOff = HashSet<String>()
++
+   /** The ongoing thing to show in the capsule (a ride, an order, a timer), or null. Follows the app's Live Alerts settings. */
+   private fun readLive(ctx: Context, onLock: Boolean = false): Live? {
+     try {
+-      var enabled = true
+-      val off = HashSet<String>()
+-      ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("setting:liveAlerts", null)?.let { raw ->
+-        val o = JSONObject(raw)
+-        enabled = o.optBoolean("enabled", true)
+-        o.optJSONArray("off")?.let { arr -> for (i in 0 until arr.length()) off.add(arr.getString(i)) }
++      // The settings are read again only when they changed (this runs every two seconds).
++      val raw = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("setting:liveAlerts", null)
++      if (raw != liveSettingsRaw) {
++        liveSettingsRaw = raw
++        liveOff.clear()
++        liveEnabled = true
++        if (raw != null) {
++          val o = JSONObject(raw)
++          liveEnabled = o.optBoolean("enabled", true)
++          o.optJSONArray("off")?.let { arr -> for (i in 0 until arr.length()) liveOff.add(arr.getString(i)) }
++        }
+       }
+-      if (!enabled) return null
++      if (!liveEnabled) return null
++      val off = liveOff
+       val active = activeNotifications() ?: return null
+       val now = System.currentTimeMillis()
+       loadHiddenLive(ctx)
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt
+index c4c051b..199dfd0 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt
+@@ -4,8 +4,11 @@ import android.accessibilityservice.AccessibilityService
+ import android.annotation.SuppressLint
+ import android.app.KeyguardManager
+ import android.bluetooth.BluetoothManager
++import android.content.BroadcastReceiver
+ import android.content.ComponentName
+ import android.content.Context
++import android.content.Intent
++import android.content.IntentFilter
+ import android.graphics.Bitmap
+ import android.graphics.Color
+ import android.graphics.PixelFormat
+@@ -57,11 +60,55 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+   private var veil: View? = null
+   private val dropVeil = Runnable { removeVeil() }
+ 
++  /**
++   * The top-edge zones step aside on the lock screen: they would take the swipe from Android's own lock-screen
++   * pull-down, and the glass centres can't open before the phone is unlocked. Back once it is.
++   */
++  private val lockWatch = object : BroadcastReceiver() {
++    override fun onReceive(context: Context?, intent: Intent?) {
++      main.post {
++        syncZoneTouch(off = intent?.action == Intent.ACTION_SCREEN_OFF || locked())
++        // The status row does no work while the screen is off.
++        when (intent?.action) {
++          Intent.ACTION_SCREEN_OFF -> strip?.pause()
++          Intent.ACTION_SCREEN_ON -> strip?.resume()
++        }
++      }
++    }
++  }
++  private var watchingLock = false
++
++  private fun locked(): Boolean = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
++
++  private fun syncZoneTouch(off: Boolean = locked()) {
++    val wm = getSystemService(WINDOW_SERVICE) as WindowManager
++    for (z in zones) {
++      val p = z.layoutParams as? WindowManager.LayoutParams ?: continue
++      val flags = if (off) p.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
++      else p.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
++      if (flags != p.flags) {
++        p.flags = flags
++        runCatching { wm.updateViewLayout(z, p) }
++      }
++    }
++  }
++
+   override fun onServiceConnected() {
+     super.onServiceConnected()
+     CrashLog.install(this)
+     instance = this
+     addZones()
++    try {
++      val filter = IntentFilter().apply {
++        addAction(Intent.ACTION_SCREEN_OFF)
++        addAction(Intent.ACTION_SCREEN_ON)
++        addAction(Intent.ACTION_USER_PRESENT)
++      }
++      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) registerReceiver(lockWatch, filter, Context.RECEIVER_NOT_EXPORTED)
++      else registerReceiver(lockWatch, filter)
++      watchingLock = true
++    } catch (e: Exception) {
++    }
+     // The handles under the status bar aren't needed while the top edge itself works.
+     EdgeTriggerService.stop(this)
+     // The iOS-style status row over every app (the launcher draws its own on the home screen).
+@@ -255,6 +302,8 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+ 
+   override fun onDestroy() {
+     main.removeCallbacksAndMessages(null)
++    if (watchingLock) runCatching { unregisterReceiver(lockWatch) }
++    watchingLock = false
+     veil?.let { v -> runCatching { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(v) } }
+     veil = null
+     strip?.stop()
+@@ -281,6 +330,8 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+       addZone(wm, Gravity.TOP or Gravity.START, half, statusBar, EdgeTriggerService.PANEL_NOTIFICATIONS)
+       addZone(wm, Gravity.TOP or Gravity.END, metrics.widthPixels - half, statusBar, EdgeTriggerService.PANEL_CONTROLS)
+       EdgeTriggerService.lastError = null
++      // Added while the phone is locked (the service starting at boot): stay out of the way until unlocked.
++      syncZoneTouch()
+     } catch (e: Exception) {
+       EdgeTriggerService.lastError = "The top edge couldn't be taken over: ${e.javaClass.simpleName}"
+     }
+@@ -302,7 +353,7 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+         }
+         MotionEvent.ACTION_MOVE -> {
+           val dy = e.rawY - startY
+-          if (!fired && dy > trigger && dy > abs(e.rawX - startX)) {
++          if (!fired && dy > trigger && dy > abs(e.rawX - startX) && !locked()) {
+             fired = true
+             EdgeTriggerService.openPanel(this, panel)
+           }

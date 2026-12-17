@@ -4,14 +4,17 @@ Patches here change native code, so they need a new APK (and change the runtime
 fingerprint). They are NOT applied until the owner approves an APK build.
 Apply with `git apply pending/<name>.patch`, then delete the file.
 
-Parked now:
-- `change-events.patch`: the app is told the moment a notification arrives or goes, or a switch changes (Wi-Fi,
+Parked now (one patch, `next-apk.patch`):
+- The top-edge zones step aside while the phone is locked (they took the swipe from Android's own lock-screen
+  pull-down, and the glass centres can't open before unlock), back once it is unlocked.
+- Change events: the app is told the moment a notification arrives or goes, or a switch changes (Wi-Fi,
   Bluetooth, airplane, battery percentage, charging, ringer, volume, Battery saver, Do Not Disturb, location),
   so its screens read then instead of every 1 to 5 seconds (`supportsChangeEvents`, events
-  `onNotificationsChanged` and `onStatusChanged`). The app's side is already out: it keeps its timers until a
-  build says it sends these.
-- `lockscreen-swipe.patch`: the top-edge zones step aside while the phone is locked (they took the swipe from
-  Android's own lock-screen pull-down, and the glass centres can't open before unlock), back once it is unlocked.
+  `onNotificationsChanged` and `onStatusChanged`). The app's side is already out.
+- Less heat: the status row over other apps reads the app's colour (a full-screen picture) when the app in
+  front changes and otherwise every 12 s instead of every 4 s, once on the lock screen, and does nothing while
+  the screen is off; its Live Alerts settings are parsed only when they change; the phone's heat level
+  (`thermal` in the control status) so the app can ease off when the phone runs hot.
 
 Applied for the next APK build (after e437a598, owner's go-ahead 17 Dec): the app's own icon (Glass phone);
 the status row over other apps built around the front camera (capsule and call pill), shown on the lock screen

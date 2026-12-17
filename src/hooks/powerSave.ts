@@ -2,13 +2,19 @@ import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
 import { LauncherKit } from '../../modules/launcher-kit';
+import { onStatusChanged } from './changeEvents';
 
 /**
- * Whether Android's Battery saver is on, shared by the whole launcher (one reading for everyone). Like an
- * iPhone's Low Power Mode, the launcher then stops its animations and live wallpaper and checks the phone
- * less often; all of it comes back when Battery saver goes off.
+ * Whether the launcher should go easy: Android's Battery saver is on, or the phone runs hot (newer builds report
+ * its heat level). Shared by the whole launcher (one reading for everyone). Like an iPhone in Low Power Mode or
+ * when it warms up, the launcher then stops its animations and live wallpaper and checks the phone less often;
+ * all of it comes back when Battery saver goes off and the phone has cooled down.
  */
 
+/** Android's "moderate" heat level: from here on the phone itself starts slowing down to cool off. */
+const HOT = 2;
+
+// Often enough to notice the phone warming up within a minute, rare enough to cost nothing.
 const CHECK_MS = 30 * 1000;
 
 let saving = false;
@@ -17,7 +23,8 @@ const listeners = new Set<() => void>();
 
 function read() {
   try {
-    const next = !!LauncherKit?.getControlStatus?.()?.powerSave;
+    const status = LauncherKit?.getControlStatus?.();
+    const next = !!status?.powerSave || (status?.thermal ?? 0) >= HOT;
     if (next !== saving) {
       saving = next;
       listeners.forEach((l) => l());
@@ -33,6 +40,8 @@ function start() {
   read();
   // Switched in the phone's quick settings or Settings while the launcher was away: read on the way back.
   AppState.addEventListener('change', (s) => s === 'active' && read());
+  // Newer builds say at once when Battery saver is switched.
+  onStatusChanged(read);
   setInterval(() => AppState.currentState === 'active' && read(), CHECK_MS);
 }
 

@@ -65,6 +65,8 @@ export type ControlStatus = {
   charging: boolean;
   /** Battery saver is on. Only reported by newer builds of the app. */
   powerSave?: boolean;
+  /** How hot the phone runs: 0 none, 1 light, 2 moderate, 3 severe and up. Only in newer builds. */
+  thermal?: number;
   /** Mobile data switch is on. Only reported by newer builds of the app. */
   mobileData?: boolean;
   /** NFC is on. Only reported by newer builds of the app. */
