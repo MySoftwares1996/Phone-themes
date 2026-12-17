@@ -389,12 +389,13 @@ if xy=$(find_node '^Mobile data$'); then
   set -- $xy; y=$2
   note "Page swipes at y=$y"
   adb shell input swipe $((W * 85 / 100)) "$y" $((W * 15 / 100)) "$y" 300
-  sleep 2; shot qs-page-2
-  screen_has 'Adaptive brightness|"NFC"|"Sound"|"Camera"' && pass "Second page of tiles" || fail "No second page of tiles after a swipe left"
+  burst qs-page-swipe
+  sleep 1; shot qs-page-2
+  screen_has 'Page 2 of' && pass "Swipe left turns to page 2 of the tiles" || fail "Swipe left on the tiles did not turn the page ($(grep -oE 'Page [0-9]+ of [0-9]+' "$LAST_XML" | head -1))"
   adb shell input swipe $((W * 15 / 100)) "$y" $((W * 85 / 100)) "$y" 300
   sleep 2; shot qs-page-back
   screen_has 'Edit tiles' && pass "Swipe right turns back a page (stays in Quick Settings)" || fail "Swipe right on page 2 left Quick Settings"
-  screen_has 'Wi-Fi' && pass "Back on the first page" || fail "Not back on the first page"
+  screen_has 'Page 1 of' && pass "Back on the first page" || fail "Not back on the first page ($(grep -oE 'Page [0-9]+ of [0-9]+' "$LAST_XML" | head -1))"
 fi
 
 # Edit: remove a tile, add it back.

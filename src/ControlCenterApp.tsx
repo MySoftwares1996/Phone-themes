@@ -86,8 +86,22 @@ export default function ControlCenterApp({ panel = 'controls' }: { panel?: 'cont
       });
     };
     listen();
+    // Left for another app (a tile's settings page, a notification opened, the app switcher): close, as Android's
+    // shade does. Otherwise the screen stayed behind, still open, and the next pull showed it as it was left (the
+    // wrong panel, old state). A pause that ends at once (the theme changing colours) keeps it.
+    let away: ReturnType<typeof setTimeout> | undefined;
     const states = [
       AppState.addEventListener('change', (s) => {
+        clearTimeout(away);
+        if (s === 'background' && seen) {
+          away = setTimeout(() => {
+            if (AppState.currentState === 'background') {
+              controller.settle(false);
+              LauncherKit?.finishControlCenter();
+            }
+          }, 600);
+          return;
+        }
         if (s !== 'active') return;
         if (!seen) {
           seen = true;
@@ -103,6 +117,7 @@ export default function ControlCenterApp({ panel = 'controls' }: { panel?: 'cont
     const focus = AppState.addEventListener('focus', listen);
     return () => {
       clearTimeout(opening);
+      clearTimeout(away);
       clearTimeout(recheck);
       clearTimeout(finishTimer);
       clearTimeout(hardFinish);

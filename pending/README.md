@@ -4,7 +4,10 @@ Patches here change native code, so they need a new APK (and change the runtime
 fingerprint). They are NOT applied until the owner approves an APK build.
 Apply with `git apply pending/<name>.patch`, then delete the file.
 
-Parked now: nothing.
+Parked now:
+- `panel-closes-when-left.patch`: the panel screen over apps closes when Home or another app comes to the front,
+  as Android's shade does (it stayed behind, still open, and the next pull showed the wrong panel or old state).
+  The app side already closes it when another app comes to the front; only native code sees the Home press.
 
 In the APK built 17 Dec after the "faster emulator test" commit (owner's go-ahead 17 Dec; runtime 2de0e258):
 - Full-screen alerts (alarms, timers, reminders, calls from other apps) open over the theme's lock screen. Android

@@ -214,7 +214,7 @@ export function PixelQuickSettings({
                 ))}
               </ScrollView>
               {pages.length > 1 && (
-                <View style={styles.dots}>
+                <View style={styles.dots} accessible accessibilityLabel={`Page ${page + 1} of ${pages.length}`}>
                   {pages.map((p, i) => (
                     <View key={p.key} style={[styles.dot, { backgroundColor: i === page ? md.primary : md.outline }, i === page && styles.dotOn]} />
                   ))}
