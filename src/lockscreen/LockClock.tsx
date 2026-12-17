@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View, type TextStyle } from 'react-native';
+import { useEffect, useState } from 'react';
+import { AppState, StyleSheet, Text, View, type TextStyle } from 'react-native';
 
 import { CLOCK_MAX, COLORS, type ClockColor, type ClockFont, type ClockStyle, type ClockWeight, type ClockAlign } from './config';
 
@@ -63,6 +64,21 @@ export type ClockLook = {
   align: ClockAlign;
   size: number;
 };
+
+/** The time, once a second while `on` and the screen is in use; null while off. */
+function useSecondTick(on: boolean): Date | null {
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => {
+    if (!on) return;
+    const first = setTimeout(() => setNow(new Date()), 0);
+    const id = setInterval(() => AppState.currentState === 'active' && setNow(new Date()), 1000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(id);
+    };
+  }, [on]);
+  return on ? now : null;
+}
 
 function fontFor(font: ClockFont, weight: ClockWeight): TextStyle {
   const base = FONT_STYLE[font];
@@ -187,19 +203,24 @@ function Dial({ now, look, seconds }: { now: Date; look: ClockLook; seconds: boo
  * native code). The text shrinks to fit the width, so "Fill" never runs off the screen.
  */
 export function LockClock({
-  now,
-  text,
+  now: minuteNow,
+  format,
   look,
   maxWidth,
   seconds = false,
 }: {
+  /** The time to the minute (from the screen); with seconds on, the clock keeps its own time instead. */
   now: Date;
   /** The time as text ("9:04"), without seconds. */
-  text: string;
+  format: (d: Date) => string;
   look: ClockLook;
   maxWidth: number;
   seconds?: boolean;
 }) {
+  // Only the clock ticks each second, not the whole lock screen (widgets, notifications) around it.
+  const tick = useSecondTick(seconds);
+  const now = seconds && tick ? tick : minuteNow;
+  const text = format(now);
   const textAlign = look.align;
   const alignItems = look.align === 'left' ? 'flex-start' : look.align === 'right' ? 'flex-end' : 'center';
   const font = fontFor(look.font, look.weight);

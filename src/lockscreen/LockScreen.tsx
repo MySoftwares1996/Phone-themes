@@ -499,14 +499,13 @@ function useLockState(enabled: boolean): 'unknown' | 'locked' | 'open' {
   useEffect(() => {
     if (!enabled || !LauncherKit?.getLockState) return;
     let since = Date.now();
-    let last = 0;
-    const id = setInterval(() => {
-      if (AppState.currentState !== 'active') return;
-      // Every 0.6 s for 15 s after waking (when a face is looked for), then every 3 s.
-      if (Date.now() - since > 15000 && Date.now() - last < 3000) return;
-      last = Date.now();
-      setState(read());
-    }, 600);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // Every 0.6 s for 15 s after waking (when a face is looked for), then every 3 s; nothing while away.
+    const loop = () => {
+      if (AppState.currentState === 'active') setState(read());
+      timer = setTimeout(loop, Date.now() - since < 15000 ? 600 : 3000);
+    };
+    timer = setTimeout(loop, 600);
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'active') {
         since = Date.now();
@@ -514,7 +513,7 @@ function useLockState(enabled: boolean): 'unknown' | 'locked' | 'open' {
       }
     });
     return () => {
-      clearInterval(id);
+      clearTimeout(timer);
       sub.remove();
     };
   }, [enabled]);
@@ -577,13 +576,7 @@ export function LockScreen({
   const { width, height } = useWindowDimensions();
   const resolved = resolveWallpapers(settings);
   const minute = useMinute();
-  const [second, setSecond] = useState(() => new Date());
-  useEffect(() => {
-    if (!config.seconds) return;
-    const id = setInterval(() => AppState.currentState === 'active' && setSecond(new Date()), 1000);
-    return () => clearInterval(id);
-  }, [config.seconds]);
-  const now = config.seconds ? second : minute;
+  const now = minute;
   const items = useWaiting(config.privacy !== 'none' || config.widgets.includes('unread'), minute);
   const { alerts } = useLiveAlerts(config.live);
   const [status, refreshStatus] = useLockStatus();
@@ -653,7 +646,6 @@ export function LockScreen({
         : config.info === 'event' && event
           ? `  ·  Next ${timeOf(event)}`
           : '';
-  const time = clockText(now, config);
   const look: ClockLook = {
     style: config.style,
     font: config.font,
@@ -676,7 +668,7 @@ export function LockScreen({
   const clock = (
     <LockClock
       now={now}
-      text={time}
+      format={(d) => clockText(d, config)}
       look={look}
       maxWidth={(editorial ? width * 0.62 : width) - 40}
       seconds={config.seconds}
