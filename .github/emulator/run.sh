@@ -87,6 +87,8 @@ front_is_panel() { resumed | grep -q ControlCenterActivity; }
 close_gms_dialog() {
   case "$(resumed)" in
     *com.google.android.gms*) tap_node "^(Close|CLOSE|No thanks|NO THANKS)$" || back; sleep 1; note "Closed a Google Play services dialog" ;;
+    # Shizuku asks for its permission on the first switch, sometimes seconds later than the grant step waits.
+    *moe.shizuku*) tap_node "^(Allow all the time|Allow|ALLOW)$" || back; sleep 2; note "Allowed Shizuku's permission prompt" ;;
   esac
 }
 resumed() { sh_ dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity" | sed 's/.*{//;s/}.*//'; }
@@ -251,8 +253,10 @@ if [ -f "$SHIZUKU_APK" ] && adb install -r "$SHIZUKU_APK" >/dev/null 2>&1; then
     w0=$(setting global wifi_on)
     if tap_node "^Wi-Fi\$"; then
       sleep 2
-      if resumed | grep -qi shizuku && tap_node "^(Allow all the time|Allow|ALLOW)$"; then note "Shizuku's permission prompt shown and allowed"; sleep 3; fi
-      sleep 2
+      for i in 1 2 3 4 5; do
+        if resumed | grep -qi shizuku && tap_node "^(Allow all the time|Allow|ALLOW)$"; then note "Shizuku's permission prompt shown and allowed"; sleep 3; break; fi
+        sleep 2
+      done
       [ "$(setting global wifi_on)" != "$w0" ] && tap_node "^Wi-Fi\$" && sleep 3
     fi
     home
