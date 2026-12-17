@@ -130,7 +130,10 @@ back() { adb shell input keyevent KEYCODE_BACK; sleep 1; }
 
 ########## 1. Install and set up as a person would after reading Setup & Health ##########
 log "== Install and setup"
-adb install -r -g "$APK" >/dev/null && pass "APK installed" || fail "APK did not install"
+# A clean start even on a reused emulator: no older copy (signed with another key), no PIN left from before.
+adb uninstall $PKG >/dev/null 2>&1
+adb shell locksettings clear --old $PIN >/dev/null 2>&1
+if out=$(adb install -r -g "$APK" 2>&1); then pass "APK installed"; else fail "APK did not install: $(echo "$out" | tail -2 | tr '\n' ' ')"; fi
 adb shell cmd role add-role-holder android.app.role.HOME $PKG >/dev/null 2>&1
 adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow
 adb shell appops set $PKG WRITE_SETTINGS allow

@@ -129,6 +129,7 @@ jobs:
           "$BT/zipalign" -p -f 4 work.apk aligned.apk
           keytool -genkeypair -keystore t.jks -storepass android -keypass android -alias t -keyalg RSA -keysize 2048 -validity 1000 -dname "CN=Emulator test" >/dev/null
           "$BT/apksigner" sign --ks t.jks --ks-pass pass:android --key-pass pass:android --out app.apk aligned.apk
+          "$BT/apksigner" verify app.apk && echo "Repacked APK verified"
 
       - name: Get Shizuku (for the instant switches test)
         env:
@@ -152,7 +153,7 @@ jobs:
           path: |
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-v1-${{ env.API }}-pixel6
+          key: avd-v2-${{ env.API }}-pixel6
 
       - name: Enable KVM
         if: steps.avd.outputs.cache-hit != 'true'
@@ -210,7 +211,7 @@ jobs:
           path: |
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-v1-${{ env.API }}-pixel6
+          key: avd-v2-${{ env.API }}-pixel6
 
       - name: Run on the emulator
         uses: reactivecircus/android-emulator-runner@v2
