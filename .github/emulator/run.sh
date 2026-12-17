@@ -69,6 +69,23 @@ crash_count() { adb logcat -b crash -d 2>/dev/null | grep -c "Process: $PKG" ; }
 wifi_on() { [ "$(sh_ settings get global wifi_on)" != 0 ]; }
 setting() { sh_ settings get "$1" "$2"; }
 
+# The screenshots and the app's log are also printed into the job log (small JPEGs, base64), because the
+# artifact storage isn't reachable from everywhere the results are read.
+print_results() {
+  echo "@@REPORT-BEGIN@@"; cat "$REPORT"; echo "@@REPORT-END@@"
+  for f in "$OUT"/*.png; do
+    [ -f "$f" ] || continue
+    j="${f%.png}.jpg"
+    convert "$f" -resize 360x -quality 62 "$j" 2>/dev/null || ffmpeg -loglevel error -y -i "$f" -vf scale=360:-1 -q:v 7 "$j" 2>/dev/null
+    [ -f "$j" ] && { echo "@@IMG $(basename "$j")@@"; base64 -w0 "$j"; echo; echo "@@IMG-END@@"; }
+  done
+  echo "@@LOG-BEGIN@@"
+  grep -vE "Choreographer|OpenGLRenderer|EGL_emulation|HostConnection" "$OUT/logcat-app.txt" 2>/dev/null | tail -700
+  echo "@@LOG-END@@"
+  echo "@@CRASH-BEGIN@@"; head -200 "$OUT/crash.txt" 2>/dev/null; echo "@@CRASH-END@@"
+}
+trap print_results EXIT
+
 W=$(sh_ wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | cut -dx -f1)
 H=$(sh_ wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | cut -dx -f2)
 note "Screen ${W}x${H}, Android $(sh_ getprop ro.build.version.release) (API $(sh_ getprop ro.build.version.sdk))"
@@ -89,6 +106,8 @@ adb shell appops set $PKG GET_USAGE_STATS allow
 adb shell cmd notification allow_listener $PKG/$KIT.NotificationCenterService
 adb shell cmd notification allow_dnd $PKG >/dev/null 2>&1
 adb shell dumpsys deviceidle whitelist +$PKG >/dev/null 2>&1
+# Android 13+ blocks accessibility for apps from outside a store until "Allow restricted settings".
+adb shell appops set $PKG ACCESS_RESTRICTED_SETTINGS allow >/dev/null 2>&1
 adb shell settings put secure enabled_accessibility_services $PKG/$KIT.TopEdgeAccessibilityService
 adb shell settings put secure accessibility_enabled 1
 # Phone-like: stay awake while testing, no screen saver.
@@ -102,7 +121,17 @@ shot home-first
 alive && pass "Launcher running after start" || fail "Launcher not running after start"
 sleep 4
 shot home
-sh_ dumpsys accessibility | grep -q "TopEdgeAccessibilityService" && pass "Top-swipe service bound" || fail "Top-swipe service not bound"
+if sh_ dumpsys accessibility | grep -q "TopEdgeAccessibilityService"; then
+  pass "Top-swipe service bound"
+else
+  fail "Top-swipe service not bound"
+  note "enabled_accessibility_services=$(setting secure enabled_accessibility_services)"
+  sh_ dumpsys accessibility | grep -iE "enabled|bound|crashed|phonethemes" | head -8 | while read -r l; do note "  $l"; done
+  adb shell settings put secure accessibility_enabled 0; sleep 1
+  adb shell settings put secure enabled_accessibility_services $PKG/$KIT.TopEdgeAccessibilityService
+  adb shell settings put secure accessibility_enabled 1; sleep 5
+  sh_ dumpsys accessibility | grep -q "TopEdgeAccessibilityService" && pass "Top-swipe service bound on the second try" || fail "Top-swipe service still not bound"
+fi
 sh_ dumpsys notification | grep -q "NotificationCenterService" && pass "Notification reader bound" || note "Notification reader not listed as bound"
 
 ########## 2. Notifications ##########
@@ -114,7 +143,11 @@ sleep 6
 open_nc
 sleep 2
 shot notification-centre
-if screen_has "Message from the emulator test|Emulator test"; then pass "Posted notification shows in the theme's notification centre"; else fail "Posted notification missing from the theme's notification centre"; fi
+if screen_has "Message from the emulator test|Emulator test"; then pass "Posted notification shows in the theme's notification centre"; else
+  fail "Posted notification missing from the theme's notification centre"
+  note "texts on screen: $(grep -oE 'text="[^"]+"' "$LAST_XML" 2>/dev/null | head -25 | tr '\n' ' ')"
+  note "android has: $(sh_ dumpsys notification --noredact | grep -E 'pkg=com.android.shell' | head -3 | tr '\n' ' ')"
+fi
 case "$(resumed)" in *ControlCenterActivity* | *MainActivity*) pass "Notification centre is the theme's ($(resumed))" ;; *) note "Front after pull-down: $(resumed)" ;; esac
 # A silent one (low importance) must show too.
 adb shell cmd notification post -S bigtext -t "Quiet test" quiet-test "A silent notification" >/dev/null
@@ -178,7 +211,7 @@ if [ -f "$SHIZUKU_APK" ] && adb install -r "$SHIZUKU_APK" >/dev/null 2>&1; then
     v1=$(setting "$ns" "$key")
     if ! tap_node "^$label\$"; then fail "$label: no switch on screen"; home; continue; fi
     sleep 2
-    if tap_node "^(Allow all the time|Allow|ALLOW)$"; then
+    if resumed | grep -qi shizuku && tap_node "^(Allow all the time|Allow|ALLOW)$"; then
       note "Shizuku's permission prompt shown and allowed"
       sleep 3
     fi

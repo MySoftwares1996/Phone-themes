@@ -14,16 +14,16 @@ on:
         description: Android API level of the emulator
         default: '35'
 
-concurrency:
-  group: emulator-${{ github.ref }}
-  cancel-in-progress: true
-
 permissions:
   contents: read
 
 jobs:
   test:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[emulator-test]')
+    # Only test runs queue here (a push that runs no test never cancels one that is running).
+    concurrency:
+      group: emulator-${{ github.ref }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
