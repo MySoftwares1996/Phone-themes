@@ -6,7 +6,10 @@ Apply with `git apply pending/<name>.patch`, then delete the file.
 
 Parked now: nothing.
 
-In the next APK (owner's go-ahead 17 Dec; applied to the code, runtime 9a0ce8e0):
+In the APK built 17 Dec after caeddfa (owner's go-ahead 17 Dec; runtime 5e66cf43; emulator test 47/47 passed):
+- No centre after unlocking (the service notices the unlock itself; the shade counts as gone only once it settled),
+  and unlocking from the theme's lock screen lands on the home screen (Settings: "After unlocking, go to").
+- Crash fix: the still picture over Android's quick settings is no longer freed while it can still be drawn.
 - Instant control-centre switches through Shizuku (`ShizukuSwitch`, `getInstantSwitches`,
   `requestInstantSwitchesAsync`, `openShizuku`, `setSwitchAsync`): Wi-Fi, Bluetooth, mobile data, airplane mode,
   location, NFC, Battery saver and Dark theme flip in place. Without Shizuku the quick-settings tile tap and then
