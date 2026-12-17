@@ -43,6 +43,8 @@ export type LauncherSettings = {
   homeStatusBar: boolean;
   /** The same row over every app (a strip over Android's bar; needs the "swipe from the very top" service). */
   statusEverywhere: boolean;
+  /** The theme's own lock screen over Android's when the phone is woken (newer builds; read natively). */
+  lockScreen: boolean;
   /** The home page Home (button or gesture bar) returns to: 0 is the widgets page, 1 the first apps page. */
   mainPage: number;
   /** Theme id (see theme/themes): colors, icon shape, clock and wallpaper together. */
@@ -96,6 +98,7 @@ const DEFAULTS: LauncherSettings = {
   panelStatusBar: true,
   homeStatusBar: true,
   statusEverywhere: true,
+  lockScreen: true,
   mainPage: 1,
   themeId: 'simple',
   liveWallpaper: false,
@@ -154,6 +157,8 @@ export function LauncherSettingsProvider({ children }: { children: ReactNode }) 
     setSettings((prev) => {
       const next = { ...prev, ...patch };
       LauncherKit?.setSetting(STORAGE_KEY, JSON.stringify({ ...next, version: SETTINGS_VERSION }));
+      // The native side decides on its own whether to show the lock screen when the screen goes off.
+      if (patch.lockScreen !== undefined) LauncherKit?.setSetting('lockScreen', patch.lockScreen ? 'on' : 'off');
       return next;
     });
   }, []);

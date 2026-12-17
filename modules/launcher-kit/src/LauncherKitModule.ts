@@ -34,6 +34,12 @@ declare class LauncherKitModule extends NativeModule<{
 }> {
   /** Builds that send onNotificationsChanged and onStatusChanged as things change. Older builds don't have this. */
   supportsChangeEvents?(): boolean;
+  /** Builds with the theme's own lock screen. Older builds don't have this. */
+  supportsLockScreen?(): boolean;
+  /** Swipe up on the theme's lock screen: Android's own unlock (fingerprint, face or PIN). Only in newer builds. */
+  unlockLockScreen?(): boolean;
+  /** A short tap felt in the hand; follows the phone's own touch-feedback setting. Only in newer builds. */
+  haptic?(kind: 'light' | 'medium' | 'heavy' | 'select' | 'long'): boolean;
   isDefaultLauncher(): boolean;
   requestDefaultLauncherAsync(): Promise<boolean>;
   openHomeSettings(): void;

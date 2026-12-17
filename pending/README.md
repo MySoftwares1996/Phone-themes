@@ -11,10 +11,18 @@ Parked now (one patch, `next-apk.patch`):
   Bluetooth, airplane, battery percentage, charging, ringer, volume, Battery saver, Do Not Disturb, location),
   so its screens read then instead of every 1 to 5 seconds (`supportsChangeEvents`, events
   `onNotificationsChanged` and `onStatusChanged`). The app's side is already out.
-- Less heat: the status row over other apps reads the app's colour (a full-screen picture) when the app in
-  front changes and otherwise every 12 s instead of every 4 s, once on the lock screen, and does nothing while
-  the screen is off; its Live Alerts settings are parsed only when they change; the phone's heat level
-  (`thermal` in the control status) so the app can ease off when the phone runs hot.
+- Less heat: the status row over other apps no longer reads the app's colour on a timer. It reads it when the
+  app in front changes or a page stops scrolling (`typeViewScrolled`, 0.6 s after the last scroll, at most every
+  2.5 s), with a check once a minute, once on the lock screen and never while the screen is off. The graphics
+  chip shrinks the line under the bar to 48 x 1 pixels and only those are copied (was the whole screen, about
+  10 MB, every 4 s); the old full copy stays as a fallback. Its Live Alerts settings are parsed only when they
+  change; the phone's heat level (`thermal` in the control status) lets the app ease off when the phone runs hot.
+- The theme's lock screen (`LockScreenActivity`, JS component "lockscreen"): put up behind the dark screen when it
+  goes off (or on waking if Android locked a moment later), never during a call, only while Settings > Lock
+  screen is on (`setting:lockScreen`) and the top-swipe service runs. Shows over Android's lock
+  (`showWhenLocked`); swipe up calls `unlockLockScreen` = `requestDismissKeyguard` (fingerprint, face or PIN);
+  it closes on unlock however that happens. Notifications show app name and count only.
+- Haptic taps (`haptic(kind)` = Android's own touch feedback) on switches, slider steps and long-presses.
 
 Applied for the next APK build (after e437a598, owner's go-ahead 17 Dec): the app's own icon (Glass phone);
 the status row over other apps built around the front camera (capsule and call pill), shown on the lock screen

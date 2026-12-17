@@ -21,6 +21,7 @@ import { launchIntent } from '../launch';
 import { LauncherKit, type AppNotification } from '../../modules/launcher-kit';
 import { backdropOpacity, type SheetController } from '../hooks/useHomeSheets';
 import { useNotifications } from '../hooks/useNotifications';
+import { usePowerSave } from '../hooks/powerSave';
 import { claimTouch, usePanelSwitch } from '../hooks/usePanelSwitch';
 import { useBattery } from '../widgets/useWidgetData';
 import { BatteryIcon } from './BatteryIcon';
@@ -423,6 +424,7 @@ export function NotificationCenter({
   // Our status row is on top (never Android's): on the home screen this panel draws it while open; over other apps
   // the screen that holds the panel draws it the whole time, so the two bars never swap while it opens or closes.
   const ownStatusBar = settings.panelStatusBar && (open || !blurTarget);
+  const saving = usePowerSave();
   const now = useNow(open);
   const [confirmClear, setConfirmClear] = useState(false);
   // "Tap to clear" goes back to "Clear all" if the second tap doesn't come.
@@ -579,7 +581,7 @@ export function NotificationCenter({
       {...controller.sheetHandlers}
     >
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: backdropOpacity(controller, height) }]}>
-        {blurTarget ? (
+        {blurTarget && !saving ? (
           <>
             <BlurView
               blurTarget={blurTarget}
@@ -591,7 +593,8 @@ export function NotificationCenter({
             <View style={[StyleSheet.absoluteFill, styles.dim]} />
           </>
         ) : (
-          <View style={[StyleSheet.absoluteFill, styles.dimOverApp]} />
+          // Hot or on Battery saver: a frosted tint instead of the live blur, which is real work for the phone.
+          <View style={[StyleSheet.absoluteFill, blurTarget ? styles.frosted : styles.dimOverApp]} />
         )}
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close notification centre" />
       </Animated.View>
@@ -724,6 +727,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   dim: { backgroundColor: 'rgba(8,12,20,0.66)' },
   dimOverApp: { backgroundColor: 'rgba(10,14,26,0.95)' },
+  frosted: { backgroundColor: 'rgba(14,18,30,0.92)' },
   header: {
     flexDirection: 'row',
     alignItems: 'flex-start',

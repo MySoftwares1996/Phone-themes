@@ -27,6 +27,8 @@ import {
   type NativeSyntheticEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { haptic } from '../haptics';
+import { usePowerSave } from '../hooks/powerSave';
 
 import {
   LauncherKit,
@@ -391,6 +393,7 @@ export function ControlCenter({
   // Our status row is on top (never Android's): on the home screen this panel draws it while open; over other apps
   // the screen that holds the panel draws it the whole time.
   const ownStatusBar = launcherSettings.panelStatusBar && (open || !blurTarget);
+  const saving = usePowerSave();
   const [page, setPage] = useState(0);
   /** Touch and hold on the brightness bar: auto brightness and a wide brightness slider. */
   const [brightnessOpen, setBrightnessOpen] = useState(false);
@@ -507,7 +510,10 @@ export function ControlCenter({
 
   /** Change a setting; `patch` is the new state to show at once. */
   const act = (fn: () => unknown, patch?: Partial<ControlStatus>) => {
-    if (patch) optimistic(patch);
+    if (patch) {
+      haptic('light');
+      optimistic(patch);
+    }
     fn();
     setTimeout(refresh, 150);
   };
@@ -519,6 +525,7 @@ export function ControlCenter({
   const flip = async (kind: TileKind, fallback: SystemPanel, patch?: Partial<ControlStatus>) => {
     const toggle = LauncherKit?.toggleSystemTileAsync;
     if (!topEdge || !toggle || !LauncherKit) return panel(fallback);
+    haptic('light');
     if (patch) optimistic(patch);
     const ok = await timedTap(toggle, kind);
     if (!ok && patch) Object.keys(patch).forEach((k) => forget(k as keyof ControlStatus));
@@ -734,7 +741,7 @@ export function ControlCenter({
     >
       {/* The live home screen, blurred and darkened (Android 12+; older phones get a dark veil). */}
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: backdropOpacity(controller, height) }]}>
-        {blurTarget ? (
+        {blurTarget && !saving ? (
           <>
             <BlurView
               blurTarget={blurTarget}
@@ -746,7 +753,8 @@ export function ControlCenter({
             <View style={[StyleSheet.absoluteFill, styles.dim]} />
           </>
         ) : (
-          <View style={[StyleSheet.absoluteFill, styles.dimOverApp]} />
+          // Hot or on Battery saver: a frosted tint instead of the live blur, which is real work for the phone.
+          <View style={[StyleSheet.absoluteFill, blurTarget ? styles.frosted : styles.dimOverApp]} />
         )}
         {/* Tap empty space to close. */}
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close control centre" />
@@ -1141,6 +1149,7 @@ export function ControlCenter({
 const styles = StyleSheet.create({
   dim: { backgroundColor: 'rgba(8,12,20,0.66)' },
   dimOverApp: { backgroundColor: 'rgba(10,14,26,0.95)' },
+  frosted: { backgroundColor: 'rgba(14,18,30,0.92)' },
   content: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center' },
   row: { flexDirection: 'row' },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

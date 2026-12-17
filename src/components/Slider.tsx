@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   PanResponder,
   StyleSheet,
@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 
 import { claimTouch } from '../hooks/usePanelSwitch';
+import { haptic } from '../haptics';
 
 type Orientation = 'horizontal' | 'vertical';
 
@@ -130,14 +131,20 @@ export function Slider({
 }) {
   const [gesture] = useState(() => new SliderGesture());
   const [dragValue, setDragValue] = useState<number | null>(null);
+  const step = useRef(-1);
 
   useEffect(() => {
     gesture.setCallbacks({
       onChange: (v) => {
+        // A light tick at every tenth of the way, as the iPhone's sliders give.
+        const tenth = Math.round(clamp(v) * 10);
+        if (step.current !== -1 && tenth !== step.current) haptic('select');
+        step.current = tenth;
         setDragValue(v);
         onChange(v);
       },
       onEnd: () => {
+        step.current = -1;
         setDragValue(null);
         onEnd?.();
       },

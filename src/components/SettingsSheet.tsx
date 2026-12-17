@@ -21,6 +21,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { launchIntent } from '../launch';
 import { LauncherKit, type IconStyle, type InstalledApp } from '../../modules/launcher-kit';
 import type { useEdgeTrigger } from '../hooks/useEdgeTrigger';
+import { haptic } from '../haptics';
+import { usePowerSave } from '../hooks/powerSave';
 import type { useOtaUpdates } from '../hooks/useOtaUpdates';
 import {
   COLUMN_OPTIONS,
@@ -81,6 +83,7 @@ const SEARCH: { title: string; route: Route; words?: string }[] = [
   { title: 'App icon style', route: 'icons', words: 'glass original themed' },
   { title: 'Icon size', route: 'icons', words: 'big small' },
   { title: 'Icon spacing', route: 'icons', words: 'gap padding' },
+  { title: 'Lock screen', route: 'centres', words: 'lockscreen wake unlock clock privacy' },
   { title: 'Status row', route: 'centres', words: 'status bar battery signal clock every app' },
   { title: 'Mobile signal & call pill', route: 'centres', words: 'sim phone access' },
   { title: 'Live Alerts', route: 'centres', words: 'capsule bubble island progress' },
@@ -174,7 +177,10 @@ function IosSwitch({ value, onChange, label }: { value: boolean; onChange: (v: b
       accessibilityRole="switch"
       accessibilityLabel={label}
       accessibilityState={{ checked: value }}
-      onPress={() => onChange(!value)}
+      onPress={() => {
+        haptic('select');
+        onChange(!value);
+      }}
       hitSlop={8}
       style={[styles.switch, { backgroundColor: value ? GREEN : 'rgba(255,255,255,0.22)' }, value && styles.switchOn]}
     >
@@ -949,6 +955,8 @@ export function SettingsSheet({
   const insets = useSafeAreaInsets();
   const { height, width } = useWindowDimensions();
   const { settings, update } = useLauncherSettings();
+  // Hot or on Battery saver: no live blur behind Settings (the tint alone is light work).
+  const saving = usePowerSave();
   // iOS-style navigation: the list, and one page pushed on top of it.
   const [route, setRoute] = useState<Route | null>(null);
   const [shown, setShown] = useState<Route | null>(null);
@@ -1030,7 +1038,7 @@ export function SettingsSheet({
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents={visible ? 'auto' : 'none'}>
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: anim }]}>
-        {blurTarget ? (
+        {blurTarget && !saving ? (
           <BlurView
             blurTarget={blurTarget}
             blurMethod="dimezisBlurViewSdk31Plus"
@@ -1343,6 +1351,30 @@ export function SettingsSheet({
               )}
               {shown === 'centres' && (
                 <>
+          <Section
+            title="Lock screen"
+            footer="When you wake the phone, the theme's lock screen shows the clock, weather, battery, Live Alerts and which apps have notifications. What notifications say stays hidden until you unlock. Swipe up to unlock with your fingerprint, face or PIN as usual: Android's own lock stays in charge, so the phone is exactly as safe. It stays away during calls."
+          >
+            <Row
+              icon="lock-closed"
+              color="#5E5CE6"
+              title="Theme lock screen"
+              subtitle={
+                !LauncherKit?.supportsLockScreen
+                  ? 'Needs the newest version of the app'
+                  : !edge.topEdge
+                    ? 'Turn on “Swipe from the very top” below first'
+                    : 'Shown when you wake the phone'
+              }
+              right={
+                <IosSwitch
+                  value={settings.lockScreen}
+                  onChange={(lockScreen) => update({ lockScreen })}
+                  label="Theme lock screen"
+                />
+              }
+            />
+          </Section>
           <Section
             title="Status row"
             footer="Android keeps its own status bar and cannot be restyled. Here it steps aside and this row shows the clock, the signal of each SIM that is on, Wi-Fi, Bluetooth and the iOS 26 battery, plus the call pill during a call. It shows only what fits, most important first. Network speed and app notification icons are not shown while it is on. “Also in every app” covers Android’s bar in other apps with the same row (it steps aside on the home screen, the lock screen and when the phone is sideways)."

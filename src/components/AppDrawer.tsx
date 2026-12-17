@@ -22,6 +22,7 @@ import type { InstalledApp } from '../../modules/launcher-kit';
 import { buildGroups, tint, useAppGroupChoices, type GroupSection } from '../appGroups';
 import { getRecentList } from '../recentApps';
 import type { SheetController } from '../hooks/useHomeSheets';
+import { usePowerSave } from '../hooks/powerSave';
 import { ICON_SPACING, useLauncherSettings } from '../settings/LauncherSettings';
 import { useTheme } from '../theme/ThemeContext';
 import { LibraryFolderView, LibraryList, LibraryTile, type LibraryFolder } from './AppLibrary';
@@ -114,6 +115,7 @@ export function AppDrawer({
 }: Props) {
   const theme = useTheme();
   const { settings } = useLauncherSettings();
+  const saving = usePowerSave();
   const [query, setQuery] = useState('');
   /** The search field is up (otherwise only the small Search capsule shows at the bottom). */
   const [searching, setSearching] = useState(false);
@@ -214,12 +216,13 @@ export function AppDrawer({
       importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
       {...controller.sheetHandlers}
     >
+      {/* Hot or on Battery saver: a frosted tint instead of the live blur, which is real work for the phone. */}
       <BlurView
         blurTarget={blurTarget}
-        blurMethod="dimezisBlurViewSdk31Plus"
+        blurMethod={saving ? 'none' : 'dimezisBlurViewSdk31Plus'}
         intensity={90}
         tint="dark"
-        style={styles.fill}
+        style={[styles.fill, saving && styles.frosted]}
       >
         <SafeAreaView style={styles.fill}>
           <View style={styles.handleArea}>
@@ -407,6 +410,7 @@ export function AppDrawer({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  frosted: { backgroundColor: 'rgba(14,18,30,0.9)' },
   handleArea: { alignItems: 'center', paddingTop: 8 },
   handle: { width: 40, height: 4, borderRadius: 2, opacity: 0.6 },
   bar: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 8 },

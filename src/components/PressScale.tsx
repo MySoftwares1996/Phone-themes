@@ -1,6 +1,7 @@
 import { useRef, type ReactNode } from 'react';
 import { Animated, Pressable, type StyleProp, type ViewStyle } from 'react-native';
 
+import { haptic } from '../haptics';
 import { useMotion } from '../hooks/useMotion';
 
 /**
@@ -32,7 +33,13 @@ export function PressScale({
     <Pressable
       {...rest}
       onPress={onPress}
-      onLongPress={onLongPress}
+      onLongPress={
+        onLongPress &&
+        (() => {
+          haptic('long');
+          onLongPress();
+        })
+      }
       delayLongPress={350}
       onPressIn={() => animations && to(0.92)}
       onPressOut={() => animations && to(1)}

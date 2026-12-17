@@ -56,7 +56,8 @@ export type WeatherState =
 const weatherKey = () => `weatherCache:${usesFahrenheit() ? 'f' : 'c'}`;
 const WEATHER_MAX_AGE = 30 * 60 * 1000;
 
-function cachedWeather(): Weather | null {
+/** The last weather reading saved on the phone (no network, no location), or null. */
+export function cachedWeather(): Weather | null {
   try {
     const raw = LauncherKit?.getSetting(weatherKey());
     return raw ? (JSON.parse(raw) as Weather) : null;
