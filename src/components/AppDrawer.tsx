@@ -128,6 +128,7 @@ function GroupTile({
   onOpened: () => void;
 }) {
   const { group, apps } = section;
+  const lightCard = useLightScheme();
   const card = width - 12;
   // Inside the card: 1 dp border and 10 dp padding each side, and 8 dp between the two icons. One dp of spare room
   // so the second icon always fits on the row (it wrapped under the first, making a single column).
@@ -138,7 +139,7 @@ function GroupTile({
   const miniSize = Math.floor((cell - 4) / 2);
   return (
     <View style={{ width, padding: 6 }}>
-      <View style={[styles.libCard, { backgroundColor: ink.a(0.08), borderColor: ink.a(0.14), minHeight: cell * 2 + 8 + 22 }]}>
+      <View style={[styles.libCard, { backgroundColor: lightCard ? 'rgba(255,255,255,0.55)' : ink.a(0.1), borderColor: lightCard ? 'rgba(255,255,255,0.7)' : ink.a(0.16), minHeight: cell * 2 + 8 + 22 }]}>
         {big.map((a) => (
           <View key={a.packageName} style={{ width: cell, height: cell }}>
             <InstalledAppIcon app={a} showLabel={false} width={cell} tileSize={cell} onOpened={onOpened} />
@@ -203,6 +204,7 @@ export function AppDrawer({
     [baseTheme, light],
   );
   const saving = usePowerSave();
+  const glass = !!blurTarget && !saving;
   const [query, setQuery] = useState('');
   /** The search field is up (otherwise only the small Search capsule shows at the bottom). */
   const [searching, setSearching] = useState(false);
@@ -331,14 +333,17 @@ export function AppDrawer({
       importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
       {...controller.sheetHandlers}
     >
-      {/* Hot or on Battery saver: a frosted tint instead of the live blur, which is real work for the phone. */}
+      {/* The home wallpaper, blurred, under a milky tint (iPhone's App Library). Hot or on Battery saver: no live blur,
+          a plain tinted sheet instead, which is real work saved for the phone. */}
       <BlurView
         blurTarget={blurTarget}
-        blurMethod="none"
-        intensity={90}
-        tint="dark"
-        // The drawer is a solid sheet in the wallpaper's colours with rounded top corners.
-        style={[styles.fill, saving && styles.frosted, { backgroundColor: md.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: 'hidden' }]}
+        blurMethod={glass ? 'dimezisBlurViewSdk31Plus' : 'none'}
+        intensity={80}
+        tint={light ? 'light' : 'dark'}
+        style={[
+          styles.fill,
+          { backgroundColor: glass ? (light ? 'rgba(255,255,255,0.4)' : 'rgba(18,18,26,0.55)') : md.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: 'hidden' },
+        ]}
       >
         <SafeAreaView style={styles.fill}>
           <View style={styles.handleArea}>
@@ -379,7 +384,7 @@ export function AppDrawer({
               accessibilityRole="search"
               accessibilityLabel="Search apps"
               onPress={() => setSearching(true)}
-              style={[styles.libSearch, { backgroundColor: ink.a(0.08) }]}
+              style={[styles.libSearch, { backgroundColor: light ? 'rgba(255,255,255,0.6)' : ink.a(0.1) }]}
             >
               <Ionicons name="search" size={16} color={theme.colors.textMuted} />
               <Text style={[styles.libSearchText, { color: theme.colors.textMuted }]}>App Library</Text>
@@ -559,7 +564,6 @@ export function AppDrawer({
 
 const styles = themed(() => ({
   fill: { flex: 1 },
-  frosted: { backgroundColor: 'rgba(14,18,30,0.9)' },
   handleArea: { alignItems: 'center', paddingTop: 8 },
   handle: { width: 40, height: 4, borderRadius: 2, opacity: 0.6 },
   chips: { flexDirection: 'row', gap: 8, paddingHorizontal: 18, paddingTop: 6, paddingBottom: 10 },

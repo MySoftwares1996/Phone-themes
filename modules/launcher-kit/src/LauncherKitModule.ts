@@ -34,6 +34,8 @@ declare class LauncherKitModule extends NativeModule<{
 }> {
   /** Builds that send onNotificationsChanged and onStatusChanged as things change. Older builds don't have this. */
   supportsChangeEvents?(): boolean;
+  /** The launcher's own frosted notification banner exists in this build (Settings > Notifications). */
+  supportsCustomBanner?(): boolean;
   /** Builds with the theme's own lock screen. Older builds don't have this. */
   supportsLockScreen?(): boolean;
   /** Swipe up on the theme's lock screen: Android's own unlock (fingerprint, face or PIN). Only in newer builds. */

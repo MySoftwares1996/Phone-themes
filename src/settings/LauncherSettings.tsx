@@ -41,6 +41,8 @@ export type LauncherSettings = {
   homeStatusBar: boolean;
   /** The battery's percentage: inside the icon, next to it, or not shown. */
   batteryPercent: 'inside' | 'outside' | 'off';
+  /** The launcher's own frosted banner for new notifications, instead of Android's (newer builds; read natively). */
+  customBanner: boolean;
   /** The same row over every app (a strip over Android's bar; needs the "swipe from the very top" service). */
   statusEverywhere: boolean;
   /** Two quick taps on empty space on the home screen lock the phone (needs the accessibility service; newer builds). */
@@ -105,6 +107,7 @@ const DEFAULTS: LauncherSettings = {
   panelStatusBar: true,
   homeStatusBar: true,
   batteryPercent: 'inside',
+  customBanner: false,
   statusEverywhere: true,
   doubleTapHome: true,
   doubleTapStatus: true,

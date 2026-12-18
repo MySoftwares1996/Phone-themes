@@ -133,6 +133,7 @@ const SEARCH: { title: string; route: Route; words?: string }[] = [
   { title: 'Battery percentage', route: 'status', words: 'battery percent number inside outside hide show' },
   { title: 'Mobile signal & call pill', route: 'status', words: 'sim phone access' },
   { title: 'Live Alerts', route: 'status', words: 'capsule bubble island progress rides orders timers' },
+  { title: 'Frosted notification banner', route: 'panels', words: 'banner heads up floating popup notification card' },
   { title: 'Open from any app', route: 'panels', words: 'swipe top edge panel quick settings control notification centre' },
   { title: 'Swipe from the very top', route: 'panels', words: 'accessibility service handles' },
   { title: 'Notification access', route: 'panels', words: 'notifications music playing' },
@@ -826,6 +827,18 @@ export function SettingsSheet({
                 onPress={edge.openAccessibilitySettings}
                 chevron
               />
+              {LauncherKit?.supportsCustomBanner?.() && (
+                <>
+                  <Divider />
+                  <Row
+                    icon="notifications"
+                    color="#FF375F"
+                    title="Frosted notification banner"
+                    subtitle="Replaces Android’s banner. Also turn off “Floating notifications” in Android’s notification settings"
+                    right={<IosSwitch value={settings.customBanner} onChange={(customBanner) => update({ customBanner })} label="Frosted notification banner" />}
+                  />
+                </>
+              )}
               {RESTRICTED_SETTINGS && !edge.topEdge && !edge.topEdgeEnabled && (
                 <>
                   <Divider />

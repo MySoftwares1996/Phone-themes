@@ -129,7 +129,7 @@ function NoteIcon({ packageName }: { packageName: string }) {
   return uri ? (
     <Image source={{ uri }} style={styles.noteIcon} />
   ) : (
-    <View style={[styles.noteIcon, { backgroundColor: 'rgba(255,255,255,0.25)' }]} />
+    <View style={[styles.noteIcon, { backgroundColor: 'rgba(127,127,127,0.3)' }]} />
   );
 }
 
