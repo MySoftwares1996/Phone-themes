@@ -1,0 +1,71 @@
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt
+index dc0b6f5..7791b95 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt
+@@ -274,6 +274,23 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+     then()
+   }
+ 
++  /**
++   * The colour the panels open in: their surface (light, or dark), as the "Colours" setting says (Auto follows the
++   * phone). The plain cover used to be dark navy, a black flash before the light panel came in.
++   */
++  private fun panelColor(): Int {
++    val choice = try {
++      getSharedPreferences("launcher_kit", MODE_PRIVATE).getString("setting:launcherSettings", null)
++        ?.let { org.json.JSONObject(it).optString("pixelColors", "auto") } ?: "auto"
++    } catch (e: Exception) {
++      "auto"
++    }
++    val night = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
++      android.content.res.Configuration.UI_MODE_NIGHT_YES
++    val dark = if (choice == "light") false else if (choice == "dark") true else night
++    return if (dark) Color.rgb(17, 19, 24) else Color.rgb(249, 249, 255)
++  }
++
+   @SuppressLint("ClickableViewAccessibility")
+   private fun addVeil(still: Bitmap?) {
+     val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+@@ -283,7 +300,7 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+         setImageBitmap(still)
+       }
+     } else {
+-      View(this).apply { setBackgroundColor(Color.rgb(12, 15, 26)) }
++      View(this).apply { setBackgroundColor(panelColor()) }
+     }
+     view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+     view.setOnTouchListener { _, _ -> true }
+diff --git a/modules/launcher-kit/android/src/main/res/values-night/launcherkit_colors.xml b/modules/launcher-kit/android/src/main/res/values-night/launcherkit_colors.xml
+new file mode 100644
+index 0000000..6f56fdc
+--- /dev/null
++++ b/modules/launcher-kit/android/src/main/res/values-night/launcherkit_colors.xml
+@@ -0,0 +1,4 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++  <color name="launcherkit_surface">#111318</color>
++</resources>
+diff --git a/modules/launcher-kit/android/src/main/res/values/launcherkit_colors.xml b/modules/launcher-kit/android/src/main/res/values/launcherkit_colors.xml
+new file mode 100644
+index 0000000..cd53db3
+--- /dev/null
++++ b/modules/launcher-kit/android/src/main/res/values/launcherkit_colors.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++  <!-- The panels' and the Phone app's surface, shown while their screen is still starting (never black). -->
++  <color name="launcherkit_surface">#F9F9FF</color>
++</resources>
+diff --git a/modules/launcher-kit/android/src/main/res/values/launcherkit_styles.xml b/modules/launcher-kit/android/src/main/res/values/launcherkit_styles.xml
+index 6dbea87..9705202 100644
+--- a/modules/launcher-kit/android/src/main/res/values/launcherkit_styles.xml
++++ b/modules/launcher-kit/android/src/main/res/values/launcherkit_styles.xml
+@@ -18,7 +18,7 @@
+ 
+   <!-- Phone app window: dark, edge to edge. -->
+   <style name="LauncherKit.Dialer" parent="Theme.AppCompat.NoActionBar">
+-    <item name="android:windowBackground">@android:color/black</item>
++    <item name="android:windowBackground">@color/launcherkit_surface</item>
+     <item name="android:windowNoTitle">true</item>
+     <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+     <item name="android:statusBarColor">@android:color/transparent</item>
