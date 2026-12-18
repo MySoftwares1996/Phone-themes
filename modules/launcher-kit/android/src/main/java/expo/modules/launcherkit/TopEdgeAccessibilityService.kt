@@ -222,7 +222,7 @@ class TopEdgeAccessibilityService : AccessibilityService() {
       closeSystemShade()
       return
     }
-    Log.i(TAG, "Panel: $panel (Android's shade taken over)")
+    Log.i(TAG, "Panel: $panel (Android's shade taken over; zones=${zones.size} peeking=${NotificationCenterService.peeking()} sinceLock=${now - lockSeenAt} ms)")
     // Cover Android's panel at once while it closes and the glass centre opens over it.
     showVeil(picture = false) {
       closeSystemShade()
@@ -530,6 +530,7 @@ class TopEdgeAccessibilityService : AccessibilityService() {
     var checkedBefore: Boolean? = null
     var stateBefore: String? = null
     var clickedAt = 0L
+    var staleSince = 0L
     val step = object : Runnable {
       override fun run() {
         if (finished) return
@@ -539,6 +540,16 @@ class TopEdgeAccessibilityService : AccessibilityService() {
           // Tap the tile the moment the panel shows it (3 s at most). A tile that isn't on the first page of
           // quick settings is looked for on the next pages.
           val tile = findTileNode(labels)
+          if (tile != null && before != null && tile.isCheckable && tile.isChecked != before) {
+            // The tile can still show the old position for a moment after the setting changed (the Aeroplane tile,
+            // flipped a few seconds ago): tapping it then asks for the position the phone is already in. Give it a
+            // moment to catch up (1.5 s at most), then tap anyway.
+            if (staleSince == 0L) staleSince = now
+            if (now - staleSince < 1500) {
+              main.postDelayed(this, 50)
+              return
+            }
+          }
           if (tile != null) {
             checkedBefore = if (tile.isCheckable) tile.isChecked else null
             stateBefore = stateText(tile)
