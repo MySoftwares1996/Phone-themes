@@ -28,6 +28,7 @@ import {
   unitFor,
   heightFactor,
   rowFactor,
+  useAutoHeight,
   useWidgetLayout,
   type PlacedWidget,
   type WidgetSize,
@@ -42,6 +43,8 @@ type IconName = ComponentProps<typeof Ionicons>['name'];
 const TEXT = '#FFFFFF';
 const MUTED = 'rgba(255,255,255,0.7)';
 const EDIT_BAR = 56;
+/** Edit mode: the bar plus the Auto height switch under it. */
+const EDIT_TOP = EDIT_BAR + 40;
 const SIZE_LABEL: Record<WidgetSize, string> = {
   small: 'Small',
   medium: 'Medium',
@@ -555,6 +558,8 @@ function WidgetGallery({
  */
 export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: boolean }) {
   const layout = useWidgetLayout();
+  const insets = useSafeAreaInsets();
+  const [auto, setAuto] = useAutoHeight();
   const [box, setBox] = useState({ width: 0, height: 0 });
   const [editing, setEditing] = useState(false);
   const [menuFor, setMenuFor] = useState<string | null>(null);
@@ -581,10 +586,11 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
 
   const onLayout = (e: LayoutChangeEvent) => setBox(e.nativeEvent.layout);
   const areaWidth = box.width - 40;
-  const areaHeight = box.height - EDIT_BAR - 16;
-  const fitsList = (list: PlacedWidget[]) => unitFor(toRows(list), areaWidth, areaHeight) >= MIN_UNIT;
+  const topPad = insets.top + 12;
+  const areaHeight = box.height - EDIT_TOP - 16;
+  const fitsList = (list: PlacedWidget[]) => unitFor(toRows(list), areaWidth, areaHeight, auto) >= MIN_UNIT;
   const rows = toRows(layout.widgets);
-  const unit = Math.max(MIN_UNIT * 0.8, unitFor(rows, areaWidth, editing ? areaHeight : box.height - 16));
+  const unit = Math.max(MIN_UNIT * 0.8, unitFor(rows, areaWidth, editing ? areaHeight : box.height - topPad - 16, auto));
 
   // Where each widget sits (relative to the widget block), for drag and drop.
   const frames = new Map<string, { x: number; y: number; w: number; h: number }>();
@@ -592,7 +598,7 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
     let y = 0;
     for (const row of rows) {
       const items = row.kind === 'pair' ? row.items : [row.item];
-      const factor = rowFactor(row);
+      const factor = rowFactor(row, auto);
       let x = 0;
       let rowH = 0;
       for (const w of items) {
@@ -633,7 +639,7 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
   const startEditing = () => setEditing(true);
 
   return (
-    <View style={[styles.page, editing && { paddingTop: EDIT_BAR }]} onLayout={onLayout}>
+    <View style={[styles.page, { paddingTop: editing ? EDIT_TOP : topPad }]} onLayout={onLayout}>
       {/* Touch and hold empty space to edit; tap it to finish. */}
       <Pressable
         style={StyleSheet.absoluteFill}
@@ -670,6 +676,21 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
         </View>
       )}
 
+      {editing && (
+        <Pressable
+          accessibilityRole="switch"
+          accessibilityState={{ checked: auto }}
+          accessibilityLabel="Auto height"
+          onPress={() => setAuto(!auto)}
+          style={({ pressed }) => [styles.autoRow, { top: 54 }, pressed && styles.pressed]}
+        >
+          <Glass radius={18} style={styles.autoPill}>
+            <Ionicons name={auto ? 'checkmark-circle' : 'ellipse-outline'} size={18} color={TEXT} />
+            <Text style={styles.autoText}>Auto height</Text>
+          </Glass>
+        </Pressable>
+      )}
+
       {box.width > 0 && (
         <View style={[styles.rows, { gap: GAP }]} pointerEvents="box-none">
           {rows.map((row, r) => {
@@ -688,7 +709,7 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
                       widget={w}
                       index={i}
                       unit={unit}
-                      factor={rowFactor(row)}
+                      factor={rowFactor(row, auto)}
                       editing={editing}
                       jiggle={jiggle}
                       active={active}
@@ -759,8 +780,8 @@ const styles = StyleSheet.create({
   page: {
     flex: 1,
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 8,
+    justifyContent: 'flex-start',
+    paddingBottom: 8,
   },
   flex: { flex: 1 },
   rows: { alignItems: 'center' },
@@ -776,6 +797,9 @@ const styles = StyleSheet.create({
     height: 44,
     zIndex: 2,
   },
+  autoRow: { position: 'absolute', zIndex: 2, alignSelf: 'center' },
+  autoPill: { height: 34, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  autoText: { color: TEXT, fontSize: 13.5, fontWeight: '600' },
   editHint: {
     flex: 1,
     color: MUTED,

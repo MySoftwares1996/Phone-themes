@@ -225,19 +225,39 @@ export function toRows(widgets: PlacedWidget[]): Row[] {
  * How tall a widget needs to be, as a share of the square it used to get: a row is only as tall as what is in it
  * (the battery rings and the music player don't need a whole square). Large widgets keep their full height.
  */
-export function heightFactor(type: WidgetType, size: WidgetSize): number {
-  if (size === 'large') return 1;
+export function heightFactor(type: WidgetType, size: WidgetSize, auto = true): number {
+  if (!auto || size === 'large') return 1;
   if (size === 'small') return type === 'battery' ? 0.72 : type === 'weather' || type === 'calendar' ? 0.85 : 1;
   return type === 'music' ? 0.7 : 1;
 }
 
 /** The height share of a row: the tallest widget in it (widgets side by side match). */
-export function rowFactor(row: Row): number {
-  return row.kind === 'pair' ? Math.max(...row.items.map((w) => heightFactor(w.type, w.size))) : heightFactor(row.item.type, row.item.size);
+export function rowFactor(row: Row, auto = true): number {
+  return row.kind === 'pair'
+    ? Math.max(...row.items.map((w) => heightFactor(w.type, w.size, auto)))
+    : heightFactor(row.item.type, row.item.size, auto);
+}
+
+const AUTO_KEY = 'widgetAutoHeight';
+
+/** The "Auto height" switch of the widgets page (on unless turned off), saved on the phone. */
+export function useAutoHeight() {
+  const [auto, setAuto] = useState(() => {
+    try {
+      return LauncherKit?.getSetting(AUTO_KEY) !== '0';
+    } catch {
+      return true;
+    }
+  });
+  const set = useCallback((on: boolean) => {
+    setAuto(on);
+    LauncherKit?.setSetting(AUTO_KEY, on ? '1' : '0');
+  }, []);
+  return [auto, set] as const;
 }
 
 /** Height of the rows in "small widget" units, plus the gaps between rows. */
-export function measure(rows: Row[]) {
+export function measure(rows: Row[], auto = true) {
   let units = 0;
   let innerGaps = 0;
   for (const r of rows) {
@@ -245,7 +265,7 @@ export function measure(rows: Row[]) {
       units += 2;
       innerGaps += 1;
     } else {
-      units += rowFactor(r);
+      units += rowFactor(r, auto);
     }
   }
   return { units, gaps: Math.max(0, rows.length - 1) + innerGaps };
@@ -256,8 +276,8 @@ export const MIN_UNIT = 84;
 export const MAX_UNIT = 240;
 
 /** Side of a small widget that fits `rows` into width × height. */
-export function unitFor(rows: Row[], width: number, height: number) {
-  const { units, gaps } = measure(rows);
+export function unitFor(rows: Row[], width: number, height: number, auto = true) {
+  const { units, gaps } = measure(rows, auto);
   const byWidth = (width - GAP) / 2;
   const byHeight = units ? (height - gaps * GAP) / units : MAX_UNIT;
   return Math.min(byWidth, byHeight, MAX_UNIT);
