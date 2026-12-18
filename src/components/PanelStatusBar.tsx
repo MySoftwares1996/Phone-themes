@@ -12,6 +12,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
@@ -401,6 +402,15 @@ function Row({ lock, surface, tone }: { lock?: boolean; surface?: boolean; tone?
 
   return (
     <View pointerEvents="box-none" style={[styles.row, { height }]}>
+      {/* The bar sits on the wallpaper (nothing opaque behind it); only a faint fade keeps the text readable
+          on a busy photo: light under dark text, dark under white text. Not on a panel's own surface. */}
+      {!surface && (
+        <LinearGradient
+          pointerEvents="none"
+          colors={fg === '#FFFFFF' ? ['rgba(0,0,0,0.22)', 'rgba(0,0,0,0)'] : ['rgba(255,255,255,0.30)', 'rgba(255,255,255,0)']}
+          style={[styles.fade, { height: height + 18 }]}
+        />
+      )}
       <View style={styles.left}>
         {lock ? (
           <Text numberOfLines={1} style={[styles.time, styles.carrier, { color: fg }]}>
@@ -475,6 +485,7 @@ const styles = StyleSheet.create({
   batteryText: { fontSize: 11.5, fontWeight: '800', letterSpacing: -0.3, includeFontPadding: false },
   batteryMark: { position: 'absolute', left: 0, top: 0, width: BAT_W, height: BAT_H, alignItems: 'center', justifyContent: 'center' },
   batteryClip: { position: 'absolute', left: 0, top: 0, bottom: 0, overflow: 'hidden' },
+  fade: { position: 'absolute', top: 0, left: 0, right: 0 },
   recDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#FF5252', marginLeft: 8, marginRight: 2, borderWidth: 2, borderColor: 'rgba(255,82,82,0.35)' },
   left: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   notes: { flexDirection: 'row', alignItems: 'center', gap: NOTE_GAP },

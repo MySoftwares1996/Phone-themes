@@ -2,7 +2,7 @@
 
 Applied on 18 Dec (owner: emulator test and APK without further approval for that loop): `audit-native`, `battery-over-apps`,
 `notification-banner` and `wallpaper-brightness` are now in the tree (their notes below still describe them); the runtime
-fingerprint changed to de73ad52 with them. Nothing is parked right now.
+fingerprint changed to de73ad52 with them. Parked since: `cutout-band.patch` (see below).
 
 Patches here change native code, so they need a new APK (and change the runtime
 fingerprint). They are NOT applied until the owner approves an APK build.
@@ -190,3 +190,8 @@ Not written (needs the owner first): call recording and decline-with-SMS (privac
 GitHub → Actions → "Roll back the last over-the-air update" → Run workflow. Blank group = the latest update on the
 channel; phones then get the update before it (or the version inside the APK). Not exercised yet: the first real use
 will show whether finding the latest group needs a tweak (the publish run's log prints its "Update group ID").
+
+- `cutout-band.patch` (owner, 18 Dec, flat pale band above the home status row): the app window gets `windowLayoutInDisplayCutoutMode=shortEdges`
+  (config plugin `with-launcher-window`), so it reaches under the camera cut-out while the home hides Android's bar. My reading (a guess, not seen
+  on the phone): ColorOS letterboxes a window that does not declare this and shows wallpaper colour in the gap. The emulator (Android 35)
+  does not show the band, so it cannot prove the fix. Changes the runtime fingerprint (needs an APK). Not built.
