@@ -152,7 +152,7 @@ export async function hasPhoneAccess(): Promise<boolean> {
 }
 
 /** Rough widths, to decide what fits on the right. */
-const W = { battery: 14 * 2 + 4, percent: 20, wifi: 18, bluetooth: 12, airplane: 16, simBars: 17, simType: 14 };
+const W = { battery: 9 + 2, percent: 20, wifi: 18, bluetooth: 12, airplane: 16, simBars: 17, simType: 14 };
 
 function simWidth(sim: CellularSim) {
   return W.simBars + (sim.type ? W.simType + 3 : 0);
@@ -238,12 +238,22 @@ export function PanelStatusBar({ show, lock, surface }: { show: boolean; lock?: 
   return <Row lock={lock} surface={surface} />;
 }
 
-/** Pixel's battery: an upright battery filled to the level (MaterialIcons has it in sevenths). */
-function pixelBattery(level: number | null, charging?: boolean): keyof typeof MaterialIcons.glyphMap {
-  if (charging) return 'battery-charging-full';
-  if (level == null) return 'battery-full';
-  if (level >= 95) return 'battery-full';
-  return `battery-${Math.max(0, Math.min(6, Math.round((level / 100) * 7)))}-bar` as keyof typeof MaterialIcons.glyphMap;
+/**
+ * The battery, the same drawing the bar over other apps uses: an upright body, dim, filled from the bottom to the
+ * exact level. Green while charging, amber in Battery Saver, red at 15% or less, else the row's colour.
+ */
+function BatteryIcon({ level, charging, saver, color }: { level: number | null; charging: boolean; saver: boolean; color: string }) {
+  const pct = level == null || level < 0 ? 100 : Math.max(0, Math.min(100, level));
+  const fill = charging ? '#30D158' : saver ? '#FFC107' : pct <= 15 ? '#FF453A' : color;
+  return (
+    <View style={styles.batteryBox} accessible accessibilityLabel={`Battery ${level ?? ''}%`}>
+      <View style={[styles.batteryNub, { backgroundColor: color }]} />
+      <View style={styles.batteryBody}>
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: color, opacity: 0.45 }]} />
+        <View style={[styles.batteryFill, { height: `${pct}%`, backgroundColor: fill }]} />
+      </View>
+    </View>
+  );
 }
 
 /** The first SIM's carrier ("airtel"), read once. */
@@ -392,7 +402,7 @@ function Row({ lock, surface }: { lock?: boolean; surface?: boolean }) {
         {showWifi && <Ionicons name="wifi" size={17} color={fg} />}
         {/* The percentage first, then an upright battery. */}
         {showBattery && snap && snap.battery != null && <Text style={[styles.percent, styles.percentPixel, { color: fg }]}>{snap.battery}%</Text>}
-        {showBattery && snap && <MaterialIcons name={pixelBattery(snap.battery, snap.charging)} size={17} color={snap.saver && !snap.charging ? '#FFC107' : fg} style={styles.batteryPixel} />}
+        {showBattery && snap && <BatteryIcon level={snap.battery} charging={snap.charging} saver={snap.saver} color={fg} />}
       </View>
     </View>
   );
@@ -415,7 +425,10 @@ const styles = StyleSheet.create({
   time: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
   timePixel: { fontSize: 15, fontWeight: '500' },
   percentPixel: { fontWeight: '500', marginLeft: 0 },
-  batteryPixel: { marginLeft: -4 },
+  batteryBox: { width: 9, height: 16.6, alignItems: 'center' },
+  batteryNub: { position: 'absolute', top: 0, left: 2.5, right: 2.5, height: 2.6, borderRadius: 0.8, opacity: 0.45 },
+  batteryBody: { position: 'absolute', top: 1.6, left: 0, right: 0, height: 15, borderRadius: 2.2, overflow: 'hidden' },
+  batteryFill: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   recDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#FF5252', marginLeft: 8, marginRight: 2, borderWidth: 2, borderColor: 'rgba(255,82,82,0.35)' },
   left: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   notes: { flexDirection: 'row', alignItems: 'center', gap: NOTE_GAP },
