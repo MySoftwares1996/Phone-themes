@@ -14,6 +14,18 @@ none was compiled before this build, so the build is their first compile:
   launcher's own panel screen. Not compiled before the APK build or the emulator run.
 
 Parked now:
+- `battery-over-apps.patch` (owner chose the iPhone battery, 18 Dec): the bar over other apps draws the iPhone 26
+  battery (rounded outline, nub, fill to the level, number or bolt inside) and follows Settings > Status bar >
+  Battery percentage (in the battery / next to it / hidden), read from the app's saved settings JSON. Not compiled.
+  The home screen, panels and lock screen already have this in JavaScript (OTA).
+- `notification-banner.patch` (owner chose A, the frosted card, 18 Dec): `NotificationBanner.kt`, a card under the
+  status row (app icon, name, "now", bold title, two lines, grab bar; drag up to put away, tap to open, gone after
+  6 s) drawn as an accessibility overlay, fed by `NotificationCenterService` for notifications Android would show as a
+  banner (not calls or full-screen alerts, not while locked). Only when Settings > Notifications > "Frosted
+  notification banner" is on (default off; the row shows only in builds with `supportsCustomBanner`). Android's own
+  banner still shows until "Floating notifications" is turned off. The glass is a flat translucent fill, not a true
+  blur. Not compiled. Apply both new patches with `git apply`; they touch different lines (checked).
+
 (The launcher's own status row is back on by default, so both bar patches below apply again: they need the next APK.)
 - `panel-bar.patch` (12:44 screenshot, Quick Settings over the launcher): Android's own status bar (with its clock,
   chips and Live Alert capsule) showed over the panel's own row, so two bars and two batteries were on top of each
