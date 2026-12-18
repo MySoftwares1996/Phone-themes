@@ -44,6 +44,8 @@ const NOTE_ICON = 15;
 const NOTE_GAP = 4;
 /** Rough width of the clock ("12:45"). */
 const CLOCK_W = 46;
+/** The black call pill (green handset and the timer) in the middle of the bar: not wanted (owner, 18 Dec). */
+const SHOW_CALL_PILL = false;
 
 function read(): Snapshot | null {
   try {
@@ -380,7 +382,9 @@ function Row({ lock, surface, tone }: { lock?: boolean; surface?: boolean; tone?
 
   // A call this app handles itself knows exactly when it connected; any other phone app is seen by call state.
   const own = calls.find((c) => c.state !== 'ended');
-  const pill: CallPill | null = own
+  const pill: CallPill | null = !SHOW_CALL_PILL
+    ? null
+    : own
     ? {
         label: own.state === 'ringing' ? 'Incoming' : own.state === 'holding' ? 'On hold' : own.state === 'dialing' ? 'Calling' : '',
         since: own.state === 'active' ? own.connectedAt : null,

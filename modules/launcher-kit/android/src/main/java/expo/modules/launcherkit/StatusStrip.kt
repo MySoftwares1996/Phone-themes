@@ -567,7 +567,7 @@ class StatusStrip(private val service: AccessibilityService) {
   private fun syncTouch(v: StripView) {
     val live = v.snapshot?.live
     // On the lock screen the capsule is only shown: what it opens needs the phone unlocked.
-    val showing = live != null && v.snapshot?.call == "idle" && !locked()
+    val showing = live != null && (!SHOW_CALL_PILL || v.snapshot?.call == "idle") && !locked()
     if (!showing || live == null) {
       removeTouch()
       return
@@ -792,7 +792,7 @@ class StatusStrip(private val service: AccessibilityService) {
         if (n.flags and android.app.Notification.FLAG_GROUP_SUMMARY != 0 && (sbn.packageName + "|" + n.group) in groupsWithChildren) continue
         if (n.flags and (android.app.Notification.FLAG_ONGOING_EVENT or android.app.Notification.FLAG_FOREGROUND_SERVICE) == 0) continue
         // Media has its own place; a call (another phone app's, ringing or with its timer) is shown, as on home.
-        if (n.category == "transport") continue
+        if (n.category == "transport" || n.category == "call") continue
         val e = n.extras
         val max = e.getInt(android.app.Notification.EXTRA_PROGRESS_MAX, 0)
         val determinate = max > 0 && !e.getBoolean(android.app.Notification.EXTRA_PROGRESS_INDETERMINATE, false)
@@ -1040,6 +1040,8 @@ class StatusStrip(private val service: AccessibilityService) {
     private const val KEY_ENABLED = "status_strip_enabled"
     /** How many parts of the line under the status bar are read for colour. */
     const val COLUMNS = 24
+    /** The black call pill (green handset and the call timer) in the middle of the bar: not wanted (owner, 18 Dec). */
+    const val SHOW_CALL_PILL = false
     const val CAPSULE_DP = 26f
     const val MAX_NOTE_ICONS = 4
 
@@ -1204,7 +1206,7 @@ private class StripView(context: Context, private val d: Float) : View(context) 
       clockEnd += w(20f)
     }
 
-    val pill = s.call != "idle"
+    val pill = StatusStrip.SHOW_CALL_PILL && s.call != "idle"
     val live = if (pill) null else s.live
     // Notification icons after the clock, as many as fit before the middle (the camera, a call or a capsule).
     run {

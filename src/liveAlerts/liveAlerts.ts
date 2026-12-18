@@ -133,7 +133,7 @@ export function isLive(n: AppNotification, now = Date.now()): boolean {
   if (!n.ongoing) return false;
   // Media controls have their own place. A call (ringing, or in progress with its timer) is shown: it is the
   // one thing going on that matters most.
-  if (n.category === 'transport') return false;
+  if (n.category === 'transport' || n.category === 'call') return false;
   if (n.category === 'call') return true;
   if (n.chrono || n.promoted || n.shortText) return true;
   const p = n.progress;
