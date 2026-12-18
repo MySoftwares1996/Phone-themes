@@ -29,9 +29,15 @@ import {
   heightFactor,
   rowFactor,
   useAutoHeight,
+  useWidgetsAlign,
+  lookOf,
+  shapeFor,
   useWidgetLayout,
+  type HeightStep,
+  type Look,
   type PlacedWidget,
   type WidgetSize,
+  type WidgetsAlign,
   type WidgetType,
 } from './widgetLayout';
 import { useBackLayer } from '../backStack';
@@ -44,20 +50,25 @@ type IconName = ComponentProps<typeof Ionicons>['name'];
 const TEXT = '#FFFFFF';
 const MUTED = 'rgba(255,255,255,0.7)';
 const EDIT_BAR = 56;
-/** Edit mode: the bar plus the Auto height switch under it. */
-const EDIT_TOP = EDIT_BAR + 40;
-const SIZE_LABEL: Record<WidgetSize, string> = {
-  small: 'Small',
-  medium: 'Medium',
-  large: 'Large',
+/** Edit mode: the bar, the Auto height switch under it and the Top, Middle, Bottom choice under that. */
+const EDIT_TOP = EDIT_BAR + 78;
+const SIZE_LABEL: Record<WidgetSize, string> = { small: 'Small', medium: 'Medium', large: 'Large' };
+const WIDTH_LABEL: Record<Look['width'], string> = { half: 'Half', full: 'Full' };
+const HEIGHT_LABEL: Record<Look['height'], string> = { short: 'Short', normal: 'Normal', tall: 'Tall', double: 'Double' };
+const ALIGN_LABEL: Record<WidgetsAlign, string> = { top: 'Top', middle: 'Middle', bottom: 'Bottom' };
+
+/** A width and height a widget can be (the size, plus a height step if set by hand). */
+type Shape = { size: WidgetSize; step?: HeightStep };
+const sameShape = (a: Shape, b: Shape) => a.size === b.size && a.step === b.step;
+const shapeLabel = (s: Shape) => {
+  const look = lookOf(s);
+  return `${WIDTH_LABEL[look.width]} · ${HEIGHT_LABEL[look.height]}`;
 };
 
-/** Width and height of a widget of `size` when a small one is `unit` wide. */
+/** Width and height of a widget of `size` when a small one is `unit` wide (twice as tall: two squares and the gap). */
 function frameOf(size: WidgetSize, unit: number, factor = 1) {
   const full = unit * 2 + GAP;
-  if (size === 'small') return { width: unit, height: unit * factor };
-  if (size === 'medium') return { width: full, height: unit * factor };
-  return { width: full, height: unit * 2 + GAP };
+  return { width: size === 'small' ? unit : full, height: factor >= 2 ? unit * 2 + GAP : unit * factor };
 }
 
 // ---------- Edit mode: jiggle ----------
@@ -99,15 +110,19 @@ class Jiggle {
   }
 }
 
-/** The size a corner drag asks for: wide past 1.5 units, tall past 1.5 units. */
-function sizeForDrag(widget: PlacedWidget, unit: number, factor: number, dx: number, dy: number): WidgetSize {
+/** The shape a corner drag asks for: Full past 1.5 units wide; the height snaps to the nearest step. */
+function shapeForDrag(widget: PlacedWidget, unit: number, factor: number, dx: number, dy: number): Shape {
   const { width, height } = frameOf(widget.size, unit, factor);
-  const allowed = WIDGET_INFO[widget.type].sizes;
   const wide = width + dx > unit * 1.5;
-  const tall = height + dy > unit * 1.5 + GAP / 2;
-  const want: WidgetSize = !wide ? 'small' : tall ? 'large' : 'medium';
-  if (allowed.includes(want)) return want;
-  return want === 'large' && allowed.includes('medium') ? 'medium' : allowed[0];
+  const ratio = (height + dy) / unit;
+  const height_: Look['height'] = ratio < 0.8 ? 'short' : ratio < 1.25 ? 'normal' : ratio < 1.75 ? 'tall' : 'double';
+  const look: Look = { width: wide ? 'full' : 'half', height: height_ };
+  return (
+    shapeFor(widget.type, look) ??
+    shapeFor(widget.type, { ...look, width: 'full' }) ??
+    shapeFor(widget.type, { ...look, height: 'normal' }) ??
+    { size: widget.size, step: widget.step }
+  );
 }
 
 type DragHandlers = {
@@ -193,13 +208,13 @@ function EditableWidget({
   jiggle: Jiggle;
   active: boolean;
   apps: InstalledApp[];
-  fits: (size: WidgetSize) => boolean;
+  fits: (shape: Shape) => boolean;
   onEdit: () => void;
   onRemove: () => void;
   onHold: () => void;
   /** Dropped after moving by dx, dy. */
   onDrop: (dx: number, dy: number) => void;
-  onResize: (size: WidgetSize) => void;
+  onResize: (shape: Shape) => void;
   /** A drag on this widget started (true) or ended (false). */
   onLift: (on: boolean) => void;
 }) {
@@ -207,17 +222,17 @@ function EditableWidget({
   const [drag] = useState(() => new WidgetDrag());
   const [dragging, setDragging] = useState(false);
   /** Size shown by the outline while the corner is dragged. */
-  const [ghost, setGhost] = useState<WidgetSize | null>(null);
+  const [ghost, setGhost] = useState<Shape | null>(null);
 
   useEffect(() => {
     drag.set(
       {
         onMoveEnd: onDrop,
-        onResizing: (dx, dy) => setGhost(sizeForDrag(widget, unit, factor, dx, dy)),
+        onResizing: (dx, dy) => setGhost(shapeForDrag(widget, unit, factor, dx, dy)),
         onResizeEnd: (dx, dy) => {
-          const size = sizeForDrag(widget, unit, factor, dx, dy);
+          const shape = shapeForDrag(widget, unit, factor, dx, dy);
           setGhost(null);
-          if (size !== widget.size && fits(size)) onResize(size);
+          if (!sameShape(shape, widget) && fits(shape)) onResize(shape);
         },
       },
       (on) => {
@@ -233,8 +248,8 @@ function EditableWidget({
     outputRange: index % 2 ? [`${amount}deg`, `-${amount}deg`] : [`-${amount}deg`, `${amount}deg`],
   });
   const scale = drag.lift.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] });
-  const ghostFrame = ghost ? frameOf(ghost, unit, factor) : null;
-  const ghostOk = ghost ? ghost === widget.size || fits(ghost) : true;
+  const ghostFrame = ghost ? frameOf(ghost.size, unit, heightFactor(widget.type, ghost.size, true, ghost.step)) : null;
+  const ghostOk = ghost ? sameShape(ghost, widget) || fits(ghost) : true;
   const radius = Math.min(28, height * 0.2);
 
   return (
@@ -280,7 +295,7 @@ function EditableWidget({
                   },
                 ]}
               >
-                <Text style={styles.ghostText}>{ghostOk ? SIZE_LABEL[ghost!] : 'No space'}</Text>
+                <Text style={styles.ghostText}>{ghostOk ? shapeLabel(ghost!) : 'No space'}</Text>
               </View>
             )}
             <Pressable
@@ -345,6 +360,41 @@ function SizeChips({
   );
 }
 
+function LookChips<T extends string>({
+  options,
+  value,
+  label,
+  enabled,
+  onChange,
+}: {
+  options: T[];
+  value: T;
+  label: (v: T) => string;
+  enabled: (v: T) => boolean;
+  onChange: (v: T) => void;
+}) {
+  return (
+    <View style={styles.segmented}>
+      {options.map((v) => {
+        const on = v === value;
+        const off = !on && !enabled(v);
+        return (
+          <Pressable
+            key={v}
+            accessibilityRole="button"
+            accessibilityState={{ selected: on, disabled: off }}
+            disabled={off}
+            onPress={() => onChange(v)}
+            style={[styles.segment, on && styles.segmentOn, off && styles.segmentOff]}
+          >
+            <Text style={[styles.segmentText, on && styles.segmentTextOn]}>{label(v)}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 function WidgetMenu({
   widget,
   first,
@@ -358,13 +408,23 @@ function WidgetMenu({
   widget: PlacedWidget;
   first: boolean;
   last: boolean;
-  fits: (size: WidgetSize) => boolean;
-  onResize: (s: WidgetSize) => void;
+  fits: (shape: Shape) => boolean;
+  onResize: (shape: Shape) => void;
   onMove: (by: -1 | 1) => void;
   onRemove: () => void;
   onClose: () => void;
 }) {
   const info = WIDGET_INFO[widget.type];
+  const look = lookOf(widget);
+  /** Whether this widget can be that wide and tall, and the page has room for it. */
+  const canBe = (l: Look) => {
+    const shape = shapeFor(widget.type, l);
+    return !!shape && (sameShape(shape, widget) || fits(shape));
+  };
+  const choose = (l: Look) => {
+    const shape = shapeFor(widget.type, l);
+    if (shape) onResize(shape);
+  };
   const action = (icon: IconName, label: string, onPress: () => void, disabled?: boolean, danger?: boolean) => (
     <Pressable
       accessibilityRole="button"
@@ -387,12 +447,26 @@ function WidgetMenu({
             </View>
             <Text style={styles.menuTitle}>{info.name}</Text>
           </View>
-          {info.sizes.length > 1 && (
-            <View style={styles.menuBlock}>
-              <Text style={styles.menuLabel}>Size</Text>
-              <SizeChips sizes={info.sizes} value={widget.size} onChange={onResize} disabled={(s) => !fits(s)} />
-            </View>
-          )}
+          <View style={styles.menuBlock}>
+            <Text style={styles.menuLabel}>Width</Text>
+            <LookChips<Look['width']>
+              options={['half', 'full']}
+              value={look.width}
+              label={(v) => WIDTH_LABEL[v]}
+              enabled={(v) => canBe({ ...look, width: v })}
+              onChange={(v) => choose({ ...look, width: v })}
+            />
+          </View>
+          <View style={styles.menuBlock}>
+            <Text style={styles.menuLabel}>Height</Text>
+            <LookChips<Look['height']>
+              options={['short', 'normal', 'tall', 'double']}
+              value={look.height}
+              label={(v) => HEIGHT_LABEL[v]}
+              enabled={(v) => canBe({ ...look, height: v })}
+              onChange={(v) => choose({ ...look, height: v })}
+            />
+          </View>
           <View style={styles.menuList}>
             {action('arrow-up', 'Move earlier', () => onMove(-1), first)}
             <View style={styles.hairline} />
@@ -561,6 +635,7 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
   const layout = useWidgetLayout();
   const insets = useSafeAreaInsets();
   const [auto, setAuto] = useAutoHeight();
+  const [align, setAlign] = useWidgetsAlign();
   const [box, setBox] = useState({ width: 0, height: 0 });
   const [editing, setEditing] = useState(false);
   const [menuFor, setMenuFor] = useState<string | null>(null);
@@ -593,6 +668,8 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
   const topPad = insets.top + 12;
   const areaHeight = box.height - EDIT_TOP - 16;
   const fitsList = (list: PlacedWidget[]) => unitFor(toRows(list), areaWidth, areaHeight, auto) >= MIN_UNIT;
+  const withShape = (id: string, shape: Shape) =>
+    layout.widgets.map((x) => (x.id === id ? { ...x, size: shape.size, step: shape.step } : x));
   const rows = toRows(layout.widgets);
   const unit = Math.max(MIN_UNIT * 0.8, unitFor(rows, areaWidth, editing ? areaHeight : box.height - topPad - 16, auto));
 
@@ -643,7 +720,19 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
   const startEditing = () => setEditing(true);
 
   return (
-    <View style={[styles.page, { paddingTop: editing ? EDIT_TOP : topPad }]} onLayout={onLayout}>
+    <View
+      style={[
+        styles.page,
+        {
+          paddingTop: editing ? EDIT_TOP : topPad,
+          // Top is how it has always been; Middle and Bottom move the block within the page (above the dock and
+          // the Search pill, which are not part of this page).
+          justifyContent: align === 'top' ? 'flex-start' : align === 'middle' ? 'center' : 'flex-end',
+          paddingBottom: align === 'bottom' ? 16 : 8,
+        },
+      ]}
+      onLayout={onLayout}
+    >
       {/* Touch and hold empty space to edit; tap it to finish. */}
       <Pressable
         style={StyleSheet.absoluteFill}
@@ -695,6 +784,24 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
         </Pressable>
       )}
 
+      {editing && (
+        <View style={[styles.autoRow, { top: 92 }]} accessibilityRole="radiogroup" accessibilityLabel="Place the widgets">
+          <Glass radius={18} style={styles.placePill}>
+            {(['top', 'middle', 'bottom'] as const).map((a) => (
+              <Pressable
+                key={a}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: align === a }}
+                onPress={() => setAlign(a)}
+                style={[styles.placeOpt, align === a && styles.placeOptOn]}
+              >
+                <Text style={[styles.autoText, align === a && styles.placeTextOn]}>{ALIGN_LABEL[a]}</Text>
+              </Pressable>
+            ))}
+          </Glass>
+        </View>
+      )}
+
       {box.width > 0 && (
         <View style={[styles.rows, { gap: GAP }]} pointerEvents="box-none">
           {rows.map((row, r) => {
@@ -721,9 +828,9 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
                       onEdit={() => setMenuFor(w.id)}
                       onRemove={() => layout.remove(w.id)}
                       onHold={startEditing}
-                      fits={(size) => fitsList(layout.widgets.map((x) => (x.id === w.id ? { ...x, size } : x)))}
+                      fits={(shape) => fitsList(withShape(w.id, shape))}
                       onDrop={(dx, dy) => dropAt(w.id, dx, dy)}
-                      onResize={(size) => layout.resize(w.id, size)}
+                      onResize={(shape) => layout.resize(w.id, shape.size, shape.step)}
                       onLift={(on) => setLiftedRow(on ? r : null)}
                     />
                   );
@@ -754,8 +861,8 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
           widget={menuWidget}
           first={menuIndex === 0}
           last={menuIndex === layout.widgets.length - 1}
-          fits={(size) => fitsList(layout.widgets.map((w) => (w.id === menuWidget.id ? { ...w, size } : w)))}
-          onResize={(size) => layout.resize(menuWidget.id, size)}
+          fits={(shape) => fitsList(withShape(menuWidget.id, shape))}
+          onResize={(shape) => layout.resize(menuWidget.id, shape.size, shape.step)}
           onMove={(by) => layout.move(menuWidget.id, by)}
           onRemove={() => {
             layout.remove(menuWidget.id);
@@ -804,6 +911,10 @@ const styles = StyleSheet.create({
   autoRow: { position: 'absolute', zIndex: 2, alignSelf: 'center' },
   autoPill: { height: 34, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 6 },
   autoText: { color: TEXT, fontSize: 13.5, fontWeight: '600' },
+  placePill: { height: 34, padding: 3, flexDirection: 'row', alignItems: 'center', gap: 2 },
+  placeOpt: { height: 28, paddingHorizontal: 14, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  placeOptOn: { backgroundColor: 'rgba(255,255,255,0.94)' },
+  placeTextOn: { color: '#0B1B2B' },
   editHint: {
     flex: 1,
     color: MUTED,

@@ -17,10 +17,14 @@ export type WidgetType =
   | 'calls'
   | 'android';
 export type WidgetSize = 'small' | 'medium' | 'large';
+/** Height chosen by hand, on top of the width (Half or Full): shorter, 1.5 times, or twice as tall. Unset is Normal. */
+export type HeightStep = 'short' | 'tall' | 'double';
 export type PlacedWidget = {
   id: string;
   type: WidgetType;
   size: WidgetSize;
+  /** A height set by hand (Settings of the widget); unset means Normal, which follows "Auto height". */
+  step?: HeightStep;
   /** The app an "App" widget shows (package name). */
   app?: string;
   /** A widget from another app: its id with Android, which widget it is, and its name. */
@@ -135,6 +139,42 @@ export const WIDGET_INFO: Record<
 /** The launcher's own widgets, for the gallery (widgets from other apps are listed separately). */
 export const WIDGET_TYPES = (Object.keys(WIDGET_INFO) as WidgetType[]).filter((t) => t !== 'android');
 
+/** How tall each height step is, as a share of a small widget's square. */
+export const STEP_FACTOR: Record<HeightStep, number> = { short: 0.6, tall: 1.5, double: 2 };
+
+/** The height steps that look right for a widget (a clock or a battery ring has no use for twice the height). */
+export function stepsFor(type: WidgetType): HeightStep[] {
+  return type === 'clock' || type === 'battery' || type === 'weight' || type === 'worldclock'
+    ? ['short', 'tall']
+    : ['short', 'tall', 'double'];
+}
+
+/** What a widget looks like: Half or Full wide (a Large widget is Full and Double), and its height. */
+export type Look = { width: 'half' | 'full'; height: 'short' | 'normal' | 'tall' | 'double' };
+
+export function lookOf(w: { size: WidgetSize; step?: HeightStep }): Look {
+  return {
+    width: w.size === 'small' ? 'half' : 'full',
+    height: w.size === 'large' ? 'double' : (w.step ?? 'normal'),
+  };
+}
+
+/** The size and height step for a look; null when this widget can't be that. */
+export function shapeFor(type: WidgetType, look: Look): { size: WidgetSize; step?: HeightStep } | null {
+  const info = WIDGET_INFO[type];
+  const size: WidgetSize = look.width === 'half' ? 'small' : 'medium';
+  // A Half-wide widget has no room for its text at 0.6 of a square: Short is for Full-wide ones.
+  if (look.height === 'short' && look.width === 'half') return null;
+  if (look.height !== 'normal' && !stepsFor(type).includes(look.height)) {
+    // A Large widget is a Full one at twice the height.
+    return look.width === 'full' && look.height === 'double' && info.sizes.includes('large') ? { size: 'large' } : null;
+  }
+  const step = look.height === 'normal' ? undefined : look.height;
+  if (info.sizes.includes(size)) return { size, ...(step ? { step } : {}) };
+  // No Half version (Recent calls): not possible.
+  return null;
+}
+
 const DEFAULT: PlacedWidget[] = [
   { id: 'w1', type: 'weather', size: 'small' },
   { id: 'w2', type: 'calendar', size: 'small' },
@@ -150,7 +190,9 @@ function load(): PlacedWidget[] {
     const raw = LauncherKit?.getSetting(KEY);
     if (!raw) return DEFAULT;
     const list = JSON.parse(raw) as PlacedWidget[];
-    return list.filter((w) => WIDGET_INFO[w.type]?.sizes.includes(w.size));
+    return list
+      .filter((w) => WIDGET_INFO[w.type]?.sizes.includes(w.size))
+      .map((w) => (w.step && !stepsFor(w.type).includes(w.step) ? { ...w, step: undefined } : w));
   } catch {
     return DEFAULT;
   }
@@ -181,7 +223,8 @@ export function useWidgetLayout() {
       if (hosted != null) LauncherKit?.removeHostedWidget?.(hosted);
       save((prev) => prev.filter((w) => w.id !== id));
     },
-    resize: (id: string, size: WidgetSize) => save((prev) => prev.map((w) => (w.id === id ? { ...w, size } : w))),
+    resize: (id: string, size: WidgetSize, step?: HeightStep) =>
+      save((prev) => prev.map((w) => (w.id === id ? { ...w, size, step } : w))),
     /** Put widget `id` at position `to` (drag and drop). */
     reorder: (id: string, to: number) =>
       save((prev) => {
@@ -225,8 +268,11 @@ export function toRows(widgets: PlacedWidget[]): Row[] {
  * How tall a widget needs to be, as a share of the square it used to get: a row is only as tall as what is in it
  * (the battery rings and the music player don't need a whole square). Large widgets keep their full height.
  */
-export function heightFactor(type: WidgetType, size: WidgetSize, auto = true): number {
-  if (!auto || size === 'large') return 1;
+export function heightFactor(type: WidgetType, size: WidgetSize, auto = true, step?: HeightStep): number {
+  // A Large widget is twice as tall; a height chosen by hand stands as chosen.
+  if (size === 'large') return 2;
+  if (step) return STEP_FACTOR[step];
+  if (!auto) return 1;
   if (size === 'small') return type === 'battery' ? 0.72 : type === 'weather' || type === 'calendar' ? 0.85 : 1;
   return type === 'music' ? 0.7 : 1;
 }
@@ -234,8 +280,8 @@ export function heightFactor(type: WidgetType, size: WidgetSize, auto = true): n
 /** The height share of a row: the tallest widget in it (widgets side by side match). */
 export function rowFactor(row: Row, auto = true): number {
   return row.kind === 'pair'
-    ? Math.max(...row.items.map((w) => heightFactor(w.type, w.size, auto)))
-    : heightFactor(row.item.type, row.item.size, auto);
+    ? Math.max(...row.items.map((w) => heightFactor(w.type, w.size, auto, w.step)))
+    : heightFactor(row.item.type, row.item.size, auto, row.item.step);
 }
 
 const AUTO_KEY = 'widgetAutoHeight';
@@ -261,12 +307,10 @@ export function measure(rows: Row[], auto = true) {
   let units = 0;
   let innerGaps = 0;
   for (const r of rows) {
-    if (r.kind === 'full' && r.item.size === 'large') {
-      units += 2;
-      innerGaps += 1;
-    } else {
-      units += rowFactor(r, auto);
-    }
+    const f = rowFactor(r, auto);
+    units += f;
+    // A row twice as tall as a square has the gap between its two squares inside it.
+    if (f >= 2) innerGaps += 1;
   }
   return { units, gaps: Math.max(0, rows.length - 1) + innerGaps };
 }
@@ -285,3 +329,23 @@ export function unitFor(rows: Row[], width: number, height: number, auto = true)
 
 /** The corner radius every widget shares (hosted Android widgets too). */
 export const widgetRadius = (height: number) => Math.min(26, height * 0.19);
+
+export type WidgetsAlign = 'top' | 'middle' | 'bottom';
+const ALIGN_KEY = 'widgetsAlign';
+
+/** Where the widgets sit on their page: Top (as before), Middle or Bottom. Saved on the phone. */
+export function useWidgetsAlign() {
+  const [align, setAlign] = useState<WidgetsAlign>(() => {
+    try {
+      const v = LauncherKit?.getSetting(ALIGN_KEY);
+      return v === 'middle' || v === 'bottom' ? v : 'top';
+    } catch {
+      return 'top';
+    }
+  });
+  const set = useCallback((v: WidgetsAlign) => {
+    setAlign(v);
+    LauncherKit?.setSetting(ALIGN_KEY, v);
+  }, []);
+  return [align, set] as const;
+}
