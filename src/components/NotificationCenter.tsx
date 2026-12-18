@@ -23,7 +23,6 @@ import { LauncherKit, type AppNotification } from '../../modules/launcher-kit';
 import { backdropOpacity, type SheetController } from '../hooks/useHomeSheets';
 import { useNotifications } from '../hooks/useNotifications';
 import { claimTouch, usePanelSwitch } from '../hooks/usePanelSwitch';
-import { PixelShadeHeader } from '../pixel/PixelShadeHeader';
 import { md, ink, themed } from '../pixel/md';
 import { useLightScheme } from '../pixel/scheme';
 import { useLauncherSettings } from '../settings/LauncherSettings';
@@ -518,7 +517,7 @@ export function NotificationCenter({
     outputRange: [0, 1],
     extrapolate: 'clamp',
   });
-  // The header settles first, then each card a little after the one above it.
+  // Each card settles a little after the one above it.
   const settle = (i: number) => {
     const from = 0.1 + Math.min(i, 6) * 0.07;
     const to = Math.min(1, from + 0.55);
@@ -530,7 +529,6 @@ export function NotificationCenter({
       ],
     };
   };
-  const headerStyle = settle(0);
 
   const open_ = (n: AppNotification) => {
     notifications.open(n.key);
@@ -632,14 +630,10 @@ export function NotificationCenter({
         pointerEvents="box-none"
       >
         <PanelStatusBar show={!!blurTarget && ownStatusBar} surface />
-        {/* The date, round quick tiles that flip right here, the brightness bar, then the notifications. */}
-        <Animated.View style={[styles.pixelHeader, { paddingTop: insets.top + 20 }, headerStyle]}>
-          <PixelShadeHeader open={open} onClose={onClose} onExpand={onSwitch} />
-        </Animated.View>
 
         <ScrollView
           style={styles.fill}
-          contentContainerStyle={[styles.list, { paddingBottom: 24 }]}
+          contentContainerStyle={[styles.list, { paddingTop: insets.top + 20, paddingBottom: 24 }]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           scrollEventThrottle={16}
@@ -730,7 +724,6 @@ export function NotificationCenter({
 
 const styles = themed(() => ({
   fill: { flex: 1 },
-  pixelHeader: { paddingHorizontal: 16, paddingBottom: 12, height: undefined },
   list: { paddingHorizontal: 16, paddingBottom: 24, gap: 10, flexGrow: 1 },
   closeArea: { flexGrow: 1, minHeight: 72 },
   grabber: { paddingTop: 12 },
