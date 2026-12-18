@@ -4,12 +4,6 @@ Patches here change native code, so they need a new APK (and change the runtime
 fingerprint). They are NOT applied until the owner approves an APK build.
 Apply with `git apply pending/<name>.patch`, then delete the file.
 
-Parked now:
-- `status-bar-handover.patch` (`StatusStrip.kt`, made from the 11:22 recording): the bar over apps remembers each app's
-  colour (and the last colour shown) instead of starting black; it reads the colour at 150 ms and again at 450 ms; on
-  the home screen it goes at once; over the Phone app and the panels it stays 0.4 s so their own row can draw under it
-  without a gap. Not compiled here: the next APK build is its first compile.
-
 Parked now (no patch file, to do in a later APK):
 - Delete the old Live Alert capsule from `StatusStrip.kt` (it drew over other apps) and the matching module functions.
   It is already switched off for every phone: the app sets the saved `liveAlerts` setting to `enabled: false` at each
@@ -19,6 +13,8 @@ Parked now (no patch file, to do in a later APK):
 
 In the APK built 18 Dec after dff9c24 (owner's go-ahead 18 Dec): the status row over apps is Pixel (clock, signal and
 Wi-Fi, battery percentage with a % sign, upright battery) instead of the iOS 26 battery.
+In the APK built 18 Dec after that (owner's go-ahead 18 Dec): the bar over apps remembers each app's colour (never starts
+black), reads it at 150 and 450 ms, leaves the home screen at once, and stays 0.4 s over the Phone app and the panels.
 
 In the APK built 18 Dec (owner's go-ahead 18 Dec; runtime 1f8461bd). Install it on the phone before publishing any
 over-the-air update: updates now go to runtime 1f8461bd, which the older APK (2de0e258) does not receive.

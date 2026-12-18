@@ -78,6 +78,13 @@ class StatusStrip(private val service: AccessibilityService) {
   private var touch: View? = null
   private var touchKey: String? = null
   private var lastSample = 0L
+  /** The bar colour last read for each app (the 30 most recent), and the last colour shown: a new bar starts from these, never black. */
+  private val colorsByApp = object : LinkedHashMap<String, IntArray>(16, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, IntArray>?): Boolean = size > 30
+  }
+  private var lastColors: IntArray? = null
+  /** Until then the bar stays over the launcher's own Phone / panel screens, so their own row can draw underneath without a gap. */
+  @Volatile private var handoverUntil = 0L
   /** Live Alerts put away by a swipe to the right (here or on the home screen), until they end. Shared with the app. */
   private val hiddenLive = LinkedHashSet<String>()
   /** Which Live Alert shows when there are several (a swipe to the left moves on). */
@@ -158,6 +165,15 @@ class StatusStrip(private val service: AccessibilityService) {
       if (className != null && className.endsWith("Activity")) {
         home = true
         frontPackage = packageName
+        if (className.endsWith("MainActivity")) {
+          // The home screen: the bar goes at once (it showed the last app's colour over a still empty home).
+          handoverUntil = 0L
+          main.post { remove() }
+        } else {
+          // The Phone app, a panel: its own row needs a moment to draw, so this bar stays for 0.4 s, then steps aside.
+          handoverUntil = SystemClock.uptimeMillis() + 400L
+          main.postDelayed({ refresh() }, 420L)
+        }
       } else return
     } else {
       // Any other app's window means an app is in front, whatever its screen class is called (many apps
@@ -165,8 +181,11 @@ class StatusStrip(private val service: AccessibilityService) {
       home = false
       frontPackage = packageName
     }
+    // A new bar for this app starts from the colour read for it before, else the one just shown (not black).
+    if (!home) view?.barColors = colorsByApp[packageName] ?: lastColors ?: view?.barColors
     main.post { refresh() }
-    // The new app needs a moment to draw before its colour can be read.
+    // The new app needs a moment to draw before its colour can be read: a first look early, a second one settled.
+    main.postDelayed({ sampleBackground(0) }, 150)
     main.postDelayed({ sampleBackground(0) }, 450)
   }
 
@@ -319,7 +338,11 @@ class StatusStrip(private val service: AccessibilityService) {
       far = 999
     }
     // Small differences are noise (a gradient, a changing header): leave the strip as it is.
-    if (far > 20) v.barColors = colors
+    if (far > 20) {
+      v.barColors = colors
+      lastColors = colors
+      frontPackage?.let { colorsByApp[it] = colors }
+    }
   }
 
   private fun locked(): Boolean = service.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
@@ -331,7 +354,7 @@ class StatusStrip(private val service: AccessibilityService) {
     // Android's notification banner is up: the strip would cover its top (it sits above every window).
     if (NotificationCenterService.peeking()) return false
     // The lock screen gets this row too (the launcher's home, which draws its own, is hidden behind it there).
-    if (home && !locked()) return false
+    if (home && !locked() && SystemClock.uptimeMillis() >= handoverUntil) return false
     return true
   }
 
@@ -365,6 +388,7 @@ class StatusStrip(private val service: AccessibilityService) {
 
   private fun add(): StripView? {
     val v = StripView(service, density)
+    v.barColors = (if (home) null else frontPackage?.let { colorsByApp[it] }) ?: lastColors
     val params = WindowManager.LayoutParams(
       WindowManager.LayoutParams.MATCH_PARENT,
       maxOf(statusBarHeight(), (28 * density).toInt()),
