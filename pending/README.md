@@ -25,6 +25,13 @@ Parked now:
   covered signal and Wi-Fi. It is now the slim one (26 dp tall, 12.5 sp text, 16 dp icon, 24 dp progress line, wraps
   around the camera) so it matches home and the panels. Not compiled yet. Independent of the two patches above.
 
+- `double-tap-lock.patch` (owner approved "build it as shown" and "include this in the next APK build"): double-tap
+  to lock. `lockScreen()` (accessibility `GLOBAL_ACTION_LOCK_SCREEN`, not while a call rings) and
+  `setDoubleTapStatus()` in the module, plus the double-tap detector on the status-bar zones (two short taps within
+  0.3 s and 48 dp). Not compiled yet. The JavaScript side is already in the tree: the Gestures section in Settings
+  only shows once `LauncherKit.lockScreen` exists, and the home-screen double tap does nothing without it, so the
+  old APK shows no dead switch. Applies on top of the other three patches (checked).
+
 Live Alerts: the launcher's capsule is back (home and panels in JavaScript, over apps in the native bar), so the old
 capsule code in `StatusStrip.kt` must stay. Music is not shown in it (Android's media controls have their own place).
 

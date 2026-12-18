@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, FlatList, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 
 import { openHomeMenu } from './HomeMenu';
+import { useDoubleTapLock } from '../doubleTapLock';
 
 import type { InstalledApp } from '../../modules/launcher-kit';
 import { ICON_SIZES, ICON_SPACING, useLauncherSettings } from '../settings/LauncherSettings';
@@ -49,6 +50,7 @@ export function HomePages({
 }) {
   const theme = useTheme();
   const { settings } = useLauncherSettings();
+  const lockTap = useDoubleTapLock();
   const [size, setSize] = useState({ width: 0, height: 0 });
   const editingWidgets = useWidgetEditing();
   // Page 0 is the widgets page. The home screen opens on the page the user chose as the main one.
@@ -224,6 +226,7 @@ export function HomePages({
                       {/* Touch and hold empty space for the home screen menu. */}
                       <Pressable
                         style={StyleSheet.absoluteFill}
+                        onPress={lockTap}
                         onLongPress={(e) => openHomeMenu(e)}
                         delayLongPress={450}
                         accessibilityLabel="Home screen. Touch and hold for the menu"

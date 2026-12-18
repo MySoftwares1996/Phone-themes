@@ -41,6 +41,10 @@ export type LauncherSettings = {
   homeStatusBar: boolean;
   /** The same row over every app (a strip over Android's bar; needs the "swipe from the very top" service). */
   statusEverywhere: boolean;
+  /** Two quick taps on empty space on the home screen lock the phone (needs the accessibility service; newer builds). */
+  doubleTapHome: boolean;
+  /** Two quick taps on the status bar, in any app, lock the phone (newer builds). */
+  doubleTapStatus: boolean;
   /** The theme's own lock screen over Android's when the phone is woken (newer builds; read natively). */
   lockScreen: boolean;
   /** The charging animation when the charger goes in: home screen, other apps (newer builds) and the lock screen. */
@@ -99,6 +103,8 @@ const DEFAULTS: LauncherSettings = {
   panelStatusBar: true,
   homeStatusBar: true,
   statusEverywhere: true,
+  doubleTapHome: true,
+  doubleTapStatus: true,
   lockScreen: true,
   chargeAnimation: true,
   lock: DEFAULT_LOCK,

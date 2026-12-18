@@ -1,0 +1,125 @@
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
+index 5b517d1..2d79f06 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
+@@ -565,6 +565,16 @@ class LauncherKitModule : Module() {
+       TopEdgeAccessibilityService.instance?.setStatusStrip(on)
+     }
+ 
++    /** Locks the phone like the power button (double tap on the home screen). False when the accessibility service is off. */
++    Function("lockScreen") {
++      TopEdgeAccessibilityService.instance?.lockNow() ?: false
++    }
++
++    /** Whether a double tap on the status bar locks the phone. */
++    Function("setDoubleTapStatus") { on: Boolean ->
++      TopEdgeAccessibilityService.saveDoubleTapStatus(context, on)
++    }
++
+     /** Opens the Phone screen, e.g. from the dock. */
+     Function("openDialer") {
+       context.startActivity(Intent(context, DialerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt
+index 55253e7..d994d74 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt
+@@ -25,6 +25,7 @@ import android.telephony.TelephonyManager
+ import android.util.Log
+ import android.view.Display
+ import android.view.Gravity
++import android.view.HapticFeedbackConstants
+ import android.view.MotionEvent
+ import android.view.View
+ import android.view.WindowManager
+@@ -33,6 +34,7 @@ import android.view.accessibility.AccessibilityEvent
+ import android.view.accessibility.AccessibilityNodeInfo
+ import android.view.accessibility.AccessibilityWindowInfo
+ import kotlin.math.abs
++import kotlin.math.hypot
+ 
+ /**
+  * Takes over the swipe down from the very top edge of the screen, like iOS:
+@@ -142,6 +144,7 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+     super.onServiceConnected()
+     CrashLog.install(this)
+     instance = this
++    doubleTapStatus = getSharedPreferences(GESTURE_PREFS, Context.MODE_PRIVATE).getBoolean(KEY_DOUBLE_TAP_STATUS, true)
+     addZones()
+     try {
+       val filter = IntentFilter().apply {
+@@ -461,14 +464,38 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+     var startX = 0f
+     var startY = 0f
+     var fired = false
+-    view.setOnTouchListener { _, e ->
++    // Double-tap to lock: two short taps close together on the status bar.
++    val slop = 10 * resources.displayMetrics.density
++    var downAt = 0L
++    var moved = false
++    var lastTapAt = 0L
++    var lastTapX = 0f
++    var lastTapY = 0f
++    view.setOnTouchListener { v, e ->
+       when (e.actionMasked) {
+         MotionEvent.ACTION_DOWN -> {
+           startX = e.rawX
+           startY = e.rawY
+           fired = false
++          downAt = e.eventTime
++          moved = false
++        }
++        MotionEvent.ACTION_UP -> {
++          if (!fired && !moved && doubleTapStatus && !locked() && e.eventTime - downAt < 250) {
++            val near = hypot(e.rawX - lastTapX, e.rawY - lastTapY) <= 48 * resources.displayMetrics.density
++            if (lastTapAt != 0L && e.eventTime - lastTapAt <= 300 && near) {
++              lastTapAt = 0L
++              v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
++              lockNow()
++            } else {
++              lastTapAt = e.eventTime
++              lastTapX = e.rawX
++              lastTapY = e.rawY
++            }
++          }
+         }
+         MotionEvent.ACTION_MOVE -> {
++          if (abs(e.rawX - startX) > slop || abs(e.rawY - startY) > slop) moved = true
+           val dy = e.rawY - startY
+           if (!fired && dy > trigger && dy > abs(e.rawX - startX) && !locked()) {
+             fired = true
+@@ -498,6 +525,17 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+     zones.add(view)
+   }
+ 
++  /**
++   * Locks the phone the way the power button does (fingerprint, face or PIN needed afterwards). Not while a call is
++   * ringing, so a stray double tap can't hang the screen up on someone.
++   */
++  fun lockNow(): Boolean {
++    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false
++    val audio = getSystemService(android.media.AudioManager::class.java)
++    if (audio?.mode == android.media.AudioManager.MODE_RINGTONE) return false
++    return performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
++  }
++
+   /** Turns the status row over other apps on or off. */
+   fun setStatusStrip(on: Boolean) {
+     strip?.setEnabled(on)
+@@ -882,6 +920,17 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+ 
+     @Volatile var instance: TopEdgeAccessibilityService? = null
+ 
++    private const val GESTURE_PREFS = "gestures"
++    private const val KEY_DOUBLE_TAP_STATUS = "doubleTapStatus"
++
++    /** Whether a double tap on the status bar locks the phone (the Gestures switch in Settings). */
++    @Volatile var doubleTapStatus = true
++
++    fun saveDoubleTapStatus(context: Context, on: Boolean) {
++      doubleTapStatus = on
++      context.getSharedPreferences(GESTURE_PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_DOUBLE_TAP_STATUS, on).apply()
++    }
++
+     fun isRunning(): Boolean = instance != null
+ 
+     /** Whether the user switched the service on in accessibility settings. */

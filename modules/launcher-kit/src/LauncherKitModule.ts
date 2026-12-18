@@ -40,6 +40,10 @@ declare class LauncherKitModule extends NativeModule<{
   unlockLockScreen?(): boolean;
   /** A short tap felt in the hand; follows the phone's own touch-feedback setting. Only in newer builds. */
   haptic?(kind: 'light' | 'medium' | 'heavy' | 'select' | 'long'): boolean;
+  /** Locks the phone like the power button (accessibility service). False when it can't. Only in newer builds. */
+  lockScreen?(): boolean;
+  /** Whether a double tap on the status bar locks the phone (read by the native top-edge service). Only in newer builds. */
+  setDoubleTapStatus?(on: boolean): void;
   /** When the next alarm rings (ms since epoch), or null. Only in newer builds. */
   getNextAlarm?(): number | null;
   /** The battery of connected Bluetooth earbuds or headphones (0..100), or -1 when none report it. Only in newer builds. */

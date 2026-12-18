@@ -3,6 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
 import { Alert, AppState, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { launchIntent } from '../../launch';
+import { canLockScreen } from '../../doubleTapLock';
 import { LauncherKit, type InstalledApp } from '../../../modules/launcher-kit';
 import type { useEdgeTrigger } from '../../hooks/useEdgeTrigger';
 import type { useOtaUpdates } from '../../hooks/useOtaUpdates';
@@ -57,6 +58,64 @@ export function UnlockToRow() {
         label={(v) => ({ home: 'Home screen', last: 'Last app' })[v]}
       />
     </PickerRow>
+  );
+}
+
+/**
+ * Gestures: double-tap to lock. Only shown once this build can lock the phone (the native side ships in a newer
+ * APK), so no switch ever sits there doing nothing.
+ */
+export function GesturesSection({ edge }: { edge: ReturnType<typeof useEdgeTrigger> }) {
+  const { settings, update } = useLauncherSettings();
+  if (!canLockScreen()) return null;
+  return (
+    <Section
+      title="Gestures"
+      footer="Two quick taps lock the phone the way the power button does: fingerprint, face or PIN is needed afterwards. A phone can only be woken by its own hardware (an app can't hear taps while the screen is off), so for waking use your phone's own “Double tap to wake” switch, usually under Display settings."
+    >
+      <Row
+        icon="lock-closed"
+        color="#5E5CE6"
+        title="Double-tap the home screen to lock"
+        subtitle={
+          edge.topEdge
+            ? 'Two taps on empty space; icons, widgets and the dock work as before'
+            : 'Turn on “Swipe from the very top” below first (it needs the accessibility service)'
+        }
+        right={
+          <IosSwitch
+            value={settings.doubleTapHome}
+            onChange={(doubleTapHome) => update({ doubleTapHome })}
+            label="Double-tap the home screen to lock"
+          />
+        }
+      />
+      <Divider />
+      <Row
+        icon="phone-portrait"
+        color="#0A84FF"
+        title="Double-tap the status bar to lock"
+        subtitle={
+          edge.topEdge ? 'In every app; a tap on a Live Alert capsule still opens it' : 'Turn on “Swipe from the very top” below first'
+        }
+        right={
+          <IosSwitch
+            value={settings.doubleTapStatus}
+            onChange={(doubleTapStatus) => update({ doubleTapStatus })}
+            label="Double-tap the status bar to lock"
+          />
+        }
+      />
+      <Divider />
+      <Row
+        icon="sunny"
+        color="#FF9F0A"
+        title="Double tap to wake"
+        subtitle="Opens your phone’s Display settings, where its own switch usually is"
+        onPress={() => LauncherKit?.openSystemPanel?.('display')}
+        chevron
+      />
+    </Section>
   );
 }
 

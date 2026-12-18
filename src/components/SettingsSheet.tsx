@@ -54,6 +54,7 @@ import {
 import {
   UnlockToRow,
   LiveAlertsSection,
+  GesturesSection,
   ReliabilitySection,
   PhoneAccessRow,
   ThemeSection,
@@ -666,6 +667,7 @@ export function SettingsSheet({
             <PhoneAccessRow />
           </Section>
           <LiveAlertsSection />
+          <GesturesSection edge={edge} />
           <ReliabilitySection />
           {edge.supported && (
             <Section

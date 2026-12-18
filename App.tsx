@@ -31,6 +31,7 @@ import { useOtaUpdates } from './src/hooks/useOtaUpdates';
 import { WidgetsPage } from './src/widgets/WidgetsPage';
 import { PanelStatusBar } from './src/components/PanelStatusBar';
 import { HomeMenu, openHomeMenu } from './src/components/HomeMenu';
+import { useDoubleTapLock } from './src/doubleTapLock';
 import { AppMenuProvider } from './src/components/AppMenu';
 import { BadgeProvider } from './src/hooks/useBadges';
 import { LauncherSettingsProvider, useLauncherSettings } from './src/settings/LauncherSettings';
@@ -58,6 +59,11 @@ function HomeScreen() {
   useEffect(() => {
     LauncherKit?.setStatusStrip?.(settings.statusEverywhere);
   }, [settings.statusEverywhere]);
+  // Double-tap the home screen or the status bar to lock; the status bar part is read by the native service.
+  const lockTap = useDoubleTapLock();
+  useEffect(() => {
+    LauncherKit?.setDoubleTapStatus?.(settings.doubleTapStatus);
+  }, [settings.doubleTapStatus]);
   // As the phone app, incoming calls come as a notification: without notification access Android drops it
   // silently and a call shows nowhere. Ask once from home too, not only when the Phone app is opened.
   useEffect(() => {
@@ -180,6 +186,7 @@ function HomeScreen() {
             {/* Touch and hold empty wallpaper for the home screen menu (settings). */}
             <Pressable
               style={StyleSheet.absoluteFill}
+              onPress={lockTap}
               onLongPress={(e) => openHomeMenu(e)}
               delayLongPress={450}
               accessibilityLabel="Home screen"
