@@ -146,6 +146,10 @@ class StatusStrip(private val service: AccessibilityService) {
     main.removeCallbacks(afterScroll)
     remove()
     sampler.execute {
+      runCatching { picRenderer?.destroy() }
+      runCatching { picReader?.close() }
+      picRenderer = null
+      picReader = null
       runCatching { gpuRenderer?.destroy() }
       runCatching { gpuReader?.close() }
       gpuRenderer = null
@@ -259,15 +263,11 @@ class StatusStrip(private val service: AccessibilityService) {
             try {
               val hardware = Bitmap.wrapHardwareBuffer(result.hardwareBuffer, result.colorSpace)
               if (hardware != null) {
-                val soft = hardware.copy(Bitmap.Config.ARGB_8888, false)
+                // The graphics chip shrinks just the top rows (a few KB come back); the whole window (about 10 MB) is
+                // copied only where that fails.
+                val small = runCatching { topPictureGpu(hardware) }.getOrNull() ?: topPictureCopy(hardware)
                 hardware.recycle()
-                if (soft != null) {
-                  val rows = minOf(maxOf(statusBarHeight(), (28 * density).toInt()), soft.height)
-                  val top = Bitmap.createBitmap(soft, 0, 0, soft.width, rows)
-                  if (top !== soft) soft.recycle()
-                  // Half size is plenty for a bar a few dozen pixels tall.
-                  val small = Bitmap.createScaledBitmap(top, maxOf(1, top.width / 2), maxOf(1, top.height / 2), true)
-                  if (small !== top) top.recycle()
+                if (small != null) {
                   val line = Bitmap.createScaledBitmap(small, COLUMNS, 1, true)
                   val colors = IntArray(COLUMNS) { line.getPixel(it, 0) }
                   line.recycle()
@@ -299,6 +299,84 @@ class StatusStrip(private val service: AccessibilityService) {
     } catch (e: Exception) {
       false
     }
+  }
+
+  private var picReader: ImageReader? = null
+  private var picRenderer: HardwareRenderer? = null
+  private var picW = 0
+  private var picH = 0
+
+  /** How many rows of the window the bar covers. */
+  private fun barRows(hardware: Bitmap) = minOf(maxOf(statusBarHeight(), (28 * density).toInt()), hardware.height)
+
+  /**
+   * The bar's rows of the app's window at half size, shrunk by the graphics chip: only that small picture (a few KB)
+   * is read back, not the window. Null where it can't be done.
+   */
+  private fun topPictureGpu(hardware: Bitmap): Bitmap? {
+    val rows = barRows(hardware)
+    if (rows <= 0) return null
+    // A multiple of 64 wide: some graphics drivers draw only the first 64 pixels of other widths.
+    val w = ((hardware.width / 2 + 63) / 64) * 64
+    val h = maxOf(1, rows / 2)
+    if (picReader == null || picW != w || picH != h) {
+      runCatching { picRenderer?.destroy() }
+      runCatching { picReader?.close() }
+      picRenderer = null
+      picReader = null
+      picW = w
+      picH = h
+    }
+    val reader = picReader ?: ImageReader.newInstance(
+      w, h, PixelFormat.RGBA_8888, 1,
+      HardwareBuffer.USAGE_CPU_READ_OFTEN or HardwareBuffer.USAGE_GPU_COLOR_OUTPUT
+    ).also { picReader = it }
+    val renderer = picRenderer ?: HardwareRenderer().also {
+      it.setSurface(reader.surface)
+      picRenderer = it
+    }
+    val node = RenderNode("statusStripPicture")
+    node.setPosition(0, 0, w, h)
+    val canvas = node.beginRecording()
+    try {
+      canvas.drawBitmap(hardware, Rect(0, 0, hardware.width, rows), Rect(0, 0, w, h), Paint(Paint.FILTER_BITMAP_FLAG))
+    } finally {
+      node.endRecording()
+    }
+    renderer.setContentRoot(node)
+    val drawn = renderer.createRenderRequest().setWaitForPresent(true).syncAndDraw()
+    val failed = HardwareRenderer.SYNC_LOST_SURFACE_REWARD_IF_FOUND or HardwareRenderer.SYNC_CONTEXT_IS_STOPPED or HardwareRenderer.SYNC_FRAME_DROPPED
+    if ((drawn and failed) != 0) return null
+    val image = reader.acquireLatestImage() ?: return null
+    try {
+      val plane = image.planes[0]
+      val src = plane.buffer
+      val stride = plane.rowStride
+      val tight = java.nio.ByteBuffer.allocate(w * 4 * h)
+      val row = ByteArray(w * 4)
+      for (y in 0 until h) {
+        src.position(y * stride)
+        src.get(row)
+        tight.put(row)
+      }
+      tight.rewind()
+      val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+      out.copyPixelsFromBuffer(tight)
+      return out
+    } finally {
+      image.close()
+    }
+  }
+
+  /** The same picture by copying the whole window to memory first (the way where the graphics chip can't). */
+  private fun topPictureCopy(hardware: Bitmap): Bitmap? {
+    val soft = hardware.copy(Bitmap.Config.ARGB_8888, false) ?: return null
+    val top = Bitmap.createBitmap(soft, 0, 0, soft.width, barRows(hardware))
+    if (top !== soft) soft.recycle()
+    // Half size is plenty for a bar a few dozen pixels tall.
+    val small = Bitmap.createScaledBitmap(top, maxOf(1, top.width / 2), maxOf(1, top.height / 2), true)
+    if (small !== top) top.recycle()
+    return small
   }
 
   /** Shows [picture] as the bar's background (and its colours, for the colour of the clock and icons). */
