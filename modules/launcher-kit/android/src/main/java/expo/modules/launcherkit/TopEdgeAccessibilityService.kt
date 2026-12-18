@@ -610,6 +610,7 @@ class TopEdgeAccessibilityService : AccessibilityService() {
     var stateBefore: String? = null
     var clickedAt = 0L
     var staleSince = 0L
+    var retried = false
     val step = object : Runnable {
       override fun run() {
         if (finished) return
@@ -662,6 +663,17 @@ class TopEdgeAccessibilityService : AccessibilityService() {
             // The tile doesn't show its state either: the tap is taken as done (opening the settings page
             // instead would be the very thing the button is meant to avoid).
             if (now - clickedAt > 1200) return finish(true, "tapped (no visible change)")
+          }
+          // The first tap can be swallowed (the tile was still settling after an earlier flip). If nothing moved
+          // after 2.5 s, tap the tile once more; the checks above still decide whether anything really changed.
+          if (!retried && now - clickedAt > 2500) {
+            retried = true
+            val again = findTileNode(labels)
+            if (again != null && again.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+              clicked = again
+              clickedAt = now
+              note += "; tapped again"
+            }
           }
           // The radios take a few seconds to finish switching; give them that before giving up.
           if (now - clickedAt > (if (kind in SLOW_KINDS) 5000 else 3000)) {
