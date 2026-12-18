@@ -194,6 +194,14 @@ case "$(resumed)" in *ControlCenterActivity* | *MainActivity*) pass "Notificatio
 adb shell "cmd notification post -S bigtext -t 'Quiet test' quiet-test 'A second notification'" >/dev/null
 sleep 2
 shot notification-centre-2
+dump
+screen_has "Quiet test|A second notification" && pass "Silent notification shows in the same list" || fail "Silent notification missing from the notification centre"
+# One normal list: no Live / People / Today / Earlier / Less important headings, no Show or Hide.
+if grep -qE 'text="(Live|LIVE|People|PEOPLE|Today|TODAY|Earlier|EARLIER|Less important[^"]*|LESS IMPORTANT[^"]*|Show|Hide)"' "$LAST_XML"; then
+  fail "Notification centre still has section headings ($(grep -oE 'text="(Live|LIVE|People|PEOPLE|Today|TODAY|Earlier|EARLIER|Less important[^"]*|LESS IMPORTANT[^"]*|Show|Hide)"' "$LAST_XML" | head -3 | tr '\n' ' '))"
+else
+  pass "Notification centre is one list (no section headings, no Show/Hide)"
+fi
 back
 home
 
