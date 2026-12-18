@@ -275,7 +275,6 @@ export function PixelQuickSettings({
                 <MaterialIcons name={editing ? 'check' : 'edit'} size={20} color={editing ? md.onPrimary : md.onSurface} />
                 {editing && <Text style={[styles.footerText, { color: md.onPrimary }]}>Done</Text>}
               </Pressable>
-              <View style={[styles.handle, { backgroundColor: md.outline }]} />
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Settings"
@@ -328,7 +327,6 @@ const styles = StyleSheet.create({
   footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 },
   footerBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, minWidth: 44, paddingHorizontal: 12, borderRadius: 22, justifyContent: 'center' },
   footerText: { fontSize: 14, fontWeight: '500' },
-  handle: { width: 32, height: 4, borderRadius: 2, opacity: 0.6 },
   note: { fontSize: 12, textAlign: 'center', marginTop: 8 },
 });
 
