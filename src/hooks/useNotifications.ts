@@ -9,6 +9,12 @@ import { every, onNotificationsChanged } from './changeEvents';
 const clearing = new Map<string, number>();
 const CLEARING_MS = 4000;
 
+/**
+ * Notifications Android won't let an app clear (ongoing and foreground-service ones, such as "Caller ID is active"),
+ * hidden by "Clear all" in this panel until their app removes them itself.
+ */
+const hidden = new Set<string>();
+
 function stillClearing(key: string): boolean {
   const at = clearing.get(key);
   if (at === undefined) return false;
@@ -32,9 +38,12 @@ function read(prev?: State): State {
     const version = LauncherKit.getNotificationsVersion();
     // An empty list is always re-read: the listener may have reconnected without a change.
     if (prev && prev.access && prev.version === version && prev.items.length > 0 && !clearing.size) return prev;
-    const items = LauncherKit.getNotifications();
+    const all = LauncherKit.getNotifications();
     // A swiped card stays gone while Android finishes clearing it; it is not shown again for a moment.
-    for (const key of [...clearing.keys()]) if (!items.some((n) => n.key === key)) clearing.delete(key);
+    for (const key of [...clearing.keys()]) if (!all.some((n) => n.key === key)) clearing.delete(key);
+    // Hidden by "Clear all": forgotten once the app has taken the notification away.
+    for (const key of [...hidden]) if (!all.some((n) => n.key === key)) hidden.delete(key);
+    const items = hidden.size ? all.filter((n) => !hidden.has(n.key)) : all;
     return { access, items: clearing.size ? items.filter((n) => !stillClearing(n.key)) : items, version };
   } catch {
     // The listener is reconnecting: keep what is shown and try again on the next tick.
@@ -124,11 +133,40 @@ export function useNotifications(active: boolean) {
         }, ms),
       );
     },
+    /**
+     * Clears everything. What Android lets an app clear is cleared; the notifications it won't (ongoing and
+     * foreground-service ones) are hidden from this panel until their app removes them.
+     */
     dismissAll: () => {
       glide();
-      setState((s) => ({ ...s, items: s.items.filter((n) => !n.clearable) }));
+      let all: AppNotification[] = [];
+      try {
+        all = LauncherKit?.getNotifications() ?? [];
+      } catch {
+        // the listener is reconnecting: the call below still clears what it can
+      }
+      const clearable = all.filter((n) => n.clearable);
+      for (const n of all) {
+        if (n.clearable) clearing.set(n.key, Date.now());
+        else hidden.add(n.key);
+      }
+      setState((s) => ({ ...s, items: [] }));
       LauncherKit?.dismissAllNotifications();
+      // One by one as well: a single call can leave a few behind (a group, a notification still being posted).
+      clearable.forEach((n) => LauncherKit?.dismissNotification(n.key));
       later();
+      [400, 1200].forEach((ms) =>
+        setTimeout(() => {
+          try {
+            for (const n of LauncherKit?.getNotifications() ?? []) {
+              if (n.clearable && clearing.has(n.key)) LauncherKit?.dismissNotification(n.key);
+            }
+          } catch {
+            // the listener is reconnecting; the next refresh sorts it out
+          }
+        }, ms),
+      );
+      setTimeout(refresh, CLEARING_MS + 100);
     },
   };
 }

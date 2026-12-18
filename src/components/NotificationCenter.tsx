@@ -452,7 +452,8 @@ export function NotificationCenter({
   const ownStatusBar = settings.panelStatusBar && (open || !blurTarget);
   const now = useNow(open);
   const [confirmClear, setConfirmClear] = useState(false);
-  const canClear = notifications.items.some((n) => n.clearable);
+  // Clear all also hides what Android won't let an app clear (ongoing ones), so it shows while anything is listed.
+  const canClear = notifications.items.length > 0;
   // "Tap to clear" goes back to "Clear all" if the second tap doesn't come.
   useEffect(() => {
     if (!confirmClear) return;
