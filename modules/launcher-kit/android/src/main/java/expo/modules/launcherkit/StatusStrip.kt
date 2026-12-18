@@ -46,9 +46,9 @@ import java.util.concurrent.Executors
 import org.json.JSONObject
 
 /**
- * The iOS-style status row over every app. Android draws its own status bar and does not let an app restyle
+ * The Pixel-style status row over every app. Android draws its own status bar and does not let an app restyle
  * it, so this puts a solid strip over it (an accessibility overlay, the same kind the top-edge swipe uses)
- * and draws the clock, the app icons of new notifications, the signal of each SIM that is on, Wi-Fi, Bluetooth, the iOS 26 battery and a call
+ * and draws the clock, the app icons of new notifications, the signal of each SIM that is on, Wi-Fi, Bluetooth, the Pixel battery and a call
  * pill itself. It does not read the screen: only the time, battery, radios and call state of the phone.
  * It steps aside on the home screen (the launcher draws the same row there), on the lock screen and when
  * the phone is turned sideways. It takes the colour of the app in front: a screenshot (Android 11+), read
@@ -971,7 +971,7 @@ private class StripView(context: Context, private val d: Float) : View(context) 
 
     // Clock.
     ink(0f, 0.35f)
-    text.textSize = w(16f)
+    text.textSize = w(15f)
     text.typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
     text.color = white
     text.textAlign = Paint.Align.LEFT
@@ -1015,19 +1015,21 @@ private class StripView(context: Context, private val d: Float) : View(context) 
     }
     // They are drawn right to left, so the list below reads from the edge inwards.
     run {
-      val pct = if (s.battery >= 0) s.battery.toString() else ""
+      // Pixel: the percentage, then an upright battery.
+      val pct = if (s.battery >= 0) "${s.battery}%" else ""
       text.textSize = w(13f)
       text.typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-      val pctW = if (pct.isEmpty()) 0f else text.measureText(pct) + w(4f)
-      place(w(32f) + pctW) { left ->
-        drawBattery(canvas, left, mid, s)
+      val pctW = if (pct.isEmpty()) 0f else text.measureText(pct) + w(3f)
+      place(w(10f) + pctW) { left ->
         if (pct.isNotEmpty()) {
           text.color = white
           text.textAlign = Paint.Align.LEFT
-          canvas.drawText(pct, left + w(32f) + w(4f), mid - (text.ascent() + text.descent()) / 2f, text)
+          canvas.drawText(pct, left, mid - (text.ascent() + text.descent()) / 2f, text)
         }
+        drawBattery(canvas, left + pctW, mid, s)
       }
     }
+    if (s.wifi) place(w(18f)) { left -> drawWifi(canvas, left, mid) }
     for (sim in s.sims) {
       val tagW = if (sim.type.isEmpty()) 0f else w(14f + 3f)
       place(w(17f) + tagW) { left ->
@@ -1042,7 +1044,6 @@ private class StripView(context: Context, private val d: Float) : View(context) 
         drawBars(canvas, bx, mid, sim.level)
       }
     }
-    if (s.wifi) place(w(18f)) { left -> drawWifi(canvas, left, mid) }
     if (s.bluetooth) place(w(12f)) { left -> drawBluetooth(canvas, left, mid) }
     if (s.airplane) place(w(16f)) { left ->
       text.textSize = w(14f)
@@ -1090,32 +1091,24 @@ private class StripView(context: Context, private val d: Float) : View(context) 
     canvas.drawPath(p, line)
   }
 
-  /** The iOS 26 battery: outlined body, the charge drawn inside from the left, a small nub. */
+  /** Pixel's battery: upright, filled from the bottom to the level, with a small nub on top. */
   private fun drawBattery(canvas: Canvas, left: Float, mid: Float, s: StatusStrip.Snapshot) {
-    val h = w(14f)
-    val bodyW = w(28f)
-    val top = mid - h / 2f
-    val rim = w(1.4f)
-    line.color = dim
-    line.strokeWidth = rim
-    val body = RectF(left + rim / 2f, top + rim / 2f, left + bodyW - rim / 2f, top + h - rim / 2f)
-    canvas.drawRoundRect(body, h * 0.3f, h * 0.3f, line)
-    val pct = if (s.battery < 0) 0 else s.battery.coerceIn(0, 100)
-    val inset = rim + w(1.3f)
-    val inner = RectF(left + inset, top + inset, left + bodyW - inset, top + h - inset)
-    fill.color = Color.argb(70, 0, 0, 0)
-    canvas.drawRoundRect(inner, h * 0.2f, h * 0.2f, fill)
-    fill.color = if (s.charging) Color.rgb(48, 209, 88) else if (pct <= 20) Color.rgb(255, 69, 58) else white
-    val filled = RectF(inner.left, inner.top, inner.left + inner.width() * pct / 100f, inner.bottom)
+    val bw = w(9f)
+    val bh = w(15f)
+    val nubH = w(1.6f)
+    val top = mid - (bh + nubH) / 2f + nubH
+    fill.color = dim
+    canvas.drawRoundRect(RectF(left + w(2.5f), top - nubH, left + bw - w(2.5f), top + w(1f)), w(0.8f), w(0.8f), fill)
+    val body = RectF(left, top, left + bw, top + bh)
+    canvas.drawRoundRect(body, w(2.2f), w(2.2f), fill)
+    val pct = if (s.battery < 0) 100 else s.battery.coerceIn(0, 100)
+    fill.color = if (s.charging) Color.rgb(48, 209, 88) else if (pct <= 15) Color.rgb(255, 69, 58) else white
     canvas.save()
     val clip = Path()
-    clip.addRoundRect(inner, h * 0.2f, h * 0.2f, Path.Direction.CW)
+    clip.addRoundRect(body, w(2.2f), w(2.2f), Path.Direction.CW)
     canvas.clipPath(clip)
-    canvas.drawRect(filled, fill)
+    canvas.drawRect(RectF(left, top + bh * (1f - pct / 100f), left + bw, top + bh), fill)
     canvas.restore()
-    fill.color = dim
-    val nub = RectF(left + bodyW + w(1f), mid - w(2.4f), left + bodyW + w(3f), mid + w(2.4f))
-    canvas.drawRoundRect(nub, w(1f), w(1f), fill)
   }
 
   /** The Live Alerts capsule: the app's icon, a short text and a thin progress line, on black. */
