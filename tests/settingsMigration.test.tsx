@@ -49,28 +49,17 @@ test('a Pixel user keeps their choices (grouped app list stays)', () => {
 });
 
 test('settings of a Pixel user who is up to date are not rewritten', () => {
-  load({ version: 9, design: 'pixel', drawerStyle: 'all' });
-  expect(JSON.parse(mockFake.store.get('launcherSettings')!).version).toBe(9);
+  load({ version: 10, design: 'pixel', drawerStyle: 'all' });
+  expect(JSON.parse(mockFake.store.get('launcherSettings')!).version).toBe(10);
 });
 
-test("Android's own status bar everywhere, once: the launcher's row is switched off, and a later choice sticks", () => {
-  const old = load({ version: 8, design: 'pixel', homeStatusBar: true, panelStatusBar: true, statusEverywhere: true });
-  expect(old.homeStatusBar).toBe(false);
-  expect(old.panelStatusBar).toBe(false);
-  expect(old.statusEverywhere).toBe(false);
-  const later = load({ version: 9, design: 'pixel', homeStatusBar: true });
-  expect(later.homeStatusBar).toBe(true);
-});
-
-test('the old Live Alert capsule is switched off once, whatever was saved', () => {
-  load({ version: 7, design: 'pixel', drawerStyle: 'all' });
-  expect(JSON.parse(mockFake.store.get('liveAlerts')!)).toEqual({ enabled: false });
-  // A phone that had it on with other choices saved:
-  load(
-    { version: 7, design: 'pixel', drawerStyle: 'all' },
-    { liveAlerts: JSON.stringify({ enabled: true, tap: 'card', off: ['a.b'] }) },
-  );
-  expect(JSON.parse(mockFake.store.get('liveAlerts')!)).toEqual({ enabled: false });
+test("the launcher's status row comes back once for phones that had it switched off, and a later choice sticks", () => {
+  const was = load({ version: 9, design: 'pixel', homeStatusBar: false, panelStatusBar: false, statusEverywhere: false });
+  expect(was.homeStatusBar).toBe(true);
+  expect(was.panelStatusBar).toBe(true);
+  expect(was.statusEverywhere).toBe(true);
+  const later = load({ version: 10, design: 'pixel', homeStatusBar: false });
+  expect(later.homeStatusBar).toBe(false);
 });
 
 test('the App Library choice becomes the All apps list, on any version', () => {

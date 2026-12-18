@@ -96,10 +96,9 @@ const DEFAULTS: LauncherSettings = {
   clockMode: 'home',
   badges: true,
   edgeHandles: false,
-  // Android's own status bar everywhere (one bar, with its own Live Alert capsule); the launcher's row is opt-in.
-  panelStatusBar: false,
-  homeStatusBar: false,
-  statusEverywhere: false,
+  panelStatusBar: true,
+  homeStatusBar: true,
+  statusEverywhere: true,
   lockScreen: true,
   chargeAnimation: true,
   lock: DEFAULT_LOCK,
@@ -126,7 +125,7 @@ const DEFAULTS: LauncherSettings = {
 
 const STORAGE_KEY = 'launcherSettings';
 /** Bump to re-apply new defaults once to settings saved by older versions. */
-const SETTINGS_VERSION = 9;
+const SETTINGS_VERSION = 10;
 
 function load(): LauncherSettings {
   try {
@@ -160,14 +159,14 @@ function load(): LauncherSettings {
       (saved as { design?: string }).design === 'ios'
         ? { drawerStyle: 'all' as const }
         : {};
-    // Version 9: Android's own status bar everywhere, so its Live Alert capsule shows on every screen. The launcher's
-    // row stays in Settings, switched off (once, here; a person who turns it back on keeps it).
-    const androidBar = (version ?? 1) < 9 ? { panelStatusBar: false, homeStatusBar: false, statusEverywhere: false } : {};
+    // Version 10: the launcher's own status row (with the exact-fill battery) is back on everywhere, once, for phones that
+    // had it switched off in version 9. A person who turns it off again keeps it off.
+    const ownBar = (version ?? 1) === 9 ? { panelStatusBar: true, homeStatusBar: true, statusEverywhere: true } : {};
     let lock = normalizeLock(saved.lock);
     // …and the lock screen's clock becomes Pixel's: hours above minutes, regular weight (only if never restyled).
     if ((version ?? 1) < 7 && lock.style === 'classic') lock = { ...lock, ...PIXEL_LOCK_CLOCK };
-    const result: LauncherSettings = { ...DEFAULTS, ...saved, ...migrated, ...glass, ...calm, ...vivid, ...pixel, ...noIphone, ...noLibrary, ...androidBar, lock };
-    if ((version ?? 1) < 9 || (saved as { design?: string }).design === 'ios') {
+    const result: LauncherSettings = { ...DEFAULTS, ...saved, ...migrated, ...glass, ...calm, ...vivid, ...pixel, ...noIphone, ...noLibrary, ...ownBar, lock };
+    if ((version ?? 1) < 10 || (saved as { design?: string }).design === 'ios') {
       // Once, on moving to Pixel: saved right away, so the migration is not repeated.
       LauncherKit?.setSetting(STORAGE_KEY, JSON.stringify({ ...result, version: SETTINGS_VERSION }));
     }
