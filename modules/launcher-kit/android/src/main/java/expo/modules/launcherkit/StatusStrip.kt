@@ -48,7 +48,7 @@ import org.json.JSONObject
 /**
  * The Pixel-style status row over every app. Android draws its own status bar and does not let an app restyle
  * it, so this puts a solid strip over it (an accessibility overlay, the same kind the top-edge swipe uses)
- * and draws the clock, the app icons of new notifications, the signal of each SIM that is on, Wi-Fi, Bluetooth, the Pixel battery and a call
+ * and draws the clock, the app icons of new notifications, the signal of each SIM that is on, Wi-Fi, Bluetooth, the iOS 27 battery and a call
  * pill itself. It does not read the screen: only the time, battery, radios and call state of the phone.
  * It steps aside on the home screen (the launcher draws the same row there), on the lock screen and when
  * the phone is turned sideways. It takes the colour of the app in front: a screenshot (Android 11+), read
