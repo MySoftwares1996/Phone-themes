@@ -29,7 +29,9 @@ import { useNowPlaying } from '../widgets/useWidgetData';
 import { md } from './md';
 import { BrightnessBar, loadPixelTiles, PillTile, PIXEL_TILES_KEY, useQuickTiles, type QuickTile } from './QuickTiles';
 
-const TILE_H = 72;
+const TILE_H = 68;
+/** Most rows a page can hold (7 rows of two = 14 tiles on a tall phone). */
+const MAX_ROWS = 7;
 const GAP = 10;
 /** The media card with its margin, and the page dots with theirs. */
 const MEDIA_H = 86 + 14;
@@ -92,10 +94,10 @@ export function PixelQuickSettings({
 
   // Only a session with something to show (Android keeps empty, stopped ones around).
   const playing = music.playing && (music.playing.title || music.playing.playing) ? music.playing : null;
-  // As many rows as fit in the room left once the dots and the media card have theirs (at least 2, at most 6);
+  // As many rows as fit in the room left once the dots and the media card have theirs (at least 2, at most 7);
   // the rest go on further pages. Worked out on every draw, so the card coming or going never cuts a row off.
   const room = (roomH || height * 0.5) - (playing ? MEDIA_H : 0) - DOTS_H;
-  const rows = Math.max(2, Math.min(6, Math.floor((room + GAP) / (TILE_H + GAP))));
+  const rows = Math.max(2, Math.min(MAX_ROWS, Math.floor((room + GAP) / (TILE_H + GAP))));
   const perPage = rows * 2;
   const items: { key: string; node: ReactNode }[] = shown.map((t) => ({
     key: t.id,
@@ -150,7 +152,6 @@ export function PixelQuickSettings({
   useEffect(() => pager.update(page, pages.length, gridW));
   const progress = controller.translateY.interpolate({ inputRange: [-height, 0], outputRange: [0, 1], extrapolate: 'clamp' });
   const now = useMinute(open);
-  const clock = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AaPp]\.?\s?[Mm]\.?$/, '');
   const date = now.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
 
   return (
@@ -180,18 +181,7 @@ export function PixelQuickSettings({
           LauncherKit ? null : <Text style={[styles.note, { color: md.onSurfaceVariant }]}>Quick Settings work in the Android app.</Text>
         ) : (
           <>
-            <View style={styles.header}>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.clock, { color: md.onSurface }]}>{clock}</Text>
-                <Text style={[styles.date, { color: md.onSurfaceVariant }]}>{date}</Text>
-              </View>
-              {status.batteryLevel != null && (
-                <Pressable accessibilityRole="button" accessibilityLabel="Battery" onPress={() => panel('battery')} style={[styles.chip, { backgroundColor: md.surfaceContainerHigh }]}>
-                  <MaterialIcons name={status.charging ? 'battery-charging-full' : 'battery-std'} size={18} color={md.onSurface} />
-                  <Text style={[styles.chipText, { color: md.onSurface }]}>{status.batteryLevel}%</Text>
-                </Pressable>
-              )}
-            </View>
+            <Text style={[styles.date, { color: md.onSurfaceVariant }]}>{date}</Text>
             {tip ? (
               <View style={[styles.tip, { backgroundColor: md.secondaryContainer }]}>
                 <Text style={[styles.tipText, { color: md.onSecondaryContainer }]} numberOfLines={2}>
@@ -309,11 +299,7 @@ export function PixelQuickSettings({
 const styles = StyleSheet.create({
   content: { flex: 1 },
   center: { alignItems: 'center', justifyContent: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, marginTop: 18 },
-  clock: { fontSize: 40, fontWeight: '400' },
-  date: { fontSize: 15, marginTop: 2 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 36, paddingHorizontal: 12, borderRadius: 18 },
-  chipText: { fontSize: 14, fontWeight: '500' },
+  date: { fontSize: 15, lineHeight: 22, paddingHorizontal: 6 },
   tip: { marginTop: 10, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10 },
   tipText: { fontSize: 13 },
   page: { flexDirection: 'row', flexWrap: 'wrap', gap: GAP, alignContent: 'flex-start' },
