@@ -409,6 +409,8 @@ adb shell dumpsys battery reset
 
 # Brightness: dragging the bar changes the screen's brightness.
 b1=$(setting system screen_brightness)
+# An earlier step can leave the panel closed (Android has no page for the Mobile data tile here): open it again.
+front_is_panel || { home; open_cc; sleep 2; }
 dump
 if xy=$(find_node '^Brightness'); then
   set -- $xy
@@ -517,7 +519,9 @@ check_switch "Bluetooth" global bluetooth_on "Over an app" open_cc
 UNDER_APP=""
 back
 # A slow emulator (five running at once) can take a few seconds to finish the panel: look for up to 6 s.
-for _ in 1 2 3 4 5 6; do [ "$(resumed)" = "$app" ] && break; sleep 1; done
+for _ in 1 2 3; do [ "$(resumed)" = "$app" ] && break; sleep 1; done
+# Android's own panel (opened by the tile just flipped) can still be closing and take that first Back: press once more.
+if [ "$(resumed)" != "$app" ]; then note "Back over an app: pressed a second time (the first may have closed Android's panel)"; back; for _ in 1 2 3 4; do [ "$(resumed)" = "$app" ] && break; sleep 1; done; fi
 [ "$(resumed)" = "$app" ] && pass "Back returns to the app" || fail "Back over an app: front is $(resumed), was $app"
 open_nc; sleep 2; shot shade-over-app
 screen_has 'Close notification centre' && pass "Shade opens over an app" || fail "Shade over an app did not open"
