@@ -1,5 +1,5 @@
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
-index 29e3c5f..565cfa2 100644
+index 29e3c5f..4567102 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
 +++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
 @@ -533,6 +533,18 @@ class StatusStrip(private val service: AccessibilityService) {
@@ -57,22 +57,25 @@ index 29e3c5f..565cfa2 100644
      run {
 -      // Pixel: the percentage, then an upright battery.
 -      val pct = if (s.battery >= 0) "${s.battery}%" else ""
-+      // iPhone style: a rounded battery with the number inside, or the percentage next to it, or neither.
++      // iOS 27 style: a solid battery with the number cut out of it, or the percentage next to it, or neither.
 +      val pct = if (s.battery >= 0 && s.percentMode == 1) "${s.battery}%" else ""
        text.textSize = w(13f)
        text.typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
        val pctW = if (pct.isEmpty()) 0f else text.measureText(pct) + w(3f)
 -      place(w(10f) + pctW) { left ->
-+      place(w(29f) + pctW) { left ->
++      place(w(35f) + pctW) { left ->
          if (pct.isNotEmpty()) {
            text.color = white
            text.textAlign = Paint.Align.LEFT
-@@ -1190,24 +1205,56 @@ private class StripView(context: Context, private val d: Float) : View(context)
+@@ -1190,23 +1205,62 @@ private class StripView(context: Context, private val d: Float) : View(context)
      canvas.drawPath(p, line)
    }
  
 -  /** Pixel's battery: upright, filled from the bottom to the level, with a small nub on top. */
-+  /** iPhone 26's battery: a rounded outline and nub, filled to the level, the number (or a bolt while charging) inside. */
++  /**
++   * iOS 27's battery: a solid body, filled to the level, the rest translucent, the number (a bolt while charging) cut out
++   * of it. The part of the number over the fill is the opposite colour, over the empty rest the row's colour.
++   */
    private fun drawBattery(canvas: Canvas, left: Float, mid: Float, s: StatusStrip.Snapshot) {
 -    val bw = w(9f)
 -    val bh = w(15f)
@@ -82,57 +85,61 @@ index 29e3c5f..565cfa2 100644
 -    canvas.drawRoundRect(RectF(left + w(2.5f), top - nubH, left + bw - w(2.5f), top + w(1f)), w(0.8f), w(0.8f), fill)
 -    val body = RectF(left, top, left + bw, top + bh)
 -    canvas.drawRoundRect(body, w(2.2f), w(2.2f), fill)
-+    val bw = w(26f)
-+    val bh = w(14f)
-+    val rim = w(1.2f)
++    val bw = w(32f)
++    val bh = w(17f)
 +    val top = mid - bh / 2f
      val pct = if (s.battery < 0) 100 else s.battery.coerceIn(0, 100)
 -    fill.color = if (s.charging) Color.rgb(48, 209, 88) else if (s.saver) Color.rgb(255, 193, 7) else if (pct <= 15) Color.rgb(255, 69, 58) else white
+-    canvas.save()
 +    val plain = !s.charging && !s.saver && pct > 15
 +    val color = if (s.charging) Color.rgb(48, 209, 88) else if (s.saver) Color.rgb(255, 193, 7) else if (pct <= 15) Color.rgb(255, 69, 58) else white
-+    val outline = Paint(Paint.ANTI_ALIAS_FLAG)
-+    outline.style = Paint.Style.STROKE
-+    outline.strokeWidth = rim
-+    outline.color = dim
-+    canvas.drawRoundRect(RectF(left + rim / 2f, top + rim / 2f, left + bw - rim / 2f, top + bh - rim / 2f), w(4.5f), w(4.5f), outline)
-+    // The fill, inside the outline.
-+    val inner = RectF(left + rim, top + rim, left + bw - rim, top + bh - rim)
-+    fill.color = color
-     canvas.save()
++    val dark = Color.rgb(27, 27, 31)
++    // `white` is the row's ink: white on a dark strip, near-black on a light one.
++    val rowIsLight = white == Color.WHITE
++    val cut = if (plain) (if (rowIsLight) dark else Color.WHITE) else if (s.saver) dark else Color.WHITE
++    val track = if (rowIsLight) Color.argb(102, 255, 255, 255) else Color.argb(77, 27, 27, 31)
++    val body = RectF(left, top, left + bw, top + bh)
      val clip = Path()
 -    clip.addRoundRect(body, w(2.2f), w(2.2f), Path.Direction.CW)
-+    clip.addRoundRect(inner, w(3.5f), w(3.5f), Path.Direction.CW)
++    clip.addRoundRect(body, w(5.4f), w(5.4f), Path.Direction.CW)
++    fill.color = track
++    canvas.drawRoundRect(body, w(5.4f), w(5.4f), fill)
++    // The nub.
++    canvas.drawRoundRect(RectF(left + bw + w(1.2f), mid - w(2.7f), left + bw + w(3.4f), mid + w(2.7f)), w(1.1f), w(1.1f), fill)
++    val fillRight = left + bw * pct / 100f
++    canvas.save()
++    canvas.clipPath(clip)
++    fill.color = color
++    canvas.drawRect(RectF(left, top, fillRight, top + bh), fill)
++    canvas.restore()
++    // The number or bolt, once in the row's colour (whole body), once in the cut colour over the fill only.
++    fun mark(c: Int) {
++      if (s.charging) {
++        val cx = left + bw / 2f
++        val bolt = Path()
++        bolt.moveTo(cx + w(1.4f), mid - w(6f))
++        bolt.lineTo(cx - w(3.6f), mid + w(0.7f))
++        bolt.lineTo(cx - w(0.5f), mid + w(0.7f))
++        bolt.lineTo(cx - w(1.4f), mid + w(6f))
++        bolt.lineTo(cx + w(3.6f), mid - w(1f))
++        bolt.lineTo(cx + w(0.5f), mid - w(1f))
++        bolt.close()
++        fill.color = c
++        canvas.drawPath(bolt, fill)
++      } else if (s.battery >= 0 && s.percentMode == 0) {
++        text.textSize = w(11.5f)
++        text.typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
++        text.color = c
++        text.textAlign = Paint.Align.CENTER
++        canvas.drawText("${s.battery}", left + bw / 2f, mid - (text.ascent() + text.descent()) / 2f, text)
++      }
++    }
++    mark(white)
++    canvas.save()
      canvas.clipPath(clip)
 -    canvas.drawRect(RectF(left, top + bh * (1f - pct / 100f), left + bw, top + bh), fill)
-+    canvas.drawRect(RectF(inner.left, inner.top, inner.left + inner.width() * pct / 100f, inner.bottom), fill)
++    canvas.clipRect(RectF(left, top, fillRight, top + bh))
++    mark(cut)
      canvas.restore()
-+    // The nub.
-+    fill.color = dim
-+    canvas.drawRoundRect(RectF(left + bw + w(1f), mid - w(2.3f), left + bw + w(2.8f), mid + w(2.3f)), w(1f), w(1f), fill)
-+    // The number sits on the fill from the middle up, else on the empty part (white).
-+    val onFill = pct >= 50
-+    // On the white fill the number is dark (white, when the strip is light and the fill dark); on colours, as the app does.
-+    val dark = Color.rgb(27, 27, 31)
-+    val numberColor = if (!onFill) white else if (plain) (if (white == Color.WHITE) dark else Color.WHITE) else if (s.saver) dark else Color.WHITE
-+    if (s.charging) {
-+      val cx = left + bw / 2f
-+      val bolt = Path()
-+      bolt.moveTo(cx + w(1.2f), mid - w(5f))
-+      bolt.lineTo(cx - w(3f), mid + w(0.6f))
-+      bolt.lineTo(cx - w(0.4f), mid + w(0.6f))
-+      bolt.lineTo(cx - w(1.2f), mid + w(5f))
-+      bolt.lineTo(cx + w(3f), mid - w(0.8f))
-+      bolt.lineTo(cx + w(0.4f), mid - w(0.8f))
-+      bolt.close()
-+      fill.color = if (onFill) Color.WHITE else white
-+      canvas.drawPath(bolt, fill)
-+    } else if (s.battery >= 0 && s.percentMode == 0) {
-+      text.textSize = w(9.5f)
-+      text.typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
-+      text.color = numberColor
-+      text.textAlign = Paint.Align.CENTER
-+      canvas.drawText("${s.battery}", left + bw / 2f, mid - (text.ascent() + text.descent()) / 2f, text)
-+    }
    }
  
-   /** The Live Alerts capsule: the app's icon, a short text and a thin progress line, on black. */

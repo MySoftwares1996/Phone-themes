@@ -14,8 +14,8 @@ none was compiled before this build, so the build is their first compile:
   launcher's own panel screen. Not compiled before the APK build or the emulator run.
 
 Parked now:
-- `battery-over-apps.patch` (owner chose the iPhone battery, 18 Dec): the bar over other apps draws the iPhone 26
-  battery (rounded outline, nub, fill to the level, number or bolt inside) and follows Settings > Status bar >
+- `battery-over-apps.patch` (owner chose the iPhone battery, 18 Dec): the bar over other apps draws the iOS 27 style
+  battery (solid body, fill to the level, number or bolt cut out; 32 x 17 dp) and follows Settings > Status bar >
   Battery percentage (in the battery / next to it / hidden), read from the app's saved settings JSON. Not compiled.
   The home screen, panels and lock screen already have this in JavaScript (OTA).
 - `wallpaper-brightness.patch` (owner, 18 Dec: text should turn dark on a light wallpaper and white on a dark one):

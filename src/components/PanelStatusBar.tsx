@@ -155,7 +155,7 @@ export async function hasPhoneAccess(): Promise<boolean> {
 }
 
 /** Rough widths, to decide what fits on the right. */
-const W = { battery: 26 + 3, percent: 26, wifi: 18, bluetooth: 12, airplane: 16, simBars: 17, simType: 14 };
+const W = { battery: 32 + 3, percent: 26, wifi: 18, bluetooth: 12, airplane: 16, simBars: 17, simType: 14 };
 
 function simWidth(sim: CellularSim) {
   return W.simBars + (sim.type ? W.simType + 3 : 0);
@@ -248,31 +248,40 @@ function isLight(hex: string) {
   return (((n >> 16) & 255) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 140;
 }
 
+/** Battery size (dp): bigger than before, so the number can be read. */
+const BAT_W = 32;
+const BAT_H = 17;
+
 /**
- * The battery, iPhone 26 style: a rounded outline with a small nub, filled to the level, the number inside (a bolt
- * while charging). Green while charging, amber in Battery Saver, red at 15% or less, else the row's colour.
+ * The battery, iOS 27 style: a solid body, filled to the level in solid colour, the rest translucent, the number (a
+ * bolt while charging) cut out of it. Green while charging, amber in Battery Saver, red at 15% or less, else the
+ * row's colour. The cut-out is drawn in two parts so it reads at every level: the part over the fill is the
+ * opposite colour, the part over the empty rest the row's colour.
  */
 function BatteryIcon({ level, charging, saver, color, inside }: { level: number | null; charging: boolean; saver: boolean; color: string; inside: boolean }) {
   const known = level != null && level >= 0;
   const pct = known ? Math.max(0, Math.min(100, level)) : 100;
+  const plain = !charging && !saver && pct > 15;
   const fill = charging ? '#30D158' : saver ? '#FFC107' : pct <= 15 ? '#FF453A' : color;
   const light = isLight(color);
-  // The number sits on the fill when the level is past the middle, else on the empty part.
-  const onFill = pct >= 50;
-  const plain = !charging && !saver && pct > 15;
-  const text = onFill ? (plain ? (light ? '#1B1B1F' : '#FFFFFF') : saver ? '#1B1B1F' : '#FFFFFF') : color;
-  const rim = light ? 'rgba(255,255,255,0.45)' : 'rgba(27,27,31,0.38)';
+  const cut = plain ? (light ? '#1B1B1F' : '#FFFFFF') : saver ? '#1B1B1F' : '#FFFFFF';
+  const track = light ? 'rgba(255,255,255,0.4)' : 'rgba(27,27,31,0.3)';
+  const mark = (c: string) =>
+    charging ? (
+      <Ionicons name="flash" size={13} color={c} />
+    ) : known && inside ? (
+      <Text allowFontScaling={false} style={[styles.batteryText, { color: c }]}>{level}</Text>
+    ) : null;
   return (
     <View style={styles.batteryBox} accessible accessibilityLabel={`Battery ${known ? level : ''}%`}>
-      <View style={[styles.batteryBody, { borderColor: rim }]}>
+      <View style={[styles.batteryBody, { backgroundColor: track }]}>
         <View style={[styles.batteryFill, { width: `${pct}%`, backgroundColor: fill }]} />
-        {charging ? (
-          <Ionicons name="flash" size={10} color={onFill ? '#FFFFFF' : color} />
-        ) : known && inside ? (
-          <Text allowFontScaling={false} style={[styles.batteryText, { color: text }]}>{level}</Text>
-        ) : null}
+        <View style={styles.batteryMark}>{mark(color)}</View>
+        <View style={[styles.batteryClip, { width: `${pct}%` }]}>
+          <View style={styles.batteryMark}>{mark(cut)}</View>
+        </View>
       </View>
-      <View style={[styles.batteryNub, { backgroundColor: rim }]} />
+      <View style={[styles.batteryNub, { backgroundColor: track }]} />
     </View>
   );
 }
@@ -460,10 +469,12 @@ const styles = StyleSheet.create({
   timePixel: { fontSize: 15, fontWeight: '500' },
   percent: { fontSize: 13, fontWeight: '500', marginRight: -2 },
   batteryBox: { flexDirection: 'row', alignItems: 'center' },
-  batteryBody: { width: 26, height: 14, borderRadius: 4.5, borderWidth: 1.2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  batteryNub: { width: 1.8, height: 4.6, borderTopRightRadius: 1.4, borderBottomRightRadius: 1.4, marginLeft: 1 },
+  batteryBody: { width: BAT_W, height: BAT_H, borderRadius: 5.4, overflow: 'hidden' },
+  batteryNub: { width: 2.2, height: 5.4, borderTopRightRadius: 1.6, borderBottomRightRadius: 1.6, marginLeft: 1.2 },
   batteryFill: { position: 'absolute', left: 0, top: 0, bottom: 0 },
-  batteryText: { fontSize: 9.5, fontWeight: '800', letterSpacing: -0.3, includeFontPadding: false },
+  batteryText: { fontSize: 11.5, fontWeight: '800', letterSpacing: -0.3, includeFontPadding: false },
+  batteryMark: { position: 'absolute', left: 0, top: 0, width: BAT_W, height: BAT_H, alignItems: 'center', justifyContent: 'center' },
+  batteryClip: { position: 'absolute', left: 0, top: 0, bottom: 0, overflow: 'hidden' },
   recDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#FF5252', marginLeft: 8, marginRight: 2, borderWidth: 2, borderColor: 'rgba(255,82,82,0.35)' },
   left: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   notes: { flexDirection: 'row', alignItems: 'center', gap: NOTE_GAP },
