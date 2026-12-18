@@ -1,0 +1,35 @@
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
+index 5172eea..b7b6f4f 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
+@@ -225,7 +225,7 @@ class StatusStrip(private val service: AccessibilityService) {
+               if (hardware != null) {
+                 val color = runCatching { lineBelowBarGpu(hardware) }.getOrNull() ?: lineBelowBar(hardware)
+                 hardware.recycle()
+-                if (color != null) main.post { applyColors(color) }
++                if (color != null) main.post { applyColors(despeckle(color)) }
+               }
+             } catch (e: Exception) {
+               // keep the colour it has
+@@ -326,6 +326,21 @@ class StatusStrip(private val service: AccessibilityService) {
+     }
+   }
+ 
++  /**
++   * Each part takes the middle colour of the five around it, so one or two parts that caught something else (a round
++   * Back button's edge, a glow) don't paint a patch of another colour at the end of the bar.
++   */
++  private fun despeckle(colors: IntArray): IntArray {
++    val n = colors.size
++    if (n < 5) return colors
++    return IntArray(n) { i ->
++      val lo = (i - 2).coerceIn(0, n - 5)
++      val w = (lo until lo + 5).map { colors[it] }
++      fun mid(f: (Int) -> Int) = w.map(f).sorted()[2]
++      Color.rgb(mid { Color.red(it) }, mid { Color.green(it) }, mid { Color.blue(it) })
++    }
++  }
++
+   private fun applyColors(colors: IntArray) {
+     val v = view ?: return
+     val current = v.barColors

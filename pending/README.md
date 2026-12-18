@@ -11,6 +11,11 @@ Applied for the next APK (owner's go-ahead 18 Dec; runtime changes with it):
   Battery Saver is on, the bar over apps ignores small floating windows (the recorder's chip) and never sits over the
   launcher's own panel screen. Not compiled before the APK build or the emulator run.
 
+Parked now:
+- `edge-colour.patch` (12:31 screenshot, Settings > Software update): over an app whose top corner has a round Back
+  button, the bar showed a grey patch behind the clock (one or two of the 24 sampled colours caught the button).
+  Each colour is now the middle of the five around it. Not compiled yet.
+
 Parked now (no patch file, to do in a later APK):
 - Delete the old Live Alert capsule from `StatusStrip.kt` (it drew over other apps) and the matching module functions.
   It is already switched off for every phone: the app sets the saved `liveAlerts` setting to `enabled: false` at each
