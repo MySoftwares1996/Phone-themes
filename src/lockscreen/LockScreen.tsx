@@ -46,8 +46,8 @@ export type LockRegion = 'clock' | 'widgets' | 'notes' | 'buttons';
 function unlock() {
   try {
     LauncherKit?.unlockLockScreen?.();
-  } catch {
-    // keep the page; the next swipe tries again
+  } catch (e) {
+    noted('LockScreen')(e); // keep the page; the next swipe tries again
   }
 }
 
@@ -844,7 +844,14 @@ export function LockScreen({
         setTimeout(refreshStatus, 150);
         break;
       case 'lens':
-        openApp('com.google.ar.lens');
+        // Google Lens when this phone has it; otherwise the camera, which reads QR codes on most phones.
+        (LauncherKit?.getInstalledAppsAsync() ?? Promise.resolve([]))
+          .then((list) =>
+            list.some((a) => a.packageName === 'com.google.ar.lens')
+              ? openApp('com.google.ar.lens')
+              : launchIntent('android.media.action.STILL_IMAGE_CAMERA_SECURE'),
+          )
+          .catch(noted('LockScreen'));
         break;
       case 'recorder':
         launchIntent('android.provider.MediaStore.RECORD_SOUND').catch(noted('LockScreen'));

@@ -3,6 +3,7 @@ import { Linking } from 'react-native';
 
 import { LauncherKit } from '../modules/launcher-kit';
 import { openApp } from './components/InstalledAppIcon';
+import { noted } from './support/errorLog';
 
 const NEW_TASK = 0x10000000;
 
@@ -50,7 +51,7 @@ export async function openClockApp(): Promise<void> {
     const clock =
       apps.find((a) => CLOCK_PACKAGE.test(a.packageName)) ?? apps.find((a) => /^(clock|alarms?)$/i.test(a.label.trim()));
     if (clock) openApp(clock.packageName);
-  } catch {
-    // Nothing more to try.
+  } catch (e) {
+    noted('launch')(e); // nothing more to try
   }
 }

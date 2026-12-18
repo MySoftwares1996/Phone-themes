@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 import { LauncherKit } from '../modules/launcher-kit';
+import { noted } from './support/errorLog';
 
 /**
  * Apps muted for a while from a notification's options (1 hour, or until the end of today): their notifications
@@ -26,8 +27,8 @@ function save(next: Record<string, number>) {
   muted = next;
   try {
     LauncherKit?.setSetting(KEY, JSON.stringify(next));
-  } catch {
-    // keep it for this session
+  } catch (e) {
+    noted('notifyMute')(e); // keep it for this session
   }
   listeners.forEach((l) => l());
 }

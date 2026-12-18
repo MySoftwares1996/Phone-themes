@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, PermissionsAndroid, Platform } from 'react-native';
 
 import { LauncherKit, type CalendarEvent, type ControlStatus, type NowPlaying } from '../../modules/launcher-kit';
+import { noted } from '../support/errorLog';
 
 /** Re-run `load` every `ms` while `active`, and when the launcher comes back to the front. */
 function usePoll(active: boolean, ms: number, load: () => void) {
@@ -232,8 +233,8 @@ function rememberMusic(p: NowPlaying) {
   lastMusicMemo = value;
   try {
     LauncherKit?.setSetting(LAST_MUSIC_KEY, value);
-  } catch {
-    // ignore
+  } catch (e) {
+    noted('Widgets')(e);
   }
 }
 
@@ -300,8 +301,8 @@ function hoursLeft(level: number | null, charging: boolean | undefined, now: num
     start = { level, at: now };
     try {
       LauncherKit?.setSetting(DRAIN_KEY, JSON.stringify(start));
-    } catch {
-      // ignore
+    } catch (e) {
+      noted('Widgets')(e);
     }
     return null;
   }
@@ -337,8 +338,8 @@ export function useBattery(active: boolean) {
         buds,
         hoursLeft: hoursLeft(s.batteryLevel, s.charging, Date.now()),
       });
-    } catch {
-      // ignore
+    } catch (e) {
+      noted('Widgets')(e);
     }
   }, []);
   usePoll(active, 30000, load);

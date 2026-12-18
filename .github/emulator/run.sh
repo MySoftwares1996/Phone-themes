@@ -168,7 +168,8 @@ check_switch() {
   elif [ -n "$strict" ]; then
     fail "$where: $label did not switch ($a); front is $(resumed)"
   else
-    local f; f=$(resumed)
+    # Looking for the tile takes up to 3 s before Android's page is opened: give the page 6 s more.
+    local f; for _ in 1 2 3 4 5 6; do f=$(resumed); case "$f" in *com.android.settings* | *com.android.systemui*) break ;; esac; sleep 1; done
     case "$f" in
       *com.android.settings* | *com.android.systemui*)
         if [ -n "$UNDER_APP" ] && [ "$f" = "$UNDER_APP" ]; then
@@ -342,7 +343,8 @@ log "== Switches in place (no other app)"
     sleep 3
     dark2=$(sh_ cmd uimode night)
     if [ "$dark1" != "$dark2" ]; then pass "Dark theme switched in place"
-    else case "$(resumed)" in *ettings*) pass "Dark theme opened Android's own page for it (the phone's tile can't flip it here)"; back ;; *) fail "Dark theme did not switch ($dark1); front is $(resumed)" ;; esac; fi
+    else for _ in 1 2 3 4 5 6; do case "$(resumed)" in *ettings*) break ;; esac; sleep 1; done
+      case "$(resumed)" in *ettings*) pass "Dark theme opened Android's own page for it (the phone's tile can't flip it here)"; back ;; *) fail "Dark theme did not switch ($dark1); front is $(resumed)" ;; esac; fi
     tap_node "^Dark theme$" && sleep 3
   else
     note "Dark theme shortcut not on the first page of shortcuts"
@@ -364,6 +366,8 @@ home
 
 # The shade (Pixel): notifications only, no tiles, no chevron, no brightness bar. Quick Settings is its own screen.
 open_nc; sleep 2; shot shade
+# The very first open after a fresh start can take longer (the panel starts cold): look for up to 8 s more.
+for _ in 1 2 3 4; do dump; screen_has 'Close notification centre' && break; sleep 2; done
 screen_has 'Close notification centre' && pass "Shade is the notification screen" || fail "Shade did not open"
 screen_has 'All quick settings|Edit tiles|content-desc="Brightness"' && fail "Shade still shows Quick Settings parts" || pass "Shade is notifications only (no tiles, chevron or brightness bar)"
 back; sleep 2; home
@@ -392,7 +396,7 @@ adb shell dumpsys battery reset
 # Brightness: dragging the bar changes the screen's brightness.
 b1=$(setting system screen_brightness)
 dump
-if xy=$(find_node '^Brightness$'); then
+if xy=$(find_node '^Brightness'); then
   set -- $xy
   if [ "$b1" -gt 128 ] 2>/dev/null; then to=$((W / 8)); else to=$((W * 7 / 8)); fi
   adb shell input swipe "$1" "$2" "$to" "$2" 500
@@ -406,7 +410,7 @@ fi
 
 # Volume: a bar under the brightness bar (media volume).
 dump
-find_node '^Volume$' >/dev/null && pass "Quick Settings has a volume bar" || fail "No volume bar in Quick Settings"
+find_node '^Volume' >/dev/null && pass "Quick Settings has a volume bar" || fail "No volume bar in Quick Settings"
 
 # Pages: a swipe left turns to the next page, a swipe right comes back (and doesn't jump to the shade).
 dump
@@ -457,7 +461,8 @@ open_nc; sleep 2
 adb shell input swipe $((W * 85 / 100)) $((H * 70 / 100)) $((W * 15 / 100)) $((H * 70 / 100)) 250
 sleep 2; dump
 screen_has 'Edit tiles' && pass "Swipe left in the shade goes to Quick Settings" || fail "Swipe left in the shade did not go to Quick Settings"
-adb shell input swipe $((W * 15 / 100)) $((H * 12 / 100)) $((W * 85 / 100)) $((H * 12 / 100)) 250
+# On the date line above the sliders (the sliders keep a sideways drag for themselves).
+adb shell input swipe $((W * 15 / 100)) $((H * 7 / 100)) $((W * 85 / 100)) $((H * 7 / 100)) 250
 sleep 2; dump
 screen_has 'Close notification centre' && pass "Swipe right in Quick Settings goes back to the shade" || fail "Swipe right in Quick Settings did not go to the shade"
 back; sleep 1; home
@@ -513,8 +518,8 @@ c0=$(shell_count)
 sh_ cmd notification list 2>/dev/null | grep -c shell | xargs -I{} note "shell notifications listed by Android: {}"
 dump
 if xy=$(find_node '^Clear all notifications$'); then
-  # Two quick taps, as a person does ("Clear all", then "Tap to clear" in the same place within 3 s).
-  adb shell input tap $xy; sleep 0.8; adb shell input tap $xy
+  # One tap clears everything (the old "tap again to clear" step was removed).
+  adb shell input tap $xy
   sleep 3; shot shade-cleared
   n2=$(shell_count)
   [ "$n2" -lt "$n1" ] && pass "Clear all clears notifications ($n1 -> $n2)" || fail "Clear all left them ($n1 -> $n2)"

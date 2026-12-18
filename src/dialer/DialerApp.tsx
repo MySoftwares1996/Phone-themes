@@ -733,8 +733,8 @@ function KeypadTab({
     setSim(slot);
     try {
       LauncherKit?.setSetting(SIM_KEY, String(slot));
-    } catch {
-      // kept for this visit
+    } catch (e) {
+      noted('Dialer')(e); // kept for this visit
     }
   };
 
