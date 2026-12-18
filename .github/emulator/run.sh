@@ -7,7 +7,6 @@ PKG=com.phonethemes.launcher
 KIT=expo.modules.launcherkit
 OUT=${OUT:-out}
 APK=${APK:-app.apk}
-SHIZUKU_APK=${SHIZUKU_APK:-shizuku.apk}
 PIN=1234
 mkdir -p "$OUT"
 REPORT="$OUT/report.txt"
@@ -87,8 +86,6 @@ front_is_panel() { resumed | grep -q ControlCenterActivity; }
 close_gms_dialog() {
   case "$(resumed)" in
     *com.google.android.gms*) tap_node "^(Close|CLOSE|No thanks|NO THANKS)$" || back; sleep 1; note "Closed a Google Play services dialog" ;;
-    # Shizuku asks for its permission on the first switch, sometimes seconds later than the grant step waits.
-    *moe.shizuku*) tap_node "^(Allow all the time|Allow|ALLOW)$" || back; sleep 2; note "Allowed Shizuku's permission prompt" ;;
   esac
 }
 resumed() { sh_ dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity" | sed 's/.*{//;s/}.*//'; }
@@ -207,9 +204,9 @@ home
 
 fi
 
-########## 3. Control centre, without Shizuku (tile tap / panel) ##########
+########## 3. Control centre (tile tap / panel) ##########
 if want controls; then
-log "== Control centre (no Shizuku)"
+log "== Control centre"
 open_cc
 sleep 2
 shot control-centre
@@ -217,9 +214,9 @@ screen_has "Wi-Fi" && pass "Control centre opened" || fail "Control centre did n
 before=$(setting global wifi_on)
 if tap_node "^Wi-Fi$"; then
   sleep 4
-  shot cc-wifi-tap-no-shizuku
+  shot cc-wifi-tap
   after=$(setting global wifi_on)
-  if [ "$before" != "$after" ]; then pass "Wi-Fi switched without Shizuku ($before -> $after, quick-settings tile tap)"; else note "Wi-Fi unchanged without Shizuku ($before): fell back to Android's panel"; fi
+  if [ "$before" != "$after" ]; then pass "Wi-Fi switched in place ($before -> $after, quick-settings tile tap)"; else note "Wi-Fi unchanged ($before): fell back to Android's panel"; fi
   case "$(resumed)" in *Settings* | *settings*) note "A settings screen opened: $(resumed)" ;; esac
   back
   # Put Wi-Fi back as it was for the next steps.
@@ -233,44 +230,9 @@ home
 
 fi
 
-########## 4. Shizuku: instant switches ##########
-if want switches || want panels; then
-log "== Instant switches (Shizuku)"
-if [ -f "$SHIZUKU_APK" ] && adb install -r "$SHIZUKU_APK" >/dev/null 2>&1; then
-  pass "Shizuku installed"
-  adb shell monkey -p moe.shizuku.privileged.api -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
-  sleep 6
-  shot shizuku-app
-  started=0
-  for script in /sdcard/Android/data/moe.shizuku.privileged.api/start.sh /storage/emulated/0/Android/data/moe.shizuku.privileged.api/start.sh; do
-    if [ "$(sh_ "[ -f $script ] && echo y")" = y ]; then adb shell sh "$script" >"$OUT/shizuku-start.txt" 2>&1 && started=1 && break; fi
-  done
-  if [ $started = 0 ]; then
-    # Newer Shizuku: run its starter from the app's native library folder.
-    dir=$(sh_ pm path moe.shizuku.privileged.api | head -1 | sed 's/package://;s/base.apk//')
-    lib=$(sh_ "ls ${dir}lib/*/libshizuku.so 2>/dev/null" | head -1)
-    [ -n "$lib" ] && adb shell "$lib" >"$OUT/shizuku-start.txt" 2>&1 && started=1
-  fi
-  sleep 4
-  if sh_ ps -A | grep -q shizuku_server; then pass "Shizuku started"; else fail "Shizuku did not start ($(tail -3 "$OUT/shizuku-start.txt" 2>/dev/null | tr '\n' ' '))"; fi
-  home
-  sleep 2
-  if ! want switches; then
-    # Only the panels: one tap to give Shizuku's permission (its own prompt), Wi-Fi put back as it was.
-    open_cc; sleep 2
-    w0=$(setting global wifi_on)
-    if tap_node "^Wi-Fi\$"; then
-      sleep 2
-      for i in 1 2 3 4 5; do
-        if resumed | grep -qi shizuku && tap_node "^(Allow all the time|Allow|ALLOW)$"; then note "Shizuku's permission prompt shown and allowed"; sleep 3; break; fi
-        sleep 2
-      done
-      [ "$(setting global wifi_on)" != "$w0" ] && tap_node "^Wi-Fi\$" && sleep 3
-    fi
-    home
-  fi
-  # The first tap asks for Shizuku's permission (its own prompt), then switches.
-  if want switches; then
+########## 4. Switches flipped in place, no other app (the phone's own tile, tapped by the accessibility service) ##########
+if want switches; then
+log "== Switches in place (no other app)"
   for kind in "Wi-Fi:global:wifi_on" "Aeroplane mode:global:airplane_mode_on" "Mobile data:global:mobile_data" "Bluetooth:global:bluetooth_on"; do
     label=${kind%%:*}
     rest=${kind#*:}
@@ -280,12 +242,7 @@ if [ -f "$SHIZUKU_APK" ] && adb install -r "$SHIZUKU_APK" >/dev/null 2>&1; then
     sleep 2
     v1=$(setting "$ns" "$key")
     if ! tap_node "^$label\$"; then fail "$label: no switch on screen"; home; continue; fi
-    sleep 2
-    if resumed | grep -qi shizuku && tap_node "^(Allow all the time|Allow|ALLOW)$"; then
-      note "Shizuku's permission prompt shown and allowed"
-      sleep 3
-    fi
-    sleep 2
+    sleep 4
     shot "instant-$(echo "$label" | tr ' A-Z' '-a-z')-1"
     v2=$(setting "$ns" "$key")
     if [ "$v1" != "$v2" ]; then pass "$label switched in place ($v1 -> $v2)"; else fail "$label did not switch ($v1)"; fi
@@ -318,10 +275,6 @@ if [ -f "$SHIZUKU_APK" ] && adb install -r "$SHIZUKU_APK" >/dev/null 2>&1; then
   fi
   shot control-centre-after
   home
-  fi
-else
-  fail "Shizuku APK missing or did not install"
-fi
 fi
 
 ########## 4b. The panels in depth (Pixel: notification shade and Quick Settings) ##########
@@ -676,7 +629,7 @@ c=$(crash_count)
 [ "$c" = 0 ] && pass "No crashes" || fail "$c crash(es): see crash.txt"
 adb logcat -b crash -d >"$OUT/crash.txt" 2>&1
 adb logcat -d -v time >"$OUT/logcat.txt" 2>&1
-grep -E "ReactNativeJS|$KIT|ShizukuSwitch|TopEdge|LockScreen|AndroidRuntime" "$OUT/logcat.txt" >"$OUT/logcat-app.txt"
+grep -E "ReactNativeJS|$KIT|TopEdge|LockScreen|AndroidRuntime" "$OUT/logcat.txt" >"$OUT/logcat-app.txt"
 grep -c "ReactNativeJS.*Error\|E ReactNativeJS" "$OUT/logcat.txt" | xargs -I{} note "{} JavaScript error lines in the log"
 log "== Done: $(grep -c '^PASS' "$REPORT") passed, $(grep -c '^FAIL' "$REPORT") failed"
 exit 0

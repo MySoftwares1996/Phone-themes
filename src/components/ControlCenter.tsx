@@ -40,7 +40,6 @@ import {
 } from '../../modules/launcher-kit';
 import { launchIntent, openClockApp } from '../launch';
 import { recordTileTap } from '../support/tileLog';
-import { INSTANT_KINDS, readInstantSwitches, setSwitchInstantly } from '../hooks/instantSwitches';
 import { every, onStatusChanged } from '../hooks/changeEvents';
 import { openApp } from './InstalledAppIcon';
 import { useTopEdge } from '../hooks/useEdgeTrigger';
@@ -234,14 +233,6 @@ export async function timedTap(toggle: NonNullable<NonNullable<typeof LauncherKi
 function firstFlag(patch?: Partial<ControlStatus>): boolean | undefined {
   const v = patch ? Object.values(patch)[0] : undefined;
   return typeof v === 'boolean' ? v : undefined;
-}
-
-/** Flips a switch through Shizuku and notes a success and its time for the problem report. */
-async function timedInstant(kind: TileKind, on: boolean) {
-  const started = Date.now();
-  const ok = await setSwitchInstantly(kind, on);
-  if (ok) recordTileTap(`${kind} (instant)`, true, Date.now() - started);
-  return ok;
 }
 
 /** Opens an app by its Android category (calculator, gallery, ...). */
@@ -526,7 +517,7 @@ function RoundButton({
 
 /**
  * The phone's switches as the panels show and change them: the live state (read before the first frame, kept up to
- * date while open) and the ways to flip a switch right here (Shizuku, the real quick-settings tile, then Android's
+ * date while open) and the ways to flip a switch right here (the real quick-settings tile, then Android's
  * own panel). Shared by the iPhone-style control centre and Pixel's shade and quick settings.
  */
 export function useQuickControls(open: boolean, onClose: () => void) {
@@ -601,26 +592,17 @@ export function useQuickControls(open: boolean, onClose: () => void) {
     if (!open) setTip(null);
   }, [open]);
   /** When a switch had to open Android's panel, say how to make it flip right here instead. */
-  const tipFor = (kind: TileKind) => {
-    const state = readInstantSwitches();
-    if (state && state !== 'ready' && INSTANT_KINDS.includes(kind)) {
-      setTip(state === 'stopped' || state === 'denied' ? 'Start Shizuku to switch this right here' : 'Settings › Control & Notifications › Instant switches: flip this right here');
-    }
+  const tipFor = (_kind: TileKind) => {
+    if (!topEdge) setTip('Turn on Settings › Control & notification centre › Swipe from the very top: switches then flip right here');
   };
 
   /**
-   * Turn a switch on or off right here. In order: Shizuku (instant, when set up), the real quick-settings tile
-   * tapped by the top-swipe service, and only then Android's own panel for it.
+   * Turn a switch on or off right here: the phone's own quick-settings tile, tapped by the app's top-swipe
+   * (accessibility) service. Nothing else to install. When it can't, the caller opens Android's own panel for it.
    */
-  const flipSwitch = async (kind: TileKind, next: boolean | undefined, patch?: Partial<ControlStatus>) => {
+  const flipSwitch = async (kind: TileKind, _next: boolean | undefined, patch?: Partial<ControlStatus>) => {
     haptic('light');
     if (patch) optimistic(patch);
-    if (next !== undefined) {
-      if (await timedInstant(kind, next)) {
-        refresh();
-        return true;
-      }
-    }
     const toggle = LauncherKit?.toggleSystemTileAsync;
     const ok = topEdge && toggle && LauncherKit ? await timedTap(toggle, kind) : false;
     if (!ok && patch) Object.keys(patch).forEach((k) => forget(k as keyof ControlStatus));
@@ -818,9 +800,7 @@ export function ControlCenter({
     const wantDark = next === 'sleep';
     const toggle = kit.toggleSystemTileAsync;
     const flipDark = status.darkTheme !== undefined && (wantDark ? !status.darkTheme : focus === 'sleep' && status.darkTheme);
-    if (flipDark && readInstantSwitches() === 'ready') {
-      void timedInstant('darktheme', wantDark).then(() => refresh());
-    } else if (flipDark && topEdge && toggle) {
+    if (flipDark && topEdge && toggle) {
       void timedTap(toggle, 'darktheme').then(() => refresh());
     }
     kit.setSetting(FOCUS_KEY, next);

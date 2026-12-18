@@ -22,7 +22,6 @@ import { launchIntent } from '../launch';
 import { LauncherKit, type IconStyle, type InstalledApp } from '../../modules/launcher-kit';
 import type { useEdgeTrigger } from '../hooks/useEdgeTrigger';
 import { haptic } from '../haptics';
-import { useInstantSwitches } from '../hooks/instantSwitches';
 import { openLockEditor } from '../lockscreen/LockEditor';
 import { usePowerSave } from '../hooks/powerSave';
 import type { useOtaUpdates } from '../hooks/useOtaUpdates';
@@ -88,7 +87,6 @@ const SEARCH: { title: string; route: Route; words?: string }[] = [
   { title: 'App icon style', route: 'icons', words: 'glass original themed' },
   { title: 'Icon size', route: 'icons', words: 'big small' },
   { title: 'Icon spacing', route: 'icons', words: 'gap padding' },
-  { title: 'Instant switches', route: 'centres', words: 'shizuku wifi bluetooth data airplane toggle control centre direct' },
   { title: 'After unlocking, go to', route: 'centres', words: 'unlock home screen last app open' },
   { title: 'Lock screen', route: 'centres', words: 'lockscreen wake unlock clock privacy customize edit style' },
   { title: 'Status row', route: 'centres', words: 'status bar battery signal clock every app' },
@@ -291,62 +289,6 @@ function Section({ title, footer, children }: { title?: string; footer?: string;
 }
 
 /** "Phone" access for the status row: mobile signal of each SIM, and the call pill. Stays on the phone. */
-/**
- * Instant switches: with the free Shizuku helper app running, Wi-Fi, Bluetooth, mobile data and the rest flip right in
- * the control centre instead of opening Android's panel. Three steps, each ticked off as it is done.
- */
-function InstantSwitchesSection() {
-  const [state, reread] = useInstantSwitches();
-  if (state === null) return null;
-  const installed = state !== 'missing';
-  const running = state === 'denied' || state === 'ready';
-  const ready = state === 'ready';
-  const allow = () => void LauncherKit?.requestInstantSwitchesAsync?.().then(reread).catch(reread);
-  const step = (done: boolean, title: string, subtitle: string, button?: { label: string; onPress: () => void }) => (
-    <Row
-      icon={done ? 'checkmark-circle' : 'ellipse-outline'}
-      color={done ? '#30D158' : '#0A84FF'}
-      title={title}
-      subtitle={subtitle}
-      onPress={button?.onPress}
-      right={button && !done ? <Text style={styles.valueWarn}>{button.label}</Text> : undefined}
-    />
-  );
-  return (
-    <Section
-      title="Instant switches"
-      footer="Works for Wi-Fi, Bluetooth, mobile data, airplane mode, location, NFC, Battery saver and Dark theme: one tap in the control centre turns them on or off right there. Shizuku is a free, open-source helper with the same rights as a computer cable; it only runs these switch commands and nothing is sent anywhere. After restarting the phone, open Shizuku and tap Start; until then a switch opens Android's panel. Touch and hold a switch for its full settings."
-    >
-      <Row
-        icon="flash"
-        color={ready ? '#30D158' : '#FF9F0A'}
-        title="Status"
-        subtitle={
-          ready
-            ? 'Ready: switches flip in the control centre'
-            : running
-              ? 'Shizuku is running: allow Phone Themes'
-              : installed
-                ? 'Shizuku is installed but not started'
-                : 'Set up once: three steps'
-        }
-        right={<Text style={ready ? styles.value : styles.valueWarn}>{ready ? 'Ready' : 'Set up'}</Text>}
-      />
-      <Divider />
-      {step(installed, 'Install Shizuku', 'Free, from the Play Store', { label: 'Get', onPress: () => LauncherKit?.openShizuku?.() })}
-      <Divider />
-      {step(
-        running,
-        'Start Shizuku',
-        'In Shizuku: turn on Wireless debugging in Developer options, pair once, then tap Start',
-        installed ? { label: 'Open', onPress: () => LauncherKit?.openShizuku?.() } : undefined,
-      )}
-      <Divider />
-      {step(ready, 'Allow Phone Themes', 'One tap in Shizuku’s prompt', running ? { label: 'Allow', onPress: allow } : undefined)}
-    </Section>
-  );
-}
-
 /** Where unlocking from the theme's lock screen lands: the home screen (default) or the app that was open before. */
 function UnlockToRow() {
   const [to, setTo] = useState<'home' | 'last'>(() => (LauncherKit?.getSetting('unlockTo') === 'last' ? 'last' : 'home'));
@@ -1502,7 +1444,6 @@ export function SettingsSheet({
               )}
               {shown === 'centres' && (
                 <>
-          <InstantSwitchesSection />
           <Section
             title="Lock screen"
             footer="When you wake the phone, the theme's lock screen shows the clock, your widgets, Now playing, Live Alerts and which apps have notifications (their text stays hidden until you unlock, unless you choose otherwise). Swipe up to unlock with your fingerprint, face or PIN as usual: Android's own lock stays in charge, so the phone is exactly as safe. Swipe left for the camera; touch and hold to customize. It stays away during calls."

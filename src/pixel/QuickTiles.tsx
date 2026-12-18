@@ -46,7 +46,7 @@ export function loadPixelTiles(): string[] {
 }
 
 /**
- * Every tile Pixel's Quick Settings can show, live: each switch flips right here (Shizuku, the phone's own tile,
+ * Every tile Pixel's Quick Settings can show, live: each switch flips right here (the phone’s own tile,
  * then Android's panel for it, as in the control centre), touch and hold opens its settings page.
  */
 export function useQuickTiles(controls: ReturnType<typeof useQuickControls>, onClose: () => void): QuickTile[] {

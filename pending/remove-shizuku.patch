@@ -1,0 +1,316 @@
+diff --git a/modules/launcher-kit/android/build.gradle b/modules/launcher-kit/android/build.gradle
+index 7b3f067..f8dffea 100644
+--- a/modules/launcher-kit/android/build.gradle
++++ b/modules/launcher-kit/android/build.gradle
+@@ -20,7 +20,4 @@ android {
+ dependencies {
+   // ReactActivity, for the control centre screen that opens over other apps.
+   implementation 'com.facebook.react:react-android'
+-  // Instant control-centre switches through the Shizuku helper app (Wi-Fi, Bluetooth, data, airplane...).
+-  implementation 'dev.rikka.shizuku:api:13.1.5'
+-  implementation 'dev.rikka.shizuku:provider:13.1.5'
+ }
+diff --git a/modules/launcher-kit/android/src/main/AndroidManifest.xml b/modules/launcher-kit/android/src/main/AndroidManifest.xml
+index 19c9a28..724ff70 100644
+--- a/modules/launcher-kit/android/src/main/AndroidManifest.xml
++++ b/modules/launcher-kit/android/src/main/AndroidManifest.xml
+@@ -50,19 +50,9 @@
+       <action android:name="android.intent.action.MAIN" />
+       <category android:name="android.intent.category.LAUNCHER" />
+     </intent>
+-    <!-- Instant switches: whether the Shizuku helper app is installed. -->
+-    <package android:name="moe.shizuku.privileged.api" />
+   </queries>
+ 
+   <application>
+-    <!-- Shizuku hands this app its connection here once the user allows it in Shizuku's prompt. -->
+-    <provider
+-      android:name="rikka.shizuku.ShizukuProvider"
+-      android:authorities="${applicationId}.shizuku"
+-      android:multiprocess="false"
+-      android:enabled="true"
+-      android:exported="true"
+-      android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+ 
+     <!-- The control centre opened over any app. Own task, so closing it returns to that app. -->
+     <activity
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
+index cf161a0..5b517d1 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
+@@ -871,40 +871,6 @@ class LauncherKitModule : Module() {
+       }
+     }
+ 
+-    /**
+-     * Instant switches through the Shizuku helper app: "missing" (not installed), "stopped" (installed, not
+-     * started), "denied" (started, this app not allowed yet) or "ready".
+-     */
+-    Function("getInstantSwitches") {
+-      ShizukuSwitch.state(context)
+-    }
+-
+-    /** Shows Shizuku's "allow Phone Themes?" prompt (when Shizuku runs); resolves the state afterwards. */
+-    AsyncFunction("requestInstantSwitchesAsync") { promise: Promise ->
+-      ShizukuSwitch.requestPermission(context) { state -> promise.resolve(state) }
+-    }
+-
+-    /** Opens Shizuku to start it, or its download page when it isn't installed. */
+-    Function("openShizuku") {
+-      ShizukuSwitch.open(context)
+-    }
+-
+-    /**
+-     * Turns Wi-Fi, Bluetooth, mobile data, airplane mode, location, NFC, Battery saver or Dark theme on or off
+-     * right here, without any Android panel (needs Shizuku, see getInstantSwitches). Resolves true when it
+-     * switched; false means the caller falls back to the quick-settings tile or the panel.
+-     */
+-    AsyncFunction("setSwitchAsync") { kind: String, on: Boolean, promise: Promise ->
+-      val ctx = context
+-      ShizukuSwitch.set(ctx, kind, on, { TopEdgeAccessibilityService.switchState(ctx, kind) }) { ok ->
+-        if (ok) {
+-          changes.removeCallbacks(sendStatus)
+-          changes.postDelayed(sendStatus, 50)
+-        }
+-        promise.resolve(ok)
+-      }
+-    }
+-
+     /** Pulls down the system notification shade (quick = true: the full quick settings). */
+     Function("expandSystemShade") { quick: Boolean ->
+       TopEdgeAccessibilityService.instance?.let { return@Function it.openSystemPanel(quick) }
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ShizukuSwitch.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ShizukuSwitch.kt
+deleted file mode 100644
+index 40fdd46..0000000
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ShizukuSwitch.kt
++++ /dev/null
+@@ -1,177 +0,0 @@
+-package expo.modules.launcherkit
+-
+-import android.content.Context
+-import android.content.Intent
+-import android.content.pm.PackageManager
+-import android.net.Uri
+-import android.os.ParcelFileDescriptor
+-import android.os.SystemClock
+-import android.util.Log
+-import moe.shizuku.server.IShizukuService
+-import rikka.shizuku.Shizuku
+-import java.util.concurrent.Executors
+-import java.util.concurrent.TimeUnit
+-
+-/**
+- * Instant control-centre switches through Shizuku, a free helper app that the user starts once with
+- * Wireless debugging. It runs Android's own switch commands (`svc wifi enable` and so on) as the
+- * computer-cable (ADB) user, which Android allows and ordinary apps are not allowed. Only the fixed
+- * commands below are ever run; nothing is read back except whether they worked.
+- */
+-object ShizukuSwitch {
+-  private const val TAG = "ShizukuSwitch"
+-  const val PACKAGE = "moe.shizuku.privileged.api"
+-  private const val REQUEST_CODE = 4711
+-
+-  private val worker = Executors.newSingleThreadExecutor()
+-  private val readers = Executors.newCachedThreadPool()
+-
+-  /** Switches this can flip, with the commands for on and for off (the first that works wins). */
+-  private fun commands(kind: String, on: Boolean): List<String>? = when (kind) {
+-    "wifi" -> if (on) listOf("cmd wifi set-wifi-enabled enabled", "svc wifi enable")
+-      else listOf("cmd wifi set-wifi-enabled disabled", "svc wifi disable")
+-    "bluetooth" -> if (on) listOf("cmd bluetooth_manager enable", "svc bluetooth enable")
+-      else listOf("cmd bluetooth_manager disable", "svc bluetooth disable")
+-    "mobiledata" -> if (on) listOf("svc data enable", "cmd phone data enable")
+-      else listOf("svc data disable", "cmd phone data disable")
+-    "airplane" -> listOf("cmd connectivity airplane-mode ${if (on) "enable" else "disable"}")
+-    "location" -> listOf(
+-      "cmd location set-location-enabled ${if (on) "true" else "false"}",
+-      "settings put secure location_mode ${if (on) 3 else 0}"
+-    )
+-    "nfc" -> listOf("svc nfc ${if (on) "enable" else "disable"}")
+-    "powersave" -> listOf("cmd power set-mode ${if (on) 1 else 0}", "settings put global low_power ${if (on) 1 else 0}")
+-    "darktheme" -> listOf("cmd uimode night ${if (on) "yes" else "no"}")
+-    else -> null
+-  }
+-
+-  fun supports(kind: String) = commands(kind, true) != null
+-
+-  fun installed(context: Context): Boolean = try {
+-    context.packageManager.getPackageInfo(PACKAGE, 0)
+-    true
+-  } catch (e: Exception) {
+-    false
+-  }
+-
+-  private fun running(): Boolean = try {
+-    Shizuku.pingBinder() && !Shizuku.isPreV11()
+-  } catch (e: Throwable) {
+-    false
+-  }
+-
+-  private fun allowed(): Boolean = try {
+-    running() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+-  } catch (e: Throwable) {
+-    false
+-  }
+-
+-  /** "missing" (not installed), "stopped" (not started), "denied" (this app not allowed yet) or "ready". */
+-  fun state(context: Context): String = when {
+-    allowed() -> "ready"
+-    running() -> "denied"
+-    installed(context) -> "stopped"
+-    else -> "missing"
+-  }
+-
+-  fun ready() = allowed()
+-
+-  /** Shows Shizuku's own "allow Phone Themes?" prompt; [done] gets the state afterwards. */
+-  fun requestPermission(context: Context, done: (String) -> Unit) {
+-    if (!running()) return done(state(context))
+-    if (allowed()) return done("ready")
+-    var answered = false
+-    val listener = object : Shizuku.OnRequestPermissionResultListener {
+-      override fun onRequestPermissionResult(requestCode: Int, grantResult: Int) {
+-        if (requestCode != REQUEST_CODE || answered) return
+-        answered = true
+-        Shizuku.removeRequestPermissionResultListener(this)
+-        done(state(context))
+-      }
+-    }
+-    try {
+-      Shizuku.addRequestPermissionResultListener(listener)
+-      Shizuku.requestPermission(REQUEST_CODE)
+-    } catch (e: Throwable) {
+-      Log.w(TAG, "Permission request failed", e)
+-      Shizuku.removeRequestPermissionResultListener(listener)
+-      if (!answered) {
+-        answered = true
+-        done(state(context))
+-      }
+-    }
+-  }
+-
+-  /** Opens Shizuku (to start it), or its store page when it isn't installed. */
+-  fun open(context: Context): Boolean {
+-    val launch = context.packageManager.getLaunchIntentForPackage(PACKAGE)
+-    val intent = launch ?: Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$PACKAGE")).also {
+-      if (it.resolveActivity(context.packageManager) == null) {
+-        it.data = Uri.parse("https://shizuku.rikka.app/download/")
+-      }
+-    }
+-    return try {
+-      context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+-      true
+-    } catch (e: Exception) {
+-      false
+-    }
+-  }
+-
+-  /**
+-   * Turns [kind] on or off off the main thread. [done] gets true once a command worked (exit 0 with no
+-   * error printed) and, where the phone can say, the switch really is in the new position.
+-   */
+-  fun set(context: Context, kind: String, on: Boolean, read: () -> Boolean?, done: (Boolean) -> Unit) {
+-    val list = commands(kind, on)
+-    if (list == null || !allowed()) return done(false)
+-    worker.execute {
+-      val started = SystemClock.uptimeMillis()
+-      var ok = false
+-      for (cmd in list) {
+-        if (run(cmd)) {
+-          ok = true
+-          break
+-        }
+-      }
+-      if (ok) {
+-        // Wi-Fi and Bluetooth take a moment to finish; wait for the real state (2.5 s at most).
+-        while (SystemClock.uptimeMillis() - started < 2500) {
+-          val now = try { read() } catch (e: Exception) { null }
+-          if (now == null || now == on) break
+-          Thread.sleep(80)
+-        }
+-      }
+-      Log.i(TAG, "$kind -> $on: ${if (ok) "done" else "failed"} in ${SystemClock.uptimeMillis() - started} ms")
+-      done(ok)
+-    }
+-  }
+-
+-  /** Runs one command as the ADB user; true when it exits 0 without printing an error. */
+-  private fun run(cmd: String): Boolean = try {
+-    val service = IShizukuService.Stub.asInterface(Shizuku.getBinder())
+-    val process = service.newProcess(arrayOf("sh", "-c", cmd), null, null)
+-    // Both outputs are read on a helper thread (and closed), so a command that prints a lot can't stall.
+-    val out = ParcelFileDescriptor.AutoCloseInputStream(process.inputStream)
+-    val err = ParcelFileDescriptor.AutoCloseInputStream(process.errorStream)
+-    val text = readers.submit<String> {
+-      val a = out.use { it.bufferedReader().readText() }
+-      val b = err.use { it.bufferedReader().readText() }
+-      (a + "\n" + b).trim()
+-    }
+-    val finished = process.waitForTimeout(4000, TimeUnit.MILLISECONDS.name)
+-    if (!finished) process.destroy()
+-    val output = try { text.get(1, TimeUnit.SECONDS) } catch (e: Exception) {
+-      runCatching { out.close() }
+-      runCatching { err.close() }
+-      ""
+-    }
+-    val code = if (finished) process.exitValue() else -1
+-    val failed = code != 0 || Regex("(?i)(exception|error|unknown|not found|usage:|can't find)").containsMatchIn(output)
+-    if (failed) Log.w(TAG, "`$cmd` -> $code ${output.take(200)}")
+-    !failed
+-  } catch (e: Throwable) {
+-    Log.w(TAG, "`$cmd` failed", e)
+-    false
+-  }
+-}
+diff --git a/modules/launcher-kit/index.ts b/modules/launcher-kit/index.ts
+index 1fe4980..79b99f9 100644
+--- a/modules/launcher-kit/index.ts
++++ b/modules/launcher-kit/index.ts
+@@ -24,6 +24,5 @@ export type {
+   RoughLocation,
+   SystemPanel,
+   TileKind,
+-  InstantSwitchState,
+   WidgetProvider,
+ } from './src/LauncherKit.types';
+diff --git a/modules/launcher-kit/src/LauncherKit.types.ts b/modules/launcher-kit/src/LauncherKit.types.ts
+index ac48560..da1b27a 100644
+--- a/modules/launcher-kit/src/LauncherKit.types.ts
++++ b/modules/launcher-kit/src/LauncherKit.types.ts
+@@ -32,8 +32,6 @@ export type TileKind =
+   /** Mobile data (newer builds; older ones report false and the Internet panel opens instead). */
+   | 'mobiledata';
+ 
+-/** Instant switches (Shizuku): missing = not installed, stopped = not started, denied = not allowed, ready. */
+-export type InstantSwitchState = 'missing' | 'stopped' | 'denied' | 'ready';
+ 
+ export type SystemPanel =
+   | 'wifi'
+diff --git a/modules/launcher-kit/src/LauncherKitModule.ts b/modules/launcher-kit/src/LauncherKitModule.ts
+index 10b2b65..ed6983b 100644
+--- a/modules/launcher-kit/src/LauncherKitModule.ts
++++ b/modules/launcher-kit/src/LauncherKitModule.ts
+@@ -24,7 +24,6 @@ import type {
+   RoughLocation,
+   SystemPanel,
+   TileKind,
+-  InstantSwitchState,
+   WidgetProvider,
+ } from './LauncherKit.types';
+ 
+@@ -195,15 +194,6 @@ declare class LauncherKitModule extends NativeModule<{
+   /** Flips the switch by tapping its quick-settings tile (needs the top-swipe service). Only in newer builds of the app. */
+   toggleSystemTileAsync?(kind: TileKind): Promise<boolean>;
+ 
+-  // Instant switches through the Shizuku helper app (only in newer builds of the app)
+-  /** missing (not installed), stopped (not started), denied (this app not allowed yet) or ready. */
+-  getInstantSwitches?(): InstantSwitchState;
+-  /** Shizuku's own "allow Phone Themes?" prompt; resolves the state afterwards. */
+-  requestInstantSwitchesAsync?(): Promise<InstantSwitchState>;
+-  /** Opens Shizuku to start it, or its download page when it isn't installed. */
+-  openShizuku?(): boolean;
+-  /** Turns a switch on or off in place (needs the state to be ready). True when it switched. */
+-  setSwitchAsync?(kind: TileKind, on: boolean): Promise<boolean>;
+ }
+ 
+ // Optional: the module only exists in Android builds (not in Expo Go, iOS or web).

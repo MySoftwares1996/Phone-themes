@@ -131,19 +131,10 @@ jobs:
           "$BT/apksigner" sign --ks t.jks --ks-pass pass:android --key-pass pass:android --out app.apk aligned.apk
           "$BT/apksigner" verify app.apk && echo "Repacked APK verified"
 
-      - name: Get Shizuku (for the instant switches test)
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release download -R RikkaApps/Shizuku --pattern '*.apk' --output shizuku.apk || echo "Shizuku download failed"
-          ls -la app.apk shizuku.apk || true
-
       - uses: actions/upload-artifact@v4
         with:
           name: apks
-          path: |
-            app.apk
-            shizuku.apk
+          path: app.apk
           retention-days: 1
 
       - name: Emulator snapshot from the cache

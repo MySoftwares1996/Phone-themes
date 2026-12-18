@@ -8,6 +8,10 @@ Parked now:
 - `panel-closes-when-left.patch`: the panel screen over apps closes when Home or another app comes to the front,
   as Android's shade does (it stayed behind, still open, and the next pull showed the wrong panel or old state).
   The app side already closes it when another app comes to the front; only native code sees the Home press.
+- `remove-shizuku.patch`: takes the Shizuku helper out of the app (its library, its connection point in the
+  manifest, and the switch code that used it). Owner's wish 18 Dec: no other apps to install. The app side
+  already stopped using it: switches flip through the phone's own quick-settings tile, tapped by the app's
+  accessibility service, else Android's own panel opens.
 
 In the APK built 17 Dec after the "faster emulator test" commit (owner's go-ahead 17 Dec; runtime 2de0e258):
 - Full-screen alerts (alarms, timers, reminders, calls from other apps) open over the theme's lock screen. Android
