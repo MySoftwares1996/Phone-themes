@@ -2,7 +2,7 @@ import { DEFAULT_LOCK, normalizeLock, PIXEL_LOCK_CLOCK, type LockConfig } from '
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 
 import { LauncherKit, type IconStyle } from '../../modules/launcher-kit';
-import { switchOffCapsule } from '../liveAlerts/liveAlerts';
+import { enableCapsuleOnce } from '../liveAlerts/liveAlerts';
 import { setSchemeChoice, type SchemeChoice } from '../pixel/scheme';
 
 export type HomeLayout = 'drawer' | 'standard';
@@ -186,7 +186,7 @@ const SettingsContext = createContext<ContextValue>({ settings: DEFAULTS, update
 /** Loads the saved settings and applies the colour scheme they choose. */
 function loadAndApply() {
   const s = load();
-  switchOffCapsule();
+  enableCapsuleOnce();
   setSchemeChoice(s.pixelColors);
   return s;
 }

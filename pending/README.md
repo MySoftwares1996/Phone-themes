@@ -21,10 +21,8 @@ Parked now:
   button, the bar showed a grey patch behind the clock (one or two of the 24 sampled colours caught the button).
   Each colour is now the middle of the five around it. Not compiled yet.
 
-Parked now (no patch file, to do in a later APK):
-- Delete the old Live Alert capsule from `StatusStrip.kt` (it drew over other apps) and the matching module functions.
-  It is already switched off for every phone: the app sets the saved `liveAlerts` setting to `enabled: false` at each
-  start, so nothing needs the APK for the capsule to be gone.
+Live Alerts: the launcher's capsule is back (home and panels in JavaScript, over apps in the native bar), so the old
+capsule code in `StatusStrip.kt` must stay. Music is not shown in it (Android's media controls have their own place).
 
 (Everything else parked was applied on 18 Dec for the APK below.)
 

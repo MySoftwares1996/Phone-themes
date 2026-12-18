@@ -62,6 +62,18 @@ test("the launcher's status row comes back once for phones that had it switched 
   expect(later.homeStatusBar).toBe(false);
 });
 
+test('Live Alerts are switched on once, then a later choice sticks', () => {
+  load({ version: 10, design: 'pixel', drawerStyle: 'all' }, { liveAlerts: JSON.stringify({ enabled: false }) });
+  expect(JSON.parse(mockFake.store.get('liveAlerts')!).enabled).toBe(true);
+  expect(mockFake.store.get('liveAlertsBack')).toBe('1');
+  // Already done once: a phone where the person has turned it off again keeps it off.
+  load(
+    { version: 10, design: 'pixel', drawerStyle: 'all' },
+    { liveAlerts: JSON.stringify({ enabled: false }), liveAlertsBack: '1' },
+  );
+  expect(JSON.parse(mockFake.store.get('liveAlerts')!).enabled).toBe(false);
+});
+
 test('the App Library choice becomes the All apps list, on any version', () => {
   expect(load({ version: 8, design: 'pixel', drawerStyle: 'library' }).drawerStyle).toBe('all');
   expect(load({ version: 3, drawerStyle: 'library' }).drawerStyle).toBe('all');
