@@ -31,6 +31,10 @@ Parked now:
   0.3 s and 48 dp). Not compiled yet. The JavaScript side is already in the tree: the Gestures section in Settings
   only shows once `LauncherKit.lockScreen` exists, and the home-screen double tap does nothing without it, so the
   old APK shows no dead switch. Applies on top of the other three patches (checked).
+- `panel-open-flash.patch` (owner's screen recording, 18 Dec: a white, then dark screen while the notification or
+  control centre opens over the home screen): turns off the system "starting window" for the panel screen
+  (`windowDisablePreview`, in both `LauncherKit.ControlCenter` themes). A guess at the cause, not confirmed on the
+  phone, and not compiled. Applies on top of the other four (it touches only the two style files).
 
 Live Alerts: the launcher's capsule is back (home and panels in JavaScript, over apps in the native bar), so the old
 capsule code in `StatusStrip.kt` must stay. Music is not shown in it (Android's media controls have their own place).

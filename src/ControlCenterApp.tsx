@@ -42,8 +42,20 @@ function ThemedOverlay({ children }: { children: ReactNode }) {
 /** A panel screen that only becomes visible this long after it was opened was opened behind the lock. */
 const STALE_MS = 1500;
 
+/**
+ * Waits for the screen's size before anything is built. A panel made while the size is still 0 starts "open" (its
+ * closed position is the size), so it would paint a blank, solid sheet for a moment before it shut and slid in.
+ */
 export default function ControlCenterApp({ panel = 'controls' }: { panel?: 'controls' | 'notifications' }) {
   const { height } = useWindowDimensions();
+  if (!(height > 0)) return null;
+  return <Panels panel={panel} height={height} />;
+}
+
+/** Long enough for the panel's first frame to be drawn before it slides in (about two frames). */
+const FIRST_FRAME_MS = 34;
+
+function Panels({ panel, height }: { panel: 'controls' | 'notifications'; height: number }) {
   const [shown, setShown] = useState(panel);
   const [controller] = useState(() => new SheetController(height, 'top'));
   const [open, setOpen] = useState(false);
@@ -63,7 +75,7 @@ export default function ControlCenterApp({ panel = 'controls' }: { panel?: 'cont
     // keeps the screen waiting and shows it on unlock, long after the swipe. Such a stale opening closes unseen.
     const mountedAt = Date.now();
     let seen = AppState.currentState === 'active';
-    let opening = seen ? setTimeout(() => controller.settle(true), 0) : undefined;
+    let opening = seen ? setTimeout(() => controller.settle(true), FIRST_FRAME_MS) : undefined;
     // In case the change to "active" came before the listener below was added.
     const recheck = setTimeout(() => {
       if (!seen && AppState.currentState === 'active') {
@@ -109,7 +121,7 @@ export default function ControlCenterApp({ panel = 'controls' }: { panel?: 'cont
             LauncherKit?.finishControlCenter();
             return;
           }
-          opening = setTimeout(() => controller.settle(true), 0);
+          opening = setTimeout(() => controller.settle(true), FIRST_FRAME_MS);
         }
         listen();
       }),
