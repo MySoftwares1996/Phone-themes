@@ -4,12 +4,12 @@ Patches here change native code, so they need a new APK (and change the runtime
 fingerprint). They are NOT applied until the owner approves an APK build.
 Apply with `git apply pending/<name>.patch`, then delete the file.
 
-Parked now:
-- `black-flash.patch` (from the 11:38 recording): pulling the shade down over another app showed a dark navy cover for
-  about 0.6 s before the light panel came in (the old dark-glass colour in `TopEdgeAccessibilityService.addVeil`). The
-  cover is now the panel's own surface, light or dark as the Colours setting says (Auto follows the phone). The Phone
-  app's start-up window was black too; it is now the same surface colour (new `launcherkit_colors.xml`, light and night).
-  Not compiled here: the next APK build is its first compile.
+Applied for the next APK (owner's go-ahead 18 Dec; runtime changes with it):
+- Black flash fix (11:38 recording): the cover over an app is the panel's own surface colour, not dark navy; the Phone
+  app's start-up window too (`launcherkit_colors.xml`).
+- 11:42 recording: a red recording dot after the clock (the recorder's ongoing notification), an amber battery while
+  Battery Saver is on, the bar over apps ignores small floating windows (the recorder's chip) and never sits over the
+  launcher's own panel screen. Not compiled before the APK build or the emulator run.
 
 Parked now (no patch file, to do in a later APK):
 - Delete the old Live Alert capsule from `StatusStrip.kt` (it drew over other apps) and the matching module functions.

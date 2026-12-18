@@ -159,6 +159,8 @@ class StatusStrip(private val service: AccessibilityService) {
   /** The app now in front: the home screen of this launcher draws its own row, so the strip steps aside there. */
   fun onWindow(packageName: String, className: String?) {
     if (packageName == "com.android.systemui" || packageName.contains("inputmethod") || packageName.contains("keyboard")) return
+    // The screen recorder's floating chip is a window of its own, not an app in front.
+    if (packageName.contains("screenrecord", true) || packageName.contains("recorder", true)) return
     if (packageName == service.packageName) {
       // This launcher's own screens (home, control centre, dialer) draw their own row: step aside. Only real
       // screens count: its floating chips and this strip's own window also send events and must not flip it.
@@ -355,6 +357,8 @@ class StatusStrip(private val service: AccessibilityService) {
     if (NotificationCenterService.peeking()) return false
     // The lock screen gets this row too (the launcher's home, which draws its own, is hidden behind it there).
     if (home && !locked() && SystemClock.uptimeMillis() >= handoverUntil) return false
+    // The panels draw their own row: this bar never sits over them (after the short hand-over).
+    if (ControlCenterActivity.visible && !locked() && SystemClock.uptimeMillis() >= handoverUntil) return false
     return true
   }
 
@@ -531,7 +535,9 @@ class StatusStrip(private val service: AccessibilityService) {
       callSince = callSince,
       live = if (phone == "idle") readLive(ctx, onLock) else null,
       // Which apps have new notifications is not shown on the lock screen.
-      notes = if (onLock) emptyList() else noteIcons(ctx)
+      notes = if (onLock) emptyList() else noteIcons(ctx),
+      recording = screenRecording(),
+      saver = try { ctx.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true } catch (e: Exception) { false }
     )
   }
 
@@ -548,6 +554,29 @@ class StatusStrip(private val service: AccessibilityService) {
    */
   private var noteIconsVersion = -1L
   private var noteIconsCache: List<Bitmap> = emptyList()
+
+  private var recVersion = -1L
+  private var recCache = false
+
+  /** Whether the phone's screen recorder is running: its ongoing notification (read again only when notifications change). */
+  private fun screenRecording(): Boolean {
+    val v = NotificationCenterService.version.toLong()
+    if (v == recVersion && NotificationCenterService.instance != null) return recCache
+    recVersion = v
+    recCache = try {
+      activeNotifications()?.any { sbn ->
+        val n = sbn.notification
+        val ongoing = n.flags and android.app.Notification.FLAG_ONGOING_EVENT != 0
+        val text = (n.extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString() ?: "") + " " +
+          (n.extras.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString() ?: "")
+        ongoing && (sbn.packageName.contains("screenrecord", true) || sbn.packageName.contains("recorder", true) ||
+          text.contains("screen record", true))
+      } == true
+    } catch (e: Exception) {
+      false
+    }
+    return recCache
+  }
 
   /** The row's notification icons, worked out again only when a notification came or went. */
   private fun noteIcons(ctx: Context): List<Bitmap> {
@@ -821,7 +850,7 @@ class StatusStrip(private val service: AccessibilityService) {
     if (a == null) return false
     if (a.clock != b.clock || a.battery != b.battery || a.charging != b.charging || a.wifi != b.wifi ||
       a.bluetooth != b.bluetooth || a.airplane != b.airplane || a.sims != b.sims || a.call != b.call ||
-      a.callSince != b.callSince
+      a.callSince != b.callSince || a.recording != b.recording || a.saver != b.saver
     ) return false
     if (a.notes.size != b.notes.size || a.notes.indices.any { a.notes[it] !== b.notes[it] }) return false
     val x = a.live
@@ -843,7 +872,11 @@ class StatusStrip(private val service: AccessibilityService) {
     val callSince: Long?,
     val live: Live?,
     /** App icons of new notifications, newest first. */
-    val notes: List<Bitmap>
+    val notes: List<Bitmap>,
+    /** The phone is recording its screen (a red dot after the clock). */
+    val recording: Boolean = false,
+    /** Battery saver is on (the battery is drawn amber). */
+    val saver: Boolean = false
   )
 
   /** One Live Alerts capsule: what to write in it and where a tap goes. */
@@ -1000,7 +1033,16 @@ private class StripView(context: Context, private val d: Float) : View(context) 
     text.color = white
     text.textAlign = Paint.Align.LEFT
     canvas.drawText(s.clock, w(28f), mid - (text.ascent() + text.descent()) / 2f, text)
-    val clockEnd = w(28f) + text.measureText(s.clock)
+    var clockEnd = w(28f) + text.measureText(s.clock)
+    if (s.recording) {
+      // A red dot with a ring: the screen is being recorded.
+      fill.color = Color.rgb(255, 82, 82)
+      canvas.drawCircle(clockEnd + w(10f), mid, w(5f), fill)
+      line.color = Color.argb(110, 255, 82, 82)
+      line.strokeWidth = w(1.2f)
+      canvas.drawCircle(clockEnd + w(10f), mid, w(7.5f), line)
+      clockEnd += w(20f)
+    }
 
     val pill = s.call != "idle"
     val live = if (pill) null else s.live
@@ -1126,7 +1168,7 @@ private class StripView(context: Context, private val d: Float) : View(context) 
     val body = RectF(left, top, left + bw, top + bh)
     canvas.drawRoundRect(body, w(2.2f), w(2.2f), fill)
     val pct = if (s.battery < 0) 100 else s.battery.coerceIn(0, 100)
-    fill.color = if (s.charging) Color.rgb(48, 209, 88) else if (pct <= 15) Color.rgb(255, 69, 58) else white
+    fill.color = if (s.charging) Color.rgb(48, 209, 88) else if (s.saver) Color.rgb(255, 193, 7) else if (pct <= 15) Color.rgb(255, 69, 58) else white
     canvas.save()
     val clip = Path()
     clip.addRoundRect(body, w(2.2f), w(2.2f), Path.Direction.CW)

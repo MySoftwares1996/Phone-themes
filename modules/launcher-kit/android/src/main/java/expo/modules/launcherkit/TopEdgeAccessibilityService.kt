@@ -177,7 +177,8 @@ class TopEdgeAccessibilityService : AccessibilityService() {
       return
     }
     if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-      event.packageName?.toString()?.let { strip?.onWindow(it, event.className?.toString()) }
+      // A small floating window (the screen recorder's chip, a bubble) is not an app in front.
+      if (!smallWindow(event)) event.packageName?.toString()?.let { strip?.onWindow(it, event.className?.toString()) }
     }
     val now = SystemClock.uptimeMillis()
     if (windowEvent(event)) {
@@ -274,6 +275,23 @@ class TopEdgeAccessibilityService : AccessibilityService() {
     then()
   }
 
+  /**
+   * The colour the panels open in: their surface (light, or dark), as the "Colours" setting says (Auto follows the
+   * phone). The plain cover used to be dark navy, a black flash before the light panel came in.
+   */
+  private fun panelColor(): Int {
+    val choice = try {
+      getSharedPreferences("launcher_kit", MODE_PRIVATE).getString("setting:launcherSettings", null)
+        ?.let { org.json.JSONObject(it).optString("pixelColors", "auto") } ?: "auto"
+    } catch (e: Exception) {
+      "auto"
+    }
+    val night = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+      android.content.res.Configuration.UI_MODE_NIGHT_YES
+    val dark = if (choice == "light") false else if (choice == "dark") true else night
+    return if (dark) Color.rgb(17, 19, 24) else Color.rgb(249, 249, 255)
+  }
+
   @SuppressLint("ClickableViewAccessibility")
   private fun addVeil(still: Bitmap?) {
     val wm = getSystemService(WINDOW_SERVICE) as WindowManager
@@ -283,7 +301,7 @@ class TopEdgeAccessibilityService : AccessibilityService() {
         setImageBitmap(still)
       }
     } else {
-      View(this).apply { setBackgroundColor(Color.rgb(12, 15, 26)) }
+      View(this).apply { setBackgroundColor(panelColor()) }
     }
     view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
     view.setOnTouchListener { _, _ -> true }
@@ -346,6 +364,20 @@ class TopEdgeAccessibilityService : AccessibilityService() {
         EdgeTriggerService.PANEL_NOTIFICATIONS
       else -> null
     }
+  }
+
+  private fun smallWindow(e: AccessibilityEvent): Boolean = try {
+    val r = android.graphics.Rect()
+    val src = e.source
+    if (src == null) {
+      false
+    } else {
+      src.getBoundsInScreen(r)
+      val dm = resources.displayMetrics
+      r.width() < dm.widthPixels * 0.6f || r.height() < dm.heightPixels * 0.4f
+    }
+  } catch (e2: Exception) {
+    false
   }
 
   /** The shade's window is open and in use (not just a heads-up notification): notifications. */

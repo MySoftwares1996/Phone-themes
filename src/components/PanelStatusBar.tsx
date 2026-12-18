@@ -23,7 +23,7 @@ import { useAppIcon } from './InstalledAppIcon';
 import { slowTicks } from '../hooks/powerSave';
 import { every, onNotificationsChanged, onStatusChanged } from '../hooks/changeEvents';
 
-type Snapshot = { battery: number | null; charging: boolean; wifi: boolean; bluetooth: boolean; airplane: boolean };
+type Snapshot = { battery: number | null; charging: boolean; saver: boolean; wifi: boolean; bluetooth: boolean; airplane: boolean };
 
 /** A phone call to show in the pill: what to write in it, and (when connected) since when. */
 type CallPill = { label: string; since: number | null };
@@ -48,6 +48,7 @@ function read(): Snapshot | null {
     return {
       battery: s.batteryLevel,
       charging: s.charging,
+      saver: s.powerSave === true,
       wifi: s.wifi,
       bluetooth: s.bluetooth === true,
       airplane: s.airplane,
@@ -77,8 +78,9 @@ function readCall(): { state: 'idle' | 'ringing' | 'offhook'; since: number | nu
  * The apps that have new notifications, newest first, one each (like the icons Android shows after its clock).
  * Silent ones (ongoing, low importance) are left out. Read again only when the notifications change.
  */
-function useNoteApps(): string[] {
+function useNoteApps(): { apps: string[]; recording: boolean } {
   const [apps, setApps] = useState<string[]>([]);
+  const [recording, setRecording] = useState(false);
   useEffect(() => {
     let version = -1;
     const slow = slowTicks();
@@ -90,13 +92,17 @@ function useNoteApps(): string[] {
         if (v === version) return;
         version = v;
         const next: string[] = [];
+        let rec = false;
         const list = [...(LauncherKit.getNotificationsLight?.() ?? LauncherKit.getNotifications())].sort((a, b) => b.postTime - a.postTime);
         for (const n of list) {
+          // The phone's screen recorder keeps an ongoing notification: that is the red dot after the clock.
+          if (n.ongoing && (/screen ?record|recorder/i.test(n.packageName) || /screen record/i.test(`${n.appLabel} ${n.title} ${n.text}`))) rec = true;
           if (n.silent || n.ongoing || next.includes(n.packageName)) continue;
           next.push(n.packageName);
           if (next.length >= MAX_NOTE_ICONS) break;
         }
         setApps((prev) => (prev.join('|') === next.join('|') ? prev : next));
+        setRecording(rec);
       } catch {
         // the listener is reconnecting; try again next time
       }
@@ -112,7 +118,7 @@ function useNoteApps(): string[] {
       sub.remove();
     };
   }, []);
-  return apps;
+  return { apps, recording };
 }
 
 function NoteIcon({ packageName }: { packageName: string }) {
@@ -342,8 +348,8 @@ function Row({ lock, surface }: { lock?: boolean; surface?: boolean }) {
   const showWifi = fits.has('wifi');
   const showBluetooth = fits.has('bluetooth');
   const showAirplane = fits.has('airplane');
-  const noteApps = useNoteApps();
-  const noteRoom = width / 2 - middle - SIDE_PAD - CLOCK_W - 8;
+  const { apps: noteApps, recording } = useNoteApps();
+  const noteRoom = width / 2 - middle - SIDE_PAD - CLOCK_W - (recording ? 20 : 0) - 8;
   const notes = noteApps.slice(0, Math.max(0, Math.floor((noteRoom + NOTE_GAP) / (NOTE_ICON + NOTE_GAP))));
 
   return (
@@ -356,6 +362,7 @@ function Row({ lock, surface }: { lock?: boolean; surface?: boolean }) {
         ) : (
           <Text style={[styles.time, { color: fg }, styles.timePixel]}>{shortTime(now)}</Text>
         )}
+        {!lock && recording && <View style={styles.recDot} accessible accessibilityLabel="Screen recording" />}
         {!lock && notes.length > 0 && (
           <View style={styles.notes} accessible accessibilityLabel={`Notifications from ${notes.length} apps`}>
             {notes.map((p) => (
@@ -385,7 +392,7 @@ function Row({ lock, surface }: { lock?: boolean; surface?: boolean }) {
         {showWifi && <Ionicons name="wifi" size={17} color={fg} />}
         {/* The percentage first, then an upright battery. */}
         {showBattery && snap && snap.battery != null && <Text style={[styles.percent, styles.percentPixel, { color: fg }]}>{snap.battery}%</Text>}
-        {showBattery && snap && <MaterialIcons name={pixelBattery(snap.battery, snap.charging)} size={17} color={fg} style={styles.batteryPixel} />}
+        {showBattery && snap && <MaterialIcons name={pixelBattery(snap.battery, snap.charging)} size={17} color={snap.saver && !snap.charging ? '#FFC107' : fg} style={styles.batteryPixel} />}
       </View>
     </View>
   );
@@ -409,6 +416,7 @@ const styles = StyleSheet.create({
   timePixel: { fontSize: 15, fontWeight: '500' },
   percentPixel: { fontWeight: '500', marginLeft: 0 },
   batteryPixel: { marginLeft: -4 },
+  recDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#FF5252', marginLeft: 8, marginRight: 2, borderWidth: 2, borderColor: 'rgba(255,82,82,0.35)' },
   left: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   notes: { flexDirection: 'row', alignItems: 'center', gap: NOTE_GAP },
   noteIcon: { width: NOTE_ICON, height: NOTE_ICON, borderRadius: 4 },
