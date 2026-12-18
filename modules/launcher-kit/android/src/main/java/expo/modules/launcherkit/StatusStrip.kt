@@ -1065,6 +1065,11 @@ private class StripView(context: Context, private val d: Float) : View(context) 
    * dark on a light part and white on a dark part.
    */
   var barColors: IntArray? = null
+    set(value) {
+      field = value
+      shader = null
+      invalidate()
+    }
   /** The top rows of the app in front (Android 14+), drawn as the bar's background; null: the colours are used. */
   var picture: Bitmap? = null
     set(value) {
@@ -1073,11 +1078,6 @@ private class StripView(context: Context, private val d: Float) : View(context) 
     }
   private val pictureRect = Rect()
   private val picturePaint = Paint(Paint.FILTER_BITMAP_FLAG)
-    set(value) {
-      field = value
-      shader = null
-      invalidate()
-    }
 
   private var shader: Shader? = null
   private val bar = Paint()
