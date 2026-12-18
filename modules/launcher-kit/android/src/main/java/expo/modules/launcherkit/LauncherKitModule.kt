@@ -296,7 +296,39 @@ class LauncherKitModule : Module() {
 
     OnActivityEntersForeground {
       appContext.reactContext?.let { WidgetHost.startListening(it) }
+      // Tell the phone this window may reach under the camera cut-out. Without it some phones (ColorOS) keep their
+      // own status bar, with its live capsule, on top of the panels, and leave a band of wallpaper colour above the home.
+      try {
+        appContext.currentActivity?.let { a ->
+          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val lp = a.window.attributes
+            if (lp.layoutInDisplayCutoutMode != android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES) {
+              lp.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+              a.window.attributes = lp
+            }
+          }
+        }
+      } catch (e: Exception) {
+        android.util.Log.w("PhoneThemes", "cut-out mode: ${e.message}")
+      }
     }
+
+    /**
+     * Whether Android's own status bar is on screen over this app right now (it should not be while a panel has
+     * hidden it). The panels use this to hide their own row when the phone insists on its bar, so there is never a
+     * double bar.
+     */
+    Function("isSystemStatusBarShown") {
+      try {
+        val decor = appContext.currentActivity?.window?.decorView ?: return@Function false
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return@Function false
+        val insets = decor.rootWindowInsets ?: return@Function false
+        insets.isVisible(android.view.WindowInsets.Type.statusBars())
+      } catch (e: Exception) {
+        false
+      }
+    }
+    Function("supportsStatusBarProbe") { true }
 
     OnActivityEntersBackground {
       appContext.reactContext?.let { WidgetHost.stopListening(it) }

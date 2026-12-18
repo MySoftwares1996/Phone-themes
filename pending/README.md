@@ -2,7 +2,7 @@
 
 Applied on 18 Dec (owner: emulator test and APK without further approval for that loop): `audit-native`, `battery-over-apps`,
 `notification-banner` and `wallpaper-brightness` are now in the tree (their notes below still describe them); the runtime
-fingerprint changed to de73ad52 with them. Parked since: `cutout-band.patch` (see below).
+fingerprint changed to de73ad52 with them. `cutout-band.patch` was applied on 18 Dec for the APK the owner approved that day. Nothing is parked right now.
 
 Patches here change native code, so they need a new APK (and change the runtime
 fingerprint). They are NOT applied until the owner approves an APK build.

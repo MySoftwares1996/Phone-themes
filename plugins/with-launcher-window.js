@@ -17,6 +17,9 @@ module.exports = function withLauncherWindow(config) {
       if (style.$.name === 'Theme.App.SplashScreen' || style.$.name === 'AppTheme') {
         set(style, 'android:windowBackground', '@android:color/transparent');
         set(style, 'android:windowShowWallpaper', 'true');
+        // The window reaches under the camera cut-out even while the status bar is hidden (the home hides it for
+        // its own row). Without this, some phones (ColorOS) leave a flat band of wallpaper colour above the app.
+        set(style, 'android:windowLayoutInDisplayCutoutMode', 'shortEdges');
       }
     }
     return cfg;

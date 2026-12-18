@@ -36,6 +36,9 @@ declare class LauncherKitModule extends NativeModule<{
   supportsChangeEvents?(): boolean;
   /** The launcher's own frosted notification banner exists in this build (Settings > Notifications). */
   supportsCustomBanner?(): boolean;
+  /** Android's own status bar is on screen over this app (newer builds). */
+  isSystemStatusBarShown?(): boolean;
+  supportsStatusBarProbe?(): boolean;
   /** How bright the top strip of a photo is, 0 (black) to 1 (white), or -1 when it cannot be read. Newer builds. */
   getImageBrightnessAsync?(uri: string): Promise<number>;
   /** Builds with the theme's own lock screen. Older builds don't have this. */

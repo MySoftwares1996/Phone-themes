@@ -365,7 +365,11 @@ home
 # Flip a switch by its name and back again; $2/$3 is the setting that must change.
 
 # The shade (Pixel): notifications only, no tiles, no chevron, no brightness bar. Quick Settings is its own screen.
+frames() { sh_ dumpsys gfxinfo $PKG | grep -E 'Total frames rendered|Janky frames|50th percentile|90th percentile|95th percentile|99th percentile' | tr -s ' ' | tr '\n' ';'; }
+# Smoothness: how many frames were slow while the shade opened (the emulator is slower than a phone: compare run to run).
+sh_ dumpsys gfxinfo $PKG reset >/dev/null 2>&1
 open_nc; sleep 2; shot shade
+note "Frames while the shade opened: $(frames)"
 # The very first open after a fresh start can take longer (the panel starts cold): look for up to 8 s more.
 for _ in 1 2 3 4; do dump; screen_has 'Close notification centre' && break; sleep 2; done
 screen_has 'Close notification centre' && pass "Shade is the notification screen" || fail "Shade did not open"

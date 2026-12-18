@@ -318,6 +318,31 @@ function Row({ lock, surface, tone }: { lock?: boolean; surface?: boolean; tone?
   // The system bar steps aside only while a row is up.
   useEffect(hideSystemBar, []);
 
+  // Some phones (ColorOS) keep their own bar on top of the panels whatever an app asks. Then two bars would be drawn
+  // over each other (this row and the phone's, with its capsule): this row steps aside while the phone's bar is up.
+  const [phoneKeepsBar, setPhoneKeepsBar] = useState(false);
+  useEffect(() => {
+    if (lock || !LauncherKit?.supportsStatusBarProbe?.()) return;
+    let shownFor = 0;
+    let fast = 0;
+    let id: ReturnType<typeof setTimeout>;
+    const look = () => {
+      let shown = false;
+      try {
+        shown = AppState.currentState === 'active' && !!LauncherKit?.isSystemStatusBarShown?.();
+      } catch {
+        shown = false;
+      }
+      shownFor = shown ? shownFor + 1 : 0;
+      setPhoneKeepsBar((was) => (shownFor >= 3 ? true : shownFor === 0 ? false : was));
+      // Quickly while the panel opens (4 s), then now and then.
+      fast += 1;
+      id = setTimeout(look, fast < 8 ? 500 : 2000);
+    };
+    id = setTimeout(look, 300);
+    return () => clearTimeout(id);
+  }, [lock]);
+
   useEffect(() => {
     const refresh = () => {
       setSnap(read());
@@ -400,6 +425,7 @@ function Row({ lock, surface, tone }: { lock?: boolean; surface?: boolean; tone?
   const noteRoom = width / 2 - (capsule ? CAPSULE_LEFT : middle) - SIDE_PAD - CLOCK_W - (recording ? 20 : 0) - 8;
   const notes = noteApps.slice(0, Math.max(0, Math.floor((noteRoom + NOTE_GAP) / (NOTE_ICON + NOTE_GAP))));
 
+  if (phoneKeepsBar) return null;
   return (
     <View pointerEvents="box-none" style={[styles.row, { height }]}>
       {/* The bar sits on the wallpaper (nothing opaque behind it); only a faint fade keeps the text readable
