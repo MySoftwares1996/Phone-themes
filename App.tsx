@@ -31,6 +31,7 @@ import { useOtaUpdates } from './src/hooks/useOtaUpdates';
 import { WidgetsPage } from './src/widgets/WidgetsPage';
 import { PanelStatusBar } from './src/components/PanelStatusBar';
 import { HomeMenu, openHomeMenu } from './src/components/HomeMenu';
+import { runBackLayer } from './src/backStack';
 import { useDoubleTapLock } from './src/doubleTapLock';
 import { AppMenuProvider } from './src/components/AppMenu';
 import { BadgeProvider } from './src/hooks/useBadges';
@@ -130,7 +131,15 @@ function HomeScreen() {
     return () => sub?.remove();
   }, [hideControls, hideNotifications, hideDrawer, launch]);
 
-  // A launcher is the home screen: Back closes an open sheet, but never the launcher.
+  // A launcher is the home screen: Back closes the top layer (Settings, a panel, the app screen, widget edit mode,
+  // a home page that isn't the main one), but never the launcher.
+  // Android gives Back to the handler added last, and other screens of the app share this JavaScript runtime. So
+  // the handler is added again whenever a sheet opens or this screen comes back to the front: it is then on top.
+  const [backEpoch, setBackEpoch] = useState(0);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && setBackEpoch((n) => n + 1));
+    return () => sub.remove();
+  }, []);
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -138,11 +147,16 @@ function HomeScreen() {
       else if (controlsController.isOpen) hideControls();
       else if (notificationsController.isOpen) hideNotifications();
       else if (drawerController.isOpen) hideDrawer();
+      else runBackLayer();
       return true;
     });
     return () => sub.remove();
   }, [
     settingsOpen,
+    drawer.open,
+    controls.open,
+    notifications.open,
+    backEpoch,
     drawerController,
     hideDrawer,
     controlsController,

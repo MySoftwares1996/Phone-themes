@@ -34,6 +34,7 @@ import {
   type WidgetSize,
   type WidgetType,
 } from './widgetLayout';
+import { useBackLayer } from '../backStack';
 import { setWidgetEditing } from './editState';
 import { WidgetView } from './widgets';
 import { AppWidgetPicker } from './AppWidgetPicker';
@@ -575,6 +576,9 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
       setWidgetEditing(false);
     };
   }, [editing, jiggle]);
+
+  // Back leaves edit mode.
+  useBackLayer(editing, () => setEditing(false));
 
   // Leave edit mode when the page goes off screen.
   useEffect(() => {

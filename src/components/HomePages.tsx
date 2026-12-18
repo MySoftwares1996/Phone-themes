@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, FlatList, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 
 import { openHomeMenu } from './HomeMenu';
+import { useBackLayer } from '../backStack';
 import { useDoubleTapLock } from '../doubleTapLock';
 
 import type { InstalledApp } from '../../modules/launcher-kit';
@@ -79,6 +80,12 @@ export function HomePages({
     listRef.current?.scrollToIndex({ index: mainPage, animated: true });
     setPage(mainPage);
   }, [homeSignal, mainPage]);
+
+  // Back from another home page goes to the main one, like the Home button does.
+  useBackLayer(page !== mainPage, () => {
+    listRef.current?.scrollToIndex({ index: mainPage, animated: true });
+    setPage(mainPage);
+  });
 
   // The list restarts on the first home page when its grid changes, and when
   // leaving: keep the wallpaper's parallax in step with it.
