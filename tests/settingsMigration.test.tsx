@@ -49,8 +49,17 @@ test('a Pixel user keeps their choices (grouped app list stays)', () => {
 });
 
 test('settings of a Pixel user who is up to date are not rewritten', () => {
-  load({ version: 7, design: 'pixel', drawerStyle: 'all' });
-  expect(JSON.parse(mockFake.store.get('launcherSettings')!).version).toBe(7);
+  load({ version: 9, design: 'pixel', drawerStyle: 'all' });
+  expect(JSON.parse(mockFake.store.get('launcherSettings')!).version).toBe(9);
+});
+
+test("Android's own status bar everywhere, once: the launcher's row is switched off, and a later choice sticks", () => {
+  const old = load({ version: 8, design: 'pixel', homeStatusBar: true, panelStatusBar: true, statusEverywhere: true });
+  expect(old.homeStatusBar).toBe(false);
+  expect(old.panelStatusBar).toBe(false);
+  expect(old.statusEverywhere).toBe(false);
+  const later = load({ version: 9, design: 'pixel', homeStatusBar: true });
+  expect(later.homeStatusBar).toBe(true);
 });
 
 test('the old Live Alert capsule is switched off once, whatever was saved', () => {

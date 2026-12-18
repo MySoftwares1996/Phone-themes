@@ -96,9 +96,10 @@ const DEFAULTS: LauncherSettings = {
   clockMode: 'home',
   badges: true,
   edgeHandles: false,
-  panelStatusBar: true,
-  homeStatusBar: true,
-  statusEverywhere: true,
+  // Android's own status bar everywhere (one bar, with its own Live Alert capsule); the launcher's row is opt-in.
+  panelStatusBar: false,
+  homeStatusBar: false,
+  statusEverywhere: false,
   lockScreen: true,
   chargeAnimation: true,
   lock: DEFAULT_LOCK,
@@ -125,7 +126,7 @@ const DEFAULTS: LauncherSettings = {
 
 const STORAGE_KEY = 'launcherSettings';
 /** Bump to re-apply new defaults once to settings saved by older versions. */
-const SETTINGS_VERSION = 8;
+const SETTINGS_VERSION = 9;
 
 function load(): LauncherSettings {
   try {
@@ -159,11 +160,14 @@ function load(): LauncherSettings {
       (saved as { design?: string }).design === 'ios'
         ? { drawerStyle: 'all' as const }
         : {};
+    // Version 9: Android's own status bar everywhere, so its Live Alert capsule shows on every screen. The launcher's
+    // row stays in Settings, switched off (once, here; a person who turns it back on keeps it).
+    const androidBar = (version ?? 1) < 9 ? { panelStatusBar: false, homeStatusBar: false, statusEverywhere: false } : {};
     let lock = normalizeLock(saved.lock);
     // …and the lock screen's clock becomes Pixel's: hours above minutes, regular weight (only if never restyled).
     if ((version ?? 1) < 7 && lock.style === 'classic') lock = { ...lock, ...PIXEL_LOCK_CLOCK };
-    const result: LauncherSettings = { ...DEFAULTS, ...saved, ...migrated, ...glass, ...calm, ...vivid, ...pixel, ...noIphone, ...noLibrary, lock };
-    if ((version ?? 1) < 7 || (saved as { design?: string }).design === 'ios') {
+    const result: LauncherSettings = { ...DEFAULTS, ...saved, ...migrated, ...glass, ...calm, ...vivid, ...pixel, ...noIphone, ...noLibrary, ...androidBar, lock };
+    if ((version ?? 1) < 9 || (saved as { design?: string }).design === 'ios') {
       // Once, on moving to Pixel: saved right away, so the migration is not repeated.
       LauncherKit?.setSetting(STORAGE_KEY, JSON.stringify({ ...result, version: SETTINGS_VERSION }));
     }

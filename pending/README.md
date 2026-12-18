@@ -12,6 +12,8 @@ Applied for the next APK (owner's go-ahead 18 Dec; runtime changes with it):
   launcher's own panel screen. Not compiled before the APK build or the emulator run.
 
 Parked now:
+(Android's own status bar is now the default everywhere, so the two bar patches below only matter for someone who
+turns the launcher's Pixel row back on in Settings.)
 - `panel-bar.patch` (12:44 screenshot, Quick Settings over the launcher): Android's own status bar (with its clock,
   chips and Live Alert capsule) showed over the panel's own row, so two bars and two batteries were on top of each
   other. The bar over apps now stays on top of the panel, in the panel's own colour (light or dark), so there is
