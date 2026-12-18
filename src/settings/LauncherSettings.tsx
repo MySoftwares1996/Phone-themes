@@ -41,6 +41,8 @@ export type LauncherSettings = {
   homeStatusBar: boolean;
   /** The battery's percentage: inside the icon, next to it, or not shown. */
   batteryPercent: 'inside' | 'outside' | 'off';
+  /** Text colour of the home status row over the wallpaper: follow the wallpaper, or always white / always dark. */
+  statusInk: 'auto' | 'light' | 'dark';
   /** The launcher's own frosted banner for new notifications, instead of Android's (newer builds; read natively). */
   customBanner: boolean;
   /** The same row over every app (a strip over Android's bar; needs the "swipe from the very top" service). */
@@ -108,6 +110,7 @@ const DEFAULTS: LauncherSettings = {
   homeStatusBar: true,
   batteryPercent: 'inside',
   customBanner: false,
+  statusInk: 'auto',
   statusEverywhere: true,
   doubleTapHome: true,
   doubleTapStatus: true,

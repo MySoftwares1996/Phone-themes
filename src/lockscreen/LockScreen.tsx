@@ -24,6 +24,7 @@ import { openApp, useAppIcon } from '../components/InstalledAppIcon';
 import { haptic as tap } from '../haptics';
 import { every, onNotificationsChanged, onStatusChanged } from '../hooks/changeEvents';
 import { useMinute } from '../hooks/useMinute';
+import { useReduceMotion } from '../hooks/useReduceMotion';
 import { launchIntent } from '../launch';
 import { useMutedApps } from '../notifyMute';
 import { resolveWallpapers } from '../theme/wallpapers';
@@ -337,8 +338,37 @@ function NowPlayingCard({ dark }: { dark: boolean }) {
   );
 }
 
+/** A card the person can swipe sideways to clear it (the card slides out, then onClear is called). */
+function SwipeAway({ children, onClear, enabled }: { children: ReactNode; onClear: () => void; enabled: boolean }) {
+  const { width } = useWindowDimensions();
+  const [x] = useState(() => new Animated.Value(0));
+  const back = useCallback(() => Animated.spring(x, { toValue: 0, useNativeDriver: true, bounciness: 6 }).start(), [x]);
+  const pan = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_e, g) => enabled && Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+        onPanResponderTerminationRequest: () => false,
+        onPanResponderMove: (_e, g) => x.setValue(g.dx),
+        onPanResponderRelease: (_e, g) => {
+          if (Math.abs(g.dx) > width * 0.3 || Math.abs(g.vx) > 0.9) {
+            tap('medium');
+            Animated.timing(x, { toValue: (g.dx < 0 ? -1 : 1) * width, duration: 150, useNativeDriver: true }).start(() => onClear());
+          } else back();
+        },
+        onPanResponderTerminate: back,
+      }),
+    [enabled, width, x, back, onClear],
+  );
+  const opacity = x.interpolate({ inputRange: [-width * 0.6, 0, width * 0.6], outputRange: [0.2, 1, 0.2], extrapolate: 'clamp' });
+  return (
+    <Animated.View style={{ opacity, transform: [{ translateX: x }] }} {...pan.panHandlers}>
+      {children}
+    </Animated.View>
+  );
+}
+
 function Notes({
-  items,
+  items: all,
   config,
   now,
   preview,
@@ -349,6 +379,19 @@ function Notes({
   preview: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
+  // Cleared here: gone at once, while Android removes them (the list is read again when it does).
+  const [cleared, setCleared] = useState<ReadonlySet<string>>(() => new Set());
+  const items = useMemo(() => all.filter((n) => !cleared.has(n.key)), [all, cleared]);
+  const clearKeys = useCallback((keys: string[]) => {
+    setCleared((prev) => new Set([...prev, ...keys]));
+    for (const k of keys) {
+      try {
+        LauncherKit?.dismissNotification(k);
+      } catch {
+        // the listener is reconnecting; the card stays hidden until the list is read again
+      }
+    }
+  }, []);
   if (config.privacy === 'none' || items.length === 0) return null;
   const dark = config.shade;
   const open = () => {
@@ -358,6 +401,27 @@ function Notes({
   };
   const hidden = config.privacy === 'hide';
   const stacks = stacksOf(items);
+  const header = !preview && (
+    <View style={styles.noteHead}>
+      <Text style={styles.noteHeadText}>
+        Notifications · {items.length}
+      </Text>
+      <Pressable
+        onPress={() => {
+          tap('medium');
+          clearKeys(items.map((n) => n.key));
+        }}
+        hitSlop={12}
+        accessibilityRole="button"
+        accessibilityLabel="Clear all notifications"
+      >
+        <Card dark={dark} style={styles.clearChip}>
+          <Text style={styles.clearChipText}>Clear all</Text>
+          <Ionicons name="close" size={14} color="#fff" />
+        </Card>
+      </Pressable>
+    </View>
+  );
 
   if (config.notes === 'count' && !expanded) {
     return (
@@ -385,54 +449,65 @@ function Notes({
     const more = items.length - shown.length;
     return (
       <View style={styles.notes}>
+        {header}
         {shown.map((n) => (
-          <Pressable key={n.key} onPress={open} accessibilityLabel={hidden ? `${n.appLabel} notification` : `${n.appLabel}: ${n.title}`}>
-            <Card dark={dark} style={styles.note}>
-              <AppBadge packageName={n.packageName} size={34} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.noteTitle} numberOfLines={1}>
-                  {hidden ? n.appLabel : n.title || n.appLabel}
-                </Text>
-                <Text style={styles.noteSub} numberOfLines={hidden ? 1 : 2}>
-                  {hidden ? 'Notification' : n.text || n.appLabel}
-                </Text>
-              </View>
-              <Text style={styles.noteWhen}>{ago(n.postTime, now)}</Text>
-            </Card>
-          </Pressable>
+          <SwipeAway key={n.key} enabled={!preview} onClear={() => clearKeys([n.key])}>
+            <Pressable onPress={open} accessibilityLabel={hidden ? `${n.appLabel} notification` : `${n.appLabel}: ${n.title}`}>
+              <Card dark={dark} style={styles.note}>
+                <AppBadge packageName={n.packageName} size={34} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.noteTitle} numberOfLines={1}>
+                    {hidden ? n.appLabel : n.title || n.appLabel}
+                  </Text>
+                  <Text style={styles.noteSub} numberOfLines={hidden ? 1 : 2}>
+                    {hidden ? 'Notification' : n.text || n.appLabel}
+                  </Text>
+                </View>
+                <Text style={styles.noteWhen}>{ago(n.postTime, now)}</Text>
+              </Card>
+            </Pressable>
+          </SwipeAway>
         ))}
         {more > 0 && <Text style={styles.more}>+{more} more</Text>}
       </View>
     );
   }
 
-  const shown = stacks.slice(0, 3);
+  // The newest two apps in full, the rest folded behind "+N more".
+  const shown = stacks.slice(0, 2);
   const more = stacks.length - shown.length;
   return (
     <View style={styles.notes}>
+      {header}
       {shown.map((s) => {
         const newest = items.find((n) => n.packageName === s.packageName);
         return (
-          <Pressable key={s.packageName} onPress={open} accessibilityLabel={`${s.appLabel}, ${s.count} notifications`}>
-            <Card dark={dark} style={styles.note}>
-              <AppBadge packageName={s.packageName} size={36} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.noteTitle} numberOfLines={1}>
-                  {s.appLabel} · {s.count} {s.count === 1 ? 'notification' : 'notifications'}
-                </Text>
-                <Text style={styles.noteSub} numberOfLines={1}>
-                  {hidden ? 'Unlock to see them' : newest?.title || newest?.text || 'Unlock to see them'}
-                </Text>
-              </View>
-              <Text style={styles.noteWhen}>{ago(s.latest, now)}</Text>
-            </Card>
-            {s.count > 1 && <View style={[styles.peek, dark && { backgroundColor: 'rgba(12,12,20,0.4)' }]} />}
-          </Pressable>
+          <SwipeAway
+            key={s.packageName}
+            enabled={!preview}
+            onClear={() => clearKeys(items.filter((n) => n.packageName === s.packageName).map((n) => n.key))}
+          >
+            <Pressable onPress={open} accessibilityLabel={`${s.appLabel}, ${s.count} notifications`}>
+              <Card dark={dark} style={styles.note}>
+                <AppBadge packageName={s.packageName} size={36} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.noteTitle} numberOfLines={1}>
+                    {s.appLabel} · {s.count} {s.count === 1 ? 'notification' : 'notifications'}
+                  </Text>
+                  <Text style={styles.noteSub} numberOfLines={1}>
+                    {hidden ? 'Unlock to see them' : newest?.title || newest?.text || 'Unlock to see them'}
+                  </Text>
+                </View>
+                <Text style={styles.noteWhen}>{ago(s.latest, now)}</Text>
+              </Card>
+              {s.count > 1 && <View style={[styles.peek, dark && { backgroundColor: 'rgba(12,12,20,0.4)' }]} />}
+            </Pressable>
+          </SwipeAway>
         );
       })}
       {more > 0 && <Text style={styles.more}>+{more} more {more === 1 ? 'app' : 'apps'}</Text>}
       {config.notes === 'count' && (
-        <Pressable onPress={() => setExpanded(false)} accessibilityRole="button" style={{ alignSelf: 'center' }}>
+        <Pressable onPress={() => setExpanded(false)} accessibilityRole="button" hitSlop={10} style={{ alignSelf: 'center' }}>
           <Text style={styles.more}>Show less</Text>
         </Pressable>
       )}
@@ -544,6 +619,37 @@ function Padlock({ open, onPress }: { open: boolean; onPress: () => void }) {
   );
 }
 
+/**
+ * The "Swipe up to unlock" hint, for the first few times the lock screen is shown (a count kept in the settings),
+ * then never again.
+ */
+const HINT_TIMES = 8;
+function useUnlockHint(enabled: boolean): boolean {
+  const [count, setCount] = useState(() => {
+    try {
+      return Number(LauncherKit?.getSetting('lockHintCount') ?? 0) || 0;
+    } catch {
+      return HINT_TIMES;
+    }
+  });
+  useEffect(() => {
+    if (!enabled) return;
+    const bump = () => {
+      try {
+        const n = (Number(LauncherKit?.getSetting('lockHintCount') ?? 0) || 0) + 1;
+        LauncherKit?.setSetting('lockHintCount', String(n));
+        setCount(n);
+      } catch {
+        // older build: no hint
+      }
+    };
+    bump();
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && bump());
+    return () => sub.remove();
+  }, [enabled]);
+  return enabled && count <= HINT_TIMES;
+}
+
 /** Whether the finger has just gone past the unlock point (one haptic tap each time it does). */
 class Crossing {
   private over = false;
@@ -583,6 +689,8 @@ export function LockScreen({
   const alarm = useOptional(() => LauncherKit?.getNextAlarm?.(), minute);
   const buds = useOptional(() => LauncherKit?.getBudsBattery?.(), minute);
 
+  const reduce = useReduceMotion();
+  const hintShown = useUnlockHint(!preview);
   const lockState = useLockState(!preview);
   // A ringing call is shown on top, so it is never hidden behind the theme's lock screen.
   const ringing = useRingingCall(!preview);
@@ -632,9 +740,13 @@ export function LockScreen({
   }, [lift]);
 
   const fade = lift.interpolate({ inputRange: [-height * 0.35, 0], outputRange: [0, 1], extrapolate: 'clamp' });
-  const zoom = lift.interpolate({ inputRange: [-height * 0.35, 0], outputRange: [1.12, 1], extrapolate: 'clamp' });
+  // "Remove animations" in Android's settings: no zoom of the wallpaper while swiping up.
+  const zoom = lift.interpolate({ inputRange: [-height * 0.35, 0], outputRange: [reduce ? 1 : 1.12, 1], extrapolate: 'clamp' });
   const hour = now.getHours();
-  const dim = config.dim + (config.nightDim && (hour >= 20 || hour < 6) ? 0.28 : 0);
+  const night = hour >= 20 || hour < 6;
+  // Night or on the charger: a smaller, darker clock with the charge and the next alarm under it.
+  const glance = config.glance && !preview && (night || !!status?.charging);
+  const dim = config.dim + (config.nightDim && night ? 0.28 : 0) + (glance ? 0.1 : 0);
   const date = now.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
   const extra =
     config.info === 'weather' && weather
@@ -650,12 +762,12 @@ export function LockScreen({
     color: config.color,
     weight: config.weight,
     align: config.align,
-    size: config.clockSize,
+    size: glance ? Math.min(config.clockSize, 110) : config.clockSize,
   };
   const textAlign = config.align;
   const clockTop = config.position === 'middle' ? height * 0.12 : config.position === 'lower' ? height * 0.24 : 6;
   // The clock rises a little faster than the page on the swipe up, for depth.
-  const clockLift = lift.interpolate({ inputRange: [-height, 0], outputRange: [-height * 0.15, 0], extrapolate: 'clamp' });
+  const clockLift = lift.interpolate({ inputRange: [-height, 0], outputRange: [reduce ? 0 : -height * 0.15, 0], extrapolate: 'clamp' });
   const editorial = config.style === 'editorial';
   const infoLine = (
     <Text style={[styles.info, { textAlign }]} numberOfLines={1}>
@@ -694,6 +806,13 @@ export function LockScreen({
     worldZone: config.worldZone,
     unread: items.length,
   };
+
+  const glanceLine = [
+    status?.charging ? `⚡ Charging${status.battery != null ? ` · ${status.battery}%` : ''}` : null,
+    ctx.alarm ? `Next alarm ${timeOf(ctx.alarm)}` : null,
+  ]
+    .filter(Boolean)
+    .join('  ·  ');
 
   const press = (kind: LockButton) => {
     switch (kind) {
@@ -789,6 +908,7 @@ export function LockScreen({
             )}
           </View>
         </Region>
+        {glance && !!glanceLine && <Text style={styles.glance}>{glanceLine}</Text>}
         <View style={{ flex: 1 }} />
         {config.media && <NowPlayingCard dark={config.shade} />}
         <Region preview={preview} id="notes" selected={selected} onRegion={onRegion}>
@@ -810,6 +930,12 @@ export function LockScreen({
           </View>
         </Region>
       </View>
+      {hintShown && !ringing && (
+        <View pointerEvents="none" style={[styles.hint, { bottom: Math.max(insets.bottom, 12) + 20 }]}>
+          <Ionicons name="chevron-up" size={16} color="rgba(255,255,255,0.92)" />
+          <Text style={styles.hintText}>Swipe up to unlock</Text>
+        </View>
+      )}
       <ChargeOnPlugIn enabled={config.chargeRing && !preview && !ringing} />
       {ringing && <IncomingCallCard ringing={ringing} />}
     </View>
@@ -845,6 +971,13 @@ const styles = StyleSheet.create({
   liveSub: { color: 'rgba(200,210,235,0.9)', fontSize: 12, marginTop: 1 },
   liveValue: { color: '#fff', fontSize: 20, fontWeight: '700' },
   notes: { gap: 8 },
+  noteHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 6, marginBottom: 2 },
+  noteHeadText: { color: '#fff', fontSize: 12.5, fontWeight: '700' },
+  clearChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 11, paddingVertical: 5, borderRadius: 14 },
+  clearChipText: { color: '#fff', fontSize: 12, fontWeight: '600' },
+  hint: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  hintText: { color: 'rgba(255,255,255,0.92)', fontSize: 12, fontWeight: '600', textShadowColor: 'rgba(0,0,0,0.35)', textShadowRadius: 4 },
+  glance: { color: 'rgba(255,255,255,0.9)', fontSize: 13, textAlign: 'center', marginTop: 8 },
   note: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 13, paddingVertical: 11 },
   noteTitle: { color: '#fff', fontSize: 14, fontWeight: '600' },
   noteSub: { color: 'rgba(220,228,245,0.92)', fontSize: 12.5, marginTop: 1 },

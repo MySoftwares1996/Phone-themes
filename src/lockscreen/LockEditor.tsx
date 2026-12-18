@@ -359,6 +359,7 @@ function Options({ section, lock, set }: { section: Section; lock: LockConfig; s
           <Group title="Comfort">
             <Toggle label="Darker at night (8 pm–6 am)" value={lock.nightDim} onChange={(nightDim) => set({ nightDim })} />
             <Toggle label="Charging ring" value={lock.chargeRing} onChange={(chargeRing) => set({ chargeRing })} />
+            <Toggle label="Night & charging glance" value={lock.glance} onChange={(glance) => set({ glance })} />
           </Group>
           <Group title="Start over">
             <Chip label="Reset lock screen" onPress={() => set(DEFAULT_LOCK)} wide />

@@ -40,6 +40,7 @@ import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 import { themeFor } from './src/theme/themes';
 import { useLightScheme } from './src/pixel/scheme';
 import { resolveWallpapers } from './src/theme/wallpapers';
+import { useWallpaperTone } from './src/theme/wallpaperTone';
 import { noted } from './src/support/errorLog';
 
 function HomeScreen() {
@@ -51,6 +52,7 @@ function HomeScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [settings.homeWallpaper, settings.lockWallpaper, settings.homePhoto, settings.lockPhoto],
   );
+  const { tone } = useWallpaperTone(settings.statusInk, wallpapers.homePhoto, wallpapers.home);
   const { status, requestDefault, applyTheme } = useLauncherSetup(wallpapers);
   const { apps, defaults, available } = useInstalledApps();
   useIconPreload(apps);
@@ -184,7 +186,7 @@ function HomeScreen() {
     // blur layer can't get between it and the touches.
     <View style={styles.fill} {...(settingsOpen ? undefined : homeHandlers)}>
       {/* Over Pixel's light panels and sheets, dark status icons; over the wallpaper, the theme's. */}
-      <StatusBar style={lightScheme && (controls.open || notifications.open || drawer.open || settingsOpen) ? 'dark' : theme.statusBar} />
+      <StatusBar style={lightScheme && (controls.open || notifications.open || drawer.open || settingsOpen) ? 'dark' : tone === 'dark' ? 'dark' : 'light'} />
       <BlurTargetView ref={homeRef} style={styles.fill}>
         <View style={styles.fill}>
           <LiveWallpaper
@@ -320,7 +322,11 @@ function HomeScreen() {
       {/* The charging animation when the charger goes in. */}
       <ChargeOnPlugIn enabled={settings.chargeAnimation} />
       {/* The same iOS-style status row on the home screen and in settings (the panels draw their own while open). */}
-      <PanelStatusBar show={settings.homeStatusBar && !controls.open && !notifications.open} surface={lightScheme && (drawer.open || settingsOpen)} />
+      <PanelStatusBar
+        show={settings.homeStatusBar && !controls.open && !notifications.open}
+        surface={lightScheme && (drawer.open || settingsOpen)}
+        tone={drawer.open || settingsOpen ? undefined : tone}
+      />
     </View>
   );
 }

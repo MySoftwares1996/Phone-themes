@@ -18,6 +18,11 @@ Parked now:
   battery (rounded outline, nub, fill to the level, number or bolt inside) and follows Settings > Status bar >
   Battery percentage (in the battery / next to it / hidden), read from the app's saved settings JSON. Not compiled.
   The home screen, panels and lock screen already have this in JavaScript (OTA).
+- `wallpaper-brightness.patch` (owner, 18 Dec: text should turn dark on a light wallpaper and white on a dark one):
+  `getImageBrightnessAsync(uri)` reads how bright the top strip of a photo wallpaper is (as shown full screen). The
+  JavaScript (`src/theme/wallpaperTone.ts`, in the tree) uses it for the home status row; without it a photo follows
+  the phone's light or dark theme (a guess), and Settings > Status bar > "Text colour on the home screen" can force
+  White or Dark. Gradient wallpapers are measured in JavaScript already. Not compiled.
 - `notification-banner.patch` (owner chose A, the frosted card, 18 Dec): `NotificationBanner.kt`, a card under the
   status row (app icon, name, "now", bold title, two lines, grab bar; drag up to put away, tap to open, gone after
   6 s) drawn as an accessibility overlay, fed by `NotificationCenterService` for notifications Android would show as a

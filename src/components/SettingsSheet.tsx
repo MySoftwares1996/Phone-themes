@@ -130,6 +130,7 @@ const SEARCH: { title: string; route: Route; words?: string }[] = [
   { title: 'After unlocking, go to', route: 'lock', words: 'unlock home screen last app open' },
   { title: 'Charging animation', route: 'lock', words: 'charger plug ring battery' },
   { title: 'Status row', route: 'status', words: 'status bar battery signal clock every app' },
+  { title: 'Text colour on the home screen', route: 'status', words: 'status bar clock white black dark light wallpaper contrast auto' },
   { title: 'Battery percentage', route: 'status', words: 'battery percent number inside outside hide show' },
   { title: 'Mobile signal & call pill', route: 'status', words: 'sim phone access' },
   { title: 'Live Alerts', route: 'status', words: 'capsule bubble island progress rides orders timers' },
@@ -763,6 +764,15 @@ export function SettingsSheet({
                 />
               }
             />
+            <Divider />
+            <PickerRow icon="contrast" color="#8E8E93" title="Text colour on the home screen">
+              <Segmented<'auto' | 'light' | 'dark'>
+                options={['auto', 'light', 'dark']}
+                value={settings.statusInk}
+                onChange={(statusInk) => update({ statusInk })}
+                label={(v) => (v === 'auto' ? 'Follow wallpaper' : v === 'light' ? 'White' : 'Dark')}
+              />
+            </PickerRow>
             <Divider />
             <PickerRow icon="battery-full" color="#30D158" title="Battery percentage">
               <Segmented<'inside' | 'outside' | 'off'>

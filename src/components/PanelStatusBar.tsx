@@ -236,9 +236,9 @@ function hideSystemBar() {
  * `lock`: the theme's lock screen. The carrier's name sits on the left instead of the time (the big clock is
  * right below), and no notification icons.
  */
-export function PanelStatusBar({ show, lock, surface }: { show: boolean; lock?: boolean; surface?: boolean }) {
+export function PanelStatusBar({ show, lock, surface, tone }: { show: boolean; lock?: boolean; surface?: boolean; tone?: 'light' | 'dark' }) {
   if (!show) return null;
-  return <Row lock={lock} surface={surface} />;
+  return <Row lock={lock} surface={surface} tone={tone} />;
 }
 
 /** Whether a #RRGGBB colour is light (so text on it should be dark). */
@@ -287,14 +287,15 @@ function carrierName(): string {
   }
 }
 
-function Row({ lock, surface }: { lock?: boolean; surface?: boolean }) {
+function Row({ lock, surface, tone }: { lock?: boolean; surface?: boolean; tone?: 'light' | 'dark' }) {
   const [carrier] = useState(() => (lock ? carrierName() : ''));
   useLightScheme(); // redraw when the light or dark scheme changes
   const { settings } = useLauncherSettings();
   const inside = settings.batteryPercent === 'inside';
   const outside = settings.batteryPercent === 'outside';
   // On a panel the row takes the panel's text colour (dark on the light panels); elsewhere it is white.
-  const fg = surface ? ink.text : '#FFFFFF';
+  // `tone` (the wallpaper's): dark text on a light wallpaper, white on a dark one.
+  const fg = tone === 'dark' ? '#1B1B1F' : tone === 'light' ? '#FFFFFF' : surface ? ink.text : '#FFFFFF';
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   // Read before the first draw, so the row never appears with the right side empty.

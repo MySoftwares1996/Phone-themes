@@ -1,0 +1,64 @@
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
+index 2d79f06..eff33e9 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
+@@ -22,6 +22,7 @@ import android.content.Intent
+ import android.content.pm.PackageManager
+ import android.graphics.Bitmap
+ import android.graphics.Canvas
++import android.graphics.Color
+ import android.graphics.ColorMatrix
+ import android.graphics.ColorMatrixColorFilter
+ import android.graphics.drawable.AdaptiveIconDrawable
+@@ -332,6 +333,51 @@ class LauncherKitModule : Module() {
+       }
+     }
+ 
++    /**
++     * How bright the top strip of a photo is as shown full screen (cover-cropped), 0 black to 1 white; -1 when it can't
++     * be read. The home screen uses it to choose dark or white text for the status row.
++     */
++    AsyncFunction("getImageBrightnessAsync") { uri: String ->
++      try {
++        val path = android.net.Uri.parse(uri).path ?: return@AsyncFunction -1.0
++        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
++        android.graphics.BitmapFactory.decodeFile(path, bounds)
++        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@AsyncFunction -1.0
++        var sample = 1
++        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 400) sample *= 2
++        val bmp = android.graphics.BitmapFactory.decodeFile(path, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample })
++          ?: return@AsyncFunction -1.0
++        val screen = context.resources.displayMetrics
++        val screenAspect = screen.widthPixels.toFloat() / screen.heightPixels
++        val w = bmp.width
++        val h = bmp.height
++        // Cover: the part of the picture that is on the screen.
++        val visW: Int
++        val visH: Int
++        if (w.toFloat() / h > screenAspect) { visH = h; visW = (h * screenAspect).toInt().coerceAtLeast(1) } else { visW = w; visH = (w / screenAspect).toInt().coerceAtLeast(1) }
++        val left = (w - visW) / 2
++        val top = (h - visH) / 2
++        val band = (visH * 0.06f).toInt().coerceAtLeast(2)
++        var sum = 0.0
++        var n = 0
++        var y = top
++        while (y < top + band && y < h) {
++          var x = left
++          while (x < left + visW && x < w) {
++            val c = bmp.getPixel(x, y)
++            sum += (0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c)) / 255.0
++            n++
++            x += 2
++          }
++          y++
++        }
++        bmp.recycle()
++        if (n == 0) -1.0 else sum / n
++      } catch (e: Exception) {
++        -1.0
++      }
++    }
++
+     /** This app's own recent warnings and errors from Android's log, for the problem report. */
+     AsyncFunction("getRecentLogAsync") { lines: Int ->
+       try {

@@ -48,6 +48,8 @@ export type LockConfig = {
   nightDim: boolean;
   /** A filling ring for two seconds when the charger goes in. */
   chargeRing: boolean;
+  /** After 8 pm and on the charger: a smaller, darker clock with the charge and the next alarm under it. */
+  glance: boolean;
 };
 
 export const MAX_WIDGETS = 4;
@@ -90,6 +92,7 @@ export const DEFAULT_LOCK: LockConfig = {
   dim: 0,
   nightDim: true,
   chargeRing: true,
+  glance: true,
 };
 
 /** Saved settings from any version, made whole (new fields get their defaults, unknown values are dropped). */
@@ -126,6 +129,7 @@ export function normalizeLock(saved: unknown): LockConfig {
     dim: typeof s.dim === 'number' ? Math.min(0.45, Math.max(0, s.dim)) : DEFAULT_LOCK.dim,
     nightDim: typeof s.nightDim === 'boolean' ? s.nightDim : DEFAULT_LOCK.nightDim,
     chargeRing: typeof s.chargeRing === 'boolean' ? s.chargeRing : DEFAULT_LOCK.chargeRing,
+    glance: typeof s.glance === 'boolean' ? s.glance : DEFAULT_LOCK.glance,
   };
 }
 
