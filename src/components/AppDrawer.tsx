@@ -128,14 +128,16 @@ function GroupTile({
 }) {
   const { group, apps } = section;
   const card = width - 12;
-  const cell = Math.floor((card - 20 - 8) / 2);
+  // Inside the card: 1 dp border and 10 dp padding each side, and 8 dp between the two icons. One dp of spare room
+  // so the second icon always fits on the row (it wrapped under the first, making a single column).
+  const cell = Math.floor((card - 2 - 20 - 8 - 1) / 2);
   const crowded = apps.length > CARD_BIG;
   const big = crowded ? apps.slice(0, 3) : apps;
   const mini = crowded ? apps.slice(3, 7) : [];
   const miniSize = Math.floor((cell - 4) / 2);
   return (
     <View style={{ width, padding: 6 }}>
-      <View style={[styles.libCard, { backgroundColor: ink.a(0.08), borderColor: ink.a(0.14) }]}>
+      <View style={[styles.libCard, { backgroundColor: ink.a(0.08), borderColor: ink.a(0.14), minHeight: cell * 2 + 8 + 22 }]}>
         {big.map((a) => (
           <View key={a.packageName} style={{ width: cell, height: cell }}>
             <InstalledAppIcon app={a} showLabel={false} width={cell} tileSize={cell} onOpened={onOpened} />
@@ -561,7 +563,7 @@ const styles = themed(() => ({
   searchIcon: { marginRight: 8 },
   input: { flex: 1, fontSize: 16, paddingVertical: 0 },
   list: { paddingBottom: 24 },
-  libCard: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, padding: 10, borderWidth: 1, borderRadius: 26 },
+  libCard: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'flex-start', gap: 8, padding: 10, borderWidth: 1, borderRadius: 26 },
   libMini: { alignItems: 'center', justifyContent: 'center' },
   libMiniGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, alignItems: 'center', justifyContent: 'center' },
   libName: { textAlign: 'center', fontSize: 12, fontWeight: '600', marginTop: 6, paddingHorizontal: 4 },
