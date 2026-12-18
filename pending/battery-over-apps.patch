@@ -1,0 +1,138 @@
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
+index 29e3c5f..565cfa2 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
+@@ -533,6 +533,18 @@ class StatusStrip(private val service: AccessibilityService) {
+ 
+   // ---- what the phone is doing --------------------------------------------------------------
+ 
++  /** The app's "Battery percentage" choice (it saves all settings as one JSON text). */
++  private fun percentMode(ctx: Context): Int = try {
++    val raw = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("setting:launcherSettings", null)
++    when (if (raw == null) "inside" else org.json.JSONObject(raw).optString("batteryPercent", "inside")) {
++      "outside" -> 1
++      "off" -> 2
++      else -> 0
++    }
++  } catch (e: Exception) {
++    0
++  }
++
+   private fun read(): Snapshot {
+     val ctx = service.applicationContext
+     val battery = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+@@ -570,7 +582,8 @@ class StatusStrip(private val service: AccessibilityService) {
+       // Which apps have new notifications is not shown on the lock screen.
+       notes = if (onLock) emptyList() else noteIcons(ctx),
+       recording = screenRecording(),
+-      saver = try { ctx.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true } catch (e: Exception) { false }
++      saver = try { ctx.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true } catch (e: Exception) { false },
++      percentMode = percentMode(ctx)
+     )
+   }
+ 
+@@ -883,7 +896,7 @@ class StatusStrip(private val service: AccessibilityService) {
+     if (a == null) return false
+     if (a.clock != b.clock || a.battery != b.battery || a.charging != b.charging || a.wifi != b.wifi ||
+       a.bluetooth != b.bluetooth || a.airplane != b.airplane || a.sims != b.sims || a.call != b.call ||
+-      a.callSince != b.callSince || a.recording != b.recording || a.saver != b.saver
++      a.callSince != b.callSince || a.recording != b.recording || a.saver != b.saver || a.percentMode != b.percentMode
+     ) return false
+     if (a.notes.size != b.notes.size || a.notes.indices.any { a.notes[it] !== b.notes[it] }) return false
+     val x = a.live
+@@ -909,7 +922,9 @@ class StatusStrip(private val service: AccessibilityService) {
+     /** The phone is recording its screen (a red dot after the clock). */
+     val recording: Boolean = false,
+     /** Battery saver is on (the battery is drawn amber). */
+-    val saver: Boolean = false
++    val saver: Boolean = false,
++    /** Where the battery's percentage goes: 0 inside the icon, 1 next to it, 2 not shown (Settings > Status bar). */
++    val percentMode: Int = 0
+   )
+ 
+   /** One Live Alerts capsule: what to write in it and where a tap goes. */
+@@ -1114,12 +1129,12 @@ private class StripView(context: Context, private val d: Float) : View(context)
+     }
+     // They are drawn right to left, so the list below reads from the edge inwards.
+     run {
+-      // Pixel: the percentage, then an upright battery.
+-      val pct = if (s.battery >= 0) "${s.battery}%" else ""
++      // iPhone style: a rounded battery with the number inside, or the percentage next to it, or neither.
++      val pct = if (s.battery >= 0 && s.percentMode == 1) "${s.battery}%" else ""
+       text.textSize = w(13f)
+       text.typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+       val pctW = if (pct.isEmpty()) 0f else text.measureText(pct) + w(3f)
+-      place(w(10f) + pctW) { left ->
++      place(w(29f) + pctW) { left ->
+         if (pct.isNotEmpty()) {
+           text.color = white
+           text.textAlign = Paint.Align.LEFT
+@@ -1190,24 +1205,56 @@ private class StripView(context: Context, private val d: Float) : View(context)
+     canvas.drawPath(p, line)
+   }
+ 
+-  /** Pixel's battery: upright, filled from the bottom to the level, with a small nub on top. */
++  /** iPhone 26's battery: a rounded outline and nub, filled to the level, the number (or a bolt while charging) inside. */
+   private fun drawBattery(canvas: Canvas, left: Float, mid: Float, s: StatusStrip.Snapshot) {
+-    val bw = w(9f)
+-    val bh = w(15f)
+-    val nubH = w(1.6f)
+-    val top = mid - (bh + nubH) / 2f + nubH
+-    fill.color = dim
+-    canvas.drawRoundRect(RectF(left + w(2.5f), top - nubH, left + bw - w(2.5f), top + w(1f)), w(0.8f), w(0.8f), fill)
+-    val body = RectF(left, top, left + bw, top + bh)
+-    canvas.drawRoundRect(body, w(2.2f), w(2.2f), fill)
++    val bw = w(26f)
++    val bh = w(14f)
++    val rim = w(1.2f)
++    val top = mid - bh / 2f
+     val pct = if (s.battery < 0) 100 else s.battery.coerceIn(0, 100)
+-    fill.color = if (s.charging) Color.rgb(48, 209, 88) else if (s.saver) Color.rgb(255, 193, 7) else if (pct <= 15) Color.rgb(255, 69, 58) else white
++    val plain = !s.charging && !s.saver && pct > 15
++    val color = if (s.charging) Color.rgb(48, 209, 88) else if (s.saver) Color.rgb(255, 193, 7) else if (pct <= 15) Color.rgb(255, 69, 58) else white
++    val outline = Paint(Paint.ANTI_ALIAS_FLAG)
++    outline.style = Paint.Style.STROKE
++    outline.strokeWidth = rim
++    outline.color = dim
++    canvas.drawRoundRect(RectF(left + rim / 2f, top + rim / 2f, left + bw - rim / 2f, top + bh - rim / 2f), w(4.5f), w(4.5f), outline)
++    // The fill, inside the outline.
++    val inner = RectF(left + rim, top + rim, left + bw - rim, top + bh - rim)
++    fill.color = color
+     canvas.save()
+     val clip = Path()
+-    clip.addRoundRect(body, w(2.2f), w(2.2f), Path.Direction.CW)
++    clip.addRoundRect(inner, w(3.5f), w(3.5f), Path.Direction.CW)
+     canvas.clipPath(clip)
+-    canvas.drawRect(RectF(left, top + bh * (1f - pct / 100f), left + bw, top + bh), fill)
++    canvas.drawRect(RectF(inner.left, inner.top, inner.left + inner.width() * pct / 100f, inner.bottom), fill)
+     canvas.restore()
++    // The nub.
++    fill.color = dim
++    canvas.drawRoundRect(RectF(left + bw + w(1f), mid - w(2.3f), left + bw + w(2.8f), mid + w(2.3f)), w(1f), w(1f), fill)
++    // The number sits on the fill from the middle up, else on the empty part (white).
++    val onFill = pct >= 50
++    // On the white fill the number is dark (white, when the strip is light and the fill dark); on colours, as the app does.
++    val dark = Color.rgb(27, 27, 31)
++    val numberColor = if (!onFill) white else if (plain) (if (white == Color.WHITE) dark else Color.WHITE) else if (s.saver) dark else Color.WHITE
++    if (s.charging) {
++      val cx = left + bw / 2f
++      val bolt = Path()
++      bolt.moveTo(cx + w(1.2f), mid - w(5f))
++      bolt.lineTo(cx - w(3f), mid + w(0.6f))
++      bolt.lineTo(cx - w(0.4f), mid + w(0.6f))
++      bolt.lineTo(cx - w(1.2f), mid + w(5f))
++      bolt.lineTo(cx + w(3f), mid - w(0.8f))
++      bolt.lineTo(cx + w(0.4f), mid - w(0.8f))
++      bolt.close()
++      fill.color = if (onFill) Color.WHITE else white
++      canvas.drawPath(bolt, fill)
++    } else if (s.battery >= 0 && s.percentMode == 0) {
++      text.textSize = w(9.5f)
++      text.typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
++      text.color = numberColor
++      text.textAlign = Paint.Align.CENTER
++      canvas.drawText("${s.battery}", left + bw / 2f, mid - (text.ascent() + text.descent()) / 2f, text)
++    }
+   }
+ 
+   /** The Live Alerts capsule: the app's icon, a short text and a thin progress line, on black. */
