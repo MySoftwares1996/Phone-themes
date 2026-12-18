@@ -122,6 +122,64 @@ put_back() {
   note "Put $key back to $want by command (was $now)"
 }
 
+# Where the panel opened from, when it's over an app (empty: over the home screen).
+UNDER_APP=""
+# After Android's own page opened for a switch (the panel closed to make room): back out of it to where we were,
+# then open the panel again with $1 so the checks go on.
+leave_android_page() {
+  local reopen=$1 i
+  for i in 1 2 3 4; do
+    if [ -n "$UNDER_APP" ]; then [ "$(resumed)" = "$UNDER_APP" ] && break
+    else case "$(resumed)" in *MainActivity*) break ;; esac; fi
+    back; sleep 1.5
+  done
+  $reopen; sleep 2
+}
+
+# One switch, tapped in the theme's panel. Without a helper app the app can only press the phone's own tile, so by
+# design it either flips right there, or, when that tile can't (Android 15's Internet tile opens a dialog, Mobile
+# data and Location have no tile of their own, Battery Saver is off-limits while charging) Android's own page for
+# that switch opens. Nothing happening, a wrong screen left in front, or a switch left changed is the failure.
+#   $1 label  $2 namespace  $3 key  $4 where  $5 command that reopens the panel
+#   $6 "strict" = it must flip in place (Aeroplane mode, Do Not Disturb... those are proven to)
+#   $7 regex of the fronts that mean "still in the panel" (default ControlCenterActivity)
+check_switch() {
+  local label=$1 ns=$2 key=$3 where=$4 reopen=$5 strict=${6:-} okfront=${7:-ControlCenterActivity} a b c
+  a=$(setting "$ns" "$key")
+  if ! tap_node "^$label\$"; then fail "$where: no $label switch on screen"; return; fi
+  sleep 1
+  close_gms_dialog
+  b=$(wait_change "$ns" "$key" "$a")
+  if [ "$a" != "$b" ]; then
+    pass "$where: $label switched in place ($a -> $b)"
+    resumed | grep -qE "$okfront" && pass "$where: $label stayed in the panel" || fail "$where: after $label the front is $(resumed)"
+    if tap_node "^$label\$"; then
+      sleep 1
+      close_gms_dialog
+      c=$(wait_change "$ns" "$key" "$b")
+    else
+      c=$(setting "$ns" "$key")
+    fi
+    [ "$c" = "$a" ] && pass "$where: $label switched back ($b -> $c)" || fail "$where: $label did not switch back ($c)"
+  elif [ -n "$strict" ]; then
+    fail "$where: $label did not switch ($a); front is $(resumed)"
+  else
+    local f; f=$(resumed)
+    case "$f" in
+      *com.android.settings* | *com.android.systemui*)
+        if [ -n "$UNDER_APP" ] && [ "$f" = "$UNDER_APP" ]; then
+          fail "$where: $label: nothing happened (the panel closed and the app is back, switch unchanged)"
+        else
+          pass "$where: $label opened Android's own page for it (the phone's tile can't flip it here): $f"
+          leave_android_page "$reopen"
+          resumed | grep -qE "$okfront" && pass "$where: back in the panel after $label" || fail "$where: could not get back to the panel after $label (front $(resumed))"
+        fi ;;
+      *) fail "$where: $label did not switch ($a) and no page opened; front is $f" ;;
+    esac
+  fi
+  [ "$ns" = global ] && put_back "$key" "$a"
+}
+
 # The screenshots and the app's log are also printed into the job log (small JPEGs, base64), because the
 # artifact storage isn't reachable from everywhere the results are read.
 print_results() {
@@ -298,63 +356,6 @@ adb shell settings put secure location_mode 3
 sleep 4
 home
 # Flip a switch by its name and back again; $2/$3 is the setting that must change.
-# Where the panel opened from, when it's over an app (empty: over the home screen).
-UNDER_APP=""
-# After Android's own page opened for a switch (the panel closed to make room): back out of it to where we were,
-# then open the panel again with $1 so the checks go on.
-leave_android_page() {
-  local reopen=$1 i
-  for i in 1 2 3 4; do
-    if [ -n "$UNDER_APP" ]; then [ "$(resumed)" = "$UNDER_APP" ] && break
-    else case "$(resumed)" in *MainActivity*) break ;; esac; fi
-    back; sleep 1.5
-  done
-  $reopen; sleep 2
-}
-
-# One switch, tapped in the theme's panel. Without a helper app the app can only press the phone's own tile, so by
-# design it either flips right there, or, when that tile can't (Android 15's Internet tile opens a dialog, Mobile
-# data and Location have no tile of their own, Battery Saver is off-limits while charging) Android's own page for
-# that switch opens. Nothing happening, a wrong screen left in front, or a switch left changed is the failure.
-#   $1 label  $2 namespace  $3 key  $4 where  $5 command that reopens the panel
-#   $6 "strict" = it must flip in place (Aeroplane mode, Do Not Disturb... those are proven to)
-#   $7 regex of the fronts that mean "still in the panel" (default ControlCenterActivity)
-check_switch() {
-  local label=$1 ns=$2 key=$3 where=$4 reopen=$5 strict=${6:-} okfront=${7:-ControlCenterActivity} a b c
-  a=$(setting "$ns" "$key")
-  if ! tap_node "^$label\$"; then fail "$where: no $label switch on screen"; return; fi
-  sleep 1
-  close_gms_dialog
-  b=$(wait_change "$ns" "$key" "$a")
-  if [ "$a" != "$b" ]; then
-    pass "$where: $label switched in place ($a -> $b)"
-    resumed | grep -qE "$okfront" && pass "$where: $label stayed in the panel" || fail "$where: after $label the front is $(resumed)"
-    if tap_node "^$label\$"; then
-      sleep 1
-      close_gms_dialog
-      c=$(wait_change "$ns" "$key" "$b")
-    else
-      c=$(setting "$ns" "$key")
-    fi
-    [ "$c" = "$a" ] && pass "$where: $label switched back ($b -> $c)" || fail "$where: $label did not switch back ($c)"
-  elif [ -n "$strict" ]; then
-    fail "$where: $label did not switch ($a); front is $(resumed)"
-  else
-    local f; f=$(resumed)
-    case "$f" in
-      *com.android.settings* | *com.android.systemui*)
-        if [ -n "$UNDER_APP" ] && [ "$f" = "$UNDER_APP" ]; then
-          fail "$where: $label: nothing happened (the panel closed and the app is back, switch unchanged)"
-        else
-          pass "$where: $label opened Android's own page for it (the phone's tile can't flip it here): $f"
-          leave_android_page "$reopen"
-          resumed | grep -qE "$okfront" && pass "$where: back in the panel after $label" || fail "$where: could not get back to the panel after $label (front $(resumed))"
-        fi ;;
-      *) fail "$where: $label did not switch ($a) and no page opened; front is $f" ;;
-    esac
-  fi
-  [ "$ns" = global ] && put_back "$key" "$a"
-}
 
 # The shade: round tiles that flip right here, and the chevron to all of Quick Settings.
 open_nc; sleep 2; shot shade
