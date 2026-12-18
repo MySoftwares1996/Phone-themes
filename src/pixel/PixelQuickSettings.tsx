@@ -18,7 +18,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LauncherKit } from '../../modules/launcher-kit';
-import { useQuickControls } from '../components/ControlCenter';
+import { useQuickControls } from '../components/controlcenter/quick';
 import { PanelStatusBar } from '../components/PanelStatusBar';
 import { haptic } from '../haptics';
 import { backdropOpacity, type SheetController } from '../hooks/useHomeSheets';

@@ -2,7 +2,7 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
-import { useQuickControls } from '../components/ControlCenter';
+import { useQuickControls } from '../components/controlcenter/quick';
 import { useMinute } from '../hooks/useMinute';
 import { md } from './md';
 import { BrightnessBar, loadPixelTiles, RoundTile, useQuickTiles, type QuickTile } from './QuickTiles';

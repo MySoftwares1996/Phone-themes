@@ -3,7 +3,7 @@ import { useCallback, useRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { LauncherKit, type RingerMode } from '../../modules/launcher-kit';
-import { openByCategory, openScreenRecorder, timedTap, useQuickControls } from '../components/ControlCenter';
+import { openByCategory, openScreenRecorder, timedTap, useQuickControls } from '../components/controlcenter/quick';
 import { Slider } from '../components/Slider';
 import { haptic } from '../haptics';
 import { launchIntent, openClockApp } from '../launch';
