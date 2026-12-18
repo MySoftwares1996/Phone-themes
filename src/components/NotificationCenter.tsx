@@ -452,6 +452,7 @@ export function NotificationCenter({
   const ownStatusBar = settings.panelStatusBar && (open || !blurTarget);
   const now = useNow(open);
   const [confirmClear, setConfirmClear] = useState(false);
+  const canClear = notifications.items.some((n) => n.clearable);
   // "Tap to clear" goes back to "Clear all" if the second tap doesn't come.
   useEffect(() => {
     if (!confirmClear) return;
@@ -633,7 +634,7 @@ export function NotificationCenter({
 
         <ScrollView
           style={styles.fill}
-          contentContainerStyle={[styles.list, { paddingTop: insets.top + 20, paddingBottom: 24 }]}
+          contentContainerStyle={[styles.list, { paddingTop: insets.top + 12, paddingBottom: canClear ? 96 : 24 }]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           scrollEventThrottle={16}
@@ -651,35 +652,6 @@ export function NotificationCenter({
             measure();
           }}
         >
-          <View style={styles.sectionRow}>
-            <Text style={[styles.heading, { fontSize: 15, fontWeight: '500', color: md.onSurfaceVariant }]}>Notifications</Text>
-            {notifications.items.some((n) => n.clearable) && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={confirmClear ? 'Tap again to clear all notifications' : 'Clear all notifications'}
-                hitSlop={8}
-                onPress={() => {
-                  if (!confirmClear) return setConfirmClear(true);
-                  notifications.dismissAll();
-                  setConfirmClear(false);
-                }}
-                style={({ pressed }) => pressed && styles.pressed}
-              >
-                {confirmClear ? (
-                  <View style={[styles.clearAll, styles.clearConfirm]}>
-                    <Ionicons name="trash-outline" size={16} color={ink.text} />
-                    <Text style={styles.clearText}>Tap to clear</Text>
-                  </View>
-                ) : (
-                  <Frost radius={17} style={styles.clearAll}>
-                    <Ionicons name="close-circle" size={17} color={ink.text} />
-                    <Text style={styles.clearText}>Clear all</Text>
-                  </Frost>
-                )}
-              </Pressable>
-            )}
-          </View>
-
           {notifications.access === null && (
             <Text style={styles.note}>The notification centre works in the Android build of the launcher.</Text>
           )}
@@ -713,6 +685,34 @@ export function NotificationCenter({
           <Pressable style={styles.closeArea} onPress={onClose} accessibilityLabel="Close notification centre" />
         </ScrollView>
 
+        {/* One round X clears everything: the first tap asks, the second (within 3 seconds) clears. */}
+        {canClear && (
+          <View pointerEvents="box-none" style={[styles.clearDock, { bottom: insets.bottom + 34 }]}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={confirmClear ? 'Tap again to clear all notifications' : 'Clear all notifications'}
+              hitSlop={8}
+              onPress={() => {
+                if (!confirmClear) return setConfirmClear(true);
+                notifications.dismissAll();
+                setConfirmClear(false);
+              }}
+              style={({ pressed }) => pressed && styles.pressed}
+            >
+              {confirmClear ? (
+                <View style={[styles.clearX, styles.clearConfirm, styles.clearAsk]}>
+                  <Ionicons name="trash-outline" size={18} color="#FFFFFF" />
+                  <Text style={[styles.clearText, { color: '#FFFFFF' }]}>Tap again to clear</Text>
+                </View>
+              ) : (
+                <Frost radius={24} style={styles.clearX}>
+                  <Ionicons name="close" size={24} color={ink.text} />
+                </Frost>
+              )}
+            </Pressable>
+          </View>
+        )}
+
         {/* A swipe up on this bar always closes, however long the list is. */}
         <View style={[styles.grabber, { paddingBottom: insets.bottom + 10 }]} accessibilityLabel="Swipe up to close" />
       </Animated.View>
@@ -727,16 +727,10 @@ const styles = themed(() => ({
   list: { paddingHorizontal: 16, paddingBottom: 24, gap: 10, flexGrow: 1 },
   closeArea: { flexGrow: 1, minHeight: 72 },
   grabber: { paddingTop: 12 },
-  sectionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 6,
-    marginBottom: 2,
-  },
-  heading: { color: ink.text, fontSize: 24, fontWeight: '700' },
-  clearAll: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 14, boxShadow: '0px 4px 10px rgba(0,0,0,0.25)' },
-  clearConfirm: { borderRadius: 17, backgroundColor: '#E5322D' },
+  clearDock: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  clearX: { height: 48, minWidth: 48, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', boxShadow: '0px 4px 12px rgba(0,0,0,0.22)' },
+  clearAsk: { paddingHorizontal: 18, gap: 8 },
+  clearConfirm: { borderRadius: 24, backgroundColor: '#E5322D' },
   behind: { position: 'absolute', top: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
   behindButton: { width: 66, alignSelf: 'stretch', minHeight: 56, borderRadius: 22, alignItems: 'center', justifyContent: 'center', gap: 3 },
   behindOptions: { backgroundColor: ink.a(0.2) },
