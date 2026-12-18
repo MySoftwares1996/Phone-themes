@@ -170,6 +170,7 @@ export function Slider({
 
   return (
     <View
+      accessible
       accessibilityRole="adjustable"
       accessibilityLabel={accessibilityLabel}
       accessibilityValue={{ min: 0, max: 100, now: Math.round(shown * 100) }}

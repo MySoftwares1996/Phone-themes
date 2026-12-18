@@ -515,7 +515,9 @@ front_is_panel && pass "Quick Settings opens over an app" || fail "Quick Setting
 UNDER_APP="$app"
 check_switch "Bluetooth" global bluetooth_on "Over an app" open_cc
 UNDER_APP=""
-back; sleep 2
+back
+# A slow emulator (five running at once) can take a few seconds to finish the panel: look for up to 6 s.
+for _ in 1 2 3 4 5 6; do [ "$(resumed)" = "$app" ] && break; sleep 1; done
 [ "$(resumed)" = "$app" ] && pass "Back returns to the app" || fail "Back over an app: front is $(resumed), was $app"
 open_nc; sleep 2; shot shade-over-app
 screen_has 'Close notification centre' && pass "Shade opens over an app" || fail "Shade over an app did not open"
