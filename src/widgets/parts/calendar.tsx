@@ -3,7 +3,7 @@ import { launchIntent } from '../../launch';
 import { useMinute } from '../../hooks/useMinute';
 import { useNextEvent } from '../useWidgetData';
 import { noted } from '../../support/errorLog';
-import { RED, type WidgetProps, scaleOf, Shell, Action, styles } from './shared';
+import { RED_SOFT, type WidgetProps, scaleOf, Shell, Action, styles } from './shared';
 
 const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
@@ -22,7 +22,7 @@ function MiniMonth({ now, width, height, s }: { now: Date; width: number; height
   const today = now.getDate();
   return (
     <View style={{ width }}>
-      <Text numberOfLines={1} style={[styles.weekday, { color: RED, fontSize: 10 * s, height: head }]}>
+      <Text numberOfLines={1} style={[styles.weekday, { color: RED_SOFT, fontSize: 10 * s, height: head }]}>
         {now.toLocaleDateString([], { month: 'long' })}
       </Text>
       <View style={styles.monthGrid}>
@@ -64,7 +64,7 @@ export function CalendarWidget({ widget, width, height, active, editing, onLongP
 
   const eventView =
     state.kind === 'needs-permission' ? (
-      <Action text="Show events" color={RED} s={s} bg="#EFEFF3" />
+      <Action text="Show events" color={RED_SOFT} s={s} />
     ) : event && today ? (
       <View style={styles.eventRow}>
         <View style={styles.eventBar} />
@@ -98,12 +98,10 @@ export function CalendarWidget({ widget, width, height, active, editing, onLongP
     onPress,
     label: 'Calendar',
     editing,
-    bg: ['#FFFFFF', '#F5F5F7'] as const,
-    light: true,
   };
   const page = (big: number) => (
     <>
-      <Text numberOfLines={1} style={[styles.weekday, { color: RED, fontSize: 11 * s }]}>
+      <Text numberOfLines={1} style={[styles.weekday, { color: RED_SOFT, fontSize: 11 * s }]}>
         {now.toLocaleDateString([], { weekday: 'long' })}
       </Text>
       <Text style={[styles.pageNumber, { fontSize: big * s, lineHeight: big * 1.08 * s }]}>{now.getDate()}</Text>

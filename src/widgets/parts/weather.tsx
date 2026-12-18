@@ -2,18 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Text, View } from 'react-native';
 import { useMinute } from '../../hooks/useMinute';
 import { describeWeather, useWeather, type Weather } from '../useWidgetData';
-import { type IconName, type Colors, TEXT, type WidgetProps, scaleOf, Shell, Cap, Action, styles } from './shared';
-
-/** The card is the sky outside: blue by day, indigo at night, grey under cloud and rain. */
-function skyOf(code: number, day: boolean): Colors {
-  const clear = code <= 2;
-  const rain = code >= 51 && code !== 71 && code !== 73 && code !== 75 && code !== 77 && code !== 85 && code !== 86;
-  const snow = (code >= 71 && code <= 77) || code === 85 || code === 86;
-  if (clear) return day ? ['#4C9BFF', '#2F6FE0', '#2A55B8'] : ['#1B2A5E', '#141F48', '#0F1838'];
-  if (snow) return day ? ['#A9BCD3', '#7D95B4', '#6D86A3'] : ['#36435C', '#222B3E'];
-  if (rain) return day ? ['#6B7A8F', '#4B586B', '#3B4759'] : ['#263042', '#181F2C', '#121822'];
-  return day ? ['#8499B6', '#647A98', '#55677F'] : ['#2E3850', '#1F2638', '#171D2C'];
-}
+import { type IconName, TEXT, type WidgetProps, scaleOf, Shell, Cap, Action, styles } from './shared';
 
 function SkyDecor({ code, day, s }: { code: number; day: boolean; s: number }) {
   if (code > 2) return null;
@@ -74,7 +63,6 @@ export function WeatherWidget({ widget, width, height, active, editing, onLongPr
         height={height}
         onPress={request}
         label="Weather"
-        bg={skyOf(1, true)}
         decor={<SkyDecor code={0} day s={s} />}
         editing={editing}
         style={styles.between}
@@ -88,7 +76,7 @@ export function WeatherWidget({ widget, width, height, active, editing, onLongPr
             {sub}
           </Text>
         </View>
-        {action && <Action text={action} color="#2A55B8" s={s} />}
+        {action && <Action text={action} s={s} />}
       </Shell>
     );
   }
@@ -105,7 +93,6 @@ export function WeatherWidget({ widget, width, height, active, editing, onLongPr
     height,
     onPress: request,
     label,
-    bg: skyOf(w.code, day),
     decor: <SkyDecor code={w.code} day={day} s={s} />,
     editing,
   };

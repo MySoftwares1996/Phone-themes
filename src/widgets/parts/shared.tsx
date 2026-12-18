@@ -16,9 +16,10 @@ export const MUTED = 'rgba(255,255,255,0.74)';
 
 export const INK = '#111114';
 
-const INK_MUTED = '#6B6B70';
-
 export const RED = '#FF3B30';
+
+/** Red text and accents on the faint glass (the plain red is too dark on a dark wallpaper). */
+export const RED_SOFT = '#FF8A80';
 
 export type WidgetProps = {
   widget: PlacedWidget;
@@ -37,15 +38,13 @@ export type WidgetProps = {
 export const scaleOf = (unit: number) => Math.max(0.7, Math.min(1.1, unit / 160));
 
 /**
- * The frame of every widget: lit glass by default, or a solid card (`bg`, a gradient) for the widgets that
- * look like what they show (the sky, a date page, a note). A soft shadow lifts it off the wallpaper.
- * `decor` is drawn behind the content (a sun glow, blurred album art).
+ * The frame of every widget: faint glass. Almost see-through (a 5% white tint and a hairline outline, no blur and
+ * no shadow), so the wallpaper shows through and the outline only marks where the widget ends.
+ * `decor` is drawn behind the content (a sun glow).
  */
 export function Shell({
   width,
   height,
-  bg,
-  light,
   decor,
   onPress,
   label,
@@ -56,9 +55,6 @@ export function Shell({
 }: {
   width: number;
   height: number;
-  bg?: Colors;
-  /** A light card (calendar, notes): a darker rim. */
-  light?: boolean;
   decor?: ReactNode;
   onPress?: () => void;
   label: string;
@@ -69,26 +65,13 @@ export function Shell({
 }) {
   const pad = Math.max(12, Math.min(15, width * 0.09));
   const radius = widgetRadius(height);
-  const body = bg ? (
-    <View style={[{ width, height, padding: pad, borderRadius: radius, overflow: 'hidden', backgroundColor: bg[bg.length - 1] }, style]}>
-      <LinearGradient
-        pointerEvents="none"
-        colors={bg}
-        start={{ x: 0.15, y: 0 }}
-        end={{ x: 0.85, y: 1 }}
-        style={StyleSheet.absoluteFill}
-      />
+  const body = (
+    <View style={[styles.glass, { width, height, padding: pad, borderRadius: radius }, style]}>
       {decor}
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, light ? styles.rimLight : styles.rim, { borderRadius: radius }]} />
       {children}
     </View>
-  ) : (
-    <Glass radius={radius} intensity={1.1} style={[{ width, height, padding: pad }, style]}>
-      {decor}
-      {children}
-    </Glass>
   );
-  const framed = <View style={[styles.shadow, { borderRadius: radius }]}>{body}</View>;
+  const framed = body;
   if (editing)
     return (
       <View accessibilityLabel={label} pointerEvents="none">
@@ -121,10 +104,10 @@ export function Cap({ text, color = TEXT, s, icon }: { text: string; color?: str
   );
 }
 
-/** A white pill at the bottom of an empty widget: the one thing to do. */
-export function Action({ text, color, s, bg }: { text: string; color: string; s: number; bg?: string }) {
+/** A faint pill at the bottom of an empty widget: the one thing to do. */
+export function Action({ text, color = TEXT, s }: { text: string; color?: string; s: number }) {
   return (
-    <View style={[styles.action, { paddingVertical: 7 * s, borderRadius: 12 * s }, bg ? { backgroundColor: bg } : null]}>
+    <View style={[styles.action, { paddingVertical: 7 * s, borderRadius: 12 * s }]}>
       <Text numberOfLines={1} style={[styles.actionText, { color, fontSize: 12.5 * s }]}>
         {text}
       </Text>
@@ -165,15 +148,16 @@ export function EditorModal({
 
 // ---------- Notes ----------
 
-export const NOTE_INK = '#3A2E00';
+export const NOTE_INK = TEXT;
+
+/** The note's yellow, light enough for the faint glass. */
+export const NOTE_ACCENT = '#FFE680';
 
 export const styles = StyleSheet.create({
-  shadow: { boxShadow: '0px 8px 20px rgba(0,0,0,0.26)' },
-  rim: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' },
-  rimLight: { borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(0,0,0,0.08)' },
+  glass: { overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' },
   capRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   cap: { fontWeight: '800', letterSpacing: 0.4, flexShrink: 1 },
-  action: { backgroundColor: '#FFFFFF', alignItems: 'center', alignSelf: 'stretch' },
+  action: { backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.3)', alignItems: 'center', alignSelf: 'stretch' },
   actionText: { fontWeight: '700' },
   dial: { borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(0,0,0,0.12)', boxShadow: '0px 3px 8px rgba(0,0,0,0.25)' },
   dialDark: { borderColor: 'rgba(255,255,255,0.18)' },
@@ -186,11 +170,11 @@ export const styles = StyleSheet.create({
   hours: { flexDirection: 'row', justifyContent: 'space-between' },
   hourCell: { alignItems: 'center', gap: 2 },
   hourText: { color: 'rgba(255,255,255,0.85)', fontWeight: '600' },
-  pageNumber: { color: INK, fontWeight: '300' },
+  pageNumber: { color: TEXT, fontWeight: '300' },
   eventRow: { flexDirection: 'row', gap: 7, alignItems: 'stretch' },
   eventBar: { width: 3, borderRadius: 2, backgroundColor: '#5E5CE6' },
-  eventTitle: { color: INK, fontWeight: '700' },
-  inkMuted: { color: INK_MUTED },
+  eventTitle: { color: TEXT, fontWeight: '700' },
+  inkMuted: { color: MUTED },
   monthGrid: { flexDirection: 'row', flexWrap: 'wrap' },
   monthHead: { color: '#9A9AA0', fontWeight: '700', textAlign: 'center' },
   monthDay: { color: '#333338', fontWeight: '500' },

@@ -60,7 +60,7 @@ export function MusicWidget({ widget, width, height, active, apps, editing, onLo
           <Text numberOfLines={2} style={[styles.title, { fontSize: 13.5 * s, marginBottom: 8 }]}>
             {"See what's playing"}
           </Text>
-          <Action text="Allow access" color="#C2308A" s={s} />
+          <Action text="Allow access" s={s} />
         </View>
       </Shell>
     );

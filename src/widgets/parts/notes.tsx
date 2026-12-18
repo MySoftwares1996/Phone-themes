@@ -12,7 +12,7 @@ import {
   withEntry,
   type WeightEntry,
 } from '../personalData';
-import { MUTED, type WidgetProps, scaleOf, Shell, Cap, EditorModal, NOTE_INK, styles } from './shared';
+import { MUTED, type WidgetProps, scaleOf, Shell, Cap, EditorModal, NOTE_INK, NOTE_ACCENT, styles } from './shared';
 
 const CHECK = /^\s*(?:[-*]\s*)?(?:\[( |x|X)?\]|(☐|☑|✓))\s?(.*)$/;
 
@@ -55,12 +55,10 @@ export function NotesWidget({ widget, width, height, editing, onLongPress: onHol
         onPress={() => setOpen(true)}
         label="Notes"
         editing={editing}
-        bg={['#FFE680', '#FFDF66', '#FFD84D']}
-        light
       >
-        <Cap text="NOTES" color="#A07A00" s={s} />
+        <Cap text="NOTES" color={NOTE_ACCENT} s={s} />
         {!note.trim() ? (
-          <Text style={[styles.noteText, { color: 'rgba(58,46,0,0.6)', fontSize: 13 * s }]}>Tap to write a note</Text>
+          <Text style={[styles.noteText, { color: MUTED, fontSize: 13 * s }]}>Tap to write a note</Text>
         ) : (
           <View style={styles.noteBody}>
             {title && (
@@ -84,7 +82,7 @@ export function NotesWidget({ widget, width, height, editing, onLongPress: onHol
                   onPress={() => setNote(toggleLine(note, l.index))}
                   style={styles.rowCenterTight}
                 >
-                  <Ionicons name={l.check ? 'checkbox' : 'square-outline'} size={14 * s} color={l.check ? '#A07A00' : NOTE_INK} />
+                  <Ionicons name={l.check ? 'checkbox' : 'square-outline'} size={14 * s} color={l.check ? NOTE_ACCENT : NOTE_INK} />
                   <Text
                     numberOfLines={1}
                     style={[styles.noteLine, styles.flex, l.check && styles.noteDone, { fontSize: 12.5 * s, lineHeight: 17 * s }]}
