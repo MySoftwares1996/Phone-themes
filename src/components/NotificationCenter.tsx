@@ -1,5 +1,5 @@
 import { endOfToday, muteApp, unmuteApp, useMutedApps } from '../notifyMute';
-import { isLive } from '../liveAlerts/liveAlerts';
+import { isLive, useLiveSettings } from '../liveAlerts/liveAlerts';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
 import {
@@ -484,6 +484,7 @@ export function NotificationCenter({
   };
 
   const mutedApps = useMutedApps();
+  const liveSettings = useLiveSettings();
   /**
    * Live things first (a ride, a download, a timer), then people (messages, calls), then the rest of today and
    * earlier, then silent ones, promotions and muted apps: one list in that order.
@@ -492,8 +493,10 @@ export function NotificationCenter({
     const t = now.getTime();
     const start = new Date(now).setHours(0, 0, 0, 0);
     const newestFirst = [...notifications.items].sort((x, y) => y.postTime - x.postTime);
-    const liveNow = newestFirst.filter((n) => isLive(n, t));
-    const rest = newestFirst.filter((n) => !isLive(n, t));
+    // With Live Alerts off (or off for that app), a live notification is an ordinary one: nothing is pinned on top.
+    const pinned = (n: AppNotification) => liveSettings.enabled && !liveSettings.off.includes(n.packageName) && isLive(n, t);
+    const liveNow = newestFirst.filter(pinned);
+    const rest = newestFirst.filter((n) => !pinned(n));
     const quiet = (n: AppNotification) =>
       n.silent || n.category === 'promo' || (mutedApps[n.packageName] ?? 0) > t;
     const loud = rest.filter((n) => !quiet(n));
@@ -505,7 +508,7 @@ export function NotificationCenter({
       earlier: loud.filter((n) => !person(n) && n.postTime < start),
       less: rest.filter(quiet),
     };
-  }, [notifications.items, now, mutedApps]);
+  }, [notifications.items, now, mutedApps, liveSettings.enabled, liveSettings.off]);
 
   const progress = controller.translateY.interpolate({
     inputRange: [-height, 0],

@@ -39,6 +39,7 @@ import {
 import { md, ink } from '../pixel/md';
 import { useLightScheme, type SchemeChoice } from '../pixel/scheme';
 import { buildFeatureChecks, buildSetupChecks, healthSummary } from '../settings/health';
+import { setLiveSettings, useLiveSettings } from '../liveAlerts/liveAlerts';
 import { RESTRICTED_SETTINGS } from './SetupCard';
 import {
   BLUE,
@@ -211,6 +212,7 @@ export function SettingsSheet({
   const insets = useSafeAreaInsets();
   const { height, width } = useWindowDimensions();
   const { settings, update } = useLauncherSettings();
+  const liveSettings = useLiveSettings();
   const widgetLook = useWidgetLook();
   const [widgetsAlign, setWidgetsAlign] = useWidgetsAlign();
   const [autoHeight, setAutoHeight] = useAutoHeight();
@@ -423,6 +425,14 @@ export function SettingsSheet({
               <Row icon="lock-closed" color="#5E5CE6" title="Lock screen" subtitle="Style · charging · unlock" right={<Text style={styles.value}>{settings.lockScreen ? 'On' : 'Off'}</Text>} onPress={() => go('lock')} chevron />
               <Divider />
               <Row icon="battery-full" color="#30B0C7" title="Status bar & Live Alerts" subtitle="Row · signal · capsule" right={<Text style={styles.value}>{settings.panelStatusBar ? 'On' : 'Off'}</Text>} onPress={() => go('status')} chevron />
+              <Divider />
+              <Row
+                icon="pulse"
+                color="#FF375F"
+                title="Live Alerts"
+                subtitle={liveSettings.enabled ? 'Capsule for rides, orders, timers' : 'Off: no capsule, nothing pinned in the notification centre'}
+                right={<IosSwitch value={liveSettings.enabled} onChange={(enabled) => setLiveSettings({ enabled })} label="Live Alerts" />}
+              />
             </Section>
 
             {(edge.supported || canLockScreen()) && (
