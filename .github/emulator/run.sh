@@ -242,15 +242,14 @@ log "== Switches in place (no other app)"
     sleep 2
     v1=$(setting "$ns" "$key")
     if ! tap_node "^$label\$"; then fail "$label: no switch on screen"; home; continue; fi
-    sleep 4
+    v2=$(wait_change "$ns" "$key" "$v1")
     shot "instant-$(echo "$label" | tr ' A-Z' '-a-z')-1"
-    v2=$(setting "$ns" "$key")
     if [ "$v1" != "$v2" ]; then pass "$label switched in place ($v1 -> $v2)"; else fail "$label did not switch ($v1)"; fi
     case "$(resumed)" in *ControlCenterActivity* | *MainActivity*) pass "$label: no settings screen opened" ;; *) fail "$label: front is $(resumed)" ;; esac
     # And back again.
-    tap_node "^$label\$" && sleep 4
-    v3=$(setting "$ns" "$key")
+    if tap_node "^$label\$"; then v3=$(wait_change "$ns" "$key" "$v2"); else v3=$(setting "$ns" "$key"); fi
     if [ "$v3" = "$v1" ]; then pass "$label switched back ($v2 -> $v3)"; else fail "$label did not switch back ($v3)"; fi
+    put_back "$key" "$v1"
     home
   done
   open_cc
@@ -287,19 +286,51 @@ adb shell settings put secure location_mode 3
 sleep 4
 home
 # Flip a switch by its name and back again; $2/$3 is the setting that must change.
+# Waits (up to 10 s) for a setting to leave its old value; prints the value it ends on. The radios on the emulator
+# take a few seconds to finish switching, so a single fixed pause either side was a coin toss.
+wait_change() {
+  local ns=$1 key=$2 old=$3 v i
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    v=$(setting "$ns" "$key")
+    [ "$v" != "$old" ] && break
+    sleep 1
+  done
+  echo "$v"
+}
+# Puts a switch back by command (not by the app) when a check left it changed, so one failure can't pile up on the
+# next checks (Aeroplane mode left on switches the radios off for everything after it).
+put_back() {
+  local key=$1 want=$2 now
+  now=$(setting global "$key")
+  [ "$now" = "$want" ] && return
+  case "$key" in
+    wifi_on) if [ "$want" = 0 ]; then adb shell svc wifi disable; else adb shell svc wifi enable; fi ;;
+    airplane_mode_on) if [ "$want" = 0 ]; then adb shell cmd connectivity airplane-mode disable; else adb shell cmd connectivity airplane-mode enable; fi ;;
+    mobile_data) if [ "$want" = 0 ]; then adb shell svc data disable; else adb shell svc data enable; fi ;;
+    bluetooth_on) if [ "$want" = 0 ]; then adb shell cmd bluetooth_manager disable; else adb shell cmd bluetooth_manager enable; fi ;;
+  esac
+  sleep 3
+  note "Put $key back to $want by command (was $now)"
+}
+
 flip_check() {
   local label=$1 ns=$2 key=$3 a b c
   a=$(setting "$ns" "$key")
   if ! tap_node "^$label\$"; then fail "$4: no $label switch on screen"; return; fi
-  sleep 3
+  sleep 1
   close_gms_dialog
-  b=$(setting "$ns" "$key")
+  b=$(wait_change "$ns" "$key" "$a")
   [ "$a" != "$b" ] && pass "$4: $label switched ($a -> $b)" || fail "$4: $label did not switch ($a)"
   front_is_panel && pass "$4: $label stayed in the panel" || fail "$4: after $label the front is $(resumed)"
-  tap_node "^$label\$" && sleep 3
-  close_gms_dialog
-  c=$(setting "$ns" "$key")
+  if tap_node "^$label\$"; then
+    sleep 1
+    close_gms_dialog
+    c=$(wait_change "$ns" "$key" "$b")
+  else
+    c=$(setting "$ns" "$key")
+  fi
   [ "$c" = "$a" ] && pass "$4: $label switched back ($b -> $c)" || fail "$4: $label did not switch back ($c)"
+  put_back "$key" "$a"
 }
 
 # The shade: round tiles that flip right here, and the chevron to all of Quick Settings.
@@ -629,7 +660,7 @@ c=$(crash_count)
 [ "$c" = 0 ] && pass "No crashes" || fail "$c crash(es): see crash.txt"
 adb logcat -b crash -d >"$OUT/crash.txt" 2>&1
 adb logcat -d -v time >"$OUT/logcat.txt" 2>&1
-grep -E "ReactNativeJS|$KIT|TopEdge|LockScreen|AndroidRuntime" "$OUT/logcat.txt" >"$OUT/logcat-app.txt"
+grep -E "ReactNativeJS|$KIT|PhoneThemes|TopEdge|LockScreen|AndroidRuntime" "$OUT/logcat.txt" >"$OUT/logcat-app.txt"
 grep -c "ReactNativeJS.*Error\|E ReactNativeJS" "$OUT/logcat.txt" | xargs -I{} note "{} JavaScript error lines in the log"
 log "== Done: $(grep -c '^PASS' "$REPORT") passed, $(grep -c '^FAIL' "$REPORT") failed"
 exit 0
