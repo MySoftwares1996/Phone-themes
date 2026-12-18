@@ -2,7 +2,20 @@ import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { AppState, LayoutAnimation } from 'react-native';
 
 import { LauncherKit, type AppNotification } from '../../modules/launcher-kit';
+import { noted } from '../support/errorLog';
 import { every, onNotificationsChanged } from './changeEvents';
+
+/** Cards just swiped away, hidden until Android confirms they are gone (key -> when it was swiped). */
+const clearing = new Map<string, number>();
+const CLEARING_MS = 4000;
+
+function stillClearing(key: string): boolean {
+  const at = clearing.get(key);
+  if (at === undefined) return false;
+  if (Date.now() - at < CLEARING_MS) return true;
+  clearing.delete(key);
+  return false;
+}
 
 type State = {
   /** null: not available (no native module). */
@@ -18,8 +31,11 @@ function read(prev?: State): State {
     if (!access) return { access, items: [], version: -1 };
     const version = LauncherKit.getNotificationsVersion();
     // An empty list is always re-read: the listener may have reconnected without a change.
-    if (prev && prev.access && prev.version === version && prev.items.length > 0) return prev;
-    return { access, items: LauncherKit.getNotifications(), version };
+    if (prev && prev.access && prev.version === version && prev.items.length > 0 && !clearing.size) return prev;
+    const items = LauncherKit.getNotifications();
+    // A swiped card stays gone while Android finishes clearing it; it is not shown again for a moment.
+    for (const key of [...clearing.keys()]) if (!items.some((n) => n.key === key)) clearing.delete(key);
+    return { access, items: clearing.size ? items.filter((n) => !stillClearing(n.key)) : items, version };
   } catch {
     // The listener is reconnecting: keep what is shown and try again on the next tick.
     return prev ?? { access: false, items: [], version: -1 };
@@ -88,8 +104,25 @@ export function useNotifications(active: boolean) {
       // Hide at once; the system confirms on the next refresh.
       glide();
       setState((s) => ({ ...s, items: s.items.filter((n) => n.key !== key) }));
+      clearing.set(key, Date.now());
       LauncherKit?.dismissNotification(key);
       later();
+      // Android clears it a moment later. If it is still there, ask again; if it never goes, leave a note
+      // for the problem report (the card then shows again, so what you see is what is really there).
+      setTimeout(refresh, CLEARING_MS + 100);
+      [350, 1000, 2000].forEach((ms, i) =>
+        setTimeout(() => {
+          try {
+            if (!clearing.has(key)) return;
+            const left = LauncherKit?.getNotifications().find((n) => n.key === key);
+            if (!left) return clearing.delete(key);
+            if (i < 2) LauncherKit?.dismissNotification(key);
+            else noted('Notifications')(`could not clear ${left.packageName} (clearable=${left.clearable})`);
+          } catch {
+            // the listener is reconnecting; the next refresh sorts it out
+          }
+        }, ms),
+      );
     },
     dismissAll: () => {
       glide();
