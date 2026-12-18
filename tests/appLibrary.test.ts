@@ -74,3 +74,24 @@ describe('Groups by Android category', () => {
     expect(autoGroup({ packageName: 'in.hdfc.bank', label: 'HDFC Bank', category: 0 }).id).toBe('finance');
   });
 });
+
+describe('Groups by what the app is', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { autoGroup } = require('../src/appGroups') as typeof import('../src/appGroups');
+  const id = (packageName: string, label: string, category?: number) => autoGroup({ packageName, label, category }).id;
+  it('puts well-known apps where a person expects them', () => {
+    expect(id('com.amazon.avod.thirdpartyclient', 'Amazon Prime Video')).toBe('media');
+    expect(id('in.amazon.mShop.android.shopping', 'Amazon')).toBe('shopping');
+    expect(id('com.google.android.apps.nbu.paisa.user', 'Google Pay')).toBe('finance');
+    expect(id('com.google.android.googlequicksearchbox', 'Voice Search')).toBe('tools');
+    expect(id('com.google.android.apps.safetyhub', 'Safety')).toBe('tools');
+    expect(id('com.whatsapp', 'WhatsApp', 4)).toBe('comms');
+    expect(id('com.phonepe.app', 'PhonePe')).toBe('finance');
+    expect(id('com.google.android.apps.maps', 'Maps')).toBe('travel');
+    expect(id('com.example.unknown', 'Mystery', 2)).toBe('media');
+  });
+  it('does not read "com" or "google" in a package name as a hint', () => {
+    expect(id('com.google.android.zzz', 'Zed')).toBe('other');
+  });
+});
+

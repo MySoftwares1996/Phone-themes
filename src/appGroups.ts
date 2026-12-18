@@ -117,7 +117,7 @@ export const APP_GROUPS: AppGroup[] = [
     icon: 'construct',
     color: '#8E8E93',
     match:
-      /\b(settings?|system|android|tools?|utility|utilities|clean\w*|cleaner|battery|calculator|clock|alarm|flashlight|torch|compass|weather|browser|chrome|firefox|vpn|security|antivirus|launcher|keyboard|gboard|backup|files|manager|store|play store|vending|theme|themes|oppo|coloros|oplus|miui|samsung|google)\b/,
+      /\b(settings?|system|tools?|utility|utilities|clean\w*|cleaner|battery|calculator|clock|alarm|flashlight|torch|compass|weather|browser|chrome|firefox|vpn|security|antivirus|launcher|keyboard|gboard|backup|files|manager|store|play store|vending|theme|themes|gemini|assistant|chatgpt|copilot|tmobile|airtel|jio|myjio|bsnl|vodafone|verizon)\b/,
   },
   { id: 'other', name: 'Other', icon: 'apps', color: '#98989F' },
 ];
@@ -167,14 +167,45 @@ export function useAppGroupChoices(): Record<string, string> {
   );
 }
 
-/** The group an app is sorted into by itself (ignoring what the user chose). */
+/** Words in a package name that say nothing about what the app is for. */
+const PACKAGE_NOISE = /\b(com|org|net|in|co|io|app|apps|android|mobile|google|www|oppo|coloros|oplus|heytap|samsung|miui|xiaomi|client|main|free|lite|pro)\b/g;
+
+/** The longest word or phrase of `text` that a group's rule matches (longer = more specific: "prime video" beats "amazon"). */
+function bestGroup(text: string): AppGroup | undefined {
+  let best: AppGroup | undefined;
+  let bestLength = 0;
+  for (const g of APP_GROUPS) {
+    if (!g.match) continue;
+    const all = text.match(new RegExp(g.match.source, 'g'));
+    if (!all) continue;
+    const longest = all.reduce((n, m) => Math.max(n, m.length), 0);
+    if (longest > bestLength) {
+      best = g;
+      bestLength = longest;
+    }
+  }
+  return best;
+}
+
+/** The phone's own apps (Android, Google services, the maker's tools) belong with Tools when nothing says more. */
+const SYSTEM_PACKAGE = /^(com\.android\.|com\.google\.android\.(gms|googlequicksearchbox|apps\.(safetyhub|wellbeing|restore|setupwizard))|com\.(oppo|coloros|oplus|heytap|samsung|miui|xiaomi)\.|android$)/;
+
+/**
+ * The group an app is sorted into by itself (ignoring what the user chose). In this order: what the app's NAME says
+ * (the most specific word wins, so "Amazon Prime Video" is Video, not Shopping), then Android's own category for it,
+ * then the words of its package name (without "com", "android", "google"...), then the phone's own apps → Tools.
+ */
 export function autoGroup(app: InstalledApp): AppGroup {
-  const text = `${app.packageName.replace(/[._@]/g, ' ')} ${app.label}`.toLowerCase();
-  const byName = APP_GROUPS.find((g) => g.match?.test(text));
-  if (byName) return byName;
-  // Nothing in the name says what it is: Android's own category for the app, where this build tells it.
+  const byLabel = bestGroup(app.label.toLowerCase());
+  if (byLabel) return byLabel;
   const byCategory = app.category === undefined ? undefined : CATEGORY_GROUP[app.category];
-  return (byCategory && APP_GROUPS.find((g) => g.id === byCategory)) || OTHER;
+  const fromCategory = byCategory && APP_GROUPS.find((g) => g.id === byCategory);
+  if (fromCategory) return fromCategory;
+  const words = app.packageName.replace(/[._@]/g, ' ').toLowerCase().replace(PACKAGE_NOISE, ' ');
+  const byPackage = bestGroup(words);
+  if (byPackage) return byPackage;
+  if (SYSTEM_PACKAGE.test(app.packageName)) return APP_GROUPS.find((g) => g.id === 'tools') ?? OTHER;
+  return OTHER;
 }
 
 /** ApplicationInfo.CATEGORY_* → our group (games 0, audio 1, video 2, image 3, social 4, news 5, maps 6, productivity 7, accessibility 8). */
