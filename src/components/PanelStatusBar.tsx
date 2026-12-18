@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { ink, useLightScheme } from '../pixel/md';
+import { useLauncherSettings } from '../settings/LauncherSettings';
 import { LauncherKit, type CellularSim } from '../../modules/launcher-kit';
 import { formatDuration, useCalls, useTicker } from '../dialer/useCalls';
 import { shortTime } from './Clock';
@@ -154,7 +155,7 @@ export async function hasPhoneAccess(): Promise<boolean> {
 }
 
 /** Rough widths, to decide what fits on the right. */
-const W = { battery: 9 + 2, percent: 20, wifi: 18, bluetooth: 12, airplane: 16, simBars: 17, simType: 14 };
+const W = { battery: 26 + 3, percent: 26, wifi: 18, bluetooth: 12, airplane: 16, simBars: 17, simType: 14 };
 
 function simWidth(sim: CellularSim) {
   return W.simBars + (sim.type ? W.simType + 3 : 0);
@@ -240,20 +241,38 @@ export function PanelStatusBar({ show, lock, surface }: { show: boolean; lock?: 
   return <Row lock={lock} surface={surface} />;
 }
 
+/** Whether a #RRGGBB colour is light (so text on it should be dark). */
+function isLight(hex: string) {
+  const n = parseInt(hex.slice(1, 7), 16);
+  if (Number.isNaN(n)) return true;
+  return (((n >> 16) & 255) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 140;
+}
+
 /**
- * The battery, the same drawing the bar over other apps uses: an upright body, dim, filled from the bottom to the
- * exact level. Green while charging, amber in Battery Saver, red at 15% or less, else the row's colour.
+ * The battery, iPhone 26 style: a rounded outline with a small nub, filled to the level, the number inside (a bolt
+ * while charging). Green while charging, amber in Battery Saver, red at 15% or less, else the row's colour.
  */
-function BatteryIcon({ level, charging, saver, color }: { level: number | null; charging: boolean; saver: boolean; color: string }) {
-  const pct = level == null || level < 0 ? 100 : Math.max(0, Math.min(100, level));
+function BatteryIcon({ level, charging, saver, color, inside }: { level: number | null; charging: boolean; saver: boolean; color: string; inside: boolean }) {
+  const known = level != null && level >= 0;
+  const pct = known ? Math.max(0, Math.min(100, level)) : 100;
   const fill = charging ? '#30D158' : saver ? '#FFC107' : pct <= 15 ? '#FF453A' : color;
+  const light = isLight(color);
+  // The number sits on the fill when the level is past the middle, else on the empty part.
+  const onFill = pct >= 50;
+  const plain = !charging && !saver && pct > 15;
+  const text = onFill ? (plain ? (light ? '#1B1B1F' : '#FFFFFF') : saver ? '#1B1B1F' : '#FFFFFF') : color;
+  const rim = light ? 'rgba(255,255,255,0.45)' : 'rgba(27,27,31,0.38)';
   return (
-    <View style={styles.batteryBox} accessible accessibilityLabel={`Battery ${level ?? ''}%`}>
-      <View style={[styles.batteryNub, { backgroundColor: color }]} />
-      <View style={styles.batteryBody}>
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: color, opacity: 0.45 }]} />
-        <View style={[styles.batteryFill, { height: `${pct}%`, backgroundColor: fill }]} />
+    <View style={styles.batteryBox} accessible accessibilityLabel={`Battery ${known ? level : ''}%`}>
+      <View style={[styles.batteryBody, { borderColor: rim }]}>
+        <View style={[styles.batteryFill, { width: `${pct}%`, backgroundColor: fill }]} />
+        {charging ? (
+          <Ionicons name="flash" size={10} color={onFill ? '#FFFFFF' : color} />
+        ) : known && inside ? (
+          <Text allowFontScaling={false} style={[styles.batteryText, { color: text }]}>{level}</Text>
+        ) : null}
       </View>
+      <View style={[styles.batteryNub, { backgroundColor: rim }]} />
     </View>
   );
 }
@@ -271,6 +290,9 @@ function carrierName(): string {
 function Row({ lock, surface }: { lock?: boolean; surface?: boolean }) {
   const [carrier] = useState(() => (lock ? carrierName() : ''));
   useLightScheme(); // redraw when the light or dark scheme changes
+  const { settings } = useLauncherSettings();
+  const inside = settings.batteryPercent === 'inside';
+  const outside = settings.batteryPercent === 'outside';
   // On a panel the row takes the panel's text colour (dark on the light panels); elsewhere it is white.
   const fg = surface ? ink.text : '#FFFFFF';
   const insets = useSafeAreaInsets();
@@ -349,7 +371,7 @@ function Row({ lock, surface }: { lock?: boolean; surface?: boolean }) {
   const middle = pill ? PILL_W / 2 + 8 : capsule ? CAPSULE_RIGHT + 8 : 22;
   const fits = fit(
     [
-      { key: 'battery', w: snap ? W.battery + (snap.battery != null ? W.percent : 0) : 0, on: !!snap },
+      { key: 'battery', w: snap ? W.battery + (outside && snap.battery != null ? W.percent : 0) : 0, on: !!snap },
       { key: 'sim1', w: live[0] ? simWidth(live[0]) : 0, on: !!live[0] },
       { key: 'sim2', w: live[1] ? simWidth(live[1]) : 0, on: !!live[1] },
       { key: 'wifi', w: W.wifi, on: !!snap?.wifi && !airplane },
@@ -411,9 +433,9 @@ function Row({ lock, surface }: { lock?: boolean; surface?: boolean }) {
         {live.map((s, i) => showSim[i] && <SimSignal key={s.slot} sim={s} fg={fg} />)}
         {/* Arcs and a dot, the same Wi-Fi the bar over other apps draws. */}
         {showWifi && <Ionicons name="wifi" size={17} color={fg} />}
-        {/* The percentage first, then an upright battery. */}
-        {showBattery && snap && snap.battery != null && <Text style={[styles.percent, styles.percentPixel, { color: fg }]}>{snap.battery}%</Text>}
-        {showBattery && snap && <BatteryIcon level={snap.battery} charging={snap.charging} saver={snap.saver} color={fg} />}
+        {/* The number: inside the battery (default), next to it, or not at all (Settings). */}
+        {showBattery && snap && outside && snap.battery != null && <Text style={[styles.percent, { color: fg }]}>{snap.battery}%</Text>}
+        {showBattery && snap && <BatteryIcon level={snap.battery} charging={snap.charging} saver={snap.saver} color={fg} inside={inside} />}
       </View>
     </View>
   );
@@ -435,17 +457,17 @@ const styles = StyleSheet.create({
   },
   time: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
   timePixel: { fontSize: 15, fontWeight: '500' },
-  percentPixel: { fontWeight: '500', marginLeft: 0 },
-  batteryBox: { width: 9, height: 16.6, alignItems: 'center' },
-  batteryNub: { position: 'absolute', top: 0, left: 2.5, right: 2.5, height: 2.6, borderRadius: 0.8, opacity: 0.45 },
-  batteryBody: { position: 'absolute', top: 1.6, left: 0, right: 0, height: 15, borderRadius: 2.2, overflow: 'hidden' },
-  batteryFill: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  percent: { fontSize: 13, fontWeight: '500', marginRight: -2 },
+  batteryBox: { flexDirection: 'row', alignItems: 'center' },
+  batteryBody: { width: 26, height: 14, borderRadius: 4.5, borderWidth: 1.2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  batteryNub: { width: 1.8, height: 4.6, borderTopRightRadius: 1.4, borderBottomRightRadius: 1.4, marginLeft: 1 },
+  batteryFill: { position: 'absolute', left: 0, top: 0, bottom: 0 },
+  batteryText: { fontSize: 9.5, fontWeight: '800', letterSpacing: -0.3, includeFontPadding: false },
   recDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#FF5252', marginLeft: 8, marginRight: 2, borderWidth: 2, borderColor: 'rgba(255,82,82,0.35)' },
   left: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   notes: { flexDirection: 'row', alignItems: 'center', gap: NOTE_GAP },
   noteIcon: { width: NOTE_ICON, height: NOTE_ICON, borderRadius: 4 },
   right: { flexDirection: 'row', alignItems: 'center', gap: GAP },
-  percent: { color: '#FFFFFF', fontSize: 13, fontWeight: '600', marginLeft: -2 },
   bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 1.5, height: 13 },
   sim: { flexDirection: 'row', alignItems: 'flex-end', gap: 3 },
   simType: { color: '#FFFFFF', fontSize: 10, fontWeight: '700', lineHeight: 12 },

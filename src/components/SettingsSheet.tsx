@@ -130,6 +130,7 @@ const SEARCH: { title: string; route: Route; words?: string }[] = [
   { title: 'After unlocking, go to', route: 'lock', words: 'unlock home screen last app open' },
   { title: 'Charging animation', route: 'lock', words: 'charger plug ring battery' },
   { title: 'Status row', route: 'status', words: 'status bar battery signal clock every app' },
+  { title: 'Battery percentage', route: 'status', words: 'battery percent number inside outside hide show' },
   { title: 'Mobile signal & call pill', route: 'status', words: 'sim phone access' },
   { title: 'Live Alerts', route: 'status', words: 'capsule bubble island progress rides orders timers' },
   { title: 'Open from any app', route: 'panels', words: 'swipe top edge panel quick settings control notification centre' },
@@ -761,6 +762,15 @@ export function SettingsSheet({
                 />
               }
             />
+            <Divider />
+            <PickerRow icon="battery-full" color="#30D158" title="Battery percentage">
+              <Segmented<'inside' | 'outside' | 'off'>
+                options={['inside', 'outside', 'off']}
+                value={settings.batteryPercent}
+                onChange={(batteryPercent) => update({ batteryPercent })}
+                label={(v) => (v === 'inside' ? 'In the battery' : v === 'outside' ? 'Next to it' : 'Hidden')}
+              />
+            </PickerRow>
             <Divider />
             <PhoneAccessRow />
           </Section>

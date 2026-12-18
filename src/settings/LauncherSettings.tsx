@@ -39,6 +39,8 @@ export type LauncherSettings = {
   panelStatusBar: boolean;
   /** The same status row on the home screen itself. */
   homeStatusBar: boolean;
+  /** The battery's percentage: inside the icon, next to it, or not shown. */
+  batteryPercent: 'inside' | 'outside' | 'off';
   /** The same row over every app (a strip over Android's bar; needs the "swipe from the very top" service). */
   statusEverywhere: boolean;
   /** Two quick taps on empty space on the home screen lock the phone (needs the accessibility service; newer builds). */
@@ -102,6 +104,7 @@ const DEFAULTS: LauncherSettings = {
   edgeHandles: false,
   panelStatusBar: true,
   homeStatusBar: true,
+  batteryPercent: 'inside',
   statusEverywhere: true,
   doubleTapHome: true,
   doubleTapStatus: true,
