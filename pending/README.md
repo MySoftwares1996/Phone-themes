@@ -38,6 +38,11 @@ Parked now:
   (`windowDisablePreview`, in both `LauncherKit.ControlCenter` themes). A guess at the cause, not confirmed on the
   phone, and not compiled. Applies on top of the other four (it touches only the two style files).
 
+- `audit-native.patch` (18 Dec audit, owner: "fix all"): the app list carries Android's own category per app (the
+  JavaScript side already uses it for apps whose name says nothing, and ignores it while missing), the status
+  receiver is registered not-exported (only system broadcasts are wanted), and a failed registration is logged
+  instead of swallowed. Not compiled. Applies on the tree as of the APK built on 3bb7809.
+
 Live Alerts: the launcher's capsule is back (home and panels in JavaScript, over apps in the native bar), so the old
 capsule code in `StatusStrip.kt` must stay. Music is not shown in it (Android's media controls have their own place).
 

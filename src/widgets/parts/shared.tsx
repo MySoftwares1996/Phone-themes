@@ -1,8 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { type ComponentProps, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Glass } from '../../components/Glass';
 import { type InstalledApp } from '../../../modules/launcher-kit';
 import { widgetRadius, type PlacedWidget } from '../widgetLayout';
 import { useWidgetLook } from '../widgetLook';

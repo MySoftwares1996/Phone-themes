@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 import { LauncherKit } from '../../modules/launcher-kit';
+import { noted } from '../support/errorLog';
 
 /**
  * How the widgets are drawn on the wallpaper: Soft (a dark tint behind white text, readable on any wallpaper),
@@ -28,8 +29,9 @@ export function setWidgetLook(look: WidgetLook) {
   current = look;
   try {
     LauncherKit?.setSetting(KEY, look);
-  } catch {
+  } catch (e) {
     // not saved: it still applies until the app closes
+    noted('WidgetLook')(e);
   }
   listeners.forEach((l) => l());
 }

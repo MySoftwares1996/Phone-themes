@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import type { ComponentProps } from 'react';
 import type Ionicons from '@expo/vector-icons/Ionicons';
 
+import { noted } from './support/errorLog';
 import { LauncherKit, type InstalledApp } from '../modules/launcher-kit';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -148,8 +149,9 @@ export function setAppGroup(packageName: string, groupId: string | null) {
   overrides = next;
   try {
     LauncherKit?.setSetting(KEY, JSON.stringify(next));
-  } catch {
+  } catch (e) {
     // kept for this run only
+    noted('AppGroups')(e);
   }
   listeners.forEach((l) => l());
 }
@@ -168,8 +170,24 @@ export function useAppGroupChoices(): Record<string, string> {
 /** The group an app is sorted into by itself (ignoring what the user chose). */
 export function autoGroup(app: InstalledApp): AppGroup {
   const text = `${app.packageName.replace(/[._@]/g, ' ')} ${app.label}`.toLowerCase();
-  return APP_GROUPS.find((g) => g.match?.test(text)) ?? OTHER;
+  const byName = APP_GROUPS.find((g) => g.match?.test(text));
+  if (byName) return byName;
+  // Nothing in the name says what it is: Android's own category for the app, where this build tells it.
+  const byCategory = app.category === undefined ? undefined : CATEGORY_GROUP[app.category];
+  return (byCategory && APP_GROUPS.find((g) => g.id === byCategory)) || OTHER;
 }
+
+/** ApplicationInfo.CATEGORY_* → our group (games 0, audio 1, video 2, image 3, social 4, news 5, maps 6, productivity 7, accessibility 8). */
+const CATEGORY_GROUP: Record<number, string> = {
+  0: 'games',
+  1: 'media',
+  2: 'media',
+  3: 'photo',
+  4: 'social',
+  5: 'news',
+  6: 'travel',
+  7: 'work',
+};
 
 export function groupOf(app: InstalledApp, choices: Record<string, string>): AppGroup {
   const picked = choices[app.packageName];

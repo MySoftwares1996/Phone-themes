@@ -54,18 +54,20 @@ jobs:
       - uses: expo/expo-github-action@v8
         if: steps.token.outputs.present == 'true'
         with:
-          eas-version: latest
+          # One release line, so a new major version of the tool can't change how updates are published.
+          eas-version: 28.x
           token: ${{ secrets.EXPO_TOKEN }}
 
       - name: Install dependencies
         if: steps.token.outputs.present == 'true'
         run: npm ci
 
-      - name: Typecheck and lint
+      - name: Typecheck, lint and tests
         if: steps.token.outputs.present == 'true'
         run: |
           npx tsc --noEmit
           npx expo lint
+          npx jest --ci
 
       - name: Publish update
         if: steps.token.outputs.present == 'true'

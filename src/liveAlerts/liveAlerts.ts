@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 
 import { LauncherKit, type AppNotification } from '../../modules/launcher-kit';
 import { slowTicks } from '../hooks/powerSave';
+import { noted } from '../support/errorLog';
 import { every, onNotificationsChanged } from '../hooks/changeEvents';
 
 /** What the user chose for Live Alerts (the capsule at the top for things that are going on). */
@@ -39,8 +40,9 @@ export function setLiveSettings(patch: Partial<LiveSettings>) {
   current = { ...current, ...patch };
   try {
     LauncherKit?.setSetting(KEY, JSON.stringify(current));
-  } catch {
+  } catch (e) {
     // kept for this run only
+    noted('LiveAlerts')(e);
   }
   listeners.forEach((l) => l());
 }
@@ -96,8 +98,9 @@ function setHidden(keys: string[]) {
   hiddenNow = next;
   try {
     LauncherKit?.setSetting(HIDDEN_KEY, JSON.stringify(next));
-  } catch {
+  } catch (e) {
     // kept for this run only
+    noted('LiveAlerts')(e);
   }
   hiddenListeners.forEach((l) => l());
 }

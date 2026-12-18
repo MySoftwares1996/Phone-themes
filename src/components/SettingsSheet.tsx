@@ -5,6 +5,7 @@ import { useEffect, useState, type ComponentRef, type RefObject } from 'react';
 import {
   Animated,
   AppState,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -37,7 +38,6 @@ import {
 } from '../settings/LauncherSettings';
 import { md, ink } from '../pixel/md';
 import { useLightScheme, type SchemeChoice } from '../pixel/scheme';
-import { getWallpaper, resolveWallpapers } from '../theme/wallpapers';
 import { buildFeatureChecks, buildSetupChecks, healthSummary } from '../settings/health';
 import { RESTRICTED_SETTINGS } from './SetupCard';
 import {
@@ -100,6 +100,11 @@ const PAGE_TITLES: Record<Route, string> = {
   health: 'Setup & Health',
 };
 
+/** Oppo, Realme and OnePlus phones (ColorOS / OxygenOS) have the Auto-start screen the row opens. */
+const IS_COLOROS = /oppo|realme|oneplus/i.test(
+  `${Platform.OS === 'android' ? (Platform.constants?.Manufacturer ?? '') : ''} ${Platform.OS === 'android' ? (Platform.constants?.Brand ?? '') : ''}`,
+);
+
 /** Everything the Settings search finds: a name, the page it is on, and other words people may type. */
 const SEARCH: { title: string; route: Route; words?: string }[] = [
   { title: 'Setup & Health', route: 'health', words: 'permissions setup install newest app apk features check' },
@@ -135,7 +140,7 @@ const SEARCH: { title: string; route: Route; words?: string }[] = [
   { title: 'Default apps', route: 'defaults', words: 'home app phone dialer launcher' },
   { title: 'Show setup prompts again', route: 'defaults', words: 'cards prompts' },
   { title: 'Run without battery limits', route: 'running', words: 'battery keep running closes' },
-  { title: 'Auto-start', route: 'running', words: 'colorOS start by itself' },
+  ...(IS_COLOROS ? [{ title: 'Auto-start', route: 'running' as Route, words: 'colorOS start by itself' }] : []),
   { title: 'Software update', route: 'updates', words: 'version runtime check restart ota' },
   { title: 'Send report to Claude', route: 'help', words: 'problem report crash log bug' },
 ];
@@ -944,20 +949,24 @@ export function SettingsSheet({
                 onPress={() => batteryScreen(edge)}
                 chevron
               />
-              <Divider />
-              <Row
-                icon="rocket"
-                color="#FF9F0A"
-                title="Auto-start (ColorOS)"
-                subtitle="Allow the launcher to start by itself"
-                onPress={() =>
-                  launchIntent('android.intent.action.MAIN', {
-                    packageName: 'com.coloros.safecenter',
-                    className: 'com.coloros.safecenter.startupapp.StartupAppListActivity',
-                  }).catch(() => edge.openAppSettings())
-                }
-                chevron
-              />
+              {IS_COLOROS && (
+                <>
+                <Divider />
+                <Row
+                  icon="rocket"
+                  color="#FF9F0A"
+                  title="Auto-start (ColorOS)"
+                  subtitle="Allow the launcher to start by itself"
+                  onPress={() =>
+                    launchIntent('android.intent.action.MAIN', {
+                      packageName: 'com.coloros.safecenter',
+                      className: 'com.coloros.safecenter.startupapp.StartupAppListActivity',
+                    }).catch(() => edge.openAppSettings())
+                  }
+                  chevron
+                />
+                </>
+              )}
             </Section>
           )}
                 </>

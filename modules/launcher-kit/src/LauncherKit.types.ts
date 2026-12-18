@@ -4,6 +4,8 @@ export type InstalledApp = {
   label: string;
   /** A cloned ("Dual apps") or work-profile copy of an app. */
   clone?: boolean;
+  /** Android's own category for the app (ApplicationInfo.category), -1 or missing when unknown. Newer builds only. */
+  category?: number;
 };
 
 export type DefaultApps = {

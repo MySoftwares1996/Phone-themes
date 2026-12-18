@@ -1,6 +1,7 @@
 import { useCallback, useState, useSyncExternalStore } from 'react';
 
 import { LauncherKit } from '../../modules/launcher-kit';
+import { noted } from '../support/errorLog';
 
 export type WidgetType =
   | 'clock'
@@ -308,8 +309,9 @@ function sharedSetting<T>(key: string, parse: (raw: string | null | undefined) =
     value = v;
     try {
       LauncherKit?.setSetting(key, write(v));
-    } catch {
+    } catch (e) {
       // not saved: it still applies until the app closes
+      noted('Widgets')(e);
     }
     listeners.forEach((l) => l());
   };

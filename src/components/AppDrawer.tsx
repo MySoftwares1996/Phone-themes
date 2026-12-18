@@ -10,6 +10,7 @@ import {
   Pressable,
   StyleSheet,
   Modal,
+  PixelRatio,
   ScrollView,
   Text,
   TextInput,
@@ -174,8 +175,9 @@ function GroupTile({
   );
 }
 
-const ROW_H = 54;
-const HEAD_H = 30;
+/** A to Z list row and heading heights at the normal font size; they grow with a larger system font. */
+const ROW_BASE = 54;
+const HEAD_BASE = 30;
 
 export function AppDrawer({
   open,
@@ -218,7 +220,12 @@ export function AppDrawer({
   // The library: Suggestions and Recently added first, then the groups, the most used first. The use order is
   // read again each time the app screen opens.
   const recent = useMemo(() => (open ? getRecentList() : []), [open]);
-  const added = useMemo(() => recentlyAdded(apps), [apps]);
+  // Learned after the screen is drawn (it saves what it sees), never while drawing it.
+  const [added, setAdded] = useState<string[]>([]);
+  useEffect(() => {
+    const t = setTimeout(() => setAdded(recentlyAdded(apps)), 0);
+    return () => clearTimeout(t);
+  }, [apps]);
   const sections = useMemo(
     () => arrangeLibrary(buildGroups(apps, choices), apps, recent, added),
     [apps, choices, recent, added],
@@ -241,6 +248,9 @@ export function AppDrawer({
   const onScrollSettled = (y: number) => setAtTop(y <= 0);
   const trimmed = query.trim();
   // The A to Z list (searching the App Library): headings and a letter index; a typed search is one ranked list.
+  const fontScale = Math.max(1, Math.min(PixelRatio.getFontScale(), 1.6));
+  const ROW_H = Math.round(ROW_BASE * fontScale);
+  const HEAD_H = Math.round(HEAD_BASE * fontScale);
   const alpha = useMemo(() => (alphaMode && !trimmed ? alphaRows(results) : null), [alphaMode, trimmed, results]);
   const letters = useMemo(() => {
     const out: { letter: string; offset: number }[] = [];
@@ -252,7 +262,7 @@ export function AppDrawer({
       } else y += ROW_H;
     }
     return out;
-  }, [alpha]);
+  }, [alpha, ROW_H, HEAD_H]);
   const listRef = useRef<FlatList<ListItem> | null>(null);
   const [indexHeight, setIndexHeight] = useState(0);
   const jumpTo = (y: number) => {
@@ -393,7 +403,7 @@ export function AppDrawer({
                 onMomentumScrollEnd={(e) => onScrollSettled(e.nativeEvent.contentOffset.y)}
                 renderItem={({ item }) =>
                   'letter' in item ? (
-                    <Text style={[styles.letterHead, { color: md.primary }]}>{item.letter}</Text>
+                    <Text style={[styles.letterHead, { color: md.primary, height: HEAD_H, lineHeight: HEAD_H }]}>{item.letter}</Text>
                   ) : 'group' in item ? (
                     <GroupTile
                       section={item}
@@ -403,7 +413,7 @@ export function AppDrawer({
                       onOpened={close}
                     />
                   ) : alphaMode ? (
-                    <View style={styles.alphaRow}>
+                    <View style={[styles.alphaRow, { height: ROW_H }]}>
                       <InstalledAppIcon app={item} showLabel={false} width={46} tileSize={40} onOpened={close} />
                       <Pressable
                         accessibilityRole="button"
@@ -412,7 +422,7 @@ export function AppDrawer({
                           openApp(item.packageName);
                           close();
                         }}
-                        style={styles.alphaName}
+                        style={[styles.alphaName, { height: ROW_H }]}
                       >
                         <Text style={[styles.alphaText, { color: theme.colors.text }]} numberOfLines={1}>
                           {item.label}
@@ -569,9 +579,9 @@ const styles = themed(() => ({
   libName: { textAlign: 'center', fontSize: 12, fontWeight: '600', marginTop: 6, paddingHorizontal: 4 },
   libSearch: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 40, marginHorizontal: 18, marginBottom: 8, paddingHorizontal: 14, borderRadius: 20 },
   libSearchText: { fontSize: 14 },
-  letterHead: { height: HEAD_H, lineHeight: HEAD_H, fontSize: 13, fontWeight: '700', paddingLeft: 4 },
-  alphaRow: { height: ROW_H, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  alphaName: { flex: 1, height: ROW_H, justifyContent: 'center' },
+  letterHead: { fontSize: 13, fontWeight: '700', paddingLeft: 4 },
+  alphaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  alphaName: { flex: 1, justifyContent: 'center' },
   alphaText: { fontSize: 15 },
   index: { position: 'absolute', right: 2, top: 8, bottom: 80, width: 24, alignItems: 'center', justifyContent: 'space-between' },
   indexLetter: { fontSize: 9, fontWeight: '700', lineHeight: 11 },

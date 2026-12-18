@@ -62,3 +62,15 @@ describe('A to Z list', () => {
     expect(letterOf('  éclair')).toBe('#');
   });
 });
+
+describe('Groups by Android category', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { autoGroup } = require('../src/appGroups') as typeof import('../src/appGroups');
+  it('uses the category only when the name says nothing', () => {
+    expect(autoGroup({ packageName: 'com.example.zzz', label: 'Zed', category: 0 }).id).toBe('games');
+    expect(autoGroup({ packageName: 'com.example.zzz', label: 'Zed' }).id).toBe('other');
+    expect(autoGroup({ packageName: 'com.example.zzz', label: 'Zed', category: 99 }).id).toBe('other');
+    // the name still wins: a bank app marked as a game stays with the banks
+    expect(autoGroup({ packageName: 'in.hdfc.bank', label: 'HDFC Bank', category: 0 }).id).toBe('finance');
+  });
+});

@@ -174,7 +174,8 @@ function Card({
   onMute?: (until: number) => void;
 }) {
   const { width } = useWindowDimensions();
-  const clearable = stack ? stack.clearable : item.clearable;
+  // Every card can be swiped away: one Android won't clear is hidden here instead (see useNotifications).
+  const clearable = true;
   const [swipe] = useState(() => new SwipeAway(width, clearable ? REVEAL_BOTH : REVEAL_ONE, clearable));
   useEffect(() => swipe.setOnDismiss(onDismiss), [swipe, onDismiss]);
   const actions = stack ? [] : (item.actions ?? []);
@@ -567,15 +568,14 @@ export function NotificationCenter({
       if (g.items.length === 1) return [card(top, ++index)];
       const id = `${section}|${g.packageName}`;
       if (!unfolded.has(id)) {
-        const clearable = g.items.filter((n) => n.clearable);
         return [
           <Animated.View key={`stack:${id}`} style={settle(++index)}>
             <Card
               item={top}
               now={now.getTime()}
-              stack={{ count: g.items.length, clearable: clearable.length > 0 }}
+              stack={{ count: g.items.length, clearable: true }}
               onPress={() => fold(id, true)}
-              onDismiss={() => clearable.forEach((n) => notifications.dismiss(n.key))}
+              onDismiss={() => g.items.forEach((n) => notifications.dismiss(n.key))}
               onAction={() => false}
               onSnooze={(minutes) => notifications.snooze(top.key, minutes)}
               onManage={() => manage(top)}

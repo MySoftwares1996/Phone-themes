@@ -1,5 +1,6 @@
 import { LauncherKit, type InstalledApp } from '../modules/launcher-kit';
 import { type AppGroup, type GroupSection } from './appGroups';
+import { noted } from './support/errorLog';
 
 /** The two cards iOS puts first in its App Library. */
 export const SUGGESTIONS: AppGroup = { id: 'suggestions', name: 'Suggestions', icon: 'sparkles', color: '#0A84FF' };
@@ -114,8 +115,9 @@ export function recentlyAdded(apps: InstalledApp[], now = Date.now()): string[] 
   try {
     if (!Array.isArray(known) || next.known.length !== known.length) LauncherKit.setSetting(KNOWN_KEY, JSON.stringify(next.known));
     if (JSON.stringify(next.added) !== JSON.stringify(added)) LauncherKit.setSetting(ADDED_KEY, JSON.stringify(next.added));
-  } catch {
+  } catch (e) {
     // not saved: it shows for this run only
+    noted('Library')(e);
   }
   return Object.entries(next.added)
     .sort((a, b) => b[1] - a[1])

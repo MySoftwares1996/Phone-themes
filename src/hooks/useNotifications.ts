@@ -110,6 +110,19 @@ export function useNotifications(active: boolean) {
       return true;
     },
     dismiss: (key: string) => {
+      // One Android won't let an app clear (ongoing, foreground service) is hidden here until its app removes it.
+      const held = state.items.find((n) => n.key === key);
+      if (held && !held.clearable) {
+        glide();
+        hidden.add(key);
+        setState((s) => ({ ...s, items: s.items.filter((n) => n.key !== key) }));
+        try {
+          LauncherKit?.dismissNotification(key);
+        } catch (e) {
+          noted('Notifications')(e);
+        }
+        return;
+      }
       // Hide at once; the system confirms on the next refresh.
       glide();
       setState((s) => ({ ...s, items: s.items.filter((n) => n.key !== key) }));
@@ -155,12 +168,11 @@ export function useNotifications(active: boolean) {
       // One by one as well: a single call can leave a few behind (a group, a notification still being posted).
       clearable.forEach((n) => LauncherKit?.dismissNotification(n.key));
       later();
+      // Asking again for one that is already gone does nothing, so no second read of the whole list is needed.
       [400, 1200].forEach((ms) =>
         setTimeout(() => {
           try {
-            for (const n of LauncherKit?.getNotifications() ?? []) {
-              if (n.clearable && clearing.has(n.key)) LauncherKit?.dismissNotification(n.key);
-            }
+            clearable.forEach((n) => clearing.has(n.key) && LauncherKit?.dismissNotification(n.key));
           } catch {
             // the listener is reconnecting; the next refresh sorts it out
           }
