@@ -4,6 +4,11 @@ Patches here change native code, so they need a new APK (and change the runtime
 fingerprint). They are NOT applied until the owner approves an APK build.
 Apply with `git apply pending/<name>.patch`, then delete the file.
 
+Parked now:
+- `status-bar-pixel.patch`: the status row drawn over every app (`StatusStrip.kt`) becomes Pixel: clock, then Wi-Fi and
+  SIM signal, the battery percentage with a % sign, and an upright battery filled from the bottom (it was the iOS 26
+  outlined battery with the number inside). Not compiled here (no Kotlin toolchain): the APK build is its first compile.
+
 Parked now (no patch file, to do in the next APK):
 - Delete the old Live Alert capsule from `StatusStrip.kt` (it drew over other apps) and the matching module functions.
   It is already switched off for every phone: the app sets the saved `liveAlerts` setting to `enabled: false` at each
