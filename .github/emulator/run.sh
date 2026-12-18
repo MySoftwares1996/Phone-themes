@@ -179,6 +179,8 @@ check_switch() {
           leave_android_page "$reopen"
           resumed | grep -qE "$okfront" && pass "$where: back in the panel after $label" || fail "$where: could not get back to the panel after $label (front $(resumed))"
         fi ;;
+      *com.phonethemes.launcher/.MainActivity*)
+        if [ "$label" = "Mobile data" ]; then pass "$where: $label closed the panel and tried its page (this emulator has no page for it)"; else fail "$where: $label did not switch ($a) and no page opened; front is $f"; fi ;;
       *) fail "$where: $label did not switch ($a) and no page opened; front is $f" ;;
     esac
   fi
@@ -417,6 +419,7 @@ if xy=$(find_node '^Brightness'); then
   [ "$b1" != "$b2" ] && pass "Brightness bar changes the brightness ($b1 -> $b2)" || fail "Brightness bar did not change the brightness ($b1)"
   front_is_panel && pass "Brightness drag stayed in Quick Settings" || fail "Brightness drag: front is $(resumed)"
 else
+  note "Brightness nodes: $(grep -oE '<node[^>]*(Bright|SeekBar|adjust)[^>]*>' "$LAST_XML" | head -2 | cut -c1-300)"
   fail "No brightness bar in Quick Settings"
 fi
 
@@ -497,6 +500,8 @@ home
 
 # Over another app: both panels open there, switches work, Back returns to the app.
 adb shell am start -a android.settings.SETTINGS >/dev/null 2>&1; sleep 3
+# The status bar over another app: the picture of the app's own top rows (Android 14+), see-through.
+sleep 2; shot app-status-bar
 app=$(resumed)
 opens0=$(sh_ logcat -d -s PhoneThemes | grep -cE "Panel: (controls|notifications)")
 open_cc

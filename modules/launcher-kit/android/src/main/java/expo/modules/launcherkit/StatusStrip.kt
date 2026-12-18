@@ -198,6 +198,7 @@ class StatusStrip(private val service: AccessibilityService) {
       main.post { refresh() }
       return
     }
+    view?.picture?.let { view?.picture = null; it.recycle() }
     if (!home) view?.barColors = colorsByApp[packageName] ?: lastColors ?: view?.barColors
     main.post { refresh() }
     // The new app needs a moment to draw before its colour can be read: a first look early, a second one settled.
@@ -228,6 +229,95 @@ class StatusStrip(private val service: AccessibilityService) {
     if (now - lastSample < maxOf(minGap, 400L)) return
     lastSample = now
     sampling = true
+    if (!sampleWindowPicture()) sampleColours()
+  }
+
+  /** The id of the app window in front (the one the person is using), or null. */
+  private fun frontWindowId(): Int? = try {
+    service.windows.firstOrNull { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION && it.isActive }?.id
+  } catch (e: Exception) {
+    null
+  }
+
+  /**
+   * Android 14+: reads the app's OWN window (a picture of that window alone: no system bar, none of this launcher's
+   * windows) and keeps only its top rows, the part the status bar covers. The strip then draws that picture, so the
+   * bar looks truly see-through: photos, gradients and banners behind it show. The picture is thrown away when the
+   * app in front changes. Returns false where it can't be asked (older Android, no app window), and the colour
+   * reading below is used; when the window can't be read (a protected screen) that is used too.
+   */
+  private fun sampleWindowPicture(): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return false
+    val id = frontWindowId() ?: return false
+    return try {
+      service.takeScreenshotOfWindow(
+        id,
+        sampler,
+        object : AccessibilityService.TakeScreenshotCallback {
+          override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
+            var ok = false
+            try {
+              val hardware = Bitmap.wrapHardwareBuffer(result.hardwareBuffer, result.colorSpace)
+              if (hardware != null) {
+                val soft = hardware.copy(Bitmap.Config.ARGB_8888, false)
+                hardware.recycle()
+                if (soft != null) {
+                  val rows = minOf(maxOf(statusBarHeight(), (28 * density).toInt()), soft.height)
+                  val top = Bitmap.createBitmap(soft, 0, 0, soft.width, rows)
+                  if (top !== soft) soft.recycle()
+                  // Half size is plenty for a bar a few dozen pixels tall.
+                  val small = Bitmap.createScaledBitmap(top, maxOf(1, top.width / 2), maxOf(1, top.height / 2), true)
+                  if (small !== top) top.recycle()
+                  val line = Bitmap.createScaledBitmap(small, COLUMNS, 1, true)
+                  val colors = IntArray(COLUMNS) { line.getPixel(it, 0) }
+                  line.recycle()
+                  // Fully see-through rows mean nothing was drawn there: not a picture to show.
+                  val opaque = colors.all { Color.alpha(it) >= 250 }
+                  if (opaque) {
+                    ok = true
+                    main.post { applyPicture(small, colors) }
+                  } else {
+                    small.recycle()
+                  }
+                }
+              }
+            } catch (e: Exception) {
+              // the colour reading below takes over
+            } finally {
+              try { result.hardwareBuffer.close() } catch (e: Exception) { }
+            }
+            if (!ok) main.post { sampleColours() } else sampling = false
+          }
+
+          override fun onFailure(errorCode: Int) {
+            // A protected screen or a window that went away: read the colour under the bar instead.
+            main.post { sampleColours() }
+          }
+        }
+      )
+      true
+    } catch (e: Exception) {
+      false
+    }
+  }
+
+  /** Shows [picture] as the bar's background (and its colours, for the colour of the clock and icons). */
+  private fun applyPicture(picture: Bitmap, colors: IntArray) {
+    val v = view
+    if (panelFront || v == null) {
+      picture.recycle()
+      return
+    }
+    val old = v.picture
+    v.picture = picture
+    old?.recycle()
+    v.barColors = colors
+    lastColors = colors
+    frontPackage?.let { colorsByApp[it] = colors }
+  }
+
+  /** The colour along a thin line just under the bar (the way it was read before 14, and where the picture fails). */
+  private fun sampleColours() {
     try {
       service.takeScreenshot(
         Display.DEFAULT_DISPLAY,
@@ -239,7 +329,7 @@ class StatusStrip(private val service: AccessibilityService) {
               if (hardware != null) {
                 val color = runCatching { lineBelowBarGpu(hardware) }.getOrNull()?.takeIf { !tailBlank(it) } ?: lineBelowBar(hardware)
                 hardware.recycle()
-                if (color != null) main.post { applyColors(despeckle(color)) }
+                if (color != null) main.post { view?.picture?.let { p -> view?.picture = null; p.recycle() }; applyColors(despeckle(color)) }
               }
             } catch (e: Exception) {
               // keep the colour it has
@@ -973,6 +1063,14 @@ private class StripView(context: Context, private val d: Float) : View(context) 
    * dark on a light part and white on a dark part.
    */
   var barColors: IntArray? = null
+  /** The top rows of the app in front (Android 14+), drawn as the bar's background; null: the colours are used. */
+  var picture: Bitmap? = null
+    set(value) {
+      field = value
+      invalidate()
+    }
+  private val pictureRect = Rect()
+  private val picturePaint = Paint(Paint.FILTER_BITMAP_FLAG)
     set(value) {
       field = value
       shader = null
@@ -1074,7 +1172,11 @@ private class StripView(context: Context, private val d: Float) : View(context) 
 
   private fun draw(canvas: Canvas, s: StatusStrip.Snapshot) {
     val colors = barColors
-    if (colors == null || colors.size < 2) {
+    val pic = picture
+    if (pic != null && !pic.isRecycled) {
+      pictureRect.set(0, 0, width, height)
+      canvas.drawBitmap(pic, null, pictureRect, picturePaint)
+    } else if (colors == null || colors.size < 2) {
       canvas.drawColor(colors?.firstOrNull() ?: Color.BLACK)
     } else {
       val sh = shader ?: LinearGradient(0f, 0f, width.toFloat(), 0f, colors, null, Shader.TileMode.CLAMP).also { shader = it }
