@@ -12,6 +12,10 @@ Applied for the next APK (owner's go-ahead 18 Dec; runtime changes with it):
   launcher's own panel screen. Not compiled before the APK build or the emulator run.
 
 Parked now:
+- `panel-bar.patch` (12:44 screenshot, Quick Settings over the launcher): Android's own status bar (with its clock,
+  chips and Live Alert capsule) showed over the panel's own row, so two bars and two batteries were on top of each
+  other. The bar over apps now stays on top of the panel, in the panel's own colour (light or dark), so there is
+  exactly one bar. Not compiled yet. Applies on top of `edge-colour.patch` (different lines).
 - `edge-colour.patch` (12:31 screenshot, Settings > Software update): over an app whose top corner has a round Back
   button, the bar showed a grey patch behind the clock (one or two of the 24 sampled colours caught the button).
   Each colour is now the middle of the five around it. Not compiled yet.

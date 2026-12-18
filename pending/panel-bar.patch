@@ -1,0 +1,99 @@
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
+index 5172eea..cf2a719 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
+@@ -63,6 +63,8 @@ class StatusStrip(private val service: AccessibilityService) {
+   private val density = service.resources.displayMetrics.density
+   private var view: StripView? = null
+   private var home = false
++  /** The launcher's panel screen (Quick Settings / notifications) is in front: this bar covers Android's own, in the panel's colour. */
++  @Volatile private var panelFront = false
+ 
+   /** One of this launcher's own screens is in front (they draw their own status row and charging animation). */
+   val ownScreenInFront: Boolean get() = home
+@@ -167,7 +169,14 @@ class StatusStrip(private val service: AccessibilityService) {
+       if (className != null && className.endsWith("Activity")) {
+         home = true
+         frontPackage = packageName
+-        if (className.endsWith("MainActivity")) {
++        panelFront = className.endsWith("ControlCenterActivity")
++        if (panelFront) {
++          // Android's own bar can show over the panel (a pull from the top reveals it, with its own clock and chips):
++          // this bar stays on top of it, in the panel's colour, so there is one bar.
++          val c = (service as? TopEdgeAccessibilityService)?.panelColor() ?: Color.rgb(249, 249, 255)
++          view?.barColors = IntArray(COLUMNS) { c }
++          handoverUntil = 0L
++        } else if (className.endsWith("MainActivity")) {
+           // The home screen: the bar goes at once (it showed the last app's colour over a still empty home).
+           handoverUntil = 0L
+           main.post { remove() }
+@@ -181,9 +190,14 @@ class StatusStrip(private val service: AccessibilityService) {
+       // Any other app's window means an app is in front, whatever its screen class is called (many apps
+       // don't end it with "Activity", and ignoring those left the strip hidden after leaving home).
+       home = false
++      panelFront = false
+       frontPackage = packageName
+     }
+     // A new bar for this app starts from the colour read for it before, else the one just shown (not black).
++    if (panelFront) {
++      main.post { refresh() }
++      return
++    }
+     if (!home) view?.barColors = colorsByApp[packageName] ?: lastColors ?: view?.barColors
+     main.post { refresh() }
+     // The new app needs a moment to draw before its colour can be read: a first look early, a second one settled.
+@@ -206,7 +220,7 @@ class StatusStrip(private val service: AccessibilityService) {
+    * screenshot may be taken). Where it can't be taken the strip keeps its colour.
+    */
+   private fun sampleBackground(minGap: Long) {
+-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || view == null) return
++    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || view == null || panelFront) return
+     val now = SystemClock.uptimeMillis()
+     // A reading that never came back (the service was restarted) must not block the next ones for good.
+     if (sampling && now - lastSample > 5000) sampling = false
+@@ -327,6 +341,7 @@ class StatusStrip(private val service: AccessibilityService) {
+   }
+ 
+   private fun applyColors(colors: IntArray) {
++    if (panelFront) return
+     val v = view ?: return
+     val current = v.barColors
+     var far = 0
+@@ -356,9 +371,7 @@ class StatusStrip(private val service: AccessibilityService) {
+     // Android's notification banner is up: the strip would cover its top (it sits above every window).
+     if (NotificationCenterService.peeking()) return false
+     // The lock screen gets this row too (the launcher's home, which draws its own, is hidden behind it there).
+-    if (home && !locked() && SystemClock.uptimeMillis() >= handoverUntil) return false
+-    // The panels draw their own row: this bar never sits over them (after the short hand-over).
+-    if (ControlCenterActivity.visible && !locked() && SystemClock.uptimeMillis() >= handoverUntil) return false
++    if (home && !panelFront && !locked() && SystemClock.uptimeMillis() >= handoverUntil) return false
+     return true
+   }
+ 
+@@ -392,7 +405,12 @@ class StatusStrip(private val service: AccessibilityService) {
+ 
+   private fun add(): StripView? {
+     val v = StripView(service, density)
+-    v.barColors = (if (home) null else frontPackage?.let { colorsByApp[it] }) ?: lastColors
++    v.barColors = if (panelFront) {
++      val c = (service as? TopEdgeAccessibilityService)?.panelColor() ?: Color.rgb(249, 249, 255)
++      IntArray(COLUMNS) { c }
++    } else {
++      (if (home) null else frontPackage?.let { colorsByApp[it] }) ?: lastColors
++    }
+     val params = WindowManager.LayoutParams(
+       WindowManager.LayoutParams.MATCH_PARENT,
+       maxOf(statusBarHeight(), (28 * density).toInt()),
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt
+index 55253e7..41d6d60 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt
+@@ -279,7 +279,7 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+    * The colour the panels open in: their surface (light, or dark), as the "Colours" setting says (Auto follows the
+    * phone). The plain cover used to be dark navy, a black flash before the light panel came in.
+    */
+-  private fun panelColor(): Int {
++  internal fun panelColor(): Int {
+     val choice = try {
+       getSharedPreferences("launcher_kit", MODE_PRIVATE).getString("setting:launcherSettings", null)
+         ?.let { org.json.JSONObject(it).optString("pixelColors", "auto") } ?: "auto"
