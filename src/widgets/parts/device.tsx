@@ -120,6 +120,7 @@ export function MusicWidget({ widget, width, height, active, apps, editing, onLo
     editing,
     bg: ['#7A2140', '#3B1D5C', '#1E2A52'] as const,
     decor,
+    fixed: true,
   };
   const titles = (
     <>

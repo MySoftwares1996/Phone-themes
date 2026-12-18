@@ -5,6 +5,7 @@ import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, Vie
 import { Glass } from '../../components/Glass';
 import { type InstalledApp } from '../../../modules/launcher-kit';
 import { widgetRadius, type PlacedWidget } from '../widgetLayout';
+import { useWidgetLook } from '../widgetLook';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -51,6 +52,7 @@ export function Shell({
   editing,
   onLongPress,
   style,
+  fixed,
   children,
 }: {
   width: number;
@@ -61,12 +63,24 @@ export function Shell({
   editing?: boolean;
   onLongPress?: () => void;
   style?: object;
+  /** Always drawn the same, whatever the widget look (the music player has its own dark card). */
+  fixed?: boolean;
   children: ReactNode;
 }) {
+  const look = useWidgetLook();
   const pad = Math.max(12, Math.min(15, width * 0.09));
   const radius = widgetRadius(height);
   const body = (
-    <View style={[styles.glass, { width, height, padding: pad, borderRadius: radius }, style]}>
+    <View
+      style={[
+        styles.glass,
+        !fixed && look !== 'clear' && styles.glassSoft,
+        // Light is Soft turned inside out: dark tint and white text become milky glass and dark text.
+        !fixed && look === 'light' && styles.glassLight,
+        { width, height, padding: pad, borderRadius: radius },
+        style,
+      ]}
+    >
       {decor}
       {children}
     </View>
@@ -155,6 +169,8 @@ export const NOTE_ACCENT = '#FFE680';
 
 export const styles = StyleSheet.create({
   glass: { overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' },
+  glassSoft: { backgroundColor: 'rgba(18,22,34,0.46)', borderColor: 'rgba(255,255,255,0.28)' },
+  glassLight: { filter: [{ invert: 1 }, { hueRotate: '180deg' }] },
   capRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   cap: { fontWeight: '800', letterSpacing: 0.4, flexShrink: 1 },
   action: { backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.3)', alignItems: 'center', alignSelf: 'stretch' },

@@ -41,6 +41,7 @@ import {
   type WidgetType,
 } from './widgetLayout';
 import { useBackLayer } from '../backStack';
+import { setWidgetLook, useWidgetLook, type WidgetLook } from './widgetLook';
 import { setWidgetEditing } from './editState';
 import { WidgetView } from './widgets';
 import { AppWidgetPicker } from './AppWidgetPicker';
@@ -50,11 +51,12 @@ type IconName = ComponentProps<typeof Ionicons>['name'];
 const TEXT = '#FFFFFF';
 const MUTED = 'rgba(255,255,255,0.7)';
 const EDIT_BAR = 56;
-/** Edit mode: the bar, the Auto height switch under it and the Top, Middle, Bottom choice under that. */
-const EDIT_TOP = EDIT_BAR + 78;
+/** Edit mode: the bar, the Auto height switch under it, then the Top, Middle, Bottom choice and the widget look. */
+const EDIT_TOP = EDIT_BAR + 116;
 const SIZE_LABEL: Record<WidgetSize, string> = { small: 'Small', medium: 'Medium', large: 'Large' };
 const WIDTH_LABEL: Record<Look['width'], string> = { half: 'Half', full: 'Full' };
 const HEIGHT_LABEL: Record<Look['height'], string> = { short: 'Short', normal: 'Normal', tall: 'Tall', double: 'Double' };
+const LOOK_LABEL: Record<WidgetLook, string> = { soft: 'Soft dark', light: 'Light', clear: 'Clear' };
 const ALIGN_LABEL: Record<WidgetsAlign, string> = { top: 'Top', middle: 'Middle', bottom: 'Bottom' };
 
 /** A width and height a widget can be (the size, plus a height step if set by hand). */
@@ -636,6 +638,7 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
   const insets = useSafeAreaInsets();
   const [auto, setAuto] = useAutoHeight();
   const [align, setAlign] = useWidgetsAlign();
+  const look = useWidgetLook();
   const [box, setBox] = useState({ width: 0, height: 0 });
   const [editing, setEditing] = useState(false);
   const [menuFor, setMenuFor] = useState<string | null>(null);
@@ -796,6 +799,24 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
                 style={[styles.placeOpt, align === a && styles.placeOptOn]}
               >
                 <Text style={[styles.autoText, align === a && styles.placeTextOn]}>{ALIGN_LABEL[a]}</Text>
+              </Pressable>
+            ))}
+          </Glass>
+        </View>
+      )}
+
+      {editing && (
+        <View style={[styles.autoRow, { top: 130 }]} accessibilityRole="radiogroup" accessibilityLabel="Widget look">
+          <Glass radius={18} style={styles.placePill}>
+            {(['soft', 'light', 'clear'] as const).map((l) => (
+              <Pressable
+                key={l}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: look === l }}
+                onPress={() => setWidgetLook(l)}
+                style={[styles.placeOpt, look === l && styles.placeOptOn]}
+              >
+                <Text style={[styles.autoText, look === l && styles.placeTextOn]}>{LOOK_LABEL[l]}</Text>
               </Pressable>
             ))}
           </Glass>

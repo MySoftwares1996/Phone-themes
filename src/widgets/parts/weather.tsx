@@ -14,18 +14,18 @@ function SkyDecor({ code, day, s }: { code: number; day: boolean; s: number }) {
     );
   // A soft sun glow in the corner: rings that fade out, as no radial gradient is available.
   return (
-    <View pointerEvents="none" style={[styles.sun, { width: 100 * s, height: 100 * s, right: -26 * s, top: -26 * s }]}>
+    <View pointerEvents="none" style={[styles.sun, { width: 72 * s, height: 72 * s, right: -20 * s, top: -20 * s }]}>
       {[1, 0.72, 0.46].map((k, i) => (
         <View
           key={k}
           style={{
             position: 'absolute',
-            left: (100 * s * (1 - k)) / 2,
-            top: (100 * s * (1 - k)) / 2,
-            width: 100 * s * k,
-            height: 100 * s * k,
-            borderRadius: 100 * s,
-            backgroundColor: `rgba(255,220,100,${[0.2, 0.32, 0.92][i]})`,
+            left: (72 * s * (1 - k)) / 2,
+            top: (72 * s * (1 - k)) / 2,
+            width: 72 * s * k,
+            height: 72 * s * k,
+            borderRadius: 72 * s,
+            backgroundColor: `rgba(255,220,100,${[0.14, 0.24, 0.8][i]})`,
           }}
         />
       ))}
