@@ -140,7 +140,7 @@ const DEFAULTS: LauncherSettings = {
 
 const STORAGE_KEY = 'launcherSettings';
 /** Bump to re-apply new defaults once to settings saved by older versions. */
-const SETTINGS_VERSION = 7;
+const SETTINGS_VERSION = 8;
 
 function load(): LauncherSettings {
   try {
@@ -169,11 +169,17 @@ function load(): LauncherSettings {
       (version ?? 1) < 7
         ? { design: 'pixel' as const, settingsStyle: 'material' as const, ...(saved.drawerStyle === 'groups' ? {} : { drawerStyle: 'all' as const }) }
         : {};
+    // Version 8: the iPhone design is gone. Anyone who had switched back to it moves to Pixel, with Pixel's Settings,
+    // app list and no Live Alert capsule.
+    const noIphone =
+      (saved as { design?: string }).design === 'ios'
+        ? { design: 'pixel' as const, settingsStyle: 'material' as const, drawerStyle: 'all' as const }
+        : {};
     let lock = normalizeLock(saved.lock);
     // …and the lock screen's clock becomes Pixel's: hours above minutes, regular weight (only if never restyled).
     if ((version ?? 1) < 7 && lock.style === 'classic') lock = { ...lock, ...PIXEL_LOCK_CLOCK };
-    const result: LauncherSettings = { ...DEFAULTS, ...saved, ...migrated, ...glass, ...calm, ...solid, ...vivid, ...pixel, lock };
-    if ((version ?? 1) < 7) {
+    const result: LauncherSettings = { ...DEFAULTS, ...saved, ...migrated, ...glass, ...calm, ...solid, ...vivid, ...pixel, ...noIphone, lock };
+    if ((version ?? 1) < 7 || (saved as { design?: string }).design === 'ios') {
       // Once, on moving to Pixel: no iPhone-style Live Alert "island" over the status bar (Pixel keeps ongoing
       // things in the notification shade). Saved right away, so turning it back on in Settings sticks.
       setLiveSettings({ enabled: false });

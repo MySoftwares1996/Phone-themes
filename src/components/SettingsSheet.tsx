@@ -27,7 +27,6 @@ import {
   ROW_OPTIONS,
   useLauncherSettings,
   type ClockMode,
-  type Design,
   type ClockStyle,
   type DrawerStyle,
   type HomeLayout,
@@ -38,7 +37,6 @@ import { md, ink } from '../pixel/md';
 import { useLightScheme, type SchemeChoice } from '../pixel/scheme';
 import { getTheme } from '../theme/themes';
 import { getWallpaper, resolveWallpapers } from '../theme/wallpapers';
-import { setLiveSettings } from '../liveAlerts/liveAlerts';
 import { Glass } from './Glass';
 import { buildFeatureChecks, buildSetupChecks, healthSummary } from '../settings/health';
 import { RESTRICTED_SETTINGS } from './SetupCard';
@@ -128,7 +126,6 @@ const LAYOUT_TEXT: Record<HomeLayout, { label: string; hint: string }> = {
   drawer: { label: 'Drawer', hint: 'Widgets and your dock on a clean home screen. Swipe up for all apps.' },
 };
 
-const DESIGNS: Design[] = ['pixel', 'ios'];
 
 /** Pixel's colours: with the phone's dark theme (Auto), or always light or dark. */
 const SCHEMES: SchemeChoice[] = ['auto', 'light', 'dark'];
@@ -383,32 +380,15 @@ export function SettingsSheet({
               />
             </Section>
 
-            <Section footer="Pixel: Material You colours from your wallpaper, light or dark with your phone, round icons. iPhone: the frosted glass look.">
-              <PickerRow icon="phone-portrait" color="#34A853" title="Design">
+            <Section footer="Material You colours from your wallpaper, light or dark with your phone, round icons.">
+              <PickerRow icon="contrast" color="#5E5CE6" title="Colours">
                 <Segmented
-                  options={DESIGNS}
-                  value={settings.design}
-                  label={(d) => (d === 'pixel' ? 'Pixel' : 'iPhone')}
-                  onChange={(design) => {
-                    update(design === 'pixel' ? { design, settingsStyle: 'material', drawerStyle: 'all' } : { design, settingsStyle: 'classic', drawerStyle: 'library' });
-                    // The Live Alert capsule at the top is part of the iPhone look.
-                    setLiveSettings({ enabled: design === 'ios' });
-                  }}
+                  options={SCHEMES}
+                  value={settings.pixelColors}
+                  label={(c) => (c === 'auto' ? 'Auto' : c === 'light' ? 'Light' : 'Dark')}
+                  onChange={(pixelColors) => update({ pixelColors })}
                 />
               </PickerRow>
-              {settings.design === 'pixel' && (
-                <>
-                  <Divider />
-                  <PickerRow icon="contrast" color="#5E5CE6" title="Colours">
-                    <Segmented
-                      options={SCHEMES}
-                      value={settings.pixelColors}
-                      label={(c) => (c === 'auto' ? 'Auto' : c === 'light' ? 'Light' : 'Dark')}
-                      onChange={(pixelColors) => update({ pixelColors })}
-                    />
-                  </PickerRow>
-                </>
-              )}
             </Section>
 
             <Section>
