@@ -222,12 +222,23 @@ function sameStatus(a: ControlStatus | null, b: ControlStatus | null) {
 }
 
 /** Taps the phone's own quick-settings tile and notes the outcome and its time for the problem report. */
-export async function timedTap(toggle: NonNullable<NonNullable<typeof LauncherKit>['toggleSystemTileAsync']>, kind: TileKind) {
-  const started = Date.now();
-  const ok = await toggle.call(LauncherKit, kind).catch(() => false);
-  recordTileTap(kind, ok, Date.now() - started);
-  return ok;
+export function timedTap(toggle: NonNullable<NonNullable<typeof LauncherKit>['toggleSystemTileAsync']>, kind: TileKind) {
+  // One at a time: each flip opens Android's quick settings under a cover for a moment, and two of those at once
+  // (Wi-Fi then Bluetooth in quick succession) would trip over each other. A second tap waits its turn.
+  const run = async () => {
+    const started = Date.now();
+    const ok = await toggle.call(LauncherKit, kind).catch(() => false);
+    recordTileTap(kind, ok, Date.now() - started);
+    return ok;
+  };
+  const turn = tapQueue.then(run, run);
+  tapQueue = turn.then(
+    () => undefined,
+    () => undefined,
+  );
+  return turn;
 }
+let tapQueue: Promise<void> = Promise.resolve();
 
 /** The new position of a switch from its optimistic patch ({ wifi: true } → true). */
 function firstFlag(patch?: Partial<ControlStatus>): boolean | undefined {

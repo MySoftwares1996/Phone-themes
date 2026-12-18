@@ -222,7 +222,14 @@ export function PixelQuickSettings({
               </ScrollView>
               </View>
               {pages.length > 1 && (
-                <View style={styles.dots} accessible accessibilityLabel={`Page ${page + 1} of ${pages.length}`}>
+                <View
+                  style={styles.dots}
+                  accessible
+                  accessibilityRole="adjustable"
+                  accessibilityLabel={`Page ${page + 1} of ${pages.length}`}
+                  accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+                  onAccessibilityAction={(e) => pager.turn(e.nativeEvent.actionName === 'increment' ? 1 : -1)}
+                >
                   {pages.map((p, i) => (
                     <View key={p.key} style={[styles.dot, { backgroundColor: i === page ? md.primary : md.outline }, i === page && styles.dotOn]} />
                   ))}
@@ -371,6 +378,15 @@ class TilePager {
       },
       onPanResponderTerminate: () => this.to(this.page * this.w, true),
     }).panHandlers;
+  }
+
+  /** One page forward (+1) or back (-1): for TalkBack, which can't swipe the tiles. */
+  turn(by: 1 | -1) {
+    const next = Math.max(0, Math.min(this.count - 1, this.page + by));
+    if (next === this.page) return;
+    this.page = next;
+    this.to(next * this.w, true);
+    this.onPage(next);
   }
 
   update(page: number, count: number, w: number) {
