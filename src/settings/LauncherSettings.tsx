@@ -2,7 +2,7 @@ import { DEFAULT_LOCK, normalizeLock, PIXEL_LOCK_CLOCK, type LockConfig } from '
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 
 import { LauncherKit, type IconStyle } from '../../modules/launcher-kit';
-import { setLiveSettings } from '../liveAlerts/liveAlerts';
+import { switchOffCapsule } from '../liveAlerts/liveAlerts';
 import { setSchemeChoice, type SchemeChoice } from '../pixel/scheme';
 
 export type HomeLayout = 'drawer' | 'standard';
@@ -146,9 +146,8 @@ function load(): LauncherSettings {
   try {
     const raw = LauncherKit?.getSetting(STORAGE_KEY);
     if (!raw) {
-      // First start: Pixel, so no Live Alert capsule over the status bar (it can be turned on in Settings).
+      // First start: Pixel.
       if (LauncherKit) {
-        setLiveSettings({ enabled: false });
         LauncherKit.setSetting(STORAGE_KEY, JSON.stringify({ ...DEFAULTS, version: SETTINGS_VERSION }));
       }
       return DEFAULTS;
@@ -169,8 +168,8 @@ function load(): LauncherSettings {
       (version ?? 1) < 7
         ? { design: 'pixel' as const, settingsStyle: 'material' as const, ...(saved.drawerStyle === 'groups' ? {} : { drawerStyle: 'all' as const }) }
         : {};
-    // Version 8: the iPhone design is gone. Anyone who had switched back to it moves to Pixel, with Pixel's Settings,
-    // app list and no Live Alert capsule.
+    // Version 8: the iPhone design is gone. Anyone who had switched back to it moves to Pixel, with Pixel's Settings and
+    // app list.
     const noIphone =
       (saved as { design?: string }).design === 'ios'
         ? { design: 'pixel' as const, settingsStyle: 'material' as const, drawerStyle: 'all' as const }
@@ -180,9 +179,7 @@ function load(): LauncherSettings {
     if ((version ?? 1) < 7 && lock.style === 'classic') lock = { ...lock, ...PIXEL_LOCK_CLOCK };
     const result: LauncherSettings = { ...DEFAULTS, ...saved, ...migrated, ...glass, ...calm, ...solid, ...vivid, ...pixel, ...noIphone, lock };
     if ((version ?? 1) < 7 || (saved as { design?: string }).design === 'ios') {
-      // Once, on moving to Pixel: no iPhone-style Live Alert "island" over the status bar (Pixel keeps ongoing
-      // things in the notification shade). Saved right away, so turning it back on in Settings sticks.
-      setLiveSettings({ enabled: false });
+      // Once, on moving to Pixel: saved right away, so the migration is not repeated.
       LauncherKit?.setSetting(STORAGE_KEY, JSON.stringify({ ...result, version: SETTINGS_VERSION }));
     }
     return result;
@@ -201,6 +198,7 @@ const SettingsContext = createContext<ContextValue>({ settings: DEFAULTS, update
 /** Loads the saved settings and applies the colour scheme they choose. */
 function loadAndApply() {
   const s = load();
+  switchOffCapsule();
   setSchemeChoice(s.pixelColors, s.design === 'pixel');
   return s;
 }

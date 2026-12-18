@@ -4,10 +4,15 @@ Patches here change native code, so they need a new APK (and change the runtime
 fingerprint). They are NOT applied until the owner approves an APK build.
 Apply with `git apply pending/<name>.patch`, then delete the file.
 
-Parked now: nothing. (Everything parked was applied on 18 Dec for the APK below.)
+Parked now (no patch file, to do in the next APK):
+- Delete the old Live Alert capsule from `StatusStrip.kt` (it drew over other apps) and the matching module functions.
+  It is already switched off for every phone: the app sets the saved `liveAlerts` setting to `enabled: false` at each
+  start, so nothing needs the APK for the capsule to be gone.
 
-In the APK built 18 Dec (owner's go-ahead 18 Dec; runtime 6abf50bd). Install it on the phone before publishing any
-over-the-air update: updates now go to runtime 6abf50bd, which the older APK (2de0e258) does not receive.
+(Everything else parked was applied on 18 Dec for the APK below.)
+
+In the APK built 18 Dec (owner's go-ahead 18 Dec; runtime 1f8461bd). Install it on the phone before publishing any
+over-the-air update: updates now go to runtime 1f8461bd, which the older APK (2de0e258) does not receive.
 - The panel screen over apps closes when Home or another app comes to the front, as Android's shade does (it stayed
   behind, still open, and the next pull showed the wrong panel or old state).
 - The Shizuku helper is out of the app (owner's wish: no other apps to install). Switches flip through the phone's

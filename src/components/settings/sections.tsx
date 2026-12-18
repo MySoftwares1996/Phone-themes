@@ -11,7 +11,6 @@ import { ink } from '../../pixel/md';
 import { useTheme } from '../../theme/ThemeContext';
 import { themeList, type LauncherTheme } from '../../theme/themes';
 import { getWallpaper, resolveWallpapers, WALLPAPERS, type Wallpaper } from '../../theme/wallpapers';
-import { setLiveSettings, useLiveSettings } from '../../liveAlerts/liveAlerts';
 import { Glass } from '../Glass';
 import { hasPhoneAccess, requestPhoneAccess } from '../PanelStatusBar';
 import { GlowTile, shownStyle, useAppColor } from '../GlowIcon';
@@ -58,60 +57,6 @@ export function UnlockToRow() {
         label={(v) => ({ home: 'Home screen', last: 'Last app' })[v]}
       />
     </PickerRow>
-  );
-}
-
-/** Live Alerts: the capsule at the top for rides, orders, timers and other things that are going on. */
-export function LiveAlertsSection() {
-  const live = useLiveSettings();
-  const apps = Object.entries(live.seen).sort((a, b) => a[1].localeCompare(b[1]));
-  return (
-    <Section
-      title="Live Alerts"
-      footer="A capsule in the middle of the status row for what is going on: a ride, an order, a timer. It uses the notifications apps already post, so an app that posts nothing with a clock or progress shows nothing. Swipe a capsule right to put it away, left for the next one. Apps appear in the list below once they have shown a capsule."
-    >
-      <Row
-        icon="pulse"
-        color="#FF375F"
-        title="Live Alerts"
-        subtitle="Capsule at the top of the home screen and in the panels"
-        right={<IosSwitch value={live.enabled} onChange={(enabled) => setLiveSettings({ enabled })} label="Live Alerts" />}
-      />
-      <Divider />
-      <PickerRow icon="hand-left" color="#0A84FF" title="Touch a capsule to">
-        <Segmented<'open' | 'card'>
-          options={['open', 'card']}
-          value={live.tap}
-          onChange={(tap) => setLiveSettings({ tap })}
-          label={(v) => ({ open: 'Open the app', card: 'View the card' })[v]}
-        />
-      </PickerRow>
-      <Divider />
-      <Row
-        icon="ellipse"
-        color="#30D158"
-        title="Shrink to a bubble after a while"
-        subtitle="When nothing about it has changed"
-        right={<IosSwitch value={live.bubble} onChange={(bubble) => setLiveSettings({ bubble })} label="Shrink to a bubble" />}
-      />
-      {apps.map(([pkg, name]) => (
-        <View key={pkg}>
-          <Divider />
-          <Row
-            icon="notifications"
-            color="#8E8E93"
-            title={name}
-            right={
-              <IosSwitch
-                value={!live.off.includes(pkg)}
-                onChange={(on) => setLiveSettings({ off: on ? live.off.filter((x) => x !== pkg) : [...live.off, pkg] })}
-                label={`Live Alerts for ${name}`}
-              />
-            }
-          />
-        </View>
-      ))}
-    </Section>
   );
 }
 

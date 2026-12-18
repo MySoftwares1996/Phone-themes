@@ -3,6 +3,8 @@ import { Platform, PlatformColor, StyleSheet, type ImageStyle, type OpaqueColorV
 import { useLauncherSettings, type Design } from '../settings/LauncherSettings';
 import { isLightScheme, useLightScheme } from './scheme';
 
+export { useLightScheme };
+
 type ColorValue = string | OpaqueColorValue;
 
 /**

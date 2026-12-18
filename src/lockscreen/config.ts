@@ -39,7 +39,6 @@ export type LockConfig = {
   notes: NoteStyle;
   /** What notifications say before unlocking: hidden (app and count only), shown, or no notifications at all. */
   privacy: NotePrivacy;
-  live: boolean;
   media: boolean;
   /** Darker cards behind notifications, for busy photos. */
   shade: boolean;
@@ -86,7 +85,6 @@ export const DEFAULT_LOCK: LockConfig = {
   right: 'camera',
   notes: 'stack',
   privacy: 'hide',
-  live: true,
   media: true,
   shade: false,
   dim: 0,
@@ -123,7 +121,6 @@ export function normalizeLock(saved: unknown): LockConfig {
     right: pick(s.right, BUTTON_IDS, DEFAULT_LOCK.right),
     notes: pick(s.notes, ['count', 'stack', 'list'] as const, DEFAULT_LOCK.notes),
     privacy: pick(s.privacy, ['hide', 'show', 'none'] as const, DEFAULT_LOCK.privacy),
-    live: typeof s.live === 'boolean' ? s.live : DEFAULT_LOCK.live,
     media: typeof s.media === 'boolean' ? s.media : DEFAULT_LOCK.media,
     shade: typeof s.shade === 'boolean' ? s.shade : DEFAULT_LOCK.shade,
     dim: typeof s.dim === 'number' ? Math.min(0.45, Math.max(0, s.dim)) : DEFAULT_LOCK.dim,

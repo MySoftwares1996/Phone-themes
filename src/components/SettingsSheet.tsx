@@ -56,7 +56,6 @@ import {
 } from './settings/ui';
 import {
   UnlockToRow,
-  LiveAlertsSection,
   ReliabilitySection,
   PhoneAccessRow,
   ThemeSection,
@@ -102,7 +101,6 @@ const SEARCH: { title: string; route: Route; words?: string }[] = [
   { title: 'Lock screen', route: 'centres', words: 'lockscreen wake unlock clock privacy customize edit style' },
   { title: 'Status row', route: 'centres', words: 'status bar battery signal clock every app' },
   { title: 'Mobile signal & call pill', route: 'centres', words: 'sim phone access' },
-  { title: 'Live Alerts', route: 'centres', words: 'capsule bubble island progress' },
   { title: 'Run without battery limits', route: 'centres', words: 'battery keep running closes' },
   { title: 'Send report to Claude', route: 'centres', words: 'problem report crash log bug' },
   { title: 'Control & notification centre', route: 'centres', words: 'swipe top edge panel quick settings' },
@@ -588,7 +586,7 @@ export function SettingsSheet({
                 <>
           <Section
             title="Lock screen"
-            footer="When you wake the phone, the theme's lock screen shows the clock, your widgets, Now playing, Live Alerts and which apps have notifications (their text stays hidden until you unlock, unless you choose otherwise). Swipe up to unlock with your fingerprint, face or PIN as usual: Android's own lock stays in charge, so the phone is exactly as safe. Swipe left for the camera; touch and hold to customize. It stays away during calls."
+            footer="When you wake the phone, the theme's lock screen shows the clock, your widgets, Now playing and which apps have notifications (their text stays hidden until you unlock, unless you choose otherwise). Swipe up to unlock with your fingerprint, face or PIN as usual: Android's own lock stays in charge, so the phone is exactly as safe. Swipe left for the camera; touch and hold to customize. It stays away during calls."
           >
             <Row
               icon="lock-closed"
@@ -689,7 +687,6 @@ export function SettingsSheet({
             <Divider />
             <PhoneAccessRow />
           </Section>
-          <LiveAlertsSection />
           <ReliabilitySection />
           {edge.supported && (
             <Section

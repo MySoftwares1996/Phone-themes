@@ -17,8 +17,9 @@ function Probe() {
   seen = useLauncherSettings().settings;
   return <Text>probe</Text>;
 }
-const load = (saved?: object) => {
+const load = (saved?: object, others: Record<string, string> = {}) => {
   mockFake.store.clear();
+  for (const [k, v] of Object.entries(others)) mockFake.store.set(k, v);
   if (saved) mockFake.store.set('launcherSettings', JSON.stringify(saved));
   let tree!: ReturnType<typeof create>;
   act(() => {
@@ -50,9 +51,18 @@ test('a Pixel user keeps their choices (grouped app list stays)', () => {
   expect(s.pixelColors).toBe('dark');
 });
 
-test('Live Alerts turned back on by a Pixel user are not switched off again', () => {
+test('settings of a Pixel user who is up to date are not rewritten', () => {
   load({ version: 7, design: 'pixel', settingsStyle: 'material', drawerStyle: 'all' });
-  const saved = mockFake.store.get('launcherSettings');
-  // Nothing was rewritten for a user who is already on Pixel and up to date.
-  expect(JSON.parse(saved!).version).toBe(7);
+  expect(JSON.parse(mockFake.store.get('launcherSettings')!).version).toBe(7);
+});
+
+test('the old Live Alert capsule is switched off once, whatever was saved', () => {
+  load({ version: 7, design: 'pixel', settingsStyle: 'material', drawerStyle: 'all' });
+  expect(JSON.parse(mockFake.store.get('liveAlerts')!)).toEqual({ enabled: false });
+  // A phone that had it on with other choices saved:
+  load(
+    { version: 7, design: 'pixel', settingsStyle: 'material', drawerStyle: 'all' },
+    { liveAlerts: JSON.stringify({ enabled: true, tap: 'card', off: ['a.b'] }) },
+  );
+  expect(JSON.parse(mockFake.store.get('liveAlerts')!)).toEqual({ enabled: false });
 });

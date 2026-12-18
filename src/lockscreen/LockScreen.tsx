@@ -25,7 +25,6 @@ import { haptic as tap } from '../haptics';
 import { every, onNotificationsChanged, onStatusChanged } from '../hooks/changeEvents';
 import { useMinute } from '../hooks/useMinute';
 import { launchIntent } from '../launch';
-import { capsuleText, progressOf, useLiveAlerts } from '../liveAlerts/liveAlerts';
 import { useMutedApps } from '../notifyMute';
 import { resolveWallpapers } from '../theme/wallpapers';
 import { useLauncherSettings } from '../settings/LauncherSettings';
@@ -297,28 +296,6 @@ type WidgetCtx = {
   worldZone: string;
   unread: number;
 };
-
-function LiveCard({ n, now, dark }: { n: AppNotification; now: number; dark: boolean }) {
-  const progress = progressOf(n);
-  const text = capsuleText(n, now);
-  // A clock or percentage is fine to show; the app's own title or text is not.
-  const value = text === n.title || text === n.appLabel ? '' : text;
-  return (
-    <Card dark style={[styles.live, !dark && { backgroundColor: 'rgba(12,12,20,0.5)' }]}>
-      <AppBadge packageName={n.packageName} size={40} />
-      <View style={{ flex: 1 }}>
-        <Text style={styles.liveTitle} numberOfLines={1}>{n.appLabel}</Text>
-        <Text style={styles.liveSub} numberOfLines={1}>{progress != null ? 'In progress' : 'Live'}</Text>
-        {progress != null && (
-          <View style={styles.bar}>
-            <View style={[styles.barFill, { width: `${Math.round(progress * 100)}%` }]} />
-          </View>
-        )}
-      </View>
-      {!!value && <Text style={styles.liveValue}>{value}</Text>}
-    </Card>
-  );
-}
 
 function NowPlayingCard({ dark }: { dark: boolean }) {
   const music = useNowPlaying(true);
@@ -600,7 +577,6 @@ export function LockScreen({
   const minute = useMinute();
   const now = minute;
   const items = useWaiting(config.privacy !== 'none' || config.widgets.includes('unread'), minute);
-  const { alerts } = useLiveAlerts(config.live);
   const [status, refreshStatus] = useLockStatus();
   const weatherState = useWeather(config.info === 'weather' || config.widgets.includes('weather')).state;
   const weather = weatherState.kind === 'ready' ? weatherState.weather : null;
@@ -817,7 +793,6 @@ export function LockScreen({
         </Region>
         <View style={{ flex: 1 }} />
         {config.media && <NowPlayingCard dark={config.shade} />}
-        {config.live && alerts[0] && <LiveCard n={alerts[0]} now={now.getTime()} dark={config.shade} />}
         <Region preview={preview} id="notes" selected={selected} onRegion={onRegion}>
           {preview && (config.privacy === 'none' || items.length === 0) ? (
             <Text style={[styles.more, { paddingVertical: 10 }]}>
@@ -865,15 +840,12 @@ const styles = StyleSheet.create({
   cardDark: { backgroundColor: 'rgba(12,12,20,0.62)', borderColor: 'rgba(255,255,255,0.12)' },
   region: { borderWidth: 2, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.55)', borderRadius: 18 },
   regionOn: { borderColor: '#0A84FF', backgroundColor: 'rgba(10,132,255,0.10)' },
-  live: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, height: 72, marginBottom: 10, borderRadius: 26 },
   media: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, height: 76, marginBottom: 10, borderRadius: 26 },
   art: { width: 50, height: 50, borderRadius: 10 },
   artEmpty: { backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
   liveTitle: { color: '#fff', fontSize: 14, fontWeight: '600' },
   liveSub: { color: 'rgba(200,210,235,0.9)', fontSize: 12, marginTop: 1 },
   liveValue: { color: '#fff', fontSize: 20, fontWeight: '700' },
-  bar: { height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.2)', marginTop: 6, overflow: 'hidden' },
-  barFill: { height: '100%', backgroundColor: '#30D158' },
   notes: { gap: 8 },
   note: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 13, paddingVertical: 11 },
   noteTitle: { color: '#fff', fontSize: 14, fontWeight: '600' },

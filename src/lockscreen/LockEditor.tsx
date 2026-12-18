@@ -319,7 +319,6 @@ function Options({ section, lock, set }: { section: Section; lock: LockConfig; s
             <Chip label="Show nothing" on={lock.privacy === 'none'} onPress={() => set({ privacy: 'none' })} />
           </Group>
           <Group title="Also show">
-            <Toggle label="Live Alerts" value={lock.live} onChange={(live) => set({ live })} />
             <Toggle label="Now playing" value={lock.media} onChange={(media) => set({ media })} />
             <Toggle label="Darker cards" value={lock.shade} onChange={(shade) => set({ shade })} />
           </Group>
