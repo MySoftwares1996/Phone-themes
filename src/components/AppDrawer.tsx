@@ -18,6 +18,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { launchIntent } from '../launch';
 import { haptic } from '../haptics';
+import { useDoubleTapLock } from '../doubleTapLock';
 import type { InstalledApp } from '../../modules/launcher-kit';
 import { buildGroups, tint, useAppGroupChoices, type GroupSection } from '../appGroups';
 import type { SheetController } from '../hooks/useHomeSheets';
@@ -112,6 +113,8 @@ export function AppDrawer({
 }: Props) {
   const baseTheme = useTheme();
   const { settings, update } = useLauncherSettings();
+  // Two quick taps on empty space (right of the chips, below the last app or group) lock the phone.
+  const lockTap = useDoubleTapLock();
   const light = useLightScheme();
   // In the light scheme: a light sheet, so app names and text are dark (the icons draw their names in the
   // theme's text colour).
@@ -247,6 +250,7 @@ export function AppDrawer({
                   </Pressable>
                 );
               })}
+              <Pressable style={styles.chipsGap} onPress={lockTap} disabled={!lockTap} accessible={false} />
             </View>
           )}
           {available ? (
@@ -302,6 +306,7 @@ export function AppDrawer({
                     </Text>
                   ) : undefined
                 }
+                ListFooterComponentStyle={styles.footerGrow}
                 ListFooterComponent={
                   trimmed ? (
                     <Pressable
@@ -313,9 +318,11 @@ export function AppDrawer({
                         🌐  Search the web for “{trimmed}”
                       </Text>
                     </Pressable>
-                  ) : undefined
+                  ) : (
+                    <Pressable style={styles.footerGap} onPress={lockTap} disabled={!lockTap} accessible={false} />
+                  )
                 }
-                contentContainerStyle={[styles.list, { paddingHorizontal: spacing.pad }]}
+                contentContainerStyle={[styles.list, { paddingHorizontal: spacing.pad, flexGrow: 1 }]}
               />
             </View>
           ) : (
@@ -367,6 +374,9 @@ const styles = themed(() => ({
   handleArea: { alignItems: 'center', paddingTop: 8 },
   handle: { width: 40, height: 4, borderRadius: 2, opacity: 0.6 },
   chips: { flexDirection: 'row', gap: 8, paddingHorizontal: 18, paddingTop: 6, paddingBottom: 10 },
+  chipsGap: { flex: 1, height: 28 },
+  footerGrow: { flexGrow: 1 },
+  footerGap: { flex: 1, minHeight: 64 },
   chip: { height: 28, paddingHorizontal: 14, borderRadius: 14, justifyContent: 'center' },
   chipText: { fontSize: 12.5, fontWeight: '600' },
   bar: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 8 },
