@@ -27,7 +27,7 @@ import { claimTouch, usePanelSwitch } from '../hooks/usePanelSwitch';
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import { useNowPlaying } from '../widgets/useWidgetData';
 import { md } from './md';
-import { BrightnessBar, loadPixelTiles, PillTile, PIXEL_TILES_KEY, useQuickTiles, type QuickTile } from './QuickTiles';
+import { BrightnessBar, VolumeBar, loadPixelTiles, PillTile, PIXEL_TILES_KEY, useQuickTiles, type QuickTile } from './QuickTiles';
 
 const TILE_H = 68;
 /** Most rows a page can hold (7 rows of two = 14 tiles on a tall phone). */
@@ -189,8 +189,9 @@ export function PixelQuickSettings({
                 </Text>
               </View>
             ) : null}
-            <View style={{ marginTop: 14 }}>
+            <View style={{ marginTop: 12, gap: 6 }}>
               <BrightnessBar controls={controls} />
+              <VolumeBar controls={controls} />
             </View>
             <View style={{ flex: 1, marginTop: 14 }} onLayout={(e) => setRoomH(Math.round(e.nativeEvent.layout.height))}>
               <View {...pager.handlers}>

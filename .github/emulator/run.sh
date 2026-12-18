@@ -404,6 +404,10 @@ else
   fail "No brightness bar in Quick Settings"
 fi
 
+# Volume: a bar under the brightness bar (media volume).
+dump
+find_node '^Volume$' >/dev/null && pass "Quick Settings has a volume bar" || fail "No volume bar in Quick Settings"
+
 # Pages: a swipe left turns to the next page, a swipe right comes back (and doesn't jump to the shade).
 dump
 if xy=$(find_node '^Mobile data$'); then

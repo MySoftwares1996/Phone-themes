@@ -260,7 +260,7 @@ export function PillTile({ tile, width, height }: { tile: QuickTile; width: numb
 }
 
 /** Pixel's brightness bar: a wide pill filled with the primary colour, the sun at its start. */
-export function BrightnessBar({ controls, height = 48 }: { controls: ReturnType<typeof useQuickControls>; height?: number }) {
+export function BrightnessBar({ controls, height = 42 }: { controls: ReturnType<typeof useQuickControls>; height?: number }) {
   const { status, refresh } = controls;
   const blocked = useRef(false);
   const onChange = useCallback((v: number) => {
@@ -282,6 +282,34 @@ export function BrightnessBar({ controls, height = 48 }: { controls: ReturnType<
       fillColor={md.primary}
       style={{ height, borderRadius: height / 2 }}
       icon={(v) => <MaterialIcons name="light-mode" size={22} color={v > 0.14 ? md.onPrimary : md.onSurface} style={{ marginLeft: 4 }} />}
+    />
+  );
+}
+
+/** Media volume (music, podcasts, video): drag to set it, all the way down is muted. Ringer modes stay on the Sound tile. */
+export function VolumeBar({ controls, height = 42 }: { controls: ReturnType<typeof useQuickControls>; height?: number }) {
+  const { status, refresh } = controls;
+  const onChange = useCallback((v: number) => {
+    LauncherKit?.setMediaVolume?.(v);
+  }, []);
+  if (!status || status.mediaVolume === undefined) return null;
+  return (
+    <Slider
+      accessibilityLabel="Volume"
+      value={status.mediaVolume}
+      onChange={onChange}
+      onEnd={refresh}
+      trackColor={md.surfaceContainerHighest}
+      fillColor={md.primary}
+      style={{ height, borderRadius: height / 2 }}
+      icon={(v) => (
+        <MaterialIcons
+          name={v <= 0.01 ? 'volume-off' : v < 0.5 ? 'volume-down' : 'volume-up'}
+          size={22}
+          color={v > 0.14 ? md.onPrimary : md.onSurface}
+          style={{ marginLeft: 4 }}
+        />
+      )}
     />
   );
 }
