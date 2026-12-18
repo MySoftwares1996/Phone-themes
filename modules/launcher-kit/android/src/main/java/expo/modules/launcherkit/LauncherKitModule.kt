@@ -565,6 +565,16 @@ class LauncherKitModule : Module() {
       TopEdgeAccessibilityService.instance?.setStatusStrip(on)
     }
 
+    /** Locks the phone like the power button (double tap on the home screen). False when the accessibility service is off. */
+    Function("lockScreen") {
+      TopEdgeAccessibilityService.instance?.lockNow() ?: false
+    }
+
+    /** Whether a double tap on the status bar locks the phone. */
+    Function("setDoubleTapStatus") { on: Boolean ->
+      TopEdgeAccessibilityService.saveDoubleTapStatus(context, on)
+    }
+
     /** Opens the Phone screen, e.g. from the dock. */
     Function("openDialer") {
       context.startActivity(Intent(context, DialerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

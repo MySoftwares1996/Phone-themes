@@ -63,6 +63,8 @@ class StatusStrip(private val service: AccessibilityService) {
   private val density = service.resources.displayMetrics.density
   private var view: StripView? = null
   private var home = false
+  /** The launcher's panel screen (Quick Settings / notifications) is in front: this bar covers Android's own, in the panel's colour. */
+  @Volatile private var panelFront = false
 
   /** One of this launcher's own screens is in front (they draw their own status row and charging animation). */
   val ownScreenInFront: Boolean get() = home
@@ -167,7 +169,14 @@ class StatusStrip(private val service: AccessibilityService) {
       if (className != null && className.endsWith("Activity")) {
         home = true
         frontPackage = packageName
-        if (className.endsWith("MainActivity")) {
+        panelFront = className.endsWith("ControlCenterActivity")
+        if (panelFront) {
+          // Android's own bar can show over the panel (a pull from the top reveals it, with its own clock and chips):
+          // this bar stays on top of it, in the panel's colour, so there is one bar.
+          val c = (service as? TopEdgeAccessibilityService)?.panelColor() ?: Color.rgb(249, 249, 255)
+          view?.barColors = IntArray(COLUMNS) { c }
+          handoverUntil = 0L
+        } else if (className.endsWith("MainActivity")) {
           // The home screen: the bar goes at once (it showed the last app's colour over a still empty home).
           handoverUntil = 0L
           main.post { remove() }
@@ -181,9 +190,14 @@ class StatusStrip(private val service: AccessibilityService) {
       // Any other app's window means an app is in front, whatever its screen class is called (many apps
       // don't end it with "Activity", and ignoring those left the strip hidden after leaving home).
       home = false
+      panelFront = false
       frontPackage = packageName
     }
     // A new bar for this app starts from the colour read for it before, else the one just shown (not black).
+    if (panelFront) {
+      main.post { refresh() }
+      return
+    }
     if (!home) view?.barColors = colorsByApp[packageName] ?: lastColors ?: view?.barColors
     main.post { refresh() }
     // The new app needs a moment to draw before its colour can be read: a first look early, a second one settled.
@@ -206,7 +220,7 @@ class StatusStrip(private val service: AccessibilityService) {
    * screenshot may be taken). Where it can't be taken the strip keeps its colour.
    */
   private fun sampleBackground(minGap: Long) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || view == null) return
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || view == null || panelFront) return
     val now = SystemClock.uptimeMillis()
     // A reading that never came back (the service was restarted) must not block the next ones for good.
     if (sampling && now - lastSample > 5000) sampling = false
@@ -225,7 +239,7 @@ class StatusStrip(private val service: AccessibilityService) {
               if (hardware != null) {
                 val color = runCatching { lineBelowBarGpu(hardware) }.getOrNull() ?: lineBelowBar(hardware)
                 hardware.recycle()
-                if (color != null) main.post { applyColors(color) }
+                if (color != null) main.post { applyColors(despeckle(color)) }
               }
             } catch (e: Exception) {
               // keep the colour it has
@@ -326,7 +340,23 @@ class StatusStrip(private val service: AccessibilityService) {
     }
   }
 
+  /**
+   * Each part takes the middle colour of the five around it, so one or two parts that caught something else (a round
+   * Back button's edge, a glow) don't paint a patch of another colour at the end of the bar.
+   */
+  private fun despeckle(colors: IntArray): IntArray {
+    val n = colors.size
+    if (n < 5) return colors
+    return IntArray(n) { i ->
+      val lo = (i - 2).coerceIn(0, n - 5)
+      val w = (lo until lo + 5).map { colors[it] }
+      fun mid(f: (Int) -> Int) = w.map(f).sorted()[2]
+      Color.rgb(mid { Color.red(it) }, mid { Color.green(it) }, mid { Color.blue(it) })
+    }
+  }
+
   private fun applyColors(colors: IntArray) {
+    if (panelFront) return
     val v = view ?: return
     val current = v.barColors
     var far = 0
@@ -356,9 +386,7 @@ class StatusStrip(private val service: AccessibilityService) {
     // Android's notification banner is up: the strip would cover its top (it sits above every window).
     if (NotificationCenterService.peeking()) return false
     // The lock screen gets this row too (the launcher's home, which draws its own, is hidden behind it there).
-    if (home && !locked() && SystemClock.uptimeMillis() >= handoverUntil) return false
-    // The panels draw their own row: this bar never sits over them (after the short hand-over).
-    if (ControlCenterActivity.visible && !locked() && SystemClock.uptimeMillis() >= handoverUntil) return false
+    if (home && !panelFront && !locked() && SystemClock.uptimeMillis() >= handoverUntil) return false
     return true
   }
 
@@ -392,7 +420,12 @@ class StatusStrip(private val service: AccessibilityService) {
 
   private fun add(): StripView? {
     val v = StripView(service, density)
-    v.barColors = (if (home) null else frontPackage?.let { colorsByApp[it] }) ?: lastColors
+    v.barColors = if (panelFront) {
+      val c = (service as? TopEdgeAccessibilityService)?.panelColor() ?: Color.rgb(249, 249, 255)
+      IntArray(COLUMNS) { c }
+    } else {
+      (if (home) null else frontPackage?.let { colorsByApp[it] }) ?: lastColors
+    }
     val params = WindowManager.LayoutParams(
       WindowManager.LayoutParams.MATCH_PARENT,
       maxOf(statusBarHeight(), (28 * density).toInt()),
@@ -892,7 +925,7 @@ class StatusStrip(private val service: AccessibilityService) {
     private const val KEY_ENABLED = "status_strip_enabled"
     /** How many parts of the line under the status bar are read for colour. */
     const val COLUMNS = 24
-    const val CAPSULE_DP = 30f
+    const val CAPSULE_DP = 26f
     const val MAX_NOTE_ICONS = 4
 
     fun saveEnabled(context: Context, on: Boolean) {
@@ -958,19 +991,19 @@ private class StripView(context: Context, private val d: Float) : View(context) 
   }
 
   private fun labelWidth(live: StatusStrip.Live): Float {
-    text.textSize = w(13f)
+    text.textSize = w(12.5f)
     text.typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-    return minOf(text.measureText(live.text), w(70f))
+    return minOf(text.measureText(live.text), w(56f))
   }
 
   /** Left of the camera: the icon, and the text when there is a progress line; right: the rest. */
   private fun capsuleSides(live: StatusStrip.Live): Pair<Float, Float> {
     val textW = labelWidth(live)
-    val tail = (if (live.count > 1) w(18f) else 0f) + w(12f)
+    val tail = (if (live.count > 1) w(16f) else 0f) + w(10f)
     return if (live.progress != null) {
-      Pair(w(5f) + w(22f) + w(7f) + textW + w(6f), w(6f) + w(30f) + tail)
+      Pair(w(5f) + w(16f) + w(5f) + textW + w(6f), w(6f) + w(24f) + tail)
     } else {
-      Pair(w(5f) + w(22f) + w(6f), w(6f) + textW + tail)
+      Pair(w(5f) + w(16f) + w(5f), w(6f) + textW + tail)
     }
   }
 
@@ -979,7 +1012,7 @@ private class StripView(context: Context, private val d: Float) : View(context) 
     val hole = cameraHole()
     val textW = labelWidth(live)
     if (hole == null) {
-      val cw = w(5f) + w(22f) + w(7f) + textW + (if (live.progress != null) w(30f + 7f) else 0f) + (if (live.count > 1) w(18f) else 0f) + w(12f)
+      val cw = w(5f) + w(16f) + w(5f) + textW + (if (live.progress != null) w(24f + 6f) else 0f) + (if (live.count > 1) w(16f) else 0f) + w(10f)
       val ch = w(StatusStrip.CAPSULE_DP)
       // Before the row is laid out (its first moment on screen), the screen's own size stands in.
       val cx = (if (width > 0) width else resources.displayMetrics.widthPixels) / 2f
@@ -987,9 +1020,9 @@ private class StripView(context: Context, private val d: Float) : View(context) 
       return RectF(cx - cw / 2f, mid - ch / 2f, cx + cw / 2f, mid + ch / 2f)
     }
     val (left, right) = capsuleSides(live)
-    val gapHalf = hole.width() / 2f + w(4f)
+    val gapHalf = hole.width() / 2f + w(3f)
     val half = maxOf(left, right) + gapHalf
-    val ch = maxOf(w(StatusStrip.CAPSULE_DP), hole.height() + w(8f))
+    val ch = maxOf(w(StatusStrip.CAPSULE_DP), hole.height() + w(6f))
     return RectF(hole.centerX() - half, hole.centerY() - ch / 2f, hole.centerX() + half, hole.centerY() + ch / 2f)
   }
 
@@ -1188,69 +1221,69 @@ private class StripView(context: Context, private val d: Float) : View(context) 
     if (hole != null) return drawAroundCamera(canvas, live, box, hole)
     var x = box.left + w(5f)
     live.icon?.let { icon ->
-      val dst = RectF(x, mid - w(11f), x + w(22f), mid + w(11f))
+      val dst = RectF(x, mid - w(8f), x + w(16f), mid + w(8f))
       canvas.save()
       val clip = Path()
-      clip.addRoundRect(dst, w(6f), w(6f), Path.Direction.CW)
+      clip.addRoundRect(dst, w(5f), w(5f), Path.Direction.CW)
       canvas.clipPath(clip)
       canvas.drawBitmap(icon, null, dst, null)
       canvas.restore()
     }
-    x += w(22f) + w(7f)
-    text.textSize = w(13f)
+    x += w(16f) + w(5f)
+    text.textSize = w(12.5f)
     text.color = Color.WHITE
     text.textAlign = Paint.Align.LEFT
     text.typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
     var label = live.text
-    while (label.length > 1 && text.measureText(label) > w(70f)) label = label.dropLast(1)
+    while (label.length > 1 && text.measureText(label) > w(56f)) label = label.dropLast(1)
     canvas.drawText(label, x, mid - (text.ascent() + text.descent()) / 2f, text)
     if (live.count > 1) {
       // How many alerts there are: a swipe to the left shows the next one.
       text.textSize = w(11f)
       text.color = Color.argb(160, 255, 255, 255)
       text.textAlign = Paint.Align.RIGHT
-      canvas.drawText(live.count.toString(), box.right - w(10f), mid - (text.ascent() + text.descent()) / 2f, text)
+      canvas.drawText(live.count.toString(), box.right - w(9f), mid - (text.ascent() + text.descent()) / 2f, text)
       text.textAlign = Paint.Align.LEFT
     }
     if (live.progress != null) {
-      val left = box.right - w(12f) - (if (live.count > 1) w(18f) else 0f) - w(30f)
+      val left = box.right - w(10f) - (if (live.count > 1) w(16f) else 0f) - w(24f)
       fill.color = Color.argb(70, 255, 255, 255)
-      canvas.drawRoundRect(RectF(left, mid - w(2f), left + w(30f), mid + w(2f)), w(2f), w(2f), fill)
+      canvas.drawRoundRect(RectF(left, mid - w(1.5f), left + w(24f), mid + w(1.5f)), w(1.5f), w(1.5f), fill)
       fill.color = Color.rgb(48, 209, 88)
-      canvas.drawRoundRect(RectF(left, mid - w(2f), left + w(30f) * live.progress, mid + w(2f)), w(2f), w(2f), fill)
+      canvas.drawRoundRect(RectF(left, mid - w(1.5f), left + w(24f) * live.progress, mid + w(1.5f)), w(1.5f), w(1.5f), fill)
     }
   }
 
   /** The capsule's content on both sides of the camera: nothing is drawn where the camera is. */
   private fun drawAroundCamera(canvas: Canvas, live: StatusStrip.Live, box: RectF, hole: RectF) {
     val mid = box.centerY()
-    val gapHalf = hole.width() / 2f + w(4f)
+    val gapHalf = hole.width() / 2f + w(3f)
     val leftEnd = hole.centerX() - gapHalf
     var x = box.left + w(5f)
     live.icon?.let { icon ->
-      val dst = RectF(x, mid - w(11f), x + w(22f), mid + w(11f))
+      val dst = RectF(x, mid - w(8f), x + w(16f), mid + w(8f))
       canvas.save()
       val clip = Path()
-      clip.addRoundRect(dst, w(6f), w(6f), Path.Direction.CW)
+      clip.addRoundRect(dst, w(5f), w(5f), Path.Direction.CW)
       canvas.clipPath(clip)
       canvas.drawBitmap(icon, null, dst, null)
       canvas.restore()
     }
-    text.textSize = w(13f)
+    text.textSize = w(12.5f)
     text.color = Color.WHITE
     text.typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
     var label = live.text
-    while (label.length > 1 && text.measureText(label) > w(70f)) label = label.dropLast(1)
+    while (label.length > 1 && text.measureText(label) > w(56f)) label = label.dropLast(1)
     val baseline = mid - (text.ascent() + text.descent()) / 2f
-    var rx = hole.centerX() + gapHalf + w(6f)
+    var rx = hole.centerX() + gapHalf + w(5f)
     if (live.progress != null) {
       // Text next to the camera on the left, the progress line on the right.
       text.textAlign = Paint.Align.RIGHT
       canvas.drawText(label, leftEnd - w(6f), baseline, text)
       fill.color = Color.argb(70, 255, 255, 255)
-      canvas.drawRoundRect(RectF(rx, mid - w(2f), rx + w(30f), mid + w(2f)), w(2f), w(2f), fill)
+      canvas.drawRoundRect(RectF(rx, mid - w(1.5f), rx + w(24f), mid + w(1.5f)), w(1.5f), w(1.5f), fill)
       fill.color = Color.rgb(48, 209, 88)
-      canvas.drawRoundRect(RectF(rx, mid - w(2f), rx + w(30f) * live.progress, mid + w(2f)), w(2f), w(2f), fill)
+      canvas.drawRoundRect(RectF(rx, mid - w(1.5f), rx + w(24f) * live.progress, mid + w(1.5f)), w(1.5f), w(1.5f), fill)
     } else {
       text.textAlign = Paint.Align.LEFT
       canvas.drawText(label, rx, baseline, text)
@@ -1259,7 +1292,7 @@ private class StripView(context: Context, private val d: Float) : View(context) 
       text.textSize = w(11f)
       text.color = Color.argb(160, 255, 255, 255)
       text.textAlign = Paint.Align.RIGHT
-      canvas.drawText(live.count.toString(), box.right - w(10f), mid - (text.ascent() + text.descent()) / 2f, text)
+      canvas.drawText(live.count.toString(), box.right - w(9f), mid - (text.ascent() + text.descent()) / 2f, text)
     }
     text.textAlign = Paint.Align.LEFT
   }

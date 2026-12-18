@@ -4,7 +4,9 @@ Patches here change native code, so they need a new APK (and change the runtime
 fingerprint). They are NOT applied until the owner approves an APK build.
 Apply with `git apply pending/<name>.patch`, then delete the file.
 
-Applied for the next APK (owner's go-ahead 18 Dec; runtime changes with it):
+Applied for the APK built after 5b1fa10 (owner's go-ahead 18 Dec; runtime changes with it). The five patches below
+(panel-bar, edge-colour, capsule-size, double-tap-lock, panel-open-flash) were applied on top and their files deleted;
+none was compiled before this build, so the build is their first compile:
 - Black flash fix (11:38 recording): the cover over an app is the panel's own surface colour, not dark navy; the Phone
   app's start-up window too (`launcherkit_colors.xml`).
 - 11:42 recording: a red recording dot after the clock (the recorder's ongoing notification), an amber battery while
