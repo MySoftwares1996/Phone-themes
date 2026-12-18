@@ -24,7 +24,6 @@ import type {
   RoughLocation,
   SystemPanel,
   TileKind,
-  InstantSwitchState,
   WidgetProvider,
 } from './LauncherKit.types';
 
@@ -195,15 +194,6 @@ declare class LauncherKitModule extends NativeModule<{
   /** Flips the switch by tapping its quick-settings tile (needs the top-swipe service). Only in newer builds of the app. */
   toggleSystemTileAsync?(kind: TileKind): Promise<boolean>;
 
-  // Instant switches through the Shizuku helper app (only in newer builds of the app)
-  /** missing (not installed), stopped (not started), denied (this app not allowed yet) or ready. */
-  getInstantSwitches?(): InstantSwitchState;
-  /** Shizuku's own "allow Phone Themes?" prompt; resolves the state afterwards. */
-  requestInstantSwitchesAsync?(): Promise<InstantSwitchState>;
-  /** Opens Shizuku to start it, or its download page when it isn't installed. */
-  openShizuku?(): boolean;
-  /** Turns a switch on or off in place (needs the state to be ready). True when it switched. */
-  setSwitchAsync?(kind: TileKind, on: boolean): Promise<boolean>;
 }
 
 // Optional: the module only exists in Android builds (not in Expo Go, iOS or web).

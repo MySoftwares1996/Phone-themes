@@ -50,19 +50,11 @@
       <action android:name="android.intent.action.MAIN" />
       <category android:name="android.intent.category.LAUNCHER" />
     </intent>
-    <!-- Instant switches: whether the Shizuku helper app is installed. -->
-    <package android:name="moe.shizuku.privileged.api" />
+    <!-- The switches' own names in the phone's language are read from Android's system UI. -->
+    <package android:name="com.android.systemui" />
   </queries>
 
   <application>
-    <!-- Shizuku hands this app its connection here once the user allows it in Shizuku's prompt. -->
-    <provider
-      android:name="rikka.shizuku.ShizukuProvider"
-      android:authorities="${applicationId}.shizuku"
-      android:multiprocess="false"
-      android:enabled="true"
-      android:exported="true"
-      android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
 
     <!-- The control centre opened over any app. Own task, so closing it returns to that app. -->
     <activity

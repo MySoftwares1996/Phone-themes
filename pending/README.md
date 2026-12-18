@@ -4,18 +4,16 @@ Patches here change native code, so they need a new APK (and change the runtime
 fingerprint). They are NOT applied until the owner approves an APK build.
 Apply with `git apply pending/<name>.patch`, then delete the file.
 
-Parked now:
-- `panel-closes-when-left.patch`: the panel screen over apps closes when Home or another app comes to the front,
-  as Android's shade does (it stayed behind, still open, and the next pull showed the wrong panel or old state).
-  The app side already closes it when another app comes to the front; only native code sees the Home press.
-- `remove-shizuku.patch`: takes the Shizuku helper out of the app (its library, its connection point in the
-  manifest, and the switch code that used it). Owner's wish 18 Dec: no other apps to install. The app side
-  already stopped using it: switches flip through the phone's own quick-settings tile, tapped by the app's
-  accessibility service, else Android's own panel opens.
-- `tiles-any-language.patch`: **apply after `remove-shizuku.patch`** (both touch the manifest's `<queries>`).
-  The switches' tile finder only knew English tile names; it now also reads each tile's name from Android's
-  system UI strings, so it works in any phone language (the English names still apply). Also caps the status-bar
-  icon cache at the 40 most recent apps. Checked with `git apply --check` only: not compiled until the APK build.
+Parked now: nothing. (Everything parked was applied on 18 Dec for the APK below.)
+
+In the APK built 18 Dec (owner's go-ahead 18 Dec; runtime 6abf50bd). Install it on the phone before publishing any
+over-the-air update: updates now go to runtime 6abf50bd, which the older APK (2de0e258) does not receive.
+- The panel screen over apps closes when Home or another app comes to the front, as Android's shade does (it stayed
+  behind, still open, and the next pull showed the wrong panel or old state).
+- The Shizuku helper is out of the app (owner's wish: no other apps to install). Switches flip through the phone's
+  own quick-settings tile, tapped by the app's accessibility service, else Android's own panel opens.
+- The switches' tile finder also reads each tile's name from Android's system UI strings, so it works in any phone
+  language (the English names still apply). The status-bar icon cache is capped at the 40 most recent apps.
 
 In the APK built 17 Dec after the "faster emulator test" commit (owner's go-ahead 17 Dec; runtime 2de0e258):
 - Full-screen alerts (alarms, timers, reminders, calls from other apps) open over the theme's lock screen. Android

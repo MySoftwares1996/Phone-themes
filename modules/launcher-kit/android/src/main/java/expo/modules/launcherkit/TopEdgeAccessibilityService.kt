@@ -486,7 +486,8 @@ class TopEdgeAccessibilityService : AccessibilityService() {
    * tile's name.
    */
   fun toggleTile(kind: String, done: (Boolean) -> Unit) {
-    val labels = TILE_LABELS[kind]
+    // The English names, plus the same names in the phone's own language (read from SystemUI's strings).
+    val labels = TILE_LABELS[kind]?.let { it + systemUiLabels(kind) }
     if (labels == null || getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true) {
       done(false)
       return
@@ -742,6 +743,24 @@ class TopEdgeAccessibilityService : AccessibilityService() {
     return null
   }
 
+  /**
+   * What SystemUI itself calls the tile in the phone's language ("Wi-Fi", "वाई-फ़ाई", "WLAN"...), lower case.
+   * Empty when SystemUI's strings can't be read: the English names above still apply then.
+   */
+  private fun systemUiLabels(kind: String): List<String> {
+    val names = TILE_STRING_NAMES[kind] ?: return emptyList()
+    return try {
+      val res = packageManager.getResourcesForApplication(SYSTEM_UI)
+      names.mapNotNull { name ->
+        val id = res.getIdentifier(name, "string", SYSTEM_UI)
+        // Skip texts with a blank to fill in ("%1$s"): they never are a tile's whole name.
+        if (id == 0) null else res.getString(id).lowercase().takeIf { it.isNotBlank() && '%' !in it }
+      }
+    } catch (e: Exception) {
+      emptyList()
+    }
+  }
+
   private fun statusBarHeight(): Int {
     val id = resources.getIdentifier("status_bar_height", "dimen", "android")
     return if (id > 0) resources.getDimensionPixelSize(id) else (24 * resources.displayMetrics.density).toInt()
@@ -767,6 +786,20 @@ class TopEdgeAccessibilityService : AccessibilityService() {
       "mobiledata" to listOf("mobile data", "cellular data", "sim1", "sim 1"),
       // Starts (or stops) the phone's own recorder: apps can't start a screen recording themselves.
       "screenrecord" to listOf("screen recording", "screen record", "screen recorder", "screenrecord")
+    )
+
+    /** The names of SystemUI's own strings for each tile (Android's, which many phones' SystemUI keeps). */
+    private val TILE_STRING_NAMES = mapOf(
+      "wifi" to listOf("quick_settings_wifi_label", "quick_settings_internet_label"),
+      "bluetooth" to listOf("quick_settings_bluetooth_label"),
+      "airplane" to listOf("quick_settings_airplane_mode_label"),
+      "location" to listOf("quick_settings_location_label"),
+      "powersave" to listOf("battery_detail_switch_title", "quick_settings_battery_saver_label"),
+      "hotspot" to listOf("quick_settings_hotspot_label"),
+      "nfc" to listOf("quick_settings_nfc_label"),
+      "darktheme" to listOf("quick_settings_ui_mode_night_label"),
+      "mobiledata" to listOf("quick_settings_cellular_detail_title", "mobile_data"),
+      "screenrecord" to listOf("quick_settings_screen_record_label")
     )
 
     /** Whether a switch is on, where the phone says (null when it doesn't). */

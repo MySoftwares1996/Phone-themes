@@ -71,7 +71,10 @@ class StatusStrip(private val service: AccessibilityService) {
   private var callSince: Long? = null
   @Volatile
   private var sampling = false
-  private val iconCache = HashMap<String, Bitmap>()
+  // The icons of apps that posted a live notification: the most recent 40 stay, so it never grows without end.
+  private val iconCache = object : LinkedHashMap<String, Bitmap>(16, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>?): Boolean = size > 40
+  }
   private var touch: View? = null
   private var touchKey: String? = null
   private var lastSample = 0L

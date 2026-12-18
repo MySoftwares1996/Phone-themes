@@ -38,6 +38,9 @@ class ControlCenterActivity : ReactActivity() {
   override fun onStop() {
     visible = false
     super.onStop()
+    // Left for Home or another app: close, as Android's shade does. Kept, the next pull showed this screen as it
+    // was left (the wrong panel, old state). Not when the screen is only being redrawn (the theme's colours).
+    if (!isChangingConfigurations && !isFinishing) finish()
   }
 
   override fun onPause() {

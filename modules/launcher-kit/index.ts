@@ -24,6 +24,5 @@ export type {
   RoughLocation,
   SystemPanel,
   TileKind,
-  InstantSwitchState,
   WidgetProvider,
 } from './src/LauncherKit.types';
