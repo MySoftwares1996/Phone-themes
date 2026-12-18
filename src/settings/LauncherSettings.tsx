@@ -11,7 +11,6 @@ export type DrawerStyle = 'all' | 'groups';
 /** Where the glass clock card shows: nowhere, on the home screen pages, or on every screen (also the app drawer). */
 export type ClockMode = 'off' | 'home' | 'everywhere';
 /** The clock on the home screen: a glass card, or plain text straight on the wallpaper. */
-export type ClockStyle = 'card' | 'plain';
 export type IconSize = 'small' | 'medium' | 'large';
 export type IconSpacing = 'compact' | 'normal' | 'wide';
 
@@ -39,7 +38,6 @@ export type LauncherSettings = {
   /** The user's choice of where the clock card is shown. */
   clockMode: ClockMode;
   /** How the clock looks. */
-  clockStyle: ClockStyle;
   /** Red notification counts on app icons (needs Notification access). */
   badges: boolean;
   /** Show the small handle bars under the status bar (read by the native edge service). */
@@ -104,7 +102,6 @@ const DEFAULTS: LauncherSettings = {
   design: 'pixel',
   pixelColors: 'auto',
   clockMode: 'home',
-  clockStyle: 'card',
   badges: true,
   edgeHandles: false,
   panelStatusBar: true,

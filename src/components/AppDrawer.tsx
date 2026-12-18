@@ -221,7 +221,7 @@ export function AppDrawer({
           </View>
           {settings.clockMode === 'everywhere' && (
             <View pointerEvents="none">
-              <Clock compact />
+              <Clock />
             </View>
           )}
           {available ? (

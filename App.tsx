@@ -9,7 +9,7 @@ import { dockShortcuts, homeShortcuts } from './src/apps';
 import { AppDrawer } from './src/components/AppDrawer';
 import { SearchPill } from './src/components/SearchPill';
 import { AppGrid } from './src/components/AppGrid';
-import { QuickPanel } from './src/pixel/QuickPanel';
+import { PixelQuickSettings } from './src/pixel/PixelQuickSettings';
 import { Clock } from './src/components/Clock';
 import { Dock } from './src/components/Dock';
 import { HomePages, pageSwipe } from './src/components/HomePages';
@@ -214,7 +214,7 @@ function HomeScreen() {
               )}
               {settings.clockMode !== 'off' && (
                 <View pointerEvents="none">
-                  <Clock compact />
+                  <Clock />
                 </View>
               )}
 
@@ -238,18 +238,9 @@ function HomeScreen() {
                   Swipe up for apps · Swipe down: left for notifications, right for controls
                 </Text>
               )}
-              {settings.design === 'pixel' ? (
-                // Pixel: the dock, then the search bar along the bottom.
-                <>
-                  <Dock shortcuts={dockShortcuts} defaults={defaults} apps={apps} />
-                  <SearchPill onPress={() => drawer.openDrawer(true)} />
-                </>
-              ) : (
-                <>
-                  <SearchPill onPress={() => drawer.openDrawer(true)} swipe={isStandard && available ? pageSwipe : undefined} />
-                  <Dock shortcuts={dockShortcuts} defaults={defaults} apps={apps} />
-                </>
-              )}
+              {/* The dock, then the search bar along the bottom. */}
+              <Dock shortcuts={dockShortcuts} defaults={defaults} apps={apps} />
+              <SearchPill onPress={() => drawer.openDrawer(true)} />
             </SafeAreaView>
           </Animated.View>
         </View>
@@ -276,7 +267,7 @@ function HomeScreen() {
         }}
         blurTarget={homeRef}
       />
-      <QuickPanel
+      <PixelQuickSettings
         controller={controlsController}
         open={controls.open}
         onClose={hideControls}

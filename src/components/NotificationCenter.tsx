@@ -1,7 +1,6 @@
 import { endOfToday, muteApp, unmuteApp, useMutedApps } from '../notifyMute';
 import { isLive } from '../liveAlerts/liveAlerts';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { BlurView } from 'expo-blur';
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
 import {
   Animated,
@@ -23,17 +22,13 @@ import { launchIntent } from '../launch';
 import { LauncherKit, type AppNotification } from '../../modules/launcher-kit';
 import { backdropOpacity, type SheetController } from '../hooks/useHomeSheets';
 import { useNotifications } from '../hooks/useNotifications';
-import { usePowerSave } from '../hooks/powerSave';
 import { claimTouch, usePanelSwitch } from '../hooks/usePanelSwitch';
-import { useBattery } from '../widgets/useWidgetData';
-import { BatteryIcon } from './BatteryIcon';
 import { PixelShadeHeader } from '../pixel/PixelShadeHeader';
 import { md, ink, themed } from '../pixel/md';
 import { useLightScheme } from '../pixel/scheme';
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import { Frost } from './Frost';
 import { PanelStatusBar } from './PanelStatusBar';
-import { shortTime } from './Clock';
 import { useAppIcon } from './InstalledAppIcon';
 import { noted } from '../support/errorLog';
 
@@ -451,14 +446,11 @@ export function NotificationCenter({
   const { height } = useWindowDimensions();
   const panelSwitch = usePanelSwitch('left', onSwitch);
   const notifications = useNotifications(open);
-  const battery = useBattery(open);
   const { settings } = useLauncherSettings();
-  const pixel = settings.design === 'pixel';
   useLightScheme(); // redraw in the other colours when the phone's theme changes
   // Our status row is on top (never Android's): on the home screen this panel draws it while open; over other apps
   // the screen that holds the panel draws it the whole time, so the two bars never swap while it opens or closes.
   const ownStatusBar = settings.panelStatusBar && (open || !blurTarget);
-  const saving = usePowerSave();
   const now = useNow(open);
   const [confirmClear, setConfirmClear] = useState(false);
   // "Tap to clear" goes back to "Clear all" if the second tap doesn't come.
@@ -502,7 +494,7 @@ export function NotificationCenter({
    * Live things first (a ride, a download, a timer), then people (messages, calls), then the rest of today and
    * earlier, then silent ones, promotions and muted apps: one list in that order.
    */
-  const { live, people, today, earlier, less, summary } = useMemo(() => {
+  const { live, people, today, earlier, less } = useMemo(() => {
     const t = now.getTime();
     const start = new Date(now).setHours(0, 0, 0, 0);
     const newestFirst = [...notifications.items].sort((x, y) => y.postTime - x.postTime);
@@ -512,19 +504,12 @@ export function NotificationCenter({
       n.silent || n.category === 'promo' || (mutedApps[n.packageName] ?? 0) > t;
     const loud = rest.filter((n) => !quiet(n));
     const person = (n: AppNotification) => n.category === 'msg' || n.category === 'call' || n.category === 'missed_call';
-    const apps = new Map<string, { label: string; count: number }>();
-    for (const n of loud) {
-      const a = apps.get(n.packageName);
-      if (a) a.count += 1;
-      else apps.set(n.packageName, { label: n.appLabel, count: 1 });
-    }
     return {
       live: liveNow,
       people: loud.filter(person),
       today: loud.filter((n) => !person(n) && n.postTime >= start),
       earlier: loud.filter((n) => !person(n) && n.postTime < start),
       less: rest.filter(quiet),
-      summary: loud.length >= 6 ? { count: loud.length, apps: Array.from(apps.values()).sort((a, b) => b.count - a.count) } : null,
     };
   }, [notifications.items, now, mutedApps]);
 
@@ -620,8 +605,6 @@ export function NotificationCenter({
       ];
     });
 
-  const time = shortTime(now);
-  const date = now.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
   const empty = notifications.access && notifications.items.length === 0;
 
   return (
@@ -639,24 +622,8 @@ export function NotificationCenter({
       {...controller.sheetHandlers}
     >
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: backdropOpacity(controller, height) }]}>
-        {settings.design === 'pixel' ? (
-          // Pixel: the shade is a near-solid surface in the wallpaper's colours, no blur.
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: md.surface }]} />
-        ) : blurTarget && !saving ? (
-          <>
-            <BlurView
-              blurTarget={blurTarget}
-              blurMethod="dimezisBlurViewSdk31Plus"
-              intensity={100}
-              tint="dark"
-              style={StyleSheet.absoluteFill}
-            />
-            <View style={[StyleSheet.absoluteFill, styles.dim]} />
-          </>
-        ) : (
-          // Hot or on Battery saver: a frosted tint instead of the live blur, which is real work for the phone.
-          <View style={[StyleSheet.absoluteFill, blurTarget ? styles.frosted : styles.dimOverApp]} />
-        )}
+        {/* The shade is a near-solid surface in the wallpaper's colours, no blur. */}
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: md.surface }]} />
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close notification centre" />
       </Animated.View>
 
@@ -665,36 +632,10 @@ export function NotificationCenter({
         pointerEvents="box-none"
       >
         <PanelStatusBar show={!!blurTarget && ownStatusBar} surface />
-        {/* Swipe up on the clock (or the handle) to close. */}
-        {pixel ? (
-          // Pixel: the date, round quick tiles that flip right here, the brightness bar, then the notifications.
-          <Animated.View style={[styles.pixelHeader, { paddingTop: insets.top + 20 }, headerStyle]}>
-            <PixelShadeHeader open={open} onClose={onClose} onExpand={onSwitch} />
-          </Animated.View>
-        ) : (
-        <Animated.View style={[styles.header, { paddingTop: insets.top + 28 }, headerStyle]}>
-          <View>
-            <View style={styles.dateRow}>
-              <Text style={styles.date}>{date}</Text>
-              {!ownStatusBar && (
-                <BatteryIcon level={battery?.batteryLevel ?? null} charging={battery?.charging} height={15} color={ink.text} />
-              )}
-              {!ownStatusBar && battery?.batteryLevel != null && <Text style={styles.batteryText}>{battery.batteryLevel}%</Text>}
-            </View>
-            <Text style={styles.time}>{time}</Text>
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Notification settings"
-            onPress={notifications.requestAccess}
-            style={({ pressed }) => pressed && styles.pressed}
-          >
-            <Frost radius={26} style={styles.bell}>
-              <Ionicons name="notifications" size={24} color={ink.text} />
-            </Frost>
-          </Pressable>
+        {/* The date, round quick tiles that flip right here, the brightness bar, then the notifications. */}
+        <Animated.View style={[styles.pixelHeader, { paddingTop: insets.top + 20 }, headerStyle]}>
+          <PixelShadeHeader open={open} onClose={onClose} onExpand={onSwitch} />
         </Animated.View>
-        )}
 
         <ScrollView
           style={styles.fill}
@@ -717,7 +658,7 @@ export function NotificationCenter({
           }}
         >
           <View style={styles.sectionRow}>
-            <Text style={[styles.heading, pixel && { fontSize: 15, fontWeight: '500', color: md.onSurfaceVariant }]}>Notifications</Text>
+            <Text style={[styles.heading, { fontSize: 15, fontWeight: '500', color: md.onSurfaceVariant }]}>Notifications</Text>
             {notifications.items.some((n) => n.clearable) && (
               <Pressable
                 accessibilityRole="button"
@@ -773,24 +714,6 @@ export function NotificationCenter({
 
           {/* One list, every notification in the same style: ongoing ones first, then people, then the rest
               newest first, silent ones last. No section headings, nothing folded away. */}
-          {!pixel && summary && (
-            <Animated.View style={settle(1)}>
-              <Frost radius={22} style={styles.summary}>
-                <Ionicons name="sparkles" size={18} color="#9CC9FF" />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.summaryTitle}>
-                    {summary.count} notifications from {summary.apps.length} {summary.apps.length === 1 ? 'app' : 'apps'}
-                  </Text>
-                  <Text style={styles.summaryText} numberOfLines={2}>
-                    {summary.apps
-                      .slice(0, 5)
-                      .map((a) => `${a.label} ${a.count}`)
-                      .join(' · ')}
-                  </Text>
-                </View>
-              </Frost>
-            </Animated.View>
-          )}
           {renderSection('all', [...live, ...people, ...today, ...earlier, ...less])}
           {/* The rest of the screen: tap it to close. */}
           <Pressable style={styles.closeArea} onPress={onClose} accessibilityLabel="Close notification centre" />
@@ -807,22 +730,7 @@ export function NotificationCenter({
 
 const styles = themed(() => ({
   fill: { flex: 1 },
-  dim: { backgroundColor: 'rgba(8,12,20,0.66)' },
-  dimOverApp: { backgroundColor: 'rgba(10,14,26,0.95)' },
-  frosted: { backgroundColor: 'rgba(14,18,30,0.92)' },
   pixelHeader: { paddingHorizontal: 16, paddingBottom: 12, height: undefined },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    paddingHorizontal: 22,
-    paddingBottom: 14,
-  },
-  date: { color: ink.text, fontSize: 16, fontWeight: '600' },
-  dateRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  batteryText: { color: ink.text, fontSize: 14, fontWeight: '600', marginLeft: -4 },
-  time: { color: ink.text, fontSize: 52, fontWeight: '700', letterSpacing: -1, lineHeight: 60 },
-  bell: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center', boxShadow: '0px 6px 14px rgba(0,0,0,0.28)' },
   list: { paddingHorizontal: 16, paddingBottom: 24, gap: 10, flexGrow: 1 },
   closeArea: { flexGrow: 1, minHeight: 72 },
   grabber: { paddingTop: 12 },
@@ -834,9 +742,6 @@ const styles = themed(() => ({
     marginBottom: 2,
   },
   heading: { color: ink.text, fontSize: 24, fontWeight: '700' },
-  summary: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, marginBottom: 10, backgroundColor: 'rgba(10,132,255,0.22)', boxShadow: '0px 8px 20px rgba(0,0,0,0.25)' },
-  summaryTitle: { color: ink.text, fontSize: 15, fontWeight: '700' },
-  summaryText: { color: ink.muted, fontSize: 13, marginTop: 2 },
   clearAll: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 14, boxShadow: '0px 4px 10px rgba(0,0,0,0.25)' },
   clearConfirm: { borderRadius: 17, backgroundColor: '#E5322D' },
   behind: { position: 'absolute', top: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },

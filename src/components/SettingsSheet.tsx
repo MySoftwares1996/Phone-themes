@@ -27,7 +27,6 @@ import {
   ROW_OPTIONS,
   useLauncherSettings,
   type ClockMode,
-  type ClockStyle,
   type DrawerStyle,
   type HomeLayout,
   type IconSize,
@@ -523,19 +522,6 @@ export function SettingsSheet({
               subtitle="Show how many notifications an app has on its icon"
               right={<IosSwitch value={settings.badges} onChange={(badges) => update({ badges })} label="Unread badges" />}
             />
-            {settings.clockMode !== 'off' && (
-              <>
-                <Divider />
-                <PickerRow icon="text" color="#5E5CE6" title="Clock style">
-                  <Segmented<ClockStyle>
-                    options={['card', 'plain']}
-                    value={settings.clockStyle}
-                    onChange={(clockStyle) => update({ clockStyle })}
-                    label={(v) => ({ card: 'Glass card', plain: 'Plain' })[v]}
-                  />
-                </PickerRow>
-              </>
-            )}
           </Section>
                 </>
               )}
