@@ -260,36 +260,21 @@ fi
 ########## 4. Switches flipped in place, no other app (the phone's own tile, tapped by the accessibility service) ##########
 if want switches; then
 log "== Switches in place (no other app)"
-  for kind in "Wi-Fi:global:wifi_on" "Aeroplane mode:global:airplane_mode_on" "Mobile data:global:mobile_data" "Bluetooth:global:bluetooth_on"; do
+  for kind in "Wi-Fi:global:wifi_on" "Aeroplane mode:global:airplane_mode_on" "Mobile data:global:mobile_data" "Bluetooth:global:bluetooth_on" "Location:secure:location_mode"; do
     label=${kind%%:*}
     rest=${kind#*:}
     ns=${rest%%:*}
     key=${rest#*:}
     open_cc
     sleep 2
-    v1=$(setting "$ns" "$key")
-    if ! tap_node "^$label\$"; then fail "$label: no switch on screen"; home; continue; fi
-    v2=$(wait_change "$ns" "$key" "$v1")
-    shot "instant-$(echo "$label" | tr ' A-Z' '-a-z')-1"
-    if [ "$v1" != "$v2" ]; then pass "$label switched in place ($v1 -> $v2)"; else fail "$label did not switch ($v1)"; fi
-    case "$(resumed)" in *ControlCenterActivity* | *MainActivity*) pass "$label: no settings screen opened" ;; *) fail "$label: front is $(resumed)" ;; esac
-    # And back again.
-    if tap_node "^$label\$"; then v3=$(wait_change "$ns" "$key" "$v2"); else v3=$(setting "$ns" "$key"); fi
-    if [ "$v3" = "$v1" ]; then pass "$label switched back ($v2 -> $v3)"; else fail "$label did not switch back ($v3)"; fi
-    put_back "$key" "$v1"
+    shot "instant-$(echo "$label" | tr ' A-Z' '-a-z')-before"
+    case "$label" in "Aeroplane mode") strict=strict ;; *) strict= ;; esac
+    check_switch "$label" "$ns" "$key" "Control centre" open_cc "$strict" "ControlCenterActivity|MainActivity"
+    shot "instant-$(echo "$label" | tr ' A-Z' '-a-z')-after"
     home
   done
   open_cc
   sleep 2
-  loc1=$(setting secure location_mode)
-  if tap_node "^Location$"; then
-    sleep 3
-    loc2=$(setting secure location_mode)
-    [ "$loc1" != "$loc2" ] && pass "Location switched in place ($loc1 -> $loc2)" || fail "Location did not switch ($loc1)"
-    tap_node "^Location$" && sleep 3
-  else
-    note "Location shortcut not on the first page of shortcuts"
-  fi
   dark1=$(sh_ cmd uimode night)
   if tap_node "^Dark theme$"; then
     sleep 3
@@ -313,32 +298,70 @@ adb shell settings put secure location_mode 3
 sleep 4
 home
 # Flip a switch by its name and back again; $2/$3 is the setting that must change.
-flip_check() {
-  local label=$1 ns=$2 key=$3 a b c
+# Where the panel opened from, when it's over an app (empty: over the home screen).
+UNDER_APP=""
+# After Android's own page opened for a switch (the panel closed to make room): back out of it to where we were,
+# then open the panel again with $1 so the checks go on.
+leave_android_page() {
+  local reopen=$1 i
+  for i in 1 2 3 4; do
+    if [ -n "$UNDER_APP" ]; then [ "$(resumed)" = "$UNDER_APP" ] && break
+    else case "$(resumed)" in *MainActivity*) break ;; esac; fi
+    back; sleep 1.5
+  done
+  $reopen; sleep 2
+}
+
+# One switch, tapped in the theme's panel. Without a helper app the app can only press the phone's own tile, so by
+# design it either flips right there, or, when that tile can't (Android 15's Internet tile opens a dialog, Mobile
+# data and Location have no tile of their own, Battery Saver is off-limits while charging) Android's own page for
+# that switch opens. Nothing happening, a wrong screen left in front, or a switch left changed is the failure.
+#   $1 label  $2 namespace  $3 key  $4 where  $5 command that reopens the panel
+#   $6 "strict" = it must flip in place (Aeroplane mode, Do Not Disturb... those are proven to)
+#   $7 regex of the fronts that mean "still in the panel" (default ControlCenterActivity)
+check_switch() {
+  local label=$1 ns=$2 key=$3 where=$4 reopen=$5 strict=${6:-} okfront=${7:-ControlCenterActivity} a b c
   a=$(setting "$ns" "$key")
-  if ! tap_node "^$label\$"; then fail "$4: no $label switch on screen"; return; fi
+  if ! tap_node "^$label\$"; then fail "$where: no $label switch on screen"; return; fi
   sleep 1
   close_gms_dialog
   b=$(wait_change "$ns" "$key" "$a")
-  [ "$a" != "$b" ] && pass "$4: $label switched ($a -> $b)" || fail "$4: $label did not switch ($a)"
-  front_is_panel && pass "$4: $label stayed in the panel" || fail "$4: after $label the front is $(resumed)"
-  if tap_node "^$label\$"; then
-    sleep 1
-    close_gms_dialog
-    c=$(wait_change "$ns" "$key" "$b")
+  if [ "$a" != "$b" ]; then
+    pass "$where: $label switched in place ($a -> $b)"
+    resumed | grep -qE "$okfront" && pass "$where: $label stayed in the panel" || fail "$where: after $label the front is $(resumed)"
+    if tap_node "^$label\$"; then
+      sleep 1
+      close_gms_dialog
+      c=$(wait_change "$ns" "$key" "$b")
+    else
+      c=$(setting "$ns" "$key")
+    fi
+    [ "$c" = "$a" ] && pass "$where: $label switched back ($b -> $c)" || fail "$where: $label did not switch back ($c)"
+  elif [ -n "$strict" ]; then
+    fail "$where: $label did not switch ($a); front is $(resumed)"
   else
-    c=$(setting "$ns" "$key")
+    local f; f=$(resumed)
+    case "$f" in
+      *com.android.settings* | *com.android.systemui*)
+        if [ -n "$UNDER_APP" ] && [ "$f" = "$UNDER_APP" ]; then
+          fail "$where: $label: nothing happened (the panel closed and the app is back, switch unchanged)"
+        else
+          pass "$where: $label opened Android's own page for it (the phone's tile can't flip it here): $f"
+          leave_android_page "$reopen"
+          resumed | grep -qE "$okfront" && pass "$where: back in the panel after $label" || fail "$where: could not get back to the panel after $label (front $(resumed))"
+        fi ;;
+      *) fail "$where: $label did not switch ($a) and no page opened; front is $f" ;;
+    esac
   fi
-  [ "$c" = "$a" ] && pass "$4: $label switched back ($b -> $c)" || fail "$4: $label did not switch back ($c)"
-  put_back "$key" "$a"
+  [ "$ns" = global ] && put_back "$key" "$a"
 }
 
 # The shade: round tiles that flip right here, and the chevron to all of Quick Settings.
 open_nc; sleep 2; shot shade
 screen_has 'All quick settings' && pass "Shade shows the chevron to Quick Settings" || fail "Shade without the chevron"
 screen_has 'content-desc="Brightness"' && pass "Shade shows the brightness bar" || fail "Shade without the brightness bar"
-flip_check "Bluetooth" global bluetooth_on "Shade"
-flip_check "Wi-Fi" global wifi_on "Shade"
+check_switch "Bluetooth" global bluetooth_on "Shade" open_nc
+check_switch "Wi-Fi" global wifi_on "Shade" open_nc
 if tap_node "^All quick settings\$"; then
   sleep 2; shot shade-chevron
   screen_has 'Edit tiles' && pass "Chevron opens Quick Settings" || fail "Chevron did not open Quick Settings"
@@ -354,7 +377,8 @@ note "Battery: $(sh_ dumpsys battery | grep -E 'AC powered|USB powered|Wireless 
 open_cc; sleep 2; shot qs
 for t in "Do Not Disturb:global:zen_mode" "Auto-rotate:system:accelerometer_rotation" "Battery Saver:global:low_power" "Location:secure:location_mode" "Aeroplane mode:global:airplane_mode_on" "Mobile data:global:mobile_data"; do
   label=${t%%:*}; rest=${t#*:}
-  flip_check "$label" "${rest%%:*}" "${rest#*:}" "Quick Settings"
+  case "$label" in "Do Not Disturb" | "Auto-rotate" | "Aeroplane mode") strict=strict ;; *) strict= ;; esac
+  check_switch "$label" "${rest%%:*}" "${rest#*:}" "Quick Settings" open_cc "$strict"
 done
 dark1=$(sh_ cmd uimode night)
 if tap_node "^Dark theme\$"; then
@@ -463,7 +487,9 @@ sh_ logcat -d -s PhoneThemes | grep "Panel:" | tail -4 | while read -r l; do not
 [ $((opens1 - opens0)) -le 1 ] && pass "One pull over an app opens the panel once ($((opens1 - opens0)))" || fail "One pull over an app opened the panel $((opens1 - opens0)) times"
 screen_has 'Edit tiles' && pass "Quick Settings (not the shade) after a pull on the right over an app" || fail "A pull on the right over an app didn't end in Quick Settings"
 front_is_panel && pass "Quick Settings opens over an app" || fail "Quick Settings over an app: front is $(resumed)"
-flip_check "Bluetooth" global bluetooth_on "Over an app"
+UNDER_APP="$app"
+check_switch "Bluetooth" global bluetooth_on "Over an app" open_cc
+UNDER_APP=""
 back; sleep 2
 [ "$(resumed)" = "$app" ] && pass "Back returns to the app" || fail "Back over an app: front is $(resumed), was $app"
 open_nc; sleep 2; shot shade-over-app
