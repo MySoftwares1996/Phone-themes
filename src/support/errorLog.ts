@@ -27,14 +27,13 @@ export function noted(where: string) {
     try {
       const why = (error instanceof Error ? error.message : String(error ?? 'failed')).slice(0, 140);
       const list = read();
-      const last = list[list.length - 1];
-      // The same failure again just counts up, so one stuck button can't push everything else out.
-      if (last && last.where === where && last.why === why) {
-        last.n += 1;
-        last.t = Date.now();
-      } else {
-        list.push({ t: Date.now(), where, why, n: 1 });
-      }
+      // The same failure again just counts up (and moves to the end), so a stuck button, or two that fail in turn,
+      // can't push everything else out.
+      const at = list.findIndex((x) => x.where === where && x.why === why);
+      const entry = at >= 0 ? list.splice(at, 1)[0] : { t: 0, where, why, n: 0 };
+      entry.n += 1;
+      entry.t = Date.now();
+      list.push(entry);
       LauncherKit?.setSetting(KEY, JSON.stringify(list.slice(-MAX)));
     } catch {
       // never let the record get in the way of what the user was doing
