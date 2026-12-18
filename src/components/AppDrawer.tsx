@@ -17,6 +17,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { launchIntent } from '../launch';
+import { haptic } from '../haptics';
 import type { InstalledApp } from '../../modules/launcher-kit';
 import { buildGroups, tint, useAppGroupChoices, type GroupSection } from '../appGroups';
 import type { SheetController } from '../hooks/useHomeSheets';
@@ -110,7 +111,7 @@ export function AppDrawer({
   onClose,
 }: Props) {
   const baseTheme = useTheme();
-  const { settings } = useLauncherSettings();
+  const { settings, update } = useLauncherSettings();
   const light = useLightScheme();
   // In the light scheme: a light sheet, so app names and text are dark (the icons draw their names in the
   // theme's text colour).
@@ -222,6 +223,30 @@ export function AppDrawer({
           {settings.clockMode === 'everywhere' && (
             <View pointerEvents="none">
               <Clock />
+            </View>
+          )}
+          {available && (
+            <View style={styles.chips} accessibilityRole="tablist">
+              {(['groups', 'all'] as const).map((style) => {
+                const on = settings.drawerStyle === style;
+                const label = style === 'groups' ? 'App Library' : 'All apps';
+                return (
+                  <Pressable
+                    key={style}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: on }}
+                    accessibilityLabel={label}
+                    onPress={() => {
+                      if (on) return;
+                      haptic('select');
+                      update({ drawerStyle: style });
+                    }}
+                    style={[styles.chip, on ? { backgroundColor: md.primary } : { borderColor: ink.a(0.3), borderWidth: 1 }]}
+                  >
+                    <Text style={[styles.chipText, { color: on ? md.onPrimary : ink.text }]}>{label}</Text>
+                  </Pressable>
+                );
+              })}
             </View>
           )}
           {available ? (
@@ -341,6 +366,9 @@ const styles = themed(() => ({
   frosted: { backgroundColor: 'rgba(14,18,30,0.9)' },
   handleArea: { alignItems: 'center', paddingTop: 8 },
   handle: { width: 40, height: 4, borderRadius: 2, opacity: 0.6 },
+  chips: { flexDirection: 'row', gap: 8, paddingHorizontal: 18, paddingTop: 6, paddingBottom: 10 },
+  chip: { height: 28, paddingHorizontal: 14, borderRadius: 14, justifyContent: 'center' },
+  chipText: { fontSize: 12.5, fontWeight: '600' },
   bar: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 8 },
   search: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, height: 46 },
   searchIcon: { marginRight: 8 },

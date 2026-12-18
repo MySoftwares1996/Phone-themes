@@ -471,12 +471,12 @@ export function SettingsSheet({
               />
             </PickerRow>
             <Divider />
-            <PickerRow icon="library" color="#0A84FF" title="App drawer">
+            <PickerRow icon="library" color="#0A84FF" title="App screen opens on">
               <Segmented<DrawerStyle>
-                options={['all', 'groups']}
+                options={['groups', 'all']}
                 value={settings.drawerStyle}
                 onChange={(drawerStyle) => update({ drawerStyle })}
-                label={(v) => ({ all: 'All apps', groups: 'Groups' })[v]}
+                label={(v) => ({ all: 'All apps', groups: 'App Library' })[v]}
               />
             </PickerRow>
             <Divider />

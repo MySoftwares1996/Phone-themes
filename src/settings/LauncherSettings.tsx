@@ -113,7 +113,7 @@ const DEFAULTS: LauncherSettings = {
   liveWallpaper: false,
   animations: true,
   layout: 'standard',
-  drawerStyle: 'all',
+  drawerStyle: 'groups',
   columns: 4,
   rows: 5,
   iconStyle: 'colorful',
@@ -131,7 +131,7 @@ const DEFAULTS: LauncherSettings = {
 
 const STORAGE_KEY = 'launcherSettings';
 /** Bump to re-apply new defaults once to settings saved by older versions. */
-const SETTINGS_VERSION = 10;
+const SETTINGS_VERSION = 11;
 
 function load(): LauncherSettings {
   try {
@@ -168,11 +168,14 @@ function load(): LauncherSettings {
     // Version 10: the launcher's own status row (with the exact-fill battery) is back on everywhere, once, for phones that
     // had it switched off in version 9. A person who turns it off again keeps it off.
     const ownBar = (version ?? 1) === 9 ? { panelStatusBar: true, homeStatusBar: true, statusEverywhere: true } : {};
+    // Version 11: the app screen opens on the App Library (the grouped view), once; the chips at its top switch to
+    // All apps, and the last chip a person picked is remembered from then on.
+    const library = (version ?? 1) < 11 ? { drawerStyle: 'groups' as const } : {};
     let lock = normalizeLock(saved.lock);
     // …and the lock screen's clock becomes Pixel's: hours above minutes, regular weight (only if never restyled).
     if ((version ?? 1) < 7 && lock.style === 'classic') lock = { ...lock, ...PIXEL_LOCK_CLOCK };
-    const result: LauncherSettings = { ...DEFAULTS, ...saved, ...migrated, ...glass, ...calm, ...vivid, ...pixel, ...noIphone, ...noLibrary, ...ownBar, lock };
-    if ((version ?? 1) < 10 || (saved as { design?: string }).design === 'ios') {
+    const result: LauncherSettings = { ...DEFAULTS, ...saved, ...migrated, ...glass, ...calm, ...vivid, ...pixel, ...noIphone, ...noLibrary, ...ownBar, ...library, lock };
+    if ((version ?? 1) < 11 || (saved as { design?: string }).design === 'ios') {
       // Once, on moving to Pixel: saved right away, so the migration is not repeated.
       LauncherKit?.setSetting(STORAGE_KEY, JSON.stringify({ ...result, version: SETTINGS_VERSION }));
     }

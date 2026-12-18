@@ -33,13 +33,13 @@ const load = (saved?: object, others: Record<string, string> = {}) => {
   return seen;
 };
 
-test('a fresh install starts on the All apps list', () => {
-  expect(load().drawerStyle).toBe('all');
+test('a fresh install starts on the App Library', () => {
+  expect(load().drawerStyle).toBe('groups');
 });
 
 test('someone who had switched back to the iPhone design moves to Pixel, with the plain All apps list', () => {
   const s = load({ version: 7, design: 'ios', drawerStyle: 'library' });
-  expect(s.drawerStyle).toBe('all');
+  expect(s.drawerStyle).toBe('groups');
 });
 
 test('a Pixel user keeps their choices (grouped app list stays)', () => {
@@ -49,8 +49,8 @@ test('a Pixel user keeps their choices (grouped app list stays)', () => {
 });
 
 test('settings of a Pixel user who is up to date are not rewritten', () => {
-  load({ version: 10, design: 'pixel', drawerStyle: 'all' });
-  expect(JSON.parse(mockFake.store.get('launcherSettings')!).version).toBe(10);
+  load({ version: 11, design: 'pixel', drawerStyle: 'all' });
+  expect(JSON.parse(mockFake.store.get('launcherSettings')!).version).toBe(11);
 });
 
 test("the launcher's status row comes back once for phones that had it switched off, and a later choice sticks", () => {
@@ -74,7 +74,9 @@ test('Live Alerts are switched on once, then a later choice sticks', () => {
   expect(JSON.parse(mockFake.store.get('liveAlerts')!).enabled).toBe(false);
 });
 
-test('the App Library choice becomes the All apps list, on any version', () => {
-  expect(load({ version: 8, design: 'pixel', drawerStyle: 'library' }).drawerStyle).toBe('all');
-  expect(load({ version: 3, drawerStyle: 'library' }).drawerStyle).toBe('all');
+test('the app screen opens on the App Library once; the chip a person picks afterwards is kept', () => {
+  expect(load({ version: 10, design: 'pixel', drawerStyle: 'all' }).drawerStyle).toBe('groups');
+  expect(load({ version: 3, drawerStyle: 'library' }).drawerStyle).toBe('groups');
+  expect(load({ version: 11, design: 'pixel', drawerStyle: 'all' }).drawerStyle).toBe('all');
+  expect(load({ version: 11, design: 'pixel', drawerStyle: 'groups' }).drawerStyle).toBe('groups');
 });
