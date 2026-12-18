@@ -497,11 +497,9 @@ export function NotificationCenter({
   };
 
   const mutedApps = useMutedApps();
-  // Open by default, as Android's own panel shows its silent ones: folded away they looked missing.
-  const [showLess, setShowLess] = useState(true);
   /**
    * Live things first (a ride, a download, a timer), then people (messages, calls), then the rest of today and
-   * earlier; silent ones, promotions and muted apps fold into "Less important".
+   * earlier, then silent ones, promotions and muted apps: one list in that order.
    */
   const { live, people, today, earlier, less, summary } = useMemo(() => {
     const t = now.getTime();
@@ -772,63 +770,33 @@ export function NotificationCenter({
             </View>
           )}
 
-          {pixel ? (
-            // Pixel: one list, every notification in the same style. Ongoing ones first, then people, then the
-            // rest newest first, silent ones last; no section headings, nothing folded away.
-            renderSection('all', [...live, ...people, ...today, ...earlier, ...less])
-          ) : (
-            <>
-            {summary && (
-              <Animated.View style={settle(1)}>
-                <Frost radius={22} style={styles.summary}>
-                  <Ionicons name="sparkles" size={18} color="#9CC9FF" />
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.summaryTitle}>
-                      {summary.count} notifications from {summary.apps.length} {summary.apps.length === 1 ? 'app' : 'apps'}
-                    </Text>
-                    <Text style={styles.summaryText} numberOfLines={2}>
-                      {summary.apps
-                        .slice(0, 5)
-                        .map((a) => `${a.label} ${a.count}`)
-                        .join(' · ')}
-                    </Text>
-                  </View>
-                </Frost>
-              </Animated.View>
-            )}
-            {live.length > 0 && <Text style={styles.subheading}>Live</Text>}
-            {renderSection('live', live)}
-            {people.length > 0 && <Text style={styles.subheading}>People</Text>}
-            {renderSection('people', people)}
-            {today.length > 0 && (live.length > 0 || people.length > 0) && <Text style={styles.subheading}>Today</Text>}
-            {renderSection('today', today)}
-            {earlier.length > 0 && <Text style={styles.subheading}>Earlier</Text>}
-            {renderSection('earlier', earlier)}
-            {less.length > 0 && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={showLess ? 'Hide less important notifications' : `Show ${less.length} less important notifications`}
-                onPress={() => {
-                  LayoutAnimation.configureNext(LayoutAnimation.create(220, 'easeInEaseOut', 'opacity'));
-                  setShowLess((v) => !v);
-                }}
-                style={styles.lessRow}
-              >
-                <Text style={styles.subheading}>Less important · {less.length}</Text>
-                <Text style={styles.lessToggle}>{showLess ? 'Hide' : 'Show'}</Text>
-              </Pressable>
-            )}
-            {showLess && renderSection('less', less)}
-            </>
+          {/* One list, every notification in the same style: ongoing ones first, then people, then the rest
+              newest first, silent ones last. No section headings, nothing folded away. */}
+          {!pixel && summary && (
+            <Animated.View style={settle(1)}>
+              <Frost radius={22} style={styles.summary}>
+                <Ionicons name="sparkles" size={18} color="#9CC9FF" />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.summaryTitle}>
+                    {summary.count} notifications from {summary.apps.length} {summary.apps.length === 1 ? 'app' : 'apps'}
+                  </Text>
+                  <Text style={styles.summaryText} numberOfLines={2}>
+                    {summary.apps
+                      .slice(0, 5)
+                      .map((a) => `${a.label} ${a.count}`)
+                      .join(' · ')}
+                  </Text>
+                </View>
+              </Frost>
+            </Animated.View>
           )}
+          {renderSection('all', [...live, ...people, ...today, ...earlier, ...less])}
           {/* The rest of the screen: tap it to close. */}
           <Pressable style={styles.closeArea} onPress={onClose} accessibilityLabel="Close notification centre" />
         </ScrollView>
 
         {/* A swipe up on this bar always closes, however long the list is. */}
-        <View style={[styles.grabber, { paddingBottom: insets.bottom + 10 }]} accessibilityLabel="Swipe up to close">
-          <View style={styles.grabPill} />
-        </View>
+        <View style={[styles.grabber, { paddingBottom: insets.bottom + 10 }]} accessibilityLabel="Swipe up to close" />
       </Animated.View>
 
       {/* Swipe up anywhere to close. */}
@@ -856,8 +824,7 @@ const styles = themed(() => ({
   bell: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center', boxShadow: '0px 6px 14px rgba(0,0,0,0.28)' },
   list: { paddingHorizontal: 16, paddingBottom: 24, gap: 10, flexGrow: 1 },
   closeArea: { flexGrow: 1, minHeight: 72 },
-  grabber: { alignItems: 'center', paddingTop: 12, gap: 6 },
-  grabPill: { width: 44, height: 5, borderRadius: 3, backgroundColor: ink.a(0.5) },
+  grabber: { paddingTop: 12 },
   sectionRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -869,17 +836,6 @@ const styles = themed(() => ({
   summary: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, marginBottom: 10, backgroundColor: 'rgba(10,132,255,0.22)', boxShadow: '0px 8px 20px rgba(0,0,0,0.25)' },
   summaryTitle: { color: ink.text, fontSize: 15, fontWeight: '700' },
   summaryText: { color: ink.muted, fontSize: 13, marginTop: 2 },
-  lessRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingRight: 8 },
-  lessToggle: { color: '#9CC9FF', fontSize: 14, fontWeight: '600', marginTop: 14 },
-  subheading: {
-    color: ink.muted,
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
-    paddingHorizontal: 6,
-    marginTop: 8,
-  },
   clearAll: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 14, boxShadow: '0px 4px 10px rgba(0,0,0,0.25)' },
   clearConfirm: { borderRadius: 17, backgroundColor: '#E5322D' },
   behind: { position: 'absolute', top: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
