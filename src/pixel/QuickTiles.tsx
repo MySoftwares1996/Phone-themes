@@ -259,28 +259,6 @@ export function PillTile({ tile, width, height }: { tile: QuickTile; width: numb
   );
 }
 
-/** The small round tile of the notification shade's first row. */
-export function RoundTile({ tile, size }: { tile: QuickTile; size: number }) {
-  return (
-    <Pressable
-      accessibilityRole={tile.on === undefined ? 'button' : 'switch'}
-      accessibilityLabel={tile.a11y ?? tile.label}
-      accessibilityState={tile.on === undefined ? undefined : { checked: !!tile.on }}
-      onPress={tile.onPress}
-      onLongPress={tile.onLongPress}
-      hitSlop={4}
-      style={({ pressed }) => [
-        styles.round,
-        { width: size, height: size, borderRadius: size / 2, backgroundColor: tile.on ? md.primary : md.surfaceContainerHighest },
-        tile.dim && { opacity: 0.45 },
-        pressed && { opacity: 0.8 },
-      ]}
-    >
-      <MaterialIcons name={tile.icon} size={size * 0.42} color={tile.on ? md.onPrimary : md.onSurface} />
-    </Pressable>
-  );
-}
-
 /** Pixel's brightness bar: a wide pill filled with the primary colour, the sun at its start. */
 export function BrightnessBar({ controls, height = 48 }: { controls: ReturnType<typeof useQuickControls>; height?: number }) {
   const { status, refresh } = controls;
@@ -313,5 +291,4 @@ const styles = StyleSheet.create({
   pillText: { flex: 1 },
   pillLabel: { fontSize: 14, fontWeight: '500' },
   pillSub: { fontSize: 12, marginTop: 1 },
-  round: { alignItems: 'center', justifyContent: 'center' },
 });

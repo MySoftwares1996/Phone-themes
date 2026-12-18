@@ -91,9 +91,6 @@ export const md = Object.defineProperties(
   Object.fromEntries(ROLES.map((r) => [r, { enumerable: true, get: () => (isLightScheme() ? mdLight[r] : mdDark[r]) }])),
 );
 
-/** The fixed fallback colours as hex strings, for places that need a real string (gradients, alpha). */
-export const mdHex = Object.fromEntries(ROLES.map((r) => [r, DARK[r][2]])) as Record<Role, string>;
-
 /**
  * Text and line colours for screens drawn on Pixel surfaces: near-black in the light scheme, white otherwise
  * (and always white in the iPhone design). Plain strings, so they work everywhere a colour string is needed.

@@ -12,7 +12,7 @@ import { AppGrid } from './src/components/AppGrid';
 import { PixelQuickSettings } from './src/pixel/PixelQuickSettings';
 import { Clock } from './src/components/Clock';
 import { Dock } from './src/components/Dock';
-import { HomePages, pageSwipe } from './src/components/HomePages';
+import { HomePages } from './src/components/HomePages';
 import { LiveWallpaper } from './src/components/LiveWallpaper';
 import { onAppLaunch } from './src/launchEvents';
 import { SettingsSheet } from './src/components/SettingsSheet';
