@@ -557,6 +557,10 @@ class TopEdgeAccessibilityService : AccessibilityService() {
           val state = tileState(kind)
           if (before != null && state != null) {
             if (state != before) return finish(true, "switched")
+            // The tile already shows the new position while the radio is still catching up (Bluetooth, Wi-Fi,
+            // mobile data take a few seconds): what the tile shows is what the person sees.
+            val c = clicked
+            if (c != null && c.refresh() && checkedBefore != null && c.isChecked != checkedBefore) return finish(true, "tile switched")
           } else {
             // The phone doesn't say: read the tile itself (on/off, or its spoken state).
             val c = clicked
@@ -569,8 +573,12 @@ class TopEdgeAccessibilityService : AccessibilityService() {
             // instead would be the very thing the button is meant to avoid).
             if (now - clickedAt > 1200) return finish(true, "tapped (no visible change)")
           }
-          // Wi-Fi and Bluetooth take a second or two to finish switching on; give them that before giving up.
-          if (now - clickedAt > 2600) return finish(false, "no change")
+          // The radios take a few seconds to finish switching; give them that before giving up.
+          if (now - clickedAt > (if (kind in SLOW_KINDS) 5000 else 3000)) {
+            val c = clicked
+            val tileNow = if (c != null && c.refresh()) "checked=${c.isChecked} enabled=${c.isEnabled}" else "gone"
+            return finish(false, "no change (tile $tileNow, was checked=$checkedBefore, setting=$state)")
+          }
         }
         main.postDelayed(this, 50)
       }
@@ -787,6 +795,9 @@ class TopEdgeAccessibilityService : AccessibilityService() {
       // Starts (or stops) the phone's own recorder: apps can't start a screen recording themselves.
       "screenrecord" to listOf("screen recording", "screen record", "screen recorder", "screenrecord")
     )
+
+    /** Switches that run a radio: they take a few seconds to settle, so they get longer before a tap counts as missed. */
+    private val SLOW_KINDS = setOf("wifi", "bluetooth", "mobiledata", "airplane", "nfc")
 
     /** The names of SystemUI's own strings for each tile (Android's, which many phones' SystemUI keeps). */
     private val TILE_STRING_NAMES = mapOf(

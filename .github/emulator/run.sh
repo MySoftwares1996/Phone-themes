@@ -95,6 +95,33 @@ crash_count() { adb logcat -b crash -d 2>/dev/null | grep -c "Process: $PKG" ; }
 wifi_on() { [ "$(sh_ settings get global wifi_on)" != 0 ]; }
 setting() { sh_ settings get "$1" "$2"; }
 
+# Waits (up to 10 s) for a setting to leave its old value; prints the value it ends on. The radios on the emulator
+# take a few seconds to finish switching, so a single fixed pause either side was a coin toss.
+wait_change() {
+  local ns=$1 key=$2 old=$3 v i
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    v=$(setting "$ns" "$key")
+    [ "$v" != "$old" ] && break
+    sleep 1
+  done
+  echo "$v"
+}
+# Puts a switch back by command (not by the app) when a check left it changed, so one failure can't pile up on the
+# next checks (Aeroplane mode left on switches the radios off for everything after it).
+put_back() {
+  local key=$1 want=$2 now
+  now=$(setting global "$key")
+  [ "$now" = "$want" ] && return
+  case "$key" in
+    wifi_on) if [ "$want" = 0 ]; then adb shell svc wifi disable; else adb shell svc wifi enable; fi ;;
+    airplane_mode_on) if [ "$want" = 0 ]; then adb shell cmd connectivity airplane-mode disable; else adb shell cmd connectivity airplane-mode enable; fi ;;
+    mobile_data) if [ "$want" = 0 ]; then adb shell svc data disable; else adb shell svc data enable; fi ;;
+    bluetooth_on) if [ "$want" = 0 ]; then adb shell cmd bluetooth_manager disable; else adb shell cmd bluetooth_manager enable; fi ;;
+  esac
+  sleep 3
+  note "Put $key back to $want by command (was $now)"
+}
+
 # The screenshots and the app's log are also printed into the job log (small JPEGs, base64), because the
 # artifact storage isn't reachable from everywhere the results are read.
 print_results() {
@@ -286,33 +313,6 @@ adb shell settings put secure location_mode 3
 sleep 4
 home
 # Flip a switch by its name and back again; $2/$3 is the setting that must change.
-# Waits (up to 10 s) for a setting to leave its old value; prints the value it ends on. The radios on the emulator
-# take a few seconds to finish switching, so a single fixed pause either side was a coin toss.
-wait_change() {
-  local ns=$1 key=$2 old=$3 v i
-  for i in 1 2 3 4 5 6 7 8 9 10; do
-    v=$(setting "$ns" "$key")
-    [ "$v" != "$old" ] && break
-    sleep 1
-  done
-  echo "$v"
-}
-# Puts a switch back by command (not by the app) when a check left it changed, so one failure can't pile up on the
-# next checks (Aeroplane mode left on switches the radios off for everything after it).
-put_back() {
-  local key=$1 want=$2 now
-  now=$(setting global "$key")
-  [ "$now" = "$want" ] && return
-  case "$key" in
-    wifi_on) if [ "$want" = 0 ]; then adb shell svc wifi disable; else adb shell svc wifi enable; fi ;;
-    airplane_mode_on) if [ "$want" = 0 ]; then adb shell cmd connectivity airplane-mode disable; else adb shell cmd connectivity airplane-mode enable; fi ;;
-    mobile_data) if [ "$want" = 0 ]; then adb shell svc data disable; else adb shell svc data enable; fi ;;
-    bluetooth_on) if [ "$want" = 0 ]; then adb shell cmd bluetooth_manager disable; else adb shell cmd bluetooth_manager enable; fi ;;
-  esac
-  sleep 3
-  note "Put $key back to $want by command (was $now)"
-}
-
 flip_check() {
   local label=$1 ns=$2 key=$3 a b c
   a=$(setting "$ns" "$key")
@@ -349,6 +349,8 @@ back; sleep 2; home
 # Quick Settings: every kind of switch, each there and back. (Battery saver can't go on while charging, and the
 # emulator always charges: unplug it for this part.)
 adb shell dumpsys battery unplug
+sleep 2
+note "Battery: $(sh_ dumpsys battery | grep -E 'AC powered|USB powered|Wireless powered' | tr -s ' ' | tr '\n' ';')"
 open_cc; sleep 2; shot qs
 for t in "Do Not Disturb:global:zen_mode" "Auto-rotate:system:accelerometer_rotation" "Battery Saver:global:low_power" "Location:secure:location_mode" "Aeroplane mode:global:airplane_mode_on" "Mobile data:global:mobile_data"; do
   label=${t%%:*}; rest=${t#*:}
