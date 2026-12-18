@@ -320,7 +320,7 @@ function HomeScreen() {
       {/* The charging animation when the charger goes in. */}
       <ChargeOnPlugIn enabled={settings.chargeAnimation} />
       {/* The same iOS-style status row on the home screen and in settings (the panels draw their own while open). */}
-      <PanelStatusBar show={settings.homeStatusBar && !controls.open && !notifications.open} />
+      <PanelStatusBar show={settings.homeStatusBar && !controls.open && !notifications.open} surface={lightScheme && (drawer.open || settingsOpen)} />
     </View>
   );
 }
