@@ -35,7 +35,7 @@ export type WidgetProps = {
 };
 
 /** Scale fonts with the widget: 1 at a 160 dp small widget. */
-export const scaleOf = (unit: number) => Math.max(0.7, Math.min(1.1, unit / 160));
+export const scaleOf = (unit: number) => Math.max(0.8, Math.min(1.1, unit / 160));
 
 /**
  * The frame of every widget: faint glass. Almost see-through (a 5% white tint and a hairline outline, no blur and

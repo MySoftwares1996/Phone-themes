@@ -221,6 +221,21 @@ export function toRows(widgets: PlacedWidget[]): Row[] {
   return rows;
 }
 
+/**
+ * How tall a widget needs to be, as a share of the square it used to get: a row is only as tall as what is in it
+ * (the battery rings and the music player don't need a whole square). Large widgets keep their full height.
+ */
+export function heightFactor(type: WidgetType, size: WidgetSize): number {
+  if (size === 'large') return 1;
+  if (size === 'small') return type === 'battery' ? 0.72 : type === 'weather' || type === 'calendar' ? 0.85 : 1;
+  return type === 'music' ? 0.7 : 1;
+}
+
+/** The height share of a row: the tallest widget in it (widgets side by side match). */
+export function rowFactor(row: Row): number {
+  return row.kind === 'pair' ? Math.max(...row.items.map((w) => heightFactor(w.type, w.size))) : heightFactor(row.item.type, row.item.size);
+}
+
 /** Height of the rows in "small widget" units, plus the gaps between rows. */
 export function measure(rows: Row[]) {
   let units = 0;
@@ -230,7 +245,7 @@ export function measure(rows: Row[]) {
       units += 2;
       innerGaps += 1;
     } else {
-      units += 1;
+      units += rowFactor(r);
     }
   }
   return { units, gaps: Math.max(0, rows.length - 1) + innerGaps };

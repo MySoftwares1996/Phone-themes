@@ -26,6 +26,8 @@ import {
   WIDGET_TYPES,
   toRows,
   unitFor,
+  heightFactor,
+  rowFactor,
   useWidgetLayout,
   type PlacedWidget,
   type WidgetSize,
@@ -47,10 +49,10 @@ const SIZE_LABEL: Record<WidgetSize, string> = {
 };
 
 /** Width and height of a widget of `size` when a small one is `unit` wide. */
-function frameOf(size: WidgetSize, unit: number) {
+function frameOf(size: WidgetSize, unit: number, factor = 1) {
   const full = unit * 2 + GAP;
-  if (size === 'small') return { width: unit, height: unit };
-  if (size === 'medium') return { width: full, height: unit };
+  if (size === 'small') return { width: unit, height: unit * factor };
+  if (size === 'medium') return { width: full, height: unit * factor };
   return { width: full, height: unit * 2 + GAP };
 }
 
@@ -94,8 +96,8 @@ class Jiggle {
 }
 
 /** The size a corner drag asks for: wide past 1.5 units, tall past 1.5 units. */
-function sizeForDrag(widget: PlacedWidget, unit: number, dx: number, dy: number): WidgetSize {
-  const { width, height } = frameOf(widget.size, unit);
+function sizeForDrag(widget: PlacedWidget, unit: number, factor: number, dx: number, dy: number): WidgetSize {
+  const { width, height } = frameOf(widget.size, unit, factor);
   const allowed = WIDGET_INFO[widget.type].sizes;
   const wide = width + dx > unit * 1.5;
   const tall = height + dy > unit * 1.5 + GAP / 2;
@@ -165,6 +167,7 @@ function EditableWidget({
   widget,
   index,
   unit,
+  factor,
   editing,
   jiggle,
   active,
@@ -180,6 +183,8 @@ function EditableWidget({
   widget: PlacedWidget;
   index: number;
   unit: number;
+  /** Share of a square this widget's row is tall (see heightFactor). */
+  factor: number;
   editing: boolean;
   jiggle: Jiggle;
   active: boolean;
@@ -194,7 +199,7 @@ function EditableWidget({
   /** A drag on this widget started (true) or ended (false). */
   onLift: (on: boolean) => void;
 }) {
-  const { width, height } = frameOf(widget.size, unit);
+  const { width, height } = frameOf(widget.size, unit, factor);
   const [drag] = useState(() => new WidgetDrag());
   const [dragging, setDragging] = useState(false);
   /** Size shown by the outline while the corner is dragged. */
@@ -204,9 +209,9 @@ function EditableWidget({
     drag.set(
       {
         onMoveEnd: onDrop,
-        onResizing: (dx, dy) => setGhost(sizeForDrag(widget, unit, dx, dy)),
+        onResizing: (dx, dy) => setGhost(sizeForDrag(widget, unit, factor, dx, dy)),
         onResizeEnd: (dx, dy) => {
-          const size = sizeForDrag(widget, unit, dx, dy);
+          const size = sizeForDrag(widget, unit, factor, dx, dy);
           setGhost(null);
           if (size !== widget.size && fits(size)) onResize(size);
         },
@@ -216,7 +221,7 @@ function EditableWidget({
         onLift(on);
       },
     );
-  }, [drag, widget, unit, fits, onDrop, onResize, onLift]);
+  }, [drag, widget, unit, factor, fits, onDrop, onResize, onLift]);
 
   const amount = widget.size === 'small' ? 1.4 : 0.7;
   const rotate = jiggle.value.interpolate({
@@ -224,7 +229,7 @@ function EditableWidget({
     outputRange: index % 2 ? [`${amount}deg`, `-${amount}deg`] : [`-${amount}deg`, `${amount}deg`],
   });
   const scale = drag.lift.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] });
-  const ghostFrame = ghost ? frameOf(ghost, unit) : null;
+  const ghostFrame = ghost ? frameOf(ghost, unit, factor) : null;
   const ghostOk = ghost ? ghost === widget.size || fits(ghost) : true;
   const radius = Math.min(28, height * 0.2);
 
@@ -417,7 +422,7 @@ function GalleryItem({
   // The App widget shows one installed app of your choice.
   const [app, setApp] = useState<string | undefined>(apps[0]?.packageName);
   const unit = Math.min(160, (previewWidth - GAP) / 2);
-  const frame = frameOf(size, unit);
+  const frame = frameOf(size, unit, heightFactor(type, size));
   const ok = fits(type, size);
   return (
     <Glass radius={28} intensity={0.9} style={styles.galleryItem}>
@@ -587,10 +592,11 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
     let y = 0;
     for (const row of rows) {
       const items = row.kind === 'pair' ? row.items : [row.item];
+      const factor = rowFactor(row);
       let x = 0;
       let rowH = 0;
       for (const w of items) {
-        const f = frameOf(w.size, unit);
+        const f = frameOf(w.size, unit, factor);
         frames.set(w.id, { x, y, w: f.width, h: f.height });
         x += f.width + GAP;
         rowH = Math.max(rowH, f.height);
@@ -682,6 +688,7 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
                       widget={w}
                       index={i}
                       unit={unit}
+                      factor={rowFactor(row)}
                       editing={editing}
                       jiggle={jiggle}
                       active={active}
