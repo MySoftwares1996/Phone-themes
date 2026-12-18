@@ -257,8 +257,9 @@ function Row({ lock, surface }: { lock?: boolean; surface?: boolean }) {
   const fg = surface ? ink.text : '#FFFFFF';
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const [snap, setSnap] = useState<Snapshot | null>(null);
-  const [sims, setSims] = useState<CellularSim[]>([]);
+  // Read before the first draw, so the row never appears with the right side empty.
+  const [snap, setSnap] = useState<Snapshot | null>(read);
+  const [sims, setSims] = useState<CellularSim[]>(readSims);
   const [now, setNow] = useState(() => new Date());
   const { calls } = useCalls(2000);
   const [phone, setPhone] = useState(readCall);
@@ -380,7 +381,8 @@ function Row({ lock, surface }: { lock?: boolean; surface?: boolean }) {
         {showAirplane && <MaterialIcons name="airplanemode-active" size={16} color={fg} />}
         {showBluetooth && <Ionicons name="bluetooth" size={16} color={fg} />}
         {live.map((s, i) => showSim[i] && <SimSignal key={s.slot} sim={s} fg={fg} />)}
-        {showWifi && <MaterialIcons name="network-wifi" size={17} color={fg} />}
+        {/* Arcs and a dot, the same Wi-Fi the bar over other apps draws. */}
+        {showWifi && <Ionicons name="wifi" size={17} color={fg} />}
         {/* The percentage first, then an upright battery. */}
         {showBattery && snap && snap.battery != null && <Text style={[styles.percent, styles.percentPixel, { color: fg }]}>{snap.battery}%</Text>}
         {showBattery && snap && <MaterialIcons name={pixelBattery(snap.battery, snap.charging)} size={17} color={fg} style={styles.batteryPixel} />}
