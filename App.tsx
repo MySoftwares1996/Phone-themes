@@ -38,6 +38,7 @@ import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 import { themeFor } from './src/theme/themes';
 import { useLightScheme } from './src/pixel/scheme';
 import { resolveWallpapers } from './src/theme/wallpapers';
+import { noted } from './src/support/errorLog';
 
 function HomeScreen() {
   const theme = useTheme();
@@ -65,7 +66,7 @@ function HomeScreen() {
     if (!P) return;
     PermissionsAndroid.check(P)
       .then((ok) => (ok ? undefined : PermissionsAndroid.request(P)))
-      .catch(() => {});
+      .catch(noted('App'));
   }, []);
   const [settingsOpen, setSettingsOpen] = useState(false);
   /** Bumped when the Home button/bar is pressed: back to the first home page. */

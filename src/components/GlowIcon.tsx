@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { LauncherKit, type IconStyle } from '../../modules/launcher-kit';
+import { noted } from '../support/errorLog';
 
 /** The Glow icon style needs the phone to tell us each app's main color (newer builds of the app only). */
 export const glowSupported = () => typeof LauncherKit?.getAppColorAsync === 'function';
@@ -50,7 +51,7 @@ export function useAppColor(packageName: string, enabled: boolean): string {
         remember(packageName, c);
         if (alive) bump((n) => n + 1);
       })
-      .catch(() => {});
+      .catch(noted('GlowIcon'));
     return () => {
       alive = false;
     };

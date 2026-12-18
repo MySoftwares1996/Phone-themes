@@ -3,6 +3,7 @@ import { AccessibilityInfo } from 'react-native';
 
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import { usePowerSave } from './powerSave';
+import { noted } from '../support/errorLog';
 
 /** True while the phone's "Remove animations" accessibility setting is on. */
 function useReduceMotion() {
@@ -11,7 +12,7 @@ function useReduceMotion() {
     let alive = true;
     AccessibilityInfo.isReduceMotionEnabled()
       .then((v) => alive && setReduce(v))
-      .catch(() => {});
+      .catch(noted('useMotion'));
     const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduce);
     return () => {
       alive = false;

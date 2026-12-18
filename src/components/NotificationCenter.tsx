@@ -35,6 +35,7 @@ import { Frost } from './Frost';
 import { PanelStatusBar } from './PanelStatusBar';
 import { shortTime } from './Clock';
 import { useAppIcon } from './InstalledAppIcon';
+import { noted } from '../support/errorLog';
 
 
 function useNow(active: boolean) {
@@ -555,7 +556,7 @@ export function NotificationCenter({
     onClose();
     launchIntent('android.settings.APP_NOTIFICATION_SETTINGS', {
       extra: { 'android.provider.extra.APP_PACKAGE': n.packageName },
-    }).catch(() => {});
+    }).catch(noted('NotificationCenter'));
   };
   const card = (n: AppNotification, i: number) => (
     <Animated.View key={n.key} style={settle(i)}>

@@ -26,6 +26,7 @@ import {
 } from './personalData';
 import { widgetRadius, type PlacedWidget } from './widgetLayout';
 import { HostedWidget } from './HostedWidget';
+import { noted } from '../support/errorLog';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 type Colors = readonly [string, string, ...string[]];
@@ -512,7 +513,7 @@ function CalendarWidget({ widget, width, height, active, editing, onLongPress: o
   const openCalendar = () =>
     launchIntent('android.intent.action.VIEW', {
       data: `content://com.android.calendar/time/${now.getTime()}`,
-    }).catch(() => {});
+    }).catch(noted('widgets'));
   const event = state.kind === 'ready' ? state.event : null;
   const today = !!event && new Date(event.begin).toDateString() === now.toDateString();
   const when = event ? (event.allDay ? 'All day' : event.end > event.begin && today ? `${timeOf(event.begin)} – ${timeOf(event.end)}` : timeOf(event.begin)) : '';
@@ -1080,7 +1081,7 @@ function FavouritesWidget({ widget, width, height, active, editing, onLongPress:
         const starred = all.filter((c) => c.starred);
         setPeople((starred.length ? starred : all).slice(0, 4));
       })
-      .catch(() => {});
+      .catch(noted('widgets'));
     return () => {
       alive = false;
     };
@@ -1148,7 +1149,7 @@ function CallsWidget({ widget, width, height, active, editing, onLongPress: onHo
     let alive = true;
     LauncherKit?.getRecentCallsAsync(8)
       .then((r) => alive && setCalls(r))
-      .catch(() => {});
+      .catch(noted('widgets'));
     return () => {
       alive = false;
     };

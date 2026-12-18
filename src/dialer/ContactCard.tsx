@@ -9,6 +9,7 @@ import { Avatar, GlassCard, useBackdropTint } from './glass';
 import { keyOf, simLabel, useTopInset } from './people';
 import { avatarColor, formatDuration, placeCall } from './useCalls';
 import { ink, themed } from '../pixel/md';
+import { noted } from '../support/errorLog';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -105,12 +106,12 @@ export function ContactCard({
       launchIntent('android.intent.action.INSERT', {
         type: 'vnd.android.cursor.dir/contact',
         extra: { phone: first },
-      }).catch(() => {});
+      }).catch(noted('ContactCard'));
       return;
     }
     launchIntent('android.intent.action.EDIT', {
       data: `content://com.android.contacts/contacts/${target.contactId}`,
-    }).catch(() => {});
+    }).catch(noted('ContactCard'));
   };
 
   const toggleStar = async () => {
@@ -124,7 +125,7 @@ export function ContactCard({
 
   const actions: { icon: IconName; label: string; onPress: () => void; disabled?: boolean; on?: boolean }[] = [
     { icon: 'call', label: 'call', onPress: () => placeCall(first), disabled: !first },
-    { icon: 'chatbubble', label: 'message', onPress: () => Linking.openURL(`sms:${first}`).catch(() => {}), disabled: !first },
+    { icon: 'chatbubble', label: 'message', onPress: () => Linking.openURL(`sms:${first}`).catch(noted('ContactCard')), disabled: !first },
     target.contactId
       ? { icon: starred ? 'star' : 'star-outline', label: 'favourite', onPress: toggleStar, on: starred }
       : { icon: 'person-add', label: 'add', onPress: edit },

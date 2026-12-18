@@ -9,6 +9,7 @@ import { useLauncherSettings } from '../settings/LauncherSettings';
 import { useTheme } from '../theme/ThemeContext';
 import { Glass } from './Glass';
 import { openApp, useAppIcon } from './InstalledAppIcon';
+import { noted } from '../support/errorLog';
 
 const AppMenuContext = createContext<(app: InstalledApp) => void>(() => {});
 
@@ -53,7 +54,7 @@ function AppMenu({ app, onClose }: { app: InstalledApp; onClose: () => void }) {
     list
       .call(LauncherKit, app.packageName)
       .then((s) => alive && setShortcuts(s))
-      .catch(() => {});
+      .catch(noted('AppMenu'));
     return () => {
       alive = false;
     };
@@ -64,7 +65,7 @@ function AppMenu({ app, onClose }: { app: InstalledApp; onClose: () => void }) {
     if (cloned) return;
     launchIntent('android.settings.APPLICATION_DETAILS_SETTINGS', {
       data: `package:${app.packageName}`,
-    }).catch(() => {});
+    }).catch(noted('AppMenu'));
   };
 
   return (

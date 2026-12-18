@@ -2,6 +2,7 @@ import * as Updates from 'expo-updates';
 import { Dimensions, Platform } from 'react-native';
 
 import { LauncherKit } from '../../modules/launcher-kit';
+import { quietErrorLines } from './errorLog';
 import { tileTapLines } from './tileLog';
 
 /**
@@ -97,6 +98,10 @@ export async function buildReport(): Promise<string> {
   add('[Recent Control Centre switch taps]');
   const taps = tileTapLines();
   add(taps.length ? taps.join('\n') : 'none');
+  add();
+  add('[Actions that failed quietly: apps that did not open, shares, prompts]');
+  const quiet = quietErrorLines();
+  add(quiet.length ? quiet.join('\n') : 'none');
   const log = LauncherKit?.getRecentLogAsync ? await LauncherKit.getRecentLogAsync(250).catch(() => null) : null;
   if (log) {
     add();

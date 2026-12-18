@@ -52,6 +52,7 @@ import { BatteryIcon } from './BatteryIcon';
 import { PanelStatusBar } from './PanelStatusBar';
 import { Frost } from './Frost';
 import { Slider } from './Slider';
+import { noted } from '../support/errorLog';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -144,7 +145,7 @@ async function startTimer(minutes: number) {
     });
     return true;
   } catch {
-    await launchIntent('android.intent.action.SHOW_TIMERS').catch(() => {});
+    await launchIntent('android.intent.action.SHOW_TIMERS').catch(noted('ControlCenter'));
     return false;
   }
 }
@@ -252,7 +253,7 @@ export function openByCategory(category: string, onClose: () => void) {
   launchIntent('android.intent.action.MAIN', {
     category,
     flags: 0x10000000,
-  }).catch(() => {});
+  }).catch(noted('ControlCenter'));
 }
 
 /**
@@ -634,14 +635,14 @@ export function useQuickControls(open: boolean, onClose: () => void) {
     if (kind && (await flipSwitch(kind, next ?? firstFlag(patch), patch))) return;
     if (kind) tipFor(kind);
     onClose();
-    launchIntent(action).catch(() => launchIntent('android.settings.SETTINGS').catch(() => {}));
+    launchIntent(action).catch(() => launchIntent('android.settings.SETTINGS').catch(noted('ControlCenter')));
   };
 
   /** Touch and hold a switch: its full settings page (Wi-Fi networks, Bluetooth devices). */
   const settingsPage = (action: string) => () => {
     haptic('medium');
     onClose();
-    launchIntent(action).catch(() => launchIntent('android.settings.SETTINGS').catch(() => {}));
+    launchIntent(action).catch(() => launchIntent('android.settings.SETTINGS').catch(noted('ControlCenter')));
   };
 
   return { status, refresh, optimistic, forget, act, panel, tip, setTip, tipFor, flipSwitch, flip, flipOrOpen, settingsPage, topEdge };
@@ -909,7 +910,7 @@ export function ControlCenter({
     ? [
           t('torch', 'flashlight', 'Torch', 'Torch', () => status.hasTorch && act(() => LauncherKit?.setTorch(!status.torch), { torch: !status.torch }), { on: status.torch, dim: !status.hasTorch, onColor: '#FF9F0A' }),
           t('calc', 'calculator', 'Calculator', 'Calculator', app('APP_CALCULATOR')),
-          t('cam', 'camera', 'Camera', 'Camera', () => { onClose(); launchIntent('android.media.action.STILL_IMAGE_CAMERA').catch(() => {}); }),
+          t('cam', 'camera', 'Camera', 'Camera', () => { onClose(); launchIntent('android.media.action.STILL_IMAGE_CAMERA').catch(noted('ControlCenter')); }),
           t('alarm', 'alarm', 'Alarms', 'Alarms', () => { onClose(); openClockApp(); }),
           t('timer', 'timer', 'Timer', 'Timer', () => setTimerOpen(true), { onColor: '#FF9F0A' }),
           t('rec', 'videocam', 'Screen recorder', 'Screen rec', screenRecord),

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { LauncherKit, type CallAudio, type CallInfo, type Contact, type RecentCall } from '../../modules/launcher-kit';
+import { noted } from '../support/errorLog';
 
 const NO_AUDIO: CallAudio = { muted: false, speaker: false, bluetooth: false };
 
@@ -60,7 +61,7 @@ export function useRecents(refreshKey: number) {
     let alive = true;
     LauncherKit?.getRecentCallsAsync(150)
       .then((r) => alive && setRecents(r))
-      .catch(() => {});
+      .catch(noted('useCalls'));
     return () => {
       alive = false;
     };
@@ -74,7 +75,7 @@ export function useContacts(refreshKey: number) {
     let alive = true;
     LauncherKit?.getContactsAsync()
       .then((c) => alive && setContacts(c))
-      .catch(() => {});
+      .catch(noted('useCalls'));
     return () => {
       alive = false;
     };

@@ -4,6 +4,7 @@ import { ActivityIndicator, Modal, Pressable, ScrollView, Share, StyleSheet, Tex
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { buildReport } from './report';
+import { noted } from './errorLog';
 
 /**
  * Shows the problem report in full before it goes anywhere, then hands it to Android's share sheet (WhatsApp to
@@ -26,7 +27,7 @@ export function ReportSheet({ visible, onClose }: { visible: boolean; onClose: (
   }, [visible]);
 
   const share = () => {
-    if (text) Share.share({ title: 'Phone Themes problem report', message: text }).catch(() => {});
+    if (text) Share.share({ title: 'Phone Themes problem report', message: text }).catch(noted('ReportSheet'));
   };
 
   return (

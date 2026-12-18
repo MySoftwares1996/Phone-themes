@@ -33,6 +33,7 @@ import { describeWeather, useNextEvent, useNowPlaying, useWeather } from '../wid
 import { CITIES, cityTime } from '../widgets/widgets';
 import { BUTTONS, clockText, type LockButton, type LockConfig, type LockWidget } from './config';
 import { LockClock, type ClockLook } from './LockClock';
+import { noted } from '../support/errorLog';
 
 /**
  * The theme's lock screen. Anyone holding the phone can see it, so by default notifications show only their app and
@@ -59,7 +60,7 @@ function customize() {
   }
   tap('long');
   // The home screen comes up behind Android's unlock and opens the editor when it is shown.
-  launchIntent('android.intent.action.MAIN', { category: 'android.intent.category.HOME', flags: 0x10000000 }).catch(() => {});
+  launchIntent('android.intent.action.MAIN', { category: 'android.intent.category.HOME', flags: 0x10000000 }).catch(noted('LockScreen'));
   unlock();
 }
 
@@ -635,7 +636,7 @@ export function LockScreen({
           if (Math.abs(g.dx) > Math.abs(g.dy) && g.dx < -width * 0.25) {
             tap('medium');
             settleBack();
-            launchIntent('android.media.action.STILL_IMAGE_CAMERA_SECURE').catch(() => {});
+            launchIntent('android.media.action.STILL_IMAGE_CAMERA_SECURE').catch(noted('LockScreen'));
             return;
           }
           if (g.dy < -threshold || g.vy < -0.6) {
@@ -731,13 +732,13 @@ export function LockScreen({
         setTimeout(refreshStatus, 150);
         break;
       case 'camera':
-        launchIntent('android.media.action.STILL_IMAGE_CAMERA_SECURE').catch(() => {});
+        launchIntent('android.media.action.STILL_IMAGE_CAMERA_SECURE').catch(noted('LockScreen'));
         break;
       case 'timer':
-        launchIntent('android.intent.action.SHOW_TIMERS').catch(() => {});
+        launchIntent('android.intent.action.SHOW_TIMERS').catch(noted('LockScreen'));
         break;
       case 'calculator':
-        launchIntent('android.intent.action.MAIN', { category: 'android.intent.category.APP_CALCULATOR', flags: 0x10000000 }).catch(() => {});
+        launchIntent('android.intent.action.MAIN', { category: 'android.intent.category.APP_CALCULATOR', flags: 0x10000000 }).catch(noted('LockScreen'));
         break;
       case 'dnd':
         try {
@@ -751,7 +752,7 @@ export function LockScreen({
         openApp('com.google.ar.lens');
         break;
       case 'recorder':
-        launchIntent('android.provider.MediaStore.RECORD_SOUND').catch(() => {});
+        launchIntent('android.provider.MediaStore.RECORD_SOUND').catch(noted('LockScreen'));
         break;
     }
   };

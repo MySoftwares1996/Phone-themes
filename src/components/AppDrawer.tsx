@@ -32,6 +32,7 @@ import { Clock } from './Clock';
 import { Glass } from './Glass';
 import { InstalledAppIcon, openApp } from './InstalledAppIcon';
 import { SearchPill } from './SearchPill';
+import { noted } from '../support/errorLog';
 
 /** The App Library's group of every app. */
 const ALL_APPS = 'all-apps';
@@ -218,7 +219,7 @@ export function AppDrawer({
     close();
     // The phone's own search provider first; the web as a fallback.
     launchIntent('android.intent.action.WEB_SEARCH', { extra: { query: trimmed } }).catch(() => {
-      Linking.openURL(`https://www.google.com/search?q=${encodeURIComponent(trimmed)}`).catch(() => {});
+      Linking.openURL(`https://www.google.com/search?q=${encodeURIComponent(trimmed)}`).catch(noted('AppDrawer'));
     });
   };
 

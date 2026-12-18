@@ -33,6 +33,7 @@ import { groupRecents, keyOf, matchKeypad, simLabel, suggestions, useContactInde
 import { formatWhen, placeCall, useCalls, useContacts, useRecents, useTicker } from './useCalls';
 import { ink, themed } from '../pixel/md';
 import { isLightScheme, useLightScheme } from '../pixel/scheme';
+import { noted } from '../support/errorLog';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 type Tab = 'favourites' | 'recents' | 'contacts' | 'keypad';
@@ -108,7 +109,7 @@ function Dialer({ initialNumber, openedForCall }: { initialNumber?: string; open
     const t = setTimeout(() => {
       askPermissions()
         .then(() => setRefresh((r) => r + 1))
-        .catch(() => {});
+        .catch(noted('DialerApp'));
     }, 300);
     const sub = AppState.addEventListener('change', (s) => {
       if (s !== 'active') return;
@@ -562,7 +563,7 @@ function ContactsTab({ contacts, searchKey, onOpen }: { contacts: Contact[]; sea
     let alive = true;
     LauncherKit?.getMyCardAsync?.()
       .then((c) => alive && setMe(c))
-      .catch(() => {});
+      .catch(noted('DialerApp'));
     return () => {
       alive = false;
     };
@@ -605,10 +606,10 @@ function ContactsTab({ contacts, searchKey, onOpen }: { contacts: Contact[]; sea
   const myNumber = me?.numbers[0]?.number;
   const openMe = () => {
     if (myNumber) {
-      Share.share({ message: me?.name ? `${me.name}: ${myNumber}` : myNumber }).catch(() => {});
+      Share.share({ message: me?.name ? `${me.name}: ${myNumber}` : myNumber }).catch(noted('DialerApp'));
       return;
     }
-    launchIntent('android.intent.action.VIEW', { data: 'content://com.android.contacts/profile' }).catch(() => {});
+    launchIntent('android.intent.action.VIEW', { data: 'content://com.android.contacts/profile' }).catch(noted('DialerApp'));
   };
 
   return (
@@ -725,7 +726,7 @@ function KeypadTab({
     launchIntent('android.intent.action.INSERT', {
       type: 'vnd.android.cursor.dir/contact',
       extra: { phone: number },
-    }).catch(() => {});
+    }).catch(noted('DialerApp'));
   };
 
   const chooseSim = (slot: number) => {

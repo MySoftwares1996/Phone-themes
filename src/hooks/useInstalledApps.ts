@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { LauncherKit, type DefaultApps, type InstalledApp } from '../../modules/launcher-kit';
+import { noted } from '../support/errorLog';
 
 const NO_DEFAULTS: DefaultApps = { phone: null, messages: null, browser: null, camera: null };
 const CACHE_KEY = 'installedAppsCache';
@@ -45,7 +46,7 @@ export function useInstalledApps() {
           return fresh;
         });
       })
-      .catch(() => {});
+      .catch(noted('useInstalledApps'));
     LauncherKit.getDefaultAppsAsync()
       .then((fresh) => {
         setDefaults((prev) => {
@@ -54,7 +55,7 @@ export function useInstalledApps() {
           return fresh;
         });
       })
-      .catch(() => {});
+      .catch(noted('useInstalledApps'));
   }, []);
 
   useEffect(() => {

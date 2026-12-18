@@ -41,6 +41,7 @@ import {
   type LockConfig,
 } from './config';
 import { LockScreen, type LockRegion } from './LockScreen';
+import { noted } from '../support/errorLog';
 
 // ---- Who opens it: Settings › Lock screen › Customize, or touch and hold on the lock screen itself ----
 
@@ -288,7 +289,7 @@ function Options({ section, lock, set }: { section: Section; lock: LockConfig; s
                   set({ widgets: [...lock.widgets, w.id] });
                   // Earbud battery needs "Nearby devices" access (asked once, on builds that have the widget).
                   if (w.id === 'buds' && newer && Platform.OS === 'android' && Number(Platform.Version) >= 31) {
-                    PermissionsAndroid.request('android.permission.BLUETOOTH_CONNECT' as Permission).catch(() => {});
+                    PermissionsAndroid.request('android.permission.BLUETOOTH_CONNECT' as Permission).catch(noted('LockEditor'));
                   }
                 }}
               />

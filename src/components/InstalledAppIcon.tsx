@@ -13,6 +13,7 @@ import { GlowTile, shownStyle, useAppColor } from './GlowIcon';
 import { Glass } from './Glass';
 import { useBadge } from '../hooks/useBadges';
 import { PressScale } from './PressScale';
+import { noted } from '../support/errorLog';
 
 const iconCache = new Map<string, string>();
 
@@ -45,7 +46,7 @@ export function useAppIcon(packageName: string, iconStyle: IconStyle, tint: stri
         iconCache.set(cacheKey, uri);
         if (!cancelled) setLoaded({ key: cacheKey, uri });
       })
-      .catch(() => {});
+      .catch(noted('InstalledAppIcon'));
     return () => {
       cancelled = true;
     };

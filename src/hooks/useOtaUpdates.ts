@@ -1,6 +1,7 @@
 import * as Updates from 'expo-updates';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import { noted } from '../support/errorLog';
 
 /** A launcher is rarely restarted, so also check when it returns to the front, at most this often (a check is one small request). */
 const RESUME_CHECK_INTERVAL_MS = 60 * 1000;
@@ -33,7 +34,7 @@ export function useOtaUpdates() {
 
   useEffect(() => {
     if (!otaSupported) return;
-    const background = () => checkAndFetch().catch(() => {}); // offline: try again later
+    const background = () => checkAndFetch().catch(noted('useOtaUpdates')); // offline: try again later
     const first = setTimeout(background, 0);
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active' && Date.now() - lastCheck.current > RESUME_CHECK_INTERVAL_MS) background();
@@ -54,7 +55,7 @@ export function useOtaUpdates() {
   }, [checkAndFetch]);
 
   const apply = useCallback(() => {
-    Updates.reloadAsync().catch(() => {});
+    Updates.reloadAsync().catch(noted('useOtaUpdates'));
   }, []);
 
   useEffect(() => {

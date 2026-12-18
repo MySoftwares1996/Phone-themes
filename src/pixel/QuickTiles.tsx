@@ -8,6 +8,7 @@ import { Slider } from '../components/Slider';
 import { haptic } from '../haptics';
 import { launchIntent, openClockApp } from '../launch';
 import { md } from './md';
+import { noted } from '../support/errorLog';
 
 export type MIcon = keyof typeof MaterialIcons.glyphMap;
 
@@ -57,7 +58,7 @@ export function useQuickTiles(controls: ReturnType<typeof useQuickControls>, onC
   const ringer = status.ringerMode ?? 'normal';
   const launch = (action: string) => () => {
     onClose();
-    launchIntent(action).catch(() => {});
+    launchIntent(action).catch(noted('QuickTiles'));
   };
   return [
     {
