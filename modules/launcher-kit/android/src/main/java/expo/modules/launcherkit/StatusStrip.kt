@@ -237,7 +237,7 @@ class StatusStrip(private val service: AccessibilityService) {
             try {
               val hardware = Bitmap.wrapHardwareBuffer(result.hardwareBuffer, result.colorSpace)
               if (hardware != null) {
-                val color = runCatching { lineBelowBarGpu(hardware) }.getOrNull() ?: lineBelowBar(hardware)
+                val color = runCatching { lineBelowBarGpu(hardware) }.getOrNull()?.takeIf { !tailBlank(it) } ?: lineBelowBar(hardware)
                 hardware.recycle()
                 if (color != null) main.post { applyColors(despeckle(color)) }
               }
@@ -259,6 +259,14 @@ class StatusStrip(private val service: AccessibilityService) {
     }
   }
 
+  /** A reading whose last quarter is pure white while the first quarter is not: the graphics chip did not draw all of it. */
+  private fun tailBlank(c: IntArray): Boolean {
+    val q = c.size / 4
+    if (q == 0) return false
+    fun white(x: Int) = Color.red(x) > 250 && Color.green(x) > 250 && Color.blue(x) > 250
+    return c.takeLast(q).all(::white) && !c.take(q).all(::white)
+  }
+
   // Reused for every reading (only ever touched on the [sampler] thread).
   private var gpuReader: ImageReader? = null
   private var gpuRenderer: HardwareRenderer? = null
@@ -271,7 +279,9 @@ class StatusStrip(private val service: AccessibilityService) {
   private fun lineBelowBarGpu(hardware: Bitmap): IntArray? {
     val y = statusBarHeight() + 4
     if (y + 4 >= hardware.height) return null
-    val w = COLUMNS * 4
+    // 192 wide (a multiple of 64): some graphics drivers draw only the first 64 pixels of a 96 wide target, which left
+    // the right third of the bar white.
+    val w = COLUMNS * 8
     val reader = gpuReader ?: ImageReader.newInstance(
       w, 1, PixelFormat.RGBA_8888, 1,
       HardwareBuffer.USAGE_CPU_READ_OFTEN or HardwareBuffer.USAGE_GPU_COLOR_OUTPUT
@@ -298,17 +308,17 @@ class StatusStrip(private val service: AccessibilityService) {
       val buf = plane.buffer
       val step = plane.pixelStride
       return IntArray(COLUMNS) { i ->
-        // Four shrunk pixels per part, averaged, so a thin line of text doesn't colour the bar.
+        // Eight shrunk pixels per part, averaged, so a thin line of text doesn't colour the bar.
         var r = 0
         var g = 0
         var b = 0
-        for (k in 0 until 4) {
-          val at = (i * 4 + k) * step
+        for (k in 0 until 8) {
+          val at = (i * 8 + k) * step
           r += buf.get(at).toInt() and 0xff
           g += buf.get(at + 1).toInt() and 0xff
           b += buf.get(at + 2).toInt() and 0xff
         }
-        Color.rgb(r / 4, g / 4, b / 4)
+        Color.rgb(r / 8, g / 8, b / 8)
       }
     } finally {
       image.close()
@@ -407,7 +417,7 @@ class StatusStrip(private val service: AccessibilityService) {
       // A screen picture is real work for the phone (it heats up when this runs every few seconds): the colour is
       // read when the app in front changes (onWindow) or a page stops scrolling (onScrolled), with a check once a
       // minute for anything else; on the lock screen, which doesn't change, once.
-      if (!locked()) sampleBackground(60_000) else if (v.barColors == null) sampleBackground(0)
+      if (!locked()) sampleBackground(12_000) else if (v.barColors == null) sampleBackground(0)
     } catch (e: Exception) {
       // Keep the strip on screen: the next tick reads again. (Taking it down here made it flash.)
     }

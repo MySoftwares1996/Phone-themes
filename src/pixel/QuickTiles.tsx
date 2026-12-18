@@ -88,7 +88,7 @@ export function useQuickTiles(controls: ReturnType<typeof useQuickControls>, onC
       label: 'Mobile data',
       sub: status.airplane ? 'Aeroplane mode' : onOff(mobileOn),
       on: mobileOn,
-      onPress: () => flip('mobiledata', 'internet', status.airplane ? undefined : { mobileData: !mobileOn }, !mobileOn),
+      onPress: () => flipOrOpen('mobiledata', 'android.settings.DATA_ROAMING_SETTINGS', status.airplane ? undefined : { mobileData: !mobileOn }, !mobileOn),
       onLongPress: settingsPage('android.settings.DATA_ROAMING_SETTINGS'),
     },
     {

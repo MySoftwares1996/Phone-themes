@@ -55,6 +55,7 @@ class TopEdgeAccessibilityService : AccessibilityService() {
   /** The user asked for Android's own panel (link in a centre): leave it open until it closes. */
   private var systemShadeAllowedAt = 0L
   private var lastTakeover = 0L
+  private var panelOpeningUntil = 0L
   /**
    * When the phone was last seen locked, woken or unlocked (uptime). Android's lock screen lives in the same
    * SystemUI window as the notification shade: as it slides away after an unlock it looks like a pulled-down shade
@@ -181,7 +182,8 @@ class TopEdgeAccessibilityService : AccessibilityService() {
   }
 
   private fun handleEvent(event: AccessibilityEvent) {
-    if (event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
+    // A tap usually opens another page of the same app (a new colour under the bar): read it again once it settles.
+    if (event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED || event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
       strip?.onScrolled()
       return
     }
@@ -217,6 +219,14 @@ class TopEdgeAccessibilityService : AccessibilityService() {
     }
     if (systemShadeAllowedAt != 0L) return
     if (now - lastTakeover < 800) return
+    // Our panel is still being brought up (a cold start takes more than a second on a slow phone) and Android's shade
+    // showed itself again meanwhile: put that one away, do not open a second panel (one pull opened it twice).
+    if (now < panelOpeningUntil && !ControlCenterActivity.visible) {
+      lastTakeover = now
+      Log.i(TAG, "Panel: Android's shade came back while the theme's panel is opening, closed")
+      closeSystemShade()
+      return
+    }
     // The lock screen's pull-down is Android's; nothing can open over it. Nor right after waking or unlocking: the
     // lock screen sliding away is the same window as the shade, not a pull-down.
     if (locked()) {
@@ -226,6 +236,7 @@ class TopEdgeAccessibilityService : AccessibilityService() {
     }
     if (now - lockSeenAt < UNLOCK_GRACE_MS || !shadeGoneSinceLock) return
     lastTakeover = now
+    panelOpeningUntil = now + 2200
     // The theme's panel is already up (this pull opened it from the top edge): only put Android's shade away.
     if (ControlCenterActivity.visible) {
       Log.i(TAG, "Panel: Android's shade over the theme's panel, closed")

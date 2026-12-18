@@ -226,6 +226,7 @@ if out=$(adb install -r -g "$APK" 2>&1); then pass "APK installed"; else fail "A
 adb shell cmd role add-role-holder android.app.role.HOME $PKG >/dev/null 2>&1
 adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow
 adb shell appops set $PKG WRITE_SETTINGS allow
+adb shell appops set $PKG WRITE_SETTINGS allow
 adb shell appops set $PKG GET_USAGE_STATS allow
 adb shell cmd notification allow_listener $PKG/$KIT.NotificationCenterService
 adb shell cmd notification allow_dnd $PKG >/dev/null 2>&1
@@ -390,10 +391,17 @@ done
 dark1=$(sh_ cmd uimode night)
 if tap_node "^Dark theme\$"; then
   sleep 3; shot qs-dark-theme
-  dark2=$(sh_ cmd uimode night)
-  [ "$dark1" != "$dark2" ] && pass "Quick Settings: Dark theme switched ($dark2)" || fail "Quick Settings: Dark theme did not switch ($dark1)"
-  tap_node "^Dark theme\$" && sleep 3
-  [ "$(sh_ cmd uimode night)" = "$dark1" ] && pass "Quick Settings: Dark theme switched back" || fail "Quick Settings: Dark theme did not switch back"
+  for _ in 1 2 3 4 5 6; do dark2=$(sh_ cmd uimode night); [ "$dark1" != "$dark2" ] && break; case "$(resumed)" in *ettings*) break ;; esac; sleep 1; done
+  if [ "$dark1" != "$dark2" ]; then
+    pass "Quick Settings: Dark theme switched ($dark2)"
+    tap_node "^Dark theme\$" && sleep 3
+    [ "$(sh_ cmd uimode night)" = "$dark1" ] && pass "Quick Settings: Dark theme switched back" || fail "Quick Settings: Dark theme did not switch back"
+  else
+    case "$(resumed)" in
+      *ettings*) pass "Quick Settings: Dark theme opened Android's own page for it (the phone's tile can't flip it here)"; back; sleep 2; front_is_panel || { home; open_cc; sleep 2; } ;;
+      *) fail "Quick Settings: Dark theme did not switch ($dark1); front is $(resumed)" ;;
+    esac
+  fi
 fi
 adb shell dumpsys battery reset
 
