@@ -7,6 +7,7 @@ import { openByCategory, openScreenRecorder, timedTap, useQuickControls } from '
 import { Slider } from '../components/Slider';
 import { haptic } from '../haptics';
 import { launchIntent, openClockApp } from '../launch';
+import { useHotspotOn } from './hotspot';
 import { md } from './md';
 import { noted } from '../support/errorLog';
 
@@ -50,8 +51,9 @@ export function loadPixelTiles(): string[] {
  * Every tile Pixel's Quick Settings can show, live: each switch flips right here (the phone’s own tile,
  * then Android's panel for it, as in the control centre), touch and hold opens its settings page.
  */
-export function useQuickTiles(controls: ReturnType<typeof useQuickControls>, onClose: () => void): QuickTile[] {
+export function useQuickTiles(controls: ReturnType<typeof useQuickControls>, onClose: () => void, open = true): QuickTile[] {
   const { status, act, panel, flip, flipOrOpen, settingsPage, topEdge } = controls;
+  const hotspot = useHotspotOn(open);
   if (!status) return [];
   const onOff = (on: boolean | undefined) => (on === undefined ? undefined : on ? 'On' : 'Off');
   const mobileOn = !status.airplane && status.mobileData === true;
@@ -157,6 +159,8 @@ export function useQuickTiles(controls: ReturnType<typeof useQuickControls>, onC
       id: 'hot',
       icon: 'wifi-tethering',
       label: 'Hotspot',
+      sub: hotspot ? 'On' : 'Off',
+      on: hotspot,
       onPress: () => flipOrOpen('hotspot', 'android.settings.TETHER_SETTINGS'),
       onLongPress: settingsPage('android.settings.TETHER_SETTINGS'),
     },

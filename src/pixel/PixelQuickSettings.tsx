@@ -57,7 +57,7 @@ export function PixelQuickSettings({
   const { settings } = useLauncherSettings();
   const controls = useQuickControls(open, onClose);
   const { status, tip, panel } = controls;
-  const all = useQuickTiles(controls, onClose);
+  const all = useQuickTiles(controls, onClose, open);
   const music = useNowPlaying(open);
   const panelSwitch = usePanelSwitch('right', onSwitch);
   const [order, setOrder] = useState<string[]>(loadPixelTiles);

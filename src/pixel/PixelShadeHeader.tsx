@@ -14,7 +14,7 @@ import { BrightnessBar, loadPixelTiles, RoundTile, useQuickTiles, type QuickTile
 export function PixelShadeHeader({ open, onClose, onExpand }: { open: boolean; onClose: () => void; onExpand?: () => void }) {
   const { width } = useWindowDimensions();
   const controls = useQuickControls(open, onClose);
-  const tiles = useQuickTiles(controls, onClose);
+  const tiles = useQuickTiles(controls, onClose, open);
   // Read again at each opening: the order is changed in Quick Settings' Edit (on the home screen this header
   // stays mounted between openings).
   const [order, setOrder] = useState(loadPixelTiles);
