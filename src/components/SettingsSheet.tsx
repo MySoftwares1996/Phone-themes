@@ -16,6 +16,10 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { launchIntent } from '../launch';
+import { canLockScreen } from '../doubleTapLock';
+import { useBackLayer } from '../backStack';
+import { setWidgetLook, useWidgetLook, type WidgetLook } from '../widgets/widgetLook';
+import { useAutoHeight, useWidgetsAlign, type WidgetsAlign } from '../widgets/widgetLayout';
 import { LauncherKit, type IconStyle, type InstalledApp } from '../../modules/launcher-kit';
 import type { useEdgeTrigger } from '../hooks/useEdgeTrigger';
 import { openLockEditor } from '../lockscreen/LockEditor';
@@ -65,49 +69,77 @@ import {
   HealthSection,
 } from './settings/sections';
 
-type Route = 'wallpaper' | 'theme' | 'home' | 'icons' | 'centres' | 'defaults' | 'updates' | 'health';
+type Route =
+  | 'look'
+  | 'icons'
+  | 'home'
+  | 'appscreen'
+  | 'widgets'
+  | 'lock'
+  | 'status'
+  | 'panels'
+  | 'gestures'
+  | 'defaults'
+  | 'running'
+  | 'updates'
+  | 'help'
+  | 'health';
 
 const PAGE_TITLES: Record<Route, string> = {
-  wallpaper: 'Wallpaper',
-  theme: 'Theme',
-  home: 'Home Screen',
-  icons: 'App Icons',
-  centres: 'Control & Notifications',
-  defaults: 'Default Apps',
-  updates: 'Software Update',
+  look: 'Colours & wallpaper',
+  icons: 'Icons',
+  home: 'Home screen',
+  appscreen: 'App screen',
+  widgets: 'Widgets',
+  lock: 'Lock screen',
+  status: 'Status bar & Live Alerts',
+  panels: 'Control & notification centre',
+  gestures: 'Gestures',
+  defaults: 'Default apps',
+  running: 'Keep it running',
+  updates: 'Software update',
+  help: 'Help & report',
   health: 'Setup & Health',
 };
 
 /** Everything the Settings search finds: a name, the page it is on, and other words people may type. */
 const SEARCH: { title: string; route: Route; words?: string }[] = [
   { title: 'Setup & Health', route: 'health', words: 'permissions setup install newest app apk features check' },
-  { title: 'Wallpaper', route: 'wallpaper', words: 'background photo lock screen picture' },
-  { title: 'Same wallpaper on lock screen', route: 'wallpaper', words: 'lock' },
-  { title: 'Theme', route: 'theme', words: 'colours colors look style' },
-  { title: 'Animations', route: 'theme', words: 'motion parallax zoom' },
-  { title: 'Live wallpaper', route: 'theme', words: 'moving light' },
-  { title: 'Layout', route: 'home', words: 'home screen pages widgets standard' },
-  { title: 'App drawer', route: 'home', words: 'all apps groups' },
+  { title: 'Colours', route: 'look', words: 'colors light dark auto material you scheme' },
+  { title: 'Wallpaper', route: 'look', words: 'background photo lock screen picture' },
+  { title: 'Same wallpaper on lock screen', route: 'look', words: 'lock' },
+  { title: 'Theme', route: 'look', words: 'colours colors look style' },
+  { title: 'Animations', route: 'look', words: 'motion parallax zoom' },
+  { title: 'Live wallpaper', route: 'look', words: 'moving light' },
+  { title: 'App icon style', route: 'icons', words: 'glass original themed vivid' },
+  { title: 'Icon size', route: 'icons', words: 'big small' },
+  { title: 'Icon spacing', route: 'icons', words: 'gap padding' },
+  { title: 'Layout', route: 'home', words: 'home screen pages widgets standard drawer' },
   { title: 'Icons per row', route: 'home', words: 'columns rows grid' },
   { title: 'Main home screen', route: 'home', words: 'first page start' },
   { title: 'Clock', route: 'home', words: 'clock style time date' },
   { title: 'Unread badges', route: 'home', words: 'notification count dots' },
-  { title: 'App icon style', route: 'icons', words: 'glass original themed' },
-  { title: 'Icon size', route: 'icons', words: 'big small' },
-  { title: 'Icon spacing', route: 'icons', words: 'gap padding' },
-  { title: 'After unlocking, go to', route: 'centres', words: 'unlock home screen last app open' },
-  { title: 'Lock screen', route: 'centres', words: 'lockscreen wake unlock clock privacy customize edit style' },
-  { title: 'Status row', route: 'centres', words: 'status bar battery signal clock every app' },
-  { title: 'Mobile signal & call pill', route: 'centres', words: 'sim phone access' },
-  { title: 'Live Alerts', route: 'centres', words: 'capsule bubble island progress' },
-  { title: 'Run without battery limits', route: 'centres', words: 'battery keep running closes' },
-  { title: 'Send report to Claude', route: 'centres', words: 'problem report crash log bug' },
-  { title: 'Control & notification centre', route: 'centres', words: 'swipe top edge panel quick settings' },
-  { title: 'Notification access', route: 'centres', words: 'notifications music playing' },
-  { title: 'Auto-start', route: 'centres', words: 'colorOS start by itself' },
+  { title: 'App screen opens on', route: 'appscreen', words: 'app library all apps groups drawer chips' },
+  { title: 'Widget look', route: 'widgets', words: 'soft dark light clear glass text readable' },
+  { title: 'Place the widgets', route: 'widgets', words: 'top middle bottom position placement align' },
+  { title: 'Auto height', route: 'widgets', words: 'size tall short length' },
+  { title: 'Theme lock screen', route: 'lock', words: 'lockscreen wake unlock clock privacy customize edit style' },
+  { title: 'After unlocking, go to', route: 'lock', words: 'unlock home screen last app open' },
+  { title: 'Charging animation', route: 'lock', words: 'charger plug ring battery' },
+  { title: 'Status row', route: 'status', words: 'status bar battery signal clock every app' },
+  { title: 'Mobile signal & call pill', route: 'status', words: 'sim phone access' },
+  { title: 'Live Alerts', route: 'status', words: 'capsule bubble island progress rides orders timers' },
+  { title: 'Open from any app', route: 'panels', words: 'swipe top edge panel quick settings control notification centre' },
+  { title: 'Swipe from the very top', route: 'panels', words: 'accessibility service handles' },
+  { title: 'Notification access', route: 'panels', words: 'notifications music playing' },
+  { title: 'Double-tap to lock', route: 'gestures', words: 'lock screen home status bar tap' },
+  { title: 'Double tap to wake', route: 'gestures', words: 'display wake screen' },
   { title: 'Default apps', route: 'defaults', words: 'home app phone dialer launcher' },
   { title: 'Show setup prompts again', route: 'defaults', words: 'cards prompts' },
-  { title: 'Software Update', route: 'updates', words: 'version runtime check restart ota' },
+  { title: 'Run without battery limits', route: 'running', words: 'battery keep running closes' },
+  { title: 'Auto-start', route: 'running', words: 'colorOS start by itself' },
+  { title: 'Software update', route: 'updates', words: 'version runtime check restart ota' },
+  { title: 'Send report to Claude', route: 'help', words: 'problem report crash log bug' },
 ];
 
 function searchSettings(query: string) {
@@ -118,6 +150,11 @@ function searchSettings(query: string) {
   });
 }
 
+
+const WIDGET_LOOKS: Record<WidgetLook, string> = { soft: 'Soft dark', light: 'Light', clear: 'Clear' };
+const ALIGN_LABEL: Record<WidgetsAlign, string> = { top: 'Top', middle: 'Middle', bottom: 'Bottom' };
+const DRAWER_LABEL: Record<DrawerStyle, string> = { all: 'All apps', groups: 'App Library' };
+
 const LAYOUT_TEXT: Record<HomeLayout, { label: string; hint: string }> = {
   standard: { label: 'Standard', hint: 'Your apps on swipeable home pages, with widgets to the left.' },
   drawer: { label: 'Drawer', hint: 'Widgets and your dock on a clean home screen. Swipe up for all apps.' },
@@ -126,6 +163,7 @@ const LAYOUT_TEXT: Record<HomeLayout, { label: string; hint: string }> = {
 
 /** Pixel's colours: with the phone's dark theme (Auto), or always light or dark. */
 const SCHEMES: SchemeChoice[] = ['auto', 'light', 'dark'];
+const SCHEME_LABEL: Record<SchemeChoice, string> = { auto: 'Auto', light: 'Light', dark: 'Dark' };
 
 function readDefaultDialer() {
   return LauncherKit?.isDefaultDialer() ?? false;
@@ -167,6 +205,9 @@ export function SettingsSheet({
   const insets = useSafeAreaInsets();
   const { height, width } = useWindowDimensions();
   const { settings, update } = useLauncherSettings();
+  const widgetLook = useWidgetLook();
+  const [widgetsAlign, setWidgetsAlign] = useWidgetsAlign();
+  const [autoHeight, setAutoHeight] = useAutoHeight();
   // Hot or on Battery saver: no live blur behind Settings (the tint alone is light work).
   const saving = usePowerSave();
   // iOS-style navigation: the list, and one page pushed on top of it.
@@ -204,17 +245,8 @@ export function SettingsSheet({
   );
   const wallpaperName = resolveWallpapers(settings).homePhoto ? 'Photo' : getWallpaper(settings.homeWallpaper).name;
 
-  // Android Back: out of a page first, then close Settings.
-  useEffect(() => {
-    if (!visible) return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (route) back();
-      else onClose();
-      return true;
-    });
-    return () => sub.remove();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, route]);
+  // Android Back: out of a page first (the home screen's Back handler asks this layer before closing Settings).
+  useBackLayer(visible && route !== null, () => back());
 
   // Closed: the next opening starts at the list.
   useEffect(() => {
@@ -348,75 +380,86 @@ export function SettingsSheet({
                   </View>
                   <Ionicons name="chevron-forward" size={18} color={ink.muted} />
                 </Pressable>
-              </Section>
-            )}
-
-            <Section>
-              <Row
-                icon="shield-checkmark"
-                color={health.warn ? '#FF9F0A' : GREEN}
-                title="Setup & Health"
-                right={
-                  health.count > 0 ? (
-                    <View style={styles.badge} accessibilityLabel={health.text}>
-                      <Text style={styles.badgeText}>{health.count}</Text>
-                    </View>
-                  ) : (
-                    <Text style={styles.value}>{health.text}</Text>
-                  )
-                }
-                onPress={() => go('health')}
-                chevron
-              />
-            </Section>
-
-            <Section footer="Material You colours from your wallpaper, light or dark with your phone, round icons.">
-              <PickerRow icon="contrast" color="#5E5CE6" title="Colours">
-                <Segmented
-                  options={SCHEMES}
-                  value={settings.pixelColors}
-                  label={(c) => (c === 'auto' ? 'Auto' : c === 'light' ? 'Light' : 'Dark')}
-                  onChange={(pixelColors) => update({ pixelColors })}
-                />
-              </PickerRow>
-            </Section>
-
-            <Section>
-              <Row icon="image" color="#5AC8FA" title="Wallpaper" right={<Text style={styles.value}>{wallpaperName}</Text>} onPress={() => go('wallpaper')} chevron />
-              <Divider />
-              <Row icon="color-palette" color="#BF5AF2" title="Theme" right={<Text style={styles.value}>{getTheme(settings.themeId).name}</Text>} onPress={() => go('theme')} chevron />
-            </Section>
-
-            <Section>
-              <Row icon="home" color={BLUE} title="Home Screen" right={<Text style={styles.value}>{LAYOUT_TEXT[settings.layout].label}</Text>} onPress={() => go('home')} chevron />
-              <Divider />
-              {/* Straight to the lock screen editor (it was only reachable inside Control & Notification Centre). */}
-              <Row icon="lock-closed" color="#5E5CE6" title="Lock Screen" right={<Text style={styles.value}>{settings.lockScreen ? 'Customize' : 'Off'}</Text>} onPress={openLockEditor} chevron />
-              <Divider />
-              <Row icon="apps" color="#FF9F0A" title="App Icons" right={<Text style={styles.value}>{ICON_STYLE_TEXT[settings.iconStyle].label}</Text>} onPress={() => go('icons')} chevron />
-            </Section>
-
-            {edge.supported && (
-              <Section>
+                <Divider />
                 <Row
-                  icon="toggle"
-                  color="#8E8E93"
-                  title="Control & Notification Centre"
-                  right={<Text style={edge.topEdge ? styles.value : styles.valueWarn}>{edge.topEdge ? 'On' : 'Off'}</Text>}
-                  onPress={() => go('centres')}
+                  icon="shield-checkmark"
+                  color={health.warn ? '#FF9F0A' : GREEN}
+                  title="Setup & Health"
+                  right={
+                    health.count > 0 ? (
+                      <View style={styles.badge} accessibilityLabel={health.text}>
+                        <Text style={styles.badgeText}>{health.count}</Text>
+                      </View>
+                    ) : (
+                      <Text style={styles.value}>{health.text}</Text>
+                    )
+                  }
+                  onPress={() => go('health')}
                   chevron
                 />
               </Section>
             )}
 
-            <Section>
+            <Section title="Look">
+              <Row icon="color-palette" color="#5E5CE6" title="Colours & wallpaper" subtitle="Light · dark · wallpaper · theme" right={<Text style={styles.value}>{SCHEME_LABEL[settings.pixelColors]}</Text>} onPress={() => go('look')} chevron />
+              <Divider />
+              <Row icon="apps" color="#FF9F0A" title="Icons" subtitle="Style · size · spacing" right={<Text style={styles.value}>{ICON_STYLE_TEXT[settings.iconStyle].label}</Text>} onPress={() => go('icons')} chevron />
+            </Section>
+
+            <Section title="Home">
+              <Row icon="home" color={BLUE} title="Home screen" subtitle="Layout · pages · clock · badges" right={<Text style={styles.value}>{LAYOUT_TEXT[settings.layout].label}</Text>} onPress={() => go('home')} chevron />
+              <Divider />
+              <Row icon="library" color="#34C759" title="App screen" subtitle="App Library · All apps" right={<Text style={styles.value}>{DRAWER_LABEL[settings.drawerStyle]}</Text>} onPress={() => go('appscreen')} chevron />
+              <Divider />
+              <Row icon="albums" color="#FF6B35" title="Widgets" subtitle="Look · size · placement" right={<Text style={styles.value}>{WIDGET_LOOKS[widgetLook]}</Text>} onPress={() => go('widgets')} chevron />
+            </Section>
+
+            <Section title="Lock & status">
+              <Row icon="lock-closed" color="#5E5CE6" title="Lock screen" subtitle="Style · charging · unlock" right={<Text style={styles.value}>{settings.lockScreen ? 'On' : 'Off'}</Text>} onPress={() => go('lock')} chevron />
+              <Divider />
+              <Row icon="battery-full" color="#30B0C7" title="Status bar & Live Alerts" subtitle="Row · signal · capsule" right={<Text style={styles.value}>{settings.panelStatusBar ? 'On' : 'Off'}</Text>} onPress={() => go('status')} chevron />
+            </Section>
+
+            {(edge.supported || canLockScreen()) && (
+              <Section title="Panels & gestures">
+                {edge.supported && (
+                  <Row
+                    icon="toggle"
+                    color="#8E8E93"
+                    title="Control & notification centre"
+                    subtitle="Swipe from the top · access"
+                    right={<Text style={edge.topEdge ? styles.value : styles.valueWarn}>{edge.topEdge ? 'On' : 'Off'}</Text>}
+                    onPress={() => go('panels')}
+                    chevron
+                  />
+                )}
+                {edge.supported && canLockScreen() && <Divider />}
+                {canLockScreen() && (
+                  <Row
+                    icon="hand-left"
+                    color="#FF375F"
+                    title="Gestures"
+                    subtitle="Double-tap to lock · wake"
+                    right={<Text style={styles.value}>{settings.doubleTapHome || settings.doubleTapStatus ? 'On' : 'Off'}</Text>}
+                    onPress={() => go('gestures')}
+                    chevron
+                  />
+                )}
+              </Section>
+            )}
+
+            <Section title="Phone">
               {LauncherKit && (
                 <>
-                  <Row icon="star" color="#34C759" title="Default Apps" onPress={() => go('defaults')} chevron />
+                  <Row icon="star" color="#34C759" title="Default apps" subtitle="Home app · phone" onPress={() => go('defaults')} chevron />
+                  <Divider />
+                  <Row icon="battery-charging" color="#30D158" title="Keep it running" subtitle="Battery · auto-start" onPress={() => go('running')} chevron />
                   <Divider />
                 </>
               )}
-              <Row icon="cloud-download" color="#8E8E93" title="Software Update" onPress={() => go('updates')} chevron />
+              <Row icon="cloud-download" color="#8E8E93" title="Software update" onPress={() => go('updates')} chevron />
+              <Divider />
+              <Row icon="paper-plane" color="#0A84FF" title="Help & report" subtitle="Send a report to Claude" onPress={() => go('help')} chevron />
             </Section>
 
             <Text style={styles.signature}>Phone Themes Launcher</Text>
@@ -457,8 +500,22 @@ export function SettingsSheet({
               contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}
               showsVerticalScrollIndicator={false}
             >
-              {shown === 'wallpaper' && <WallpaperSection />}
-              {shown === 'theme' && <ThemeSection />}
+              {shown === 'look' && (
+                <>
+                  <Section footer="Material You colours from your wallpaper, light or dark with your phone, round icons.">
+                    <PickerRow icon="contrast" color="#5E5CE6" title="Colours">
+                      <Segmented
+                        options={SCHEMES}
+                        value={settings.pixelColors}
+                        label={(c) => SCHEME_LABEL[c]}
+                        onChange={(pixelColors) => update({ pixelColors })}
+                      />
+                    </PickerRow>
+                  </Section>
+                  <WallpaperSection />
+                  <ThemeSection />
+                </>
+              )}
               {shown === 'home' && (
                 <>
           <Section title="Layout" footer={LAYOUT_TEXT[settings.layout].hint}>
@@ -468,15 +525,6 @@ export function SettingsSheet({
                 value={settings.layout}
                 onChange={(layout) => update({ layout })}
                 label={(v) => LAYOUT_TEXT[v].label}
-              />
-            </PickerRow>
-            <Divider />
-            <PickerRow icon="library" color="#0A84FF" title="App screen opens on">
-              <Segmented<DrawerStyle>
-                options={['groups', 'all']}
-                value={settings.drawerStyle}
-                onChange={(drawerStyle) => update({ drawerStyle })}
-                label={(v) => ({ all: 'All apps', groups: 'App Library' })[v]}
               />
             </PickerRow>
             <Divider />
@@ -528,6 +576,50 @@ export function SettingsSheet({
           </Section>
                 </>
               )}
+              {shown === 'appscreen' && (
+                <Section footer="Swipe up (or open All apps) to reach your apps. App Library sorts them into groups, two per row; All apps is one alphabetical list. The two chips at the top of the app screen switch between them, and the last one you tap is remembered.">
+                  <PickerRow icon="library" color="#0A84FF" title="App screen opens on">
+                    <Segmented<DrawerStyle>
+                      options={['groups', 'all']}
+                      value={settings.drawerStyle}
+                      onChange={(drawerStyle) => update({ drawerStyle })}
+                      label={(v) => DRAWER_LABEL[v]}
+                    />
+                  </PickerRow>
+                </Section>
+              )}
+              {shown === 'widgets' && (
+                <Section
+                  title="Widgets page"
+                  footer="Soft dark keeps the text readable on any wallpaper; Light is the same in milky glass with dark text; Clear is nearly see-through. To resize, move, add or remove widgets, touch and hold the widgets page. Music that is playing keeps its own look."
+                >
+                  <PickerRow icon="contrast" color="#FF6B35" title="Widget look">
+                    <Segmented<WidgetLook>
+                      options={['soft', 'light', 'clear']}
+                      value={widgetLook}
+                      onChange={setWidgetLook}
+                      label={(v) => WIDGET_LOOKS[v]}
+                    />
+                  </PickerRow>
+                  <Divider />
+                  <PickerRow icon="resize" color="#5E5CE6" title="Place the widgets">
+                    <Segmented<WidgetsAlign>
+                      options={['top', 'middle', 'bottom']}
+                      value={widgetsAlign}
+                      onChange={setWidgetsAlign}
+                      label={(v) => ALIGN_LABEL[v]}
+                    />
+                  </PickerRow>
+                  <Divider />
+                  <Row
+                    icon="swap-vertical"
+                    color="#30B0C7"
+                    title="Auto height"
+                    subtitle="Each widget only as tall as its content"
+                    right={<IosSwitch value={autoHeight} onChange={setAutoHeight} label="Auto height" />}
+                  />
+                </Section>
+              )}
               {shown === 'icons' && (
                 <>
                   <Preview apps={apps} />
@@ -561,7 +653,7 @@ export function SettingsSheet({
           </Section>
                 </>
               )}
-              {shown === 'centres' && (
+              {shown === 'lock' && (
                 <>
           <Section
             title="Lock screen"
@@ -575,7 +667,7 @@ export function SettingsSheet({
                 !LauncherKit?.supportsLockScreen
                   ? 'Needs the newest version of the app'
                   : !edge.topEdge
-                    ? 'Turn on “Swipe from the very top” below first'
+                    ? 'Turn on “Swipe from the very top” in Control & notification centre first'
                     : 'Shown when you wake the phone'
               }
               right={
@@ -612,6 +704,10 @@ export function SettingsSheet({
               }
             />
           </Section>
+                </>
+              )}
+              {shown === 'status' && (
+                <>
           <Section
             title="Status row"
             footer="Android keeps its own status bar and cannot be restyled. Here it steps aside and this row shows the clock, the signal of each SIM that is on, Wi-Fi, Bluetooth and the battery, plus the call pill during a call. It shows only what fits, most important first. Network speed and app notification icons are not shown while it is on. “Also in every app” covers Android’s bar in other apps with the same row (it steps aside on the home screen, the lock screen and when the phone is sideways)."
@@ -652,7 +748,7 @@ export function SettingsSheet({
                 !LauncherKit?.setStatusStrip
                   ? 'Needs the newest version of the app'
                   : !edge.topEdge
-                    ? 'Turn on “Swipe from the very top” below first'
+                    ? 'Turn on “Swipe from the very top” in Control & notification centre first'
                     : 'A black strip over Android’s bar, with the same row'
               }
               right={
@@ -667,8 +763,10 @@ export function SettingsSheet({
             <PhoneAccessRow />
           </Section>
           <LiveAlertsSection />
-          <GesturesSection edge={edge} />
-          <ReliabilitySection />
+                </>
+              )}
+              {shown === 'panels' && (
+                <>
           {edge.supported && (
             <Section
               title="Control & notification centre"
@@ -789,37 +887,9 @@ export function SettingsSheet({
               />
             </Section>
           )}
-          {LauncherKit && (
-            <Section
-              title="Keep it running"
-              footer="Oppo, Realme, OnePlus, Xiaomi and Samsung phones stop background apps to save battery, which can switch off the swipe from the top and the edge handles. Allow this app to run in the background."
-            >
-              <Row
-                icon="battery-charging"
-                color="#30D158"
-                title="Battery: no restrictions"
-                subtitle="Don't let the phone stop the launcher"
-                onPress={() => batteryScreen(edge)}
-                chevron
-              />
-              <Divider />
-              <Row
-                icon="rocket"
-                color="#FF9F0A"
-                title="Auto-start (ColorOS)"
-                subtitle="Allow the launcher to start by itself"
-                onPress={() =>
-                  launchIntent('android.intent.action.MAIN', {
-                    packageName: 'com.coloros.safecenter',
-                    className: 'com.coloros.safecenter.startupapp.StartupAppListActivity',
-                  }).catch(() => edge.openAppSettings())
-                }
-                chevron
-              />
-            </Section>
-          )}
                 </>
               )}
+              {shown === 'gestures' && <GesturesSection edge={edge} />}
               {shown === 'defaults' && (
                 <>
           {LauncherKit && (
@@ -861,6 +931,41 @@ export function SettingsSheet({
           )}
                 </>
               )}
+              {shown === 'running' && (
+                <>
+                  <ReliabilitySection part="running" />
+          {LauncherKit && (
+            <Section
+              title="Keep it running"
+              footer="Oppo, Realme, OnePlus, Xiaomi and Samsung phones stop background apps to save battery, which can switch off the swipe from the top and the edge handles. Allow this app to run in the background."
+            >
+              <Row
+                icon="battery-charging"
+                color="#30D158"
+                title="Battery: no restrictions"
+                subtitle="Don't let the phone stop the launcher"
+                onPress={() => batteryScreen(edge)}
+                chevron
+              />
+              <Divider />
+              <Row
+                icon="rocket"
+                color="#FF9F0A"
+                title="Auto-start (ColorOS)"
+                subtitle="Allow the launcher to start by itself"
+                onPress={() =>
+                  launchIntent('android.intent.action.MAIN', {
+                    packageName: 'com.coloros.safecenter',
+                    className: 'com.coloros.safecenter.startupapp.StartupAppListActivity',
+                  }).catch(() => edge.openAppSettings())
+                }
+                chevron
+              />
+            </Section>
+          )}
+                </>
+              )}
+              {shown === 'help' && <ReliabilitySection part="help" />}
               {shown === 'updates' && <UpdatesSection updates={updates} />}
               {shown === 'health' && (
                 <HealthSection updates={updates} edge={edge} isDefault={isDefault} notificationAccess={notificationAccess} />

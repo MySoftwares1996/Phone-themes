@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useState, useSyncExternalStore } from 'react';
 
 import { LauncherKit } from '../../modules/launcher-kit';
 
@@ -284,23 +284,47 @@ export function rowFactor(row: Row, auto = true): number {
     : heightFactor(row.item.type, row.item.size, auto, row.item.step);
 }
 
-const AUTO_KEY = 'widgetAutoHeight';
+/**
+ * A small saved setting that every screen sees at once (the widgets page and Settings both show it), kept on the
+ * phone through LauncherKit.
+ */
+function sharedSetting<T>(key: string, parse: (raw: string | null | undefined) => T, write: (v: T) => string) {
+  const listeners = new Set<() => void>();
+  let value: T;
+  try {
+    value = parse(LauncherKit?.getSetting(key));
+  } catch {
+    value = parse(undefined);
+  }
+  const subscribe = (l: () => void) => {
+    listeners.add(l);
+    return () => {
+      listeners.delete(l);
+    };
+  };
+  const get = () => value;
+  const set = (v: T) => {
+    if (v === value) return;
+    value = v;
+    try {
+      LauncherKit?.setSetting(key, write(v));
+    } catch {
+      // not saved: it still applies until the app closes
+    }
+    listeners.forEach((l) => l());
+  };
+  return function useShared() {
+    const v = useSyncExternalStore(subscribe, get);
+    return [v, set] as const;
+  };
+}
 
 /** The "Auto height" switch of the widgets page (on unless turned off), saved on the phone. */
-export function useAutoHeight() {
-  const [auto, setAuto] = useState(() => {
-    try {
-      return LauncherKit?.getSetting(AUTO_KEY) !== '0';
-    } catch {
-      return true;
-    }
-  });
-  const set = useCallback((on: boolean) => {
-    setAuto(on);
-    LauncherKit?.setSetting(AUTO_KEY, on ? '1' : '0');
-  }, []);
-  return [auto, set] as const;
-}
+export const useAutoHeight = sharedSetting<boolean>(
+  'widgetAutoHeight',
+  (raw) => raw !== '0',
+  (on) => (on ? '1' : '0'),
+);
 
 /** Height of the rows in "small widget" units, plus the gaps between rows. */
 export function measure(rows: Row[], auto = true) {
@@ -331,21 +355,10 @@ export function unitFor(rows: Row[], width: number, height: number, auto = true)
 export const widgetRadius = (height: number) => Math.min(26, height * 0.19);
 
 export type WidgetsAlign = 'top' | 'middle' | 'bottom';
-const ALIGN_KEY = 'widgetsAlign';
 
 /** Where the widgets sit on their page: Top (as before), Middle or Bottom. Saved on the phone. */
-export function useWidgetsAlign() {
-  const [align, setAlign] = useState<WidgetsAlign>(() => {
-    try {
-      const v = LauncherKit?.getSetting(ALIGN_KEY);
-      return v === 'middle' || v === 'bottom' ? v : 'top';
-    } catch {
-      return 'top';
-    }
-  });
-  const set = useCallback((v: WidgetsAlign) => {
-    setAlign(v);
-    LauncherKit?.setSetting(ALIGN_KEY, v);
-  }, []);
-  return [align, set] as const;
-}
+export const useWidgetsAlign = sharedSetting<WidgetsAlign>(
+  'widgetsAlign',
+  (raw) => (raw === 'middle' || raw === 'bottom' ? raw : 'top'),
+  (v) => v,
+);

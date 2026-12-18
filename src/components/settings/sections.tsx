@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Alert, AppState, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { launchIntent } from '../../launch';
 import { canLockScreen } from '../../doubleTapLock';
@@ -80,7 +80,7 @@ export function GesturesSection({ edge }: { edge: ReturnType<typeof useEdgeTrigg
         subtitle={
           edge.topEdge
             ? 'Two taps on empty space; icons, widgets and the dock work as before'
-            : 'Turn on “Swipe from the very top” below first (it needs the accessibility service)'
+            : 'Turn on “Swipe from the very top” in Control & notification centre first (it needs the accessibility service)'
         }
         right={
           <IosSwitch
@@ -96,7 +96,7 @@ export function GesturesSection({ edge }: { edge: ReturnType<typeof useEdgeTrigg
         color="#0A84FF"
         title="Double-tap the status bar to lock"
         subtitle={
-          edge.topEdge ? 'In every app; a tap on a Live Alert capsule still opens it' : 'Turn on “Swipe from the very top” below first'
+          edge.topEdge ? 'In every app; a tap on a Live Alert capsule still opens it' : 'Turn on “Swipe from the very top” in Control & notification centre first'
         }
         right={
           <IosSwitch
@@ -178,7 +178,7 @@ export function LiveAlertsSection() {
  * screen that is closed or crashes is replaced by the phone's own launcher. The last crash, if any, is shown so it
  * can be sent and fixed.
  */
-export function ReliabilitySection() {
+export function ReliabilitySection({ part = 'all' }: { part?: 'all' | 'running' | 'help' }) {
   const [unlimited, setUnlimited] = useState<boolean | null>(null);
   const [problem, setProblem] = useState<{ time: number; text: string } | null>(null);
   const [report, setReport] = useState(false);
@@ -200,47 +200,69 @@ export function ReliabilitySection() {
       sub.remove();
     };
   }, []);
-  return (
-    <Section
-      title="Keep the launcher on"
-      footer="If the phone goes back to its own launcher by itself, the launcher was closed or crashed. Allow it to run without battery limits, and in ColorOS also lock it in Recents (pull its card down). Something wrong? Send a report: you see all of it first, and you choose where it goes."
-    >
-      {unlimited !== null && (
-        <Row
-          icon="battery-charging"
-          color="#30D158"
-          title="Run without battery limits"
-          subtitle={unlimited ? 'Allowed: Android won’t close the launcher to save battery' : 'Android may close the launcher in the background'}
-          onPress={unlimited ? undefined : () => LauncherKit?.requestIgnoreBatteryOptimizations?.()}
-          right={unlimited ? <Ionicons name="checkmark-circle" size={22} color="#30D158" /> : <Text style={styles.valueWarn}>Allow</Text>}
-        />
-      )}
-      {problem && (
-        <>
-          {unlimited !== null && <Divider />}
-          <Row
-            icon="bug"
-            color="#FF453A"
-            title={`Last crash: ${new Date(problem.time).toLocaleString()}`}
-            subtitle={problem.text.split('\n').slice(0, 6).join('\n')}
-            onPress={() => {
-              LauncherKit?.clearLastProblem?.();
-              setProblem(null);
-            }}
-            right={<Text style={styles.valueWarn}>Clear</Text>}
-          />
-        </>
-      )}
-      {(unlimited !== null || problem) && <Divider />}
+  const showRun = part !== 'help' && unlimited !== null;
+  const showCrash = part !== 'running' && problem !== null;
+  const showReport = part !== 'running';
+  const rows: ReactNode[] = [];
+  if (showRun) {
+    rows.push(
       <Row
+        key="battery"
+        icon="battery-charging"
+        color="#30D158"
+        title="Run without battery limits"
+        subtitle={unlimited ? 'Allowed: Android won’t close the launcher to save battery' : 'Android may close the launcher in the background'}
+        onPress={unlimited ? undefined : () => LauncherKit?.requestIgnoreBatteryOptimizations?.()}
+        right={unlimited ? <Ionicons name="checkmark-circle" size={22} color="#30D158" /> : <Text style={styles.valueWarn}>Allow</Text>}
+      />,
+    );
+  }
+  if (showCrash && problem) {
+    rows.push(
+      <Row
+        key="crash"
+        icon="bug"
+        color="#FF453A"
+        title={`Last crash: ${new Date(problem.time).toLocaleString()}`}
+        subtitle={problem.text.split('\n').slice(0, 6).join('\n')}
+        onPress={() => {
+          LauncherKit?.clearLastProblem?.();
+          setProblem(null);
+        }}
+        right={<Text style={styles.valueWarn}>Clear</Text>}
+      />,
+    );
+  }
+  if (showReport) {
+    rows.push(
+      <Row
+        key="report"
         icon="paper-plane"
         color="#0A84FF"
         title="Send report to Claude"
         subtitle="App version, phone model, permissions, the last crash and recent errors. Nothing personal."
         onPress={() => setReport(true)}
         chevron
-      />
-      <ReportSheet visible={report} onClose={() => setReport(false)} />
+      />,
+    );
+  }
+  if (!rows.length) return null;
+  return (
+    <Section
+      title={part === 'help' ? 'Help & report' : 'Keep the launcher on'}
+      footer={
+        part === 'help'
+          ? 'Something wrong? Send a report: you see all of it first, and you choose where it goes.'
+          : 'If the phone goes back to its own launcher by itself, the launcher was closed or crashed. Allow it to run without battery limits, and in ColorOS also lock it in Recents (pull its card down).'
+      }
+    >
+      {rows.map((row, i) => (
+        <View key={i}>
+          {i > 0 && <Divider />}
+          {row}
+        </View>
+      ))}
+      {showReport && <ReportSheet visible={report} onClose={() => setReport(false)} />}
     </Section>
   );
 }

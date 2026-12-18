@@ -143,7 +143,10 @@ function HomeScreen() {
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (settingsOpen) setSettingsOpen(false);
+      if (settingsOpen) {
+        // A Settings page steps back to the list first; the list closes Settings.
+        if (!runBackLayer()) setSettingsOpen(false);
+      }
       else if (controlsController.isOpen) hideControls();
       else if (notificationsController.isOpen) hideNotifications();
       else if (drawerController.isOpen) hideDrawer();
