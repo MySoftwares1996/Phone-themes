@@ -1,6 +1,5 @@
 import { Platform, PlatformColor, StyleSheet, type ImageStyle, type OpaqueColorValue, type TextStyle, type ViewStyle } from 'react-native';
 
-import { useLauncherSettings, type Design } from '../settings/LauncherSettings';
 import { isLightScheme, useLightScheme } from './scheme';
 
 export { useLightScheme };
@@ -84,8 +83,8 @@ export const mdDark = build(DARK);
 const mdLight = build(LIGHT);
 
 /**
- * The phone's Material You colours in the current scheme (light or dark, Settings › Design › Colours). Read them
- * while drawing (a component that uses them redraws on a change through usePixel or useLightScheme).
+ * The phone's Material You colours in the current scheme (light or dark, Settings › Colours). Read them
+ * while drawing (a component that uses them redraws on a change through useLightScheme).
  */
 export const md = Object.defineProperties(
   {} as Record<Role, ColorValue>,
@@ -139,13 +138,3 @@ export function themed<T extends { [K in keyof T]: AnyStyle }>(make: () => T & {
 
 /** Shapes: Pixel's rounded corners. */
 export const shape = { small: 12, medium: 16, large: 24, extraLarge: 28, full: 999 };
-
-/** True while the Pixel design is chosen (Settings › Wallpaper & style › Design). */
-export function usePixel(): boolean {
-  useLightScheme(); // redraw with the other colours when the scheme changes
-  return useLauncherSettings().settings.design === 'pixel';
-}
-
-export function useDesign(): Design {
-  return useLauncherSettings().settings.design;
-}

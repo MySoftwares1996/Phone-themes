@@ -6,7 +6,7 @@ import { switchOffCapsule } from '../liveAlerts/liveAlerts';
 import { setSchemeChoice, type SchemeChoice } from '../pixel/scheme';
 
 export type HomeLayout = 'drawer' | 'standard';
-/** How the app drawer shows the apps: the iPhone-style App Library, one A–Z grid, or coloured groups. */
+/** How the app drawer shows the apps: one A–Z grid, or coloured groups. */
 export type DrawerStyle = 'all' | 'groups';
 /** Where the glass clock card shows: nowhere, on the home screen pages, or on every screen (also the app drawer). */
 export type ClockMode = 'off' | 'home' | 'everywhere';
@@ -24,14 +24,7 @@ export const ICON_SPACING: Record<IconSpacing, { pad: number; gap: number }> = {
   wide: { pad: 24, gap: 30 },
 };
 
-/** How the Settings screen itself looks. */
-
-/** The whole look: Pixel (Material You, the default) or the iPhone-style glass look. */
-export type Design = 'pixel' | 'ios';
-
 export type LauncherSettings = {
-  /** Pixel (Material You colours from the wallpaper, flat surfaces) or the iPhone-style glass look. */
-  design: Design;
   /** Pixel's colours: light or dark with the phone (auto), or always light or dark. */
   pixelColors: SchemeChoice;
   /** Look of this Settings screen: glass cards, classic grouped list, Material tonal cards, or minimal flat list. */
@@ -99,7 +92,6 @@ export const COLUMN_OPTIONS = [3, 4, 5, 6];
 export const ROW_OPTIONS = [4, 5, 6, 7];
 
 const DEFAULTS: LauncherSettings = {
-  design: 'pixel',
   pixelColors: 'auto',
   clockMode: 'home',
   badges: true,
@@ -157,7 +149,7 @@ function load(): LauncherSettings {
     // Version 7: the Pixel (Material You) design is the default; the iPhone look stays in Settings › Wallpaper & style.
     const pixel =
       (version ?? 1) < 7
-        ? { design: 'pixel' as const, ...(saved.drawerStyle === 'groups' ? {} : { drawerStyle: 'all' as const }) }
+        ? { ...(saved.drawerStyle === 'groups' ? {} : { drawerStyle: 'all' as const }) }
         : {};
     // Version 8: the iPhone design is gone. Anyone who had switched back to it moves to Pixel, with Pixel's Settings and
     // app list.
@@ -165,7 +157,7 @@ function load(): LauncherSettings {
     const noLibrary = (saved as { drawerStyle?: string }).drawerStyle === 'library' ? { drawerStyle: 'all' as const } : {};
     const noIphone =
       (saved as { design?: string }).design === 'ios'
-        ? { design: 'pixel' as const, drawerStyle: 'all' as const }
+        ? { drawerStyle: 'all' as const }
         : {};
     let lock = normalizeLock(saved.lock);
     // …and the lock screen's clock becomes Pixel's: hours above minutes, regular weight (only if never restyled).
@@ -192,7 +184,7 @@ const SettingsContext = createContext<ContextValue>({ settings: DEFAULTS, update
 function loadAndApply() {
   const s = load();
   switchOffCapsule();
-  setSchemeChoice(s.pixelColors, s.design === 'pixel');
+  setSchemeChoice(s.pixelColors);
   return s;
 }
 
@@ -202,7 +194,7 @@ export function LauncherSettingsProvider({ children }: { children: ReactNode }) 
   const update = useCallback((patch: Partial<LauncherSettings>) => {
     setSettings((prev) => {
       const next = { ...prev, ...patch };
-      if (patch.design !== undefined || patch.pixelColors !== undefined) setSchemeChoice(next.pixelColors, next.design === 'pixel');
+      if (patch.pixelColors !== undefined) setSchemeChoice(next.pixelColors);
       LauncherKit?.setSetting(STORAGE_KEY, JSON.stringify({ ...next, version: SETTINGS_VERSION }));
       // The native side decides on its own whether to show the lock screen when the screen goes off.
       if (patch.lockScreen !== undefined) LauncherKit?.setSetting('lockScreen', patch.lockScreen ? 'on' : 'off');

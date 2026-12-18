@@ -36,7 +36,7 @@ function PanelStatusIcons() {
 /** The chosen theme, so the panels over other apps match the home screen. */
 function ThemedOverlay({ children }: { children: ReactNode }) {
   const { settings } = useLauncherSettings();
-  return <ThemeProvider theme={themeFor(settings.themeId, settings.design)}>{children}</ThemeProvider>;
+  return <ThemeProvider theme={themeFor(settings.themeId)}>{children}</ThemeProvider>;
 }
 
 /** A panel screen that only becomes visible this long after it was opened was opened behind the lock. */

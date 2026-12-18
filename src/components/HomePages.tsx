@@ -48,7 +48,6 @@ export function HomePages({
   homeSignal?: number;
 }) {
   const theme = useTheme();
-  const pixel = useLauncherSettings().settings.design === 'pixel';
   const { settings } = useLauncherSettings();
   const [size, setSize] = useState({ width: 0, height: 0 });
   const editingWidgets = useWidgetEditing();
@@ -250,8 +249,8 @@ export function HomePages({
         )}
       </View>
       {lastPage > 0 && (
-        // Pixel: the page dots stay just above the dock. iPhone: they show over the Search pill while swiping.
-        <Animated.View pointerEvents="none" style={[styles.dots, pixel ? styles.dotsPixel : { opacity: pageSwipe }]}>
+        // The page dots stay just above the dock.
+        <Animated.View pointerEvents="none" style={[styles.dots, styles.dotsPixel]}>
           {pages.slice(0, lastPage + 1).map((_, i) => (
             <View
               key={i}

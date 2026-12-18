@@ -15,11 +15,10 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { ink, usePixel } from '../pixel/md';
+import { ink, useLightScheme } from '../pixel/md';
 import { LauncherKit, type CellularSim } from '../../modules/launcher-kit';
 import { formatDuration, useCalls, useTicker } from '../dialer/useCalls';
 import { shortTime } from './Clock';
-import { BatteryIcon } from './BatteryIcon';
 import { useAppIcon } from './InstalledAppIcon';
 import { slowTicks } from '../hooks/powerSave';
 import { every, onNotificationsChanged, onStatusChanged } from '../hooks/changeEvents';
@@ -253,9 +252,9 @@ function carrierName(): string {
 
 function Row({ lock, surface }: { lock?: boolean; surface?: boolean }) {
   const [carrier] = useState(() => (lock ? carrierName() : ''));
-  const pixel = usePixel();
-  // On a Pixel panel the row takes the panel's text colour (dark on the light panels); elsewhere it is white.
-  const fg = surface && pixel ? ink.text : '#FFFFFF';
+  useLightScheme(); // redraw when the light or dark scheme changes
+  // On a panel the row takes the panel's text colour (dark on the light panels); elsewhere it is white.
+  const fg = surface ? ink.text : '#FFFFFF';
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const [snap, setSnap] = useState<Snapshot | null>(null);
@@ -354,7 +353,7 @@ function Row({ lock, surface }: { lock?: boolean; surface?: boolean }) {
             {carrier}
           </Text>
         ) : (
-          <Text style={[styles.time, { color: fg }, pixel && styles.timePixel]}>{shortTime(now)}</Text>
+          <Text style={[styles.time, { color: fg }, styles.timePixel]}>{shortTime(now)}</Text>
         )}
         {!lock && notes.length > 0 && (
           <View style={styles.notes} accessible accessibilityLabel={`Notifications from ${notes.length} apps`}>
@@ -378,22 +377,13 @@ function Row({ lock, surface }: { lock?: boolean; surface?: boolean }) {
       )}
 
       <View style={styles.right}>
-        {showAirplane && (pixel ? <MaterialIcons name="airplanemode-active" size={16} color={fg} /> : <Ionicons name="airplane" size={16} color={fg} />)}
+        {showAirplane && <MaterialIcons name="airplanemode-active" size={16} color={fg} />}
         {showBluetooth && <Ionicons name="bluetooth" size={16} color={fg} />}
         {live.map((s, i) => showSim[i] && <SimSignal key={s.slot} sim={s} fg={fg} />)}
-        {showWifi && (pixel ? <MaterialIcons name="network-wifi" size={17} color={fg} /> : <Ionicons name="wifi" size={17} color={fg} />)}
-        {pixel ? (
-          // Pixel: the percentage first, then an upright battery.
-          <>
-            {showBattery && snap && snap.battery != null && <Text style={[styles.percent, styles.percentPixel, { color: fg }]}>{snap.battery}%</Text>}
-            {showBattery && snap && <MaterialIcons name={pixelBattery(snap.battery, snap.charging)} size={17} color={fg} style={styles.batteryPixel} />}
-          </>
-        ) : (
-          <>
-            {showBattery && snap && <BatteryIcon level={snap.battery} charging={snap.charging} height={14} color={fg} />}
-            {showBattery && snap && snap.battery != null && <Text style={[styles.percent, { color: fg }]}>{snap.battery}</Text>}
-          </>
-        )}
+        {showWifi && <MaterialIcons name="network-wifi" size={17} color={fg} />}
+        {/* The percentage first, then an upright battery. */}
+        {showBattery && snap && snap.battery != null && <Text style={[styles.percent, styles.percentPixel, { color: fg }]}>{snap.battery}%</Text>}
+        {showBattery && snap && <MaterialIcons name={pixelBattery(snap.battery, snap.charging)} size={17} color={fg} style={styles.batteryPixel} />}
       </View>
     </View>
   );

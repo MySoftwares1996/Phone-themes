@@ -302,7 +302,7 @@ function HomeScreen() {
 function Themed() {
   const { settings } = useLauncherSettings();
   return (
-    <ThemeProvider theme={themeFor(settings.themeId, settings.design)}>
+    <ThemeProvider theme={themeFor(settings.themeId)}>
       <BadgeProvider>
         <AppMenuProvider>
           <HomeScreen />

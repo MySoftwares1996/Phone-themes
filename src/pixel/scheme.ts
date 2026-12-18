@@ -9,7 +9,6 @@ export type SchemeChoice = 'auto' | 'light' | 'dark';
 
 let choice: SchemeChoice = 'auto';
 /** Only the Pixel design has a light scheme; the iPhone look is always dark. */
-let pixel = true;
 /** The phone's own dark theme (Display › Dark theme), read from the system; dark until known. */
 let systemDark = true;
 let light = false;
@@ -25,7 +24,7 @@ function readSystem() {
 }
 
 function recompute() {
-  const next = pixel && (choice === 'auto' ? !systemDark : choice === 'light');
+  const next = choice === 'auto' ? !systemDark : choice === 'light';
   if (next === light) return;
   light = next;
   listeners.forEach((l) => l());
@@ -43,10 +42,9 @@ onStatusChanged(() => {
   recompute();
 });
 
-/** Set from the saved settings (Settings › Design, and its Colours). */
-export function setSchemeChoice(next: SchemeChoice | undefined, pixelDesign: boolean) {
+/** Set from the saved settings (Settings › Colours). */
+export function setSchemeChoice(next: SchemeChoice | undefined) {
   choice = next ?? 'auto';
-  pixel = pixelDesign;
   recompute();
 }
 

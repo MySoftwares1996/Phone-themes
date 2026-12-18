@@ -3,7 +3,7 @@ import { type ComponentProps, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { type IconStyle } from '../../../modules/launcher-kit';
 import { haptic } from '../../haptics';
-import { md, usePixel, useLightScheme, ink, themed } from '../../pixel/md';
+import { md, useLightScheme, ink, themed } from '../../pixel/md';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -12,8 +12,8 @@ export const BLUE = '#0A84FF';
 export const GREEN = '#30D158';
 
 export const ICON_STYLE_TEXT: Record<IconStyle, { label: string; hint: string }> = {
-  glass: { label: 'Glass', hint: 'Clear crystal glass icons for every app, like iOS 26.' },
-  glow: { label: 'Glow', hint: 'Glass tiles tinted in each app’s color with a soft glow, like iOS 27. New apps join by themselves.' },
+  glass: { label: 'Glass', hint: 'Clear crystal glass icons for every app.' },
+  glow: { label: 'Glow', hint: 'Glass tiles tinted in each app’s color with a soft glow. New apps join by themselves.' },
   colorful: { label: 'Vivid', hint: "Each app in its own colours, the same rounded shape, with a soft shine and shadow. Easy to tell apart at a glance." },
   tinted: { label: 'Tinted', hint: 'Every icon redrawn in one color.' },
   original: { label: 'Original', hint: 'Icons exactly as each app ships them.' },
@@ -35,7 +35,7 @@ export function Segmented<T extends string | number>({
   onChange: (v: T) => void;
   label?: (v: T) => string;
 }) {
-  const pixel = usePixel();
+  useLightScheme(); // redraw when the light or dark scheme changes
   return (
     <View style={styles.segmented}>
       {options.map((opt) => {
@@ -46,9 +46,9 @@ export function Segmented<T extends string | number>({
             accessibilityRole="button"
             accessibilityState={{ selected }}
             onPress={() => onChange(opt)}
-            style={[styles.segment, selected && styles.segmentOn, pixel && selected && { backgroundColor: md.secondaryContainer, boxShadow: undefined }]}
+            style={[styles.segment, selected && { backgroundColor: md.secondaryContainer }]}
           >
-            <Text numberOfLines={1} style={[styles.segmentText, selected && styles.segmentTextOn, pixel && selected && { color: md.onSecondaryContainer }]}>
+            <Text numberOfLines={1} style={[styles.segmentText, selected && { color: md.onSecondaryContainer }]}>
               {label(opt)}
             </Text>
           </Pressable>
@@ -58,37 +58,9 @@ export function Segmented<T extends string | number>({
   );
 }
 
-/** iOS switch: green track, white knob. */
+/** Material 3 switch: a filled primary track while on, an outlined track with a small knob while off. */
 export function IosSwitch({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
-  const pixel = usePixel();
-  if (pixel) {
-    // Material 3 switch: a filled primary track while on, an outlined track with a small knob while off.
-    return (
-      <Pressable
-        accessibilityRole="switch"
-        accessibilityLabel={label}
-        accessibilityState={{ checked: value }}
-        onPress={() => {
-          haptic('select');
-          onChange(!value);
-        }}
-        hitSlop={8}
-        style={[
-          styles.switch,
-          { backgroundColor: value ? md.primary : md.surfaceContainerHighest, borderWidth: 2, borderColor: value ? md.primary : md.outline, padding: 4 },
-          value && styles.switchOn,
-        ]}
-      >
-        <View
-          style={
-            value
-              ? { width: 22, height: 22, borderRadius: 11, backgroundColor: md.onPrimary }
-              : { width: 14, height: 14, borderRadius: 7, marginLeft: 2, backgroundColor: md.outline }
-          }
-        />
-      </Pressable>
-    );
-  }
+  useLightScheme(); // redraw when the light or dark scheme changes
   return (
     <Pressable
       accessibilityRole="switch"
@@ -99,9 +71,19 @@ export function IosSwitch({ value, onChange, label }: { value: boolean; onChange
         onChange(!value);
       }}
       hitSlop={8}
-      style={[styles.switch, { backgroundColor: value ? GREEN : ink.a(0.22) }, value && styles.switchOn]}
+      style={[
+        styles.switch,
+        { backgroundColor: value ? md.primary : md.surfaceContainerHighest, borderWidth: 2, borderColor: value ? md.primary : md.outline, padding: 4 },
+        value && styles.switchOn,
+      ]}
     >
-      <View style={styles.knob} />
+      <View
+        style={
+          value
+            ? { width: 22, height: 22, borderRadius: 11, backgroundColor: md.onPrimary }
+            : { width: 14, height: 14, borderRadius: 7, marginLeft: 2, backgroundColor: md.outline }
+        }
+      />
     </Pressable>
   );
 }
@@ -297,29 +279,9 @@ export const styles = themed(() => ({
 
   segmented: { flexDirection: 'row', borderRadius: 14, padding: 3, backgroundColor: ink.a(0.1) },
   segment: { flex: 1, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  segmentOn: {
-    backgroundColor: ink.a(0.94),
-    shadowColor: '#000',
-    shadowOpacity: 0.25,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 3,
-  },
   segmentText: { color: ink.text, fontSize: 14, fontWeight: '600' },
-  segmentTextOn: { color: ink.inverse },
 
   switch: { width: 52, height: 32, borderRadius: 16, padding: 3, justifyContent: 'center' },
   switchOn: { alignItems: 'flex-end' },
-  knob: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: ink.text,
-    shadowColor: '#000',
-    shadowOpacity: 0.25,
-    shadowRadius: 3,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 2,
-  },
   signature: { color: ink.a(0.4), fontSize: 12, textAlign: 'center', marginTop: 4 },
 }));

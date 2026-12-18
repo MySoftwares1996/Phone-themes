@@ -6,10 +6,8 @@ import {
   type InstalledApp,
 } from "../../modules/launcher-kit";
 import type { Shortcut } from "../apps";
-import { usePixel } from "../pixel/md";
-import { useTheme } from "../theme/ThemeContext";
+import { useLightScheme } from "../pixel/md";
 import { AppIcon } from "./AppIcon";
-import { Glass } from "./Glass";
 import { InstalledAppIcon } from "./InstalledAppIcon";
 
 type Props = {
@@ -23,8 +21,7 @@ type Props = {
  * Phone always opens this launcher's own Phone app, never Android's "Open with" chooser.
  */
 export function Dock({ shortcuts, defaults, apps }: Props) {
-  const theme = useTheme();
-  const pixel = usePixel();
+  useLightScheme(); // redraw when the light or dark scheme changes
 
   const icons = shortcuts.map((s) => {
     if (s.key === "phone" && LauncherKit) {
@@ -46,14 +43,8 @@ export function Dock({ shortcuts, defaults, apps }: Props) {
       <AppIcon key={s.key} shortcut={s} showLabel={false} />
     );
   });
-  // Pixel: the dock icons sit straight on the wallpaper, no tray behind them.
-  if (pixel)
-    return <View style={[styles.dock, styles.dockPixel]}>{icons}</View>;
-  return (
-    <Glass radius={theme.radius.dock} style={styles.dock}>
-      {icons}
-    </Glass>
-  );
+  // The dock icons sit straight on the wallpaper, no tray behind them.
+  return <View style={[styles.dock, styles.dockPixel]}>{icons}</View>;
 }
 
 const styles = StyleSheet.create({

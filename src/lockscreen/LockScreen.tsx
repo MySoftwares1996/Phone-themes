@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { mdDark as md, usePixel } from '../pixel/md';
+import { mdDark as md, useLightScheme } from '../pixel/md';
 import { LauncherKit, type AppNotification } from '../../modules/launcher-kit';
 import { ChargeOnPlugIn } from '../components/ChargeAnimation';
 import { IncomingCallCard, useRingingCall } from './IncomingCall';
@@ -178,10 +178,10 @@ function AppBadge({ packageName, size }: { packageName: string; size: number }) 
 }
 
 function Card({ children, style, dark }: { children: ReactNode; style?: StyleProp<ViewStyle>; dark?: boolean }) {
-  const pixel = usePixel();
+  useLightScheme(); // redraw when the light or dark scheme changes
   return (
     <View
-      style={[styles.card, dark && styles.cardDark, pixel && { backgroundColor: md.surfaceContainer, borderWidth: 0, borderRadius: 24 }, style]}
+      style={[styles.card, dark && styles.cardDark, { backgroundColor: md.surfaceContainer, borderWidth: 0, borderRadius: 24 }, style]}
     >
       {children}
     </View>
@@ -451,7 +451,6 @@ function CornerButton({
   onPress: () => void;
   preview: boolean;
 }) {
-  const pixel = usePixel();
   if (kind === 'none') return <View style={{ width: 50 }} />;
   const def = BUTTONS.find((b) => b.id === kind)!;
   return (
@@ -464,16 +463,15 @@ function CornerButton({
       accessibilityLabel={def.label}
       style={({ pressed }) => [
         styles.corner,
-        // Pixel: tonal circles, the primary colour while on (torch lit).
-        pixel && { width: 56, height: 56, borderRadius: 28, borderWidth: 0, backgroundColor: on ? md.primary : md.surfaceContainerHigh },
-        !pixel && on && styles.cornerOn,
+        // Tonal circles, the primary colour while on (torch lit).
+        { width: 56, height: 56, borderRadius: 28, borderWidth: 0, backgroundColor: on ? md.primary : md.surfaceContainerHigh },
         pressed && { transform: [{ scale: 0.9 }] },
       ]}
     >
       <Ionicons
         name={def.icon as keyof typeof Ionicons.glyphMap}
         size={22}
-        color={pixel ? (on ? md.onPrimary : md.onSurface) : on ? '#000' : '#fff'}
+        color={on ? md.onPrimary : md.onSurface}
       />
     </Pressable>
   );
@@ -868,7 +866,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cornerOn: { backgroundColor: '#fff' },
   orbWrap: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)' },
   orb: {
     overflow: 'hidden',

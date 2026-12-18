@@ -33,19 +33,17 @@ const load = (saved?: object, others: Record<string, string> = {}) => {
   return seen;
 };
 
-test('a fresh install is Pixel', () => {
-  expect(load().design).toBe('pixel');
+test('a fresh install starts on the All apps list', () => {
+  expect(load().drawerStyle).toBe('all');
 });
 
 test('someone who had switched back to the iPhone design moves to Pixel, with the plain All apps list', () => {
   const s = load({ version: 7, design: 'ios', drawerStyle: 'library' });
-  expect(s.design).toBe('pixel');
   expect(s.drawerStyle).toBe('all');
 });
 
 test('a Pixel user keeps their choices (grouped app list stays)', () => {
   const s = load({ version: 7, design: 'pixel', drawerStyle: 'groups', pixelColors: 'dark' });
-  expect(s.design).toBe('pixel');
   expect(s.drawerStyle).toBe('groups');
   expect(s.pixelColors).toBe('dark');
 });

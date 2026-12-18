@@ -416,7 +416,7 @@ export function SettingsSheet({
               <Row icon="cloud-download" color="#8E8E93" title="Software Update" onPress={() => go('updates')} chevron />
             </Section>
 
-            <Text style={styles.signature}>Phone Themes Launcher · iOS 26 glass</Text>
+            <Text style={styles.signature}>Phone Themes Launcher</Text>
             </>
             )}
           </ScrollView>
@@ -611,18 +611,18 @@ export function SettingsSheet({
           </Section>
           <Section
             title="Status row"
-            footer="Android keeps its own status bar and cannot be restyled. Here it steps aside and this row shows the clock, the signal of each SIM that is on, Wi-Fi, Bluetooth and the iOS 26 battery, plus the call pill during a call. It shows only what fits, most important first. Network speed and app notification icons are not shown while it is on. “Also in every app” covers Android’s bar in other apps with the same row (it steps aside on the home screen, the lock screen and when the phone is sideways)."
+            footer="Android keeps its own status bar and cannot be restyled. Here it steps aside and this row shows the clock, the signal of each SIM that is on, Wi-Fi, Bluetooth and the battery, plus the call pill during a call. It shows only what fits, most important first. Network speed and app notification icons are not shown while it is on. “Also in every app” covers Android’s bar in other apps with the same row (it steps aside on the home screen, the lock screen and when the phone is sideways)."
           >
             <Row
               icon="battery-full"
               color="#30D158"
-              title="iOS-style status row"
+              title="Status row"
               subtitle="In the notification and control centres"
               right={
                 <IosSwitch
                   value={settings.panelStatusBar}
                   onChange={(panelStatusBar) => update({ panelStatusBar })}
-                  label="iOS-style status row"
+                  label="Status row"
                 />
               }
             />
