@@ -1,5 +1,9 @@
 # Parked native changes
 
+Applied on 18 Dec (owner: emulator test and APK without further approval for that loop): `audit-native`, `battery-over-apps`,
+`notification-banner` and `wallpaper-brightness` are now in the tree (their notes below still describe them); the runtime
+fingerprint changed to de73ad52 with them. Nothing is parked right now.
+
 Patches here change native code, so they need a new APK (and change the runtime
 fingerprint). They are NOT applied until the owner approves an APK build.
 Apply with `git apply pending/<name>.patch`, then delete the file.

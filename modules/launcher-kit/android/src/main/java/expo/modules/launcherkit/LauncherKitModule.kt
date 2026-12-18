@@ -22,6 +22,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.drawable.AdaptiveIconDrawable
@@ -154,6 +155,7 @@ class LauncherKitModule : Module() {
 
     /** This build tells the app when notifications or the phone's switches change (no need to check so often). */
     Function("supportsChangeEvents") { true }
+    Function("supportsCustomBanner") { true }
 
     /** This build has the theme's own lock screen. */
     Function("supportsLockScreen") { true }
@@ -246,12 +248,15 @@ class LauncherKitModule : Module() {
           addAction(android.location.LocationManager.MODE_CHANGED_ACTION)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-          context.registerReceiver(statusReceiver, filter, Context.RECEIVER_EXPORTED)
+          // Only system broadcasts are wanted: other apps may not send these to the launcher.
+          context.registerReceiver(statusReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
         } else {
           context.registerReceiver(statusReceiver, filter)
         }
         statusWatching = true
       } catch (e: Exception) {
+        // Left unreported, the quick-settings tiles went stale with no trace.
+        android.util.Log.w("PhoneThemes", "Status receiver not registered: ${e.message}")
       }
       try {
         val cm = context.getSystemService(CameraManager::class.java) ?: return@OnCreate
@@ -329,6 +334,51 @@ class LauncherKitModule : Module() {
         }
       } catch (e: Exception) {
         emptyList<String>()
+      }
+    }
+
+    /**
+     * How bright the top strip of a photo is as shown full screen (cover-cropped), 0 black to 1 white; -1 when it can't
+     * be read. The home screen uses it to choose dark or white text for the status row.
+     */
+    AsyncFunction("getImageBrightnessAsync") { uri: String ->
+      try {
+        val path = android.net.Uri.parse(uri).path ?: return@AsyncFunction -1.0
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeFile(path, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@AsyncFunction -1.0
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 400) sample *= 2
+        val bmp = android.graphics.BitmapFactory.decodeFile(path, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample })
+          ?: return@AsyncFunction -1.0
+        val screen = context.resources.displayMetrics
+        val screenAspect = screen.widthPixels.toFloat() / screen.heightPixels
+        val w = bmp.width
+        val h = bmp.height
+        // Cover: the part of the picture that is on the screen.
+        val visW: Int
+        val visH: Int
+        if (w.toFloat() / h > screenAspect) { visH = h; visW = (h * screenAspect).toInt().coerceAtLeast(1) } else { visW = w; visH = (w / screenAspect).toInt().coerceAtLeast(1) }
+        val left = (w - visW) / 2
+        val top = (h - visH) / 2
+        val band = (visH * 0.06f).toInt().coerceAtLeast(2)
+        var sum = 0.0
+        var n = 0
+        var y = top
+        while (y < top + band && y < h) {
+          var x = left
+          while (x < left + visW && x < w) {
+            val c = bmp.getPixel(x, y)
+            sum += (0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c)) / 255.0
+            n++
+            x += 2
+          }
+          y++
+        }
+        bmp.recycle()
+        if (n == 0) -1.0 else sum / n
+      } catch (e: Exception) {
+        -1.0
       }
     }
 
@@ -1161,7 +1211,9 @@ class LauncherKitModule : Module() {
             mapOf(
               "packageName" to if (other) "$pkg@$serial" else pkg,
               "label" to it.label.toString(),
-              "clone" to other
+              "clone" to other,
+              // Android's own category (games, social, maps...), -1 when the app doesn't say.
+              "category" to (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) it.applicationInfo.category else -1)
             )
           }
           .distinctBy { it["packageName"] }

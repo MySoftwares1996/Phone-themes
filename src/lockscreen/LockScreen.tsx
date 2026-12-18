@@ -381,12 +381,14 @@ function Notes({
   const [expanded, setExpanded] = useState(false);
   // Cleared here: gone at once, while Android removes them (the list is read again when it does).
   const [cleared, setCleared] = useState<ReadonlySet<string>>(() => new Set());
-  const items = useMemo(() => all.filter((n) => !cleared.has(n.key)), [all, cleared]);
-  const clearKeys = useCallback((keys: string[]) => {
-    setCleared((prev) => new Set([...prev, ...keys]));
-    for (const k of keys) {
+  // Remembered by key and post time: the same chat posting a new message again comes back as a new card.
+  const stamp = (n: AppNotification) => `${n.key}|${n.postTime}`;
+  const items = useMemo(() => all.filter((n) => !cleared.has(stamp(n))), [all, cleared]);
+  const clearKeys = useCallback((list: AppNotification[]) => {
+    setCleared((prev) => new Set([...prev, ...list.map(stamp)]));
+    for (const n of list) {
       try {
-        LauncherKit?.dismissNotification(k);
+        LauncherKit?.dismissNotification(n.key);
       } catch {
         // the listener is reconnecting; the card stays hidden until the list is read again
       }
@@ -409,7 +411,7 @@ function Notes({
       <Pressable
         onPress={() => {
           tap('medium');
-          clearKeys(items.map((n) => n.key));
+          clearKeys(items);
         }}
         hitSlop={12}
         accessibilityRole="button"
@@ -451,7 +453,7 @@ function Notes({
       <View style={styles.notes}>
         {header}
         {shown.map((n) => (
-          <SwipeAway key={n.key} enabled={!preview} onClear={() => clearKeys([n.key])}>
+          <SwipeAway key={n.key} enabled={!preview} onClear={() => clearKeys([n])}>
             <Pressable onPress={open} accessibilityLabel={hidden ? `${n.appLabel} notification` : `${n.appLabel}: ${n.title}`}>
               <Card dark={dark} style={styles.note}>
                 <AppBadge packageName={n.packageName} size={34} />
@@ -485,7 +487,7 @@ function Notes({
           <SwipeAway
             key={s.packageName}
             enabled={!preview}
-            onClear={() => clearKeys(items.filter((n) => n.packageName === s.packageName).map((n) => n.key))}
+            onClear={() => clearKeys(items.filter((n) => n.packageName === s.packageName))}
           >
             <Pressable onPress={open} accessibilityLabel={`${s.appLabel}, ${s.count} notifications`}>
               <Card dark={dark} style={styles.note}>

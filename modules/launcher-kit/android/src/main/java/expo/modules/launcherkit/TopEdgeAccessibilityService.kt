@@ -118,6 +118,10 @@ class TopEdgeAccessibilityService : AccessibilityService() {
 
   /** A notification banner is up: the swipe zones let touches through to it, then take the top edge back. */
   private val zonesBack = Runnable { syncZoneTouch() }
+  private var banner: NotificationBanner? = null
+  /** The launcher's own banner for new notifications (not while locked: the lock screen has its own). */
+  private val bannerListener: (NotificationBanner.Data) -> Unit = { d -> if (!locked()) banner?.show(d) }
+
   private val onPeek: () -> Unit = {
     main.post {
       syncZoneTouch()
@@ -163,6 +167,8 @@ class TopEdgeAccessibilityService : AccessibilityService() {
     // The iOS-style status row over every app (the launcher draws its own on the home screen).
     strip = StatusStrip(this).also { it.start() }
     NotificationCenterService.peekListeners.add(onPeek)
+    banner = NotificationBanner(this)
+    NotificationCenterService.bannerListeners.add(bannerListener)
   }
 
   override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -426,6 +432,9 @@ class TopEdgeAccessibilityService : AccessibilityService() {
     veil?.let { v -> runCatching { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(v) } }
     veil = null
     NotificationCenterService.peekListeners.remove(onPeek)
+    NotificationCenterService.bannerListeners.remove(bannerListener)
+    banner?.hide()
+    banner = null
     strip?.stop()
     strip = null
     removeZones()

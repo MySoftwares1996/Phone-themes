@@ -56,6 +56,7 @@ class NotificationCenterService : NotificationListenerService() {
       if (wantsFullScreen(sbn, rankingMap)) LockScreenActivity.current?.fullScreenAlert(sbn.key, sbn.notification.fullScreenIntent)
       seenKeys[sbn.key] = true
       if (peek > 0) {
+        if (peek < 30_000 && bannerOn(this)) tellBanner(sbn)
         peekUntil = maxOf(peekUntil, System.currentTimeMillis() + peek)
         peekKey = sbn.key
         tellPeek()
@@ -143,6 +144,30 @@ class NotificationCenterService : NotificationListenerService() {
       private set
     @Volatile
     private var peekKey: String? = null
+
+    /** Told of a new notification that Android would show as a banner (calls and full-screen alerts excluded). */
+    val bannerListeners = java.util.concurrent.CopyOnWriteArraySet<(NotificationBanner.Data) -> Unit>()
+
+    /** Settings > Notifications > Frosted notification banner (the app saves all its settings as one JSON text). */
+    private fun bannerOn(context: Context): Boolean = try {
+      val raw = context.getSharedPreferences("launcher_kit", Context.MODE_PRIVATE).getString("setting:launcherSettings", null)
+      raw != null && org.json.JSONObject(raw).optBoolean("customBanner", false)
+    } catch (e: Exception) {
+      false
+    }
+
+    private fun tellBanner(sbn: StatusBarNotification) {
+      val n = sbn.notification
+      if (n.fullScreenIntent != null || n.category == Notification.CATEGORY_CALL) return
+      val extras = n.extras
+      val data = NotificationBanner.Data(
+        sbn.key,
+        sbn.packageName,
+        extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty(),
+        (extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
+      )
+      for (l in bannerListeners) runCatching { l(data) }
+    }
 
     /** Told when a banner starts or ends early. */
     val peekListeners = java.util.concurrent.CopyOnWriteArraySet<() -> Unit>()

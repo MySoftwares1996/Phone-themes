@@ -533,6 +533,18 @@ class StatusStrip(private val service: AccessibilityService) {
 
   // ---- what the phone is doing --------------------------------------------------------------
 
+  /** The app's "Battery percentage" choice (it saves all settings as one JSON text). */
+  private fun percentMode(ctx: Context): Int = try {
+    val raw = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("setting:launcherSettings", null)
+    when (if (raw == null) "inside" else org.json.JSONObject(raw).optString("batteryPercent", "inside")) {
+      "outside" -> 1
+      "off" -> 2
+      else -> 0
+    }
+  } catch (e: Exception) {
+    0
+  }
+
   private fun read(): Snapshot {
     val ctx = service.applicationContext
     val battery = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -570,7 +582,8 @@ class StatusStrip(private val service: AccessibilityService) {
       // Which apps have new notifications is not shown on the lock screen.
       notes = if (onLock) emptyList() else noteIcons(ctx),
       recording = screenRecording(),
-      saver = try { ctx.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true } catch (e: Exception) { false }
+      saver = try { ctx.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true } catch (e: Exception) { false },
+      percentMode = percentMode(ctx)
     )
   }
 
@@ -883,7 +896,7 @@ class StatusStrip(private val service: AccessibilityService) {
     if (a == null) return false
     if (a.clock != b.clock || a.battery != b.battery || a.charging != b.charging || a.wifi != b.wifi ||
       a.bluetooth != b.bluetooth || a.airplane != b.airplane || a.sims != b.sims || a.call != b.call ||
-      a.callSince != b.callSince || a.recording != b.recording || a.saver != b.saver
+      a.callSince != b.callSince || a.recording != b.recording || a.saver != b.saver || a.percentMode != b.percentMode
     ) return false
     if (a.notes.size != b.notes.size || a.notes.indices.any { a.notes[it] !== b.notes[it] }) return false
     val x = a.live
@@ -909,7 +922,9 @@ class StatusStrip(private val service: AccessibilityService) {
     /** The phone is recording its screen (a red dot after the clock). */
     val recording: Boolean = false,
     /** Battery saver is on (the battery is drawn amber). */
-    val saver: Boolean = false
+    val saver: Boolean = false,
+    /** Where the battery's percentage goes: 0 inside the icon, 1 next to it, 2 not shown (Settings > Status bar). */
+    val percentMode: Int = 0
   )
 
   /** One Live Alerts capsule: what to write in it and where a tap goes. */
@@ -1114,12 +1129,12 @@ private class StripView(context: Context, private val d: Float) : View(context) 
     }
     // They are drawn right to left, so the list below reads from the edge inwards.
     run {
-      // Pixel: the percentage, then an upright battery.
-      val pct = if (s.battery >= 0) "${s.battery}%" else ""
+      // iOS 27 style: a solid battery with the number cut out of it, or the percentage next to it, or neither.
+      val pct = if (s.battery >= 0 && s.percentMode == 1) "${s.battery}%" else ""
       text.textSize = w(13f)
       text.typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
       val pctW = if (pct.isEmpty()) 0f else text.measureText(pct) + w(3f)
-      place(w(10f) + pctW) { left ->
+      place(w(35f) + pctW) { left ->
         if (pct.isNotEmpty()) {
           text.color = white
           text.textAlign = Paint.Align.LEFT
@@ -1190,23 +1205,62 @@ private class StripView(context: Context, private val d: Float) : View(context) 
     canvas.drawPath(p, line)
   }
 
-  /** Pixel's battery: upright, filled from the bottom to the level, with a small nub on top. */
+  /**
+   * iOS 27's battery: a solid body, filled to the level, the rest translucent, the number (a bolt while charging) cut out
+   * of it. The part of the number over the fill is the opposite colour, over the empty rest the row's colour.
+   */
   private fun drawBattery(canvas: Canvas, left: Float, mid: Float, s: StatusStrip.Snapshot) {
-    val bw = w(9f)
-    val bh = w(15f)
-    val nubH = w(1.6f)
-    val top = mid - (bh + nubH) / 2f + nubH
-    fill.color = dim
-    canvas.drawRoundRect(RectF(left + w(2.5f), top - nubH, left + bw - w(2.5f), top + w(1f)), w(0.8f), w(0.8f), fill)
-    val body = RectF(left, top, left + bw, top + bh)
-    canvas.drawRoundRect(body, w(2.2f), w(2.2f), fill)
+    val bw = w(32f)
+    val bh = w(17f)
+    val top = mid - bh / 2f
     val pct = if (s.battery < 0) 100 else s.battery.coerceIn(0, 100)
-    fill.color = if (s.charging) Color.rgb(48, 209, 88) else if (s.saver) Color.rgb(255, 193, 7) else if (pct <= 15) Color.rgb(255, 69, 58) else white
-    canvas.save()
+    val plain = !s.charging && !s.saver && pct > 15
+    val color = if (s.charging) Color.rgb(48, 209, 88) else if (s.saver) Color.rgb(255, 193, 7) else if (pct <= 15) Color.rgb(255, 69, 58) else white
+    val dark = Color.rgb(27, 27, 31)
+    // `white` is the row's ink: white on a dark strip, near-black on a light one.
+    val rowIsLight = white == Color.WHITE
+    val cut = if (plain) (if (rowIsLight) dark else Color.WHITE) else if (s.saver) dark else Color.WHITE
+    val track = if (rowIsLight) Color.argb(102, 255, 255, 255) else Color.argb(77, 27, 27, 31)
+    val body = RectF(left, top, left + bw, top + bh)
     val clip = Path()
-    clip.addRoundRect(body, w(2.2f), w(2.2f), Path.Direction.CW)
+    clip.addRoundRect(body, w(5.4f), w(5.4f), Path.Direction.CW)
+    fill.color = track
+    canvas.drawRoundRect(body, w(5.4f), w(5.4f), fill)
+    // The nub.
+    canvas.drawRoundRect(RectF(left + bw + w(1.2f), mid - w(2.7f), left + bw + w(3.4f), mid + w(2.7f)), w(1.1f), w(1.1f), fill)
+    val fillRight = left + bw * pct / 100f
+    canvas.save()
     canvas.clipPath(clip)
-    canvas.drawRect(RectF(left, top + bh * (1f - pct / 100f), left + bw, top + bh), fill)
+    fill.color = color
+    canvas.drawRect(RectF(left, top, fillRight, top + bh), fill)
+    canvas.restore()
+    // The number or bolt, once in the row's colour (whole body), once in the cut colour over the fill only.
+    fun mark(c: Int) {
+      if (s.charging) {
+        val cx = left + bw / 2f
+        val bolt = Path()
+        bolt.moveTo(cx + w(1.4f), mid - w(6f))
+        bolt.lineTo(cx - w(3.6f), mid + w(0.7f))
+        bolt.lineTo(cx - w(0.5f), mid + w(0.7f))
+        bolt.lineTo(cx - w(1.4f), mid + w(6f))
+        bolt.lineTo(cx + w(3.6f), mid - w(1f))
+        bolt.lineTo(cx + w(0.5f), mid - w(1f))
+        bolt.close()
+        fill.color = c
+        canvas.drawPath(bolt, fill)
+      } else if (s.battery >= 0 && s.percentMode == 0) {
+        text.textSize = w(11.5f)
+        text.typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+        text.color = c
+        text.textAlign = Paint.Align.CENTER
+        canvas.drawText("${s.battery}", left + bw / 2f, mid - (text.ascent() + text.descent()) / 2f, text)
+      }
+    }
+    mark(white)
+    canvas.save()
+    canvas.clipPath(clip)
+    canvas.clipRect(RectF(left, top, fillRight, top + bh))
+    mark(cut)
     canvas.restore()
   }
 

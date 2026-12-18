@@ -45,6 +45,29 @@ function routeName(route: AudioRoute, audio: CallAudio) {
  * The call screen: the caller's picture on their own colour, who and how long, where the sound goes, six round
  * glass controls and the end button. An incoming call offers Remind me, Decline and Accept.
  */
+/**
+ * Ends one call, then answers the other as soon as the first is really gone (up to 3 s), instead of after a fixed
+ * wait that was sometimes too short (the answer then failed) and sometimes longer than needed.
+ */
+function endThenAnswer(endId: string, answerId: string) {
+  LauncherKit?.endCall(endId);
+  const started = Date.now();
+  const tryAnswer = () => {
+    let gone = true;
+    try {
+      gone = !LauncherKit?.getCalls().some((c) => c.id === endId && c.state !== 'ended');
+    } catch {
+      // the call service is between states: answer anyway after the wait below
+    }
+    if (gone || Date.now() - started > 3000) {
+      LauncherKit?.answerCall(answerId);
+      return;
+    }
+    setTimeout(tryAnswer, 100);
+  };
+  setTimeout(tryAnswer, 100);
+}
+
 export function CallScreen({
   calls,
   audio,
@@ -322,10 +345,7 @@ export function CallScreen({
           {other && (
             <Pressable
               accessibilityRole="button"
-              onPress={() => {
-                LauncherKit?.endCall(other.id);
-                setTimeout(() => LauncherKit?.answerCall(call.id), 450);
-              }}
+              onPress={() => endThenAnswer(other.id, call.id)}
               style={styles.endAccept}
             >
               <Text style={styles.endAcceptText}>End current call & accept</Text>
