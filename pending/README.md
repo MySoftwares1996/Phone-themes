@@ -21,6 +21,10 @@ Parked now:
   button, the bar showed a grey patch behind the clock (one or two of the 24 sampled colours caught the button).
   Each colour is now the middle of the five around it. Not compiled yet.
 
+- `capsule-size.patch` (2:28 screenshot, "A for both"): over apps the Live Alert capsule was about 210 x 40 dp and
+  covered signal and Wi-Fi. It is now the slim one (26 dp tall, 12.5 sp text, 16 dp icon, 24 dp progress line, wraps
+  around the camera) so it matches home and the panels. Not compiled yet. Independent of the two patches above.
+
 Live Alerts: the launcher's capsule is back (home and panels in JavaScript, over apps in the native bar), so the old
 capsule code in `StatusStrip.kt` must stay. Music is not shown in it (Android's media controls have their own place).
 
