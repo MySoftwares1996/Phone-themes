@@ -1,0 +1,291 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useState } from 'react';
+import { Pressable, Text, TextInput, View } from 'react-native';
+import {
+  WEIGHT_KEY,
+  fromDisplay,
+  formatWeight,
+  noteKey,
+  toDisplay,
+  useStored,
+  usesPounds,
+  withEntry,
+  type WeightEntry,
+} from '../personalData';
+import { MUTED, type WidgetProps, scaleOf, Shell, Cap, EditorModal, NOTE_INK, styles } from './shared';
+
+const CHECK = /^\s*(?:[-*]\s*)?(?:\[( |x|X)?\]|(☐|☑|✓))\s?(.*)$/;
+
+type NoteLine = { text: string; check: null | boolean; index: number };
+
+/** A note's lines; "[ ] milk" and "[x] bread" (or ☐ ☑) become checkboxes. */
+function parseNote(note: string): NoteLine[] {
+  return note.split('\n').map((line, index) => {
+    const m = CHECK.exec(line);
+    if (!m) return { text: line, check: null, index };
+    const done = m[1] === 'x' || m[1] === 'X' || m[2] === '☑' || m[2] === '✓';
+    return { text: m[3], check: done, index };
+  });
+}
+
+function toggleLine(note: string, index: number) {
+  const lines = note.split('\n');
+  const m = CHECK.exec(lines[index] ?? '');
+  if (!m) return note;
+  const done = m[1] === 'x' || m[1] === 'X' || m[2] === '☑' || m[2] === '✓';
+  lines[index] = `${done ? '[ ]' : '[x]'} ${m[3]}`;
+  return lines.join('\n');
+}
+
+export function NotesWidget({ widget, width, height, editing, onLongPress: onHold }: WidgetProps) {
+  const [note, setNote] = useStored<string>(noteKey(widget.id), '');
+  const [open, setOpen] = useState(false);
+  const s = scaleOf(widget.size === 'large' ? 160 : height);
+  const maxLines = widget.size === 'large' ? 13 : 4;
+  const lines = parseNote(note).filter((l) => l.text.trim() || l.check != null);
+  // The first plain line is the title when more follows it.
+  const title = lines.length > 1 && lines[0].check == null ? lines[0] : null;
+  const body = (title ? lines.slice(1) : lines).slice(0, maxLines - (title ? 1 : 0));
+  return (
+    <>
+      <Shell
+        onLongPress={onHold}
+        width={width}
+        height={height}
+        onPress={() => setOpen(true)}
+        label="Notes"
+        editing={editing}
+        bg={['#FFE680', '#FFDF66', '#FFD84D']}
+        light
+      >
+        <Cap text="NOTES" color="#A07A00" s={s} />
+        {!note.trim() ? (
+          <Text style={[styles.noteText, { color: 'rgba(58,46,0,0.6)', fontSize: 13 * s }]}>Tap to write a note</Text>
+        ) : (
+          <View style={styles.noteBody}>
+            {title && (
+              <Text numberOfLines={1} style={[styles.noteTitle, { fontSize: 13.5 * s }]}>
+                {title.text}
+              </Text>
+            )}
+            {body.map((l) =>
+              l.check == null ? (
+                <Text key={l.index} numberOfLines={1} style={[styles.noteLine, { fontSize: 12.5 * s, lineHeight: 17 * s }]}>
+                  {l.text}
+                </Text>
+              ) : (
+                <Pressable
+                  key={l.index}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: l.check }}
+                  accessibilityLabel={l.text}
+                  disabled={editing}
+                  hitSlop={4}
+                  onPress={() => setNote(toggleLine(note, l.index))}
+                  style={styles.rowCenterTight}
+                >
+                  <Ionicons name={l.check ? 'checkbox' : 'square-outline'} size={14 * s} color={l.check ? '#A07A00' : NOTE_INK} />
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.noteLine, styles.flex, l.check && styles.noteDone, { fontSize: 12.5 * s, lineHeight: 17 * s }]}
+                  >
+                    {l.text}
+                  </Text>
+                </Pressable>
+              ),
+            )}
+          </View>
+        )}
+      </Shell>
+      <EditorModal visible={open} title="Notes" onClose={() => setOpen(false)}>
+        <TextInput
+          value={note}
+          onChangeText={setNote}
+          multiline
+          autoFocus
+          placeholder={'Write a note or a list…\nStart a line with [ ] for a checkbox.'}
+          placeholderTextColor="rgba(255,255,255,0.4)"
+          style={styles.noteInput}
+          textAlignVertical="top"
+          accessibilityLabel="Note"
+        />
+      </EditorModal>
+    </>
+  );
+}
+
+// ---------- Weight ----------
+
+/** A trend line from rotated thin bars, one per step (no SVG here). */
+function TrendLine({ values, width, height, color }: { values: number[]; width: number; height: number; color: string }) {
+  if (values.length < 2) return null;
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+  const thick = 2.5;
+  const pts = values.map((v, i) => ({
+    x: (i / (values.length - 1)) * (width - thick) + thick / 2,
+    // Higher weight sits higher; a flat log draws a line through the middle.
+    y: high === low ? height / 2 : thick / 2 + (1 - (v - low) / (high - low)) * (height - thick),
+  }));
+  return (
+    <View pointerEvents="none" style={{ width, height }}>
+      {pts.slice(1).map((b, i) => {
+        const a = pts[i];
+        const len = Math.hypot(b.x - a.x, b.y - a.y);
+        const angle = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+        return (
+          <View
+            key={i}
+            style={{
+              position: 'absolute',
+              left: (a.x + b.x) / 2 - len / 2 - thick / 2,
+              top: (a.y + b.y) / 2 - thick / 2,
+              width: len + thick,
+              height: thick,
+              borderRadius: thick,
+              backgroundColor: color,
+              transform: [{ rotate: `${angle}deg` }],
+            }}
+          />
+        );
+      })}
+      <View
+        style={{
+          position: 'absolute',
+          width: 7,
+          height: 7,
+          borderRadius: 4,
+          backgroundColor: color,
+          left: pts[pts.length - 1].x - 3.5,
+          top: pts[pts.length - 1].y - 3.5,
+        }}
+      />
+    </View>
+  );
+}
+
+const DAY_MS = 86_400_000;
+
+const dayTime = (day: string) => {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y, (m || 1) - 1, d || 1).getTime();
+};
+
+export function WeightWidget({ widget, width, height, editing, onLongPress: onHold }: WidgetProps) {
+  const [log, setLog] = useStored<WeightEntry[]>(WEIGHT_KEY, []);
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState('');
+  const pounds = usesPounds();
+  const unit = pounds ? 'lb' : 'kg';
+  const s = scaleOf(height);
+  const medium = widget.size === 'medium';
+  const last = log[log.length - 1];
+  // The change this week: against the earliest entry of the 7 days before the latest one.
+  const weekBase = last ? log.find((e) => dayTime(last.day) - dayTime(e.day) <= 7 * DAY_MS) : undefined;
+  const base = weekBase && weekBase !== last ? weekBase : log[log.length - 2];
+  const sinceWeek = !!weekBase && weekBase !== last;
+  const delta = last && base ? toDisplay(last.kg, pounds) - toDisplay(base.kg, pounds) : null;
+  const recent = log.slice(-7);
+  const pad = Math.max(12, Math.min(15, width * 0.09));
+
+  const openEditor = () => {
+    setDraft(last ? formatWeight(last.kg, pounds) : '');
+    setOpen(true);
+  };
+  const value = parseFloat(draft.replace(',', '.'));
+  const valid = Number.isFinite(value) && value > 0 && fromDisplay(value, pounds) < 700;
+  const save = () => {
+    if (!valid) return;
+    setLog(withEntry(log, fromDisplay(value, pounds)));
+    setOpen(false);
+  };
+
+  return (
+    <>
+      <Shell
+        onLongPress={onHold}
+        width={width}
+        height={height}
+        onPress={openEditor}
+        label={last ? `Weight ${formatWeight(last.kg, pounds)} ${unit}` : 'Weight tracker'}
+        editing={editing}
+        style={medium ? styles.rowCenter : styles.between}
+      >
+        <View style={medium ? styles.flex : undefined}>
+          <Cap text="WEIGHT" color="#FF9F0A" s={s} icon="barbell" />
+          {last ? (
+            <>
+              <Text style={[styles.bigNumber, styles.bold, { fontSize: 30 * s, marginTop: 2, letterSpacing: -0.5 }]}>
+                {formatWeight(last.kg, pounds)}
+                <Text style={[styles.muted, { fontSize: 13 * s, fontWeight: '400' }]}> {unit}</Text>
+              </Text>
+              <Text style={[{ fontSize: 11 * s, color: delta != null && delta > 0.05 ? '#FF9F0A' : delta != null && delta < -0.05 ? '#30D158' : MUTED }]}>
+                {delta == null || Math.abs(delta) < 0.05
+                  ? 'Tap to update'
+                  : `${delta > 0 ? '▲' : '▼'} ${Math.abs(delta).toFixed(1)} ${sinceWeek ? 'this week' : 'since last'}`}
+              </Text>
+            </>
+          ) : (
+            <Text style={[styles.muted, { fontSize: 13 * s, marginTop: 8 }]}>Tap to log your weight</Text>
+          )}
+        </View>
+        {recent.length > 1 && (
+          <TrendLine
+            values={recent.map((e) => e.kg)}
+            width={medium ? (width - pad * 2) * 0.45 : width - pad * 2}
+            height={(medium ? 54 : 28) * s}
+            color="#FF9F0A"
+          />
+        )}
+      </Shell>
+      <EditorModal visible={open} title="Weight" onClose={() => setOpen(false)}>
+        <View style={styles.weightRow}>
+          <TextInput
+            value={draft}
+            onChangeText={setDraft}
+            keyboardType="decimal-pad"
+            autoFocus
+            selectTextOnFocus
+            placeholder="0.0"
+            placeholderTextColor="rgba(255,255,255,0.4)"
+            style={styles.weightInput}
+            accessibilityLabel={`Weight in ${unit}`}
+            onSubmitEditing={save}
+          />
+          <Text style={styles.weightUnit}>{unit}</Text>
+          <Pressable
+            accessibilityRole="button"
+            disabled={!valid}
+            onPress={save}
+            style={[styles.saveButton, !valid && styles.saveOff]}
+          >
+            <Text style={styles.saveText}>Save</Text>
+          </Pressable>
+        </View>
+        {log.length > 0 && (
+          <View style={styles.history}>
+            {log
+              .slice(-5)
+              .reverse()
+              .map((e) => (
+                <View key={e.day} style={styles.historyRow}>
+                  <Text style={styles.muted}>{e.day}</Text>
+                  <Text style={styles.title}>
+                    {formatWeight(e.kg, pounds)} {unit}
+                  </Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Delete ${e.day}`}
+                    hitSlop={10}
+                    onPress={() => setLog(log.filter((x) => x.day !== e.day))}
+                  >
+                    <Ionicons name="trash-outline" size={18} color={MUTED} />
+                  </Pressable>
+                </View>
+              ))}
+          </View>
+        )}
+      </EditorModal>
+    </>
+  );
+}
