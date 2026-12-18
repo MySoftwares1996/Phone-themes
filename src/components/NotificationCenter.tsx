@@ -180,10 +180,10 @@ function Card({
   useEffect(() => swipe.setOnDismiss(onDismiss), [swipe, onDismiss]);
   const actions = stack ? [] : (item.actions ?? []);
   const [options, setOptions] = useState(false);
-  // Like Android's own shade: a card with buttons or a picture starts open, the rest start as one line.
-  // The arrow beside the time opens or closes it. A folded stack is always one line.
+  // Every card starts as one line; the arrow beside the time opens or closes it (the text in full, its buttons
+  // and picture). A folded stack is always one line.
   const hasMore = !stack && (actions.length > 0 || !!item.picture || (item.text?.length ?? 0) > 44);
-  const [expanded, setExpanded] = useState(() => actions.length > 0 || !!item.picture);
+  const [expanded, setExpanded] = useState(false);
   const open = expanded && hasMore;
   const canSnooze = typeof LauncherKit?.snoozeNotification === 'function' && item.clearable;
   const [replying, setReplying] = useState<number | null>(null);
