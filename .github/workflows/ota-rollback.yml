@@ -1,0 +1,65 @@
+name: Roll back the last over-the-air update
+
+# One click to undo the latest update on a channel: phones get the update published before it, or the version built
+# into the APK when there is none. Only runs when started by hand ("Run workflow"); nothing is ever rolled back
+# on its own. Without a group ID it takes the latest update on the channel's branch (same name as the channel).
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Update channel
+        default: production
+        required: true
+      group:
+        description: Update group ID to roll back (blank = the latest one)
+        required: false
+      message:
+        description: Why
+        required: false
+
+concurrency:
+  group: ota-rollback
+  cancel-in-progress: false
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check for Expo token
+        id: token
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::EXPO_TOKEN secret is not set (Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - uses: actions/checkout@v5
+
+      - name: Roll back
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          GROUP: ${{ inputs.group }}
+          MESSAGE: ${{ inputs.message || 'Rollback' }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GROUP" ]; then
+            GROUP=$(eas update:list --branch "$CHANNEL" --platform android --limit 1 --json --non-interactive | jq -r '[.. | objects | .group? // empty] | first // empty')
+          fi
+          if [ -z "$GROUP" ]; then
+            echo "::error::Could not find the latest update on '$CHANNEL'. Start this again with the update group ID (shown in the publish run's log as 'Update group ID')."
+            exit 1
+          fi
+          echo "Rolling back update group $GROUP on $CHANNEL"
+          eas update:rollback "$GROUP" --platform android --message "$MESSAGE" --non-interactive

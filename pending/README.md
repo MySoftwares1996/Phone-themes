@@ -119,3 +119,8 @@ a SIM choice, the call screen in the caller's colour, Remind me on incoming call
 favourite (needs WRITE_CONTACTS and READ_PHONE_NUMBERS).
 
 Not written (needs the owner first): call recording and decline-with-SMS (privacy, legal and cost questions).
+
+## Rolling back a bad over-the-air update
+GitHub → Actions → "Roll back the last over-the-air update" → Run workflow. Blank group = the latest update on the
+channel; phones then get the update before it (or the version inside the APK). Not exercised yet: the first real use
+will show whether finding the latest group needs a tweak (the publish run's log prints its "Update group ID").
