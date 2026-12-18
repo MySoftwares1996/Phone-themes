@@ -5,7 +5,6 @@ import { useEffect, useState, type ComponentRef, type RefObject } from 'react';
 import {
   Animated,
   AppState,
-  BackHandler,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -17,7 +16,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { launchIntent } from '../launch';
 import { canLockScreen } from '../doubleTapLock';
-import { useBackLayer } from '../backStack';
+import { useSheetLayer } from '../backStack';
 import { setWidgetLook, useWidgetLook, type WidgetLook } from '../widgets/widgetLook';
 import { useAutoHeight, useWidgetsAlign, type WidgetsAlign } from '../widgets/widgetLayout';
 import { LauncherKit, type IconStyle, type InstalledApp } from '../../modules/launcher-kit';
@@ -38,7 +37,6 @@ import {
 } from '../settings/LauncherSettings';
 import { md, ink } from '../pixel/md';
 import { useLightScheme, type SchemeChoice } from '../pixel/scheme';
-import { getTheme } from '../theme/themes';
 import { getWallpaper, resolveWallpapers } from '../theme/wallpapers';
 import { buildFeatureChecks, buildSetupChecks, healthSummary } from '../settings/health';
 import { RESTRICTED_SETTINGS } from './SetupCard';
@@ -243,10 +241,9 @@ export function SettingsSheet({
     }),
     buildFeatureChecks(),
   );
-  const wallpaperName = resolveWallpapers(settings).homePhoto ? 'Photo' : getWallpaper(settings.homeWallpaper).name;
 
   // Android Back: out of a page first (the home screen's Back handler asks this layer before closing Settings).
-  useBackLayer(visible && route !== null, () => back());
+  useSheetLayer('settings', visible && route !== null, () => back());
 
   // Closed: the next opening starts at the list.
   useEffect(() => {
@@ -577,7 +574,7 @@ export function SettingsSheet({
                 </>
               )}
               {shown === 'appscreen' && (
-                <Section footer="Swipe up (or open All apps) to reach your apps. App Library sorts them into groups, two per row; All apps is one alphabetical list. The two chips at the top of the app screen switch between them, and the last one you tap is remembered.">
+                <Section footer="App Library works like the iPhone’s: cards in two columns with the group name under each, Suggestions and Recently added first, then your groups, the most used first. Tap an icon to open the app, or the small cluster to see the whole group. Tap the search bar for an A to Z list. All apps is one alphabetical grid. The two chips at the top switch between them, and the last one you tap is remembered.">
                   <PickerRow icon="library" color="#0A84FF" title="App screen opens on">
                     <Segmented<DrawerStyle>
                       options={['groups', 'all']}

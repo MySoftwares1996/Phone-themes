@@ -31,7 +31,7 @@ import { useOtaUpdates } from './src/hooks/useOtaUpdates';
 import { WidgetsPage } from './src/widgets/WidgetsPage';
 import { PanelStatusBar } from './src/components/PanelStatusBar';
 import { HomeMenu, openHomeMenu } from './src/components/HomeMenu';
-import { runBackLayer } from './src/backStack';
+import { runBackLayer, runSheetLayer } from './src/backStack';
 import { useDoubleTapLock } from './src/doubleTapLock';
 import { AppMenuProvider } from './src/components/AppMenu';
 import { BadgeProvider } from './src/hooks/useBadges';
@@ -145,11 +145,14 @@ function HomeScreen() {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (settingsOpen) {
         // A Settings page steps back to the list first; the list closes Settings.
-        if (!runBackLayer()) setSettingsOpen(false);
+        if (!runSheetLayer('settings')) setSettingsOpen(false);
       }
       else if (controlsController.isOpen) hideControls();
       else if (notificationsController.isOpen) hideNotifications();
-      else if (drawerController.isOpen) hideDrawer();
+      else if (drawerController.isOpen) {
+        // Search in the app screen steps back to the app screen first.
+        if (!runSheetLayer('drawer')) hideDrawer();
+      }
       else runBackLayer();
       return true;
     });

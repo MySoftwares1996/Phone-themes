@@ -24,6 +24,9 @@ import { haptic } from '../haptics';
 import { useDoubleTapLock } from '../doubleTapLock';
 import type { InstalledApp } from '../../modules/launcher-kit';
 import { buildGroups, tint, useAppGroupChoices, type GroupSection } from '../appGroups';
+import { alphaRows, arrangeLibrary, CARD_BIG, recentlyAdded, type LetterRow } from '../appLibrary';
+import { getRecentList } from '../recentApps';
+import { useSheetLayer } from '../backStack';
 import type { SheetController } from '../hooks/useHomeSheets';
 import { usePowerSave } from '../hooks/powerSave';
 import { ICON_SPACING, useLauncherSettings } from '../settings/LauncherSettings';
@@ -57,7 +60,7 @@ type Props = {
  * (the drawer's own handlers) and an upward drag is handled here, scrolling the
  * list by hand. Once the list leaves the top, native scrolling takes over again.
  */
-type ListItem = InstalledApp | GroupSection;
+type ListItem = InstalledApp | GroupSection | LetterRow;
 
 class TopOfListGesture {
   readonly handlers: GestureResponderHandlers;
@@ -105,7 +108,11 @@ function filterApps(apps: InstalledApp[], query: string): InstalledApp[] {
   return [...wordStart, ...anywhere];
 }
 
-/** One App Library group: its name and count, and its first four apps. Tap the card for all of them. */
+/**
+ * One App Library card, like iOS: frosted glass with the group name under it. Up to four apps show as big icons;
+ * a bigger group shows three big ones and, in the fourth place, a cluster of four small ones. Tap an icon to open
+ * the app; tap the cluster or the name to see the whole group.
+ */
 function GroupTile({
   section,
   width,
@@ -120,37 +127,53 @@ function GroupTile({
   onOpened: () => void;
 }) {
   const { group, apps } = section;
-  const tile = Math.min(60, Math.floor((width - 12 - 28 - 10) / 2));
+  const card = width - 12;
+  const cell = Math.floor((card - 20 - 8) / 2);
+  const crowded = apps.length > CARD_BIG;
+  const big = crowded ? apps.slice(0, 3) : apps;
+  const mini = crowded ? apps.slice(3, 7) : [];
+  const miniSize = Math.floor((cell - 4) / 2);
   return (
     <View style={{ width, padding: 6 }}>
-      <View style={[styles.groupCard, { backgroundColor: tint(group.color, 0.16), borderColor: tint(group.color, 0.5) }]}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${group.name}, ${apps.length} apps. Show all`}
-          onPress={onOpenGroup}
-          style={styles.groupHead}
-        >
-          <Text style={[styles.groupName, { color: textColor }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-            {group.name}
-          </Text>
-          <Text style={[styles.groupCount, { color: group.color }]}>{apps.length}</Text>
-        </Pressable>
-        <View style={styles.groupMini}>
-          {apps.slice(0, 4).map((a) => (
-            <View key={a.packageName} style={{ width: tile, height: tile, margin: 3 }}>
-              <InstalledAppIcon app={a} showLabel={false} width={tile} tileSize={tile} onOpened={onOpened} />
+      <View style={[styles.libCard, { backgroundColor: ink.a(0.08), borderColor: ink.a(0.14) }]}>
+        {big.map((a) => (
+          <View key={a.packageName} style={{ width: cell, height: cell }}>
+            <InstalledAppIcon app={a} showLabel={false} width={cell} tileSize={cell} onOpened={onOpened} />
+          </View>
+        ))}
+        {mini.length > 0 && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${apps.length - 3} more in ${group.name}. Show all`}
+            onPress={onOpenGroup}
+            style={[styles.libMini, { width: cell, height: cell }]}
+          >
+            <View pointerEvents="none" style={styles.libMiniGrid}>
+              {mini.map((a) => (
+                <View key={a.packageName} style={{ width: miniSize, height: miniSize }}>
+                  <InstalledAppIcon app={a} showLabel={false} width={miniSize} tileSize={miniSize} />
+                </View>
+              ))}
             </View>
-          ))}
-        </View>
-        {apps.length > 4 && (
-          <Pressable onPress={onOpenGroup} accessibilityLabel={`${apps.length - 4} more in ${group.name}`} style={styles.groupMore}>
-            <Text style={[styles.groupMoreText, { color: group.color }]}>+{apps.length - 4} more</Text>
           </Pressable>
         )}
       </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${group.name}, ${apps.length} apps. Show all`}
+        onPress={onOpenGroup}
+        hitSlop={6}
+      >
+        <Text style={[styles.libName, { color: textColor }]} numberOfLines={1}>
+          {group.name}
+        </Text>
+      </Pressable>
     </View>
   );
 }
+
+const ROW_H = 54;
+const HEAD_H = 30;
 
 export function AppDrawer({
   open,
@@ -190,8 +213,18 @@ export function AppDrawer({
   const choices = useAppGroupChoices();
   /** The group whose apps are open in a card. */
   const [openGroup, setOpenGroup] = useState<string | null>(null);
-  const sections = useMemo(() => buildGroups(apps, choices), [apps, choices]);
-  const grouped = settings.drawerStyle === 'groups' && !query.trim();
+  // The library: Suggestions and Recently added first, then the groups, the most used first. The use order is
+  // read again each time the app screen opens.
+  const recent = useMemo(() => (open ? getRecentList() : []), [open]);
+  const added = useMemo(() => recentlyAdded(apps), [apps]);
+  const sections = useMemo(
+    () => arrangeLibrary(buildGroups(apps, choices), apps, recent, added),
+    [apps, choices, recent, added],
+  );
+  const libraryMode = settings.drawerStyle === 'groups';
+  /** App Library: the cards. Searching it shows an A to Z list instead. */
+  const grouped = libraryMode && !searching && !query.trim();
+  const alphaMode = libraryMode && !grouped;
   const { width: screenWidth } = useWindowDimensions();
   const groupWidth = Math.floor((screenWidth - 24) / 2);
   const shownGroup = openGroup ? sections.find((g) => g.group.id === openGroup) : undefined;
@@ -205,7 +238,26 @@ export function AppDrawer({
   useEffect(() => topGesture.setOnLeftTop(() => setAtTop(false)), [topGesture]);
   const onScrollSettled = (y: number) => setAtTop(y <= 0);
   const trimmed = query.trim();
-
+  // The A to Z list (searching the App Library): headings and a letter index; a typed search is one ranked list.
+  const alpha = useMemo(() => (alphaMode && !trimmed ? alphaRows(results) : null), [alphaMode, trimmed, results]);
+  const letters = useMemo(() => {
+    const out: { letter: string; offset: number }[] = [];
+    let y = 0;
+    for (const r of alpha ?? []) {
+      if ('letter' in r) {
+        out.push({ letter: r.letter, offset: y });
+        y += HEAD_H;
+      } else y += ROW_H;
+    }
+    return out;
+  }, [alpha]);
+  const listRef = useRef<FlatList<ListItem> | null>(null);
+  const [indexHeight, setIndexHeight] = useState(0);
+  const jumpTo = (y: number) => {
+    if (!letters.length || indexHeight <= 0) return;
+    const i = Math.max(0, Math.min(letters.length - 1, Math.floor((y / indexHeight) * letters.length)));
+    listRef.current?.scrollToOffset({ offset: letters[i].offset, animated: false });
+  };
   const close = () => {
     setQuery('');
     setSearching(false);
@@ -235,6 +287,9 @@ export function AppDrawer({
     setSearching(false);
     inputRef.current?.blur();
   };
+
+  // Back leaves the search (back to the cards) before it closes the app screen.
+  useSheetLayer('drawer', open && searching, endSearch);
 
   const searchWeb = () => {
     if (!trimmed) return;
@@ -307,21 +362,37 @@ export function AppDrawer({
               <Pressable style={styles.chipsGap} onPress={lockTap} disabled={!lockTap} accessible={false} />
             </View>
           )}
+          {available && grouped && (
+            <Pressable
+              accessibilityRole="search"
+              accessibilityLabel="Search apps"
+              onPress={() => setSearching(true)}
+              style={[styles.libSearch, { backgroundColor: ink.a(0.08) }]}
+            >
+              <Ionicons name="search" size={16} color={theme.colors.textMuted} />
+              <Text style={[styles.libSearchText, { color: theme.colors.textMuted }]}>App Library</Text>
+            </Pressable>
+          )}
           {available ? (
             <View style={styles.fill} {...topGesture.handlers}>
               <FlatList<ListItem>
-                ref={(list) => topGesture.setList(list as FlatList<ListItem> | null)}
-                key={`${settings.columns}-${grouped}` /* numColumns can't change on the fly */}
+                ref={(list) => {
+                  listRef.current = list as FlatList<ListItem> | null;
+                  topGesture.setList(list as FlatList<ListItem> | null);
+                }}
+                key={`${settings.columns}-${grouped}-${alphaMode}` /* numColumns can't change on the fly */}
                 scrollEnabled={!atTop}
-                data={(grouped ? sections : results) as ListItem[]}
-                numColumns={grouped ? 2 : settings.columns}
-                keyExtractor={(a) => ('group' in a ? a.group.id : a.packageName)}
+                data={(grouped ? sections : alpha ?? results) as ListItem[]}
+                numColumns={grouped ? 2 : alphaMode ? 1 : settings.columns}
+                keyExtractor={(a) => ('group' in a ? a.group.id : 'letter' in a ? `#${a.letter}` : a.packageName)}
                 keyboardShouldPersistTaps="handled"
                 keyboardDismissMode="on-drag"
                 onScrollEndDrag={(e) => onScrollSettled(e.nativeEvent.contentOffset.y)}
                 onMomentumScrollEnd={(e) => onScrollSettled(e.nativeEvent.contentOffset.y)}
                 renderItem={({ item }) =>
-                  'group' in item ? (
+                  'letter' in item ? (
+                    <Text style={[styles.letterHead, { color: md.primary }]}>{item.letter}</Text>
+                  ) : 'group' in item ? (
                     <GroupTile
                       section={item}
                       width={groupWidth}
@@ -329,6 +400,23 @@ export function AppDrawer({
                       onOpenGroup={() => setOpenGroup(item.group.id)}
                       onOpened={close}
                     />
+                  ) : alphaMode ? (
+                    <View style={styles.alphaRow}>
+                      <InstalledAppIcon app={item} showLabel={false} width={46} tileSize={40} onOpened={close} />
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={item.label}
+                        onPress={() => {
+                          openApp(item.packageName);
+                          close();
+                        }}
+                        style={styles.alphaName}
+                      >
+                        <Text style={[styles.alphaText, { color: theme.colors.text }]} numberOfLines={1}>
+                          {item.label}
+                        </Text>
+                      </Pressable>
+                    </View>
                   ) : (
                   <View style={{ width: cellWidth, marginBottom: spacing.gap }}>
                     {/* Opening an app hides the drawer, so Home returns to the home screen. */}
@@ -359,8 +447,25 @@ export function AppDrawer({
                     <Pressable style={styles.footerGap} onPress={lockTap} disabled={!lockTap} accessible={false} />
                   )
                 }
-                contentContainerStyle={[styles.list, { paddingHorizontal: grouped ? 12 : spacing.pad, flexGrow: 1 }]}
+                contentContainerStyle={[styles.list, { paddingHorizontal: grouped ? 12 : alphaMode ? 16 : spacing.pad, paddingRight: alpha ? 30 : undefined, flexGrow: 1 }]}
               />
+              {alpha && letters.length > 1 && (
+                <View
+                  style={styles.index}
+                  onLayout={(e) => setIndexHeight(e.nativeEvent.layout.height)}
+                  onStartShouldSetResponder={() => true}
+                  onMoveShouldSetResponder={() => true}
+                  onResponderGrant={(e) => jumpTo(e.nativeEvent.locationY)}
+                  onResponderMove={(e) => jumpTo(e.nativeEvent.locationY)}
+                  accessible={false}
+                >
+                  {letters.map((l) => (
+                    <Text key={l.letter} style={[styles.indexLetter, { color: md.primary }]}>
+                      {l.letter}
+                    </Text>
+                  ))}
+                </View>
+              )}
             </View>
           ) : (
             <Text style={[styles.empty, { color: theme.colors.textMuted }]}>
@@ -395,7 +500,7 @@ export function AppDrawer({
                   </Pressable>
                 </Glass>
               </View>
-            ) : (
+            ) : grouped ? null : (
               <SearchPill onPress={() => setSearching(true)} />
             ))}
           {shownGroup && (
@@ -456,11 +561,18 @@ const styles = themed(() => ({
   searchIcon: { marginRight: 8 },
   input: { flex: 1, fontSize: 16, paddingVertical: 0 },
   list: { paddingBottom: 24 },
-  groupCard: { borderWidth: 1, borderRadius: 24, paddingTop: 4, paddingBottom: 8, overflow: 'hidden', minHeight: 168 },
-  groupHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 10 },
-  groupMini: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 8 },
-  groupMore: { paddingHorizontal: 14, paddingTop: 2 },
-  groupMoreText: { fontSize: 12, fontWeight: '700' },
+  libCard: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, padding: 10, borderWidth: 1, borderRadius: 26 },
+  libMini: { alignItems: 'center', justifyContent: 'center' },
+  libMiniGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, alignItems: 'center', justifyContent: 'center' },
+  libName: { textAlign: 'center', fontSize: 12, fontWeight: '600', marginTop: 6, paddingHorizontal: 4 },
+  libSearch: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 40, marginHorizontal: 18, marginBottom: 8, paddingHorizontal: 14, borderRadius: 20 },
+  libSearchText: { fontSize: 14 },
+  letterHead: { height: HEAD_H, lineHeight: HEAD_H, fontSize: 13, fontWeight: '700', paddingLeft: 4 },
+  alphaRow: { height: ROW_H, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  alphaName: { flex: 1, height: ROW_H, justifyContent: 'center' },
+  alphaText: { fontSize: 15 },
+  index: { position: 'absolute', right: 2, top: 8, bottom: 80, width: 24, alignItems: 'center', justifyContent: 'space-between' },
+  indexLetter: { fontSize: 9, fontWeight: '700', lineHeight: 11 },
   groupScrim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 14 },
   groupSheet: { maxHeight: '75%', borderRadius: 28, borderWidth: 1, padding: 14 },
   groupSheetHead: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4, paddingBottom: 12 },
