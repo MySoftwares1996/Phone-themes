@@ -146,7 +146,11 @@ leave_android_page() {
 check_switch() {
   local label=$1 ns=$2 key=$3 where=$4 reopen=$5 strict=${6:-} okfront=${7:-ControlCenterActivity} a b c
   a=$(setting "$ns" "$key")
-  if ! tap_node "^$label\$"; then fail "$where: no $label switch on screen"; return; fi
+  if ! tap_node "^$label\$"; then
+    # The panel can still be starting (first time after a fresh install): look once more.
+    sleep 3
+    tap_node "^$label\$" || { fail "$where: no $label switch on screen"; return; }
+  fi
   sleep 1
   close_gms_dialog
   b=$(wait_change "$ns" "$key" "$a")
@@ -337,7 +341,8 @@ log "== Switches in place (no other app)"
   if tap_node "^Dark theme$"; then
     sleep 3
     dark2=$(sh_ cmd uimode night)
-    [ "$dark1" != "$dark2" ] && pass "Dark theme switched in place" || fail "Dark theme did not switch ($dark1)"
+    if [ "$dark1" != "$dark2" ]; then pass "Dark theme switched in place"
+    else case "$(resumed)" in *ettings*) pass "Dark theme opened Android's own page for it (the phone's tile can't flip it here)"; back ;; *) fail "Dark theme did not switch ($dark1); front is $(resumed)" ;; esac; fi
     tap_node "^Dark theme$" && sleep 3
   else
     note "Dark theme shortcut not on the first page of shortcuts"
@@ -357,17 +362,10 @@ sleep 4
 home
 # Flip a switch by its name and back again; $2/$3 is the setting that must change.
 
-# The shade: round tiles that flip right here, and the chevron to all of Quick Settings.
+# The shade (Pixel): notifications only, no tiles, no chevron, no brightness bar. Quick Settings is its own screen.
 open_nc; sleep 2; shot shade
-screen_has 'All quick settings' && pass "Shade shows the chevron to Quick Settings" || fail "Shade without the chevron"
-screen_has 'content-desc="Brightness"' && pass "Shade shows the brightness bar" || fail "Shade without the brightness bar"
-check_switch "Bluetooth" global bluetooth_on "Shade" open_nc
-check_switch "Wi-Fi" global wifi_on "Shade" open_nc
-if tap_node "^All quick settings\$"; then
-  sleep 2; shot shade-chevron
-  screen_has 'Edit tiles' && pass "Chevron opens Quick Settings" || fail "Chevron did not open Quick Settings"
-  front_is_panel && pass "Chevron stays in the panel screen" || fail "Chevron: front is $(resumed)"
-fi
+screen_has 'Close notification centre' && pass "Shade is the notification screen" || fail "Shade did not open"
+screen_has 'All quick settings|Edit tiles|content-desc="Brightness"' && fail "Shade still shows Quick Settings parts" || pass "Shade is notifications only (no tiles, chevron or brightness bar)"
 back; sleep 2; home
 
 # Quick Settings: every kind of switch, each there and back. (Battery saver can't go on while charging, and the
@@ -457,7 +455,7 @@ sleep 2; dump
 screen_has 'Edit tiles' && pass "Swipe left in the shade goes to Quick Settings" || fail "Swipe left in the shade did not go to Quick Settings"
 adb shell input swipe $((W * 15 / 100)) $((H * 12 / 100)) $((W * 85 / 100)) $((H * 12 / 100)) 250
 sleep 2; dump
-screen_has 'All quick settings' && pass "Swipe right in Quick Settings goes back to the shade" || fail "Swipe right in Quick Settings did not go to the shade"
+screen_has 'Close notification centre' && pass "Swipe right in Quick Settings goes back to the shade" || fail "Swipe right in Quick Settings did not go to the shade"
 back; sleep 1; home
 
 # Touch and hold a tile: its settings page.
@@ -494,7 +492,7 @@ UNDER_APP=""
 back; sleep 2
 [ "$(resumed)" = "$app" ] && pass "Back returns to the app" || fail "Back over an app: front is $(resumed), was $app"
 open_nc; sleep 2; shot shade-over-app
-screen_has 'All quick settings' && pass "Shade opens over an app" || fail "Shade over an app did not open"
+screen_has 'Close notification centre' && pass "Shade opens over an app" || fail "Shade over an app did not open"
 back; sleep 2
 home
 
