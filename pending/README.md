@@ -12,6 +12,10 @@ Parked now:
   manifest, and the switch code that used it). Owner's wish 18 Dec: no other apps to install. The app side
   already stopped using it: switches flip through the phone's own quick-settings tile, tapped by the app's
   accessibility service, else Android's own panel opens.
+- `tiles-any-language.patch`: **apply after `remove-shizuku.patch`** (both touch the manifest's `<queries>`).
+  The switches' tile finder only knew English tile names; it now also reads each tile's name from Android's
+  system UI strings, so it works in any phone language (the English names still apply). Also caps the status-bar
+  icon cache at the 40 most recent apps. Checked with `git apply --check` only: not compiled until the APK build.
 
 In the APK built 17 Dec after the "faster emulator test" commit (owner's go-ahead 17 Dec; runtime 2de0e258):
 - Full-screen alerts (alarms, timers, reminders, calls from other apps) open over the theme's lock screen. Android
