@@ -20,7 +20,7 @@ import { LauncherKit, type CellularSim } from '../../modules/launcher-kit';
 import { formatDuration, useCalls, useTicker } from '../dialer/useCalls';
 import { shortTime } from './Clock';
 import { useAppIcon } from './InstalledAppIcon';
-import { LiveCapsule, CAPSULE_H, CAPSULE_W } from '../liveAlerts/LiveCapsule';
+import { LiveCapsule, CAPSULE_H, CAPSULE_LEFT, CAPSULE_RIGHT } from '../liveAlerts/LiveCapsule';
 import { useLiveAlerts } from '../liveAlerts/liveAlerts';
 import { slowTicks } from '../hooks/powerSave';
 import { every, onNotificationsChanged, onStatusChanged } from '../hooks/changeEvents';
@@ -346,7 +346,7 @@ function Row({ lock, surface }: { lock?: boolean; surface?: boolean }) {
 
   // Right side: what fits between the middle of the screen (past the camera, or the call pill) and the far
   // edge, filled most important first. It is drawn left to right in the usual order.
-  const middle = pill ? PILL_W / 2 + 8 : capsule ? CAPSULE_W / 2 + 8 : 22;
+  const middle = pill ? PILL_W / 2 + 8 : capsule ? CAPSULE_RIGHT + 8 : 22;
   const fits = fit(
     [
       { key: 'battery', w: snap ? W.battery + (snap.battery != null ? W.percent : 0) : 0, on: !!snap },
@@ -364,7 +364,7 @@ function Row({ lock, surface }: { lock?: boolean; surface?: boolean }) {
   const showBluetooth = fits.has('bluetooth');
   const showAirplane = fits.has('airplane');
   const { apps: noteApps, recording } = useNoteApps();
-  const noteRoom = width / 2 - middle - SIDE_PAD - CLOCK_W - (recording ? 20 : 0) - 8;
+  const noteRoom = width / 2 - (capsule ? CAPSULE_LEFT : middle) - SIDE_PAD - CLOCK_W - (recording ? 20 : 0) - 8;
   const notes = noteApps.slice(0, Math.max(0, Math.floor((noteRoom + NOTE_GAP) / (NOTE_ICON + NOTE_GAP))));
 
   return (

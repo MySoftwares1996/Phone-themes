@@ -6,10 +6,15 @@ import { useTicker } from '../dialer/useCalls';
 import { useAppIcon } from '../components/InstalledAppIcon';
 import { capsuleText, progressOf, setLiveSettings, useLiveSettings } from './liveAlerts';
 
-export const CAPSULE_H = 32;
-/** Room the capsule may take in the middle of the row. */
-export const CAPSULE_W = 170;
-const MAX_W = CAPSULE_W;
+export const CAPSULE_H = 26;
+/** Clear space in the middle for the front camera (it sits in the middle of the top edge). */
+const CAMERA_GAP = 30;
+/** The left part (icon and text) may be this wide; the right part (a short progress bar) is this wide. */
+const LEFT_MAX = 84;
+const RIGHT_W = 24;
+/** How far the capsule reaches left and right of the middle of the screen. */
+export const CAPSULE_LEFT = CAMERA_GAP / 2 + LEFT_MAX;
+export const CAPSULE_RIGHT = CAMERA_GAP / 2 + RIGHT_W;
 /** A capsule that has not changed for this long shrinks to a bubble (when that is on). */
 const SHRINK_AFTER = 12000;
 
@@ -99,30 +104,36 @@ export function LiveCapsule({ alerts, hide }: { alerts: AppNotification[]; hide:
 
   return (
     <>
-      <Animated.View style={{ transform: [{ translateX: x }] }} {...gestures.handlers}>
-        <Pressable
-          onPress={open}
-          onLongPress={() => setCard(current)}
-          delayLongPress={350}
-          accessibilityRole="button"
-          accessibilityLabel={`${current.appLabel}: ${text}`}
-          style={[styles.capsule, shrunk && styles.bubble]}
-        >
-          <AppIcon packageName={current.packageName} size={22} />
-          {!shrunk && (
-            <>
+      <Animated.View style={[styles.row, { transform: [{ translateX: x }] }]} {...gestures.handlers}>
+        {/* The capsule goes round the camera: icon and text on its left, a black bridge over it, the progress on its right. */}
+        <View style={styles.half}>
+          <Pressable
+            onPress={open}
+            onLongPress={() => setCard(current)}
+            delayLongPress={350}
+            accessibilityRole="button"
+            accessibilityLabel={`${current.appLabel}: ${text}`}
+            style={[styles.left, shrunk && styles.leftBubble]}
+          >
+            <AppIcon packageName={current.packageName} size={16} />
+            {!shrunk && (
               <Text numberOfLines={1} style={styles.text}>
                 {text}
               </Text>
-              {progress != null && (
-                <View style={styles.track}>
-                  <View style={[styles.fill, { width: `${progress * 100}%` }]} />
-                </View>
-              )}
-              {alerts.length > 1 && <Text style={styles.count}>{alerts.length}</Text>}
-            </>
-          )}
-        </Pressable>
+            )}
+          </Pressable>
+        </View>
+        <View style={styles.bridge} />
+        <View style={styles.half}>
+          <Pressable onPress={open} onLongPress={() => setCard(current)} delayLongPress={350} style={styles.right} accessible={false}>
+            {!shrunk && progress != null && (
+              <View style={styles.track}>
+                <View style={[styles.fill, { width: `${progress * 100}%` }]} />
+              </View>
+            )}
+            {!shrunk && progress == null && alerts.length > 1 && <Text style={styles.count}>{alerts.length}</Text>}
+          </Pressable>
+        </View>
       </Animated.View>
       {card && (
         <LiveCard
@@ -215,21 +226,37 @@ function Button({ label, onPress }: { label: string; onPress: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  capsule: {
+  row: { flexDirection: 'row', alignItems: 'center', width: '100%' },
+  half: { flex: 1 },
+  left: {
     height: CAPSULE_H,
-    maxWidth: MAX_W,
-    borderRadius: CAPSULE_H / 2,
+    maxWidth: LEFT_MAX,
+    alignSelf: 'flex-end',
     backgroundColor: '#000000',
+    borderTopLeftRadius: CAPSULE_H / 2,
+    borderBottomLeftRadius: CAPSULE_H / 2,
     paddingLeft: 5,
-    paddingRight: 12,
+    paddingRight: 4,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: 5,
   },
-  bubble: { width: CAPSULE_H, paddingLeft: 5, paddingRight: 0 },
-  text: { color: '#FFFFFF', fontSize: 13, fontWeight: '600', flexShrink: 1, fontVariant: ['tabular-nums'] },
+  leftBubble: { paddingRight: 2 },
+  bridge: { width: CAMERA_GAP, height: CAPSULE_H, backgroundColor: '#000000' },
+  right: {
+    height: CAPSULE_H,
+    width: RIGHT_W,
+    alignSelf: 'flex-start',
+    backgroundColor: '#000000',
+    borderTopRightRadius: CAPSULE_H / 2,
+    borderBottomRightRadius: CAPSULE_H / 2,
+    paddingRight: 6,
+    justifyContent: 'center',
+    alignItems: 'flex-start',
+  },
+  text: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '600', flexShrink: 1, fontVariant: ['tabular-nums'] },
   count: { color: 'rgba(255,255,255,0.6)', fontSize: 11, fontWeight: '700' },
-  track: { width: 30, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.28)', overflow: 'hidden' },
+  track: { width: 14, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.28)', overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 2, backgroundColor: '#30D158' },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', paddingTop: 64, paddingHorizontal: 14 },
   card: { borderRadius: 30, backgroundColor: 'rgba(10,12,18,0.96)', padding: 16, gap: 12 },
