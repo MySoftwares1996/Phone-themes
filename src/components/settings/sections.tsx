@@ -6,7 +6,7 @@ import { launchIntent } from '../../launch';
 import { LauncherKit, type InstalledApp } from '../../../modules/launcher-kit';
 import type { useEdgeTrigger } from '../../hooks/useEdgeTrigger';
 import type { useOtaUpdates } from '../../hooks/useOtaUpdates';
-import { ICON_SIZES, SETTINGS_STYLES, useLauncherSettings, type SettingsStyle } from '../../settings/LauncherSettings';
+import { ICON_SIZES, useLauncherSettings } from '../../settings/LauncherSettings';
 import { ink } from '../../pixel/md';
 import { useTheme } from '../../theme/ThemeContext';
 import { themeList, type LauncherTheme } from '../../theme/themes';
@@ -25,7 +25,6 @@ import {
   cap,
   Segmented,
   IosSwitch,
-  LOOKS,
   Section,
   Divider,
   Row,
@@ -280,16 +279,6 @@ export function ThemeSection() {
           />
         ))}
       </ScrollView>
-      <Divider />
-      <PickerRow icon="albums" color="#5E5CE6" title="Settings style">
-        <Segmented<SettingsStyle>
-          options={SETTINGS_STYLES}
-          value={settings.settingsStyle}
-          onChange={(settingsStyle) => update({ settingsStyle })}
-          label={(v) => LOOKS[v].label}
-        />
-        <Text style={styles.rowSubtitle}>{LOOKS[settings.settingsStyle].hint}</Text>
-      </PickerRow>
       <Divider />
       <Row
         icon="sparkles"

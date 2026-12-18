@@ -107,9 +107,9 @@ function HomeScreen() {
   const { controller: drawerController, hide: hideDrawer } = drawer;
   const { controller: controlsController, hide: hideControls, show: showControls } = controls;
   const { controller: notificationsController, hide: hideNotifications, show: showNotifications } = notifications;
-  // Swiping past the last home page opens the App Library, as on the iPhone.
+  // Swiping past the last home page opens the app drawer.
   const { openDrawer } = drawer;
-  const openLibrary = useCallback(() => openDrawer(false), [openDrawer]);
+  const openDrawerFromPages = useCallback(() => openDrawer(false), [openDrawer]);
 
   // Home pressed (button or gesture bar): close everything, show the first home page.
   useEffect(() => {
@@ -220,7 +220,7 @@ function HomeScreen() {
 
               {isStandard ? (
                 available ? (
-                  <HomePages apps={pageApps} allApps={apps} homeSignal={homeSignal} onOpenLibrary={openLibrary} />
+                  <HomePages apps={pageApps} allApps={apps} homeSignal={homeSignal} onOpenDrawer={openDrawerFromPages} />
                 ) : (
                   <View style={styles.fill} pointerEvents="box-none">
                     <View style={styles.fill} pointerEvents="none" />

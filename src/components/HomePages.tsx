@@ -27,23 +27,23 @@ function chunk<T>(items: T[], size: number): T[][] {
   return pages.length ? pages : [[]];
 }
 
-type Page = { kind: 'widgets' } | { kind: 'apps'; apps: InstalledApp[] } | { kind: 'library' };
+type Page = { kind: 'widgets' } | { kind: 'apps'; apps: InstalledApp[] } | { kind: 'drawer' };
 
 /**
  * Standard layout: every app laid out on swipeable home pages, columns × rows
  * per page, with the widgets page to the left of the first one and, like the
- * iPhone, the App Library past the last one.
+ * iPhone, the app list past the last one.
  */
 export function HomePages({
   apps,
   allApps,
   homeSignal = 0,
-  onOpenLibrary,
+  onOpenDrawer,
 }: {
   apps: InstalledApp[];
   allApps: InstalledApp[];
-  /** Swiped past the last page: open the App Library (the app drawer). */
-  onOpenLibrary?: () => void;
+  /** Swiped past the last page: open the app drawer. */
+  onOpenDrawer?: () => void;
   /** Changes each time Home is pressed: go back to the first home page. */
   homeSignal?: number;
 }) {
@@ -62,12 +62,12 @@ export function HomePages({
         kind: 'apps' as const,
         apps: p,
       })),
-      ...(onOpenLibrary ? [{ kind: 'library' as const }] : []),
+      ...(onOpenDrawer ? [{ kind: 'drawer' as const }] : []),
     ],
-    [apps, settings.columns, settings.rows, onOpenLibrary],
+    [apps, settings.columns, settings.rows, onOpenDrawer],
   );
-  /** The last real home page (the App Library page after it only opens the library). */
-  const lastPage = onOpenLibrary ? pages.length - 2 : pages.length - 1;
+  /** The last real home page (the page after it only opens the app list). */
+  const lastPage = onOpenDrawer ? pages.length - 2 : pages.length - 1;
 
   // The chosen main page, kept inside the pages that exist (few apps means few pages).
   const mainPage = Math.min(settings.mainPage, lastPage);
@@ -114,9 +114,9 @@ export function HomePages({
       () => Animated.timing(pageSwipe, { toValue: 0, duration: 260, useNativeDriver: true }).start(),
       700,
     );
-    if (index > lastPage && onOpenLibrary) {
-      // Past the last page: the App Library slides up, and the home screen waits on its last page behind it.
-      onOpenLibrary();
+    if (index > lastPage && onOpenDrawer) {
+      // Past the last page: the app drawer slides up, and the home screen waits on its last page behind it.
+      onOpenDrawer();
       clearTimeout(back.current);
       back.current = setTimeout(() => {
         listRef.current?.scrollToIndex({ index: lastPage, animated: false });
@@ -198,13 +198,13 @@ export function HomePages({
                 : null;
               return (
                 <Animated.View style={[{ width: size.width, height: size.height }, effect]}>
-                  {item.kind === 'library' ? (
-                    <View style={[styles.libraryPage, { width: size.width, height: size.height }]}>
-                      <Glass radius={30} style={styles.libraryIcon}>
+                  {item.kind === 'drawer' ? (
+                    <View style={[styles.drawerPage, { width: size.width, height: size.height }]}>
+                      <Glass radius={30} style={styles.drawerIcon}>
                         <Ionicons name="apps" size={28} color={theme.colors.text} />
                       </Glass>
-                      <Text style={[styles.libraryLabel, { color: theme.colors.text }]}>
-                        {settings.drawerStyle === 'library' ? 'App Library' : 'All apps'}
+                      <Text style={[styles.drawerLabel, { color: theme.colors.text }]}>
+                        All apps
                       </Text>
                     </View>
                   ) : item.kind === 'widgets' ? (
@@ -285,9 +285,9 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   dotsPixel: { bottom: 2 },
-  libraryPage: { alignItems: 'center', justifyContent: 'center', gap: 12 },
-  libraryIcon: { width: 60, height: 60, alignItems: 'center', justifyContent: 'center' },
-  libraryLabel: { fontSize: 15, fontWeight: '600' },
+  drawerPage: { alignItems: 'center', justifyContent: 'center', gap: 12 },
+  drawerIcon: { width: 60, height: 60, alignItems: 'center', justifyContent: 'center' },
+  drawerLabel: { fontSize: 15, fontWeight: '600' },
   dot: { width: 7, height: 7, borderRadius: 4 },
   widgetsDot: { width: 5, height: 5, borderRadius: 3, marginTop: 1 },
 });

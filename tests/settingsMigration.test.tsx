@@ -37,32 +37,36 @@ test('a fresh install is Pixel', () => {
   expect(load().design).toBe('pixel');
 });
 
-test('someone who had switched back to the iPhone design moves to Pixel, with Pixel\'s Settings and app list', () => {
-  const s = load({ version: 7, design: 'ios', settingsStyle: 'classic', drawerStyle: 'library' });
+test('someone who had switched back to the iPhone design moves to Pixel, with the plain All apps list', () => {
+  const s = load({ version: 7, design: 'ios', drawerStyle: 'library' });
   expect(s.design).toBe('pixel');
-  expect(s.settingsStyle).toBe('material');
   expect(s.drawerStyle).toBe('all');
 });
 
 test('a Pixel user keeps their choices (grouped app list stays)', () => {
-  const s = load({ version: 7, design: 'pixel', settingsStyle: 'material', drawerStyle: 'groups', pixelColors: 'dark' });
+  const s = load({ version: 7, design: 'pixel', drawerStyle: 'groups', pixelColors: 'dark' });
   expect(s.design).toBe('pixel');
   expect(s.drawerStyle).toBe('groups');
   expect(s.pixelColors).toBe('dark');
 });
 
 test('settings of a Pixel user who is up to date are not rewritten', () => {
-  load({ version: 7, design: 'pixel', settingsStyle: 'material', drawerStyle: 'all' });
+  load({ version: 7, design: 'pixel', drawerStyle: 'all' });
   expect(JSON.parse(mockFake.store.get('launcherSettings')!).version).toBe(7);
 });
 
 test('the old Live Alert capsule is switched off once, whatever was saved', () => {
-  load({ version: 7, design: 'pixel', settingsStyle: 'material', drawerStyle: 'all' });
+  load({ version: 7, design: 'pixel', drawerStyle: 'all' });
   expect(JSON.parse(mockFake.store.get('liveAlerts')!)).toEqual({ enabled: false });
   // A phone that had it on with other choices saved:
   load(
-    { version: 7, design: 'pixel', settingsStyle: 'material', drawerStyle: 'all' },
+    { version: 7, design: 'pixel', drawerStyle: 'all' },
     { liveAlerts: JSON.stringify({ enabled: true, tap: 'card', off: ['a.b'] }) },
   );
   expect(JSON.parse(mockFake.store.get('liveAlerts')!)).toEqual({ enabled: false });
+});
+
+test('the App Library choice becomes the All apps list, on any version', () => {
+  expect(load({ version: 8, design: 'pixel', drawerStyle: 'library' }).drawerStyle).toBe('all');
+  expect(load({ version: 3, drawerStyle: 'library' }).drawerStyle).toBe('all');
 });

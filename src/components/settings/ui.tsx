@@ -3,9 +3,7 @@ import { type ComponentProps, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { type IconStyle } from '../../../modules/launcher-kit';
 import { haptic } from '../../haptics';
-import { useLauncherSettings, type SettingsStyle } from '../../settings/LauncherSettings';
-import { md, usePixel, ink, themed } from '../../pixel/md';
-import { Glass } from '../Glass';
+import { md, usePixel, useLightScheme, ink, themed } from '../../pixel/md';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -108,72 +106,32 @@ export function IosSwitch({ value, onChange, label }: { value: boolean; onChange
   );
 }
 
-/** What each Settings style changes: the cards, the icons, the dividers and the dimming. */
-export const LOOKS: Record<
-  SettingsStyle,
-  { label: string; hint: string; icon: number; iconRadius: number; divider: number; dim: string }
-> = {
-  glass: { label: 'Glass', hint: 'Frosted glass cards over your home screen.', icon: 32, iconRadius: 9, divider: 58, dim: 'rgba(4,8,24,0.6)' },
-  classic: { label: 'Classic', hint: 'A tidy grouped list on a solid background, like the iPhone.', icon: 29, iconRadius: 7, divider: 54, dim: '#000000' },
-  material: { label: 'Material', hint: 'Soft rounded cards with round icons.', icon: 38, iconRadius: 19, divider: 66, dim: 'rgba(10,12,22,0.94)' },
-  minimal: { label: 'Minimal', hint: 'No cards: plain rows with colored symbols.', icon: 28, iconRadius: 0, divider: 52, dim: 'rgba(0,0,0,0.96)' },
-};
+/** Settings rows: round icons in soft rounded cards. */
+const ICON = 38;
+const DIVIDER_INSET = 66;
 
-function useLook() {
-  const { settings } = useLauncherSettings();
-  return { style: settings.settingsStyle, ...LOOKS[settings.settingsStyle] };
-}
-
-/** Colored icon: a rounded square (Glass, Classic), a circle (Material) or just the symbol (Minimal). */
+/** Colored icon: a circle with the symbol in white. */
 function RowIcon({ icon, color }: { icon: IconName; color: string }) {
-  const look = useLook();
-  if (look.style === 'minimal') {
-    return (
-      <View style={{ width: look.icon, alignItems: 'center' }}>
-        <Ionicons name={icon} size={23} color={color} />
-      </View>
-    );
-  }
   return (
-    <View
-      style={[
-        styles.rowIcon,
-        { backgroundColor: color, width: look.icon, height: look.icon, borderRadius: look.iconRadius },
-      ]}
-    >
-      <Ionicons name={icon} size={look.style === 'classic' ? 16 : look.style === 'material' ? 20 : 17} color="#FFFFFF" />
+    <View style={[styles.rowIcon, { backgroundColor: color, width: ICON, height: ICON, borderRadius: ICON / 2 }]}>
+      <Ionicons name={icon} size={20} color="#FFFFFF" />
     </View>
   );
 }
 
 export function Section({ title, footer, children }: { title?: string; footer?: string; children: ReactNode }) {
-  const look = useLook();
-  const pixel = usePixel();
-  const material = look.style === 'material';
+  useLightScheme(); // redraw when the light or dark scheme changes
   return (
     <View style={styles.section}>
-      {title ? (
-        <Text style={[styles.sectionTitle, material && styles.sectionTitleMaterial, material && pixel && { color: md.primary }]}>{title}</Text>
-      ) : null}
-      {look.style === 'glass' ? (
-        <Glass themed radius={24} intensity={0.95} style={styles.card}>
-          {children}
-        </Glass>
-      ) : look.style === 'classic' ? (
-        <View style={[styles.card, styles.classicCard]}>{children}</View>
-      ) : material ? (
-        <View style={[styles.card, styles.materialCard, pixel && { backgroundColor: md.surfaceContainer }]}>{children}</View>
-      ) : (
-        <View style={[styles.card, styles.minimalCard]}>{children}</View>
-      )}
+      {title ? <Text style={[styles.sectionTitle, styles.sectionTitleMaterial, { color: md.primary }]}>{title}</Text> : null}
+      <View style={[styles.card, styles.materialCard, { backgroundColor: md.surfaceContainer }]}>{children}</View>
       {footer ? <Text style={styles.footer}>{footer}</Text> : null}
     </View>
   );
 }
 
 export function Divider() {
-  const look = useLook();
-  return <View style={[styles.divider, { marginLeft: look.divider }]} />;
+  return <View style={[styles.divider, { marginLeft: DIVIDER_INSET }]} />;
 }
 
 /** A row: icon, title, and something on the right (value, switch, chevron). */
@@ -287,8 +245,6 @@ export const styles = themed(() => ({
     paddingBottom: 8,
   },
   title: { color: ink.text, fontSize: 34, fontWeight: '700', letterSpacing: -0.5 },
-  donePill: { height: 40, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
-  doneText: { color: ink.text, fontSize: 16, fontWeight: '600' },
   content: { paddingHorizontal: 16, paddingTop: 8, gap: 22 },
 
   preview: { paddingVertical: 18, paddingHorizontal: 12, alignItems: 'center', gap: 12 },
@@ -309,15 +265,7 @@ export const styles = themed(() => ({
   },
   footer: { color: ink.muted, fontSize: 13, lineHeight: 18, paddingHorizontal: 16 },
   card: { paddingVertical: 2 },
-  classicCard: { backgroundColor: ink.card, borderRadius: 12, overflow: 'hidden' },
   materialCard: { backgroundColor: ink.a(0.11), borderRadius: 30, overflow: 'hidden', paddingVertical: 6 },
-  minimalCard: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: ink.a(0.14),
-    marginHorizontal: -16,
-    paddingHorizontal: 16,
-  },
   sectionTitleMaterial: { textTransform: 'none', fontSize: 15, letterSpacing: 0, color: '#8AB4FF' },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: ink.a(0.14), marginLeft: 58 },
 
@@ -340,7 +288,6 @@ export const styles = themed(() => ({
   doneLink: { color: BLUE, fontSize: 17, fontWeight: '600', paddingVertical: 6 },
   searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginBottom: 6, height: 38, borderRadius: 11, paddingHorizontal: 10 },
   searchSolid: { backgroundColor: ink.card },
-  searchGlass: { backgroundColor: ink.a(0.12) },
   searchInput: { flex: 1, color: ink.text, fontSize: 16, paddingVertical: 0 },
   noResults: { color: ink.muted, fontSize: 15, textAlign: 'center', marginTop: 30 },
   valueWarn: { color: '#FF9F0A', fontSize: 15, fontWeight: '600' },

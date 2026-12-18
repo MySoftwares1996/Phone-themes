@@ -37,7 +37,6 @@ import { md, ink } from '../pixel/md';
 import { useLightScheme, type SchemeChoice } from '../pixel/scheme';
 import { getTheme } from '../theme/themes';
 import { getWallpaper, resolveWallpapers } from '../theme/wallpapers';
-import { Glass } from './Glass';
 import { buildFeatureChecks, buildSetupChecks, healthSummary } from '../settings/health';
 import { RESTRICTED_SETTINGS } from './SetupCard';
 import {
@@ -47,7 +46,6 @@ import {
   cap,
   Segmented,
   IosSwitch,
-  LOOKS,
   Section,
   Divider,
   Row,
@@ -85,11 +83,10 @@ const SEARCH: { title: string; route: Route; words?: string }[] = [
   { title: 'Wallpaper', route: 'wallpaper', words: 'background photo lock screen picture' },
   { title: 'Same wallpaper on lock screen', route: 'wallpaper', words: 'lock' },
   { title: 'Theme', route: 'theme', words: 'colours colors look style' },
-  { title: 'Settings style', route: 'theme', words: 'glass classic material minimal' },
   { title: 'Animations', route: 'theme', words: 'motion parallax zoom' },
   { title: 'Live wallpaper', route: 'theme', words: 'moving light' },
   { title: 'Layout', route: 'home', words: 'home screen pages widgets standard' },
-  { title: 'App drawer', route: 'home', words: 'app library all apps groups' },
+  { title: 'App drawer', route: 'home', words: 'all apps groups' },
   { title: 'Icons per row', route: 'home', words: 'columns rows grid' },
   { title: 'Main home screen', route: 'home', words: 'first page start' },
   { title: 'Clock', route: 'home', words: 'clock style time date' },
@@ -189,7 +186,6 @@ export function SettingsSheet({
   const [mounted, setMounted] = useState(visible);
   const [query, setQuery] = useState('');
   const results = query.trim() ? searchSettings(query) : null;
-  const classic = settings.settingsStyle !== 'glass';
   const notificationAccess = useOnResume(readNotificationAccess);
   const isDefault = useOnResume(readDefaultLauncher);
   const isDefaultDialer = useOnResume(readDefaultDialer);
@@ -264,7 +260,7 @@ export function SettingsSheet({
           style={[
             StyleSheet.absoluteFill,
             styles.dim,
-            { backgroundColor: settings.design === 'pixel' && settings.settingsStyle === 'material' ? md.surface : LOOKS[settings.settingsStyle].dim },
+            { backgroundColor: md.surface },
           ]}
         />
       </Animated.View>
@@ -289,17 +285,11 @@ export function SettingsSheet({
               hitSlop={10}
               style={({ pressed }) => pressed && styles.rowPressed}
             >
-              {classic ? (
-                <Text style={styles.doneLink}>Done</Text>
-              ) : (
-                <Glass themed radius={20} style={styles.donePill}>
-                  <Text style={styles.doneText}>Done</Text>
-                </Glass>
-              )}
+              <Text style={styles.doneLink}>Done</Text>
             </Pressable>
           </View>
           {/* Search: finds any setting and opens the page it is on. */}
-          <View style={[styles.searchBox, classic ? styles.searchSolid : styles.searchGlass]}>
+          <View style={[styles.searchBox, styles.searchSolid]}>
             <Ionicons name="search" size={17} color={ink.muted} />
             <TextInput
               value={query}
@@ -481,10 +471,10 @@ export function SettingsSheet({
             <Divider />
             <PickerRow icon="library" color="#0A84FF" title="App drawer">
               <Segmented<DrawerStyle>
-                options={['library', 'all', 'groups']}
+                options={['all', 'groups']}
                 value={settings.drawerStyle}
                 onChange={(drawerStyle) => update({ drawerStyle })}
-                label={(v) => ({ library: 'App Library', all: 'All apps', groups: 'Groups' })[v]}
+                label={(v) => ({ all: 'All apps', groups: 'Groups' })[v]}
               />
             </PickerRow>
             <Divider />

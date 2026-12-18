@@ -7,7 +7,7 @@ import { setSchemeChoice, type SchemeChoice } from '../pixel/scheme';
 
 export type HomeLayout = 'drawer' | 'standard';
 /** How the app drawer shows the apps: the iPhone-style App Library, one A–Z grid, or coloured groups. */
-export type DrawerStyle = 'library' | 'all' | 'groups';
+export type DrawerStyle = 'all' | 'groups';
 /** Where the glass clock card shows: nowhere, on the home screen pages, or on every screen (also the app drawer). */
 export type ClockMode = 'off' | 'home' | 'everywhere';
 /** The clock on the home screen: a glass card, or plain text straight on the wallpaper. */
@@ -26,8 +26,6 @@ export const ICON_SPACING: Record<IconSpacing, { pad: number; gap: number }> = {
 };
 
 /** How the Settings screen itself looks. */
-export type SettingsStyle = 'glass' | 'classic' | 'material' | 'minimal';
-export const SETTINGS_STYLES: SettingsStyle[] = ['glass', 'classic', 'material', 'minimal'];
 
 /** The whole look: Pixel (Material You, the default) or the iPhone-style glass look. */
 export type Design = 'pixel' | 'ios';
@@ -38,7 +36,6 @@ export type LauncherSettings = {
   /** Pixel's colours: light or dark with the phone (auto), or always light or dark. */
   pixelColors: SchemeChoice;
   /** Look of this Settings screen: glass cards, classic grouped list, Material tonal cards, or minimal flat list. */
-  settingsStyle: SettingsStyle;
   /** The user's choice of where the clock card is shown. */
   clockMode: ClockMode;
   /** How the clock looks. */
@@ -106,7 +103,6 @@ export const ROW_OPTIONS = [4, 5, 6, 7];
 const DEFAULTS: LauncherSettings = {
   design: 'pixel',
   pixelColors: 'auto',
-  settingsStyle: 'material',
   clockMode: 'home',
   clockStyle: 'card',
   badges: true,
@@ -159,25 +155,25 @@ function load(): LauncherSettings {
     const glass = (version ?? 1) < 2 ? { iconStyle: 'glass' as const } : {};
     // Version 4: iOS-style motion is on by default, the decorative moving wallpaper light is opt-in.
     const calm = (version ?? 1) < 4 ? { animations: true, liveWallpaper: false } : {};
-    // Version 5: Settings looks like the iPhone's (a solid grouped list); the glass look stays one tap away.
-    const solid = (version ?? 1) < 5 && (saved.settingsStyle ?? 'glass') === 'glass' ? { settingsStyle: 'classic' as const } : {};
     // Version 6: colourful (Vivid) icons are the default; the grey Glass look is one tap away.
     const vivid = (version ?? 1) < 6 && (saved.iconStyle ?? 'glass') === 'glass' ? { iconStyle: 'colorful' as const } : {};
     // Version 7: the Pixel (Material You) design is the default; the iPhone look stays in Settings › Wallpaper & style.
     const pixel =
       (version ?? 1) < 7
-        ? { design: 'pixel' as const, settingsStyle: 'material' as const, ...(saved.drawerStyle === 'groups' ? {} : { drawerStyle: 'all' as const }) }
+        ? { design: 'pixel' as const, ...(saved.drawerStyle === 'groups' ? {} : { drawerStyle: 'all' as const }) }
         : {};
     // Version 8: the iPhone design is gone. Anyone who had switched back to it moves to Pixel, with Pixel's Settings and
     // app list.
+    // The App Library is gone: that choice becomes the plain "All apps" list.
+    const noLibrary = (saved as { drawerStyle?: string }).drawerStyle === 'library' ? { drawerStyle: 'all' as const } : {};
     const noIphone =
       (saved as { design?: string }).design === 'ios'
-        ? { design: 'pixel' as const, settingsStyle: 'material' as const, drawerStyle: 'all' as const }
+        ? { design: 'pixel' as const, drawerStyle: 'all' as const }
         : {};
     let lock = normalizeLock(saved.lock);
     // …and the lock screen's clock becomes Pixel's: hours above minutes, regular weight (only if never restyled).
     if ((version ?? 1) < 7 && lock.style === 'classic') lock = { ...lock, ...PIXEL_LOCK_CLOCK };
-    const result: LauncherSettings = { ...DEFAULTS, ...saved, ...migrated, ...glass, ...calm, ...solid, ...vivid, ...pixel, ...noIphone, lock };
+    const result: LauncherSettings = { ...DEFAULTS, ...saved, ...migrated, ...glass, ...calm, ...vivid, ...pixel, ...noIphone, ...noLibrary, lock };
     if ((version ?? 1) < 7 || (saved as { design?: string }).design === 'ios') {
       // Once, on moving to Pixel: saved right away, so the migration is not repeated.
       LauncherKit?.setSetting(STORAGE_KEY, JSON.stringify({ ...result, version: SETTINGS_VERSION }));
