@@ -125,6 +125,7 @@ export function InstalledAppIcon({
   showLabel = true,
   width = 72,
   tileSize,
+  labelLines = 1,
   onOpened,
 }: {
   app: InstalledApp;
@@ -132,6 +133,8 @@ export function InstalledAppIcon({
   width?: number | `${number}%`;
   /** Override the icon size from settings (e.g. inside a widget). */
   tileSize?: number;
+  /** How many lines the name may take (two where names are long and apps look alike). */
+  labelLines?: number;
   /** Called after the app is launched (e.g. to close the drawer). */
   onOpened?: () => void;
 }) {
@@ -202,7 +205,7 @@ export function InstalledAppIcon({
         )}
       </View>
       {showLabel && (
-        <Text numberOfLines={1} style={[styles.label, { color: theme.colors.text, maxWidth: tile + 20 }]}>
+        <Text numberOfLines={labelLines} style={[styles.label, { color: theme.colors.text, maxWidth: tile + 20 }]}>
           {app.label}
         </Text>
       )}

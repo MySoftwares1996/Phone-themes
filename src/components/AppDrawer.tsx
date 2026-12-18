@@ -130,7 +130,7 @@ function GroupTile({
           onPress={onOpenGroup}
           style={styles.groupHead}
         >
-          <Text style={[styles.groupName, { color: textColor }]} numberOfLines={1}>
+          <Text style={[styles.groupName, { color: textColor }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
             {group.name}
           </Text>
           <Text style={[styles.groupCount, { color: group.color }]}>{apps.length}</Text>
@@ -416,10 +416,11 @@ export function AppDrawer({
                   </View>
                   <ScrollView contentContainerStyle={styles.groupApps}>
                     {shownGroup.apps.map((a) => (
-                      <View key={a.packageName} style={{ width: cellWidth, marginBottom: spacing.gap }}>
+                      <View key={a.packageName} style={{ width: '25%', marginBottom: spacing.gap }}>
                         <InstalledAppIcon
                           app={a}
                           width="100%"
+                          labelLines={2}
                           onOpened={() => {
                             setOpenGroup(null);
                             close();
