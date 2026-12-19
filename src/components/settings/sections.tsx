@@ -268,6 +268,78 @@ export function ReliabilitySection({ part = 'all' }: { part?: 'all' | 'running' 
   );
 }
 
+const OWNER_COMMAND = 'adb shell dpm set-device-owner com.phonethemes.launcher/expo.modules.launcherkit.LauncherAdminReceiver';
+
+/**
+ * Making the launcher the phone's "device owner" lets it switch off the phone's own status bar and pull-down panels
+ * (ColorOS opened its own under the theme's). Set once from a computer; released from here.
+ */
+export function DeviceOwnerRow() {
+  const [owner, setOwner] = useState<boolean | null>(null);
+  const [off, setOff] = useState(false);
+  useEffect(() => {
+    if (!LauncherKit?.supportsDeviceOwner?.()) return;
+    const read = () => {
+      setOwner(LauncherKit?.isDeviceOwner?.() ?? false);
+      setOff(LauncherKit?.isPhoneBarOff?.() ?? false);
+    };
+    read();
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && read());
+    return () => sub.remove();
+  }, []);
+  if (!LauncherKit?.supportsDeviceOwner?.()) return null;
+
+  const explain = () =>
+    Alert.alert(
+      'Switch off the phone’s own bar and panels',
+      'Do this only if you want it. Sign out of every account first (Settings › Accounts), switch on USB debugging, connect to a computer and run:\n\n' +
+        OWNER_COMMAND +
+        '\n\nThen come back here. You can give the role back at any time from this page.',
+    );
+  const change = (v: boolean) => setOff(LauncherKit?.setPhoneBarOff?.(v) ? v : !v);
+  const release = () =>
+    Alert.alert('Give back device owner?', 'The phone’s own bar and panels come back on.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Give back',
+        style: 'destructive',
+        onPress: () => {
+          if (LauncherKit?.releaseDeviceOwner?.()) {
+            setOwner(false);
+            setOff(false);
+          } else Alert.alert('Could not give it back', 'Try again, or run: adb shell dpm remove-active-admin com.phonethemes.launcher/expo.modules.launcherkit.LauncherAdminReceiver');
+        },
+      },
+    ]);
+
+  if (!owner) {
+    return (
+      <Row
+        icon="phone-portrait"
+        color="#8E8E93"
+        title="Phone’s own bar and panels"
+        subtitle="Stops the phone opening its own control centre under ours. Needs a one-time setup from a computer"
+        onPress={explain}
+        right={<Text style={styles.value}>Set up</Text>}
+        chevron
+      />
+    );
+  }
+  return (
+    <>
+      <Row
+        icon="phone-portrait"
+        color="#34C759"
+        title="Switch off the phone’s own bar and panels"
+        subtitle={off ? 'Off. Only the theme’s bar and panels open' : 'On. The phone’s own bar and panels still work'}
+        right={<IosSwitch value={off} onChange={change} label="Switch off the phone’s own bar and panels" />}
+      />
+      <Divider />
+      <Row icon="exit" color="#FF453A" title="Give back device owner" subtitle="Puts everything back as it was" onPress={release} chevron />
+    </>
+  );
+}
+
 /** Android gives a Wi-Fi network's name only to apps allowed to see precise location. */
 const WIFI_NAME_PERMISSION = 'android.permission.ACCESS_FINE_LOCATION' as const;
 

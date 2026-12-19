@@ -133,6 +133,18 @@
 
     <receiver android:name="expo.modules.launcherkit.CallActionReceiver" android:exported="false" />
 
+    <!-- Lets the launcher be made the device owner (one adb command, see Settings): the only way to switch off the
+         phone's own status bar and its pull-down panels. Does nothing until then. -->
+    <receiver
+      android:name="expo.modules.launcherkit.LauncherAdminReceiver"
+      android:exported="true"
+      android:permission="android.permission.BIND_DEVICE_ADMIN">
+      <meta-data android:name="android.app.device_admin" android:resource="@xml/device_admin" />
+      <intent-filter>
+        <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+      </intent-filter>
+    </receiver>
+
     <!-- Optional: takes over the swipe from the very top edge (over the status bar),
          which only an accessibility overlay can cover. The user turns it on. -->
     <service

@@ -38,6 +38,14 @@ declare class LauncherKitModule extends NativeModule<{
   supportsCustomBanner?(): boolean;
   /** Android's own status bar is on screen over this app (newer builds). */
   isSystemStatusBarShown?(): boolean;
+  /** This build can be made the phone's device owner (switches off the phone's own bar and panels). Newer builds. */
+  supportsDeviceOwner?(): boolean;
+  isDeviceOwner?(): boolean;
+  /** The phone's own status bar and pull-down panels are switched off (device owner only). */
+  isPhoneBarOff?(): boolean;
+  setPhoneBarOff?(off: boolean): boolean;
+  /** Gives the device-owner role back (the phone's own bar is switched on again first). */
+  releaseDeviceOwner?(): boolean;
   supportsStatusBarProbe?(): boolean;
   /** How bright the top strip of a photo is, 0 (black) to 1 (white), or -1 when it cannot be read. Newer builds. */
   getImageBrightnessAsync?(uri: string): Promise<number>;

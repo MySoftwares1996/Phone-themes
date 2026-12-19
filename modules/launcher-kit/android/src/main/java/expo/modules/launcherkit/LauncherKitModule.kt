@@ -232,6 +232,7 @@ class LauncherKitModule : Module() {
 
     OnCreate {
       appContext.reactContext?.let { CrashLog.install(it) }
+      appContext.reactContext?.let { LauncherAdminReceiver.reapply(it) }
       NotificationCenterService.listeners.add(notesListener)
       try {
         val filter = IntentFilter().apply {
@@ -1063,6 +1064,15 @@ class LauncherKitModule : Module() {
       openHomeSettings(activity)
       promise.resolve(false)
     }
+
+    /** Device owner (the phone's own status bar and panels can be switched off): see LauncherAdminReceiver. */
+    Function("supportsDeviceOwner") { true }
+    Function("isDeviceOwner") { appContext.reactContext?.let { LauncherAdminReceiver.isOwner(it) } ?: false }
+    Function("isPhoneBarOff") {
+      appContext.reactContext?.let { LauncherAdminReceiver.isOwner(it) && LauncherAdminReceiver.wantsBarOff(it) } ?: false
+    }
+    Function("setPhoneBarOff") { off: Boolean -> appContext.reactContext?.let { LauncherAdminReceiver.setBarOff(it, off) } ?: false }
+    Function("releaseDeviceOwner") { appContext.reactContext?.let { LauncherAdminReceiver.release(it) } ?: false }
 
     /** Opens the system "Default home app" settings screen. */
     Function("openHomeSettings") {

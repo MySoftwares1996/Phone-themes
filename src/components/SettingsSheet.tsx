@@ -61,6 +61,7 @@ import {
   ReliabilitySection,
   PhoneAccessRow,
   WifiNameRow,
+  DeviceOwnerRow,
   ThemeSection,
   WallpaperSection,
   Preview,
@@ -797,6 +798,8 @@ export function SettingsSheet({
             <PhoneAccessRow />
             <Divider />
             <WifiNameRow />
+            <Divider />
+            <DeviceOwnerRow />
           </Section>
           <LiveAlertsSection />
                 </>
