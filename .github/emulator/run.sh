@@ -384,7 +384,15 @@ back; sleep 2; home
 adb shell dumpsys battery unplug
 sleep 2
 note "Battery: $(sh_ dumpsys battery | grep -E 'AC powered|USB powered|Wireless powered' | tr -s ' ' | tr '\n' ';')"
-open_cc; sleep 2; shot qs
+# The Internet tile names the Wi-Fi it is connected to once the app may see location (Android hides the name otherwise).
+adb shell pm grant "$PKG" android.permission.ACCESS_FINE_LOCATION >/dev/null 2>&1
+open_cc; sleep 3; shot qs
+wifi_ssid=$(sh_ dumpsys wifi | grep -m1 -oE 'SSID: "[^"]+"' | sed 's/SSID: "//;s/"$//')
+if [ -n "$wifi_ssid" ]; then
+  screen_has "$wifi_ssid" && pass "Internet tile shows the Wi-Fi name ($wifi_ssid)" || fail "Internet tile does not show the Wi-Fi name ($wifi_ssid)"
+else
+  note "Wi-Fi name check skipped: this emulator reports no connected network"
+fi
 for t in "Do Not Disturb:global:zen_mode" "Auto-rotate:system:accelerometer_rotation" "Battery Saver:global:low_power" "Location:secure:location_mode" "Aeroplane mode:global:airplane_mode_on" "Mobile data:global:mobile_data"; do
   label=${t%%:*}; rest=${t#*:}
   case "$label" in "Do Not Disturb" | "Auto-rotate" | "Aeroplane mode") strict=strict ;; *) strict= ;; esac

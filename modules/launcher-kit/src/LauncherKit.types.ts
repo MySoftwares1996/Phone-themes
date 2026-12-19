@@ -50,6 +50,8 @@ export type SystemPanel =
 /** Everything the control centre shows; values are read from the system. */
 export type ControlStatus = {
   wifi: boolean;
+  /** The connected Wi-Fi network's name; "" or missing when it can't be told (no location permission, not connected). */
+  wifiName?: string;
   /** null when it can't be read. */
   bluetooth: boolean | null;
   torch: boolean;

@@ -1,8 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Alert, AppState, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, AppState, Image, PermissionsAndroid, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { launchIntent } from '../../launch';
+import { noted } from '../../support/errorLog';
 import { canLockScreen } from '../../doubleTapLock';
 import { LauncherKit, type InstalledApp } from '../../../modules/launcher-kit';
 import type { useEdgeTrigger } from '../../hooks/useEdgeTrigger';
@@ -264,6 +265,41 @@ export function ReliabilitySection({ part = 'all' }: { part?: 'all' | 'running' 
       ))}
       {showReport && <ReportSheet visible={report} onClose={() => setReport(false)} />}
     </Section>
+  );
+}
+
+/** Android gives a Wi-Fi network's name only to apps allowed to see precise location. */
+const WIFI_NAME_PERMISSION = 'android.permission.ACCESS_FINE_LOCATION' as const;
+
+export function WifiNameRow() {
+  const [allowed, setAllowed] = useState<boolean | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const read = () => void PermissionsAndroid.check(WIFI_NAME_PERMISSION).then((v) => alive && setAllowed(v)).catch(noted('WifiNameRow'));
+    read();
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && read());
+    return () => {
+      alive = false;
+      sub.remove();
+    };
+  }, []);
+  const ask = () =>
+    void PermissionsAndroid.request(WIFI_NAME_PERMISSION)
+      .then((r) => setAllowed(r === PermissionsAndroid.RESULTS.GRANTED))
+      .catch(noted('WifiNameRow'));
+  return (
+    <Row
+      icon="wifi"
+      color="#0A84FF"
+      title="Wi‑Fi name in Quick Settings"
+      subtitle={
+        allowed
+          ? 'Allowed. The Internet tile shows the network you are connected to (Location must be on)'
+          : 'Allow “Location” so the Internet tile can show which Wi‑Fi you are connected to. Android only gives the name to apps that may see location'
+      }
+      onPress={allowed ? undefined : ask}
+      right={allowed ? <Ionicons name="checkmark-circle" size={22} color="#30D158" /> : <Text style={styles.valueWarn}>Allow</Text>}
+    />
   );
 }
 

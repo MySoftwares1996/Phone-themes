@@ -27,6 +27,8 @@
   <!-- Home screen widgets: next calendar event and local weather (asked for when tapped). -->
   <uses-permission android:name="android.permission.READ_CALENDAR" />
   <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+  <!-- Android gives the connected Wi-Fi network's name only to apps that may see precise location (asked in Settings). -->
+  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 
   <!-- Phone app: calls, call history and contacts. The default-phone-app role grants these. -->
   <uses-permission android:name="android.permission.CALL_PHONE" />

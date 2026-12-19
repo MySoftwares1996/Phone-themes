@@ -68,7 +68,7 @@ export function useQuickTiles(controls: ReturnType<typeof useQuickControls>, onC
       icon: status.wifi ? 'wifi' : 'wifi-off',
       label: 'Internet',
       a11y: 'Wi-Fi',
-      sub: status.airplane && !status.wifi ? 'Aeroplane mode' : status.wifi ? 'Wi‑Fi on' : 'Wi‑Fi off',
+      sub: status.airplane && !status.wifi ? 'Aeroplane mode' : status.wifi ? status.wifiName || 'Wi‑Fi on' : 'Wi‑Fi off',
       on: status.wifi,
       onPress: () => flip('wifi', 'wifi', { wifi: !status.wifi }),
       onLongPress: settingsPage('android.settings.WIFI_SETTINGS'),

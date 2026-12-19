@@ -236,6 +236,7 @@ class LauncherKitModule : Module() {
       try {
         val filter = IntentFilter().apply {
           addAction(android.net.wifi.WifiManager.WIFI_STATE_CHANGED_ACTION)
+          addAction(android.net.wifi.WifiManager.NETWORK_STATE_CHANGED_ACTION)
           addAction(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED)
           addAction(Intent.ACTION_AIRPLANE_MODE_CHANGED)
           addAction(Intent.ACTION_BATTERY_CHANGED)
@@ -1650,6 +1651,24 @@ class LauncherKitModule : Module() {
     return mapOf("state" to state, "since" to callSince)
   }
 
+  /**
+   * The name of the Wi-Fi network the phone is connected to, or "" when it can't be told: Wi-Fi off or not connected,
+   * Android keeps the name from apps without the precise-location permission (or with Location off).
+   */
+  private fun connectedWifiName(ctx: Context): String {
+    return try {
+      if (ctx.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return ""
+      val wm = ctx.applicationContext.getSystemService(WifiManager::class.java) ?: return ""
+      if (!wm.isWifiEnabled) return ""
+      @Suppress("DEPRECATION")
+      val ssid = wm.connectionInfo?.ssid ?: return ""
+      val name = ssid.trim('"')
+      if (name.isEmpty() || name == WifiManager.UNKNOWN_SSID) "" else name
+    } catch (e: Exception) {
+      ""
+    }
+  }
+
   private fun controlStatus(): Map<String, Any?> {
     val ctx = context
     val resolver = ctx.contentResolver
@@ -1685,6 +1704,7 @@ class LauncherKitModule : Module() {
 
     return mapOf(
       "wifi" to (ctx.applicationContext.getSystemService(WifiManager::class.java)?.isWifiEnabled == true),
+      "wifiName" to connectedWifiName(ctx),
       "bluetooth" to bluetooth,
       "torch" to torchOn,
       "hasTorch" to (torchCameraId != null),
