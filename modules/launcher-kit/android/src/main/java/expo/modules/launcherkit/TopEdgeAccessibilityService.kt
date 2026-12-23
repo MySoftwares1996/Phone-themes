@@ -894,7 +894,10 @@ class TopEdgeAccessibilityService : AccessibilityService() {
    * What SystemUI itself calls the tile in the phone's language ("Wi-Fi", "वाई-फ़ाई", "WLAN"...), lower case.
    * Empty when SystemUI's strings can't be read: the English names above still apply then.
    */
-  private fun systemUiLabels(kind: String): List<String> = systemUiStrings(TILE_STRING_NAMES[kind] ?: return emptyList())
+  private fun systemUiLabels(kind: String): List<String> {
+    val names = TILE_STRING_NAMES[kind] ?: return emptyList()
+    return systemUiStrings(names)
+  }
 
   /** SystemUI's strings with these names in the phone's language (lower case, blanks to fill in left out). */
   private fun systemUiStrings(names: List<String>): List<String> {
