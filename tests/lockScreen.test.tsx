@@ -39,6 +39,24 @@ test.each(LAYOUTS)('the %s layout draws', async (layout) => {
   act(() => tree.unmount());
 });
 
+test('waiting notifications show their title and text', async () => {
+  const { LauncherKit } = jest.requireMock('../modules/launcher-kit');
+  Object.assign(LauncherKit, {
+    hasNotificationAccess: () => true,
+    getAppIconAsync: async () => '',
+    getInstalledAppsAsync: async () => [],
+    getNotificationsVersion: () => 1,
+    getNotifications: () => [{ key: 'k', packageName: 'p', title: 'Ravi', text: 'At 6?', postTime: 0 }],
+  });
+  let tree!: ReturnType<typeof create>;
+  await act(async () => void (tree = create(createElement(LockFace, { layout: 'corner', look: DEFAULT_LOOKS.corner }))));
+  const shown = JSON.stringify(tree.toJSON());
+  expect(shown).toContain('Ravi');
+  expect(shown).toContain('At 6?');
+  act(() => tree.unmount());
+  LauncherKit.hasNotificationAccess = () => false;
+});
+
 test('Done hands back what was changed in the editor', async () => {
   const onDone = jest.fn();
   let tree!: ReturnType<typeof create>;

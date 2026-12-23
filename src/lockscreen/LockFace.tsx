@@ -1,11 +1,11 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image, Pressable, StyleSheet, View, useWindowDimensions, type TextStyle } from 'react-native';
 
-import { LauncherKit } from '../../modules/launcher-kit';
 import { Text } from '../design/systemFont';
 import { shortTime, useMinute } from '../hooks/useMinute';
-import { useBattery, useNextEvent, useNowPlaying, useWeather } from '../widgets/useWidgetData';
+import { useBattery, useNextEvent, useWeather } from '../widgets/useWidgetData';
 import { BACKGROUNDS, type Layout, type Look } from './config';
+import { LockNotifications } from './LockNotifications';
 
 const FACES: Record<Look['font'], TextStyle> = {
   thin: { fontFamily: 'sans-serif-thin' },
@@ -14,29 +14,15 @@ const FACES: Record<Look['font'], TextStyle> = {
   mono: { fontFamily: 'monospace' },
 };
 
-/** How many notifications wait (never their text); null without Notification access. */
-function useNotificationCount(active: boolean) {
-  const { access } = useNowPlaying(active); // re-reads every few seconds while shown
-  if (!active || !access) return null;
-  try {
-    return LauncherKit?.getNotifications().length ?? null;
-  } catch {
-    return null;
-  }
-}
-
-function Pills({ look, preview }: { look: Look; preview: boolean }) {
+function Pills({ look }: { look: Look }) {
   const has = (w: Look['widgets'][number]) => look.widgets.includes(w);
   const weather = useWeather(has('weather')).state;
   const battery = useBattery(has('battery'));
   const event = useNextEvent(has('event')).state;
-  const count = useNotificationCount(has('notifications'));
   const pills: string[] = [];
   if (has('weather')) pills.push(weather.kind === 'ready' ? `${weather.weather.temp}° ${weather.weather.place ?? ''}`.trim() : 'Weather');
   if (has('battery')) pills.push(battery?.batteryLevel != null ? `Battery ${battery.batteryLevel}%` : 'Battery');
   if (has('event')) pills.push(event.kind === 'ready' ? (event.event?.title ?? 'No events') : 'Next event');
-  // On the real lock screen there is nothing to say when none wait.
-  if (has('notifications') && (count || preview)) pills.push(count === 1 ? '1 notification' : `${count ?? 0} notifications`);
   return (
     <View style={styles.pills}>
       {pills.map((p, i) => (
@@ -110,8 +96,14 @@ export function LockFace({ layout, look, onPick }: { layout: Layout; look: Look;
           {clock}
         </Pressable>
         {layout !== 'big' && dateText}
-        <Pressable disabled={!onPick} onPress={() => onPick?.('widgets')} style={layout === 'corner' && styles.bottom}>
-          <Pills look={look} preview={!!onPick} />
+        <Pressable disabled={!onPick} onPress={() => onPick?.('widgets')} style={[styles.widgets, layout === 'corner' && styles.bottom]}>
+          <Pills look={look} />
+          {look.widgets.includes('notifications') && (
+            // Fewer under the tall clocks, so they stay above Torch and Camera.
+            <View style={styles.notifications}>
+              <LockNotifications max={layout === 'stacked' || layout === 'analog' ? 2 : 3} preview={!!onPick} />
+            </View>
+          )}
         </Pressable>
       </View>
     </View>
@@ -132,5 +124,7 @@ const styles = StyleSheet.create({
   pills: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 8 },
   pill: { backgroundColor: 'rgba(0,0,0,0.35)', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 9, maxWidth: 260 },
   pillText: { color: '#FFFFFF', fontSize: 13 },
+  widgets: { alignSelf: 'stretch' },
+  notifications: { marginTop: 10 },
   bottom: { marginTop: 'auto' },
 });
