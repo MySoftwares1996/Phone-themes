@@ -49,7 +49,7 @@ test('waiting notifications show their title and text', async () => {
     getNotifications: () => [{ key: 'k', packageName: 'p', title: 'Ravi', text: 'At 6?', postTime: 0 }],
   });
   let tree!: ReturnType<typeof create>;
-  await act(async () => void (tree = create(createElement(LockFace, { layout: 'corner', look: DEFAULT_LOOKS.corner }))));
+  await act(async () => void (tree = create(createElement(LockFace, { layout: 'corner', look: { ...DEFAULT_LOOKS.corner, alerts: 'full' as const } }))));
   const shown = JSON.stringify(tree.toJSON());
   expect(shown).toContain('Ravi');
   expect(shown).toContain('At 6?');
@@ -87,7 +87,13 @@ test('Done hands back what was changed in the editor', async () => {
         .findAll((n) => n.props.accessibilityRole === 'button' && !!n.props.onPress && n.findAll((c) => c.props.children === label).length > 0)[0]
         .props.onPress();
     });
+  await press('Next');
   await press('Serif');
+  await press('Mono');
+  await press('Undo');
+  await press('Next');
+  await press('Next');
+  await press('Next');
   await press('Done');
   expect(onDone).toHaveBeenCalledWith({ ...DEFAULT_LOOKS.big, font: 'serif' });
   act(() => tree.unmount());
@@ -98,4 +104,21 @@ test('a new picture replaces the old one everywhere it was used, and only there'
   const got = sharePhoto(config, 'new');
   expect(got.looks.analog.photo).toBe('new');
   expect(got.looks.big.photo).toBeNull();
+});
+
+test('a notification shows only the sender unless the owner asks for more', async () => {
+  const { LauncherKit } = jest.requireMock('../modules/launcher-kit');
+  Object.assign(LauncherKit, {
+    hasNotificationAccess: () => true,
+    getNotificationsVersion: () => 3,
+    getNotifications: () => [{ key: 'k', packageName: 'p', title: 'Bank', text: 'OTP 4821', postTime: 0 }],
+    getNowPlaying: () => null,
+  });
+  let tree!: ReturnType<typeof create>;
+  await act(async () => void (tree = create(createElement(LockFace, { layout: 'glance', look: DEFAULT_LOOKS.glance }))));
+  const shown = JSON.stringify(tree.toJSON());
+  expect(shown).toContain('Bank');
+  expect(shown).not.toContain('4821');
+  act(() => tree.unmount());
+  LauncherKit.hasNotificationAccess = () => false;
 });

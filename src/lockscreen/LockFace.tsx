@@ -4,7 +4,7 @@ import { Image, Pressable, StyleSheet, View, useWindowDimensions, type TextStyle
 import { Text } from '../design/systemFont';
 import { shortTime, useMinute } from '../hooks/useMinute';
 import { useBattery, useNextEvent, useWeather } from '../widgets/useWidgetData';
-import { BACKGROUNDS, type Layout, type Look } from './config';
+import { BACKGROUNDS, SCENES, type Layout, type Look } from './config';
 import { GlanceCards, greeting } from './Glance';
 import { LockNotifications } from './LockNotifications';
 
@@ -14,6 +14,16 @@ const FACES: Record<Look['font'], TextStyle> = {
   serif: { fontFamily: 'serif' },
   mono: { fontFamily: 'monospace' },
 };
+
+/** The time as hour and minute, in the phone's own clock or the chosen one; no AM or PM. */
+export function timeParts(now: Date, format: Look['format']): [string, string] {
+  if (format === 'auto') return shortTime(now).split(':') as [string, string];
+  const hour = format === '24' ? String(now.getHours()).padStart(2, '0') : String(now.getHours() % 12 || 12);
+  return [hour, String(now.getMinutes()).padStart(2, '0')];
+}
+
+const SIDE = { left: 'flex-start', centre: 'center', right: 'flex-end' } as const;
+const ALIGN = { left: 'left', centre: 'center', right: 'right' } as const;
 
 function Pills({ look }: { look: Look }) {
   const has = (w: Look['widgets'][number]) => look.widgets.includes(w);
@@ -54,12 +64,13 @@ export function LockFace({ layout, look, onPick }: { layout: Layout; look: Look;
   const { width } = useWindowDimensions();
   const scale = 0.65 + look.size * 0.5; // 0.65 to 1.15
   const face = [FACES[look.font], { color: look.colour }];
-  const [hour, minute] = shortTime(now).split(':');
+  const [hour, minute] = timeParts(now, look.format);
   const date = now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
   const glance = layout === 'glance';
-  const dateText = (
-    <Text style={[styles.date, layout === 'corner' && styles.left]}>{glance ? `${greeting(now.getHours())} · ${date}` : date}</Text>
-  );
+  const align = { textAlign: ALIGN[look.place] };
+  const hello = look.greetingOn ? look.greeting.trim() || greeting(now.getHours()) : '';
+  const dateText = <Text style={[styles.date, align]}>{glance && hello ? `${hello} · ${date}` : date}</Text>;
+  const scene = look.scene == null ? BACKGROUNDS[layout] : SCENES[look.scene];
   const dial = Math.min(width * 0.75, 260 * scale);
 
   const clock =
@@ -77,7 +88,7 @@ export function LockFace({ layout, look, onPick }: { layout: Layout; look: Look;
       <Text
         numberOfLines={1}
         adjustsFontSizeToFit
-        style={[face, layout === 'corner' ? styles.left : styles.centre, { fontSize: (layout === 'corner' ? 70 : 110) * scale }]}
+        style={[face, styles.centre, align, { fontSize: (layout === 'corner' ? 70 : 110) * scale }]}
       >
         {hour}:{minute}
       </Text>
@@ -85,9 +96,9 @@ export function LockFace({ layout, look, onPick }: { layout: Layout; look: Look;
 
   return (
     <View style={StyleSheet.absoluteFill}>
-      <LinearGradient colors={BACKGROUNDS[layout]} style={StyleSheet.absoluteFill} />
-      {look.photo && <Image source={{ uri: look.photo }} style={StyleSheet.absoluteFill} resizeMode="cover" />}
-      {look.photo && <View style={[StyleSheet.absoluteFill, styles.dim]} />}
+      <LinearGradient colors={scene} style={StyleSheet.absoluteFill} />
+      {look.photo && <Image source={{ uri: look.photo }} style={StyleSheet.absoluteFill} resizeMode="cover" blurRadius={look.blur * 20} />}
+      {look.photo && <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0,0,0,${(look.dim * 0.8).toFixed(2)})` }]} />}
       <View style={[styles.content, layout === 'analog' && styles.middle, glance && styles.glance]}>
         {(layout === 'big' || glance) && dateText}
         <Pressable
@@ -95,7 +106,7 @@ export function LockFace({ layout, look, onPick }: { layout: Layout; look: Look;
           accessibilityLabel={onPick ? 'Edit clock' : `${hour}:${minute}`}
           disabled={!onPick}
           onPress={() => onPick?.('clock')}
-          style={[styles.clock, onPick && styles.picked, layout === 'corner' && styles.start]}
+          style={[styles.clock, onPick && styles.picked, layout !== 'analog' && layout !== 'stacked' && { alignSelf: SIDE[look.place] }]}
         >
           {clock}
         </Pressable>
@@ -108,7 +119,12 @@ export function LockFace({ layout, look, onPick }: { layout: Layout; look: Look;
             {look.widgets.includes('notifications') && (
               // Fewer under the tall clocks, so they stay above Torch and Camera.
               <View style={styles.notifications}>
-                <LockNotifications max={layout === 'stacked' || layout === 'analog' ? 2 : 3} preview={!!onPick} />
+                <LockNotifications
+                show={look.alerts}
+                max={Math.min(look.alertMax, layout === 'stacked' || layout === 'analog' ? 2 : 3)}
+                grouped={look.grouped}
+                preview={!!onPick}
+              />
               </View>
             )}
           </Pressable>
@@ -122,12 +138,9 @@ const styles = StyleSheet.create({
   content: { flex: 1, paddingHorizontal: 24, paddingTop: 80, paddingBottom: 130 },
   middle: { alignItems: 'center' },
   glance: { paddingHorizontal: 16, paddingTop: 48, paddingBottom: 100 },
-  dim: { backgroundColor: 'rgba(0,0,0,0.25)' },
   clock: { alignSelf: 'center', borderWidth: 2, borderColor: 'transparent', borderRadius: 18, paddingHorizontal: 8, maxWidth: '100%' },
   picked: { borderColor: '#FFFFFF', borderStyle: 'dashed' },
-  start: { alignSelf: 'flex-start' },
   centre: { textAlign: 'center', includeFontPadding: false },
-  left: { textAlign: 'left' },
   date: { color: '#FFFFFF', fontSize: 17, textAlign: 'center', marginVertical: 8 },
   dial: { borderWidth: 3, borderColor: 'rgba(255,255,255,0.65)', marginVertical: 8 },
   pills: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 8 },

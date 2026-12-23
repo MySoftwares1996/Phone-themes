@@ -1,10 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import type { ComponentProps } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import type { ComponentProps, ReactNode } from 'react';
+import { Image, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { Text } from '../design/systemFont';
 import { describeWeather, useBattery, useNextEvent, useNowPlaying, useWeather } from '../widgets/useWidgetData';
-import type { Look } from './config';
+import { cardStyle } from './cardStyle';
+import type { Look, Part } from './config';
 import { LockNotifications } from './LockNotifications';
 
 export const greeting = (hour: number) => (hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening');
@@ -40,7 +41,7 @@ function Facts({ look, onPress }: { look: Look; onPress?: () => void }) {
   }
   if (facts.length === 0) return null;
   return (
-    <Pressable disabled={!onPress} onPress={onPress} style={[styles.card, styles.facts]}>
+    <Pressable disabled={!onPress} onPress={onPress} style={[styles.card, styles.facts, cardStyle(look)]}>
       {facts.map((f) => (
         <View key={f.icon} style={styles.fact}>
           <View style={styles.valueRow}>
@@ -59,7 +60,7 @@ function Facts({ look, onPress }: { look: Look; onPress?: () => void }) {
 }
 
 /** What is playing, with its buttons; nothing at all when nothing is. */
-function Music() {
+function Music({ glass }: { glass: ViewStyle }) {
   const { playing, control } = useNowPlaying(true);
   if (!playing?.title) return null;
   const button = (icon: Fact['icon'], label: string, action: Parameters<typeof control>[0]) => (
@@ -68,7 +69,7 @@ function Music() {
     </Pressable>
   );
   return (
-    <View style={[styles.card, styles.music]}>
+    <View style={[styles.card, styles.music, glass]}>
       {playing.art ? <Image source={{ uri: playing.art }} style={styles.art} /> : <View style={[styles.art, styles.noArt]} />}
       <View style={styles.song}>
         <Text numberOfLines={1} style={styles.title}>
@@ -85,21 +86,22 @@ function Music() {
   );
 }
 
-/** Everything under the clock in the Glass Glance layout. */
+/** Everything under the clock in the Glass Glance layout, in the chosen order. */
 export function GlanceCards({ look, onPick }: { look: Look; onPick?: () => void }) {
-  return (
-    <View style={styles.cards}>
-      <Facts look={look} onPress={onPick} />
-      {/* The editor's panel covers this part, and its picture need not follow the music. */}
-      {!onPick && <Music />}
-      {look.widgets.includes('notifications') && <LockNotifications max={2} preview={!!onPick} grouped />}
-    </View>
-  );
+  const glass = cardStyle(look);
+  const part: Record<Part, ReactNode> = {
+    facts: <Facts key="facts" look={look} onPress={onPick} />,
+    music: look.music && <Music key="music" glass={glass} />,
+    notifications: look.widgets.includes('notifications') && (
+      <LockNotifications key="notifications" show={look.alerts} max={look.alertMax} grouped={look.grouped} glass={glass} preview={!!onPick} />
+    ),
+  };
+  return <View style={styles.cards}>{look.order.map((p) => part[p])}</View>;
 }
 
 const styles = StyleSheet.create({
   cards: { alignSelf: 'stretch', gap: 8, marginTop: 8 },
-  card: { backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', borderRadius: 20, paddingHorizontal: 14, paddingVertical: 11 },
+  card: { paddingHorizontal: 14, paddingVertical: 11 },
   facts: { flexDirection: 'row' },
   fact: { flex: 1, alignItems: 'center', paddingHorizontal: 4 },
   valueRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
