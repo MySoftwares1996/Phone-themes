@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   Animated,
@@ -31,15 +32,22 @@ import {
   DEFAULT_LOCK,
   FONTS,
   INFO_LINES,
+  LOOKS,
+  MAX_SAVED_LOCKS,
   MAX_WIDGETS,
   SIZE_PICKS,
   STYLES,
   WEIGHTS,
   WIDGETS,
+  applyLook,
   type ClockFont,
   type ClockWeight,
+  type Look,
   type LockConfig,
+  type SavedLock,
+  type WidgetTiles,
 } from './config';
+import { fontFor, mix } from './LockClock';
 import { LockScreen, type LockRegion } from './LockScreen';
 import { noted } from '../support/errorLog';
 
@@ -82,8 +90,18 @@ function useLockScreenRequest() {
   }, []);
 }
 
+/** The editor's views: the gallery of looks, one part edited in place, or every setting under tabs. */
 type Section = LockRegion | 'look' | 'style';
-const SHEET_H = 330;
+type Mode = 'gallery' | LockRegion | 'more';
+const SHEET_H: Record<Mode, number> = { gallery: 300, clock: 292, widgets: 392, notes: 330, buttons: 330, more: 330 };
+const MODE_TITLE: Record<Mode, string> = {
+  gallery: 'Looks',
+  clock: 'Clock',
+  widgets: 'Widgets',
+  notes: 'Notifications',
+  buttons: 'Buttons',
+  more: 'All settings',
+};
 const SECTIONS: { id: Section; label: string }[] = [
   { id: 'style', label: 'Style' },
   { id: 'clock', label: 'Clock' },
@@ -172,7 +190,7 @@ function Options({ section, lock, set }: { section: Section; lock: LockConfig; s
                   haptic('select');
                   // A style's own colour (Neon, Digital) only replaces plain white: a colour the user chose stays.
                   const { color, ...rest } = st.preset;
-                  set({ ...rest, ...(color && lock.color === 'white' ? { color } : {}), style: st.id });
+                  set({ ...rest, ...(color && lock.color === 'white' ? { color } : {}), style: st.id, look: 'custom' });
                 }}
                 style={({ pressed }) => [styles.styleCard, lock.style === st.id && styles.chipOn, pressed && { opacity: 0.7 }]}
               >
@@ -369,6 +387,271 @@ function Options({ section, lock, set }: { section: Section; lock: LockConfig; s
   }
 }
 
+const WIDGET_ICON: Record<string, keyof typeof Ionicons.glyphMap> = {
+  weather: 'partly-sunny',
+  battery: 'battery-half',
+  buds: 'headset',
+  event: 'calendar',
+  alarm: 'alarm',
+  world: 'globe-outline',
+  unread: 'mail-unread',
+  date: 'today',
+};
+
+/** One finished look as a small card: its wallpaper-like gradient and a sample of its clock. Tap to apply. */
+function LookCard({ look, on, onPress }: { look: Look; on: boolean; onPress: () => void }) {
+  const p = look.preset;
+  const colors = COLORS.find((c) => c.id === p.color)?.colors ?? ['#FFFFFF'];
+  const stacked = ['glass', 'poster', 'dim', 'stacked'].includes(p.style ?? '');
+  const sample = p.style === 'terminal' ? '09:41' : stacked ? '09\n41' : '9:41';
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: on }}
+      accessibilityLabel={`${look.label}. ${look.blurb}`}
+      onPress={() => {
+        haptic('select');
+        onPress();
+      }}
+      style={({ pressed }) => [{ width: 92, opacity: pressed ? 0.75 : 1 }]}
+    >
+      <LinearGradient colors={look.swatch} style={[styles.lookThumb, on && styles.lookThumbOn]}>
+        {p.style === 'analog' ? (
+          <Ionicons name="time-outline" size={40} color="#fff" />
+        ) : (
+          <Text
+            style={[
+              fontFor(p.font ?? 'bold', p.weight ?? 'regular'),
+              {
+                color: p.style === 'glass' ? 'rgba(255,255,255,0.45)' : mix(colors, 0.5),
+                fontSize: stacked ? 34 : p.style === 'terminal' ? 24 : 30,
+                lineHeight: stacked ? 32 : 36,
+                letterSpacing: 0,
+                textAlign: 'center',
+              },
+            ]}
+          >
+            {sample}
+          </Text>
+        )}
+      </LinearGradient>
+      <Text style={[styles.lookLabel, on && { color: '#fff', fontWeight: '700' }]} numberOfLines={1}>
+        {look.label}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** The first view: swipe through the finished looks, save the current one, jump to a part to edit. */
+function GallerySheet({
+  lock,
+  set,
+  saved,
+  save,
+  remove,
+  go,
+}: {
+  lock: LockConfig;
+  set: (p: Partial<LockConfig>) => void;
+  saved: SavedLock[];
+  save: () => void;
+  remove: (id: string) => void;
+  go: (m: Mode) => void;
+}) {
+  const current = LOOKS.find((l) => l.id === lock.look);
+  return (
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 6 }} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        snapToInterval={100}
+        decelerationRate="fast"
+        contentContainerStyle={{ gap: 8, paddingVertical: 4 }}
+      >
+        {LOOKS.map((l) => (
+          <LookCard key={l.id} look={l} on={lock.look === l.id} onPress={() => set(applyLook(lock, l))} />
+        ))}
+      </ScrollView>
+      <Text style={styles.note}>{current ? current.blurb : 'Your own design. Pick a look to start from, or edit a part below.'}</Text>
+      <Group title="Edit">
+        <Chip label="Clock" onPress={() => go('clock')} wide />
+        <Chip label="Widgets" onPress={() => go('widgets')} wide />
+        <Chip label="Notifications" onPress={() => go('notes')} wide />
+        <Chip label="Buttons" onPress={() => go('buttons')} wide />
+        <Chip label="All settings" onPress={() => go('more')} wide />
+      </Group>
+      <Group title="My lock screens" note={saved.length === 0 ? 'Save this design to come back to it later.' : undefined}>
+        <Chip label={saved.length >= MAX_SAVED_LOCKS ? 'Full' : '＋ Save this'} onPress={() => saved.length < MAX_SAVED_LOCKS && save()} wide />
+        {saved.map((sv) => (
+          <View key={sv.id} style={[styles.chip, styles.slot]}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Use ${sv.name}`}
+              onPress={() => {
+                haptic('select');
+                set(sv.config);
+              }}
+            >
+              <Text style={styles.chipText}>{sv.name}</Text>
+            </Pressable>
+            <Pressable hitSlop={12} accessibilityRole="button" accessibilityLabel={`Delete ${sv.name}`} onPress={() => remove(sv.id)}>
+              <Ionicons name="close-circle" size={17} color="rgba(255,255,255,0.6)" />
+            </Pressable>
+          </View>
+        ))}
+      </Group>
+    </ScrollView>
+  );
+}
+
+/** Edit the clock in place: only font, colour and size; the lock screen above changes live. */
+function ClockSheet({ lock, set, more }: { lock: LockConfig; set: (p: Partial<LockConfig>) => void; more: () => void }) {
+  const weight = (f: ClockFont): ClockWeight => FONT_WEIGHT[f] ?? lock.weight;
+  return (
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 6 }} showsVerticalScrollIndicator={false}>
+      <Text style={styles.groupTitle}>Font</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 7 }}>
+        {FONTS.map((f) => (
+          <Pressable
+            key={f.id}
+            accessibilityRole="button"
+            accessibilityLabel={f.label}
+            accessibilityState={{ selected: lock.font === f.id }}
+            onPress={() => {
+              haptic('select');
+              set({ font: f.id, weight: weight(f.id) });
+            }}
+            style={[styles.fontCard, lock.font === f.id && styles.chipOn]}
+          >
+            <Text
+              style={[fontFor(f.id, weight(f.id)), { fontSize: 24, letterSpacing: 0, color: lock.font === f.id ? '#000' : '#fff' }]}
+            >
+              09
+            </Text>
+            <Text style={[styles.fontName, lock.font === f.id && { color: '#000' }]}>{f.label}</Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+      <Group title="Colour">
+        {COLORS.map((c) => (
+          <Pressable
+            key={c.id}
+            accessibilityRole="button"
+            accessibilityLabel={c.label}
+            accessibilityState={{ selected: lock.color === c.id }}
+            onPress={() => {
+              haptic('select');
+              set({ color: c.id });
+            }}
+            style={[styles.swatch, lock.color === c.id && styles.swatchOn]}
+          >
+            {c.colors.map((col, i) => (
+              <View key={i} style={{ flex: 1, backgroundColor: col }} />
+            ))}
+          </Pressable>
+        ))}
+      </Group>
+      <SizeControl value={lock.clockSize} set={(clockSize) => set({ clockSize })} />
+      <Pressable accessibilityRole="button" onPress={more} hitSlop={8} style={{ marginTop: 12 }}>
+        <Text style={styles.link}>More clock options</Text>
+      </Pressable>
+    </ScrollView>
+  );
+}
+
+const TILE_CHOICES: { id: WidgetTiles; label: string }[] = [
+  { id: 'solid', label: 'Solid' },
+  { id: 'glass', label: 'Glass' },
+  { id: 'tint', label: 'Tinted' },
+  { id: 'plain', label: 'Plain' },
+];
+
+/** Edit the widgets in place: a checklist with a live count (up to four), in the order they were added. */
+function WidgetsSheet({ lock, set }: { lock: LockConfig; set: (p: Partial<LockConfig>) => void }) {
+  const newer = !!LauncherKit?.supportsLockScreen;
+  const move = (i: number, by: number) => {
+    const next = [...lock.widgets];
+    const j = i + by;
+    if (j < 0 || j >= next.length) return;
+    [next[i], next[j]] = [next[j], next[i]];
+    set({ widgets: next });
+  };
+  const toggle = (id: LockConfig['widgets'][number]) => {
+    const at = lock.widgets.indexOf(id);
+    if (at >= 0) {
+      set({ widgets: lock.widgets.filter((x) => x !== id) });
+      return;
+    }
+    if (lock.widgets.length >= MAX_WIDGETS) {
+      haptic('heavy');
+      return;
+    }
+    set({ widgets: [...lock.widgets, id] });
+    // Earbud battery needs "Nearby devices" access (asked once, on builds that have the widget).
+    if (id === 'buds' && newer && Platform.OS === 'android' && Number(Platform.Version) >= 31) {
+      PermissionsAndroid.request('android.permission.BLUETOOTH_CONNECT' as Permission).catch(noted('LockEditor'));
+    }
+  };
+  const full = lock.widgets.length >= MAX_WIDGETS;
+  return (
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 6 }} showsVerticalScrollIndicator={false}>
+      <Text style={styles.groupTitle} accessibilityLiveRegion="polite">
+        Add widgets · {lock.widgets.length} of {MAX_WIDGETS}
+      </Text>
+      {!newer && <Text style={styles.note}>Earbuds and Next alarm fill in with the next version of the app (an APK update).</Text>}
+      <View style={{ marginTop: 6 }}>
+        {WIDGETS.map((w) => {
+          const at = lock.widgets.indexOf(w.id);
+          const on = at >= 0;
+          const blocked = !on && full;
+          return (
+            <View key={w.id} style={[styles.row, blocked && { opacity: 0.45 }]}>
+              <Pressable
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: on, disabled: blocked }}
+                accessibilityLabel={w.label}
+                onPress={() => {
+                  haptic('select');
+                  toggle(w.id);
+                }}
+                style={styles.rowMain}
+              >
+                <View style={styles.rowIcon}>
+                  <Ionicons name={WIDGET_ICON[w.id] ?? 'apps'} size={18} color="#fff" />
+                </View>
+                <Text style={styles.rowLabel}>{w.label}</Text>
+              </Pressable>
+              {on && (
+                <>
+                  <Pressable hitSlop={10} onPress={() => move(at, -1)} accessibilityLabel={`Move ${w.label} earlier`} style={styles.rowArrow}>
+                    <Ionicons name="chevron-back" size={18} color={at === 0 ? 'rgba(255,255,255,0.25)' : '#fff'} />
+                  </Pressable>
+                  <Pressable hitSlop={10} onPress={() => move(at, 1)} accessibilityLabel={`Move ${w.label} later`} style={styles.rowArrow}>
+                    <Ionicons name="chevron-forward" size={18} color={at === lock.widgets.length - 1 ? 'rgba(255,255,255,0.25)' : '#fff'} />
+                  </Pressable>
+                </>
+              )}
+              <Ionicons name={on ? 'checkmark-circle' : 'add-circle-outline'} size={22} color={on ? '#0A84FF' : 'rgba(255,255,255,0.6)'} />
+            </View>
+          );
+        })}
+      </View>
+      {lock.widgets.includes('world') && (
+        <Group title="World clock city">
+          {CITIES.map((c) => (
+            <Chip key={c.zone} label={c.name} on={lock.worldZone === c.zone} onPress={() => set({ worldZone: c.zone })} />
+          ))}
+        </Group>
+      )}
+      <Group title="Tiles">
+        {TILE_CHOICES.map((t) => (
+          <Chip key={t.id} label={t.label} on={lock.tiles === t.id} onPress={() => set({ tiles: t.id })} />
+        ))}
+      </Group>
+    </ScrollView>
+  );
+}
+
 /** Changing styles: the new look settles in with a short fade and lift instead of jumping. */
 function StyleChange({ children }: { children: ReactNode }) {
   const [t] = useState(() => new Animated.Value(0));
@@ -379,31 +662,47 @@ function StyleChange({ children }: { children: ReactNode }) {
   return <Animated.View style={{ flex: 1, opacity: t, transform: [{ scale }] }}>{children}</Animated.View>;
 }
 
-/** Customize the lock screen on a live copy of it: tap a part (or a tab) and pick from the sheet. Saved as you go. */
+/** Customize the lock screen on a live copy of it: pick a finished look, then tap a part to edit it. Saved as you go. */
 export function LockEditor() {
   useLockScreenRequest();
   const visible = useShown();
   const insets = useSafeAreaInsets();
   const { settings, update } = useLauncherSettings();
-  const [section, setSection] = useState<Section>('style');
+  const [mode, setMode] = useState<Mode>('gallery');
+  const [more, setMore] = useState<Section>('style');
   const lock = settings.lock;
+  const saved = settings.lockSaved;
   const set = (patch: Partial<LockConfig>) => update({ lock: { ...lock, ...patch } });
-  const close = () => setShown(false);
+  const close = () => {
+    setMode('gallery');
+    setShown(false);
+  };
   const { width, height } = useWindowDimensions();
   // The whole lock screen stays in view, shrunk above the options sheet (like the iPhone's editor).
   const topH = insets.top + 44;
-  const previewScale = Math.min(1, Math.max(0.4, (height - topH - SHEET_H - insets.bottom - 12) / height));
+  const sheetH = SHEET_H[mode];
+  const previewScale = Math.min(1, Math.max(0.4, (height - topH - sheetH - insets.bottom - 12) / height));
 
   useEffect(() => {
     if (!visible) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      setShown(false);
+      // Back steps out of a part first, and closes the editor from the gallery.
+      if (mode !== 'gallery') setMode('gallery');
+      else setShown(false);
       return true;
     });
     return () => sub.remove();
-  }, [visible]);
+  }, [visible, mode]);
 
   if (!visible) return null;
+  const previewPart: LockRegion | null =
+    mode === 'more' ? (more === 'style' ? 'clock' : more === 'look' ? null : more) : mode === 'gallery' ? null : mode;
+  const saveCurrent = () => {
+    const base = LOOKS.find((l) => l.id === lock.look)?.label ?? 'My design';
+    const n = saved.filter((x) => x.name.startsWith(base)).length;
+    update({ lockSaved: [...saved, { id: Date.now().toString(36), name: n ? `${base} ${n + 1}` : base, config: lock }] });
+    haptic('medium');
+  };
   return (
     <Modal visible animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={close}>
       <View style={styles.fill}>
@@ -419,16 +718,16 @@ export function LockEditor() {
             },
           ]}
         >
-          <StyleChange key={lock.style}>
-          <LockScreen
-            config={lock}
-            preview
-            selected={section === 'look' ? null : section === 'style' ? 'clock' : section}
-            onRegion={(r) => {
-              haptic('select');
-              setSection(r);
-            }}
-          />
+          <StyleChange key={`${lock.look}-${lock.style}`}>
+            <LockScreen
+              config={lock}
+              preview
+              selected={previewPart}
+              onRegion={(r) => {
+                haptic('select');
+                setMode(r);
+              }}
+            />
           </StyleChange>
         </View>
         <View style={[styles.top, { paddingTop: insets.top + 6 }]}>
@@ -437,15 +736,59 @@ export function LockEditor() {
             <Text style={styles.doneText}>Done</Text>
           </Pressable>
         </View>
-        <View style={[styles.sheet, { paddingBottom: insets.bottom + 12, height: SHEET_H + insets.bottom }]}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabBar} contentContainerStyle={styles.tabs}>
-            {SECTIONS.map((s) => (
-              <Chip key={s.id} label={s.label} on={section === s.id} onPress={() => setSection(s.id)} />
-            ))}
-          </ScrollView>
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 6 }}>
-            <Options section={section} lock={lock} set={set} />
-          </ScrollView>
+        <View style={[styles.sheet, { paddingBottom: insets.bottom + 12, height: sheetH + insets.bottom }]}>
+          {mode !== 'gallery' && (
+            <View style={styles.sheetHead}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Back to looks" onPress={() => setMode('gallery')} hitSlop={10} style={styles.back}>
+                <Ionicons name="chevron-back" size={18} color="#fff" />
+                <Text style={styles.backText}>Looks</Text>
+              </Pressable>
+              <Text style={styles.sheetTitle}>{MODE_TITLE[mode]}</Text>
+              {mode !== 'more' ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    setMore(mode === 'clock' ? 'style' : mode);
+                    setMode('more');
+                  }}
+                  hitSlop={10}
+                >
+                  <Text style={styles.link}>All settings</Text>
+                </Pressable>
+              ) : (
+                <View style={{ width: 70 }} />
+              )}
+            </View>
+          )}
+          {mode === 'gallery' && (
+            <GallerySheet
+              lock={lock}
+              set={set}
+              saved={saved}
+              save={saveCurrent}
+              remove={(id) => update({ lockSaved: saved.filter((x) => x.id !== id) })}
+              go={setMode}
+            />
+          )}
+          {mode === 'clock' && <ClockSheet lock={lock} set={set} more={() => { setMore('style'); setMode('more'); }} />}
+          {mode === 'widgets' && <WidgetsSheet lock={lock} set={set} />}
+          {(mode === 'notes' || mode === 'buttons') && (
+            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 6 }}>
+              <Options section={mode} lock={lock} set={set} />
+            </ScrollView>
+          )}
+          {mode === 'more' && (
+            <>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabBar} contentContainerStyle={styles.tabs}>
+                {SECTIONS.map((s) => (
+                  <Chip key={s.id} label={s.label} on={more === s.id} onPress={() => setMore(s.id)} />
+                ))}
+              </ScrollView>
+              <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 6 }}>
+                <Options section={more} lock={lock} set={set} />
+              </ScrollView>
+            </>
+          )}
         </View>
       </View>
     </Modal>
@@ -494,4 +837,19 @@ const styles = StyleSheet.create({
   swatchOn: { borderColor: '#0A84FF', borderWidth: 3 },
   styleCard: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.1)' },
   sizeTrack: { height: 30, borderRadius: 15, marginTop: 8 },
+  sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
+  sheetTitle: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  back: { flexDirection: 'row', alignItems: 'center', width: 70 },
+  backText: { color: '#fff', fontSize: 14 },
+  link: { color: '#6CB4FF', fontSize: 13, fontWeight: '600' },
+  lookThumb: { width: 92, height: 124, borderRadius: 18, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'transparent' },
+  lookThumbOn: { borderColor: '#fff' },
+  lookLabel: { color: 'rgba(255,255,255,0.75)', fontSize: 12, textAlign: 'center', marginTop: 5 },
+  fontCard: { alignItems: 'center', justifyContent: 'center', minWidth: 64, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.1)' },
+  fontName: { color: 'rgba(255,255,255,0.75)', fontSize: 11, marginTop: 2 },
+  row: { flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(255,255,255,0.12)' },
+  rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
+  rowIcon: { width: 32, height: 32, borderRadius: 9, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
+  rowLabel: { color: '#fff', fontSize: 15 },
+  rowArrow: { padding: 4 },
 });

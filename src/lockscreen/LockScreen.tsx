@@ -31,8 +31,8 @@ import { resolveWallpapers } from '../theme/wallpapers';
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import { describeWeather, useNextEvent, useNowPlaying, useWeather } from '../widgets/useWidgetData';
 import { CITIES, cityTime } from '../widgets/widgets';
-import { BUTTONS, clockText, type LockButton, type LockConfig, type LockWidget } from './config';
-import { LockClock, type ClockLook } from './LockClock';
+import { BUTTONS, clockText, COLORS, type LockButton, type LockConfig, type LockWidget, type WidgetTiles } from './config';
+import { LockClock, mix, type ClockLook } from './LockClock';
 import { noted } from '../support/errorLog';
 
 /**
@@ -263,8 +263,9 @@ function WidgetTile({ id, ctx }: { id: LockWidget; ctx: WidgetCtx }) {
       big = String(ctx.now.getDate());
       small = ctx.now.toLocaleDateString([], { weekday: 'short' });
   }
+  const Shell = ctx.tiles === 'solid' ? Card : TileBox;
   return (
-    <Card style={styles.widget}>
+    <Shell style={[styles.widget, tileStyle(ctx.tiles, ctx.tint)]}>
       {icon ? <Ionicons name={icon} size={20} color="#fff" /> : <Text style={styles.widgetBig}>{big}</Text>}
       <Text style={styles.widgetSmall} numberOfLines={1}>
         {small}
@@ -280,11 +281,42 @@ function WidgetTile({ id, ctx }: { id: LockWidget; ctx: WidgetCtx }) {
           />
         </View>
       )}
-    </Card>
+    </Shell>
   );
 }
 
+/** A tile that is not the phone's own card: frosted glass, tinted by the clock colour, or no card at all. */
+function TileBox({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return <View style={style}>{children}</View>;
+}
+
+function tileStyle(tiles: WidgetTiles, tint: string): ViewStyle {
+  switch (tiles) {
+    case 'glass':
+      return { borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.3)' };
+    case 'tint':
+      return { borderRadius: 22, backgroundColor: tint };
+    case 'plain':
+      return { backgroundColor: 'transparent' };
+    default:
+      return {};
+  }
+}
+
+/** The Terminal look's facts: one short lowercase line each, only for what is known. */
+export function terminalLines(ctx: Pick<WidgetCtx, 'weather' | 'battery' | 'charging' | 'event' | 'unread'>, date: string, weatherLabel: string | null): string[] {
+  const lines = [`date ${date.toLowerCase().replace(/,/g, '')}`];
+  if (ctx.weather) lines.push(`weather ${weatherLabel ?? ''} ${ctx.weather.temp}°`.replace(/\s+/g, ' ').trim());
+  if (ctx.battery != null) lines.push(`battery ${ctx.battery}%${ctx.charging ? ' (charging)' : ''}`);
+  if (ctx.event) lines.push(`next ${timeOf(ctx.event).toLowerCase()}`);
+  lines.push(`unread ${ctx.unread}`);
+  return lines;
+}
+
 type WidgetCtx = {
+  tiles: WidgetTiles;
+  /** The clock colour as a soft fill, for tinted tiles. */
+  tint: string;
   now: Date;
   weather: { temp: number; code: number } | null;
   /** Why there is no weather yet, in two words. */
@@ -771,6 +803,10 @@ export function LockScreen({
   // The clock rises a little faster than the page on the swipe up, for depth.
   const clockLift = lift.interpolate({ inputRange: [-height, 0], outputRange: [reduce ? 0 : -height * 0.15, 0], extrapolate: 'clamp' });
   const editorial = config.style === 'editorial';
+  const poster = config.style === 'poster';
+  const terminal = config.style === 'terminal';
+  const quiet = config.style === 'dim';
+  const ink = mix(COLORS.find((c) => c.id === config.color)?.colors ?? ['#FFFFFF'], 0.5);
   const infoLine = (
     <Text style={[styles.info, { textAlign }]} numberOfLines={1}>
       {date}
@@ -782,12 +818,15 @@ export function LockScreen({
       now={now}
       format={(d) => clockText(d, config)}
       look={look}
-      maxWidth={(editorial ? width * 0.62 : width) - 40}
+      maxWidth={width - 40}
       seconds={config.seconds}
     />
   );
 
+  const clockColors = COLORS.find((c) => c.id === config.color)?.colors ?? ['#FFFFFF'];
   const ctx: WidgetCtx = {
+    tiles: config.tiles,
+    tint: mix(clockColors, 0.5, 0.3),
     now,
     weather,
     // The lock screen can't ask for location: say where to set it up instead of a bare "Weather".
@@ -815,6 +854,19 @@ export function LockScreen({
   ]
     .filter(Boolean)
     .join('  ·  ');
+
+  const widgetsRegion = (
+    <Region preview={preview} id="widgets" selected={selected} onRegion={onRegion} style={styles.widgetsArea}>
+      <View style={styles.widgets}>
+        {config.widgets.length === 0 && preview ? (
+          <Text style={styles.more}>Tap to add widgets</Text>
+        ) : (
+          config.widgets.map((w) => <WidgetTile key={w} id={w} ctx={ctx} />)
+        )}
+      </View>
+    </Region>
+  );
+  const alignItems = config.align === 'left' ? 'flex-start' : config.align === 'right' ? 'flex-end' : 'center';
 
   const press = (kind: LockButton) => {
     switch (kind) {
@@ -870,6 +922,7 @@ export function LockScreen({
         )}
       </Animated.View>
       <LinearGradient colors={['rgba(0,0,0,0.25)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.35)']} style={StyleSheet.absoluteFill} />
+      {quiet && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }]} />}
       {dim > 0 && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0,0,0,${Math.min(0.7, dim)})` }]} />}
 
       <Animated.View style={[styles.page, { paddingTop: insets.top + 8, opacity: fade, transform: [{ translateY: lift }] }]}>
@@ -877,51 +930,78 @@ export function LockScreen({
           onLongPress={preview ? undefined : customize}
           delayLongPress={600}
           accessibilityHint="Touch and hold to customize the lock screen"
+          style={poster ? { flex: 1 } : undefined}
         >
           <Padlock open={lockState === 'open'} onPress={preview ? () => {} : unlock} />
-          <Region preview={preview} id="clock" selected={selected} onRegion={onRegion} style={[styles.clockArea, { marginTop: clockTop }]}>
+          {poster && widgetsRegion}
+          {poster && <View style={{ flex: 1 }} />}
+          <Region preview={preview} id="clock" selected={selected} onRegion={onRegion} style={[styles.clockArea, { marginTop: poster ? 0 : clockTop }]}>
             <Animated.View style={{ transform: [{ translateY: clockLift }] }}>
               {editorial ? (
-                <View style={styles.editorial}>
+                <View style={{ paddingHorizontal: 12, alignItems }}>
+                  <Text style={[styles.editorialDay, { textAlign }]}>
+                    {config.date === 'hidden' ? '' : now.toLocaleDateString(undefined, { weekday: 'long' }).toUpperCase()}
+                  </Text>
                   {clock}
                   {config.date !== 'hidden' && (
-                    <View style={styles.editorialSide}>
-                      <Text style={styles.editorialText}>{now.toLocaleDateString(undefined, { weekday: 'short' }).toUpperCase()}</Text>
-                      <Text style={styles.editorialText}>
-                        {now.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }).toUpperCase()}
+                    <>
+                      <View style={styles.editorialRule} />
+                      <Text style={[styles.editorialFacts, { textAlign }]} numberOfLines={2}>
+                        {now.toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}
+                        {extra}
                       </Text>
-                      {!!extra && (
-                        <Text style={[styles.editorialText, { opacity: 0.85 }]} numberOfLines={2}>
-                          {extra.replace(/^\s*·\s*/, '')}
-                        </Text>
-                      )}
-                    </View>
+                    </>
                   )}
+                </View>
+              ) : terminal ? (
+                <View style={{ paddingHorizontal: 12 }}>
+                  <Text style={[styles.termLine, { color: ink }]}>$ now</Text>
+                  {clock}
+                  <View style={{ marginTop: 14, gap: 3 }}>
+                    {terminalLines(ctx, date, weather ? describeWeather(weather.code).label.toLowerCase() : null).map((line) => (
+                      <Text key={line} style={[styles.termLine, { color: ink }]} numberOfLines={1}>
+                        {line}
+                      </Text>
+                    ))}
+                  </View>
                 </View>
               ) : (
                 <>
-                  {config.date === 'above' && infoLine}
+                  {config.date === 'above' && !quiet && infoLine}
                   {clock}
-                  {config.date === 'below' && infoLine}
+                  {config.date === 'below' && !quiet && infoLine}
+                  {quiet && (
+                    <Text style={[styles.info, styles.quietInfo, { textAlign }]} numberOfLines={1}>
+                      {date}
+                      {ctx.battery != null ? `  ·  ${ctx.battery}%` : ''}
+                    </Text>
+                  )}
                 </>
               )}
             </Animated.View>
           </Region>
         </Pressable>
-        <Region preview={preview} id="widgets" selected={selected} onRegion={onRegion} style={styles.widgetsArea}>
-          <View style={styles.widgets}>
-            {config.widgets.length === 0 && preview ? (
-              <Text style={styles.more}>Tap to add widgets</Text>
-            ) : (
-              config.widgets.map((w) => <WidgetTile key={w} id={w} ctx={ctx} />)
-            )}
-          </View>
-        </Region>
+        {!poster && (config.widgets.length > 0 || preview) && widgetsRegion}
         {glance && !!glanceLine && <Text style={styles.glance}>{glanceLine}</Text>}
         <View style={{ flex: 1 }} />
-        {config.media && <NowPlayingCard dark={config.shade} />}
+        {config.media && !quiet && <NowPlayingCard dark={config.shade} />}
         <Region preview={preview} id="notes" selected={selected} onRegion={onRegion}>
-          {preview && (config.privacy === 'none' || items.length === 0) ? (
+          {quiet ? (
+            config.privacy === 'none' || items.length === 0 ? (
+              preview ? <Text style={[styles.more, { paddingVertical: 10 }]}>No notifications waiting</Text> : null
+            ) : (
+              <View style={styles.quietNotes} accessible accessibilityLabel={`${items.length} notifications`}>
+                <View style={styles.quietDots}>
+                  {Array.from({ length: Math.min(3, items.length) }, (_, i) => (
+                    <View key={i} style={styles.quietDot} />
+                  ))}
+                </View>
+                <Text style={styles.quietCount}>
+                  {items.length} {items.length === 1 ? 'notification' : 'notifications'}
+                </Text>
+              </View>
+            )
+          ) : preview && (config.privacy === 'none' || items.length === 0) ? (
             <Text style={[styles.more, { paddingVertical: 10 }]}>
               {config.privacy === 'none' ? 'Notifications: off' : 'Notifications show here'}
             </Text>
@@ -955,9 +1035,15 @@ const styles = StyleSheet.create({
   page: { flex: 1, paddingHorizontal: 14, paddingBottom: 150 },
   clockArea: { marginTop: 6, paddingVertical: 2 },
   info: { color: 'rgba(255,255,255,0.95)', fontSize: 17, fontWeight: '600', textAlign: 'center', paddingHorizontal: 12 },
-  editorial: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 12 },
-  editorialSide: { flex: 1, alignItems: 'flex-end', paddingTop: 18, gap: 2 },
-  editorialText: { color: 'rgba(255,255,255,0.92)', fontSize: 15, fontWeight: '700', letterSpacing: 0.5, textAlign: 'right' },
+  editorialDay: { color: 'rgba(255,255,255,0.9)', fontSize: 13, fontWeight: '600', letterSpacing: 4, marginBottom: 2 },
+  editorialRule: { alignSelf: 'stretch', height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.7)', marginVertical: 10 },
+  editorialFacts: { color: 'rgba(255,255,255,0.95)', fontFamily: 'serif', fontSize: 15, alignSelf: 'stretch' },
+  termLine: { fontFamily: 'monospace', fontSize: 14, opacity: 0.95 },
+  quietInfo: { color: 'rgba(255,255,255,0.55)', fontSize: 14, fontWeight: '400', marginTop: 4 },
+  quietNotes: { alignItems: 'center', gap: 6, paddingVertical: 10 },
+  quietDots: { flexDirection: 'row', gap: 6 },
+  quietDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.5)' },
+  quietCount: { color: 'rgba(255,255,255,0.45)', fontSize: 12 },
   widgetsArea: { marginTop: 4, paddingVertical: 2 },
   widgets: { flexDirection: 'row', gap: 8, paddingHorizontal: 10, justifyContent: 'center', minHeight: 40, alignItems: 'center' },
   widget: { flex: 1, maxWidth: 110, height: 64, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },

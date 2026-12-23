@@ -1,4 +1,4 @@
-import { DEFAULT_LOCK, normalizeLock, PIXEL_LOCK_CLOCK, type LockConfig } from '../lockscreen/config';
+import { DEFAULT_LOCK, normalizeLock, normalizeSaved, PIXEL_LOCK_CLOCK, type LockConfig, type SavedLock } from '../lockscreen/config';
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 
 import { LauncherKit, type IconStyle } from '../../modules/launcher-kit';
@@ -57,6 +57,8 @@ export type LauncherSettings = {
   chargeAnimation: boolean;
   /** How the lock screen looks and what it shows (Settings › Lock screen › Customize). */
   lock: LockConfig;
+  /** Lock screens saved by name in the editor's gallery. */
+  lockSaved: SavedLock[];
   /** The home page Home (button or gesture bar) returns to: 0 is the widgets page, 1 the first apps page. */
   mainPage: number;
   /** Theme id (see theme/themes): colors, icon shape, clock and wallpaper together. */
@@ -117,6 +119,7 @@ const DEFAULTS: LauncherSettings = {
   lockScreen: true,
   chargeAnimation: true,
   lock: DEFAULT_LOCK,
+  lockSaved: [],
   mainPage: 1,
   themeId: 'simple',
   liveWallpaper: false,
@@ -183,7 +186,7 @@ function load(): LauncherSettings {
     let lock = normalizeLock(saved.lock);
     // …and the lock screen's clock becomes Pixel's: hours above minutes, regular weight (only if never restyled).
     if ((version ?? 1) < 7 && lock.style === 'classic') lock = { ...lock, ...PIXEL_LOCK_CLOCK };
-    const result: LauncherSettings = { ...DEFAULTS, ...saved, ...migrated, ...glass, ...calm, ...vivid, ...pixel, ...noIphone, ...noLibrary, ...ownBar, ...library, lock };
+    const result: LauncherSettings = { ...DEFAULTS, ...saved, ...migrated, ...glass, ...calm, ...vivid, ...pixel, ...noIphone, ...noLibrary, ...ownBar, ...library, lock, lockSaved: normalizeSaved((saved as { lockSaved?: unknown }).lockSaved) };
     if ((version ?? 1) < 11 || (saved as { design?: string }).design === 'ios') {
       // Once, on moving to Pixel: saved right away, so the migration is not repeated.
       LauncherKit?.setSetting(STORAGE_KEY, JSON.stringify({ ...result, version: SETTINGS_VERSION }));

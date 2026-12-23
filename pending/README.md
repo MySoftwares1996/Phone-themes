@@ -212,3 +212,11 @@ will show whether finding the latest group needs a tweak (the publish run's log 
   (config plugin `with-launcher-window`), so it reaches under the camera cut-out while the home hides Android's bar. My reading (a guess, not seen
   on the phone): ColorOS letterboxes a window that does not declare this and shows wallpaper colour in the gap. The emulator (Android 35)
   does not show the band, so it cannot prove the fix. Changes the runtime fingerprint (needs an APK). Not built.
+
+## Lock screen "Depth" look (not built, needs an APK)
+
+The Depth look (clock drawn behind the subject of the wallpaper photo) needs the subject cut out of the photo on the
+phone. That is a native image model, so it cannot arrive over the air and has no patch yet. The other eight looks of the
+new lock-screen editor are in JavaScript and ship as an OTA. Rounded tint and Editorial use Android's built-in fonts
+(heavy sans and serif); bundled typefaces are a separate step and were not added (a font file in the app could change
+the native fingerprint, which has not been checked).

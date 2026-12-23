@@ -50,6 +50,8 @@ export function mix(colors: string[], t: number, alpha = 1): string {
 }
 
 const SLICES = 14;
+/** The styles that put hours above minutes. */
+const STACKED: ClockStyle[] = ['stacked', 'glass', 'poster', 'dim'];
 /**
  * Android draws a text shadow at the text's own opacity when the shadow colour is fully opaque, so a clear text
  * would lose its glow. A shadow colour a hair short of opaque makes Android use the shadow's own opacity instead.
@@ -80,7 +82,8 @@ function useSecondTick(on: boolean): Date | null {
   return on ? now : null;
 }
 
-function fontFor(font: ClockFont, weight: ClockWeight): TextStyle {
+/** The text style (family, weight, spacing) of a clock font at a weight, for samples in the editor too. */
+export function fontFor(font: ClockFont, weight: ClockWeight): TextStyle {
   const base = FONT_STYLE[font];
   if (font === 'bold' || font === 'thin' || font === 'light' || font === 'glass') return { ...base, ...SANS_WEIGHT[weight] };
   return { ...base, fontWeight: weight === 'bold' || weight === 'heavy' ? '700' : '400' };
@@ -93,12 +96,12 @@ function fitted(text: string, font: ClockFont, size: number, maxWidth: number): 
 }
 
 /** One run of clock text in the look's colour: plain, a gradient of slices, hollow, glowing or clear glass. */
-function Digits({ text, style, look, size }: { text: string; style: TextStyle; look: ClockLook; size: number }) {
+function Digits({ text, style, look, size, second }: { text: string; style: TextStyle; look: ClockLook; size: number; second?: boolean }) {
   const colors = COLORS.find((c) => c.id === look.color)?.colors ?? ['#FFFFFF'];
-  const lineHeight = Math.round(size * (look.style === 'stacked' || look.style === 'editorial' ? 0.92 : 1.12));
+  const lineHeight = Math.round(size * (STACKED.includes(look.style) ? 0.92 : 1.12));
   const base: TextStyle = { ...style, fontSize: size, lineHeight, includeFontPadding: false, textAlignVertical: 'center' };
 
-  if (look.style === 'outline' || look.font === 'glass') {
+  if (look.style === 'outline' || look.style === 'glass' || look.font === 'glass') {
     // Clear digits with a bright edge: the wallpaper shows through.
     const hollow = look.style === 'outline';
     return (
@@ -125,7 +128,14 @@ function Digits({ text, style, look, size }: { text: string; style: TextStyle; l
       </View>
     );
   }
-  if (look.style === 'digital') {
+  if (look.style === 'poster') {
+    // Two colours: the hours in white, the minutes in the chosen colour.
+    return <Text style={[base, { color: second ? mix(colors, 0.5) : '#FFFFFF', textShadowColor: 'rgba(0,0,0,0.18)', textShadowRadius: 18 }]}>{text}</Text>;
+  }
+  if (look.style === 'dim') {
+    return <Text style={[base, { color: mix(colors, 0.5, 0.92) }]}>{text}</Text>;
+  }
+  if (look.style === 'digital' || look.style === 'terminal') {
     const lit = mix(colors, 0.5);
     return <Text style={[base, { color: lit, textShadowColor: mix(colors, 0.5, 0.6), textShadowRadius: 10 }]}>{text}</Text>;
   }
@@ -233,13 +243,13 @@ export function LockClock({
       </View>
     );
   }
-  if (look.style === 'stacked' || look.style === 'editorial') {
+  if (STACKED.includes(look.style)) {
     const [hh, mm] = text.split(':');
     const size = Math.min(CLOCK_MAX, ...[hh, mm].map((part) => fitted(part, look.font, look.size, maxWidth)));
     return (
       <View style={{ alignItems }} accessible accessibilityRole="header" accessibilityLabel={text}>
         <Digits text={hh} style={style} look={look} size={size} />
-        <Digits text={mm} style={style} look={look} size={size} />
+        <Digits text={mm} style={style} look={look} size={size} second />
       </View>
     );
   }
@@ -247,12 +257,12 @@ export function LockClock({
   const secs = String(now.getSeconds()).padStart(2, '0');
   return (
     <View style={{ alignItems }} accessible accessibilityRole="header" accessibilityLabel={text}>
-      {seconds && look.style !== 'digital' ? (
+      {seconds && look.style !== 'digital' && look.style !== 'terminal' ? (
         <Digits text={`${text}:${secs}`} style={style} look={look} size={fitted(`${text}:${secs}`, look.font, look.size, maxWidth)} />
       ) : (
         <Digits text={text} style={style} look={look} size={size} />
       )}
-      {seconds && look.style === 'digital' && (
+      {seconds && (look.style === 'digital' || look.style === 'terminal') && (
         <Text style={[styles.digitalSeconds, { color: mix(COLORS.find((c) => c.id === look.color)?.colors ?? ['#FFFFFF'], 0.5, 0.85), textAlign }]}>
           :{secs}
         </Text>
