@@ -24,11 +24,10 @@ Applied 23 Dec for the APK the owner approved: `shade-detection-language` (the p
 phone's language; English kept as the fallback) and a `ShadeEvent:` log line for the right-pull problem. Not compiled before
 the APK build.
 
+Applied 23 Dec for the APK the owner approved: `back-fallback-stale-window` (second Back for Android's panel comes later and never
+within 500 ms of the last one). Not compiled before the APK build.
+
 Parked now:
-- `back-fallback-stale-window.patch` (emulator, 23 Dec: once in four panels runs the Battery Saver tile didn't flip and the two
-  Back presses, 140 ms apart, closed the theme's own panel too): the second look at whether Android's panel is still open
-  comes at 900 ms instead of 560 ms and no Back is sent within 500 ms of the last one, so a stale window list can't make a
-  second Back land on this centre or the app underneath. Cause not proven (a guess). Not compiled.
 - `battery-over-apps.patch` (owner chose the iPhone battery, 18 Dec): the bar over other apps draws the iOS 27 style
   battery (solid body, fill to the level, number or bolt cut out; 32 x 17 dp) and follows Settings > Status bar >
   Battery percentage (in the battery / next to it / hidden), read from the app's saved settings JSON. Not compiled.
