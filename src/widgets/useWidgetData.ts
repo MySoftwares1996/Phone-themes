@@ -208,6 +208,17 @@ type CalendarState =
   | { kind: 'unavailable' | 'needs-permission' | 'loading' }
   | { kind: 'ready'; event: CalendarEvent | null };
 
+/**
+ * An all-day event is stored from midnight to midnight UTC, so east of London it still "runs" for some hours into
+ * the next day (until 5:30 am in India). True when its last day is already past here.
+ */
+export function isOverAllDay(event: CalendarEvent, now: Date) {
+  if (!event.allDay) return false;
+  const two = (n: number) => String(n).padStart(2, '0');
+  const today = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+  return new Date(event.end - 1).toISOString().slice(0, 10) < today;
+}
+
 export function useNextEvent(active: boolean) {
   const [state, setState] = useState<CalendarState>(() => ({ kind: LauncherKit ? 'loading' : 'unavailable' }));
 
@@ -218,7 +229,8 @@ export function useNextEvent(active: boolean) {
       return;
     }
     try {
-      setState({ kind: 'ready', event: await LauncherKit.getNextEventAsync() });
+      const event = await LauncherKit.getNextEventAsync();
+      setState({ kind: 'ready', event: event && !isOverAllDay(event, new Date()) ? event : null });
     } catch {
       setState({ kind: 'ready', event: null });
     }
