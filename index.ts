@@ -1,6 +1,8 @@
 import { registerRootComponent } from 'expo';
 import { AppRegistry } from 'react-native';
 
+import { installSystemFont } from './src/design/systemFont';
+
 import App from './App';
 import { recordJsErrors } from './src/support/report';
 import ControlCenterApp from './src/ControlCenterApp';
@@ -13,6 +15,9 @@ import { closeDialer, closePanel, guarded, handOverLock, homeFallback } from './
 // the environment is set up appropriately
 // Keep recent JavaScript errors for the problem report (Settings > Send report to Claude).
 recordJsErrors();
+
+// Every text names the system's sans family (some phones draw the unnamed default as a serif).
+installSystemFont();
 
 registerRootComponent(guarded(App, 'Home screen', homeFallback));
 

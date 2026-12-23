@@ -29,14 +29,17 @@ import { CallScreen } from './CallScreen';
 import { ContactCard, setFavourite, type CardTarget } from './ContactCard';
 import { Avatar, CallButton, DialerBackdrop, GlassCard, GlassPane } from './glass';
 import { Keypad, KEY_GAP } from './Keypad';
-import { groupRecents, keyOf, matchKeypad, simLabel, suggestions, useContactIndex, useSims, useTopInset, type Person } from './people';
+import { groupRecents, keyOf, matchKeypad, simLabel, suggestions, useContactIndex, TopExtra, useSims, useTopInset, type Person } from './people';
 import { formatWhen, placeCall, useCalls, useContacts, useRecents, useTicker } from './useCalls';
-import { ink, themed } from '../pixel/md';
+import { ink, md, themed } from '../pixel/md';
 import { isLightScheme, useLightScheme } from '../pixel/scheme';
 import { noted } from '../support/errorLog';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 type Tab = 'favourites' | 'recents' | 'contacts' | 'keypad';
+
+/** The default-app banner's height and the gap under it. */
+const BANNER_ROOM = 58;
 
 const TABS: { key: Tab; label: string; icon: IconName }[] = [
   { key: 'favourites', label: 'Favourites', icon: 'star' },
@@ -96,6 +99,7 @@ function Dialer({ initialNumber, openedForCall }: { initialNumber?: string; open
   const [isDefault, setIsDefault] = useState(() => LauncherKit?.isDefaultDialer() ?? true);
   const hadCall = useRef(false);
   const top = useTopInset();
+  const showDefaultCard = !isDefault && !!LauncherKit;
 
   const contacts = useContacts(refresh);
   const recents = useRecents(refresh);
@@ -187,29 +191,32 @@ function Dialer({ initialNumber, openedForCall }: { initialNumber?: string; open
       ) : (
         <>
           {tab === 'keypad' && <KeypadTab initialNumber={initialNumber} contacts={contacts} sims={sims} onOpen={(c) => setCard(contactTarget(c))} />}
-          {tab === 'recents' && <RecentsTab recents={recents} index={index} sims={sims} onOpen={openNumber} />}
-          {tab === 'contacts' && (
-            <ContactsTab contacts={contacts} searchKey={searchKey} onOpen={(c) => setCard(contactTarget(c))} />
-          )}
-          {tab === 'favourites' && (
-            <FavouritesTab
-              contacts={contacts}
-              recents={recents}
-              index={index}
-              onOpen={(c) => setCard(contactTarget(c))}
-              onChanged={() => setRefresh((r) => r + 1)}
-            />
-          )}
-          {!isDefault && LauncherKit && (
+          {/* The default-app banner floats over the top: the lists start below it, not under it. */}
+          <TopExtra.Provider value={showDefaultCard ? BANNER_ROOM : 0}>
+            {tab === 'recents' && <RecentsTab recents={recents} index={index} sims={sims} onOpen={openNumber} />}
+            {tab === 'contacts' && (
+              <ContactsTab contacts={contacts} searchKey={searchKey} onOpen={(c) => setCard(contactTarget(c))} />
+            )}
+            {tab === 'favourites' && (
+              <FavouritesTab
+                contacts={contacts}
+                recents={recents}
+                index={index}
+                onOpen={(c) => setCard(contactTarget(c))}
+                onChanged={() => setRefresh((r) => r + 1)}
+              />
+            )}
+          </TopExtra.Provider>
+          {showDefaultCard && (
             <Pressable
               accessibilityRole="button"
               onPress={() => LauncherKit?.requestDefaultDialer()}
               style={({ pressed }) => [styles.defaultCard, { top: top + 6 }, pressed && styles.pressed]}
             >
-              <View style={styles.defaultInner}>
-                <Ionicons name="call" size={18} color="#34C759" />
-                <Text style={styles.defaultText}>Make this your default phone app</Text>
-                <Ionicons name="chevron-forward" size={16} color={ink.a(0.55)} />
+              <View style={[styles.defaultInner, { backgroundColor: md.primaryContainer }]}>
+                <Ionicons name="call" size={18} color={md.onPrimaryContainer} />
+                <Text style={[styles.defaultText, { color: md.onPrimaryContainer }]}>Make this your default phone app</Text>
+                <Ionicons name="chevron-forward" size={16} color={md.onPrimaryContainer} />
               </View>
             </Pressable>
           )}
@@ -991,7 +998,6 @@ const styles = themed(() => ({
     paddingHorizontal: 16,
     paddingVertical: 13,
     borderRadius: 18,
-    backgroundColor: 'rgba(20,24,40,0.9)',
   },
   defaultText: { flex: 1, color: ink.text, fontSize: 15, fontWeight: '500' },
   returnBar: { backgroundColor: '#30D158', paddingTop: 40, paddingBottom: 8, alignItems: 'center' },

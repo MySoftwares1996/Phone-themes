@@ -1,13 +1,17 @@
-import { useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { AppState } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LauncherKit, type Contact, type RecentCall, type SimCard } from '../../modules/launcher-kit';
 
+/** Extra room at the top of a page, for a banner floating over it ("Make this your default phone app"). */
+export const TopExtra = createContext(0);
+
 /** Where content starts: below the status row (which is at least 28 high, even without a notch inset). */
 export function useTopInset() {
-  return Math.max(useSafeAreaInsets().top, 28);
+  return Math.max(useSafeAreaInsets().top, 28) + useContext(TopExtra);
 }
+
 
 /** "+91 98480 12345", "098480 12345" and "9848012345" are the same line: compare the last 10 digits. */
 export function keyOf(number: string) {
