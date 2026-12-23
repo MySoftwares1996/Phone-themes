@@ -27,7 +27,7 @@ import { useDoubleTapLock } from '../doubleTapLock';
 import type { InstalledApp } from '../../modules/launcher-kit';
 import { buildGroups, tint, useAppGroupChoices, type GroupSection } from '../appGroups';
 import { alphaRows, arrangeLibrary, CARD_BIG, recentlyAdded, type LetterRow } from '../appLibrary';
-import { getRecentList } from '../recentApps';
+import { getOpenedApps } from '../openedApps';
 import { useSheetLayer } from '../backStack';
 import type { SheetController } from '../hooks/useHomeSheets';
 import { usePowerSave } from '../hooks/powerSave';
@@ -208,7 +208,7 @@ export function AppDrawer({
   const saving = usePowerSave();
   const glass = !!blurTarget && !saving;
   const [query, setQuery] = useState('');
-  /** The search field is up (otherwise only the small Search capsule shows at the bottom). */
+  /** The search field is up (otherwise the Search bar waits in the same place at the bottom). */
   const [searching, setSearching] = useState(false);
   const inputRef = useRef<TextInputInstance>(null);
   const cellWidth = `${100 / settings.columns}%` as const;
@@ -223,7 +223,7 @@ export function AppDrawer({
   const [openGroup, setOpenGroup] = useState<string | null>(null);
   // The library: Suggestions and Recently added first, then the groups, the most used first. The use order is
   // read again each time the app screen opens.
-  const recent = useMemo(() => (open ? getRecentList() : []), [open]);
+  const recent = useMemo(() => (open ? getOpenedApps() : []), [open]);
   // Learned after the screen is drawn (it saves what it sees), never while drawing it.
   const [added, setAdded] = useState<string[]>([]);
   useEffect(() => {
@@ -382,7 +382,7 @@ export function AppDrawer({
                     accessibilityRole="tab"
                     accessibilityState={{ selected: on }}
                     accessibilityLabel={label}
-                    hitSlop={hitSlopFor(32)}
+                    hitSlop={hitSlopFor(36)}
                     onPress={() => {
                       if (on) return;
                       haptic('select');
@@ -396,17 +396,6 @@ export function AppDrawer({
               })}
               <Pressable style={styles.chipsGap} onPress={lockTap} disabled={!lockTap} accessible={false} />
             </View>
-          )}
-          {available && grouped && (
-            <Pressable
-              accessibilityRole="search"
-              accessibilityLabel="Search apps"
-              onPress={() => setSearching(true)}
-              style={[styles.libSearch, { backgroundColor: light ? 'rgba(255,255,255,0.6)' : ink.a(0.1) }]}
-            >
-              <Ionicons name="search" size={16} color={theme.colors.textMuted} />
-              <Text style={[styles.libSearchText, { color: theme.colors.textMuted }]}>App Library</Text>
-            </Pressable>
           )}
           {available && alphaMode && !trimmed && sections.length > 1 && (
             <ScrollView
@@ -544,7 +533,7 @@ export function AppDrawer({
           {available &&
             (searching ? (
               <View style={styles.bar}>
-                <Glass themed radius={23} style={styles.search}>
+                <Glass themed radius={26} style={styles.search}>
                   <Ionicons name="search" size={16} color={theme.colors.textMuted} style={styles.searchIcon} />
                   <TextInput
                     ref={inputRef}
@@ -552,7 +541,7 @@ export function AppDrawer({
                     value={query}
                     onChangeText={setQuery}
                     onSubmitEditing={submit}
-                    placeholder="Search"
+                    placeholder={libraryMode ? 'Search App Library' : 'Search apps'}
                     placeholderTextColor={theme.colors.textMuted}
                     returnKeyType="search"
                     autoCorrect={false}
@@ -569,8 +558,8 @@ export function AppDrawer({
                   </Pressable>
                 </Glass>
               </View>
-            ) : grouped ? null : (
-              <SearchPill onPress={() => setSearching(true)} />
+            ) : (
+              <SearchPill label={libraryMode ? 'Search App Library' : 'Search apps'} onPress={() => setSearching(true)} />
             ))}
           {shownGroup && (
             <Modal visible transparent animationType="fade" onRequestClose={() => setOpenGroup(null)} statusBarTranslucent>
@@ -618,26 +607,24 @@ const styles = themed(() => ({
   fill: { flex: 1 },
   handleArea: { alignItems: 'center', paddingTop: 8 },
   handle: { width: 40, height: 4, borderRadius: 2, opacity: 0.6 },
-  chips: { flexDirection: 'row', gap: 8, paddingHorizontal: 18, paddingTop: 6, paddingBottom: 10 },
-  chipsGap: { flex: 1, height: 32 },
+  chips: { flexDirection: 'row', gap: 8, paddingHorizontal: 18, paddingTop: 8, paddingBottom: 10 },
+  chipsGap: { flex: 1, height: 36 },
   footerGrow: { flexGrow: 1 },
   footerGap: { flex: 1, minHeight: 64 },
-  chip: { height: 32, paddingHorizontal: 16, borderRadius: 16, justifyContent: 'center' },
+  chip: { height: 36, paddingHorizontal: 16, borderRadius: 18, justifyContent: 'center' },
   categoryBar: { flexGrow: 0, marginBottom: 4 },
   categoryRow: { gap: 8, paddingHorizontal: 16, paddingVertical: 4 },
   categoryChip: { height: 34, paddingHorizontal: 16, borderRadius: 17, justifyContent: 'center' },
   chipText: { fontSize: 12.5, fontWeight: '600' },
-  bar: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 8 },
-  search: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, height: 46 },
+  bar: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10 },
+  search: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, height: 52 },
   searchIcon: { marginRight: 8 },
   input: { flex: 1, fontSize: 16, paddingVertical: 0 },
   list: { paddingBottom: 24 },
   libCard: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'flex-start', gap: 8, padding: 10, borderWidth: 1, borderRadius: 26 },
   libMini: { alignItems: 'center', justifyContent: 'center' },
   libMiniGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, alignItems: 'center', justifyContent: 'center' },
-  libName: { textAlign: 'center', fontSize: 12, fontWeight: '600', marginTop: 6, paddingHorizontal: 4 },
-  libSearch: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 40, marginHorizontal: 18, marginBottom: 8, paddingHorizontal: 14, borderRadius: 20 },
-  libSearchText: { fontSize: 14 },
+  libName: { textAlign: 'center', fontSize: 12.5, fontWeight: '600', marginTop: 6, paddingHorizontal: 4 },
   letterHead: { fontSize: 13, fontWeight: '700', paddingLeft: 4 },
   alphaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   alphaName: { flex: 1, justifyContent: 'center' },

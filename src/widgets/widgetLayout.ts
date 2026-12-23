@@ -81,7 +81,7 @@ export const WIDGET_INFO: Record<
   },
   suggested: {
     name: 'Suggested apps',
-    description: 'The apps you used most recently.',
+    description: 'The apps you opened last from the home screen.',
     icon: 'apps',
     color: '#5E5CE6',
     sizes: ['small', 'medium', 'large'],

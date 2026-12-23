@@ -159,7 +159,7 @@ export function useQuickControls(open: boolean, onClose: () => void) {
   }, [open]);
   /** When a switch had to open Android's panel, say how to make it flip right here instead. */
   const tipFor = (_kind: TileKind) => {
-    if (!topEdge) setTip('Turn on Settings › Control & notification centre › Swipe from the very top: switches then flip right here');
+    if (!topEdge) setTip('Turn on “Swipe from the very top” in Home screen settings: switches then flip right here');
   };
 
   /**

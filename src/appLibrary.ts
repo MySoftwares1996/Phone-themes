@@ -15,7 +15,7 @@ export const ADDED_DAYS = 14;
 /**
  * Puts the library in order: Suggestions (the apps opened last) and Recently added first, then the groups, the
  * most used first (“Other” stays last), each group with its most used apps first, then by name.
- * `recent` is the Recent apps list (newest first); `added` the recently added packages (newest first).
+ * `recent` is the apps opened from the launcher (newest first); `added` the recently added packages (newest first).
  */
 export function arrangeLibrary(
   sections: GroupSection[],

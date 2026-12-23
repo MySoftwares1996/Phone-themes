@@ -5,7 +5,7 @@ import { AppState, Image, StyleSheet, Text, View } from 'react-native';
 
 import { LauncherKit, type IconStyle, type InstalledApp } from '../../modules/launcher-kit';
 import { emitAppLaunch } from '../launchEvents';
-import { recordAppOpened } from '../recentApps';
+import { recordAppOpened } from '../openedApps';
 import { ICON_SIZES, useLauncherSettings } from '../settings/LauncherSettings';
 import { useTheme } from '../theme/ThemeContext';
 import { useAppMenu } from './AppMenu';

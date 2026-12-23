@@ -115,20 +115,8 @@ export function buildFeatureChecks(): FeatureCheck[] {
     { id: 'snooze', title: 'Snooze and picture notifications', available: has('snoozeNotification'), inLatestApp: true },
     { id: 'shortcuts', title: 'App shortcuts in the icon menu', available: has('getAppShortcutsAsync'), inLatestApp: true },
     { id: 'glow', title: 'Glow icon colors', available: has('getAppColorAsync'), inLatestApp: true },
-    { id: 'usage', title: 'Recent apps from the whole phone', available: has('getRecentPackages'), inLatestApp: true },
     { id: 'wallpaper', title: 'Separate home and lock wallpaper', available: has('setWallpaperAsync'), inLatestApp: true },
   ];
-}
-
-/** One line for the Settings list: how much is left to do. */
-export function healthSummary(checks: SetupCheck[], features: FeatureCheck[]) {
-  const todo = checks.filter((c) => c.state === 'todo').length;
-  const missing = features.filter((f) => !f.available && f.inLatestApp).length;
-  // count: the red badge on the Settings row (each thing to do, and the newest app as one more).
-  const count = todo + (missing > 0 ? 1 : 0);
-  if (todo > 0) return { text: `${todo} to do`, warn: true, count };
-  if (missing > 0) return { text: 'Install the newest app', warn: true, count };
-  return { text: 'All set', warn: false, count };
 }
 
 /** How far along the setup is, and the one thing to do next (null when everything is done). */

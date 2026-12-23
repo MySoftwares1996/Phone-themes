@@ -17,7 +17,6 @@ import { onAppLaunch } from './src/launchEvents';
 import { SettingsSheet } from './src/components/SettingsSheet';
 import { ChargeOnPlugIn } from './src/components/ChargeAnimation';
 import { NotificationCenter } from './src/components/NotificationCenter';
-import { RecentApps } from './src/components/RecentApps';
 import { OverlayPermissionCard, PhoneAppCard, SetupCard, TopEdgeCard } from './src/components/SetupCard';
 import { useMotion } from './src/hooks/useMotion';
 import { useHomeSheets } from './src/hooks/useHomeSheets';
@@ -301,7 +300,6 @@ function HomeScreen() {
         blurTarget={homeRef}
       />
       <HomeMenu onOpenSettings={() => setSettingsOpen(true)} />
-      <RecentApps apps={apps} />
       <SettingsSheet
         visible={settingsOpen}
         updates={updates}

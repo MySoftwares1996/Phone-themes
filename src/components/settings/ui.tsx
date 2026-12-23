@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { type ComponentProps, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { type IconStyle } from '../../../modules/launcher-kit';
+import { radius, space, touch, type as text } from '../../design/tokens';
 import { haptic } from '../../haptics';
 import { md, useLightScheme, ink, themed } from '../../pixel/md';
 
@@ -59,21 +60,12 @@ export function Segmented<T extends string | number>({
 }
 
 /** Material 3 switch: a filled primary track while on, an outlined track with a small knob while off. */
-export function IosSwitch({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
-  useLightScheme(); // redraw when the light or dark scheme changes
+function SwitchTrack({ value }: { value: boolean }) {
   return (
-    <Pressable
-      accessibilityRole="switch"
-      accessibilityLabel={label}
-      accessibilityState={{ checked: value }}
-      onPress={() => {
-        haptic('select');
-        onChange(!value);
-      }}
-      hitSlop={8}
+    <View
       style={[
         styles.switch,
-        { backgroundColor: value ? md.primary : md.surfaceContainerHighest, borderWidth: 2, borderColor: value ? md.primary : md.outline, padding: 4 },
+        { backgroundColor: value ? md.primary : md.surfaceContainerHighest, borderColor: value ? md.primary : md.outline },
         value && styles.switchOn,
       ]}
     >
@@ -84,18 +76,18 @@ export function IosSwitch({ value, onChange, label }: { value: boolean; onChange
             : { width: 14, height: 14, borderRadius: 7, marginLeft: 2, backgroundColor: md.outline }
         }
       />
-    </Pressable>
+    </View>
   );
 }
 
-/** Settings rows: round icons in soft rounded cards. */
-const ICON = 38;
-const DIVIDER_INSET = 66;
+/** Settings rows: round icons in soft rounded cards, the same size on every page. */
+const ICON = 40;
+const DIVIDER_INSET = space.lg + ICON + space.md;
 
 /** Colored icon: a circle with the symbol in white. */
 function RowIcon({ icon, color }: { icon: IconName; color: string }) {
   return (
-    <View style={[styles.rowIcon, { backgroundColor: color, width: ICON, height: ICON, borderRadius: ICON / 2 }]}>
+    <View style={[styles.rowIcon, { backgroundColor: color }]}>
       <Ionicons name={icon} size={20} color="#FFFFFF" />
     </View>
   );
@@ -105,8 +97,12 @@ export function Section({ title, footer, children }: { title?: string; footer?: 
   useLightScheme(); // redraw when the light or dark scheme changes
   return (
     <View style={styles.section}>
-      {title ? <Text style={[styles.sectionTitle, styles.sectionTitleMaterial, { color: md.primary }]}>{title}</Text> : null}
-      <View style={[styles.card, styles.materialCard, { backgroundColor: md.surfaceContainer }]}>{children}</View>
+      {title ? (
+        <Text accessibilityRole="header" style={styles.sectionTitle}>
+          {title}
+        </Text>
+      ) : null}
+      <View style={styles.card}>{children}</View>
       {footer ? <Text style={styles.footer}>{footer}</Text> : null}
     </View>
   );
@@ -116,24 +112,23 @@ export function Divider() {
   return <View style={[styles.divider, { marginLeft: DIVIDER_INSET }]} />;
 }
 
-/** A row: icon, title, and something on the right (value, switch, chevron). */
-export function Row({
-  icon,
-  color,
-  title,
-  subtitle,
-  right,
-  onPress,
-  chevron,
-}: {
-  icon: IconName;
-  color: string;
-  title: string;
-  subtitle?: string;
-  right?: ReactNode;
-  onPress?: () => void;
-  chevron?: boolean;
-}) {
+type RowLook = { icon: IconName; color: string; title: string; subtitle?: string };
+
+/** The part every row starts with: icon, name, and one line under it. */
+function RowHead({ icon, color, title, subtitle }: RowLook) {
+  return (
+    <>
+      <RowIcon icon={icon} color={color} />
+      <View style={styles.rowText}>
+        <Text style={styles.rowTitle}>{title}</Text>
+        {subtitle ? <Text style={styles.rowSubtitle}>{subtitle}</Text> : null}
+      </View>
+    </>
+  );
+}
+
+/** A row: icon, title, and something on the right (value, chevron). */
+export function Row({ right, onPress, chevron, ...look }: RowLook & { right?: ReactNode; onPress?: () => void; chevron?: boolean }) {
   return (
     <Pressable
       accessibilityRole={onPress ? 'button' : undefined}
@@ -141,14 +136,53 @@ export function Row({
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
     >
-      <RowIcon icon={icon} color={color} />
-      <View style={styles.rowText}>
-        <Text style={styles.rowTitle}>{title}</Text>
-        {subtitle ? <Text style={styles.rowSubtitle}>{subtitle}</Text> : null}
-      </View>
+      <RowHead {...look} />
       {right}
       {chevron ? <Ionicons name="chevron-forward" size={18} color={ink.muted} /> : null}
     </Pressable>
+  );
+}
+
+/**
+ * A row with a switch. The whole row flips it, not only the small switch. With `onOpen`, the row opens a page instead
+ * and only the switch (behind a thin line, as Android draws it) flips.
+ */
+export function SwitchRow({
+  value,
+  onChange,
+  label,
+  onOpen,
+  ...look
+}: RowLook & { value: boolean; onChange: (v: boolean) => void; label?: string; onOpen?: () => void }) {
+  useLightScheme(); // redraw when the light or dark scheme changes
+  const flip = () => {
+    haptic('select');
+    onChange(!value);
+  };
+  const a11y = { accessibilityRole: 'switch', accessibilityState: { checked: value }, accessibilityLabel: label ?? look.title } as const;
+  if (!onOpen) {
+    return (
+      <Pressable {...a11y} accessibilityHint={look.subtitle} onPress={flip} style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
+        <RowHead {...look} />
+        <SwitchTrack value={value} />
+      </Pressable>
+    );
+  }
+  return (
+    <View style={styles.splitRow}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityHint="Opens the options"
+        onPress={onOpen}
+        style={({ pressed }) => [styles.row, styles.splitMain, pressed && styles.rowPressed]}
+      >
+        <RowHead {...look} />
+      </Pressable>
+      <View style={styles.splitLine} />
+      <Pressable {...a11y} onPress={flip} style={styles.splitSwitch}>
+        <SwitchTrack value={value} />
+      </Pressable>
+    </View>
   );
 }
 
@@ -211,23 +245,18 @@ export const styles = themed(() => ({
   swatchName: { color: ink.muted, fontSize: 11 },
   photoTile: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: ink.a(0.18) },
   fill: { flex: 1 },
-  profile: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 },
-  profileIcon: { width: 56, height: 56, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  profileName: { color: ink.text, fontSize: 18, fontWeight: '600' },
-  navBar: { paddingHorizontal: 8, paddingBottom: 8, minHeight: 56 },
-  backButton: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', paddingVertical: 4 },
-  backText: { color: BLUE, fontSize: 17 },
-  navTitle: { position: 'absolute', left: 0, right: 0, textAlign: 'center', color: ink.text, fontSize: 17, fontWeight: '600', lineHeight: 34 },
-  dim: { backgroundColor: 'rgba(4,8,24,0.6)' },
+  navBar: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingLeft: space.xs, paddingRight: space.lg, paddingBottom: space.sm },
+  backButton: { width: touch.min, height: touch.min, borderRadius: touch.min / 2, alignItems: 'center', justifyContent: 'center' },
+  navTitle: { flex: 1, color: ink.text, fontSize: 22, lineHeight: 28, fontWeight: '600' },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingBottom: 8,
+    paddingHorizontal: space.xl,
+    paddingBottom: space.sm,
   },
-  title: { color: ink.text, fontSize: 34, fontWeight: '700', letterSpacing: -0.5 },
-  content: { paddingHorizontal: 16, paddingTop: 8, gap: 22 },
+  title: { color: ink.text, fontSize: 32, lineHeight: 40, fontWeight: '700' },
+  content: { paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.xl },
 
   preview: { paddingVertical: 18, paddingHorizontal: 12, alignItems: 'center', gap: 12 },
   previewRow: { flexDirection: 'row', justifyContent: 'center' },
@@ -236,62 +265,49 @@ export const styles = themed(() => ({
   previewLabel: { color: ink.text, fontSize: 11.5, fontWeight: '500', maxWidth: 72 },
   previewCaption: { color: ink.muted, fontSize: 12.5, fontWeight: '600' },
 
-  section: { gap: 7 },
-  sectionTitle: {
-    color: ink.muted,
-    fontSize: 13,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
-    paddingHorizontal: 16,
-  },
-  footer: { color: ink.muted, fontSize: 13, lineHeight: 18, paddingHorizontal: 16 },
-  card: { paddingVertical: 2 },
-  materialCard: { backgroundColor: ink.a(0.11), borderRadius: 30, overflow: 'hidden', paddingVertical: 6 },
-  sectionTitleMaterial: { textTransform: 'none', fontSize: 15, letterSpacing: 0, color: '#8AB4FF' },
-  divider: { height: StyleSheet.hairlineWidth, backgroundColor: ink.a(0.14), marginLeft: 58 },
+  section: { gap: space.sm },
+  sectionTitle: { ...text.body, fontWeight: '600', color: md.primary, paddingHorizontal: space.lg },
+  footer: { color: ink.muted, fontSize: 13, lineHeight: 18, paddingHorizontal: space.lg },
+  card: { backgroundColor: md.surfaceContainer, borderRadius: radius.large, overflow: 'hidden', paddingVertical: space.xs },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: ink.a(0.14) },
 
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 14,
-    minHeight: 54,
-    paddingVertical: 8,
-  },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, minHeight: 64, paddingVertical: space.md },
   rowPressed: { opacity: 0.6 },
-  rowIcon: { width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  rowIcon: { width: ICON, height: ICON, borderRadius: ICON / 2, alignItems: 'center', justifyContent: 'center' },
   rowText: { flex: 1, minWidth: 0 },
-  rowTitle: { color: ink.text, fontSize: 16, fontWeight: '500' },
-  rowSubtitle: { color: ink.muted, fontSize: 12.5, marginTop: 1 },
-  value: { color: ink.muted, fontSize: 15 },
-  badge: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: '#FF3B30', alignItems: 'center', justifyContent: 'center' },
-  badgeText: { color: ink.text, fontSize: 13, fontWeight: '700' },
-  doneLink: { color: BLUE, fontSize: 17, fontWeight: '600', paddingVertical: 6 },
-  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginBottom: 6, height: 38, borderRadius: 11, paddingHorizontal: 10 },
-  searchSolid: { backgroundColor: ink.card },
+  rowTitle: { color: ink.text, fontSize: 16, lineHeight: 21, fontWeight: '500' },
+  rowSubtitle: { color: ink.muted, fontSize: 13, lineHeight: 18, marginTop: 1 },
+  splitRow: { flexDirection: 'row', alignItems: 'center' },
+  splitMain: { flex: 1, paddingRight: space.md },
+  splitLine: { width: StyleSheet.hairlineWidth, height: 32, backgroundColor: ink.a(0.24) },
+  splitSwitch: { minHeight: 64, paddingHorizontal: space.md, paddingRight: space.lg, justifyContent: 'center' },
+  value: { color: ink.muted, fontSize: 14 },
+  badge: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: md.primary, alignItems: 'center', justifyContent: 'center' },
+  badgeText: { color: md.onPrimary, fontSize: 13, fontWeight: '700' },
+  doneButton: { minHeight: touch.min, paddingHorizontal: space.sm, justifyContent: 'center' },
+  doneLink: { color: md.primary, fontSize: 16, fontWeight: '600' },
+  searchBox: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginHorizontal: space.lg, marginBottom: space.sm, height: touch.min, borderRadius: touch.min / 2, paddingHorizontal: space.lg, backgroundColor: md.surfaceContainerHigh },
   searchInput: { flex: 1, color: ink.text, fontSize: 16, paddingVertical: 0 },
   noResults: { color: ink.muted, fontSize: 15, textAlign: 'center', marginTop: 30 },
-  valueWarn: { color: '#FF9F0A', fontSize: 15, fontWeight: '600' },
-  setupCard: { marginHorizontal: 16, marginBottom: 14, padding: 16, borderRadius: 24, backgroundColor: md.primary },
-  setupKicker: { color: md.onPrimary, opacity: 0.85, fontSize: 12, fontWeight: '700', letterSpacing: 0.4 },
-  setupTrack: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.3)', marginVertical: 10, overflow: 'hidden' },
-  setupFill: { height: 6, borderRadius: 3, backgroundColor: md.onPrimary },
-  setupRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  valueWarn: { color: '#FF9F0A', fontSize: 14, fontWeight: '600' },
+  setupCard: { padding: space.lg, borderRadius: radius.large, backgroundColor: md.primaryContainer },
+  setupKicker: { ...text.label, color: md.onPrimaryContainer },
+  setupTrack: { height: 6, borderRadius: 3, backgroundColor: ink.a(0.16), marginVertical: 10, overflow: 'hidden' },
+  setupFill: { height: 6, borderRadius: 3, backgroundColor: md.primary },
+  setupRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   setupText: { flex: 1, minWidth: 0 },
-  setupNext: { color: md.onPrimary, fontSize: 16, fontWeight: '700' },
-  setupDetail: { color: md.onPrimary, opacity: 0.85, fontSize: 12.5, marginTop: 2 },
-  setupButton: { height: 40, minWidth: 76, paddingHorizontal: 18, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: md.onPrimary },
-  setupButtonText: { color: md.primary, fontSize: 14, fontWeight: '700' },
+  setupNext: { color: md.onPrimaryContainer, fontSize: 16, fontWeight: '700' },
+  setupDetail: { color: md.onPrimaryContainer, fontSize: 13, lineHeight: 18, marginTop: 2 },
+  setupButton: { height: 40, minWidth: 76, paddingHorizontal: 18, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: md.primary },
+  setupButtonText: { color: md.onPrimary, fontSize: 14, fontWeight: '700' },
 
-  pickerRow: { paddingHorizontal: 14, paddingVertical: 12, gap: 10 },
-  pickerHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  pickerRow: { paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.md },
+  pickerHead: { flexDirection: 'row', alignItems: 'center', gap: space.md },
 
   segmented: { flexDirection: 'row', borderRadius: 14, padding: 3, backgroundColor: ink.a(0.1) },
-  segment: { flex: 1, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  segment: { flex: 1, height: 40, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   segmentText: { color: ink.text, fontSize: 14, fontWeight: '600' },
 
-  switch: { width: 52, height: 32, borderRadius: 16, padding: 3, justifyContent: 'center' },
+  switch: { width: 52, height: 32, borderRadius: 16, borderWidth: 2, padding: 4, justifyContent: 'center' },
   switchOn: { alignItems: 'flex-end' },
-  signature: { color: ink.a(0.4), fontSize: 12, textAlign: 'center', marginTop: 4 },
 }));

@@ -12,7 +12,6 @@ import {
 } from 'react-native';
 
 import { Glass } from './Glass';
-import { openRecentApps } from './RecentApps';
 
 /**
  * The menu that appears when you touch and hold empty space on the home
@@ -57,7 +56,6 @@ export function HomeMenu({ onOpenSettings }: { onOpenSettings: () => void }) {
     ...(request.onEditWidgets
       ? [{ icon: 'apps' as IconName, label: 'Edit widgets', onPress: request.onEditWidgets }]
       : []),
-    { icon: 'time-outline', label: 'Recent apps', onPress: openRecentApps },
     { icon: 'settings-outline', label: 'Home screen settings', onPress: onOpenSettings },
   ];
   const menuHeight = items.length * ROW;

@@ -6,7 +6,7 @@ import { InstalledAppIcon, openApp } from '../../components/InstalledAppIcon';
 import { LauncherKit, type Contact, type InstalledApp, type RecentCall } from '../../../modules/launcher-kit';
 import { avatarColors, formatWhen, initials, placeCall } from '../../calls/useCalls';
 import { useNotifications } from '../../hooks/useNotifications';
-import { getRecentApps } from '../../recentApps';
+import { getOpenedApps } from '../../openedApps';
 import { lastMusic, useBattery, useNowPlaying } from '../useWidgetData';
 import { noted } from '../../support/errorLog';
 import { type IconName, TEXT, MUTED, INK, type WidgetProps, scaleOf, Shell, Cap, Action, LineWidget, styles } from './shared';
@@ -332,7 +332,7 @@ export function SuggestedWidget({ widget, width, height, apps, editing, onLongPr
   const count = widget.size === 'large' ? 8 : 4;
   const suggested = useMemo(() => {
     const byPackage = new Map(apps.map((a) => [a.packageName, a]));
-    const recent = getRecentApps()
+    const recent = getOpenedApps()
       .map((p) => byPackage.get(p))
       .filter((a): a is InstalledApp => !!a);
     const rest = apps.filter((a) => !recent.includes(a));
