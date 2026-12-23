@@ -247,6 +247,6 @@ they used (`SYSTEM_ALERT_WINDOW`, `PACKAGE_USAGE_STATS`, `WRITE_SETTINGS`, `ACCE
 the foreground service). The charging animation over other apps (`ChargeOverlay`) was removed
 from the choices too and is switched off, so the whole `TopEdgeAccessibilityService` can go (with `lockScreen` and
 `setDoubleTapStatus`), and so can `setWallpaperAsync`, `applySystemThemeAsync`, `pickWallpaperPhotoAsync`,
-`getImageBrightnessAsync` and `getAppColorAsync`, which the JavaScript no longer calls. Then
+`getImageBrightnessAsync`, `getAppColorAsync`, `getAppShortcutsAsync` and `startAppShortcut`, which the JavaScript no longer calls. Then
 `PanelHandover`, `systemPanels` (all but `openAndroidPanel`), can go too.
 Changes the native fingerprint. Not written yet, not compiled.

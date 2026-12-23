@@ -18,8 +18,7 @@ import { useLauncherSetup } from './src/hooks/useLauncherSetup';
 import { useOtaUpdates } from './src/hooks/useOtaUpdates';
 import { WidgetsPage } from './src/widgets/WidgetsPage';
 import { HomeMenu, openHomeMenu } from './src/components/HomeMenu';
-import { runBackLayer, runSheetLayer } from './src/backStack';
-import { AppMenuProvider } from './src/components/AppMenu';
+import { runBackLayer } from './src/backStack';
 import { LauncherSettingsProvider, useLauncherSettings } from './src/settings/LauncherSettings';
 import { useTheme } from './src/theme/ThemeContext';
 import { HOME_BACKGROUND } from './src/theme/themes';
@@ -73,10 +72,7 @@ function HomeScreen() {
     if (Platform.OS !== 'android') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (helpOpen) setHelpOpen(false);
-      else if (drawerController.isOpen) {
-        // Search in the app screen steps back to the app screen first.
-        if (!runSheetLayer('drawer')) hideDrawer();
-      }
+      else if (drawerController.isOpen) hideDrawer();
       else runBackLayer();
       return true;
     });
@@ -118,8 +114,7 @@ function HomeScreen() {
               Swipe up for apps · Swipe down for notifications
             </Text>
           )}
-          {/* One bar along the bottom: the dock, with search as its last button. */}
-          <Dock shortcuts={dockShortcuts} defaults={defaults} apps={apps} onSearch={() => drawer.openDrawer(true)} />
+          <Dock shortcuts={dockShortcuts} defaults={defaults} apps={apps} />
         </SafeAreaView>
       </BlurTargetView>
 
@@ -127,7 +122,6 @@ function HomeScreen() {
         open={drawer.open}
         controller={drawerController}
         blurTarget={homeRef}
-        focusSearch={drawer.focusSearch}
         apps={apps}
         available={available}
         onClose={drawer.hide}
@@ -142,9 +136,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <LauncherSettingsProvider>
-        <AppMenuProvider>
-          <HomeScreen />
-        </AppMenuProvider>
+        <HomeScreen />
       </LauncherSettingsProvider>
     </SafeAreaProvider>
   );

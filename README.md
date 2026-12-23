@@ -13,12 +13,8 @@ over-the-air (OTA) updates through EAS Update.
   intent filter, so Android offers the app as the home screen.
   On first launch a card asks to make it the default and opens Android's "Default home app" dialog (Settings on older
   phones).
-- **Search**: swipe up, or tap the home search bar, to open All apps with the keyboard up. It
-  filters as you type, Enter opens the top match, and a "Search the web"
-  row covers everything else.
-- **App Library**: **swipe up** on the home screen; it follows your finger. Swipe down (from the top of the list) or
-  press Back to close it. Two chips at its top switch between App Library (groups) and All apps (A to Z); the last one
-  picked is remembered.
+- **App list**: **swipe up** on the home screen for every app, A to Z; it follows your finger. Swipe down (from the top
+  of the list) or press Back to close it. The groups, search and touch-and-hold menu were removed.
 - **Notifications, quick settings and status bar** are Android's own. Swiping down on the home screen pulls down
   Android's panel (left half: notifications, right half: quick settings).
 - **Widgets** are the home screen. Weather (Open-Meteo, from your rough

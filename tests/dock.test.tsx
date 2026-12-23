@@ -24,15 +24,12 @@ test('the dock icons are as big as the app grid’s where they fit and shrink wh
   }
 });
 
-test('the dock has the four apps and search as its last button', () => {
-  const onSearch = jest.fn();
+test('the dock has the four apps', () => {
   let tree!: ReturnType<typeof create>;
-  act(() => void (tree = create(<Dock shortcuts={dockShortcuts} defaults={{} as never} apps={[]} onSearch={onSearch} />)));
+  act(() => void (tree = create(<Dock shortcuts={dockShortcuts} defaults={{} as never} apps={[]} />)));
   const labels = tree.root
     .findAll((n) => typeof n.type !== 'string' && n.props.accessibilityRole === 'button' && n.props.accessibilityLabel && n.props.onPress)
     .map((n) => n.props.accessibilityLabel as string);
-  expect([...new Set(labels)]).toEqual(['Phone', 'Messages', 'Browser', 'Camera', 'Search apps']);
-  act(() => tree.root.findAll((n) => n.props.accessibilityLabel === 'Search apps' && n.props.onPress)[0].props.onPress());
-  expect(onSearch).toHaveBeenCalled();
+  expect([...new Set(labels)]).toEqual(['Phone', 'Messages', 'Browser', 'Camera']);
   act(() => tree.unmount());
 });

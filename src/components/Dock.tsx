@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { DefaultApps, InstalledApp } from '../../modules/launcher-kit';
@@ -7,14 +6,11 @@ import { appGrid, space } from '../design/tokens';
 import { md, useLightScheme } from '../pixel/md';
 import { AppIcon } from './AppIcon';
 import { InstalledAppIcon } from './InstalledAppIcon';
-import { Press } from './Press';
 
 type Props = {
   shortcuts: Shortcut[];
   defaults: DefaultApps;
   apps: InstalledApp[];
-  /** Opens the app list with the search field ready. */
-  onSearch: () => void;
 };
 
 /** On a tablet or a phone on its side the dock stays a comfortable width, in the middle. */
@@ -28,12 +24,12 @@ export function dockTile(windowWidth: number, count: number) {
 
 /**
  * The one bar at the bottom of the home screen: the phone's own default apps (generic shortcuts until they are
- * known), then search as the last button.
+ * known).
  */
-export function Dock({ shortcuts, defaults, apps, onSearch }: Props) {
+export function Dock({ shortcuts, defaults, apps }: Props) {
   useLightScheme(); // redraw when the light or dark scheme changes
   const { width } = useWindowDimensions();
-  const tile = dockTile(width, shortcuts.length + 1);
+  const tile = dockTile(width, shortcuts.length);
   const radius = Math.min(32, tile / 2 + space.sm);
 
   return (
@@ -56,13 +52,6 @@ export function Dock({ shortcuts, defaults, apps, onSearch }: Props) {
           </View>
         );
       })}
-      <View style={styles.cell}>
-        <Press accessibilityLabel="Search apps" onPress={onSearch} style={styles.search}>
-          <View style={[styles.circle, { width: tile, height: tile, borderRadius: tile / 2, backgroundColor: md.primaryContainer }]}>
-            <Ionicons name="search" size={Math.round(tile * 0.42)} color={md.onPrimaryContainer} />
-          </View>
-        </Press>
-      </View>
     </View>
   );
 }
@@ -81,6 +70,4 @@ const styles = StyleSheet.create({
   },
   bar: { left: space.md, right: space.md, opacity: 0.82 },
   cell: { flex: 1 },
-  search: { width: '100%' },
-  circle: { alignItems: 'center', justifyContent: 'center' },
 });

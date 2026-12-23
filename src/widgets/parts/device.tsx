@@ -363,7 +363,7 @@ export function SuggestedWidget({ widget, width, height, apps, editing, onLongPr
       <View style={styles.grid} pointerEvents={editing ? 'none' : 'auto'}>
         {suggested.map((a) => (
           <View key={a.packageName} style={{ width: cellW, height: cellH, justifyContent: 'center' }}>
-            <InstalledAppIcon app={a} width="100%" tileSize={tile} showLabel={showLabels} />
+            <InstalledAppIcon app={a} width="100%" tileSize={tile} showLabel={showLabels} onLongPress={onHold} />
           </View>
         ))}
       </View>

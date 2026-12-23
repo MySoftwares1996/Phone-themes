@@ -4,20 +4,15 @@ import { LauncherKit } from '../../modules/launcher-kit';
 import { noted } from '../support/errorLog';
 import { retireNativePanels } from '../systemPanels';
 
-/** How the app screen shows the apps: one A–Z grid, or the App Library's groups. */
-export type DrawerStyle = 'all' | 'groups';
-
 /** What the launcher remembers. There is nothing to set up: looks and layout are fixed (design/tokens, theme/themes). */
 export type LauncherSettings = {
-  /** The last chip picked at the top of the app screen. */
-  drawerStyle: DrawerStyle;
   /** Hide the "Swipe up for apps" hint once the user has swiped up. */
   swipeHintSeen: boolean;
   /** "Not allowed" on the card that asks to be the home app. */
   homeCardDismissed: boolean;
 };
 
-const DEFAULTS: LauncherSettings = { drawerStyle: 'groups', swipeHintSeen: false, homeCardDismissed: false };
+const DEFAULTS: LauncherSettings = { swipeHintSeen: false, homeCardDismissed: false };
 
 const STORAGE_KEY = 'launcherSettings';
 /** Everything a person had chosen before version 13 took the choices away, so nothing of it is lost. */
@@ -37,14 +32,11 @@ function load(): LauncherSettings {
       return DEFAULTS;
     }
     const saved = JSON.parse(raw);
-    const version = saved.version ?? 1;
     const result: LauncherSettings = {
-      // Before version 11 the app screen had other choices: it opens on the App Library, once.
-      drawerStyle: version >= 11 && saved.drawerStyle === 'all' ? 'all' : 'groups',
       swipeHintSeen: saved.swipeHintSeen === true,
       homeCardDismissed: saved.homeCardDismissed === true,
     };
-    if (version < SETTINGS_VERSION) {
+    if ((saved.version ?? 1) < SETTINGS_VERSION) {
       LauncherKit?.setSetting(OLD_CHOICES_KEY, raw);
       save(result);
     }

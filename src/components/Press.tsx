@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 
-import { haptic } from '../haptics';
+import { hapticLong } from '../haptics';
 
 /** A button that dims under the finger, with a tick when it is held. */
 export function Press({
@@ -25,7 +25,7 @@ export function Press({
       onLongPress={
         onLongPress &&
         (() => {
-          haptic('long');
+          hapticLong();
           onLongPress();
         })
       }

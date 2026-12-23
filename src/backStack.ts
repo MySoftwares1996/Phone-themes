@@ -32,37 +32,3 @@ export function useBackLayer(active: boolean, onBack: () => void) {
     };
   }, [active]);
 }
-
-/**
- * Pages inside a sheet that sits over the home screen (a Settings page, the app screen's search). Kept apart from
- * the home layers above, so Back in a sheet never moves the home screen's pages instead. One list per sheet name.
- */
-const sheets = new Map<string, Layer[]>();
-
-/** Runs the sheet's newest page-back action. False when the sheet has no inner page open. */
-export function runSheetLayer(sheet: string): boolean {
-  const list = sheets.get(sheet);
-  const top = list?.[list.length - 1];
-  if (!top) return false;
-  top.fn();
-  return true;
-}
-
-/** While [active], Back inside [sheet] runs [onBack] instead of closing the sheet. */
-export function useSheetLayer(sheet: string, active: boolean, onBack: () => void) {
-  const latest = useRef(onBack);
-  useEffect(() => {
-    latest.current = onBack;
-  });
-  useEffect(() => {
-    if (!active) return;
-    const layer: Layer = { fn: () => latest.current() };
-    const list = sheets.get(sheet) ?? [];
-    list.push(layer);
-    sheets.set(sheet, list);
-    return () => {
-      const i = list.indexOf(layer);
-      if (i >= 0) list.splice(i, 1);
-    };
-  }, [sheet, active]);
-}

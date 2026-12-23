@@ -6,7 +6,7 @@ import { slide } from '../design/slide';
 import type { useOtaUpdates } from '../hooks/useOtaUpdates';
 import { md } from '../pixel/md';
 import { useLightScheme } from '../pixel/scheme';
-import { MissingFeaturesSection, ReportSection, UpdatesSection } from './help/sections';
+import { ReportSection, UpdatesSection } from './help/sections';
 import { styles } from './help/ui';
 
 /** Updates & help: the running version, updates and the problem report, on one page over the home screen. */
@@ -62,7 +62,6 @@ export function HelpSheet({
           showsVerticalScrollIndicator={false}
         >
           <UpdatesSection updates={updates} />
-          <MissingFeaturesSection />
           <ReportSection />
         </ScrollView>
       </Animated.View>

@@ -43,19 +43,19 @@ const VERSION_12 = {
   drawerStyle: 'all', swipeHintSeen: true, homeCardDismissed: true, lock: { style: 'dim' },
 };
 
-test('a fresh install starts on the App Library', () => {
-  expect(load()).toEqual({ drawerStyle: 'groups', swipeHintSeen: false, homeCardDismissed: false });
+test('a fresh install shows the swipe hint and the home app card', () => {
+  expect(load()).toEqual({ swipeHintSeen: false, homeCardDismissed: false });
 });
 
 test('only what the launcher still uses is kept in use', () => {
-  expect(load(VERSION_12)).toEqual({ drawerStyle: 'all', swipeHintSeen: true, homeCardDismissed: true });
-  expect(stored('launcherSettings')).toEqual({ version: 13, drawerStyle: 'all', swipeHintSeen: true, homeCardDismissed: true });
+  expect(load(VERSION_12)).toEqual({ swipeHintSeen: true, homeCardDismissed: true });
+  expect(stored('launcherSettings')).toEqual({ version: 13, swipeHintSeen: true, homeCardDismissed: true });
 });
 
 test('the old choices are copied whole before they are dropped, and that copy is not written again', () => {
   load(VERSION_12);
   expect(stored('launcherSettingsBefore13')).toEqual(VERSION_12);
-  load({ version: 13, drawerStyle: 'groups' });
+  load({ version: 13 });
   expect(mockFake.store.has('launcherSettingsBefore13')).toBe(false);
 });
 
@@ -65,12 +65,9 @@ test('settings of a person who is up to date are not rewritten', () => {
   expect(mockFake.store.get('launcherSettings')).toBe(JSON.stringify(saved));
 });
 
-test('the app screen opens on the App Library once; the chip a person picks afterwards is kept', () => {
-  expect(load({ version: 10, drawerStyle: 'all' }).drawerStyle).toBe('groups');
-  expect(load({ version: 3, drawerStyle: 'library' }).drawerStyle).toBe('groups');
-  expect(load({ version: 11, drawerStyle: 'all' }).drawerStyle).toBe('all');
-  expect(load({ version: 13 }, () => seen.update({ drawerStyle: 'all' })).drawerStyle).toBe('all');
-  expect(stored('launcherSettings')).toMatchObject({ version: 13, drawerStyle: 'all' });
+test('what changes while the launcher is open is saved', () => {
+  expect(load({ version: 13 }, () => seen.update({ swipeHintSeen: true })).swipeHintSeen).toBe(true);
+  expect(stored('launcherSettings')).toEqual({ version: 13, swipeHintSeen: true, homeCardDismissed: false });
 });
 
 test('something unreadable on the phone does not stop the launcher', () => {
@@ -78,7 +75,7 @@ test('something unreadable on the phone does not stop the launcher', () => {
   mockFake.store.set('launcherSettings', '{broken');
   let tree!: ReturnType<typeof create>;
   act(() => void (tree = create(<LauncherSettingsProvider><Probe /></LauncherSettingsProvider>)));
-  expect(seen.settings.drawerStyle).toBe('groups');
+  expect(seen.settings.swipeHintSeen).toBe(false);
   act(() => tree.unmount());
 });
 

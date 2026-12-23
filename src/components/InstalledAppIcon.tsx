@@ -6,7 +6,6 @@ import { LauncherKit, type InstalledApp } from '../../modules/launcher-kit';
 import { appGrid } from '../design/tokens';
 import { recordAppOpened } from '../openedApps';
 import { useTheme } from '../theme/ThemeContext';
-import { useAppMenu } from './AppMenu';
 import { Press } from './Press';
 import { noted } from '../support/errorLog';
 
@@ -101,28 +100,27 @@ export function useIconPreload(apps: InstalledApp[]) {
   }, [apps, iconCorner]);
 }
 
-/** An installed app: its own icon and its name. Tap opens it, hold opens its menu. */
+/** An installed app: its own icon and its name. Tap opens it. */
 export function InstalledAppIcon({
   app,
   showLabel = true,
   width = 72,
   tileSize: tile = appGrid.icon,
-  labelLines = 1,
   onOpened,
+  onLongPress,
 }: {
   app: InstalledApp;
   showLabel?: boolean;
   width?: number | `${number}%`;
   /** The icon's size where it is not the app grid's (the dock, a widget). */
   tileSize?: number;
-  /** How many lines the name may take (two where names are long and apps look alike). */
-  labelLines?: number;
   /** Called after the app is launched (e.g. to close the drawer). */
   onOpened?: () => void;
+  /** What holding it does, where that means something (a widget: edit the widgets). */
+  onLongPress?: () => void;
 }) {
   const theme = useTheme();
   const icon = useAppIcon(app.packageName, theme.iconCorner);
-  const openMenu = useAppMenu();
 
   return (
     <Press
@@ -131,7 +129,7 @@ export function InstalledAppIcon({
         openApp(app.packageName);
         onOpened?.();
       }}
-      onLongPress={() => openMenu(app)}
+      onLongPress={onLongPress}
       style={{ width }}
     >
       <View style={[styles.tile, { width: tile, height: tile }]}>
@@ -143,7 +141,7 @@ export function InstalledAppIcon({
         )}
       </View>
       {showLabel && (
-        <Text numberOfLines={labelLines} style={[styles.label, { color: theme.colors.text, maxWidth: tile + 20 }]}>
+        <Text numberOfLines={1} style={[styles.label, { color: theme.colors.text, maxWidth: tile + 20 }]}>
           {app.label}
         </Text>
       )}

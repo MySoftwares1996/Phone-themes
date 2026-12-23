@@ -1,7 +1,7 @@
 import { act, create } from 'react-test-renderer';
 import { Text } from 'react-native';
 
-import { runBackLayer, runSheetLayer, useBackLayer, useSheetLayer } from '../src/backStack';
+import { runBackLayer, useBackLayer } from '../src/backStack';
 
 function Layer({ active, onBack }: { active: boolean; onBack: () => void }) {
   useBackLayer(active, onBack);
@@ -35,30 +35,5 @@ describe('Back layers inside the home screen', () => {
     expect(calls).toEqual(['edit', 'page']);
     expect(runBackLayer()).toBe(false);
     act(() => tree.unmount());
-  });
-});
-
-function Sheet({ name, active, onBack }: { name: string; active: boolean; onBack: () => void }) {
-  useSheetLayer(name, active, onBack);
-  return <Text>sheet</Text>;
-}
-
-describe('Back layers inside a sheet', () => {
-  it('belongs to its own sheet and never runs the home screen layers', () => {
-    const calls: string[] = [];
-    let tree!: ReturnType<typeof create>;
-    act(() => {
-      tree = create(
-        <>
-          <Layer active onBack={() => calls.push('home')} />
-          <Sheet name="settings" active onBack={() => calls.push('settings page')} />
-        </>,
-      );
-    });
-    expect(runSheetLayer('drawer')).toBe(false);
-    expect(runSheetLayer('settings')).toBe(true);
-    expect(calls).toEqual(['settings page']);
-    act(() => tree.unmount());
-    expect(runSheetLayer('settings')).toBe(false);
   });
 });

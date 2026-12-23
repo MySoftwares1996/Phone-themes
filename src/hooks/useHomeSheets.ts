@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   Animated,
-  Keyboard,
   PanResponder,
   useWindowDimensions,
   type GestureResponderHandlers,
@@ -49,7 +48,6 @@ export class SheetController {
     this.sheetHandlers = PanResponder.create({
       onMoveShouldSetPanResponderCapture: (_, g) => this.isOpen && this.atScrollStart && g.dy > 0 && isVertical(g),
       onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: () => Keyboard.dismiss(),
       onPanResponderMove: (_, g) => this.translateY.setValue(Math.max(0, g.dy)),
       onPanResponderRelease: (_, g) => {
         const closing = g.dy > this.height * CLOSE_DISTANCE || g.vy > CLOSE_VELOCITY;
@@ -83,7 +81,6 @@ export class SheetController {
 
   settle(open: boolean, velocity = 0) {
     this.isOpen = open;
-    if (!open) Keyboard.dismiss();
     this.onChange(open);
     // "Remove animations": the sheet jumps to its place instead of sliding.
     if (reduceMotion()) {
@@ -156,21 +153,12 @@ export function useHomeSheets({ onDrawerOpened }: { onDrawerOpened?: () => void 
   useEffect(() => home.setWidth(width), [home, width]);
   useEffect(() => controller.setHeight(height), [controller, height]);
   const [open, setOpen] = useState(false);
-  const [focusSearch, setFocusSearch] = useState(false);
   useEffect(() => {
     controller.setOnChange((isOpen) => {
       setOpen(isOpen);
       if (isOpen) onDrawerOpened?.();
-      else setFocusSearch(false);
     });
   }, [controller, onDrawerOpened]);
   const hide = useCallback(() => controller.settle(false), [controller]);
-  const openDrawer = useCallback(
-    (withSearch: boolean) => {
-      setFocusSearch(withSearch);
-      controller.settle(true);
-    },
-    [controller],
-  );
-  return { homeHandlers: home.handlers, drawer: { controller, open, hide, openDrawer, focusSearch: open && focusSearch } };
+  return { homeHandlers: home.handlers, drawer: { controller, open, hide } };
 }

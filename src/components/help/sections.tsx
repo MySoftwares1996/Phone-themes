@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
-import { AppState, Text, View } from 'react-native';
+import { AppState, Text } from 'react-native';
 
 import { LauncherKit } from '../../../modules/launcher-kit';
 import type { useOtaUpdates } from '../../hooks/useOtaUpdates';
-import { buildFeatureChecks } from '../../settings/health';
 import { ReportSheet } from '../../support/ReportSheet';
 import { BLUE, Divider, GREEN, Row, Section, styles } from './ui';
 
@@ -110,27 +109,6 @@ export function UpdatesSection({ updates }: { updates: ReturnType<typeof useOtaU
           chevron={!updates.busy}
         />
       )}
-    </Section>
-  );
-}
-
-/** What the installed app (APK) lacks, if anything. Nothing to show when it has everything. */
-export function MissingFeaturesSection() {
-  const missing = buildFeatureChecks().filter((f) => !f.available);
-  if (!missing.length) return null;
-  return (
-    <Section title="Needs a newer app" footer="Install the newest app (APK) once and these switch on.">
-      {missing.map((f, i) => (
-        <View key={f.id}>
-          {i > 0 && <Divider />}
-          <Row
-            icon="download"
-            color={f.inLatestApp ? '#FF9F0A' : '#8E8E93'}
-            title={f.title}
-            right={<Text style={f.inLatestApp ? styles.valueWarn : styles.value}>{f.inLatestApp ? 'Install app' : 'Next app'}</Text>}
-          />
-        </View>
-      ))}
     </Section>
   );
 }
