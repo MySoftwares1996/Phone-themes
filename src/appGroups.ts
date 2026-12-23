@@ -11,23 +11,29 @@ const RULES = [
   ['Games', 'game games gaming ludo chess pubg bgmi freefire minecraft roblox candy crush puzzle racing cricket dream11 mpl carrom clash temple subway solitaire sudoku'],
   ['Work', 'office word excel powerpoint docs sheets slides drive onedrive dropbox teams slack notion adobe acrobat pdf reader scanner scan notes keep tasks todo keka darwinbox zoho tally attendance jira github workspace'],
   ['Health', 'health fit fitness workout yoga steps medical medicine pharmacy pharmeasy 1mg apollo practo doctor hospital cult period sleep meditation abha cowin aarogya'],
-  ['Tools', 'settings calculator clock alarm calendar files manager weather browser chrome firefox edge brave google search translate lens torch flashlight compass recorder security cleaner backup clone vpn keyboard gboard theme themes wallpaper sim airtel jio myjio vi bsnl vodafone jiofiber remote magic print printer authenticator digilocker mparivahan'],
+  ['Mobile & SIM', 'sim airtel jio myjio vi bsnl vodafone jiofiber recharge'],
+  ['Government', 'digilocker mparivahan aadhaar maadhaar uidai gov passport voter digiyatra'],
+  ['Browsers & Search', 'browser chrome firefox edge brave opera google search lens internet vpn'],
+  ['Utilities', 'calculator clock alarm calendar weather compass recorder torch flashlight translate magic remote print printer authenticator qr'],
+  ['Phone System', 'settings files manager security cleaner backup clone keyboard gboard theme themes wallpaper market services support update'],
 ] as const;
 
 /** Names where one word alone would mislead. Checked first. */
 const PHRASES: [string, string][] = [
-  ['play store', 'Tools'],
-  ['clone phone', 'Tools'],
-  ['phone clone', 'Tools'],
-  ['phone manager', 'Tools'],
+  ['play store', 'Phone System'],
+  ['clone phone', 'Phone System'],
+  ['phone clone', 'Phone System'],
+  ['phone manager', 'Phone System'],
   ['amazon pay', 'Banking'],
+  ['app market', 'Phone System'],
+  ['app store', 'Phone System'],
 ];
 
 export type AppGroup = { name: string; apps: InstalledApp[] };
 
 const GROUP_OF = new Map<string, string>(RULES.flatMap(([name, words]) => words.split(' ').map((w) => [w, name] as const)));
 
-/** The phone's own apps belong with Tools when nothing says more. */
+/** The phone's own apps belong with Phone System when nothing says more. */
 const SYSTEM_PACKAGE = /^(com\.android\.|com\.google\.|com\.(oppo|coloros|oplus|heytap)\.)/;
 
 const wordsOf = (text: string) => text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
@@ -43,7 +49,7 @@ export function groupName(app: InstalledApp): string {
   const parts = wordsOf(app.packageName.split('@')[0]).filter((w) => !['com', 'in', 'org', 'net', 'android', 'google', 'app', 'apps', 'mobile'].includes(w));
   const fromPackage = parts.reverse().find((w) => GROUP_OF.has(w));
   if (fromPackage) return GROUP_OF.get(fromPackage)!;
-  return SYSTEM_PACKAGE.test(app.packageName) ? 'Tools' : 'Other';
+  return SYSTEM_PACKAGE.test(app.packageName) ? 'Phone System' : 'Other';
 }
 
 /** The groups that have apps, each with its apps in the order given. */
