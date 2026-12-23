@@ -244,6 +244,6 @@ off at every start, and `src/PanelHandover.tsx` passes a caught top swipe on to 
 An APK build would remove: `ControlCenterActivity`, `EdgeTriggerService`, `StatusStrip`, `NotificationBanner`, the top-edge
 zones, the shade takeover and the veil in `TopEdgeAccessibilityService`, their manifest entries, and the permissions only
 they used (`SYSTEM_ALERT_WINDOW`, `PACKAGE_USAGE_STATS`, `WRITE_SETTINGS`, `ACCESS_NOTIFICATION_POLICY`, `ACCESS_FINE_LOCATION`,
-the foreground service). What stays in the service: locking with a double tap and the charging animation over apps. Then
+the foreground service). What stays in the service: the charging animation over apps (`lockScreen` and `setDoubleTapStatus` go too). Then
 `PanelHandover`, `systemPanels` (all but `openAndroidPanel`), the "Old top swipe" card and its setup row can go too.
 Changes the native fingerprint. Not written yet, not compiled.

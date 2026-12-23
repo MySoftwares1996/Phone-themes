@@ -6,7 +6,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LauncherKit, type InstalledApp } from '../../modules/launcher-kit';
 import { useSheetLayer } from '../backStack';
-import { canLockScreen } from '../doubleTapLock';
 import type { useOtaUpdates } from '../hooks/useOtaUpdates';
 import { usePowerSave } from '../hooks/powerSave';
 import { useTopSwipe } from '../hooks/useTopSwipe';
@@ -52,7 +51,7 @@ export function SettingsSheet({
   useLightScheme(); // redraw in the other colours when the phone's theme changes
   const insets = useSafeAreaInsets();
   const { height, width } = useWindowDimensions();
-  const topSwipe = useTopSwipe();
+  const topSwipeOn = useTopSwipe();
   // Hot or on Battery saver: no live blur behind Settings (the tint alone is light work).
   const saving = usePowerSave();
   // iOS-style navigation: the list, and one page pushed on top of it.
@@ -91,7 +90,7 @@ export function SettingsSheet({
   const setupChecks = buildSetupChecks({
     isDefault,
     notificationAccess,
-    topSwipeOn: topSwipe.enabled,
+    topSwipeOn,
     stillPhoneApp,
   });
   const todo = setupChecks.filter((c) => c.state === 'todo').length;
@@ -235,7 +234,7 @@ export function SettingsSheet({
                     icon="grid"
                     color="#FF6B35"
                     title={PAGE_TITLES.home}
-                    subtitle="Layout, icons, widgets, gestures"
+                    subtitle="Layout, icons, widgets"
                     onPress={() => go('home')}
                     chevron
                   />
@@ -313,7 +312,7 @@ export function SettingsSheet({
             >
               <SectionPlaces.Provider value={place}>
                 {shown === 'look' && <LookPage />}
-                {shown === 'home' && <HomePage apps={apps} canLock={topSwipe.running && canLockScreen()} />}
+                {shown === 'home' && <HomePage apps={apps} />}
                 {shown === 'phone' && <PhonePage checks={setupChecks} onOpen={doNext} />}
                 {shown === 'help' && <HelpPage updates={updates} />}
               </SectionPlaces.Provider>

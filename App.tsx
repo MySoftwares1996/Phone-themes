@@ -26,7 +26,6 @@ import { useOtaUpdates } from './src/hooks/useOtaUpdates';
 import { WidgetsPage } from './src/widgets/WidgetsPage';
 import { HomeMenu, openHomeMenu } from './src/components/HomeMenu';
 import { runBackLayer, runSheetLayer } from './src/backStack';
-import { useDoubleTapLock } from './src/doubleTapLock';
 import { AppMenuProvider } from './src/components/AppMenu';
 import { BadgeProvider } from './src/hooks/useBadges';
 import { LauncherSettingsProvider, useLauncherSettings } from './src/settings/LauncherSettings';
@@ -51,9 +50,7 @@ function HomeScreen() {
   const { apps, defaults, available } = useInstalledApps();
   useIconPreload(apps);
   const updates = useOtaUpdates();
-  const topSwipe = useTopSwipe();
-  // Double-tap the home screen to lock.
-  const lockTap = useDoubleTapLock();
+  const topSwipeOn = useTopSwipe();
   const [settingsOpen, setSettingsOpen] = useState(false);
   /** Bumped when the Home button/bar is pressed: back to the first home page. */
   const [homeSignal, setHomeSignal] = useState(0);
@@ -178,7 +175,6 @@ function HomeScreen() {
             {/* Touch and hold empty wallpaper for the home screen menu (settings). */}
             <Pressable
               style={StyleSheet.absoluteFill}
-              onPress={lockTap}
               onLongPress={(e) => openHomeMenu(e)}
               delayLongPress={450}
               accessibilityLabel="Home screen"
@@ -193,7 +189,7 @@ function HomeScreen() {
                   onDeny={() => update({ homeCardDismissed: true })}
                 />
               )}
-              {status === 'ready' && topSwipe.enabled && !settings.topSwipeCardDismissed && (
+              {status === 'ready' && topSwipeOn && !settings.topSwipeCardDismissed && (
                 <TopSwipeCard onDismiss={() => update({ topSwipeCardDismissed: true })} />
               )}
               {settings.clockMode !== 'off' && (

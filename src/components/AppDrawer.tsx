@@ -23,7 +23,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { launchIntent } from '../launch';
 import { hitSlopFor } from '../design/tokens';
 import { haptic } from '../haptics';
-import { useDoubleTapLock } from '../doubleTapLock';
 import type { InstalledApp } from '../../modules/launcher-kit';
 import { buildGroups, tint, useAppGroupChoices, type GroupSection } from '../appGroups';
 import { alphaRows, arrangeLibrary, CARD_BIG, recentlyAdded, type LetterRow } from '../appLibrary';
@@ -194,7 +193,6 @@ export function AppDrawer({
   const baseTheme = useTheme();
   const { settings, update } = useLauncherSettings();
   // Two quick taps on empty space (right of the chips, below the last app or group) lock the phone.
-  const lockTap = useDoubleTapLock();
   const light = useLightScheme();
   // In the light scheme: a light sheet, so app names and text are dark (the icons draw their names in the
   // theme's text colour).
@@ -394,7 +392,6 @@ export function AppDrawer({
                   </Pressable>
                 );
               })}
-              <Pressable style={styles.chipsGap} onPress={lockTap} disabled={!lockTap} accessible={false} />
             </View>
           )}
           {available && alphaMode && !trimmed && sections.length > 1 && (
@@ -501,9 +498,7 @@ export function AppDrawer({
                         🌐  Search the web for “{trimmed}”
                       </Text>
                     </Pressable>
-                  ) : (
-                    <Pressable style={styles.footerGap} onPress={lockTap} disabled={!lockTap} accessible={false} />
-                  )
+                  ) : undefined
                 }
                 contentContainerStyle={[styles.list, { paddingHorizontal: grouped ? 12 : alphaMode ? 16 : spacing.pad, paddingRight: alpha ? 30 : undefined, flexGrow: 1 }]}
               />
@@ -608,9 +603,7 @@ const styles = themed(() => ({
   handleArea: { alignItems: 'center', paddingTop: 8 },
   handle: { width: 40, height: 4, borderRadius: 2, opacity: 0.6 },
   chips: { flexDirection: 'row', gap: 8, paddingHorizontal: 18, paddingTop: 8, paddingBottom: 10 },
-  chipsGap: { flex: 1, height: 36 },
   footerGrow: { flexGrow: 1 },
-  footerGap: { flex: 1, minHeight: 64 },
   chip: { height: 36, paddingHorizontal: 16, borderRadius: 18, justifyContent: 'center' },
   categoryBar: { flexGrow: 0, marginBottom: 4 },
   categoryRow: { gap: 8, paddingHorizontal: 16, paddingVertical: 4 },

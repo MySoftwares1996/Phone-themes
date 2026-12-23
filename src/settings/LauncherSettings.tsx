@@ -30,8 +30,6 @@ export type LauncherSettings = {
   clockMode: ClockMode;
   /** Red notification counts on app icons (needs Notification access). */
   badges: boolean;
-  /** Two quick taps on empty space on the home screen lock the phone (needs the accessibility service; newer builds). */
-  doubleTapHome: boolean;
   /** The charging animation when the charger goes in: home screen and other apps (newer builds). */
   chargeAnimation: boolean;
   /** The home page Home (button or gesture bar) returns to: 0 is the widgets page, 1 the first apps page. */
@@ -80,7 +78,6 @@ const DEFAULTS: LauncherSettings = {
   pixelColors: 'auto',
   clockMode: 'home',
   badges: true,
-  doubleTapHome: true,
   chargeAnimation: true,
   mainPage: 1,
   themeId: 'simple',
@@ -109,7 +106,7 @@ const SETTINGS_VERSION = 12;
 /** Settings of parts that are gone. The installed app still reads some of them (the banner), so they are taken out. */
 const RETIRED = [
   'edgeHandles', 'panelStatusBar', 'homeStatusBar', 'batteryPercent', 'statusInk', 'customBanner', 'statusEverywhere',
-  'doubleTapStatus', 'overlayCardDismissed', 'topEdgeCardDismissed',
+  'doubleTapStatus', 'doubleTapHome', 'overlayCardDismissed', 'topEdgeCardDismissed',
 ];
 
 function load(): LauncherSettings {

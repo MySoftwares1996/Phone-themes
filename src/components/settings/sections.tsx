@@ -39,36 +39,6 @@ const MANUAL_TEXT = {
   error: 'Could not check. Are you online?',
 };
 
-/** Double-tap to lock (while the accessibility service it needs is on), and the way to the phone's own wake switch. */
-export function GesturesSection({ canLock }: { canLock: boolean }) {
-  const { settings, update } = useLauncherSettings();
-  return (
-    <Section title="Gestures">
-      {canLock && (
-        <>
-          <SwitchRow
-            icon="lock-closed"
-            color="#5E5CE6"
-            title="Double-tap the home screen to lock"
-            subtitle="Works while “Phone Themes top swipe” is on"
-            value={settings.doubleTapHome}
-            onChange={(doubleTapHome) => update({ doubleTapHome })}
-          />
-          <Divider />
-        </>
-      )}
-      <Row
-        icon="sunny"
-        color="#FF9F0A"
-        title="Double tap to wake"
-        subtitle="Opens your phone’s Display settings"
-        onPress={() => LauncherKit?.openSystemPanel?.('display')}
-        chevron
-      />
-    </Section>
-  );
-}
-
 /**
  * Keeping the launcher on the phone: Android (ColorOS above all) closes apps it limits in the background, and a home
  * screen that is closed is replaced by the phone's own launcher.

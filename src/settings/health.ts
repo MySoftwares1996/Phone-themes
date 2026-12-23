@@ -58,11 +58,11 @@ export function buildSetupChecks(i: SetupInput): SetupCheck[] {
     },
   );
   if (i.topSwipeOn)
-    // A choice, not a task: locking with a double tap still needs the service.
+    // A choice, not a task: the charging animation over other apps still uses the service.
     checks.push({
       id: 'topSwipe',
       title: 'Old top swipe is on',
-      detail: 'Only double-tap to lock needs it',
+      detail: 'Only the charging animation over other apps uses it',
       state: 'info',
       label: 'Review',
     });

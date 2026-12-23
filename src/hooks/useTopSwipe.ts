@@ -5,22 +5,21 @@ import { LauncherKit } from '../../modules/launcher-kit';
 
 function read() {
   try {
-    const s = LauncherKit?.getEdgeTriggerStatus();
-    return { running: !!s?.topEdge, enabled: !!s?.topEdgeEnabled };
+    return !!LauncherKit?.getEdgeTriggerStatus().topEdgeEnabled;
   } catch {
-    return { running: false, enabled: false };
+    return false;
   }
 }
 
 /**
- * Android's accessibility service "Phone Themes top swipe", from the time the theme had its own panels. Locking with a
- * double tap still needs it; nothing else does. Read again each time the launcher comes back to the front.
+ * Whether Android's accessibility service "Phone Themes top swipe", from the time the theme had its own panels, is still
+ * switched on. Only the charging animation over other apps uses it. Read again each time the launcher comes back.
  */
 export function useTopSwipe() {
-  const [state, setState] = useState(read);
+  const [on, setOn] = useState(read);
   useEffect(() => {
-    const sub = AppState.addEventListener('change', (s) => s === 'active' && setState(read()));
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && setOn(read()));
     return () => sub.remove();
   }, []);
-  return state;
+  return on;
 }

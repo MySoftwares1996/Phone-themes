@@ -21,7 +21,6 @@ import { setWidgetLook, useWidgetLook, type WidgetLook } from '../../widgets/wid
 import type { SectionId } from './catalog';
 import {
   DeviceOwnerSection,
-  GesturesSection,
   MissingFeaturesSection,
   Preview,
   ReportSection,
@@ -77,7 +76,7 @@ export function LookPage() {
 }
 
 /** The home screen, its icons, the App Library and the widgets. */
-export function HomePage({ apps, canLock }: { apps: InstalledApp[]; canLock: boolean }) {
+export function HomePage({ apps }: { apps: InstalledApp[] }) {
   const { settings, update } = useLauncherSettings();
   const widgetLook = useWidgetLook();
   const [widgetsAlign, setWidgetsAlign] = useWidgetsAlign();
@@ -194,9 +193,6 @@ export function HomePage({ apps, canLock }: { apps: InstalledApp[]; canLock: boo
             onChange={setAutoHeight}
           />
         </Section>
-      </Place>
-      <Place id="gestures">
-        <GesturesSection canLock={canLock} />
       </Place>
     </>
   );

@@ -19,7 +19,6 @@ export type SectionId =
   | 'icons'
   | 'library'
   | 'widgets'
-  | 'gestures'
   | 'setup'
   | 'running'
   | 'updates'
@@ -54,8 +53,6 @@ export const SEARCH: SearchEntry[] = [
   { title: 'Widget look', route: 'home', section: 'widgets', words: 'soft dark light clear glass text readable' },
   { title: 'Place the widgets', route: 'home', section: 'widgets', words: 'top middle bottom position placement align' },
   { title: 'Auto height', route: 'home', section: 'widgets', words: 'size tall short length widget' },
-  { title: 'Double-tap to lock', route: 'home', section: 'gestures', words: 'gestures lock screen tap' },
-  { title: 'Double tap to wake', route: 'home', section: 'gestures', words: 'gestures display wake screen' },
   { title: 'Notification access', route: 'phone', section: 'setup', words: 'notifications badges music playing' },
   { title: 'Setup', route: 'phone', section: 'setup', words: 'health permissions check allow' },
   { title: 'Default home app', route: 'phone', section: 'setup', words: 'home app launcher default apps' },

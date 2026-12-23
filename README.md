@@ -140,4 +140,4 @@ Settings → Theme; nothing else needs registering.
 
 Earlier versions had their own panels and used this service to open them. The panels are gone, so it can be switched off.
 While it is on, the installed app still catches the swipe from the top and passes it on to Android's panel, which then
-opens a moment late. Locking the phone with a double tap on the home screen still needs it.
+opens a moment late. Only the charging animation over other apps still uses it.

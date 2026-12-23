@@ -119,7 +119,7 @@ export function TopSwipeCard({ onDismiss }: { onDismiss: () => void }) {
   return (
     <PermissionCard
       title="Switch off the old top swipe?"
-      body="The theme no longer has its own panels. With “Phone Themes top swipe” off, Android’s open directly. Double-tap to lock then stops working."
+      body="The theme no longer has its own panels. With “Phone Themes top swipe” off, Android’s open directly. The charging animation then shows only on the home screen."
       allowLabel="Open"
       denyLabel="Keep"
       onAllow={() => LauncherKit?.openAccessibilitySettings()}
