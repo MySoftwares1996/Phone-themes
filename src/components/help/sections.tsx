@@ -5,7 +5,7 @@ import { Text } from '../../design/systemFont';
 import { LauncherKit } from '../../../modules/launcher-kit';
 import type { useOtaUpdates } from '../../hooks/useOtaUpdates';
 import { ReportSheet } from '../../support/ReportSheet';
-import { Divider, Row, styles } from './ui';
+import { Card, Row, styles, TINTS } from './ui';
 
 const MANUAL_TEXT = {
   idle: '',
@@ -39,7 +39,7 @@ export function ReportSection() {
   return (
     <>
       {problem && (
-        <>
+        <Card>
           <Row
             title={`Last crash: ${new Date(problem.time).toLocaleString()}`}
             subtitle={problem.text.split('\n').slice(0, 6).join('\n')}
@@ -49,15 +49,11 @@ export function ReportSection() {
             }}
             right={<Text style={styles.valueWarn}>Clear</Text>}
           />
-          <Divider />
-        </>
+        </Card>
       )}
-      <Row
-        title="Report a problem"
-        icon="mail-outline"
-        onPress={() => setReport(true)}
-        chevron
-      />
+      <Card>
+        <Row title="Report a problem" subtitle="Send details to get it fixed" icon="mail" tint={TINTS.blue} onPress={() => setReport(true)} chevron />
+      </Card>
       <ReportSheet visible={report} onClose={() => setReport(false)} />
     </>
   );
@@ -73,31 +69,37 @@ export function UpdatesRow({ updates }: { updates: ReturnType<typeof useOtaUpdat
   if (!updates.supported) return null;
   const status = updates.manual !== 'checking' ? MANUAL_TEXT[updates.manual] : '';
   return (
-    <>
+    <Card>
       {updates.isUpdatePending ? (
-        <Row title="Restart to update" icon="refresh" onPress={updates.apply} chevron />
+        <Row title="Restart to update" subtitle="An update is ready" icon="refresh" tint={TINTS.green} onPress={updates.apply} chevron />
       ) : (
         <Row
           title={updates.busy ? 'Checking…' : 'Check for updates'}
           icon="refresh"
+          tint={TINTS.green}
           onPress={updates.busy ? undefined : updates.checkNow}
           subtitle={status || undefined}
           chevron={!updates.busy}
         />
       )}
-      <Divider />
-    </>
+    </Card>
   );
 }
 
-/** The running version, in small text at the bottom of the page: information only. */
-export function VersionNote({ updates }: { updates: ReturnType<typeof useOtaUpdates> }) {
-  if (!updates.supported) return <Text style={styles.version}>Updates work in release builds of the app.</Text>;
+/** The app and the running version, at the top of the page: information only. */
+export function VersionCard({ updates }: { updates: ReturnType<typeof useOtaUpdates> }) {
   return (
-    <Text style={styles.version}>
-      Version {versionOf(updates)}
-      {'\n'}
-      {updates.channel ?? '–'} · {(updates.runtimeVersion ?? '–').slice(0, 8)}
-    </Text>
+    <Card>
+      <Row
+        title="Phone Themes"
+        subtitle={
+          updates.supported
+            ? `Version ${versionOf(updates)}\n${updates.channel ?? '–'} · ${(updates.runtimeVersion ?? '–').slice(0, 8)}`
+            : 'Updates work in release builds of the app.'
+        }
+        icon="layers"
+        tint={TINTS.violet}
+      />
+    </Card>
   );
 }

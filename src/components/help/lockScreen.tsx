@@ -1,18 +1,17 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
-import { AppState, Switch, View } from 'react-native';
+import { AppState, StyleSheet, Switch } from 'react-native';
 
 import { LauncherKit } from '../../../modules/launcher-kit';
-import { LAYOUT_NAMES, LAYOUTS, isLockOn, loadLock, saveLock, setLockOn, sharePhoto, type Layout, type LockConfig } from '../../lockscreen/config';
+import { BACKGROUNDS, LAYOUT_NAMES, LAYOUTS, isLockOn, loadLock, saveLock, setLockOn, sharePhoto, type Layout, type LockConfig } from '../../lockscreen/config';
 import { LockEditor } from '../../lockscreen/LockEditor';
-import { ink, md, useLightScheme } from '../../pixel/md';
-import { Divider, Row } from './ui';
+import { ACCENT, Card, Heading, Row, TINTS } from './ui';
 
 const serviceOn = () => !!LauncherKit?.isLockServiceOn();
 
 /** Settings → Lock screen: on or off, then the four layouts; tapping one uses it and opens its editor. */
 export function LockScreenSettings() {
-  useLightScheme(); // redraw when the light or dark scheme changes
   const [on, setOn] = useState(isLockOn);
   const [allowed, setAllowed] = useState(serviceOn);
   const [config, setConfig] = useState(loadLock);
@@ -29,51 +28,54 @@ export function LockScreenSettings() {
   };
 
   return (
-    <View>
-      <Row
-        title="Lock screen"
-        subtitle="Shown when you wake the phone; your PIN or fingerprint stays"
-        right={
-          <Switch
-            accessibilityLabel="Lock screen"
-            value={on}
-            onValueChange={(v) => {
-              setLockOn(v);
-              setOn(v);
-              if (v && !allowed) LauncherKit?.openLockServiceSettings();
-            }}
-            trackColor={{ true: md.primary, false: ink.a(0.25) }}
-            thumbColor="#FFFFFF"
-          />
-        }
-      />
-      <Divider />
-      {on && !allowed && (
-        <>
+    <>
+      <Card>
+        <Row
+          title="Lock screen"
+          subtitle="Shown when you wake the phone; your PIN or fingerprint stays"
+          icon="lock-closed"
+          tint={TINTS.orange}
+          right={
+            <Switch
+              accessibilityLabel="Lock screen"
+              value={on}
+              onValueChange={(v) => {
+                setLockOn(v);
+                setOn(v);
+                if (v && !allowed) LauncherKit?.openLockServiceSettings();
+              }}
+              trackColor={{ true: ACCENT, false: 'rgba(255,255,255,0.25)' }}
+              thumbColor="#FFFFFF"
+            />
+          }
+        />
+        {on && !allowed && (
           <Row
             title="One more step"
             subtitle="Turn on “Phone Themes lock screen” under Accessibility"
             onPress={() => LauncherKit?.openLockServiceSettings()}
             chevron
           />
-          <Divider />
-        </>
-      )}
-      {LAYOUTS.map((layout) => (
-        <View key={layout}>
+        )}
+      </Card>
+      <Heading>Designs</Heading>
+      <Card>
+        {LAYOUTS.map((layout) => (
           <Row
+            key={layout}
             title={LAYOUT_NAMES[layout]}
             subtitle={config.layout === layout ? 'In use · tap to edit' : undefined}
-            right={config.layout === layout ? <Ionicons name="checkmark" size={20} color={md.primary} /> : undefined}
+            // A small patch of the design's own colours.
+            left={<LinearGradient colors={BACKGROUNDS[layout]} style={styles.swatch} />}
+            right={config.layout === layout ? <Ionicons name="checkmark-circle" size={22} color={ACCENT} /> : undefined}
             onPress={() => {
               keep({ ...config, layout });
               setEditing(layout);
             }}
             chevron
           />
-          <Divider />
-        </View>
-      ))}
+        ))}
+      </Card>
       {editing && (
         <LockEditor
           layout={editing}
@@ -86,6 +88,10 @@ export function LockScreenSettings() {
           }}
         />
       )}
-    </View>
+    </>
   );
 }
+
+const styles = StyleSheet.create({
+  swatch: { width: 36, height: 44, borderRadius: 9, borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' },
+});

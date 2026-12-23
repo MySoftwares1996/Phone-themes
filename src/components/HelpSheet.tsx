@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
 import { Animated, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '../design/systemFont';
@@ -7,14 +8,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBackLayer } from '../backStack';
 import { slide } from '../design/slide';
 import type { useOtaUpdates } from '../hooks/useOtaUpdates';
-import { ink, md } from '../pixel/md';
-import { useLightScheme } from '../pixel/scheme';
 import { HomeScreenSettings } from './help/homeScreen';
 import { LockScreenSettings } from './help/lockScreen';
 import { LauncherKit } from '../../modules/launcher-kit';
-import { ReportSection, UpdatesRow, VersionNote } from './help/sections';
-import { StatusBarBand } from './StatusBarBand';
-import { Divider, Row, styles } from './help/ui';
+import { ReportSection, UpdatesRow, VersionCard } from './help/sections';
+import { isLockOn, LAYOUT_NAMES, loadLock } from '../lockscreen/config';
+import { BACKDROP, Card, Row, styles, TINTS } from './help/ui';
 
 /** Settings: the running version, updates and the problem report, on one page over the home screen. */
 export function HelpSheet({
@@ -26,7 +25,6 @@ export function HelpSheet({
   updates: ReturnType<typeof useOtaUpdates>;
   onClose: () => void;
 }) {
-  useLightScheme(); // redraw in the other colours when the phone's theme changes
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const [anim] = useState(() => new Animated.Value(0));
@@ -49,7 +47,9 @@ export function HelpSheet({
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents={visible ? 'auto' : 'none'}>
-      <Animated.View style={[StyleSheet.absoluteFill, { opacity: anim, backgroundColor: md.surface }]} />
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: anim }]}>
+        <LinearGradient colors={BACKDROP} style={StyleSheet.absoluteFill} />
+      </Animated.View>
       <Animated.View
         style={[
           styles.fill,
@@ -59,18 +59,17 @@ export function HelpSheet({
           },
         ]}
       >
-        <StatusBarBand />
-        <View style={[styles.header, { paddingTop: 10 }]}>
+        <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
           {page && (
             <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => setPage(null)} style={styles.back}>
-              <Ionicons name="chevron-back" size={26} color={ink.text} />
+              <Ionicons name="chevron-back" size={28} color="#FFFFFF" />
             </Pressable>
           )}
           <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.title}>
             {page === 'home' ? 'Home screen' : page === 'lock' ? 'Lock screen' : 'Settings'}
           </Text>
           <Pressable accessibilityRole="button" onPress={onClose} style={({ pressed }) => [styles.doneButton, pressed && styles.rowPressed]}>
-            <Text style={styles.doneLink}>Done</Text>
+            <Text style={styles.doneText}>Done</Text>
           </Pressable>
         </View>
         <ScrollView
@@ -83,20 +82,25 @@ export function HelpSheet({
           ) : page === 'lock' ? (
             <LockScreenSettings />
           ) : (
-            // One plain list, no headings; the version sits at the bottom.
             <View style={styles.grow}>
-              <Row title="Home screen" icon="home-outline" onPress={() => setPage('home')} chevron />
-              <Divider />
+              <VersionCard updates={updates} />
+              <Card>
+                <Row title="Home screen" subtitle="Grid, icons, search bar" icon="home" tint={TINTS.violet} onPress={() => setPage('home')} chevron />
+              </Card>
               {LauncherKit?.supportsLockScreen?.() && (
-                <>
-                  <Row title="Lock screen" icon="lock-closed-outline" onPress={() => setPage('lock')} chevron />
-                  <Divider />
-                </>
+                <Card>
+                  <Row
+                    title="Lock screen"
+                    subtitle={`${LAYOUT_NAMES[loadLock().layout]} · ${isLockOn() ? 'on' : 'off'}`}
+                    icon="lock-closed"
+                    tint={TINTS.orange}
+                    onPress={() => setPage('lock')}
+                    chevron
+                  />
+                </Card>
               )}
               <UpdatesRow updates={updates} />
               <ReportSection />
-              <Divider />
-              <VersionNote updates={updates} />
             </View>
           )}
         </ScrollView>

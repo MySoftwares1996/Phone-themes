@@ -1,12 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, Share, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { ActivityIndicator, Modal, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { Text } from '../design/systemFont';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ui } from '../design/controls';
-import { hitSlopFor, radius, space } from '../design/tokens';
-import { ink, md, themed, useLightScheme } from '../pixel/md';
+import { ACCENT, BACKDROP, styles as glass } from '../components/help/ui';
+import { radius, space } from '../design/tokens';
 import { buildReport, clearReport } from './report';
 import { noted } from './errorLog';
 
@@ -15,7 +15,6 @@ import { noted } from './errorLog';
  * yourself, Gmail, Drive…). Nothing is sent by the launcher itself.
  */
 export function ReportSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
-  useLightScheme(); // redraw when the light or dark scheme changes
   const insets = useSafeAreaInsets();
   const [text, setText] = useState<string | null>(null);
   /** Goes up when the report is cleared, so it is made again. */
@@ -39,10 +38,11 @@ export function ReportSheet({ visible, onClose }: { visible: boolean; onClose: (
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <View style={[styles.backdrop, ui.scrim, { paddingTop: insets.top + 30 }]}>
+      <View style={[styles.backdrop, { paddingTop: insets.top + 30 }]}>
         <View style={[styles.sheet, { paddingBottom: insets.bottom + 14 }]}>
+          <LinearGradient colors={BACKDROP} style={StyleSheet.absoluteFill} />
           <View style={styles.head}>
-            <Text style={ui.pageTitle}>Problem report</Text>
+            <Text style={styles.title}>Problem report</Text>
             <View style={styles.links}>
               <Pressable
                 accessibilityRole="button"
@@ -51,31 +51,31 @@ export function ReportSheet({ visible, onClose }: { visible: boolean; onClose: (
                   clearReport();
                   setRound((n) => n + 1);
                 }}
-                hitSlop={hitSlopFor(20)}
+                style={glass.doneButton}
               >
-                <Text style={ui.link}>Clear</Text>
+                <Text style={glass.doneText}>Clear</Text>
               </Pressable>
-              <Pressable accessibilityRole="button" onPress={onClose} hitSlop={hitSlopFor(20)}>
-                <Text style={ui.link}>Close</Text>
+              <Pressable accessibilityRole="button" onPress={onClose} style={glass.doneButton}>
+                <Text style={glass.doneText}>Close</Text>
               </Pressable>
             </View>
           </View>
-          <Text style={ui.body}>
+          <Text style={styles.body}>
             This is everything in the report: the app version, your phone model, what the launcher is allowed to do,
             the last crash and recent errors. No contacts, numbers, messages or notifications. Share it to yourself,
             then paste or attach it in your chat with Claude.
           </Text>
           <ScrollView style={styles.box} contentContainerStyle={styles.boxInner}>
-            {text ? <Text style={styles.mono} selectable>{text}</Text> : <ActivityIndicator color={md.primary} />}
+            {text ? <Text style={styles.mono} selectable>{text}</Text> : <ActivityIndicator color={ACCENT} />}
           </ScrollView>
           <Pressable
             accessibilityRole="button"
             disabled={!text}
             onPress={share}
-            style={({ pressed }) => [ui.button, (pressed || !text) && styles.pressed]}
+            style={({ pressed }) => [styles.button, (pressed || !text) && styles.pressed]}
           >
-            <Ionicons name="share-outline" size={20} color={md.onPrimary} />
-            <Text style={ui.buttonText}>Share report</Text>
+            <Ionicons name="share-outline" size={20} color="#FFFFFF" />
+            <Text style={styles.buttonText}>Share report</Text>
           </Pressable>
         </View>
       </View>
@@ -83,13 +83,17 @@ export function ReportSheet({ visible, onClose }: { visible: boolean; onClose: (
   );
 }
 
-const styles = themed(() => ({
-  backdrop: { flex: 1 },
-  sheet: { flex: 1, backgroundColor: md.surface, borderTopLeftRadius: radius.large, borderTopRightRadius: radius.large, padding: space.xl, gap: space.md },
+const styles = StyleSheet.create({
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
+  sheet: { flex: 1, overflow: 'hidden', borderTopLeftRadius: radius.large, borderTopRightRadius: radius.large, padding: space.xl, gap: space.md },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  links: { flexDirection: 'row', gap: space.xl },
-  box: { flex: 1, borderRadius: radius.medium, backgroundColor: md.surfaceContainer },
+  title: { color: '#FFFFFF', fontSize: 22, fontWeight: '700' },
+  links: { flexDirection: 'row', gap: space.sm },
+  body: { color: 'rgba(255,255,255,0.75)', fontSize: 13, lineHeight: 19 },
+  box: { flex: 1, borderRadius: radius.medium, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', backgroundColor: 'rgba(0,0,0,0.3)' },
   boxInner: { padding: space.md },
-  mono: { color: ink.text, fontSize: 12, fontFamily: 'monospace', lineHeight: 17 },
+  mono: { color: '#FFFFFF', fontSize: 12, fontFamily: 'monospace', lineHeight: 17 },
+  button: { minHeight: 52, flexDirection: 'row', gap: space.sm, alignItems: 'center', justifyContent: 'center', borderRadius: 26, backgroundColor: ACCENT },
+  buttonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
   pressed: { opacity: 0.5 },
-}));
+});
