@@ -60,6 +60,9 @@ import {
   GesturesSection,
   ReliabilitySection,
   PhoneAccessRow,
+  SetupProgressCard,
+  askWifiName,
+  useWifiNameAllowed,
   WifiNameRow,
   DeviceOwnerRow,
   ThemeSection,
@@ -242,17 +245,26 @@ export function SettingsSheet({
   const notificationAccess = useOnResume(readNotificationAccess);
   const isDefault = useOnResume(readDefaultLauncher);
   const isDefaultDialer = useOnResume(readDefaultDialer);
-  const health = healthSummary(
-    buildSetupChecks({
-      isDefault,
-      notificationAccess,
-      overlayWanted: edge.supported && edge.enabled,
-      overlayPermitted: edge.permitted,
-      topEdge: edge.topEdge,
-      topEdgeEnabled: edge.topEdgeEnabled,
-    }),
-    buildFeatureChecks(),
-  );
+  const wifiNameAllowed = useWifiNameAllowed();
+  const setupChecks = buildSetupChecks({
+    isDefault,
+    notificationAccess,
+    overlayWanted: edge.supported && edge.enabled,
+    overlayPermitted: edge.permitted,
+    topEdge: edge.topEdge,
+    topEdgeEnabled: edge.topEdgeEnabled,
+    wifiName: wifiNameAllowed,
+  });
+  const health = healthSummary(setupChecks, buildFeatureChecks());
+  /** The one next step on the setup card: the Android screen for it, or the Setup & Health page for the rest. */
+  const doNext = (id: string) => {
+    if (id === 'home') LauncherKit?.openHomeSettings();
+    else if (id === 'notifications') LauncherKit?.requestNotificationAccess();
+    else if (id === 'topEdge') edge.openAccessibilitySettings();
+    else if (id === 'overlay') edge.requestPermission();
+    else if (id === 'wifiName') void askWifiName();
+    else go('health');
+  };
 
   // Android Back: out of a page first (the home screen's Back handler asks this layer before closing Settings).
   useSheetLayer('settings', visible && route !== null, () => back());
@@ -408,6 +420,8 @@ export function SettingsSheet({
                 />
               </Section>
             )}
+
+            {LauncherKit && <SetupProgressCard checks={setupChecks} onNext={doNext} />}
 
             <Section title="Look">
               <Row icon="color-palette" color="#5E5CE6" title="Colours & wallpaper" subtitle="Light · dark · wallpaper · theme" right={<Text style={styles.value}>{SCHEME_LABEL[settings.pixelColors]}</Text>} onPress={() => go('look')} chevron />

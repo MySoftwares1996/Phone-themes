@@ -28,6 +28,8 @@ export type SetupInput = {
   overlayPermitted: boolean;
   topEdge: boolean;
   topEdgeEnabled: boolean;
+  /** Whether the Wi-Fi name may be read (the location permission); leave out when it can't be asked. */
+  wifiName?: boolean;
 };
 
 /** The things the user switches on in Android's settings, in the order they matter. */
@@ -54,6 +56,17 @@ export function buildSetupChecks(i: SetupInput): SetupCheck[] {
       state: i.topEdge ? 'ok' : 'todo',
       label: i.topEdge ? 'Done' : i.topEdgeEnabled ? 'Restart' : 'Allow',
     },
+    ...(i.wifiName === undefined
+      ? []
+      : [
+          {
+            id: 'wifiName',
+            title: 'Wi‑Fi name',
+            detail: 'Shows which network you are connected to in Quick Settings (needs Location)',
+            state: i.wifiName ? 'ok' : 'todo',
+            label: i.wifiName ? 'Done' : 'Allow',
+          } as SetupCheck,
+        ]),
     ...(i.overlayWanted
       ? [
           {
@@ -103,4 +116,12 @@ export function healthSummary(checks: SetupCheck[], features: FeatureCheck[]) {
   if (todo > 0) return { text: `${todo} to do`, warn: true, count };
   if (missing > 0) return { text: 'Install the newest app', warn: true, count };
   return { text: 'All set', warn: false, count };
+}
+
+/** How far along the setup is, and the one thing to do next (null when everything is done). */
+export function setupProgress(checks: SetupCheck[]) {
+  const counted = checks.filter((c) => c.state !== 'info');
+  const done = counted.filter((c) => c.state === 'ok').length;
+  const next = counted.find((c) => c.state === 'todo') ?? null;
+  return { done, total: counted.length, next };
 }
