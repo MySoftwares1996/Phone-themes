@@ -22,7 +22,7 @@ import { launchIntent } from '../launch';
 import { LauncherKit, type AppNotification } from '../../modules/launcher-kit';
 import { backdropOpacity, type SheetController } from '../hooks/useHomeSheets';
 import { useNotifications } from '../hooks/useNotifications';
-import { hitSlopFor, radius, space, type } from '../design/tokens';
+import { radius, space, touch, type } from '../design/tokens';
 import { claimTouch, usePanelSwitch } from '../hooks/usePanelSwitch';
 import { md, ink, themed } from '../pixel/md';
 import { useLightScheme } from '../pixel/scheme';
@@ -260,7 +260,7 @@ function Card({
             delayLongPress={350}
             style={({ pressed }) => pressed && styles.pressed}
           >
-        <Frost radius={28} style={styles.card}>
+        <Frost radius={radius.large} style={styles.card}>
           <AppBadge packageName={item.packageName} avatar={item.avatar} />
           <View style={styles.cardBody}>
             <View style={styles.cardTop}>
@@ -661,19 +661,6 @@ export function NotificationCenter({
                   </Text>
                 )}
               </View>
-              {canClear && (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Clear all notifications"
-                  hitSlop={hitSlopFor(40)}
-                  onPress={() => notifications.dismissAll()}
-                  style={({ pressed }) => pressed && styles.pressed}
-                >
-                  <Frost radius={radius.pill} style={styles.clearAll}>
-                    <Text style={styles.clearAllText}>Clear all</Text>
-                  </Frost>
-                </Pressable>
-              )}
             </View>
           )}
           {notifications.access === null && (
@@ -705,8 +692,19 @@ export function NotificationCenter({
           <Pressable style={styles.closeArea} onPress={onClose} accessibilityLabel="Close notification centre" />
         </ScrollView>
 
-        {/* A swipe up on this bar always closes, however long the list is. */}
-        <View style={[styles.grabber, { paddingBottom: insets.bottom + 10 }]} accessibilityLabel="Swipe up to close" />
+        {/* Clear all, where the thumb is. A swipe up on this bar always closes, however long the list is. */}
+        <View style={[styles.bottomBar, { paddingBottom: insets.bottom + 10 }]}>
+          {canClear && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Clear all notifications"
+              onPress={() => notifications.dismissAll()}
+              style={({ pressed }) => [styles.clearAll, pressed && styles.pressed]}
+            >
+              <Text style={styles.clearAllText}>Clear all</Text>
+            </Pressable>
+          )}
+        </View>
       </Animated.View>
 
       {/* Swipe up anywhere to close. */}
@@ -718,13 +716,21 @@ const styles = themed(() => ({
   fill: { flex: 1 },
   list: { paddingHorizontal: 16, paddingBottom: 24, gap: 10, flexGrow: 1 },
   closeArea: { flexGrow: 1, minHeight: 72 },
-  grabber: { paddingTop: 12 },
+  bottomBar: { paddingTop: space.md, alignItems: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.sm, paddingBottom: space.sm, gap: space.md },
   headerText: { flex: 1, minWidth: 0 },
   headerTitle: { color: ink.text, fontSize: type.headline.fontSize, lineHeight: type.headline.lineHeight, fontWeight: '600' },
   headerSub: { color: ink.muted, fontSize: type.label.fontSize, marginTop: 2 },
-  clearAll: { height: 40, minWidth: 88, paddingHorizontal: space.lg, alignItems: 'center', justifyContent: 'center' },
-  clearAllText: { color: ink.text, fontSize: 14, fontWeight: '700' },
+  clearAll: {
+    minHeight: touch.min,
+    minWidth: 128,
+    paddingHorizontal: space.xxl,
+    borderRadius: radius.pill,
+    backgroundColor: md.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  clearAllText: { color: md.onPrimary, fontSize: type.body.fontSize, fontWeight: '700' },
   behind: { position: 'absolute', top: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
   behindButton: { width: 66, alignSelf: 'stretch', minHeight: 56, borderRadius: 22, alignItems: 'center', justifyContent: 'center', gap: 3 },
   behindOptions: { backgroundColor: ink.a(0.2) },
@@ -739,7 +745,7 @@ const styles = themed(() => ({
   clearPill: { height: 30, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
   clearText: { color: ink.text, fontSize: 13, fontWeight: '600' },
   // Glass cards float a little above the blurred screen, as on the iPhone.
-  card: { flexDirection: 'row', gap: 14, padding: 14, paddingHorizontal: 16, alignItems: 'flex-start', boxShadow: '0px 8px 20px rgba(0,0,0,0.22)' },
+  card: { flexDirection: 'row', gap: space.md, padding: space.lg, alignItems: 'flex-start', boxShadow: '0px 8px 20px rgba(0,0,0,0.22)' },
   cardBody: { flex: 1, minWidth: 0 },
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   app: { flex: 1, color: ink.muted, fontSize: 12, fontWeight: '600' },

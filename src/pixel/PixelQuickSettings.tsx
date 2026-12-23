@@ -27,15 +27,14 @@ import { claimTouch, usePanelSwitch } from '../hooks/usePanelSwitch';
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import { useNowPlaying } from '../widgets/useWidgetData';
 import { md } from './md';
-import { BrightnessBar, VolumeBar, loadPixelTiles, PillTile, PIXEL_TILES_KEY, useQuickTiles, type QuickTile } from './QuickTiles';
+import { BrightnessBar, VolumeBar, loadPixelTiles, PillTile, PIXEL_TILES_KEY, TILE_FONT_SCALE, useQuickTiles, type QuickTile } from './QuickTiles';
 
 const TILE_H = 68;
 /** Most rows a page can hold (7 rows of two = 14 tiles on a tall phone). */
 const MAX_ROWS = 7;
 const GAP = 10;
-/** The media card with its margin, and the page dots with theirs. */
+/** The media card with its margin. */
 const MEDIA_H = 86 + 14;
-const DOTS_H = 6 + 12;
 
 /**
  * Pixel's Quick Settings, pulled down from the top (the second pull, or the right half): the brightness bar,
@@ -66,7 +65,7 @@ export function PixelQuickSettings({
   const [editing, setEditing] = useState(false);
   const [page, setPage] = useState(0);
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
-  /** The height left for the tiles, the dots and the media card (measured once laid out). */
+  /** The height left for the tiles and the media card (measured once laid out). */
   const [roomH, setRoomH] = useState(0);
   const ownStatusBar = settings.panelStatusBar && (open || !blurTarget);
 
@@ -94,9 +93,9 @@ export function PixelQuickSettings({
 
   // Only a session with something to show (Android keeps empty, stopped ones around).
   const playing = music.playing && (music.playing.title || music.playing.playing) ? music.playing : null;
-  // As many rows as fit in the room left once the dots and the media card have theirs (at least 2, at most 7);
+  // As many rows as fit in the room left once the media card has its own (at least 2, at most 7);
   // the rest go on further pages. Worked out on every draw, so the card coming or going never cuts a row off.
-  const room = (roomH || height * 0.5) - (playing ? MEDIA_H : 0) - DOTS_H;
+  const room = (roomH || height * 0.5) - (playing ? MEDIA_H : 0);
   const rows = Math.max(2, Math.min(MAX_ROWS, Math.floor((room + GAP) / (TILE_H + GAP))));
   const perPage = rows * 2;
   const items: { key: string; node: ReactNode }[] = shown.map((t) => ({
@@ -133,7 +132,7 @@ export function PixelQuickSettings({
             style={({ pressed }) => [styles.addTile, { width: tileW, height: TILE_H, borderColor: md.outline }, pressed && { opacity: 0.7 }]}
           >
             <MaterialIcons name={t.icon} size={22} color={md.onSurfaceVariant} />
-            <Text numberOfLines={1} style={[styles.addLabel, { color: md.onSurfaceVariant }]}>
+            <Text numberOfLines={2} maxFontSizeMultiplier={TILE_FONT_SCALE} style={[styles.addLabel, { color: md.onSurfaceVariant }]}>
               {t.label}
             </Text>
             <MaterialIcons name="add" size={18} color={md.primary} />
@@ -212,20 +211,6 @@ export function PixelQuickSettings({
                 ))}
               </ScrollView>
               </View>
-              {pages.length > 1 && (
-                <View
-                  style={styles.dots}
-                  accessible
-                  accessibilityRole="adjustable"
-                  accessibilityLabel={`Page ${page + 1} of ${pages.length}`}
-                  accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-                  onAccessibilityAction={(e) => pager.turn(e.nativeEvent.actionName === 'increment' ? 1 : -1)}
-                >
-                  {pages.map((p, i) => (
-                    <View key={p.key} style={[styles.dot, { backgroundColor: i === page ? md.primary : md.outline }, i === page && styles.dotOn]} />
-                  ))}
-                </View>
-              )}
               {playing && (
                 <View style={[styles.media, { backgroundColor: md.surfaceContainerHigh }]}>
                   {playing.art ? (
@@ -266,6 +251,20 @@ export function PixelQuickSettings({
               )}
             </View>
             <View style={styles.footer}>
+              {pages.length > 1 && (
+                <View
+                  style={styles.dots}
+                  accessible
+                  accessibilityRole="adjustable"
+                  accessibilityLabel={`Page ${page + 1} of ${pages.length}`}
+                  accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+                  onAccessibilityAction={(e) => pager.turn(e.nativeEvent.actionName === 'increment' ? 1 : -1)}
+                >
+                  {pages.map((p, i) => (
+                    <View key={p.key} style={[styles.dot, { backgroundColor: i === page ? md.primary : md.outline }, i === page && styles.dotOn]} />
+                  ))}
+                </View>
+              )}
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={editing ? 'Done editing tiles' : 'Edit tiles'}
@@ -273,7 +272,7 @@ export function PixelQuickSettings({
                 style={({ pressed }) => [styles.footerBtn, { backgroundColor: editing ? md.primary : md.surfaceContainerHigh }, pressed && { opacity: 0.8 }]}
               >
                 <MaterialIcons name={editing ? 'check' : 'edit'} size={20} color={editing ? md.onPrimary : md.onSurface} />
-                {editing && <Text style={[styles.footerText, { color: md.onPrimary }]}>Done</Text>}
+                <Text style={[styles.footerText, { color: editing ? md.onPrimary : md.onSurface }]}>{editing ? 'Done' : 'Edit'}</Text>
               </Pressable>
               <Pressable
                 accessibilityRole="button"
@@ -303,10 +302,11 @@ const styles = StyleSheet.create({
   tip: { marginTop: 10, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10 },
   tipText: { fontSize: 13 },
   page: { flexDirection: 'row', flexWrap: 'wrap', gap: GAP, alignContent: 'flex-start' },
+  // Inside the tile's corner: the paging list cuts off anything that sticks out.
   badge: {
     position: 'absolute',
-    top: -6,
-    left: -4,
+    top: 0,
+    left: 0,
     width: 24,
     height: 24,
     borderRadius: 12,
@@ -314,9 +314,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  addTile: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, borderRadius: 24, borderWidth: 1, borderStyle: 'dashed' },
-  addLabel: { flex: 1, fontSize: 14 },
-  dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 12 },
+  addTile: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, borderRadius: 24, borderWidth: 1, borderStyle: 'dashed' },
+  addLabel: { flex: 1, fontSize: 14, lineHeight: 18 },
+  // In the middle of the bottom row, whatever the width of the buttons drawn over it at each end.
+  dots: { ...StyleSheet.absoluteFill, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 },
   dot: { width: 6, height: 6, borderRadius: 3 },
   dotOn: { width: 16 },
   media: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14, borderRadius: 28, padding: 12, height: 86 },
@@ -325,7 +326,7 @@ const styles = StyleSheet.create({
   mediaSub: { fontSize: 13, marginTop: 2 },
   play: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 },
-  footerBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, minWidth: 44, paddingHorizontal: 12, borderRadius: 22, justifyContent: 'center' },
+  footerBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 48, minWidth: 48, paddingHorizontal: 14, borderRadius: 24, justifyContent: 'center' },
   footerText: { fontSize: 14, fontWeight: '500' },
   note: { fontSize: 12, textAlign: 'center', marginTop: 8 },
 });

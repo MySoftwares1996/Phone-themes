@@ -221,7 +221,10 @@ export function useQuickTiles(controls: ReturnType<typeof useQuickControls>, onC
   ];
 }
 
-/** Pixel's large tile: a rounded rectangle, icon then name and state; the primary colour while on. */
+/** How far the phone's font size may enlarge a tile's text: two lines of name and one of state still fit in it. */
+export const TILE_FONT_SCALE = 1.2;
+
+/** Pixel's large tile: a rounded rectangle, icon then the full name (on two lines if needed) and state; the primary colour while on. */
 export function PillTile({ tile, width, height }: { tile: QuickTile; width: number; height: number }) {
   const fg = tile.on ? md.onPrimary : md.onSurface;
   return (
@@ -246,11 +249,11 @@ export function PillTile({ tile, width, height }: { tile: QuickTile; width: numb
     >
       <MaterialIcons name={tile.icon} size={22} color={fg} />
       <View style={styles.pillText}>
-        <Text numberOfLines={1} style={[styles.pillLabel, { color: fg }]}>
+        <Text numberOfLines={2} maxFontSizeMultiplier={TILE_FONT_SCALE} style={[styles.pillLabel, { color: fg }]}>
           {tile.label}
         </Text>
         {tile.sub ? (
-          <Text numberOfLines={1} style={[styles.pillSub, { color: tile.on ? md.onPrimary : md.onSurfaceVariant }]}>
+          <Text numberOfLines={1} maxFontSizeMultiplier={TILE_FONT_SCALE} style={[styles.pillSub, { color: tile.on ? md.onPrimary : md.onSurfaceVariant }]}>
             {tile.sub}
           </Text>
         ) : null}
@@ -315,8 +318,8 @@ export function VolumeBar({ controls, height = 42 }: { controls: ReturnType<type
 }
 
 const styles = StyleSheet.create({
-  pill: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 12 },
+  pill: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 12, gap: 12 },
   pillText: { flex: 1 },
-  pillLabel: { fontSize: 14, fontWeight: '500' },
-  pillSub: { fontSize: 12, marginTop: 1 },
+  pillLabel: { fontSize: 14, lineHeight: 18, fontWeight: '500' },
+  pillSub: { fontSize: 12, lineHeight: 16 },
 });
