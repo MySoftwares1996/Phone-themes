@@ -1,0 +1,65 @@
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt
+index 4c8e4e1..72a3a34 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt
+@@ -376,6 +376,11 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+   /** From the window title Android announces: "Quick settings" → controls, "Notification shade" → notifications. */
+   private fun panelFromText(event: AccessibilityEvent): String? {
+     val text = (event.text.joinToString(" ") + " " + (event.contentDescription ?: "")).lowercase()
++    // The titles in the phone's own language first (Android announces "Quick settings" / "Notification shade" in it),
++    // then the English words below for SystemUI builds that don't keep Android's string names.
++    val own = shadePhrases()
++    if (own.getValue(EdgeTriggerService.PANEL_CONTROLS).any { it in text }) return EdgeTriggerService.PANEL_CONTROLS
++    if (own.getValue(EdgeTriggerService.PANEL_NOTIFICATIONS).any { it in text }) return EdgeTriggerService.PANEL_NOTIFICATIONS
+     return when {
+       "quick setting" in text || "control cent" in text -> EdgeTriggerService.PANEL_CONTROLS
+       // Only the panel's own title: any other system window that merely mentions "notification"
+@@ -386,6 +391,22 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+     }
+   }
+ 
++  private var shadeCache: Pair<String, Map<String, List<String>>>? = null
++
++  /**
++   * What Android calls its two panels when it announces them, in the phone's current language (kept until the language
++   * changes). Short or blank texts are left out so an ordinary word can't be taken for a panel.
++   */
++  private fun shadePhrases(): Map<String, List<String>> {
++    val tag = resources.configuration.locales.toLanguageTags()
++    shadeCache?.let { if (it.first == tag) return it.second }
++    val made = SHADE_STRING_NAMES.mapValues { (_, names) ->
++      systemUiStrings(names).map { it.trim().trimEnd('.', '。') }.filter { it.length >= 4 }
++    }
++    shadeCache = tag to made
++    return made
++  }
++
+   private fun smallWindow(e: AccessibilityEvent): Boolean = try {
+     val r = android.graphics.Rect()
+     val src = e.source
+@@ -868,8 +889,10 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+    * What SystemUI itself calls the tile in the phone's language ("Wi-Fi", "वाई-फ़ाई", "WLAN"...), lower case.
+    * Empty when SystemUI's strings can't be read: the English names above still apply then.
+    */
+-  private fun systemUiLabels(kind: String): List<String> {
+-    val names = TILE_STRING_NAMES[kind] ?: return emptyList()
++  private fun systemUiLabels(kind: String): List<String> = systemUiStrings(TILE_STRING_NAMES[kind] ?: return emptyList())
++
++  /** SystemUI's strings with these names in the phone's language (lower case, blanks to fill in left out). */
++  private fun systemUiStrings(names: List<String>): List<String> {
+     return try {
+       val res = packageManager.getResourcesForApplication(SYSTEM_UI)
+       names.mapNotNull { name ->
+@@ -912,6 +935,12 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+     /** Switches that run a radio: they take a few seconds to settle, so they get longer before a tap counts as missed. */
+     private val SLOW_KINDS = setOf("wifi", "bluetooth", "mobiledata", "airplane", "nfc")
+ 
++    /** SystemUI's own announcements of its two panels (Android's string names), by the panel they open. */
++    private val SHADE_STRING_NAMES = mapOf(
++      EdgeTriggerService.PANEL_CONTROLS to listOf("accessibility_desc_quick_settings", "accessibility_desc_qs_notification_shade"),
++      EdgeTriggerService.PANEL_NOTIFICATIONS to listOf("accessibility_desc_notification_shade"),
++    )
++
+     /** The names of SystemUI's own strings for each tile (Android's, which many phones' SystemUI keeps). */
+     private val TILE_STRING_NAMES = mapOf(
+       "wifi" to listOf("quick_settings_wifi_label", "quick_settings_internet_label"),

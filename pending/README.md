@@ -21,6 +21,11 @@ Applied 23 Dec for the APK the owner approved: `edge-service-foreground-race` (E
 emulator lock test); its file is deleted. Not compiled before the APK build.
 
 Parked now:
+- `shade-detection-language.patch` (audit, 23 Dec): the top-edge service recognised Android's own shade by the English words
+  "quick setting" / "notification shade" in the window title it announces. It now first looks for what SystemUI itself
+  announces in the phone's language (its `accessibility_desc_quick_settings`, `accessibility_desc_qs_notification_shade`
+  and `accessibility_desc_notification_shade` strings, same way the tile names are read), and keeps the English words as
+  the fallback. Not compiled; not tested in another language (a guess that ColorOS keeps those string names).
 - `battery-over-apps.patch` (owner chose the iPhone battery, 18 Dec): the bar over other apps draws the iOS 27 style
   battery (solid body, fill to the level, number or bolt cut out; 32 x 17 dp) and follows Settings > Status bar >
   Battery percentage (in the battery / next to it / hidden), read from the app's saved settings JSON. Not compiled.
