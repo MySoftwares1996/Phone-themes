@@ -21,7 +21,7 @@ export type HomeOptions = {
 };
 
 export const HOME_DEFAULTS: HomeOptions = {
-  drawerView: 'all',
+  drawerView: 'library',
   columns: 5,
   rows: 6,
   themedIcons: false,
