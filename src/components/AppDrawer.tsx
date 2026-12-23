@@ -167,6 +167,19 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
     setAtTop(true);
   };
   useBackLayer(open && !!group, () => goTo(null));
+  // Inside a group, a tap on empty space closes it too. Icons and buttons take their own taps first, and a finger
+  // that moved was a swipe, not a tap.
+  const touchStart = useRef({ x: 0, y: 0 });
+  const tapOutside: GestureResponderHandlers = {
+    onStartShouldSetResponder: () => !!group && !q,
+    onResponderGrant: (e) => {
+      touchStart.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
+    },
+    onResponderRelease: (e) => {
+      const moved = Math.hypot(e.nativeEvent.pageX - touchStart.current.x, e.nativeEvent.pageY - touchStart.current.y);
+      if (moved < 10) goTo(null);
+    },
+  };
   const searchWeb = () => {
     Linking.openURL(`https://www.google.com/search?q=${encodeURIComponent(query.trim())}`).then(onClose, noted('Search'));
   };
@@ -203,7 +216,7 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
           style={[styles.sheet, { backgroundColor: glass ? (light ? 'rgba(255,255,255,0.4)' : 'rgba(18,18,26,0.55)') : library ? '#1D2233' : md.surface }]}
         >
           {library && <LinearGradient pointerEvents="none" colors={LIBRARY_GLOW} style={StyleSheet.absoluteFill} />}
-          <SafeAreaView style={styles.fill} edges={['left', 'right', 'bottom']}>
+          <SafeAreaView style={styles.fill} edges={['left', 'right', 'bottom']} {...tapOutside}>
             <View style={styles.handleArea}>
               <View style={[styles.handle, { backgroundColor: theme.colors.textMuted }]} />
             </View>
