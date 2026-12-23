@@ -7,9 +7,9 @@ import { noted } from '../support/errorLog';
 const RESUME_CHECK_INTERVAL_MS = 60 * 1000;
 
 /** True in release builds that are wired to EAS Update (not in dev or Expo Go). */
-export const otaSupported = Updates.isEnabled && !__DEV__;
+const otaSupported = Updates.isEnabled && !__DEV__;
 
-export type ManualCheckResult = 'idle' | 'checking' | 'up-to-date' | 'downloaded' | 'error';
+type ManualCheckResult = 'idle' | 'checking' | 'up-to-date' | 'downloaded' | 'error';
 
 /**
  * Over-the-air updates through EAS Update, fully automatic: checks on launch

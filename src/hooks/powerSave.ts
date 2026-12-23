@@ -23,7 +23,7 @@ const listeners = new Set<() => void>();
 
 function read() {
   try {
-    const status = LauncherKit?.getPhoneStatus?.();
+    const status = LauncherKit?.getPhoneStatus();
     const next = !!status?.powerSave || (status?.thermal ?? 0) >= HOT;
     if (next !== saving) {
       saving = next;
@@ -46,7 +46,7 @@ function start() {
 }
 
 /** Battery saver on right now (as last read). */
-export function isPowerSave(): boolean {
+function isPowerSave(): boolean {
   start();
   return saving;
 }
@@ -62,14 +62,4 @@ function subscribe(listener: () => void) {
 /** Battery saver on, kept up to date in a component. */
 export function usePowerSave(): boolean {
   return useSyncExternalStore(subscribe, isPowerSave, () => false);
-}
-
-/**
- * For a loop that checks the phone on a timer: true on the ticks to skip while Battery saver is on, so it checks
- * half as often (every other tick). Give each loop its own counter: `const slow = slowTicks();` then
- * `if (slow()) return;` at the top of the tick.
- */
-export function slowTicks(): () => boolean {
-  let n = 0;
-  return () => isPowerSave() && n++ % 2 === 1;
 }

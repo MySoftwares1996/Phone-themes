@@ -2,8 +2,6 @@ export type InstalledApp = {
   /** The package, or "<package>@<profile serial>" for a cloned or work app. */
   packageName: string;
   label: string;
-  /** A cloned ("Dual apps") or work-profile copy of an app. */
-  clone?: boolean;
 };
 
 export type DefaultApps = {
@@ -39,10 +37,6 @@ export type NowPlaying = {
   title: string;
   artist: string;
   playing: boolean;
-  /** ms */
-  position: number;
-  /** ms, 0 when unknown */
-  duration: number;
   /** data: URI of the cover art, if any */
   art: string | null;
 };
@@ -55,7 +49,6 @@ export type CalendarEvent = {
   begin: number;
   end: number;
   allDay: boolean;
-  location: string;
 };
 
 export type RoughLocation = {

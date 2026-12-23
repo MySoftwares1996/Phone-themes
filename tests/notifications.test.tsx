@@ -44,7 +44,7 @@ test('what is on the phone is shown, and a new one follows', () => {
   expect(shown).toEqual(['a', 'b']);
   mockPhone.list = [note('c'), ...mockPhone.list];
   mockPhone.version++;
-  wait(1300);
+  wait(10100);
   expect(shown).toEqual(['c', 'a', 'b']);
   act(() => tree.unmount());
 });
@@ -64,10 +64,10 @@ test('without notification access there is nothing; while Android reconnects the
   const tree = render();
   mockPhone.broken = true;
   mockPhone.version++;
-  wait(1300);
+  wait(10100);
   expect(shown).toEqual(['a', 'b']);
   mockPhone.access = false;
-  wait(1300);
+  wait(10100);
   expect(shown).toEqual([]);
   act(() => tree.unmount());
 });

@@ -5,10 +5,8 @@ export type {
   Contact,
   DefaultApps,
   InstalledApp,
-  MediaAction,
   NowPlaying,
   PhoneStatus,
   RecentCall,
-  RoughLocation,
   WidgetProvider,
 } from './src/LauncherKit.types';

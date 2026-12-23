@@ -20,9 +20,6 @@ declare class LauncherKitModule extends NativeModule<{
   /** The battery level, charging or Battery saver changed. */
   onStatusChanged(): void;
 }> {
-  /** This build sends onNotificationsChanged and onStatusChanged as things change. */
-  supportsChangeEvents?(): boolean;
-
   // The home app
   isDefaultLauncher(): boolean;
   requestDefaultLauncherAsync(): Promise<boolean>;
@@ -45,9 +42,9 @@ declare class LauncherKitModule extends NativeModule<{
   /** Pulls down Android's own panel: its notifications, or (quick) its quick settings. */
   expandSystemShade(quick: boolean): boolean;
   /** A short tap felt in the hand; follows the phone's own touch-feedback setting. */
-  haptic?(kind: 'light' | 'medium' | 'heavy' | 'select' | 'long'): boolean;
+  haptic(): boolean;
   /** The battery of connected Bluetooth earbuds or headphones (0..100), or -1 when none report it. */
-  getBudsBattery?(): number;
+  getBudsBattery(): number;
 
   // Notifications and music (need Android's "Notification access")
   hasNotificationAccess(): boolean;
@@ -67,23 +64,23 @@ declare class LauncherKitModule extends NativeModule<{
 
   // Widgets from other apps
   /** Every widget the installed apps offer. */
-  getWidgetProviders?(): WidgetProvider[];
+  getWidgetProviders(): WidgetProvider[];
   /** A widget's picture for the gallery (data URI), null when it has none. */
-  getWidgetPreviewAsync?(provider: string): Promise<string | null>;
+  getWidgetPreviewAsync(provider: string): Promise<string | null>;
   /** Asks Android to allow the widget (and opens its settings screen); the widget's id, or -1 when not added. */
-  addHostedWidgetAsync?(provider: string): Promise<number>;
-  removeHostedWidget?(id: number): boolean;
+  addHostedWidgetAsync(provider: string): Promise<number>;
+  removeHostedWidget(id: number): boolean;
 
   // The problem report
   /** Why the launcher's process ended the last few times (Android 11+), newest first. */
-  getExitReasons?(count: number): string[];
+  getExitReasons(count: number): string[];
   /** The app's own recent warnings and errors from Android's log (up to `lines`). */
-  getRecentLogAsync?(lines: number): Promise<string | null>;
+  getRecentLogAsync(lines: number): Promise<string | null>;
   /** The launcher's last crash (time in ms, what failed), or null. */
-  getLastProblem?(): { time: number; text: string } | null;
-  clearLastProblem?(): boolean;
+  getLastProblem(): { time: number; text: string } | null;
+  clearLastProblem(): boolean;
   /** Whether Android lets the launcher run without battery limits. */
-  isIgnoringBatteryOptimizations?(): boolean;
+  isIgnoringBatteryOptimizations(): boolean;
 }
 
 // Optional: the module only exists in Android builds (not in Expo Go, iOS or web).

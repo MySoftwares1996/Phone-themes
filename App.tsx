@@ -23,7 +23,6 @@ import { LauncherSettingsProvider, useLauncherSettings } from './src/settings/La
 import { useTheme } from './src/theme/ThemeContext';
 import { HOME_BACKGROUND } from './src/theme/themes';
 import { useLightScheme } from './src/pixel/scheme';
-import { noted } from './src/support/errorLog';
 
 function HomeScreen() {
   const theme = useTheme();

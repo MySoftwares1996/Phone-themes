@@ -140,7 +140,7 @@ export const WIDGET_INFO: Record<
 export const WIDGET_TYPES = (Object.keys(WIDGET_INFO) as WidgetType[]).filter((t) => t !== 'android');
 
 /** How tall each height step is, as a share of a small widget's square. */
-export const STEP_FACTOR: Record<HeightStep, number> = { short: 0.6, tall: 1.5, double: 2 };
+const STEP_FACTOR: Record<HeightStep, number> = { short: 0.6, tall: 1.5, double: 2 };
 
 /** The height steps that look right for a widget (a clock or a battery ring has no use for twice the height). */
 export function stepsFor(type: WidgetType): HeightStep[] {
@@ -220,7 +220,7 @@ export function useWidgetLayout() {
       LauncherKit?.setSetting(`note:${id}`, '');
       // A widget from another app also gives its id back to Android.
       const hosted = widgets.find((w) => w.id === id)?.hostId;
-      if (hosted != null) LauncherKit?.removeHostedWidget?.(hosted);
+      if (hosted != null) LauncherKit?.removeHostedWidget(hosted);
       save((prev) => prev.filter((w) => w.id !== id));
     },
     resize: (id: string, size: WidgetSize, step?: HeightStep) =>
@@ -247,7 +247,7 @@ export function useWidgetLayout() {
   };
 }
 
-export type Row = { kind: 'pair'; items: PlacedWidget[] } | { kind: 'full'; item: PlacedWidget };
+type Row = { kind: 'pair'; items: PlacedWidget[] } | { kind: 'full'; item: PlacedWidget };
 
 /** iOS-style flow: small widgets sit two to a row; medium and large take a whole row. */
 export function toRows(widgets: PlacedWidget[]): Row[] {
@@ -298,7 +298,7 @@ export function measure(rows: Row[]) {
 
 export const GAP = 12;
 export const MIN_UNIT = 84;
-export const MAX_UNIT = 240;
+const MAX_UNIT = 240;
 
 /** Height of a row that is one line: an icon, a few words and at most one button. */
 export const LINE_HEIGHT = 60;

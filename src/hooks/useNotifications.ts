@@ -2,7 +2,10 @@ import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { LauncherKit, type AppNotification } from '../../modules/launcher-kit';
-import { every, onNotificationsChanged } from './changeEvents';
+import { onNotificationsChanged } from './changeEvents';
+
+/** A slow safety net: changes are pushed by the Android code. */
+const CHECK_MS = 10000;
 
 type State = { items: AppNotification[]; version: number };
 const NONE: State = { items: [], version: -1 };
@@ -35,7 +38,7 @@ export function useNotifications(active: boolean): AppNotification[] {
 
   useEffect(() => {
     if (!active) return;
-    const id = setInterval(refresh, every(1200));
+    const id = setInterval(refresh, CHECK_MS);
     const off = onNotificationsChanged(refresh);
     // Coming back from the "Notification access" settings page.
     const sub = AppState.addEventListener('change', (s) => s === 'active' && refresh());

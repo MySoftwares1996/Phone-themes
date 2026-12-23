@@ -3,7 +3,7 @@ import { LauncherKit } from '../../modules/launcher-kit';
 /**
  * Calls that may fail without hurting anything (opening an app, sharing, a permission prompt) used to swallow
  * the error. They now leave a short line here, so the problem report can say what failed and where, instead of
- * "I tapped and nothing happened". Kept in the launcher's settings (the panels run apart from the home screen).
+ * "I tapped and nothing happened". Kept in the launcher's settings.
  */
 
 const KEY = 'quietErrors';

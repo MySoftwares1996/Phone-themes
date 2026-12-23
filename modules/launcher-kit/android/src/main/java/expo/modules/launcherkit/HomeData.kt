@@ -25,7 +25,6 @@ object HomeData {
       CalendarContract.Instances.BEGIN,
       CalendarContract.Instances.END,
       CalendarContract.Instances.ALL_DAY,
-      CalendarContract.Instances.EVENT_LOCATION,
     )
     return try {
       context.contentResolver.query(
@@ -40,7 +39,6 @@ object HomeData {
           "begin" to c.getLong(1).toDouble(),
           "end" to c.getLong(2).toDouble(),
           "allDay" to (c.getInt(3) == 1),
-          "location" to (c.getString(4) ?: ""),
         )
       }
     } catch (e: Exception) {

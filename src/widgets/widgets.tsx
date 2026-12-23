@@ -47,6 +47,4 @@ function Widget(props: WidgetProps) {
   }
 }
 
-// Kept here so the other screens still import them from this file.
-export { CITIES, cityTime } from './parts/clock';
 export type { WidgetProps } from './parts/shared';

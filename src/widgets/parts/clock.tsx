@@ -135,35 +135,17 @@ export function ClockWidget({ widget, width, height, active, editing, onLongPres
   );
 }
 
-// ---------- Weather ----------
+// ---------- World clock ----------
 
-export const CITIES: { name: string; zone: string }[] = [
+const CITIES: { name: string; zone: string }[] = [
   { name: 'New York', zone: 'America/New_York' },
   { name: 'London', zone: 'Europe/London' },
   { name: 'Dubai', zone: 'Asia/Dubai' },
   { name: 'Tokyo', zone: 'Asia/Tokyo' },
 ];
 
-export function cityTime(now: Date, zone: string) {
-  try {
-    // The phone's own way of writing the time (its language, 12 or 24 hours), not always the American one.
-    const time = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZone: zone }).format(now);
-    // Whole dates compared (year, month, day), so a month's end ("31st there, 1st here") isn't read as tomorrow.
-    const [m, d, y] = new Intl.DateTimeFormat('en-US', { year: 'numeric', month: 'numeric', day: 'numeric', timeZone: zone })
-      .format(now)
-      .split('/')
-      .map(Number);
-    const there = y * 10000 + m * 100 + d;
-    const here = now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
-    const offset = !there || there === here ? 'Today' : there > here ? 'Tomorrow' : 'Yesterday';
-    return { time, offset };
-  } catch {
-    return { time: '—', offset: '' };
-  }
-}
-
 /** The time in a zone as numbers, and how far it is from here ("Today", "−5:30", "Yesterday"). */
-export function zoneClock(now: Date, zone: string) {
+function zoneClock(now: Date, zone: string) {
   try {
     const n = new Intl.DateTimeFormat('en-US', {
       year: 'numeric',
@@ -203,7 +185,6 @@ export function WorldClockWidget({ widget, width, height, active, editing, onLon
   const now = useMinute(active);
   const s = scaleOf(height);
   const wide = widget.size !== 'small';
-  const list = CITIES;
   const pad = Math.max(12, Math.min(15, width * 0.09));
   const dial = wide
     ? Math.min((width - pad * 2) / 4 - 14, height - pad * 2 - 34 * s)
@@ -218,7 +199,7 @@ export function WorldClockWidget({ widget, width, height, active, editing, onLon
       onPress={() => openClockApp()}
       style={styles.worldGrid}
     >
-      {list.map((c) => {
+      {CITIES.map((c) => {
         const t = zoneClock(now, c.zone);
         return (
           <View key={c.name} style={[styles.worldCell, { width: wide ? '25%' : '50%' }]}>

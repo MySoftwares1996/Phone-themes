@@ -47,7 +47,7 @@ export function Dock({ shortcuts, defaults, apps }: Props) {
             {app ? (
               <InstalledAppIcon app={app} showLabel={false} width="100%" tileSize={tile} />
             ) : (
-              <AppIcon shortcut={s} showLabel={false} width="100%" tileSize={tile} />
+              <AppIcon shortcut={s} tileSize={tile} />
             )}
           </View>
         );

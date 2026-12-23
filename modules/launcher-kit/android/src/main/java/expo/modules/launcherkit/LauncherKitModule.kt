@@ -122,9 +122,6 @@ class LauncherKitModule : Module() {
 
     Events("onHomePress", "onNotificationsChanged", "onStatusChanged")
 
-    /** Tells the app when notifications, the battery or Battery saver change (no need to check so often). */
-    Function("supportsChangeEvents") { true }
-
     /** The battery (0..100) of a connected Bluetooth headset or earbuds that report it, or -1. */
     Function("getBudsBattery") {
       try {
@@ -151,17 +148,10 @@ class LauncherKitModule : Module() {
       }
     }
 
-    /** A short tap felt in the hand ("light", "medium", "heavy", "select", "long"); respects the phone's own setting. */
-    Function("haptic") { kind: String ->
+    /** A short tap felt in the hand when something is held; follows the phone's own setting. */
+    Function("haptic") {
       val view = appContext.currentActivity?.window?.decorView ?: return@Function false
-      val effect = when (kind) {
-        "heavy" -> HapticFeedbackConstants.LONG_PRESS
-        "long" -> HapticFeedbackConstants.LONG_PRESS
-        "medium" -> HapticFeedbackConstants.VIRTUAL_KEY
-        "select" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) HapticFeedbackConstants.TEXT_HANDLE_MOVE else HapticFeedbackConstants.CLOCK_TICK
-        else -> HapticFeedbackConstants.CONTEXT_CLICK
-      }
-      view.post { view.performHapticFeedback(effect) }
+      view.post { view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
       true
     }
 
@@ -554,12 +544,11 @@ class LauncherKitModule : Module() {
             val pkg = it.componentName.packageName
             mapOf(
               "packageName" to if (other) "$pkg@$serial" else pkg,
-              "label" to it.label.toString(),
-              "clone" to other
+              "label" to it.label.toString()
             )
           }
           .distinctBy { it["packageName"] }
-      }.sortedWith(compareBy({ (it["label"] as String).lowercase() }, { it["clone"] as Boolean }))
+      }.sortedWith(compareBy({ (it["label"] as String).lowercase() }, { "@" in (it["packageName"] as String) }))
     }
 
     /** Opens a cloned or work app ("<package>@<profile serial>") in its own profile. */
@@ -696,8 +685,6 @@ class LauncherKitModule : Module() {
       false
     }
   }
-
-  private var callSince: Long? = null
 
   private fun phoneStatus(): Map<String, Any?> {
     val ctx = context

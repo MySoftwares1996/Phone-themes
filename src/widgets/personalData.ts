@@ -55,7 +55,7 @@ export const toDisplay = (kg: number, pounds: boolean) => (pounds ? kg * 2.20462
 export const fromDisplay = (value: number, pounds: boolean) => (pounds ? value / 2.20462 : value);
 export const formatWeight = (kg: number, pounds: boolean) => toDisplay(kg, pounds).toFixed(1);
 
-export function dayKey(date = new Date()) {
+function dayKey(date = new Date()) {
   const m = String(date.getMonth() + 1).padStart(2, '0');
   const d = String(date.getDate()).padStart(2, '0');
   return `${date.getFullYear()}-${m}-${d}`;

@@ -46,9 +46,6 @@ export const signal = {
   get warn() {
     return ink.pick('#8A4B00', '#FFB95C');
   },
-  get ok() {
-    return ink.pick('#1B7A3D', '#30D158');
-  },
   get danger() {
     return ink.pick('#B3261E', '#FF8A80');
   },

@@ -68,17 +68,17 @@ export async function buildReport(): Promise<string> {
   add('[What the launcher may do]');
   add(`Default home app: ${yesNo(safe(() => LauncherKit?.isDefaultLauncher(), null))}`);
   add(`Notification access: ${yesNo(safe(() => LauncherKit?.hasNotificationAccess(), null))}`);
-  add(`No battery limits: ${yesNo(safe(() => LauncherKit?.isIgnoringBatteryOptimizations?.(), null))}`);
+  add(`No battery limits: ${yesNo(safe(() => LauncherKit?.isIgnoringBatteryOptimizations(), null))}`);
   add();
   add('[Last crash]');
-  const crash = safe(() => LauncherKit?.getLastProblem?.(), null);
+  const crash = safe(() => LauncherKit?.getLastProblem(), null);
   add(crash ? `${when(crash.time)}\n${crash.text.split('\n').slice(0, 40).join('\n')}` : 'none recorded');
   const lastFatal = safe(() => LauncherKit?.getSetting('lastJsError'), null);
   if (lastFatal) {
     const e = safe(() => JSON.parse(lastFatal) as JsError, null);
     if (e) add(`Last fatal JavaScript error, ${when(e.time)}:\n${e.text}`);
   }
-  const exits = safe(() => LauncherKit?.getExitReasons?.(8) ?? null, null);
+  const exits = safe(() => LauncherKit?.getExitReasons(8) ?? null, null);
   if (exits) {
     add();
     add('[Why the launcher last closed]');
@@ -92,7 +92,7 @@ export async function buildReport(): Promise<string> {
   add('[Actions that failed quietly: apps that did not open, shares, prompts]');
   const quiet = quietErrorLines();
   add(quiet.length ? quiet.join('\n') : 'none');
-  const log = LauncherKit?.getRecentLogAsync ? await LauncherKit.getRecentLogAsync(250).catch(() => null) : null;
+  const log = LauncherKit ? await LauncherKit.getRecentLogAsync(250).catch(() => null) : null;
   if (log) {
     add();
     add('[Recent warnings and errors from Android]');

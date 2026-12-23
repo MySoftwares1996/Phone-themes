@@ -68,7 +68,7 @@ export type Weather = {
   /** Now and the next 4 hours. Missing in readings saved by older versions. */
   hours?: WeatherHour[];
 };
-export type WeatherState =
+type WeatherState =
   | { kind: 'unavailable' }
   | { kind: 'needs-permission' }
   | { kind: 'loading' }
@@ -81,7 +81,7 @@ const weatherKey = () => `weatherCache:${usesFahrenheit() ? 'f' : 'c'}`;
 const WEATHER_MAX_AGE = 30 * 60 * 1000;
 
 /** The last weather reading saved on the phone (no network, no location), or null. */
-export function cachedWeather(): Weather | null {
+function cachedWeather(): Weather | null {
   try {
     const raw = LauncherKit?.getSetting(weatherKey());
     return raw ? (JSON.parse(raw) as Weather) : null;
@@ -204,7 +204,7 @@ export function describeWeather(code: number, day = true): { icon: string; label
 
 // ---- Calendar ----
 
-export type CalendarState =
+type CalendarState =
   | { kind: 'unavailable' | 'needs-permission' | 'loading' }
   | { kind: 'ready'; event: CalendarEvent | null };
 
@@ -269,7 +269,7 @@ export function useRecentCalls(active: boolean) {
 
 // ---- Now playing ----
 
-export type LastMusic = { packageName: string; title: string };
+type LastMusic = { packageName: string; title: string };
 const LAST_MUSIC_KEY = 'lastMusic';
 let lastMusicMemo: string | null = null;
 
@@ -359,8 +359,8 @@ function hoursLeft(level: number | null, charging: boolean | undefined, now: num
   return Math.max(0, Math.round(level / (dropped / hours)));
 }
 
-export type BatteryStatus = Pick<PhoneStatus, 'batteryLevel' | 'charging'> & {
-  /** Earbuds' level (0–100), or null with none connected or on older builds. */
+type BatteryStatus = Pick<PhoneStatus, 'batteryLevel' | 'charging'> & {
+  /** Earbuds' level (0–100), or null with none connected. */
   buds: number | null;
   /** Rough hours left, or null when it can't be told yet. */
   hoursLeft: number | null;
@@ -374,7 +374,7 @@ export function useBattery(active: boolean) {
       if (!s) return;
       let buds: number | null = null;
       try {
-        const b = LauncherKit?.getBudsBattery?.();
+        const b = LauncherKit?.getBudsBattery();
         buds = typeof b === 'number' && b >= 0 && b <= 100 ? b : null;
       } catch {
         buds = null;

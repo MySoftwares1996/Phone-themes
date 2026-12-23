@@ -9,7 +9,7 @@ import { noted } from './support/errorLog';
  */
 export async function openPhoneApp(): Promise<void> {
   try {
-    const defaults = await LauncherKit?.getDefaultAppsAsync?.();
+    const defaults = await LauncherKit?.getDefaultAppsAsync();
     if (defaults?.phone) {
       openApp(defaults.phone);
       return;

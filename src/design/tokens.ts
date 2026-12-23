@@ -31,14 +31,12 @@ export const type = {
 /** The app grid (dp): icons per row, the icon itself, and the space beside the grid and between its rows. */
 export const appGrid = { columns: 5, icon: 56, pad: 12, gap: 18 } as const;
 
-/** Smallest touch target (dp) and the bigger one for the lock screen's shortcuts. */
-export const touch = { min: 48, large: 56 } as const;
+/** Smallest touch target (dp). */
+export const touch = { min: 48 } as const;
 
-/** Motion: three durations (ms) and one spring for sheets (no bounce). */
+/** Motion: one duration (ms) and one spring for sheets (no bounce). */
 export const motion = {
-  quick: 120,
   base: 220,
-  slow: 340,
   sheet: { stiffness: 400, damping: 40, mass: 1 },
 } as const;
 

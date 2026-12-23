@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { type ComponentProps, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { type InstalledApp } from '../../../modules/launcher-kit';
 import { ui } from '../../design/controls';
 import { hitSlopFor, radius, type } from '../../design/tokens';
@@ -9,15 +9,13 @@ import { widgetRadius, type PlacedWidget } from '../widgetLayout';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
-export type Colors = readonly [string, string, ...string[]];
-
 export const TEXT = '#FFFFFF';
 
 export const MUTED = 'rgba(255,255,255,0.74)';
 
 export const INK = '#111114';
 
-export const RED = '#FF3B30';
+const RED = '#FF3B30';
 
 /** Red text and accents on the faint glass (the plain red is too dark on a dark wallpaper). */
 export const RED_SOFT = '#FF8A80';
@@ -91,11 +89,10 @@ export function Shell({
       {children}
     </View>
   );
-  const framed = body;
   if (editing)
     return (
       <View accessibilityLabel={label} pointerEvents="none">
-        {framed}
+        {body}
       </View>
     );
   return (
@@ -107,7 +104,7 @@ export function Shell({
       delayLongPress={400}
       style={({ pressed }) => pressed && onPress && styles.pressed}
     >
-      {framed}
+      {body}
     </Pressable>
   );
 }
@@ -207,7 +204,7 @@ export function EditorModal({
   useLightScheme(); // redraw when the light or dark scheme changes
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.editorWrap, ui.scrim]}>
+      <View style={[styles.editorWrap, ui.scrim]}>
         <Pressable accessibilityLabel="Close" style={StyleSheet.absoluteFill} onPress={onClose} />
         <View style={[ui.dialog, styles.editor]}>
           <View style={styles.editorHead}>
@@ -218,14 +215,12 @@ export function EditorModal({
           </View>
           {children}
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 }
 
 // ---------- Notes ----------
-
-export const NOTE_INK = TEXT;
 
 /** The note's yellow, light enough for the faint glass. */
 export const NOTE_ACCENT = '#FFE680';
@@ -284,8 +279,8 @@ export const styles = StyleSheet.create({
   callName: { fontWeight: '700' },
   noteText: { marginTop: 8 },
   noteBody: { marginTop: 6, gap: 1 },
-  noteTitle: { color: NOTE_INK, fontWeight: '800', marginBottom: 2 },
-  noteLine: { color: NOTE_INK },
+  noteTitle: { color: TEXT, fontWeight: '800', marginBottom: 2 },
+  noteLine: { color: TEXT },
   noteDone: { textDecorationLine: 'line-through', opacity: 0.6 },
   editorWrap: { flex: 1, justifyContent: 'center', padding: 24 },
   editor: { alignSelf: 'stretch', padding: 20, gap: 16 },

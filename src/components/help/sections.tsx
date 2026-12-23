@@ -22,10 +22,10 @@ export function ReportSection() {
     const read = () => {
       try {
         // Only a complete record is shown (anything else must not take the whole Settings page down).
-        const last = LauncherKit?.getLastProblem?.();
+        const last = LauncherKit?.getLastProblem();
         setProblem(last && typeof last.text === 'string' && typeof last.time === 'number' ? last : null);
       } catch {
-        // older build: nothing to show
+        // nothing to show
       }
     };
     const first = setTimeout(read, 0);
@@ -45,7 +45,7 @@ export function ReportSection() {
             title={`Last crash: ${new Date(problem.time).toLocaleString()}`}
             subtitle={problem.text.split('\n').slice(0, 6).join('\n')}
             onPress={() => {
-              LauncherKit?.clearLastProblem?.();
+              LauncherKit?.clearLastProblem();
               setProblem(null);
             }}
             right={<Text style={styles.valueWarn}>Clear</Text>}

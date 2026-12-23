@@ -175,14 +175,11 @@ class NotificationCenterService : NotificationListenerService() {
       val artist = meta.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: meta.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
       val art = meta.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: meta.getBitmap(MediaMetadata.METADATA_KEY_ART)
       val state = c.playbackState
-      val duration = meta.getLong(MediaMetadata.METADATA_KEY_DURATION)
       return mapOf(
         "packageName" to c.packageName,
         "title" to (title ?: ""),
         "artist" to (artist ?: ""),
         "playing" to (state?.state == PlaybackState.STATE_PLAYING),
-        "position" to (state?.position?.toDouble() ?: 0.0),
-        "duration" to duration.toDouble(),
         "art" to art?.let { toDataUri(it) },
       )
     }

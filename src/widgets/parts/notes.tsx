@@ -14,7 +14,7 @@ import {
 } from '../personalData';
 import { ui } from '../../design/controls';
 import { ink } from '../../pixel/md';
-import { MUTED, type WidgetProps, scaleOf, Shell, Cap, EditorModal, NOTE_INK, NOTE_ACCENT, styles } from './shared';
+import { MUTED, TEXT, type WidgetProps, scaleOf, Shell, Cap, EditorModal, NOTE_ACCENT, styles } from './shared';
 
 const CHECK = /^\s*(?:[-*]\s*)?(?:\[( |x|X)?\]|(☐|☑|✓))\s?(.*)$/;
 
@@ -84,7 +84,7 @@ export function NotesWidget({ widget, width, height, editing, onLongPress: onHol
                   onPress={() => setNote(toggleLine(note, l.index))}
                   style={styles.rowCenterTight}
                 >
-                  <Ionicons name={l.check ? 'checkbox' : 'square-outline'} size={14 * s} color={l.check ? NOTE_ACCENT : NOTE_INK} />
+                  <Ionicons name={l.check ? 'checkbox' : 'square-outline'} size={14 * s} color={l.check ? NOTE_ACCENT : TEXT} />
                   <Text
                     numberOfLines={1}
                     style={[styles.noteLine, styles.flex, l.check && styles.noteDone, { fontSize: 12.5 * s, lineHeight: 17 * s }]}

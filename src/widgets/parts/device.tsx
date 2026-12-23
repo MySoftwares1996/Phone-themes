@@ -140,7 +140,6 @@ export function MusicWidget({ widget, width, height, line, active, apps, editing
     onPress: () => openApp(p.packageName),
     label: `Music: ${p.title || 'playing'}`,
     editing,
-    bg: ['#7A2140', '#3B1D5C', '#1E2A52'] as const,
     decor,
     fixed: true,
   };
@@ -370,8 +369,6 @@ export function SuggestedWidget({ widget, width, height, apps, editing, onLongPr
   );
 }
 
-
-
 // ---------- App, world clock, favourites, recent calls ----------
 
 /** Any installed app: its icon, its latest notification, and one tap to open it. */
@@ -545,6 +542,5 @@ export function CallsWidget({ widget, width, height, active, editing, onLongPres
     </Shell>
   );
 }
-
 
 // ---------- Editor popup (notes, weight) ----------

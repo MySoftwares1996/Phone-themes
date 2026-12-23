@@ -1,4 +1,4 @@
-import { hitSlopFor, motion, radius, space, touch, type } from '../src/design/tokens';
+import { hitSlopFor, radius, space, touch, type } from '../src/design/tokens';
 
 describe('design tokens', () => {
   it('keeps every gap on the 4-point grid', () => {
@@ -9,11 +9,9 @@ describe('design tokens', () => {
     for (const t of Object.values(type)) expect(t.fontSize).toBeGreaterThanOrEqual(type.label.fontSize);
   });
 
-  it('uses growing corner sizes and durations', () => {
+  it('uses growing corner sizes', () => {
     expect(radius.small).toBeLessThan(radius.medium);
     expect(radius.medium).toBeLessThan(radius.large);
-    expect(motion.quick).toBeLessThan(motion.base);
-    expect(motion.base).toBeLessThan(motion.slow);
   });
 
   it('lifts a small control to the minimum touch target', () => {

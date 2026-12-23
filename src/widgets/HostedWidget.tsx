@@ -10,10 +10,10 @@ import type { WidgetProps } from './widgets';
 
 type NativeProps = { widgetId: number; onHold?: () => void; style?: StyleProp<ViewStyle> };
 
-/** The native widget view; null on builds of the app that can't host widgets from other apps. */
+/** The native widget view; null without the Android code (tests, Expo Go). */
 const Native: ComponentType<NativeProps> | null = (() => {
   try {
-    return LauncherKit?.addHostedWidgetAsync ? requireNativeView<NativeProps>('LauncherKit') : null;
+    return LauncherKit ? requireNativeView<NativeProps>('LauncherKit') : null;
   } catch {
     return null;
   }
@@ -21,7 +21,7 @@ const Native: ComponentType<NativeProps> | null = (() => {
 
 /** Whether this build of the app can put widgets from other apps on the widgets page. */
 export function canHostWidgets() {
-  return !!LauncherKit?.getWidgetProviders && Native !== null;
+  return !!LauncherKit && Native !== null;
 }
 
 /**
@@ -37,7 +37,6 @@ export function HostedWidget({ widget, width, height, editing, onLongPress }: Wi
         <Text style={styles.missingText} numberOfLines={2}>
           {widget.label ?? 'App widget'}
         </Text>
-        <Text style={styles.missingSub}>Needs the newest app update</Text>
       </Glass>
     );
   }
@@ -62,5 +61,4 @@ const styles = StyleSheet.create({
   rim: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' },
   missing: { alignItems: 'center', justifyContent: 'center', gap: 6, padding: 12 },
   missingText: { color: '#FFFFFF', fontWeight: '600', textAlign: 'center' },
-  missingSub: { color: 'rgba(255,255,255,0.6)', fontSize: 12, textAlign: 'center' },
 });

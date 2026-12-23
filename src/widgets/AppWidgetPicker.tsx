@@ -14,7 +14,7 @@ const SIZES: WidgetSize[] = ['small', 'medium', 'large'];
 const SIZE_LABEL: Record<WidgetSize, string> = { small: 'Small', medium: 'Medium', large: 'Large' };
 
 /** The size on the widgets page that best fits what the widget needs (small widgets are about 170 dp square). */
-export function sizeForProvider(p: WidgetProvider): WidgetSize {
+function sizeForProvider(p: WidgetProvider): WidgetSize {
   if (p.minWidth <= 180 && p.minHeight <= 180) return 'small';
   if (p.minHeight <= 180) return 'medium';
   return 'large';
@@ -30,7 +30,7 @@ function Preview({ provider }: { provider: string }) {
   const [uri, setUri] = useState<string | null | undefined>(undefined);
   useEffect(() => {
     let cancelled = false;
-    LauncherKit?.getWidgetPreviewAsync?.(provider)
+    LauncherKit?.getWidgetPreviewAsync(provider)
       .then((u) => !cancelled && setUri(u))
       .catch(() => !cancelled && setUri(null));
     return () => {
@@ -111,7 +111,7 @@ export function AppWidgetPicker({
     if (!visible || !supported) return;
     const t = setTimeout(() => {
       try {
-        setProviders(LauncherKit?.getWidgetProviders?.() ?? []);
+        setProviders(LauncherKit?.getWidgetProviders() ?? []);
       } catch {
         setProviders([]);
       }
@@ -131,19 +131,12 @@ export function AppWidgetPicker({
     return [...groups.values()];
   }, [providers, query]);
 
-  if (!supported) {
-    return (
-      <View style={[ui.card, styles.box]}>
-        <Text style={ui.title}>Widgets from your apps</Text>
-        <Text style={ui.body}>Needs the newest app update (a new APK), then your apps&apos; own widgets show here.</Text>
-      </View>
-    );
-  }
+  if (!supported) return null;
 
   const add = async (p: WidgetProvider, size: WidgetSize) => {
     setFailed(false);
     try {
-      const id = (await LauncherKit?.addHostedWidgetAsync?.(p.provider)) ?? -1;
+      const id = (await LauncherKit?.addHostedWidgetAsync(p.provider)) ?? -1;
       if (id >= 0) onAdded(id, p.provider, p.label, size);
       else setFailed(true);
     } catch {
