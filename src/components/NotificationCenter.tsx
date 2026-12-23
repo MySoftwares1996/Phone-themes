@@ -22,6 +22,7 @@ import { launchIntent } from '../launch';
 import { LauncherKit, type AppNotification } from '../../modules/launcher-kit';
 import { backdropOpacity, type SheetController } from '../hooks/useHomeSheets';
 import { useNotifications } from '../hooks/useNotifications';
+import { hitSlopFor, radius, space, type } from '../design/tokens';
 import { claimTouch, usePanelSwitch } from '../hooks/usePanelSwitch';
 import { md, ink, themed } from '../pixel/md';
 import { useLightScheme } from '../pixel/scheme';
@@ -630,7 +631,7 @@ export function NotificationCenter({
 
         <ScrollView
           style={styles.fill}
-          contentContainerStyle={[styles.list, { paddingTop: insets.top + 12, paddingBottom: canClear ? 96 : 24 }]}
+          contentContainerStyle={[styles.list, { paddingTop: insets.top + 12, paddingBottom: 24 }]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           scrollEventThrottle={16}
@@ -648,6 +649,29 @@ export function NotificationCenter({
             measure();
           }}
         >
+          {notifications.access && (
+            <View style={styles.header} accessibilityRole="header">
+              <View style={styles.headerText}>
+                <Text style={styles.headerTitle}>Notifications</Text>
+                <Text style={styles.headerSub}>
+                  {canClear ? `${notifications.items.length} ${notifications.items.length === 1 ? 'notification' : 'notifications'}` : 'All caught up'}
+                </Text>
+              </View>
+              {canClear && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear all notifications"
+                  hitSlop={hitSlopFor(40)}
+                  onPress={() => notifications.dismissAll()}
+                  style={({ pressed }) => pressed && styles.pressed}
+                >
+                  <Frost radius={radius.pill} style={styles.clearAll}>
+                    <Text style={styles.clearAllText}>Clear all</Text>
+                  </Frost>
+                </Pressable>
+              )}
+            </View>
+          )}
           {notifications.access === null && (
             <Text style={styles.note}>The notification centre works in the Android build of the launcher.</Text>
           )}
@@ -681,23 +705,6 @@ export function NotificationCenter({
           <Pressable style={styles.closeArea} onPress={onClose} accessibilityLabel="Close notification centre" />
         </ScrollView>
 
-        {/* One round X clears everything, at the first tap. */}
-        {canClear && (
-          <View pointerEvents="box-none" style={[styles.clearDock, { bottom: insets.bottom + 34 }]}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Clear all notifications"
-              hitSlop={8}
-              onPress={() => notifications.dismissAll()}
-              style={({ pressed }) => pressed && styles.pressed}
-            >
-              <Frost radius={24} style={styles.clearX}>
-                <Ionicons name="close" size={24} color={ink.text} />
-              </Frost>
-            </Pressable>
-          </View>
-        )}
-
         {/* A swipe up on this bar always closes, however long the list is. */}
         <View style={[styles.grabber, { paddingBottom: insets.bottom + 10 }]} accessibilityLabel="Swipe up to close" />
       </Animated.View>
@@ -712,8 +719,12 @@ const styles = themed(() => ({
   list: { paddingHorizontal: 16, paddingBottom: 24, gap: 10, flexGrow: 1 },
   closeArea: { flexGrow: 1, minHeight: 72 },
   grabber: { paddingTop: 12 },
-  clearDock: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
-  clearX: { height: 48, minWidth: 48, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', boxShadow: '0px 4px 12px rgba(0,0,0,0.22)' },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.sm, paddingBottom: space.sm, gap: space.md },
+  headerText: { flex: 1, minWidth: 0 },
+  headerTitle: { color: ink.text, fontSize: type.headline.fontSize, lineHeight: type.headline.lineHeight, fontWeight: '600' },
+  headerSub: { color: ink.muted, fontSize: type.label.fontSize, marginTop: 2 },
+  clearAll: { height: 40, minWidth: 88, paddingHorizontal: space.lg, alignItems: 'center', justifyContent: 'center' },
+  clearAllText: { color: ink.text, fontSize: 14, fontWeight: '700' },
   behind: { position: 'absolute', top: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
   behindButton: { width: 66, alignSelf: 'stretch', minHeight: 56, borderRadius: 22, alignItems: 'center', justifyContent: 'center', gap: 3 },
   behindOptions: { backgroundColor: ink.a(0.2) },
