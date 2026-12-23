@@ -345,11 +345,26 @@ export const GAP = 12;
 export const MIN_UNIT = 84;
 export const MAX_UNIT = 240;
 
-/** Side of a small widget that fits `rows` into width × height. */
-export function unitFor(rows: Row[], width: number, height: number, auto = true) {
-  const { units, gaps } = measure(rows, auto);
+/** Height of a row that is one line: an icon, a few words and at most one button. */
+export const LINE_HEIGHT = 60;
+
+/**
+ * Whether a row is drawn as one line across the page instead of a card: a widget that only asks for a permission,
+ * or a battery alone in its row (half the width would stay empty). A battery height chosen by hand is kept.
+ */
+export function isLineRow(row: Row, asking: ReadonlySet<string>, auto = true): boolean {
+  if (row.kind === 'full') return asking.has(row.item.id);
+  const [only, second] = row.items;
+  return auto && !second && only.type === 'battery' && !only.step;
+}
+
+/** Side of a small widget that fits `rows` into width × height, `lines` of them drawn as one line. */
+export function unitFor(rows: Row[], width: number, height: number, auto = true, lines: Row[] = []) {
+  const { units, gaps } = measure(rows.filter((r) => !lines.includes(r)), auto);
+  // Each line takes its own height and one gap (the last gap is only there with other rows next to it).
+  const taken = lines.length * (LINE_HEIGHT + GAP) - (units ? 0 : GAP);
   const byWidth = (width - GAP) / 2;
-  const byHeight = units ? (height - gaps * GAP) / units : MAX_UNIT;
+  const byHeight = units ? (height - gaps * GAP - taken) / units : MAX_UNIT;
   return Math.min(byWidth, byHeight, MAX_UNIT);
 }
 

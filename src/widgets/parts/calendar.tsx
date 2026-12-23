@@ -3,7 +3,7 @@ import { launchIntent } from '../../launch';
 import { useMinute } from '../../hooks/useMinute';
 import { useNextEvent } from '../useWidgetData';
 import { noted } from '../../support/errorLog';
-import { RED_SOFT, type WidgetProps, scaleOf, Shell, Action, styles } from './shared';
+import { RED_SOFT, type WidgetProps, scaleOf, Shell, Action, smallText, styles } from './shared';
 
 const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
@@ -69,21 +69,21 @@ export function CalendarWidget({ widget, width, height, active, editing, onLongP
       <View style={styles.eventRow}>
         <View style={styles.eventBar} />
         <View style={styles.flex}>
-          <Text numberOfLines={widget.size === 'medium' ? 2 : 1} style={[styles.eventTitle, { fontSize: 12.5 * s }]}>
+          <Text numberOfLines={widget.size === 'medium' ? 2 : 1} style={[styles.eventTitle, { fontSize: smallText(s) }]}>
             {event.title || 'Event'}
           </Text>
-          <Text numberOfLines={1} style={[styles.inkMuted, { fontSize: 11.5 * s }]}>
+          <Text numberOfLines={1} style={[styles.inkMuted, { fontSize: smallText(s) }]}>
             {when}
           </Text>
         </View>
       </View>
     ) : state.kind === 'ready' ? (
       <View>
-        <Text numberOfLines={1} style={[styles.inkMuted, { fontSize: 11.5 * s }]}>
-          No more events today
+        <Text numberOfLines={1} style={[styles.inkMuted, { fontSize: smallText(s) }]}>
+          No more events
         </Text>
         {event && (
-          <Text numberOfLines={1} style={[styles.inkMuted, { fontSize: 11 * s, marginTop: 2 }]}>
+          <Text numberOfLines={1} style={[styles.inkMuted, { fontSize: smallText(s) }]}>
             {new Date(event.begin).toLocaleDateString([], { weekday: 'short' })} · {event.title || 'Event'}
           </Text>
         )}
@@ -101,10 +101,10 @@ export function CalendarWidget({ widget, width, height, active, editing, onLongP
   };
   const page = (big: number) => (
     <>
-      <Text numberOfLines={1} style={[styles.weekday, { color: RED_SOFT, fontSize: 11 * s }]}>
+      <Text numberOfLines={1} style={[styles.weekday, { color: RED_SOFT, fontSize: smallText(s) }]}>
         {now.toLocaleDateString([], { weekday: 'long' })}
       </Text>
-      <Text style={[styles.pageNumber, { fontSize: big * s, lineHeight: big * 1.08 * s }]}>{now.getDate()}</Text>
+      <Text style={[styles.pageNumber, { fontSize: big * s, letterSpacing: -1, lineHeight: big * 1.09 * s }]}>{now.getDate()}</Text>
     </>
   );
   if (widget.size === 'medium') {

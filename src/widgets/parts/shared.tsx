@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { type ComponentProps, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { type InstalledApp } from '../../../modules/launcher-kit';
+import { radius, type } from '../../design/tokens';
 import { widgetRadius, type PlacedWidget } from '../widgetLayout';
 import { useWidgetLook } from '../widgetLook';
 
@@ -24,6 +25,8 @@ export type WidgetProps = {
   widget: PlacedWidget;
   width: number;
   height: number;
+  /** Drawn as one line across the page: an icon, a few words and at most one button. */
+  line?: boolean;
   /** Load and refresh live data (the page is on screen). */
   active: boolean;
   apps: InstalledApp[];
@@ -35,6 +38,9 @@ export type WidgetProps = {
 
 /** Scale fonts with the widget: 1 at a 160 dp small widget. */
 export const scaleOf = (unit: number) => Math.max(0.8, Math.min(1.1, unit / 160));
+
+/** Small text on a widget: the type scale's label size, a little less only on the shortest cards. */
+export const smallText = (s: number) => (s > 0.8 ? type.label.fontSize : 11.5);
 
 /**
  * The frame of every widget: faint glass. Almost see-through (a 5% white tint and a hairline outline, no blur and
@@ -67,7 +73,7 @@ export function Shell({
 }) {
   const look = useWidgetLook();
   const pad = Math.max(12, Math.min(15, width * 0.09));
-  const radius = widgetRadius(height);
+  const corner = widgetRadius(height);
   const body = (
     <View
       style={[
@@ -75,7 +81,7 @@ export function Shell({
         !fixed && look !== 'clear' && styles.glassSoft,
         // Light is Soft turned inside out: dark tint and white text become milky glass and dark text.
         !fixed && look === 'light' && styles.glassLight,
-        { width, height, padding: pad, borderRadius: radius },
+        { width, height, padding: pad, borderRadius: corner },
         style,
       ]}
     >
@@ -104,12 +110,68 @@ export function Shell({
   );
 }
 
+/** One line across the page: an icon, a few words and at most one button. The whole line is the button. */
+export function LineWidget({
+  icon,
+  text,
+  detail,
+  action,
+  trailing,
+  width,
+  height,
+  label,
+  onPress,
+  onLongPress,
+  editing,
+}: {
+  icon: ReactNode;
+  text: string;
+  /** Quieter words after the text. */
+  detail?: string;
+  /** What tapping does ("Allow access"), as a small outlined button. */
+  action?: string;
+  /** Anything else at the end of the line (the earbuds' charge). */
+  trailing?: ReactNode;
+  width: number;
+  height: number;
+  label: string;
+  onPress?: () => void;
+  onLongPress?: () => void;
+  editing?: boolean;
+}) {
+  return (
+    <Shell
+      width={width}
+      height={height}
+      label={label}
+      onPress={onPress}
+      onLongPress={onLongPress}
+      editing={editing}
+      style={styles.line}
+    >
+      {icon}
+      <Text numberOfLines={1} style={[styles.flex, styles.lineText]}>
+        {text}
+        {!!detail && <Text style={styles.lineDetail}> · {detail}</Text>}
+      </Text>
+      {!!action && (
+        <View style={styles.lineAction}>
+          <Text numberOfLines={1} style={styles.lineActionText}>
+            {action}
+          </Text>
+        </View>
+      )}
+      {trailing}
+    </Shell>
+  );
+}
+
 /** The small title line on top of a widget. */
 export function Cap({ text, color = TEXT, s, icon }: { text: string; color?: string; s: number; icon?: IconName }) {
   return (
     <View style={styles.capRow}>
-      {icon && <Ionicons name={icon} size={11 * s} color={color} />}
-      <Text numberOfLines={1} style={[styles.cap, { color, fontSize: 11 * s }]}>
+      {icon && <Ionicons name={icon} size={smallText(s)} color={color} />}
+      <Text numberOfLines={1} style={[styles.cap, { color, fontSize: smallText(s) }]}>
         {text}
       </Text>
     </View>
@@ -170,7 +232,14 @@ export const styles = StyleSheet.create({
   glassSoft: { backgroundColor: 'rgba(18,22,34,0.46)', borderColor: 'rgba(255,255,255,0.28)' },
   glassLight: { filter: [{ invert: 1 }, { hueRotate: '180deg' }] },
   capRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  cap: { fontWeight: '800', letterSpacing: 0.4, flexShrink: 1 },
+  cap: { fontWeight: '600', flexShrink: 1 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 0, borderRadius: radius.medium },
+  lineText: { color: TEXT, fontSize: type.body.fontSize, fontWeight: '600' },
+  lineDetail: { color: MUTED, fontWeight: '400' },
+  lineAction: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.45)', borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 6 },
+  lineActionText: { color: TEXT, fontSize: type.label.fontSize, fontWeight: '700' },
+  lineIcon: { width: 34, height: 34, borderRadius: radius.small, alignItems: 'center', justifyContent: 'center' },
+  wrapRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 6 },
   action: { backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.3)', alignItems: 'center', alignSelf: 'stretch' },
   actionText: { fontWeight: '700' },
   dial: { borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(0,0,0,0.12)', boxShadow: '0px 3px 8px rgba(0,0,0,0.25)' },
@@ -267,7 +336,7 @@ export const styles = StyleSheet.create({
   muted: { color: MUTED },
   bigNumber: { color: TEXT, fontWeight: '300', letterSpacing: -1 },
   clockBig: { color: TEXT, fontWeight: '300', letterSpacing: -1.5 },
-  weekday: { fontWeight: '800', letterSpacing: 0.4, textTransform: 'uppercase' },
+  weekday: { fontWeight: '600' },
   transport: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4 },
   mt4: { marginTop: 4 },
   mt8: { marginTop: 8 },

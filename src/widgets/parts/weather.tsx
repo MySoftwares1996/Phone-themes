@@ -2,7 +2,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Text, View } from 'react-native';
 import { useMinute } from '../../hooks/useMinute';
 import { describeWeather, useWeather, type Weather } from '../useWidgetData';
-import { type IconName, TEXT, type WidgetProps, scaleOf, Shell, Cap, Action, styles } from './shared';
+import { type IconName, TEXT, type WidgetProps, scaleOf, Shell, Cap, Action, LineWidget, smallText, styles } from './shared';
+import { useAskRow } from '../askRows';
 
 function SkyDecor({ code, day, s }: { code: number; day: boolean; s: number }) {
   if (code > 2) return null;
@@ -41,10 +42,30 @@ const hourLabel = (h: number) => {
   }
 };
 
-export function WeatherWidget({ widget, width, height, active, editing, onLongPress: onHold }: WidgetProps) {
+export function WeatherWidget({ widget, width, height, line, active, editing, onLongPress: onHold }: WidgetProps) {
   const { state, request } = useWeather(active);
   const now = useMinute(active);
   const s = scaleOf(height);
+  useAskRow(widget.id, !editing && widget.size === 'medium' && state.kind === 'needs-permission');
+  if (line) {
+    return (
+      <LineWidget
+        icon={
+          <View style={[styles.lineIcon, { backgroundColor: '#0A84FF' }]}>
+            <Ionicons name="partly-sunny" size={18} color={TEXT} />
+          </View>
+        }
+        text="Weather"
+        action="Allow location"
+        width={width}
+        height={height}
+        label="Weather. Allow location to see the weather where you are"
+        onPress={request}
+        onLongPress={onHold}
+        editing={editing}
+      />
+    );
+  }
   if (state.kind !== 'ready') {
     const sub = {
       unavailable: 'Works in the Android app',
@@ -85,7 +106,7 @@ export function WeatherWidget({ widget, width, height, active, editing, onLongPr
   const day = w.day ?? (hourNow >= 6 && hourNow < 18);
   const d = describeWeather(w.code, day);
   const label = `Weather: ${w.temp} degrees, ${d.label}`;
-  const place = (w.place ?? 'Here').toUpperCase();
+  const place = w.place ?? 'Here';
   const hours = w.hours ?? [];
   const common = {
     onLongPress: onHold,
@@ -147,17 +168,15 @@ export function WeatherWidget({ widget, width, height, active, editing, onLongPr
     <Shell {...common} style={styles.between}>
       <View>
         <Cap text={place} s={s} icon="navigate" />
-        <Text style={[styles.bigNumber, { fontSize: 42 * s, lineHeight: 46 * s }]}>{w.temp}°</Text>
+        <Text style={[styles.bigNumber, { fontSize: 44 * s, lineHeight: 48 * s }]}>{w.temp}°</Text>
       </View>
-      <View>
-        <View style={styles.rowCenterTight}>
-          <Ionicons name={d.icon as IconName} size={14 * s} color={TEXT} />
-          <Text numberOfLines={1} style={[styles.title, styles.flex, { fontSize: 12 * s }]}>
-            {d.label}
-          </Text>
-        </View>
-        <Text style={[styles.muted, { fontSize: 11.5 * s }]}>
-          H:{w.high}° L:{w.low}°
+      {/* The words, then high and low: on one line when they fit, else high and low go under. */}
+      <View style={styles.wrapRow}>
+        <Text numberOfLines={1} style={[styles.title, { fontSize: smallText(s) }]}>
+          {d.label}
+        </Text>
+        <Text accessibilityLabel={`High ${w.high}, low ${w.low}`} style={[styles.muted, { fontSize: smallText(s) }]}>
+          {w.high}° / {w.low}°
         </Text>
       </View>
     </Shell>

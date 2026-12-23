@@ -11,22 +11,28 @@ import { PressScale } from './PressScale';
 export function AppIcon({
   shortcut,
   showLabel = true,
+  width = 72,
+  tileSize,
   onPress,
 }: {
   shortcut: Shortcut;
   showLabel?: boolean;
+  width?: number | `${number}%`;
+  /** Override the icon size from settings (the dock). */
+  tileSize?: number;
   /** Overrides the default action of opening the shortcut. */
   onPress?: () => void;
 }) {
   const theme = useTheme();
-  const tile = ICON_SIZES[useLauncherSettings().settings.iconSize];
+  const { settings } = useLauncherSettings();
+  const tile = tileSize ?? ICON_SIZES[settings.iconSize];
 
   return (
     <PressScale
       accessibilityRole="button"
       accessibilityLabel={shortcut.label}
       onPress={onPress ?? (() => openShortcut(shortcut))}
-      style={styles.container}
+      style={[styles.container, { width }]}
     >
       {shortcut.logo ? (
         // A full-color logo: white symbol on a colored tile.
@@ -58,7 +64,7 @@ export function AppIcon({
 }
 
 const styles = StyleSheet.create({
-  container: { width: 72, alignItems: 'center' },
+  container: { alignItems: 'center' },
   tile: { alignItems: 'center', justifyContent: 'center' },
   glyph: { fontSize: 26 },
   label: { fontSize: 12, marginTop: 6 },

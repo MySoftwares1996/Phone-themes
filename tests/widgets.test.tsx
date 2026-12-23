@@ -12,6 +12,7 @@ jest.mock('../modules/launcher-kit', () => {
 
 import { WIDGET_INFO, type PlacedWidget, type WidgetType } from '../src/widgets/widgetLayout';
 import { WidgetView } from '../src/widgets/widgets';
+import { useAskingWidgets } from '../src/widgets/askRows';
 import { quietErrorLines } from '../src/support/errorLog';
 
 const types = Object.keys(WIDGET_INFO) as WidgetType[];
@@ -34,4 +35,29 @@ describe.each(types)('%s widget', (type) => {
     expect(quietErrorLines()).toEqual([]);
     act(() => tree.unmount());
   });
+});
+
+test('music without notification access is one line with one button, and says so to the page', () => {
+  mockFake.kit = Object.assign(mockFake.kit, { hasNotificationAccess: () => false });
+  let asking!: ReadonlySet<string>;
+  const Watch = () => {
+    asking = useAskingWidgets();
+    return null;
+  };
+  const widget: PlacedWidget = { id: 'm1', type: 'music', size: 'medium' };
+  const at = (line: boolean) => (
+    <>
+      <Watch />
+      <WidgetView widget={widget} width={320} height={line ? 60 : 110} line={line} active apps={[]} />
+    </>
+  );
+  let tree!: ReturnType<typeof create>;
+  act(() => void (tree = create(at(false))));
+  act(() => void jest.advanceTimersByTime(100));
+  expect(asking.has('m1')).toBe(true);
+  act(() => tree.update(at(true)));
+  const drawn = JSON.stringify(tree.toJSON());
+  expect(drawn).toContain('Allow access');
+  expect(drawn).not.toContain("See what's playing\"");
+  act(() => tree.unmount());
 });

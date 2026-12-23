@@ -9,10 +9,12 @@ import { useNotifications } from '../../hooks/useNotifications';
 import { getRecentApps } from '../../recentApps';
 import { lastMusic, useBattery, useNowPlaying } from '../useWidgetData';
 import { noted } from '../../support/errorLog';
-import { type IconName, TEXT, MUTED, INK, type WidgetProps, scaleOf, Shell, Cap, Action, styles } from './shared';
+import { type IconName, TEXT, MUTED, INK, type WidgetProps, scaleOf, Shell, Cap, Action, LineWidget, styles } from './shared';
+import { useAskRow } from '../askRows';
 
-export function MusicWidget({ widget, width, height, active, apps, editing, onLongPress: onHold }: WidgetProps) {
+export function MusicWidget({ widget, width, height, line, active, apps, editing, onLongPress: onHold }: WidgetProps) {
   const music = useNowPlaying(active);
+  useAskRow(widget.id, !editing && widget.size === 'medium' && music.access === false);
   const s = scaleOf(height);
   const p = music.playing;
   const medium = widget.size === 'medium';
@@ -43,6 +45,27 @@ export function MusicWidget({ widget, width, height, active, apps, editing, onLo
       <Ionicons name={playing ? 'pause' : 'play'} size={18 * s} color={INK} style={!playing && styles.playNudge} />
     </Pressable>
   );
+
+  if (line) {
+    // Nothing to show until the user allows it: one line, not a whole card.
+    return (
+      <LineWidget
+        icon={
+          <View style={[styles.lineIcon, { backgroundColor: '#FF375F' }]}>
+            <Ionicons name="musical-notes" size={18} color={TEXT} />
+          </View>
+        }
+        text="Music"
+        action="Allow access"
+        width={width}
+        height={height}
+        label="Music. Allow access to see what's playing"
+        onPress={music.requestAccess}
+        onLongPress={onHold}
+        editing={editing}
+      />
+    );
+  }
 
   if (music.access === false) {
     return (
@@ -89,7 +112,7 @@ export function MusicWidget({ widget, width, height, active, apps, editing, onLo
           </View>
         )}
         <View style={medium ? styles.flex : undefined}>
-          <Cap text="NOT PLAYING" color="rgba(255,255,255,0.7)" s={s} />
+          <Cap text={name ? 'Not playing' : 'Music'} color="rgba(255,255,255,0.7)" s={s} />
           <Text numberOfLines={1} style={[styles.title, { fontSize: 14.5 * s, marginTop: 3 }]}>
             {name ? `Resume ${name}` : 'Nothing playing'}
           </Text>
@@ -109,7 +132,7 @@ export function MusicWidget({ widget, width, height, active, apps, editing, onLo
       <LinearGradient colors={['rgba(0,0,0,0.18)', 'rgba(0,0,0,0.5)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
     </View>
   ) : undefined;
-  const caption = (appLabel(p.packageName) ?? 'Music').toUpperCase();
+  const caption = appLabel(p.packageName) ?? 'Music';
   const toggle = () => music.control(p.playing ? 'pause' : 'play');
   const shell = {
     onLongPress: onHold,
@@ -205,7 +228,7 @@ function Ring({ size, stroke, pct, color, children }: { size: number; stroke: nu
 const ringColor = (level: number | null, charging?: boolean) =>
   level != null && level <= 20 && !charging ? '#FF453A' : '#30D158';
 
-export function BatteryWidget({ widget, width, height, active, editing, onLongPress: onHold }: WidgetProps) {
+export function BatteryWidget({ widget, width, height, line, active, editing, onLongPress: onHold }: WidgetProps) {
   const battery = useBattery(active);
   const s = scaleOf(height);
   const level = battery?.batteryLevel ?? null;
@@ -229,6 +252,33 @@ export function BatteryWidget({ widget, width, height, active, editing, onLongPr
   ];
   if (buds != null) devices.push({ key: 'buds', icon: 'headset', name: 'Earbuds', level: buds });
   const label = `Battery ${level ?? '–'}%${buds != null ? `, earbuds ${buds}%` : ''}. ${status}`;
+
+  if (line) {
+    return (
+      <LineWidget
+        icon={
+          <Ring size={34} stroke={4} pct={(level ?? 0) / 100} color={ringColor(level, battery?.charging)}>
+            {battery?.charging && <Ionicons name="flash" size={14} color={TEXT} />}
+          </Ring>
+        }
+        text={level != null ? `${level}%` : 'Battery'}
+        detail={status}
+        trailing={
+          buds != null && (
+            <View style={styles.rowCenterTight}>
+              <Ionicons name="headset" size={16} color={MUTED} />
+              <Text style={styles.lineText}>{buds}%</Text>
+            </View>
+          )
+        }
+        width={width}
+        height={height}
+        label={label}
+        onLongPress={onHold}
+        editing={editing}
+      />
+    );
+  }
 
   if (devices.length === 1 && !medium) {
     return (
@@ -308,7 +358,7 @@ export function SuggestedWidget({ widget, width, height, apps, editing, onLongPr
       style={{ padding: pad }}
     >
       <View style={{ height: header, paddingLeft: 2 }}>
-        <Cap text="SUGGESTIONS" s={1} />
+        <Cap text="Suggestions" s={1} />
       </View>
       <View style={styles.grid} pointerEvents={editing ? 'none' : 'auto'}>
         {suggested.map((a) => (
@@ -417,7 +467,7 @@ export function FavouritesWidget({ widget, width, height, active, editing, onLon
     <Shell width={width} height={height} label="Favourites" editing={editing} onLongPress={onHold}>
       {people.length === 0 ? (
         <View style={styles.hint}>
-          <Cap text="FAVOURITES" color="#FFD60A" s={s} icon="star" />
+          <Cap text="Favourites" color="#FFD60A" s={s} icon="star" />
           <Text style={[styles.muted, { fontSize: 12.5 * s }]}>Open Phone once and allow Contacts</Text>
         </View>
       ) : (
@@ -483,7 +533,7 @@ export function CallsWidget({ widget, width, height, active, editing, onLongPres
   return (
     <Shell width={width} height={height} label="Recent calls" editing={editing} onLongPress={onHold}>
       <View style={styles.rowBetween}>
-        <Cap text="RECENTS" color="#30D158" s={s} icon="call" />
+        <Cap text="Recents" color="#30D158" s={s} icon="call" />
         {missed > 0 && <Text style={[styles.title, { fontSize: 11 * s, color: '#FF453A' }]}>{missed} missed</Text>}
       </View>
       {calls.length === 0 ? (

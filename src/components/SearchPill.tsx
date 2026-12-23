@@ -3,7 +3,7 @@ import { type Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { md, useLightScheme } from '../pixel/md';
 
-/** Pixel's search bar: a wide, round bar along the bottom of the home screen. Tapping it opens the app search. */
+/** Pixel's search bar: a wide, round bar along the bottom of the app screen (on the home screen, search is in the dock). */
 export function SearchPill({ onPress }: { onPress: () => void; swipe?: Animated.Value }) {
   useLightScheme(); // redraw when the light or dark scheme changes
   return (

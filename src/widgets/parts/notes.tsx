@@ -56,7 +56,7 @@ export function NotesWidget({ widget, width, height, editing, onLongPress: onHol
         label="Notes"
         editing={editing}
       >
-        <Cap text="NOTES" color={NOTE_ACCENT} s={s} />
+        <Cap text="Notes" color={NOTE_ACCENT} s={s} />
         {!note.trim() ? (
           <Text style={[styles.noteText, { color: MUTED, fontSize: 13 * s }]}>Tap to write a note</Text>
         ) : (
@@ -210,7 +210,7 @@ export function WeightWidget({ widget, width, height, editing, onLongPress: onHo
         style={medium ? styles.rowCenter : styles.between}
       >
         <View style={medium ? styles.flex : undefined}>
-          <Cap text="WEIGHT" color="#FF9F0A" s={s} icon="barbell" />
+          <Cap text="Weight" color="#FF9F0A" s={s} icon="barbell" />
           {last ? (
             <>
               <Text style={[styles.bigNumber, styles.bold, { fontSize: 30 * s, marginTop: 2, letterSpacing: -0.5 }]}>

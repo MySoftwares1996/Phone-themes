@@ -21,11 +21,13 @@ import { InstalledAppIcon } from '../components/InstalledAppIcon';
 import { openHomeMenu } from '../components/HomeMenu';
 import {
   GAP,
+  LINE_HEIGHT,
   MIN_UNIT,
   WIDGET_INFO,
   WIDGET_TYPES,
   toRows,
   unitFor,
+  isLineRow,
   heightFactor,
   rowFactor,
   useAutoHeight,
@@ -43,6 +45,7 @@ import {
 import { useBackLayer } from '../backStack';
 import { setWidgetLook, useWidgetLook, type WidgetLook } from './widgetLook';
 import { setWidgetEditing } from './editState';
+import { useAskingWidgets } from './askRows';
 import { WidgetView } from './widgets';
 import { AppWidgetPicker } from './AppWidgetPicker';
 
@@ -189,6 +192,7 @@ function EditableWidget({
   index,
   unit,
   factor,
+  line,
   editing,
   jiggle,
   active,
@@ -206,6 +210,8 @@ function EditableWidget({
   unit: number;
   /** Share of a square this widget's row is tall (see heightFactor). */
   factor: number;
+  /** Drawn as one line across the page (see isLineRow); never while editing. */
+  line: boolean;
   editing: boolean;
   jiggle: Jiggle;
   active: boolean;
@@ -220,7 +226,7 @@ function EditableWidget({
   /** A drag on this widget started (true) or ended (false). */
   onLift: (on: boolean) => void;
 }) {
-  const { width, height } = frameOf(widget.size, unit, factor);
+  const { width, height } = line ? { width: unit * 2 + GAP, height: LINE_HEIGHT } : frameOf(widget.size, unit, factor);
   const [drag] = useState(() => new WidgetDrag());
   const [dragging, setDragging] = useState(false);
   /** Size shown by the outline while the corner is dragged. */
@@ -270,6 +276,7 @@ function EditableWidget({
           widget={widget}
           width={width}
           height={height}
+          line={line}
           active={active}
           apps={apps}
           editing={editing}
@@ -674,7 +681,10 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
   const withShape = (id: string, shape: Shape) =>
     layout.widgets.map((x) => (x.id === id ? { ...x, size: shape.size, step: shape.step } : x));
   const rows = toRows(layout.widgets);
-  const unit = Math.max(MIN_UNIT * 0.8, unitFor(rows, areaWidth, editing ? areaHeight : box.height - topPad - 16, auto));
+  const asking = useAskingWidgets();
+  // While editing every widget is its real card, so it can be moved and resized.
+  const lines = editing ? [] : rows.filter((row) => isLineRow(row, asking, auto));
+  const unit = Math.max(MIN_UNIT * 0.8, unitFor(rows, areaWidth, editing ? areaHeight : box.height - topPad - 16, auto, lines));
 
   // Where each widget sits (relative to the widget block), for drag and drop.
   const frames = new Map<string, { x: number; y: number; w: number; h: number }>();
@@ -842,6 +852,7 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
                       index={i}
                       unit={unit}
                       factor={rowFactor(row, auto)}
+                      line={lines.includes(row)}
                       editing={editing}
                       jiggle={jiggle}
                       active={active}

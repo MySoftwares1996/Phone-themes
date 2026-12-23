@@ -4,7 +4,10 @@ jest.mock('../modules/launcher-kit', () => {
 });
 
 import {
+  GAP,
+  LINE_HEIGHT,
   heightFactor,
+  isLineRow,
   lookOf,
   measure,
   rowFactor,
@@ -59,5 +62,35 @@ describe('widget width and height steps', () => {
     const normal = toRows([w('a', 'notes', 'medium'), w('b', 'notes', 'medium')]);
     const tall = toRows([w('a', 'notes', 'medium', 'tall'), w('b', 'notes', 'medium', 'tall')]);
     expect(unitFor(tall, 320, 300)).toBeLessThan(unitFor(normal, 320, 300));
+  });
+});
+
+describe('one-line rows', () => {
+  const none = new Set<string>();
+
+  it('draws a battery alone in its row as a line, not one with a neighbour or a height chosen by hand', () => {
+    const line = (list: PlacedWidget[], auto = true) => isLineRow(toRows(list)[0], none, auto);
+    expect(line([w('a', 'battery', 'small')])).toBe(true);
+    expect(line([w('a', 'battery', 'small'), w('b', 'clock', 'small')])).toBe(false);
+    expect(line([w('a', 'battery', 'small', 'tall')])).toBe(false);
+    expect(line([w('a', 'battery', 'small')], false)).toBe(false);
+    expect(line([w('a', 'clock', 'small')])).toBe(false);
+  });
+
+  it('draws a full-wide widget as a line only while it asks for a permission', () => {
+    const [row] = toRows([w('m', 'music', 'medium')]);
+    expect(isLineRow(row, new Set(['m']))).toBe(true);
+    expect(isLineRow(row, none)).toBe(false);
+  });
+
+  it('always fits the page with its lines', () => {
+    const rows = toRows([w('a', 'weather', 'small'), w('b', 'calendar', 'small'), w('m', 'music', 'medium'), w('c', 'battery', 'small')]);
+    const lines = rows.filter((r) => isLineRow(r, new Set(['m'])));
+    expect(lines).toHaveLength(2);
+    for (const height of [260, 320, 700]) {
+      const unit = unitFor(rows, 320, height, true, lines);
+      const used = unit * rowFactor(rows[0]) + lines.length * LINE_HEIGHT + 2 * GAP;
+      expect(used).toBeLessThanOrEqual(height + 0.01);
+    }
   });
 });
