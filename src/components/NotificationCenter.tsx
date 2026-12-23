@@ -653,9 +653,12 @@ export function NotificationCenter({
             <View style={styles.header} accessibilityRole="header">
               <View style={styles.headerText}>
                 <Text style={styles.headerTitle}>Notifications</Text>
-                <Text style={styles.headerSub}>
-                  {canClear ? `${notifications.items.length} ${notifications.items.length === 1 ? 'notification' : 'notifications'}` : 'All caught up'}
-                </Text>
+                {/* Empty: the page itself already says "You're all caught up". */}
+                {canClear && (
+                  <Text style={styles.headerSub}>
+                    {`${notifications.items.length} ${notifications.items.length === 1 ? 'notification' : 'notifications'}`}
+                  </Text>
+                )}
               </View>
               {canClear && (
                 <Pressable

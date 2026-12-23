@@ -238,7 +238,9 @@ export function AppDrawer({
   const grouped = libraryMode && !searching && !query.trim();
   const alphaMode = libraryMode && !grouped;
   /** A category chip over the A to Z list: only that group's apps (null: all). */
-  const [category, setCategory] = useState<string | null>(null);
+  const [pickedCategory, setCategory] = useState<string | null>(null);
+  // A chip whose group has gone (its last app was uninstalled) counts as All.
+  const category = pickedCategory && sections.some((g) => g.group.id === pickedCategory) ? pickedCategory : null;
   const categoryApps = useMemo(() => {
     if (!category) return null;
     const section = sections.find((g) => g.group.id === category);
