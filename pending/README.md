@@ -28,6 +28,13 @@ Applied 23 Dec for the APK the owner approved: `back-fallback-stale-window` (sec
 within 500 ms of the last one). Not compiled before the APK build.
 
 Parked now:
+- `android-17-target.patch` (owner asked for Android 17 targeting, 23 Dec): `plugins/with-target-sdk.js` sets
+  `android.targetSdkVersion=37` (the property Expo's Gradle setup reads; compileSdk is already 37), and the three
+  notification-intent sends (lock screen, notification centre) use `backgroundStartMode()` (ALLOW_IF_VISIBLE on
+  Android 16+, as target 37 requires) instead of the blanket ALLOWED mode. From Google's list of target-37 changes
+  nothing else touches this app (the list says nothing about accessibility overlays, specialUse services, notification
+  listeners, launchers, device owner or takeScreenshot, so those are unchecked). Not compiled; the emulator runs
+  Android 15, so target-37 behaviour is NOT testable there: first real test is the owner's phone.
 - `battery-over-apps.patch` (owner chose the iPhone battery, 18 Dec): the bar over other apps draws the iOS 27 style
   battery (solid body, fill to the level, number or bolt cut out; 32 x 17 dp) and follows Settings > Status bar >
   Battery percentage (in the battery / next to it / hidden), read from the app's saved settings JSON. Not compiled.
