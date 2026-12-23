@@ -1,0 +1,22 @@
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt
+index 161646c..0e63757 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopEdgeAccessibilityService.kt
+@@ -731,10 +731,15 @@ class TopEdgeAccessibilityService : AccessibilityService() {
+    */
+   private fun closeShadeSurely() {
+     closeSystemShade()
+-    for (delay in listOf(260L, 560L)) {
++    // The second look comes late enough (and after the first Back had time to move the focus) that the window list
++    // is no longer the old one: a Back sent on a stale list would close this centre or the app underneath instead.
++    var pressedAt = 0L
++    for (delay in listOf(260L, 900L)) {
+       main.postDelayed({
+-        if (systemUiFocused()) {
++        val now = SystemClock.uptimeMillis()
++        if (now - pressedAt > 500 && systemUiFocused()) {
+           Log.w(TAG, "Android's panel still open: pressing Back")
++          pressedAt = now
+           performGlobalAction(GLOBAL_ACTION_BACK)
+         }
+       }, delay)
