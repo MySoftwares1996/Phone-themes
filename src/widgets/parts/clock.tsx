@@ -1,7 +1,6 @@
 import { Text, View } from 'react-native';
 import { openClockApp } from '../../launch';
-import { shortTime } from '../../components/Clock';
-import { useMinute } from '../../hooks/useMinute';
+import { shortTime, useMinute } from '../../hooks/useMinute';
 import { TEXT, INK, type WidgetProps, scaleOf, Shell, styles } from './shared';
 
 function DialHand({ size, length, thick, angle, color }: { size: number; length: number; thick: number; angle: number; color: string }) {

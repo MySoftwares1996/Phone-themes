@@ -6,7 +6,6 @@ import { ui } from '../../design/controls';
 import { hitSlopFor, radius, type } from '../../design/tokens';
 import { useLightScheme } from '../../pixel/md';
 import { widgetRadius, type PlacedWidget } from '../widgetLayout';
-import { useWidgetLook } from '../widgetLook';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -72,20 +71,17 @@ export function Shell({
   editing?: boolean;
   onLongPress?: () => void;
   style?: object;
-  /** Always drawn the same, whatever the widget look (the music player has its own dark card). */
+  /** Without the dark tint (the music player has its own dark card). */
   fixed?: boolean;
   children: ReactNode;
 }) {
-  const look = useWidgetLook();
   const pad = Math.max(12, Math.min(15, width * 0.09));
   const corner = widgetRadius(height);
   const body = (
     <View
       style={[
         styles.glass,
-        !fixed && look !== 'clear' && styles.glassSoft,
-        // Light is Soft turned inside out: dark tint and white text become milky glass and dark text.
-        !fixed && look === 'light' && styles.glassLight,
+        !fixed && styles.glassSoft,
         // The outline is part of the padding, so what a widget measures as `width - 2 * pad` really fits.
         { width, height, padding: pad - OUTLINE, borderRadius: corner },
         style,
@@ -237,7 +233,6 @@ export const NOTE_ACCENT = '#FFE680';
 export const styles = StyleSheet.create({
   glass: { overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: OUTLINE, borderColor: 'rgba(255,255,255,0.18)' },
   glassSoft: { backgroundColor: 'rgba(18,22,34,0.46)', borderColor: 'rgba(255,255,255,0.28)' },
-  glassLight: { filter: [{ invert: 1 }, { hueRotate: '180deg' }] },
   capRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   cap: { fontWeight: '600', flexShrink: 1 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 0, borderRadius: radius.medium },

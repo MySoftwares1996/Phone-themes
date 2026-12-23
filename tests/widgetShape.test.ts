@@ -43,11 +43,11 @@ describe('widget width and height steps', () => {
   });
 
   it('uses the height chosen by hand instead of the automatic one, and 2 for Large or Double', () => {
-    expect(heightFactor('battery', 'small', true)).toBe(0.72);
-    expect(heightFactor('battery', 'small', true, 'tall')).toBe(1.5);
-    expect(heightFactor('battery', 'small', false, 'short')).toBe(0.6);
+    expect(heightFactor('battery', 'small')).toBe(0.72);
+    expect(heightFactor('battery', 'small', 'tall')).toBe(1.5);
+    expect(heightFactor('battery', 'small', 'short')).toBe(0.6);
     expect(heightFactor('notes', 'large')).toBe(2);
-    expect(heightFactor('notes', 'medium', true, 'double')).toBe(2);
+    expect(heightFactor('notes', 'medium', 'double')).toBe(2);
   });
 
   it('makes a row as tall as its tallest widget, and counts the gap inside a double-height row', () => {
@@ -69,11 +69,10 @@ describe('one-line rows', () => {
   const none = new Set<string>();
 
   it('draws a battery alone in its row as a line, not one with a neighbour or a height chosen by hand', () => {
-    const line = (list: PlacedWidget[], auto = true) => isLineRow(toRows(list)[0], none, auto);
+    const line = (list: PlacedWidget[]) => isLineRow(toRows(list)[0], none);
     expect(line([w('a', 'battery', 'small')])).toBe(true);
     expect(line([w('a', 'battery', 'small'), w('b', 'clock', 'small')])).toBe(false);
     expect(line([w('a', 'battery', 'small', 'tall')])).toBe(false);
-    expect(line([w('a', 'battery', 'small')], false)).toBe(false);
     expect(line([w('a', 'clock', 'small')])).toBe(false);
   });
 
@@ -88,7 +87,7 @@ describe('one-line rows', () => {
     const lines = rows.filter((r) => isLineRow(r, new Set(['m'])));
     expect(lines).toHaveLength(2);
     for (const height of [260, 320, 700]) {
-      const unit = unitFor(rows, 320, height, true, lines);
+      const unit = unitFor(rows, 320, height, lines);
       const used = unit * rowFactor(rows[0]) + lines.length * LINE_HEIGHT + 2 * GAP;
       expect(used).toBeLessThanOrEqual(height + 0.01);
     }

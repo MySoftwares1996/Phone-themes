@@ -21,7 +21,7 @@ export function sizeForProvider(p: WidgetProvider): WidgetSize {
 }
 
 function AppIcon({ packageName }: { packageName: string }) {
-  const uri = useAppIcon(packageName, 'original', '#FFFFFF', 0.22);
+  const uri = useAppIcon(packageName, 0.22);
   return uri ? <Image source={{ uri }} style={styles.appIcon} /> : <View style={[styles.appIcon, styles.iconEmpty]} />;
 }
 

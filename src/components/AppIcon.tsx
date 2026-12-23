@@ -4,35 +4,32 @@ import type { ComponentProps } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { openShortcut, type Shortcut } from '../apps';
-import { ICON_SIZES, useLauncherSettings } from '../settings/LauncherSettings';
+import { appGrid } from '../design/tokens';
 import { useTheme } from '../theme/ThemeContext';
-import { PressScale } from './PressScale';
+import { Press } from './Press';
 
 export function AppIcon({
   shortcut,
   showLabel = true,
   width = 72,
-  tileSize,
+  tileSize: tile = appGrid.icon,
   onPress,
 }: {
   shortcut: Shortcut;
   showLabel?: boolean;
   width?: number | `${number}%`;
-  /** Override the icon size from settings (the dock). */
+  /** The icon's size where it is not the app grid's (the dock). */
   tileSize?: number;
   /** Overrides the default action of opening the shortcut. */
   onPress?: () => void;
 }) {
   const theme = useTheme();
-  const { settings } = useLauncherSettings();
-  const tile = tileSize ?? ICON_SIZES[settings.iconSize];
 
   return (
-    <PressScale
-      accessibilityRole="button"
+    <Press
       accessibilityLabel={shortcut.label}
       onPress={onPress ?? (() => openShortcut(shortcut))}
-      style={[styles.container, { width }]}
+      style={{ width }}
     >
       {shortcut.logo ? (
         // A full-color logo: white symbol on a colored tile.
@@ -40,7 +37,7 @@ export function AppIcon({
           colors={shortcut.logo.colors}
           start={{ x: 0.2, y: 0 }}
           end={{ x: 0.8, y: 1 }}
-          style={[styles.tile, { width: tile, height: tile, borderRadius: (theme.radius.icon / 56) * tile }]}
+          style={[styles.tile, { width: tile, height: tile, borderRadius: theme.iconCorner * tile }]}
         >
           <Ionicons name={shortcut.logo.icon as ComponentProps<typeof Ionicons>['name']} size={tile * 0.56} color="#FFFFFF" />
         </LinearGradient>
@@ -48,7 +45,7 @@ export function AppIcon({
         <View
           style={[
             styles.tile,
-            { width: tile, height: tile, backgroundColor: theme.colors.iconBackground, borderRadius: (theme.radius.icon / 56) * tile },
+            { width: tile, height: tile, backgroundColor: theme.colors.iconBackground, borderRadius: theme.iconCorner * tile },
           ]}
         >
           <Text style={[styles.glyph, { fontSize: tile * 0.46 }]}>{shortcut.glyph}</Text>
@@ -59,12 +56,11 @@ export function AppIcon({
           {shortcut.label}
         </Text>
       )}
-    </PressScale>
+    </Press>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { alignItems: 'center' },
   tile: { alignItems: 'center', justifyContent: 'center' },
   glyph: { fontSize: 26 },
   label: { fontSize: 12, marginTop: 6 },

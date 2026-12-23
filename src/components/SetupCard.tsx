@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { LauncherKit } from '../../modules/launcher-kit';
 import type { SetupStatus } from '../hooks/useLauncherSetup';
 import { isStillPhoneApp, openDefaultAppsSettings } from '../phoneApp';
 import { ui } from '../design/controls';
-import { md, useLightScheme } from '../pixel/md';
+import { useLightScheme } from '../pixel/md';
 
 /** One short question with two buttons: Allow, or Not allowed. */
 function PermissionCard({
@@ -51,40 +51,16 @@ function PermissionCard({
 type Props = {
   status: SetupStatus;
   onSetDefault: () => void;
-  onRetry: () => void;
   onDeny: () => void;
 };
 
-/** Make this the phone's home app (the theme then reaches the whole phone). */
-export function SetupCard({ status, onSetDefault, onRetry, onDeny }: Props) {
-  useLightScheme(); // redraw when the light or dark scheme changes
-  if (status === 'ready' || status === 'unsupported') return null;
-
-  if (status === 'applying') {
-    return (
-      <View style={[ui.dialog, styles.card, styles.applying]}>
-        <ActivityIndicator color={md.primary} />
-        <Text style={[ui.body, styles.grow]}>
-          Applying your wallpaper and colors…
-        </Text>
-      </View>
-    );
-  }
-  if (status === 'apply-failed') {
-    return (
-      <PermissionCard
-        title="Could not apply the wallpaper"
-        body="Try again?"
-        allowLabel="Try again"
-        onAllow={onRetry}
-        onDeny={onDeny}
-      />
-    );
-  }
+/** Make this the phone's home app. */
+export function SetupCard({ status, onSetDefault, onDeny }: Props) {
+  if (status !== 'not-default') return null;
   return (
     <PermissionCard
       title="Use this as your home app?"
-      body="Your wallpaper and system colors will match the theme."
+      body="The Home button and gesture will open it. You can change this in Android’s settings."
       onAllow={onSetDefault}
       onDeny={onDeny}
     />
@@ -114,7 +90,6 @@ export function PhoneAppCard() {
 
 const styles = StyleSheet.create({
   card: { marginHorizontal: 20, marginTop: 12, padding: 20 },
-  applying: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   grow: { flex: 1 },
   body: { marginTop: 4 },
   row: { flexDirection: 'row', gap: 8, marginTop: 16 },

@@ -203,22 +203,21 @@ home; expect_shade "swipe down on the home screen with the service off" from_hom
 home
 fi
 
-########## 3. Settings ##########
+########## 3. Updates & help ##########
 if want settings; then
-log "== Settings"
+log "== Updates & help"
 adb shell input swipe $((W / 2)) $((H / 2)) $((W / 2)) $((H / 2)) 900
 sleep 2
 shot home-long-press
 screen_has "Recent apps" && fail "Recent apps is still in the menu" || pass "No Recent apps in the menu"
-if tap_node "^Home screen settings$"; then
+screen_has "Home screen settings" && fail "Home screen settings is still in the menu" || pass "No Home screen settings in the menu"
+if tap_node "^Updates & help$"; then
   sleep 2
-  shot settings
-  for page in "Colours & wallpaper" "Home & App Library" "Updates & help"; do
-    tap_node "^$page$" && sleep 2 && shot "settings-page" && pass "Settings: $page opens" || fail "Settings: no $page"
-    back
-  done
+  shot updates-help
+  screen_has "Send report to Claude" && pass "Updates & help opens" || fail "Updates & help does not open"
+  back
 else
-  fail "No Home screen settings in the menu"
+  fail "No Updates & help in the menu"
 fi
 home
 fi

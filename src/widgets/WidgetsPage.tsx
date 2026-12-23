@@ -34,8 +34,6 @@ import {
   isLineRow,
   heightFactor,
   rowFactor,
-  useAutoHeight,
-  useWidgetsAlign,
   lookOf,
   shapeFor,
   useWidgetLayout,
@@ -43,11 +41,9 @@ import {
   type Look,
   type PlacedWidget,
   type WidgetSize,
-  type WidgetsAlign,
   type WidgetType,
 } from './widgetLayout';
 import { useBackLayer } from '../backStack';
-import { setWidgetLook, useWidgetLook, type WidgetLook } from './widgetLook';
 import { setWidgetEditing } from './editState';
 import { useAskingWidgets } from './askRows';
 import { WidgetView } from './widgets';
@@ -57,14 +53,11 @@ type IconName = ComponentProps<typeof Ionicons>['name'];
 
 const TEXT = '#FFFFFF';
 const MUTED = 'rgba(255,255,255,0.7)';
-const EDIT_BAR = 56;
-/** Edit mode: the bar, the Auto height switch under it, then the Top, Middle, Bottom choice and the widget look. */
-const EDIT_TOP = EDIT_BAR + 116;
+/** Edit mode: the bar at the top (add, a hint, Done), and where the widgets start under it. */
+const EDIT_TOP = 64;
 const SIZE_LABEL: Record<WidgetSize, string> = { small: 'Small', medium: 'Medium', large: 'Large' };
 const WIDTH_LABEL: Record<Look['width'], string> = { half: 'Half', full: 'Full' };
 const HEIGHT_LABEL: Record<Look['height'], string> = { short: 'Short', normal: 'Normal', tall: 'Tall', double: 'Double' };
-const LOOK_LABEL: Record<WidgetLook, string> = { soft: 'Soft dark', light: 'Light', clear: 'Clear' };
-const ALIGN_LABEL: Record<WidgetsAlign, string> = { top: 'Top', middle: 'Middle', bottom: 'Bottom' };
 
 /** A width and height a widget can be (the size, plus a height step if set by hand). */
 type Shape = { size: WidgetSize; step?: HeightStep };
@@ -260,7 +253,7 @@ function EditableWidget({
     outputRange: index % 2 ? [`${amount}deg`, `-${amount}deg`] : [`-${amount}deg`, `${amount}deg`],
   });
   const scale = drag.lift.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] });
-  const ghostFrame = ghost ? frameOf(ghost.size, unit, heightFactor(widget.type, ghost.size, true, ghost.step)) : null;
+  const ghostFrame = ghost ? frameOf(ghost.size, unit, heightFactor(widget.type, ghost.size, ghost.step)) : null;
   const ghostOk = ghost ? sameShape(ghost, widget) || fits(ghost) : true;
   const radius = Math.min(28, height * 0.2);
 
@@ -569,16 +562,12 @@ function WidgetGallery({
 // ---------- The page ----------
 
 /**
- * The widgets page, left of the first home page (or the home screen itself in
- * the Drawer layout). Touch and hold to edit, like iOS 26: widgets jiggle,
+ * The home screen's widgets. Touch and hold to edit, like iOS 26: widgets jiggle,
  * − removes, tap one to resize or move it, + opens the widget gallery.
  */
 export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: boolean }) {
   const layout = useWidgetLayout();
   const insets = useSafeAreaInsets();
-  const [auto, setAuto] = useAutoHeight();
-  const [align, setAlign] = useWidgetsAlign();
-  const look = useWidgetLook();
   const [box, setBox] = useState({ width: 0, height: 0 });
   const [editing, setEditing] = useState(false);
   const [menuFor, setMenuFor] = useState<string | null>(null);
@@ -610,14 +599,14 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
   const areaWidth = box.width - 40;
   const topPad = insets.top + 12;
   const areaHeight = box.height - EDIT_TOP - 16;
-  const fitsList = (list: PlacedWidget[]) => unitFor(toRows(list), areaWidth, areaHeight, auto) >= MIN_UNIT;
+  const fitsList = (list: PlacedWidget[]) => unitFor(toRows(list), areaWidth, areaHeight) >= MIN_UNIT;
   const withShape = (id: string, shape: Shape) =>
     layout.widgets.map((x) => (x.id === id ? { ...x, size: shape.size, step: shape.step } : x));
   const rows = toRows(layout.widgets);
   const asking = useAskingWidgets();
   // While editing every widget is its real card, so it can be moved and resized.
-  const lines = editing ? [] : rows.filter((row) => isLineRow(row, asking, auto));
-  const unit = Math.max(MIN_UNIT * 0.8, unitFor(rows, areaWidth, editing ? areaHeight : box.height - topPad - 16, auto, lines));
+  const lines = editing ? [] : rows.filter((row) => isLineRow(row, asking));
+  const unit = Math.max(MIN_UNIT * 0.8, unitFor(rows, areaWidth, editing ? areaHeight : box.height - topPad - 16, lines));
 
   // Where each widget sits (relative to the widget block), for drag and drop.
   const frames = new Map<string, { x: number; y: number; w: number; h: number }>();
@@ -625,7 +614,7 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
     let y = 0;
     for (const row of rows) {
       const items = row.kind === 'pair' ? row.items : [row.item];
-      const factor = rowFactor(row, auto);
+      const factor = rowFactor(row);
       let x = 0;
       let rowH = 0;
       for (const w of items) {
@@ -667,16 +656,7 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
 
   return (
     <View
-      style={[
-        styles.page,
-        {
-          paddingTop: editing ? EDIT_TOP : topPad,
-          // Top is how it has always been; Middle and Bottom move the block within the page (above the dock and
-          // the Search pill, which are not part of this page).
-          justifyContent: align === 'top' ? 'flex-start' : align === 'middle' ? 'center' : 'flex-end',
-          paddingBottom: align === 'bottom' ? 16 : 8,
-        },
-      ]}
+      style={[styles.page, { paddingTop: editing ? EDIT_TOP : topPad }]}
       onLayout={onLayout}
     >
       {/* Touch and hold empty space to edit; tap it to finish. */}
@@ -715,60 +695,6 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
         </View>
       )}
 
-      {editing && (
-        <Pressable
-          accessibilityRole="switch"
-          accessibilityState={{ checked: auto }}
-          accessibilityLabel="Auto height"
-          hitSlop={{ top: 2, bottom: 2 }}
-          onPress={() => setAuto(!auto)}
-          style={({ pressed }) => [styles.autoRow, { top: 54 }, pressed && styles.pressed]}
-        >
-          <Glass radius={18} style={styles.autoPill}>
-            <Ionicons name={auto ? 'checkmark-circle' : 'ellipse-outline'} size={18} color={TEXT} />
-            <Text style={styles.autoText}>Auto height</Text>
-          </Glass>
-        </Pressable>
-      )}
-
-      {editing && (
-        <View style={[styles.autoRow, { top: 92 }]} accessibilityRole="radiogroup" accessibilityLabel="Place the widgets">
-          <Glass radius={18} style={styles.placePill}>
-            {(['top', 'middle', 'bottom'] as const).map((a) => (
-              <Pressable
-                key={a}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: align === a }}
-                hitSlop={{ top: 5, bottom: 5 }}
-                onPress={() => setAlign(a)}
-                style={[styles.placeOpt, align === a && styles.placeOptOn]}
-              >
-                <Text style={[styles.autoText, align === a && styles.placeTextOn]}>{ALIGN_LABEL[a]}</Text>
-              </Pressable>
-            ))}
-          </Glass>
-        </View>
-      )}
-
-      {editing && (
-        <View style={[styles.autoRow, { top: 130 }]} accessibilityRole="radiogroup" accessibilityLabel="Widget look">
-          <Glass radius={18} style={styles.placePill}>
-            {(['soft', 'light', 'clear'] as const).map((l) => (
-              <Pressable
-                key={l}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: look === l }}
-                hitSlop={{ top: 5, bottom: 5 }}
-                onPress={() => setWidgetLook(l)}
-                style={[styles.placeOpt, look === l && styles.placeOptOn]}
-              >
-                <Text style={[styles.autoText, look === l && styles.placeTextOn]}>{LOOK_LABEL[l]}</Text>
-              </Pressable>
-            ))}
-          </Glass>
-        </View>
-      )}
-
       {box.width > 0 && (
         <View style={[styles.rows, { gap: GAP }]} pointerEvents="box-none">
           {rows.map((row, r) => {
@@ -787,7 +713,7 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
                       widget={w}
                       index={i}
                       unit={unit}
-                      factor={rowFactor(row, auto)}
+                      factor={rowFactor(row)}
                       line={lines.includes(row)}
                       editing={editing}
                       jiggle={jiggle}
@@ -874,13 +800,6 @@ const styles = StyleSheet.create({
     height: 44,
     zIndex: 2,
   },
-  autoRow: { position: 'absolute', zIndex: 2, alignSelf: 'center' },
-  autoPill: { height: 34, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  autoText: { color: TEXT, ...type.button },
-  placePill: { height: 34, padding: 3, flexDirection: 'row', alignItems: 'center', gap: 2 },
-  placeOpt: { height: 28, paddingHorizontal: 14, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  placeOptOn: { backgroundColor: 'rgba(255,255,255,0.94)' },
-  placeTextOn: { color: '#0B1B2B' },
   editHint: {
     flex: 1,
     color: MUTED,

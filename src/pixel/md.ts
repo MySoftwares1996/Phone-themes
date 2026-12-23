@@ -83,7 +83,7 @@ export const mdDark = build(DARK);
 const mdLight = build(LIGHT);
 
 /**
- * The phone's Material You colours in the current scheme (light or dark, Settings › Colours). Read them
+ * The phone's Material You colours in the current scheme (light or dark, as the phone's own theme). Read them
  * while drawing (a component that uses them redraws on a change through useLightScheme).
  */
 export const md = Object.defineProperties(

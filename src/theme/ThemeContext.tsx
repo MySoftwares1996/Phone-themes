@@ -1,18 +1,11 @@
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext } from 'react';
 
-import { defaultTheme, type LauncherTheme } from './themes';
+import { theme, type LauncherTheme } from './themes';
 
-const ThemeContext = createContext<LauncherTheme>(defaultTheme);
+const ThemeContext = createContext<LauncherTheme>(theme);
 
-export function ThemeProvider({
-  theme = defaultTheme,
-  children,
-}: {
-  theme?: LauncherTheme;
-  children: ReactNode;
-}) {
-  return <ThemeContext.Provider value={theme}>{children}</ThemeContext.Provider>;
-}
+/** Draws everything below it with other colours (the app screen uses dark text on its light sheet). */
+export const ThemeProvider = ThemeContext.Provider;
 
 export function useTheme(): LauncherTheme {
   return useContext(ThemeContext);

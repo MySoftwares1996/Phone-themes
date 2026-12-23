@@ -18,7 +18,5 @@ export function buildFeatureChecks(): FeatureCheck[] {
   const has = (name: string) => !!LauncherKit && typeof (LauncherKit as unknown as Record<string, unknown>)[name] === 'function';
   return [
     { id: 'shortcuts', title: 'App shortcuts in the icon menu', available: has('getAppShortcutsAsync'), inLatestApp: true },
-    { id: 'glow', title: 'Icon colours', available: has('getAppColorAsync'), inLatestApp: true },
-    { id: 'wallpaper', title: 'Separate home and lock wallpaper', available: has('setWallpaperAsync'), inLatestApp: true },
   ];
 }

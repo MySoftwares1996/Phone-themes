@@ -14,12 +14,13 @@ import { Dock, dockTile } from '../src/components/Dock';
 beforeEach(() => jest.useFakeTimers());
 afterEach(() => jest.useRealTimers());
 
-test('the dock icons keep the chosen size where they fit and shrink where they do not', () => {
-  expect(dockTile(411, 5, 56)).toBe(56);
-  expect(dockTile(360, 5, 64)).toBe(58);
+test('the dock icons are as big as the app grid’s where they fit and shrink where they do not', () => {
+  expect(dockTile(411, 5)).toBe(56);
+  expect(dockTile(360, 5)).toBe(56);
+  expect(dockTile(320, 5)).toBeLessThan(56);
   for (const width of [320, 360, 411, 800]) {
     const inner = Math.min(width - 24, 520) - 16;
-    expect(dockTile(width, 5, 64) * 5).toBeLessThanOrEqual(inner);
+    expect(dockTile(width, 5) * 5).toBeLessThanOrEqual(inner);
   }
 });
 

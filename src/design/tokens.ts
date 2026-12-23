@@ -28,6 +28,9 @@ export const type = {
   label: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
 } as const;
 
+/** The app grid (dp): icons per row, the icon itself, and the space beside the grid and between its rows. */
+export const appGrid = { columns: 5, icon: 56, pad: 12, gap: 18 } as const;
+
 /** Smallest touch target (dp) and the bigger one for the lock screen's shortcuts. */
 export const touch = { min: 48, large: 56 } as const;
 

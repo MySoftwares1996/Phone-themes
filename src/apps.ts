@@ -30,17 +30,6 @@ export const dockShortcuts: Shortcut[] = [
   { key: 'camera', label: 'Camera', glyph: '📷', logo: { icon: 'camera', colors: ['#9A9AA0', '#3A3A3E'] }, androidPackage: 'com.android.camera', intent: 'android.media.action.STILL_IMAGE_CAMERA' },
 ];
 
-export const homeShortcuts: Shortcut[] = [
-  { key: 'settings', label: 'Settings', glyph: '⚙️', logo: { icon: 'settings', colors: ['#A1A1A6', '#48484A'] }, androidPackage: 'com.android.settings', intent: 'android.settings.SETTINGS' },
-  { key: 'mail', label: 'Mail', glyph: '✉️', logo: { icon: 'mail', colors: ['#5AC8FA', '#0A6CFF'] }, url: 'mailto:' },
-  { key: 'maps', label: 'Maps', glyph: '🗺️', logo: { icon: 'map', colors: ['#7BE08A', '#1FA05A'] }, url: 'geo:0,0?q=' },
-  { key: 'play', label: 'Play Store', glyph: '▶️', logo: { icon: 'logo-google-playstore', colors: ['#4DA6FF', '#1B6EF3'] }, androidPackage: 'com.android.vending', url: 'market://search?q=' },
-  { key: 'youtube', label: 'YouTube', glyph: '📺', logo: { icon: 'logo-youtube', colors: ['#FF6B6B', '#E01B1B'] }, androidPackage: 'com.google.android.youtube', url: 'https://www.youtube.com' },
-  { key: 'calendar', label: 'Calendar', glyph: '📅', logo: { icon: 'calendar', colors: ['#FF8A80', '#E0303A'] }, androidPackage: 'com.google.android.calendar', category: 'android.intent.category.APP_CALENDAR' },
-  { key: 'photos', label: 'Photos', glyph: '🖼️', logo: { icon: 'images', colors: ['#FFC85E', '#F2506E'] }, androidPackage: 'com.google.android.apps.photos', category: 'android.intent.category.APP_GALLERY' },
-  { key: 'clock', label: 'Clock', glyph: '⏰', logo: { icon: 'time', colors: ['#5C5C63', '#1C1C1E'] }, androidPackage: 'com.google.android.deskclock' },
-];
-
 /**
  * Opens a generic shortcut. The package named is the stock Android or Google app, which many phones (an OPPO
  * among them) don't have: then whichever app the phone has for the job opens instead.

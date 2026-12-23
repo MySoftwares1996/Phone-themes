@@ -1,4 +1,4 @@
-import { useCallback, useState, useSyncExternalStore } from 'react';
+import { useCallback, useState } from 'react';
 
 import { LauncherKit } from '../../modules/launcher-kit';
 import { noted } from '../support/errorLog';
@@ -24,7 +24,7 @@ export type PlacedWidget = {
   id: string;
   type: WidgetType;
   size: WidgetSize;
-  /** A height set by hand (Settings of the widget); unset means Normal, which follows "Auto height". */
+  /** A height set by hand (Settings of the widget); unset means as tall as what is in it. */
   step?: HeightStep;
   /** The app an "App" widget shows (package name). */
   app?: string;
@@ -269,71 +269,27 @@ export function toRows(widgets: PlacedWidget[]): Row[] {
  * How tall a widget needs to be, as a share of the square it used to get: a row is only as tall as what is in it
  * (the battery rings and the music player don't need a whole square). Large widgets keep their full height.
  */
-export function heightFactor(type: WidgetType, size: WidgetSize, auto = true, step?: HeightStep): number {
+export function heightFactor(type: WidgetType, size: WidgetSize, step?: HeightStep): number {
   // A Large widget is twice as tall; a height chosen by hand stands as chosen.
   if (size === 'large') return 2;
   if (step) return STEP_FACTOR[step];
-  if (!auto) return 1;
   if (size === 'small') return type === 'battery' ? 0.72 : type === 'weather' || type === 'calendar' ? 0.85 : 1;
   return type === 'music' ? 0.7 : 1;
 }
 
 /** The height share of a row: the tallest widget in it (widgets side by side match). */
-export function rowFactor(row: Row, auto = true): number {
+export function rowFactor(row: Row): number {
   return row.kind === 'pair'
-    ? Math.max(...row.items.map((w) => heightFactor(w.type, w.size, auto, w.step)))
-    : heightFactor(row.item.type, row.item.size, auto, row.item.step);
+    ? Math.max(...row.items.map((w) => heightFactor(w.type, w.size, w.step)))
+    : heightFactor(row.item.type, row.item.size, row.item.step);
 }
-
-/**
- * A small saved setting that every screen sees at once (the widgets page and Settings both show it), kept on the
- * phone through LauncherKit.
- */
-function sharedSetting<T>(key: string, parse: (raw: string | null | undefined) => T, write: (v: T) => string) {
-  const listeners = new Set<() => void>();
-  let value: T;
-  try {
-    value = parse(LauncherKit?.getSetting(key));
-  } catch {
-    value = parse(undefined);
-  }
-  const subscribe = (l: () => void) => {
-    listeners.add(l);
-    return () => {
-      listeners.delete(l);
-    };
-  };
-  const get = () => value;
-  const set = (v: T) => {
-    if (v === value) return;
-    value = v;
-    try {
-      LauncherKit?.setSetting(key, write(v));
-    } catch (e) {
-      // not saved: it still applies until the app closes
-      noted('Widgets')(e);
-    }
-    listeners.forEach((l) => l());
-  };
-  return function useShared() {
-    const v = useSyncExternalStore(subscribe, get);
-    return [v, set] as const;
-  };
-}
-
-/** The "Auto height" switch of the widgets page (on unless turned off), saved on the phone. */
-export const useAutoHeight = sharedSetting<boolean>(
-  'widgetAutoHeight',
-  (raw) => raw !== '0',
-  (on) => (on ? '1' : '0'),
-);
 
 /** Height of the rows in "small widget" units, plus the gaps between rows. */
-export function measure(rows: Row[], auto = true) {
+export function measure(rows: Row[]) {
   let units = 0;
   let innerGaps = 0;
   for (const r of rows) {
-    const f = rowFactor(r, auto);
+    const f = rowFactor(r);
     units += f;
     // A row twice as tall as a square has the gap between its two squares inside it.
     if (f >= 2) innerGaps += 1;
@@ -352,15 +308,15 @@ export const LINE_HEIGHT = 60;
  * Whether a row is drawn as one line across the page instead of a card: a widget that only asks for a permission,
  * or a battery alone in its row (half the width would stay empty). A battery height chosen by hand is kept.
  */
-export function isLineRow(row: Row, asking: ReadonlySet<string>, auto = true): boolean {
+export function isLineRow(row: Row, asking: ReadonlySet<string>): boolean {
   if (row.kind === 'full') return asking.has(row.item.id);
   const [only, second] = row.items;
-  return auto && !second && only.type === 'battery' && !only.step;
+  return !second && only.type === 'battery' && !only.step;
 }
 
 /** Side of a small widget that fits `rows` into width × height, `lines` of them drawn as one line. */
-export function unitFor(rows: Row[], width: number, height: number, auto = true, lines: Row[] = []) {
-  const { units, gaps } = measure(rows.filter((r) => !lines.includes(r)), auto);
+export function unitFor(rows: Row[], width: number, height: number, lines: Row[] = []) {
+  const { units, gaps } = measure(rows.filter((r) => !lines.includes(r)));
   // Each line takes its own height and one gap (the last gap is only there with other rows next to it).
   const taken = lines.length * (LINE_HEIGHT + GAP) - (units ? 0 : GAP);
   const byWidth = (width - GAP) / 2;
@@ -370,12 +326,3 @@ export function unitFor(rows: Row[], width: number, height: number, auto = true,
 
 /** The corner radius every widget shares (hosted Android widgets too). */
 export const widgetRadius = (height: number) => Math.min(26, height * 0.19);
-
-export type WidgetsAlign = 'top' | 'middle' | 'bottom';
-
-/** Where the widgets sit on their page: Top (as before), Middle or Bottom. Saved on the phone. */
-export const useWidgetsAlign = sharedSetting<WidgetsAlign>(
-  'widgetsAlign',
-  (raw) => (raw === 'middle' || raw === 'bottom' ? raw : 'top'),
-  (v) => v,
-);

@@ -22,7 +22,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { launchIntent } from '../launch';
 import { ui } from '../design/controls';
-import { hitSlopFor, radius, space, type } from '../design/tokens';
+import { appGrid, hitSlopFor, radius, space, type } from '../design/tokens';
 import { haptic } from '../haptics';
 import type { InstalledApp } from '../../modules/launcher-kit';
 import { buildGroups, useAppGroupChoices, type GroupSection } from '../appGroups';
@@ -31,11 +31,10 @@ import { getOpenedApps } from '../openedApps';
 import { useSheetLayer } from '../backStack';
 import type { SheetController } from '../hooks/useHomeSheets';
 import { usePowerSave } from '../hooks/powerSave';
-import { ICON_SPACING, useLauncherSettings } from '../settings/LauncherSettings';
+import { useLauncherSettings } from '../settings/LauncherSettings';
 import { md, ink, themed } from '../pixel/md';
 import { ThemeProvider, useTheme } from '../theme/ThemeContext';
 import { useLightScheme } from '../pixel/scheme';
-import { Clock } from './Clock';
 import { EmptyState } from './EmptyState';
 import { Glass } from './Glass';
 import { InstalledAppIcon, openApp } from './InstalledAppIcon';
@@ -209,13 +208,10 @@ export function AppDrawer({
   /** The search field is up (otherwise the Search bar waits in the same place at the bottom). */
   const [searching, setSearching] = useState(false);
   const inputRef = useRef<TextInputInstance>(null);
-  const cellWidth = `${100 / settings.columns}%` as const;
-  const spacing = ICON_SPACING[settings.iconSpacing];
 
   const results = useMemo(() => filterApps(apps, query), [apps, query]);
 
-  // "All apps" (A–Z grid) or "Groups" (by what the apps are for, each with its own colour): chosen in
-  // Settings > Home screen.
+  // "All apps" (A–Z grid) or "App Library" (by what the apps are for): the chips at the top.
   const choices = useAppGroupChoices();
   /** The group whose apps are open in a card. */
   const [openGroup, setOpenGroup] = useState<string | null>(null);
@@ -340,7 +336,7 @@ export function AppDrawer({
   };
 
   return (
-    <ThemeProvider theme={theme}>
+    <ThemeProvider value={theme}>
     <Animated.View
       style={[StyleSheet.absoluteFill, { transform: [{ translateY: controller.translateY }] }]}
       pointerEvents={open ? 'auto' : 'none'}
@@ -364,11 +360,6 @@ export function AppDrawer({
           <View style={styles.handleArea}>
             <View style={[styles.handle, { backgroundColor: theme.colors.textMuted }]} />
           </View>
-          {settings.clockMode === 'everywhere' && (
-            <View pointerEvents="none">
-              <Clock />
-            </View>
-          )}
           {available && (
             <View style={styles.chips} accessibilityRole="tablist">
               {(['groups', 'all'] as const).map((style) => {
@@ -431,10 +422,10 @@ export function AppDrawer({
                   listRef.current = list as FlatList<ListItem> | null;
                   topGesture.setList(list as FlatList<ListItem> | null);
                 }}
-                key={`${settings.columns}-${grouped}-${alphaMode}` /* numColumns can't change on the fly */}
+                key={`${grouped}-${alphaMode}` /* numColumns can't change on the fly */}
                 scrollEnabled={!atTop}
                 data={(grouped ? sections : alpha ?? listed) as ListItem[]}
-                numColumns={grouped ? 2 : alphaMode ? 1 : settings.columns}
+                numColumns={grouped ? 2 : alphaMode ? 1 : appGrid.columns}
                 keyExtractor={(a) => ('group' in a ? a.group.id : 'letter' in a ? `#${a.letter}` : a.packageName)}
                 keyboardShouldPersistTaps="handled"
                 keyboardDismissMode="on-drag"
@@ -469,7 +460,7 @@ export function AppDrawer({
                       </Pressable>
                     </View>
                   ) : (
-                  <View style={{ width: cellWidth, marginBottom: spacing.gap }}>
+                  <View style={styles.gridCell}>
                     {/* Opening an app hides the drawer, so Home returns to the home screen. */}
                     <InstalledAppIcon app={item} width="100%" onOpened={close} />
                   </View>
@@ -500,7 +491,7 @@ export function AppDrawer({
                     </Pressable>
                   ) : undefined
                 }
-                contentContainerStyle={[styles.list, { paddingHorizontal: grouped ? 12 : alphaMode ? 16 : spacing.pad, paddingRight: alpha ? 30 : undefined, flexGrow: 1 }]}
+                contentContainerStyle={[styles.list, { paddingHorizontal: grouped ? 12 : alphaMode ? 16 : appGrid.pad, paddingRight: alpha ? 30 : undefined, flexGrow: 1 }]}
               />
               {alpha && letters.length > 1 && (
                 <View
@@ -569,7 +560,7 @@ export function AppDrawer({
                   </View>
                   <ScrollView contentContainerStyle={styles.groupApps}>
                     {shownGroup.apps.map((a) => (
-                      <View key={a.packageName} style={{ width: '25%', marginBottom: spacing.gap }}>
+                      <View key={a.packageName} style={{ width: '25%', marginBottom: appGrid.gap }}>
                         <InstalledAppIcon
                           app={a}
                           width="100%"
@@ -613,6 +604,7 @@ const styles = themed(() => ({
   libMini: { alignItems: 'center', justifyContent: 'center' },
   libMiniGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, alignItems: 'center', justifyContent: 'center' },
   libName: { textAlign: 'center', ...type.label, marginTop: 6, paddingHorizontal: 4 },
+  gridCell: { width: `${100 / appGrid.columns}%`, marginBottom: appGrid.gap },
   letterHead: { ...type.button, paddingLeft: 4 },
   alphaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   alphaName: { flex: 1, justifyContent: 'center' },

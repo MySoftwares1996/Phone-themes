@@ -5,7 +5,6 @@ import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'rea
 import { launchIntent } from '../launch';
 import { LauncherKit, type AppShortcut, type InstalledApp } from '../../modules/launcher-kit';
 import { APP_GROUPS, autoGroup, groupOf, setAppGroup, useAppGroupChoices } from '../appGroups';
-import { useLauncherSettings } from '../settings/LauncherSettings';
 import { useTheme } from '../theme/ThemeContext';
 import { ui } from '../design/controls';
 import { ink, md, themed, useLightScheme } from '../pixel/md';
@@ -40,8 +39,7 @@ export function AppMenuProvider({ children }: { children: ReactNode }) {
 function AppMenu({ app, onClose }: { app: InstalledApp; onClose: () => void }) {
   useLightScheme(); // redraw when the light or dark scheme changes
   const theme = useTheme();
-  const { settings } = useLauncherSettings();
-  const icon = useAppIcon(app.packageName, settings.iconStyle, theme.colors.iconForeground, theme.radius.icon / 56);
+  const icon = useAppIcon(app.packageName, theme.iconCorner);
   const [shortcuts, setShortcuts] = useState<AppShortcut[]>([]);
   const [picking, setPicking] = useState(false);
   const choices = useAppGroupChoices();

@@ -26,3 +26,11 @@ export function useMinute(active = true) {
   }, [active]);
   return now;
 }
+
+/** "4:46", like iOS: no leading zero, no AM/PM. */
+export function shortTime(now: Date) {
+  return now
+    .toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+    .replace(/\s?[AaPp]\.?\s?[Mm]\.?$/, '')
+    .trim();
+}

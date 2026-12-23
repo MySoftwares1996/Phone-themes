@@ -16,7 +16,7 @@ import { ink, useLightScheme } from '../pixel/md';
 
 /**
  * The menu that appears when you touch and hold empty space on the home
- * screen, like iOS: edit widgets, or open the home screen settings.
+ * screen, like iOS: edit widgets, or open Updates & help.
  * Any part of the home screen can ask for it with openHomeMenu.
  */
 type MenuRequest = { x: number; y: number; onEditWidgets?: () => void };
@@ -49,7 +49,7 @@ const PAD = 6;
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
-export function HomeMenu({ onOpenSettings }: { onOpenSettings: () => void }) {
+export function HomeMenu({ onOpenHelp }: { onOpenHelp: () => void }) {
   const request = useMenuRequest();
   useLightScheme(); // redraw when the light or dark scheme changes
   const { width, height } = useWindowDimensions();
@@ -59,7 +59,7 @@ export function HomeMenu({ onOpenSettings }: { onOpenSettings: () => void }) {
     ...(request.onEditWidgets
       ? [{ icon: 'apps' as IconName, label: 'Edit widgets', onPress: request.onEditWidgets }]
       : []),
-    { icon: 'settings-outline', label: 'Home screen settings', onPress: onOpenSettings },
+    { icon: 'help-circle-outline', label: 'Updates & help', onPress: onOpenHelp },
   ];
   const menuHeight = items.length * ROW + PAD * 2;
   const left = Math.min(Math.max(request.x - MENU_WIDTH / 2, 12), width - MENU_WIDTH - 12);

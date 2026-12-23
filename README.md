@@ -5,44 +5,23 @@ over-the-air (OTA) updates through EAS Update.
 
 ## What's here
 
-- **Themes** (`src/theme/themes.ts`): eight themes (Simple, Midnight, Ocean,
-  Aurora, Sunset, Rose, Forest, Mono) picked in Settings → Theme. Each sets the
-  gradient wallpaper, accent, icon shape and type; the home screen has a clock
-  and date, app pages, a search bar and a dock. iOS-style motion (springy taps,
-  app open zoom, page parallax) is on by default; the moving wallpaper light is
-  optional.
+- **One look, nothing to set up**: widgets and a dock on a slate background (`src/theme/themes.ts`), Material You colours
+  that follow the phone's light or dark theme (`src/pixel/md.ts`), five icons per row (`appGrid` in
+  `src/design/tokens.ts`) and every app's own icon. The theme, wallpaper, layout, clock, badge, icon style, animation
+  and widget look choices were removed; the phone's wallpapers are left to Android.
 - **Launcher registration**: `app.json` adds a `MAIN` + `HOME` + `DEFAULT`
   intent filter, so Android offers the app as the home screen.
-- **Whole-phone theming** (`modules/launcher-kit`, a local Android module):
-  - On first launch a card asks to make the app the default home screen and
-    opens Android's "Default home app" dialog (Settings on older phones).
-  - As soon as the app is the default, it applies the theme to the phone: it
-    sets the home and lock screen wallpaper from the theme's colors. On
-    Android 12+, the system takes its Material You colors (quick settings,
-    notification shade, keyboard, apps with dynamic color) from the
-    wallpaper, so they follow the theme too. This runs once per theme.
-- **App icons** in three styles (home screen settings):
-  - **Colorful** (default): each app's own colors, cut to the theme's rounded
-    shape so all icons match. Old square icons sit on a white tile.
-  - **Tinted**: every icon in the theme's color (the app's Android 13
-    monochrome icon when it has one).
-  - **Original**: icons exactly as each app ships them.
+  On first launch a card asks to make it the default and opens Android's "Default home app" dialog (Settings on older
+  phones).
 - **Search**: swipe up, or tap the home search bar, to open All apps with the keyboard up. It
   filters as you type, Enter opens the top match, and a "Search the web"
   row covers everything else.
-- **Two home layouts** (tap ⋮ at the top right, or long-press the wallpaper):
-  - **Standard**: all apps arranged on swipeable home pages.
-  - **Drawer**: a clean home screen with just the clock, search and dock.
-  - In both layouts, **swipe up** on the home screen to pull up All apps; it
-    follows your finger. Swipe down (from the top of the list) or press Back to
-    close it.
-  - **Icons per row** (3–6) and **rows per screen** (4–7) are adjustable.
-  - **Icon size** (Small, Medium, Large) and **icon spacing** (Compact,
-    Normal, Wide) apply to the home pages, the drawer and the dock.
+- **App Library**: **swipe up** on the home screen; it follows your finger. Swipe down (from the top of the list) or
+  press Back to close it. Two chips at its top switch between App Library (groups) and All apps (A to Z); the last one
+  picked is remembered.
 - **Notifications, quick settings and status bar** are Android's own. Swiping down on the home screen pulls down
   Android's panel (left half: notifications, right half: quick settings).
-- **Widgets page**: swipe right from the first home page (in the Drawer
-  layout it is the home screen). Weather (Open-Meteo, from your rough
+- **Widgets** are the home screen. Weather (Open-Meteo, from your rough
   location; asks once), calendar with your next event (asks once), music
   now playing with controls, phone battery, suggested apps from what you
   open most recently, Notes (tap to write; saved on the phone) and a Weight
@@ -57,16 +36,8 @@ over-the-air (OTA) updates through EAS Update.
   Weather, Calendar, Music, Battery, Suggested apps). Done or tapping empty
   space finishes. Widgets flow like iOS: small ones two to a row, medium and
   large take the full width, all sized to fit without scrolling.
-- **Settings** (touch and hold the wallpaper): one short list of three groups, with a search that jumps to the right place.
-- **Glass clock card** at the top of the home screen.
-- **Glass icons** (default): every app's icon redrawn as clear iOS 26 style
-  glass — the app's symbol in white on a glass tile. Colorful, Tinted and
-  Original are still in Settings → Icon style.
-- **Glass finish**: the dock, search bar and All apps (which blurs the home
-  screen behind it) use the same glass panes.
+- **Updates & help** (touch and hold an empty place on the home screen): the running version, updates and the problem report.
 - **Dock**: the phone's own default phone, messages, browser and camera apps.
-  - Android does not let a normal app restyle other apps or the Settings
-    screens directly; the wallpaper-driven colors are as far as it goes.
 - **OTA updates**: `expo-updates` checks for a new bundle on launch and on
   resume, downloads it, and switches to it on its own the next time you leave
   or return to the home screen.
@@ -108,7 +79,7 @@ channel `production`):
   minutes) and downloads in the background. Updates install automatically,
   without asking: the launcher restarts into the new version when it goes to
   the background (you opened an app), or else when you return to the home
-  screen. Home screen settings (⋮) → **Updates & help** shows the running
+  screen. **Updates & help** (touch and hold the home screen) shows the running
   version and has a **Check for updates** button.
 - `runtimeVersion` uses the `fingerprint` policy: a phone only receives
   updates built for the same native code. JavaScript and theme changes go out
@@ -130,14 +101,8 @@ Without the secret the workflow skips publishing with a warning.
 
 From a computer instead: `npx eas-cli@latest update --channel production --platform android --message "..."`.
 
-## Adding a theme
-
-Add a spec to the `LIST` in `src/theme/themes.ts` (it goes through `make()`),
-with a `wallpaperId` that exists in the wallpaper list. It then shows up in
-Settings → Theme; nothing else needs registering.
-
 ### "Phone Themes top swipe" in Android's accessibility settings
 
 Earlier versions had their own panels and used this service to open them. The panels are gone, so it can be switched off.
 While it is on, the installed app still catches the swipe from the top and passes it on to Android's panel, which then
-opens a moment late. Only the charging animation over other apps still uses it.
+opens a moment late. Nothing in the launcher uses it any more.

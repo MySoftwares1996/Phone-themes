@@ -1,157 +1,70 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 
-import { LauncherKit, type IconStyle } from '../../modules/launcher-kit';
-import { setSchemeChoice, type SchemeChoice } from '../pixel/scheme';
+import { LauncherKit } from '../../modules/launcher-kit';
+import { noted } from '../support/errorLog';
 import { retireNativePanels } from '../systemPanels';
 
-export type HomeLayout = 'drawer' | 'standard';
-/** How the app drawer shows the apps: one A–Z grid, or coloured groups. */
+/** How the app screen shows the apps: one A–Z grid, or the App Library's groups. */
 export type DrawerStyle = 'all' | 'groups';
-/** Where the glass clock card shows: nowhere, on the home screen pages, or on every screen (also the app drawer). */
-export type ClockMode = 'off' | 'home' | 'everywhere';
-/** The clock on the home screen: a glass card, or plain text straight on the wallpaper. */
-export type IconSize = 'small' | 'medium' | 'large';
-export type IconSpacing = 'compact' | 'normal' | 'wide';
 
-/** Tile size in dp for each icon size. */
-export const ICON_SIZES: Record<IconSize, number> = { small: 48, medium: 56, large: 64 };
-
-/** Space around the icon grid (pad) and between rows in the drawer (gap), in dp. */
-export const ICON_SPACING: Record<IconSpacing, { pad: number; gap: number }> = {
-  compact: { pad: 4, gap: 8 },
-  normal: { pad: 12, gap: 18 },
-  wide: { pad: 24, gap: 30 },
-};
-
+/** What the launcher remembers. There is nothing to set up: looks and layout are fixed (design/tokens, theme/themes). */
 export type LauncherSettings = {
-  /** Pixel's colours: light or dark with the phone (auto), or always light or dark. */
-  pixelColors: SchemeChoice;
-  /** The user's choice of where the clock card is shown. */
-  clockMode: ClockMode;
-  /** Red notification counts on app icons (needs Notification access). */
-  badges: boolean;
-  /** The charging animation when the charger goes in: home screen and other apps (newer builds). */
-  chargeAnimation: boolean;
-  /** The home page Home (button or gesture bar) returns to: 0 is the widgets page, 1 the first apps page. */
-  mainPage: number;
-  /** Theme id (see theme/themes): colors, icon shape, clock and wallpaper together. */
-  themeId: string;
-  /** Slowly moving light on the home wallpaper. */
-  liveWallpaper: boolean;
-  /** Springy icons, page effects and launch transitions. Off for a calmer, lighter phone. */
-  animations: boolean;
-  /** drawer: clean home screen, apps in an "All apps" drawer. standard: all apps on home pages. */
-  layout: HomeLayout;
-  /** How the app drawer shows the apps. */
+  /** The last chip picked at the top of the app screen. */
   drawerStyle: DrawerStyle;
-  /** Icons per row on the home pages and in the drawer. */
-  columns: number;
-  /** Rows of icons per home page (standard layout). */
-  rows: number;
-  /** glass: clear iOS 26 style glass. colorful: real colors in the theme's shape. tinted: one theme color. original: as shipped. */
-  iconStyle: IconStyle;
-  /** How big app icons are. */
-  iconSize: IconSize;
-  /** How much space there is around and between app icons. */
-  iconSpacing: IconSpacing;
-  /** Hide the "Swipe up for all apps" hint once the user has swiped up. */
+  /** Hide the "Swipe up for apps" hint once the user has swiped up. */
   swipeHintSeen: boolean;
   /** "Not allowed" on the card that asks to be the home app. */
   homeCardDismissed: boolean;
-  /** Wallpaper id on the home screen (see theme/wallpapers). */
-  homeWallpaper: string;
-  /** Wallpaper id on the lock screen, or "same" to follow the home screen. */
-  lockWallpaper: string;
-  /** file:// URI of the chosen photo when the home wallpaper is "photo". */
-  homePhoto: string;
-  /** The same for the lock screen. */
-  lockPhoto: string;
 };
 
-export const MAIN_PAGE_OPTIONS = [0, 1, 2, 3];
-export const COLUMN_OPTIONS = [3, 4, 5, 6];
-export const ROW_OPTIONS = [4, 5, 6, 7];
-
-const DEFAULTS: LauncherSettings = {
-  pixelColors: 'auto',
-  clockMode: 'home',
-  badges: true,
-  chargeAnimation: true,
-  mainPage: 1,
-  themeId: 'simple',
-  liveWallpaper: false,
-  animations: true,
-  layout: 'standard',
-  drawerStyle: 'groups',
-  columns: 4,
-  rows: 5,
-  iconStyle: 'colorful',
-  swipeHintSeen: false,
-  homeCardDismissed: false,
-  homeWallpaper: 'default',
-  lockWallpaper: 'same',
-  homePhoto: '',
-  lockPhoto: '',
-  iconSize: 'medium',
-  iconSpacing: 'normal',
-};
+const DEFAULTS: LauncherSettings = { drawerStyle: 'groups', swipeHintSeen: false, homeCardDismissed: false };
 
 const STORAGE_KEY = 'launcherSettings';
-/** Bump to re-apply new defaults once to settings saved by older versions. */
-const SETTINGS_VERSION = 12;
+/** Everything a person had chosen before version 13 took the choices away, so nothing of it is lost. */
+const OLD_CHOICES_KEY = 'launcherSettingsBefore13';
+/** 13: the choices about colours, wallpaper, theme, layout, icons and widgets are gone. */
+const SETTINGS_VERSION = 13;
 
-/** Settings of parts that are gone. The installed app still reads some of them (the banner), so they are taken out. */
-const RETIRED = [
-  'edgeHandles', 'panelStatusBar', 'homeStatusBar', 'batteryPercent', 'statusInk', 'customBanner', 'statusEverywhere',
-  'doubleTapStatus', 'doubleTapHome', 'overlayCardDismissed', 'topEdgeCardDismissed', 'topSwipeCardDismissed',
-];
+function save(settings: LauncherSettings) {
+  LauncherKit?.setSetting(STORAGE_KEY, JSON.stringify({ ...settings, version: SETTINGS_VERSION }));
+}
 
 function load(): LauncherSettings {
   try {
     const raw = LauncherKit?.getSetting(STORAGE_KEY);
     if (!raw) {
-      // First start: Pixel.
-      if (LauncherKit) {
-        LauncherKit.setSetting(STORAGE_KEY, JSON.stringify({ ...DEFAULTS, version: SETTINGS_VERSION }));
-      }
+      save(DEFAULTS);
       return DEFAULTS;
     }
-    const { themedIcons, version, ...saved } = JSON.parse(raw);
-    // Version 12: Android's own bar and panels are used; the choices about the theme's own are dropped.
-    for (const key of RETIRED) delete saved[key];
-    // Earlier versions stored an on/off switch; "off" meant original icons.
-    const migrated = themedIcons === false && !saved.iconStyle ? { iconStyle: 'original' as const } : {};
-    // Version 2 made glass icons the default for everyone.
-    const glass = (version ?? 1) < 2 ? { iconStyle: 'glass' as const } : {};
-    // Version 4: iOS-style motion is on by default, the decorative moving wallpaper light is opt-in.
-    const calm = (version ?? 1) < 4 ? { animations: true, liveWallpaper: false } : {};
-    // Version 6: colourful (Vivid) icons are the default; the grey Glass look is one tap away.
-    const vivid = (version ?? 1) < 6 && (saved.iconStyle ?? 'glass') === 'glass' ? { iconStyle: 'colorful' as const } : {};
-    // Version 7: the Pixel (Material You) design is the default; the iPhone look stays in Settings › Wallpaper & style.
-    const pixel =
-      (version ?? 1) < 7
-        ? { ...(saved.drawerStyle === 'groups' ? {} : { drawerStyle: 'all' as const }) }
-        : {};
-    // Version 8: the iPhone design is gone. Anyone who had switched back to it moves to Pixel, with Pixel's Settings and
-    // app list.
-    // The App Library is gone: that choice becomes the plain "All apps" list.
-    const noLibrary = (saved as { drawerStyle?: string }).drawerStyle === 'library' ? { drawerStyle: 'all' as const } : {};
-    const noIphone =
-      (saved as { design?: string }).design === 'ios'
-        ? { drawerStyle: 'all' as const }
-        : {};
-    // Version 11: the app screen opens on the App Library (the grouped view), once; the chips at its top switch to
-    // All apps, and the last chip a person picked is remembered from then on.
-    const library = (version ?? 1) < 11 ? { drawerStyle: 'groups' as const } : {};
-    const result: LauncherSettings = { ...DEFAULTS, ...saved, ...migrated, ...glass, ...calm, ...vivid, ...pixel, ...noIphone, ...noLibrary, ...library };
-    if ((version ?? 1) < SETTINGS_VERSION || (saved as { design?: string }).design === 'ios') {
-      // Saved right away, so the migration is not repeated.
-      LauncherKit?.setSetting(STORAGE_KEY, JSON.stringify({ ...result, version: SETTINGS_VERSION }));
+    const saved = JSON.parse(raw);
+    const version = saved.version ?? 1;
+    const result: LauncherSettings = {
+      // Before version 11 the app screen had other choices: it opens on the App Library, once.
+      drawerStyle: version >= 11 && saved.drawerStyle === 'all' ? 'all' : 'groups',
+      swipeHintSeen: saved.swipeHintSeen === true,
+      homeCardDismissed: saved.homeCardDismissed === true,
+    };
+    if (version < SETTINGS_VERSION) {
+      LauncherKit?.setSetting(OLD_CHOICES_KEY, raw);
+      save(result);
     }
     return result;
-  } catch {
+  } catch (e) {
+    noted('LauncherSettings')(e);
     return DEFAULTS;
   }
+}
+
+/** Reads what is saved, and switches off what an installed app build still has of the parts that are gone. */
+function loadAndRetire() {
+  // The theme's own lock screen: the native screen reads this switch.
+  try {
+    if (LauncherKit?.getSetting('lockScreen') !== 'off') LauncherKit?.setSetting('lockScreen', 'off');
+  } catch {
+    // older build
+  }
+  retireNativePanels();
+  return load();
 }
 
 type ContextValue = {
@@ -161,29 +74,13 @@ type ContextValue = {
 
 const SettingsContext = createContext<ContextValue>({ settings: DEFAULTS, update: () => {} });
 
-/** Loads the saved settings and applies the colour scheme they choose. */
-function loadAndApply() {
-  const s = load();
-  // The theme's own lock screen is gone. An installed app build still has the native screen, which reads this switch.
-  try {
-    if (LauncherKit?.getSetting('lockScreen') !== 'off') LauncherKit?.setSetting('lockScreen', 'off');
-  } catch {
-    // older build
-  }
-  retireNativePanels();
-  setSchemeChoice(s.pixelColors);
-  return s;
-}
-
 export function LauncherSettingsProvider({ children }: { children: ReactNode }) {
-  const [settings, setSettings] = useState(loadAndApply);
+  const [settings, setSettings] = useState(loadAndRetire);
 
   const update = useCallback((patch: Partial<LauncherSettings>) => {
     setSettings((prev) => {
       const next = { ...prev, ...patch };
-      if (patch.pixelColors !== undefined) setSchemeChoice(next.pixelColors);
-      LauncherKit?.setSetting(STORAGE_KEY, JSON.stringify({ ...next, version: SETTINGS_VERSION }));
-      if (patch.chargeAnimation !== undefined) LauncherKit?.setSetting('chargeAnimation', patch.chargeAnimation ? 'on' : 'off');
+      save(next);
       return next;
     });
   }, []);

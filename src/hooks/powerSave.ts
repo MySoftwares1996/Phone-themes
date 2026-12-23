@@ -7,7 +7,7 @@ import { onStatusChanged } from './changeEvents';
 /**
  * Whether the launcher should go easy: Android's Battery saver is on, or the phone runs hot (newer builds report
  * its heat level). Shared by the whole launcher (one reading for everyone). Like an iPhone in Low Power Mode or
- * when it warms up, the launcher then stops its animations and live wallpaper and checks the phone less often;
+ * when it warms up, the launcher then stops the blur behind its sheets and checks the phone less often;
  * all of it comes back when Battery saver goes off and the phone has cooled down.
  */
 

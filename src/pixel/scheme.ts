@@ -4,49 +4,25 @@ import { AppState } from 'react-native';
 import { LauncherKit } from '../../modules/launcher-kit';
 import { onStatusChanged } from '../hooks/changeEvents';
 
-/** Light or dark Pixel colours: follow the phone (Auto), or always one of them. */
-export type SchemeChoice = 'auto' | 'light' | 'dark';
-
-let choice: SchemeChoice = 'auto';
-/** Only the Pixel design has a light scheme; the iPhone look is always dark. */
-/** The phone's own dark theme (Display › Dark theme), read from the system; dark until known. */
-let systemDark = true;
+/** The colours follow the phone's own dark theme (Display › Dark theme), read from the system; dark until known. */
 let light = false;
 const listeners = new Set<() => void>();
 
 function readSystem() {
+  let dark: unknown;
   try {
-    const dark = LauncherKit?.getControlStatus()?.darkTheme;
-    if (typeof dark === 'boolean') systemDark = dark;
+    dark = LauncherKit?.getControlStatus()?.darkTheme;
   } catch {
     // keep the last reading
   }
-}
-
-function recompute() {
-  const next = choice === 'auto' ? !systemDark : choice === 'light';
-  if (next === light) return;
-  light = next;
+  if (typeof dark !== 'boolean' || dark === !light) return;
+  light = !dark;
   listeners.forEach((l) => l());
 }
 
 readSystem();
-recompute();
-AppState.addEventListener('change', (s) => {
-  if (s !== 'active') return;
-  readSystem();
-  recompute();
-});
-onStatusChanged(() => {
-  readSystem();
-  recompute();
-});
-
-/** Set from the saved settings (Settings › Colours). */
-export function setSchemeChoice(next: SchemeChoice | undefined) {
-  choice = next ?? 'auto';
-  recompute();
-}
+AppState.addEventListener('change', (s) => s === 'active' && readSystem());
+onStatusChanged(readSystem);
 
 /** True while the Pixel colours are the light ones. */
 export function isLightScheme() {
@@ -58,7 +34,7 @@ function subscribe(l: () => void) {
   return () => listeners.delete(l);
 }
 
-/** The same, and a redraw when it changes (the phone's dark theme switched, or the choice). */
+/** The same, and a redraw when it changes (the phone's dark theme switched). */
 export function useLightScheme() {
   return useSyncExternalStore(subscribe, isLightScheme, isLightScheme);
 }
