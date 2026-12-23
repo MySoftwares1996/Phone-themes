@@ -9,7 +9,7 @@ import { useLightScheme } from '../pixel/scheme';
 import { ReportSection, UpdatesSection } from './help/sections';
 import { styles } from './help/ui';
 
-/** Updates & help: the running version, updates and the problem report, on one page over the home screen. */
+/** Settings: the running version, updates and the problem report, on one page over the home screen. */
 export function HelpSheet({
   visible,
   updates,
@@ -50,7 +50,7 @@ export function HelpSheet({
       >
         <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
           <Text accessibilityRole="header" style={styles.title}>
-            Updates & help
+            Settings
           </Text>
           <Pressable accessibilityRole="button" onPress={onClose} style={({ pressed }) => [styles.doneButton, pressed && styles.rowPressed]}>
             <Text style={styles.doneLink}>Done</Text>

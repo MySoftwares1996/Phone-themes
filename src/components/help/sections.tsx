@@ -4,7 +4,7 @@ import { AppState, Text } from 'react-native';
 import { LauncherKit } from '../../../modules/launcher-kit';
 import type { useOtaUpdates } from '../../hooks/useOtaUpdates';
 import { ReportSheet } from '../../support/ReportSheet';
-import { BLUE, Divider, GREEN, Row, Section, styles } from './ui';
+import { Divider, Row, Section, styles } from './ui';
 
 const MANUAL_TEXT = {
   idle: '',
@@ -40,8 +40,6 @@ export function ReportSection() {
       {problem && (
         <>
           <Row
-            icon="bug"
-            color="#FF453A"
             title={`Last crash: ${new Date(problem.time).toLocaleString()}`}
             subtitle={problem.text.split('\n').slice(0, 6).join('\n')}
             onPress={() => {
@@ -54,10 +52,8 @@ export function ReportSection() {
         </>
       )}
       <Row
-        icon="paper-plane"
-        color="#0A84FF"
-        title="Send report to Claude"
-        subtitle="App version, phone model, permissions and errors. Nothing personal."
+        title="Report a problem"
+        subtitle="Send a report to Claude. Nothing personal."
         onPress={() => setReport(true)}
         chevron
       />
@@ -70,7 +66,7 @@ export function UpdatesSection({ updates }: { updates: ReturnType<typeof useOtaU
   if (!updates.supported) {
     return (
       <Section title="App updates">
-        <Row icon="cloud-download" color={BLUE} title="Updates" subtitle="Work in release builds of the app." />
+        <Row title="Updates" subtitle="Work in release builds of the app." />
       </Section>
     );
   }
@@ -85,11 +81,9 @@ export function UpdatesSection({ updates }: { updates: ReturnType<typeof useOtaU
   const status = updates.manual !== 'checking' ? MANUAL_TEXT[updates.manual] : '';
   return (
     <Section title="App updates" footer={status || 'Updates download and install on their own, no restart prompt.'}>
-      <Row icon="sparkles" color="#5E5CE6" title="Version" right={<Text style={styles.value}>{version}</Text>} />
+      <Row title="Version" right={<Text style={styles.value}>{version}</Text>} />
       <Divider />
       <Row
-        icon="hardware-chip"
-        color="#8E8E93"
         title="Runtime"
         right={
           <Text style={styles.value}>
@@ -99,11 +93,9 @@ export function UpdatesSection({ updates }: { updates: ReturnType<typeof useOtaU
       />
       <Divider />
       {updates.isUpdatePending ? (
-        <Row icon="refresh" color={GREEN} title="Restart to update" onPress={updates.apply} chevron />
+        <Row title="Restart to update" onPress={updates.apply} chevron />
       ) : (
         <Row
-          icon="cloud-download"
-          color={BLUE}
           title={updates.busy ? 'Checking…' : 'Check for updates'}
           onPress={updates.busy ? undefined : updates.checkNow}
           chevron={!updates.busy}

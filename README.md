@@ -32,7 +32,7 @@ over-the-air (OTA) updates through EAS Update.
   Weather, Calendar, Music, Battery, Suggested apps). Done or tapping empty
   space finishes. Widgets flow like iOS: small ones two to a row, medium and
   large take the full width, all sized to fit without scrolling.
-- **Updates & help** (the gear button at the top of the home screen): the running version, updates and the problem report.
+- **Settings** (the gear button at the top of the home screen): the running version, updates and the problem report.
 - **Dock**: the phone's own default phone, messages, browser and camera apps.
 - **OTA updates**: `expo-updates` checks for a new bundle on launch and on
   resume, downloads it, and switches to it on its own the next time you leave
@@ -74,7 +74,7 @@ channel `production`):
   minutes) and downloads in the background. Updates install automatically,
   without asking: the launcher restarts into the new version when it goes to
   the background (you opened an app), or else when you return to the home
-  screen. **Updates & help** (the gear button) shows the running
+  screen. **Settings** (the gear button) shows the running
   version and has a **Check for updates** button.
 - `runtimeVersion` uses the `fingerprint` policy: a phone only receives
   updates built for the same native code. JavaScript and theme changes go out
