@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 
 import { LauncherKit, type IconStyle } from '../../modules/launcher-kit';
-import { enableCapsuleOnce } from '../liveAlerts/liveAlerts';
 import { setSchemeChoice, type SchemeChoice } from '../pixel/scheme';
+import { retireNativePanels } from '../systemPanels';
 
 export type HomeLayout = 'drawer' | 'standard';
 /** How the app drawer shows the apps: one A–Z grid, or coloured groups. */
@@ -26,30 +26,12 @@ export const ICON_SPACING: Record<IconSpacing, { pad: number; gap: number }> = {
 export type LauncherSettings = {
   /** Pixel's colours: light or dark with the phone (auto), or always light or dark. */
   pixelColors: SchemeChoice;
-  /** Look of this Settings screen: glass cards, classic grouped list, Material tonal cards, or minimal flat list. */
   /** The user's choice of where the clock card is shown. */
   clockMode: ClockMode;
-  /** How the clock looks. */
   /** Red notification counts on app icons (needs Notification access). */
   badges: boolean;
-  /** Show the small handle bars under the status bar (read by the native edge service). */
-  edgeHandles: boolean;
-  /** Draw an iOS-style status row (clock, Wi-Fi, Bluetooth, battery) in the home-screen panels, in place of Android's own bar. */
-  panelStatusBar: boolean;
-  /** The same status row on the home screen itself. */
-  homeStatusBar: boolean;
-  /** The battery's percentage: inside the icon, next to it, or not shown. */
-  batteryPercent: 'inside' | 'outside' | 'off';
-  /** Text colour of the home status row over the wallpaper: follow the wallpaper, or always white / always dark. */
-  statusInk: 'auto' | 'light' | 'dark';
-  /** The launcher's own frosted banner for new notifications, instead of Android's (newer builds; read natively). */
-  customBanner: boolean;
-  /** The same row over every app (a strip over Android's bar; needs the "swipe from the very top" service). */
-  statusEverywhere: boolean;
   /** Two quick taps on empty space on the home screen lock the phone (needs the accessibility service; newer builds). */
   doubleTapHome: boolean;
-  /** Two quick taps on the status bar, in any app, lock the phone (newer builds). */
-  doubleTapStatus: boolean;
   /** The charging animation when the charger goes in: home screen and other apps (newer builds). */
   chargeAnimation: boolean;
   /** The home page Home (button or gesture bar) returns to: 0 is the widgets page, 1 the first apps page. */
@@ -78,10 +60,8 @@ export type LauncherSettings = {
   swipeHintSeen: boolean;
   /** "Not allowed" on the card that asks to be the home app. */
   homeCardDismissed: boolean;
-  /** "Not allowed" on the card that asks for Display over other apps. */
-  overlayCardDismissed: boolean;
-  /** "Not allowed" on the home card that sets up the top-edge takeover. */
-  topEdgeCardDismissed: boolean;
+  /** "Keep" on the home card about the old top swipe service. */
+  topSwipeCardDismissed: boolean;
   /** Wallpaper id on the home screen (see theme/wallpapers). */
   homeWallpaper: string;
   /** Wallpaper id on the lock screen, or "same" to follow the home screen. */
@@ -100,15 +80,7 @@ const DEFAULTS: LauncherSettings = {
   pixelColors: 'auto',
   clockMode: 'home',
   badges: true,
-  edgeHandles: false,
-  panelStatusBar: true,
-  homeStatusBar: true,
-  batteryPercent: 'inside',
-  customBanner: false,
-  statusInk: 'auto',
-  statusEverywhere: true,
   doubleTapHome: true,
-  doubleTapStatus: true,
   chargeAnimation: true,
   mainPage: 1,
   themeId: 'simple',
@@ -120,9 +92,8 @@ const DEFAULTS: LauncherSettings = {
   rows: 5,
   iconStyle: 'colorful',
   swipeHintSeen: false,
-  topEdgeCardDismissed: false,
   homeCardDismissed: false,
-  overlayCardDismissed: false,
+  topSwipeCardDismissed: false,
   homeWallpaper: 'default',
   lockWallpaper: 'same',
   homePhoto: '',
@@ -133,7 +104,13 @@ const DEFAULTS: LauncherSettings = {
 
 const STORAGE_KEY = 'launcherSettings';
 /** Bump to re-apply new defaults once to settings saved by older versions. */
-const SETTINGS_VERSION = 11;
+const SETTINGS_VERSION = 12;
+
+/** Settings of parts that are gone. The installed app still reads some of them (the banner), so they are taken out. */
+const RETIRED = [
+  'edgeHandles', 'panelStatusBar', 'homeStatusBar', 'batteryPercent', 'statusInk', 'customBanner', 'statusEverywhere',
+  'doubleTapStatus', 'overlayCardDismissed', 'topEdgeCardDismissed',
+];
 
 function load(): LauncherSettings {
   try {
@@ -146,6 +123,8 @@ function load(): LauncherSettings {
       return DEFAULTS;
     }
     const { themedIcons, version, ...saved } = JSON.parse(raw);
+    // Version 12: Android's own bar and panels are used; the choices about the theme's own are dropped.
+    for (const key of RETIRED) delete saved[key];
     // Earlier versions stored an on/off switch; "off" meant original icons.
     const migrated = themedIcons === false && !saved.iconStyle ? { iconStyle: 'original' as const } : {};
     // Version 2 made glass icons the default for everyone.
@@ -167,15 +146,12 @@ function load(): LauncherSettings {
       (saved as { design?: string }).design === 'ios'
         ? { drawerStyle: 'all' as const }
         : {};
-    // Version 10: the launcher's own status row (with the exact-fill battery) is back on everywhere, once, for phones that
-    // had it switched off in version 9. A person who turns it off again keeps it off.
-    const ownBar = (version ?? 1) === 9 ? { panelStatusBar: true, homeStatusBar: true, statusEverywhere: true } : {};
     // Version 11: the app screen opens on the App Library (the grouped view), once; the chips at its top switch to
     // All apps, and the last chip a person picked is remembered from then on.
     const library = (version ?? 1) < 11 ? { drawerStyle: 'groups' as const } : {};
-    const result: LauncherSettings = { ...DEFAULTS, ...saved, ...migrated, ...glass, ...calm, ...vivid, ...pixel, ...noIphone, ...noLibrary, ...ownBar, ...library };
-    if ((version ?? 1) < 11 || (saved as { design?: string }).design === 'ios') {
-      // Once, on moving to Pixel: saved right away, so the migration is not repeated.
+    const result: LauncherSettings = { ...DEFAULTS, ...saved, ...migrated, ...glass, ...calm, ...vivid, ...pixel, ...noIphone, ...noLibrary, ...library };
+    if ((version ?? 1) < SETTINGS_VERSION || (saved as { design?: string }).design === 'ios') {
+      // Saved right away, so the migration is not repeated.
       LauncherKit?.setSetting(STORAGE_KEY, JSON.stringify({ ...result, version: SETTINGS_VERSION }));
     }
     return result;
@@ -200,7 +176,7 @@ function loadAndApply() {
   } catch {
     // older build
   }
-  enableCapsuleOnce();
+  retireNativePanels();
   setSchemeChoice(s.pixelColors);
   return s;
 }

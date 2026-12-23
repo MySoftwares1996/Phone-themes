@@ -6,19 +6,18 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LauncherKit, type InstalledApp } from '../../modules/launcher-kit';
 import { useSheetLayer } from '../backStack';
-import type { useEdgeTrigger } from '../hooks/useEdgeTrigger';
+import { canLockScreen } from '../doubleTapLock';
 import type { useOtaUpdates } from '../hooks/useOtaUpdates';
 import { usePowerSave } from '../hooks/powerSave';
-import { useLiveSettings } from '../liveAlerts/liveAlerts';
+import { useTopSwipe } from '../hooks/useTopSwipe';
 import { isStillPhoneApp, openDefaultAppsSettings } from '../phoneApp';
 import { ink, md } from '../pixel/md';
 import { useLightScheme } from '../pixel/scheme';
-import { useLauncherSettings } from '../settings/LauncherSettings';
-import { buildFeatureChecks, buildSetupChecks } from '../settings/health';
+import { buildFeatureChecks, buildSetupChecks, type SetupCheck } from '../settings/health';
 import { PAGE_TITLES, searchSettings, type Route, type SectionId } from './settings/catalog';
-import { AlertsPage, HelpPage, HomePage, LAYOUT_TEXT, LookPage, PanelsPage, PhonePage, SCHEME_LABEL, SectionPlaces } from './settings/pages';
-import { SetupProgressCard, askWifiName, batteryScreen, useWifiNameAllowed } from './settings/sections';
-import { BLUE, Divider, GREEN, Row, Section, SwitchRow, styles } from './settings/ui';
+import { HelpPage, HomePage, LookPage, PhonePage, SectionPlaces } from './settings/pages';
+import { SetupProgressCard, batteryScreen } from './settings/sections';
+import { BLUE, Divider, GREEN, Row, Section, styles } from './settings/ui';
 
 function useOnResume<T>(read: () => T) {
   const [value, setValue] = useState(read);
@@ -34,20 +33,18 @@ const readNotificationAccess = () => LauncherKit?.hasNotificationAccess() ?? fal
 const readDefaultLauncher = () => LauncherKit?.isDefaultLauncher() ?? false;
 
 /**
- * Settings: a full-screen page over the home screen. One short list of six groups; each opens one page with
+ * Settings: a full-screen page over the home screen. One short list of four groups; each opens one page with
  * everything about it, and the search jumps to the right place on that page.
  */
 export function SettingsSheet({
   visible,
   updates,
-  edge,
   apps,
   blurTarget,
   onClose,
 }: {
   visible: boolean;
   updates: ReturnType<typeof useOtaUpdates>;
-  edge: ReturnType<typeof useEdgeTrigger>;
   apps: InstalledApp[];
   blurTarget?: RefObject<ComponentRef<typeof View> | null>;
   onClose: () => void;
@@ -55,8 +52,7 @@ export function SettingsSheet({
   useLightScheme(); // redraw in the other colours when the phone's theme changes
   const insets = useSafeAreaInsets();
   const { height, width } = useWindowDimensions();
-  const { settings, update } = useLauncherSettings();
-  const liveSettings = useLiveSettings();
+  const topSwipe = useTopSwipe();
   // Hot or on Battery saver: no live blur behind Settings (the tint alone is light work).
   const saving = usePowerSave();
   // iOS-style navigation: the list, and one page pushed on top of it.
@@ -85,12 +81,6 @@ export function SettingsSheet({
       if (finished) setShown(null);
     });
   };
-  // One switch for the theme's notification centre, control centre and status row (details live under Options).
-  const panelsOn = settings.panelStatusBar || settings.homeStatusBar || settings.statusEverywhere || (edge.supported && edge.enabled);
-  const setPanels = (on: boolean) => {
-    update({ panelStatusBar: on, homeStatusBar: on, statusEverywhere: on });
-    if (edge.supported && edge.enabled !== on) edge.setEnabled(on);
-  };
   const [anim] = useState(() => new Animated.Value(0));
   const [mounted, setMounted] = useState(visible);
   const [query, setQuery] = useState('');
@@ -98,29 +88,21 @@ export function SettingsSheet({
   const notificationAccess = useOnResume(readNotificationAccess);
   const isDefault = useOnResume(readDefaultLauncher);
   const stillPhoneApp = useOnResume(isStillPhoneApp);
-  const wifiNameAllowed = useWifiNameAllowed();
   const setupChecks = buildSetupChecks({
     isDefault,
     notificationAccess,
-    overlayWanted: edge.supported && edge.enabled,
-    overlayPermitted: edge.permitted,
-    topEdge: edge.topEdge,
-    topEdgeEnabled: edge.topEdgeEnabled,
-    wifiName: wifiNameAllowed,
+    topSwipeOn: topSwipe.enabled,
     stillPhoneApp,
   });
   const todo = setupChecks.filter((c) => c.state === 'todo').length;
   const missingFeatures = buildFeatureChecks().some((f) => !f.available && f.inLatestApp);
   /** Opens the Android screen for one of the setup checks. */
-  const doNext = (id: string) => {
+  const doNext = (id: SetupCheck['id']) => {
     if (id === 'home') LauncherKit?.openHomeSettings();
     else if (id === 'phoneApp') openDefaultAppsSettings();
     else if (id === 'notifications') LauncherKit?.requestNotificationAccess();
-    else if (id === 'topEdge') edge.openAccessibilitySettings();
-    else if (id === 'overlay') edge.requestPermission();
-    else if (id === 'wifiName') void askWifiName();
-    else if (id === 'battery') batteryScreen(edge);
-    else go('phone');
+    else if (id === 'topSwipe') LauncherKit?.openAccessibilitySettings();
+    else batteryScreen();
   };
 
   // Android Back: out of a page first (the home screen's Back handler asks this layer before closing Settings).
@@ -240,22 +222,11 @@ export function SettingsSheet({
               <>
                 {LauncherKit && <SetupProgressCard checks={setupChecks} onNext={doNext} />}
                 <Section>
-                  <SwitchRow
-                    icon="toggle"
-                    color="#30B0C7"
-                    title="Notification centre, control centre & status bar"
-                    subtitle={!panelsOn ? 'Off: Android’s own' : edge.supported && !edge.topEdge ? 'Needs access: tap here' : 'The theme’s own, in every app'}
-                    value={panelsOn}
-                    onChange={setPanels}
-                    onOpen={() => go('panels')}
-                  />
-                  <Divider />
                   <Row
                     icon="color-palette"
                     color="#5E5CE6"
                     title={PAGE_TITLES.look}
-                    subtitle="Light or dark · wallpaper · theme"
-                    right={<Text style={styles.value}>{SCHEME_LABEL[settings.pixelColors]}</Text>}
+                    subtitle="Light or dark, wallpaper, theme"
                     onPress={() => go('look')}
                     chevron
                   />
@@ -264,19 +235,8 @@ export function SettingsSheet({
                     icon="grid"
                     color="#FF6B35"
                     title={PAGE_TITLES.home}
-                    subtitle="Layout · icons · widgets"
-                    right={<Text style={styles.value}>{LAYOUT_TEXT[settings.layout].label}</Text>}
+                    subtitle="Layout, icons, widgets, gestures"
                     onPress={() => go('home')}
-                    chevron
-                  />
-                  <Divider />
-                  <Row
-                    icon="notifications"
-                    color="#FF375F"
-                    title={PAGE_TITLES.alerts}
-                    subtitle="Capsule · charging animation"
-                    right={<Text style={styles.value}>{liveSettings.enabled ? 'On' : 'Off'}</Text>}
-                    onPress={() => go('alerts')}
                     chevron
                   />
                   {LauncherKit && (
@@ -286,15 +246,13 @@ export function SettingsSheet({
                         icon="shield-checkmark"
                         color={GREEN}
                         title={PAGE_TITLES.phone}
-                        subtitle="Home app · access · battery"
+                        subtitle="Home app, access, battery"
                         right={
                           todo > 0 ? (
                             <View style={styles.badge} accessibilityLabel={`${todo} to do`}>
                               <Text style={styles.badgeText}>{todo}</Text>
                             </View>
-                          ) : (
-                            <Text style={styles.value}>All set</Text>
-                          )
+                          ) : undefined
                         }
                         onPress={() => go('phone')}
                         chevron
@@ -306,7 +264,7 @@ export function SettingsSheet({
                     icon="cloud-download"
                     color={BLUE}
                     title={PAGE_TITLES.help}
-                    subtitle="Version · send a report"
+                    subtitle="Version, send a report"
                     right={
                       updates.isUpdatePending || missingFeatures ? (
                         <Text style={styles.valueWarn}>{updates.isUpdatePending ? 'Restart' : 'Install app'}</Text>
@@ -355,10 +313,8 @@ export function SettingsSheet({
             >
               <SectionPlaces.Provider value={place}>
                 {shown === 'look' && <LookPage />}
-                {shown === 'home' && <HomePage apps={apps} />}
-                {shown === 'panels' && <PanelsPage edge={edge} on={panelsOn} onChange={setPanels} />}
-                {shown === 'alerts' && <AlertsPage notificationAccess={notificationAccess} />}
-                {shown === 'phone' && <PhonePage edge={edge} checks={setupChecks} onOpen={doNext} />}
+                {shown === 'home' && <HomePage apps={apps} canLock={topSwipe.running && canLockScreen()} />}
+                {shown === 'phone' && <PhonePage checks={setupChecks} onOpen={doNext} />}
                 {shown === 'help' && <HelpPage updates={updates} />}
               </SectionPlaces.Provider>
             </ScrollView>

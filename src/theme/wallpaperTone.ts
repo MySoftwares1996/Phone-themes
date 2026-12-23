@@ -18,17 +18,15 @@ const measured = new Map<string, number>();
  * - A gradient wallpaper: from its first (top) colour.
  * - A photo: measured natively where the build can (`getImageBrightnessAsync`). Until then, or if it fails, it
  *   follows the phone's light or dark theme, which is only a guess about the photo.
- * `choice`: the person's own pick ("Light" / "Dark") wins over all of this.
  */
 export function useWallpaperTone(
-  choice: 'auto' | 'light' | 'dark',
   photo: string | null,
   colors: readonly string[],
 ): { tone: 'light' | 'dark'; measured: boolean } {
   const lightScheme = useLightScheme();
   const [read, setRead] = useState<{ uri: string; v: number } | null>(null);
   useEffect(() => {
-    if (choice !== 'auto' || !photo || measured.has(photo)) return;
+    if (!photo || measured.has(photo)) return;
     const measure = LauncherKit?.getImageBrightnessAsync;
     if (!measure) return;
     let live = true;
@@ -43,10 +41,8 @@ export function useWallpaperTone(
     return () => {
       live = false;
     };
-  }, [choice, photo]);
+  }, [photo]);
   const lum = photo ? (measured.get(photo) ?? (read?.uri === photo ? read.v : null)) : null;
-  if (choice === 'light') return { tone: 'light', measured: true };
-  if (choice === 'dark') return { tone: 'dark', measured: true };
   if (!photo) return { tone: brightnessOf(colors[0] ?? '#000000') > 0.6 ? 'dark' : 'light', measured: true };
   if (lum != null) return { tone: lum > 0.6 ? 'dark' : 'light', measured: true };
   return { tone: lightScheme ? 'dark' : 'light', measured: false };

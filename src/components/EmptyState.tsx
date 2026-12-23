@@ -19,7 +19,7 @@ type Props = {
 
 /**
  * The one empty (or error) state of the interface: an icon, what happened, and at most one thing to do about it.
- * Used by the notification centre and the App Library search, so they read the same.
+ * Used by the App Library search.
  */
 export function EmptyState({ icon, title, body, action, color, mutedColor, minHeight }: Props) {
   return (

@@ -39,34 +39,8 @@ over-the-air (OTA) updates through EAS Update.
   - **Icons per row** (3–6) and **rows per screen** (4–7) are adjustable.
   - **Icon size** (Small, Medium, Large) and **icon spacing** (Compact,
     Normal, Wide) apply to the home pages, the drawer and the dock.
-- **Control centre** (iOS 26 "liquid glass" style): swipe down on the home
-  screen. The live home screen blurs behind it (Android 12+) and clear glass
-  modules with a light rim and sheen drop in with your finger; active
-  controls turn into colored glass. Swipe up, tap empty space or press Back
-  to close.
-  - Connectivity block (airplane, mobile data, Wi-Fi, Bluetooth), Focus (Do
-    Not Disturb), sound mode (Ring / Vibrate / Silent), rotation lock,
-    location, battery, tall brightness and volume sliders, and round buttons
-    for flashlight, alarms, camera and settings.
-  - Direct controls: flashlight, sound mode, Do Not Disturb, rotation lock,
-    brightness and media volume. Airplane, mobile data, Wi-Fi, Bluetooth and
-    location show their state and open Android's own panel: Android doesn't
-    let regular apps switch these directly.
-  - Brightness and rotation lock need "Modify system settings"; silent mode
-    and Do Not Disturb need "Do Not Disturb access". The first touch opens the
-    page to allow each, once.
-  - **From any app**: swipe down from the top-right corner of the screen in
-    any app and the same control centre opens over it (the app behind blurs on
-    Android 12+). Needs "Display over other apps" (the home screen asks once)
-    and runs a small background service with a silent notification. Turn it
-    off in Settings → Control centre. Some phones' battery savers stop
-    background services: allow the launcher to run in the background there.
-- **Notification centre** (iOS 26 glass): swipe down on the left half of the
-  home screen (the right half opens the control centre), or from the
-  small handle just under the status bar at the top-left, in any app. Notifications on glass cards, stacked per app
-  (tap a stack to expand), "Earlier" for older ones; tap to open, swipe
-  sideways to dismiss, ✕ then "Clear all". Needs "Notification access"
-  (asked once; also powers the music widget).
+- **Notifications, quick settings and status bar** are Android's own. Swiping down on the home screen pulls down
+  Android's panel (left half: notifications, right half: quick settings).
 - **Widgets page**: swipe right from the first home page (in the Drawer
   layout it is the home screen). Weather (Open-Meteo, from your rough
   location; asks once), calendar with your next event (asks once), music
@@ -83,16 +57,14 @@ over-the-air (OTA) updates through EAS Update.
   Weather, Calendar, Music, Battery, Suggested apps). Done or tapping empty
   space finishes. Widgets flow like iOS: small ones two to a row, medium and
   large take the full width, all sized to fit without scrolling.
-- **Settings** (⋯ or touch and hold the wallpaper): an iOS 26 glass page with
-  a live icon preview, grouped glass cards, iOS switches, notification access
-  and default-home status, and app updates.
+- **Settings** (touch and hold the wallpaper): one short list of four groups, with a search that jumps to the right place.
 - **Glass clock card** at the top of the home screen.
 - **Glass icons** (default): every app's icon redrawn as clear iOS 26 style
   glass — the app's symbol in white on a glass tile. Colorful, Tinted and
   Original are still in Settings → Icon style.
 - **Glass finish**: the dock, search bar and All apps (which blurs the home
   screen behind it) use the same glass panes.
-- **Dock**: the launcher's own Phone app (opens directly, never Android's "Open with" chooser), then the phone's own default messages, browser and camera apps.
+- **Dock**: the phone's own default phone, messages, browser and camera apps.
   - Android does not let a normal app restyle other apps or the Settings
     screens directly; the wallpaper-driven colors are as far as it goes.
 - **OTA updates**: `expo-updates` checks for a new bundle on launch and on
@@ -136,7 +108,7 @@ channel `production`):
   minutes) and downloads in the background. Updates install automatically,
   without asking: the launcher restarts into the new version when it goes to
   the background (you opened an app), or else when you return to the home
-  screen. Home screen settings (⋮) → **App updates** shows the running
+  screen. Home screen settings (⋮) → **Updates & help** shows the running
   version and has a **Check for updates** button.
 - `runtimeVersion` uses the `fingerprint` policy: a phone only receives
   updates built for the same native code. JavaScript and theme changes go out
@@ -164,15 +136,8 @@ Add a spec to the `LIST` in `src/theme/themes.ts` (it goes through `make()`),
 with a `wallpaperId` that exists in the wallpaper list. It then shows up in
 Settings → Theme; nothing else needs registering.
 
-### Swipe from the very top (optional)
+### "Phone Themes top swipe" in Android's accessibility settings
 
-Android's status bar sits above every normal app window, so by default a swipe from the very top opens Android's own panel. To use the glass centres there instead, turn on **Settings → Control & notification centre → Swipe from the very top**, which opens Android's accessibility settings: choose **Phone Themes top swipe** and switch it on. It places an invisible touch strip over the status bar (left half: notifications, right half: controls) and reads nothing on the screen.
-While it is on, Android's own shade is also closed whenever it opens anyway (a swipe the strip missed, or a phone that handles the status bar itself), and the glass centre opens in its place; the lock screen's pull-down is left to Android.
-The home screen shows a card with these steps until it is on. On Android 13 and later, Android greys the switch out for apps installed outside the Play Store: first open **App info → ⋮ → Allow restricted settings** (the card and Settings have a button for it).
-Once the next APK includes `pending/hide-system-shade.patch`, Android's own shade is also closed whenever it opens anyway, and the glass centre opens in its place.
-
-On Android 13 and later, a sideloaded app's accessibility switch can be greyed out ("Restricted setting"). Open the app's info page in Android settings, tap ⋮ → **Allow restricted settings**, then switch it on.
-
-### Phone app (dialer)
-
-The launcher includes a glass Phone app: Favourites, Recents, Contacts, Keypad and an iOS-style call screen (mute, keypad, speaker, hold, end; Accept/Decline for incoming calls, also as a full-screen notification over the lock screen). Make it the default in **Settings → Default apps → Phone**; Android then hands it every call and any `tel:` link opens it. The dock's phone icon always opens it, default or not. Android itself still connects the calls and plays the ringtone.
+Earlier versions had their own panels and used this service to open them. The panels are gone, so it can be switched off.
+While it is on, the installed app still catches the swipe from the top and passes it on to Android's panel, which then
+opens a moment late. Locking the phone with a double tap on the home screen still needs it.

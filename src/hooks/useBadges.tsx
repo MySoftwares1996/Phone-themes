@@ -10,7 +10,7 @@ const BadgeContext = createContext<Record<string, number>>({});
 
 /**
  * How many notifications each app has, for the red badge on its icon. Read from the same
- * notification list as the notification centre (needs Notification access), and only checked
+ * notification list Android gives (needs Notification access), and only checked
  * while the launcher is on screen. A cheap version check first, so nothing is re-read unchanged.
  */
 export function BadgeProvider({ children }: { children: ReactNode }) {

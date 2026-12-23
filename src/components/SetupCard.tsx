@@ -1,12 +1,10 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, AppState, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { LauncherKit } from '../../modules/launcher-kit';
 import type { SetupStatus } from '../hooks/useLauncherSetup';
 import { isStillPhoneApp, openDefaultAppsSettings } from '../phoneApp';
 import { useTheme } from '../theme/ThemeContext';
-
-/** Android 13+ blocks accessibility switches for side-loaded apps until "Allow restricted settings". */
-export const RESTRICTED_SETTINGS = Platform.OS === 'android' && Number(Platform.Version) >= 33;
 
 /** One short question with two buttons: Allow, or Not allowed. */
 function PermissionCard({
@@ -113,64 +111,18 @@ export function PhoneAppCard() {
   );
 }
 
-/** "Display over other apps", so the control centre opens from any app. */
-export function OverlayPermissionCard({ onAllow, onDismiss }: { onAllow: () => void; onDismiss: () => void }) {
-  return (
-    <PermissionCard
-      title="Control centre in every app?"
-      body="Allow “Display over other apps” to open it from the top-right corner."
-      onAllow={onAllow}
-      onDeny={onDismiss}
-    />
-  );
-}
-
 /**
- * Replaces Android's own notification shade and quick settings. Only an
- * accessibility service can cover the status bar, so Allow takes the user to
- * that one switch. If Android blocks the switch (side-loaded apps), the card
- * comes back with the one extra step and Allow goes there instead.
+ * Only while the accessibility service from the time of the theme's own panels is still on: the installed app then
+ * catches the swipe from the top and passes it on, so Android's panel opens a moment late.
  */
-export function TopEdgeCard({
-  enabledButStopped,
-  onAllowRestricted,
-  onOpenAccessibility,
-  onDismiss,
-}: {
-  enabledButStopped: boolean;
-  onAllowRestricted: () => void;
-  onOpenAccessibility: () => void;
-  onDismiss: () => void;
-}) {
-  const [asked, setAsked] = useState(false);
-  const needsRestricted = RESTRICTED_SETTINGS && asked && !enabledButStopped;
-
-  if (needsRestricted) {
-    return (
-      <PermissionCard
-        title="Still off"
-        body="If the switch was greyed out: App info → ⋮ → Allow restricted settings, then Allow again."
-        allowLabel="Open App info"
-        onAllow={() => {
-          setAsked(false);
-          onAllowRestricted();
-        }}
-        onDeny={onDismiss}
-      />
-    );
-  }
+export function TopSwipeCard({ onDismiss }: { onDismiss: () => void }) {
   return (
     <PermissionCard
-      title={enabledButStopped ? 'Top swipe was stopped' : 'Use these instead of Android’s panels?'}
-      body={
-        enabledButStopped
-          ? 'Android stopped it. Turn “Phone Themes top swipe” off and on again.'
-          : 'Swipe down from the top in any app: notifications on the left, controls on the right.'
-      }
-      onAllow={() => {
-        setAsked(true);
-        onOpenAccessibility();
-      }}
+      title="Switch off the old top swipe?"
+      body="The theme no longer has its own panels. With “Phone Themes top swipe” off, Android’s open directly. Double-tap to lock then stops working."
+      allowLabel="Open"
+      denyLabel="Keep"
+      onAllow={() => LauncherKit?.openAccessibilitySettings()}
       onDeny={onDismiss}
     />
   );

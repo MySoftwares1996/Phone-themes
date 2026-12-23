@@ -1,23 +1,18 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
-import { Alert, AppState, Image, PermissionsAndroid, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, AppState, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { launchIntent } from '../../launch';
 import { haptic } from '../../haptics';
-import { noted } from '../../support/errorLog';
 import { hitSlopFor } from '../../design/tokens';
-import { canLockScreen } from '../../doubleTapLock';
 import { LauncherKit, type InstalledApp } from '../../../modules/launcher-kit';
-import type { useEdgeTrigger } from '../../hooks/useEdgeTrigger';
 import type { useOtaUpdates } from '../../hooks/useOtaUpdates';
 import { ICON_SIZES, useLauncherSettings } from '../../settings/LauncherSettings';
 import { ink } from '../../pixel/md';
 import { useTheme } from '../../theme/ThemeContext';
 import { themeList, type LauncherTheme } from '../../theme/themes';
 import { getWallpaper, resolveWallpapers, WALLPAPERS, type Wallpaper } from '../../theme/wallpapers';
-import { setLiveSettings, useLiveSettings } from '../../liveAlerts/liveAlerts';
 import { Glass } from '../Glass';
-import { hasPhoneAccess, requestPhoneAccess } from '../PanelStatusBar';
 import { GlowTile, shownStyle, useAppColor } from '../GlowIcon';
 import { useAppIcon } from '../InstalledAppIcon';
 import { buildFeatureChecks, setupProgress, type SetupCheck } from '../../settings/health';
@@ -29,12 +24,10 @@ import {
   GREEN,
   ICON_STYLE_TEXT,
   cap,
-  Segmented,
   SwitchRow,
   Section,
   Divider,
   Row,
-  PickerRow,
   styles,
 } from './ui';
 
@@ -46,45 +39,24 @@ const MANUAL_TEXT = {
   error: 'Could not check. Are you online?',
 };
 
-/** "Phone" access for the status row: mobile signal of each SIM, and the call pill. Stays on the phone. */
-/**
- * Gestures: double-tap to lock. Only shown once this build can lock the phone (the native side ships in a newer
- * APK), so no switch ever sits there doing nothing.
- */
-export function GesturesSection({ edge }: { edge: ReturnType<typeof useEdgeTrigger> }) {
+/** Double-tap to lock (while the accessibility service it needs is on), and the way to the phone's own wake switch. */
+export function GesturesSection({ canLock }: { canLock: boolean }) {
   const { settings, update } = useLauncherSettings();
-  if (!canLockScreen()) return null;
   return (
-    <Section
-      title="Gestures"
-      footer="Two quick taps lock the phone, like the power button. Waking it is your phone’s own switch."
-    >
-      <SwitchRow
-        icon="lock-closed"
-        color="#5E5CE6"
-        title="Double-tap the home screen to lock"
-        subtitle={
-          edge.topEdge
-            ? 'Two taps on empty space'
-            : 'Turn on “Swipe from the very top” above first'
-        }
-        value={settings.doubleTapHome}
+    <Section title="Gestures">
+      {canLock && (
+        <>
+          <SwitchRow
+            icon="lock-closed"
+            color="#5E5CE6"
+            title="Double-tap the home screen to lock"
+            subtitle="Works while “Phone Themes top swipe” is on"
+            value={settings.doubleTapHome}
             onChange={(doubleTapHome) => update({ doubleTapHome })}
-            label="Double-tap the home screen to lock"
-      />
-      <Divider />
-      <SwitchRow
-        icon="phone-portrait"
-        color="#0A84FF"
-        title="Double-tap the status bar to lock"
-        subtitle={
-          edge.topEdge ? 'In every app' : 'Turn on “Swipe from the very top” above first'
-        }
-        value={settings.doubleTapStatus}
-            onChange={(doubleTapStatus) => update({ doubleTapStatus })}
-            label="Double-tap the status bar to lock"
-      />
-      <Divider />
+          />
+          <Divider />
+        </>
+      )}
       <Row
         icon="sunny"
         color="#FF9F0A"
@@ -97,61 +69,11 @@ export function GesturesSection({ edge }: { edge: ReturnType<typeof useEdgeTrigg
   );
 }
 
-/** Live Alerts: the capsule at the top for rides, orders, timers and other things that are going on. */
-export function LiveAlertsSection() {
-  const live = useLiveSettings();
-  const apps = Object.entries(live.seen).sort((a, b) => a[1].localeCompare(b[1]));
-  return (
-    <Section
-      title="Live Alerts"
-      footer="Swipe a capsule right to put it away, left for the next one. Apps join this list once they have shown one."
-    >
-      <SwitchRow
-        icon="pulse"
-        color="#FF375F"
-        title="Live Alerts"
-        subtitle="A capsule for rides, orders and timers"
-        value={live.enabled} onChange={(enabled) => setLiveSettings({ enabled })} label="Live Alerts"
-      />
-      <Divider />
-      <PickerRow icon="hand-left" color="#0A84FF" title="Touch a capsule to">
-        <Segmented<'open' | 'card'>
-          options={['open', 'card']}
-          value={live.tap}
-          onChange={(tap) => setLiveSettings({ tap })}
-          label={(v) => ({ open: 'Open the app', card: 'View the card' })[v]}
-        />
-      </PickerRow>
-      <Divider />
-      <SwitchRow
-        icon="ellipse"
-        color="#30D158"
-        title="Shrink to a bubble after a while"
-        subtitle="When nothing about it has changed"
-        value={live.bubble} onChange={(bubble) => setLiveSettings({ bubble })} label="Shrink to a bubble"
-      />
-      {apps.map(([pkg, name]) => (
-        <View key={pkg}>
-          <Divider />
-          <SwitchRow
-            icon="notifications"
-            color="#8E8E93"
-            title={name}
-            value={!live.off.includes(pkg)}
-                onChange={(on) => setLiveSettings({ off: on ? live.off.filter((x) => x !== pkg) : [...live.off, pkg] })}
-                label={`Live Alerts for ${name}`}
-          />
-        </View>
-      ))}
-    </Section>
-  );
-}
-
 /**
  * Keeping the launcher on the phone: Android (ColorOS above all) closes apps it limits in the background, and a home
  * screen that is closed is replaced by the phone's own launcher.
  */
-export function RunningSection({ edge }: { edge: ReturnType<typeof useEdgeTrigger> }) {
+export function RunningSection() {
   const [unlimited, setUnlimited] = useState<boolean | null>(null);
   useEffect(() => {
     const read = () => {
@@ -199,7 +121,7 @@ export function RunningSection({ edge }: { edge: ReturnType<typeof useEdgeTrigge
             launchIntent('android.intent.action.MAIN', {
               packageName: 'com.coloros.safecenter',
               className: 'com.coloros.safecenter.startupapp.StartupAppListActivity',
-            }).catch(() => edge.openAppSettings())
+            }).catch(() => LauncherKit?.openAppSettings())
           }
           chevron
         />
@@ -260,101 +182,36 @@ export function ReportSection() {
   );
 }
 
-const OWNER_COMMAND = 'adb shell dpm set-device-owner com.phonethemes.launcher/expo.modules.launcherkit.LauncherAdminReceiver';
-
 /**
- * Making the launcher the phone's "device owner" lets it switch off the phone's own status bar and pull-down panels
- * (ColorOS opened its own under the theme's). Set once from a computer; released from here.
+ * Only on a phone where the launcher was made the "device owner" from a computer (it could then switch off the phone's
+ * own bar and panels). Nothing uses the role any more, so the one thing left is giving it back.
  */
-export function DeviceOwnerRow() {
-  const [owner, setOwner] = useState<boolean | null>(null);
-  const [off, setOff] = useState(false);
-  useEffect(() => {
-    if (!LauncherKit?.supportsDeviceOwner?.()) return;
-    const read = () => {
-      setOwner(LauncherKit?.isDeviceOwner?.() ?? false);
-      setOff(LauncherKit?.isPhoneBarOff?.() ?? false);
-    };
-    read();
-    const sub = AppState.addEventListener('change', (s) => s === 'active' && read());
-    return () => sub.remove();
-  }, []);
-  if (!LauncherKit?.supportsDeviceOwner?.()) return null;
-
-  const explain = () =>
-    Alert.alert(
-      'Switch off the phone’s own bar and panels',
-      'Do this only if you want it. Sign out of every account first (Settings › Accounts), switch on USB debugging, connect to a computer and run:\n\n' +
-        OWNER_COMMAND +
-        '\n\nThen come back here. You can give the role back at any time from this page.',
-    );
-  const change = (v: boolean) => setOff(LauncherKit?.setPhoneBarOff?.(v) ? v : !v);
+export function DeviceOwnerSection() {
+  const [owner, setOwner] = useState(() => {
+    try {
+      return LauncherKit?.isDeviceOwner?.() ?? false;
+    } catch {
+      return false;
+    }
+  });
+  if (!owner) return null;
   const release = () =>
-    Alert.alert('Give back device owner?', 'The phone’s own bar and panels come back on.', [
+    Alert.alert('Give back device owner?', 'The theme no longer uses it.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Give back',
         style: 'destructive',
         onPress: () => {
-          if (LauncherKit?.releaseDeviceOwner?.()) {
-            setOwner(false);
-            setOff(false);
-          } else Alert.alert('Could not give it back', 'Try again, or run: adb shell dpm remove-active-admin com.phonethemes.launcher/expo.modules.launcherkit.LauncherAdminReceiver');
+          if (LauncherKit?.releaseDeviceOwner?.()) setOwner(false);
+          else Alert.alert('Could not give it back', 'Try again, or run: adb shell dpm remove-active-admin com.phonethemes.launcher/expo.modules.launcherkit.LauncherAdminReceiver');
         },
       },
     ]);
-
-  if (!owner) {
-    return (
-      <Row
-        icon="phone-portrait"
-        color="#8E8E93"
-        title="Phone’s own bar and panels"
-        subtitle="Switch them off with a one-time setup from a computer"
-        onPress={explain}
-        right={<Text style={styles.value}>Set up</Text>}
-        chevron
-      />
-    );
-  }
   return (
-    <>
-      <SwitchRow
-        icon="phone-portrait"
-        color="#34C759"
-        title="Switch off the phone’s own bar and panels"
-        subtitle={off ? 'Off. Only the theme’s bar and panels open' : 'On. The phone’s own bar and panels still work'}
-        value={off} onChange={change} label="Switch off the phone’s own bar and panels"
-      />
-      <Divider />
-      <Row icon="exit" color="#FF453A" title="Give back device owner" subtitle="Puts everything back as it was" onPress={release} chevron />
-    </>
+    <Section>
+      <Row icon="exit" color="#FF453A" title="Give back device owner" subtitle="The theme no longer uses it" onPress={release} chevron />
+    </Section>
   );
-}
-
-/** Android gives a Wi-Fi network's name only to apps allowed to see precise location. */
-const WIFI_NAME_PERMISSION = 'android.permission.ACCESS_FINE_LOCATION' as const;
-
-/** Whether the Wi-Fi name may be read (the location permission), read again whenever the app comes back. */
-export function useWifiNameAllowed(): boolean | undefined {
-  const [allowed, setAllowed] = useState<boolean | undefined>(undefined);
-  useEffect(() => {
-    if (!LauncherKit) return;
-    let alive = true;
-    const read = () => void PermissionsAndroid.check(WIFI_NAME_PERMISSION).then((v) => alive && setAllowed(v)).catch(noted('useWifiNameAllowed'));
-    read();
-    const sub = AppState.addEventListener('change', (st) => st === 'active' && read());
-    return () => {
-      alive = false;
-      sub.remove();
-    };
-  }, []);
-  return allowed;
-}
-
-/** Asks for the Wi-Fi name permission (Android's own dialog). */
-export function askWifiName() {
-  return PermissionsAndroid.request(WIFI_NAME_PERMISSION).catch(noted('askWifiName'));
 }
 
 /** One card at the top of Settings: how far setup is and the single next step. Gone when everything is done. */
@@ -363,7 +220,7 @@ export function SetupProgressCard({
   onNext,
 }: {
   checks: SetupCheck[];
-  onNext: (id: string) => void;
+  onNext: (id: SetupCheck['id']) => void;
 }) {
   const { done, total, next } = setupProgress(checks);
   if (!next) return null;
@@ -389,35 +246,6 @@ export function SetupProgressCard({
         </Pressable>
       </View>
     </View>
-  );
-}
-
-export function PhoneAccessRow() {
-  const [allowed, setAllowed] = useState<boolean | null>(null);
-  useEffect(() => {
-    let alive = true;
-    const read = () => void hasPhoneAccess().then((v) => alive && setAllowed(v));
-    read();
-    const sub = AppState.addEventListener('change', (s) => s === 'active' && read());
-    return () => {
-      alive = false;
-      sub.remove();
-    };
-  }, []);
-  const ask = () => void requestPhoneAccess().then(setAllowed);
-  return (
-    <Row
-      icon="cellular"
-      color="#34C759"
-      title="Mobile signal & call pill"
-      subtitle={
-        allowed
-          ? 'Allowed'
-          : 'Needs “Phone” access'
-      }
-      onPress={allowed ? undefined : ask}
-      right={allowed ? <Ionicons name="checkmark-circle" size={22} color="#30D158" /> : <Text style={styles.valueWarn}>Allow</Text>}
-    />
   );
 }
 
@@ -555,6 +383,15 @@ export function ThemeSection() {
         title="Animations"
         subtitle="Soft taps, page parallax and app open zoom"
         value={settings.animations} onChange={(v) => update({ animations: v })} label="Animations"
+      />
+      <Divider />
+      <SwitchRow
+        icon="battery-charging"
+        color="#30D158"
+        title="Charging animation"
+        subtitle="When the charger goes in"
+        value={settings.chargeAnimation}
+        onChange={(chargeAnimation) => update({ chargeAnimation })}
       />
     </Section>
   );
@@ -753,31 +590,29 @@ export function UpdatesSection({ updates }: { updates: ReturnType<typeof useOtaU
   );
 }
 
-export function batteryScreen(edge: ReturnType<typeof useEdgeTrigger>) {
+export function batteryScreen() {
   launchIntent('android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS').catch(() =>
-    edge.openAppSettings(),
+    LauncherKit?.openAppSettings(),
   );
 }
 
-const CHECK_ICONS: Record<string, IconName> = {
+const CHECK_ICONS: Record<SetupCheck['id'], IconName> = {
   home: 'home',
   notifications: 'notifications',
-  topEdge: 'swap-vertical',
-  overlay: 'layers',
+  topSwipe: 'swap-vertical',
   battery: 'battery-charging',
-  wifiName: 'wifi',
   phoneApp: 'call',
 };
 
 /** Everything the phone must allow, each with the one Android screen where it is switched on. */
-export function SetupSection({ checks, onOpen }: { checks: SetupCheck[]; onOpen: (id: string) => void }) {
+export function SetupSection({ checks, onOpen }: { checks: SetupCheck[]; onOpen: (id: SetupCheck['id']) => void }) {
   const { update } = useLauncherSettings();
   return (
     <Section title="Setup" footer="Each one opens the Android screen where it is switched on. The tick appears when you come back.">
       {checks.map((c) => (
         <View key={c.id}>
           <Row
-            icon={CHECK_ICONS[c.id] ?? 'checkmark'}
+            icon={CHECK_ICONS[c.id]}
             color={c.state === 'ok' ? GREEN : c.state === 'todo' ? '#FF9F0A' : '#8E8E93'}
             title={c.title}
             subtitle={c.detail}
@@ -800,7 +635,7 @@ export function SetupSection({ checks, onOpen }: { checks: SetupCheck[]; onOpen:
         title="Show setup prompts again"
         subtitle="The cards on the home screen"
         onPress={() => {
-          update({ homeCardDismissed: false, overlayCardDismissed: false, topEdgeCardDismissed: false });
+          update({ homeCardDismissed: false, topSwipeCardDismissed: false });
           haptic('select');
         }}
       />

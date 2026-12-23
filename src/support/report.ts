@@ -3,7 +3,6 @@ import { Dimensions, Platform } from 'react-native';
 
 import { LauncherKit } from '../../modules/launcher-kit';
 import { quietErrorLines } from './errorLog';
-import { tileTapLines } from './tileLog';
 
 /**
  * A problem report the owner can send with Android's share sheet: which build is running, the phone, what the
@@ -71,9 +70,7 @@ export async function buildReport(): Promise<string> {
   add(`Default home app: ${yesNo(safe(() => LauncherKit?.isDefaultLauncher(), null))}`);
   add(`Default phone app: ${yesNo(safe(() => LauncherKit?.isDefaultDialer(), null))}`);
   add(`Notification access: ${yesNo(safe(() => LauncherKit?.hasNotificationAccess(), null))}`);
-  add(`Show over other apps: ${yesNo(safe(() => LauncherKit?.canDrawOverlays(), null))}`);
   add(`Top-edge accessibility service: ${edge ? `${yesNo(edge.topEdgeEnabled)} (running: ${yesNo(edge.topEdge)})` : 'unknown'}`);
-  add(`Edge swipe zone: ${edge ? `showing: ${yesNo(edge.showing)}${edge.error ? `, error: ${edge.error}` : ''}` : 'unknown'}`);
   add(`No battery limits: ${yesNo(safe(() => LauncherKit?.isIgnoringBatteryOptimizations?.(), null))}`);
   add();
   add('[Last crash]');
@@ -94,10 +91,6 @@ export async function buildReport(): Promise<string> {
   add('[JavaScript errors since the launcher started]');
   if (errors.length === 0) add('none');
   for (const e of errors) add(`${when(e.time)}${e.fatal ? ' (fatal)' : ''}: ${e.text}`);
-  add();
-  add('[Recent Control Centre switch taps]');
-  const taps = tileTapLines();
-  add(taps.length ? taps.join('\n') : 'none');
   add();
   add('[Actions that failed quietly: apps that did not open, shares, prompts]');
   const quiet = quietErrorLines();

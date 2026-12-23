@@ -48,30 +48,20 @@ test('a Pixel user keeps their choices (grouped app list stays)', () => {
   expect(s.pixelColors).toBe('dark');
 });
 
-test('settings of a Pixel user who is up to date are not rewritten', () => {
-  load({ version: 11, design: 'pixel', drawerStyle: 'all' });
-  expect(JSON.parse(mockFake.store.get('launcherSettings')!).version).toBe(11);
+test('settings of a person who is up to date are not rewritten', () => {
+  const saved = JSON.stringify({ version: 12, drawerStyle: 'all' });
+  load({ version: 12, drawerStyle: 'all' });
+  expect(mockFake.store.get('launcherSettings')).toBe(saved);
 });
 
-test("the launcher's status row comes back once for phones that had it switched off, and a later choice sticks", () => {
-  const was = load({ version: 9, design: 'pixel', homeStatusBar: false, panelStatusBar: false, statusEverywhere: false });
-  expect(was.homeStatusBar).toBe(true);
-  expect(was.panelStatusBar).toBe(true);
-  expect(was.statusEverywhere).toBe(true);
-  const later = load({ version: 10, design: 'pixel', homeStatusBar: false });
-  expect(later.homeStatusBar).toBe(false);
-});
-
-test('Live Alerts are switched on once, then a later choice sticks', () => {
-  load({ version: 10, design: 'pixel', drawerStyle: 'all' }, { liveAlerts: JSON.stringify({ enabled: false }) });
-  expect(JSON.parse(mockFake.store.get('liveAlerts')!).enabled).toBe(true);
-  expect(mockFake.store.get('liveAlertsBack')).toBe('1');
-  // Already done once: a phone where the person has turned it off again keeps it off.
-  load(
-    { version: 10, design: 'pixel', drawerStyle: 'all' },
-    { liveAlerts: JSON.stringify({ enabled: false }), liveAlertsBack: '1' },
-  );
-  expect(JSON.parse(mockFake.store.get('liveAlerts')!).enabled).toBe(false);
+test('the choices about the old panels, status row and banner are taken out, since the installed app still reads them', () => {
+  load({ version: 11, drawerStyle: 'all', customBanner: true, homeStatusBar: true, statusEverywhere: true, columns: 5 });
+  const saved = JSON.parse(mockFake.store.get('launcherSettings')!);
+  expect(saved).not.toHaveProperty('customBanner');
+  expect(saved).not.toHaveProperty('homeStatusBar');
+  expect(saved).not.toHaveProperty('statusEverywhere');
+  expect(saved.columns).toBe(5);
+  expect(saved.version).toBe(12);
 });
 
 test('the app screen opens on the App Library once; the chip a person picks afterwards is kept', () => {

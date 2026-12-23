@@ -1,13 +1,11 @@
 import { Platform } from 'react-native';
 
 /** The pages Settings has, in the order of the list. Everything else is a section on one of them. */
-export type Route = 'look' | 'home' | 'panels' | 'alerts' | 'phone' | 'help';
+export type Route = 'look' | 'home' | 'phone' | 'help';
 
 export const PAGE_TITLES: Record<Route, string> = {
   look: 'Colours & wallpaper',
   home: 'Home & App Library',
-  panels: 'Panels & status bar',
-  alerts: 'Notifications & Live Alerts',
   phone: 'Phone & permissions',
   help: 'Updates & help',
 };
@@ -21,11 +19,7 @@ export type SectionId =
   | 'icons'
   | 'library'
   | 'widgets'
-  | 'open'
-  | 'status'
   | 'gestures'
-  | 'live'
-  | 'alerts'
   | 'setup'
   | 'running'
   | 'updates'
@@ -45,6 +39,7 @@ export const SEARCH: SearchEntry[] = [
   { title: 'Same wallpaper on lock screen', route: 'look', section: 'wallpaper', words: 'lock' },
   { title: 'Theme', route: 'look', section: 'theme', words: 'colours colors look style' },
   { title: 'Animations', route: 'look', section: 'theme', words: 'motion parallax zoom' },
+  { title: 'Charging animation', route: 'look', section: 'theme', words: 'charger battery power' },
   { title: 'Live wallpaper', route: 'look', section: 'theme', words: 'moving light' },
   { title: 'Layout', route: 'home', section: 'layout', words: 'home screen pages widgets standard drawer' },
   { title: 'Icons per row', route: 'home', section: 'layout', words: 'columns rows grid' },
@@ -59,21 +54,11 @@ export const SEARCH: SearchEntry[] = [
   { title: 'Widget look', route: 'home', section: 'widgets', words: 'soft dark light clear glass text readable' },
   { title: 'Place the widgets', route: 'home', section: 'widgets', words: 'top middle bottom position placement align' },
   { title: 'Auto height', route: 'home', section: 'widgets', words: 'size tall short length widget' },
-  { title: 'Open from any app', route: 'panels', section: 'open', words: 'swipe top edge panel quick settings control notification centre' },
-  { title: 'Swipe from the very top', route: 'panels', section: 'open', words: 'accessibility service handles' },
-  { title: 'Status row', route: 'panels', section: 'status', words: 'status bar battery signal clock every app' },
-  { title: 'Text colour on the home screen', route: 'panels', section: 'status', words: 'status bar clock white black dark light wallpaper contrast auto' },
-  { title: 'Battery percentage', route: 'panels', section: 'status', words: 'battery percent number inside outside hide show' },
-  { title: 'Mobile signal & call pill', route: 'panels', section: 'status', words: 'sim phone access' },
-  { title: 'Double-tap to lock', route: 'panels', section: 'gestures', words: 'gestures lock screen home status bar tap' },
-  { title: 'Double tap to wake', route: 'panels', section: 'gestures', words: 'gestures display wake screen' },
-  { title: 'Live Alerts', route: 'alerts', section: 'live', words: 'capsule bubble island progress rides orders timers' },
-  { title: 'Charging animation', route: 'alerts', section: 'alerts', words: 'charger battery power' },
-  { title: 'Frosted notification banner', route: 'alerts', section: 'alerts', words: 'banner heads up floating popup notification card' },
-  { title: 'Notification access', route: 'alerts', section: 'alerts', words: 'notifications music playing' },
+  { title: 'Double-tap to lock', route: 'home', section: 'gestures', words: 'gestures lock screen tap' },
+  { title: 'Double tap to wake', route: 'home', section: 'gestures', words: 'gestures display wake screen' },
+  { title: 'Notification access', route: 'phone', section: 'setup', words: 'notifications badges music playing' },
   { title: 'Setup', route: 'phone', section: 'setup', words: 'health permissions check allow' },
   { title: 'Default home app', route: 'phone', section: 'setup', words: 'home app launcher default apps' },
-  { title: 'Wi‑Fi name', route: 'phone', section: 'setup', words: 'wifi wi-fi network location internet' },
   { title: 'Show setup prompts again', route: 'phone', section: 'setup', words: 'cards prompts' },
   { title: 'Run without battery limits', route: 'phone', section: 'running', words: 'battery keep running closes' },
   ...(IS_COLOROS ? [{ title: 'Auto-start', route: 'phone', section: 'running', words: 'colorOS start by itself' } as SearchEntry] : []),

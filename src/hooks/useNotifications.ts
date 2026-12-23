@@ -56,7 +56,7 @@ function glide() {
   LayoutAnimation.configureNext(LayoutAnimation.create(220, 'easeInEaseOut', 'opacity'));
 }
 
-/** The phone's notifications, kept live while `active` (the notification centre is open). */
+/** The phone's notifications, kept live while `active` (the app widget's latest notification). */
 export function useNotifications(active: boolean) {
   // Read at once: until then the panel showed "See your notifications here" (no access, nothing read yet) while
   // it slid in.

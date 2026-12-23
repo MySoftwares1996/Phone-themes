@@ -6,7 +6,7 @@ import { noted } from '../support/errorLog';
 /**
  * React Native draws text with no font chosen in the phone's default typeface. On some phones (an Oppo with ColorOS,
  * in a screen recording of this app) that default came out as a serif face in every label, the keypad and the
- * widgets, while text drawn with a named family (the native status row) stayed sans. So every text names the
+ * widgets, while text drawn with a named family stayed sans. So every text names the
  * system's own sans family, unless a screen picks another (the lock-screen clock fonts, the monospace report).
  */
 export const SANS: TextStyle = { fontFamily: 'sans-serif' };

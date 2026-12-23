@@ -143,46 +143,24 @@ export function Row({ right, onPress, chevron, ...look }: RowLook & { right?: Re
   );
 }
 
-/**
- * A row with a switch. The whole row flips it, not only the small switch. With `onOpen`, the row opens a page instead
- * and only the switch (behind a thin line, as Android draws it) flips.
- */
-export function SwitchRow({
-  value,
-  onChange,
-  label,
-  onOpen,
-  ...look
-}: RowLook & { value: boolean; onChange: (v: boolean) => void; label?: string; onOpen?: () => void }) {
+/** A row with a switch. The whole row flips it, not only the small switch. */
+export function SwitchRow({ value, onChange, label, ...look }: RowLook & { value: boolean; onChange: (v: boolean) => void; label?: string }) {
   useLightScheme(); // redraw when the light or dark scheme changes
-  const flip = () => {
-    haptic('select');
-    onChange(!value);
-  };
-  const a11y = { accessibilityRole: 'switch', accessibilityState: { checked: value }, accessibilityLabel: label ?? look.title } as const;
-  if (!onOpen) {
-    return (
-      <Pressable {...a11y} accessibilityHint={look.subtitle} onPress={flip} style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
-        <RowHead {...look} />
-        <SwitchTrack value={value} />
-      </Pressable>
-    );
-  }
   return (
-    <View style={styles.splitRow}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityHint="Opens the options"
-        onPress={onOpen}
-        style={({ pressed }) => [styles.row, styles.splitMain, pressed && styles.rowPressed]}
-      >
-        <RowHead {...look} />
-      </Pressable>
-      <View style={styles.splitLine} />
-      <Pressable {...a11y} onPress={flip} style={styles.splitSwitch}>
-        <SwitchTrack value={value} />
-      </Pressable>
-    </View>
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityState={{ checked: value }}
+      accessibilityLabel={label ?? look.title}
+      accessibilityHint={look.subtitle}
+      onPress={() => {
+        haptic('select');
+        onChange(!value);
+      }}
+      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+    >
+      <RowHead {...look} />
+      <SwitchTrack value={value} />
+    </Pressable>
   );
 }
 
@@ -277,10 +255,6 @@ export const styles = themed(() => ({
   rowText: { flex: 1, minWidth: 0 },
   rowTitle: { color: ink.text, fontSize: 16, lineHeight: 21, fontWeight: '500' },
   rowSubtitle: { color: ink.muted, fontSize: 13, lineHeight: 18, marginTop: 1 },
-  splitRow: { flexDirection: 'row', alignItems: 'center' },
-  splitMain: { flex: 1, paddingRight: space.md },
-  splitLine: { width: StyleSheet.hairlineWidth, height: 32, backgroundColor: ink.a(0.24) },
-  splitSwitch: { minHeight: 64, paddingHorizontal: space.md, paddingRight: space.lg, justifyContent: 'center' },
   value: { color: ink.muted, fontSize: 14 },
   badge: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: md.primary, alignItems: 'center', justifyContent: 'center' },
   badgeText: { color: md.onPrimary, fontSize: 13, fontWeight: '700' },

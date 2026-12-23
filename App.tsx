@@ -8,7 +8,6 @@ import { LauncherKit } from './modules/launcher-kit';
 import { dockShortcuts, homeShortcuts } from './src/apps';
 import { AppDrawer } from './src/components/AppDrawer';
 import { AppGrid } from './src/components/AppGrid';
-import { PixelQuickSettings } from './src/pixel/PixelQuickSettings';
 import { Clock } from './src/components/Clock';
 import { Dock } from './src/components/Dock';
 import { HomePages } from './src/components/HomePages';
@@ -16,17 +15,15 @@ import { LiveWallpaper } from './src/components/LiveWallpaper';
 import { onAppLaunch } from './src/launchEvents';
 import { SettingsSheet } from './src/components/SettingsSheet';
 import { ChargeOnPlugIn } from './src/components/ChargeAnimation';
-import { NotificationCenter } from './src/components/NotificationCenter';
-import { OverlayPermissionCard, PhoneAppCard, SetupCard, TopEdgeCard } from './src/components/SetupCard';
+import { PhoneAppCard, SetupCard, TopSwipeCard } from './src/components/SetupCard';
 import { useMotion } from './src/hooks/useMotion';
 import { useHomeSheets } from './src/hooks/useHomeSheets';
 import { useInstalledApps } from './src/hooks/useInstalledApps';
 import { useIconPreload } from './src/components/InstalledAppIcon';
-import { useEdgeTrigger } from './src/hooks/useEdgeTrigger';
+import { useTopSwipe } from './src/hooks/useTopSwipe';
 import { useLauncherSetup } from './src/hooks/useLauncherSetup';
 import { useOtaUpdates } from './src/hooks/useOtaUpdates';
 import { WidgetsPage } from './src/widgets/WidgetsPage';
-import { PanelStatusBar } from './src/components/PanelStatusBar';
 import { HomeMenu, openHomeMenu } from './src/components/HomeMenu';
 import { runBackLayer, runSheetLayer } from './src/backStack';
 import { useDoubleTapLock } from './src/doubleTapLock';
@@ -49,25 +46,18 @@ function HomeScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [settings.homeWallpaper, settings.lockWallpaper, settings.homePhoto, settings.lockPhoto],
   );
-  const { tone } = useWallpaperTone(settings.statusInk, wallpapers.homePhoto, wallpapers.home);
+  const { tone } = useWallpaperTone(wallpapers.homePhoto, wallpapers.home);
   const { status, requestDefault, applyTheme } = useLauncherSetup(wallpapers);
   const { apps, defaults, available } = useInstalledApps();
   useIconPreload(apps);
   const updates = useOtaUpdates();
-  const edge = useEdgeTrigger();
-  // The status row over other apps is drawn by the app's native side; tell it whether it should show.
-  useEffect(() => {
-    LauncherKit?.setStatusStrip?.(settings.statusEverywhere);
-  }, [settings.statusEverywhere]);
-  // Double-tap the home screen or the status bar to lock; the status bar part is read by the native service.
+  const topSwipe = useTopSwipe();
+  // Double-tap the home screen to lock.
   const lockTap = useDoubleTapLock();
-  useEffect(() => {
-    LauncherKit?.setDoubleTapStatus?.(settings.doubleTapStatus);
-  }, [settings.doubleTapStatus]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   /** Bumped when the Home button/bar is pressed: back to the first home page. */
   const [homeSignal, setHomeSignal] = useState(0);
-  /** The home screen, blurred behind the control centre and app drawer. */
+  /** The home screen, blurred behind the app drawer. */
   const homeRef = useRef<ComponentRef<typeof View>>(null);
   /** 0 at rest, 1 while an app is opening: the home screen zooms and fades away. */
   const launch = useRef(new Animated.Value(0)).current;
@@ -104,12 +94,10 @@ function HomeScreen() {
     const id = setTimeout(markSwipeHintSeen, 20000);
     return () => clearTimeout(id);
   }, [settings.swipeHintSeen, markSwipeHintSeen]);
-  const { homeHandlers, drawer, controls, notifications } = useHomeSheets({
+  const { homeHandlers, drawer } = useHomeSheets({
     onDrawerOpened: settings.swipeHintSeen ? undefined : markSwipeHintSeen,
   });
   const { controller: drawerController, hide: hideDrawer } = drawer;
-  const { controller: controlsController, hide: hideControls, show: showControls } = controls;
-  const { controller: notificationsController, hide: hideNotifications, show: showNotifications } = notifications;
   // Swiping past the last home page opens the app drawer.
   const { openDrawer } = drawer;
   const openDrawerFromPages = useCallback(() => openDrawer(false), [openDrawer]);
@@ -119,15 +107,13 @@ function HomeScreen() {
     const sub = LauncherKit?.addListener('onHomePress', () => {
       setSettingsOpen(false);
       Animated.spring(launch, { toValue: 0, useNativeDriver: true, stiffness: 260, damping: 30, mass: 1 }).start();
-      hideControls();
-      hideNotifications();
       hideDrawer();
       setHomeSignal((n) => n + 1);
     });
     return () => sub?.remove();
-  }, [hideControls, hideNotifications, hideDrawer, launch]);
+  }, [hideDrawer, launch]);
 
-  // A launcher is the home screen: Back closes the top layer (Settings, a panel, the app screen, widget edit mode,
+  // A launcher is the home screen: Back closes the top layer (Settings, the app screen, widget edit mode,
   // a home page that isn't the main one), but never the launcher.
   // Android gives Back to the handler added last, and other screens of the app share this JavaScript runtime. So
   // the handler is added again whenever a sheet opens or this screen comes back to the front: it is then on top.
@@ -143,8 +129,6 @@ function HomeScreen() {
         // A Settings page steps back to the list first; the list closes Settings.
         if (!runSheetLayer('settings')) setSettingsOpen(false);
       }
-      else if (controlsController.isOpen) hideControls();
-      else if (notificationsController.isOpen) hideNotifications();
       else if (drawerController.isOpen) {
         // Search in the app screen steps back to the app screen first.
         if (!runSheetLayer('drawer')) hideDrawer();
@@ -156,15 +140,9 @@ function HomeScreen() {
   }, [
     settingsOpen,
     drawer.open,
-    controls.open,
-    notifications.open,
     backEpoch,
     drawerController,
     hideDrawer,
-    controlsController,
-    hideControls,
-    notificationsController,
-    hideNotifications,
   ]);
 
   // Apps already in the dock are not repeated on the home pages.
@@ -173,12 +151,12 @@ function HomeScreen() {
   const isStandard = settings.layout === 'standard';
 
   return (
-    // Swipe up anywhere on the home screen: All apps. Swipe down: control centre.
+    // Swipe up anywhere on the home screen: All apps. Swipe down: Android's own panel.
     // The gesture lives on the outermost view, outside the blur target, so the
     // blur layer can't get between it and the touches.
     <View style={styles.fill} {...(settingsOpen ? undefined : homeHandlers)}>
-      {/* Over Pixel's light panels and sheets, dark status icons; over the wallpaper, the theme's. */}
-      <StatusBar style={lightScheme && (controls.open || notifications.open || drawer.open || settingsOpen) ? 'dark' : tone === 'dark' ? 'dark' : 'light'} />
+      {/* Over Pixel's light sheets, dark status icons; over the wallpaper, the theme's. */}
+      <StatusBar style={lightScheme && (drawer.open || settingsOpen) ? 'dark' : tone === 'dark' ? 'dark' : 'light'} />
       <BlurTargetView ref={homeRef} style={styles.fill}>
         <View style={styles.fill}>
           <LiveWallpaper
@@ -186,7 +164,7 @@ function HomeScreen() {
             photo={wallpapers.homePhoto}
             accent={theme.colors.accent}
             live={live}
-            paused={drawer.open || controls.open || notifications.open || settingsOpen}
+            paused={drawer.open || settingsOpen}
           />
           <Animated.View
             style={[
@@ -215,24 +193,8 @@ function HomeScreen() {
                   onDeny={() => update({ homeCardDismissed: true })}
                 />
               )}
-              {status === 'ready' && edge.supported && edge.enabled && !edge.permitted && !settings.overlayCardDismissed && (
-                <OverlayPermissionCard
-                  onAllow={edge.requestPermission}
-                  onDismiss={() => update({ overlayCardDismissed: true })}
-                />
-              )}
-              {status === 'ready' &&
-                edge.supported &&
-                !edge.topEdge &&
-                !settings.topEdgeCardDismissed &&
-                // One question at a time: this one waits for the overlay prompt above.
-                !(edge.enabled && !edge.permitted && !settings.overlayCardDismissed) && (
-                <TopEdgeCard
-                  enabledButStopped={edge.topEdgeEnabled}
-                  onAllowRestricted={edge.openAppSettings}
-                  onOpenAccessibility={edge.openAccessibilitySettings}
-                  onDismiss={() => update({ topEdgeCardDismissed: true })}
-                />
+              {status === 'ready' && topSwipe.enabled && !settings.topSwipeCardDismissed && (
+                <TopSwipeCard onDismiss={() => update({ topSwipeCardDismissed: true })} />
               )}
               {settings.clockMode !== 'off' && (
                 <View pointerEvents="none">
@@ -251,13 +213,13 @@ function HomeScreen() {
                 )
               ) : (
                 <View style={styles.fill}>
-                  <WidgetsPage apps={apps} active={!drawer.open && !controls.open && !notifications.open} />
+                  <WidgetsPage apps={apps} active={!drawer.open} />
                 </View>
               )}
 
               {!settings.swipeHintSeen && (
                 <Text pointerEvents="none" style={[styles.swipeHint, { color: theme.colors.textMuted }]}>
-                  Swipe up for apps · Swipe down: left for notifications, right for controls
+                  Swipe up for apps · Swipe down for notifications
                 </Text>
               )}
               {/* One bar along the bottom: the dock, with search as its last button. */}
@@ -276,46 +238,16 @@ function HomeScreen() {
         available={available}
         onClose={drawer.hide}
       />
-      <NotificationCenter
-        controller={notificationsController}
-        open={notifications.open}
-        onClose={hideNotifications}
-        onSwitch={() => {
-          // Hand over in one frame: the backdrop stays put, this panel's content goes and the other's settles in.
-          controlsController.holdBackdrop();
-          notificationsController.snapClosed();
-          showControls();
-        }}
-        blurTarget={homeRef}
-      />
-      <PixelQuickSettings
-        controller={controlsController}
-        open={controls.open}
-        onClose={hideControls}
-        onSwitch={() => {
-          notificationsController.holdBackdrop();
-          controlsController.snapClosed();
-          showNotifications();
-        }}
-        blurTarget={homeRef}
-      />
       <HomeMenu onOpenSettings={() => setSettingsOpen(true)} />
       <SettingsSheet
         visible={settingsOpen}
         updates={updates}
-        edge={edge}
         apps={apps}
         blurTarget={homeRef}
         onClose={() => setSettingsOpen(false)}
       />
       {/* The charging animation when the charger goes in. */}
       <ChargeOnPlugIn enabled={settings.chargeAnimation} />
-      {/* The same iOS-style status row on the home screen and in settings (the panels draw their own while open). */}
-      <PanelStatusBar
-        show={settings.homeStatusBar && !controls.open && !notifications.open}
-        surface={lightScheme && (drawer.open || settingsOpen)}
-        tone={drawer.open || settingsOpen ? undefined : tone}
-      />
     </View>
   );
 }
