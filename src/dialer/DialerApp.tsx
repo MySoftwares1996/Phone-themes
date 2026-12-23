@@ -178,7 +178,7 @@ function Dialer({ initialNumber, openedForCall }: { initialNumber?: string; open
   return (
     <View style={styles.fill}>
       {live.length > 0 && (
-        <Pressable onPress={() => setHidden(false)} accessibilityRole="button" style={styles.returnBar}>
+        <Pressable onPress={() => setHidden(false)} accessibilityRole="button" accessibilityLabel="Return to the call" style={styles.returnBar}>
           <Text style={styles.returnText}>Touch to return to call</Text>
         </Pressable>
       )}
@@ -422,7 +422,7 @@ function FavouritePicker({
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ paddingBottom: insets.bottom + 20 }}
             renderItem={({ item }) => (
-              <Pressable onPress={() => onPick(item)} style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
+              <Pressable onPress={() => onPick(item)} accessibilityRole="button" accessibilityLabel={item.name} style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
                 <Avatar name={item.name} size={36} />
                 <Text style={[styles.rowName, styles.rowText]} numberOfLines={1}>
                   {item.name}
@@ -679,7 +679,7 @@ function ContactsTab({ contacts, searchKey, onOpen }: { contacts: Contact[]; sea
       {!query && sections.length > 3 && (
         <View style={[styles.alpha, { top: top + 160, bottom: insets.bottom + 110 }]} pointerEvents="box-none">
           {LETTERS.map((l) => (
-            <Pressable key={l} hitSlop={{ left: 14, right: 6 }} onPress={() => jump(l)}>
+            <Pressable key={l} hitSlop={{ left: 14, right: 6 }} onPress={() => jump(l)} accessibilityRole="button" accessibilityLabel={`Jump to ${l}`}>
               <Text style={styles.alphaLetter}>{l}</Text>
             </Pressable>
           ))}

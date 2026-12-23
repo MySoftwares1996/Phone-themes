@@ -364,7 +364,7 @@ export function CallScreen({
       ) : (
         <View style={styles.endRow}>
           {keypad && (
-            <Pressable onPress={() => setKeypad(false)} style={styles.hideKeypad} accessibilityRole="button">
+            <Pressable onPress={() => setKeypad(false)} style={styles.hideKeypad} accessibilityRole="button" accessibilityLabel="Hide the keypad">
               <Text style={styles.hideKeypadText}>Hide</Text>
             </Pressable>
           )}

@@ -263,14 +263,14 @@ function Options({ section, lock, set }: { section: Section; lock: LockConfig; s
             {lock.widgets.length === 0 && <Text style={styles.note}>None yet: add some below.</Text>}
             {lock.widgets.map((w, i) => (
               <View key={w} style={[styles.chip, styles.chipOn, styles.slot]}>
-                <Pressable hitSlop={6} onPress={() => move(i, -1)} accessibilityLabel="Move left">
+                <Pressable hitSlop={12} onPress={() => move(i, -1)} accessibilityLabel="Move left">
                   <Ionicons name="chevron-back" size={16} color="#000" />
                 </Pressable>
                 <Text style={styles.chipTextOn}>{WIDGETS.find((x) => x.id === w)?.label}</Text>
-                <Pressable hitSlop={6} onPress={() => move(i, 1)} accessibilityLabel="Move right">
+                <Pressable hitSlop={12} onPress={() => move(i, 1)} accessibilityLabel="Move right">
                   <Ionicons name="chevron-forward" size={16} color="#000" />
                 </Pressable>
-                <Pressable hitSlop={6} onPress={() => set({ widgets: lock.widgets.filter((x) => x !== w) })} accessibilityLabel="Remove">
+                <Pressable hitSlop={12} onPress={() => set({ widgets: lock.widgets.filter((x) => x !== w) })} accessibilityLabel="Remove">
                   <Ionicons name="close-circle" size={17} color="#FF3B30" />
                 </Pressable>
               </View>
