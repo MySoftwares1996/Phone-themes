@@ -2,7 +2,7 @@ import { BlurTargetView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { AppState, BackHandler, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, BackHandler, Platform, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { LauncherKit } from './modules/launcher-kit';
@@ -17,7 +17,6 @@ import { useIconPreload } from './src/components/InstalledAppIcon';
 import { useLauncherSetup } from './src/hooks/useLauncherSetup';
 import { useOtaUpdates } from './src/hooks/useOtaUpdates';
 import { WidgetsPage } from './src/widgets/WidgetsPage';
-import { HomeMenu, openHomeMenu } from './src/components/HomeMenu';
 import { runBackLayer } from './src/backStack';
 import { LauncherSettingsProvider, useLauncherSettings } from './src/settings/LauncherSettings';
 import { useTheme } from './src/theme/ThemeContext';
@@ -33,6 +32,7 @@ function HomeScreen() {
   useIconPreload(apps);
   const updates = useOtaUpdates();
   const [helpOpen, setHelpOpen] = useState(false);
+  const openHelp = useCallback(() => setHelpOpen(true), []);
   /** The home screen, blurred behind the app drawer. */
   const homeRef = useRef<ComponentRef<typeof View>>(null);
 
@@ -92,19 +92,12 @@ function HomeScreen() {
       <StatusBar style={lightScheme && (drawer.open || helpOpen) ? 'dark' : 'light'} />
       <BlurTargetView ref={homeRef} style={styles.fill}>
         <LinearGradient colors={HOME_BACKGROUND} style={StyleSheet.absoluteFill} />
-        {/* Touch and hold an empty place for the home screen menu. */}
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          onLongPress={(e) => openHomeMenu(e)}
-          delayLongPress={450}
-          accessibilityLabel="Home screen"
-        />
         <SafeAreaView style={styles.fill} pointerEvents="box-none">
           {!settings.homeCardDismissed && (
             <SetupCard status={status} onSetDefault={requestDefault} onDeny={() => update({ homeCardDismissed: true })} />
           )}
           <View style={styles.fill}>
-            <WidgetsPage apps={apps} active={!drawer.open} />
+            <WidgetsPage apps={apps} active={!drawer.open} onOpenSettings={openHelp} />
           </View>
           {!settings.swipeHintSeen && (
             <Text pointerEvents="none" style={[styles.swipeHint, { color: theme.colors.textMuted }]}>
@@ -123,7 +116,6 @@ function HomeScreen() {
         available={available}
         onClose={drawer.hide}
       />
-      <HomeMenu onOpenHelp={() => setHelpOpen(true)} />
       <HelpSheet visible={helpOpen} updates={updates} onClose={() => setHelpOpen(false)} />
     </View>
   );

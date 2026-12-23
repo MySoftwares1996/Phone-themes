@@ -22,7 +22,7 @@ import { signal, ui } from '../design/controls';
 import { hitSlopFor, type } from '../design/tokens';
 import { ink, md, mdDark, themed, useLightScheme } from '../pixel/md';
 import { InstalledAppIcon } from '../components/InstalledAppIcon';
-import { openHomeMenu } from '../components/HomeMenu';
+import { hapticLong } from '../haptics';
 import {
   GAP,
   LINE_HEIGHT,
@@ -55,6 +55,8 @@ const TEXT = '#FFFFFF';
 const MUTED = 'rgba(255,255,255,0.7)';
 /** Edit mode: the bar at the top (add, a hint, Done), and where the widgets start under it. */
 const EDIT_TOP = 64;
+/** Room above the widgets for the gear button. */
+const GEAR_ROW = 52;
 const SIZE_LABEL: Record<WidgetSize, string> = { small: 'Small', medium: 'Medium', large: 'Large' };
 const WIDTH_LABEL: Record<Look['width'], string> = { half: 'Half', full: 'Full' };
 const HEIGHT_LABEL: Record<Look['height'], string> = { short: 'Short', normal: 'Normal', tall: 'Tall', double: 'Double' };
@@ -565,7 +567,16 @@ function WidgetGallery({
  * The home screen's widgets. Touch and hold to edit, like iOS 26: widgets jiggle,
  * − removes, tap one to resize or move it, + opens the widget gallery.
  */
-export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: boolean }) {
+export function WidgetsPage({
+  apps,
+  active,
+  onOpenSettings,
+}: {
+  apps: InstalledApp[];
+  active: boolean;
+  /** The gear button at the top. */
+  onOpenSettings: () => void;
+}) {
   const layout = useWidgetLayout();
   const insets = useSafeAreaInsets();
   const [box, setBox] = useState({ width: 0, height: 0 });
@@ -597,7 +608,8 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
 
   const onLayout = (e: LayoutChangeEvent) => setBox(e.nativeEvent.layout);
   const areaWidth = box.width - 40;
-  const topPad = insets.top + 12;
+  // Never less than the gear button's own row.
+  const topPad = Math.max(insets.top + 12, GEAR_ROW);
   const areaHeight = box.height - EDIT_TOP - 16;
   const fitsList = (list: PlacedWidget[]) => unitFor(toRows(list), areaWidth, areaHeight) >= MIN_UNIT;
   const withShape = (id: string, shape: Shape) =>
@@ -662,13 +674,34 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
       {/* Touch and hold empty space to edit; tap it to finish. */}
       <Pressable
         style={StyleSheet.absoluteFill}
-        onLongPress={editing ? undefined : (e) => openHomeMenu(e, startEditing)}
+        onLongPress={
+          editing
+            ? undefined
+            : () => {
+                hapticLong();
+                startEditing();
+              }
+        }
         delayLongPress={400}
         onPress={editing ? () => setEditing(false) : undefined}
         accessibilityLabel={
-          editing ? 'Finish editing widgets' : 'Widgets page. Touch and hold for the home screen menu'
+          editing ? 'Finish editing widgets' : 'Widgets page. Touch and hold to edit widgets'
         }
       />
+
+      {!editing && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Settings"
+          onPress={onOpenSettings}
+          hitSlop={hitSlopFor(40)}
+          style={({ pressed }) => [styles.gear, pressed && styles.pressed]}
+        >
+          <Glass radius={20} style={styles.plus}>
+            <Ionicons name="settings-sharp" size={20} color={TEXT} />
+          </Glass>
+        </Pressable>
+      )}
 
       {editing && (
         <View style={[styles.editBar, { width: areaWidth }]}>
@@ -800,6 +833,7 @@ const styles = StyleSheet.create({
     height: 44,
     zIndex: 2,
   },
+  gear: { position: 'absolute', top: 6, right: 20, zIndex: 2 },
   editHint: {
     flex: 1,
     color: MUTED,
