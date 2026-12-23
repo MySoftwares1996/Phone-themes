@@ -103,6 +103,21 @@ export function useIconPreload(apps: InstalledApp[]) {
   }, [apps, iconCorner]);
 }
 
+/** An app's icon as the chosen shape and colour. */
+export function IconImage({ uri, size, corner }: { uri: string; size: number; corner: number }) {
+  const { settings } = useLauncherSettings();
+  useLightScheme(); // themed icons follow the phone's colours
+  const shape = { width: size, height: size, borderRadius: size * corner };
+  if (!settings.themedIcons) return <Image source={{ uri }} style={shape} />;
+  // Grey first, then the theme colour over the icon's own pixels only.
+  return (
+    <View>
+      <Image source={{ uri }} style={[shape, styles.grey]} />
+      <Image source={{ uri }} style={[shape, styles.tint, { tintColor: md.primary }]} />
+    </View>
+  );
+}
+
 /** An installed app: its own icon and its name. Tap opens it. */
 export function InstalledAppIcon({
   app,
@@ -124,11 +139,9 @@ export function InstalledAppIcon({
 }) {
   const theme = useTheme();
   const { settings } = useLauncherSettings();
-  useLightScheme(); // themed icons follow the phone's colours
   const tile = tileSize ?? ICON_DP[settings.iconSize];
   const corner = CORNER[settings.iconShape];
   const icon = useAppIcon(app.packageName, corner);
-  const shape = { width: tile, height: tile, borderRadius: tile * corner };
 
   return (
     <Press
@@ -142,15 +155,7 @@ export function InstalledAppIcon({
     >
       <View style={[styles.tile, { width: tile, height: tile }]}>
         {icon ? (
-          settings.themedIcons ? (
-            // Grey first, then the theme colour over the icon's own pixels only.
-            <View>
-              <Image source={{ uri: icon }} style={[shape, styles.grey]} />
-              <Image source={{ uri: icon }} style={[shape, styles.tint, { tintColor: md.primary }]} />
-            </View>
-          ) : (
-            <Image source={{ uri: icon }} style={shape} />
-          )
+          <IconImage uri={icon} size={tile} corner={corner} />
         ) : (
           // While the icon is read: a soft tile, so the grid never looks empty.
           <View style={[styles.waiting, { width: tile * 0.86, height: tile * 0.86, borderRadius: tile * corner }]} />

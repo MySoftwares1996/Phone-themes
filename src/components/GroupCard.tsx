@@ -1,36 +1,48 @@
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Text } from '../design/systemFont';
 
 import type { AppGroup } from '../appGroups';
 import { radius, space, type } from '../design/tokens';
-import { ink } from '../pixel/md';
-import { useLightScheme } from '../pixel/scheme';
-import { InstalledAppIcon } from './InstalledAppIcon';
+import { Text } from '../design/systemFont';
+import { CORNER } from '../settings/homeOptions';
+import { useLauncherSettings } from '../settings/LauncherSettings';
+import { IconImage, InstalledAppIcon, useAppIcon } from './InstalledAppIcon';
 
-/** Icons a card shows. With more apps than this, the last place opens the whole group. */
-const PLACES = 4;
+const BIG = 52;
+const SMALL = 24;
 
-/** One App Library group: up to four icons that open their app, and the group's name that opens the group. */
+/** One of the four small icons in a full box: only a picture, the tap belongs to the cluster. */
+function MiniIcon({ packageName }: { packageName: string }) {
+  const corner = CORNER[useLauncherSettings().settings.iconShape];
+  const uri = useAppIcon(packageName, corner);
+  if (!uri) return <View style={styles.mini} />;
+  return <IconImage uri={uri} size={SMALL} corner={corner} />;
+}
+
+/**
+ * One App Library box, iPhone style: up to four big icons that open their app. With more apps than that, three
+ * big ones and a cluster of small ones that opens the whole group; so does the group's name.
+ */
 export function GroupCard({ group, onOpenGroup, onOpened }: { group: AppGroup; onOpenGroup: () => void; onOpened: () => void }) {
-  useLightScheme(); // redraw when the light or dark scheme changes
-  const more = group.apps.length > PLACES;
-  const shown = group.apps.slice(0, more ? PLACES - 1 : PLACES);
+  const more = group.apps.length > 4;
+  const big = group.apps.slice(0, more ? 3 : 4);
   return (
     <View style={styles.cell}>
-      <View style={[styles.card, { backgroundColor: ink.a(0.08) }]}>
-        {shown.map((app) => (
-          <View key={app.packageName} style={styles.place}>
-            <InstalledAppIcon app={app} showLabel={false} width="100%" tileSize={48} onOpened={onOpened} />
-          </View>
-        ))}
-        {more && (
-          <Pressable accessibilityRole="button" accessibilityLabel={`All of ${group.name}`} onPress={onOpenGroup} style={styles.place}>
-            <Text style={[styles.more, { color: ink.text }]}>+{group.apps.length - shown.length}</Text>
-          </Pressable>
-        )}
+      <View style={styles.card}>
+        <View style={styles.grid}>
+          {big.map((app) => (
+            <InstalledAppIcon key={app.packageName} app={app} showLabel={false} width={BIG} tileSize={BIG} onOpened={onOpened} />
+          ))}
+          {more && (
+            <Pressable accessibilityRole="button" accessibilityLabel={`All of ${group.name}`} onPress={onOpenGroup} style={styles.cluster}>
+              {group.apps.slice(3, 7).map((app) => (
+                <MiniIcon key={app.packageName} packageName={app.packageName} />
+              ))}
+            </Pressable>
+          )}
+        </View>
       </View>
       <Pressable accessibilityRole="button" onPress={onOpenGroup} style={styles.nameArea}>
-        <Text numberOfLines={1} style={[styles.name, { color: ink.text }]}>
+        <Text numberOfLines={1} style={styles.name}>
           {group.name}
         </Text>
       </Pressable>
@@ -39,10 +51,11 @@ export function GroupCard({ group, onOpenGroup, onOpened }: { group: AppGroup; o
 }
 
 const styles = StyleSheet.create({
-  cell: { width: '50%', paddingHorizontal: space.xs, paddingBottom: space.sm },
-  card: { flexDirection: 'row', flexWrap: 'wrap', borderRadius: radius.large, padding: space.sm, minHeight: 136 },
-  place: { width: '50%', height: 60, alignItems: 'center', justifyContent: 'center' },
-  more: { ...type.item },
+  cell: { width: '50%', paddingHorizontal: space.sm, paddingBottom: space.sm },
+  card: { alignItems: 'center', borderRadius: radius.large, paddingVertical: space.lg, backgroundColor: 'rgba(255,255,255,0.18)' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', width: BIG * 2 + space.md, height: BIG * 2 + space.md, gap: space.md },
+  cluster: { width: BIG, height: BIG, flexDirection: 'row', flexWrap: 'wrap', gap: BIG - SMALL * 2 },
+  mini: { width: SMALL, height: SMALL, borderRadius: 6, backgroundColor: 'rgba(255,255,255,0.12)' },
   nameArea: { minHeight: 32, justifyContent: 'center' },
-  name: { ...type.label, textAlign: 'center' },
+  name: { ...type.label, color: '#FFFFFF', textAlign: 'center' },
 });
