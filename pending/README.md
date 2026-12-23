@@ -17,12 +17,10 @@ none was compiled before this build, so the build is their first compile:
   Battery Saver is on, the bar over apps ignores small floating windows (the recorder's chip) and never sits over the
   launcher's own panel screen. Not compiled before the APK build or the emulator run.
 
+Applied 23 Dec for the APK the owner approved: `edge-service-foreground-race` (EdgeTriggerService start/stop crash found by the
+emulator lock test); its file is deleted. Not compiled before the APK build.
+
 Parked now:
-- `edge-service-foreground-race.patch` (found by the emulator lock test, 23 Dec: the app crashed with
-  ForegroundServiceDidNotStartInTimeException on EdgeTriggerService, and the lock test's 3rd round then failed):
-  `startForegroundService()` followed at once by `stopService()` (the accessibility service stops it while the launcher
-  syncs it) brings the service down before it calls `startForeground()`, and Android kills the app. The patch makes
-  stop() wait while a start is pending and answers every start with `startForeground()`. Not compiled.
 - `battery-over-apps.patch` (owner chose the iPhone battery, 18 Dec): the bar over other apps draws the iOS 27 style
   battery (solid body, fill to the level, number or bolt cut out; 32 x 17 dp) and follows Settings > Status bar >
   Battery percentage (in the battery / next to it / hidden), read from the app's saved settings JSON. Not compiled.
