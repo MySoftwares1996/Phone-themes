@@ -2,7 +2,6 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import type { CallInfo } from '../modules/launcher-kit';
 import { FallbackCallScreen, pickCall } from '../src/calls/FallbackCallScreen';
-import { buildSetupChecks } from '../src/settings/health';
 
 const mockKit = {
   calls: [] as unknown[],
@@ -71,10 +70,4 @@ test('opened with no call it closes at once; opened for a call it waits for it',
 test('a ringing call comes before the one being talked on', () => {
   expect(pickCall([call('active', 'x'), call('ringing', 'y')])?.id).toBe('y');
   expect(pickCall([call('ended')])).toBeNull();
-});
-
-test('the setup list asks for another Phone app only while this app still is it', () => {
-  const base = { isDefault: true, notificationAccess: true, overlayWanted: false, overlayPermitted: true, topEdge: true, topEdgeEnabled: true };
-  expect(buildSetupChecks({ ...base, stillPhoneApp: true })[0].id).toBe('phoneApp');
-  expect(buildSetupChecks(base).some((c) => c.id === 'phoneApp')).toBe(false);
 });

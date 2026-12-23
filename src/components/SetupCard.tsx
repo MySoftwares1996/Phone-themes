@@ -112,23 +112,6 @@ export function PhoneAppCard() {
   );
 }
 
-/**
- * Only while the accessibility service from the time of the theme's own panels is still on: the installed app then
- * catches the swipe from the top and passes it on, so Android's panel opens a moment late.
- */
-export function TopSwipeCard({ onDismiss }: { onDismiss: () => void }) {
-  return (
-    <PermissionCard
-      title="Switch off the old top swipe?"
-      body="The theme no longer has its own panels. With “Phone Themes top swipe” off, Android’s open directly. The charging animation then shows only on the home screen."
-      allowLabel="Open"
-      denyLabel="Keep"
-      onAllow={() => LauncherKit?.openAccessibilitySettings()}
-      onDeny={onDismiss}
-    />
-  );
-}
-
 const styles = StyleSheet.create({
   card: { marginHorizontal: 20, marginTop: 12, padding: 20 },
   applying: { flexDirection: 'row', alignItems: 'center', gap: 12 },

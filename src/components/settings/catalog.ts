@@ -1,12 +1,9 @@
-import { Platform } from 'react-native';
-
 /** The pages Settings has, in the order of the list. Everything else is a section on one of them. */
-export type Route = 'look' | 'home' | 'phone' | 'help';
+export type Route = 'look' | 'home' | 'help';
 
 export const PAGE_TITLES: Record<Route, string> = {
   look: 'Colours & wallpaper',
   home: 'Home & App Library',
-  phone: 'Phone & permissions',
   help: 'Updates & help',
 };
 
@@ -19,17 +16,10 @@ export type SectionId =
   | 'icons'
   | 'library'
   | 'widgets'
-  | 'setup'
-  | 'running'
   | 'updates'
   | 'report';
 
 export type SearchEntry = { title: string; route: Route; section: SectionId; words?: string };
-
-/** Oppo, Realme and OnePlus phones (ColorOS / OxygenOS) have the Auto-start screen the row opens. */
-export const IS_COLOROS = /oppo|realme|oneplus/i.test(
-  `${Platform.OS === 'android' ? (Platform.constants?.Manufacturer ?? '') : ''} ${Platform.OS === 'android' ? (Platform.constants?.Brand ?? '') : ''}`,
-);
 
 /** Everything the Settings search finds: a name, where it is, and other words people may type. */
 export const SEARCH: SearchEntry[] = [
@@ -45,7 +35,7 @@ export const SEARCH: SearchEntry[] = [
   { title: 'Rows per screen', route: 'home', section: 'layout', words: 'grid icons apps' },
   { title: 'Main home screen', route: 'home', section: 'layout', words: 'first page start' },
   { title: 'Clock', route: 'home', section: 'layout', words: 'clock style time date' },
-  { title: 'Unread badges', route: 'home', section: 'layout', words: 'notification count dots' },
+  { title: 'Unread badges', route: 'home', section: 'layout', words: 'notification access count dots' },
   { title: 'App icon style', route: 'home', section: 'icons', words: 'glass original themed vivid tinted' },
   { title: 'Icon size', route: 'home', section: 'icons', words: 'big small' },
   { title: 'Icon spacing', route: 'home', section: 'icons', words: 'gap padding' },
@@ -53,12 +43,6 @@ export const SEARCH: SearchEntry[] = [
   { title: 'Widget look', route: 'home', section: 'widgets', words: 'soft dark light clear glass text readable' },
   { title: 'Place the widgets', route: 'home', section: 'widgets', words: 'top middle bottom position placement align' },
   { title: 'Auto height', route: 'home', section: 'widgets', words: 'size tall short length widget' },
-  { title: 'Notification access', route: 'phone', section: 'setup', words: 'notifications badges music playing' },
-  { title: 'Setup', route: 'phone', section: 'setup', words: 'health permissions check allow' },
-  { title: 'Default home app', route: 'phone', section: 'setup', words: 'home app launcher default apps' },
-  { title: 'Show setup prompts again', route: 'phone', section: 'setup', words: 'cards prompts' },
-  { title: 'Run without battery limits', route: 'phone', section: 'running', words: 'battery keep running closes' },
-  ...(IS_COLOROS ? [{ title: 'Auto-start', route: 'phone', section: 'running', words: 'colorOS start by itself' } as SearchEntry] : []),
   { title: 'Software update', route: 'help', section: 'updates', words: 'version runtime check restart ota newest app apk install features' },
   { title: 'Send report to Claude', route: 'help', section: 'report', words: 'help problem report crash log bug' },
 ];

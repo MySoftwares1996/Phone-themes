@@ -57,7 +57,7 @@ over-the-air (OTA) updates through EAS Update.
   Weather, Calendar, Music, Battery, Suggested apps). Done or tapping empty
   space finishes. Widgets flow like iOS: small ones two to a row, medium and
   large take the full width, all sized to fit without scrolling.
-- **Settings** (touch and hold the wallpaper): one short list of four groups, with a search that jumps to the right place.
+- **Settings** (touch and hold the wallpaper): one short list of three groups, with a search that jumps to the right place.
 - **Glass clock card** at the top of the home screen.
 - **Glass icons** (default): every app's icon redrawn as clear iOS 26 style
   glass — the app's symbol in white on a glass tile. Colorful, Tinted and

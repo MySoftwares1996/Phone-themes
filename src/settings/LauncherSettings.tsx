@@ -58,8 +58,6 @@ export type LauncherSettings = {
   swipeHintSeen: boolean;
   /** "Not allowed" on the card that asks to be the home app. */
   homeCardDismissed: boolean;
-  /** "Keep" on the home card about the old top swipe service. */
-  topSwipeCardDismissed: boolean;
   /** Wallpaper id on the home screen (see theme/wallpapers). */
   homeWallpaper: string;
   /** Wallpaper id on the lock screen, or "same" to follow the home screen. */
@@ -90,7 +88,6 @@ const DEFAULTS: LauncherSettings = {
   iconStyle: 'colorful',
   swipeHintSeen: false,
   homeCardDismissed: false,
-  topSwipeCardDismissed: false,
   homeWallpaper: 'default',
   lockWallpaper: 'same',
   homePhoto: '',
@@ -106,7 +103,7 @@ const SETTINGS_VERSION = 12;
 /** Settings of parts that are gone. The installed app still reads some of them (the banner), so they are taken out. */
 const RETIRED = [
   'edgeHandles', 'panelStatusBar', 'homeStatusBar', 'batteryPercent', 'statusInk', 'customBanner', 'statusEverywhere',
-  'doubleTapStatus', 'doubleTapHome', 'overlayCardDismissed', 'topEdgeCardDismissed',
+  'doubleTapStatus', 'doubleTapHome', 'overlayCardDismissed', 'topEdgeCardDismissed', 'topSwipeCardDismissed',
 ];
 
 function load(): LauncherSettings {

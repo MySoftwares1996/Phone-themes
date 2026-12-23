@@ -1,10 +1,9 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
 
-import { type IconStyle, type InstalledApp } from '../../../modules/launcher-kit';
+import { LauncherKit, type IconStyle, type InstalledApp } from '../../../modules/launcher-kit';
 import type { useOtaUpdates } from '../../hooks/useOtaUpdates';
 import { type SchemeChoice } from '../../pixel/scheme';
-import type { SetupCheck } from '../../settings/health';
 import {
   COLUMN_OPTIONS,
   MAIN_PAGE_OPTIONS,
@@ -20,12 +19,9 @@ import { useAutoHeight, useWidgetsAlign, type WidgetsAlign } from '../../widgets
 import { setWidgetLook, useWidgetLook, type WidgetLook } from '../../widgets/widgetLook';
 import type { SectionId } from './catalog';
 import {
-  DeviceOwnerSection,
   MissingFeaturesSection,
   Preview,
   ReportSection,
-  RunningSection,
-  SetupSection,
   ThemeSection,
   UpdatesSection,
   WallpaperSection,
@@ -130,7 +126,11 @@ export function HomePage({ apps }: { apps: InstalledApp[] }) {
             title="Unread badges"
             subtitle="How many notifications each app has"
             value={settings.badges}
-            onChange={(badges) => update({ badges })}
+            onChange={(badges) => {
+              update({ badges });
+              // The counts come from Android's notification list, which it must allow once.
+              if (badges && LauncherKit && !LauncherKit.hasNotificationAccess()) LauncherKit.requestNotificationAccess();
+            }}
           />
         </Section>
       </Place>
@@ -194,21 +194,6 @@ export function HomePage({ apps }: { apps: InstalledApp[] }) {
           />
         </Section>
       </Place>
-    </>
-  );
-}
-
-/** What the phone must allow, and what keeps the launcher running. */
-export function PhonePage({ checks, onOpen }: { checks: SetupCheck[]; onOpen: (id: SetupCheck['id']) => void }) {
-  return (
-    <>
-      <Place id="setup">
-        <SetupSection checks={checks} onOpen={onOpen} />
-      </Place>
-      <Place id="running">
-        <RunningSection />
-      </Place>
-      <DeviceOwnerSection />
     </>
   );
 }

@@ -15,12 +15,11 @@ import { LiveWallpaper } from './src/components/LiveWallpaper';
 import { onAppLaunch } from './src/launchEvents';
 import { SettingsSheet } from './src/components/SettingsSheet';
 import { ChargeOnPlugIn } from './src/components/ChargeAnimation';
-import { PhoneAppCard, SetupCard, TopSwipeCard } from './src/components/SetupCard';
+import { PhoneAppCard, SetupCard } from './src/components/SetupCard';
 import { useMotion } from './src/hooks/useMotion';
 import { useHomeSheets } from './src/hooks/useHomeSheets';
 import { useInstalledApps } from './src/hooks/useInstalledApps';
 import { useIconPreload } from './src/components/InstalledAppIcon';
-import { useTopSwipe } from './src/hooks/useTopSwipe';
 import { motion } from './src/design/tokens';
 import { useLauncherSetup } from './src/hooks/useLauncherSetup';
 import { useOtaUpdates } from './src/hooks/useOtaUpdates';
@@ -51,7 +50,6 @@ function HomeScreen() {
   const { apps, defaults, available } = useInstalledApps();
   useIconPreload(apps);
   const updates = useOtaUpdates();
-  const topSwipeOn = useTopSwipe();
   const [settingsOpen, setSettingsOpen] = useState(false);
   /** Bumped when the Home button/bar is pressed: back to the first home page. */
   const [homeSignal, setHomeSignal] = useState(0);
@@ -189,9 +187,6 @@ function HomeScreen() {
                   onRetry={applyTheme}
                   onDeny={() => update({ homeCardDismissed: true })}
                 />
-              )}
-              {status === 'ready' && topSwipeOn && !settings.topSwipeCardDismissed && (
-                <TopSwipeCard onDismiss={() => update({ topSwipeCardDismissed: true })} />
               )}
               {settings.clockMode !== 'off' && (
                 <View pointerEvents="none">

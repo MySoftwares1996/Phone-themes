@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import { Alert, AppState, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { launchIntent } from '../../launch';
 import { haptic } from '../../haptics';
-import { signal } from '../../design/controls';
 import { LauncherKit, type InstalledApp } from '../../../modules/launcher-kit';
 import type { useOtaUpdates } from '../../hooks/useOtaUpdates';
 import { ICON_SIZES, useLauncherSettings } from '../../settings/LauncherSettings';
@@ -15,9 +14,8 @@ import { getWallpaper, resolveWallpapers, WALLPAPERS, type Wallpaper } from '../
 import { Glass } from '../Glass';
 import { GlowTile, shownStyle, useAppColor } from '../GlowIcon';
 import { useAppIcon } from '../InstalledAppIcon';
-import { buildFeatureChecks, setupProgress, type SetupCheck } from '../../settings/health';
+import { buildFeatureChecks } from '../../settings/health';
 import { ReportSheet } from '../../support/ReportSheet';
-import { IS_COLOROS } from './catalog';
 import {
   type IconName,
   BLUE,
@@ -38,67 +36,6 @@ const MANUAL_TEXT = {
   downloaded: 'Update downloaded. It installs on its own.',
   error: 'Could not check. Are you online?',
 };
-
-/**
- * Keeping the launcher on the phone: Android (ColorOS above all) closes apps it limits in the background, and a home
- * screen that is closed is replaced by the phone's own launcher.
- */
-export function RunningSection() {
-  const [unlimited, setUnlimited] = useState<boolean | null>(null);
-  useEffect(() => {
-    const read = () => {
-      try {
-        setUnlimited(LauncherKit?.isIgnoringBatteryOptimizations?.() ?? null);
-      } catch {
-        // older build: nothing to show
-      }
-    };
-    const first = setTimeout(read, 0);
-    const sub = AppState.addEventListener('change', (s) => s === 'active' && read());
-    return () => {
-      clearTimeout(first);
-      sub.remove();
-    };
-  }, []);
-  if (unlimited === null && !IS_COLOROS) return null;
-  return (
-    <Section
-      title="Keep it running"
-      footer={
-        IS_COLOROS
-          ? 'If the phone’s own launcher comes back by itself, allow both, and lock this app in Recents (pull its card down).'
-          : 'If the phone’s own launcher comes back by itself, allow this.'
-      }
-    >
-      {unlimited !== null && (
-        <Row
-          icon="battery-charging"
-          color="#30D158"
-          title="Run without battery limits"
-          subtitle={unlimited ? 'Allowed: Android won’t close the launcher' : 'Android may close the launcher in the background'}
-          onPress={unlimited ? undefined : () => LauncherKit?.requestIgnoreBatteryOptimizations?.()}
-          right={unlimited ? <Ionicons name="checkmark-circle" size={22} color={signal.ok} /> : <Text style={styles.valueWarn}>Allow</Text>}
-        />
-      )}
-      {unlimited !== null && IS_COLOROS && <Divider />}
-      {IS_COLOROS && (
-        <Row
-          icon="rocket"
-          color="#FF9F0A"
-          title="Auto-start"
-          subtitle="Let the launcher start by itself"
-          onPress={() =>
-            launchIntent('android.intent.action.MAIN', {
-              packageName: 'com.coloros.safecenter',
-              className: 'com.coloros.safecenter.startupapp.StartupAppListActivity',
-            }).catch(() => LauncherKit?.openAppSettings())
-          }
-          chevron
-        />
-      )}
-    </Section>
-  );
-}
 
 /** The last crash, if any, so it can be sent and fixed, and the problem report. */
 export function ReportSection() {
@@ -149,72 +86,6 @@ export function ReportSection() {
       />
       <ReportSheet visible={report} onClose={() => setReport(false)} />
     </Section>
-  );
-}
-
-/**
- * Only on a phone where the launcher was made the "device owner" from a computer (it could then switch off the phone's
- * own bar and panels). Nothing uses the role any more, so the one thing left is giving it back.
- */
-export function DeviceOwnerSection() {
-  const [owner, setOwner] = useState(() => {
-    try {
-      return LauncherKit?.isDeviceOwner?.() ?? false;
-    } catch {
-      return false;
-    }
-  });
-  if (!owner) return null;
-  const release = () =>
-    Alert.alert('Give back device owner?', 'The theme no longer uses it.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Give back',
-        style: 'destructive',
-        onPress: () => {
-          if (LauncherKit?.releaseDeviceOwner?.()) setOwner(false);
-          else Alert.alert('Could not give it back', 'Try again, or run: adb shell dpm remove-active-admin com.phonethemes.launcher/expo.modules.launcherkit.LauncherAdminReceiver');
-        },
-      },
-    ]);
-  return (
-    <Section>
-      <Row icon="exit" color="#FF453A" title="Give back device owner" subtitle="The theme no longer uses it" onPress={release} chevron />
-    </Section>
-  );
-}
-
-/** One card at the top of Settings: how far setup is and the single next step. Gone when everything is done. */
-export function SetupProgressCard({
-  checks,
-  onNext,
-}: {
-  checks: SetupCheck[];
-  onNext: (id: SetupCheck['id']) => void;
-}) {
-  const { done, total, next } = setupProgress(checks);
-  if (!next) return null;
-  return (
-    <View style={styles.setupCard} accessible accessibilityLabel={`Setup: ${done} of ${total} done. Next: ${next.title}`}>
-      <Text style={styles.setupKicker}>{`Setup: ${done} of ${total} done`}</Text>
-      <View style={styles.setupTrack}>
-        <View style={[styles.setupFill, { width: `${total ? (done / total) * 100 : 0}%` }]} />
-      </View>
-      <View style={styles.setupRow}>
-        <View style={styles.setupText}>
-          <Text style={styles.setupNext} numberOfLines={1}>{`Next: ${next.title}`}</Text>
-          <Text style={styles.setupDetail} numberOfLines={2}>{next.detail}</Text>
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${next.label}: ${next.title}`}
-          onPress={() => onNext(next.id)}
-          style={({ pressed }) => [styles.setupButton, pressed && { opacity: 0.8 }]}
-        >
-          <Text style={styles.setupButtonText}>{next.label}</Text>
-        </Pressable>
-      </View>
-    </View>
   );
 }
 
@@ -555,59 +426,6 @@ export function UpdatesSection({ updates }: { updates: ReturnType<typeof useOtaU
           chevron={!updates.busy}
         />
       )}
-    </Section>
-  );
-}
-
-export function batteryScreen() {
-  launchIntent('android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS').catch(() =>
-    LauncherKit?.openAppSettings(),
-  );
-}
-
-const CHECK_ICONS: Record<SetupCheck['id'], IconName> = {
-  home: 'home',
-  notifications: 'notifications',
-  topSwipe: 'swap-vertical',
-  battery: 'battery-charging',
-  phoneApp: 'call',
-};
-
-/** Everything the phone must allow, each with the one Android screen where it is switched on. */
-export function SetupSection({ checks, onOpen }: { checks: SetupCheck[]; onOpen: (id: SetupCheck['id']) => void }) {
-  const { update } = useLauncherSettings();
-  return (
-    <Section title="Setup" footer="Each one opens the Android screen where it is switched on. The tick appears when you come back.">
-      {checks.map((c) => (
-        <View key={c.id}>
-          <Row
-            icon={CHECK_ICONS[c.id]}
-            color={c.state === 'ok' ? GREEN : c.state === 'todo' ? '#FF9F0A' : '#8E8E93'}
-            title={c.title}
-            subtitle={c.detail}
-            right={
-              c.state === 'ok' ? (
-                <Ionicons name="checkmark-circle" size={22} color={signal.ok} />
-              ) : (
-                <Text style={c.state === 'todo' ? styles.valueWarn : styles.value}>{c.label}</Text>
-              )
-            }
-            onPress={c.state === 'ok' ? undefined : () => onOpen(c.id)}
-            chevron={c.state !== 'ok'}
-          />
-          <Divider />
-        </View>
-      ))}
-      <Row
-        icon="refresh"
-        color="#8E8E93"
-        title="Show setup prompts again"
-        subtitle="The cards on the home screen"
-        onPress={() => {
-          update({ homeCardDismissed: false, topSwipeCardDismissed: false });
-          haptic('select');
-        }}
-      />
     </Section>
   );
 }

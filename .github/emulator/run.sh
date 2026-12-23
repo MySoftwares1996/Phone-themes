@@ -127,7 +127,7 @@ open_cc() { pull_down $((W * 4 / 5)); }
 home() { adb shell input keyevent KEYCODE_HOME; sleep 2; }
 back() { adb shell input keyevent KEYCODE_BACK; sleep 1; }
 
-########## 1. Install and set up as a person would after reading Setup & Health ##########
+########## 1. Install and set up as a person would in Android's own settings ##########
 log "== Install and setup"
 # A clean start even on a reused emulator: no older copy (signed with another key), no PIN left from before.
 adb uninstall $PKG >/dev/null 2>&1
@@ -213,7 +213,7 @@ screen_has "Recent apps" && fail "Recent apps is still in the menu" || pass "No 
 if tap_node "^Home screen settings$"; then
   sleep 2
   shot settings
-  for page in "Colours & wallpaper" "Home & App Library" "Phone & permissions" "Updates & help"; do
+  for page in "Colours & wallpaper" "Home & App Library" "Updates & help"; do
     tap_node "^$page$" && sleep 2 && shot "settings-page" && pass "Settings: $page opens" || fail "Settings: no $page"
     back
   done

@@ -245,5 +245,5 @@ An APK build would remove: `ControlCenterActivity`, `EdgeTriggerService`, `Statu
 zones, the shade takeover and the veil in `TopEdgeAccessibilityService`, their manifest entries, and the permissions only
 they used (`SYSTEM_ALERT_WINDOW`, `PACKAGE_USAGE_STATS`, `WRITE_SETTINGS`, `ACCESS_NOTIFICATION_POLICY`, `ACCESS_FINE_LOCATION`,
 the foreground service). What stays in the service: the charging animation over apps (`lockScreen` and `setDoubleTapStatus` go too). Then
-`PanelHandover`, `systemPanels` (all but `openAndroidPanel`), the "Old top swipe" card and its setup row can go too.
+`PanelHandover`, `systemPanels` (all but `openAndroidPanel`), can go too.
 Changes the native fingerprint. Not written yet, not compiled.

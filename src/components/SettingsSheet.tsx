@@ -1,39 +1,23 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
-import { Animated, AppState, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { LauncherKit, type InstalledApp } from '../../modules/launcher-kit';
+import type { InstalledApp } from '../../modules/launcher-kit';
 import { useSheetLayer } from '../backStack';
 import type { useOtaUpdates } from '../hooks/useOtaUpdates';
 import { usePowerSave } from '../hooks/powerSave';
-import { useTopSwipe } from '../hooks/useTopSwipe';
-import { isStillPhoneApp, openDefaultAppsSettings } from '../phoneApp';
 import { ink, md } from '../pixel/md';
 import { useLightScheme } from '../pixel/scheme';
-import { buildFeatureChecks, buildSetupChecks, type SetupCheck } from '../settings/health';
+import { buildFeatureChecks } from '../settings/health';
 import { PAGE_TITLES, searchSettings, type Route, type SectionId } from './settings/catalog';
-import { HelpPage, HomePage, LookPage, PhonePage, SectionPlaces } from './settings/pages';
-import { SetupProgressCard, batteryScreen } from './settings/sections';
+import { HelpPage, HomePage, LookPage, SectionPlaces } from './settings/pages';
 import { slide } from '../design/slide';
-import { BLUE, Divider, GREEN, Row, Section, styles } from './settings/ui';
-
-function useOnResume<T>(read: () => T) {
-  const [value, setValue] = useState(read);
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (s) => s === 'active' && setValue(read()));
-    return () => sub.remove();
-  }, [read]);
-  return value;
-}
-
-const readNotificationAccess = () => LauncherKit?.hasNotificationAccess() ?? false;
-
-const readDefaultLauncher = () => LauncherKit?.isDefaultLauncher() ?? false;
+import { BLUE, Divider, Row, Section, styles } from './settings/ui';
 
 /**
- * Settings: a full-screen page over the home screen. One short list of four groups; each opens one page with
+ * Settings: a full-screen page over the home screen. One short list of three groups; each opens one page with
  * everything about it, and the search jumps to the right place on that page.
  */
 export function SettingsSheet({
@@ -52,7 +36,6 @@ export function SettingsSheet({
   useLightScheme(); // redraw in the other colours when the phone's theme changes
   const insets = useSafeAreaInsets();
   const { height, width } = useWindowDimensions();
-  const topSwipeOn = useTopSwipe();
   // Hot or on Battery saver: no live blur behind Settings (the tint alone is light work).
   const saving = usePowerSave();
   // iOS-style navigation: the list, and one page pushed on top of it.
@@ -83,26 +66,7 @@ export function SettingsSheet({
   const [mounted, setMounted] = useState(visible);
   const [query, setQuery] = useState('');
   const results = query.trim() ? searchSettings(query) : null;
-  const notificationAccess = useOnResume(readNotificationAccess);
-  const isDefault = useOnResume(readDefaultLauncher);
-  const stillPhoneApp = useOnResume(isStillPhoneApp);
-  const setupChecks = buildSetupChecks({
-    isDefault,
-    notificationAccess,
-    topSwipeOn,
-    stillPhoneApp,
-  });
-  const todo = setupChecks.filter((c) => c.state === 'todo').length;
   const missingFeatures = buildFeatureChecks().some((f) => !f.available && f.inLatestApp);
-  /** Opens the Android screen for one of the setup checks. */
-  const doNext = (id: SetupCheck['id']) => {
-    if (id === 'home') LauncherKit?.openHomeSettings();
-    else if (id === 'phoneApp') openDefaultAppsSettings();
-    else if (id === 'notifications') LauncherKit?.requestNotificationAccess();
-    else if (id === 'topSwipe') LauncherKit?.openAccessibilitySettings();
-    else batteryScreen();
-  };
-
   // Android Back: out of a page first (the home screen's Back handler asks this layer before closing Settings).
   useSheetLayer('settings', visible && route !== null, () => back());
 
@@ -215,8 +179,6 @@ export function SettingsSheet({
                 <Text style={styles.noResults}>No settings match “{query.trim()}”</Text>
               )
             ) : (
-              <>
-                {LauncherKit && <SetupProgressCard checks={setupChecks} onNext={doNext} />}
                 <Section>
                   <Row
                     icon="color-palette"
@@ -235,26 +197,6 @@ export function SettingsSheet({
                     onPress={() => go('home')}
                     chevron
                   />
-                  {LauncherKit && (
-                    <>
-                      <Divider />
-                      <Row
-                        icon="shield-checkmark"
-                        color={GREEN}
-                        title={PAGE_TITLES.phone}
-                        subtitle="Home app, access, battery"
-                        right={
-                          todo > 0 ? (
-                            <View style={styles.badge} accessibilityLabel={`${todo} to do`}>
-                              <Text style={styles.badgeText}>{todo}</Text>
-                            </View>
-                          ) : undefined
-                        }
-                        onPress={() => go('phone')}
-                        chevron
-                      />
-                    </>
-                  )}
                   <Divider />
                   <Row
                     icon="cloud-download"
@@ -270,7 +212,6 @@ export function SettingsSheet({
                     chevron
                   />
                 </Section>
-              </>
             )}
           </ScrollView>
         </Animated.View>
@@ -310,7 +251,6 @@ export function SettingsSheet({
               <SectionPlaces.Provider value={place}>
                 {shown === 'look' && <LookPage />}
                 {shown === 'home' && <HomePage apps={apps} />}
-                {shown === 'phone' && <PhonePage checks={setupChecks} onOpen={doNext} />}
                 {shown === 'help' && <HelpPage updates={updates} />}
               </SectionPlaces.Provider>
             </ScrollView>
