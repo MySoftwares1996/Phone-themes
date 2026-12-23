@@ -1,0 +1,52 @@
+/** The choices under Settings → Home screen, and what each one means on screen. */
+export const DRAWER_VIEWS = ['all', 'library'] as const;
+export const GRID_COLUMNS = [4, 5, 6] as const;
+export const GRID_ROWS = [4, 5, 6] as const;
+export const ICON_SHAPES = ['circle', 'rounded', 'squircle', 'square'] as const;
+export const ICON_SIZES = ['small', 'medium', 'large'] as const;
+
+export type HomeOptions = {
+  /** What a swipe up shows: one A to Z list, or apps in groups. */
+  drawerView: (typeof DRAWER_VIEWS)[number];
+  /** Apps in each row of the list. */
+  columns: (typeof GRID_COLUMNS)[number];
+  /** Rows that fit on one screen of the list. */
+  rows: (typeof GRID_ROWS)[number];
+  /** All icons tinted with the phone's theme colour instead of their own colours. */
+  themedIcons: boolean;
+  /** The search bar above the dock. */
+  searchBar: boolean;
+  iconShape: (typeof ICON_SHAPES)[number];
+  iconSize: (typeof ICON_SIZES)[number];
+};
+
+export const HOME_DEFAULTS: HomeOptions = {
+  drawerView: 'all',
+  columns: 5,
+  rows: 6,
+  themedIcons: false,
+  searchBar: true,
+  iconShape: 'circle',
+  iconSize: 'medium',
+};
+
+/** How round each shape's corners are, as a share of the icon's size (0.5 is a circle). */
+export const CORNER: Record<HomeOptions['iconShape'], number> = { circle: 0.5, rounded: 0.32, squircle: 0.22, square: 0.06 };
+/** Icon sizes in dp. */
+export const ICON_DP: Record<HomeOptions['iconSize'], number> = { small: 48, medium: 56, large: 64 };
+
+/** The saved choices, each one replaced by its default when it is missing or not one of the choices. */
+export function readHomeOptions(saved: Record<string, unknown>): HomeOptions {
+  const one = <T,>(value: unknown, options: readonly T[], fallback: T) => (options.includes(value as T) ? (value as T) : fallback);
+  const flag = (value: unknown, fallback: boolean) => (typeof value === 'boolean' ? value : fallback);
+  const d = HOME_DEFAULTS;
+  return {
+    drawerView: one(saved.drawerView, DRAWER_VIEWS, d.drawerView),
+    columns: one(saved.columns, GRID_COLUMNS, d.columns),
+    rows: one(saved.rows, GRID_ROWS, d.rows),
+    themedIcons: flag(saved.themedIcons, d.themedIcons),
+    searchBar: flag(saved.searchBar, d.searchBar),
+    iconShape: one(saved.iconShape, ICON_SHAPES, d.iconShape),
+    iconSize: one(saved.iconSize, ICON_SIZES, d.iconSize),
+  };
+}

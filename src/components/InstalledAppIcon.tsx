@@ -3,7 +3,9 @@ import { useEffect, useState } from 'react';
 import { AppState, Image, StyleSheet, Text, View } from 'react-native';
 
 import { LauncherKit, type InstalledApp } from '../../modules/launcher-kit';
-import { appGrid } from '../design/tokens';
+import { md, useLightScheme } from '../pixel/md';
+import { CORNER, ICON_DP } from '../settings/homeOptions';
+import { useLauncherSettings } from '../settings/LauncherSettings';
 import { recordAppOpened } from '../openedApps';
 import { useTheme } from '../theme/ThemeContext';
 import { Press } from './Press';
@@ -64,7 +66,7 @@ export function useAppIcon(packageName: string, corner: number) {
  * launcher is in front, and only icons not read yet.
  */
 export function useIconPreload(apps: InstalledApp[]) {
-  const { iconCorner } = useTheme();
+  const iconCorner = CORNER[useLauncherSettings().settings.iconShape];
   useEffect(() => {
     const kit = LauncherKit;
     if (!kit || apps.length === 0) return;
@@ -105,14 +107,14 @@ export function InstalledAppIcon({
   app,
   showLabel = true,
   width = 72,
-  tileSize: tile = appGrid.icon,
+  tileSize,
   onOpened,
   onLongPress,
 }: {
   app: InstalledApp;
   showLabel?: boolean;
   width?: number | `${number}%`;
-  /** The icon's size where it is not the app grid's (the dock, a widget). */
+  /** The icon's size where it is not the chosen one (the dock, a widget). */
   tileSize?: number;
   /** Called after the app is launched (e.g. to close the drawer). */
   onOpened?: () => void;
@@ -120,7 +122,12 @@ export function InstalledAppIcon({
   onLongPress?: () => void;
 }) {
   const theme = useTheme();
-  const icon = useAppIcon(app.packageName, theme.iconCorner);
+  const { settings } = useLauncherSettings();
+  useLightScheme(); // themed icons follow the phone's colours
+  const tile = tileSize ?? ICON_DP[settings.iconSize];
+  const corner = CORNER[settings.iconShape];
+  const icon = useAppIcon(app.packageName, corner);
+  const shape = { width: tile, height: tile, borderRadius: tile * corner };
 
   return (
     <Press
@@ -134,10 +141,18 @@ export function InstalledAppIcon({
     >
       <View style={[styles.tile, { width: tile, height: tile }]}>
         {icon ? (
-          <Image source={{ uri: icon }} style={{ width: tile, height: tile }} />
+          settings.themedIcons ? (
+            // Grey first, then the theme colour over the icon's own pixels only.
+            <View>
+              <Image source={{ uri: icon }} style={[shape, styles.grey]} />
+              <Image source={{ uri: icon }} style={[shape, styles.tint, { tintColor: md.primary }]} />
+            </View>
+          ) : (
+            <Image source={{ uri: icon }} style={shape} />
+          )
         ) : (
           // While the icon is read: a soft tile, so the grid never looks empty.
-          <View style={[styles.waiting, { width: tile * 0.86, height: tile * 0.86, borderRadius: tile * theme.iconCorner }]} />
+          <View style={[styles.waiting, { width: tile * 0.86, height: tile * 0.86, borderRadius: tile * corner }]} />
         )}
       </View>
       {showLabel && (
@@ -151,6 +166,8 @@ export function InstalledAppIcon({
 
 const styles = StyleSheet.create({
   tile: { alignItems: 'center', justifyContent: 'center' },
+  grey: { filter: [{ grayscale: 1 }] },
+  tint: { position: 'absolute', top: 0, left: 0, opacity: 0.55 },
   waiting: { backgroundColor: 'rgba(255,255,255,0.10)' },
   label: { fontSize: 12, marginTop: 6, textAlign: 'center' },
 });

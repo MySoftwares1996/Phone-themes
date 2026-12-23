@@ -1,13 +1,16 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useBackLayer } from '../backStack';
 import { slide } from '../design/slide';
 import type { useOtaUpdates } from '../hooks/useOtaUpdates';
-import { md } from '../pixel/md';
+import { ink, md } from '../pixel/md';
 import { useLightScheme } from '../pixel/scheme';
+import { HomeScreenSettings } from './help/homeScreen';
 import { ReportSection, UpdatesSection } from './help/sections';
-import { styles } from './help/ui';
+import { Row, Section, styles } from './help/ui';
 
 /** Settings: the running version, updates and the problem report, on one page over the home screen. */
 export function HelpSheet({
@@ -24,6 +27,10 @@ export function HelpSheet({
   const { height } = useWindowDimensions();
   const [anim] = useState(() => new Animated.Value(0));
   const [mounted, setMounted] = useState(visible);
+  const [homePage, setHomePage] = useState(false);
+  // Settings always opens on its first page.
+  if (!visible && !mounted && homePage) setHomePage(false);
+  useBackLayer(visible && homePage, () => setHomePage(false));
 
   useEffect(() => {
     if (visible) {
@@ -49,8 +56,13 @@ export function HelpSheet({
         ]}
       >
         <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
-          <Text accessibilityRole="header" style={styles.title}>
-            Settings
+          {homePage && (
+            <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => setHomePage(false)} style={styles.back}>
+              <Ionicons name="chevron-back" size={26} color={ink.text} />
+            </Pressable>
+          )}
+          <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.title}>
+            {homePage ? 'Home screen' : 'Settings'}
           </Text>
           <Pressable accessibilityRole="button" onPress={onClose} style={({ pressed }) => [styles.doneButton, pressed && styles.rowPressed]}>
             <Text style={styles.doneLink}>Done</Text>
@@ -61,8 +73,17 @@ export function HelpSheet({
           contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}
           showsVerticalScrollIndicator={false}
         >
-          <UpdatesSection updates={updates} />
-          <ReportSection />
+          {homePage ? (
+            <HomeScreenSettings />
+          ) : (
+            <>
+              <Section title="Look">
+                <Row title="Home screen" subtitle="Apps, grid, icons and search" onPress={() => setHomePage(true)} chevron />
+              </Section>
+              <UpdatesSection updates={updates} />
+              <ReportSection />
+            </>
+          )}
         </ScrollView>
       </Animated.View>
     </View>

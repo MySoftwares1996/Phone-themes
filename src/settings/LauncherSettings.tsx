@@ -2,21 +2,22 @@ import { createContext, useCallback, useContext, useState, type ReactNode } from
 
 import { LauncherKit } from '../../modules/launcher-kit';
 import { noted } from '../support/errorLog';
+import { HOME_DEFAULTS, readHomeOptions, type HomeOptions } from './homeOptions';
 
-/** What the launcher remembers. There is nothing to set up: looks and layout are fixed (design/tokens, theme/themes). */
-export type LauncherSettings = {
+/** What the launcher remembers: the Home screen choices and what has been seen. */
+export type LauncherSettings = HomeOptions & {
   /** Hide the "Swipe up for apps" hint once the user has swiped up. */
   swipeHintSeen: boolean;
   /** "Not allowed" on the card that asks to be the home app. */
   homeCardDismissed: boolean;
 };
 
-const DEFAULTS: LauncherSettings = { swipeHintSeen: false, homeCardDismissed: false };
+const DEFAULTS: LauncherSettings = { ...HOME_DEFAULTS, swipeHintSeen: false, homeCardDismissed: false };
 
 const STORAGE_KEY = 'launcherSettings';
 /** Everything a person had chosen before version 13 took the choices away, so nothing of it is lost. */
 const OLD_CHOICES_KEY = 'launcherSettingsBefore13';
-/** 13: the choices about colours, wallpaper, theme, layout, icons and widgets are gone. */
+/** 13: the choices about colours, wallpaper, theme, layout and widgets are gone. */
 const SETTINGS_VERSION = 13;
 
 function save(settings: LauncherSettings) {
@@ -31,11 +32,14 @@ function load(): LauncherSettings {
       return DEFAULTS;
     }
     const saved = JSON.parse(raw);
+    const old = (saved.version ?? 1) < SETTINGS_VERSION;
     const result: LauncherSettings = {
+      // Before version 13 some names meant other things: start those from the defaults.
+      ...(old ? HOME_DEFAULTS : readHomeOptions(saved)),
       swipeHintSeen: saved.swipeHintSeen === true,
       homeCardDismissed: saved.homeCardDismissed === true,
     };
-    if ((saved.version ?? 1) < SETTINGS_VERSION) {
+    if (old) {
       LauncherKit?.setSetting(OLD_CHOICES_KEY, raw);
       save(result);
     }

@@ -1,16 +1,34 @@
 import { BlurView } from 'expo-blur';
-import { useEffect, useMemo, useState, type ComponentRef, type RefObject } from 'react';
-import { Animated, FlatList, PanResponder, StyleSheet, Text, View, type GestureResponderHandlers } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
+import {
+  Animated,
+  FlatList,
+  Keyboard,
+  Linking,
+  PanResponder,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type GestureResponderHandlers,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { InstalledApp } from '../../modules/launcher-kit';
-import { appGrid, radius, space, type } from '../design/tokens';
+import { groupApps, type AppGroup } from '../appGroups';
+import { ui } from '../design/controls';
+import { appGrid, radius, space, touch, type } from '../design/tokens';
 import { usePowerSave } from '../hooks/powerSave';
 import type { SheetController } from '../hooks/useHomeSheets';
 import { md, ink } from '../pixel/md';
 import { useLightScheme } from '../pixel/scheme';
+import { ICON_DP } from '../settings/homeOptions';
+import { useLauncherSettings } from '../settings/LauncherSettings';
+import { noted } from '../support/errorLog';
 import { ThemeProvider, useTheme } from '../theme/ThemeContext';
-import { InstalledAppIcon } from './InstalledAppIcon';
+import { GroupCard } from './GroupCard';
+import { InstalledAppIcon, openApp } from './InstalledAppIcon';
 
 type Props = {
   /** Whether the drawer is (or is settling) open. */
@@ -22,6 +40,8 @@ type Props = {
   apps: InstalledApp[];
   available: boolean;
   onClose: () => void;
+  /** Goes up when the home screen's search bar is tapped. */
+  searchRequest: number;
 };
 
 /**
@@ -34,7 +54,7 @@ type Props = {
 class TopOfListGesture {
   readonly handlers: GestureResponderHandlers;
   private atTop = true;
-  private list: FlatList<InstalledApp> | null = null;
+  private list: FlatList<unknown> | null = null;
   private onLeftTop: () => void = () => {};
 
   constructor() {
@@ -54,7 +74,7 @@ class TopOfListGesture {
     this.atTop = atTop;
   }
 
-  setList(list: FlatList<InstalledApp> | null) {
+  setList(list: FlatList<unknown> | null) {
     this.list = list;
   }
 
@@ -63,8 +83,16 @@ class TopOfListGesture {
   }
 }
 
-/** Every app on the phone, A to Z, in one plain grid: the only way to open an app that is not in the dock or a widget. */
-export function AppDrawer({ open, controller, blurTarget, apps, available, onClose }: Props) {
+/** A row of the list: one app, or one App Library group. */
+type Entry = InstalledApp | AppGroup;
+
+/** Every app on the phone, as one A to Z grid or in App Library groups, with search when the search bar is on. */
+export function AppDrawer({ open, controller, blurTarget, apps, available, onClose, searchRequest }: Props) {
+  const { settings } = useLauncherSettings();
+  const [query, setQuery] = useState('');
+  const [groupName, setGroupName] = useState<string | null>(null);
+  const [listHeight, setListHeight] = useState(0);
+  const field = useRef<ComponentRef<typeof TextInput>>(null);
   const baseTheme = useTheme();
   const light = useLightScheme();
   // In the light scheme: a light sheet, so app names are dark (the icons draw them in the theme's text colour).
@@ -81,6 +109,53 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
     topGesture.setAtTop(atTop);
     controller.setAtScrollStart(atTop);
   }, [atTop, topGesture, controller]);
+  // Closed: next time it opens at the first screen again.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    if (!open) {
+      setQuery('');
+      setGroupName(null);
+      setAtTop(true);
+    }
+  }
+  useEffect(() => {
+    if (!open) Keyboard.dismiss();
+  }, [open]);
+  useEffect(() => {
+    if (searchRequest === 0) return;
+    // After the sheet has slid up.
+    const id = setTimeout(() => field.current?.focus(), 250);
+    return () => clearTimeout(id);
+  }, [searchRequest]);
+
+  const q = settings.searchBar ? query.trim().toLowerCase() : '';
+  const groups = useMemo(() => (settings.drawerView === 'library' ? groupApps(apps) : []), [settings.drawerView, apps]);
+  const group = groups.find((g) => g.name === groupName);
+  const showGroups = settings.drawerView === 'library' && !q && !group;
+  const data: Entry[] = q ? apps.filter((a) => a.label.toLowerCase().includes(q)) : showGroups ? groups : (group?.apps ?? apps);
+  const columns = showGroups ? 2 : settings.columns;
+  // As many rows on one screen as chosen, but never so low that an icon and its name do not fit.
+  const rowHeight = Math.max(ICON_DP[settings.iconSize] + 30, Math.floor((listHeight - space.lg) / settings.rows));
+  const [width, setWidth] = useState(0);
+  const tile = width ? Math.min(ICON_DP[settings.iconSize], Math.floor((width - appGrid.pad * 2) / settings.columns) - 6) : ICON_DP[settings.iconSize];
+
+  const goTo = (name: string | null) => {
+    setGroupName(name);
+    setAtTop(true);
+  };
+  const searchWeb = () => {
+    Linking.openURL(`https://www.google.com/search?q=${encodeURIComponent(query.trim())}`).then(onClose, noted('Search'));
+  };
+  const submit = () => {
+    if (!q) return;
+    const first = data[0];
+    if (first && 'packageName' in first) {
+      openApp(first.packageName);
+      onClose();
+    } else searchWeb();
+  };
+
   useEffect(() => topGesture.setOnLeftTop(() => setAtTop(false)), [topGesture]);
   const onScrollSettled = (y: number) => setAtTop(y <= 0);
 
@@ -106,22 +181,65 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
             <View style={styles.handleArea}>
               <View style={[styles.handle, { backgroundColor: theme.colors.textMuted }]} />
             </View>
+            {available && settings.searchBar && (
+              <TextInput
+                ref={field}
+                value={query}
+                onChangeText={(v) => {
+                  setQuery(v);
+                  setAtTop(true);
+                }}
+                onSubmitEditing={submit}
+                returnKeyType="search"
+                autoCorrect={false}
+                accessibilityLabel="Search apps and web"
+                placeholder="Search apps and web"
+                placeholderTextColor={theme.colors.textMuted}
+                style={[ui.field, styles.search]}
+              />
+            )}
+            {!!q && (
+              <Pressable accessibilityRole="button" onPress={searchWeb} style={styles.line}>
+                <Text numberOfLines={1} style={[type.button, { color: theme.colors.text }]}>
+                  Search the web for “{query.trim()}”
+                </Text>
+              </Pressable>
+            )}
+            {!q && group && (
+              <Pressable accessibilityRole="button" accessibilityLabel="All groups" onPress={() => goTo(null)} style={styles.line}>
+                <Text style={[type.button, { color: theme.colors.text }]}>‹ {group.name}</Text>
+              </Pressable>
+            )}
             {available ? (
-              <View style={styles.fill} {...topGesture.handlers}>
-                <FlatList
-                  ref={(list) => topGesture.setList(list as FlatList<InstalledApp> | null)}
+              <View
+                style={styles.fill}
+                onLayout={(e) => {
+                  setListHeight(e.nativeEvent.layout.height);
+                  setWidth(e.nativeEvent.layout.width);
+                }}
+                {...topGesture.handlers}
+              >
+                <FlatList<Entry>
+                  // A new list for each view: a FlatList cannot change its number of columns.
+                  key={`${columns}|${group?.name ?? ''}|${q ? 'search' : ''}`}
+                  ref={(list) => topGesture.setList(list as FlatList<unknown> | null)}
                   scrollEnabled={!atTop}
-                  data={apps}
-                  numColumns={appGrid.columns}
-                  keyExtractor={(a) => a.packageName}
+                  keyboardShouldPersistTaps="handled"
+                  data={data}
+                  numColumns={columns}
+                  keyExtractor={(a) => ('packageName' in a ? a.packageName : a.name)}
                   onScrollEndDrag={(e) => onScrollSettled(e.nativeEvent.contentOffset.y)}
                   onMomentumScrollEnd={(e) => onScrollSettled(e.nativeEvent.contentOffset.y)}
-                  renderItem={({ item }) => (
-                    <View style={styles.cell}>
-                      {/* Opening an app hides the drawer, so Home returns to the home screen. */}
-                      <InstalledAppIcon app={item} width="100%" onOpened={onClose} />
-                    </View>
-                  )}
+                  renderItem={({ item }) =>
+                    'packageName' in item ? (
+                      <View style={{ width: `${100 / settings.columns}%`, height: rowHeight }}>
+                        {/* Opening an app hides the drawer, so Home returns to the home screen. */}
+                        <InstalledAppIcon app={item} width="100%" tileSize={tile} onOpened={onClose} />
+                      </View>
+                    ) : (
+                      <GroupCard group={item} onOpenGroup={() => goTo(item.name)} onOpened={onClose} />
+                    )
+                  }
                   contentContainerStyle={styles.list}
                 />
               </View>
@@ -143,6 +261,7 @@ const styles = StyleSheet.create({
   handleArea: { alignItems: 'center', paddingTop: space.sm },
   handle: { width: 40, height: 4, borderRadius: 2, opacity: 0.6 },
   list: { flexGrow: 1, paddingHorizontal: appGrid.pad, paddingTop: space.lg, paddingBottom: space.xxl },
-  cell: { width: `${100 / appGrid.columns}%`, marginBottom: appGrid.gap },
+  search: { marginHorizontal: space.lg, marginTop: space.md },
+  line: { minHeight: touch.min, justifyContent: 'center', paddingHorizontal: space.xl },
   empty: { textAlign: 'center', marginTop: space.huge, paddingHorizontal: space.huge, ...type.body },
 });

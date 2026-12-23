@@ -4,8 +4,6 @@ export type LauncherTheme = {
     text: string;
     textMuted: string;
   };
-  /** How round an app icon's corners are, as a share of its size (0.5 is a circle). */
-  iconCorner: number;
 };
 
 export const theme: LauncherTheme = {
@@ -13,7 +11,6 @@ export const theme: LauncherTheme = {
     text: '#FFFFFF',
     textMuted: 'rgba(255,255,255,0.7)',
   },
-  iconCorner: 0.5,
 };
 
 /** The home screen's background, top to bottom. */

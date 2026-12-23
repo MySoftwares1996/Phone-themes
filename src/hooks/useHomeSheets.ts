@@ -160,5 +160,6 @@ export function useHomeSheets({ onDrawerOpened }: { onDrawerOpened?: () => void 
     });
   }, [controller, onDrawerOpened]);
   const hide = useCallback(() => controller.settle(false), [controller]);
-  return { homeHandlers: home.handlers, drawer: { controller, open, hide } };
+  const show = useCallback(() => controller.settle(true), [controller]);
+  return { homeHandlers: home.handlers, drawer: { controller, open, show, hide } };
 }

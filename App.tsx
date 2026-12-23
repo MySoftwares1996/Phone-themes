@@ -10,6 +10,7 @@ import { dockShortcuts } from './src/apps';
 import { AppDrawer } from './src/components/AppDrawer';
 import { Dock } from './src/components/Dock';
 import { HelpSheet } from './src/components/HelpSheet';
+import { SearchBar } from './src/components/SearchBar';
 import { SetupCard } from './src/components/SetupCard';
 import { useHomeSheets } from './src/hooks/useHomeSheets';
 import { useInstalledApps } from './src/hooks/useInstalledApps';
@@ -36,6 +37,8 @@ function HomeScreen() {
   /** The home screen, blurred behind the app drawer. */
   const homeRef = useRef<ComponentRef<typeof View>>(null);
 
+  /** Goes up each time the search bar is tapped: the drawer then puts the cursor in its search field. */
+  const [searchRequest, setSearchRequest] = useState(0);
   const markSwipeHintSeen = useCallback(() => update({ swipeHintSeen: true }), [update]);
   // The hint teaches once: gone after the first swipe up, or after a while on the home screen (a person who has
   // not swiped up by then has read it).
@@ -69,7 +72,9 @@ function HomeScreen() {
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (helpOpen) setHelpOpen(false);
+      if (helpOpen) {
+        if (!runBackLayer()) setHelpOpen(false);
+      }
       else if (drawerController.isOpen) hideDrawer();
       else runBackLayer();
       return true;
@@ -104,6 +109,14 @@ function HomeScreen() {
               Swipe up for apps · Swipe down for notifications
             </Text>
           )}
+          {settings.searchBar && (
+            <SearchBar
+              onPress={() => {
+                setSearchRequest((n) => n + 1);
+                drawer.show();
+              }}
+            />
+          )}
           <Dock shortcuts={dockShortcuts} defaults={defaults} apps={apps} />
         </SafeAreaView>
       </BlurTargetView>
@@ -115,6 +128,7 @@ function HomeScreen() {
         apps={apps}
         available={available}
         onClose={drawer.hide}
+        searchRequest={searchRequest}
       />
       <HelpSheet visible={helpOpen} updates={updates} onClose={() => setHelpOpen(false)} />
     </View>

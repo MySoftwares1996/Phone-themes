@@ -4,6 +4,8 @@ import type { DefaultApps, InstalledApp } from '../../modules/launcher-kit';
 import type { Shortcut } from '../apps';
 import { appGrid, space } from '../design/tokens';
 import { md, useLightScheme } from '../pixel/md';
+import { ICON_DP } from '../settings/homeOptions';
+import { useLauncherSettings } from '../settings/LauncherSettings';
 import { AppIcon } from './AppIcon';
 import { InstalledAppIcon } from './InstalledAppIcon';
 
@@ -16,10 +18,10 @@ type Props = {
 /** On a tablet or a phone on its side the dock stays a comfortable width, in the middle. */
 const MAX_WIDTH = 520;
 
-/** The icon size that lets `count` icons share the dock: the app grid's, or less on a narrow screen. */
-export function dockTile(windowWidth: number, count: number) {
+/** The icon size that lets `count` icons share the dock: the chosen one, or less on a narrow screen. */
+export function dockTile(windowWidth: number, count: number, size: number = appGrid.icon) {
   const inner = Math.min(windowWidth - space.md * 2, MAX_WIDTH) - space.sm * 2;
-  return Math.max(40, Math.min(appGrid.icon, Math.floor(inner / count) - 6));
+  return Math.max(40, Math.min(size, Math.floor(inner / count) - 6));
 }
 
 /**
@@ -29,7 +31,7 @@ export function dockTile(windowWidth: number, count: number) {
 export function Dock({ shortcuts, defaults, apps }: Props) {
   useLightScheme(); // redraw when the light or dark scheme changes
   const { width } = useWindowDimensions();
-  const tile = dockTile(width, shortcuts.length);
+  const tile = dockTile(width, shortcuts.length, ICON_DP[useLauncherSettings().settings.iconSize]);
   const radius = Math.min(32, tile / 2 + space.sm);
 
   return (
