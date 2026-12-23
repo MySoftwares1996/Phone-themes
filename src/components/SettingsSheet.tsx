@@ -238,6 +238,12 @@ export function SettingsSheet({
       if (finished) setShown(null);
     });
   };
+  // One switch for the theme's notification centre, control centre and status row (details live under Options).
+  const panelsOn = settings.panelStatusBar || settings.homeStatusBar || settings.statusEverywhere || (edge.supported && edge.enabled);
+  const setPanels = (on: boolean) => {
+    update({ panelStatusBar: on, homeStatusBar: on, statusEverywhere: on });
+    if (edge.supported && edge.enabled !== on) edge.setEnabled(on);
+  };
   const [anim] = useState(() => new Animated.Value(0));
   const [mounted, setMounted] = useState(visible);
   const [query, setQuery] = useState('');
@@ -437,29 +443,32 @@ export function SettingsSheet({
               <Row icon="albums" color="#FF6B35" title="Widgets" subtitle="Look · size · placement" right={<Text style={styles.value}>{WIDGET_LOOKS[widgetLook]}</Text>} onPress={() => go('widgets')} chevron />
             </Section>
 
-            <Section title="Panels & status bar">
-              <Row icon="battery-full" color="#30B0C7" title="Status bar & Live Alerts" subtitle="Row · signal · capsule" right={<Text style={styles.value}>{settings.panelStatusBar ? 'On' : 'Off'}</Text>} onPress={() => go('status')} chevron />
+            <Section
+              title="Panels & status bar"
+              footer={
+                panelsOn
+                  ? undefined
+                  : edge.topEdge
+                    ? 'The status row and the corner swipes are off. The swipe from the very top is still switched on in Android’s accessibility settings; turn it off there (Options) to get Android’s own panels back.'
+                    : 'Android’s own notification panel, quick settings and status bar are in use.'
+              }
+            >
+              <Row
+                icon="toggle"
+                color="#30B0C7"
+                title="Notification centre, control centre & status bar"
+                subtitle={panelsOn ? 'The theme’s own, in every app' : 'Off: Android’s own'}
+                right={<IosSwitch value={panelsOn} onChange={setPanels} label="Notification centre, control centre and status bar" />}
+              />
               {(edge.supported || canLockScreen()) && <Divider />}
-              {edge.supported && (
+              {(edge.supported || canLockScreen()) && (
                 <Row
-                  icon="toggle"
+                  icon="options"
                   color="#8E8E93"
-                  title="Control & notification centre"
-                  subtitle="Swipe from the top · access"
-                  right={<Text style={edge.topEdge ? styles.value : styles.valueWarn}>{edge.topEdge ? 'On' : 'Off'}</Text>}
-                  onPress={() => go('panels')}
-                  chevron
-                />
-              )}
-              {edge.supported && canLockScreen() && <Divider />}
-              {canLockScreen() && (
-                <Row
-                  icon="hand-left"
-                  color="#FF375F"
-                  title="Gestures"
-                  subtitle="Double-tap to lock · wake"
-                  right={<Text style={styles.value}>{settings.doubleTapHome || settings.doubleTapStatus ? 'On' : 'Off'}</Text>}
-                  onPress={() => go('gestures')}
+                  title="Options & access"
+                  subtitle="Status row, swipe from the top, gestures"
+                  right={edge.supported && panelsOn && !edge.topEdge ? <Text style={styles.valueWarn}>Needs access</Text> : undefined}
+                  onPress={() => go(edge.supported ? 'panels' : 'gestures')}
                   chevron
                 />
               )}
@@ -950,6 +959,28 @@ export function SettingsSheet({
                 onPress={() => LauncherKit?.requestNotificationAccess()}
                 chevron
               />
+              <Divider />
+              <Row
+                icon="battery-full"
+                color="#30D158"
+                title="Status row"
+                subtitle="Where it shows, text colour, battery percentage"
+                onPress={() => go('status')}
+                chevron
+              />
+              {canLockScreen() && (
+                <>
+                  <Divider />
+                  <Row
+                    icon="hand-left"
+                    color="#FF375F"
+                    title="Gestures"
+                    subtitle="Double-tap to lock · wake"
+                    onPress={() => go('gestures')}
+                    chevron
+                  />
+                </>
+              )}
             </Section>
           )}
                 </>
