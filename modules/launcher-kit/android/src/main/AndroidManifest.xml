@@ -1,50 +1,21 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-  xmlns:tools="http://schemas.android.com/tools">
-  <!-- Normal (install-time) permission: lets the launcher set the system wallpaper. -->
-  <uses-permission android:name="android.permission.SET_WALLPAPER" />
-
-  <!-- Control centre -->
-  <!-- Read whether Wi-Fi is on (normal permission). -->
-  <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-  <!-- Read whether Bluetooth is on (only needed on Android 11 and older). -->
-  <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
-  <!-- Brightness and auto-rotate: the user grants "Modify system settings" once. -->
-  <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
-  <!-- Do Not Disturb and silent mode: the user grants Do Not Disturb access once. -->
-  <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
-  <!-- Recent apps from outside this launcher: the user grants "Usage access" once, and it is only read on the phone. -->
-  <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
-  <!-- Open the system notification shade / quick settings. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Swipe down on the home screen: pull down Android's own notifications or quick settings (install-time). -->
   <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
 
-  <!-- Control centre in every app: edge swipe zone over other apps. -->
-  <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-  <!-- Lets Settings ask Android (one dialog) not to close the launcher in the background. -->
-  <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
-
-  <!-- Home screen widgets: next calendar event and local weather (asked for when tapped). -->
+  <!-- Home screen widgets. Each is asked for when its widget is tapped, and only read on the phone. -->
+  <!-- Calendar: the next event. -->
   <uses-permission android:name="android.permission.READ_CALENDAR" />
+  <!-- Weather: the rough location. -->
   <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-  <!-- Android gives the connected Wi-Fi network's name only to apps that may see precise location (asked in Settings). -->
-  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-
-  <!-- Phone app: calls, call history and contacts. The default-phone-app role grants these. -->
-  <uses-permission android:name="android.permission.CALL_PHONE" />
-  <uses-permission android:name="android.permission.READ_CALL_LOG" />
+  <!-- Favourites and Recent calls, and calling with one tap. -->
   <uses-permission android:name="android.permission.READ_CONTACTS" />
-  <!-- Star a contact as a favourite from the Phone app. -->
-  <uses-permission android:name="android.permission.WRITE_CONTACTS" />
-  <!-- The SIMs' own numbers for "My card" (Android 13+). -->
-  <uses-permission android:name="android.permission.READ_PHONE_NUMBERS" />
-  <uses-permission android:name="android.permission.READ_PHONE_STATE" />
-  <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
-  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-  <!-- Timer presets in the control centre start the Clock app's timer directly. -->
-  <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
-  <!-- Earbud battery on the lock screen (asked only when that widget is added). -->
+  <uses-permission android:name="android.permission.READ_CALL_LOG" />
+  <uses-permission android:name="android.permission.CALL_PHONE" />
+  <!-- Battery: the level of connected earbuds (the first one is for Android 11 and older). -->
+  <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
   <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+  <!-- Clock: opens the Clock app at its alarms, which asks callers for this (install-time). -->
+  <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
 
   <!-- Android 11+ package visibility: lets the launcher see apps that have a launcher icon. -->
   <queries>
@@ -52,118 +23,14 @@
       <action android:name="android.intent.action.MAIN" />
       <category android:name="android.intent.category.LAUNCHER" />
     </intent>
-    <!-- The switches' own names in the phone's language are read from Android's system UI. -->
-    <package android:name="com.android.systemui" />
   </queries>
 
   <application>
-
-    <!-- The control centre opened over any app. Own task, so closing it returns to that app. -->
-    <activity
-      android:name="expo.modules.launcherkit.ControlCenterActivity"
-      android:theme="@style/LauncherKit.ControlCenter"
-      android:taskAffinity="${applicationId}.controlcenter"
-      android:launchMode="singleTask"
-      android:excludeFromRecents="true"
-      android:exported="false"
-      android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode"
-      android:windowSoftInputMode="adjustResize" />
-
-    <!-- The theme's lock screen, shown over Android's own when the phone is woken. Own task, never in Recents. -->
-    <activity
-      android:name="expo.modules.launcherkit.LockScreenActivity"
-      android:theme="@style/LauncherKit.LockScreen"
-      android:taskAffinity="${applicationId}.lockscreen"
-      android:launchMode="singleInstance"
-      android:excludeFromRecents="true"
-      android:showWhenLocked="true"
-      android:screenOrientation="portrait"
-      android:exported="false"
-      android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode" />
-
-    <service
-      android:name="expo.modules.launcherkit.EdgeTriggerService"
-      android:exported="false"
-      android:foregroundServiceType="specialUse">
-      <property
-        android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-        android:value="Swipe zone at the screen edge that opens the launcher's control centre over any app" />
-    </service>
-
-    <!-- Phone app: keypad, recents, contacts and the call screen. The dial and tel:
-         filters let Android offer it as the default phone app. -->
-    <activity
-      android:name="expo.modules.launcherkit.DialerActivity"
-      android:theme="@style/LauncherKit.Dialer"
-      android:label="Phone"
-      android:icon="@mipmap/phone_app_icon"
-      android:roundIcon="@mipmap/phone_app_icon"
-      android:taskAffinity="${applicationId}.dialer"
-      android:launchMode="singleTask"
-      android:exported="true"
-      android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode"
-      android:windowSoftInputMode="adjustResize">
-      <intent-filter>
-        <action android:name="android.intent.action.DIAL" />
-        <category android:name="android.intent.category.DEFAULT" />
-      </intent-filter>
-      <intent-filter>
-        <action android:name="android.intent.action.DIAL" />
-        <category android:name="android.intent.category.DEFAULT" />
-        <data android:scheme="tel" />
-      </intent-filter>
-      <intent-filter>
-        <action android:name="android.intent.action.VIEW" />
-        <category android:name="android.intent.category.DEFAULT" />
-        <category android:name="android.intent.category.BROWSABLE" />
-        <data android:scheme="tel" />
-      </intent-filter>
-    </activity>
-
-    <!-- Receives every call while this is the default phone app. -->
-    <service
-      android:name="expo.modules.launcherkit.DialerCallService"
-      android:permission="android.permission.BIND_INCALL_SERVICE"
-      android:exported="true">
-      <meta-data android:name="android.telecom.IN_CALL_SERVICE_UI" android:value="true" />
-      <intent-filter>
-        <action android:name="android.telecom.InCallService" />
-      </intent-filter>
-    </service>
-
-    <receiver android:name="expo.modules.launcherkit.CallActionReceiver" android:exported="false" />
-
-    <!-- Lets the launcher be made the device owner (one adb command, see Settings): the only way to switch off the
-         phone's own status bar and its pull-down panels. Does nothing until then. -->
-    <receiver
-      android:name="expo.modules.launcherkit.LauncherAdminReceiver"
-      android:exported="true"
-      android:permission="android.permission.BIND_DEVICE_ADMIN">
-      <meta-data android:name="android.app.device_admin" android:resource="@xml/device_admin" />
-      <intent-filter>
-        <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
-      </intent-filter>
-    </receiver>
-
-    <!-- Optional: takes over the swipe from the very top edge (over the status bar),
-         which only an accessibility overlay can cover. The user turns it on. -->
-    <service
-      android:name="expo.modules.launcherkit.TopEdgeAccessibilityService"
-      android:label="@string/launcher_top_edge_label"
-      android:exported="true"
-      android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-      <intent-filter>
-        <action android:name="android.accessibilityservice.AccessibilityService" />
-      </intent-filter>
-      <meta-data
-        android:name="android.accessibilityservice"
-        android:resource="@xml/launcher_top_edge" />
-    </service>
-
-    <!-- Glass notification centre and the music widget: the user turns on "Notification access". -->
+    <!-- The Music widget and an app's latest notification in the App widget: the user turns on "Notification access".
+         Android remembers that choice by this class name, so the name must stay. -->
     <service
       android:name="expo.modules.launcherkit.NotificationCenterService"
-      android:label="Phone Themes notification centre"
+      android:label="Phone Themes widgets"
       android:exported="true"
       android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
       <intent-filter>

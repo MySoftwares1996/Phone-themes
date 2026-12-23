@@ -78,9 +78,3 @@ test('something unreadable on the phone does not stop the launcher', () => {
   expect(seen.settings.swipeHintSeen).toBe(false);
   act(() => tree.unmount());
 });
-
-test('the native lock screen and charging animation of an installed app build are switched off', () => {
-  load(VERSION_12);
-  expect(mockFake.store.get('lockScreen')).toBe('off');
-  expect(mockFake.store.get('chargeAnimation')).toBe('off');
-});

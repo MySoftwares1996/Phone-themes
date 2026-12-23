@@ -18,6 +18,6 @@ android {
 }
 
 dependencies {
-  // ReactActivity, for the control centre screen that opens over other apps.
+  // React Native views: the hosted widget view (WidgetHost.kt) is one.
   implementation 'com.facebook.react:react-android'
 }

@@ -3,10 +3,9 @@ const { withMainActivity } = require('expo/config-plugins');
 const MARK = 'Paused out of order';
 
 /**
- * The home screen (MainActivity) shares one React Native engine with the Phone app and the control centre.
- * Android can show one of them before the other has finished pausing, and React Native then stops the
- * launcher on its strict "pausing an activity that is not the current one" check. That order is harmless,
- * so MainActivity skips the check instead of crashing (DialerActivity and ControlCenterActivity do the same).
+ * React Native stops the app when Android pauses a screen that is not the one it counts as current ("pausing an
+ * activity that is not the current one"). For a home screen, which Android can restart at any time, that order is
+ * harmless, so MainActivity skips the check instead of crashing.
  */
 module.exports = function withSafePause(config) {
   return withMainActivity(config, (cfg) => {

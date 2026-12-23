@@ -1,8 +1,7 @@
 diff --git a/app.json b/app.json
-index f16b080..fe18bc4 100644
 --- a/app.json
 +++ b/app.json
-@@ -48,7 +48,8 @@
+@@ -53,7 +53,8 @@
      "plugins": [
        "expo-updates",
        "./plugins/with-launcher-window",
@@ -12,60 +11,6 @@ index f16b080..fe18bc4 100644
      ],
      "extra": {
        "eas": {
-diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/BackgroundStart.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/BackgroundStart.kt
-new file mode 100644
-index 0000000..7f93cf1
---- /dev/null
-+++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/BackgroundStart.kt
-@@ -0,0 +1,13 @@
-+package expo.modules.launcherkit
-+
-+import android.app.ActivityOptions
-+import android.os.Build
-+
-+/**
-+ * How a notification's own intent may start its screen. Apps that target Android 17 must not ask for the blanket
-+ * "allowed" mode any more; "allow if visible" is what these callers need (a tap on the lock screen or in the
-+ * notification centre, which are on screen), and Android 16 and up know it. Older phones keep "allowed".
-+ */
-+internal fun backgroundStartMode(): Int =
-+  if (Build.VERSION.SDK_INT >= 36) ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE
-+  else ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
-diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenActivity.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenActivity.kt
-index 2b9fabd..1996617 100644
---- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenActivity.kt
-+++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenActivity.kt
-@@ -155,7 +155,7 @@ class LockScreenActivity : ReactActivity() {
-       try {
-         if (Build.VERSION.SDK_INT >= 34) {
-           val options = ActivityOptions.makeBasic()
--            .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
-+            .setPendingIntentBackgroundActivityStartMode(backgroundStartMode())
-           intent.send(this, 0, null, null, null, null, options.toBundle())
-         } else {
-           intent.send()
-diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt
-index 078e8b6..bb9c98a 100644
---- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt
-+++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt
-@@ -323,7 +323,7 @@ class NotificationCenterService : NotificationListenerService() {
-         }
-         if (Build.VERSION.SDK_INT >= 34) {
-           val options = ActivityOptions.makeBasic()
--            .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
-+            .setPendingIntentBackgroundActivityStartMode(backgroundStartMode())
-           pending.send(context, 0, fill, null, null, null, options.toBundle())
-         } else {
-           pending.send(context, 0, fill)
-@@ -434,7 +434,7 @@ class NotificationCenterService : NotificationListenerService() {
-           false
-         } else if (Build.VERSION.SDK_INT >= 34) {
-           val options = ActivityOptions.makeBasic()
--            .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
-+            .setPendingIntentBackgroundActivityStartMode(backgroundStartMode())
-           intent.send(context, 0, null, null, null, null, options.toBundle())
-           true
-         } else {
 diff --git a/plugins/with-target-sdk.js b/plugins/with-target-sdk.js
 new file mode 100644
 index 0000000..8ca5082

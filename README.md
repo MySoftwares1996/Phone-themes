@@ -53,12 +53,11 @@ build; it is not available in Expo Go.
 
 ## APK from GitHub Actions
 
-`.github/workflows/android-apk.yml` builds a release APK on every push and
-pull request (also runnable by hand from the Actions tab):
+`.github/workflows/android-apk.yml` builds a release APK when it is started by
+hand from the Actions tab:
 
 - Download it from the run's **Artifacts** section (`phone-themes-launcher-apk-<runtime>`).
-- Pushes that only change JavaScript skip the build (their runtime already
-  has an APK) and reach phones as over-the-air updates instead.
+- JavaScript changes need no APK: they reach phones as over-the-air updates.
 - Push a tag such as `v1.0.0` to also attach the APK to a GitHub release.
 
 The APK is signed with Expo's default debug keystore, which is fine for
@@ -97,8 +96,13 @@ Without the secret the workflow skips publishing with a warning.
 
 From a computer instead: `npx eas-cli@latest update --channel production --platform android --message "..."`.
 
-### "Phone Themes top swipe" in Android's accessibility settings
+## Native code
 
-Earlier versions had their own panels and used this service to open them. The panels are gone, so it can be switched off.
-While it is on, the installed app still catches the swipe from the top and passes it on to Android's panel, which then
-opens a moment late. Nothing in the launcher uses it any more.
+Everything native is one small Expo module, `modules/launcher-kit/android` (Kotlin). It lists and opens the apps and
+their icons, hosts other apps' widgets, reads what the widgets show (battery, calendar, rough location, contacts, recent
+calls, notifications and music) and pulls down Android's own panel. It draws nothing over other apps and has no
+accessibility service.
+
+Permissions, each asked for only when its widget is tapped: calendar, rough location, contacts, call history, phone
+(calling with one tap). Music and an app's latest notification need Android's "Notification access".
+`tests/nativeModule.test.ts` compares the app's and the Android code's lists of functions and pins the permissions.

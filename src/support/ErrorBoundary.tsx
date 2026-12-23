@@ -1,7 +1,6 @@
 import { Component, type ComponentType, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { LauncherKit } from '../../modules/launcher-kit';
 import { noted } from './errorLog';
 
 type Props = {
@@ -16,7 +15,7 @@ type Props = {
 
 /**
  * Stops one failing screen or widget from blanking everything: React drops the whole tree when a draw throws, and
- * this app is the phone's home screen, lock screen and phone app. The failure goes to the problem report.
+ * this app is the phone's home screen. The failure goes to the problem report.
  */
 export class ErrorBoundary extends Component<Props, { failed: boolean }> {
   state = { failed: false };
@@ -63,25 +62,6 @@ export const homeFallback = (retry: () => void) => (
     </Pressable>
   </View>
 );
-
-/** A panel (or the old Phone app screen of an earlier install): close it and land back in the app underneath. */
-class CloseNow extends Component<{ close: () => void }> {
-  componentDidMount() {
-    try {
-      this.props.close();
-    } catch {
-      // nothing else to do: the screen stays empty rather than half drawn
-    }
-  }
-  render() {
-    return null;
-  }
-}
-
-export const closePanel = () => <CloseNow close={() => LauncherKit?.finishControlCenter()} />;
-export const closeDialer = () => <CloseNow close={() => LauncherKit?.finishDialer()} />;
-/** The old theme lock screen of an earlier install: hand over to Android's own lock, which stays in charge of the PIN or fingerprint. */
-export const handOverLock = () => <CloseNow close={() => LauncherKit?.unlockLockScreen?.()} />;
 
 /** One widget that fails: a small card in its place, the rest of the home screen carries on. */
 export const widgetFallback = () => (

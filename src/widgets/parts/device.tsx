@@ -1,14 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { InstalledAppIcon, openApp } from '../../components/InstalledAppIcon';
-import { LauncherKit, type Contact, type InstalledApp, type RecentCall } from '../../../modules/launcher-kit';
-import { avatarColors, formatWhen, initials, placeCall } from '../../calls/useCalls';
+import type { InstalledApp, RecentCall } from '../../../modules/launcher-kit';
 import { useNotifications } from '../../hooks/useNotifications';
 import { getOpenedApps } from '../../openedApps';
-import { lastMusic, useBattery, useNowPlaying } from '../useWidgetData';
-import { noted } from '../../support/errorLog';
+import { avatarColors, formatWhen, initials, placeCall } from '../people';
+import { lastMusic, useBattery, useFavourites, useNowPlaying, useRecentCalls } from '../useWidgetData';
 import { type IconName, TEXT, MUTED, INK, type WidgetProps, scaleOf, Shell, Cap, Action, LineWidget, OUTLINE, styles } from './shared';
 import { useAskRow } from '../askRows';
 
@@ -378,7 +377,7 @@ export function SuggestedWidget({ widget, width, height, apps, editing, onLongPr
 /** Any installed app: its icon, its latest notification, and one tap to open it. */
 export function AppWidget({ widget, width, height, active, apps, editing, onLongPress: onHold }: WidgetProps) {
   const app = apps.find((a) => a.packageName === widget.app);
-  const { items } = useNotifications(active);
+  const items = useNotifications(active);
   if (!app) {
     return (
       <Shell width={width} height={height} label="App" editing={editing} onLongPress={onHold}>
@@ -441,34 +440,21 @@ export function AppWidget({ widget, width, height, active, apps, editing, onLong
   );
 }
 
-/** Starred contacts as round coloured avatars: tap to call. Needs the Contacts permission the Phone app asks for. */
+/** Starred contacts as round coloured avatars: tap to call. Asks for Contacts when tapped. */
 export function FavouritesWidget({ widget, width, height, active, editing, onLongPress: onHold }: WidgetProps) {
-  const [people, setPeople] = useState<Contact[]>([]);
+  const { people, request } = useFavourites(active);
   const s = scaleOf(height);
-  useEffect(() => {
-    if (!active) return;
-    let alive = true;
-    LauncherKit?.getContactsAsync()
-      .then((all) => {
-        if (!alive) return;
-        const starred = all.filter((c) => c.starred);
-        setPeople((starred.length ? starred : all).slice(0, 4));
-      })
-      .catch(noted('widgets'));
-    return () => {
-      alive = false;
-    };
-  }, [active]);
   const wide = widget.size !== 'small';
   const cols = wide ? 4 : 2;
   const pad = Math.max(12, Math.min(15, width * 0.09));
   const size = Math.max(30, Math.min(wide ? 58 : 44, (width - pad * 2) / cols - 12, (height - pad * 2) / (wide ? 1 : 2) - (wide ? 22 : 8)));
   return (
-    <Shell width={width} height={height} label="Favourites" editing={editing} onLongPress={onHold}>
-      {people.length === 0 ? (
+    <Shell width={width} height={height} label="Favourites" editing={editing} onLongPress={onHold} onPress={people === null ? request : undefined}>
+      {!people?.length ? (
         <View style={styles.hint}>
           <Cap text="Favourites" color="#FFD60A" s={s} icon="star" />
-          <Text style={[styles.muted, { fontSize: 12.5 * s }]}>Open Phone once and allow Contacts</Text>
+          {people === null && <Action text="Show contacts" s={s} />}
+          {people && <Text style={[styles.muted, { fontSize: 12.5 * s }]}>No contacts with a number yet</Text>}
         </View>
       ) : (
         <View style={[styles.grid, styles.favGrid]} pointerEvents={editing ? 'none' : 'auto'}>
@@ -479,7 +465,7 @@ export function FavouritesWidget({ widget, width, height, active, editing, onLon
                 key={c.id}
                 accessibilityRole="button"
                 accessibilityLabel={`Call ${c.name}`}
-                onPress={() => c.numbers[0] && placeCall(c.numbers[0].number)}
+                onPress={() => placeCall(c.number)}
                 style={({ pressed }) => [{ width: (width - pad * 2) / cols, alignItems: 'center', gap: 4 }, pressed && styles.pressed]}
               >
                 <View style={[styles.avatarShadow, { width: size, height: size, borderRadius: size / 2 }]}>
@@ -513,32 +499,23 @@ const CALL_MARK: Record<RecentCall['type'], string> = {
   declined: '✕ declined ·',
 };
 
-/** The latest calls; missed ones in red. Tap a row to call back. Needs the Call log permission the Phone app asks for. */
+/** The latest calls; missed ones in red. Tap a row to call back. Asks for the call history when tapped. */
 export function CallsWidget({ widget, width, height, active, editing, onLongPress: onHold }: WidgetProps) {
-  const [calls, setCalls] = useState<RecentCall[]>([]);
+  const { calls, request } = useRecentCalls(active);
   const s = scaleOf(widget.size === 'large' ? 160 : height);
-  useEffect(() => {
-    if (!active) return;
-    let alive = true;
-    LauncherKit?.getRecentCallsAsync(8)
-      .then((r) => alive && setCalls(r))
-      .catch(noted('widgets'));
-    return () => {
-      alive = false;
-    };
-  }, [active]);
   const twoLine = widget.size !== 'medium';
   const rows = widget.size === 'large' ? 7 : widget.size === 'medium' ? 4 : 3;
-  const missed = calls.filter((c) => c.type === 'missed').length;
+  const missed = calls?.filter((c) => c.type === 'missed').length ?? 0;
   return (
-    <Shell width={width} height={height} label="Recent calls" editing={editing} onLongPress={onHold}>
+    <Shell width={width} height={height} label="Recent calls" editing={editing} onLongPress={onHold} onPress={calls === null ? request : undefined}>
       <View style={styles.rowBetween}>
         <Cap text="Recents" color="#30D158" s={s} icon="call" />
         {missed > 0 && <Text style={[styles.title, { fontSize: 11 * s, color: '#FF453A' }]}>{missed} missed</Text>}
       </View>
-      {calls.length === 0 ? (
+      {!calls?.length ? (
         <View style={styles.hint}>
-          <Text style={[styles.muted, { fontSize: 12.5 * s }]}>No calls yet, or open Phone once and allow Call log</Text>
+          {calls === null && <Action text="Show calls" s={s} />}
+          {calls && <Text style={[styles.muted, { fontSize: 12.5 * s }]}>No calls yet</Text>}
         </View>
       ) : (
         <View style={styles.callList} pointerEvents={editing ? 'none' : 'auto'}>

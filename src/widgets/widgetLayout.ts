@@ -1,7 +1,6 @@
 import { useCallback, useState } from 'react';
 
 import { LauncherKit } from '../../modules/launcher-kit';
-import { noted } from '../support/errorLog';
 
 export type WidgetType =
   | 'clock'

@@ -2,7 +2,6 @@ import { createContext, useCallback, useContext, useState, type ReactNode } from
 
 import { LauncherKit } from '../../modules/launcher-kit';
 import { noted } from '../support/errorLog';
-import { retireNativePanels } from '../systemPanels';
 
 /** What the launcher remembers. There is nothing to set up: looks and layout are fixed (design/tokens, theme/themes). */
 export type LauncherSettings = {
@@ -47,18 +46,6 @@ function load(): LauncherSettings {
   }
 }
 
-/** Reads what is saved, and switches off what an installed app build still has of the parts that are gone. */
-function loadAndRetire() {
-  // The theme's own lock screen: the native screen reads this switch.
-  try {
-    if (LauncherKit?.getSetting('lockScreen') !== 'off') LauncherKit?.setSetting('lockScreen', 'off');
-  } catch {
-    // older build
-  }
-  retireNativePanels();
-  return load();
-}
-
 type ContextValue = {
   settings: LauncherSettings;
   update: (patch: Partial<LauncherSettings>) => void;
@@ -67,7 +54,7 @@ type ContextValue = {
 const SettingsContext = createContext<ContextValue>({ settings: DEFAULTS, update: () => {} });
 
 export function LauncherSettingsProvider({ children }: { children: ReactNode }) {
-  const [settings, setSettings] = useState(loadAndRetire);
+  const [settings, setSettings] = useState(load);
 
   const update = useCallback((patch: Partial<LauncherSettings>) => {
     setSettings((prev) => {

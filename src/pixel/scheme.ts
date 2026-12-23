@@ -11,7 +11,7 @@ const listeners = new Set<() => void>();
 function readSystem() {
   let dark: unknown;
   try {
-    dark = LauncherKit?.getControlStatus()?.darkTheme;
+    dark = LauncherKit?.getPhoneStatus()?.darkTheme;
   } catch {
     // keep the last reading
   }

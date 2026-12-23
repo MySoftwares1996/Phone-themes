@@ -27,7 +27,7 @@ const cacheKeyOf = (packageName: string, corner: number) => `${packageName}|${co
 
 /** Reads the app's own icon from the phone. */
 const readIcon = (kit: NonNullable<typeof LauncherKit>, packageName: string, corner: number) =>
-  kit.getAppIconAsync(packageName, 'original', '#FFFFFF', corner);
+  kit.getAppIconAsync(packageName, corner);
 
 function remember(key: string, uri: string) {
   // Forget the oldest icons past a limit.

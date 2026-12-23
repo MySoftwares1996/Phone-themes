@@ -66,11 +66,8 @@ export async function buildReport(): Promise<string> {
   add(`Screen: ${Math.round(width)}x${Math.round(height)} dp at ${scale}x`);
   add();
   add('[What the launcher may do]');
-  const edge = safe(() => LauncherKit?.getEdgeTriggerStatus(), undefined);
   add(`Default home app: ${yesNo(safe(() => LauncherKit?.isDefaultLauncher(), null))}`);
-  add(`Default phone app: ${yesNo(safe(() => LauncherKit?.isDefaultDialer(), null))}`);
   add(`Notification access: ${yesNo(safe(() => LauncherKit?.hasNotificationAccess(), null))}`);
-  add(`Top-edge accessibility service: ${edge ? `${yesNo(edge.topEdgeEnabled)} (running: ${yesNo(edge.topEdge)})` : 'unknown'}`);
   add(`No battery limits: ${yesNo(safe(() => LauncherKit?.isIgnoringBatteryOptimizations?.(), null))}`);
   add();
   add('[Last crash]');

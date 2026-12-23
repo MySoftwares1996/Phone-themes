@@ -1,83 +1,73 @@
 import { act, create } from 'react-test-renderer';
-import { Text } from 'react-native';
-import { shared as fake } from './helpers';
 
-type N = { key: string; clearable: boolean; packageName: string };
-const state: { list: N[]; version: number; dismissed: string[]; all: number } = { list: [], version: 1, dismissed: [], all: 0 };
+type N = { key: string; packageName: string; title: string; text: string; postTime: number };
+const mockPhone = { access: true, version: 1, list: [] as N[], reads: 0, broken: false };
 
 jest.mock('../modules/launcher-kit', () => {
   const { shared } = require('./helpers');
-  const kit = new Proxy(shared.kit, {
-    get: (target: any, name: string) => {
-      if (name === 'hasNotificationAccess') return () => true;
-      if (name === 'getNotificationsVersion') return () => (globalThis as any).__notes.version;
-      if (name === 'getNotifications') return () => (globalThis as any).__notes.list.slice();
-      if (name === 'dismissNotification') return (k: string) => ((globalThis as any).__notes.dismissed.push(k), true);
-      if (name === 'dismissAllNotifications') return () => void (globalThis as any).__notes.all++;
-      return name in target ? target[name] : () => null;
+  Object.assign(shared.kit, {
+    hasNotificationAccess: () => mockPhone.access,
+    getNotificationsVersion: () => mockPhone.version,
+    getNotifications: () => {
+      if (mockPhone.broken) throw new Error('reconnecting');
+      mockPhone.reads++;
+      return mockPhone.list.slice();
     },
   });
-  return { LauncherKit: kit };
+  return { LauncherKit: shared.kit };
 });
 
 import { useNotifications } from '../src/hooks/useNotifications';
 
-let api!: ReturnType<typeof useNotifications>;
-function Probe() {
-  api = useNotifications(true);
-  return <Text>{api.items.map((n) => n.key).join(',')}</Text>;
-}
+const note = (key: string): N => ({ key, packageName: 'x.a', title: key, text: '', postTime: 1 });
 
-const render = () => {
+let shown: string[] = [];
+function Probe({ active }: { active: boolean }) {
+  shown = useNotifications(active).map((n) => n.key);
+  return null;
+}
+const render = (active = true) => {
   let tree!: ReturnType<typeof create>;
-  act(() => {
-    tree = create(<Probe />);
-  });
+  act(() => void (tree = create(<Probe active={active} />)));
   return tree;
 };
+const wait = (ms: number) => act(() => void jest.advanceTimersByTime(ms));
 
-let run = 0;
 beforeEach(() => {
-  fake.store.clear();
   jest.useFakeTimers();
-  (globalThis as any).__notes = state;
-  // The hook remembers what was cleared in module memory, so every test uses its own keys.
-  run += 1;
-  state.list = [
-    { key: `a${run}`, clearable: true, packageName: 'x.a' },
-    { key: `b${run}`, clearable: false, packageName: 'x.b' },
-  ];
-  state.version = 1;
-  state.dismissed = [];
-  state.all = 0;
+  Object.assign(mockPhone, { access: true, version: 1, list: [note('a'), note('b')], reads: 0, broken: false });
 });
 afterEach(() => jest.useRealTimers());
 
-describe('Clear all', () => {
-  it('asks Android to clear what it can and hides what it will not clear', () => {
-    const tree = render();
-    expect(api.items.map((n) => n.key)).toEqual([`a${run}`, `b${run}`]);
-    act(() => api.dismissAll());
-    expect(api.items).toEqual([]);
-    expect(state.all).toBe(1);
-    expect(state.dismissed).toContain(`a${run}`);
-    // Android keeps "b" (ongoing) and still lists it: the panel does not show it again
-    act(() => {
-      jest.advanceTimersByTime(1500);
-    });
-    expect(api.items.map((n) => n.key)).toEqual([]);
-    act(() => tree.unmount());
-  });
+test('what is on the phone is shown, and a new one follows', () => {
+  const tree = render();
+  expect(shown).toEqual(['a', 'b']);
+  mockPhone.list = [note('c'), ...mockPhone.list];
+  mockPhone.version++;
+  wait(1300);
+  expect(shown).toEqual(['c', 'a', 'b']);
+  act(() => tree.unmount());
+});
 
-  it('hides a single ongoing card that is swiped away', () => {
-    const tree = render();
-    act(() => api.dismiss(`b${run}`));
-    expect(api.items.map((n) => n.key)).toEqual([`a${run}`]);
-    state.version++;
-    act(() => {
-      jest.advanceTimersByTime(1500);
-    });
-    expect(api.items.map((n) => n.key)).toEqual([`a${run}`]);
-    act(() => tree.unmount());
-  });
+test('nothing is read again while nothing changed, nor after the widget is gone', () => {
+  const tree = render();
+  const reads = mockPhone.reads;
+  wait(10000);
+  expect(mockPhone.reads).toBe(reads);
+  act(() => tree.unmount());
+  mockPhone.version++;
+  wait(10000);
+  expect(mockPhone.reads).toBe(reads);
+});
+
+test('without notification access there is nothing; while Android reconnects the last ones stay', () => {
+  const tree = render();
+  mockPhone.broken = true;
+  mockPhone.version++;
+  wait(1300);
+  expect(shown).toEqual(['a', 'b']);
+  mockPhone.access = false;
+  wait(1300);
+  expect(shown).toEqual([]);
+  act(() => tree.unmount());
 });

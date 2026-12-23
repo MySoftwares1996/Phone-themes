@@ -1,9 +1,6 @@
-import { useEffect, useState } from 'react';
-import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { LauncherKit } from '../../modules/launcher-kit';
 import type { SetupStatus } from '../hooks/useLauncherSetup';
-import { isStillPhoneApp, openDefaultAppsSettings } from '../phoneApp';
 import { ui } from '../design/controls';
 import { useLightScheme } from '../pixel/md';
 
@@ -11,15 +8,11 @@ import { useLightScheme } from '../pixel/md';
 function PermissionCard({
   title,
   body,
-  allowLabel = 'Allow',
-  denyLabel = 'Not allowed',
   onAllow,
   onDeny,
 }: {
   title: string;
   body: string;
-  allowLabel?: string;
-  denyLabel?: string;
   onAllow: () => void;
   onDeny: () => void;
 }) {
@@ -34,14 +27,14 @@ function PermissionCard({
           onPress={onDeny}
           style={({ pressed }) => [ui.button, ui.quietButton, styles.grow, pressed && styles.pressed]}
         >
-          <Text style={[ui.buttonText, ui.quietButtonText]}>{denyLabel}</Text>
+          <Text style={[ui.buttonText, ui.quietButtonText]}>Not allowed</Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
           onPress={onAllow}
           style={({ pressed }) => [ui.button, styles.grow, pressed && styles.pressed]}
         >
-          <Text style={ui.buttonText}>{allowLabel}</Text>
+          <Text style={ui.buttonText}>Allow</Text>
         </Pressable>
       </View>
     </View>
@@ -63,27 +56,6 @@ export function SetupCard({ status, onSetDefault, onDeny }: Props) {
       body="The Home button and gesture will open it. You can change this in Android’s settings."
       onAllow={onSetDefault}
       onDeny={onDeny}
-    />
-  );
-}
-
-/** Only when this app is still the default phone app from the version with a dialer: calls belong in a real one. */
-export function PhoneAppCard() {
-  const [still, setStill] = useState(isStillPhoneApp);
-  const [later, setLater] = useState(false);
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (s) => s === 'active' && setStill(isStillPhoneApp()));
-    return () => sub.remove();
-  }, []);
-  if (!still || later) return null;
-  return (
-    <PermissionCard
-      title="Choose another Phone app"
-      body="The theme no longer has a dialer, but Android still sends your calls to it. Pick your phone’s own Phone app."
-      allowLabel="Choose"
-      denyLabel="Later"
-      onAllow={openDefaultAppsSettings}
-      onDeny={() => setLater(true)}
     />
   );
 }

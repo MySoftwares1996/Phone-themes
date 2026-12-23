@@ -5,7 +5,7 @@ import { LauncherKit } from '../../modules/launcher-kit';
 import { onStatusChanged } from './changeEvents';
 
 /**
- * Whether the launcher should go easy: Android's Battery saver is on, or the phone runs hot (newer builds report
+ * Whether the launcher should go easy: Android's Battery saver is on, or the phone runs hot (Android reports
  * its heat level). Shared by the whole launcher (one reading for everyone). Like an iPhone in Low Power Mode or
  * when it warms up, the launcher then stops the blur behind its sheets and checks the phone less often;
  * all of it comes back when Battery saver goes off and the phone has cooled down.
@@ -23,7 +23,7 @@ const listeners = new Set<() => void>();
 
 function read() {
   try {
-    const status = LauncherKit?.getControlStatus?.();
+    const status = LauncherKit?.getPhoneStatus?.();
     const next = !!status?.powerSave || (status?.thermal ?? 0) >= HOT;
     if (next !== saving) {
       saving = next;
@@ -40,7 +40,7 @@ function start() {
   read();
   // Switched in the phone's quick settings or Settings while the launcher was away: read on the way back.
   AppState.addEventListener('change', (s) => s === 'active' && read());
-  // Newer builds say at once when Battery saver is switched.
+  // Android says at once when Battery saver is switched.
   onStatusChanged(read);
   setInterval(() => AppState.currentState === 'active' && read(), CHECK_MS);
 }

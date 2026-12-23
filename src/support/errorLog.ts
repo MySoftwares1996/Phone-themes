@@ -21,7 +21,7 @@ function read(): Entry[] {
   }
 }
 
-/** Use as `.catch(noted('Dialer'))`: records the failure and goes on. */
+/** Use as `.catch(noted('Widgets'))`: records the failure and goes on. */
 export function noted(where: string) {
   return (error?: unknown) => {
     try {

@@ -81,7 +81,6 @@ hold_node() {
   set -- $xy
   adb shell input swipe "$1" "$2" "$1" "$2" 900
 }
-front_is_panel() { resumed | grep -q ControlCenterActivity; }
 # Google Play services' own "No location access" dialog (shown when location goes off): not the theme's, close it.
 close_gms_dialog() {
   case "$(resumed)" in
@@ -115,7 +114,7 @@ trap print_results EXIT
 W=$(sh_ wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | cut -dx -f1)
 H=$(sh_ wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | cut -dx -f2)
 note "Screen ${W}x${H}, Android $(sh_ getprop ro.build.version.release) (API $(sh_ getprop ro.build.version.sdk))"
-# Which parts run: all of them, or only those named in the commit message, e.g. [emulator-test: panels fsi].
+# Which parts run: all of them, or only those named in the commit message, e.g. [emulator-test: panels].
 # Parts: panels settings (setup always runs).
 ONLY=${ONLY:-}
 want() { [ -z "$ONLY" ] || [[ " $ONLY " == *" $1 "* ]]; }
@@ -134,17 +133,8 @@ adb uninstall $PKG >/dev/null 2>&1
 adb shell locksettings clear --old $PIN >/dev/null 2>&1
 if out=$(adb install -r -g "$APK" 2>&1); then pass "APK installed"; else fail "APK did not install: $(echo "$out" | tail -2 | tr '\n' ' ')"; fi
 adb shell cmd role add-role-holder android.app.role.HOME $PKG >/dev/null 2>&1
-adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow
-adb shell appops set $PKG WRITE_SETTINGS allow
-adb shell appops set $PKG WRITE_SETTINGS allow
-adb shell appops set $PKG GET_USAGE_STATS allow
 adb shell cmd notification allow_listener $PKG/$KIT.NotificationCenterService
-adb shell cmd notification allow_dnd $PKG >/dev/null 2>&1
 adb shell dumpsys deviceidle whitelist +$PKG >/dev/null 2>&1
-# Android 13+ blocks accessibility for apps from outside a store until "Allow restricted settings".
-adb shell appops set $PKG ACCESS_RESTRICTED_SETTINGS allow >/dev/null 2>&1
-adb shell settings put secure enabled_accessibility_services $PKG/$KIT.TopEdgeAccessibilityService
-adb shell settings put secure accessibility_enabled 1
 # Phone-like: stay awake while testing, no screen saver.
 adb shell settings put system screen_off_timeout 600000
 adb shell settings put secure screensaver_enabled 0
@@ -156,23 +146,10 @@ shot home-first
 alive && pass "Launcher running after start" || fail "Launcher not running after start"
 sleep 4
 shot home
-if sh_ dumpsys accessibility | grep -q "TopEdgeAccessibilityService"; then
-  pass "Top-swipe service bound"
-else
-  # Android sometimes drops the setting made during setup (it reads "null" here); set it again before judging.
-  note "Top-swipe service not bound yet: setting it again"
-  note "enabled_accessibility_services=$(setting secure enabled_accessibility_services)"
-  sh_ dumpsys accessibility | grep -iE "enabled|bound|crashed|phonethemes" | head -8 | while read -r l; do note "  $l"; done
-  adb shell settings put secure accessibility_enabled 0; sleep 1
-  adb shell settings put secure enabled_accessibility_services $PKG/$KIT.TopEdgeAccessibilityService
-  adb shell settings put secure accessibility_enabled 1; sleep 5
-  sh_ dumpsys accessibility | grep -q "TopEdgeAccessibilityService" && pass "Top-swipe service bound on the second try" || fail "Top-swipe service still not bound"
-fi
+sh_ dumpsys package $PKG | grep -qE "BIND_ACCESSIBILITY_SERVICE|SYSTEM_ALERT_WINDOW" && fail "The app still asks for accessibility or to draw over other apps" || pass "No accessibility service, no drawing over other apps"
 sh_ dumpsys notification | grep -q "NotificationCenterService" && pass "Notification reader bound" || note "Notification reader not listed as bound"
 
-########## 2. Android's own panels, with and without the old accessibility service ##########
-# The theme has no panels of its own any more. An installed app build still catches the top swipe while its service is
-# on, and must pass it on to Android's panel; nothing of the theme's may stay in front.
+########## 2. Android's own panels: the launcher has none of its own ##########
 shade_open() { sh_ dumpsys window | grep -E "mCurrentFocus" | grep -q "NotificationShade"; }
 # $1 what, $2 the command that pulls it down
 expect_shade() {
@@ -182,7 +159,6 @@ expect_shade() {
   shot "$(echo "$1" | tr ' ' '-')"
   shade_open && pass "$1: Android's own panel is open" || fail "$1: Android's panel did not open (front $(resumed))"
   back; sleep 2
-  front_is_panel && fail "$1: the theme's empty screen stayed in front" || pass "$1: nothing of the theme's stays in front"
 }
 from_home() { adb shell input swipe $((W / 4)) $((H * 45 / 100)) $((W / 4)) $((H * 75 / 100)) 250; }
 over_app() { adb shell am start -a android.settings.SETTINGS >/dev/null 2>&1; sleep 3; }
@@ -190,16 +166,12 @@ if want panels; then
 log "== Android's panels"
 adb shell "cmd notification post -S bigtext -t 'Emulator test' nc-test 'Message from the emulator test'" >/dev/null
 sleep 6
-home; expect_shade "service on left edge at home" open_nc
-home; expect_shade "service on right edge at home" open_cc
+home; expect_shade "left edge at home" open_nc
+home; expect_shade "right edge at home" open_cc
 over_app; before=$(resumed)
-expect_shade "service on left edge over an app" open_nc
+expect_shade "left edge over an app" open_nc
 [ "$(resumed)" = "$before" ] && pass "Back in the same app after the panel" || fail "After the panel the front is $(resumed), was $before"
-home; expect_shade "swipe down on the home screen with the service on" from_home
-adb shell settings put secure enabled_accessibility_services null
-adb shell settings put secure accessibility_enabled 0; sleep 3
-home; expect_shade "service off left edge" open_nc
-home; expect_shade "swipe down on the home screen with the service off" from_home
+home; expect_shade "swipe down on the home screen" from_home
 home
 fi
 
@@ -228,7 +200,7 @@ c=$(crash_count)
 [ "$c" = 0 ] && pass "No crashes" || fail "$c crash(es): see crash.txt"
 adb logcat -b crash -d >"$OUT/crash.txt" 2>&1
 adb logcat -d -v time >"$OUT/logcat.txt" 2>&1
-grep -E "ReactNativeJS|$KIT|PhoneThemes|TopEdge|LockScreen|AndroidRuntime" "$OUT/logcat.txt" >"$OUT/logcat-app.txt"
+grep -E "ReactNativeJS|$KIT|PhoneThemes|AndroidRuntime" "$OUT/logcat.txt" >"$OUT/logcat-app.txt"
 grep -c "ReactNativeJS.*Error\|E ReactNativeJS" "$OUT/logcat.txt" | xargs -I{} note "{} JavaScript error lines in the log"
 log "== Done: $(grep -c '^PASS' "$REPORT") passed, $(grep -c '^FAIL' "$REPORT") failed"
 exit 0

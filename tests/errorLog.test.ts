@@ -7,9 +7,9 @@ import { noted, quietErrorLines } from '../src/support/errorLog';
 beforeEach(() => mockFake.store.clear());
 
 test('a failure is recorded with where and why', () => {
-  noted('Dialer')(new Error('no permission'));
+  noted('Widgets')(new Error('no permission'));
   expect(quietErrorLines()).toHaveLength(1);
-  expect(quietErrorLines()[0]).toMatch(/Dialer - no permission$/);
+  expect(quietErrorLines()[0]).toMatch(/Widgets - no permission$/);
 });
 
 test('the same failure again counts up instead of adding lines', () => {

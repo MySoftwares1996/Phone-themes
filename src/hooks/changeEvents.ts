@@ -1,9 +1,8 @@
 import { LauncherKit } from '../../modules/launcher-kit';
 
 /**
- * Newer builds tell the app the moment notifications or the phone's switches (Wi-Fi, Bluetooth, battery, ringer,
- * Battery saver...) change. Screens then read right away when told, and their timers become a slow safety net;
- * on older builds they keep checking on their usual timers.
+ * The Android code tells the app the moment notifications, the battery or Battery saver change. Screens then read
+ * right away, and their timers are only a slow safety net.
  */
 export const pushed: boolean = (() => {
   try {
@@ -25,7 +24,7 @@ export function onNotificationsChanged(fn: () => void): () => void {
   return () => sub.remove();
 }
 
-/** Calls `fn` whenever one of the phone's switches or the battery changes (only on builds that say so). */
+/** Calls `fn` whenever the battery or Battery saver changes (only on builds that say so). */
 export function onStatusChanged(fn: () => void): () => void {
   if (!pushed || !LauncherKit) return () => {};
   const sub = LauncherKit.addListener('onStatusChanged', fn);

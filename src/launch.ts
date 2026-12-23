@@ -13,7 +13,7 @@ type Extra = { key: string; value: string | number | boolean };
  * Opens another app's screen (a settings page, the camera, contacts...) without waiting for it to report back.
  *
  * expo-intent-launcher waits for a result and refuses every later launch until one arrives. A result meant for
- * a panel that has already closed (the Control Centre closes as it opens something) never arrives, so from then
+ * a screen that has already closed never arrives, so from then
  * on every such button silently did nothing until the app restarted. Plain launches go through Android's
  * ordinary start instead; the rest start in their own task, which ends the wait at once.
  */

@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- No device-admin policies are asked for: the launcher is only made the device owner so that it can switch the
-     phone's own status bar off (DevicePolicyManager.setStatusBarDisabled). -->
-<device-admin xmlns:android="http://schemas.android.com/apk/res/android">
-  <uses-policies />
-</device-admin>

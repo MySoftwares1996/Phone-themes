@@ -2,7 +2,7 @@ import { BlurTargetView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { AppState, BackHandler, PermissionsAndroid, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, BackHandler, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { LauncherKit } from './modules/launcher-kit';
@@ -10,7 +10,7 @@ import { dockShortcuts } from './src/apps';
 import { AppDrawer } from './src/components/AppDrawer';
 import { Dock } from './src/components/Dock';
 import { HelpSheet } from './src/components/HelpSheet';
-import { PhoneAppCard, SetupCard } from './src/components/SetupCard';
+import { SetupCard } from './src/components/SetupCard';
 import { useHomeSheets } from './src/hooks/useHomeSheets';
 import { useInstalledApps } from './src/hooks/useInstalledApps';
 import { useIconPreload } from './src/components/InstalledAppIcon';
@@ -61,8 +61,7 @@ function HomeScreen() {
 
   // A launcher is the home screen: Back closes the top layer (Updates & help, the app screen, widget edit mode),
   // but never the launcher.
-  // Android gives Back to the handler added last, and other screens of the app share this JavaScript runtime. So
-  // the handler is added again whenever a sheet opens or this screen comes back to the front: it is then on top.
+  // Android gives Back to the handler added last. So the handler is added again whenever a sheet opens or this screen comes back to the front: it is then on top.
   const [backEpoch, setBackEpoch] = useState(0);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => s === 'active' && setBackEpoch((n) => n + 1));
@@ -102,7 +101,6 @@ function HomeScreen() {
           accessibilityLabel="Home screen"
         />
         <SafeAreaView style={styles.fill} pointerEvents="box-none">
-          <PhoneAppCard />
           {!settings.homeCardDismissed && (
             <SetupCard status={status} onSetDefault={requestDefault} onDeny={() => update({ homeCardDismissed: true })} />
           )}

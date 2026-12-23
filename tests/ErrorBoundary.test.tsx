@@ -5,7 +5,7 @@ import { shared as mockFake } from './helpers';
 jest.mock('../modules/launcher-kit', () => ({ LauncherKit: require('./helpers').shared.kit }));
 
 import { quietErrorLines } from '../src/support/errorLog';
-import { ErrorBoundary, closeDialer, closePanel, guarded, handOverLock, homeFallback, widgetFallback } from '../src/support/ErrorBoundary';
+import { ErrorBoundary, guarded, homeFallback, widgetFallback } from '../src/support/ErrorBoundary';
 
 let broken = true;
 function Bomb() {
@@ -17,7 +17,6 @@ const texts = (tree: ReturnType<typeof create>) => JSON.stringify(tree.toJSON())
 beforeEach(() => {
   broken = true;
   mockFake.store.clear();
-  mockFake.calls.length = 0;
   jest.spyOn(console, 'error').mockImplementation(() => {});
 });
 afterEach(() => jest.restoreAllMocks());
@@ -83,22 +82,4 @@ test('guarded() wraps a screen the same way', () => {
   });
   expect(texts(tree)).toContain('Widget unavailable');
   expect(Screen.displayName).toBe('Guarded(Panel)');
-});
-
-test('a failed panel, dialer or lock screen hands over to Android instead of staying blank', () => {
-  for (const [fallback, call] of [
-    [closePanel, 'finishControlCenter'],
-    [closeDialer, 'finishDialer'],
-    [handOverLock, 'unlockLockScreen'],
-  ] as const) {
-    mockFake.calls.length = 0;
-    act(() => {
-      create(
-        <ErrorBoundary where="x" fallback={fallback}>
-          <Bomb />
-        </ErrorBoundary>,
-      );
-    });
-    expect(mockFake.calls).toEqual([call]);
-  }
 });

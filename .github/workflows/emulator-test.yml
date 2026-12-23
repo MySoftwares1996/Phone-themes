@@ -1,9 +1,9 @@
 name: Emulator test
 
-# Runs the theme on Android emulators and drives it like a person (home, notifications, the panels and their
-# switches, lock screen with PIN and fingerprint), saving a screenshot of every step and a PASS/FAIL report. It is
-# not the APK for the phone. Runs when started by hand, or for a push whose commit message contains
-# [emulator-test] (every part) or [emulator-test: panels fsi] (only those parts; see .github/emulator/run.sh).
+# Runs the launcher on Android emulators and drives it like a person (home screen, Android's own panels, Updates &
+# help), saving a screenshot of every step and a PASS/FAIL report. It is not the APK for the phone. Runs when started
+# by hand, or for a push whose commit message contains [emulator-test] (every part) or [emulator-test: panels] (only
+# that part; see .github/emulator/run.sh).
 #
 # Fast: one short job gets the test APK ready (cached by the native fingerprint; when only JavaScript changed,
 # this commit's bundle, Hermes bytecode as in a real build, goes into the cached APK instead of building again)
@@ -19,7 +19,7 @@ on:
         description: Android API level of the emulator
         default: '35'
       parts:
-        description: Only these parts (empty = all), e.g. "panels fsi"
+        description: Only these parts (empty = all), e.g. "panels"
         default: ''
 
 permissions:
@@ -57,7 +57,7 @@ jobs:
           import json, sys
           named = sys.argv[1].split()
           # Every part, grouped so the emulators take about as long as each other.
-          default = ["notifications controls settings", "switches", "panels", "lock", "fsi fingerprint"]
+          default = ["panels", "settings"]
           print("parts=" + json.dumps(named or default))
           PY
           cat "$GITHUB_OUTPUT"

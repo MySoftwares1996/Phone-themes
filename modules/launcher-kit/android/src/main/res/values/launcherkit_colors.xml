@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-  <!-- The panels' and the Phone app's surface, shown while their screen is still starting (never black). -->
-  <color name="launcherkit_surface">#F9F9FF</color>
-</resources>

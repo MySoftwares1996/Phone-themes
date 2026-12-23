@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, PermissionsAndroid, Platform } from 'react-native';
 
-import { LauncherKit, type CalendarEvent, type ControlStatus, type NowPlaying } from '../../modules/launcher-kit';
+import { LauncherKit, type CalendarEvent, type Contact, type NowPlaying, type PhoneStatus, type RecentCall } from '../../modules/launcher-kit';
 import { noted } from '../support/errorLog';
 
 /** Re-run `load` every `ms` while `active`, and when the launcher comes back to the front. */
@@ -20,15 +20,25 @@ function usePoll(active: boolean, ms: number, load: () => void) {
   }, [active, ms, load]);
 }
 
-async function ensure(kind: 'location' | 'calendar', ask: boolean) {
+const PERMISSION = {
+  location: PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION,
+  calendar: PermissionsAndroid.PERMISSIONS.READ_CALENDAR,
+  contacts: PermissionsAndroid.PERMISSIONS.READ_CONTACTS,
+  calls: PermissionsAndroid.PERMISSIONS.READ_CALL_LOG,
+};
+
+/** Whether the widget may read this; with `ask`, Android's own question is shown first when it may not yet. */
+async function ensure(kind: keyof typeof PERMISSION, ask: boolean) {
   if (Platform.OS !== 'android' || !LauncherKit) return false;
-  const permission =
-    kind === 'location'
-      ? PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION
-      : PermissionsAndroid.PERMISSIONS.READ_CALENDAR;
+  const permission = PERMISSION[kind];
   if (await PermissionsAndroid.check(permission)) return true;
   if (!ask) return false;
-  return (await PermissionsAndroid.request(permission)) === PermissionsAndroid.RESULTS.GRANTED;
+  if (kind === 'location' || kind === 'calendar') {
+    return (await PermissionsAndroid.request(permission)) === PermissionsAndroid.RESULTS.GRANTED;
+  }
+  // These two also call with one tap. Refused, a tap opens the phone's dial pad with the number instead.
+  const answers = await PermissionsAndroid.requestMultiple([permission, PermissionsAndroid.PERMISSIONS.CALL_PHONE]);
+  return answers[permission] === PermissionsAndroid.RESULTS.GRANTED;
 }
 
 // ---- Weather (Open-Meteo, no account needed) ----
@@ -220,6 +230,43 @@ export function useNextEvent(active: boolean) {
   return { state, request: () => void load(true) };
 }
 
+// ---- Contacts and calls ----
+
+/** A list read when the widget comes into view: undefined until known, null while it is not allowed. */
+function useAllowed<T>(active: boolean, kind: 'contacts' | 'calls', get: () => Promise<T[]> | undefined) {
+  const [items, setItems] = useState<T[] | null>();
+  const load = useCallback(
+    async (ask = false) => {
+      try {
+        setItems((await ensure(kind, ask)) ? ((await get()) ?? []) : null);
+      } catch (e) {
+        noted('Widgets')(e);
+        setItems((shown) => shown ?? []);
+      }
+    },
+    [kind, get],
+  );
+  const poll = useCallback(() => void load(false), [load]);
+  usePoll(active, 5 * 60 * 1000, poll);
+  return { items, request: () => void load(true) };
+}
+
+const readContacts = () => LauncherKit?.getContactsAsync();
+const readCalls = () => LauncherKit?.getRecentCallsAsync(8);
+
+/** The starred contacts, or the first ones by name when none is starred. */
+export function useFavourites(active: boolean) {
+  const { items, request } = useAllowed<Contact>(active, 'contacts', readContacts);
+  const starred = items?.filter((c) => c.starred);
+  return { people: starred?.length ? starred.slice(0, 4) : items && items.slice(0, 4), request };
+}
+
+/** The latest calls, newest first. */
+export function useRecentCalls(active: boolean) {
+  const { items, request } = useAllowed<RecentCall>(active, 'calls', readCalls);
+  return { calls: items, request };
+}
+
 // ---- Now playing ----
 
 export type LastMusic = { packageName: string; title: string };
@@ -312,7 +359,7 @@ function hoursLeft(level: number | null, charging: boolean | undefined, now: num
   return Math.max(0, Math.round(level / (dropped / hours)));
 }
 
-export type BatteryStatus = Pick<ControlStatus, 'batteryLevel' | 'charging'> & {
+export type BatteryStatus = Pick<PhoneStatus, 'batteryLevel' | 'charging'> & {
   /** Earbuds' level (0–100), or null with none connected or on older builds. */
   buds: number | null;
   /** Rough hours left, or null when it can't be told yet. */
@@ -323,7 +370,7 @@ export function useBattery(active: boolean) {
   const [status, setStatus] = useState<BatteryStatus | null>(null);
   const load = useCallback(() => {
     try {
-      const s = LauncherKit?.getControlStatus();
+      const s = LauncherKit?.getPhoneStatus();
       if (!s) return;
       let buds: number | null = null;
       try {
