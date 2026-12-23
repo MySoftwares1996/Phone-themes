@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 
 import { reduceMotion } from '../design/motionPrefs';
+import { motion } from '../design/tokens';
 import { openAndroidPanel } from '../systemPanels';
 import { isWidgetEditing } from '../widgets/editState';
 
@@ -94,9 +95,7 @@ export class SheetController {
       toValue: open ? 0 : this.height,
       velocity,
       overshootClamping: true,
-      stiffness: 400,
-      damping: 40,
-      mass: 1,
+      ...motion.sheet,
       useNativeDriver: true,
     }).start();
   }

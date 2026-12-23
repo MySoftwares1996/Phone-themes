@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { type ComponentProps, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { type IconStyle } from '../../../modules/launcher-kit';
+import { ui, signal } from '../../design/controls';
 import { radius, space, touch, type as text } from '../../design/tokens';
 import { haptic } from '../../haptics';
 import { md, useLightScheme, ink, themed } from '../../pixel/md';
@@ -20,44 +21,11 @@ export const ICON_STYLE_TEXT: Record<IconStyle, { label: string; hint: string }>
   original: { label: 'Original', hint: 'Icons exactly as each app ships them.' },
 };
 
+export { Segmented } from '../Segmented';
+
 export const cap = (v: string) => v[0].toUpperCase() + v.slice(1);
 
 // ---------- Building blocks ----------
-
-/** iOS-style glass segmented control: the selected option is a white pill. */
-export function Segmented<T extends string | number>({
-  options,
-  value,
-  onChange,
-  label = (v: T) => String(v),
-}: {
-  options: T[];
-  value: T;
-  onChange: (v: T) => void;
-  label?: (v: T) => string;
-}) {
-  useLightScheme(); // redraw when the light or dark scheme changes
-  return (
-    <View style={styles.segmented}>
-      {options.map((opt) => {
-        const selected = opt === value;
-        return (
-          <Pressable
-            key={String(opt)}
-            accessibilityRole="button"
-            accessibilityState={{ selected }}
-            onPress={() => onChange(opt)}
-            style={[styles.segment, selected && { backgroundColor: md.secondaryContainer }]}
-          >
-            <Text numberOfLines={1} style={[styles.segmentText, selected && { color: md.onSecondaryContainer }]}>
-              {label(opt)}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
 
 /** Material 3 switch: a filled primary track while on, an outlined track with a small knob while off. */
 function SwitchTrack({ value }: { value: boolean }) {
@@ -213,19 +181,19 @@ export const styles = themed(() => ({
   themeWrap: { width: 86, alignItems: 'center', gap: 6 },
   themeRing: { padding: 3, borderRadius: 20, borderWidth: 2, borderColor: 'transparent' },
   themeCard: { width: 74, height: 108, borderRadius: 15, alignItems: 'center', paddingTop: 10, overflow: 'hidden' },
-  themeClock: { color: ink.text, fontSize: 17 },
+  themeClock: { color: ink.text, fontSize: 18 },
   themeIcons: { flexDirection: 'row', flexWrap: 'wrap', width: 52, gap: 4, marginTop: 10, justifyContent: 'center' },
   themeIcon: { width: 22, height: 22 },
   themeDock: { position: 'absolute', bottom: 6, width: 62, height: 14, backgroundColor: ink.a(0.22) },
   swatchRing: { padding: 3, borderRadius: 18, borderWidth: 2, borderColor: 'transparent' },
   swatchRingOn: { borderColor: BLUE },
   swatch: { width: 52, height: 52, borderRadius: 14 },
-  swatchName: { color: ink.muted, fontSize: 11 },
+  swatchName: { color: ink.muted, fontSize: 12 },
   photoTile: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: ink.a(0.18) },
   fill: { flex: 1 },
   navBar: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingLeft: space.xs, paddingRight: space.lg, paddingBottom: space.sm },
   backButton: { width: touch.min, height: touch.min, borderRadius: touch.min / 2, alignItems: 'center', justifyContent: 'center' },
-  navTitle: { flex: 1, color: ink.text, fontSize: 22, lineHeight: 28, fontWeight: '600' },
+  navTitle: { flex: 1, color: ink.text, ...text.pageTitle },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -233,19 +201,19 @@ export const styles = themed(() => ({
     paddingHorizontal: space.xl,
     paddingBottom: space.sm,
   },
-  title: { color: ink.text, fontSize: 32, lineHeight: 40, fontWeight: '700' },
+  title: ui.largeTitle,
   content: { paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.xl },
 
   preview: { paddingVertical: 18, paddingHorizontal: 12, alignItems: 'center', gap: 12 },
   previewRow: { flexDirection: 'row', justifyContent: 'center' },
   previewCell: { width: 72, alignItems: 'center', gap: 6 },
   previewTile: { alignItems: 'center', justifyContent: 'center' },
-  previewLabel: { color: ink.text, fontSize: 11.5, fontWeight: '500', maxWidth: 72 },
-  previewCaption: { color: ink.muted, fontSize: 12.5, fontWeight: '600' },
+  previewLabel: { color: ink.text, fontSize: 12, fontWeight: '500', maxWidth: 72 },
+  previewCaption: ui.label,
 
   section: { gap: space.sm },
-  sectionTitle: { ...text.body, fontWeight: '600', color: md.primary, paddingHorizontal: space.lg },
-  footer: { color: ink.muted, fontSize: 13, lineHeight: 18, paddingHorizontal: space.lg },
+  sectionTitle: { ...text.button, color: md.primary, paddingHorizontal: space.lg },
+  footer: { ...ui.body, paddingHorizontal: space.lg },
   card: { backgroundColor: md.surfaceContainer, borderRadius: radius.large, overflow: 'hidden', paddingVertical: space.xs },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: ink.a(0.14) },
 
@@ -253,34 +221,30 @@ export const styles = themed(() => ({
   rowPressed: { opacity: 0.6 },
   rowIcon: { width: ICON, height: ICON, borderRadius: ICON / 2, alignItems: 'center', justifyContent: 'center' },
   rowText: { flex: 1, minWidth: 0 },
-  rowTitle: { color: ink.text, fontSize: 16, lineHeight: 21, fontWeight: '500' },
-  rowSubtitle: { color: ink.muted, fontSize: 13, lineHeight: 18, marginTop: 1 },
-  value: { color: ink.muted, fontSize: 14 },
+  rowTitle: ui.item,
+  rowSubtitle: ui.body,
+  value: ui.body,
   badge: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: md.primary, alignItems: 'center', justifyContent: 'center' },
-  badgeText: { color: md.onPrimary, fontSize: 13, fontWeight: '700' },
+  badgeText: { color: md.onPrimary, fontSize: 12, fontWeight: '700' },
   doneButton: { minHeight: touch.min, paddingHorizontal: space.sm, justifyContent: 'center' },
-  doneLink: { color: md.primary, fontSize: 16, fontWeight: '600' },
+  doneLink: { ...ui.link, fontSize: text.item.fontSize, lineHeight: text.item.lineHeight },
   searchBox: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginHorizontal: space.lg, marginBottom: space.sm, height: touch.min, borderRadius: touch.min / 2, paddingHorizontal: space.lg, backgroundColor: md.surfaceContainerHigh },
   searchInput: { flex: 1, color: ink.text, fontSize: 16, paddingVertical: 0 },
-  noResults: { color: ink.muted, fontSize: 15, textAlign: 'center', marginTop: 30 },
-  valueWarn: { color: '#FF9F0A', fontSize: 14, fontWeight: '600' },
+  noResults: { ...ui.body, textAlign: 'center', marginTop: space.huge },
+  valueWarn: { color: signal.warn, ...text.button },
   setupCard: { padding: space.lg, borderRadius: radius.large, backgroundColor: md.primaryContainer },
   setupKicker: { ...text.label, color: md.onPrimaryContainer },
   setupTrack: { height: 6, borderRadius: 3, backgroundColor: ink.a(0.16), marginVertical: 10, overflow: 'hidden' },
   setupFill: { height: 6, borderRadius: 3, backgroundColor: md.primary },
   setupRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   setupText: { flex: 1, minWidth: 0 },
-  setupNext: { color: md.onPrimaryContainer, fontSize: 16, fontWeight: '700' },
-  setupDetail: { color: md.onPrimaryContainer, fontSize: 13, lineHeight: 18, marginTop: 2 },
-  setupButton: { height: 40, minWidth: 76, paddingHorizontal: 18, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: md.primary },
-  setupButtonText: { color: md.onPrimary, fontSize: 14, fontWeight: '700' },
+  setupNext: { color: md.onPrimaryContainer, ...text.item, fontWeight: '600' },
+  setupDetail: { color: md.onPrimaryContainer, ...text.body },
+  setupButton: ui.button,
+  setupButtonText: ui.buttonText,
 
   pickerRow: { paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.md },
   pickerHead: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-
-  segmented: { flexDirection: 'row', borderRadius: 14, padding: 3, backgroundColor: ink.a(0.1) },
-  segment: { flex: 1, height: 40, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  segmentText: { color: ink.text, fontSize: 14, fontWeight: '600' },
 
   switch: { width: 52, height: 32, borderRadius: 16, borderWidth: 2, padding: 4, justifyContent: 'center' },
   switchOn: { alignItems: 'flex-end' },

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Alert, AppState, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { launchIntent } from '../../launch';
 import { haptic } from '../../haptics';
-import { hitSlopFor } from '../../design/tokens';
+import { signal } from '../../design/controls';
 import { LauncherKit, type InstalledApp } from '../../../modules/launcher-kit';
 import type { useOtaUpdates } from '../../hooks/useOtaUpdates';
 import { ICON_SIZES, useLauncherSettings } from '../../settings/LauncherSettings';
@@ -77,7 +77,7 @@ export function RunningSection() {
           title="Run without battery limits"
           subtitle={unlimited ? 'Allowed: Android won’t close the launcher' : 'Android may close the launcher in the background'}
           onPress={unlimited ? undefined : () => LauncherKit?.requestIgnoreBatteryOptimizations?.()}
-          right={unlimited ? <Ionicons name="checkmark-circle" size={22} color="#30D158" /> : <Text style={styles.valueWarn}>Allow</Text>}
+          right={unlimited ? <Ionicons name="checkmark-circle" size={22} color={signal.ok} /> : <Text style={styles.valueWarn}>Allow</Text>}
         />
       )}
       {unlimited !== null && IS_COLOROS && <Divider />}
@@ -208,7 +208,6 @@ export function SetupProgressCard({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`${next.label}: ${next.title}`}
-          hitSlop={hitSlopFor(40)}
           onPress={() => onNext(next.id)}
           style={({ pressed }) => [styles.setupButton, pressed && { opacity: 0.8 }]}
         >
@@ -588,7 +587,7 @@ export function SetupSection({ checks, onOpen }: { checks: SetupCheck[]; onOpen:
             subtitle={c.detail}
             right={
               c.state === 'ok' ? (
-                <Ionicons name="checkmark-circle" size={22} color={GREEN} />
+                <Ionicons name="checkmark-circle" size={22} color={signal.ok} />
               ) : (
                 <Text style={c.state === 'todo' ? styles.valueWarn : styles.value}>{c.label}</Text>
               )

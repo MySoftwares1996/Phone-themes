@@ -16,6 +16,7 @@ import { buildFeatureChecks, buildSetupChecks, type SetupCheck } from '../settin
 import { PAGE_TITLES, searchSettings, type Route, type SectionId } from './settings/catalog';
 import { HelpPage, HomePage, LookPage, PhonePage, SectionPlaces } from './settings/pages';
 import { SetupProgressCard, batteryScreen } from './settings/sections';
+import { slide } from '../design/slide';
 import { BLUE, Divider, GREEN, Row, Section, styles } from './settings/ui';
 
 function useOnResume<T>(read: () => T) {
@@ -72,13 +73,11 @@ export function SettingsSheet({
     setTimeout(() => (wanted.current = null), 700);
     setShown(r);
     setRoute(r);
-    Animated.spring(push, { toValue: 1, stiffness: 320, damping: 34, mass: 1, useNativeDriver: true }).start();
+    slide(push, 1);
   };
   const back = () => {
     setRoute(null);
-    Animated.timing(push, { toValue: 0, duration: 230, useNativeDriver: true }).start(({ finished }) => {
-      if (finished) setShown(null);
-    });
+    slide(push, 0, () => setShown(null));
   };
   const [anim] = useState(() => new Animated.Value(0));
   const [mounted, setMounted] = useState(visible);
@@ -122,12 +121,10 @@ export function SettingsSheet({
   useEffect(() => {
     if (visible) {
       const t = setTimeout(() => setMounted(true), 0);
-      Animated.spring(anim, { toValue: 1, stiffness: 300, damping: 32, mass: 1, useNativeDriver: true }).start();
+      slide(anim, 1);
       return () => clearTimeout(t);
     }
-    Animated.timing(anim, { toValue: 0, duration: 200, useNativeDriver: true }).start(({ finished }) => {
-      if (finished) setMounted(false);
-    });
+    slide(anim, 0, () => setMounted(false));
   }, [visible, anim]);
 
   if (!mounted && !visible) return null;

@@ -93,9 +93,9 @@ export const widgetFallback = () => (
 const styles = StyleSheet.create({
   full: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#101114', padding: 32 },
   title: { color: '#FFFFFF', fontSize: 22, fontWeight: '600' },
-  sub: { color: 'rgba(255,255,255,0.7)', fontSize: 15, marginTop: 8 },
-  button: { marginTop: 28, paddingHorizontal: 28, paddingVertical: 14, borderRadius: 24, backgroundColor: '#0A84FF' },
-  buttonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
+  sub: { color: 'rgba(255,255,255,0.7)', fontSize: 14, lineHeight: 20, marginTop: 8 },
+  button: { marginTop: 28, paddingHorizontal: 28, paddingVertical: 14, borderRadius: 24, backgroundColor: '#A8C8FF' },
+  buttonText: { color: '#07305F', fontSize: 16, fontWeight: '600' },
   widget: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 24, backgroundColor: 'rgba(255,255,255,0.12)', padding: 12 },
-  widgetText: { color: 'rgba(255,255,255,0.7)', fontSize: 13 },
+  widgetText: { color: 'rgba(255,255,255,0.7)', fontSize: 12 },
 });

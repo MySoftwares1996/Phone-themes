@@ -12,6 +12,8 @@ import {
   withEntry,
   type WeightEntry,
 } from '../personalData';
+import { ui } from '../../design/controls';
+import { ink } from '../../pixel/md';
 import { MUTED, type WidgetProps, scaleOf, Shell, Cap, EditorModal, NOTE_INK, NOTE_ACCENT, styles } from './shared';
 
 const CHECK = /^\s*(?:[-*]\s*)?(?:\[( |x|X)?\]|(☐|☑|✓))\s?(.*)$/;
@@ -78,7 +80,7 @@ export function NotesWidget({ widget, width, height, editing, onLongPress: onHol
                   accessibilityState={{ checked: l.check }}
                   accessibilityLabel={l.text}
                   disabled={editing}
-                  hitSlop={4}
+                  hitSlop={8}
                   onPress={() => setNote(toggleLine(note, l.index))}
                   style={styles.rowCenterTight}
                 >
@@ -102,8 +104,8 @@ export function NotesWidget({ widget, width, height, editing, onLongPress: onHol
           multiline
           autoFocus
           placeholder={'Write a note or a list…\nStart a line with [ ] for a checkbox.'}
-          placeholderTextColor="rgba(255,255,255,0.4)"
-          style={styles.noteInput}
+          placeholderTextColor={ink.muted}
+          style={[ui.field, styles.noteInput]}
           textAlignVertical="top"
           accessibilityLabel="Note"
         />
@@ -245,19 +247,19 @@ export function WeightWidget({ widget, width, height, editing, onLongPress: onHo
             autoFocus
             selectTextOnFocus
             placeholder="0.0"
-            placeholderTextColor="rgba(255,255,255,0.4)"
-            style={styles.weightInput}
+            placeholderTextColor={ink.muted}
+            style={[ui.field, styles.weightInput]}
             accessibilityLabel={`Weight in ${unit}`}
             onSubmitEditing={save}
           />
-          <Text style={styles.weightUnit}>{unit}</Text>
+          <Text style={ui.title}>{unit}</Text>
           <Pressable
             accessibilityRole="button"
             disabled={!valid}
             onPress={save}
-            style={[styles.saveButton, !valid && styles.saveOff]}
+            style={[ui.button, !valid && styles.saveOff]}
           >
-            <Text style={styles.saveText}>Save</Text>
+            <Text style={ui.buttonText}>Save</Text>
           </Pressable>
         </View>
         {log.length > 0 && (
@@ -267,17 +269,17 @@ export function WeightWidget({ widget, width, height, editing, onLongPress: onHo
               .reverse()
               .map((e) => (
                 <View key={e.day} style={styles.historyRow}>
-                  <Text style={styles.muted}>{e.day}</Text>
-                  <Text style={styles.title}>
+                  <Text style={ui.body}>{e.day}</Text>
+                  <Text style={ui.item}>
                     {formatWeight(e.kg, pounds)} {unit}
                   </Text>
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={`Delete ${e.day}`}
-                    hitSlop={10}
+                    hitSlop={15}
                     onPress={() => setLog(log.filter((x) => x.day !== e.day))}
                   >
-                    <Ionicons name="trash-outline" size={18} color={MUTED} />
+                    <Ionicons name="trash-outline" size={18} color={ink.muted} />
                   </Pressable>
                 </View>
               ))}

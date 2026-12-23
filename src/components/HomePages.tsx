@@ -12,6 +12,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { useWidgetEditing } from '../widgets/editState';
 import { WidgetsPage } from '../widgets/WidgetsPage';
 import { InstalledAppIcon } from './InstalledAppIcon';
+import { motion } from '../design/tokens';
 import { homeScroll } from './LiveWallpaper';
 import { Glass } from './Glass';
 
@@ -20,7 +21,7 @@ import { Glass } from './Glass';
  * place of the Search pill, which fades out meanwhile (App passes this to it).
  */
 export const pageSwipe = new Animated.Value(0);
-const showDots = () => Animated.timing(pageSwipe, { toValue: 1, duration: 120, useNativeDriver: true }).start();
+const showDots = () => Animated.timing(pageSwipe, { toValue: 1, duration: motion.quick, useNativeDriver: true }).start();
 
 function chunk<T>(items: T[], size: number): T[][] {
   const pages: T[][] = [];
@@ -117,7 +118,7 @@ export function HomePages({
     setPage(index);
     clearTimeout(hideDots.current);
     hideDots.current = setTimeout(
-      () => Animated.timing(pageSwipe, { toValue: 0, duration: 260, useNativeDriver: true }).start(),
+      () => Animated.timing(pageSwipe, { toValue: 0, duration: motion.base, useNativeDriver: true }).start(),
       700,
     );
     if (index > lastPage && onOpenDrawer) {

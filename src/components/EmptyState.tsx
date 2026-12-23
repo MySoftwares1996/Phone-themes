@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, Text, View } from 'react-native';
 
-import { hitSlopFor, space, type } from '../design/tokens';
+import { ui } from '../design/controls';
+import { space } from '../design/tokens';
 import { ink, themed } from '../pixel/md';
 
 type Props = {
@@ -31,11 +32,10 @@ export function EmptyState({ icon, title, body, action, color, mutedColor, minHe
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={action.label}
-          hitSlop={hitSlopFor(40)}
           onPress={action.onPress}
-          style={({ pressed }) => [styles.action, pressed && { opacity: 0.8 }]}
+          style={({ pressed }) => [ui.button, styles.action, pressed && { opacity: 0.8 }]}
         >
-          <Text style={styles.actionText}>{action.label}</Text>
+          <Text style={ui.buttonText}>{action.label}</Text>
         </Pressable>
       ) : null}
     </View>
@@ -44,8 +44,7 @@ export function EmptyState({ icon, title, body, action, color, mutedColor, minHe
 
 const styles = themed(() => ({
   box: { alignItems: 'center', justifyContent: 'center', gap: space.sm, paddingHorizontal: space.xxl, paddingVertical: space.xxl },
-  title: { color: ink.text, fontSize: type.title.fontSize, lineHeight: type.title.lineHeight, fontWeight: '600', textAlign: 'center', marginTop: space.sm },
-  body: { color: ink.muted, fontSize: type.body.fontSize, lineHeight: type.body.lineHeight, textAlign: 'center' },
-  action: { marginTop: space.md, height: 40, paddingHorizontal: space.xl, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: ink.a(0.92) },
-  actionText: { color: ink.inverse, fontSize: 14, fontWeight: '700' },
+  title: { ...ui.title, textAlign: 'center', marginTop: space.sm },
+  body: { ...ui.body, textAlign: 'center' },
+  action: { marginTop: space.md },
 }));

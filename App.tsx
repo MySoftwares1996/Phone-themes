@@ -21,6 +21,7 @@ import { useHomeSheets } from './src/hooks/useHomeSheets';
 import { useInstalledApps } from './src/hooks/useInstalledApps';
 import { useIconPreload } from './src/components/InstalledAppIcon';
 import { useTopSwipe } from './src/hooks/useTopSwipe';
+import { motion } from './src/design/tokens';
 import { useLauncherSetup } from './src/hooks/useLauncherSetup';
 import { useOtaUpdates } from './src/hooks/useOtaUpdates';
 import { WidgetsPage } from './src/widgets/WidgetsPage';
@@ -62,10 +63,10 @@ function HomeScreen() {
   const { animations, live } = useMotion();
   useEffect(() => {
     const settle = () =>
-      Animated.spring(launch, { toValue: 0, useNativeDriver: true, stiffness: 260, damping: 30, mass: 1 }).start();
+      Animated.spring(launch, { toValue: 0, useNativeDriver: true, ...motion.sheet }).start();
     const off = onAppLaunch(() => {
       if (!animations) return;
-      Animated.timing(launch, { toValue: 1, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+      Animated.timing(launch, { toValue: 1, duration: motion.base, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
       // If the app never took the screen (failed to open), come back by itself.
       clearTimeout(giveUp.current);
       giveUp.current = setTimeout(() => {
@@ -103,7 +104,7 @@ function HomeScreen() {
   useEffect(() => {
     const sub = LauncherKit?.addListener('onHomePress', () => {
       setSettingsOpen(false);
-      Animated.spring(launch, { toValue: 0, useNativeDriver: true, stiffness: 260, damping: 30, mass: 1 }).start();
+      Animated.spring(launch, { toValue: 0, useNativeDriver: true, ...motion.sheet }).start();
       hideDrawer();
       setHomeSignal((n) => n + 1);
     });

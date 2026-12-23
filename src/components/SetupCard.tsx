@@ -4,7 +4,8 @@ import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from '
 import { LauncherKit } from '../../modules/launcher-kit';
 import type { SetupStatus } from '../hooks/useLauncherSetup';
 import { isStillPhoneApp, openDefaultAppsSettings } from '../phoneApp';
-import { useTheme } from '../theme/ThemeContext';
+import { ui } from '../design/controls';
+import { md, useLightScheme } from '../pixel/md';
 
 /** One short question with two buttons: Allow, or Not allowed. */
 function PermissionCard({
@@ -22,25 +23,25 @@ function PermissionCard({
   onAllow: () => void;
   onDeny: () => void;
 }) {
-  const theme = useTheme();
+  useLightScheme(); // redraw when the light or dark scheme changes
   return (
-    <View style={[styles.card, { backgroundColor: theme.colors.dockBackground }]}>
-      <Text style={[styles.title, { color: theme.colors.text }]}>{title}</Text>
-      <Text style={[styles.body, { color: theme.colors.textMuted }]}>{body}</Text>
+    <View style={[ui.dialog, styles.card]}>
+      <Text style={ui.title}>{title}</Text>
+      <Text style={[ui.body, styles.body]}>{body}</Text>
       <View style={styles.row}>
         <Pressable
           accessibilityRole="button"
           onPress={onDeny}
-          style={({ pressed }) => [styles.button, styles.deny, pressed && styles.pressed]}
+          style={({ pressed }) => [ui.button, ui.quietButton, styles.grow, pressed && styles.pressed]}
         >
-          <Text style={[styles.buttonText, { color: theme.colors.text }]}>{denyLabel}</Text>
+          <Text style={[ui.buttonText, ui.quietButtonText]}>{denyLabel}</Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
           onPress={onAllow}
-          style={({ pressed }) => [styles.button, { backgroundColor: theme.colors.accent }, pressed && styles.pressed]}
+          style={({ pressed }) => [ui.button, styles.grow, pressed && styles.pressed]}
         >
-          <Text style={[styles.buttonText, styles.allowText]}>{allowLabel}</Text>
+          <Text style={ui.buttonText}>{allowLabel}</Text>
         </Pressable>
       </View>
     </View>
@@ -56,14 +57,14 @@ type Props = {
 
 /** Make this the phone's home app (the theme then reaches the whole phone). */
 export function SetupCard({ status, onSetDefault, onRetry, onDeny }: Props) {
-  const theme = useTheme();
+  useLightScheme(); // redraw when the light or dark scheme changes
   if (status === 'ready' || status === 'unsupported') return null;
 
   if (status === 'applying') {
     return (
-      <View style={[styles.card, styles.applying, { backgroundColor: theme.colors.dockBackground }]}>
-        <ActivityIndicator color={theme.colors.accent} />
-        <Text style={[styles.body, styles.applyingText, { color: theme.colors.textMuted }]}>
+      <View style={[ui.dialog, styles.card, styles.applying]}>
+        <ActivityIndicator color={md.primary} />
+        <Text style={[ui.body, styles.grow]}>
           Applying your wallpaper and colors…
         </Text>
       </View>
@@ -129,15 +130,10 @@ export function TopSwipeCard({ onDismiss }: { onDismiss: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  card: { marginHorizontal: 20, marginTop: 12, paddingHorizontal: 16, paddingVertical: 14, borderRadius: 20 },
+  card: { marginHorizontal: 20, marginTop: 12, padding: 20 },
   applying: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  applyingText: { marginTop: 0 },
-  title: { fontSize: 16, fontWeight: '600' },
-  body: { fontSize: 13, marginTop: 4, lineHeight: 18 },
-  row: { flexDirection: 'row', gap: 10, marginTop: 12 },
-  button: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 999 },
-  deny: { backgroundColor: 'rgba(255,255,255,0.14)' },
-  buttonText: { fontWeight: '700', fontSize: 14 },
-  allowText: { color: '#0B1B2B' },
+  grow: { flex: 1 },
+  body: { marginTop: 4 },
+  row: { flexDirection: 'row', gap: 8, marginTop: 16 },
   pressed: { opacity: 0.7 },
 });

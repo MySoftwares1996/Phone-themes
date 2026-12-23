@@ -1,3 +1,4 @@
+import { StyleSheet } from 'react-native';
 import { act, create } from 'react-test-renderer';
 import { shared as mockFake } from './helpers';
 
@@ -59,5 +60,19 @@ test('music without notification access is one line with one button, and says so
   const drawn = JSON.stringify(tree.toJSON());
   expect(drawn).toContain('Allow access');
   expect(drawn).not.toContain("See what's playing\"");
+  act(() => tree.unmount());
+});
+
+test('the suggested apps fit side by side inside the outline and padding of their widget', () => {
+  const apps: any = ['a', 'b', 'c', 'd'].map((n) => ({ packageName: `com.${n}`, label: n }));
+  let tree!: ReturnType<typeof create>;
+  act(() => {
+    tree = create(<WidgetView widget={{ id: 's1', type: 'suggested', size: 'small' }} width={156} height={156} active apps={apps} />);
+  });
+  const styles = tree.root.findAll((n) => typeof n.type === 'string').map((n) => StyleSheet.flatten(n.props.style) ?? {});
+  const frame = styles.find((s: any) => s.width === 156 && s.height === 156) as any;
+  const cells = styles.filter((s: any) => s.justifyContent === 'center' && typeof s.width === 'number' && s.width > 50 && s.width < 80) as any[];
+  expect(cells.length).toBeGreaterThanOrEqual(4);
+  expect(cells[0].width * 2).toBeLessThanOrEqual(frame.width - 2 * (frame.padding + frame.borderWidth));
   act(() => tree.unmount());
 });

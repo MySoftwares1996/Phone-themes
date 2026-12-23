@@ -2,7 +2,9 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { type ComponentProps, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { type InstalledApp } from '../../../modules/launcher-kit';
-import { radius, type } from '../../design/tokens';
+import { ui } from '../../design/controls';
+import { hitSlopFor, radius, type } from '../../design/tokens';
+import { useLightScheme } from '../../pixel/md';
 import { widgetRadius, type PlacedWidget } from '../widgetLayout';
 import { useWidgetLook } from '../widgetLook';
 
@@ -41,6 +43,9 @@ export const scaleOf = (unit: number) => Math.max(0.8, Math.min(1.1, unit / 160)
 
 /** Small text on a widget: the type scale's label size, a little less only on the shortest cards. */
 export const smallText = (s: number) => (s > 0.8 ? type.label.fontSize : 11.5);
+
+/** The width of the hairline around a widget. */
+export const OUTLINE = 1;
 
 /**
  * The frame of every widget: faint glass. Almost see-through (a 5% white tint and a hairline outline, no blur and
@@ -81,7 +86,8 @@ export function Shell({
         !fixed && look !== 'clear' && styles.glassSoft,
         // Light is Soft turned inside out: dark tint and white text become milky glass and dark text.
         !fixed && look === 'light' && styles.glassLight,
-        { width, height, padding: pad, borderRadius: corner },
+        // The outline is part of the padding, so what a widget measures as `width - 2 * pad` really fits.
+        { width, height, padding: pad - OUTLINE, borderRadius: corner },
         style,
       ]}
     >
@@ -202,15 +208,16 @@ export function EditorModal({
   onClose: () => void;
   children: ReactNode;
 }) {
+  useLightScheme(); // redraw when the light or dark scheme changes
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.editorWrap}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.editorWrap, ui.scrim]}>
         <Pressable accessibilityLabel="Close" style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={styles.editor}>
+        <View style={[ui.dialog, styles.editor]}>
           <View style={styles.editorHead}>
-            <Text style={styles.editorTitle}>{title}</Text>
-            <Pressable accessibilityRole="button" onPress={onClose} hitSlop={10}>
-              <Text style={styles.editorDone}>Done</Text>
+            <Text style={ui.title}>{title}</Text>
+            <Pressable accessibilityRole="button" onPress={onClose} hitSlop={hitSlopFor(20)}>
+              <Text style={ui.link}>Done</Text>
             </Pressable>
           </View>
           {children}
@@ -228,16 +235,16 @@ export const NOTE_INK = TEXT;
 export const NOTE_ACCENT = '#FFE680';
 
 export const styles = StyleSheet.create({
-  glass: { overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' },
+  glass: { overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: OUTLINE, borderColor: 'rgba(255,255,255,0.18)' },
   glassSoft: { backgroundColor: 'rgba(18,22,34,0.46)', borderColor: 'rgba(255,255,255,0.28)' },
   glassLight: { filter: [{ invert: 1 }, { hueRotate: '180deg' }] },
   capRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   cap: { fontWeight: '600', flexShrink: 1 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 0, borderRadius: radius.medium },
-  lineText: { color: TEXT, fontSize: type.body.fontSize, fontWeight: '600' },
+  lineText: { color: TEXT, fontSize: type.item.fontSize, fontWeight: '600' },
   lineDetail: { color: MUTED, fontWeight: '400' },
-  lineAction: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.45)', borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 6 },
-  lineActionText: { color: TEXT, fontSize: type.label.fontSize, fontWeight: '700' },
+  lineAction: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.45)', borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 7 },
+  lineActionText: { color: TEXT, fontSize: type.button.fontSize, fontWeight: '600' },
   lineIcon: { width: 34, height: 34, borderRadius: radius.small, alignItems: 'center', justifyContent: 'center' },
   wrapRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 6 },
   action: { backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.3)', alignItems: 'center', alignSelf: 'stretch' },
@@ -285,37 +292,14 @@ export const styles = StyleSheet.create({
   noteTitle: { color: NOTE_INK, fontWeight: '800', marginBottom: 2 },
   noteLine: { color: NOTE_INK },
   noteDone: { textDecorationLine: 'line-through', opacity: 0.6 },
-  editorWrap: { flex: 1, justifyContent: 'center', padding: 24, backgroundColor: 'rgba(0,0,0,0.5)' },
-  editor: { alignSelf: 'stretch', backgroundColor: 'rgba(24,27,40,0.98)', borderRadius: 24, padding: 18, gap: 14, overflow: 'hidden' },
+  editorWrap: { flex: 1, justifyContent: 'center', padding: 24 },
+  editor: { alignSelf: 'stretch', padding: 20, gap: 16 },
   editorHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  editorTitle: { color: TEXT, fontSize: 18, fontWeight: '700' },
-  editorDone: { color: '#0A84FF', fontSize: 17, fontWeight: '600' },
-  noteInput: {
-    color: TEXT,
-    fontSize: 16,
-    lineHeight: 22,
-    minHeight: 180,
-    maxHeight: 360,
-    padding: 12,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-  },
-  weightRow: { flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'stretch' },
-  weightInput: {
-    flex: 1,
-    minWidth: 0,
-    color: TEXT,
-    fontSize: 30,
-    fontWeight: '300',
-    padding: 10,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-  },
-  weightUnit: { color: MUTED, fontSize: 18 },
-  saveButton: { backgroundColor: '#0A84FF', paddingHorizontal: 18, paddingVertical: 12, borderRadius: 14 },
-  saveOff: { backgroundColor: 'rgba(255,255,255,0.12)' },
-  saveText: { color: TEXT, fontWeight: '700', fontSize: 16 },
-  history: { gap: 10 },
+  noteInput: { minHeight: 180, maxHeight: 360 },
+  weightRow: { flexDirection: 'row', alignItems: 'center', gap: 12, alignSelf: 'stretch' },
+  weightInput: { flex: 1, minWidth: 0, fontSize: 32, lineHeight: 40, fontWeight: '300', paddingVertical: 8 },
+  saveOff: { opacity: 0.38 },
+  history: { gap: 12 },
   historyRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   pressed: { opacity: 0.85, transform: [{ scale: 0.97 }] },
   flex: { flex: 1, minWidth: 0 },

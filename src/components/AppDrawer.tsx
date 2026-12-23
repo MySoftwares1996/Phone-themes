@@ -21,10 +21,11 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { launchIntent } from '../launch';
-import { hitSlopFor } from '../design/tokens';
+import { ui } from '../design/controls';
+import { hitSlopFor, radius, space, type } from '../design/tokens';
 import { haptic } from '../haptics';
 import type { InstalledApp } from '../../modules/launcher-kit';
-import { buildGroups, tint, useAppGroupChoices, type GroupSection } from '../appGroups';
+import { buildGroups, useAppGroupChoices, type GroupSection } from '../appGroups';
 import { alphaRows, arrangeLibrary, CARD_BIG, recentlyAdded, type LetterRow } from '../appLibrary';
 import { getOpenedApps } from '../openedApps';
 import { useSheetLayer } from '../backStack';
@@ -192,7 +193,6 @@ export function AppDrawer({
 }: Props) {
   const baseTheme = useTheme();
   const { settings, update } = useLauncherSettings();
-  // Two quick taps on empty space (right of the chips, below the last app or group) lock the phone.
   const light = useLightScheme();
   // In the light scheme: a light sheet, so app names and text are dark (the icons draw their names in the
   // theme's text colour).
@@ -410,7 +410,7 @@ export function AppDrawer({
                     accessibilityRole="tab"
                     accessibilityState={{ selected: on }}
                     accessibilityLabel={c.name}
-                    hitSlop={hitSlopFor(34)}
+                    hitSlop={hitSlopFor(36)}
                     onPress={() => {
                       if (on) return;
                       haptic('select');
@@ -558,19 +558,14 @@ export function AppDrawer({
             ))}
           {shownGroup && (
             <Modal visible transparent animationType="fade" onRequestClose={() => setOpenGroup(null)} statusBarTranslucent>
-              <Pressable style={styles.groupScrim} onPress={() => setOpenGroup(null)} accessibilityLabel="Close">
-                <Pressable
-                  style={[
-                    styles.groupSheet,
-                    { backgroundColor: ink.card, borderColor: tint(shownGroup.group.color, 0.5) },
-                  ]}
-                >
+              <Pressable style={[styles.groupScrim, ui.scrim]} onPress={() => setOpenGroup(null)} accessibilityLabel="Close">
+                <Pressable style={[ui.dialog, styles.groupSheet]}>
                   <View style={styles.groupSheetHead}>
                     <View style={[styles.groupBadge, { backgroundColor: shownGroup.group.color }]}>
-                      <Ionicons name={shownGroup.group.icon} size={16} color={ink.text} />
+                      <Ionicons name={shownGroup.group.icon} size={18} color="#FFFFFF" />
                     </View>
-                    <Text style={[styles.groupName, { color: ink.text }]}>{shownGroup.group.name}</Text>
-                    <Text style={[styles.groupCount, { color: shownGroup.group.color }]}>{shownGroup.apps.length}</Text>
+                    <Text style={[ui.title, styles.fill]}>{shownGroup.group.name}</Text>
+                    <Text style={ui.body}>{shownGroup.apps.length}</Text>
                   </View>
                   <ScrollView contentContainerStyle={styles.groupApps}>
                     {shownGroup.apps.map((a) => (
@@ -602,36 +597,34 @@ const styles = themed(() => ({
   fill: { flex: 1 },
   handleArea: { alignItems: 'center', paddingTop: 8 },
   handle: { width: 40, height: 4, borderRadius: 2, opacity: 0.6 },
-  chips: { flexDirection: 'row', gap: 8, paddingHorizontal: 18, paddingTop: 8, paddingBottom: 10 },
+  chips: { flexDirection: 'row', gap: space.sm, paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: space.md },
   footerGrow: { flexGrow: 1 },
   chip: { height: 36, paddingHorizontal: 16, borderRadius: 18, justifyContent: 'center' },
   categoryBar: { flexGrow: 0, marginBottom: 4 },
   categoryRow: { gap: 8, paddingHorizontal: 16, paddingVertical: 4 },
-  categoryChip: { height: 34, paddingHorizontal: 16, borderRadius: 17, justifyContent: 'center' },
-  chipText: { fontSize: 12.5, fontWeight: '600' },
+  categoryChip: { height: 36, paddingHorizontal: 16, borderRadius: 18, justifyContent: 'center' },
+  chipText: type.button,
   bar: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10 },
   search: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, height: 52 },
   searchIcon: { marginRight: 8 },
   input: { flex: 1, fontSize: 16, paddingVertical: 0 },
   list: { paddingBottom: 24 },
-  libCard: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'flex-start', gap: 8, padding: 10, borderWidth: 1, borderRadius: 26 },
+  libCard: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'flex-start', gap: 8, padding: 10, borderWidth: 1, borderRadius: radius.large },
   libMini: { alignItems: 'center', justifyContent: 'center' },
   libMiniGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, alignItems: 'center', justifyContent: 'center' },
-  libName: { textAlign: 'center', fontSize: 12.5, fontWeight: '600', marginTop: 6, paddingHorizontal: 4 },
-  letterHead: { fontSize: 13, fontWeight: '700', paddingLeft: 4 },
+  libName: { textAlign: 'center', ...type.label, marginTop: 6, paddingHorizontal: 4 },
+  letterHead: { ...type.button, paddingLeft: 4 },
   alphaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   alphaName: { flex: 1, justifyContent: 'center' },
-  alphaText: { fontSize: 15 },
+  alphaText: type.item,
   index: { position: 'absolute', right: 2, top: 8, bottom: 80, width: 24, alignItems: 'center', justifyContent: 'space-between' },
   indexLetter: { fontSize: 9, fontWeight: '700', lineHeight: 11 },
-  groupScrim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 14 },
-  groupSheet: { maxHeight: '75%', borderRadius: 28, borderWidth: 1, padding: 14 },
-  groupSheetHead: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4, paddingBottom: 12 },
-  groupBadge: { width: 28, height: 28, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  groupName: { flex: 1, fontSize: 15, fontWeight: '700' },
-  groupCount: { fontSize: 15, fontWeight: '700' },
+  groupScrim: { flex: 1, justifyContent: 'center', padding: space.lg },
+  groupSheet: { maxHeight: '75%', padding: space.lg },
+  groupSheetHead: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.xs, paddingBottom: space.lg },
+  groupBadge: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   groupApps: { flexDirection: 'row', flexWrap: 'wrap' },
-  empty: { textAlign: 'center', marginTop: 32, paddingHorizontal: 32, fontSize: 15 },
-  webSearch: { marginHorizontal: 12, marginTop: 8, paddingVertical: 14, paddingHorizontal: 18, borderRadius: 16 },
-  webSearchText: { fontSize: 15, fontWeight: '600' },
+  empty: { textAlign: 'center', marginTop: 32, paddingHorizontal: 32, ...type.body },
+  webSearch: { marginHorizontal: 12, marginTop: 8, paddingVertical: 14, paddingHorizontal: space.lg, borderRadius: radius.medium },
+  webSearchText: type.button,
 }));

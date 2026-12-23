@@ -11,7 +11,8 @@ import {
   type GestureResponderEvent,
 } from 'react-native';
 
-import { Glass } from './Glass';
+import { ui } from '../design/controls';
+import { ink, useLightScheme } from '../pixel/md';
 
 /**
  * The menu that appears when you touch and hold empty space on the home
@@ -42,13 +43,15 @@ function useMenuRequest() {
   );
 }
 
-const MENU_WIDTH = 230;
-const ROW = 50;
+const MENU_WIDTH = 248;
+const ROW = 52;
+const PAD = 6;
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
 export function HomeMenu({ onOpenSettings }: { onOpenSettings: () => void }) {
   const request = useMenuRequest();
+  useLightScheme(); // redraw when the light or dark scheme changes
   const { width, height } = useWindowDimensions();
   if (!request) return null;
 
@@ -58,7 +61,7 @@ export function HomeMenu({ onOpenSettings }: { onOpenSettings: () => void }) {
       : []),
     { icon: 'settings-outline', label: 'Home screen settings', onPress: onOpenSettings },
   ];
-  const menuHeight = items.length * ROW;
+  const menuHeight = items.length * ROW + PAD * 2;
   const left = Math.min(Math.max(request.x - MENU_WIDTH / 2, 12), width - MENU_WIDTH - 12);
   // Above the finger when there's room, otherwise below it.
   const top =
@@ -67,10 +70,9 @@ export function HomeMenu({ onOpenSettings }: { onOpenSettings: () => void }) {
   const close = () => set(null);
   return (
     <Modal transparent visible animationType="fade" onRequestClose={close} statusBarTranslucent>
-      <Pressable style={[StyleSheet.absoluteFill, styles.dim]} onPress={close} accessibilityLabel="Close menu" />
-      <View style={[styles.menu, { left, top, width: MENU_WIDTH }]}>
-        <Glass radius={22} intensity={1.2} style={styles.glass}>
-          {items.map((item, i) => (
+      <Pressable style={[StyleSheet.absoluteFill, ui.scrim]} onPress={close} accessibilityLabel="Close menu" />
+      <View style={[ui.dialog, styles.menu, { left, top, width: MENU_WIDTH }]}>
+          {items.map((item) => (
             <Pressable
               key={item.label}
               accessibilityRole="menuitem"
@@ -78,30 +80,18 @@ export function HomeMenu({ onOpenSettings }: { onOpenSettings: () => void }) {
                 close();
                 item.onPress();
               }}
-              style={({ pressed }) => [styles.row, i > 0 && styles.divider, pressed && styles.pressed]}
+              style={({ pressed }) => [ui.row, styles.row, pressed && ui.pressed]}
             >
-              <Text style={styles.label}>{item.label}</Text>
-              <Ionicons name={item.icon} size={20} color="#FFFFFF" />
+              <Text style={ui.item}>{item.label}</Text>
+              <Ionicons name={item.icon} size={20} color={ink.muted} />
             </Pressable>
           ))}
-        </Glass>
       </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  menu: { position: 'absolute' },
-  glass: { backgroundColor: 'rgba(28,32,46,0.96)', overflow: 'hidden' },
-  dim: { backgroundColor: 'rgba(0,0,0,0.25)' },
-  row: {
-    height: ROW,
-    paddingHorizontal: 18,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.18)' },
-  pressed: { backgroundColor: 'rgba(255,255,255,0.12)' },
-  label: { color: '#FFFFFF', fontSize: 16, fontWeight: '500' },
+  menu: { position: 'absolute', paddingVertical: PAD },
+  row: { height: ROW, justifyContent: 'space-between' },
 });

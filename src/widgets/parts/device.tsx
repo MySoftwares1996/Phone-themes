@@ -9,7 +9,7 @@ import { useNotifications } from '../../hooks/useNotifications';
 import { getOpenedApps } from '../../openedApps';
 import { lastMusic, useBattery, useNowPlaying } from '../useWidgetData';
 import { noted } from '../../support/errorLog';
-import { type IconName, TEXT, MUTED, INK, type WidgetProps, scaleOf, Shell, Cap, Action, LineWidget, styles } from './shared';
+import { type IconName, TEXT, MUTED, INK, type WidgetProps, scaleOf, Shell, Cap, Action, LineWidget, OUTLINE, styles } from './shared';
 import { useAskRow } from '../askRows';
 
 export function MusicWidget({ widget, width, height, line, active, apps, editing, onLongPress: onHold }: WidgetProps) {
@@ -355,7 +355,7 @@ export function SuggestedWidget({ widget, width, height, apps, editing, onLongPr
       height={height}
       label="Suggested apps"
       editing={editing}
-      style={{ padding: pad }}
+      style={{ padding: pad - OUTLINE }}
     >
       <View style={{ height: header, paddingLeft: 2 }}>
         <Cap text="Suggestions" s={1} />

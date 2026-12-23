@@ -17,6 +17,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { InstalledApp } from '../../modules/launcher-kit';
 import { Glass } from '../components/Glass';
+import { Segmented } from '../components/Segmented';
+import { signal, ui } from '../design/controls';
+import { hitSlopFor, type } from '../design/tokens';
+import { ink, md, mdDark, themed, useLightScheme } from '../pixel/md';
 import { InstalledAppIcon } from '../components/InstalledAppIcon';
 import { openHomeMenu } from '../components/HomeMenu';
 import {
@@ -311,7 +315,7 @@ function EditableWidget({
               accessibilityRole="button"
               accessibilityLabel={`Remove ${widget.label ?? WIDGET_INFO[widget.type].name} widget`}
               onPress={onRemove}
-              hitSlop={10}
+              hitSlop={hitSlopFor(26)}
               style={styles.minus}
             >
               <Glass radius={13} tint="#3A3A3C" style={styles.minusGlass}>
@@ -336,74 +340,6 @@ function EditableWidget({
 
 // ---------- Widget menu (size, move, remove) ----------
 
-function SizeChips({
-  sizes,
-  value,
-  onChange,
-  disabled,
-}: {
-  sizes: WidgetSize[];
-  value: WidgetSize;
-  onChange: (s: WidgetSize) => void;
-  disabled?: (s: WidgetSize) => boolean;
-}) {
-  return (
-    <View style={styles.segmented}>
-      {sizes.map((s) => {
-        const on = s === value;
-        const off = disabled?.(s) && !on;
-        return (
-          <Pressable
-            key={s}
-            accessibilityRole="button"
-            accessibilityState={{ selected: on, disabled: !!off }}
-            disabled={off}
-            onPress={() => onChange(s)}
-            style={[styles.segment, on && styles.segmentOn, off && styles.segmentOff]}
-          >
-            <Text style={[styles.segmentText, on && styles.segmentTextOn]}>{SIZE_LABEL[s]}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
-function LookChips<T extends string>({
-  options,
-  value,
-  label,
-  enabled,
-  onChange,
-}: {
-  options: T[];
-  value: T;
-  label: (v: T) => string;
-  enabled: (v: T) => boolean;
-  onChange: (v: T) => void;
-}) {
-  return (
-    <View style={styles.segmented}>
-      {options.map((v) => {
-        const on = v === value;
-        const off = !on && !enabled(v);
-        return (
-          <Pressable
-            key={v}
-            accessibilityRole="button"
-            accessibilityState={{ selected: on, disabled: off }}
-            disabled={off}
-            onPress={() => onChange(v)}
-            style={[styles.segment, on && styles.segmentOn, off && styles.segmentOff]}
-          >
-            <Text style={[styles.segmentText, on && styles.segmentTextOn]}>{label(v)}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
 function WidgetMenu({
   widget,
   first,
@@ -423,6 +359,7 @@ function WidgetMenu({
   onRemove: () => void;
   onClose: () => void;
 }) {
+  useLightScheme(); // redraw when the light or dark scheme changes
   const info = WIDGET_INFO[widget.type];
   const look = lookOf(widget);
   /** Whether this widget can be that wide and tall, and the page has room for it. */
@@ -439,26 +376,26 @@ function WidgetMenu({
       accessibilityRole="button"
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.menuRow, pressed && styles.pressed, disabled && styles.disabled]}
+      style={({ pressed }) => [ui.row, styles.menuRow, pressed && ui.pressed, disabled && ui.segmentOff]}
     >
-      <Text style={[styles.menuText, danger && styles.danger]}>{label}</Text>
-      <Ionicons name={icon} size={20} color={danger ? '#FF453A' : TEXT} />
+      <Text style={[ui.item, danger && { color: signal.danger }]}>{label}</Text>
+      <Ionicons name={icon} size={20} color={danger ? signal.danger : ink.muted} />
     </Pressable>
   );
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <Pressable style={[StyleSheet.absoluteFill, styles.menuDim]} onPress={onClose} accessibilityLabel="Close" />
+      <Pressable style={[StyleSheet.absoluteFill, ui.scrim]} onPress={onClose} accessibilityLabel="Close" />
       <View style={styles.menuWrap} pointerEvents="box-none">
-        <Glass radius={26} tint="#1C1F2E" intensity={1} style={styles.menu}>
+        <View style={[ui.dialog, styles.menu]}>
           <View style={styles.menuHead}>
             <View style={[styles.typeIcon, { backgroundColor: info.color }]}>
               <Ionicons name={info.icon as IconName} size={18} color={TEXT} />
             </View>
-            <Text style={styles.menuTitle}>{info.name}</Text>
+            <Text style={ui.title}>{info.name}</Text>
           </View>
           <View style={styles.menuBlock}>
-            <Text style={styles.menuLabel}>Width</Text>
-            <LookChips<Look['width']>
+            <Text style={ui.label}>Width</Text>
+            <Segmented<Look['width']>
               options={['half', 'full']}
               value={look.width}
               label={(v) => WIDTH_LABEL[v]}
@@ -467,8 +404,8 @@ function WidgetMenu({
             />
           </View>
           <View style={styles.menuBlock}>
-            <Text style={styles.menuLabel}>Height</Text>
-            <LookChips<Look['height']>
+            <Text style={ui.label}>Height</Text>
+            <Segmented<Look['height']>
               options={['short', 'normal', 'tall', 'double']}
               value={look.height}
               label={(v) => HEIGHT_LABEL[v]}
@@ -476,14 +413,14 @@ function WidgetMenu({
               onChange={(v) => choose({ ...look, height: v })}
             />
           </View>
-          <View style={styles.menuList}>
+          <View style={[ui.card, styles.menuList]}>
             {action('arrow-up', 'Move earlier', () => onMove(-1), first)}
-            <View style={styles.hairline} />
+            <View style={[ui.divider, styles.hairline]} />
             {action('arrow-down', 'Move later', () => onMove(1), last)}
-            <View style={styles.hairline} />
+            <View style={[ui.divider, styles.hairline]} />
             {action('remove-circle', 'Remove widget', onRemove, false, true)}
           </View>
-        </Glass>
+        </View>
       </View>
     </Modal>
   );
@@ -508,28 +445,23 @@ function GalleryItem({
   const [size, setSize] = useState<WidgetSize>(info.sizes[0]);
   // The App widget shows one installed app of your choice.
   const [app, setApp] = useState<string | undefined>(apps[0]?.packageName);
-  const unit = Math.min(160, (previewWidth - GAP) / 2);
+  const unit = Math.min(160, (previewWidth - 24 - GAP) / 2);
   const frame = frameOf(size, unit, heightFactor(type, size));
   const ok = fits(type, size);
+  /** Room for the tallest size, so the card keeps its height while sizes are compared. */
+  const tallest = Math.max(...info.sizes.map((v) => frameOf(v, unit, heightFactor(type, v)).height));
   return (
-    <Glass radius={28} intensity={0.9} style={styles.galleryItem}>
+    <View style={[ui.card, styles.galleryItem]}>
       <View style={styles.menuHead}>
         <View style={[styles.typeIcon, { backgroundColor: info.color }]}>
           <Ionicons name={info.icon as IconName} size={18} color={TEXT} />
         </View>
         <View style={styles.flex}>
-          <Text style={styles.menuTitle}>{info.name}</Text>
-          <Text style={styles.galleryDesc}>{info.description}</Text>
+          <Text style={ui.title}>{info.name}</Text>
+          <Text style={ui.body}>{info.description}</Text>
         </View>
       </View>
-      <View
-        style={[
-          styles.previewBox,
-          {
-            height: frameOf('large', unit).height * (info.sizes.includes('large') ? 1 : 0.5) + 8,
-          },
-        ]}
-      >
+      <View style={[styles.previewBox, { height: tallest + 24 }]}>
         <WidgetView
           widget={{ id: `preview-${type}`, type, size, ...(type === 'app' ? { app } : {}) }}
           width={frame.width}
@@ -548,7 +480,7 @@ function GalleryItem({
               accessibilityLabel={`Use ${a.label}`}
               accessibilityState={{ selected: a.packageName === app }}
               onPress={() => setApp(a.packageName)}
-              style={[styles.appPickItem, a.packageName === app && styles.appPickOn]}
+              style={[styles.appPickItem, a.packageName === app && pageStyles.appPickOn]}
             >
               <View pointerEvents="none">
                 <InstalledAppIcon app={a} width={56} tileSize={44} showLabel={false} />
@@ -557,19 +489,19 @@ function GalleryItem({
           ))}
         </ScrollView>
       )}
-      {info.sizes.length > 1 && <SizeChips sizes={info.sizes} value={size} onChange={setSize} />}
+      {info.sizes.length > 1 && <Segmented options={info.sizes} value={size} label={(v) => SIZE_LABEL[v]} onChange={setSize} />}
       <Pressable
         accessibilityRole="button"
         disabled={!ok}
         onPress={() => onAdd(size, type === 'app' ? app : undefined)}
-        style={({ pressed }) => [styles.addButton, !ok && styles.addButtonOff, pressed && styles.pressed]}
+        style={({ pressed }) => [ui.button, !ok && ui.quietButton, pressed && styles.pressed]}
       >
-        <Ionicons name={ok ? 'add-circle' : 'alert-circle'} size={18} color={ok ? '#0B1B2B' : MUTED} />
-        <Text style={[styles.addText, !ok && styles.addTextOff]}>
+        <Ionicons name={ok ? 'add-circle' : 'alert-circle'} size={18} color={ok ? md.onPrimary : ink.muted} />
+        <Text style={[ui.buttonText, !ok && { color: ink.muted }]}>
           {ok ? 'Add widget' : 'No space — remove one first'}
         </Text>
       </Pressable>
-    </Glass>
+    </View>
   );
 }
 
@@ -588,17 +520,18 @@ function WidgetGallery({
   onAddHosted: (hostId: number, provider: string, label: string, size: WidgetSize) => void;
   onClose: () => void;
 }) {
+  useLightScheme(); // redraw when the light or dark scheme changes
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <View style={[styles.gallery, { paddingTop: insets.top + 12 }]}>
+      <View style={[pageStyles.gallery, { paddingTop: insets.top + 12 }]}>
         <View style={styles.galleryHeader}>
-          <Text style={styles.galleryTitle}>Widgets</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={10}>
-            <Glass radius={18} style={styles.closeGlass}>
-              <Ionicons name="close" size={20} color={TEXT} />
-            </Glass>
+          <Text style={ui.largeTitle}>Widgets</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={hitSlopFor(40)}>
+            <View style={[ui.quietButton, styles.close]}>
+              <Ionicons name="close" size={20} color={ink.text} />
+            </View>
           </Pressable>
         </View>
         <ScrollView
@@ -787,6 +720,7 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
           accessibilityRole="switch"
           accessibilityState={{ checked: auto }}
           accessibilityLabel="Auto height"
+          hitSlop={{ top: 2, bottom: 2 }}
           onPress={() => setAuto(!auto)}
           style={({ pressed }) => [styles.autoRow, { top: 54 }, pressed && styles.pressed]}
         >
@@ -805,6 +739,7 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
                 key={a}
                 accessibilityRole="radio"
                 accessibilityState={{ selected: align === a }}
+                hitSlop={{ top: 5, bottom: 5 }}
                 onPress={() => setAlign(a)}
                 style={[styles.placeOpt, align === a && styles.placeOptOn]}
               >
@@ -823,6 +758,7 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
                 key={l}
                 accessibilityRole="radio"
                 accessibilityState={{ selected: look === l }}
+                hitSlop={{ top: 5, bottom: 5 }}
                 onPress={() => setWidgetLook(l)}
                 style={[styles.placeOpt, look === l && styles.placeOptOn]}
               >
@@ -919,7 +855,6 @@ export function WidgetsPage({ apps, active }: { apps: InstalledApp[]; active: bo
 const styles = StyleSheet.create({
   appPick: { gap: 8, paddingVertical: 6 },
   appPickItem: { padding: 4, borderRadius: 16, borderWidth: 2, borderColor: 'transparent' },
-  appPickOn: { borderColor: '#FFFFFF', backgroundColor: 'rgba(255,255,255,0.14)' },
   page: {
     flex: 1,
     alignItems: 'center',
@@ -930,7 +865,6 @@ const styles = StyleSheet.create({
   rows: { alignItems: 'center' },
   row: { flexDirection: 'row', justifyContent: 'space-between' },
   pressed: { opacity: 0.75, transform: [{ scale: 0.97 }] },
-  disabled: { opacity: 0.35 },
   editBar: {
     position: 'absolute',
     top: 6,
@@ -942,7 +876,7 @@ const styles = StyleSheet.create({
   },
   autoRow: { position: 'absolute', zIndex: 2, alignSelf: 'center' },
   autoPill: { height: 34, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  autoText: { color: TEXT, fontSize: 13.5, fontWeight: '600' },
+  autoText: { color: TEXT, ...type.button },
   placePill: { height: 34, padding: 3, flexDirection: 'row', alignItems: 'center', gap: 2 },
   placeOpt: { height: 28, paddingHorizontal: 14, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   placeOptOn: { backgroundColor: 'rgba(255,255,255,0.94)' },
@@ -950,7 +884,7 @@ const styles = StyleSheet.create({
   editHint: {
     flex: 1,
     color: MUTED,
-    fontSize: 12.5,
+    ...type.label,
     textAlign: 'center',
     marginHorizontal: 8,
   },
@@ -966,7 +900,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  doneText: { color: TEXT, fontSize: 15, fontWeight: '700' },
+  doneText: { color: TEXT, ...type.button },
   ghost: {
     position: 'absolute',
     left: 0,
@@ -977,7 +911,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  ghostText: { color: TEXT, fontSize: 14, fontWeight: '700' },
+  ghostText: { color: TEXT, ...type.button },
   cornerArea: {
     position: 'absolute',
     right: -10,
@@ -1002,68 +936,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
-  emptyText: { color: TEXT, fontSize: 15, fontWeight: '600' },
+  emptyText: { color: TEXT, ...type.item },
 
-  menuDim: { backgroundColor: 'rgba(0,0,0,0.5)' },
   menuWrap: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
   },
-  menu: { width: '100%', maxWidth: 360, padding: 16, gap: 14, backgroundColor: 'rgba(22,25,38,0.94)' },
-  menuHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  typeIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  menuTitle: { color: TEXT, fontSize: 17, fontWeight: '700' },
   menuBlock: { gap: 8 },
-  menuLabel: {
-    color: MUTED,
-    fontSize: 12.5,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
-  },
-  menuList: { borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.08)' },
-  menuRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    height: 48,
-  },
-  menuText: { color: TEXT, fontSize: 16 },
-  danger: { color: '#FF453A' },
-  hairline: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: 'rgba(255,255,255,0.16)',
-    marginLeft: 14,
-  },
 
-  segmented: {
-    flexDirection: 'row',
-    borderRadius: 14,
-    padding: 3,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-  },
-  segment: {
-    flex: 1,
-    height: 34,
-    borderRadius: 11,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  segmentOn: { backgroundColor: 'rgba(255,255,255,0.94)' },
-  segmentOff: { opacity: 0.35 },
-  segmentText: { color: TEXT, fontSize: 14, fontWeight: '600' },
-  segmentTextOn: { color: '#0B1B2B' },
 
-  gallery: { flex: 1, backgroundColor: 'rgba(8,12,30,0.96)' },
   galleryHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1071,27 +954,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 12,
   },
-  galleryTitle: { color: TEXT, fontSize: 32, fontWeight: '700' },
-  closeGlass: {
-    width: 36,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   galleryList: { paddingHorizontal: 16, gap: 16 },
-  galleryItem: { padding: 16, gap: 14 },
-  galleryDesc: { color: MUTED, fontSize: 13, marginTop: 1 },
-  previewBox: { alignItems: 'center', justifyContent: 'center' },
-  addButton: {
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(255,255,255,0.94)',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  addButtonOff: { backgroundColor: 'rgba(255,255,255,0.12)' },
-  addText: { color: '#0B1B2B', fontSize: 15, fontWeight: '700' },
-  addTextOff: { color: MUTED },
+  menu: { width: '100%', maxWidth: 360, padding: 20, gap: 16 },
+  menuHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  menuList: { borderRadius: 20 },
+  menuRow: { justifyContent: 'space-between' },
+  hairline: { marginLeft: 16 },
+  typeIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  galleryItem: { padding: 16, gap: 16 },
+  // The widgets have white text for the wallpaper, so their previews sit on a dark patch in both schemes.
+  previewBox: { alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: mdDark.secondaryContainer },
+  close: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
 });
+
+const pageStyles = themed(() => ({
+  gallery: { flex: 1, backgroundColor: md.surface },
+  appPickOn: { borderColor: md.primary, backgroundColor: ink.a(0.08) },
+}));

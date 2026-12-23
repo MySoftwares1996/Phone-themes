@@ -12,11 +12,20 @@ export const radius = { small: 12, medium: 20, large: 28, pill: 999 } as const;
 
 /** Type scale (sp). Nothing is smaller than `label`: it stays readable at the phone's own font size. */
 export const type = {
-  display: { fontSize: 57, lineHeight: 64, fontWeight: '300' },
-  headline: { fontSize: 26, lineHeight: 32, fontWeight: '600' },
+  /** The name of a whole screen (Settings, Widgets). */
+  largeTitle: { fontSize: 32, lineHeight: 40, fontWeight: '700' },
+  /** The name of a page inside it. */
+  pageTitle: { fontSize: 22, lineHeight: 28, fontWeight: '600' },
+  /** Dialogs, cards and groups. */
   title: { fontSize: 18, lineHeight: 24, fontWeight: '600' },
-  body: { fontSize: 15, lineHeight: 21, fontWeight: '400' },
-  label: { fontSize: 12.5, lineHeight: 16, fontWeight: '600' },
+  /** Rows in a list, menus and text fields. */
+  item: { fontSize: 16, lineHeight: 22, fontWeight: '500' },
+  /** Buttons, chips and links. */
+  button: { fontSize: 14, lineHeight: 20, fontWeight: '600' },
+  /** The explanation under something. */
+  body: { fontSize: 14, lineHeight: 20, fontWeight: '400' },
+  /** App names and small captions. */
+  label: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
 } as const;
 
 /** Smallest touch target (dp) and the bigger one for the lock screen's shortcuts. */

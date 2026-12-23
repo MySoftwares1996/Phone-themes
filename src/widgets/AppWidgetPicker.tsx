@@ -1,15 +1,15 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, Text, TextInput, View } from 'react-native';
 
 import { LauncherKit, type WidgetProvider } from '../../modules/launcher-kit';
-import { Glass } from '../components/Glass';
+import { Segmented } from '../components/Segmented';
+import { signal, ui } from '../design/controls';
+import { ink, md, themed, useLightScheme } from '../pixel/md';
 import { useAppIcon } from '../components/InstalledAppIcon';
 import { canHostWidgets } from './HostedWidget';
 import type { WidgetSize } from './widgetLayout';
 
-const TEXT = '#FFFFFF';
-const MUTED = 'rgba(255,255,255,0.7)';
 const SIZES: WidgetSize[] = ['small', 'medium', 'large'];
 const SIZE_LABEL: Record<WidgetSize, string> = { small: 'Small', medium: 'Medium', large: 'Large' };
 
@@ -37,8 +37,8 @@ function Preview({ provider }: { provider: string }) {
       cancelled = true;
     };
   }, [provider]);
-  if (uri === undefined) return <ActivityIndicator color={MUTED} style={styles.preview} />;
-  if (!uri) return <Ionicons name="apps" size={40} color={MUTED} style={styles.previewIcon} />;
+  if (uri === undefined) return <ActivityIndicator color={ink.muted} style={styles.preview} />;
+  if (!uri) return <Ionicons name="apps" size={40} color={ink.muted} style={styles.previewIcon} />;
   return <Image source={{ uri }} style={styles.preview} resizeMode="contain" />;
 }
 
@@ -57,22 +57,10 @@ function ProviderCard({
   return (
     <View style={styles.card}>
       <Preview provider={p.provider} />
-      <Text style={styles.cardTitle} numberOfLines={2}>
+      <Text style={ui.item} numberOfLines={2}>
         {p.label}
       </Text>
-      <View style={styles.segmented}>
-        {SIZES.map((s) => (
-          <Pressable
-            key={s}
-            accessibilityRole="button"
-            accessibilityState={{ selected: s === size }}
-            onPress={() => setSize(s)}
-            style={[styles.segment, s === size && styles.segmentOn]}
-          >
-            <Text style={[styles.segmentText, s === size && styles.segmentTextOn]}>{SIZE_LABEL[s]}</Text>
-          </Pressable>
-        ))}
-      </View>
+      <Segmented options={SIZES} value={size} label={(v) => SIZE_LABEL[v]} onChange={setSize} />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Add ${p.label}`}
@@ -82,18 +70,18 @@ function ProviderCard({
           await onAdd(p, size);
           setBusy(false);
         }}
-        style={({ pressed }) => [styles.addButton, (!ok || busy) && styles.addButtonOff, pressed && styles.pressed]}
+        style={({ pressed }) => [ui.button, (!ok || busy) && ui.quietButton, pressed && styles.pressed]}
       >
         {busy ? (
-          <ActivityIndicator color="#0B1B2B" />
+          <ActivityIndicator color={md.primary} />
         ) : (
           <>
-            <Ionicons name={ok ? 'add-circle' : 'alert-circle'} size={18} color={ok ? '#0B1B2B' : MUTED} />
-            <Text style={[styles.addText, !ok && styles.addTextOff]}>{ok ? 'Add widget' : 'No space — remove one first'}</Text>
+            <Ionicons name={ok ? 'add-circle' : 'alert-circle'} size={18} color={ok ? md.onPrimary : ink.muted} />
+            <Text style={[ui.buttonText, !ok && { color: ink.muted }]}>{ok ? 'Add widget' : 'No space — remove one first'}</Text>
           </>
         )}
       </Pressable>
-      {p.configurable && <Text style={styles.note}>The app asks a few things about the widget first.</Text>}
+      {p.configurable && <Text style={ui.body}>The app asks a few things about the widget first.</Text>}
     </View>
   );
 }
@@ -117,6 +105,7 @@ export function AppWidgetPicker({
   const [query, setQuery] = useState('');
   const [failed, setFailed] = useState(false);
   const supported = canHostWidgets();
+  useLightScheme(); // redraw when the light or dark scheme changes
 
   useEffect(() => {
     if (!visible || !supported) return;
@@ -144,10 +133,10 @@ export function AppWidgetPicker({
 
   if (!supported) {
     return (
-      <Glass radius={28} intensity={0.9} style={styles.box}>
-        <Text style={styles.title}>Widgets from your apps</Text>
-        <Text style={styles.sub}>Needs the newest app update (a new APK), then your apps&apos; own widgets show here.</Text>
-      </Glass>
+      <View style={[ui.card, styles.box]}>
+        <Text style={ui.title}>Widgets from your apps</Text>
+        <Text style={ui.body}>Needs the newest app update (a new APK), then your apps&apos; own widgets show here.</Text>
+      </View>
     );
   }
 
@@ -163,22 +152,22 @@ export function AppWidgetPicker({
   };
 
   return (
-    <Glass radius={28} intensity={0.9} style={styles.box}>
-      <Text style={styles.title}>Widgets from your apps</Text>
-      <Text style={styles.sub}>Real widgets drawn by the apps themselves. Android asks you once to allow each app.</Text>
+    <View style={[ui.card, styles.box]}>
+      <Text style={ui.title}>Widgets from your apps</Text>
+      <Text style={ui.body}>Real widgets drawn by the apps themselves. Android asks you once to allow each app.</Text>
       <TextInput
         value={query}
         onChangeText={setQuery}
         placeholder="Search apps"
-        placeholderTextColor="rgba(255,255,255,0.45)"
+        placeholderTextColor={ink.muted}
         autoCorrect={false}
-        style={styles.search}
+        style={ui.field}
       />
-      {failed && <Text style={styles.failed}>The widget wasn&apos;t added (not allowed, or its setup was closed).</Text>}
+      {failed && <Text style={[ui.body, { color: signal.warn }]}>The widget wasn&apos;t added (not allowed, or its setup was closed).</Text>}
       {providers === null ? (
-        <ActivityIndicator color={MUTED} />
+        <ActivityIndicator color={ink.muted} />
       ) : apps.length === 0 ? (
-        <Text style={styles.sub}>{query ? 'No app matches.' : 'None of your apps offer widgets.'}</Text>
+        <Text style={ui.body}>{query ? 'No app matches.' : 'None of your apps offer widgets.'}</Text>
       ) : (
         apps.map((g) => {
           const expanded = open === g.packageName;
@@ -192,14 +181,14 @@ export function AppWidgetPicker({
               >
                 <AppIcon packageName={g.packageName} />
                 <View style={styles.flex}>
-                  <Text style={styles.appName} numberOfLines={1}>
+                  <Text style={ui.item} numberOfLines={1}>
                     {g.appLabel}
                   </Text>
-                  <Text style={styles.count}>
+                  <Text style={ui.body}>
                     {g.items.length} widget{g.items.length === 1 ? '' : 's'}
                   </Text>
                 </View>
-                <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={MUTED} />
+                <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={ink.muted} />
               </Pressable>
               {expanded && (
                 <View style={styles.cards}>
@@ -212,51 +201,19 @@ export function AppWidgetPicker({
           );
         })
       )}
-    </Glass>
+    </View>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   box: { padding: 16, gap: 12 },
-  title: { color: TEXT, fontSize: 17, fontWeight: '700' },
-  sub: { color: MUTED, fontSize: 13 },
-  failed: { color: '#FF9F0A', fontSize: 13 },
-  search: {
-    color: TEXT,
-    fontSize: 15,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-  },
-  appRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },
-  appIcon: { width: 40, height: 40, borderRadius: 10 },
-  iconEmpty: { backgroundColor: 'rgba(255,255,255,0.15)' },
-  appName: { color: TEXT, fontSize: 15, fontWeight: '600' },
-  count: { color: MUTED, fontSize: 12.5 },
+  appRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 },
+  appIcon: { width: 40, height: 40, borderRadius: 12 },
+  iconEmpty: { backgroundColor: ink.a(0.12) },
   flex: { flex: 1, minWidth: 0 },
   cards: { gap: 12, paddingVertical: 8 },
-  card: { borderRadius: 20, padding: 14, gap: 10, backgroundColor: 'rgba(255,255,255,0.07)' },
+  card: { borderRadius: 20, padding: 16, gap: 12, backgroundColor: ink.a(0.06) },
   preview: { alignSelf: 'center', width: '100%', height: 140 },
   previewIcon: { alignSelf: 'center', marginVertical: 30 },
-  cardTitle: { color: TEXT, fontSize: 15, fontWeight: '600' },
-  segmented: { flexDirection: 'row', borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.1)', padding: 3 },
-  segment: { flex: 1, paddingVertical: 7, borderRadius: 9, alignItems: 'center' },
-  segmentOn: { backgroundColor: 'rgba(255,255,255,0.9)' },
-  segmentText: { color: MUTED, fontSize: 13, fontWeight: '600' },
-  segmentTextOn: { color: '#0B1B2B' },
-  addButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 12,
-    borderRadius: 16,
-    backgroundColor: '#FFFFFF',
-  },
-  addButtonOff: { backgroundColor: 'rgba(255,255,255,0.12)' },
-  addText: { color: '#0B1B2B', fontSize: 15, fontWeight: '700' },
-  addTextOff: { color: MUTED },
-  note: { color: MUTED, fontSize: 12 },
   pressed: { opacity: 0.85 },
-});
+}));

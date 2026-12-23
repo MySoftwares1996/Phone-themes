@@ -4,10 +4,11 @@ import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'rea
 
 import { launchIntent } from '../launch';
 import { LauncherKit, type AppShortcut, type InstalledApp } from '../../modules/launcher-kit';
-import { APP_GROUPS, autoGroup, groupOf, setAppGroup, tint, useAppGroupChoices } from '../appGroups';
+import { APP_GROUPS, autoGroup, groupOf, setAppGroup, useAppGroupChoices } from '../appGroups';
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import { useTheme } from '../theme/ThemeContext';
-import { Glass } from './Glass';
+import { ui } from '../design/controls';
+import { ink, md, themed, useLightScheme } from '../pixel/md';
 import { openApp, useAppIcon } from './InstalledAppIcon';
 import { noted } from '../support/errorLog';
 
@@ -37,6 +38,7 @@ export function AppMenuProvider({ children }: { children: ReactNode }) {
 }
 
 function AppMenu({ app, onClose }: { app: InstalledApp; onClose: () => void }) {
+  useLightScheme(); // redraw when the light or dark scheme changes
   const theme = useTheme();
   const { settings } = useLauncherSettings();
   const icon = useAppIcon(app.packageName, settings.iconStyle, theme.colors.iconForeground, theme.radius.icon / 56);
@@ -70,12 +72,12 @@ function AppMenu({ app, onClose }: { app: InstalledApp; onClose: () => void }) {
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <View style={styles.wrap}>
+      <View style={[styles.wrap, ui.scrim]}>
         <Pressable accessibilityLabel="Close menu" style={StyleSheet.absoluteFill} onPress={onClose} />
-        <Glass radius={26} intensity={1.1} tint="rgba(16,20,32,0.62)" style={styles.card}>
+        <View style={[ui.dialog, styles.card]}>
           <View style={styles.head}>
             {icon ? <Image source={{ uri: icon }} style={styles.icon} /> : <View style={styles.icon} />}
-            <Text numberOfLines={1} style={styles.title}>
+            <Text numberOfLines={1} style={[ui.title, styles.grow]}>
               {app.label}
             </Text>
           </View>
@@ -111,24 +113,24 @@ function AppMenu({ app, onClose }: { app: InstalledApp; onClose: () => void }) {
                     onClose();
                   }}
                   style={({ pressed }) => [
-                    styles.groupRow,
-                    { backgroundColor: tint(g.color, 0.16) },
-                    pressed && styles.pressed,
+                    ui.row,
+                    g.id === current.id && styles.current,
+                    pressed && ui.pressed,
                   ]}
                 >
                   <View style={[styles.dot, { backgroundColor: g.color }]}>
                     <Ionicons name={g.icon} size={14} color="#FFFFFF" />
                   </View>
-                  <Text numberOfLines={1} style={styles.itemText}>
+                  <Text numberOfLines={1} style={[ui.item, styles.grow]}>
                     {g.name}
                   </Text>
-                  {g.id === current.id && <Ionicons name="checkmark-circle" size={20} color={g.color} />}
+                  {g.id === current.id && <Ionicons name="checkmark" size={20} color={md.primary} />}
                 </Pressable>
               ))}
             </ScrollView>
           )}
           {!cloned && <Item icon="information-circle-outline" label="App info" onPress={appInfo} />}
-        </Glass>
+        </View>
       </View>
     </Modal>
   );
@@ -148,54 +150,23 @@ function Item({
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={({ pressed }) => [styles.item, pressed && styles.pressed]}
+      style={({ pressed }) => [ui.row, pressed && ui.pressed]}
     >
-      <Ionicons name={icon} size={20} color="#FFFFFF" />
-      <Text numberOfLines={1} style={styles.itemText}>
+      <Ionicons name={icon} size={20} color={ink.muted} />
+      <Text numberOfLines={1} style={[ui.item, styles.grow]}>
         {label}
       </Text>
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
-  wrap: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.45)',
-    padding: 28,
-  },
-  card: { width: '100%', maxWidth: 320, padding: 8 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
-  icon: { width: 44, height: 44, borderRadius: 11 },
-  title: { flex: 1, color: '#FFFFFF', fontSize: 18, fontWeight: '700' },
-  item: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    paddingHorizontal: 12,
-    height: 48,
-    borderRadius: 14,
-  },
-  itemText: { flex: 1, color: '#FFFFFF', fontSize: 16 },
-  pressed: { backgroundColor: 'rgba(255,255,255,0.14)' },
-  groupList: { maxHeight: 250 },
-  groupRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 12,
-    height: 42,
-    borderRadius: 12,
-    marginHorizontal: 4,
-    marginBottom: 3,
-  },
-  dot: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});
+const styles = themed(() => ({
+  wrap: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 28 },
+  card: { width: '100%', maxWidth: 320, paddingVertical: 8 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
+  icon: { width: 44, height: 44, borderRadius: 12 },
+  grow: { flex: 1 },
+  groupList: { maxHeight: 264, backgroundColor: ink.a(0.05) },
+  current: { backgroundColor: ink.a(0.08) },
+  dot: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+}));

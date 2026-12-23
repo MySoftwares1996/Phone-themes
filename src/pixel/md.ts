@@ -110,6 +110,10 @@ export const ink = {
   get card() {
     return isLightScheme() ? '#FFFFFF' : '#1C1C1E';
   },
+  /** One of two colours, by scheme. */
+  pick(light: string, dark: string) {
+    return isLightScheme() ? light : dark;
+  },
   /** The ink at the given strength (for faint fills and lines). */
   a(alpha: number) {
     return isLightScheme() ? `rgba(27,27,31,${alpha})` : `rgba(255,255,255,${alpha})`;

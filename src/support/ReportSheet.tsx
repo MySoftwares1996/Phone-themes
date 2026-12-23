@@ -1,8 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, Share, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ui } from '../design/controls';
+import { hitSlopFor, radius, space } from '../design/tokens';
+import { ink, md, themed, useLightScheme } from '../pixel/md';
 import { buildReport } from './report';
 import { noted } from './errorLog';
 
@@ -11,6 +14,7 @@ import { noted } from './errorLog';
  * yourself, Gmail, Drive…). Nothing is sent by the launcher itself.
  */
 export function ReportSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  useLightScheme(); // redraw when the light or dark scheme changes
   const insets = useSafeAreaInsets();
   const [text, setText] = useState<string | null>(null);
 
@@ -32,30 +36,30 @@ export function ReportSheet({ visible, onClose }: { visible: boolean; onClose: (
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <View style={[styles.backdrop, { paddingTop: insets.top + 30 }]}>
+      <View style={[styles.backdrop, ui.scrim, { paddingTop: insets.top + 30 }]}>
         <View style={[styles.sheet, { paddingBottom: insets.bottom + 14 }]}>
           <View style={styles.head}>
-            <Text style={styles.title}>Problem report</Text>
-            <Pressable accessibilityRole="button" onPress={onClose} hitSlop={10}>
-              <Text style={styles.close}>Close</Text>
+            <Text style={ui.pageTitle}>Problem report</Text>
+            <Pressable accessibilityRole="button" onPress={onClose} hitSlop={hitSlopFor(20)}>
+              <Text style={ui.link}>Close</Text>
             </Pressable>
           </View>
-          <Text style={styles.note}>
+          <Text style={ui.body}>
             This is everything in the report: the app version, your phone model, what the launcher is allowed to do,
             the last crash and recent errors. No contacts, numbers, messages or notifications. Share it to yourself,
             then paste or attach it in your chat with Claude.
           </Text>
           <ScrollView style={styles.box} contentContainerStyle={styles.boxInner}>
-            {text ? <Text style={styles.mono} selectable>{text}</Text> : <ActivityIndicator color="#FFFFFF" />}
+            {text ? <Text style={styles.mono} selectable>{text}</Text> : <ActivityIndicator color={md.primary} />}
           </ScrollView>
           <Pressable
             accessibilityRole="button"
             disabled={!text}
             onPress={share}
-            style={({ pressed }) => [styles.share, (pressed || !text) && styles.pressed]}
+            style={({ pressed }) => [ui.button, (pressed || !text) && styles.pressed]}
           >
-            <Ionicons name="share-outline" size={20} color="#FFFFFF" />
-            <Text style={styles.shareText}>Share report</Text>
+            <Ionicons name="share-outline" size={20} color={md.onPrimary} />
+            <Text style={ui.buttonText}>Share report</Text>
           </Pressable>
         </View>
       </View>
@@ -63,25 +67,12 @@ export function ReportSheet({ visible, onClose }: { visible: boolean; onClose: (
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
-  sheet: { flex: 1, backgroundColor: '#11151F', borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 18, gap: 12 },
+const styles = themed(() => ({
+  backdrop: { flex: 1 },
+  sheet: { flex: 1, backgroundColor: md.surface, borderTopLeftRadius: radius.large, borderTopRightRadius: radius.large, padding: space.xl, gap: space.md },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  title: { color: '#FFFFFF', fontSize: 20, fontWeight: '700' },
-  close: { color: '#0A84FF', fontSize: 16, fontWeight: '600' },
-  note: { color: 'rgba(255,255,255,0.6)', fontSize: 13, lineHeight: 18 },
-  box: { flex: 1, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.06)' },
-  boxInner: { padding: 12 },
-  mono: { color: 'rgba(255,255,255,0.85)', fontSize: 11.5, fontFamily: 'monospace', lineHeight: 16 },
-  share: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: '#0A84FF',
-  },
-  shareText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
+  box: { flex: 1, borderRadius: radius.medium, backgroundColor: md.surfaceContainer },
+  boxInner: { padding: space.md },
+  mono: { color: ink.text, fontSize: 12, fontFamily: 'monospace', lineHeight: 17 },
   pressed: { opacity: 0.5 },
-});
+}));
