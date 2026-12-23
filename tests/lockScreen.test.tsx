@@ -17,7 +17,6 @@ jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }: { children: unknown }) => children,
 }));
 
-import { holdReload, isReloadHeld } from '../src/hooks/updateHold';
 import { DEFAULT_LOOKS, LAYOUTS, loadLock, saveLock, sharePhoto } from '../src/lockscreen/config';
 import { LockEditor } from '../src/lockscreen/LockEditor';
 import { LockFace } from '../src/lockscreen/LockFace';
@@ -63,12 +62,4 @@ test('a new picture replaces the old one everywhere it was used, and only there'
   const got = sharePhoto(config, 'new');
   expect(got.looks.analog.photo).toBe('new');
   expect(got.looks.big.photo).toBeNull();
-});
-
-test('an update waits while something holds it', () => {
-  const release = holdReload();
-  expect(isReloadHeld()).toBe(true);
-  release();
-  release();
-  expect(isReloadHeld()).toBe(false);
 });

@@ -11,7 +11,7 @@ const MANUAL_TEXT = {
   idle: '',
   checking: 'Checking…',
   'up-to-date': 'You have the latest version.',
-  downloaded: 'Update downloaded. It installs on its own.',
+  downloaded: 'Update downloaded.',
   error: 'Could not check. Are you online?',
 };
 

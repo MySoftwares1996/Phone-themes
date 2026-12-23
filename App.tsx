@@ -13,6 +13,7 @@ import { Dock } from './src/components/Dock';
 import { HelpSheet } from './src/components/HelpSheet';
 import { SearchBar } from './src/components/SearchBar';
 import { SetupCard } from './src/components/SetupCard';
+import { UpdateCard } from './src/components/UpdateCard';
 import { useHomeSheets } from './src/hooks/useHomeSheets';
 import { useInstalledApps } from './src/hooks/useInstalledApps';
 import { useIconPreload } from './src/components/InstalledAppIcon';
@@ -111,6 +112,7 @@ function HomeScreen() {
               Swipe up for apps · Swipe down for notifications
             </Text>
           )}
+          {updates.isUpdatePending && <UpdateCard publishedAt={updates.readyDate} onRestart={updates.apply} />}
           {settings.searchBar && (
             <SearchBar
               onPress={() => {

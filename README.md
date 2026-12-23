@@ -35,8 +35,7 @@ over-the-air (OTA) updates through EAS Update.
 - **Settings** (the gear button at the top of the home screen): the running version, updates and the problem report.
 - **Dock**: the phone's own default phone, messages, browser and camera apps.
 - **OTA updates**: `expo-updates` checks for a new bundle on launch and on
-  resume, downloads it, and switches to it on its own the next time you leave
-  or return to the home screen.
+  resume and downloads it; a card on the home screen then offers **Restart**.
 
 ## Run it
 
@@ -71,10 +70,10 @@ channel `production`):
 
 - Every APK asks for updates on the `production` channel. It checks when the
   launcher starts and whenever it comes back to the front (at most every 30
-  minutes) and downloads in the background. Updates install automatically,
-  without asking: the launcher restarts into the new version when it goes to
-  the background (you opened an app), or else when you return to the home
-  screen. **Settings** (the gear button) shows the running
+  minutes) and downloads in the background. The launcher does not restart by
+  itself: an "Update ready" card on the home screen has a **Restart** button
+  (an update also starts the next time Android starts the app afresh).
+  **Settings** (the gear button) shows the running
   version and has a **Check for updates** button.
 - `runtimeVersion` uses the `fingerprint` policy: a phone only receives
   updates built for the same native code. JavaScript and theme changes go out

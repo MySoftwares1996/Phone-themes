@@ -1,10 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Modal, PanResponder, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LauncherKit } from '../../modules/launcher-kit';
 import { Text } from '../design/systemFont';
-import { holdReload } from '../hooks/updateHold';
 import { noted } from '../support/errorLog';
 import { useNextEvent, useWeather } from '../widgets/useWidgetData';
 import { COLOUR_NAMES, COLOURS, FONT_NAMES, FONTS, LAYOUT_NAMES, WIDGET_NAMES, WIDGETS, type Layout, type Look, type Widget } from './config';
@@ -66,7 +65,6 @@ export function LockEditor({
   /** A new picture was chosen: the phone keeps one, so whoever used the old one must get this one. */
   onPhoto?: (photo: string) => void;
 }) {
-  useEffect(() => holdReload(), []);
   const insets = useSafeAreaInsets();
   const [look, setLook] = useState(start);
   const [tab, setTab] = useState<(typeof TABS)[number]>('Clock');
