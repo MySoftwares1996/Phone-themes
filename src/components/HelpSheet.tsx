@@ -9,7 +9,7 @@ import type { useOtaUpdates } from '../hooks/useOtaUpdates';
 import { ink, md } from '../pixel/md';
 import { useLightScheme } from '../pixel/scheme';
 import { HomeScreenSettings } from './help/homeScreen';
-import { ReportSection, UpdatesSection } from './help/sections';
+import { ReportSection, UpdatesRow, VersionNote } from './help/sections';
 import { StatusBarBand } from './StatusBarBand';
 import { Divider, Row, styles } from './help/ui';
 
@@ -78,12 +78,14 @@ export function HelpSheet({
           {homePage ? (
             <HomeScreenSettings />
           ) : (
-            // One plain list, no headings.
-            <View>
-              <Row title="Home screen" subtitle="Apps, grid, icons and search" onPress={() => setHomePage(true)} chevron />
+            // One plain list, no headings; the version sits at the bottom.
+            <View style={styles.grow}>
+              <Row title="Home screen" icon="home-outline" onPress={() => setHomePage(true)} chevron />
               <Divider />
-              <UpdatesSection updates={updates} />
+              <UpdatesRow updates={updates} />
               <ReportSection />
+              <Divider />
+              <VersionNote updates={updates} />
             </View>
           )}
         </ScrollView>

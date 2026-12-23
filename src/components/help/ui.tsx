@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { type ReactNode } from 'react';
+import { type ComponentProps, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ui, signal } from '../../design/controls';
@@ -14,12 +14,14 @@ export function Divider() {
 export function Row({
   title,
   subtitle,
+  icon,
   right,
   onPress,
   chevron,
 }: {
   title: string;
   subtitle?: string;
+  icon?: ComponentProps<typeof Ionicons>['name'];
   right?: ReactNode;
   onPress?: () => void;
   chevron?: boolean;
@@ -31,6 +33,7 @@ export function Row({
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
     >
+      {icon && <Ionicons name={icon} size={22} color={md.primary} />}
       <View style={styles.rowText}>
         <Text style={styles.rowTitle}>{title}</Text>
         {subtitle ? <Text style={styles.rowSubtitle}>{subtitle}</Text> : null}
@@ -43,6 +46,7 @@ export function Row({
 
 export const styles = themed(() => ({
   fill: { flex: 1 },
+  grow: { flexGrow: 1 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -54,7 +58,7 @@ export const styles = themed(() => ({
   back: { minHeight: touch.min, minWidth: 36, justifyContent: 'center' },
   doneButton: { minHeight: touch.min, paddingHorizontal: space.sm, justifyContent: 'center' },
   doneLink: { ...ui.link, fontSize: text.item.fontSize, lineHeight: text.item.lineHeight },
-  content: { paddingHorizontal: space.xl, paddingTop: space.sm },
+  content: { paddingHorizontal: space.xl, paddingTop: space.sm, flexGrow: 1 },
 
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: ink.a(0.14) },
 
@@ -64,5 +68,7 @@ export const styles = themed(() => ({
   rowTitle: ui.item,
   rowSubtitle: ui.body,
   value: ui.body,
+  /** Pushes the version to the bottom of the page. */
+  version: { ...ui.label, textAlign: 'center', marginTop: 'auto', paddingTop: space.xxl },
   valueWarn: { color: signal.warn, ...text.button },
 }));

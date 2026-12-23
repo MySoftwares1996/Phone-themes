@@ -53,7 +53,7 @@ export function ReportSection() {
       )}
       <Row
         title="Report a problem"
-        subtitle="Send a report to Claude. Nothing personal."
+        icon="mail-outline"
         onPress={() => setReport(true)}
         chevron
       />
@@ -62,42 +62,23 @@ export function ReportSection() {
   );
 }
 
-export function UpdatesSection({ updates }: { updates: ReturnType<typeof useOtaUpdates> }) {
-  if (!updates.supported) {
-    return (
-      <>
-        <Row title="Updates" subtitle="Work in release builds of the app." />
-        <Divider />
-      </>
-    );
-  }
-  const version = updates.runningUpdateDate
-    ? updates.runningUpdateDate.toLocaleDateString([], {
-        day: 'numeric',
-        month: 'short',
-        hour: '2-digit',
-        minute: '2-digit',
-      })
+const versionOf = (updates: ReturnType<typeof useOtaUpdates>) =>
+  updates.runningUpdateDate
+    ? updates.runningUpdateDate.toLocaleDateString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
     : 'Built-in';
+
+/** The row that looks for an update, or restarts into one already downloaded. */
+export function UpdatesRow({ updates }: { updates: ReturnType<typeof useOtaUpdates> }) {
+  if (!updates.supported) return null;
   const status = updates.manual !== 'checking' ? MANUAL_TEXT[updates.manual] : '';
   return (
     <>
-      <Row title="Version" right={<Text style={styles.value}>{version}</Text>} />
-      <Divider />
-      <Row
-        title="Runtime"
-        right={
-          <Text style={styles.value}>
-            {updates.channel ?? '–'} · {(updates.runtimeVersion ?? '–').slice(0, 8)}
-          </Text>
-        }
-      />
-      <Divider />
       {updates.isUpdatePending ? (
-        <Row title="Restart to update" onPress={updates.apply} chevron />
+        <Row title="Restart to update" icon="refresh" onPress={updates.apply} chevron />
       ) : (
         <Row
           title={updates.busy ? 'Checking…' : 'Check for updates'}
+          icon="refresh"
           onPress={updates.busy ? undefined : updates.checkNow}
           subtitle={status || undefined}
           chevron={!updates.busy}
@@ -105,5 +86,17 @@ export function UpdatesSection({ updates }: { updates: ReturnType<typeof useOtaU
       )}
       <Divider />
     </>
+  );
+}
+
+/** The running version, in small text at the bottom of the page: information only. */
+export function VersionNote({ updates }: { updates: ReturnType<typeof useOtaUpdates> }) {
+  if (!updates.supported) return <Text style={styles.version}>Updates work in release builds of the app.</Text>;
+  return (
+    <Text style={styles.version}>
+      Version {versionOf(updates)}
+      {'\n'}
+      {updates.channel ?? '–'} · {(updates.runtimeVersion ?? '–').slice(0, 8)}
+    </Text>
   );
 }
