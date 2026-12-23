@@ -423,13 +423,13 @@ export function SettingsSheet({
 
             {LauncherKit && <SetupProgressCard checks={setupChecks} onNext={doNext} />}
 
-            <Section title="Look">
+            <Section title="Appearance">
               <Row icon="color-palette" color="#5E5CE6" title="Colours & wallpaper" subtitle="Light · dark · wallpaper · theme" right={<Text style={styles.value}>{SCHEME_LABEL[settings.pixelColors]}</Text>} onPress={() => go('look')} chevron />
               <Divider />
               <Row icon="apps" color="#FF9F0A" title="Icons" subtitle="Style · size · spacing" right={<Text style={styles.value}>{ICON_STYLE_TEXT[settings.iconStyle].label}</Text>} onPress={() => go('icons')} chevron />
             </Section>
 
-            <Section title="Home">
+            <Section title="Home & App Library">
               <Row icon="home" color={BLUE} title="Home screen" subtitle="Layout · pages · clock · badges" right={<Text style={styles.value}>{LAYOUT_TEXT[settings.layout].label}</Text>} onPress={() => go('home')} chevron />
               <Divider />
               <Row icon="library" color="#34C759" title="App screen" subtitle="App Library · All apps" right={<Text style={styles.value}>{DRAWER_LABEL[settings.drawerStyle]}</Text>} onPress={() => go('appscreen')} chevron />
@@ -437,11 +437,39 @@ export function SettingsSheet({
               <Row icon="albums" color="#FF6B35" title="Widgets" subtitle="Look · size · placement" right={<Text style={styles.value}>{WIDGET_LOOKS[widgetLook]}</Text>} onPress={() => go('widgets')} chevron />
             </Section>
 
-            <Section title="Lock & status">
-              <Row icon="lock-closed" color="#5E5CE6" title="Lock screen" subtitle="Style · charging · unlock" right={<Text style={styles.value}>{settings.lockScreen ? 'On' : 'Off'}</Text>} onPress={() => go('lock')} chevron />
-              <Divider />
+            <Section title="Panels & status bar">
               <Row icon="battery-full" color="#30B0C7" title="Status bar & Live Alerts" subtitle="Row · signal · capsule" right={<Text style={styles.value}>{settings.panelStatusBar ? 'On' : 'Off'}</Text>} onPress={() => go('status')} chevron />
-              <Divider />
+              {(edge.supported || canLockScreen()) && <Divider />}
+              {edge.supported && (
+                <Row
+                  icon="toggle"
+                  color="#8E8E93"
+                  title="Control & notification centre"
+                  subtitle="Swipe from the top · access"
+                  right={<Text style={edge.topEdge ? styles.value : styles.valueWarn}>{edge.topEdge ? 'On' : 'Off'}</Text>}
+                  onPress={() => go('panels')}
+                  chevron
+                />
+              )}
+              {edge.supported && canLockScreen() && <Divider />}
+              {canLockScreen() && (
+                <Row
+                  icon="hand-left"
+                  color="#FF375F"
+                  title="Gestures"
+                  subtitle="Double-tap to lock · wake"
+                  right={<Text style={styles.value}>{settings.doubleTapHome || settings.doubleTapStatus ? 'On' : 'Off'}</Text>}
+                  onPress={() => go('gestures')}
+                  chevron
+                />
+              )}
+            </Section>
+
+            <Section title="Lock screen">
+              <Row icon="lock-closed" color="#5E5CE6" title="Lock screen" subtitle="Style · charging · unlock" right={<Text style={styles.value}>{settings.lockScreen ? 'On' : 'Off'}</Text>} onPress={() => go('lock')} chevron />
+            </Section>
+
+            <Section title="Notifications & Live Alerts">
               <Row
                 icon="pulse"
                 color="#FF375F"
@@ -451,35 +479,7 @@ export function SettingsSheet({
               />
             </Section>
 
-            {(edge.supported || canLockScreen()) && (
-              <Section title="Panels & gestures">
-                {edge.supported && (
-                  <Row
-                    icon="toggle"
-                    color="#8E8E93"
-                    title="Control & notification centre"
-                    subtitle="Swipe from the top · access"
-                    right={<Text style={edge.topEdge ? styles.value : styles.valueWarn}>{edge.topEdge ? 'On' : 'Off'}</Text>}
-                    onPress={() => go('panels')}
-                    chevron
-                  />
-                )}
-                {edge.supported && canLockScreen() && <Divider />}
-                {canLockScreen() && (
-                  <Row
-                    icon="hand-left"
-                    color="#FF375F"
-                    title="Gestures"
-                    subtitle="Double-tap to lock · wake"
-                    right={<Text style={styles.value}>{settings.doubleTapHome || settings.doubleTapStatus ? 'On' : 'Off'}</Text>}
-                    onPress={() => go('gestures')}
-                    chevron
-                  />
-                )}
-              </Section>
-            )}
-
-            <Section title="Phone">
+            <Section title="Phone & permissions">
               {LauncherKit && (
                 <>
                   <Row icon="star" color="#34C759" title="Default apps" subtitle="Home app · phone" onPress={() => go('defaults')} chevron />

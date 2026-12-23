@@ -36,6 +36,7 @@ import { md, ink, themed } from '../pixel/md';
 import { ThemeProvider, useTheme } from '../theme/ThemeContext';
 import { useLightScheme } from '../pixel/scheme';
 import { Clock } from './Clock';
+import { EmptyState } from './EmptyState';
 import { Glass } from './Glass';
 import { InstalledAppIcon, openApp } from './InstalledAppIcon';
 import { SearchPill } from './SearchPill';
@@ -490,9 +491,13 @@ export function AppDrawer({
                 }
                 ListEmptyComponent={
                   trimmed ? (
-                    <Text style={[styles.empty, { color: theme.colors.textMuted }]}>
-                      No apps match “{trimmed}”
-                    </Text>
+                    <EmptyState
+                      icon="search"
+                      title={`No apps match “${trimmed}”`}
+                      body="Check the spelling, or search the web below."
+                      color={theme.colors.text}
+                      mutedColor={theme.colors.textMuted}
+                    />
                   ) : undefined
                 }
                 ListFooterComponentStyle={styles.footerGrow}

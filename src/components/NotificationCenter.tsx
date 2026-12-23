@@ -27,6 +27,7 @@ import { claimTouch, usePanelSwitch } from '../hooks/usePanelSwitch';
 import { md, ink, themed } from '../pixel/md';
 import { useLightScheme } from '../pixel/scheme';
 import { useLauncherSettings } from '../settings/LauncherSettings';
+import { EmptyState } from './EmptyState';
 import { Frost } from './Frost';
 import { PanelStatusBar } from './PanelStatusBar';
 import { useAppIcon } from './InstalledAppIcon';
@@ -694,11 +695,7 @@ export function NotificationCenter({
             </Frost>
           )}
           {empty && (
-            <View style={[styles.emptyBox, { minHeight: height * 0.5 }]}>
-              <Ionicons name="notifications-off-outline" size={54} color={ink.a(0.4)} />
-              <Text style={styles.empty}>You&apos;re all caught up</Text>
-              <Text style={styles.emptySub}>No notifications</Text>
-            </View>
+            <EmptyState icon="notifications-off-outline" title="You're all caught up" body="No notifications" minHeight={height * 0.5} />
           )}
 
           {/* One list, every notification in the same style: ongoing ones first, then people, then the rest
