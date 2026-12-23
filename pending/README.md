@@ -225,7 +225,9 @@ the native fingerprint, which has not been checked).
 
 The theme's lock screen and the Phone app (dialer) were removed from the JavaScript in the app (Settings rows, editor,
 screens). The installed APK still contains their native screens, switched off: the lock screen's switch is forced off
-at start-up, and the two React names (`lockscreen`, `dialer`) stay registered as stubs that close at once.
+at start-up, and the two React names (`lockscreen`, `dialer`) stay registered: `lockscreen` closes at once, and `dialer` closes at once unless
+this app is still Android's default phone app. Then `src/calls/FallbackCallScreen.tsx` answers and ends calls, and a home
+card asks for another Phone app. Delete that screen, the card and the setup check together with the native code.
 
 To delete them for good, an APK build would remove: `LockScreenActivity`, `DialerActivity`, `DialerCallService`,
 `DialerExtras`, `CallManager` (and their manifest entries, styles and the `phone_app_*` icons), plus the matching

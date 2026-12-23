@@ -37,6 +37,7 @@ import {
 } from '../settings/LauncherSettings';
 import { md, ink } from '../pixel/md';
 import { useLightScheme, type SchemeChoice } from '../pixel/scheme';
+import { isStillPhoneApp, openDefaultAppsSettings } from '../phoneApp';
 import { buildFeatureChecks, buildSetupChecks, healthSummary } from '../settings/health';
 import { setLiveSettings, useLiveSettings } from '../liveAlerts/liveAlerts';
 import { RESTRICTED_SETTINGS } from './SetupCard';
@@ -239,6 +240,7 @@ export function SettingsSheet({
   const results = query.trim() ? searchSettings(query) : null;
   const notificationAccess = useOnResume(readNotificationAccess);
   const isDefault = useOnResume(readDefaultLauncher);
+  const stillPhoneApp = useOnResume(isStillPhoneApp);
   const wifiNameAllowed = useWifiNameAllowed();
   const setupChecks = buildSetupChecks({
     isDefault,
@@ -248,11 +250,13 @@ export function SettingsSheet({
     topEdge: edge.topEdge,
     topEdgeEnabled: edge.topEdgeEnabled,
     wifiName: wifiNameAllowed,
+    stillPhoneApp,
   });
   const health = healthSummary(setupChecks, buildFeatureChecks());
   /** The one next step on the setup card: the Android screen for it, or the Setup & Health page for the rest. */
   const doNext = (id: string) => {
     if (id === 'home') LauncherKit?.openHomeSettings();
+    else if (id === 'phoneApp') openDefaultAppsSettings();
     else if (id === 'notifications') LauncherKit?.requestNotificationAccess();
     else if (id === 'topEdge') edge.openAccessibilitySettings();
     else if (id === 'overlay') edge.requestPermission();

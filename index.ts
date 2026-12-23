@@ -4,6 +4,7 @@ import { AppRegistry } from 'react-native';
 import { installSystemFont } from './src/design/systemFont';
 
 import App from './App';
+import { FallbackCallScreen } from './src/calls/FallbackCallScreen';
 import { recordJsErrors } from './src/support/report';
 import ControlCenterApp from './src/ControlCenterApp';
 import { closeDialer, closePanel, guarded, handOverLock, homeFallback } from './src/support/ErrorBoundary';
@@ -23,6 +24,7 @@ registerRootComponent(guarded(App, 'Home screen', homeFallback));
 AppRegistry.registerComponent('controlcenter', () => guarded(ControlCenterApp, 'Panels', closePanel));
 
 // The theme no longer has its own Phone app or lock screen. These two names stay registered only for the older
-// native screens still inside an installed APK: each hands over at once, so nothing stays on screen.
-AppRegistry.registerComponent('dialer', () => closeDialer);
+// native screens still inside an installed APK. The lock screen hands over at once; the dialer closes at once unless
+// Android still gives this app its calls (it was made the default phone app): then a bare screen answers and ends them.
+AppRegistry.registerComponent('dialer', () => guarded(FallbackCallScreen, 'Calls', closeDialer));
 AppRegistry.registerComponent('lockscreen', () => handOverLock);

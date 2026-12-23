@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, AppState, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { SetupStatus } from '../hooks/useLauncherSetup';
+import { isStillPhoneApp, openDefaultAppsSettings } from '../phoneApp';
 import { useTheme } from '../theme/ThemeContext';
 
 /** Android 13+ blocks accessibility switches for side-loaded apps until "Allow restricted settings". */
@@ -12,12 +13,14 @@ function PermissionCard({
   title,
   body,
   allowLabel = 'Allow',
+  denyLabel = 'Not allowed',
   onAllow,
   onDeny,
 }: {
   title: string;
   body: string;
   allowLabel?: string;
+  denyLabel?: string;
   onAllow: () => void;
   onDeny: () => void;
 }) {
@@ -32,7 +35,7 @@ function PermissionCard({
           onPress={onDeny}
           style={({ pressed }) => [styles.button, styles.deny, pressed && styles.pressed]}
         >
-          <Text style={[styles.buttonText, { color: theme.colors.text }]}>Not allowed</Text>
+          <Text style={[styles.buttonText, { color: theme.colors.text }]}>{denyLabel}</Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
@@ -85,6 +88,27 @@ export function SetupCard({ status, onSetDefault, onRetry, onDeny }: Props) {
       body="Your wallpaper and system colors will match the theme."
       onAllow={onSetDefault}
       onDeny={onDeny}
+    />
+  );
+}
+
+/** Only when this app is still the default phone app from the version with a dialer: calls belong in a real one. */
+export function PhoneAppCard() {
+  const [still, setStill] = useState(isStillPhoneApp);
+  const [later, setLater] = useState(false);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && setStill(isStillPhoneApp()));
+    return () => sub.remove();
+  }, []);
+  if (!still || later) return null;
+  return (
+    <PermissionCard
+      title="Choose another Phone app"
+      body="The theme no longer has a dialer, but Android still sends your calls to it. Pick your phone’s own Phone app."
+      allowLabel="Choose"
+      denyLabel="Later"
+      onAllow={openDefaultAppsSettings}
+      onDeny={() => setLater(true)}
     />
   );
 }

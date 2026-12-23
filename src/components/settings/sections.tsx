@@ -19,6 +19,7 @@ import { Glass } from '../Glass';
 import { hasPhoneAccess, requestPhoneAccess } from '../PanelStatusBar';
 import { GlowTile, shownStyle, useAppColor } from '../GlowIcon';
 import { useAppIcon } from '../InstalledAppIcon';
+import { isStillPhoneApp, openDefaultAppsSettings } from '../../phoneApp';
 import { buildFeatureChecks, buildSetupChecks, setupProgress, type SetupCheck } from '../../settings/health';
 import { ReportSheet } from '../../support/ReportSheet';
 import {
@@ -807,6 +808,7 @@ export function HealthSection({
     topEdge: edge.topEdge,
     topEdgeEnabled: edge.topEdgeEnabled,
     wifiName: wifiNameAllowed,
+    stillPhoneApp: isStillPhoneApp(),
   });
   const features = buildFeatureChecks();
   const open: Record<string, () => void> = {
@@ -816,6 +818,7 @@ export function HealthSection({
     overlay: () => edge.requestPermission(),
     battery: () => batteryScreen(edge),
     wifiName: () => void askWifiName(),
+    phoneApp: openDefaultAppsSettings,
   };
   const icons: Record<string, IconName> = {
     home: 'home',
@@ -824,6 +827,7 @@ export function HealthSection({
     overlay: 'layers',
     battery: 'battery-charging',
     wifiName: 'wifi',
+    phoneApp: 'call',
   };
   const needsApp = features.some((f) => !f.available && f.inLatestApp);
   return (

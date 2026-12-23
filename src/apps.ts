@@ -2,6 +2,7 @@ import * as IntentLauncher from 'expo-intent-launcher';
 import { Linking, Platform } from 'react-native';
 
 import { launchIntent, openClockApp } from './launch';
+import { openPhoneApp } from './phoneApp';
 
 export type Logo = { icon: string; colors: [string, string] };
 
@@ -53,6 +54,7 @@ export async function openShortcut(shortcut: Shortcut): Promise<void> {
       // App not installed — fall through to the phone's own app for the job.
     }
   }
+  if (Platform.OS === 'android' && shortcut.key === 'phone') return openPhoneApp();
   if (Platform.OS === 'android' && shortcut.key === 'clock') return openClockApp();
   if (Platform.OS === 'android' && shortcut.intent) {
     try {

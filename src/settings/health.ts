@@ -30,11 +30,24 @@ export type SetupInput = {
   topEdgeEnabled: boolean;
   /** Whether the Wi-Fi name may be read (the location permission); leave out when it can't be asked. */
   wifiName?: boolean;
+  /** This app is still Android's default phone app, from the version that had a dialer. */
+  stillPhoneApp?: boolean;
 };
 
 /** The things the user switches on in Android's settings, in the order they matter. */
 export function buildSetupChecks(i: SetupInput): SetupCheck[] {
   return [
+    ...(i.stillPhoneApp
+      ? [
+          {
+            id: 'phoneApp',
+            title: 'Choose another Phone app',
+            detail: 'The theme no longer has a dialer, but Android still sends your calls to it',
+            state: 'todo' as const,
+            label: 'Change',
+          },
+        ]
+      : []),
     {
       id: 'home',
       title: 'Home app',
