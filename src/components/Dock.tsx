@@ -3,7 +3,6 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { DefaultApps, InstalledApp } from '../../modules/launcher-kit';
 import type { Shortcut } from '../apps';
 import { appGrid, space } from '../design/tokens';
-import { md, useLightScheme } from '../pixel/md';
 import { ICON_DP } from '../settings/homeOptions';
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import { AppIcon } from './AppIcon';
@@ -25,22 +24,15 @@ export function dockTile(windowWidth: number, count: number, size: number = appG
 }
 
 /**
- * The one bar at the bottom of the home screen: the phone's own default apps (generic shortcuts until they are
+ * The row of icons at the bottom of the home screen, straight on the background: the phone's own default apps (generic shortcuts until they are
  * known).
  */
 export function Dock({ shortcuts, defaults, apps }: Props) {
-  useLightScheme(); // redraw when the light or dark scheme changes
   const { width } = useWindowDimensions();
   const tile = dockTile(width, shortcuts.length, ICON_DP[useLauncherSettings().settings.iconSize]);
-  const radius = Math.min(32, tile / 2 + space.sm);
 
   return (
     <View style={styles.dock}>
-      {/* The bar's colour is its own layer, so the background shows through it but not through the icons. */}
-      <View
-        pointerEvents="none"
-        style={[StyleSheet.absoluteFill, styles.bar, { borderRadius: radius, backgroundColor: md.surfaceContainerHigh }]}
-      />
       {shortcuts.map((s) => {
         const pkg = defaults[s.key as keyof DefaultApps];
         const app = pkg ? apps.find((a) => a.packageName === pkg) : undefined;
@@ -70,6 +62,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md + space.sm,
     paddingVertical: 10,
   },
-  bar: { left: space.md, right: space.md, opacity: 0.82 },
   cell: { flex: 1 },
 });
