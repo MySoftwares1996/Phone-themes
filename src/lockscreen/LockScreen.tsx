@@ -509,7 +509,7 @@ function Notes({
       })}
       {more > 0 && <Text style={styles.more}>+{more} more {more === 1 ? 'app' : 'apps'}</Text>}
       {config.notes === 'count' && (
-        <Pressable onPress={() => setExpanded(false)} accessibilityRole="button" hitSlop={10} style={{ alignSelf: 'center' }}>
+        <Pressable onPress={() => setExpanded(false)} accessibilityRole="button" accessibilityLabel="Show fewer notifications" hitSlop={10} style={{ alignSelf: 'center' }}>
           <Text style={styles.more}>Show less</Text>
         </Pressable>
       )}
