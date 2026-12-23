@@ -4,7 +4,7 @@ import { AppState, Text } from 'react-native';
 import { LauncherKit } from '../../../modules/launcher-kit';
 import type { useOtaUpdates } from '../../hooks/useOtaUpdates';
 import { ReportSheet } from '../../support/ReportSheet';
-import { Divider, Row, Section, styles } from './ui';
+import { Divider, Row, styles } from './ui';
 
 const MANUAL_TEXT = {
   idle: '',
@@ -36,7 +36,7 @@ export function ReportSection() {
     };
   }, []);
   return (
-    <Section title="Something wrong?" footer="You see the whole report first, and you choose where it goes.">
+    <>
       {problem && (
         <>
           <Row
@@ -58,16 +58,17 @@ export function ReportSection() {
         chevron
       />
       <ReportSheet visible={report} onClose={() => setReport(false)} />
-    </Section>
+    </>
   );
 }
 
 export function UpdatesSection({ updates }: { updates: ReturnType<typeof useOtaUpdates> }) {
   if (!updates.supported) {
     return (
-      <Section title="App updates">
+      <>
         <Row title="Updates" subtitle="Work in release builds of the app." />
-      </Section>
+        <Divider />
+      </>
     );
   }
   const version = updates.runningUpdateDate
@@ -80,7 +81,7 @@ export function UpdatesSection({ updates }: { updates: ReturnType<typeof useOtaU
     : 'Built-in';
   const status = updates.manual !== 'checking' ? MANUAL_TEXT[updates.manual] : '';
   return (
-    <Section title="App updates" footer={status || 'Updates download and install on their own, no restart prompt.'}>
+    <>
       <Row title="Version" right={<Text style={styles.value}>{version}</Text>} />
       <Divider />
       <Row
@@ -98,9 +99,11 @@ export function UpdatesSection({ updates }: { updates: ReturnType<typeof useOtaU
         <Row
           title={updates.busy ? 'Checking…' : 'Check for updates'}
           onPress={updates.busy ? undefined : updates.checkNow}
+          subtitle={status || undefined}
           chevron={!updates.busy}
         />
       )}
-    </Section>
+      <Divider />
+    </>
   );
 }

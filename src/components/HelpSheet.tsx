@@ -10,7 +10,7 @@ import { ink, md } from '../pixel/md';
 import { useLightScheme } from '../pixel/scheme';
 import { HomeScreenSettings } from './help/homeScreen';
 import { ReportSection, UpdatesSection } from './help/sections';
-import { Row, Section, styles } from './help/ui';
+import { Divider, Row, styles } from './help/ui';
 
 /** Settings: the running version, updates and the problem report, on one page over the home screen. */
 export function HelpSheet({
@@ -76,13 +76,13 @@ export function HelpSheet({
           {homePage ? (
             <HomeScreenSettings />
           ) : (
-            <>
-              <Section title="Look">
-                <Row title="Home screen" subtitle="Apps, grid, icons and search" onPress={() => setHomePage(true)} chevron />
-              </Section>
+            // One plain list, no headings.
+            <View>
+              <Row title="Home screen" subtitle="Apps, grid, icons and search" onPress={() => setHomePage(true)} chevron />
+              <Divider />
               <UpdatesSection updates={updates} />
               <ReportSection />
-            </>
+            </View>
           )}
         </ScrollView>
       </Animated.View>

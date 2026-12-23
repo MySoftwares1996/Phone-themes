@@ -4,21 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ui, signal } from '../../design/controls';
 import { space, touch, type as text } from '../../design/tokens';
-import { md, useLightScheme, ink, themed } from '../../pixel/md';
-
-/** A plain list: a small heading, then rows with thin lines between them. */
-export function Section({ title, footer, children }: { title: string; footer?: string; children: ReactNode }) {
-  useLightScheme(); // redraw when the light or dark scheme changes
-  return (
-    <View>
-      <Text accessibilityRole="header" style={styles.sectionTitle}>
-        {title}
-      </Text>
-      {children}
-      {footer ? <Text style={styles.footer}>{footer}</Text> : null}
-    </View>
-  );
-}
+import { md, ink, themed } from '../../pixel/md';
 
 export function Divider() {
   return <View style={styles.divider} />;
@@ -68,10 +54,8 @@ export const styles = themed(() => ({
   back: { minHeight: touch.min, minWidth: 36, justifyContent: 'center' },
   doneButton: { minHeight: touch.min, paddingHorizontal: space.sm, justifyContent: 'center' },
   doneLink: { ...ui.link, fontSize: text.item.fontSize, lineHeight: text.item.lineHeight },
-  content: { paddingHorizontal: space.xl, paddingTop: space.sm, gap: space.xl },
+  content: { paddingHorizontal: space.xl, paddingTop: space.sm },
 
-  sectionTitle: { ...text.button, color: md.primary, paddingVertical: space.sm },
-  footer: { ...ui.body, paddingTop: space.sm },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: ink.a(0.14) },
 
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 64, paddingVertical: space.md },

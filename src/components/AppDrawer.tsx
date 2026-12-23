@@ -17,6 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { InstalledApp } from '../../modules/launcher-kit';
 import { groupApps, type AppGroup } from '../appGroups';
+import { useBackLayer } from '../backStack';
 import { ui } from '../design/controls';
 import { appGrid, radius, space, touch, type } from '../design/tokens';
 import { usePowerSave } from '../hooks/powerSave';
@@ -144,6 +145,7 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
     setGroupName(name);
     setAtTop(true);
   };
+  useBackLayer(open && !!group, () => goTo(null));
   const searchWeb = () => {
     Linking.openURL(`https://www.google.com/search?q=${encodeURIComponent(query.trim())}`).then(onClose, noted('Search'));
   };

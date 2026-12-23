@@ -75,7 +75,10 @@ function HomeScreen() {
       if (helpOpen) {
         if (!runBackLayer()) setHelpOpen(false);
       }
-      else if (drawerController.isOpen) hideDrawer();
+      else if (drawerController.isOpen) {
+        // Inside an App Library group, Back returns to the groups first.
+        if (!runBackLayer()) hideDrawer();
+      }
       else runBackLayer();
       return true;
     });
