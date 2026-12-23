@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ui } from '../design/controls';
 import { hitSlopFor, radius, space } from '../design/tokens';
 import { ink, md, themed, useLightScheme } from '../pixel/md';
-import { buildReport } from './report';
+import { buildReport, clearReport } from './report';
 import { noted } from './errorLog';
 
 /**
@@ -18,6 +18,8 @@ export function ReportSheet({ visible, onClose }: { visible: boolean; onClose: (
   useLightScheme(); // redraw when the light or dark scheme changes
   const insets = useSafeAreaInsets();
   const [text, setText] = useState<string | null>(null);
+  /** Goes up when the report is cleared, so it is made again. */
+  const [round, setRound] = useState(0);
 
   useEffect(() => {
     if (!visible) return;
@@ -29,7 +31,7 @@ export function ReportSheet({ visible, onClose }: { visible: boolean; onClose: (
       alive = false;
       setText(null);
     };
-  }, [visible]);
+  }, [visible, round]);
 
   const share = () => {
     if (text) Share.share({ title: 'Phone Themes problem report', message: text }).catch(noted('ReportSheet'));
@@ -41,9 +43,22 @@ export function ReportSheet({ visible, onClose }: { visible: boolean; onClose: (
         <View style={[styles.sheet, { paddingBottom: insets.bottom + 14 }]}>
           <View style={styles.head}>
             <Text style={ui.pageTitle}>Problem report</Text>
-            <Pressable accessibilityRole="button" onPress={onClose} hitSlop={hitSlopFor(20)}>
-              <Text style={ui.link}>Close</Text>
-            </Pressable>
+            <View style={styles.links}>
+              <Pressable
+                accessibilityRole="button"
+                disabled={!text}
+                onPress={() => {
+                  clearReport();
+                  setRound((n) => n + 1);
+                }}
+                hitSlop={hitSlopFor(20)}
+              >
+                <Text style={ui.link}>Clear</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" onPress={onClose} hitSlop={hitSlopFor(20)}>
+                <Text style={ui.link}>Close</Text>
+              </Pressable>
+            </View>
           </View>
           <Text style={ui.body}>
             This is everything in the report: the app version, your phone model, what the launcher is allowed to do,
@@ -72,6 +87,7 @@ const styles = themed(() => ({
   backdrop: { flex: 1 },
   sheet: { flex: 1, backgroundColor: md.surface, borderTopLeftRadius: radius.large, borderTopRightRadius: radius.large, padding: space.xl, gap: space.md },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  links: { flexDirection: 'row', gap: space.xl },
   box: { flex: 1, borderRadius: radius.medium, backgroundColor: md.surfaceContainer },
   boxInner: { padding: space.md },
   mono: { color: ink.text, fontSize: 12, fontFamily: 'monospace', lineHeight: 17 },

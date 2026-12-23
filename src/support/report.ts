@@ -2,7 +2,7 @@ import * as Updates from 'expo-updates';
 import { Dimensions, Platform } from 'react-native';
 
 import { LauncherKit } from '../../modules/launcher-kit';
-import { quietErrorLines } from './errorLog';
+import { clearQuietErrors, noted, quietErrorLines } from './errorLog';
 
 /**
  * A problem report the owner can send with Android's share sheet: which build is running, the phone, what the
@@ -46,6 +46,46 @@ function safe<T>(read: () => T, fallback: T): T {
 const yesNo = (v: boolean | null | undefined) => (v == null ? 'unknown' : v ? 'yes' : 'no');
 const when = (ms: number) => new Date(ms).toLocaleString();
 
+const CLEARED_KEY = 'reportCleared';
+/** When Clear was last pressed, and the newest "last closed" line Android had then. */
+type Cleared = { at: number; exit: string };
+
+/**
+ * Empties the report: the records the launcher keeps are removed; Android's own (why it closed, its log) cannot be,
+ * so what was there at this moment is left out from now on.
+ */
+export function clearReport() {
+  errors.length = 0;
+  try {
+    clearQuietErrors();
+    LauncherKit?.setSetting('lastJsError', '');
+    LauncherKit?.clearLastProblem();
+    LauncherKit?.setSetting(CLEARED_KEY, JSON.stringify({ at: Date.now(), exit: LauncherKit.getExitReasons(1)[0] ?? '' }));
+  } catch (e) {
+    noted('Report')(e);
+  }
+}
+
+function cleared(): Cleared | null {
+  return safe(() => JSON.parse(LauncherKit?.getSetting(CLEARED_KEY) || 'null') as Cleared | null, null);
+}
+
+/** A time the way Android's log writes it: "12-24 00:40:09.420". */
+function logStamp(ms: number) {
+  const d = new Date(ms);
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}.${String(d.getMilliseconds()).padStart(3, '0')}`;
+}
+
+/** The log lines written after `at`. */
+export function linesAfter(log: string, at: number) {
+  const from = logStamp(at);
+  return log
+    .split('\n')
+    .filter((l) => /^\d\d-\d\d /.test(l) && l.slice(0, from.length) > from)
+    .join('\n');
+}
+
 export async function buildReport(): Promise<string> {
   const c = (Platform.constants ?? {}) as Record<string, unknown>;
   const { width, height, scale } = Dimensions.get('window');
@@ -78,7 +118,10 @@ export async function buildReport(): Promise<string> {
     const e = safe(() => JSON.parse(lastFatal) as JsError, null);
     if (e) add(`Last fatal JavaScript error, ${when(e.time)}:\n${e.text}`);
   }
-  const exits = safe(() => LauncherKit?.getExitReasons(8) ?? null, null);
+  const clear = cleared();
+  let exits = safe(() => LauncherKit?.getExitReasons(8) ?? null, null);
+  // Newest first: stop at the one that was already there when the report was cleared.
+  if (exits && clear?.exit && exits.includes(clear.exit)) exits = exits.slice(0, exits.indexOf(clear.exit));
   if (exits) {
     add();
     add('[Why the launcher last closed]');
@@ -92,7 +135,8 @@ export async function buildReport(): Promise<string> {
   add('[Actions that failed quietly: apps that did not open, shares, prompts]');
   const quiet = quietErrorLines();
   add(quiet.length ? quiet.join('\n') : 'none');
-  const log = LauncherKit ? await LauncherKit.getRecentLogAsync(250).catch(() => null) : null;
+  let log = LauncherKit ? await LauncherKit.getRecentLogAsync(250).catch(() => null) : null;
+  if (log && clear) log = linesAfter(log, clear.at);
   if (log) {
     add();
     add('[Recent warnings and errors from Android]');

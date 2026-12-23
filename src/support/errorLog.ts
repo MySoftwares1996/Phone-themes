@@ -41,6 +41,10 @@ export function noted(where: string) {
   };
 }
 
+export function clearQuietErrors() {
+  LauncherKit?.setSetting(KEY, '[]');
+}
+
 /** Lines for the problem report, newest last. */
 export function quietErrorLines(): string[] {
   return read()
