@@ -2,11 +2,21 @@ import { groupApps, groupName } from '../src/appGroups';
 
 const app = (label: string, packageName = `x.${label}`) => ({ label, packageName }) as never;
 
-test('apps are grouped by their name, then their package, and short words need a whole word', () => {
+test('the last known word of the name decides, with a few whole names that would mislead', () => {
   expect(groupName(app('WhatsApp'))).toBe('Social');
+  expect(groupName(app('ChatGPT'))).toBe('AI');
+  expect(groupName(app('Amazon'))).toBe('Shopping');
+  expect(groupName(app('Amazon Music'))).toBe('Media');
   expect(groupName(app('Google Pay'))).toBe('Banking');
-  expect(groupName(app('YONO', 'com.sbi.lotusintouch'))).toBe('Banking');
-  expect(groupName(app('Player'))).toBe('Media');
+  expect(groupName(app('Clone Phone'))).toBe('Tools');
+  expect(groupName(app('Play Store'))).toBe('Tools');
+  expect(groupName(app('Adobe Acrobat'))).toBe('Work');
+  expect(groupName(app('My Airtel'))).toBe('Tools');
+});
+
+test('the package name is the second guess, and the phone’s own apps fall back to Tools', () => {
+  expect(groupName(app('YONO Lite', 'com.sbi.lotusintouch'))).toBe('Banking');
+  expect(groupName(app('Zzz', 'com.coloros.something'))).toBe('Tools');
   expect(groupName(app('Zzz', 'com.example.zzz'))).toBe('Other');
 });
 

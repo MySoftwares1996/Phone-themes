@@ -1,28 +1,49 @@
 import type { InstalledApp } from '../modules/launcher-kit';
 
-/** The App Library's groups, in the order shown. An app goes to the first group with a word found in it. */
+/** The App Library's groups, in the order shown, each with the words that put an app in it. */
 const RULES = [
-  ['Social', 'whatsapp telegram instagram facebook snapchat twitter linkedin reddit messenger message chat signal discord pinterest sharechat mail gmail outlook contacts phone dialer truecaller meet zoom'],
-  ['Banking', 'bank wallet paytm phonepe bhim upi pay money finance loan insurance invest trading groww zerodha yono hdfc icici axis kotak sbi cred'],
-  ['Shopping', 'amazon flipkart myntra meesho ajio nykaa snapdeal shop store mart olx blinkit zepto swiggy zomato food bigbasket'],
-  ['Games', 'game ludo chess pubg bgmi freefire minecraft roblox candy puzzle racing cricket dream11 carrom clash'],
-  ['Media', 'youtube netflix hotstar prime spotify music video player camera photos gallery radio tv movie saavn gaana wynk'],
-  ['Tools', 'settings calculator clock calendar files notes weather browser chrome maps drive docs translate torch compass recorder security cleaner backup manager'],
+  ['Social', 'whatsapp telegram instagram facebook snapchat twitter x threads linkedin reddit messenger messages messaging signal discord pinterest sharechat moj josh gmail mail email outlook contacts phone dialer truecaller meet zoom skype duo viber arattai'],
+  ['AI', 'chatgpt claude gemini copilot perplexity deepseek grok ai assistant openai anthropic'],
+  ['Banking', 'bank banking wallet paytm phonepe bhim upi pay gpay money finance loan insurance lic invest investing trading demat stocks groww zerodha kite upstox angel yono sbi hdfc icici imobile axis kotak canara pnb bob idfc indusind union cred jupiter navi mobikwik fastag epf umang'],
+  ['Shopping', 'amazon flipkart myntra meesho ajio nykaa snapdeal shop shopping store mart bazaar olx blinkit zepto instamart bigbasket jiomart lenskart tatacliq croma decathlon ikea alibaba temu shein'],
+  ['Food & Travel', 'swiggy zomato dominos pizza food eats restaurant kfc mcdonalds uber ola rapido irctc rail railway train flight indigo makemytrip goibibo redbus abhibus ixigo yatra cleartrip oyo airbnb booking travel trip maps metro bus cab'],
+  ['Media', 'youtube netflix hotstar jiohotstar jiocinema sonyliv zee5 aha sunnxt xstream prime spotify wynk gaana saavn jiosaavn music video videos player mxplayer vlc camera photos photo gallery editor radio tv fm movies movie podcast kindle snapseed lightroom canva inshot capcut picsart'],
+  ['Games', 'game games gaming ludo chess pubg bgmi freefire minecraft roblox candy crush puzzle racing cricket dream11 mpl carrom clash temple subway solitaire sudoku'],
+  ['Work', 'office word excel powerpoint docs sheets slides drive onedrive dropbox teams slack notion adobe acrobat pdf reader scanner scan notes keep tasks todo keka darwinbox zoho tally attendance jira github workspace'],
+  ['Health', 'health fit fitness workout yoga steps medical medicine pharmacy pharmeasy 1mg apollo practo doctor hospital cult period sleep meditation abha cowin aarogya'],
+  ['Tools', 'settings calculator clock alarm calendar files manager weather browser chrome firefox edge brave google search translate lens torch flashlight compass recorder security cleaner backup clone vpn keyboard gboard theme themes wallpaper sim airtel jio myjio vi bsnl vodafone jiofiber remote magic print printer authenticator digilocker mparivahan'],
 ] as const;
+
+/** Names where one word alone would mislead. Checked first. */
+const PHRASES: [string, string][] = [
+  ['play store', 'Tools'],
+  ['clone phone', 'Tools'],
+  ['phone clone', 'Tools'],
+  ['phone manager', 'Tools'],
+  ['amazon pay', 'Banking'],
+];
 
 export type AppGroup = { name: string; apps: InstalledApp[] };
 
+const GROUP_OF = new Map<string, string>(RULES.flatMap(([name, words]) => words.split(' ').map((w) => [w, name] as const)));
+
+/** The phone's own apps belong with Tools when nothing says more. */
+const SYSTEM_PACKAGE = /^(com\.android\.|com\.google\.|com\.(oppo|coloros|oplus|heytap)\.)/;
+
+const wordsOf = (text: string) => text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+
 export function groupName(app: InstalledApp): string {
   const label = app.label.toLowerCase();
-  const pkg = app.packageName.toLowerCase();
-  // The app's own name says most; its package name is the second guess. Short words must match a whole word.
-  const has = (text: string, word: string) =>
-    word.length > 3 ? text.includes(word) : new RegExp(`(^|[^a-z])${word}([^a-z]|$)`).test(text);
-  for (const text of [label, pkg]) {
-    const found = RULES.find(([, words]) => words.split(' ').some((w) => has(text, w)));
-    if (found) return found[0];
-  }
-  return 'Other';
+  const phrase = PHRASES.find(([p]) => label.includes(p));
+  if (phrase) return phrase[1];
+  // The name's last known word says what the app is: "Amazon Music" is music, "Google Pay" is paying.
+  const fromLabel = wordsOf(label).reverse().find((w) => GROUP_OF.has(w));
+  if (fromLabel) return GROUP_OF.get(fromLabel)!;
+  // Then the package name. "com.google" and the like say who made it, not what it does.
+  const parts = wordsOf(app.packageName.split('@')[0]).filter((w) => !['com', 'in', 'org', 'net', 'android', 'google', 'app', 'apps', 'mobile'].includes(w));
+  const fromPackage = parts.reverse().find((w) => GROUP_OF.has(w));
+  if (fromPackage) return GROUP_OF.get(fromPackage)!;
+  return SYSTEM_PACKAGE.test(app.packageName) ? 'Tools' : 'Other';
 }
 
 /** The groups that have apps, each with its apps in the order given. */

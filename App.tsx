@@ -22,11 +22,9 @@ import { runBackLayer } from './src/backStack';
 import { LauncherSettingsProvider, useLauncherSettings } from './src/settings/LauncherSettings';
 import { useTheme } from './src/theme/ThemeContext';
 import { HOME_BACKGROUND } from './src/theme/themes';
-import { useLightScheme } from './src/pixel/scheme';
 
 function HomeScreen() {
   const theme = useTheme();
-  const lightScheme = useLightScheme();
   const { settings, update } = useLauncherSettings();
   const { status, requestDefault } = useLauncherSetup();
   const { apps, defaults, available } = useInstalledApps();
@@ -96,8 +94,8 @@ function HomeScreen() {
     // The gesture lives on the outermost view, outside the blur target, so the
     // blur layer can't get between it and the touches.
     <View style={styles.fill} {...(helpOpen ? undefined : homeHandlers)}>
-      {/* Over the light sheets, dark status icons; over the dark background, white ones. */}
-      <StatusBar style={lightScheme && (drawer.open || helpOpen) ? 'dark' : 'light'} />
+      {/* Always white: the light sheets put a dark strip behind the status bar (StatusBarBand). */}
+      <StatusBar style="light" />
       <BlurTargetView ref={homeRef} style={styles.fill}>
         <LinearGradient colors={HOME_BACKGROUND} style={StyleSheet.absoluteFill} />
         <SafeAreaView style={styles.fill} pointerEvents="box-none">

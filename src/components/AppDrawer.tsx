@@ -30,6 +30,7 @@ import { noted } from '../support/errorLog';
 import { ThemeProvider, useTheme } from '../theme/ThemeContext';
 import { GroupCard } from './GroupCard';
 import { InstalledAppIcon, openApp } from './InstalledAppIcon';
+import { StatusBarBand } from './StatusBarBand';
 
 type Props = {
   /** Whether the drawer is (or is settling) open. */
@@ -170,6 +171,8 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
         importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
         {...controller.sheetHandlers}
       >
+        {/* Behind the sheet's rounded corners too, so the strip and the sheet read as one. */}
+        <StatusBarBand />
         {/* The home screen, blurred, under a milky tint. Hot or on Battery saver: no live blur, a plain sheet instead,
             which is real work saved for the phone. */}
         <BlurView
@@ -179,7 +182,7 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
           tint={light ? 'light' : 'dark'}
           style={[styles.sheet, { backgroundColor: glass ? (light ? 'rgba(255,255,255,0.4)' : 'rgba(18,18,26,0.55)') : md.surface }]}
         >
-          <SafeAreaView style={styles.fill}>
+          <SafeAreaView style={styles.fill} edges={['left', 'right', 'bottom']}>
             <View style={styles.handleArea}>
               <View style={[styles.handle, { backgroundColor: theme.colors.textMuted }]} />
             </View>

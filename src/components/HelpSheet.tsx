@@ -10,6 +10,7 @@ import { ink, md } from '../pixel/md';
 import { useLightScheme } from '../pixel/scheme';
 import { HomeScreenSettings } from './help/homeScreen';
 import { ReportSection, UpdatesSection } from './help/sections';
+import { StatusBarBand } from './StatusBarBand';
 import { Divider, Row, styles } from './help/ui';
 
 /** Settings: the running version, updates and the problem report, on one page over the home screen. */
@@ -55,7 +56,8 @@ export function HelpSheet({
           },
         ]}
       >
-        <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
+        <StatusBarBand />
+        <View style={[styles.header, { paddingTop: 10 }]}>
           {homePage && (
             <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => setHomePage(false)} style={styles.back}>
               <Ionicons name="chevron-back" size={26} color={ink.text} />
