@@ -509,7 +509,7 @@ function Notes({
       })}
       {more > 0 && <Text style={styles.more}>+{more} more {more === 1 ? 'app' : 'apps'}</Text>}
       {config.notes === 'count' && (
-        <Pressable onPress={() => setExpanded(false)} accessibilityRole="button" accessibilityLabel="Show fewer notifications" hitSlop={10} style={{ alignSelf: 'center' }}>
+        <Pressable onPress={() => setExpanded(false)} accessibilityRole="button" hitSlop={10} style={{ alignSelf: 'center' }}>
           <Text style={styles.more}>Show less</Text>
         </Pressable>
       )}
@@ -528,7 +528,7 @@ function CornerButton({
   onPress: () => void;
   preview: boolean;
 }) {
-  if (kind === 'none') return <View style={{ width: 56 }} />;
+  if (kind === 'none') return <View style={{ width: 50 }} />;
   const def = BUTTONS.find((b) => b.id === kind)!;
   return (
     <Pressable
@@ -999,9 +999,9 @@ const styles = StyleSheet.create({
   corners: { alignSelf: 'stretch', marginHorizontal: 26, marginBottom: 10 },
   cornersRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 2 },
   corner: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 50,
+    height: 50,
+    borderRadius: 25,
     backgroundColor: 'rgba(255,255,255,0.17)',
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(255,255,255,0.22)',

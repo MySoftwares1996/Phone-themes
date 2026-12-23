@@ -8,7 +8,6 @@ import {
   type PanResponderGestureState,
 } from 'react-native';
 
-import { reduceMotion } from '../design/motionPrefs';
 import { isWidgetEditing } from '../widgets/editState';
 
 /** How far (fraction of screen height) or fast a swipe must go to open. */
@@ -121,13 +120,6 @@ export class SheetController {
       this.hold.setValue(0);
     }
     this.onChange(open);
-    // "Remove animations": the sheet jumps to its place instead of sliding.
-    if (reduceMotion()) {
-      this.translateY.stopAnimation();
-      this.translateY.setValue(open ? 0 : this.dir * this.height);
-      if (open) this.hold.setValue(0);
-      return;
-    }
     Animated.spring(this.translateY, {
       toValue: open ? 0 : this.dir * this.height,
       velocity,

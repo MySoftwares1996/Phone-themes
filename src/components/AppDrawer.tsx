@@ -21,7 +21,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { launchIntent } from '../launch';
-import { hitSlopFor } from '../design/tokens';
 import { haptic } from '../haptics';
 import { useDoubleTapLock } from '../doubleTapLock';
 import type { InstalledApp } from '../../modules/launcher-kit';
@@ -237,17 +236,6 @@ export function AppDrawer({
   /** App Library: the cards. Searching it shows an A to Z list instead. */
   const grouped = libraryMode && !searching && !query.trim();
   const alphaMode = libraryMode && !grouped;
-  /** A category chip over the A to Z list: only that group's apps (null: all). */
-  const [category, setCategory] = useState<string | null>(null);
-  const categoryApps = useMemo(() => {
-    if (!category) return null;
-    const section = sections.find((g) => g.group.id === category);
-    return section ? new Set(section.apps.map((a) => a.packageName)) : null;
-  }, [category, sections]);
-  const listed = useMemo(
-    () => (alphaMode && categoryApps ? results.filter((a) => categoryApps.has(a.packageName)) : results),
-    [alphaMode, categoryApps, results],
-  );
   const { width: screenWidth } = useWindowDimensions();
   const groupWidth = Math.floor((screenWidth - 24) / 2);
   const shownGroup = openGroup ? sections.find((g) => g.group.id === openGroup) : undefined;
@@ -265,7 +253,7 @@ export function AppDrawer({
   const fontScale = Math.max(1, Math.min(PixelRatio.getFontScale(), 1.6));
   const ROW_H = Math.round(ROW_BASE * fontScale);
   const HEAD_H = Math.round(HEAD_BASE * fontScale);
-  const alpha = useMemo(() => (alphaMode && !trimmed ? alphaRows(listed) : null), [alphaMode, trimmed, listed]);
+  const alpha = useMemo(() => (alphaMode && !trimmed ? alphaRows(results) : null), [alphaMode, trimmed, results]);
   const letters = useMemo(() => {
     const out: { letter: string; offset: number }[] = [];
     let y = 0;
@@ -287,7 +275,6 @@ export function AppDrawer({
   const close = () => {
     setQuery('');
     setSearching(false);
-    setCategory(null);
     onClose();
   };
 
@@ -298,7 +285,6 @@ export function AppDrawer({
     if (!open) {
       setQuery('');
       setSearching(false);
-      setCategory(null);
     }
   }
 
@@ -379,7 +365,6 @@ export function AppDrawer({
                     accessibilityRole="tab"
                     accessibilityState={{ selected: on }}
                     accessibilityLabel={label}
-                    hitSlop={hitSlopFor(32)}
                     onPress={() => {
                       if (on) return;
                       haptic('select');
@@ -405,36 +390,6 @@ export function AppDrawer({
               <Text style={[styles.libSearchText, { color: theme.colors.textMuted }]}>App Library</Text>
             </Pressable>
           )}
-          {available && alphaMode && !trimmed && sections.length > 1 && (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={styles.categoryBar}
-              contentContainerStyle={styles.categoryRow}
-              accessibilityRole="tablist"
-            >
-              {[{ id: null as string | null, name: 'All', color: md.primary }, ...sections.map((g) => ({ id: g.group.id as string | null, name: g.group.name, color: g.group.color }))].map((c) => {
-                const on = category === c.id;
-                return (
-                  <Pressable
-                    key={c.id ?? 'all'}
-                    accessibilityRole="tab"
-                    accessibilityState={{ selected: on }}
-                    accessibilityLabel={c.name}
-                    hitSlop={hitSlopFor(34)}
-                    onPress={() => {
-                      if (on) return;
-                      haptic('select');
-                      setCategory(c.id);
-                    }}
-                    style={[styles.categoryChip, on ? { backgroundColor: md.primary } : { borderColor: ink.a(0.3), borderWidth: 1 }]}
-                  >
-                    <Text style={[styles.chipText, { color: on ? md.onPrimary : ink.text }]}>{c.name}</Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-          )}
           {available ? (
             <View style={styles.fill} {...topGesture.handlers}>
               <FlatList<ListItem>
@@ -444,7 +399,7 @@ export function AppDrawer({
                 }}
                 key={`${settings.columns}-${grouped}-${alphaMode}` /* numColumns can't change on the fly */}
                 scrollEnabled={!atTop}
-                data={(grouped ? sections : alpha ?? listed) as ListItem[]}
+                data={(grouped ? sections : alpha ?? results) as ListItem[]}
                 numColumns={grouped ? 2 : alphaMode ? 1 : settings.columns}
                 keyExtractor={(a) => ('group' in a ? a.group.id : 'letter' in a ? `#${a.letter}` : a.packageName)}
                 keyboardShouldPersistTaps="handled"
@@ -612,13 +567,10 @@ const styles = themed(() => ({
   handleArea: { alignItems: 'center', paddingTop: 8 },
   handle: { width: 40, height: 4, borderRadius: 2, opacity: 0.6 },
   chips: { flexDirection: 'row', gap: 8, paddingHorizontal: 18, paddingTop: 6, paddingBottom: 10 },
-  chipsGap: { flex: 1, height: 32 },
+  chipsGap: { flex: 1, height: 28 },
   footerGrow: { flexGrow: 1 },
   footerGap: { flex: 1, minHeight: 64 },
-  chip: { height: 32, paddingHorizontal: 16, borderRadius: 16, justifyContent: 'center' },
-  categoryBar: { flexGrow: 0, marginBottom: 4 },
-  categoryRow: { gap: 8, paddingHorizontal: 16, paddingVertical: 4 },
-  categoryChip: { height: 34, paddingHorizontal: 16, borderRadius: 17, justifyContent: 'center' },
+  chip: { height: 28, paddingHorizontal: 14, borderRadius: 14, justifyContent: 'center' },
   chipText: { fontSize: 12.5, fontWeight: '600' },
   bar: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 8 },
   search: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, height: 46 },

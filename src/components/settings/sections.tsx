@@ -4,7 +4,6 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Alert, AppState, Image, PermissionsAndroid, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { launchIntent } from '../../launch';
 import { noted } from '../../support/errorLog';
-import { hitSlopFor } from '../../design/tokens';
 import { canLockScreen } from '../../doubleTapLock';
 import { LauncherKit, type InstalledApp } from '../../../modules/launcher-kit';
 import type { useEdgeTrigger } from '../../hooks/useEdgeTrigger';
@@ -19,7 +18,7 @@ import { Glass } from '../Glass';
 import { hasPhoneAccess, requestPhoneAccess } from '../PanelStatusBar';
 import { GlowTile, shownStyle, useAppColor } from '../GlowIcon';
 import { useAppIcon } from '../InstalledAppIcon';
-import { buildFeatureChecks, buildSetupChecks, setupProgress, type SetupCheck } from '../../settings/health';
+import { buildFeatureChecks, buildSetupChecks } from '../../settings/health';
 import { ReportSheet } from '../../support/ReportSheet';
 import {
   type IconName,
@@ -343,63 +342,6 @@ export function DeviceOwnerRow() {
 
 /** Android gives a Wi-Fi network's name only to apps allowed to see precise location. */
 const WIFI_NAME_PERMISSION = 'android.permission.ACCESS_FINE_LOCATION' as const;
-
-/** Whether the Wi-Fi name may be read (the location permission), read again whenever the app comes back. */
-export function useWifiNameAllowed(): boolean | undefined {
-  const [allowed, setAllowed] = useState<boolean | undefined>(undefined);
-  useEffect(() => {
-    if (!LauncherKit) return;
-    let alive = true;
-    const read = () => void PermissionsAndroid.check(WIFI_NAME_PERMISSION).then((v) => alive && setAllowed(v)).catch(noted('useWifiNameAllowed'));
-    read();
-    const sub = AppState.addEventListener('change', (st) => st === 'active' && read());
-    return () => {
-      alive = false;
-      sub.remove();
-    };
-  }, []);
-  return allowed;
-}
-
-/** Asks for the Wi-Fi name permission (Android's own dialog). */
-export function askWifiName() {
-  return PermissionsAndroid.request(WIFI_NAME_PERMISSION).catch(noted('askWifiName'));
-}
-
-/** One card at the top of Settings: how far setup is and the single next step. Gone when everything is done. */
-export function SetupProgressCard({
-  checks,
-  onNext,
-}: {
-  checks: SetupCheck[];
-  onNext: (id: string) => void;
-}) {
-  const { done, total, next } = setupProgress(checks);
-  if (!next) return null;
-  return (
-    <View style={styles.setupCard} accessible accessibilityLabel={`Setup: ${done} of ${total} done. Next: ${next.title}`}>
-      <Text style={styles.setupKicker}>{`SETUP · ${done} OF ${total} DONE`}</Text>
-      <View style={styles.setupTrack}>
-        <View style={[styles.setupFill, { width: `${total ? (done / total) * 100 : 0}%` }]} />
-      </View>
-      <View style={styles.setupRow}>
-        <View style={styles.setupText}>
-          <Text style={styles.setupNext} numberOfLines={1}>{`Next: ${next.title}`}</Text>
-          <Text style={styles.setupDetail} numberOfLines={2}>{next.detail}</Text>
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${next.label}: ${next.title}`}
-          hitSlop={hitSlopFor(40)}
-          onPress={() => onNext(next.id)}
-          style={({ pressed }) => [styles.setupButton, pressed && { opacity: 0.8 }]}
-        >
-          <Text style={styles.setupButtonText}>{next.label}</Text>
-        </Pressable>
-      </View>
-    </View>
-  );
-}
 
 export function WifiNameRow() {
   const [allowed, setAllowed] = useState<boolean | null>(null);
@@ -816,7 +758,6 @@ export function HealthSection({
   isDefault: boolean;
   notificationAccess: boolean;
 }) {
-  const wifiNameAllowed = useWifiNameAllowed();
   const checks = buildSetupChecks({
     isDefault,
     notificationAccess,
@@ -824,7 +765,6 @@ export function HealthSection({
     overlayPermitted: edge.permitted,
     topEdge: edge.topEdge,
     topEdgeEnabled: edge.topEdgeEnabled,
-    wifiName: wifiNameAllowed,
   });
   const features = buildFeatureChecks();
   const open: Record<string, () => void> = {
@@ -833,7 +773,6 @@ export function HealthSection({
     topEdge: () => edge.openAccessibilitySettings(),
     overlay: () => edge.requestPermission(),
     battery: () => batteryScreen(edge),
-    wifiName: () => void askWifiName(),
   };
   const icons: Record<string, IconName> = {
     home: 'home',
@@ -841,7 +780,6 @@ export function HealthSection({
     topEdge: 'swap-vertical',
     overlay: 'layers',
     battery: 'battery-charging',
-    wifiName: 'wifi',
   };
   const needsApp = features.some((f) => !f.available && f.inLatestApp);
   return (

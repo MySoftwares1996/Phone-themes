@@ -110,13 +110,6 @@ function HomeScreen() {
   }, [animations, launch]);
 
   const markSwipeHintSeen = useCallback(() => update({ swipeHintSeen: true }), [update]);
-  // The hint teaches once: gone after the first swipe up, or after a while on the home screen (a person who has
-  // not swiped up by then has read it).
-  useEffect(() => {
-    if (settings.swipeHintSeen) return;
-    const id = setTimeout(markSwipeHintSeen, 20000);
-    return () => clearTimeout(id);
-  }, [settings.swipeHintSeen, markSwipeHintSeen]);
   const { homeHandlers, drawer, controls, notifications } = useHomeSheets({
     onDrawerOpened: settings.swipeHintSeen ? undefined : markSwipeHintSeen,
   });
