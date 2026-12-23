@@ -115,7 +115,7 @@ W=$(sh_ wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | cut -dx -f1)
 H=$(sh_ wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | cut -dx -f2)
 note "Screen ${W}x${H}, Android $(sh_ getprop ro.build.version.release) (API $(sh_ getprop ro.build.version.sdk))"
 # Which parts run: all of them, or only those named in the commit message, e.g. [emulator-test: panels].
-# Parts: panels settings (setup always runs).
+# Parts: panels settings lockscreen (setup always runs).
 ONLY=${ONLY:-}
 want() { [ -z "$ONLY" ] || [[ " $ONLY " == *" $1 "* ]]; }
 [ -n "$ONLY" ] && note "Only these parts: $ONLY"
@@ -146,7 +146,7 @@ shot home-first
 alive && pass "Launcher running after start" || fail "Launcher not running after start"
 sleep 4
 shot home
-sh_ dumpsys package $PKG | grep -qE "BIND_ACCESSIBILITY_SERVICE|SYSTEM_ALERT_WINDOW" && fail "The app still asks for accessibility or to draw over other apps" || pass "No accessibility service, no drawing over other apps"
+sh_ dumpsys package $PKG | grep -qE "SYSTEM_ALERT_WINDOW" && fail "The app asks to draw over other apps" || pass "No drawing over other apps"
 sh_ dumpsys notification | grep -q "NotificationCenterService" && pass "Notification reader bound" || note "Notification reader not listed as bound"
 
 ########## 2. Android's own panels: the launcher has none of its own ##########
@@ -175,23 +175,97 @@ home; expect_shade "swipe down on the home screen" from_home
 home
 fi
 
-########## 3. Updates & help ##########
+########## 3. Settings and the App Library ##########
+# Waits (up to about 15 s) for $1 to be on screen; leaves the dump in LAST_XML.
+see() {
+  local i
+  for i in 1 2 3 4 5; do dump; screen_has "$1" && return 0; sleep 2; done
+  return 1
+}
+expect() { if see "$1"; then pass "$2"; else fail "$2 (not on screen: $1)"; fi; }
+open_drawer() { home; adb shell input swipe $((W / 2)) $((H * 70 / 100)) $((W / 2)) $((H * 20 / 100)) 200; sleep 2; }
+open_settings() { home; tap_node "^Settings$" || return 1; sleep 2; }
 if want settings; then
-log "== Updates & help"
-adb shell input swipe $((W / 2)) $((H / 2)) $((W / 2)) $((H / 2)) 900
-sleep 2
-shot home-long-press
-screen_has "Recent apps" && fail "Recent apps is still in the menu" || pass "No Recent apps in the menu"
-screen_has "Home screen settings" && fail "Home screen settings is still in the menu" || pass "No Home screen settings in the menu"
-if tap_node "^Updates & help$"; then
-  sleep 2
-  shot updates-help
-  screen_has "Send report to Claude" && pass "Updates & help opens" || fail "Updates & help does not open"
-  back
+log "== Settings"
+if open_settings; then
+  shot settings
+  expect "Home screen" "Settings opens with Home screen"
+  expect "Lock screen" "Settings has Lock screen"
+  expect "Report a problem" "Settings has Report a problem"
+  tap_node "^Home screen$"; sleep 2; shot home-screen-settings
+  expect "Icon size" "Home screen settings open"
 else
-  fail "No Updates & help in the menu"
+  fail "No Settings button on the home screen"
+fi
+log "== App Library"
+open_drawer
+shot app-library
+expect "App Library" "Swipe up opens the App Library"
+# The first group name that is a button: a box always has its name under it.
+if tap_node "^(Utilities|Phone System|Social|Media|Work|Other|Browsers & Search|Health|Shopping)$"; then
+  sleep 2; shot group
+  if see "All groups"; then
+    pass "A group opens"
+    adb shell input tap $((W / 2)) $((H * 85 / 100)); sleep 2
+    dump; screen_has "All groups" && fail "A tap on empty space did not close the group" || pass "A tap on empty space closes the group"
+    shot group-closed
+  else
+    note "The group name opened no group"
+  fi
+else
+  note "No group box found by name"
 fi
 home
+fi
+
+########## 4. The lock screen ##########
+if want lockscreen; then
+log "== Lock screen"
+SERVICE=$PKG/$KIT.LockScreenService
+adb shell settings put secure enabled_accessibility_services $SERVICE
+adb shell settings put secure accessibility_enabled 1
+if open_settings && tap_node "^Lock screen$"; then
+  sleep 2
+  dump; tap_node "^Lock screen$" >/dev/null 2>&1
+  # The switch carries the page's name; the row title is not a button. Turn it on if it is off.
+  sleep 2; shot lock-settings
+  expect "Glass Glance" "Lock screen page lists the layouts"
+  if tap_node "Glass Glance"; then
+    sleep 3; shot editor-step-1
+    expect "Step 1 of 5" "The editor opens at step 1"
+    for n in 2 3 4 5; do
+      tap_node "^Next$"; sleep 2; shot "editor-step-$n"
+      expect "Step $n of 5" "Editor step $n"
+    done
+    tap_node "^Done$"; sleep 2
+    expect "In use" "Done keeps Glass Glance in use"
+  else
+    fail "No Glass Glance row"
+  fi
+else
+  fail "Could not open Settings, Lock screen"
+fi
+home
+adb shell "cmd notification post -S bigtext -t 'Lock test sender' lock-test 'Secret code 4821'" >/dev/null
+adb shell locksettings set-pin $PIN >/dev/null 2>&1
+# Reading the screen pauses accessibility services: give it time to come back before the screen goes off.
+sleep 8
+sh_ dumpsys accessibility | grep -q "LockScreenService\|Phone Themes lock screen" && pass "Lock screen service on" || fail "Lock screen service not on"
+adb shell input keyevent KEYCODE_SLEEP; sleep 5
+adb shell input keyevent KEYCODE_WAKEUP; sleep 4
+shot lock-screen
+case "$(resumed)" in *LockScreenActivity*) pass "Our lock screen is in front after waking" ;; *) fail "Lock screen not in front: $(resumed)" ;; esac
+expect "Swipe up to open" "Lock screen shows how to open"
+expect "Lock test sender" "Lock screen shows the sender"
+screen_has "4821" && fail "The message text shows on the lock screen" || pass "The message text stays hidden"
+adb shell input swipe $((W / 2)) $((H * 80 / 100)) $((W / 2)) $((H * 25 / 100)) 250; sleep 3
+shot pin-pad
+locked && pass "Swiping up asks for the PIN" || fail "Opened without the PIN"
+adb shell input text $PIN; adb shell input keyevent KEYCODE_ENTER; sleep 4
+shot unlocked
+locked && fail "Still locked after the PIN" || pass "The PIN opens the phone"
+case "$(resumed)" in *LockScreenActivity*) fail "Lock screen still in front after unlocking" ;; *) pass "Lock screen gone after unlocking" ;; esac
+adb shell locksettings clear --old $PIN >/dev/null 2>&1
 fi
 
 ########## Crashes and errors ##########
