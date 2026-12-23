@@ -72,5 +72,16 @@ export function saveLock(config: LockConfig) {
   LauncherKit?.setSetting(KEY, JSON.stringify(config));
 }
 
+/**
+ * The installed Android side keeps only the newest chosen picture (it deletes the one before), so every layout that
+ * shows a picture moves to the new one.
+ */
+export function sharePhoto(config: LockConfig, photo: string): LockConfig {
+  const looks = Object.fromEntries(
+    LAYOUTS.map((l) => [l, config.looks[l].photo ? { ...config.looks[l], photo } : config.looks[l]]),
+  ) as Record<Layout, Look>;
+  return { ...config, looks };
+}
+
 export const isLockOn = () => LauncherKit?.getSetting(ON_KEY) === 'on';
 export const setLockOn = (on: boolean) => LauncherKit?.setSetting(ON_KEY, on ? 'on' : 'off');

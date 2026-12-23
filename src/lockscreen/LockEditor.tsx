@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Modal, PanResponder, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LauncherKit } from '../../modules/launcher-kit';
 import { Text } from '../design/systemFont';
+import { holdReload } from '../hooks/updateHold';
 import { noted } from '../support/errorLog';
 import { useNextEvent, useWeather } from '../widgets/useWidgetData';
 import { COLOUR_NAMES, COLOURS, FONT_NAMES, FONTS, LAYOUT_NAMES, WIDGET_NAMES, WIDGETS, type Layout, type Look, type Widget } from './config';
@@ -51,7 +52,21 @@ function Slider({ value, onChange }: { value: number; onChange: (v: number) => v
 }
 
 /** Edits one layout's look over a live picture of it. Done keeps the changes, Cancel or Back drops them. */
-export function LockEditor({ layout, start, onDone, onCancel }: { layout: Layout; start: Look; onDone: (look: Look) => void; onCancel: () => void }) {
+export function LockEditor({
+  layout,
+  start,
+  onDone,
+  onCancel,
+  onPhoto,
+}: {
+  layout: Layout;
+  start: Look;
+  onDone: (look: Look) => void;
+  onCancel: () => void;
+  /** A new picture was chosen: the phone keeps one, so whoever used the old one must get this one. */
+  onPhoto?: (photo: string) => void;
+}) {
+  useEffect(() => holdReload(), []);
   const insets = useSafeAreaInsets();
   const [look, setLook] = useState(start);
   const [tab, setTab] = useState<(typeof TABS)[number]>('Clock');
@@ -69,7 +84,11 @@ export function LockEditor({ layout, start, onDone, onCancel }: { layout: Layout
     if (w === 'notifications' && !LauncherKit?.hasNotificationAccess()) LauncherKit?.requestNotificationAccess();
   };
   const choosePhoto = () => {
-    LauncherKit?.pickLockPhotoAsync().then((photo) => photo && change({ photo }), noted('LockScreen'));
+    LauncherKit?.pickLockPhotoAsync().then((photo) => {
+      if (!photo) return;
+      change({ photo });
+      onPhoto?.(photo);
+    }, noted('LockScreen'));
   };
 
   return (

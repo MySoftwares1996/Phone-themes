@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { AppState, Switch, View } from 'react-native';
 
 import { LauncherKit } from '../../../modules/launcher-kit';
-import { LAYOUT_NAMES, LAYOUTS, isLockOn, loadLock, saveLock, setLockOn, type Layout, type LockConfig } from '../../lockscreen/config';
+import { LAYOUT_NAMES, LAYOUTS, isLockOn, loadLock, saveLock, setLockOn, sharePhoto, type Layout, type LockConfig } from '../../lockscreen/config';
 import { LockEditor } from '../../lockscreen/LockEditor';
 import { ink, md, useLightScheme } from '../../pixel/md';
 import { Divider, Row } from './ui';
@@ -79,6 +79,7 @@ export function LockScreenSettings() {
           layout={editing}
           start={config.looks[editing]}
           onCancel={() => setEditing(null)}
+          onPhoto={(photo) => keep(sharePhoto(config, photo))}
           onDone={(look) => {
             keep({ ...config, looks: { ...config.looks, [editing]: look } });
             setEditing(null);

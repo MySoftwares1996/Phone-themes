@@ -6,6 +6,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { LauncherKit } from '../../modules/launcher-kit';
 import { Text } from '../design/systemFont';
+import { holdReload } from '../hooks/updateHold';
 import { loadLock } from './config';
 import { LockFace } from './LockFace';
 
@@ -21,6 +22,7 @@ export default function LockScreen() {
       },
     }),
   );
+  useEffect(() => holdReload(), []);
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
     return () => sub.remove();

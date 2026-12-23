@@ -2,6 +2,7 @@ import * as Updates from 'expo-updates';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { noted } from '../support/errorLog';
+import { isReloadHeld } from './updateHold';
 
 /** A launcher is rarely restarted, so also check when it returns to the front, at most this often (a check is one small request). */
 const RESUME_CHECK_INTERVAL_MS = 60 * 1000;
@@ -66,7 +67,8 @@ export function useOtaUpdates() {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const schedule = () => {
       clearTimeout(timer);
-      timer = setTimeout(apply, 2500);
+      // Not under the lock screen or an open editor: the next time in the background, or the next start, will do.
+      timer = setTimeout(() => !isReloadHeld() && apply(), 2500);
     };
     if (AppState.currentState === 'background') schedule();
     const sub = AppState.addEventListener('change', (state) => {
