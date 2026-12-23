@@ -19,7 +19,8 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { ink, useLightScheme } from '../pixel/md';
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import { LauncherKit, type CellularSim } from '../../modules/launcher-kit';
-import { formatDuration, useCalls, useTicker } from '../dialer/useCalls';
+import { formatDuration, useCalls, useTicker } from '../calls/useCalls';
+import { openPhoneApp } from '../phoneApp';
 import { shortTime } from './Clock';
 import { useAppIcon } from './InstalledAppIcon';
 import { LiveCapsule, CAPSULE_H, CAPSULE_LEFT, CAPSULE_RIGHT } from '../liveAlerts/LiveCapsule';
@@ -461,7 +462,7 @@ function Row({ lock, surface, tone }: { lock?: boolean; surface?: boolean; tone?
 
       {pill && (
         <Pressable
-          onPress={() => LauncherKit?.openDialer()}
+          onPress={() => void openPhoneApp()}
           accessibilityRole="button"
           accessibilityLabel="Return to the call"
           style={[styles.pill, { top: (height - PILL_H) / 2 }]}

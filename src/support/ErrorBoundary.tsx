@@ -64,7 +64,7 @@ export const homeFallback = (retry: () => void) => (
   </View>
 );
 
-/** A panel or the Phone app: close it and land back in the app underneath. */
+/** A panel (or the old Phone app screen of an earlier install): close it and land back in the app underneath. */
 class CloseNow extends Component<{ close: () => void }> {
   componentDidMount() {
     try {
@@ -80,7 +80,7 @@ class CloseNow extends Component<{ close: () => void }> {
 
 export const closePanel = () => <CloseNow close={() => LauncherKit?.finishControlCenter()} />;
 export const closeDialer = () => <CloseNow close={() => LauncherKit?.finishDialer()} />;
-/** The theme's lock screen: hand over to Android's own lock, which stays in charge of the PIN or fingerprint. */
+/** The old theme lock screen of an earlier install: hand over to Android's own lock, which stays in charge of the PIN or fingerprint. */
 export const handOverLock = () => <CloseNow close={() => LauncherKit?.unlockLockScreen?.()} />;
 
 /** One widget that fails: a small card in its place, the rest of the home screen carries on. */

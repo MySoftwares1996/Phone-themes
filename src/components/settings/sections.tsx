@@ -45,24 +45,6 @@ const MANUAL_TEXT = {
 };
 
 /** "Phone" access for the status row: mobile signal of each SIM, and the call pill. Stays on the phone. */
-/** Where unlocking from the theme's lock screen lands: the home screen (default) or the app that was open before. */
-export function UnlockToRow() {
-  const [to, setTo] = useState<'home' | 'last'>(() => (LauncherKit?.getSetting('unlockTo') === 'last' ? 'last' : 'home'));
-  return (
-    <PickerRow icon="home" color="#0A84FF" title="After unlocking, go to">
-      <Segmented<'home' | 'last'>
-        options={['home', 'last']}
-        value={to}
-        onChange={(v) => {
-          setTo(v);
-          LauncherKit?.setSetting('unlockTo', v);
-        }}
-        label={(v) => ({ home: 'Home screen', last: 'Last app' })[v]}
-      />
-    </PickerRow>
-  );
-}
-
 /**
  * Gestures: double-tap to lock. Only shown once this build can lock the phone (the native side ships in a newer
  * APK), so no switch ever sits there doing nothing.

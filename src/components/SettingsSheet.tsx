@@ -22,7 +22,6 @@ import { setWidgetLook, useWidgetLook, type WidgetLook } from '../widgets/widget
 import { useAutoHeight, useWidgetsAlign, type WidgetsAlign } from '../widgets/widgetLayout';
 import { LauncherKit, type IconStyle, type InstalledApp } from '../../modules/launcher-kit';
 import type { useEdgeTrigger } from '../hooks/useEdgeTrigger';
-import { openLockEditor } from '../lockscreen/LockEditor';
 import { usePowerSave } from '../hooks/powerSave';
 import type { useOtaUpdates } from '../hooks/useOtaUpdates';
 import {
@@ -55,7 +54,6 @@ import {
   styles,
 } from './settings/ui';
 import {
-  UnlockToRow,
   LiveAlertsSection,
   GesturesSection,
   ReliabilitySection,
@@ -79,7 +77,6 @@ type Route =
   | 'home'
   | 'appscreen'
   | 'widgets'
-  | 'lock'
   | 'status'
   | 'panels'
   | 'gestures'
@@ -95,7 +92,6 @@ const PAGE_TITLES: Record<Route, string> = {
   home: 'Home screen',
   appscreen: 'App screen',
   widgets: 'Widgets',
-  lock: 'Lock screen',
   status: 'Status bar & Live Alerts',
   panels: 'Control & notification centre',
   gestures: 'Gestures',
@@ -132,9 +128,6 @@ const SEARCH: { title: string; route: Route; words?: string }[] = [
   { title: 'Widget look', route: 'widgets', words: 'soft dark light clear glass text readable' },
   { title: 'Place the widgets', route: 'widgets', words: 'top middle bottom position placement align' },
   { title: 'Auto height', route: 'widgets', words: 'size tall short length' },
-  { title: 'Theme lock screen', route: 'lock', words: 'lockscreen wake unlock clock privacy customize edit style' },
-  { title: 'After unlocking, go to', route: 'lock', words: 'unlock home screen last app open' },
-  { title: 'Charging animation', route: 'lock', words: 'charger plug ring battery' },
   { title: 'Status row', route: 'status', words: 'status bar battery signal clock every app' },
   { title: 'Text colour on the home screen', route: 'status', words: 'status bar clock white black dark light wallpaper contrast auto' },
   { title: 'Battery percentage', route: 'status', words: 'battery percent number inside outside hide show' },
@@ -146,7 +139,7 @@ const SEARCH: { title: string; route: Route; words?: string }[] = [
   { title: 'Notification access', route: 'panels', words: 'notifications music playing' },
   { title: 'Double-tap to lock', route: 'gestures', words: 'lock screen home status bar tap' },
   { title: 'Double tap to wake', route: 'gestures', words: 'display wake screen' },
-  { title: 'Default apps', route: 'defaults', words: 'home app phone dialer launcher' },
+  { title: 'Default apps', route: 'defaults', words: 'home app launcher' },
   { title: 'Show setup prompts again', route: 'defaults', words: 'cards prompts' },
   { title: 'Run without battery limits', route: 'running', words: 'battery keep running closes' },
   ...(IS_COLOROS ? [{ title: 'Auto-start', route: 'running' as Route, words: 'colorOS start by itself' }] : []),
@@ -176,10 +169,6 @@ const LAYOUT_TEXT: Record<HomeLayout, { label: string; hint: string }> = {
 /** Pixel's colours: with the phone's dark theme (Auto), or always light or dark. */
 const SCHEMES: SchemeChoice[] = ['auto', 'light', 'dark'];
 const SCHEME_LABEL: Record<SchemeChoice, string> = { auto: 'Auto', light: 'Light', dark: 'Dark' };
-
-function readDefaultDialer() {
-  return LauncherKit?.isDefaultDialer() ?? false;
-}
 
 function useOnResume<T>(read: () => T) {
   const [value, setValue] = useState(read);
@@ -250,7 +239,6 @@ export function SettingsSheet({
   const results = query.trim() ? searchSettings(query) : null;
   const notificationAccess = useOnResume(readNotificationAccess);
   const isDefault = useOnResume(readDefaultLauncher);
-  const isDefaultDialer = useOnResume(readDefaultDialer);
   const wifiNameAllowed = useWifiNameAllowed();
   const setupChecks = buildSetupChecks({
     isDefault,
@@ -474,10 +462,6 @@ export function SettingsSheet({
               )}
             </Section>
 
-            <Section title="Lock screen">
-              <Row icon="lock-closed" color="#5E5CE6" title="Lock screen" subtitle="Style · charging · unlock" right={<Text style={styles.value}>{settings.lockScreen ? 'On' : 'Off'}</Text>} onPress={() => go('lock')} chevron />
-            </Section>
-
             <Section title="Notifications & Live Alerts">
               <Row
                 icon="pulse"
@@ -486,12 +470,20 @@ export function SettingsSheet({
                 subtitle={liveSettings.enabled ? 'Capsule for rides, orders, timers' : 'Off: no capsule, nothing pinned in the notification centre'}
                 right={<IosSwitch value={liveSettings.enabled} onChange={(enabled) => setLiveSettings({ enabled })} label="Live Alerts" />}
               />
+              <Divider />
+              <Row
+                icon="battery-charging"
+                color="#30D158"
+                title="Charging animation"
+                subtitle="When the charger goes in: home screen and other apps"
+                right={<IosSwitch value={settings.chargeAnimation} onChange={(chargeAnimation) => update({ chargeAnimation })} label="Charging animation" />}
+              />
             </Section>
 
             <Section title="Phone & permissions">
               {LauncherKit && (
                 <>
-                  <Row icon="star" color="#34C759" title="Default apps" subtitle="Home app · phone" onPress={() => go('defaults')} chevron />
+                  <Row icon="star" color="#34C759" title="Default apps" subtitle="Home app" onPress={() => go('defaults')} chevron />
                   <Divider />
                   <Row icon="battery-charging" color="#30D158" title="Keep it running" subtitle="Battery · auto-start" onPress={() => go('running')} chevron />
                   <Divider />
@@ -690,59 +682,6 @@ export function SettingsSheet({
                 label={cap}
               />
             </PickerRow>
-          </Section>
-                </>
-              )}
-              {shown === 'lock' && (
-                <>
-          <Section
-            title="Lock screen"
-            footer="When you wake the phone, the theme's lock screen shows the clock, your widgets, Now playing, Live Alerts and which apps have notifications (their text stays hidden until you unlock, unless you choose otherwise). Swipe up to unlock with your fingerprint, face or PIN as usual: Android's own lock stays in charge, so the phone is exactly as safe. Swipe left for the camera; touch and hold to customize. It stays away during calls."
-          >
-            <Row
-              icon="lock-closed"
-              color="#5E5CE6"
-              title="Theme lock screen"
-              subtitle={
-                !LauncherKit?.supportsLockScreen
-                  ? 'Needs the newest version of the app'
-                  : !edge.topEdge
-                    ? 'Turn on “Swipe from the very top” in Control & notification centre first'
-                    : 'Shown when you wake the phone'
-              }
-              right={
-                <IosSwitch
-                  value={settings.lockScreen}
-                  onChange={(lockScreen) => update({ lockScreen })}
-                  label="Theme lock screen"
-                />
-              }
-            />
-            <Divider />
-            <Row
-              icon="color-palette"
-              color="#FF375F"
-              title="Customize"
-              subtitle="Style, clock, widgets, notifications, buttons and wallpaper"
-              onPress={openLockEditor}
-              chevron
-            />
-            <Divider />
-            <UnlockToRow />
-            <Divider />
-            <Row
-              icon="battery-charging"
-              color="#30D158"
-              title="Charging animation"
-              subtitle="When the charger goes in: home, other apps and the lock screen"
-              right={
-                <IosSwitch
-                  value={settings.chargeAnimation}
-                  onChange={(chargeAnimation) => update({ chargeAnimation, lock: { ...settings.lock, chargeRing: chargeAnimation } })}
-                  label="Charging animation"
-                />
-              }
-            />
           </Section>
                 </>
               )}
@@ -997,20 +936,6 @@ export function SettingsSheet({
                 subtitle={isDefault ? 'Your home screen' : 'Not your home screen yet'}
                 right={<Text style={isDefault ? styles.value : styles.valueWarn}>{isDefault ? 'Default' : 'Set'}</Text>}
                 onPress={() => LauncherKit?.openHomeSettings()}
-                chevron
-              />
-              <Divider />
-              <Row
-                icon="call"
-                color="#34C759"
-                title="Phone"
-                subtitle={isDefaultDialer ? 'Your phone app · tap to open' : 'Glass keypad, recents and call screen'}
-                right={
-                  <Text style={isDefaultDialer ? styles.value : styles.valueWarn}>
-                    {isDefaultDialer ? 'Default' : 'Set'}
-                  </Text>
-                }
-                onPress={() => (isDefaultDialer ? LauncherKit?.openDialer() : LauncherKit?.requestDefaultDialer())}
                 chevron
               />
               <Divider />

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Animated, Image, Modal, PanResponder, Pressable, StyleSheet, Text, View, type GestureResponderHandlers } from 'react-native';
 
 import { LauncherKit, type AppNotification } from '../../modules/launcher-kit';
-import { useTicker } from '../dialer/useCalls';
+import { useTicker } from '../calls/useCalls';
 import { useAppIcon } from '../components/InstalledAppIcon';
 import { capsuleText, progressOf, setLiveSettings, useLiveSettings } from './liveAlerts';
 

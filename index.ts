@@ -6,8 +6,6 @@ import { installSystemFont } from './src/design/systemFont';
 import App from './App';
 import { recordJsErrors } from './src/support/report';
 import ControlCenterApp from './src/ControlCenterApp';
-import DialerApp from './src/dialer/DialerApp';
-import LockScreenApp from './src/LockScreenApp';
 import { closeDialer, closePanel, guarded, handOverLock, homeFallback } from './src/support/ErrorBoundary';
 
 // registerRootComponent calls AppRegistry.registerComponent('main', () => App);
@@ -24,8 +22,7 @@ registerRootComponent(guarded(App, 'Home screen', homeFallback));
 // The control centre opened over other apps (native ControlCenterActivity).
 AppRegistry.registerComponent('controlcenter', () => guarded(ControlCenterApp, 'Panels', closePanel));
 
-// The Phone app: keypad, recents, contacts and the call screen (native DialerActivity).
-AppRegistry.registerComponent('dialer', () => guarded(DialerApp, 'Phone app', closeDialer));
-
-// The theme's lock screen, shown over Android's own when the phone is woken (native LockScreenActivity).
-AppRegistry.registerComponent('lockscreen', () => guarded(LockScreenApp, 'Lock screen', handOverLock));
+// The theme no longer has its own Phone app or lock screen. These two names stay registered only for the older
+// native screens still inside an installed APK: each hands over at once, so nothing stays on screen.
+AppRegistry.registerComponent('dialer', () => closeDialer);
+AppRegistry.registerComponent('lockscreen', () => handOverLock);

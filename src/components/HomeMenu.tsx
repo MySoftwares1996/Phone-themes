@@ -12,7 +12,6 @@ import {
 } from 'react-native';
 
 import { Glass } from './Glass';
-import { openLockEditor } from '../lockscreen/LockEditor';
 import { openRecentApps } from './RecentApps';
 
 /**
@@ -59,7 +58,6 @@ export function HomeMenu({ onOpenSettings }: { onOpenSettings: () => void }) {
       ? [{ icon: 'apps' as IconName, label: 'Edit widgets', onPress: request.onEditWidgets }]
       : []),
     { icon: 'time-outline', label: 'Recent apps', onPress: openRecentApps },
-    { icon: 'lock-closed-outline', label: 'Customize lock screen', onPress: openLockEditor },
     { icon: 'settings-outline', label: 'Home screen settings', onPress: onOpenSettings },
   ];
   const menuHeight = items.length * ROW;

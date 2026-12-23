@@ -80,3 +80,9 @@ test('the app screen opens on the App Library once; the chip a person picks afte
   expect(load({ version: 11, design: 'pixel', drawerStyle: 'all' }).drawerStyle).toBe('all');
   expect(load({ version: 11, design: 'pixel', drawerStyle: 'groups' }).drawerStyle).toBe('groups');
 });
+
+test('the theme lock screen is switched off for the native side, and a saved lock design is left in storage', () => {
+  load({ version: 11, design: 'pixel', drawerStyle: 'all', lockScreen: true, lock: { style: 'dim' } });
+  expect(mockFake.store.get('lockScreen')).toBe('off');
+  expect(JSON.parse(mockFake.store.get('launcherSettings')!).lock).toEqual({ style: 'dim' });
+});

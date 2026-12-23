@@ -17,7 +17,6 @@ import { LiveWallpaper } from './src/components/LiveWallpaper';
 import { onAppLaunch } from './src/launchEvents';
 import { SettingsSheet } from './src/components/SettingsSheet';
 import { ChargeOnPlugIn } from './src/components/ChargeAnimation';
-import { LockEditor } from './src/lockscreen/LockEditor';
 import { NotificationCenter } from './src/components/NotificationCenter';
 import { RecentApps } from './src/components/RecentApps';
 import { OverlayPermissionCard, SetupCard, TopEdgeCard } from './src/components/SetupCard';
@@ -67,16 +66,6 @@ function HomeScreen() {
   useEffect(() => {
     LauncherKit?.setDoubleTapStatus?.(settings.doubleTapStatus);
   }, [settings.doubleTapStatus]);
-  // As the phone app, incoming calls come as a notification: without notification access Android drops it
-  // silently and a call shows nowhere. Ask once from home too, not only when the Phone app is opened.
-  useEffect(() => {
-    if (Platform.OS !== 'android' || !LauncherKit?.isDefaultDialer?.()) return;
-    const P = PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS;
-    if (!P) return;
-    PermissionsAndroid.check(P)
-      .then((ok) => (ok ? undefined : PermissionsAndroid.request(P)))
-      .catch(noted('App'));
-  }, []);
   const [settingsOpen, setSettingsOpen] = useState(false);
   /** Bumped when the Home button/bar is pressed: back to the first home page. */
   const [homeSignal, setHomeSignal] = useState(0);
@@ -180,10 +169,8 @@ function HomeScreen() {
     hideNotifications,
   ]);
 
-  // Apps already in the dock are not repeated on the home pages. The dock's
-  // Phone is this launcher's own, so another phone app stays on the pages.
-  const { phone: _phone, ...dockDefaults } = defaults;
-  const dockPackages = new Set(Object.values(LauncherKit ? dockDefaults : defaults).filter(Boolean));
+  // Apps already in the dock are not repeated on the home pages.
+  const dockPackages = new Set(Object.values(defaults).filter(Boolean));
   const pageApps = apps.filter((a) => !dockPackages.has(a.packageName));
   const isStandard = settings.layout === 'standard';
 
@@ -324,8 +311,6 @@ function HomeScreen() {
         blurTarget={homeRef}
         onClose={() => setSettingsOpen(false)}
       />
-      {/* Customize the lock screen (from Settings, or touch and hold on the lock screen). */}
-      <LockEditor />
       {/* The charging animation when the charger goes in. */}
       <ChargeOnPlugIn enabled={settings.chargeAnimation} />
       {/* The same iOS-style status row on the home screen and in settings (the panels draw their own while open). */}

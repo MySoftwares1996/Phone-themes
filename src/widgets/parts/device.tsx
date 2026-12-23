@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { InstalledAppIcon, openApp } from '../../components/InstalledAppIcon';
 import { LauncherKit, type Contact, type InstalledApp, type RecentCall } from '../../../modules/launcher-kit';
-import { avatarColors, formatWhen, initials, placeCall } from '../../dialer/useCalls';
+import { avatarColors, formatWhen, initials, placeCall } from '../../calls/useCalls';
 import { useNotifications } from '../../hooks/useNotifications';
 import { getRecentApps } from '../../recentApps';
 import { lastMusic, useBattery, useNowPlaying } from '../useWidgetData';

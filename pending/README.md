@@ -220,3 +220,15 @@ phone. That is a native image model, so it cannot arrive over the air and has no
 new lock-screen editor are in JavaScript and ship as an OTA. Rounded tint and Editorial use Android's built-in fonts
 (heavy sans and serif); bundled typefaces are a separate step and were not added (a font file in the app could change
 the native fingerprint, which has not been checked).
+
+## Remove the old Phone app and lock screen from the native side (not done, needs an APK)
+
+The theme's lock screen and the Phone app (dialer) were removed from the JavaScript in the app (Settings rows, editor,
+screens). The installed APK still contains their native screens, switched off: the lock screen's switch is forced off
+at start-up, and the two React names (`lockscreen`, `dialer`) stay registered as stubs that close at once.
+
+To delete them for good, an APK build would remove: `LockScreenActivity`, `DialerActivity`, `DialerCallService`,
+`DialerExtras`, `CallManager` (and their manifest entries, styles and the `phone_app_*` icons), plus the matching
+functions in `LauncherKitModule.kt` and `LauncherKitModule.ts` (`openDialer`, `finishDialer`, `requestDefaultDialer`,
+`isDefaultDialer`, `unlockLockScreen`, `supportsLockScreen` and the call functions). That also changes the native
+fingerprint, so it must wait for the owner's go-ahead for an APK. Not written yet, not compiled.
