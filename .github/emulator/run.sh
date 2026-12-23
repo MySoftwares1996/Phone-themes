@@ -519,6 +519,7 @@ burst qs-over-app-open
 sleep 1; shot qs-over-app
 opens1=$(sh_ logcat -d -s PhoneThemes | grep -cE "Panel: (controls|notifications)")
 sh_ logcat -d -s PhoneThemes | grep "Panel:" | tail -4 | while read -r l; do note "  $l"; done
+sh_ logcat -d -s PhoneThemes | grep "ShadeEvent:" | tail -6 | while read -r l; do note "  $l"; done
 [ $((opens1 - opens0)) -le 1 ] && pass "One pull over an app opens the panel once ($((opens1 - opens0)))" || fail "One pull over an app opened the panel $((opens1 - opens0)) times"
 screen_has 'Edit tiles' && pass "Quick Settings (not the shade) after a pull on the right over an app" || fail "A pull on the right over an app didn't end in Quick Settings"
 front_is_panel && pass "Quick Settings opens over an app" || fail "Quick Settings over an app: front is $(resumed)"
