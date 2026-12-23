@@ -43,15 +43,15 @@ test('static helpers are kept, React markers are not', () => {
   expect(Text).toBeDefined();
 });
 
-test('installing replaces the Text that react-native hands out, and a text then draws with the sans family', () => {
-  jest.isolateModules(() => {
-    const RN = require('react-native');
-    jest.replaceProperty(RN.Platform, 'OS', 'android');
-    const before = RN.Text;
-    require('../src/design/systemFont').installSystemFont();
-    const after = RN.Text;
-    expect(after).not.toBe(before);
-    expect(after.displayName).toMatch(/^SansDefault/);
-    jest.restoreAllMocks();
+test('no screen takes Text or TextInput from react-native itself, which would miss the font', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const files = (dir: string): string[] =>
+    fs.readdirSync(dir, { withFileTypes: true }).flatMap((e: any) => (e.isDirectory() ? files(path.join(dir, e.name)) : [path.join(dir, e.name)]));
+  const wrong = [...files('src'), 'App.tsx'].filter((file) => {
+    if (!file.endsWith('.tsx')) return false;
+    const imports = fs.readFileSync(file, 'utf8').match(/import \{[^}]*\} from 'react-native';/g) ?? [];
+    return imports.some((i: string) => /[{,]\s*Text(Input)?\s*[,}]/.test(i));
   });
+  expect(wrong).toEqual([]);
 });

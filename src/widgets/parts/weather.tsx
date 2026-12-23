@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '../../design/systemFont';
 import { useMinute } from '../../hooks/useMinute';
 import { describeWeather, useWeather, type Weather } from '../useWidgetData';
 import { type IconName, TEXT, type WidgetProps, scaleOf, Shell, Cap, Action, LineWidget, smallText, styles } from './shared';

@@ -2,7 +2,8 @@ import { BlurTargetView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { AppState, BackHandler, Platform, StyleSheet, Text, View } from 'react-native';
+import { AppState, BackHandler, Platform, StyleSheet, View } from 'react-native';
+import { Text } from './src/design/systemFont';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { LauncherKit } from './modules/launcher-kit';

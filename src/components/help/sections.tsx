@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { AppState, Text } from 'react-native';
+import { AppState } from 'react-native';
+import { Text } from '../../design/systemFont';
 
 import { LauncherKit } from '../../../modules/launcher-kit';
 import type { useOtaUpdates } from '../../hooks/useOtaUpdates';

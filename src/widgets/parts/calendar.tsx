@@ -1,4 +1,5 @@
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '../../design/systemFont';
 import { launchIntent } from '../../launch';
 import { useMinute } from '../../hooks/useMinute';
 import { useNextEvent } from '../useWidgetData';

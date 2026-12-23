@@ -8,11 +8,10 @@ import {
   PanResponder,
   Pressable,
   StyleSheet,
-  Text,
-  TextInput,
   View,
   type GestureResponderHandlers,
 } from 'react-native';
+import { Text, TextInput } from '../design/systemFont';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { InstalledApp } from '../../modules/launcher-kit';

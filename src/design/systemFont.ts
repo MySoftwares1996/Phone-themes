@@ -1,7 +1,5 @@
 import { createElement, useContext, type ComponentType } from 'react';
-import { Platform, type TextStyle } from 'react-native';
-
-import { noted } from '../support/errorLog';
+import { Text as RNText, TextInput as RNTextInput, type TextInputProps, type TextProps, type TextStyle } from 'react-native';
 
 /**
  * React Native draws text with no font chosen in the phone's default typeface. On some phones (an Oppo with ColorOS,
@@ -36,20 +34,9 @@ export function withDefaultFont<P extends WithStyle>(Base: ComponentType<P>, fam
   return Wrapped as unknown as ComponentType<P>;
 }
 
-let installed = false;
-
-/** Call once, before anything is drawn (index.ts). Android only; does nothing twice. */
-export function installSystemFont() {
-  if (installed || Platform.OS !== 'android') return;
-  installed = true;
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const text = require('react-native/Libraries/Text/Text');
-    text.default = withDefaultFont(text.default);
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const input = require('react-native/Libraries/Components/TextInput/TextInput');
-    input.default = withDefaultFont(input.default, SANS, false);
-  } catch (e) {
-    noted('systemFont')(e);
-  }
-}
+/**
+ * The app's Text and TextInput: import these, never React Native's own. (Replacing React Native's own at start-up
+ * does not work in a release build: its exports cannot be assigned to.)
+ */
+export const Text = withDefaultFont(RNText as unknown as ComponentType<TextProps>);
+export const TextInput = withDefaultFont(RNTextInput as unknown as ComponentType<TextInputProps>, SANS, false) as unknown as typeof RNTextInput;

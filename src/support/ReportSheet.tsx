@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, Share, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, Share, View } from 'react-native';
+import { Text } from '../design/systemFont';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ui } from '../design/controls';

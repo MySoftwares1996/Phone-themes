@@ -1,6 +1,7 @@
 import * as IntentLauncher from 'expo-intent-launcher';
 import { useEffect, useState } from 'react';
-import { AppState, Image, StyleSheet, Text, View } from 'react-native';
+import { AppState, Image, StyleSheet, View } from 'react-native';
+import { Text } from '../design/systemFont';
 
 import { LauncherKit, type InstalledApp } from '../../modules/launcher-kit';
 import { md, useLightScheme } from '../pixel/md';

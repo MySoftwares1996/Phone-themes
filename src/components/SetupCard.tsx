@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../design/systemFont';
 
 import type { SetupStatus } from '../hooks/useLauncherSetup';
 import { ui } from '../design/controls';

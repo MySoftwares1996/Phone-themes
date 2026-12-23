@@ -1,4 +1,5 @@
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '../../design/systemFont';
 import { openClockApp } from '../../launch';
 import { shortTime, useMinute } from '../../hooks/useMinute';
 import { TEXT, INK, type WidgetProps, scaleOf, Shell, styles } from './shared';

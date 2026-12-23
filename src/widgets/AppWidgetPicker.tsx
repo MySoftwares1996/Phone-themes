@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, View } from 'react-native';
+import { Text, TextInput } from '../design/systemFont';
 
 import { LauncherKit, type WidgetProvider } from '../../modules/launcher-kit';
 import { Segmented } from '../components/Segmented';

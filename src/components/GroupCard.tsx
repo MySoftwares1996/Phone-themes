@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../design/systemFont';
 
 import type { AppGroup } from '../appGroups';
 import { radius, space, type } from '../design/tokens';
