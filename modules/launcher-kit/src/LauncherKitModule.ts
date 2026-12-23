@@ -62,6 +62,19 @@ declare class LauncherKitModule extends NativeModule<{
   /** Starts a call; without the permission it opens the phone's dial pad with the number and returns false. */
   placeCall(number: string): boolean;
 
+  // Lock screen. Missing in builds without it, so call supportsLockScreen with `?.` first.
+  supportsLockScreen?(): boolean;
+  /** Whether the user turned on the lock screen's service under Accessibility. */
+  isLockServiceOn(): boolean;
+  openLockServiceSettings(): void;
+  /** Android's own unlock (fingerprint, face or PIN), then the lock screen goes. */
+  unlockLockScreen(): boolean;
+  /** Returns whether the torch is now on. */
+  toggleTorch(): boolean;
+  openCamera(): boolean;
+  /** Android's picture chooser; the address of the launcher's own copy, or null when none was chosen. */
+  pickLockPhotoAsync(): Promise<string | null>;
+
   // Widgets from other apps
   /** Every widget the installed apps offer. */
   getWidgetProviders(): WidgetProvider[];

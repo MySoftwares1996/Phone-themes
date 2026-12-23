@@ -5,12 +5,9 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 
 ## Parked now
 
-- `android-17-target.patch` (owner asked for Android 17 targeting, 23 Dec): `plugins/with-target-sdk.js` sets
-  `android.targetSdkVersion=37` (the property Expo's Gradle setup reads; compileSdk is already 37). The launcher no longer
-  sends any notification's own intent, so the background-start part of the first version of this patch is gone. To check
-  first on the phone: the swipe down on the home screen (it calls Android's `StatusBarManager` by reflection) and widgets
-  from other apps. Not compiled, and the emulator runs Android 15, so it cannot show target-37 behaviour. Left out of the
-  clean-up APK on purpose: one kind of change per APK, so a problem can be told apart.
+Nothing. The lock screen (four layouts) and Android 17 targeting went into the APK the owner asked for with "all pending
+items" (24 Dec). Not verified on a phone: the lock screen on ColorOS, and target 37 (check the swipe down on the home
+screen and widgets from other apps).
 
 ## Done: the native clean-up (owner: "Write the clean-up and start the APK build", 23 Dec)
 

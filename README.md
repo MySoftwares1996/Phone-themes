@@ -100,8 +100,11 @@ From a computer instead: `npx eas-cli@latest update --channel production --platf
 
 Everything native is one small Expo module, `modules/launcher-kit/android` (Kotlin). It lists and opens the apps and
 their icons, hosts other apps' widgets, reads what the widgets show (battery, calendar, rough location, contacts, recent
-calls, notifications and music) and pulls down Android's own panel. It draws nothing over other apps and has no
-accessibility service.
+calls, notifications and music) and pulls down Android's own panel. It draws nothing over other apps.
+
+The lock screen (Settings → Lock screen: Big clock, Stacked, Corner, Analog, each edited on its own) is shown over
+Android's own lock as the screen goes off; the PIN or fingerprint stays Android's. It needs the accessibility service
+"Phone Themes lock screen", which only notices the screen turning off and reads nothing on it.
 
 Permissions, each asked for only when its widget is tapped: calendar, rough location, contacts, call history, phone
 (calling with one tap). Music and an app's latest notification need Android's "Notification access".

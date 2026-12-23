@@ -26,6 +26,30 @@
   </queries>
 
   <application>
+    <!-- The lock screen, shown over Android's own when the phone is woken. Own task, never in Recents. -->
+    <activity
+      android:name="expo.modules.launcherkit.LockScreenActivity"
+      android:theme="@style/LauncherKit.LockScreen"
+      android:taskAffinity="${applicationId}.lockscreen"
+      android:launchMode="singleInstance"
+      android:excludeFromRecents="true"
+      android:showWhenLocked="true"
+      android:screenOrientation="portrait"
+      android:exported="false"
+      android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode" />
+
+    <!-- Opens the lock screen as the screen goes off; the user turns it on under Accessibility. -->
+    <service
+      android:name="expo.modules.launcherkit.LockScreenService"
+      android:label="@string/launcherkit_lock_label"
+      android:exported="true"
+      android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+      <intent-filter>
+        <action android:name="android.accessibilityservice.AccessibilityService" />
+      </intent-filter>
+      <meta-data android:name="android.accessibilityservice" android:resource="@xml/lock_screen_service" />
+    </service>
+
     <!-- The Music widget and an app's latest notification in the App widget: the user turns on "Notification access".
          Android remembers that choice by this class name, so the name must stay. -->
     <service

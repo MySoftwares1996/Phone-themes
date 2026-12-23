@@ -22,7 +22,7 @@ test('the app declares exactly the functions the Android code has', () => {
 
 test('every screen or service in the manifest exists in the Android code', () => {
   const classes = all(manifest, /android:name="expo\.modules\.launcherkit\.(\w+)"/g);
-  expect(classes).toEqual(['NotificationCenterService']);
+  expect(classes).toEqual(['LockScreenActivity', 'LockScreenService', 'NotificationCenterService']);
   for (const name of classes) expect(kotlin).toContain(`class ${name}`);
 });
 

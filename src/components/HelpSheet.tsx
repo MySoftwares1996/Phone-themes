@@ -10,6 +10,8 @@ import type { useOtaUpdates } from '../hooks/useOtaUpdates';
 import { ink, md } from '../pixel/md';
 import { useLightScheme } from '../pixel/scheme';
 import { HomeScreenSettings } from './help/homeScreen';
+import { LockScreenSettings } from './help/lockScreen';
+import { LauncherKit } from '../../modules/launcher-kit';
 import { ReportSection, UpdatesRow, VersionNote } from './help/sections';
 import { StatusBarBand } from './StatusBarBand';
 import { Divider, Row, styles } from './help/ui';
@@ -29,10 +31,10 @@ export function HelpSheet({
   const { height } = useWindowDimensions();
   const [anim] = useState(() => new Animated.Value(0));
   const [mounted, setMounted] = useState(visible);
-  const [homePage, setHomePage] = useState(false);
+  const [page, setPage] = useState<'home' | 'lock' | null>(null);
   // Settings always opens on its first page.
-  if (!visible && !mounted && homePage) setHomePage(false);
-  useBackLayer(visible && homePage, () => setHomePage(false));
+  if (!visible && !mounted && page) setPage(null);
+  useBackLayer(visible && !!page, () => setPage(null));
 
   useEffect(() => {
     if (visible) {
@@ -59,13 +61,13 @@ export function HelpSheet({
       >
         <StatusBarBand />
         <View style={[styles.header, { paddingTop: 10 }]}>
-          {homePage && (
-            <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => setHomePage(false)} style={styles.back}>
+          {page && (
+            <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => setPage(null)} style={styles.back}>
               <Ionicons name="chevron-back" size={26} color={ink.text} />
             </Pressable>
           )}
           <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.title}>
-            {homePage ? 'Home screen' : 'Settings'}
+            {page === 'home' ? 'Home screen' : page === 'lock' ? 'Lock screen' : 'Settings'}
           </Text>
           <Pressable accessibilityRole="button" onPress={onClose} style={({ pressed }) => [styles.doneButton, pressed && styles.rowPressed]}>
             <Text style={styles.doneLink}>Done</Text>
@@ -76,13 +78,21 @@ export function HelpSheet({
           contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}
           showsVerticalScrollIndicator={false}
         >
-          {homePage ? (
+          {page === 'home' ? (
             <HomeScreenSettings />
+          ) : page === 'lock' ? (
+            <LockScreenSettings />
           ) : (
             // One plain list, no headings; the version sits at the bottom.
             <View style={styles.grow}>
-              <Row title="Home screen" icon="home-outline" onPress={() => setHomePage(true)} chevron />
+              <Row title="Home screen" icon="home-outline" onPress={() => setPage('home')} chevron />
               <Divider />
+              {LauncherKit?.supportsLockScreen?.() && (
+                <>
+                  <Row title="Lock screen" icon="lock-closed-outline" onPress={() => setPage('lock')} chevron />
+                  <Divider />
+                </>
+              )}
               <UpdatesRow updates={updates} />
               <ReportSection />
               <Divider />

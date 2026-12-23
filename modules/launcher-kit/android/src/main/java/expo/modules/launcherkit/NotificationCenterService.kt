@@ -43,6 +43,8 @@ class NotificationCenterService : NotificationListenerService() {
   }
 
   override fun onNotificationPosted(sbn: StatusBarNotification?) {
+    // An alarm or call while the lock screen is up: open its full screen, not just a banner.
+    sbn?.notification?.fullScreenIntent?.let { LockScreenActivity.current?.fullScreenAlert(it) }
     version++
     changed()
   }
