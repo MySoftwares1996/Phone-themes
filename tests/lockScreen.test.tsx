@@ -24,7 +24,7 @@ import { LockFace } from '../src/lockscreen/LockFace';
 beforeEach(() => mockFake.store.clear());
 
 test('each layout keeps its own look, and bad saved values fall back', () => {
-  expect(loadLock()).toEqual({ layout: 'big', looks: DEFAULT_LOOKS });
+  expect(loadLock()).toEqual({ layout: 'glance', looks: DEFAULT_LOOKS });
   saveLock({ layout: 'analog', looks: { ...DEFAULT_LOOKS, analog: { ...DEFAULT_LOOKS.analog, font: 'mono', size: 5, colour: 'red' } } });
   const got = loadLock();
   expect(got.layout).toBe('analog');
@@ -53,6 +53,24 @@ test('waiting notifications show their title and text', async () => {
   const shown = JSON.stringify(tree.toJSON());
   expect(shown).toContain('Ravi');
   expect(shown).toContain('At 6?');
+  act(() => tree.unmount());
+  LauncherKit.hasNotificationAccess = () => false;
+});
+
+test('Glass Glance keeps one card for each app and opens it on a tap', async () => {
+  const { LauncherKit } = jest.requireMock('../modules/launcher-kit');
+  const note = (key: string, title: string) => ({ key, packageName: 'p', title, text: '', postTime: 0 });
+  Object.assign(LauncherKit, {
+    hasNotificationAccess: () => true,
+    getNotificationsVersion: () => 2,
+    getNotifications: () => [note('a', 'Newest'), note('b', 'Older')],
+    getNowPlaying: () => null,
+  });
+  let tree!: ReturnType<typeof create>;
+  await act(async () => void (tree = create(createElement(LockFace, { layout: 'glance', look: DEFAULT_LOOKS.glance }))));
+  expect(JSON.stringify(tree.toJSON())).not.toContain('Older');
+  act(() => tree.root.findAll((n) => n.props.accessibilityRole === 'button' && !!n.props.onPress && !n.props.disabled).at(-1)!.props.onPress());
+  expect(JSON.stringify(tree.toJSON())).toContain('Older');
   act(() => tree.unmount());
   LauncherKit.hasNotificationAccess = () => false;
 });

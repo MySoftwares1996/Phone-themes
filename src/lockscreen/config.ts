@@ -1,9 +1,9 @@
 import { LauncherKit } from '../../modules/launcher-kit';
 import { noted } from '../support/errorLog';
 
-export const LAYOUTS = ['big', 'stacked', 'corner', 'analog'] as const;
+export const LAYOUTS = ['glance', 'big', 'stacked', 'corner', 'analog'] as const;
 export type Layout = (typeof LAYOUTS)[number];
-export const LAYOUT_NAMES: Record<Layout, string> = { big: 'Big clock', stacked: 'Stacked', corner: 'Corner', analog: 'Analog' };
+export const LAYOUT_NAMES: Record<Layout, string> = { glance: 'Glass Glance', big: 'Big clock', stacked: 'Stacked', corner: 'Corner', analog: 'Analog' };
 
 export const FONTS = ['thin', 'bold', 'serif', 'mono'] as const;
 export type Font = (typeof FONTS)[number];
@@ -30,13 +30,15 @@ export type Look = {
 export type LockConfig = { layout: Layout; looks: Record<Layout, Look> };
 
 export const DEFAULT_LOOKS: Record<Layout, Look> = {
+  glance: { font: 'thin', size: 0.7, colour: '#FFFFFF', widgets: ['weather', 'battery', 'event', 'notifications'], photo: null },
   big: { font: 'thin', size: 0.7, colour: '#FFFFFF', widgets: ['weather', 'battery', 'event'], photo: null },
   stacked: { font: 'bold', size: 0.7, colour: '#FFD3A8', widgets: ['weather'], photo: null },
   corner: { font: 'bold', size: 0.7, colour: '#FFFFFF', widgets: ['notifications'], photo: null },
   analog: { font: 'thin', size: 0.7, colour: '#FFD3A8', widgets: ['weather', 'battery'], photo: null },
 };
 
-export const BACKGROUNDS: Record<Layout, readonly [string, string]> = {
+export const BACKGROUNDS: Record<Layout, readonly [string, string, ...string[]]> = {
+  glance: ['#5B45C9', '#232A55', '#1B8F86'],
   big: ['#1E2A3A', '#4F6D7A'],
   stacked: ['#3A2A6A', '#C2557A'],
   corner: ['#7FB3C8', '#15242F'],
@@ -65,7 +67,7 @@ export function loadLock(): LockConfig {
     noted('LockScreen')(e);
   }
   const looks = Object.fromEntries(LAYOUTS.map((l) => [l, readLook(saved.looks?.[l], DEFAULT_LOOKS[l])])) as Record<Layout, Look>;
-  return { layout: LAYOUTS.includes(saved.layout as Layout) ? saved.layout! : 'big', looks };
+  return { layout: LAYOUTS.includes(saved.layout as Layout) ? saved.layout! : 'glance', looks };
 }
 
 export function saveLock(config: LockConfig) {
