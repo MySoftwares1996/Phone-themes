@@ -144,9 +144,21 @@ class NotificationCenterService : NotificationListenerService() {
             "title" to (if (blank) appLabel(context, sbn.packageName) else (title ?: "")),
             "text" to (if (blank) "Tap to open" else (text ?: "")),
             "postTime" to sbn.postTime.toDouble(),
+            "secret" to isSecret(service, sbn),
           )
         }
         .sortedByDescending { it["postTime"] as Double }
+    }
+
+    /** The app, or the person for that kind of notification, asked for it never to show on a lock screen. */
+    private fun isSecret(service: NotificationListenerService, sbn: StatusBarNotification): Boolean {
+      if (sbn.notification.visibility == Notification.VISIBILITY_SECRET) return true
+      if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) return false
+      return runCatching {
+        val ranking = NotificationListenerService.Ranking()
+        service.currentRanking.getRanking(sbn.key, ranking) &&
+          ranking.channel?.lockscreenVisibility == Notification.VISIBILITY_SECRET
+      }.getOrDefault(false)
     }
 
     private fun appLabel(context: Context, packageName: String): String = try {

@@ -44,8 +44,15 @@ export function LockNotifications({ preview, glass }: { preview: boolean; glass?
   );
 }
 
+/** The time, with the day in front for one that has been waiting since an earlier day. */
+export function postedAt(ms: number, now: Date) {
+  const then = new Date(ms);
+  const time = then.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  return then.toDateString() === now.toDateString() ? time : `${then.toLocaleDateString([], { day: 'numeric', month: 'short' })}, ${time}`;
+}
+
 function Card({ n, app, glass }: { n: AppNotification; app: string; glass?: ViewStyle }) {
-  const time = new Date(n.postTime).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const time = postedAt(n.postTime, new Date());
   return (
     <View style={[styles.card, glass]}>
       <AppPicture packageName={n.packageName} />

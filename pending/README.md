@@ -5,8 +5,7 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 
 ## Parked now
 
-- `lock-secret-notifications.patch`: the lock screen leaves out notifications an app marked as never to be shown on a
-  lock screen (the JavaScript side already does so once the phone sends the mark). Not compiled or tried yet.
+Nothing.
 
 ## Already built
 

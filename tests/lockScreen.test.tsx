@@ -21,6 +21,7 @@ import { inWords, timeParts, towardsWhite } from '../src/lockscreen/Clock';
 import { CLOCKS, DEFAULT_LOOKS, LAYOUTS, loadLock, saveLock, sharePhoto } from '../src/lockscreen/config';
 import { LockEditor } from '../src/lockscreen/LockEditor';
 import { LockFace } from '../src/lockscreen/LockFace';
+import { postedAt } from '../src/lockscreen/LockNotifications';
 
 beforeEach(() => mockFake.store.clear());
 
@@ -157,4 +158,10 @@ test('widgets are added and removed, and the clock made bigger, in the editor', 
   await tap('Done');
   expect(onDone).toHaveBeenCalledWith({ ...DEFAULT_LOOKS.big, size: 0.8, widgets: ['battery', 'event'], music: true });
   act(() => tree.unmount());
+});
+
+test('a notification from an earlier day says which day', () => {
+  const now = new Date(2026, 11, 24, 9, 0);
+  expect(postedAt(new Date(2026, 11, 24, 8, 0).getTime(), now)).not.toContain(',');
+  expect(postedAt(new Date(2026, 11, 23, 8, 0).getTime(), now)).toContain('23');
 });

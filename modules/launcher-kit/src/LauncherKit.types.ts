@@ -30,7 +30,7 @@ export type AppNotification = {
   text: string;
   /** ms since epoch */
   postTime: number;
-  /** The app asked for it never to show on a lock screen. Sent by newer APKs only. */
+  /** The app asked for it never to show on a lock screen. Older APKs do not send it. */
   secret?: boolean;
 };
 

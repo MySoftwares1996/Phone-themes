@@ -149,7 +149,8 @@ export function useWeather(active: boolean) {
 
   const busy = useRef(false);
   const load = useCallback(async (ask = false) => {
-    if (!LauncherKit || busy.current) return;
+    // A tap that asks for permission is never dropped because a quiet refresh is still running.
+    if (!LauncherKit || (busy.current && !ask)) return;
     busy.current = true;
     try {
       await loadWeather(ask);

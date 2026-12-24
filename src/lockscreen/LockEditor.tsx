@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, PanResponder, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Alert, KeyboardAvoidingView, Modal, PanResponder, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LauncherKit } from '../../modules/launcher-kit';
@@ -173,6 +173,14 @@ export function LockEditor({
     }, noted('LockScreen'));
   };
   const digits = !['words', 'dial', 'dots'].includes(look.clock);
+  // Close and Back ask first, so changes are not lost by a stray swipe.
+  const leave = () => {
+    if (!past.length) return onCancel();
+    Alert.alert('Discard your changes?', undefined, [
+      { text: 'Keep editing', style: 'cancel' },
+      { text: 'Discard', style: 'destructive', onPress: onCancel },
+    ]);
+  };
 
   const pages: Record<Tab, ReactNode> = {
     clock: (
@@ -312,14 +320,14 @@ export function LockEditor({
   };
 
   return (
-    <Modal visible animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={onCancel}>
+    <Modal visible animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={leave}>
       <View style={styles.fill}>
         <LockFace layout={layout} look={look} onPick={(part) => setTab(part === 'clock' ? 'clock' : 'cards')} />
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
           <LockFoot look={look} glass={layout === 'glance'} />
         </View>
         <View style={[styles.top, { top: insets.top + 6 }]}>
-          <Pressable accessibilityRole="button" onPress={onCancel} style={styles.link}>
+          <Pressable accessibilityRole="button" onPress={leave} style={styles.link}>
             <Text style={styles.linkText}>Close</Text>
           </Pressable>
           <Pressable accessibilityRole="button" accessibilityState={{ disabled: !past.length }} disabled={!past.length} onPress={undo} style={[styles.link, !past.length && styles.faded]}>
