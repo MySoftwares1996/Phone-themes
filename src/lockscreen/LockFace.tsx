@@ -2,6 +2,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
 import { Text } from '../design/systemFont';
 import { useMinute } from '../hooks/useMinute';
 import { useBattery, useNextEvent, useWeather } from '../widgets/useWidgetData';
@@ -42,6 +44,8 @@ function Pills({ look }: { look: Look }) {
 export function LockFace({ layout, look, onPick }: { layout: Layout; look: Look; onPick?: (part: 'clock' | 'widgets') => void }) {
   const now = useMinute();
   const { width } = useWindowDimensions();
+  // Clear of the status bar above and of the buttons below, which sit higher on phones with a navigation bar.
+  const insets = useSafeAreaInsets();
   // The list scrolls only when it does not fit, so that otherwise a swipe up anywhere opens the phone.
   const [room, setRoom] = useState(0);
   const [needed, setNeeded] = useState(0);
@@ -59,7 +63,7 @@ export function LockFace({ layout, look, onPick }: { layout: Layout; look: Look;
       <LinearGradient colors={scene} style={StyleSheet.absoluteFill} />
       {look.photo && <Image source={{ uri: look.photo }} style={StyleSheet.absoluteFill} resizeMode="cover" blurRadius={look.blur * 20} />}
       {look.photo && <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0,0,0,${(look.dim * 0.8).toFixed(2)})` }]} />}
-      <View style={[styles.content, glance && styles.glance]}>
+      <View style={[styles.content, glance && styles.glance, { paddingTop: insets.top + (glance ? 24 : 48), paddingBottom: insets.bottom + 88 }]}>
         {(layout === 'big' || glance) && dateText}
         <Pressable
           accessibilityRole={onPick ? 'button' : undefined}
@@ -68,7 +72,7 @@ export function LockFace({ layout, look, onPick }: { layout: Layout; look: Look;
           onPress={() => onPick?.('clock')}
           style={[styles.clock, onPick && styles.picked, { alignSelf: SIDE[look.place] }]}
         >
-          <Clock kind={look.clock} colour={look.colour} now={now} format={look.format} size={size} place={look.place} />
+          <Clock finish={look.finish} kind={look.clock} colour={look.colour} now={now} format={look.format} size={size} place={look.place} />
         </Pressable>
         {layout !== 'big' && !glance && dateText}
         <ScrollView
@@ -87,8 +91,8 @@ export function LockFace({ layout, look, onPick }: { layout: Layout; look: Look;
 }
 
 const styles = StyleSheet.create({
-  content: { flex: 1, paddingHorizontal: 24, paddingTop: 72, paddingBottom: 110 },
-  glance: { paddingHorizontal: 16, paddingTop: 48, paddingBottom: 100 },
+  content: { flex: 1, paddingHorizontal: 24 },
+  glance: { paddingHorizontal: 16 },
   clock: { borderWidth: 2, borderColor: 'transparent', borderRadius: 18, paddingHorizontal: 8, maxWidth: '100%' },
   picked: { borderColor: '#FFFFFF', borderStyle: 'dashed' },
   date: { color: '#FFFFFF', fontSize: 17, textAlign: 'center', marginVertical: 8 },

@@ -1,14 +1,20 @@
+import { useState } from 'react';
 import { StyleSheet, View, type TextStyle } from 'react-native';
 
 import { Text } from '../design/systemFont';
 import { shortTime } from '../hooks/useMinute';
-import type { ClockStyle, Look } from './config';
+import type { ClockStyle, Finish, Look } from './config';
 
 /** The time as hour and minute, in the phone's own clock or the chosen one; no AM or PM. */
 export function timeParts(now: Date, format: Look['format']): [string, string] {
-  if (format === 'auto') return shortTime(now).split(':') as [string, string];
+  const minute = String(now.getMinutes()).padStart(2, '0');
+  if (format === 'auto') {
+    // Some languages part the two with a dot or "h", or put words around them: take the numbers, or count them here.
+    const [h, m] = shortTime(now).match(/\d+/g) ?? [];
+    return h && m ? [h, m] : [String(now.getHours()), minute];
+  }
   const hour = format === '24' ? String(now.getHours()).padStart(2, '0') : String(now.getHours() % 12 || 12);
-  return [hour, String(now.getMinutes()).padStart(2, '0')];
+  return [hour, minute];
 }
 
 const ONES = ['oh', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
@@ -41,25 +47,62 @@ function Hand({ angle, length, width, colour, size }: { angle: number; length: n
   );
 }
 
-/**
- * The time in the chosen style. `size` is the height of ordinary digits; every style is drawn to match it, so the
- * same component makes the lock screen's clock and the editor's small pictures of the styles.
- */
-export function Clock({
-  kind,
-  colour,
-  now,
-  format,
-  size,
-  place = 'centre',
-}: {
+type ClockProps = {
   kind: ClockStyle;
   colour: string;
   now: Date;
   format: Look['format'];
   size: number;
   place?: Look['place'];
-}) {
+};
+
+/** A colour moved towards white by `by` (0 to 1). */
+export const towardsWhite = (hex: string, by: number) =>
+  `#${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - by) + 255 * by).toString(16).padStart(2, '0')).join('')}`;
+
+const SLICES = 12;
+
+/**
+ * The clock in the chosen finish. Text cannot be filled with a gradient without another native library, so "Texture"
+ * draws the clock in thin horizontal slices, each a little lighter and more solid than the one above it.
+ */
+export function Clock({ finish = 'contrast', ...props }: ClockProps & { finish?: Finish }) {
+  const [height, setHeight] = useState(0);
+  if (finish !== 'texture') return <Digits {...props} />;
+  // White has nothing to shade from, so it starts at a soft violet.
+  const top = props.colour === '#FFFFFF' ? '#C9BFFF' : props.colour;
+  const step = height / SLICES;
+  return (
+    <View>
+      {/* Gives the size; drawn unseen until measured. */}
+      <View onLayout={(e) => setHeight(e.nativeEvent.layout.height)} style={height > 0 && styles.unseen}>
+        <Digits {...props} />
+      </View>
+      {height > 0 &&
+        Array.from({ length: SLICES }, (_, i) => {
+          const t = i / (SLICES - 1);
+          return (
+            <View
+              key={i}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              style={[styles.slice, { top: i * step, height: step, opacity: 0.65 + t * 0.33 }]}
+            >
+              <View style={{ position: 'absolute', left: 0, right: 0, top: -i * step, height }}>
+                <Digits {...props} colour={towardsWhite(top, t * 0.8)} />
+              </View>
+            </View>
+          );
+        })}
+    </View>
+  );
+}
+
+/**
+ * The time in the chosen style. `size` is the height of ordinary digits; every style is drawn to match it, so the
+ * same component makes the lock screen's clock and the editor's small pictures of the styles.
+ */
+function Digits({ kind, colour, now, format, size, place = 'centre' }: ClockProps) {
   const [hour, minute] = timeParts(now, format);
   const align = { textAlign: ALIGN[place] };
   if (kind === 'dial' || kind === 'dots') {
@@ -117,8 +160,8 @@ export function Clock({
     const text = { fontSize: size * 0.45, color: colour };
     return (
       <View>
-        <Text style={[text, align, { fontWeight: '800' }]}>{h}</Text>
-        <Text style={[text, align, { fontFamily: 'sans-serif-thin' }]}>{m}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={[text, align, { fontWeight: '800' }]}>{h}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={[text, align, { fontFamily: 'sans-serif-thin' }]}>{m}</Text>
       </View>
     );
   }
@@ -143,4 +186,6 @@ export function Clock({
 
 const styles = StyleSheet.create({
   tight: { includeFontPadding: false },
+  unseen: { opacity: 0 },
+  slice: { position: 'absolute', left: 0, right: 0, overflow: 'hidden' },
 });

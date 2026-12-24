@@ -5,8 +5,13 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 
 ## Parked now
 
-Nothing. The lock screen (four layouts) and Android 17 targeting went into the APK the owner asked for with "all pending
-items" (24 Dec). Not verified on a phone: the lock screen on ColorOS, and target 37 (check the swipe down on the home
+- `lock-secret-notifications.patch`: the lock screen leaves out notifications an app marked as never to be shown on a
+  lock screen (the JavaScript side already does so once the phone sends the mark). Not compiled or tried yet.
+
+## Already built
+
+The lock screen and Android 17 targeting went into the APK the owner asked for with "all pending items" (24 Dec).
+Not verified on a phone: the lock screen on ColorOS, and target 37 (check the swipe down on the home
 screen and widgets from other apps).
 
 ## Done: the native clean-up (owner: "Write the clean-up and start the APK build", 23 Dec)

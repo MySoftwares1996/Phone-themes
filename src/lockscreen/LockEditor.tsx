@@ -14,6 +14,7 @@ import {
   COLOUR_NAMES,
   COLOURS,
   DEFAULT_LOOKS,
+  FINISHES,
   SCENES,
   WIDGET_NAMES,
   WIDGETS,
@@ -161,7 +162,12 @@ export function LockEditor({
   const choosePhoto = () => {
     LauncherKit?.pickLockPhotoAsync().then((photo) => {
       if (!photo) return;
-      change({ photo });
+      // The phone deletes the picture used before, so Undo must not bring back its address.
+      setState((s) => ({
+        look: { ...s.look, photo },
+        past: [...s.past, s.look].map((l) => (l.photo ? { ...l, photo } : l)),
+        last: 'photo',
+      }));
       onPhoto?.(photo);
     }, noted('LockScreen'));
   };
@@ -174,13 +180,27 @@ export function LockEditor({
           {CLOCKS.map((c) => (
             <Big key={c} label={CLOCK_NAMES[c]} on={look.clock === c} onPress={() => change({ clock: c })}>
               <View style={styles.sample}>
-                <Clock kind={c} colour={look.colour} now={now} format={look.format} size={24} />
+                <Clock finish={look.finish} kind={c} colour={look.colour} now={now} format={look.format} size={24} />
               </View>
               <Text style={styles.small}>{CLOCK_NAMES[c]}</Text>
             </Big>
           ))}
         </ScrollView>
         <Text style={styles.label}>Swipe for all {CLOCKS.length} clock styles</Text>
+        <Text style={styles.label}>Finish</Text>
+        <View style={styles.row}>
+          {FINISHES.map((f) => {
+            const name = f === 'texture' ? 'Texture' : 'Contrast';
+            return (
+              <Big key={f} label={name} on={look.finish === f} onPress={() => change({ finish: f })}>
+                <View style={styles.sample}>
+                  <Clock finish={f} kind={look.clock} colour={look.colour} now={now} format={look.format} size={24} />
+                </View>
+                <Text style={styles.small}>{name}</Text>
+              </Big>
+            );
+          })}
+        </View>
         <Slider title="Clock size" value={look.size} onChange={(size) => change({ size })} />
         <Text style={styles.label}>Colour</Text>
         <View style={styles.row}>

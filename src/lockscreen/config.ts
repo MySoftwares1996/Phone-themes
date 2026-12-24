@@ -22,6 +22,10 @@ export const CLOCK_NAMES: Record<ClockStyle, string> = {
   dots: 'Dots',
 };
 
+/** Solid digits, or see-through ones that shade from the chosen colour down to near white. */
+export const FINISHES = ['contrast', 'texture'] as const;
+export type Finish = (typeof FINISHES)[number];
+
 export const COLOURS = ['#FFFFFF', '#FFD3A8', '#8BE0A4', '#8FC7FF', '#FF8FB1', '#C9A7FF'] as const;
 export const COLOUR_NAMES = ['White', 'Peach', 'Green', 'Blue', 'Pink', 'Purple'] as const;
 
@@ -51,6 +55,7 @@ export const SCENES: readonly (readonly [string, string, ...string[]])[] = [
 /** What one layout looks like; each layout keeps its own. */
 export type Look = {
   clock: ClockStyle;
+  finish: Finish;
   /** The clock's size, 0 (small) to 1 (large). */
   size: number;
   colour: string;
@@ -83,6 +88,7 @@ type Own = Pick<Look, 'clock' | 'size' | 'colour' | 'widgets'>;
 
 /** What every layout starts with. */
 const COMMON: Omit<Look, keyof Own> = {
+  finish: 'contrast',
   photo: null,
   scene: null,
   dim: 0.25,
@@ -133,6 +139,7 @@ function readLook(saved: (Partial<Look> & { font?: unknown }) | undefined, fallb
   const order = Array.isArray(saved?.order) ? saved.order.filter((p) => PARTS.includes(p)) : [];
   return {
     clock: oneOf(CLOCKS, saved?.clock, old),
+    finish: oneOf(FINISHES, saved?.finish, fallback.finish),
     size: share(saved?.size, fallback.size),
     colour: oneOf<string>(COLOURS, saved?.colour, fallback.colour),
     widgets: Array.isArray(saved?.widgets) ? WIDGETS.filter((w) => saved.widgets!.includes(w)) : fallback.widgets,

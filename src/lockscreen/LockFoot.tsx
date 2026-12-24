@@ -7,9 +7,12 @@ import { LauncherKit } from '../../modules/launcher-kit';
 import { Text } from '../design/systemFont';
 import type { Look } from './config';
 
+// Each wake makes a new lock screen; the torch may still be on from the last one.
+let torchWasOn = false;
+
 /** The bottom of the lock screen: the two chosen buttons and the way to open the phone. */
 export function LockFoot({ look, glass }: { look: Look; glass: boolean }) {
-  const [torch, setTorch] = useState(false);
+  const [torch, setTorch] = useState(torchWasOn);
   const button = (kind: Look['left']) => {
     if (kind === 'none') return <View style={styles.gap} />;
     const on = kind === 'torch' && torch;
@@ -18,7 +21,7 @@ export function LockFoot({ look, glass }: { look: Look; glass: boolean }) {
         accessibilityRole="button"
         accessibilityLabel={kind === 'torch' ? 'Torch' : 'Camera'}
         accessibilityState={kind === 'torch' ? { selected: torch } : undefined}
-        onPress={() => (kind === 'torch' ? setTorch(!!LauncherKit?.toggleTorch()) : LauncherKit?.openCamera())}
+        onPress={() => (kind === 'torch' ? setTorch((torchWasOn = !!LauncherKit?.toggleTorch())) : LauncherKit?.openCamera())}
         style={[styles.round, glass && styles.glass, on && styles.on]}
       >
         <Ionicons name={kind === 'torch' ? 'flashlight' : 'camera'} size={22} color={on ? '#111111' : '#FFFFFF'} />

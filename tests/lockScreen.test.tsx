@@ -17,7 +17,7 @@ jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }: { children: unknown }) => children,
 }));
 
-import { inWords } from '../src/lockscreen/Clock';
+import { inWords, timeParts, towardsWhite } from '../src/lockscreen/Clock';
 import { CLOCKS, DEFAULT_LOOKS, LAYOUTS, loadLock, saveLock, sharePhoto } from '../src/lockscreen/config';
 import { LockEditor } from '../src/lockscreen/LockEditor';
 import { LockFace } from '../src/lockscreen/LockFace';
@@ -117,4 +117,22 @@ test('a new picture replaces the old one everywhere it was used, and only there'
   const got = sharePhoto(config, 'new');
   expect(got.looks.analog.photo).toBe('new');
   expect(got.looks.big.photo).toBeNull();
+});
+
+test('the texture finish shades towards white, and secret notifications stay off the lock screen', async () => {
+  expect(towardsWhite('#000000', 0.5)).toBe('#808080');
+  expect(timeParts(new Date(2026, 0, 1, 8, 5), '24')).toEqual(['08', '05']);
+  const { LauncherKit } = jest.requireMock('../modules/launcher-kit');
+  Object.assign(LauncherKit, {
+    hasNotificationAccess: () => true,
+    getNotificationsVersion: () => 7,
+    getNotifications: () => [{ key: 'k', packageName: 'p', title: 'Vault', text: '', postTime: 0, secret: true }],
+    getNowPlaying: () => null,
+  });
+  let tree!: ReturnType<typeof create>;
+  const look = { ...DEFAULT_LOOKS.glance, finish: 'texture' as const };
+  await act(async () => void (tree = create(createElement(LockFace, { layout: 'glance', look }))));
+  expect(JSON.stringify(tree.toJSON())).not.toContain('Vault');
+  act(() => tree.unmount());
+  LauncherKit.hasNotificationAccess = () => false;
 });

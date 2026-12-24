@@ -26,7 +26,7 @@ function AppPicture({ packageName }: { packageName: string }) {
  * since anyone can see a locked phone. The editor passes `preview` to say where they will appear when none wait.
  */
 export function LockNotifications({ preview, glass }: { preview: boolean; glass?: ViewStyle }) {
-  const items = useNotifications(true);
+  const items = useNotifications(true).filter((n) => !n.secret);
   const nameOf = useAppNames();
   if (items.length === 0) {
     return preview ? (
