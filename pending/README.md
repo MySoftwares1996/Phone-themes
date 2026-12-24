@@ -13,6 +13,18 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
   covers the whole widget). The owner picked this from the drawing (24 Dec); building it needs their go-ahead. The new
   Kotlin file compiles against Android 23; it has not run on any phone or emulator.
 
+- `music-cover.patch` (audit PT-12, 24 Dec): the music cover is encoded once per song, not every two seconds. Not
+  compiled by a Gradle build and not run on a phone. Owner: "If any apk build required you should include next build."
+
+## To do as part of the next APK build
+
+- **Private signing key (audit PT-02).** Release APKs are signed with the public React Native debug key, so anyone can
+  sign an APK that installs over this one. Owner asked for it to be part of the next build (24 Dec). Needs, at that
+  time: a new key kept by the owner (stored as a GitHub Actions secret, never committed), and signing with
+  `apksigner` key rotation from the debug key so it installs over the current app. Try that on an emulator first. If
+  rotation does not work, the only way is uninstall and reinstall, which erases notes and settings: ask the owner
+  twice before that.
+
 ## Already built
 
 The lock screen and Android 17 targeting went into the APK the owner asked for with "all pending items" (24 Dec).

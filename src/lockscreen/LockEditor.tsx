@@ -17,6 +17,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LauncherKit } from '../../modules/launcher-kit';
+import { askToConfirm } from '../confirm';
 import { Slider } from '../components/Slider';
 import { Text } from '../design/systemFont';
 import { noted } from '../support/errorLog';
@@ -457,7 +458,15 @@ function Options({ section, lock, set }: { section: Section; lock: LockConfig; s
             <Toggle label="Night & charging glance" value={lock.glance} onChange={(glance) => set({ glance })} />
           </Group>
           <Group title="Start over">
-            <Chip label="Reset lock screen" onPress={() => set({ ...DEFAULT_LOCK, photo: lock.photo })} wide />
+            <Chip label="Reset lock screen" onPress={() =>
+                askToConfirm({
+                  title: 'Reset lock screen?',
+                  body: 'Your clock, widgets and colours go back to how they came. Your photo stays.',
+                  action: 'Reset',
+                  onYes: () => set({ ...DEFAULT_LOCK, photo: lock.photo }),
+                })
+              }
+              wide />
           </Group>
         </>
       );

@@ -38,7 +38,7 @@ export function HelpSheet({
   const [mounted, setMounted] = useState(visible);
   const [page, setPage] = useState<keyof typeof TITLES | null>(null);
   const { settings } = useLauncherSettings();
-  const needed = visible && !page ? readChecks().filter((c) => !c.ok).length : 0;
+  const needed = visible && !page ? readChecks().filter((c) => !c.ok && !c.optional).length : 0;
   // Settings always opens on its first page.
   if (!visible && !mounted && page) setPage(null);
   // Touch and hold on the lock screen: straight to its page, which opens the editor.

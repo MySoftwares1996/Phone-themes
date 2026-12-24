@@ -174,8 +174,12 @@ export function HomeScreenSettings() {
         {item(
           'grid',
           'Rows and columns',
-          `${settings.columns} × ${settings.rows}`,
+          // The App Library has its own layout of groups: say which view these change.
+          settings.drawerView === 'library' ? 'All apps view only' : `${settings.columns} × ${settings.rows}`,
           <>
+            {settings.drawerView === 'library' && (
+              <Text style={styles.rowSubtitle}>The App Library keeps two groups in a row. These change the “All apps” view.</Text>
+            )}
             <Text style={styles.rowSubtitle}>Apps in each row</Text>
             <Chips options={GRID_COLUMNS} value={settings.columns} onChange={(columns) => update({ columns })} />
             <Text style={styles.rowSubtitle}>Rows on one screen</Text>

@@ -44,6 +44,6 @@ Docs: https://docs.expo.dev/eas/index.md
 
 ## Releases (owner's rules)
 
-- Prefer over-the-air updates. Every push to the development branch publishes one automatically (`ota-update.yml`); no need to ask.
+- Prefer over-the-air updates. A push to the development branch does not publish: `ota-update.yml` is started by hand (it publishes by itself only on the default branch). Publish only when the owner asks.
 - Keep the runtime fingerprint equal to the APK the owner has installed (`npx expo-updates fingerprint:generate --platform android`), or OTA updates stop reaching the phone. Park native changes as patches in `pending/` until the owner approves an APK build.
 - Never start an APK build (`android-apk.yml`, manual only) without the owner's explicit permission. When a change needs native code, say so, explain why, and ask before building.

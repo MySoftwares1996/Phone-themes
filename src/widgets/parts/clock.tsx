@@ -1,7 +1,10 @@
-import { View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ui } from '../../design/controls';
 import { Text } from '../../design/systemFont';
 import { openClockApp } from '../../launch';
 import { shortTime, useMinute } from '../../hooks/useMinute';
+import { ink, useLightScheme } from '../../pixel/md';
+import { useStored } from '../personalData';
 import { TEXT, INK, type WidgetProps, scaleOf, Shell, styles } from './shared';
 
 function DialHand({ size, length, thick, angle, color }: { size: number; length: number; thick: number; angle: number; color: string }) {
@@ -143,7 +146,65 @@ export const CITIES: { name: string; zone: string }[] = [
   { name: 'London', zone: 'Europe/London' },
   { name: 'Dubai', zone: 'Asia/Dubai' },
   { name: 'Tokyo', zone: 'Asia/Tokyo' },
+  { name: 'India', zone: 'Asia/Kolkata' },
+  { name: 'Singapore', zone: 'Asia/Singapore' },
+  { name: 'Hong Kong', zone: 'Asia/Hong_Kong' },
+  { name: 'Riyadh', zone: 'Asia/Riyadh' },
+  { name: 'Paris', zone: 'Europe/Paris' },
+  { name: 'Sydney', zone: 'Australia/Sydney' },
+  { name: 'Toronto', zone: 'America/Toronto' },
+  { name: 'Los Angeles', zone: 'America/Los_Angeles' },
 ];
+
+/** The home screen widget's cities, at most four: the first four of the list until others are picked. */
+const WORLD_KEY = 'worldCities';
+const FIRST_FOUR = CITIES.slice(0, 4).map((c) => c.zone);
+
+function useWorldCities() {
+  const [zones, save] = useStored<string[]>(WORLD_KEY, FIRST_FOUR);
+  const picked = zones.flatMap((z) => CITIES.find((c) => c.zone === z) ?? []);
+  /** Tapping a picked city drops it (never the last one); a fifth takes the place of the earliest. */
+  const toggle = (zone: string) =>
+    save(zones.includes(zone) ? (zones.length > 1 ? zones.filter((z) => z !== zone) : zones) : [...zones, zone].slice(-4));
+  return { cities: picked.length ? picked : CITIES.slice(0, 4), zones, toggle };
+}
+
+/** In the widget's menu: which cities the world clock shows. */
+export function CityChoices() {
+  const { zones, toggle } = useWorldCities();
+  useLightScheme(); // redraw when the light or dark scheme changes
+  return (
+    <View style={cityStyles.block}>
+      <Text style={ui.label}>Cities (up to 4)</Text>
+      {/* A short scrolling box, so the menu never runs off the screen. */}
+      <ScrollView style={cityStyles.scroll} contentContainerStyle={cityStyles.chips} nestedScrollEnabled>
+        {CITIES.map((c) => {
+          const on = zones.includes(c.zone);
+          return (
+            <Pressable
+              key={c.zone}
+              accessibilityRole="button"
+              accessibilityState={{ selected: on }}
+              accessibilityLabel={c.name}
+              onPress={() => toggle(c.zone)}
+              style={[cityStyles.chip, { backgroundColor: on ? ink.pick('#1C1C1E', '#FFFFFF') : ink.a(0.1) }]}
+            >
+              <Text style={[cityStyles.name, { color: on ? ink.pick('#FFFFFF', '#000000') : ink.text }]}>{c.name}</Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+}
+
+const cityStyles = StyleSheet.create({
+  block: { gap: 8 },
+  scroll: { maxHeight: 130, flexGrow: 0 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  chip: { minHeight: 36, paddingHorizontal: 12, borderRadius: 18, justifyContent: 'center' },
+  name: { fontSize: 13, fontWeight: '600' },
+});
 
 /** The time in a zone as numbers, and how far it is from here ("Today", "−5:30", "Yesterday"). */
 function zoneClock(now: Date, zone: string) {
@@ -184,6 +245,7 @@ function zoneClock(now: Date, zone: string) {
 
 export function WorldClockWidget({ widget, width, height, active, editing, onLongPress: onHold }: WidgetProps) {
   const now = useMinute(active);
+  const { cities } = useWorldCities();
   const s = scaleOf(height);
   const wide = widget.size !== 'small';
   const pad = Math.max(12, Math.min(15, width * 0.09));
@@ -200,7 +262,7 @@ export function WorldClockWidget({ widget, width, height, active, editing, onLon
       onPress={() => openClockApp()}
       style={styles.worldGrid}
     >
-      {CITIES.map((c) => {
+      {cities.map((c) => {
         const t = zoneClock(now, c.zone);
         return (
           <View key={c.name} style={[styles.worldCell, { width: wide ? '25%' : '50%' }]}>

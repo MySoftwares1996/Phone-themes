@@ -13,6 +13,7 @@ import {
   withEntry,
   type WeightEntry,
 } from '../personalData';
+import { askToConfirm } from '../../confirm';
 import { ui } from '../../design/controls';
 import { ink } from '../../pixel/md';
 import { MUTED, TEXT, type WidgetProps, scaleOf, Shell, Cap, EditorModal, NOTE_ACCENT, styles } from './shared';
@@ -279,7 +280,14 @@ export function WeightWidget({ widget, width, height, editing, onLongPress: onHo
                     accessibilityRole="button"
                     accessibilityLabel={`Delete ${e.day}`}
                     hitSlop={15}
-                    onPress={() => setLog(log.filter((x) => x.day !== e.day))}
+                    onPress={() =>
+                      askToConfirm({
+                        title: 'Delete this weight?',
+                        body: `${e.day}: ${formatWeight(e.kg, pounds)} ${unit}`,
+                        action: 'Delete',
+                        onYes: () => setLog(log.filter((x) => x.day !== e.day)),
+                      })
+                    }
                   >
                     <Ionicons name="trash-outline" size={18} color={ink.muted} />
                   </Pressable>

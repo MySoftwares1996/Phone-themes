@@ -7,7 +7,8 @@ import { launchIntent } from '../../launch';
 import { noted } from '../../support/errorLog';
 import { Card, Row, TINTS } from './ui';
 
-export type Check = { title: string; ok: boolean; good: string; bad: string; fix: () => void };
+/** `optional`: nothing is wrong without it, so it is offered and not counted as something to fix. */
+export type Check = { title: string; ok: boolean; optional?: boolean; good: string; bad: string; fix: () => void };
 
 /** What the launcher needs from the phone, and whether it has it. */
 export function readChecks(): Check[] {
@@ -23,11 +24,15 @@ export function readChecks(): Check[] {
     },
   ];
   if (kit.supportsLockScreen?.()) {
+    const lockOn = isLockOn();
+    // The same permission also draws the charging animation, which has its own switch.
+    const charging = !!kit.supportsChargingAnimation?.() && kit.getSetting('chargingAnimationOn') !== 'off';
     checks.push(
-      { title: 'Lock screen', ok: isLockOn(), good: 'On', bad: 'Off. Tap to turn on.', fix: () => setLockOn(true) },
+      { title: 'Lock screen', ok: lockOn, optional: true, good: 'On', bad: 'Off (your choice). Tap to turn on.', fix: () => setLockOn(true) },
       {
         title: 'Lock screen permission',
         ok: kit.isLockServiceOn(),
+        optional: !lockOn && !charging,
         good: 'Allowed, for the lock screen and charging animation',
         bad: 'Tap, then turn on “Phone Themes lock screen” under Accessibility',
         fix: () => kit.openLockServiceSettings(),
@@ -68,8 +73,8 @@ export function SetupCheck() {
           key={c.title}
           title={c.title}
           subtitle={c.ok ? c.good : c.bad}
-          icon={c.ok ? 'checkmark' : 'alert'}
-          tint={c.ok ? TINTS.green : TINTS.orange}
+          icon={c.ok ? 'checkmark' : c.optional ? 'remove' : 'alert'}
+          tint={c.ok ? TINTS.green : c.optional ? TINTS.grey : TINTS.orange}
           onPress={
             c.ok
               ? undefined

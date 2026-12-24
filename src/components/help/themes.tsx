@@ -86,7 +86,7 @@ export function ThemeSettings() {
           }}
           style={styles.undo}
         >
-          <Text style={styles.name}>Undo last theme</Text>
+          <Text style={styles.name}>Undo theme</Text>
         </Pressable>
       )}
     </>

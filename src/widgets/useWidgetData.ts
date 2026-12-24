@@ -43,6 +43,15 @@ async function ensure(kind: keyof typeof PERMISSION, ask: boolean) {
 
 // ---- Weather (Open-Meteo, no account needed) ----
 
+/** How old a saved reading is, in words, once it is an hour old or more; null while it is fresh. */
+export function weatherAge(at: number, now: number): string | null {
+  const hours = Math.floor((now - at) / 3600_000);
+  if (!(hours >= 1)) return null;
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.floor(hours / 24);
+  return days === 1 ? '1 day ago' : `${days} days ago`;
+}
+
 /** The few places that use °F; everywhere else °C. */
 const FAHRENHEIT_REGIONS = new Set(['US', 'LR', 'MM', 'BS', 'BZ', 'KY', 'PW']);
 function usesFahrenheit() {

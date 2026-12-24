@@ -23,6 +23,8 @@ import { useLauncherSetup } from './src/hooks/useLauncherSetup';
 import { useOtaUpdates } from './src/hooks/useOtaUpdates';
 import { WidgetsPage } from './src/widgets/WidgetsPage';
 import { AppMenu } from './src/components/AppMenu';
+import { ConfirmDialog } from './src/components/ConfirmDialog';
+import { closeConfirm } from './src/confirm';
 import { closeAppMenu } from './src/appMenu';
 import { runBackLayer } from './src/backStack';
 import { LauncherSettingsProvider, useLauncherSettings } from './src/settings/LauncherSettings';
@@ -33,7 +35,8 @@ import { useTheme } from './src/theme/ThemeContext';
 function HomeScreen() {
   const theme = useTheme();
   const { settings, update } = useLauncherSettings();
-  const { status, requestDefault } = useLauncherSetup();
+  // After "Not allowed" the question is not asked again by itself; Settings, Phone check still offers it.
+  const { status, requestDefault } = useLauncherSetup(!settings.homeCardDismissed);
   const { apps, defaults, available } = useInstalledApps();
   useIconPreload(apps);
   const updates = useOtaUpdates();
@@ -86,6 +89,7 @@ function HomeScreen() {
       setHelpOpen(false);
       setSearchOpen(false);
       closeAppMenu();
+      closeConfirm();
       hideDrawer();
     });
     return () => sub?.remove();
@@ -158,7 +162,7 @@ function HomeScreen() {
           {!settings.swipeHintSeen && (
             <View pointerEvents="none">
               <Text style={[styles.swipeHint, { color: theme.colors.textMuted }]}>
-                Swipe up for apps · Swipe down for notifications
+                Swipe up for apps{'\n'}Swipe down: left for notifications, right for quick settings
               </Text>
             </View>
           )}
@@ -196,6 +200,7 @@ function HomeScreen() {
         />
       )}
       <AppMenu />
+      <ConfirmDialog />
       <HelpSheet visible={helpOpen} updates={updates} onClose={() => setHelpOpen(false)} />
     </View>
   );

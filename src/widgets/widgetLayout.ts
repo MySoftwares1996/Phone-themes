@@ -280,6 +280,18 @@ export function removeIcon(list: PlacedWidget[], id: string, packageName: string
 
 const KEY = 'homeWidgets';
 
+/** Whether the widget holds something the person typed or picked (a note, a countdown), which removing it deletes. */
+export function holdsWriting(id: string): boolean {
+  try {
+    const raw = LauncherKit?.getSetting(`note:${id}`);
+    if (!raw) return false;
+    const saved = JSON.parse(raw) as string | { title?: string; date?: string };
+    return typeof saved === 'string' ? !!saved.trim() : !!(saved.title?.trim() || saved.date);
+  } catch {
+    return false;
+  }
+}
+
 function load(): PlacedWidget[] {
   try {
     const raw = LauncherKit?.getSetting(KEY);

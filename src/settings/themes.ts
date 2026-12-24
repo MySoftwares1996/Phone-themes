@@ -64,7 +64,7 @@ export const THEMES: Record<ThemeId, Pack> = {
 export const readThemeId = (value: unknown): ThemeId => (THEME_IDS.includes(value as ThemeId) ? (value as ThemeId) : 'original');
 
 /** What a theme replaced, so that one tap brings it back. */
-type Before = { theme: ThemeId; iconShape: HomeOptions['iconShape']; lock: LockConfig; dayNight?: boolean; photo?: string };
+type Before = { theme: ThemeId; iconShape: HomeOptions['iconShape']; lock: LockConfig; dayNight?: boolean; photo?: string; after?: string };
 const BEFORE = 'beforeTheme';
 
 export function themeBefore(): Before | null {
@@ -84,10 +84,21 @@ type Update = (patch: Current) => void;
 export function applyTheme(id: ThemeId, current: Current, update: Update) {
   const pack = THEMES[id];
   const lock = loadLock();
-  LauncherKit?.setSetting(BEFORE, JSON.stringify({ theme: current.theme, iconShape: current.iconShape, dayNight: current.dayNight, photo: current.photo, lock } satisfies Before));
+  const earlier = themeBefore();
+  // Trying one theme after another with nothing changed in between: Undo still goes back to before the first.
+  const untouched =
+    !!earlier &&
+    !current.photo &&
+    !current.dayNight &&
+    current.iconShape === THEMES[current.theme].iconShape &&
+    earlier.after === JSON.stringify(lock);
+  const before: Before = untouched
+    ? earlier
+    : { theme: current.theme, iconShape: current.iconShape, dayNight: current.dayNight, photo: current.photo, lock };
   // A theme brings its own background: it shows in place of the time of day's or a photo.
   update({ theme: id, iconShape: pack.iconShape, dayNight: false, photo: '' });
   saveLock({ ...lock, ...STYLES.find((st) => st.id === pack.style)!.preset, ...pack.lock, style: pack.style });
+  LauncherKit?.setSetting(BEFORE, JSON.stringify({ ...before, after: JSON.stringify(loadLock()) } satisfies Before));
 }
 
 export function undoTheme(update: Update) {

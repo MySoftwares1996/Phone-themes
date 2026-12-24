@@ -1,6 +1,6 @@
 import * as IntentLauncher from 'expo-intent-launcher';
 import { useEffect, useState } from 'react';
-import { AppState, Image, StyleSheet, View } from 'react-native';
+import { AppState, Image, Platform, StyleSheet, ToastAndroid, View } from 'react-native';
 import { Text } from '../design/systemFont';
 
 import { LauncherKit, type InstalledApp } from '../../modules/launcher-kit';
@@ -21,8 +21,10 @@ export function openApp(packageName: string) {
     if (packageName.includes('@')) LauncherKit?.launchProfileApp(packageName);
     else IntentLauncher.openApplication(packageName);
     recordAppOpened(packageName);
-  } catch {
-    // Uninstalled since the list was loaded.
+  } catch (e) {
+    // Uninstalled since the list was loaded, or a work app that is paused.
+    noted('openApp')(e);
+    if (Platform.OS === 'android') ToastAndroid.show('Could not open this app', ToastAndroid.SHORT);
   }
 }
 

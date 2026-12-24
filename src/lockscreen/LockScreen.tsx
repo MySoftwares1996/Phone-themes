@@ -17,7 +17,7 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { LauncherKit, type AppNotification, type InstalledApp } from '../../modules/launcher-kit';
+import { LauncherKit, type AppNotification, type CalendarEvent, type InstalledApp } from '../../modules/launcher-kit';
 import { openApp, useAppIcon } from '../components/InstalledAppIcon';
 import { reduceMotion } from '../design/motionPrefs';
 import { Text } from '../design/systemFont';
@@ -29,7 +29,8 @@ import { mdDark as md, useLightScheme } from '../pixel/md';
 import { readThemeId, THEMES } from '../settings/themes';
 import { noted } from '../support/errorLog';
 import { CITIES } from '../widgets/parts/clock';
-import { describeWeather, useNextEvent, useNowPlaying, useWeather } from '../widgets/useWidgetData';
+import { describeWeather, useNextEvent, useNowPlaying, useWeather, weatherAge } from '../widgets/useWidgetData';
+import { eventWhen } from './eventWhen';
 import {
   askForEditor,
   BUTTONS,
@@ -164,8 +165,6 @@ function ago(at: number, now: number): string {
   return hours < 24 ? `${hours}h ago` : `${Math.floor(hours / 24)}d ago`;
 }
 
-const timeOf = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-
 function AppBadge({ packageName, size }: { packageName: string; size: number }) {
   const uri = useAppIcon(packageName, 0.24);
   return uri ? (
@@ -231,11 +230,13 @@ function WidgetTile({ id, ctx }: { id: LockWidget; ctx: WidgetCtx }) {
   // How full the ring round it is, 0 to 100; null for a plain circle.
   let level: number | null = null;
   let low = false;
+  // What a screen reader says, where the two short words alone would not do.
+  let spoken: string | null = null;
   switch (id) {
     case 'weather':
       if (ctx.weather) {
         big = `${ctx.weather.temp}°`;
-        small = describeWeather(ctx.weather.code).label;
+        small = weatherAge(ctx.weather.at, ctx.now.getTime()) ?? describeWeather(ctx.weather.code).label;
       } else {
         icon = 'partly-sunny';
         big = '';
@@ -253,10 +254,15 @@ function WidgetTile({ id, ctx }: { id: LockWidget; ctx: WidgetCtx }) {
       small = 'Earbuds';
       level = ctx.buds;
       break;
-    case 'event':
-      big = ctx.event ? timeOf(ctx.event).replace(/\s?[AP]M$/i, '') : String(ctx.now.getDate());
-      small = ctx.event ? 'Next event' : 'No events';
+    case 'event': {
+      const when = ctx.event && eventWhen(ctx.event, ctx.now);
+      const time = when?.time.replace(/\s?[AP]M$/i, '') ?? '';
+      // Another day: the weekday large and the time under it, so it cannot pass for today's.
+      big = when?.day ? when.weekday : time || String(ctx.now.getDate());
+      small = !when ? 'No events' : when.day ? time || 'All day' : time ? 'Next' : 'All day';
+      spoken = when ? `Next event: ${when.line}` : 'No events';
       break;
+    }
     case 'world': {
       const city = CITIES.find((c) => c.zone === ctx.worldZone) ?? CITIES[1];
       big = cityTime(ctx.now, city.zone).replace(/\s?[AP]M$/i, '');
@@ -288,13 +294,13 @@ function WidgetTile({ id, ctx }: { id: LockWidget; ctx: WidgetCtx }) {
     );
   }
   return (
-    <View style={styles.widget} accessible accessibilityLabel={`${small} ${big}`}>
+    <View style={styles.widget} accessible accessibilityLabel={spoken ?? `${small} ${big}`}>
       {level != null && <Ring level={level} color={low ? '#FF453A' : '#FFFFFF'} />}
       <Text style={styles.widgetBig} numberOfLines={1}>
         {big}
       </Text>
       <Text style={styles.widgetSmall} numberOfLines={1}>
-        {id === 'buds' ? 'Buds' : id === 'event' ? (ctx.event ? 'Next' : 'Free') : small}
+        {id === 'buds' ? 'Buds' : id === 'event' && !ctx.event ? 'Free' : small}
       </Text>
     </View>
   );
@@ -324,13 +330,13 @@ function Ring({ level, color }: { level: number; color: string }) {
 
 type WidgetCtx = {
   now: Date;
-  weather: { temp: number; code: number; high: number; low: number } | null;
+  weather: { temp: number; code: number; high: number; low: number; at: number } | null;
   /** Why there is no weather yet, in two words. */
   weatherNote: string;
   battery: number | null;
   charging: boolean;
   buds: number | null;
-  event: number | null;
+  event: Pick<CalendarEvent, 'begin' | 'allDay'> | null;
   worldZone: string;
   unread: number;
 };
@@ -450,10 +456,17 @@ function Notes({
   if (config.privacy === 'none' || items.length === 0) return null;
   const clears = !preview && !!LauncherKit?.supportsNotificationActions?.();
   const dark = config.shade;
-  const open = () => {
+  // Unlocks, then opens that notification. Android's side asks for the unlock itself.
+  const open = (n?: Waiting) => {
     if (preview) return;
     tap();
-    unlock();
+    let opened = false;
+    try {
+      opened = !!(n && LauncherKit?.openNotification?.(n.key));
+    } catch (e) {
+      noted('LockScreen')(e);
+    }
+    if (!opened) unlock();
   };
   const hidden = config.privacy === 'hide';
   const stacks = stacksOf(items);
@@ -508,7 +521,7 @@ function Notes({
         {header}
         {shown.map((n) => (
           <SwipeAway key={n.key} enabled={clears} onClear={() => clearKeys([n])}>
-            <Pressable onPress={open} accessibilityLabel={hidden ? `${n.appLabel} notification` : `${n.appLabel}: ${n.title}`}>
+            <Pressable onPress={() => open(n)} accessibilityLabel={hidden ? `${n.appLabel} notification` : `${n.appLabel}: ${n.title}`}>
               <Card dark={dark} style={styles.note}>
                 <AppBadge packageName={n.packageName} size={34} />
                 <View style={{ flex: 1 }}>
@@ -543,7 +556,7 @@ function Notes({
             enabled={clears}
             onClear={() => clearKeys(items.filter((n) => n.packageName === s.packageName))}
           >
-            <Pressable onPress={open} accessibilityLabel={`${s.appLabel}, ${s.count} notifications`}>
+            <Pressable onPress={() => open(newest)} accessibilityLabel={`${s.appLabel}, ${s.count} notifications`}>
               <Card dark={dark} style={styles.note}>
                 <AppBadge packageName={s.packageName} size={36} />
                 <View style={{ flex: 1 }}>
@@ -710,7 +723,7 @@ export function LockScreen({
   const weatherState = useWeather(config.info === 'weather' || config.widgets.includes('weather')).state;
   const weather = weatherState.kind === 'ready' ? weatherState.weather : null;
   const next = useNextEvent(config.info === 'event' || config.widgets.includes('event'));
-  const event = next.state.kind === 'ready' && next.state.event ? next.state.event.begin : null;
+  const event = next.state.kind === 'ready' ? next.state.event : null;
   const buds = useBuds(minute);
 
   const music = useNowPlaying(config.media);
@@ -773,12 +786,13 @@ export function LockScreen({
   const glance = config.glance && !preview && (night || !!status?.charging);
   const dim = config.dim + (config.nightDim && night ? 0.28 : 0) + (glance ? 0.1 : 0);
   const date = now.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  const stale = weather && weatherAge(weather.at, now.getTime());
   const extra =
     config.info === 'weather' && weather
-      ? `  ·  ${describeWeather(weather.code).label} ${weather.temp}°`
-        : config.info === 'event' && event
-          ? `  ·  Next ${timeOf(event)}`
-          : '';
+      ? `  ·  ${describeWeather(weather.code).label} ${weather.temp}°${stale ? ` (${stale})` : ''}`
+      : config.info === 'event' && event
+        ? `  ·  ${eventWhen(event, now).line}`
+        : '';
   const look: ClockLook = {
     style: config.style,
     font: config.font,

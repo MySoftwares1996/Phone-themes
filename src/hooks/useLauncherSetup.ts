@@ -28,7 +28,7 @@ function readStatus(): SetupStatus {
  * The answer is read straight away (no flash of the "Use this as your home app" card on start), and one odd "not the
  * default" reading right after coming back from another app or the lock screen is double-checked before it is believed.
  */
-export function useLauncherSetup() {
+export function useLauncherSetup(askByItself = true) {
   const [status, setStatus] = useState<SetupStatus>(readStatus);
   const statusRef = useRef(status);
   const checkId = useRef(0);
@@ -84,16 +84,17 @@ export function useLauncherSetup() {
 
   // Not the default home app: Android keeps showing its "Open with" chooser on every Home press. Ask once per
   // start (the one-tap system dialog) so the chooser goes away; if it is declined, the card stays as a reminder.
+  // "Not allowed" on the card ends the asking (askByItself false).
   const asked = useRef(false);
   useEffect(() => {
-    if (status !== 'not-default' || asked.current) return;
+    if (!askByItself || status !== 'not-default' || asked.current) return;
     const t = setTimeout(() => {
       if (AppState.currentState !== 'active' || statusRef.current !== 'not-default') return;
       asked.current = true;
       void requestDefault();
     }, 1500);
     return () => clearTimeout(t);
-  }, [status, requestDefault]);
+  }, [askByItself, status, requestDefault]);
 
   return { status, requestDefault };
 }

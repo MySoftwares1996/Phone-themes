@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { View } from 'react-native';
 import { Text } from '../../design/systemFont';
 import { useMinute } from '../../hooks/useMinute';
-import { describeWeather, useWeather, type Weather } from '../useWidgetData';
+import { describeWeather, useWeather, weatherAge, type Weather } from '../useWidgetData';
 import { type IconName, TEXT, type WidgetProps, scaleOf, Shell, Cap, Action, LineWidget, smallText, styles } from './shared';
 import { useAskRow } from '../askRows';
 
@@ -104,11 +104,15 @@ export function WeatherWidget({ widget, width, height, line, active, editing, on
   }
   const w: Weather = state.weather;
   const hourNow = now.getHours();
-  const day = w.day ?? (hourNow >= 6 && hourNow < 18);
+  // A reading that could not be renewed says how old it is, and its hours gone by are dropped.
+  const age = weatherAge(w.at, now.getTime());
+  const day = (age ? undefined : w.day) ?? (hourNow >= 6 && hourNow < 18);
   const d = describeWeather(w.code, day);
-  const label = `Weather: ${w.temp} degrees, ${d.label}`;
+  const words = age ? `Updated ${age}` : d.label;
+  const label = `Weather: ${w.temp} degrees, ${d.label}${age ? `, updated ${age}` : ''}`;
   const place = w.place ?? 'Here';
-  const hours = w.hours ?? [];
+  const gone = Math.max(0, Math.round((new Date(now).setMinutes(0, 0, 0) - new Date(w.at).setMinutes(0, 0, 0)) / 3600_000)) || 0;
+  const hours = (w.hours ?? []).slice(gone);
   const common = {
     onLongPress: onHold,
     width,
@@ -129,7 +133,7 @@ export function WeatherWidget({ widget, width, height, line, active, editing, on
           </View>
           <View style={styles.weatherSide}>
             <Text numberOfLines={1} style={[styles.title, { fontSize: 12.5 * s }]}>
-              {d.label}
+              {words}
             </Text>
             <Text style={[styles.muted, { fontSize: 12 * s }]}>
               H:{w.high}° L:{w.low}°
@@ -157,7 +161,7 @@ export function WeatherWidget({ widget, width, height, line, active, editing, on
         </View>
         <View style={styles.flexEnd}>
           <Ionicons name={d.icon as IconName} size={34 * s} color={TEXT} />
-          <Text style={[styles.title, { fontSize: 14 * s }]}>{d.label}</Text>
+          <Text style={[styles.title, { fontSize: 14 * s }]}>{words}</Text>
           <Text style={[styles.muted, { fontSize: 12.5 * s }]}>
             H:{w.high}° L:{w.low}°
           </Text>
@@ -174,7 +178,7 @@ export function WeatherWidget({ widget, width, height, line, active, editing, on
       {/* The words, then high and low: on one line when they fit, else high and low go under. */}
       <View style={styles.wrapRow}>
         <Text numberOfLines={1} style={[styles.title, { fontSize: smallText(s) }]}>
-          {d.label}
+          {words}
         </Text>
         <Text accessibilityLabel={`High ${w.high}, low ${w.low}`} style={[styles.muted, { fontSize: smallText(s) }]}>
           {w.high}° / {w.low}°

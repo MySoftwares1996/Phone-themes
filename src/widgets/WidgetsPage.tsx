@@ -47,12 +47,15 @@ import {
   ICON_ROW,
   MAX_PAGES,
   onWidgetRequest,
+  holdsWriting,
   removeIcon,
   type WidgetRequest,
   onPage,
   pageCount,
   pageOf,
 } from './widgetLayout';
+import { askToConfirm } from '../confirm';
+import { CityChoices } from './parts/clock';
 import { useBackLayer } from '../backStack';
 import { hapticLong } from '../haptics';
 import { setWidgetEditing } from './editState';
@@ -535,6 +538,7 @@ function WidgetMenu({
               </View>
             </>
           )}
+          {widget.type === 'worldclock' && <CityChoices />}
           <View style={[ui.card, styles.menuList]}>
             {action('arrow-up', 'Move earlier', () => onMove(-1), first)}
             <View style={[ui.divider, styles.hairline]} />
@@ -800,7 +804,9 @@ export function WidgetsPage({
   // Each home screen: its rows, its widgets' size, and where each one sits (for drag and drop).
   const screens = Array.from({ length: count }, (_, p) => {
     const list = onPage(layout.widgets, p);
-    const rows = toRows(list);
+    const gone = (w: PlacedWidget) =>
+      w.type === 'shortcuts' && apps.length > 0 && !(w.apps ?? []).some((id) => apps.some((a) => a.packageName === id));
+    const rows = toRows(editing ? list : list.filter((w) => !gone(w)));
     // While editing every widget is its real card, so it can be moved and resized.
     const lines = editing ? [] : rows.filter((row) => isLineRow(row, asking));
     const unit = Math.max(MIN_UNIT * 0.8, unitFor(rows, areaWidth, editing ? areaHeight : box.height - topPad - 16, lines));
@@ -852,6 +858,22 @@ export function WidgetsPage({
     layout.place(id, page, best);
   };
   const onMoving = useCallback((x: number) => pages.dragAt(x), [pages]);
+
+  /** Takes a widget off; one with something written in it asks first, as that goes with it. */
+  const removeWidget = (w: PlacedWidget) => {
+    const remove = () => {
+      layout.remove(w.id);
+      setMenuFor(null);
+    };
+    if (!holdsWriting(w.id)) return remove();
+    setMenuFor(null);
+    askToConfirm({
+      title: `Remove the ${WIDGET_INFO[w.type].name} widget?`,
+      body: 'What you wrote in it will be deleted.',
+      action: 'Remove',
+      onYes: remove,
+    });
+  };
 
   const menuWidget = layout.widgets.find((w) => w.id === menuFor);
   const menuList = menuWidget ? onPage(layout.widgets, pageOf(menuWidget)) : [];
@@ -953,7 +975,7 @@ export function WidgetsPage({
                           active={active && p === page}
                           apps={apps}
                           onEdit={() => setMenuFor(w.id)}
-                          onRemove={() => layout.remove(w.id)}
+                          onRemove={() => removeWidget(w)}
                           onHold={startEditing}
                           fits={(shape) => fitsList(withShape(w.id, shape))}
                           onDrop={(dx, dy) => dropAt(w.id, dx, dy)}
@@ -1003,10 +1025,7 @@ export function WidgetsPage({
           fits={(shape) => fitsList(withShape(menuWidget.id, shape))}
           onResize={(shape) => layout.resize(menuWidget.id, shape.size, shape.step)}
           onMove={(by) => layout.move(menuWidget.id, by)}
-          onRemove={() => {
-            layout.remove(menuWidget.id);
-            setMenuFor(null);
-          }}
+          onRemove={() => removeWidget(menuWidget)}
           onClose={() => setMenuFor(null)}
         />
       )}
