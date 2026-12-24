@@ -1,4 +1,4 @@
-import { createElement, useContext, type ComponentType } from 'react';
+import { createElement, useContext, useSyncExternalStore, type ComponentType } from 'react';
 import { Text as RNText, TextInput as RNTextInput, type TextInputProps, type TextProps, type TextStyle } from 'react-native';
 
 /**
@@ -8,6 +8,24 @@ import { Text as RNText, TextInput as RNTextInput, type TextInputProps, type Tex
  * system's own sans family, unless a screen picks another (the lock-screen clock fonts, the monospace report).
  */
 export const SANS: TextStyle = { fontFamily: 'sans-serif' };
+
+/** The fonts a person can choose, all of them ones Android has itself. */
+const FAMILIES = { phone: 'sans-serif', narrow: 'sans-serif-condensed', classic: 'serif', typewriter: 'monospace', casual: 'casual' } as const;
+
+let appFont: TextStyle = SANS;
+const listeners = new Set<() => void>();
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => void listeners.delete(l);
+};
+
+/** The font for all the app's text from now on. */
+export function setAppFont(choice: keyof typeof FAMILIES) {
+  const next = choice === 'phone' ? SANS : { fontFamily: FAMILIES[choice] };
+  if (next.fontFamily === appFont.fontFamily) return;
+  appFont = next;
+  listeners.forEach((l) => l());
+}
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const TextAncestorContext: React.Context<boolean | null> = require('react-native/Libraries/Text/TextAncestorContext').default;
@@ -21,8 +39,9 @@ type WithStyle = { style?: unknown };
 export function withDefaultFont<P extends WithStyle>(Base: ComponentType<P>, family: TextStyle = SANS, inherits = true): ComponentType<P> {
   const Wrapped = (props: P) => {
     const nested = useContext(TextAncestorContext);
+    const chosen = useSyncExternalStore(subscribe, () => appFont);
     if (inherits && nested) return createElement(Base, props);
-    return createElement(Base, { ...props, style: [family, props.style] });
+    return createElement(Base, { ...props, style: [family === SANS ? chosen : family, props.style] });
   };
   Wrapped.displayName = `SansDefault(${(Base as { displayName?: string }).displayName ?? 'Text'})`;
   // Keep static helpers (TextInput.State), but none of React's own markers of a wrapped component.

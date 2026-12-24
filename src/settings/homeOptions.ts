@@ -4,6 +4,10 @@ export const GRID_COLUMNS = [4, 5, 6] as const;
 export const GRID_ROWS = [4, 5, 6] as const;
 export const ICON_SHAPES = ['system', 'circle', 'rounded', 'squircle', 'square'] as const;
 export const ICON_SIZES = ['small', 'medium', 'large'] as const;
+export const WIDGET_STYLES = ['glass', 'solid', 'clear'] as const;
+export const FONT_CHOICES = ['phone', 'narrow', 'classic', 'typewriter', 'casual'] as const;
+/** The icons in the bottom row. */
+export const DOCK_SLOTS = 4;
 export const WORK_FROM = [7, 8, 9, 10] as const;
 export const WORK_TO = [17, 18, 19, 20] as const;
 
@@ -33,6 +37,12 @@ export type HomeOptions = {
   workFrom: (typeof WORK_FROM)[number];
   workTo: (typeof WORK_TO)[number];
   workSaturday: boolean;
+  /** The bottom row's apps chosen by hand, in order; '' keeps the phone's own app for that place. */
+  dock: string[];
+  widgetStyle: (typeof WIDGET_STYLES)[number];
+  /** How dark a glass widget is: 0 clear to 1 solid. */
+  widgetShade: number;
+  font: (typeof FONT_CHOICES)[number];
 };
 
 export const HOME_DEFAULTS: HomeOptions = {
@@ -51,6 +61,10 @@ export const HOME_DEFAULTS: HomeOptions = {
   workFrom: 9,
   workTo: 18,
   workSaturday: false,
+  dock: [],
+  widgetStyle: 'glass',
+  widgetShade: 0.46,
+  font: 'phone',
 };
 
 /** How round each shape's corners are, as a share of the icon's size (0.5 is a circle).
@@ -80,5 +94,9 @@ export function readHomeOptions(saved: Record<string, unknown>): HomeOptions {
     workFrom: one(saved.workFrom, WORK_FROM, d.workFrom),
     workTo: one(saved.workTo, WORK_TO, d.workTo),
     workSaturday: flag(saved.workSaturday, d.workSaturday),
+    dock: Array.isArray(saved.dock) ? saved.dock.slice(0, DOCK_SLOTS).map((p) => (typeof p === 'string' ? p : '')) : d.dock,
+    widgetStyle: one(saved.widgetStyle, WIDGET_STYLES, d.widgetStyle),
+    widgetShade: typeof saved.widgetShade === 'number' && saved.widgetShade >= 0 && saved.widgetShade <= 1 ? saved.widgetShade : d.widgetShade,
+    font: one(saved.font, FONT_CHOICES, d.font),
   };
 }

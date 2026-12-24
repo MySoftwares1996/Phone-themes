@@ -1,20 +1,106 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { Text } from '../../design/systemFont';
+import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '../../design/systemFont';
+import type { InstalledApp } from '../../../modules/launcher-kit';
+import { dockShortcuts } from '../../apps';
+import { ui } from '../../design/controls';
+import { useInstalledApps } from '../../hooks/useInstalledApps';
+import { ink } from '../../pixel/md';
+import { EditorModal } from '../../widgets/parts/shared';
+import { useAppIcon } from '../InstalledAppIcon';
+import { Slider } from '../Slider';
 
 import { space } from '../../design/tokens';
-import { CORNER, DRAWER_VIEWS, GRID_COLUMNS, GRID_ROWS, ICON_SHAPES, ICON_SIZES, WORK_FROM, WORK_TO, type HomeOptions } from '../../settings/homeOptions';
+import { CORNER, DOCK_SLOTS, DRAWER_VIEWS, FONT_CHOICES, GRID_COLUMNS, GRID_ROWS, ICON_SHAPES, ICON_SIZES, WIDGET_STYLES, WORK_FROM, WORK_TO, type HomeOptions } from '../../settings/homeOptions';
 import { useLauncherSettings } from '../../settings/LauncherSettings';
 import { Toggle } from '../Toggle';
-import { Card, FILL, Heading, INK, Row, styles } from './ui';
+import { ACCENT, Card, FILL, Heading, INK, Row, styles } from './ui';
 
 const VIEW_NAMES: Record<HomeOptions['drawerView'], string> = { all: 'All apps', library: 'App Library' };
 const SHAPE_NAMES: Record<HomeOptions['iconShape'], string> = { system: 'System', circle: 'Circle', rounded: 'Rounded', squircle: 'Squircle', square: 'Square' };
 const SIZE_NAMES: Record<HomeOptions['iconSize'], string> = { small: 'Small', medium: 'Medium', large: 'Large' };
 const DOT = { small: 0.55, medium: 0.7, large: 0.85 } as const;
 
-type Item = 'drawer' | 'grid' | 'icons' | 'shape' | 'size';
+const STYLE_NAMES: Record<HomeOptions['widgetStyle'], string> = { glass: 'Glass', solid: 'Solid', clear: 'Clear' };
+const FONT_NAMES: Record<HomeOptions['font'], string> = { phone: 'Phone', narrow: 'Narrow', classic: 'Classic', typewriter: 'Typewriter', casual: 'Casual' };
+const FONT_FAMILIES: Record<HomeOptions['font'], string> = { phone: 'sans-serif', narrow: 'sans-serif-condensed', classic: 'serif', typewriter: 'monospace', casual: 'casual' };
+const PLACES = ['First', 'Second', 'Third', 'Fourth'];
+
+type Item = 'drawer' | 'grid' | 'icons' | 'shape' | 'size' | 'style' | 'font';
+
+function PickRow({ app, onPick }: { app: InstalledApp; onPick: () => void }) {
+  const icon = useAppIcon(app.packageName, CORNER.rounded);
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={app.label} onPress={onPick} style={local.pick}>
+      {icon ? <Image source={{ uri: icon }} style={local.pickIcon} /> : <View style={local.pickIcon} />}
+      <Text numberOfLines={1} style={[ui.item, local.pickName]}>
+        {app.label}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** Which app each of the bottom icons opens. */
+function BottomIcons() {
+  const { settings, update } = useLauncherSettings();
+  const { apps, defaults } = useInstalledApps();
+  const [slot, setSlot] = useState<number | null>(null);
+  const [query, setQuery] = useState('');
+  const find = (pkg?: string | null) => (pkg ? apps.find((a) => a.packageName === pkg) : undefined);
+  const choose = (pkg: string) => {
+    const dock = Array.from({ length: DOCK_SLOTS }, (_, i) => (i === slot ? pkg : (settings.dock[i] ?? '')));
+    update({ dock });
+    setSlot(null);
+  };
+  const wanted = query.trim().toLowerCase();
+  return (
+    <>
+      <Card>
+        {dockShortcuts.map((s, i) => {
+          const chosen = find(settings.dock[i]);
+          return (
+            <Row
+              key={s.key}
+              title={`${PLACES[i]} icon`}
+              value={chosen?.label ?? find(defaults[s.key])?.label ?? s.label}
+              chevron
+              onPress={() => {
+                setQuery('');
+                setSlot(i);
+              }}
+            />
+          );
+        })}
+      </Card>
+      <EditorModal visible={slot !== null} title={slot === null ? '' : `${PLACES[slot]} icon`} onClose={() => setSlot(null)}>
+        <TextInput
+          accessibilityLabel="Find an app"
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Find an app"
+          placeholderTextColor={ink.muted}
+          style={ui.field}
+        />
+        <ScrollView style={local.picks} keyboardShouldPersistTaps="handled">
+          {!wanted && (
+            <Pressable accessibilityRole="button" onPress={() => choose('')} style={local.pick}>
+              <View style={local.pickIcon}>
+                <Ionicons name="refresh" size={22} color={ink.text} />
+              </View>
+              <Text style={[ui.item, local.pickName]}>{slot === null ? '' : `Phone's ${dockShortcuts[slot].label.toLowerCase()} app`}</Text>
+            </Pressable>
+          )}
+          {apps
+            .filter((a) => a.label.toLowerCase().includes(wanted))
+            .map((a) => (
+              <PickRow key={a.packageName} app={a} onPick={() => choose(a.packageName)} />
+            ))}
+        </ScrollView>
+      </EditorModal>
+    </>
+  );
+}
 
 /** One choice out of a few, side by side. */
 function Chips<T extends string | number>({
@@ -148,6 +234,53 @@ export function HomeScreenSettings() {
           <Chips options={ICON_SIZES} value={settings.iconSize} onChange={(iconSize) => update({ iconSize })} label={(v) => SIZE_NAMES[v]} />,
         )}
       </Card>
+      <Heading>Bottom icons</Heading>
+      <BottomIcons />
+      <Heading>Look</Heading>
+      <Card>
+        {item(
+          'style',
+          'Widget style',
+          STYLE_NAMES[settings.widgetStyle],
+          <>
+            <Chips options={WIDGET_STYLES} value={settings.widgetStyle} onChange={(widgetStyle) => update({ widgetStyle })} label={(v) => STYLE_NAMES[v]} />
+            {settings.widgetStyle === 'glass' && (
+              <>
+                <Text style={styles.rowSubtitle}>How dark the glass is</Text>
+                <Slider
+                  accessibilityLabel="How dark the glass is"
+                  value={settings.widgetShade}
+                  onChange={(v) => update({ widgetShade: Math.round(v * 100) / 100 })}
+                  icon={() => <Ionicons name="contrast" size={20} color={INK} />}
+                  trackColor={FILL}
+                  fillColor={ACCENT}
+                  style={local.shade}
+                />
+              </>
+            )}
+          </>,
+        )}
+        {item(
+          'font',
+          'Font',
+          FONT_NAMES[settings.font],
+          <View>
+            {FONT_CHOICES.map((font) => (
+              <Pressable
+                key={font}
+                accessibilityRole="button"
+                accessibilityLabel={`${FONT_NAMES[font]} font`}
+                accessibilityState={{ selected: settings.font === font }}
+                onPress={() => update({ font })}
+                style={local.font}
+              >
+                <Text style={[local.fontName, { fontFamily: FONT_FAMILIES[font] }]}>{FONT_NAMES[font]} · Phone Themes 123</Text>
+                {settings.font === font && <Ionicons name="checkmark" size={20} color={ACCENT} />}
+              </Pressable>
+            ))}
+          </View>,
+        )}
+      </Card>
       <Heading>Work screen</Heading>
       <Card>
         <Row
@@ -196,4 +329,11 @@ const local = StyleSheet.create({
   shapeBox: { padding: space.sm, borderWidth: 2, borderColor: 'transparent', borderRadius: 16 },
   shape: { width: 40, height: 40, backgroundColor: '#8E8E93' },
   system: { borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  shade: { height: 44, borderRadius: 22 },
+  font: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
+  fontName: { color: INK, fontSize: 16, flexShrink: 1 },
+  picks: { maxHeight: 320 },
+  pick: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
+  pickIcon: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  pickName: { flex: 1 },
 });

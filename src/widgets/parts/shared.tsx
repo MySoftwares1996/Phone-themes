@@ -6,6 +6,7 @@ import { type InstalledApp } from '../../../modules/launcher-kit';
 import { ui } from '../../design/controls';
 import { hitSlopFor, radius, type } from '../../design/tokens';
 import { useLightScheme } from '../../pixel/md';
+import { useLauncherSettings } from '../../settings/LauncherSettings';
 import { widgetRadius, type PlacedWidget } from '../widgetLayout';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -76,11 +77,14 @@ export function Shell({
 }) {
   const pad = Math.max(12, Math.min(15, width * 0.09));
   const corner = widgetRadius(height);
+  const { widgetStyle, widgetShade } = useLauncherSettings().settings;
+  const surface = widgetStyle === 'solid' ? styles.glassSolid : widgetStyle === 'clear' ? styles.glassClear : { backgroundColor: `rgba(18,22,34,${widgetShade})` };
   const body = (
     <View
       style={[
         styles.glass,
         !fixed && styles.glassSoft,
+        !fixed && surface,
         // The outline is part of the padding, so what a widget measures as `width - 2 * pad` really fits.
         { width, height, padding: pad - OUTLINE, borderRadius: corner },
         style,
@@ -229,6 +233,8 @@ export const NOTE_ACCENT = '#FFE680';
 export const styles = StyleSheet.create({
   glass: { overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: OUTLINE, borderColor: 'rgba(255,255,255,0.18)' },
   glassSoft: { backgroundColor: 'rgba(18,22,34,0.46)', borderColor: 'rgba(255,255,255,0.28)' },
+  glassSolid: { backgroundColor: '#1B2234' },
+  glassClear: { backgroundColor: 'transparent' },
   capRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   cap: { fontWeight: '600', flexShrink: 1 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 0, borderRadius: radius.medium },

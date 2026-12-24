@@ -6,6 +6,8 @@ import { WeatherWidget } from './parts/weather';
 import { CalendarWidget } from './parts/calendar';
 import { MusicWidget, BatteryWidget, SuggestedWidget, AppWidget, FavouritesWidget, CallsWidget } from './parts/device';
 import { NotesWidget, WeightWidget } from './parts/notes';
+import { CountdownWidget } from './parts/countdown';
+import { ShortcutsWidget } from './parts/shortcuts';
 
 export function WidgetView(props: WidgetProps) {
   // One widget that fails draws a small card instead of taking the whole home screen down with it.
@@ -42,6 +44,10 @@ function Widget(props: WidgetProps) {
       return <FavouritesWidget {...props} />;
     case 'calls':
       return <CallsWidget {...props} />;
+    case 'countdown':
+      return <CountdownWidget {...props} />;
+    case 'shortcuts':
+      return <ShortcutsWidget {...props} />;
     case 'android':
       return <HostedWidget {...props} />;
   }

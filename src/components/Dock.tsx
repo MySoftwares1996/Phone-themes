@@ -29,13 +29,15 @@ export function dockTile(windowWidth: number, count: number, size: number = appG
  */
 export function Dock({ shortcuts, defaults, apps }: Props) {
   const { width } = useWindowDimensions();
-  const tile = dockTile(width, shortcuts.length, ICON_DP[useLauncherSettings().settings.iconSize]);
+  const { settings } = useLauncherSettings();
+  const tile = dockTile(width, shortcuts.length, ICON_DP[settings.iconSize]);
 
   return (
     <View style={styles.dock} pointerEvents="box-none">
-      {shortcuts.map((s) => {
-        const pkg = defaults[s.key as keyof DefaultApps];
-        const app = pkg ? apps.find((a) => a.packageName === pkg) : undefined;
+      {shortcuts.map((s, i) => {
+        const find = (pkg?: string | null) => (pkg ? apps.find((a) => a.packageName === pkg) : undefined);
+        // The app chosen for this place; uninstalled since, the phone's own comes back.
+        const app = find(settings.dock[i]) ?? find(defaults[s.key as keyof DefaultApps]);
         return (
           <View key={s.key} style={styles.cell} pointerEvents="box-none">
             {app ? (

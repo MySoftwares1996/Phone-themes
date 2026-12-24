@@ -25,6 +25,7 @@ import { launchIntent } from '../launch';
 import { ink, useLightScheme } from '../pixel/md';
 import { noted } from '../support/errorLog';
 import { openApp } from './InstalledAppIcon';
+import { requestWidgets } from '../widgets/widgetLayout';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -102,7 +103,7 @@ function Rename({ id }: { id: string }) {
   );
 }
 
-function Menu({ app, onDone }: { app: InstalledApp; onDone: () => void }) {
+function Menu({ app, pinnedIn, onDone }: { app: InstalledApp; pinnedIn?: string; onDone: () => void }) {
   const moves = useGroupMoves();
   const config = useGroupConfig();
   const [view, setView] = useState<'actions' | 'groups' | 'new'>('actions');
@@ -144,6 +145,35 @@ function Menu({ app, onDone }: { app: InstalledApp; onDone: () => void }) {
               openApp(app.packageName);
             }}
           />
+          {pinnedIn ? (
+            <>
+              <Row
+                icon="remove-circle-outline"
+                label="Remove from home screen"
+                onPress={() => {
+                  onDone();
+                  requestWidgets({ kind: 'unpin', id: pinnedIn, packageName: app.packageName });
+                }}
+              />
+              <Row
+                icon="move-outline"
+                label="Move icons"
+                onPress={() => {
+                  onDone();
+                  requestWidgets({ kind: 'edit' });
+                }}
+              />
+            </>
+          ) : (
+            <Row
+              icon="home-outline"
+              label="Add to home screen"
+              onPress={() => {
+                onDone();
+                requestWidgets({ kind: 'pin', packageName: app.packageName });
+              }}
+            />
+          )}
           <Row icon="folder-outline" label="Move to group" detail={`Now in ${groupTitle(current, config)}`} onPress={() => setView('groups')} />
           {own && <Row icon="information-circle-outline" label="App info" onPress={appInfo} />}
           {own && <Row icon="trash-outline" label="Uninstall" detail="Opens App info: tap Uninstall there" onPress={appInfo} />}
@@ -155,10 +185,10 @@ function Menu({ app, onDone }: { app: InstalledApp; onDone: () => void }) {
 
 /** What holding an app shows. Drawn once, over everything else. */
 export function AppMenu() {
-  const app = useAppMenu();
+  const menu = useAppMenu();
   const renaming = useRenaming();
   if (renaming) return <Rename key={renaming} id={renaming} />;
-  return app ? <Menu key={app.packageName} app={app} onDone={closeAppMenu} /> : null;
+  return menu ? <Menu key={menu.app.packageName} app={menu.app} pinnedIn={menu.pinnedIn} onDone={closeAppMenu} /> : null;
 }
 
 const styles = StyleSheet.create({

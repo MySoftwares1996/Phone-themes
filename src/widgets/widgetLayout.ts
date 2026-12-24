@@ -15,6 +15,8 @@ export type WidgetType =
   | 'worldclock'
   | 'favourites'
   | 'calls'
+  | 'countdown'
+  | 'shortcuts'
   | 'android';
 export type WidgetSize = 'small' | 'medium' | 'large';
 /** Height chosen by hand, on top of the width (Half or Full): shorter, 1.5 times, or twice as tall. Unset is Normal. */
@@ -29,6 +31,8 @@ export type PlacedWidget = {
   page?: number;
   /** The app an "App" widget shows (package name). */
   app?: string;
+  /** The apps of a row of app icons (package names). */
+  apps?: string[];
   /** A widget from another app: its id with Android, which widget it is, and its name. */
   hostId?: number;
   provider?: string;
@@ -129,6 +133,20 @@ export const WIDGET_INFO: Record<
     color: '#34C759',
     sizes: ['medium', 'large'],
   },
+  countdown: {
+    name: 'Countdown',
+    description: 'Days to a birthday, a trip or salary day.',
+    icon: 'hourglass',
+    color: '#BF5AF2',
+    sizes: ['small', 'medium'],
+  },
+  shortcuts: {
+    name: 'App icons',
+    description: 'Apps you added to the home screen.',
+    icon: 'apps',
+    color: '#8E8E93',
+    sizes: ['medium'],
+  },
   android: {
     name: 'App widget',
     description: 'A widget from one of your apps, drawn by the app itself.',
@@ -138,14 +156,17 @@ export const WIDGET_INFO: Record<
   },
 };
 
-/** The launcher's own widgets, for the gallery (widgets from other apps are listed separately). */
-export const WIDGET_TYPES = (Object.keys(WIDGET_INFO) as WidgetType[]).filter((t) => t !== 'android');
+/** The launcher's own widgets, for the gallery (widgets from other apps are listed separately; app icons are added by
+ * holding an app). */
+export const WIDGET_TYPES = (Object.keys(WIDGET_INFO) as WidgetType[]).filter((t) => t !== 'android' && t !== 'shortcuts');
 
 /** How tall each height step is, as a share of a small widget's square. */
 const STEP_FACTOR: Record<HeightStep, number> = { short: 0.6, tall: 1.5, double: 2 };
 
 /** The height steps that look right for a widget (a clock or a battery ring has no use for twice the height). */
 export function stepsFor(type: WidgetType): HeightStep[] {
+  // A row of icons is as tall as an icon and its name.
+  if (type === 'shortcuts') return [];
   return type === 'clock' || type === 'battery' || type === 'weight' || type === 'worldclock'
     ? ['short', 'tall']
     : ['short', 'tall', 'double'];
@@ -213,6 +234,50 @@ export function closeEmptyPages(list: PlacedWidget[]): PlacedWidget[] {
   return list.map((w) => ({ ...w, page: used.indexOf(pageOf(w)) }));
 }
 
+/** Asked of the home screen from elsewhere (an app's menu). */
+export type WidgetRequest =
+  | { kind: 'pin'; packageName: string }
+  | { kind: 'unpin'; id: string; packageName: string }
+  | { kind: 'edit' };
+const requestListeners = new Set<(r: WidgetRequest) => void>();
+export function onWidgetRequest(listener: (r: WidgetRequest) => void) {
+  requestListeners.add(listener);
+  return () => void requestListeners.delete(listener);
+}
+export const requestWidgets = (r: WidgetRequest) => requestListeners.forEach((l) => l(r));
+
+/**
+ * An app's icon put on the home screen: into the first row of icons with room, else a new row on the first screen
+ * that has room for one. Null when no screen has.
+ */
+export function addIcon(
+  list: PlacedWidget[],
+  packageName: string,
+  fits: (screen: PlacedWidget[]) => boolean,
+  installed: (packageName: string) => boolean = () => true,
+): { list: PlacedWidget[]; page: number; already?: boolean } | null {
+  const rows = list.filter((w) => w.type === 'shortcuts');
+  const there = rows.find((w) => w.apps?.includes(packageName));
+  if (there) return { list, page: pageOf(there), already: true };
+  // Apps uninstalled since do not keep their place. A work app's may only be switched off, so it stays.
+  const kept = (w: PlacedWidget) => (w.apps ?? []).filter((p) => p.includes('@') || installed(p));
+  const open = rows.find((w) => kept(w).length < ICONS_IN_ROW);
+  if (open) {
+    return { list: list.map((w) => (w === open ? { ...w, apps: [...kept(w), packageName] } : w)), page: pageOf(open) };
+  }
+  for (let page = 0; page < Math.min(MAX_PAGES, pageCount(list) + 1); page++) {
+    const row: PlacedWidget = { id: `w${Date.now().toString(36)}${list.length}`, type: 'shortcuts', size: 'medium', page, apps: [packageName] };
+    if (fits([...onPage(list, page), row])) return { list: [...list, row], page };
+  }
+  return null;
+}
+
+/** An icon taken off its row; a row left empty goes, and so does a screen left empty. */
+export function removeIcon(list: PlacedWidget[], id: string, packageName: string): PlacedWidget[] {
+  const next = list.map((w) => (w.id === id ? { ...w, apps: (w.apps ?? []).filter((p) => p !== packageName) } : w));
+  return closeEmptyPages(next.filter((w) => w.type !== 'shortcuts' || !!w.apps?.length));
+}
+
 const KEY = 'homeWidgets';
 
 function load(): PlacedWidget[] {
@@ -267,6 +332,7 @@ export function useWidgetLayout() {
         return to < 0 || to >= list.length ? prev : placeWidget(prev, id, pageOf(w), to);
       }),
     closeEmptyPages: () => save(closeEmptyPages),
+    change: save,
   };
 }
 
@@ -336,11 +402,19 @@ export function isLineRow(row: Row, asking: ReadonlySet<string>): boolean {
   return !second && only.type === 'battery' && !only.step;
 }
 
+/** Height of a row of app icons, names and all. */
+export const ICON_ROW = 92;
+export const ICONS_IN_ROW = 4;
+export const isIconRow = (row: Row) => row.kind === 'full' && row.item.type === 'shortcuts';
+
 /** Side of a small widget that fits `rows` into width × height, `lines` of them drawn as one line. */
 export function unitFor(rows: Row[], width: number, height: number, lines: Row[] = []) {
-  const { units, gaps } = measure(rows.filter((r) => !lines.includes(r)));
-  // Each line takes its own height and one gap (the last gap is only there with other rows next to it).
-  const taken = lines.length * (LINE_HEIGHT + GAP) - (units ? 0 : GAP);
+  const fixed = rows.filter((r) => isIconRow(r) || lines.includes(r));
+  const { units, gaps } = measure(rows.filter((r) => !fixed.includes(r)));
+  // Each line or row of icons takes its own height and one gap (the last gap only with other rows next to it).
+  const taken = fixed.reduce((sum, r) => sum + (isIconRow(r) ? ICON_ROW : LINE_HEIGHT) + GAP, 0) - (units ? 0 : GAP);
+  // Rows of a set height only, and already too many of them: no room.
+  if (!units && taken > height && rows.some(isIconRow)) return 0;
   const byWidth = (width - GAP) / 2;
   const byHeight = units ? (height - gaps * GAP - taken) / units : MAX_UNIT;
   return Math.min(byWidth, byHeight, MAX_UNIT);

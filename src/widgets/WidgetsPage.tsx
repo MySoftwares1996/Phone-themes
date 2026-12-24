@@ -7,7 +7,9 @@ import {
   PanResponder,
   Pressable,
   ScrollView,
+  Platform,
   StyleSheet,
+  ToastAndroid,
   View,
   useWindowDimensions,
   type LayoutChangeEvent,
@@ -41,7 +43,12 @@ import {
   type PlacedWidget,
   type WidgetSize,
   type WidgetType,
+  addIcon,
+  ICON_ROW,
   MAX_PAGES,
+  onWidgetRequest,
+  removeIcon,
+  type WidgetRequest,
   onPage,
   pageCount,
   pageOf,
@@ -332,7 +339,11 @@ function EditableWidget({
   /** How far the home screens have turned since this widget's own was shown, so a dragged widget stays put. */
   shift: number;
 }) {
-  const { width, height } = line ? { width: unit * 2 + GAP, height: LINE_HEIGHT } : frameOf(widget.size, unit, factor);
+  const { width, height } = line
+    ? { width: unit * 2 + GAP, height: LINE_HEIGHT }
+    : widget.type === 'shortcuts'
+      ? { width: unit * 2 + GAP, height: ICON_ROW }
+      : frameOf(widget.size, unit, factor);
   const [drag] = useState(() => new WidgetDrag());
   const [dragging, setDragging] = useState(false);
   /** Size shown by the outline while the corner is dragged. */
@@ -367,8 +378,11 @@ function EditableWidget({
   const ghostOk = ghost ? sameShape(ghost, widget) || fits(ghost) : true;
   const radius = Math.min(28, height * 0.2);
 
+  // Beside the icons of a row of icons, a tap still reaches the home screen under it.
+  const through = !editing && widget.type === 'shortcuts' ? 'box-none' : 'auto';
   return (
     <Animated.View
+      pointerEvents={through}
       style={{
         width,
         height,
@@ -378,7 +392,7 @@ function EditableWidget({
       }}
       {...(editing ? drag.body : undefined)}
     >
-      <Animated.View style={{ width, height, transform: [{ scale }, { rotate: dragging ? '0deg' : rotate }] }}>
+      <Animated.View pointerEvents={through} style={{ width, height, transform: [{ scale }, { rotate: dragging ? '0deg' : rotate }] }}>
         <WidgetView
           widget={widget}
           width={width}
@@ -496,26 +510,31 @@ function WidgetMenu({
             </View>
             <Text style={ui.title}>{info.name}</Text>
           </View>
-          <View style={styles.menuBlock}>
-            <Text style={ui.label}>Width</Text>
-            <Segmented<Look['width']>
-              options={['half', 'full']}
-              value={look.width}
-              label={(v) => WIDTH_LABEL[v]}
-              enabled={(v) => canBe({ ...look, width: v })}
-              onChange={(v) => choose({ ...look, width: v })}
-            />
-          </View>
-          <View style={styles.menuBlock}>
-            <Text style={ui.label}>Height</Text>
-            <Segmented<Look['height']>
-              options={['short', 'normal', 'tall', 'double']}
-              value={look.height}
-              label={(v) => HEIGHT_LABEL[v]}
-              enabled={(v) => canBe({ ...look, height: v })}
-              onChange={(v) => choose({ ...look, height: v })}
-            />
-          </View>
+          {/* A row of icons has one size. */}
+          {widget.type !== 'shortcuts' && (
+            <>
+              <View style={styles.menuBlock}>
+                <Text style={ui.label}>Width</Text>
+                <Segmented<Look['width']>
+                  options={['half', 'full']}
+                  value={look.width}
+                  label={(v) => WIDTH_LABEL[v]}
+                  enabled={(v) => canBe({ ...look, width: v })}
+                  onChange={(v) => choose({ ...look, width: v })}
+                />
+              </View>
+              <View style={styles.menuBlock}>
+                <Text style={ui.label}>Height</Text>
+                <Segmented<Look['height']>
+                  options={['short', 'normal', 'tall', 'double']}
+                  value={look.height}
+                  label={(v) => HEIGHT_LABEL[v]}
+                  enabled={(v) => canBe({ ...look, height: v })}
+                  onChange={(v) => choose({ ...look, height: v })}
+                />
+              </View>
+            </>
+          )}
           <View style={[ui.card, styles.menuList]}>
             {action('arrow-up', 'Move earlier', () => onMove(-1), first)}
             <View style={[ui.divider, styles.hairline]} />
@@ -793,7 +812,7 @@ export function WidgetsPage({
       let x = 0;
       let rowH = 0;
       for (const w of items) {
-        const f = frameOf(w.size, unit, factor);
+        const f = w.type === 'shortcuts' ? { width: unit * 2 + GAP, height: ICON_ROW } : frameOf(w.size, unit, factor);
         frames.set(w.id, { x, y, w: f.width, h: f.height });
         x += f.width + GAP;
         rowH = Math.max(rowH, f.height);
@@ -843,6 +862,22 @@ export function WidgetsPage({
     hapticLong();
     setEditing(true);
   };
+
+  // What an app's menu asks for: its icon on the home screen, off it, or moving the icons.
+  const onRequest = (r: WidgetRequest) => {
+    if (r.kind === 'edit') return startEditing();
+    if (r.kind === 'unpin') return layout.change((list) => removeIcon(list, r.id, r.packageName));
+    const say = (message: string) => Platform.OS === 'android' && ToastAndroid.show(message, ToastAndroid.SHORT);
+    const result = addIcon(layout.widgets, r.packageName, fitsList, (p) => apps.some((a) => a.packageName === p));
+    if (!result) return say('No room on your home screens');
+    layout.change(() => result.list);
+    say(`${result.already ? 'Already on' : 'Added to'} home screen ${result.page + 1}`);
+  };
+  const request = useRef(onRequest);
+  useEffect(() => {
+    request.current = onRequest;
+  });
+  useEffect(() => onWidgetRequest((r) => request.current(r)), []);
 
   return (
     <View

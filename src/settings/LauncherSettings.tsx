@@ -1,6 +1,7 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 
 import { LauncherKit } from '../../modules/launcher-kit';
+import { setAppFont } from '../design/systemFont';
 import { noted } from '../support/errorLog';
 import { HOME_DEFAULTS, readHomeOptions, type HomeOptions } from './homeOptions';
 import { readThemeId, type ThemeId } from './themes';
@@ -65,6 +66,7 @@ const SettingsContext = createContext<ContextValue>({ settings: DEFAULTS, update
 
 export function LauncherSettingsProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState(load);
+  useEffect(() => setAppFont(settings.font), [settings.font]);
 
   const update = useCallback((patch: Partial<LauncherSettings>) => {
     setSettings((prev) => {

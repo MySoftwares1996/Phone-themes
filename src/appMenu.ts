@@ -6,7 +6,8 @@ import { LauncherKit, type InstalledApp } from '../modules/launcher-kit';
 const MOVES = 'groupMoves';
 export type Moves = Readonly<Record<string, string>>;
 
-let menuFor: InstalledApp | null = null;
+/** The app whose menu is open; `pinnedIn` is the row of home screen icons it was held in. */
+let menuFor: { app: InstalledApp; pinnedIn?: string } | null = null;
 let moves: Moves | null = null;
 const listeners = new Set<() => void>();
 const changed = () => listeners.forEach((l) => l());
@@ -106,8 +107,8 @@ export function closeRename() {
 export const useGroupConfig = () => useSyncExternalStore(subscribe, getConfig);
 export const useRenaming = () => useSyncExternalStore(subscribe, () => renaming);
 
-export function showAppMenu(app: InstalledApp) {
-  menuFor = app;
+export function showAppMenu(app: InstalledApp, pinnedIn?: string) {
+  menuFor = { app, pinnedIn };
   changed();
 }
 
