@@ -5,7 +5,9 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 
 ## Parked now
 
-Nothing.
+- `uninstall-box.patch`: holding an app and tapping Uninstall shows Android's own uninstall box (adds the permission
+  REQUEST_DELETE_PACKAGES). The owner asked for it to go into the next APK (24 Dec); building it still needs their
+  go-ahead.
 
 ## Already built
 

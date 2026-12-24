@@ -1,0 +1,51 @@
+diff --git a/app.json b/app.json
+index abf792b..f970be1 100644
+--- a/app.json
++++ b/app.json
+@@ -28,6 +28,7 @@
+         "monochromeImage": "./assets/android-icon-monochrome.png"
+       },
+       "predictiveBackGestureEnabled": false,
++      "permissions": ["android.permission.REQUEST_DELETE_PACKAGES"],
+       "blockedPermissions": [
+         "android.permission.SYSTEM_ALERT_WINDOW",
+         "android.permission.READ_EXTERNAL_STORAGE",
+diff --git a/src/components/AppMenu.tsx b/src/components/AppMenu.tsx
+index bae6a42..205872c 100644
+--- a/src/components/AppMenu.tsx
++++ b/src/components/AppMenu.tsx
+@@ -39,6 +39,11 @@ function Menu({ app, onDone }: { app: InstalledApp; onDone: () => void }) {
+     onDone();
+     launchIntent('android.settings.APPLICATION_DETAILS_SETTINGS', { data: `package:${app.packageName}` }).catch(noted('AppMenu'));
+   };
++  // Android's own "Do you want to uninstall this app?" box (it never removes anything by itself).
++  const uninstall = () => {
++    onDone();
++    launchIntent('android.intent.action.DELETE', { data: `package:${app.packageName}` }).catch(noted('AppMenu'));
++  };
+   return (
+     <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={() => (choosing ? setChoosing(false) : onDone())}>
+       <Pressable style={[StyleSheet.absoluteFill, ui.scrim]} onPress={onDone} accessibilityLabel="Close" />
+@@ -74,7 +79,7 @@ function Menu({ app, onDone }: { app: InstalledApp; onDone: () => void }) {
+               />
+               <Row icon="folder-outline" label="Move to group" detail={`Now in ${current}`} onPress={() => setChoosing(true)} />
+               {own && <Row icon="information-circle-outline" label="App info" onPress={appInfo} />}
+-              {own && <Row icon="trash-outline" label="Uninstall" detail="Opens App info: tap Uninstall there" onPress={appInfo} />}
++              {own && <Row icon="trash-outline" label="Uninstall" onPress={uninstall} />}
+             </>
+           )}
+         </View>
+diff --git a/tests/appMenu.test.tsx b/tests/appMenu.test.tsx
+index 8f8aa9c..260cf64 100644
+--- a/tests/appMenu.test.tsx
++++ b/tests/appMenu.test.tsx
+@@ -31,6 +31,9 @@ test('the menu offers open, move, app info and uninstall, and moves the app', ()
+   act(() => row('App info').props.onPress());
+   expect(mockLaunch).toHaveBeenCalledWith('android.settings.APPLICATION_DETAILS_SETTINGS', { data: `package:${app.packageName}` });
+   act(() => showAppMenu(app));
++  act(() => row('Uninstall').props.onPress());
++  expect(mockLaunch).toHaveBeenLastCalledWith('android.intent.action.DELETE', { data: `package:${app.packageName}` });
++  act(() => showAppMenu(app));
+   act(() => row('Move to group').props.onPress());
+   act(() => row('Games').props.onPress());
+   expect(JSON.parse(mockFake.store.get('groupMoves')!)).toEqual({ [app.packageName]: 'Games' });
