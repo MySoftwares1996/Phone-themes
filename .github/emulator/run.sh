@@ -115,7 +115,7 @@ W=$(sh_ wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | cut -dx -f1)
 H=$(sh_ wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | cut -dx -f2)
 note "Screen ${W}x${H}, Android $(sh_ getprop ro.build.version.release) (API $(sh_ getprop ro.build.version.sdk))"
 # Which parts run: all of them, or only those named in the commit message, e.g. [emulator-test: panels].
-# Parts: panels settings lockscreen (setup always runs).
+# Parts: panels settings lockscreen themes (setup always runs).
 ONLY=${ONLY:-}
 want() { [ -z "$ONLY" ] || [[ " $ONLY " == *" $1 "* ]]; }
 [ -n "$ONLY" ] && note "Only these parts: $ONLY"
@@ -367,6 +367,56 @@ if overlay; then pass "Charger out shows it over another app"; else fail "No ani
 burst charger-out
 sleep 4
 adb shell dumpsys battery reset >/dev/null
+home
+fi
+
+########## 5. One-tap themes and the phone check ##########
+if want themes; then
+log "== Themes and phone check"
+adb shell settings put secure enabled_accessibility_services $PKG/$KIT.LockScreenService
+adb shell settings put secure accessibility_enabled 1
+if open_settings && tap_node "^Phone check$"; then
+  sleep 2; shot phone-check
+  expect "Battery saving" "Phone check lists what the launcher needs"
+  if tap_node "^Lock screen$"; then sleep 2; shot phone-check-lock-on; fi
+else
+  fail "No Phone check in Settings"
+fi
+unlock_ours() { adb shell input swipe $((W / 2)) $((H * 80 / 100)) $((W / 2)) $((H * 25 / 100)) 250; sleep 3; }
+for theme in Aurora Sunset Forest Midnight Original; do
+  lower=$(echo "$theme" | tr 'A-Z' 'a-z')
+  if open_settings && tap_node "^Themes$"; then
+    sleep 2
+    # Original is the theme already on at the start: it is tapped last, after the others.
+    if tap_node "^$theme theme$"; then
+      sleep 2; shot "theme-$lower-chosen"
+      expect "$theme ✓" "$theme is chosen"
+    else
+      fail "No $theme theme to tap"
+      continue
+    fi
+  else
+    fail "Could not open Themes"
+    continue
+  fi
+  home; sleep 1; shot "theme-$lower-home"
+  open_drawer; shot "theme-$lower-library"
+  home
+  adb shell input keyevent KEYCODE_SLEEP; sleep 5
+  adb shell input keyevent KEYCODE_WAKEUP; sleep 4
+  shot "theme-$lower-lock"
+  case "$(resumed)" in *LockScreenActivity*) pass "$theme lock screen shows" ;; *) fail "$theme: lock screen not in front: $(resumed)" ;; esac
+  unlock_ours
+done
+if open_settings && tap_node "^Themes$"; then
+  sleep 2
+  if tap_node "^Undo last theme$"; then
+    sleep 2; shot theme-undone
+    expect "Midnight ✓" "Undo brings back the theme before"
+  else
+    fail "No Undo last theme"
+  fi
+fi
 home
 fi
 
