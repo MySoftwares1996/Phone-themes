@@ -423,6 +423,7 @@ open('themeswall.png', 'wb').write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.
 EOF
 adb push themeswall.png /sdcard/Pictures/themeswall.png >/dev/null 2>&1
 adb shell content call --uri content://media --method scan_volume --arg external_primary >/dev/null 2>&1
+adb shell content call --uri content://media --method scan_file --arg /storage/emulated/0/Pictures/themeswall.png >/dev/null 2>&1
 sleep 3
 themes_page() { open_settings && tap_node "^Themes(,|$)" && sleep 2; }
 if themes_page; then
@@ -440,6 +441,7 @@ if themes_page; then
       dump; screen_has "Remove photo" && fail "The photo was not removed" || pass "The photo can be removed"
     else
       fail "A photo can be chosen as wallpaper (not on screen: Remove photo)"
+      back; back
     fi
   else
     fail "No Photo wallpaper row"
@@ -642,6 +644,7 @@ done
 adb shell locksettings clear --old $PIN >/dev/null 2>&1
 if open_settings && tap_node "^Themes$"; then
   sleep 2
+  adb shell input swipe $((W / 2)) $((H * 75 / 100)) $((W / 2)) $((H * 30 / 100)) 400; sleep 1
   if tap_node "^Undo last theme$"; then
     sleep 2; shot theme-undone
     expect "Midnight ✓" "Undo brings back the theme before"
@@ -772,7 +775,7 @@ if save_page; then
   if open_settings && tap_node "^Themes(,|$)" && sleep 2 && tap_node "^Forest theme$"; then
     sleep 2
     save_page; tap_node "^Restore"; sleep 6; shot file-picker
-    if tap_node "Phone Themes [0-9-]+.*json"; then
+    if tap_node "^Phone Themes [0-9-]+( \\([0-9]+\\))?\\.json$"; then
       sleep 4; shot replace-question
       expect "Replace your things" "Restore asks before replacing"
       tap_node "^Restore$"; sleep 10; shot after-restore
@@ -839,7 +842,8 @@ animations_ 0
 home; adb shell input swipe $((W / 4)) $((H * 19 / 100)) $((W / 4)) $((H * 19 / 100)) 900; sleep 2
 tap_node "^Remove .* widget$" && sleep 2
 tap_node "^Remove .* widget$" && sleep 2
-if tap_node "^Add widget$" && sleep 2 && find_down "Widgets from your apps"; then
+far_down() { local i; for i in $(seq 1 30); do dump; screen_has "$1" && return 0; adb shell input swipe $((W / 2)) $((H * 85 / 100)) $((W / 2)) $((H * 20 / 100)) 250; sleep 1; done; return 1; }
+if tap_node "^Add widget$" && sleep 2 && far_down "Widgets from your apps"; then
   scroll_on; shot widgets-from-apps
   if reach "[0-9] widgets?$" && sleep 2 && reach "^Add (?!widget$).+"; then
     sleep 3; shot widget-allow

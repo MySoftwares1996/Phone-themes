@@ -427,17 +427,44 @@ function SwipeAway({ children, onClear, enabled }: { children: ReactNode; onClea
   );
 }
 
+/** Heights on screen: the "Notifications" line, the "+N more" line, the gap, a card and the fold under a stack. */
+const HEAD = 38;
+const MORE = 24;
+const GAP = 8;
+const CARD = 60;
+const LONG_CARD = 78;
+const FOLD = 9;
+
+/** How many of `cards` (their heights) fit in `room`, keeping a line for "+N more" when some are left out. */
+export function fitting(cards: number[], room: number, head: number, scale = 1): number {
+  let used = head * scale;
+  let n = 0;
+  while (n < cards.length) {
+    const next = used + cards[n] * scale + GAP;
+    if (next + (n + 1 < cards.length ? MORE * scale : 0) > room) break;
+    used = next;
+    n++;
+  }
+  // One is always shown, however little room there is.
+  return Math.max(1, n);
+}
+
 function Notes({
   items: all,
   config,
   now,
   preview,
+  room,
 }: {
   items: Waiting[];
   config: LockConfig;
   now: number;
   preview: boolean;
+  /** The height left for notifications; 0 until the screen has been measured. */
+  room: number;
 }) {
+  // Larger phone text makes each card taller.
+  const scale = Math.min(useWindowDimensions().fontScale || 1, CARD_TEXT_CAP);
   const [expanded, setExpanded] = useState(false);
   // Cleared here: gone at once, while Android removes them (the list is read again when it does).
   const [cleared, setCleared] = useState<ReadonlySet<string>>(() => new Set());
@@ -515,7 +542,8 @@ function Notes({
   }
 
   if (config.notes === 'list') {
-    const shown = items.slice(0, 4);
+    const height = hidden ? CARD : LONG_CARD;
+    const shown = items.slice(0, room ? fitting(items.map(() => height), room, header ? HEAD : 0, scale) : 4);
     const more = items.length - shown.length;
     return (
       <View style={styles.notes}>
@@ -543,8 +571,9 @@ function Notes({
     );
   }
 
-  // The newest two apps in full, the rest folded behind "+N more".
-  const shown = stacks.slice(0, 2);
+  // As many apps as there is room for, newest first; the rest folded behind "+N more".
+  const heights = stacks.map((s) => CARD + (s.count > 1 ? FOLD : 0));
+  const shown = stacks.slice(0, room ? fitting(heights, room, header ? HEAD : 0, scale) : 2);
   const more = stacks.length - shown.length;
   return (
     <View style={styles.notes}>
@@ -740,6 +769,7 @@ function LockPage({
   const buds = useBuds(minute);
 
   const music = useNowPlaying(config.media);
+  const [room, setRoom] = useState(0);
   // Music or notifications waiting: the Tall clock makes room for them, as there is not space for both.
   const busy = !preview && ((config.media && !!(music.playing?.playing || music.playing?.title)) || (config.privacy !== 'none' && items.length > 0));
   const reduce = reduceMotion();
@@ -920,7 +950,12 @@ function LockPage({
       <LinearGradient colors={['rgba(0,0,0,0.25)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.35)']} style={StyleSheet.absoluteFill} />
       {dim > 0 && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0,0,0,${Math.min(0.7, dim)})` }]} />}
 
-      <Animated.View style={[styles.page, { paddingTop: insets.top + 8, opacity: fade, transform: [{ translateY: lift }] }]}>
+      <Animated.View
+        style={[
+          styles.page,
+          { paddingTop: insets.top + 8, paddingBottom: Math.max(insets.bottom, 12) + BUTTONS_HEIGHT, opacity: fade, transform: [{ translateY: lift }] },
+        ]}
+      >
         <Pressable
           onLongPress={preview ? undefined : customize}
           delayLongPress={600}
@@ -944,20 +979,22 @@ function LockPage({
             </Animated.View>
           </Region>
         </Pressable>
-        {!config.widgetsLow && widgetRow}
         {glance && !!glanceLine && <Text style={styles.glance}>{glanceLine}</Text>}
-        <View style={{ flex: 1 }} />
-        {config.media && <NowPlayingCard music={music} dark={config.shade} big={config.bigMedia} />}
-        <Region preview={preview} id="notes" selected={selected} onRegion={onRegion}>
-          {preview && (config.privacy === 'none' || items.length === 0) ? (
-            <Text style={[styles.more, { paddingVertical: 10 }]}>
-              {config.privacy === 'none' ? 'Notifications: off' : 'Notifications show here'}
-            </Text>
-          ) : (
-            <Notes items={items} config={config} now={now.getTime()} preview={preview} />
-          )}
-        </Region>
-        {config.widgetsLow && widgetRow}
+        {widgetRow}
+        <View style={styles.rest}>
+          {config.media && <NowPlayingCard music={music} dark={config.shade} big={config.bigMedia} />}
+          <View style={styles.rest} onLayout={(e) => setRoom(e.nativeEvent.layout.height)}>
+            <Region preview={preview} id="notes" selected={selected} onRegion={onRegion}>
+              {preview && (config.privacy === 'none' || items.length === 0) ? (
+                <Text style={[styles.more, { paddingVertical: 10 }]}>
+                  {config.privacy === 'none' ? 'Notifications: off' : 'Notifications show here'}
+                </Text>
+              ) : (
+                <Notes items={items} config={config} now={now.getTime()} preview={preview} room={room} />
+              )}
+            </Region>
+          </View>
+        </View>
       </Animated.View>
 
       <View style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, 12) }]} pointerEvents="box-none">
@@ -1009,16 +1046,20 @@ export const lockFallback = () => (
   </Pressable>
 );
 
+/** The corner buttons with the space round them, which the page stays clear of. */
+const BUTTONS_HEIGHT = 80;
+
 /** The lit edge of a glass button. */
 const GLASS = 'inset 0px 1px 0px rgba(255,255,255,0.45), inset 0px 0px 0px 1px rgba(255,255,255,0.14)';
 
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: '#000000' },
   broken: { alignItems: 'center', justifyContent: 'center' },
-  page: { flex: 1, paddingHorizontal: 14, paddingBottom: 150 },
+  page: { flex: 1, paddingHorizontal: 14 },
+  rest: { flex: 1 },
   clockArea: { marginTop: 6, paddingVertical: 2 },
   info: { color: 'rgba(255,255,255,0.95)', fontSize: 17, fontWeight: '600', textAlign: 'center', paddingHorizontal: 12 },
-  widgetsArea: { marginTop: 4, paddingVertical: 2 },
+  widgetsArea: { marginTop: 8, marginBottom: 12, paddingVertical: 2 },
   widgets: { flexDirection: 'row', gap: 8, paddingHorizontal: 10, justifyContent: 'center', minHeight: 40, alignItems: 'center' },
   widget: {
     width: 60,

@@ -201,7 +201,7 @@ function Options({ section, lock, set }: { section: Section; lock: LockConfig; s
           {STYLES.map((st) => {
             const on = lock.style === st.id;
             // Choosing a style sets its own size, font and place; your colour, widgets and buttons stay.
-            const look = { widgetsLow: false, ...st.preset, style: st.id };
+            const look = { ...st.preset, style: st.id };
             return (
               <Pressable
                 key={st.id}

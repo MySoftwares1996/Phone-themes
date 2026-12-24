@@ -45,7 +45,7 @@ import { openApp } from '../src/components/InstalledAppIcon';
 import { closeConfirm } from '../src/confirm';
 import { CARD_TEXT_CAP } from '../src/design/systemFont';
 import { loadLock, saveLock } from '../src/lockscreen/config';
-import { LockScreen } from '../src/lockscreen/LockScreen';
+import { fitting, LockScreen } from '../src/lockscreen/LockScreen';
 import { restApp, wakeApp } from '../src/rest';
 import { applyTheme, themeBefore } from '../src/settings/themes';
 import { applyBackup, makeBackup, partNames, readBackup } from '../src/support/backup';
@@ -217,4 +217,18 @@ test('HC-09: the editor’s preview keeps to the same large-text limit as the lo
     .map((n) => n.props.maxFontSizeMultiplier ?? 'no limit');
   expect(caps.length).toBeGreaterThan(0);
   expect([...new Set(caps)]).toEqual([CARD_TEXT_CAP]);
+});
+
+test('lock screen: widgets sit under the clock, and notifications take the room that is left', async () => {
+  // As many cards as fit; one is kept even when nothing does.
+  expect(fitting([60, 60, 60, 60], 300, 38)).toBe(3);
+  expect(fitting([60, 60], 300, 38)).toBe(2);
+  expect(fitting([60, 60, 60], 40, 38)).toBe(1);
+  expect(fitting([60, 60, 60, 60], 300, 38, CARD_TEXT_CAP)).toBe(2);
+  // A saved setting from before this change is simply ignored.
+  store.set('lockStyle', JSON.stringify({ widgetsLow: true }));
+  const r = await show(<LockScreen config={loadLock()} preview />);
+  const drawn = words(r);
+  expect(loadLock()).not.toHaveProperty('widgetsLow');
+  expect(drawn.indexOf('Notifications show here')).toBeGreaterThan(drawn.indexOf('Charging'));
 });
