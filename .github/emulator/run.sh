@@ -216,6 +216,10 @@ if open_settings; then
   expect "Report a problem" "Settings has Report a problem"
   tap_node "^Home screen$"; sleep 2; shot home-screen-settings
   expect "Icon size" "Home screen settings open"
+  # Android's Back: from a settings page to the first page, then out of Settings.
+  back; sleep 1; expect "Report a problem" "Back returns to the first settings page"
+  back; sleep 2; shot back-to-home
+  dump; screen_has "Report a problem" && fail "Back did not close Settings" || pass "Back closes Settings"
 else
   fail "No Settings button on the home screen"
 fi
