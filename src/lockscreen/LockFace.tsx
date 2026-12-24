@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Image, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -11,6 +11,7 @@ import { BACKGROUNDS, SCENES, type Layout, type Look } from './config';
 import { cardStyle } from './cardStyle';
 import { Clock, timeParts } from './Clock';
 import { skyColours } from './sky';
+import { useWake } from './useWake';
 import { Cards, greeting } from './Glance';
 
 const SIDE = { left: 'flex-start', centre: 'center', right: 'flex-end' } as const;
@@ -44,6 +45,7 @@ function Pills({ look }: { look: Look }) {
  */
 export function LockFace({ layout, look, onPick }: { layout: Layout; look: Look; onPick?: (part: 'clock' | 'widgets') => void }) {
   const now = useMinute();
+  const wake = useWake(!onPick);
   const { width } = useWindowDimensions();
   // Clear of the status bar above and of the buttons below, which sit higher on phones with a navigation bar.
   const insets = useSafeAreaInsets();
@@ -71,6 +73,7 @@ export function LockFace({ layout, look, onPick }: { layout: Layout; look: Look;
       {look.photo && <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0,0,0,${(look.dim * 0.8).toFixed(2)})` }]} />}
       <View style={[styles.content, glance && styles.glance, { paddingTop: insets.top + (glance ? 24 : 48) + (onPick ? (glance ? 36 : 16) : 0), paddingBottom: insets.bottom + 88 }]}>
         {(layout === 'big' || glance) && dateText}
+        <Animated.View style={wake.clock}>
         <Pressable
           accessibilityRole={onPick ? 'button' : undefined}
           accessibilityLabel={onPick ? 'Edit clock' : timeParts(now, look.format).join(':')}
@@ -80,7 +83,9 @@ export function LockFace({ layout, look, onPick }: { layout: Layout; look: Look;
         >
           <Clock finish={look.finish} kind={look.clock} colour={look.colour} now={now} format={look.format} size={size} place={look.place} />
         </Pressable>
+        </Animated.View>
         {layout !== 'big' && !glance && dateText}
+        <Animated.View style={[styles.list, wake.cards]}>
         <ScrollView
           style={styles.list}
           contentContainerStyle={[styles.listInside, layout === 'corner' && styles.bottom]}
@@ -91,6 +96,7 @@ export function LockFace({ layout, look, onPick }: { layout: Layout; look: Look;
         >
           <Cards look={look} facts={glance ? undefined : <Pills look={look} />} onPick={onPick && (() => onPick('widgets'))} />
         </ScrollView>
+        </Animated.View>
       </View>
     </View>
   );

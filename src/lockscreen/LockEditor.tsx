@@ -251,6 +251,7 @@ export function LockEditor({
         <View style={styles.row}>
           <Big label="Living sky: follows time and weather" on={look.sky} onPress={toggleSky} />
         </View>
+        <Choices title="Night mode (10 pm to 6 am)" options={[[true, 'Dim'], [false, 'Off']]} value={look.night} onChange={(night) => change({ night })} />
         <View style={styles.row}>
           {[null, ...SCENES.map((_, i) => i)].map((i) => {
             const colours = i === null ? BACKGROUNDS[layout] : SCENES[i];

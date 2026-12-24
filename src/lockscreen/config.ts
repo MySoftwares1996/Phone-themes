@@ -70,6 +70,8 @@ export type Look = {
   /** The owner's own note, shown as a yellow slip. */
   noteOn: boolean;
   note: string;
+  /** Dimmer from 10 pm to 6 am. */
+  night: boolean;
   /** One card for each app's notifications, opened by a tap. */
   grouped: boolean;
   /** How much the photo is darkened and blurred, 0 to 1. */
@@ -103,6 +105,7 @@ const COMMON: Omit<Look, keyof Own> = {
   noteOn: false,
   note: '',
   grouped: true,
+  night: true,
   dim: 0.25,
   blur: 0,
   place: 'centre',
@@ -162,6 +165,7 @@ function readLook(saved: (Partial<Look> & { font?: unknown }) | undefined, fallb
     sky: typeof saved?.sky === 'boolean' ? saved.sky : fallback.sky,
     noteOn: typeof saved?.noteOn === 'boolean' ? saved.noteOn : fallback.noteOn,
     note: typeof saved?.note === 'string' ? saved.note.slice(0, 200) : fallback.note,
+    night: typeof saved?.night === 'boolean' ? saved.night : fallback.night,
     grouped: typeof saved?.grouped === 'boolean' ? saved.grouped : fallback.grouped,
     dim: share(saved?.dim, fallback.dim),
     blur: share(saved?.blur, fallback.blur),

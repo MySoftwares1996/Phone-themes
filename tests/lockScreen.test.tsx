@@ -23,6 +23,7 @@ import { LockEditor } from '../src/lockscreen/LockEditor';
 import { LockFace } from '../src/lockscreen/LockFace';
 import { postedAt } from '../src/lockscreen/LockNotifications';
 import { skyColours } from '../src/lockscreen/sky';
+import { isNight } from '../src/lockscreen/night';
 
 beforeEach(() => mockFake.store.clear());
 
@@ -83,6 +84,10 @@ test('a notification can be cleared or opened, but not one Android keeps', async
   const run = (row: number, actionName: string) => act(() => void rows[row].props.onAccessibilityAction({ nativeEvent: { actionName } }));
   run(0, 'clear');
   run(1, 'open');
+  // Clear all leaves the one Android keeps.
+  dismiss.mockClear();
+  act(() => tree.root.findAll((n) => n.props.accessibilityRole === 'button' && !!n.props.onPress && JSON.stringify(n.props.style ?? '').includes('"minHeight":40'))[0].props.onPress());
+  expect(dismiss.mock.calls).toEqual([['a']]);
   expect(dismiss).toHaveBeenCalledWith('a');
   expect(open).toHaveBeenCalledWith('b');
   act(() => tree.unmount());
@@ -228,4 +233,8 @@ test('a notification from an earlier day says which day', () => {
   const now = new Date(2026, 11, 24, 9, 0);
   expect(postedAt(new Date(2026, 11, 24, 8, 0).getTime(), now)).not.toContain(',');
   expect(postedAt(new Date(2026, 11, 23, 8, 0).getTime(), now)).toContain('23');
+});
+
+test('night is from 10 in the evening to 6 in the morning', () => {
+  expect([21, 22, 3, 5, 6, 12].map((h) => isNight(new Date(2026, 11, 24, h)))).toEqual([false, true, true, true, false, false]);
 });

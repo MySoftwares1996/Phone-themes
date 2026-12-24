@@ -53,8 +53,10 @@ export function LockNotifications({ preview, grouped, glass }: { preview: boolea
     const card = <Card key={n.key} n={n} app={nameOf(n.packageName)} glass={glass} />;
     if (!swipes) return card;
     return (
-      <SwipeRow key={n.key} onClear={n.clearable === false ? undefined : () => dismiss(n)} onOpen={() => open(n)}>
-        {card}
+      <SwipeRow key={n.key} onClear={n.clearable === false ? undefined : () => dismiss(n)} onOpen={() => open(n)} onPress={() => open(n)}>
+        <Pressable accessible={false} onPress={() => open(n)}>
+          {card}
+        </Pressable>
       </SwipeRow>
     );
   };
@@ -98,6 +100,11 @@ export function LockNotifications({ preview, grouped, glass }: { preview: boolea
           </SwipeRow>
         );
       })}
+      {swipes && items.some((n) => n.clearable !== false) && (
+        <Pressable accessibilityRole="button" onPress={() => items.forEach(dismiss)} style={styles.all}>
+          <Text style={styles.allText}>Clear all</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -139,6 +146,8 @@ const styles = StyleSheet.create({
   title: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
   more: { color: 'rgba(255,255,255,0.75)', fontSize: 12 },
   count: { minWidth: 26, textAlign: 'center', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 13, overflow: 'hidden', backgroundColor: '#FFFFFF', color: '#1E2247', fontSize: 12, fontWeight: '700' },
+  all: { alignSelf: 'center', minHeight: 40, justifyContent: 'center', paddingHorizontal: 24, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.2)' },
+  allText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
   less: { minHeight: 36, justifyContent: 'center', alignSelf: 'center', paddingHorizontal: 14 },
   lessText: { color: 'rgba(255,255,255,0.8)', fontSize: 12, fontWeight: '700' },
 });

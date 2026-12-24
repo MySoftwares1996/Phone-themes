@@ -5,9 +5,11 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { LauncherKit } from '../../modules/launcher-kit';
 import { Text } from '../design/systemFont';
+import { useMinute } from '../hooks/useMinute';
 import { loadLock } from './config';
 import { LockFace } from './LockFace';
 import { LockFoot } from './LockFoot';
+import { isNight } from './night';
 
 /** The screen Android shows when the phone is woken: the chosen layout, Torch, Camera and swipe up to open. */
 export default function LockScreen() {
@@ -31,12 +33,20 @@ export default function LockScreen() {
       <View style={styles.fill} {...swipe.panHandlers}>
         <LockFace layout={layout} look={looks[layout]} />
         <LockFoot look={looks[layout]} glass={layout === 'glance'} />
+        {looks[layout].night && <NightShade />}
       </View>
     </SafeAreaProvider>
   );
 }
 
+/** Over everything, and lets every touch through. */
+function NightShade() {
+  const now = useMinute();
+  return isNight(now) ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.night]} /> : null;
+}
+
 const styles = StyleSheet.create({
+  night: { backgroundColor: 'rgba(0,0,0,0.55)' },
   fill: { flex: 1, backgroundColor: '#000000' },
   broken: { alignItems: 'center', justifyContent: 'center' },
   hintText: { color: 'rgba(255,255,255,0.85)', fontSize: 12 },
