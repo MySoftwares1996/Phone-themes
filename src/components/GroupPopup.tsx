@@ -14,12 +14,25 @@ const COLUMNS = 3;
  * outside the box closes it. `onScrolled` tells the drawer whether the box is at its top, where a swipe down is the
  * drawer's own.
  */
-export function GroupPopup({ group, onClose, onOpened, onScrolled }: { group: AppGroup; onClose: () => void; onOpened: () => void; onScrolled: (y: number) => void }) {
+export function GroupPopup({
+  group,
+  onClose,
+  onOpened,
+  onScrolled,
+  inset,
+}: {
+  group: AppGroup;
+  onClose: () => void;
+  onOpened: () => void;
+  onScrolled: (y: number) => void;
+  /** Room for the clock and the gesture bar, where the drawer reaches them. */
+  inset?: { top: number; bottom: number };
+}) {
   const { width } = useWindowDimensions();
   const { settings } = useLauncherSettings();
   const tile = Math.min(ICON_DP[settings.iconSize], Math.floor((width - space.xl * 2) / COLUMNS) - space.lg);
   return (
-    <View style={styles.fill}>
+    <View style={[styles.fill, inset && { paddingTop: inset.top + space.lg, paddingBottom: inset.bottom + space.lg }]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="All groups"

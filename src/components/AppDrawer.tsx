@@ -11,11 +11,12 @@ import {
   type GestureResponderHandlers,
 } from 'react-native';
 import { Text } from '../design/systemFont';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { InstalledApp } from '../../modules/launcher-kit';
 import { groupApps, type AppGroup } from '../appGroups';
 import { useBackLayer } from '../backStack';
+import { over } from '../design/blend';
 import { appGrid, radius, space, type } from '../design/tokens';
 import { usePowerSave } from '../hooks/powerSave';
 import { byUse, getOpenedApps } from '../openedApps';
@@ -106,7 +107,11 @@ class TopOfListGesture {
   }
 }
 
-/** The colours behind the App Library's frosted boxes, top to bottom. */
+/** The dark sheet's tint, and the solid colour it sits on. */
+const SHEET_RGBA = 'rgba(18,18,26,0.55)';
+const SHEET_BASE = [18, 18, 26] as const;
+/** The room the floating Search button takes at the foot of the list. */
+const SEARCH_ROOM = 64;
 
 /** Packages as the installed apps they are, in the same order; those gone meanwhile are left out. */
 const appsOf = (packages: string[], apps: InstalledApp[]) =>
@@ -131,6 +136,15 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
   );
   const saving = usePowerSave();
   const glass = !!blurTarget && !saving;
+  // The dark drawer fills the whole screen: the boxes pass under the clock and the Search button, fading out.
+  // The light one keeps its strip behind the clock, whose figures are always white.
+  const seamless = !light;
+  const insets = useSafeAreaInsets();
+  const hasSearch = available && settings.searchBar;
+  const topPad = seamless ? insets.top + space.md : space.lg;
+  const bottomPad = seamless ? insets.bottom + (hasSearch ? SEARCH_ROOM : space.lg) : space.xxl;
+  /** The drawer's own colour at its top (0) or bottom (2), for the fades. */
+  const edge = (i: 0 | 2, alpha: number) => over(library ? THEMES[settings.theme].glow[i] : SHEET_RGBA, SHEET_BASE, alpha);
 
   const [atTop, setAtTop] = useState(true);
   const [topGesture] = useState(() => new TopOfListGesture());
@@ -171,7 +185,7 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
   const data: Entry[] = showGroups ? groups : apps;
   const columns = showGroups ? 2 : settings.columns;
   // As many rows on one screen as chosen, but never so low that an icon and its name do not fit.
-  const rowHeight = Math.max(ICON_DP[settings.iconSize] + 30, Math.floor((listHeight - space.lg) / settings.rows));
+  const rowHeight = Math.max(ICON_DP[settings.iconSize] + 30, Math.floor((listHeight - (seamless ? topPad + bottomPad : space.lg)) / settings.rows));
   const [width, setWidth] = useState(0);
   const tile = width ? Math.min(ICON_DP[settings.iconSize], Math.floor((width - appGrid.pad * 2) / settings.columns) - 6) : ICON_DP[settings.iconSize];
 
@@ -198,7 +212,7 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
         {...controller.sheetHandlers}
       >
         {/* Behind the sheet's rounded corners too, so the strip and the sheet read as one. */}
-        <StatusBarBand />
+        {!seamless && <StatusBarBand />}
         {/* The home screen, blurred, under a milky tint. Hot or on Battery saver: no live blur, a plain sheet instead,
             which is real work saved for the phone. */}
         <BlurView
@@ -206,13 +220,15 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
           blurMethod={glass ? 'dimezisBlurViewSdk31Plus' : 'none'}
           intensity={80}
           tint={light ? 'light' : 'dark'}
-          style={[styles.sheet, { backgroundColor: glass ? (light ? 'rgba(255,255,255,0.4)' : 'rgba(18,18,26,0.55)') : library ? '#1D2233' : md.surface }]}
+          style={[styles.sheet, !seamless && styles.rounded, { backgroundColor: glass ? (light ? 'rgba(255,255,255,0.4)' : SHEET_RGBA) : library ? '#1D2233' : md.surface }]}
         >
           {library && <LinearGradient pointerEvents="none" colors={THEMES[settings.theme].glow} style={StyleSheet.absoluteFill} />}
-          <SafeAreaView style={styles.fill} edges={['left', 'right', 'bottom']}>
-            <View style={styles.handleArea}>
-              <View style={[styles.handle, { backgroundColor: theme.colors.textMuted }]} />
-            </View>
+          <SafeAreaView style={styles.fill} edges={seamless ? ['left', 'right'] : ['left', 'right', 'bottom']}>
+            {!seamless && (
+              <View style={styles.handleArea}>
+                <View style={[styles.handle, { backgroundColor: theme.colors.textMuted }]} />
+              </View>
+            )}
             {available ? (
               <View style={styles.fill}>
               <View
@@ -244,19 +260,32 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
                       <GroupCard group={item} onOpenGroup={() => goTo(item.name)} onOpened={onClose} />
                     )
                   }
-                  contentContainerStyle={styles.list}
+                  contentContainerStyle={[styles.list, { paddingTop: topPad, paddingBottom: bottomPad }]}
                 />
               </View>
-                {popup && <GroupPopup group={popup} onClose={() => goTo(null)} onOpened={onClose} onScrolled={onScrollSettled} />}
+                {popup && <GroupPopup inset={seamless ? insets : undefined} group={popup} onClose={() => goTo(null)} onOpened={onClose} onScrolled={onScrollSettled} />}
               </View>
             ) : (
               <Text style={[styles.empty, { color: theme.colors.textMuted }]}>
                 The app list is available in the Android build of the launcher.
               </Text>
             )}
-            {/* The same small button as on the home screen, in the same place. */}
-            {available && settings.searchBar && (
-              <View style={styles.search}>
+            {seamless && (
+              <>
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={[edge(0, 0.97), edge(0, 0.85), edge(0, 0)]}
+                  locations={[0, 0.55, 1]}
+                  style={[styles.fadeTop, { height: insets.top + space.xl }]}
+                />
+                {!popup && (
+                  <LinearGradient pointerEvents="none" colors={[edge(2, 0), edge(2, 0.9), edge(2, 0.97)]} locations={[0, 0.6, 1]} style={[styles.fadeBottom, { height: bottomPad + space.lg }]} />
+                )}
+              </>
+            )}
+            {/* The same small button as on the home screen, in the same place. It floats over the dark drawer. */}
+            {hasSearch && !(seamless && popup) && (
+              <View style={seamless ? [styles.floating, { bottom: insets.bottom + space.sm }] : styles.search} pointerEvents="box-none">
                 <SearchBar onPress={onSearch} />
               </View>
             )}
@@ -270,10 +299,14 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   behind: { opacity: 0.12 },
-  sheet: { flex: 1, borderTopLeftRadius: radius.large, borderTopRightRadius: radius.large, overflow: 'hidden' },
+  sheet: { flex: 1, overflow: 'hidden' },
+  rounded: { borderTopLeftRadius: radius.large, borderTopRightRadius: radius.large },
+  fadeTop: { position: 'absolute', top: 0, left: 0, right: 0 },
+  fadeBottom: { position: 'absolute', bottom: 0, left: 0, right: 0 },
+  floating: { position: 'absolute', left: 0, right: 0 },
   handleArea: { alignItems: 'center', paddingTop: space.sm },
   handle: { width: 40, height: 4, borderRadius: 2, opacity: 0.6 },
-  list: { flexGrow: 1, paddingHorizontal: appGrid.pad, paddingTop: space.lg, paddingBottom: space.xxl },
+  list: { flexGrow: 1, paddingHorizontal: appGrid.pad },
   search: { paddingVertical: space.sm },
   empty: { textAlign: 'center', marginTop: space.huge, paddingHorizontal: space.huge, ...type.body },
 });
