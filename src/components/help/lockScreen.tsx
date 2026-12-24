@@ -14,11 +14,16 @@ const serviceOn = () => !!LauncherKit?.isLockServiceOn();
 export function LockScreenSettings() {
   const [on, setOn] = useState(isLockOn);
   const [allowed, setAllowed] = useState(serviceOn);
+  const [notes, setNotes] = useState(() => !!LauncherKit?.hasNotificationAccess());
   const [config, setConfig] = useState(loadLock);
   const [editing, setEditing] = useState<Layout | null>(null);
-  // Back from Android's Accessibility page: look again.
+  // Back from one of Android's settings pages: look again.
   useEffect(() => {
-    const sub = AppState.addEventListener('change', (s) => s === 'active' && setAllowed(serviceOn()));
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s !== 'active') return;
+      setAllowed(serviceOn());
+      setNotes(!!LauncherKit?.hasNotificationAccess());
+    });
     return () => sub.remove();
   }, []);
 
@@ -54,6 +59,14 @@ export function LockScreenSettings() {
             title="One more step"
             subtitle="Turn on “Phone Themes lock screen” under Accessibility"
             onPress={() => LauncherKit?.openLockServiceSettings()}
+            chevron
+          />
+        )}
+        {!notes && (
+          <Row
+            title="Show notifications"
+            subtitle="Allow notification access, to see them on the lock screen"
+            onPress={() => LauncherKit?.requestNotificationAccess()}
             chevron
           />
         )}

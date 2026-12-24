@@ -17,7 +17,8 @@ jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }: { children: unknown }) => children,
 }));
 
-import { DEFAULT_LOOKS, LAYOUTS, loadLock, saveLock, sharePhoto } from '../src/lockscreen/config';
+import { inWords } from '../src/lockscreen/Clock';
+import { CLOCKS, DEFAULT_LOOKS, LAYOUTS, loadLock, saveLock, sharePhoto } from '../src/lockscreen/config';
 import { LockEditor } from '../src/lockscreen/LockEditor';
 import { LockFace } from '../src/lockscreen/LockFace';
 
@@ -25,10 +26,10 @@ beforeEach(() => mockFake.store.clear());
 
 test('each layout keeps its own look, and bad saved values fall back', () => {
   expect(loadLock()).toEqual({ layout: 'glance', looks: DEFAULT_LOOKS });
-  saveLock({ layout: 'analog', looks: { ...DEFAULT_LOOKS, analog: { ...DEFAULT_LOOKS.analog, font: 'mono', size: 5, colour: 'red' } } });
+  saveLock({ layout: 'analog', looks: { ...DEFAULT_LOOKS, analog: { ...DEFAULT_LOOKS.analog, clock: 'mono', size: 5, colour: 'red' } } });
   const got = loadLock();
   expect(got.layout).toBe('analog');
-  expect(got.looks.analog).toEqual({ ...DEFAULT_LOOKS.analog, font: 'mono', size: 1 });
+  expect(got.looks.analog).toEqual({ ...DEFAULT_LOOKS.analog, clock: 'mono', size: 1 });
   expect(got.looks.big).toEqual(DEFAULT_LOOKS.big);
 });
 
@@ -49,30 +50,43 @@ test('waiting notifications show their title and text', async () => {
     getNotifications: () => [{ key: 'k', packageName: 'p', title: 'Ravi', text: 'At 6?', postTime: 0 }],
   });
   let tree!: ReturnType<typeof create>;
-  await act(async () => void (tree = create(createElement(LockFace, { layout: 'corner', look: { ...DEFAULT_LOOKS.corner, alerts: 'full' as const } }))));
-  const shown = JSON.stringify(tree.toJSON());
-  expect(shown).toContain('Ravi');
-  expect(shown).toContain('At 6?');
+  await act(async () => void (tree = create(createElement(LockFace, { layout: 'corner', look: DEFAULT_LOOKS.corner }))));
+  expect(JSON.stringify(tree.toJSON())).toContain('Ravi');
+  // The message itself stays private on a locked phone.
+  expect(JSON.stringify(tree.toJSON())).not.toContain('At 6?');
   act(() => tree.unmount());
   LauncherKit.hasNotificationAccess = () => false;
 });
 
-test('Glass Glance keeps one card for each app and opens it on a tap', async () => {
+test('every waiting notification is listed', async () => {
   const { LauncherKit } = jest.requireMock('../modules/launcher-kit');
-  const note = (key: string, title: string) => ({ key, packageName: 'p', title, text: '', postTime: 0 });
   Object.assign(LauncherKit, {
     hasNotificationAccess: () => true,
     getNotificationsVersion: () => 2,
-    getNotifications: () => [note('a', 'Newest'), note('b', 'Older')],
+    getNotifications: () => Array.from({ length: 9 }, (_, i) => ({ key: `k${i}`, packageName: 'p', title: `Sender ${i}`, text: '', postTime: 0 })),
     getNowPlaying: () => null,
   });
   let tree!: ReturnType<typeof create>;
   await act(async () => void (tree = create(createElement(LockFace, { layout: 'glance', look: DEFAULT_LOOKS.glance }))));
-  expect(JSON.stringify(tree.toJSON())).not.toContain('Older');
-  act(() => tree.root.findAll((n) => n.props.accessibilityRole === 'button' && !!n.props.onPress && !n.props.disabled).at(-1)!.props.onPress());
-  expect(JSON.stringify(tree.toJSON())).toContain('Older');
+  for (let i = 0; i < 9; i++) expect(JSON.stringify(tree.toJSON())).toContain(`Sender ${i}`);
   act(() => tree.unmount());
   LauncherKit.hasNotificationAccess = () => false;
+});
+
+test.each(CLOCKS)('the %s clock draws', async (clock) => {
+  let tree!: ReturnType<typeof create>;
+  await act(async () => void (tree = create(createElement(LockFace, { layout: 'glance', look: { ...DEFAULT_LOOKS.glance, clock } }))));
+  expect(tree.toJSON()).toBeTruthy();
+  act(() => tree.unmount());
+});
+
+test('the time in words, and a look saved before clock styles', () => {
+  expect(inWords(new Date(2026, 0, 1, 20, 14))).toEqual(['eight', 'fourteen']);
+  expect(inWords(new Date(2026, 0, 1, 0, 5))).toEqual(['twelve', 'oh five']);
+  expect(inWords(new Date(2026, 0, 1, 13, 40))).toEqual(['one', 'forty']);
+  mockFake.store.set('lockScreen', JSON.stringify({ layout: 'big', looks: { big: { font: 'serif' }, stacked: { font: 'thin' } } }));
+  expect(loadLock().looks.big.clock).toBe('serif');
+  expect(loadLock().looks.stacked.clock).toBe('stacked');
 });
 
 test('Done hands back what was changed in the editor', async () => {
@@ -87,15 +101,14 @@ test('Done hands back what was changed in the editor', async () => {
         .findAll((n) => n.props.accessibilityRole === 'button' && !!n.props.onPress && n.findAll((c) => c.props.children === label).length > 0)[0]
         .props.onPress();
     });
-  await press('Next');
   await press('Serif');
   await press('Mono');
   await press('Undo');
-  await press('Next');
-  await press('Next');
-  await press('Next');
+  await press('Background');
+  await press('Cards');
+  await press('Buttons');
   await press('Done');
-  expect(onDone).toHaveBeenCalledWith({ ...DEFAULT_LOOKS.big, font: 'serif' });
+  expect(onDone).toHaveBeenCalledWith({ ...DEFAULT_LOOKS.big, clock: 'serif' });
   act(() => tree.unmount());
 });
 
@@ -104,21 +117,4 @@ test('a new picture replaces the old one everywhere it was used, and only there'
   const got = sharePhoto(config, 'new');
   expect(got.looks.analog.photo).toBe('new');
   expect(got.looks.big.photo).toBeNull();
-});
-
-test('a notification shows only the sender unless the owner asks for more', async () => {
-  const { LauncherKit } = jest.requireMock('../modules/launcher-kit');
-  Object.assign(LauncherKit, {
-    hasNotificationAccess: () => true,
-    getNotificationsVersion: () => 3,
-    getNotifications: () => [{ key: 'k', packageName: 'p', title: 'Bank', text: 'OTP 4821', postTime: 0 }],
-    getNowPlaying: () => null,
-  });
-  let tree!: ReturnType<typeof create>;
-  await act(async () => void (tree = create(createElement(LockFace, { layout: 'glance', look: DEFAULT_LOOKS.glance }))));
-  const shown = JSON.stringify(tree.toJSON());
-  expect(shown).toContain('Bank');
-  expect(shown).not.toContain('4821');
-  act(() => tree.unmount());
-  LauncherKit.hasNotificationAccess = () => false;
 });

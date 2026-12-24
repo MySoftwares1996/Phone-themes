@@ -1,26 +1,14 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { Image, Pressable, StyleSheet, View, useWindowDimensions, type TextStyle } from 'react-native';
+import { useState } from 'react';
+import { Image, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { Text } from '../design/systemFont';
-import { shortTime, useMinute } from '../hooks/useMinute';
+import { useMinute } from '../hooks/useMinute';
 import { useBattery, useNextEvent, useWeather } from '../widgets/useWidgetData';
 import { BACKGROUNDS, SCENES, type Layout, type Look } from './config';
 import { cardStyle } from './cardStyle';
+import { Clock, timeParts } from './Clock';
 import { Cards, greeting } from './Glance';
-
-const FACES: Record<Look['font'], TextStyle> = {
-  thin: { fontFamily: 'sans-serif-thin' },
-  bold: { fontFamily: 'sans-serif', fontWeight: '800' },
-  serif: { fontFamily: 'serif' },
-  mono: { fontFamily: 'monospace' },
-};
-
-/** The time as hour and minute, in the phone's own clock or the chosen one; no AM or PM. */
-export function timeParts(now: Date, format: Look['format']): [string, string] {
-  if (format === 'auto') return shortTime(now).split(':') as [string, string];
-  const hour = format === '24' ? String(now.getHours()).padStart(2, '0') : String(now.getHours() % 12 || 12);
-  return [hour, String(now.getMinutes()).padStart(2, '0')];
-}
 
 const SIDE = { left: 'flex-start', centre: 'center', right: 'flex-end' } as const;
 const ALIGN = { left: 'left', centre: 'center', right: 'right' } as const;
@@ -47,14 +35,6 @@ function Pills({ look }: { look: Look }) {
   );
 }
 
-function Hand({ angle, length, width, colour, size }: { angle: number; length: number; width: number; colour: string; size: number }) {
-  return (
-    <View style={[StyleSheet.absoluteFill, { transform: [{ rotate: `${angle}deg` }] }]}>
-      <View style={{ position: 'absolute', left: size / 2 - width / 2 - 3, top: size / 2 - length - 3, width, height: length, borderRadius: width, backgroundColor: colour }} />
-    </View>
-  );
-}
-
 /**
  * The lock screen's picture: background, clock, date and widgets. The editor shows the same thing and passes `onPick`,
  * so tapping a part selects it.
@@ -62,85 +42,60 @@ function Hand({ angle, length, width, colour, size }: { angle: number; length: n
 export function LockFace({ layout, look, onPick }: { layout: Layout; look: Look; onPick?: (part: 'clock' | 'widgets') => void }) {
   const now = useMinute();
   const { width } = useWindowDimensions();
+  // The list scrolls only when it does not fit, so that otherwise a swipe up anywhere opens the phone.
+  const [room, setRoom] = useState(0);
+  const [needed, setNeeded] = useState(0);
   const scale = 0.65 + look.size * 0.5; // 0.65 to 1.15
-  const face = [FACES[look.font], { color: look.colour }];
-  const [hour, minute] = timeParts(now, look.format);
+  const round = look.clock === 'dial' || look.clock === 'dots';
+  const size = Math.min((layout === 'corner' && !round ? 70 : 110) * scale, round ? width * 0.34 : Infinity);
   const date = now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
   const glance = layout === 'glance';
-  const align = { textAlign: ALIGN[look.place] };
   const hello = look.greetingOn ? look.greeting.trim() || greeting(now.getHours()) : '';
-  const dateText = <Text style={[styles.date, align]}>{hello ? `${hello} · ${date}` : date}</Text>;
+  const dateText = <Text style={[styles.date, { textAlign: ALIGN[look.place] }]}>{hello ? `${hello} · ${date}` : date}</Text>;
   const scene = look.scene == null ? BACKGROUNDS[layout] : SCENES[look.scene];
-  const dial = Math.min(width * 0.75, 260 * scale);
-
-  const clock =
-    layout === 'stacked' ? (
-      <View>
-        <Text style={[face, styles.centre, { color: '#FFFFFF', fontSize: 140 * scale, lineHeight: 146 * scale }]}>{hour}</Text>
-        <Text style={[face, styles.centre, { fontSize: 140 * scale, lineHeight: 146 * scale }]}>{minute}</Text>
-      </View>
-    ) : layout === 'analog' ? (
-      <View style={[styles.dial, { width: dial, height: dial, borderRadius: dial / 2 }]}>
-        <Hand angle={((now.getHours() % 12) + now.getMinutes() / 60) * 30} length={dial * 0.26} width={7} colour="#FFFFFF" size={dial} />
-        <Hand angle={now.getMinutes() * 6} length={dial * 0.38} width={5} colour={look.colour} size={dial} />
-      </View>
-    ) : (
-      <Text
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        style={[face, styles.centre, align, { fontSize: (layout === 'corner' ? 70 : 110) * scale }]}
-      >
-        {hour}:{minute}
-      </Text>
-    );
 
   return (
     <View style={StyleSheet.absoluteFill}>
       <LinearGradient colors={scene} style={StyleSheet.absoluteFill} />
       {look.photo && <Image source={{ uri: look.photo }} style={StyleSheet.absoluteFill} resizeMode="cover" blurRadius={look.blur * 20} />}
       {look.photo && <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0,0,0,${(look.dim * 0.8).toFixed(2)})` }]} />}
-      <View style={[styles.content, layout === 'analog' && styles.middle, glance && styles.glance]}>
+      <View style={[styles.content, glance && styles.glance]}>
         {(layout === 'big' || glance) && dateText}
         <Pressable
           accessibilityRole={onPick ? 'button' : undefined}
-          accessibilityLabel={onPick ? 'Edit clock' : `${hour}:${minute}`}
+          accessibilityLabel={onPick ? 'Edit clock' : timeParts(now, look.format).join(':')}
           disabled={!onPick}
           onPress={() => onPick?.('clock')}
           style={[styles.clock, onPick && styles.picked, { alignSelf: SIDE[look.place] }]}
         >
-          {clock}
+          <Clock kind={look.clock} colour={look.colour} now={now} format={look.format} size={size} place={look.place} />
         </Pressable>
         {layout !== 'big' && !glance && dateText}
-        {glance ? (
-          <Cards look={look} max={look.alertMax} onPick={onPick && (() => onPick('widgets'))} />
-        ) : (
-          <Pressable disabled={!onPick} onPress={() => onPick?.('widgets')} style={[styles.widgets, layout === 'corner' && styles.bottom]}>
-            {/* Fewer notifications under the tall clocks, so they stay above the bottom buttons. */}
-            <Cards
-              look={look}
-              max={Math.min(look.alertMax, layout === 'stacked' || layout === 'analog' ? 2 : 3)}
-              facts={<Pills look={look} />}
-              onPick={onPick && (() => onPick('widgets'))}
-            />
-          </Pressable>
-        )}
+        <ScrollView
+          style={styles.list}
+          contentContainerStyle={[styles.listInside, layout === 'corner' && styles.bottom]}
+          scrollEnabled={needed > room + 1}
+          showsVerticalScrollIndicator={false}
+          onLayout={(e) => setRoom(e.nativeEvent.layout.height)}
+          onContentSizeChange={(_, h) => setNeeded(h)}
+        >
+          <Cards look={look} facts={glance ? undefined : <Pills look={look} />} onPick={onPick && (() => onPick('widgets'))} />
+        </ScrollView>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { flex: 1, paddingHorizontal: 24, paddingTop: 80, paddingBottom: 130 },
-  middle: { alignItems: 'center' },
+  content: { flex: 1, paddingHorizontal: 24, paddingTop: 72, paddingBottom: 110 },
   glance: { paddingHorizontal: 16, paddingTop: 48, paddingBottom: 100 },
-  clock: { alignSelf: 'center', borderWidth: 2, borderColor: 'transparent', borderRadius: 18, paddingHorizontal: 8, maxWidth: '100%' },
+  clock: { borderWidth: 2, borderColor: 'transparent', borderRadius: 18, paddingHorizontal: 8, maxWidth: '100%' },
   picked: { borderColor: '#FFFFFF', borderStyle: 'dashed' },
-  centre: { textAlign: 'center', includeFontPadding: false },
   date: { color: '#FFFFFF', fontSize: 17, textAlign: 'center', marginVertical: 8 },
-  dial: { borderWidth: 3, borderColor: 'rgba(255,255,255,0.65)', marginVertical: 8 },
   pills: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
   pill: { paddingHorizontal: 14, paddingVertical: 9, maxWidth: 260 },
   pillText: { color: '#FFFFFF', fontSize: 13 },
-  widgets: { alignSelf: 'stretch' },
-  bottom: { marginTop: 'auto' },
+  list: { flex: 1, alignSelf: 'stretch' },
+  listInside: { flexGrow: 1 },
+  bottom: { justifyContent: 'flex-end' },
 });

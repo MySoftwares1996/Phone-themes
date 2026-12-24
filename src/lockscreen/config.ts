@@ -5,27 +5,38 @@ export const LAYOUTS = ['glance', 'big', 'stacked', 'corner', 'analog'] as const
 export type Layout = (typeof LAYOUTS)[number];
 export const LAYOUT_NAMES: Record<Layout, string> = { glance: 'Glass Glance', big: 'Big clock', stacked: 'Stacked', corner: 'Corner', analog: 'Analog' };
 
-export const FONTS = ['thin', 'bold', 'serif', 'mono'] as const;
-export type Font = (typeof FONTS)[number];
-export const FONT_NAMES: Record<Font, string> = { thin: 'Thin', bold: 'Bold', serif: 'Serif', mono: 'Mono' };
+export const CLOCKS = ['thin', 'bold', 'serif', 'mono', 'narrow', 'hand', 'glow', 'stacked', 'boxes', 'words', 'dial', 'dots'] as const;
+export type ClockStyle = (typeof CLOCKS)[number];
+export const CLOCK_NAMES: Record<ClockStyle, string> = {
+  thin: 'Thin',
+  bold: 'Bold',
+  serif: 'Serif',
+  mono: 'Mono',
+  narrow: 'Narrow',
+  hand: 'Handwritten',
+  glow: 'Glow',
+  stacked: 'Stacked',
+  boxes: 'Boxes',
+  words: 'Words',
+  dial: 'Dial',
+  dots: 'Dots',
+};
 
 export const COLOURS = ['#FFFFFF', '#FFD3A8', '#8BE0A4', '#8FC7FF', '#FF8FB1', '#C9A7FF'] as const;
 export const COLOUR_NAMES = ['White', 'Peach', 'Green', 'Blue', 'Pink', 'Purple'] as const;
 
-export const WIDGETS = ['weather', 'battery', 'event', 'notifications'] as const;
+/** The info to show; notifications always show, with the phone's notification access. */
+export const WIDGETS = ['weather', 'battery', 'event'] as const;
 export type Widget = (typeof WIDGETS)[number];
-export const WIDGET_NAMES: Record<Widget, string> = { weather: 'Weather', battery: 'Battery', event: 'Next event', notifications: 'Notifications' };
+export const WIDGET_NAMES: Record<Widget, string> = { weather: 'Weather', battery: 'Battery', event: 'Next event' };
 
 export const PLACES = ['left', 'centre', 'right'] as const;
 export const FORMATS = ['auto', '12', '24'] as const;
 export const CORNERS = ['round', 'soft', 'square'] as const;
 export const CORNER_RADIUS: Record<(typeof CORNERS)[number], number> = { round: 20, soft: 12, square: 4 };
-/** The cards under Glass Glance's clock, in the order chosen. */
+/** The cards under the clock, in the order chosen. */
 export const PARTS = ['facts', 'music', 'notifications'] as const;
 export type Part = (typeof PARTS)[number];
-/** How much of a notification shows without unlocking. */
-export const ALERTS = ['name', 'full', 'app', 'count'] as const;
-export const ALERT_MAX = [1, 2, 3] as const;
 export const BUTTONS = ['torch', 'camera', 'none'] as const;
 export const HINTS = ['both', 'bar', 'none'] as const;
 export const SCENES: readonly (readonly [string, string, ...string[]])[] = [
@@ -39,7 +50,7 @@ export const SCENES: readonly (readonly [string, string, ...string[]])[] = [
 
 /** What one layout looks like; each layout keeps its own. */
 export type Look = {
-  font: Font;
+  clock: ClockStyle;
   /** The clock's size, 0 (small) to 1 (large). */
   size: number;
   colour: string;
@@ -61,9 +72,6 @@ export type Look = {
   /** How solid the cards are, 0 to 1, and their corners. */
   solid: number;
   corners: (typeof CORNERS)[number];
-  alerts: (typeof ALERTS)[number];
-  alertMax: (typeof ALERT_MAX)[number];
-  grouped: boolean;
   left: (typeof BUTTONS)[number];
   right: (typeof BUTTONS)[number];
   hint: (typeof HINTS)[number];
@@ -71,9 +79,9 @@ export type Look = {
 
 export type LockConfig = { layout: Layout; looks: Record<Layout, Look> };
 
-type Own = Pick<Look, 'font' | 'size' | 'colour' | 'widgets'>;
+type Own = Pick<Look, 'clock' | 'size' | 'colour' | 'widgets'>;
 
-/** What every layout starts with; notifications start with the sender only, so message text stays private. */
+/** What every layout starts with. */
 const COMMON: Omit<Look, keyof Own> = {
   photo: null,
   scene: null,
@@ -87,9 +95,6 @@ const COMMON: Omit<Look, keyof Own> = {
   order: [...PARTS],
   solid: 0.4,
   corners: 'round',
-  alerts: 'name',
-  alertMax: 2,
-  grouped: true,
   left: 'torch',
   right: 'camera',
   hint: 'both',
@@ -99,11 +104,11 @@ const COMMON: Omit<Look, keyof Own> = {
 const PLAIN = { ...COMMON, greetingOn: false, music: false };
 
 export const DEFAULT_LOOKS: Record<Layout, Look> = {
-  glance: { ...COMMON, font: 'thin', size: 0.7, colour: '#FFFFFF', widgets: ['weather', 'battery', 'event', 'notifications'] },
-  big: { ...PLAIN, font: 'thin', size: 0.7, colour: '#FFFFFF', widgets: ['weather', 'battery', 'event'] },
-  stacked: { ...PLAIN, font: 'bold', size: 0.7, colour: '#FFD3A8', widgets: ['weather'] },
-  corner: { ...PLAIN, font: 'bold', size: 0.7, colour: '#FFFFFF', widgets: ['notifications'], place: 'left' },
-  analog: { ...PLAIN, font: 'thin', size: 0.7, colour: '#FFD3A8', widgets: ['weather', 'battery'] },
+  glance: { ...COMMON, clock: 'thin', size: 0.7, colour: '#FFFFFF', widgets: ['weather', 'battery', 'event'] },
+  big: { ...PLAIN, clock: 'thin', size: 0.7, colour: '#FFFFFF', widgets: ['weather', 'battery', 'event'] },
+  stacked: { ...PLAIN, clock: 'stacked', size: 0.7, colour: '#FFD3A8', widgets: ['weather'] },
+  corner: { ...PLAIN, clock: 'bold', size: 0.7, colour: '#FFFFFF', widgets: [], place: 'left' },
+  analog: { ...PLAIN, clock: 'dial', size: 0.7, colour: '#FFD3A8', widgets: ['weather', 'battery'] },
 };
 
 export const BACKGROUNDS: Record<Layout, readonly [string, string, ...string[]]> = {
@@ -122,10 +127,12 @@ const oneOf = <T,>(list: readonly T[], value: unknown, fallback: T) => (list.inc
 const share = (value: unknown, fallback: number) => (typeof value === 'number' ? Math.min(1, Math.max(0, value)) : fallback);
 
 /** A saved look, with anything missing or odd taken from the layout's own. */
-function readLook(saved: Partial<Look> | undefined, fallback: Look): Look {
+function readLook(saved: (Partial<Look> & { font?: unknown }) | undefined, fallback: Look): Look {
+  // Saved before there were clock styles: keep the chosen typeface, except where the design has its own clock.
+  const old = fallback.clock === 'stacked' || fallback.clock === 'dial' ? fallback.clock : oneOf(CLOCKS, saved?.font, fallback.clock);
   const order = Array.isArray(saved?.order) ? saved.order.filter((p) => PARTS.includes(p)) : [];
   return {
-    font: oneOf(FONTS, saved?.font, fallback.font),
+    clock: oneOf(CLOCKS, saved?.clock, old),
     size: share(saved?.size, fallback.size),
     colour: oneOf<string>(COLOURS, saved?.colour, fallback.colour),
     widgets: Array.isArray(saved?.widgets) ? WIDGETS.filter((w) => saved.widgets!.includes(w)) : fallback.widgets,
@@ -141,9 +148,6 @@ function readLook(saved: Partial<Look> | undefined, fallback: Look): Look {
     order: [...new Set([...order, ...PARTS])],
     solid: share(saved?.solid, fallback.solid),
     corners: oneOf(CORNERS, saved?.corners, fallback.corners),
-    alerts: oneOf(ALERTS, saved?.alerts, fallback.alerts),
-    alertMax: oneOf(ALERT_MAX, saved?.alertMax, fallback.alertMax),
-    grouped: typeof saved?.grouped === 'boolean' ? saved.grouped : fallback.grouped,
     left: oneOf(BUTTONS, saved?.left, fallback.left),
     right: oneOf(BUTTONS, saved?.right, fallback.right),
     hint: oneOf(HINTS, saved?.hint, fallback.hint),

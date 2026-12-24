@@ -232,11 +232,11 @@ if open_settings && tap_node "^Lock screen$"; then
   expect "Glass Glance" "Lock screen page lists the layouts"
   if tap_node "Glass Glance"; then
     sleep 3; shot editor-step-1
-    expect "Step 1 of 5" "The editor opens at step 1"
-    for n in 2 3 4 5; do
-      tap_node "^Next$"; sleep 2; shot "editor-step-$n"
-      expect "Step $n of 5" "Editor step $n"
+    expect "Swipe for all 12 clock styles" "The editor opens on the clock styles"
+    for t in Background Cards Buttons; do
+      tap_node "^$t$"; sleep 2; shot "editor-$t"
     done
+    expect "Bottom text" "Editor tabs open"
     tap_node "^Done$"; sleep 2
     expect "In use" "Done keeps Glass Glance in use"
   else

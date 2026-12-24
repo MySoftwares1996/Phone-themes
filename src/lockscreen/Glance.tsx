@@ -87,14 +87,12 @@ function Music({ glass }: { glass: ViewStyle }) {
 }
 
 /** Everything under the clock, in the chosen order. A layout with its own info cards passes them as `facts`. */
-export function Cards({ look, max, facts, onPick }: { look: Look; max: number; facts?: ReactNode; onPick?: () => void }) {
+export function Cards({ look, facts, onPick }: { look: Look; facts?: ReactNode; onPick?: () => void }) {
   const glass = cardStyle(look);
   const part: Record<Part, ReactNode> = {
     facts: <Fragment key="facts">{facts ?? <Facts look={look} onPress={onPick} />}</Fragment>,
     music: look.music && <Music key="music" glass={glass} />,
-    notifications: look.widgets.includes('notifications') && (
-      <LockNotifications key="notifications" show={look.alerts} max={max} grouped={look.grouped} glass={glass} preview={!!onPick} />
-    ),
+    notifications: <LockNotifications key="notifications" glass={glass} preview={!!onPick} />,
   };
   return <View style={styles.cards}>{look.order.map((p) => part[p])}</View>;
 }
