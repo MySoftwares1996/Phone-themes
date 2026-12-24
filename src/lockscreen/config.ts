@@ -5,7 +5,7 @@ export const LAYOUTS = ['glance', 'big', 'stacked', 'corner', 'analog'] as const
 export type Layout = (typeof LAYOUTS)[number];
 export const LAYOUT_NAMES: Record<Layout, string> = { glance: 'Glass Glance', big: 'Big clock', stacked: 'Stacked', corner: 'Corner', analog: 'Analog' };
 
-export const CLOCKS = ['thin', 'bold', 'serif', 'mono', 'narrow', 'hand', 'glow', 'stacked', 'boxes', 'words', 'dial', 'dots'] as const;
+export const CLOCKS = ['thin', 'bold', 'serif', 'mono', 'narrow', 'hand', 'glow', 'stacked', 'boxes', 'words', 'dial', 'dots', 'ring'] as const;
 export type ClockStyle = (typeof CLOCKS)[number];
 export const CLOCK_NAMES: Record<ClockStyle, string> = {
   thin: 'Thin',
@@ -20,6 +20,7 @@ export const CLOCK_NAMES: Record<ClockStyle, string> = {
   words: 'Words',
   dial: 'Dial',
   dots: 'Dots',
+  ring: 'Day ring',
 };
 
 /** Solid digits, or see-through ones that shade from the chosen colour down to near white. */
@@ -39,7 +40,7 @@ export const FORMATS = ['auto', '12', '24'] as const;
 export const CORNERS = ['round', 'soft', 'square'] as const;
 export const CORNER_RADIUS: Record<(typeof CORNERS)[number], number> = { round: 20, soft: 12, square: 4 };
 /** The cards under the clock, in the order chosen. */
-export const PARTS = ['facts', 'music', 'notifications'] as const;
+export const PARTS = ['facts', 'music', 'note', 'notifications'] as const;
 export type Part = (typeof PARTS)[number];
 export const BUTTONS = ['torch', 'camera', 'none'] as const;
 export const HINTS = ['both', 'bar', 'none'] as const;
@@ -64,6 +65,13 @@ export type Look = {
   photo: string | null;
   /** Which of SCENES, or null for the layout's own colours. */
   scene: number | null;
+  /** The background follows the time of day and the weather; a chosen picture or colour turns it off. */
+  sky: boolean;
+  /** The owner's own note, shown as a yellow slip. */
+  noteOn: boolean;
+  note: string;
+  /** One card for each app's notifications, opened by a tap. */
+  grouped: boolean;
   /** How much the photo is darkened and blurred, 0 to 1. */
   dim: number;
   blur: number;
@@ -91,6 +99,10 @@ const COMMON: Omit<Look, keyof Own> = {
   finish: 'contrast',
   photo: null,
   scene: null,
+  sky: false,
+  noteOn: false,
+  note: '',
+  grouped: true,
   dim: 0.25,
   blur: 0,
   place: 'centre',
@@ -137,6 +149,8 @@ function readLook(saved: (Partial<Look> & { font?: unknown }) | undefined, fallb
   // Saved before there were clock styles: keep the chosen typeface, except where the design has its own clock.
   const old = fallback.clock === 'stacked' || fallback.clock === 'dial' ? fallback.clock : oneOf(CLOCKS, saved?.font, fallback.clock);
   const order = Array.isArray(saved?.order) ? saved.order.filter((p) => PARTS.includes(p)) : [];
+  // Saved before there was a note: it goes above the notifications, where it is seen.
+  if (order.length && !order.includes('note')) order.splice(Math.max(0, order.indexOf('notifications')), 0, 'note');
   return {
     clock: oneOf(CLOCKS, saved?.clock, old),
     finish: oneOf(FINISHES, saved?.finish, fallback.finish),
@@ -145,6 +159,10 @@ function readLook(saved: (Partial<Look> & { font?: unknown }) | undefined, fallb
     widgets: Array.isArray(saved?.widgets) ? WIDGETS.filter((w) => saved.widgets!.includes(w)) : fallback.widgets,
     photo: typeof saved?.photo === 'string' ? saved.photo : null,
     scene: typeof saved?.scene === 'number' && SCENES[saved.scene] ? saved.scene : null,
+    sky: typeof saved?.sky === 'boolean' ? saved.sky : fallback.sky,
+    noteOn: typeof saved?.noteOn === 'boolean' ? saved.noteOn : fallback.noteOn,
+    note: typeof saved?.note === 'string' ? saved.note.slice(0, 200) : fallback.note,
+    grouped: typeof saved?.grouped === 'boolean' ? saved.grouped : fallback.grouped,
     dim: share(saved?.dim, fallback.dim),
     blur: share(saved?.blur, fallback.blur),
     place: oneOf(PLACES, saved?.place, fallback.place),

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Image, StyleSheet, View, type ViewStyle } from 'react-native';
+import { Image, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { LauncherKit, type AppNotification, type InstalledApp } from '../../modules/launcher-kit';
 import { Text } from '../design/systemFont';
@@ -32,11 +32,13 @@ function AppPicture({ packageName }: { packageName: string }) {
 
 /**
  * Every waiting notification, newest first: the app, the time and who it is from. The message itself stays hidden,
- * since anyone can see a locked phone. The editor passes `preview` to say where they will appear when none wait.
+ * since anyone can see a locked phone. `grouped` keeps each app's in one pile, opened by a tap. The editor passes
+ * `preview` to say where they will appear when none wait.
  */
-export function LockNotifications({ preview, glass }: { preview: boolean; glass?: ViewStyle }) {
+export function LockNotifications({ preview, grouped, glass }: { preview: boolean; grouped: boolean; glass?: ViewStyle }) {
   const items = useNotifications(true).filter((n) => !n.secret);
   const nameOf = useAppNames();
+  const [opened, setOpened] = useState<string[]>([]);
   if (items.length === 0) {
     return preview ? (
       <View style={[styles.card, glass]}>
@@ -44,16 +46,53 @@ export function LockNotifications({ preview, glass }: { preview: boolean; glass?
       </View>
     ) : null;
   }
+  const swipes = !preview && !!actions()?.supportsNotificationActions?.();
+  const dismiss = (n: AppNotification) => n.clearable !== false && !!actions()?.dismissNotification?.(n.key);
+  const open = (n: AppNotification) => actions()?.openNotification?.(n.key);
+  const one = (n: AppNotification) => {
+    const card = <Card key={n.key} n={n} app={nameOf(n.packageName)} glass={glass} />;
+    if (!swipes) return card;
+    return (
+      <SwipeRow key={n.key} onClear={n.clearable === false ? undefined : () => dismiss(n)} onOpen={() => open(n)}>
+        {card}
+      </SwipeRow>
+    );
+  };
+  // One pile for each app, in the order of its newest notification.
+  const piles = new Map<string, AppNotification[]>();
+  for (const n of items) {
+    const key = grouped ? n.packageName : n.key;
+    piles.set(key, [...(piles.get(key) ?? []), n]);
+  }
   return (
     <View style={styles.list}>
-      {items.map((n) => {
-        const card = <Card key={n.key} n={n} app={nameOf(n.packageName)} glass={glass} />;
-        if (preview || !actions()?.supportsNotificationActions?.()) return card;
+      {[...piles].map(([key, pile]) => {
+        if (pile.length === 1) return one(pile[0]);
+        const app = nameOf(key);
+        if (opened.includes(key)) {
+          return (
+            <View key={key} style={styles.list}>
+              <Pressable accessibilityRole="button" onPress={() => setOpened(opened.filter((k) => k !== key))} style={styles.less}>
+                <Text style={styles.lessText}>{[app, 'Show less'].filter(Boolean).join(' · ')}</Text>
+              </Pressable>
+              {pile.map(one)}
+            </View>
+          );
+        }
+        const expand = () => setOpened([...opened, key]);
+        const card = (
+          <Pressable key={key} accessible={!swipes} accessibilityRole="button" onPress={expand}>
+            <Card n={{ ...pile[0], title: `${pile.length} notifications` }} app={app} glass={glass} count={pile.length} />
+          </Pressable>
+        );
+        if (!swipes) return card;
         return (
           <SwipeRow
-            key={n.key}
-            onClear={n.clearable === false ? undefined : () => !!actions()?.dismissNotification?.(n.key)}
-            onOpen={() => actions()?.openNotification?.(n.key)}
+            key={key}
+            onClear={pile.some((n) => n.clearable !== false) ? () => pile.map(dismiss).some(Boolean) : undefined}
+            clearLabel="Clear all"
+            onOpen={() => open(pile[0])}
+            onPress={expand}
           >
             {card}
           </SwipeRow>
@@ -70,7 +109,7 @@ export function postedAt(ms: number, now: Date) {
   return then.toDateString() === now.toDateString() ? time : `${then.toLocaleDateString([], { day: 'numeric', month: 'short' })}, ${time}`;
 }
 
-function Card({ n, app, glass }: { n: AppNotification; app: string; glass?: ViewStyle }) {
+function Card({ n, app, glass, count }: { n: AppNotification; app: string; glass?: ViewStyle; count?: number }) {
   const time = postedAt(n.postTime, new Date());
   return (
     <View style={[styles.card, glass]}>
@@ -85,6 +124,7 @@ function Card({ n, app, glass }: { n: AppNotification; app: string; glass?: View
           </Text>
         )}
       </View>
+      {!!count && <Text style={styles.count}>{count}</Text>}
     </View>
   );
 }
@@ -98,4 +138,7 @@ const styles = StyleSheet.create({
   app: { color: 'rgba(255,255,255,0.65)', fontSize: 11 },
   title: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
   more: { color: 'rgba(255,255,255,0.75)', fontSize: 12 },
+  count: { minWidth: 26, textAlign: 'center', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 13, overflow: 'hidden', backgroundColor: '#FFFFFF', color: '#1E2247', fontSize: 12, fontWeight: '700' },
+  less: { minHeight: 36, justifyContent: 'center', alignSelf: 'center', paddingHorizontal: 14 },
+  lessText: { color: 'rgba(255,255,255,0.8)', fontSize: 12, fontWeight: '700' },
 });

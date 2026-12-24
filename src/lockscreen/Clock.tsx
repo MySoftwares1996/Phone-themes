@@ -134,6 +134,25 @@ function Digits({ kind, colour, now, format, size, place = 'centre' }: ClockProp
       </View>
     );
   }
+  if (kind === 'ring') {
+    const d = size * 2.2;
+    const TICKS = 72;
+    const gone = (now.getHours() * 60 + now.getMinutes()) / 1440;
+    const tick = { width: Math.max(2, d * 0.028), height: Math.max(4, d * 0.075) };
+    return (
+      <View accessible accessibilityLabel={`${hour}:${minute}, ${Math.round(gone * 100)}% of the day`} style={{ width: d, height: d, alignItems: 'center', justifyContent: 'center' }}>
+        {Array.from({ length: TICKS }, (_, i) => (
+          <View key={i} style={[StyleSheet.absoluteFill, { transform: [{ rotate: `${(i * 360) / TICKS}deg` }] }]}>
+            <View style={[tick, { position: 'absolute', left: d / 2 - tick.width / 2, top: 0, borderRadius: tick.width, backgroundColor: i < gone * TICKS ? colour : 'rgba(255,255,255,0.25)' }]} />
+          </View>
+        ))}
+        <Text style={[styles.tight, { color: '#FFFFFF', fontSize: d * 0.26, fontFamily: 'sans-serif-light' }]}>
+          {hour}:{minute}
+        </Text>
+        {d > 80 && <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: d * 0.07 }}>{Math.round(gone * 100)}% of the day</Text>}
+      </View>
+    );
+  }
   if (kind === 'stacked') {
     const line = { fontFamily: 'sans-serif', fontWeight: '800' as const, fontSize: size * 1.15, lineHeight: size * 1.2 };
     return (

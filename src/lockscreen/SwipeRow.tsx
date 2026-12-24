@@ -9,7 +9,20 @@ const FAR = 90;
  * A card swiped sideways: left clears it, right opens it. Only a mostly sideways drag counts, so a swipe up still
  * opens the phone. Without `onClear` (a notification Android will not clear) the card only gives a little to the left.
  */
-export function SwipeRow({ children, onClear, onOpen }: { children: ReactNode; onClear?: () => boolean; onOpen: () => void }) {
+export function SwipeRow({
+  children,
+  onClear,
+  onOpen,
+  onPress,
+  clearLabel = 'Clear',
+}: {
+  children: ReactNode;
+  onClear?: () => boolean;
+  onOpen: () => void;
+  /** What a double tap does with a screen reader; touch goes to the card itself. */
+  onPress?: () => void;
+  clearLabel?: string;
+}) {
   const { width } = useWindowDimensions();
   const [x] = useState(() => new Animated.Value(0));
   const back = () => Animated.spring(x, { toValue: 0, useNativeDriver: true }).start();
@@ -40,13 +53,14 @@ export function SwipeRow({ children, onClear, onOpen }: { children: ReactNode; o
       </Animated.View>
       {onClear && (
         <Animated.View style={[styles.behind, styles.clear, { opacity: seen(-1) }]}>
-          <Text style={styles.word}>Clear</Text>
+          <Text style={styles.word}>{clearLabel}</Text>
         </Animated.View>
       )}
       <Animated.View
         {...pan.panHandlers}
         accessible
-        accessibilityActions={[{ name: 'open', label: 'Open' }, ...(onClear ? [{ name: 'clear', label: 'Clear' }] : [])]}
+        accessibilityActions={[{ name: 'open', label: 'Open' }, ...(onClear ? [{ name: 'clear', label: clearLabel }] : [])]}
+        onAccessibilityTap={onPress}
         onAccessibilityAction={(e) => (e.nativeEvent.actionName === 'clear' ? onClear?.() : onOpen())}
         style={{ transform: [{ translateX: x }] }}
       >

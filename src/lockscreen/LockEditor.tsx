@@ -28,7 +28,7 @@ import { LockFace } from './LockFace';
 import { LockFoot } from './LockFoot';
 
 const SCENE_NAMES = ['Aurora', 'Slate', 'Sunset', 'Black', 'Forest', 'Amber'];
-const PART_NAMES: Record<Part, string> = { facts: 'Info card', music: 'Music', notifications: 'Notifications' };
+const PART_NAMES: Record<Part, string> = { facts: 'Info card', music: 'Music', note: 'My note', notifications: 'Notifications' };
 
 function Choices<T extends string | number | boolean>({
   title,
@@ -173,6 +173,11 @@ export function LockEditor({
     }, noted('LockScreen'));
   };
   const digits = !['words', 'dial', 'dots'].includes(look.clock);
+  const toggleSky = () => {
+    change({ sky: !look.sky, ...(look.sky ? {} : { photo: null, scene: null }) });
+    // The sky greys over with the weather, which needs Android's permission.
+    if (!look.sky) weather.request();
+  };
   // Close and Back ask first, so changes are not lost by a stray swipe.
   const leave = () => {
     if (!past.length) return onCancel();
@@ -244,10 +249,13 @@ export function LockEditor({
     background: (
       <>
         <View style={styles.row}>
+          <Big label="Living sky: follows time and weather" on={look.sky} onPress={toggleSky} />
+        </View>
+        <View style={styles.row}>
           {[null, ...SCENES.map((_, i) => i)].map((i) => {
             const colours = i === null ? BACKGROUNDS[layout] : SCENES[i];
             return (
-              <Big key={String(i)} label={i === null ? 'Own colours' : SCENE_NAMES[i]} on={look.scene === i && !look.photo} onPress={() => change({ scene: i, photo: null })}>
+              <Big key={String(i)} label={i === null ? 'Own colours' : SCENE_NAMES[i]} on={!look.sky && look.scene === i && !look.photo} onPress={() => change({ scene: i, photo: null, sky: false })}>
                 <View style={[styles.swatch, { backgroundColor: colours[0] }]} />
                 <Text style={styles.small}>{i === null ? 'Own' : SCENE_NAMES[i]}</Text>
               </Big>
@@ -271,6 +279,7 @@ export function LockEditor({
         {[
           ...WIDGETS.map((w) => ({ name: WIDGET_NAMES[w], on: look.widgets.includes(w), flip: () => toggle(w) })),
           { name: 'Music', on: look.music, flip: () => change({ music: !look.music }) },
+          { name: 'My note', on: look.noteOn, flip: () => change({ noteOn: !look.noteOn }) },
           { name: 'Greeting', on: look.greetingOn, flip: () => change({ greetingOn: !look.greetingOn }) },
         ].map(({ name, on, flip }) => (
           <View key={name} style={styles.order}>
@@ -291,6 +300,19 @@ export function LockEditor({
             style={styles.input}
           />
         )}
+        {look.noteOn && (
+          <TextInput
+            accessibilityLabel="Note text"
+            placeholder="Write your note. Anyone can read it on the locked phone."
+            placeholderTextColor="rgba(255,255,255,0.5)"
+            value={look.note}
+            maxLength={200}
+            multiline
+            onChangeText={(note) => change({ note })}
+            style={styles.input}
+          />
+        )}
+        <Choices title="Notifications" options={[[true, 'Grouped by app'], [false, 'One by one']]} value={look.grouped} onChange={(grouped) => change({ grouped })} />
         <Text style={styles.label}>Order on the screen</Text>
         {look.order.map((part) => (
           <View key={part} style={styles.order}>

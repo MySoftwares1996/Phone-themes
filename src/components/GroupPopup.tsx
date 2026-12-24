@@ -3,8 +3,6 @@ import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 're
 import type { AppGroup } from '../appGroups';
 import { radius, space, type } from '../design/tokens';
 import { Text } from '../design/systemFont';
-import { ink } from '../pixel/md';
-import { useLightScheme } from '../pixel/scheme';
 import { ICON_DP } from '../settings/homeOptions';
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import { InstalledAppIcon } from './InstalledAppIcon';
@@ -17,10 +15,8 @@ const COLUMNS = 3;
  * drawer's own.
  */
 export function GroupPopup({ group, onClose, onOpened, onScrolled }: { group: AppGroup; onClose: () => void; onOpened: () => void; onScrolled: (y: number) => void }) {
-  const light = useLightScheme();
   const { width, height } = useWindowDimensions();
   const { settings } = useLauncherSettings();
-  const color = light ? ink.text : '#FFFFFF';
   const tile = Math.min(ICON_DP[settings.iconSize], Math.floor((width - space.xl * 2) / COLUMNS) - space.lg);
   return (
     <View style={styles.fill}>
@@ -28,12 +24,12 @@ export function GroupPopup({ group, onClose, onOpened, onScrolled }: { group: Ap
         accessibilityRole="button"
         accessibilityLabel="All groups"
         onPress={onClose}
-        style={[StyleSheet.absoluteFill, { backgroundColor: light ? 'rgba(255,255,255,0.35)' : 'rgba(8,8,16,0.35)' }]}
+        style={[StyleSheet.absoluteFill, styles.scrim]}
       />
-      <Text accessibilityRole="header" numberOfLines={1} style={[styles.title, { color }]}>
+      <Text accessibilityRole="header" numberOfLines={1} style={styles.title}>
         {group.name}
       </Text>
-      <View style={[styles.box, { maxHeight: height * 0.6, backgroundColor: light ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.18)' }]}>
+      <View style={[styles.box, { maxHeight: height * 0.6 }]}>
         <ScrollView
           contentContainerStyle={styles.grid}
           keyboardShouldPersistTaps="handled"
@@ -53,8 +49,10 @@ export function GroupPopup({ group, onClose, onOpened, onScrolled }: { group: Ap
 
 const styles = StyleSheet.create({
   fill: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, justifyContent: 'center', paddingHorizontal: space.lg },
-  title: { ...type.title, textAlign: 'center', marginBottom: space.md },
-  box: { borderRadius: radius.large, overflow: 'hidden' },
+  // Dark whatever the phone's theme: the app names are white.
+  scrim: { backgroundColor: 'rgba(8,8,16,0.55)' },
+  title: { ...type.title, color: '#FFFFFF', textAlign: 'center', marginBottom: space.md },
+  box: { borderRadius: radius.large, overflow: 'hidden', backgroundColor: 'rgba(58,60,86,0.96)' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', paddingVertical: space.lg, paddingHorizontal: space.sm },
   item: { width: `${100 / COLUMNS}%`, paddingVertical: space.sm },
 });

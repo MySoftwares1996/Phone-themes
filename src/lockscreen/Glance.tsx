@@ -103,7 +103,12 @@ export function Cards({ look, facts, onPick }: { look: Look; facts?: ReactNode; 
   const part: Record<Part, ReactNode> = {
     facts: <Fragment key="facts">{facts ?? <Facts look={look} onPress={onPick} />}</Fragment>,
     music: look.music && <Music key="music" glass={glass} preview={!!onPick} />,
-    notifications: <LockNotifications key="notifications" glass={glass} preview={!!onPick} />,
+    note: look.noteOn && (!!look.note.trim() || !!onPick) && (
+      <View key="note" style={styles.note}>
+        <Text style={styles.noteText}>{look.note.trim() || 'Your note appears here'}</Text>
+      </View>
+    ),
+    notifications: <LockNotifications key="notifications" glass={glass} preview={!!onPick} grouped={look.grouped} />,
   };
   return <View style={styles.cards}>{look.order.map((p) => part[p])}</View>;
 }
@@ -111,6 +116,8 @@ export function Cards({ look, facts, onPick }: { look: Look; facts?: ReactNode; 
 const styles = StyleSheet.create({
   cards: { alignSelf: 'stretch', gap: 8, marginTop: 8 },
   card: { paddingHorizontal: 14, paddingVertical: 11 },
+  note: { backgroundColor: '#FFE27A', borderRadius: 6, paddingHorizontal: 16, paddingVertical: 12 },
+  noteText: { color: '#3A2F00', fontSize: 15, lineHeight: 22 },
   facts: { flexDirection: 'row' },
   fact: { flex: 1, alignItems: 'center', paddingHorizontal: 4 },
   valueRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },

@@ -10,6 +10,7 @@ import { useBattery, useNextEvent, useWeather } from '../widgets/useWidgetData';
 import { BACKGROUNDS, SCENES, type Layout, type Look } from './config';
 import { cardStyle } from './cardStyle';
 import { Clock, timeParts } from './Clock';
+import { skyColours } from './sky';
 import { Cards, greeting } from './Glance';
 
 const SIDE = { left: 'flex-start', centre: 'center', right: 'flex-end' } as const;
@@ -50,13 +51,18 @@ export function LockFace({ layout, look, onPick }: { layout: Layout; look: Look;
   const [room, setRoom] = useState(0);
   const [needed, setNeeded] = useState(0);
   const scale = 0.5 + look.size * (0.5 / 0.7); // half size to about a fifth bigger; 1 at 0.7
-  const round = look.clock === 'dial' || look.clock === 'dots';
+  const round = look.clock === 'dial' || look.clock === 'dots' || look.clock === 'ring';
   const size = Math.min((layout === 'corner' && !round ? 70 : 110) * scale, round ? width * 0.34 : Infinity);
   const date = now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
   const glance = layout === 'glance';
   const hello = look.greetingOn ? look.greeting.trim() || greeting(now.getHours()) : '';
   const dateText = <Text style={[styles.date, { textAlign: ALIGN[look.place] }]}>{hello ? `${hello} · ${date}` : date}</Text>;
-  const scene = look.scene == null ? BACKGROUNDS[layout] : SCENES[look.scene];
+  const weather = useWeather(look.sky).state;
+  const scene = look.sky
+    ? skyColours(now.getHours(), weather.kind === 'ready' ? weather.weather.code : undefined)
+    : look.scene == null
+      ? BACKGROUNDS[layout]
+      : SCENES[look.scene];
 
   return (
     <View style={StyleSheet.absoluteFill}>

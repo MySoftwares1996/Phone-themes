@@ -22,6 +22,7 @@ import { CLOCKS, DEFAULT_LOOKS, LAYOUTS, loadLock, saveLock, sharePhoto } from '
 import { LockEditor } from '../src/lockscreen/LockEditor';
 import { LockFace } from '../src/lockscreen/LockFace';
 import { postedAt } from '../src/lockscreen/LockNotifications';
+import { skyColours } from '../src/lockscreen/sky';
 
 beforeEach(() => mockFake.store.clear());
 
@@ -76,7 +77,7 @@ test('a notification can be cleared or opened, but not one Android keeps', async
     openNotification: open,
   });
   let tree!: ReturnType<typeof create>;
-  await act(async () => void (tree = create(createElement(LockFace, { layout: 'glance', look: DEFAULT_LOOKS.glance }))));
+  await act(async () => void (tree = create(createElement(LockFace, { layout: 'glance', look: { ...DEFAULT_LOOKS.glance, grouped: false } }))));
   const rows = tree.root.findAll((n) => typeof n.type === 'string' && !!n.props.accessibilityActions);
   expect(rows.map((r) => r.props.accessibilityActions.map((a: { name: string }) => a.name))).toEqual([['open', 'clear'], ['open']]);
   const run = (row: number, actionName: string) => act(() => void rows[row].props.onAccessibilityAction({ nativeEvent: { actionName } }));
@@ -88,6 +89,38 @@ test('a notification can be cleared or opened, but not one Android keeps', async
   Object.assign(LauncherKit, { hasNotificationAccess: () => false, supportsNotificationActions: undefined });
 });
 
+test('one app’s notifications make a pile that a tap opens', async () => {
+  const { LauncherKit } = jest.requireMock('../modules/launcher-kit');
+  Object.assign(LauncherKit, {
+    hasNotificationAccess: () => true,
+    getNotificationsVersion: () => 4,
+    getNotifications: () => ['Asha', 'Ravi', 'Kiran'].map((title) => ({ key: title, packageName: 'p', title, text: '', postTime: 0 })),
+    getNowPlaying: () => null,
+  });
+  let tree!: ReturnType<typeof create>;
+  await act(async () => void (tree = create(createElement(LockFace, { layout: 'glance', look: DEFAULT_LOOKS.glance }))));
+  expect(JSON.stringify(tree.toJSON())).toContain('3 notifications');
+  expect(JSON.stringify(tree.toJSON())).not.toContain('Ravi');
+  act(() => tree.root.findAll((n) => n.props.accessibilityRole === 'button' && !!n.props.onPress && n.props.accessible === true)[0].props.onPress());
+  expect(JSON.stringify(tree.toJSON())).toContain('Ravi');
+  expect(JSON.stringify(tree.toJSON())).toContain('Show less');
+  act(() => tree.unmount());
+  LauncherKit.hasNotificationAccess = () => false;
+});
+
+test('the note shows, the sky follows the clock, and an older saved order gets the note above notifications', async () => {
+  let tree!: ReturnType<typeof create>;
+  const look = { ...DEFAULT_LOOKS.glance, noteOn: true, note: 'Take lunch box', sky: true, clock: 'ring' as const };
+  await act(async () => void (tree = create(createElement(LockFace, { layout: 'glance', look }))));
+  expect(JSON.stringify(tree.toJSON())).toContain('Take lunch box');
+  expect(JSON.stringify(tree.toJSON())).toContain('of the day');
+  act(() => tree.unmount());
+  expect(skyColours(12)).not.toEqual(skyColours(23));
+  expect(skyColours(12, 61)).not.toEqual(skyColours(12, 0));
+  mockFake.store.set('lockScreen', JSON.stringify({ layout: 'glance', looks: { glance: { order: ['notifications', 'facts', 'music'] } } }));
+  expect(loadLock().looks.glance.order).toEqual(['note', 'notifications', 'facts', 'music']);
+});
+
 test('every waiting notification is listed', async () => {
   const { LauncherKit } = jest.requireMock('../modules/launcher-kit');
   Object.assign(LauncherKit, {
@@ -97,7 +130,7 @@ test('every waiting notification is listed', async () => {
     getNowPlaying: () => null,
   });
   let tree!: ReturnType<typeof create>;
-  await act(async () => void (tree = create(createElement(LockFace, { layout: 'glance', look: DEFAULT_LOOKS.glance }))));
+  await act(async () => void (tree = create(createElement(LockFace, { layout: 'glance', look: { ...DEFAULT_LOOKS.glance, grouped: false } }))));
   for (let i = 0; i < 9; i++) expect(JSON.stringify(tree.toJSON())).toContain(`Sender ${i}`);
   act(() => tree.unmount());
   LauncherKit.hasNotificationAccess = () => false;
