@@ -27,7 +27,7 @@ export function readChecks(): Check[] {
       ok: kit.isLockServiceOn(),
       good: 'Allowed',
       // The name Android shows for it, from the installed app.
-      bad: 'Tap, then turn on “Phone Themes lock screen” under Accessibility',
+      bad: 'Tap, then turn on “Phone Themes charging animation” under Accessibility',
       fix: () => kit.openLockServiceSettings(),
     });
   }

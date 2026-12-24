@@ -24,7 +24,6 @@ import android.os.PowerManager
 import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
-import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Base64
 import android.view.HapticFeedbackConstants
@@ -37,7 +36,6 @@ import java.io.ByteArrayOutputStream
 private const val REQUEST_HOME_ROLE = 4711
 private const val REQUEST_WIDGET_BIND = 4714
 private const val REQUEST_WIDGET_CONFIGURE = 4715
-private const val REQUEST_LOCK_PHOTO = 4716
 private const val PREFS = "launcher_kit"
 private const val SETTINGS_PREFIX = "setting:"
 private const val ICON_SIZE = 144
@@ -47,8 +45,6 @@ class LauncherKitModule : Module() {
   /** A widget being added: its id and the promise that gets the id (or -1 when the user said no). */
   private var pendingWidgetId = -1
   private var pendingWidgetPromise: Promise? = null
-  private var pendingPhotoPromise: Promise? = null
-  private var torchOn = false
 
   private val context: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
@@ -91,27 +87,6 @@ class LauncherKitModule : Module() {
       }
     }
     promise.resolve(result)
-  }
-
-  /** Copies the chosen picture into the app, no bigger than a screen needs; its file address, or null. */
-  private fun saveLockPhoto(uri: Uri): String? = try {
-    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
-    val options = android.graphics.BitmapFactory.Options().apply {
-      inSampleSize = 1
-      while (maxOf(bounds.outWidth, bounds.outHeight) / inSampleSize > 3200) inSampleSize *= 2
-    }
-    val bitmap = context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, options) }
-    bitmap?.let { picture ->
-      // A new name each time, so the old picture is not shown from memory.
-      context.filesDir.listFiles()?.filter { it.name.startsWith("lock_photo") }?.forEach { it.delete() }
-      val file = java.io.File(context.filesDir, "lock_photo_${System.currentTimeMillis()}.jpg")
-      file.outputStream().use { picture.compress(Bitmap.CompressFormat.JPEG, 90, it) }
-      Uri.fromFile(file).toString()
-    }
-  } catch (e: Exception) {
-    android.util.Log.w("PhoneThemes", "Lock photo not saved: ${e.javaClass.simpleName}")
-    null
   }
 
   // ---- Change events: the app reads when something changed instead of checking every second or two ----
@@ -181,54 +156,11 @@ class LauncherKitModule : Module() {
 
     // ---- Lock screen ----
 
-    Function("supportsLockScreen") { true }
     Function("supportsChargingAnimation") { true }
     Function("isLockServiceOn") { LockScreenService.isOn(context) }
     Function("openLockServiceSettings") {
       context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
-    Function("unlockLockScreen") {
-      val lock = LockScreenActivity.current ?: return@Function false
-      lock.runOnUiThread { lock.unlock() }
-      true
-    }
-    Function("toggleTorch") {
-      try {
-        val cameras = context.getSystemService(android.hardware.camera2.CameraManager::class.java) ?: return@Function false
-        val id = cameras.cameraIdList.firstOrNull {
-          cameras.getCameraCharacteristics(it).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
-        } ?: return@Function false
-        cameras.setTorchMode(id, !torchOn)
-        torchOn = !torchOn
-        torchOn
-      } catch (e: Exception) {
-        false
-      }
-    }
-    Function("openCamera") {
-      val locked = context.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true
-      val action = if (locked) MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA_SECURE else MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA
-      runCatching { context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
-    }
-    AsyncFunction("pickLockPhotoAsync") { promise: Promise ->
-      val activity = appContext.currentActivity
-      if (activity == null) {
-        promise.resolve(null)
-      } else {
-        pendingPhotoPromise?.resolve(null)
-        pendingPhotoPromise = promise
-        try {
-          activity.startActivityForResult(
-            Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),
-            REQUEST_LOCK_PHOTO
-          )
-        } catch (e: Exception) {
-          pendingPhotoPromise = null
-          promise.resolve(null)
-        }
-      }
-    }
-
     // Home button / gesture bar pressed: the home screen goes back to its first page.
     OnNewIntent { intent ->
       if (intent.hasCategory(Intent.CATEGORY_HOME)) sendEvent("onHomePress")
@@ -487,18 +419,6 @@ class LauncherKitModule : Module() {
       NotificationCenterService.list(context)
     }
 
-    Function("supportsNotificationActions") { true }
-    Function("dismissNotification") { key: String -> NotificationCenterService.dismiss(key) }
-    /** From the lock screen, Android's unlock comes first. */
-    Function("openNotification") { key: String ->
-      val open = NotificationCenterService.opener(context, key)
-      val lock = LockScreenActivity.current
-      if (open != null) {
-        if (lock != null) lock.runOnUiThread { lock.unlock { open(lock) } } else open(context)
-      }
-      open != null
-    }
-
     // ---- Widgets ----
 
     /** What is playing now (needs notification access), or null. */
@@ -583,13 +503,6 @@ class LauncherKitModule : Module() {
     }
 
     OnActivityResult { activity, payload ->
-      if (payload.requestCode == REQUEST_LOCK_PHOTO) {
-        val promise = pendingPhotoPromise ?: return@OnActivityResult
-        pendingPhotoPromise = null
-        val uri = if (payload.resultCode == Activity.RESULT_OK) payload.data?.data else null
-        promise.resolve(uri?.let { saveLockPhoto(it) })
-        return@OnActivityResult
-      }
       if (payload.requestCode == REQUEST_WIDGET_BIND || payload.requestCode == REQUEST_WIDGET_CONFIGURE) {
         val id = pendingWidgetId
         if (id < 0 || pendingWidgetPromise == null) return@OnActivityResult

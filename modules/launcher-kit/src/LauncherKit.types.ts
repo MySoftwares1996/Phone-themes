@@ -30,10 +30,6 @@ export type AppNotification = {
   text: string;
   /** ms since epoch */
   postTime: number;
-  /** The app asked for it never to show on a lock screen. Older APKs do not send it. */
-  secret?: boolean;
-  /** False for one Android will not let be swiped away, such as a music player's. Older APKs do not send it. */
-  clearable?: boolean;
 };
 
 export type NowPlaying = {

@@ -10,9 +10,9 @@ import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 
 /**
- * Lets the lock screen appear: Android only allows a screen to be opened from the background by a service the user
- * turned on under Accessibility. It hears the screen going off and the charger going in or out, and shows the
- * charging animation on top; it reads no screen and no typing.
+ * Shows the charging animation on every screen: only an accessibility service may draw over other apps without a
+ * permission of its own. It hears the screen going off and the charger going in or out; it reads no screen and no
+ * typing. The class keeps its old name, because Android remembers that the user turned it on by it.
  */
 class LockScreenService : AccessibilityService() {
   private var watching = false
@@ -22,7 +22,6 @@ class LockScreenService : AccessibilityService() {
       when (intent?.action) {
         Intent.ACTION_SCREEN_OFF -> {
           charging.remove()
-          LockScreenActivity.show(this@LockScreenService)
         }
         Intent.ACTION_POWER_CONNECTED -> charging.show(true)
         Intent.ACTION_POWER_DISCONNECTED -> charging.show(false)

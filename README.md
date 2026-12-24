@@ -102,7 +102,7 @@ their icons, hosts other apps' widgets, reads what the widgets show (battery, ca
 calls, notifications and music) and pulls down Android's own panel. It draws nothing over other apps.
 
 The charging animation (a ring with liquid inside) shows on every screen when the charger goes in or out; Settings
-has its switch. It needs the accessibility service, which the installed app still calls "Phone Themes lock screen": it
+has its switch. It needs the accessibility service "Phone Themes charging animation": it
 only notices the screen and the charger and reads nothing on screen. Settings also has one-tap Themes and a Phone check.
 The launcher has no lock screen of its own: the phone's is the only one.
 
