@@ -1,5 +1,5 @@
 import { LauncherKit } from '../../modules/launcher-kit';
-import { closeEmptyPages, DEFAULT_LAYOUT, pageCount, pageOf, type PlacedWidget } from '../widgets/widgetLayout';
+import { closeEmptyPages, DEFAULT_LAYOUT, holdsWriting, pageCount, pageOf, type PlacedWidget } from '../widgets/widgetLayout';
 
 /**
  * "Save and restore": what a person typed, picked or set, as one text they keep. Caches, error records and anything
@@ -124,38 +124,40 @@ export function summaryOf({ data }: Backup): string {
     ...(countdowns ? [count(countdowns, 'countdown')] : []),
     count(json<unknown[]>(data.weightLog, []).length, 'weight'),
     count(layoutOf(data.homeWidgets).length, 'widget'),
+    ...(data.emergencyCard ? ['an emergency card'] : []),
   ].join(', ');
 }
 
 const otherApps = (list: PlacedWidget[]) => list.filter((w) => w.type === 'android');
 export const hasOtherAppWidgets = () => otherApps(layoutOf(read('homeWidgets'))).length > 0;
 
-/** Puts a checked file's contents in place of what is on the phone. The app must be restarted afterwards. */
+/**
+ * Puts a checked file's contents in place of what is on the phone. What the file does not hold stays as it is: a
+ * file without an emergency card or a weight log says nothing about them. The app must be restarted afterwards.
+ */
 export function applyBackup({ data, left = [] }: Backup) {
   const skip = new Set(left);
   const now = layoutOf(read('homeWidgets'));
-  // What only this phone has stays: other apps' widgets, and the chosen photos.
-  const hosted = otherApps(now);
   const saved = data.homeWidgets ? layoutOf(data.homeWidgets) : DEFAULT_LAYOUT;
+  const restored = new Set(saved.map((w) => w.id));
+  // What only this phone has stays: other apps' widgets, widgets with writing the file never saw, and the chosen
+  // photos.
+  const mine = now.filter((w) => w.type === 'android' || (!restored.has(w.id) && holdsWriting(w.id)));
   // They go to home screens of their own, after the restored ones: added to a full one they would not fit.
   const after = pageCount(saved);
-  const moved = closeEmptyPages(hosted).map((w) => ({ ...w, page: after + pageOf(w) }));
-  const layout = data.homeWidgets || hosted.length ? JSON.stringify(closeEmptyPages([...saved, ...moved])) : '';
-  if (!skip.has('homeWidgets')) {
-    for (const w of now) if (!data[`note:${w.id}`] && !skip.has(`note:${w.id}`)) write(`note:${w.id}`, '');
-  }
+  const moved = closeEmptyPages(mine).map((w) => ({ ...w, page: after + pageOf(w) }));
+  const layout = data.homeWidgets || mine.length ? JSON.stringify(closeEmptyPages([...saved, ...moved])) : '';
   for (const key of Object.keys(KEYS)) {
     if (skip.has(key)) continue;
     if (key === 'homeWidgets') write(key, layout);
+    else if (!data[key]) continue;
     else if (key === 'launcherSettings' || key === 'lockStyle') {
-      // A file without them says nothing about them: they stay as they are.
-      if (!data[key]) continue;
       const photo = json<{ photo?: string }>(read(key), {}).photo ?? '';
       // A lock screen saved without its background (an earlier save) showed a photo.
       const next: Record<string, unknown> = { ...(key === 'lockStyle' ? { wallpaper: 'photo' } : {}), ...json<object>(data[key], {}), photo };
       if (next.wallpaper === 'photo' && !photo) delete next.wallpaper;
       write(key, JSON.stringify(next));
-    } else write(key, data[key] ?? '');
+    } else write(key, data[key]);
   }
   for (const key of Object.keys(data)) if (NOTE.test(key)) write(key, data[key]);
   // "Undo theme" remembers the look from before the restore: it no longer belongs to anything.

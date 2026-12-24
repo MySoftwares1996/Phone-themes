@@ -104,7 +104,7 @@ export function SaveRestore() {
       }
       askToConfirm({
         title: 'Replace your things?',
-        body: `This file was saved on ${dayOf(file.savedAt)}: ${summaryOf(file)}.\n\nWhat is on the phone now will be replaced.${
+        body: `This file was saved on ${dayOf(file.savedAt)}: ${summaryOf(file)}.\n\nIt replaces what is on the phone. Notes, weights and cards it does not have are kept.${
           hasOtherAppWidgets() ? ' Widgets from other apps move to a screen of their own.' : ''
         }`,
         action: 'Restore',

@@ -137,17 +137,36 @@ test('a saved file brings the same things back, and leaves out what only this in
   expect(JSON.parse(store.get('homeWidgets')!).map((w: { id: string }) => w.id)).toEqual(['n1', 'c1']);
 });
 
-test('restoring keeps the widgets of other apps and the chosen photo, and clears what the file does not have', () => {
+test('restoring keeps the widgets of other apps, the chosen photo, and what the file does not have', () => {
   fill();
+  store.delete('weightLog');
   const file = makeBackup(new Date());
   store.set('note:n2', JSON.stringify('later'));
   store.set('homeWidgets', JSON.stringify([{ id: 'n2', type: 'notes', size: 'medium' }, { id: 'a1', type: 'android', size: 'medium', hostId: 7 }]));
   store.set('worldCities', '["Europe/London"]');
+  store.set('weightLog', '[{"day":"2026-12-02","kg":71}]');
+  store.set('emergencyCard', '{"on":true,"name":"Test"}');
   applyBackup(file);
-  expect(store.get('homeWidgets')).toContain('"hostId":7');
   expect(JSON.parse(store.get('launcherSettings')!).photo).toBe('file:///mine.jpg');
-  expect(store.get('note:n2')).toBe('');
-  expect(store.get('worldCities')).toBe('');
+  expect(store.get('note:n1')).toBe(JSON.stringify('milk'));
+  expect(store.get('note:n2')).toBe(JSON.stringify('later'));
+  expect(store.get('worldCities')).toContain('London');
+  expect(store.get('weightLog')).toContain('71');
+  expect(store.get('emergencyCard')).toContain('Test');
+  // The note written since the save is still on a screen, after the restored ones; so is the other app's widget.
+  const layout = () => (JSON.parse(store.get('homeWidgets')!) as { id: string; page?: number }[]).map((w) => `${w.id}:${w.page ?? 0}`);
+  expect(layout()).toEqual(['n1:0', 'c1:0', 'n2:1', 'a1:1']);
+  applyBackup(file);
+  expect(layout()).toEqual(['n1:0', 'c1:0', 'n2:1', 'a1:1']);
+});
+
+test('a note typed into a restored widget stays when the file has none for it', () => {
+  fill();
+  store.set('note:n1', '');
+  const file = makeBackup(new Date());
+  store.set('note:n1', JSON.stringify('typed later'));
+  applyBackup(file);
+  expect(store.get('note:n1')).toBe(JSON.stringify('typed later'));
 });
 
 test('a damaged or foreign file is refused', () => {

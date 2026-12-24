@@ -79,6 +79,14 @@ jobs:
         # Phone CPUs only (skips x86 emulator builds) to keep the build fast.
         run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --no-daemon
 
+      - name: Sign with the private key, if one is set
+        if: steps.check.outputs.skip != 'true'
+        env:
+          SIGNING_KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+        run: bash .github/scripts/sign-release.sh android/app/build/outputs/apk/release/app-release.apk
+
       - name: Name the APK
         if: steps.check.outputs.skip != 'true'
         run: |

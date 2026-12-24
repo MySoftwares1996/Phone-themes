@@ -11,11 +11,13 @@ the owner asked for on 24 Dec, together with the calendar fix (a holiday no long
 ## To do as part of the next APK build
 
 - **Private signing key (audit PT-02).** Release APKs are signed with the public React Native debug key, so anyone can
-  sign an APK that installs over this one. Owner asked for it to be part of the next build (24 Dec). Needs, at that
-  time: a new key kept by the owner (stored as a GitHub Actions secret, never committed), and signing with
-  `apksigner` key rotation from the debug key so it installs over the current app. Try that on an emulator first. If
-  rotation does not work, the only way is uninstall and reinstall, which erases notes and settings: ask the owner
-  twice before that.
+  sign an APK that installs over this one. Owner asked for it to be part of the next build (24 Dec). The signing step
+  is written (`.github/scripts/sign-release.sh`, run by `android-apk.yml`) and does nothing until the repository has
+  the secrets `SIGNING_KEYSTORE_B64`, `SIGNING_STORE_PASSWORD` and `SIGNING_KEY_ALIAS`. Still needed: the owner makes
+  and keeps the key (never committed; lose it and the app can only be uninstalled and reinstalled); then try
+  installing the re-signed APK over a debug-signed one on an emulator BEFORE the owner installs it. Tried so far only
+  on a tiny test APK with Ubuntu's older `apksigner`. If rotation does not work, the only way is uninstall and
+  reinstall, which erases notes and settings: ask the owner twice before that.
 - **Notification tap on Android 17.** `LockScreenActivity` and `NotificationCenterService` use
   `MODE_BACKGROUND_ACTIVITY_START_ALLOWED`, which Android 17's notes ask apps to move off (they speak of
   `IntentSender`, so the effect here is unconfirmed).
