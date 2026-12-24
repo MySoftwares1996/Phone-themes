@@ -7,7 +7,7 @@ import { BACKGROUNDS, SCENES } from '../../lockscreen/config';
 import { CORNER } from '../../settings/homeOptions';
 import { useLauncherSettings } from '../../settings/LauncherSettings';
 import { applyTheme, THEME_IDS, themeBefore, THEMES, undoTheme } from '../../settings/themes';
-import { ACCENT } from './ui';
+import { ACCENT, DIM, INK } from './ui';
 
 /** Settings → Themes: one tap changes the home screen, the lock screen and the icons together. */
 export function ThemeSettings() {
@@ -59,7 +59,7 @@ export function ThemeSettings() {
           }}
           style={styles.undo}
         >
-          <Text style={styles.name}>Undo last theme</Text>
+          <Text style={[styles.name, styles.undoText]}>Undo last theme</Text>
         </Pressable>
       )}
     </>
@@ -68,14 +68,15 @@ export function ThemeSettings() {
 
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
-  cell: { width: '48%', borderRadius: 20, padding: 10, borderWidth: 2, borderColor: 'transparent', backgroundColor: 'rgba(255,255,255,0.1)' },
-  on: { borderColor: '#FFFFFF' },
+  cell: { width: '48%', borderRadius: 20, padding: 10, borderWidth: 2, borderColor: 'transparent', backgroundColor: '#FFFFFF' },
+  on: { borderColor: ACCENT },
   pair: { flexDirection: 'row', gap: 6 },
   phone: { flex: 1, height: 116, borderRadius: 12, alignItems: 'center', paddingTop: 22 },
   time: { fontSize: 20 },
   home: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignContent: 'flex-end', gap: 6, paddingTop: 0, paddingBottom: 14 },
   icon: { width: 14, height: 14, backgroundColor: 'rgba(255,255,255,0.85)' },
-  name: { color: '#FFFFFF', fontSize: 14, fontWeight: '700', textAlign: 'center', marginTop: 8 },
-  note: { color: 'rgba(255,255,255,0.75)', fontSize: 12, marginTop: 14, marginHorizontal: 4 },
+  name: { color: INK, fontSize: 14, fontWeight: '700', textAlign: 'center', marginTop: 8 },
+  undoText: { color: '#FFFFFF' },
+  note: { color: DIM, fontSize: 12, marginTop: 14, marginHorizontal: 4 },
   undo: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 24, paddingBottom: 8, marginTop: 12, borderRadius: 22, backgroundColor: ACCENT },
 });

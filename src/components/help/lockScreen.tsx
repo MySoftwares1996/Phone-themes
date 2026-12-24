@@ -1,12 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { AppState, StyleSheet, Switch } from 'react-native';
 
 import { LauncherKit } from '../../../modules/launcher-kit';
 import { BACKGROUNDS, LAYOUT_NAMES, LAYOUTS, isLockOn, loadLock, saveLock, setLockOn, sharePhoto, type Layout, type LockConfig } from '../../lockscreen/config';
 import { LockEditor } from '../../lockscreen/LockEditor';
-import { ACCENT, Card, Heading, Row, TINTS } from './ui';
+import { ACCENT, Card, Heading, Row, SWITCH_TRACK, TINTS } from './ui';
 
 const serviceOn = () => !!LauncherKit?.isLockServiceOn();
 
@@ -49,7 +50,7 @@ export function LockScreenSettings() {
                 setOn(v);
                 if (v && !allowed) LauncherKit?.openLockServiceSettings();
               }}
-              trackColor={{ true: ACCENT, false: 'rgba(255,255,255,0.25)' }}
+              trackColor={SWITCH_TRACK}
               thumbColor="#FFFFFF"
             />
           }
@@ -89,6 +90,8 @@ export function LockScreenSettings() {
           />
         ))}
       </Card>
+      {/* The editor is dark: light clock and battery over it. */}
+      {editing && <StatusBar style="light" />}
       {editing && (
         <LockEditor
           layout={editing}
@@ -106,5 +109,5 @@ export function LockScreenSettings() {
 }
 
 const styles = StyleSheet.create({
-  swatch: { width: 36, height: 44, borderRadius: 9, borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' },
+  swatch: { width: 36, height: 44, borderRadius: 9, borderWidth: 1, borderColor: 'rgba(0,0,0,0.12)' },
 });

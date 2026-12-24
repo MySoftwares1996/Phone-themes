@@ -1,11 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
-import { LinearGradient } from 'expo-linear-gradient';
 import { ActivityIndicator, Modal, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { Text } from '../design/systemFont';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ACCENT, BACKDROP, styles as glass } from '../components/help/ui';
+import { ACCENT, DIM, INK, PAGE, styles as page } from '../components/help/ui';
 import { radius, space } from '../design/tokens';
 import { buildReport, clearReport } from './report';
 import { noted } from './errorLog';
@@ -40,7 +39,6 @@ export function ReportSheet({ visible, onClose }: { visible: boolean; onClose: (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <View style={[styles.backdrop, { paddingTop: insets.top + 30 }]}>
         <View style={[styles.sheet, { paddingBottom: insets.bottom + 14 }]}>
-          <LinearGradient colors={BACKDROP} style={StyleSheet.absoluteFill} />
           <View style={styles.head}>
             <Text style={styles.title}>Problem report</Text>
             <View style={styles.links}>
@@ -51,12 +49,12 @@ export function ReportSheet({ visible, onClose }: { visible: boolean; onClose: (
                   clearReport();
                   setRound((n) => n + 1);
                 }}
-                style={glass.doneButton}
+                style={page.doneButton}
               >
-                <Text style={glass.doneText}>Clear</Text>
+                <Text style={page.doneText}>Clear</Text>
               </Pressable>
-              <Pressable accessibilityRole="button" onPress={onClose} style={glass.doneButton}>
-                <Text style={glass.doneText}>Close</Text>
+              <Pressable accessibilityRole="button" onPress={onClose} style={page.doneButton}>
+                <Text style={page.doneText}>Close</Text>
               </Pressable>
             </View>
           </View>
@@ -85,14 +83,14 @@ export function ReportSheet({ visible, onClose }: { visible: boolean; onClose: (
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
-  sheet: { flex: 1, overflow: 'hidden', borderTopLeftRadius: radius.large, borderTopRightRadius: radius.large, padding: space.xl, gap: space.md },
+  sheet: { flex: 1, overflow: 'hidden', backgroundColor: PAGE, borderTopLeftRadius: radius.large, borderTopRightRadius: radius.large, padding: space.xl, gap: space.md },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  title: { color: '#FFFFFF', fontSize: 22, fontWeight: '700' },
+  title: { color: INK, fontSize: 22, fontWeight: '700' },
   links: { flexDirection: 'row', gap: space.sm },
-  body: { color: 'rgba(255,255,255,0.75)', fontSize: 13, lineHeight: 19 },
-  box: { flex: 1, borderRadius: radius.medium, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', backgroundColor: 'rgba(0,0,0,0.3)' },
+  body: { color: DIM, fontSize: 13, lineHeight: 19 },
+  box: { flex: 1, borderRadius: radius.medium, backgroundColor: '#FFFFFF' },
   boxInner: { padding: space.md },
-  mono: { color: '#FFFFFF', fontSize: 12, fontFamily: 'monospace', lineHeight: 17 },
+  mono: { color: INK, fontSize: 12, fontFamily: 'monospace', lineHeight: 17 },
   button: { minHeight: 52, flexDirection: 'row', gap: space.sm, alignItems: 'center', justifyContent: 'center', borderRadius: 26, backgroundColor: ACCENT },
   buttonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
   pressed: { opacity: 0.5 },

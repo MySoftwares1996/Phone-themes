@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { LinearGradient } from 'expo-linear-gradient';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Animated, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '../design/systemFont';
@@ -11,14 +11,16 @@ import type { useOtaUpdates } from '../hooks/useOtaUpdates';
 import { HomeScreenSettings } from './help/homeScreen';
 import { LockScreenSettings } from './help/lockScreen';
 import { LauncherKit } from '../../modules/launcher-kit';
-import { ReportSection, UpdatesRow, VersionCard } from './help/sections';
-import { isLockOn, LAYOUT_NAMES, loadLock } from '../lockscreen/config';
-import { ChargingCard } from './help/charging';
+import { CrashCard, ReportRow, UpdatesRow, VersionCard } from './help/sections';
+import { isLockOn } from '../lockscreen/config';
+import { ChargingRow } from './help/charging';
 import { readChecks, SetupCheck } from './help/setupCheck';
 import { ThemeSettings } from './help/themes';
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import { THEMES } from '../settings/themes';
-import { BACKDROP, Card, Row, styles, TINTS } from './help/ui';
+import { Card, INK, PAGE, Row, styles, TINTS } from './help/ui';
+
+const TITLES = { home: 'Home screen', lock: 'Lock screen', themes: 'Themes', check: 'Phone check', about: 'About' } as const;
 
 /** Settings: the running version, updates and the problem report, on one page over the home screen. */
 export function HelpSheet({
@@ -34,7 +36,7 @@ export function HelpSheet({
   const { height } = useWindowDimensions();
   const [anim] = useState(() => new Animated.Value(0));
   const [mounted, setMounted] = useState(visible);
-  const [page, setPage] = useState<'home' | 'lock' | 'themes' | 'check' | null>(null);
+  const [page, setPage] = useState<keyof typeof TITLES | null>(null);
   const { settings } = useLauncherSettings();
   const needed = visible && !page ? readChecks().filter((c) => !c.ok).length : 0;
   // Settings always opens on its first page.
@@ -54,9 +56,9 @@ export function HelpSheet({
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents={visible ? 'auto' : 'none'}>
-      <Animated.View style={[StyleSheet.absoluteFill, { opacity: anim }]}>
-        <LinearGradient colors={BACKDROP} style={StyleSheet.absoluteFill} />
-      </Animated.View>
+      {/* A white page: dark clock and battery while it is open. */}
+      {visible && <StatusBar style="dark" />}
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: anim, backgroundColor: PAGE }]} />
       <Animated.View
         style={[
           styles.fill,
@@ -69,14 +71,14 @@ export function HelpSheet({
         <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
           {page && (
             <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => setPage(null)} style={styles.back}>
-              <Ionicons name="chevron-back" size={28} color="#FFFFFF" />
+              <Ionicons name="chevron-back" size={24} color={INK} />
             </Pressable>
           )}
           <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.title}>
-            {page === 'home' ? 'Home screen' : page === 'lock' ? 'Lock screen' : page === 'themes' ? 'Themes' : page === 'check' ? 'Phone check' : 'Settings'}
+            {page ? TITLES[page] : 'Settings'}
           </Text>
-          <Pressable accessibilityRole="button" onPress={onClose} style={({ pressed }) => [styles.doneButton, pressed && styles.rowPressed]}>
-            <Text style={styles.doneText}>Done</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Done" onPress={onClose} style={({ pressed }) => [styles.doneButton, pressed && styles.rowPressed]}>
+            <Ionicons name="checkmark" size={22} color={INK} />
           </Pressable>
         </View>
         <ScrollView
@@ -92,33 +94,27 @@ export function HelpSheet({
             <HomeScreenSettings />
           ) : page === 'lock' ? (
             <LockScreenSettings />
+          ) : page === 'about' ? (
+            <VersionCard updates={updates} />
           ) : (
             <View style={styles.grow}>
-              <VersionCard updates={updates} />
               <Card>
-                <Row title="Themes" subtitle={THEMES[settings.theme].name} icon="color-palette" tint={TINTS.blue} onPress={() => setPage('themes')} chevron />
+                <Row title="Phone Themes" subtitle="Version and updates" icon="layers" tint={TINTS.violet} onPress={() => setPage('about')} chevron />
               </Card>
-              <Card>
-                <Row title="Phone check" subtitle={needed ? `${needed} to fix` : 'All good'} icon={needed ? 'alert' : 'checkmark'} tint={needed ? TINTS.orange : TINTS.green} onPress={() => setPage('check')} chevron />
+              <Card icons>
+                <Row title="Themes" value={THEMES[settings.theme].name} icon="color-palette" tint={TINTS.blue} onPress={() => setPage('themes')} chevron />
+                <Row title="Home screen" icon="home" tint={TINTS.violet} onPress={() => setPage('home')} chevron />
+                {LauncherKit?.supportsLockScreen?.() && (
+                  <Row title="Lock screen" value={isLockOn() ? 'On' : 'Off'} icon="lock-closed" tint={TINTS.orange} onPress={() => setPage('lock')} chevron />
+                )}
+                {LauncherKit?.supportsChargingAnimation?.() && <ChargingRow />}
               </Card>
-              <Card>
-                <Row title="Home screen" subtitle="Grid, icons, search bar" icon="home" tint={TINTS.violet} onPress={() => setPage('home')} chevron />
+              <CrashCard />
+              <Card icons>
+                <Row title="Phone check" value={needed ? `${needed} to fix` : 'All good'} icon={needed ? 'alert' : 'checkmark'} tint={needed ? TINTS.orange : TINTS.green} onPress={() => setPage('check')} chevron />
+                {updates.supported && <UpdatesRow updates={updates} />}
+                <ReportRow />
               </Card>
-              {LauncherKit?.supportsLockScreen?.() && (
-                <Card>
-                  <Row
-                    title="Lock screen"
-                    subtitle={`${LAYOUT_NAMES[loadLock().layout]} · ${isLockOn() ? 'on' : 'off'}`}
-                    icon="lock-closed"
-                    tint={TINTS.orange}
-                    onPress={() => setPage('lock')}
-                    chevron
-                  />
-                </Card>
-              )}
-              {LauncherKit?.supportsChargingAnimation?.() && <ChargingCard />}
-              <UpdatesRow updates={updates} />
-              <ReportSection />
             </View>
           )}
         </ScrollView>

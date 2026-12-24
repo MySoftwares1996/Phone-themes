@@ -5,7 +5,7 @@ import { Text } from '../../design/systemFont';
 import { space } from '../../design/tokens';
 import { CORNER, DRAWER_VIEWS, GRID_COLUMNS, GRID_ROWS, ICON_SHAPES, ICON_SIZES, type HomeOptions } from '../../settings/homeOptions';
 import { useLauncherSettings } from '../../settings/LauncherSettings';
-import { ACCENT, Card, Heading, Row, styles } from './ui';
+import { ACCENT, Card, FILL, Heading, INK, Row, styles, SWITCH_TRACK } from './ui';
 
 const VIEW_NAMES: Record<HomeOptions['drawerView'], string> = { all: 'All apps', library: 'App Library' };
 const SHAPE_NAMES: Record<HomeOptions['iconShape'], string> = { circle: 'Circle', rounded: 'Rounded', squircle: 'Squircle', square: 'Square' };
@@ -14,7 +14,7 @@ const DOT = { small: 0.55, medium: 0.7, large: 0.85 } as const;
 
 type Item = 'drawer' | 'grid' | 'icons' | 'shape' | 'size';
 
-/** One choice out of a few, side by side, in the glass look. */
+/** One choice out of a few, side by side. */
 function Chips<T extends string | number>({
   options,
   value,
@@ -36,7 +36,7 @@ function Chips<T extends string | number>({
           onPress={() => onChange(o)}
           style={[local.chip, o === value && local.chipOn]}
         >
-          <Text numberOfLines={1} style={local.chipText}>
+          <Text numberOfLines={1} style={[local.chipText, o === value && local.chipTextOn]}>
             {label(o)}
           </Text>
         </Pressable>
@@ -53,7 +53,7 @@ function Grid({ columns, rows, shape, size }: Pick<HomeOptions, 'columns' | 'row
     <View accessibilityLabel={`Preview: ${columns} by ${rows}`} style={[local.phone, { width: columns * cell + 16 }]}>
       {Array.from({ length: columns * rows }, (_, i) => (
         <View key={i} style={{ width: cell, height: cell, alignItems: 'center', justifyContent: 'center' }}>
-          <View style={{ width: dot, height: dot, borderRadius: dot * CORNER[shape], backgroundColor: 'rgba(255,255,255,0.7)' }} />
+          <View style={{ width: dot, height: dot, borderRadius: dot * CORNER[shape], backgroundColor: '#8E8E93' }} />
         </View>
       ))}
     </View>
@@ -67,7 +67,7 @@ export function HomeScreenSettings() {
 
   const item = (id: Item, title: string, value: string, choices: ReactNode) => (
     <View>
-      <Row title={title} onPress={() => setOpen(open === id ? null : id)} right={<Text style={styles.value}>{value}</Text>} chevron />
+      <Row title={title} onPress={() => setOpen(open === id ? null : id)} value={value} chevron />
       {open === id && <View style={local.choices}>{choices}</View>}
     </View>
   );
@@ -143,7 +143,7 @@ export function HomeScreenSettings() {
               accessibilityLabel="Search bar"
               value={settings.searchBar}
               onValueChange={(searchBar) => update({ searchBar })}
-              trackColor={{ true: ACCENT, false: 'rgba(255,255,255,0.25)' }}
+              trackColor={SWITCH_TRACK}
               thumbColor="#FFFFFF"
             />
           }
@@ -154,13 +154,14 @@ export function HomeScreenSettings() {
 }
 
 const local = StyleSheet.create({
-  phone: { alignSelf: 'center', flexDirection: 'row', flexWrap: 'wrap', padding: 7, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', backgroundColor: 'rgba(255,255,255,0.11)' },
+  phone: { alignSelf: 'center', flexDirection: 'row', flexWrap: 'wrap', padding: 7, borderRadius: 14, backgroundColor: '#FFFFFF' },
   choices: { gap: space.sm, paddingBottom: space.lg },
   chips: { flexDirection: 'row', gap: space.sm },
-  chip: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 14, borderWidth: 2, borderColor: 'transparent', backgroundColor: 'rgba(255,255,255,0.1)' },
-  chipOn: { borderColor: ACCENT, backgroundColor: 'rgba(139,123,255,0.3)' },
-  chipText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
+  chip: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 14, borderWidth: 2, borderColor: 'transparent', backgroundColor: FILL },
+  chipOn: { borderColor: ACCENT, backgroundColor: ACCENT },
+  chipText: { color: INK, fontSize: 13, fontWeight: '600' },
+  chipTextOn: { color: '#FFFFFF' },
   shapes: { flexDirection: 'row', justifyContent: 'space-between' },
   shapeBox: { padding: space.sm, borderWidth: 2, borderColor: 'transparent', borderRadius: 16 },
-  shape: { width: 40, height: 40, backgroundColor: '#FFFFFF' },
+  shape: { width: 40, height: 40, backgroundColor: '#8E8E93' },
 });

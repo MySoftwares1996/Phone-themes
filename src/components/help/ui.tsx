@@ -6,15 +6,20 @@ import { Text } from '../../design/systemFont';
 import { space, touch } from '../../design/tokens';
 
 /**
- * The Glass look of every Settings page: see-through cards with a thin edge on a deep violet-to-teal background,
- * always dark, whatever the phone's theme.
+ * The look of every Settings page: white grouped cards on a light grey page, in the manner of an iPhone's settings,
+ * whatever the phone's theme.
  */
-export const BACKDROP = ['#2B2462', '#1F2A4D', '#16605C'] as const;
-export const ACCENT = '#8B7BFF';
-export const TINTS = { violet: '#7B5CFF', orange: '#E4572E', green: '#1FA66A', blue: '#2B7DE9' } as const;
+export const PAGE = '#F2F2F7';
+export const INK = '#000000';
+export const DIM = '#6C6C70';
+export const LINE = '#DCDCE0';
+export const FILL = '#E9E9EE';
+export const ACCENT = '#0A6FE8';
+export const TINTS = { violet: '#5E5CE6', orange: '#FF453A', green: '#30B352', blue: '#0A84FF', grey: '#8E8E93' } as const;
+export const SWITCH_TRACK = { true: '#34C759', false: FILL };
 
-export function Divider() {
-  return <View style={styles.divider} />;
+export function Divider({ inset }: { inset?: boolean }) {
+  return <View style={[styles.divider, inset && styles.dividerInset]} />;
 }
 
 /** A small heading over a card. */
@@ -26,13 +31,13 @@ export function Heading({ children }: { children: string }) {
   );
 }
 
-/** One glass card; several rows inside are parted by thin lines. */
-export function Card({ children }: { children: ReactNode }) {
+/** One white card; several rows inside are parted by thin lines, which start after the icons when there are any. */
+export function Card({ children, icons }: { children: ReactNode; icons?: boolean }) {
   return (
     <View style={styles.card}>
       {Children.toArray(children).map((child, i) => (
         <Fragment key={i}>
-          {i > 0 && <Divider />}
+          {i > 0 && <Divider inset={icons} />}
           {child}
         </Fragment>
       ))}
@@ -44,6 +49,7 @@ export function Card({ children }: { children: ReactNode }) {
 export function Row({
   title,
   subtitle,
+  value,
   icon,
   tint = TINTS.violet,
   left,
@@ -53,6 +59,8 @@ export function Row({
 }: {
   title: string;
   subtitle?: string;
+  /** A short word on the right, such as the choice in use. */
+  value?: string;
   icon?: ComponentProps<typeof Ionicons>['name'];
   tint?: string;
   /** Something of its own in the icon's place. */
@@ -70,7 +78,7 @@ export function Row({
     >
       {icon ? (
         <View style={[styles.iconBox, { backgroundColor: tint }]}>
-          <Ionicons name={icon} size={20} color="#FFFFFF" />
+          <Ionicons name={icon} size={18} color="#FFFFFF" />
         </View>
       ) : (
         left
@@ -79,8 +87,9 @@ export function Row({
         <Text style={styles.rowTitle}>{title}</Text>
         {subtitle ? <Text style={styles.rowSubtitle}>{subtitle}</Text> : null}
       </View>
+      {value ? <Text style={styles.value}>{value}</Text> : null}
       {right}
-      {chevron ? <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.6)" /> : null}
+      {chevron ? <Ionicons name="chevron-forward" size={18} color="#B0B0B5" /> : null}
     </Pressable>
   );
 }
@@ -96,22 +105,23 @@ export const styles = StyleSheet.create({
     paddingHorizontal: space.xl,
     paddingBottom: space.sm,
   },
-  title: { flex: 1, color: '#FFFFFF', fontSize: 30, fontWeight: '700' },
-  back: { minHeight: touch.min, minWidth: 32, justifyContent: 'center' },
-  doneButton: { minHeight: 40, justifyContent: 'center', paddingHorizontal: space.lg, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.14)' },
-  doneText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
+  title: { flex: 1, color: INK, fontSize: 32, fontWeight: '800' },
+  back: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  doneButton: { minHeight: 40, minWidth: 40, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.md, borderRadius: 20, backgroundColor: '#FFFFFF' },
+  doneText: { color: INK, fontSize: 14, fontWeight: '700' },
   content: { paddingHorizontal: space.lg, paddingTop: space.sm, flexGrow: 1, gap: space.md },
 
-  card: { borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', backgroundColor: 'rgba(255,255,255,0.11)', paddingHorizontal: space.lg },
-  heading: { color: 'rgba(255,255,255,0.65)', fontSize: 11, letterSpacing: 1, marginLeft: space.xs, marginBottom: -space.xs },
-  divider: { height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.14)' },
+  card: { borderRadius: 24, backgroundColor: '#FFFFFF', paddingHorizontal: space.lg },
+  heading: { color: DIM, fontSize: 12, letterSpacing: 0.5, marginLeft: space.lg, marginBottom: -space.xs },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: LINE, marginRight: -space.lg },
+  dividerInset: { marginLeft: 30 + space.md },
 
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 64, paddingVertical: space.md },
-  rowPressed: { opacity: 0.6 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 54, paddingVertical: space.sm },
+  rowPressed: { opacity: 0.5 },
   rowText: { flex: 1, minWidth: 0 },
-  iconBox: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  rowTitle: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
-  rowSubtitle: { color: 'rgba(255,255,255,0.68)', fontSize: 12, marginTop: 2 },
-  value: { color: 'rgba(255,255,255,0.75)', fontSize: 14 },
-  valueWarn: { color: '#FFB95C', fontSize: 14, fontWeight: '700' },
+  iconBox: { width: 30, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  rowTitle: { color: INK, fontSize: 16, fontWeight: '500' },
+  rowSubtitle: { color: DIM, fontSize: 12, marginTop: 2 },
+  value: { color: DIM, fontSize: 15 },
+  valueWarn: { color: '#C93400', fontSize: 14, fontWeight: '700' },
 });

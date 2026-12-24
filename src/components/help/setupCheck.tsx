@@ -62,7 +62,7 @@ export function SetupCheck() {
     return () => sub.remove();
   }, [look]);
   return (
-    <Card>
+    <Card icons>
       {checks.map((c) => (
         <Row
           key={c.title}

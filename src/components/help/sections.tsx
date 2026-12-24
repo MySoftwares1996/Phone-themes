@@ -15,10 +15,9 @@ const MANUAL_TEXT = {
   error: 'Could not check. Are you online?',
 };
 
-/** The last crash, if any, so it can be sent and fixed, and the problem report. */
-export function ReportSection() {
+/** The last crash, if any, so it can be sent and fixed. */
+export function CrashCard() {
   const [problem, setProblem] = useState<{ time: number; text: string } | null>(null);
-  const [report, setReport] = useState(false);
   useEffect(() => {
     const read = () => {
       try {
@@ -36,24 +35,28 @@ export function ReportSection() {
       sub.remove();
     };
   }, []);
+  if (!problem) return null;
+  return (
+    <Card>
+      <Row
+        title={`Last crash: ${new Date(problem.time).toLocaleString()}`}
+        subtitle={problem.text.split('\n').slice(0, 6).join('\n')}
+        onPress={() => {
+          LauncherKit?.clearLastProblem();
+          setProblem(null);
+        }}
+        right={<Text style={styles.valueWarn}>Clear</Text>}
+      />
+    </Card>
+  );
+}
+
+/** The row that opens the problem report. */
+export function ReportRow() {
+  const [report, setReport] = useState(false);
   return (
     <>
-      {problem && (
-        <Card>
-          <Row
-            title={`Last crash: ${new Date(problem.time).toLocaleString()}`}
-            subtitle={problem.text.split('\n').slice(0, 6).join('\n')}
-            onPress={() => {
-              LauncherKit?.clearLastProblem();
-              setProblem(null);
-            }}
-            right={<Text style={styles.valueWarn}>Clear</Text>}
-          />
-        </Card>
-      )}
-      <Card>
-        <Row title="Report a problem" subtitle="Send details to get it fixed" icon="mail" tint={TINTS.blue} onPress={() => setReport(true)} chevron />
-      </Card>
+      <Row title="Report a problem" icon="mail" tint={TINTS.blue} onPress={() => setReport(true)} chevron />
       <ReportSheet visible={report} onClose={() => setReport(false)} />
     </>
   );
@@ -66,23 +69,19 @@ const versionOf = (updates: ReturnType<typeof useOtaUpdates>) =>
 
 /** The row that looks for an update, or restarts into one already downloaded. */
 export function UpdatesRow({ updates }: { updates: ReturnType<typeof useOtaUpdates> }) {
-  if (!updates.supported) return null;
   const status = updates.manual !== 'checking' ? MANUAL_TEXT[updates.manual] : '';
+  if (updates.isUpdatePending) {
+    return <Row title="Restart to update" subtitle="An update is ready" icon="refresh" tint={TINTS.green} onPress={updates.apply} chevron />;
+  }
   return (
-    <Card>
-      {updates.isUpdatePending ? (
-        <Row title="Restart to update" subtitle="An update is ready" icon="refresh" tint={TINTS.green} onPress={updates.apply} chevron />
-      ) : (
-        <Row
-          title={updates.busy ? 'Checking…' : 'Check for updates'}
-          icon="refresh"
-          tint={TINTS.green}
-          onPress={updates.busy ? undefined : updates.checkNow}
-          subtitle={status || undefined}
-          chevron={!updates.busy}
-        />
-      )}
-    </Card>
+    <Row
+      title={updates.busy ? 'Checking…' : 'Check for updates'}
+      icon="refresh"
+      tint={TINTS.grey}
+      onPress={updates.busy ? undefined : updates.checkNow}
+      subtitle={status || undefined}
+      chevron={!updates.busy}
+    />
   );
 }
 
