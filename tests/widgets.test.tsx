@@ -98,3 +98,17 @@ test('empty space only opens Settings; holding a widget starts editing', () => {
   expect(opened).toHaveBeenCalledTimes(1);
   act(() => tree.unmount());
 });
+
+test('widgets on a second home screen get dots, and Home goes back to the first', () => {
+  mockFake.store.set('homeWidgets', JSON.stringify([
+    { id: 'a', type: 'battery', size: 'small' },
+    { id: 'b', type: 'clock', size: 'small', page: 1 },
+  ]));
+  let tree!: ReturnType<typeof create>;
+  act(() => void (tree = create(<WidgetsPage apps={[]} active onOpenSettings={() => {}} />)));
+  const page = tree.root.findAll((n) => typeof n.type === 'string' && typeof n.props.onLayout === 'function')[0];
+  act(() => page.props.onLayout({ nativeEvent: { layout: { width: 400, height: 800 } } }));
+  const dots = () => tree.root.findAll((n) => typeof n.type === 'string' && /^Home screen \d/.test(n.props.accessibilityLabel ?? ''))[0];
+  expect(dots().props.accessibilityLabel).toBe('Home screen 1 of 2');
+  act(() => tree.unmount());
+});

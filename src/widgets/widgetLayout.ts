@@ -25,6 +25,8 @@ export type PlacedWidget = {
   size: WidgetSize;
   /** A height set by hand (Settings of the widget); unset means as tall as what is in it. */
   step?: HeightStep;
+  /** Which home screen it is on, counted from 0; unset means the first. */
+  page?: number;
   /** The app an "App" widget shows (package name). */
   app?: string;
   /** A widget from another app: its id with Android, which widget it is, and its name. */
@@ -183,6 +185,34 @@ const DEFAULT: PlacedWidget[] = [
   { id: 'w5', type: 'suggested', size: 'small' },
 ];
 
+/** The most home screens there can be. */
+export const MAX_PAGES = 5;
+
+export const pageOf = (w: PlacedWidget) => w.page ?? 0;
+
+/** The widgets of one home screen, in order. */
+export const onPage = (list: PlacedWidget[], page: number) => list.filter((w) => pageOf(w) === page);
+
+/** How many home screens the widgets fill (at least one). */
+export const pageCount = (list: PlacedWidget[]) => Math.max(0, ...list.map(pageOf)) + 1;
+
+/** Widget `id` moved to position `at` among the widgets of home screen `page` (past the end: last). */
+export function placeWidget(list: PlacedWidget[], id: string, page: number, at: number): PlacedWidget[] {
+  const w = list.find((x) => x.id === id);
+  if (!w) return list;
+  const others = list.filter((x) => x !== w);
+  const before = onPage(others, page)[Math.max(0, at)];
+  others.splice(before ? others.indexOf(before) : others.length, 0, { ...w, page });
+  return others;
+}
+
+/** Home screens left empty are closed up, so there is never a blank one between two others. */
+export function closeEmptyPages(list: PlacedWidget[]): PlacedWidget[] {
+  const used = [...new Set(list.map(pageOf))].sort((a, b) => a - b);
+  if (used.every((p, i) => p === i)) return list;
+  return list.map((w) => ({ ...w, page: used.indexOf(pageOf(w)) }));
+}
+
 const KEY = 'homeWidgets';
 
 function load(): PlacedWidget[] {
@@ -211,11 +241,11 @@ export function useWidgetLayout() {
 
   return {
     widgets,
-    add: (type: WidgetType, size: WidgetSize, app?: string) =>
-      save((prev) => [...prev, { id: `w${Date.now().toString(36)}`, type, size, ...(app ? { app } : {}) }]),
+    add: (type: WidgetType, size: WidgetSize, app?: string, page = 0) =>
+      save((prev) => [...prev, { id: `w${Date.now().toString(36)}`, type, size, page, ...(app ? { app } : {}) }]),
     /** A widget from another app that Android has allowed (its id from addHostedWidgetAsync). */
-    addHosted: (hostId: number, provider: string, label: string, size: WidgetSize) =>
-      save((prev) => [...prev, { id: `w${Date.now().toString(36)}`, type: 'android', size, hostId, provider, label }]),
+    addHosted: (hostId: number, provider: string, label: string, size: WidgetSize, page = 0) =>
+      save((prev) => [...prev, { id: `w${Date.now().toString(36)}`, type: 'android', size, page, hostId, provider, label }]),
     remove: (id: string) => {
       LauncherKit?.setSetting(`note:${id}`, '');
       // A widget from another app also gives its id back to Android.
@@ -225,25 +255,18 @@ export function useWidgetLayout() {
     },
     resize: (id: string, size: WidgetSize, step?: HeightStep) =>
       save((prev) => prev.map((w) => (w.id === id ? { ...w, size, step } : w))),
-    /** Put widget `id` at position `to` (drag and drop). */
-    reorder: (id: string, to: number) =>
-      save((prev) => {
-        const from = prev.findIndex((w) => w.id === id);
-        if (from < 0 || from === to) return prev;
-        const next = [...prev];
-        const [w] = next.splice(from, 1);
-        next.splice(Math.max(0, Math.min(to, next.length)), 0, w);
-        return next;
-      }),
+    /** Put widget `id` at position `at` of home screen `page` (drag and drop). */
+    place: (id: string, page: number, at: number) => save((prev) => placeWidget(prev, id, page, at)),
+    /** One place earlier or later on its own home screen. */
     move: (id: string, by: -1 | 1) =>
       save((prev) => {
-        const i = prev.findIndex((w) => w.id === id);
-        const j = i + by;
-        if (i < 0 || j < 0 || j >= prev.length) return prev;
-        const next = [...prev];
-        [next[i], next[j]] = [next[j], next[i]];
-        return next;
+        const w = prev.find((x) => x.id === id);
+        if (!w) return prev;
+        const list = onPage(prev, pageOf(w));
+        const to = list.indexOf(w) + by;
+        return to < 0 || to >= list.length ? prev : placeWidget(prev, id, pageOf(w), to);
       }),
+    closeEmptyPages: () => save(closeEmptyPages),
   };
 }
 

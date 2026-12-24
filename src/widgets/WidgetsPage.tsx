@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useEffect, useState, type ComponentProps } from 'react';
+import { type ComponentProps, useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -41,10 +41,15 @@ import {
   type PlacedWidget,
   type WidgetSize,
   type WidgetType,
+  MAX_PAGES,
+  onPage,
+  pageCount,
+  pageOf,
 } from './widgetLayout';
 import { useBackLayer } from '../backStack';
 import { hapticLong } from '../haptics';
 import { setWidgetEditing } from './editState';
+import { reduceMotion } from '../design/motionPrefs';
 import { LauncherKit } from '../../modules/launcher-kit';
 import { useAskingWidgets } from './askRows';
 import { WidgetView } from './widgets';
@@ -128,7 +133,59 @@ function shapeForDrag(widget: PlacedWidget, unit: number, factor: number, dx: nu
   );
 }
 
+/** A sideways swipe goes this far to change the home screen. */
+const PAGE_SWIPE = 50;
+/** A widget held this close to a side edge, this long, takes you to the next home screen. */
+const EDGE = 40;
+const EDGE_WAIT = 500;
+
+const sideways = (g: { dx: number; dy: number }) => Math.abs(g.dx) > 20 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5;
+
+/** Swipes between home screens, and the wait at an edge while a widget is dragged there. */
+class Pages {
+  readonly handlers: ReturnType<typeof PanResponder.create>['panHandlers'];
+  private editing = false;
+  private width = 0;
+  private turn: (by: -1 | 1) => void = () => {};
+  private edge: -1 | 0 | 1 = 0;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor() {
+    this.handlers = PanResponder.create({
+      // Before the widgets and their buttons see it; while editing, only where no widget takes the drag.
+      onMoveShouldSetPanResponderCapture: (_, g) => !this.editing && sideways(g),
+      onMoveShouldSetPanResponder: (_, g) => sideways(g),
+      onPanResponderRelease: (_, g) => {
+        if (Math.abs(g.dx) > PAGE_SWIPE) this.turn(g.dx < 0 ? 1 : -1);
+      },
+    }).panHandlers;
+  }
+
+  set(editing: boolean, width: number, turn: (by: -1 | 1) => void) {
+    this.editing = editing;
+    this.width = width;
+    this.turn = turn;
+  }
+
+  /** The finger dragging a widget is at `x`; null when it let go. */
+  dragAt(x: number | null) {
+    const edge = x == null || !this.width ? 0 : x > this.width - EDGE ? 1 : x < EDGE ? -1 : 0;
+    if (edge === this.edge) return;
+    this.edge = edge;
+    clearTimeout(this.timer);
+    if (!edge) return;
+    const wait = () => {
+      this.timer = setTimeout(() => {
+        this.turn(edge);
+        wait();
+      }, EDGE_WAIT);
+    };
+    wait();
+  }
+}
+
 type DragHandlers = {
+  onMoving: (x: number) => void;
   onMoveEnd: (dx: number, dy: number) => void;
   onResizing: (dx: number, dy: number) => void;
   onResizeEnd: (dx: number, dy: number) => void;
@@ -140,7 +197,7 @@ class WidgetDrag {
   readonly lift = new Animated.Value(0);
   readonly body: ReturnType<typeof PanResponder.create>['panHandlers'];
   readonly corner: ReturnType<typeof PanResponder.create>['panHandlers'];
-  private h: DragHandlers = { onMoveEnd: () => {}, onResizing: () => {}, onResizeEnd: () => {} };
+  private h: DragHandlers = { onMoving: () => {}, onMoveEnd: () => {}, onResizing: () => {}, onResizeEnd: () => {} };
   private onDragging: (on: boolean) => void = () => {};
 
   constructor() {
@@ -151,7 +208,10 @@ class WidgetDrag {
         this.onDragging(true);
         Animated.spring(this.lift, { toValue: 1, useNativeDriver: true }).start();
       },
-      onPanResponderMove: Animated.event([null, { dx: this.pan.x, dy: this.pan.y }], { useNativeDriver: false }),
+      onPanResponderMove: (_, g) => {
+        this.pan.setValue({ x: g.dx, y: g.dy });
+        this.h.onMoving(g.moveX);
+      },
       onPanResponderRelease: (_, g) => this.endMove(g.dx, g.dy),
       onPanResponderTerminate: () => this.endMove(0, 0),
     }).panHandlers;
@@ -202,6 +262,8 @@ function EditableWidget({
   onDrop,
   onResize,
   onLift,
+  onMoving,
+  shift,
 }: {
   widget: PlacedWidget;
   index: number;
@@ -223,6 +285,9 @@ function EditableWidget({
   onResize: (shape: Shape) => void;
   /** A drag on this widget started (true) or ended (false). */
   onLift: (on: boolean) => void;
+  onMoving: (x: number) => void;
+  /** How far the home screens have turned since this widget's own was shown, so a dragged widget stays put. */
+  shift: number;
 }) {
   const { width, height } = line ? { width: unit * 2 + GAP, height: LINE_HEIGHT } : frameOf(widget.size, unit, factor);
   const [drag] = useState(() => new WidgetDrag());
@@ -233,6 +298,7 @@ function EditableWidget({
   useEffect(() => {
     drag.set(
       {
+        onMoving,
         onMoveEnd: onDrop,
         onResizing: (dx, dy) => setGhost(shapeForDrag(widget, unit, factor, dx, dy)),
         onResizeEnd: (dx, dy) => {
@@ -246,7 +312,7 @@ function EditableWidget({
         onLift(on);
       },
     );
-  }, [drag, widget, unit, factor, fits, onDrop, onResize, onLift]);
+  }, [drag, widget, unit, factor, fits, onDrop, onResize, onLift, onMoving]);
 
   const amount = widget.size === 'small' ? 1.4 : 0.7;
   const rotate = jiggle.value.interpolate({
@@ -265,7 +331,7 @@ function EditableWidget({
         height,
         zIndex: dragging || ghost ? 10 : 0,
         elevation: dragging ? 12 : 0,
-        transform: [{ translateX: drag.pan.x }, { translateY: drag.pan.y }],
+        transform: [{ translateX: dragging ? Animated.add(drag.pan.x, shift) : drag.pan.x }, { translateY: drag.pan.y }],
       }}
       {...(editing ? drag.body : undefined)}
     >
@@ -564,7 +630,8 @@ function WidgetGallery({
 
 /**
  * The home screen's widgets. Touch and hold to edit, like iOS 26: widgets jiggle,
- * − removes, tap one to resize or move it, + opens the widget gallery.
+ * − removes, tap one to resize or move it, + opens the widget gallery. Drag a widget to a side edge to take it to
+ * the next home screen; swipe sideways to change screens.
  */
 export function WidgetsPage({
   apps,
@@ -582,7 +649,15 @@ export function WidgetsPage({
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [jiggle] = useState(() => new Jiggle());
-  const [liftedRow, setLiftedRow] = useState<number | null>(null);
+  /** The widget being dragged. */
+  const [lifted, setLifted] = useState<string | null>(null);
+  const [shownPage, setPage] = useState(0);
+  const [pages] = useState(() => new Pages());
+  const [slide] = useState(() => new Animated.Value(0));
+  const used = pageCount(layout.widgets);
+  // While editing there is one empty screen more, to drop a widget on.
+  const count = editing ? Math.min(MAX_PAGES, used + 1) : used;
+  const page = Math.min(shownPage, count - 1);
 
   useEffect(() => {
     jiggle.set(editing);
@@ -598,7 +673,10 @@ export function WidgetsPage({
 
   // Home leaves edit mode too.
   useEffect(() => {
-    const sub = LauncherKit?.addListener?.('onHomePress', () => setEditing(false));
+    const sub = LauncherKit?.addListener?.('onHomePress', () => {
+      setEditing(false);
+      setPage(0);
+    });
     return () => sub?.remove?.();
   }, []);
 
@@ -616,17 +694,40 @@ export function WidgetsPage({
   const topPad = 12;
   const areaHeight = box.height - EDIT_TOP - 16;
   const fitsList = (list: PlacedWidget[]) => unitFor(toRows(list), areaWidth, areaHeight) >= MIN_UNIT;
-  const withShape = (id: string, shape: Shape) =>
-    layout.widgets.map((x) => (x.id === id ? { ...x, size: shape.size, step: shape.step } : x));
-  const rows = toRows(layout.widgets);
+  const withShape = (id: string, shape: Shape) => {
+    const own = layout.widgets.find((w) => w.id === id);
+    return onPage(layout.widgets, own ? pageOf(own) : page).map((x) => (x.id === id ? { ...x, size: shape.size, step: shape.step } : x));
+  };
   const asking = useAskingWidgets();
-  // While editing every widget is its real card, so it can be moved and resized.
-  const lines = editing ? [] : rows.filter((row) => isLineRow(row, asking));
-  const unit = Math.max(MIN_UNIT * 0.8, unitFor(rows, areaWidth, editing ? areaHeight : box.height - topPad - 16, lines));
 
-  // Where each widget sits (relative to the widget block), for drag and drop.
-  const frames = new Map<string, { x: number; y: number; w: number; h: number }>();
-  {
+  // Screens left empty close up once editing is over.
+  const { closeEmptyPages } = layout;
+  const wasEditing = useRef(false);
+  useEffect(() => {
+    if (wasEditing.current && !editing) closeEmptyPages();
+    wasEditing.current = editing;
+  }, [editing, closeEmptyPages]);
+
+  const screenWidth = box.width;
+  useEffect(() => {
+    pages.set(editing, screenWidth, (by) => setPage(Math.max(0, Math.min(count - 1, page + by))));
+  }, [pages, editing, screenWidth, count, page]);
+  useEffect(() => () => pages.dragAt(null), [pages]);
+  const held = lifted !== null;
+  useEffect(() => {
+    // Under a dragged widget the screen changes at once, so the widget stays under the finger.
+    if (held || reduceMotion()) slide.setValue(-page * screenWidth);
+    else Animated.timing(slide, { toValue: -page * screenWidth, duration: 250, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, [slide, page, screenWidth, held]);
+
+  // Each home screen: its rows, its widgets' size, and where each one sits (for drag and drop).
+  const screens = Array.from({ length: count }, (_, p) => {
+    const list = onPage(layout.widgets, p);
+    const rows = toRows(list);
+    // While editing every widget is its real card, so it can be moved and resized.
+    const lines = editing ? [] : rows.filter((row) => isLineRow(row, asking));
+    const unit = Math.max(MIN_UNIT * 0.8, unitFor(rows, areaWidth, editing ? areaHeight : box.height - topPad - 16, lines));
+    const frames = new Map<string, { x: number; y: number; w: number; h: number }>();
     let y = 0;
     for (const row of rows) {
       const items = row.kind === 'pair' ? row.items : [row.item];
@@ -641,18 +742,25 @@ export function WidgetsPage({
       }
       y += rowH + GAP;
     }
-  }
+    return { list, rows, lines, unit, frames };
+  });
 
+  /** Let go after a drag by dx, dy: onto the screen now shown, where the widget was left. */
   const dropAt = (id: string, dx: number, dy: number) => {
-    const from = layout.widgets.findIndex((w) => w.id === id);
-    const f = frames.get(id);
-    if (from < 0 || !f || Math.hypot(dx, dy) < 24) return;
+    pages.dragAt(null);
+    const own = layout.widgets.find((w) => w.id === id);
+    if (!own) return;
+    const f = screens[pageOf(own)]?.frames.get(id);
+    const target = screens[page];
+    if (!f || (pageOf(own) === page && Math.hypot(dx, dy) < 24)) return;
+    // A screen with no room for it sends it back.
+    if (pageOf(own) !== page && !fitsList([...target.list, own])) return setPage(pageOf(own));
     const cx = f.x + f.w / 2 + dx;
     const cy = f.y + f.h / 2 + dy;
-    let best = from;
+    let best = target.list.length;
     let bestDistance = Infinity;
-    layout.widgets.forEach((w, i) => {
-      const g = frames.get(w.id);
+    target.list.forEach((w, i) => {
+      const g = target.frames.get(w.id);
       if (!g) return;
       const inside = cx >= g.x && cx <= g.x + g.w && cy >= g.y && cy <= g.y + g.h;
       const d = inside ? -1 : Math.hypot(cx - (g.x + g.w / 2), cy - (g.y + g.h / 2));
@@ -661,11 +769,16 @@ export function WidgetsPage({
         best = i;
       }
     });
-    if (best !== from) layout.reorder(id, best);
+    // Dropped below everything on another screen: it goes last.
+    const bottom = Math.max(0, ...[...target.frames.values()].map((g) => g.y + g.h));
+    if (pageOf(own) !== page && cy > bottom) best = target.list.length;
+    layout.place(id, page, best);
   };
+  const onMoving = useCallback((x: number) => pages.dragAt(x), [pages]);
 
   const menuWidget = layout.widgets.find((w) => w.id === menuFor);
-  const menuIndex = menuWidget ? layout.widgets.indexOf(menuWidget) : -1;
+  const menuList = menuWidget ? onPage(layout.widgets, pageOf(menuWidget)) : [];
+  const menuIndex = menuWidget ? menuList.indexOf(menuWidget) : -1;
   let index = 0;
 
   const startEditing = () => {
@@ -677,6 +790,7 @@ export function WidgetsPage({
     <View
       style={[styles.page, { paddingTop: editing ? EDIT_TOP : topPad }]}
       onLayout={onLayout}
+      {...pages.handlers}
     >
       {/* Empty space opens Settings, however long the touch; editing starts by holding a widget. While editing, a tap
           on empty space finishes. */}
@@ -698,7 +812,7 @@ export function WidgetsPage({
               <Ionicons name="add" size={24} color={TEXT} />
             </Glass>
           </Pressable>
-          <Text style={styles.editHint}>Drag to move · drag ⌟ to resize</Text>
+          <Text style={styles.editHint}>Drag to move, or to an edge · drag ⌟ to resize</Text>
           <Pressable
             accessibilityRole="button"
             onPress={() => setEditing(false)}
@@ -712,57 +826,76 @@ export function WidgetsPage({
       )}
 
       {box.width > 0 && (
-        <View style={[styles.rows, { gap: GAP }]} pointerEvents="box-none">
-          {rows.map((row, r) => {
-            const items = row.kind === 'pair' ? row.items : [row.item];
-            return (
-              <View
-                key={items[0].id}
-                style={[styles.row, { width: unit * 2 + GAP, zIndex: liftedRow === r ? 10 : 0 }]}
-                pointerEvents="box-none"
-              >
-                {items.map((w) => {
-                  const i = index++;
-                  return (
-                    <EditableWidget
-                      key={w.id}
-                      widget={w}
-                      index={i}
-                      unit={unit}
-                      factor={rowFactor(row)}
-                      line={lines.includes(row)}
-                      editing={editing}
-                      jiggle={jiggle}
-                      active={active}
-                      apps={apps}
-                      onEdit={() => setMenuFor(w.id)}
-                      onRemove={() => layout.remove(w.id)}
-                      onHold={startEditing}
-                      fits={(shape) => fitsList(withShape(w.id, shape))}
-                      onDrop={(dx, dy) => dropAt(w.id, dx, dy)}
-                      onResize={(shape) => layout.resize(w.id, shape.size, shape.step)}
-                      onLift={(on) => setLiftedRow(on ? r : null)}
-                    />
-                  );
-                })}
-              </View>
-            );
-          })}
-          {layout.widgets.length === 0 && (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                setEditing(true);
-                setGalleryOpen(true);
-              }}
-              style={({ pressed }) => pressed && styles.pressed}
+        <Animated.View style={[styles.strip, { width: box.width * count, transform: [{ translateX: slide }] }]} pointerEvents="box-none">
+          {screens.map(({ list, rows, lines, unit }, p) => (
+            <View
+              key={p}
+              style={[styles.rows, { width: box.width, gap: GAP, zIndex: list.some((w) => w.id === lifted) ? 10 : 0 }]}
+              pointerEvents="box-none"
+              importantForAccessibility={p === page ? 'auto' : 'no-hide-descendants'}
             >
-              <Glass radius={24} style={styles.empty}>
-                <Ionicons name="add-circle" size={28} color={TEXT} />
-                <Text style={styles.emptyText}>Add widgets</Text>
-              </Glass>
-            </Pressable>
-          )}
+              {rows.map((row) => {
+                const items = row.kind === 'pair' ? row.items : [row.item];
+                return (
+                  <View
+                    key={items[0].id}
+                    style={[styles.row, { width: unit * 2 + GAP, zIndex: items.some((w) => w.id === lifted) ? 10 : 0 }]}
+                    pointerEvents="box-none"
+                  >
+                    {items.map((w) => {
+                      const i = index++;
+                      return (
+                        <EditableWidget
+                          key={w.id}
+                          widget={w}
+                          index={i}
+                          unit={unit}
+                          factor={rowFactor(row)}
+                          line={lines.includes(row)}
+                          editing={editing}
+                          jiggle={jiggle}
+                          active={active && p === page}
+                          apps={apps}
+                          onEdit={() => setMenuFor(w.id)}
+                          onRemove={() => layout.remove(w.id)}
+                          onHold={startEditing}
+                          fits={(shape) => fitsList(withShape(w.id, shape))}
+                          onDrop={(dx, dy) => dropAt(w.id, dx, dy)}
+                          onResize={(shape) => layout.resize(w.id, shape.size, shape.step)}
+                          onLift={(on) => setLifted(on ? w.id : null)}
+                          onMoving={onMoving}
+                          shift={(page - p) * box.width}
+                        />
+                      );
+                    })}
+                  </View>
+                );
+              })}
+              {layout.widgets.length === 0 && p === 0 && (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    setEditing(true);
+                    setGalleryOpen(true);
+                  }}
+                  style={({ pressed }) => pressed && styles.pressed}
+                >
+                  <Glass radius={24} style={styles.empty}>
+                    <Ionicons name="add-circle" size={28} color={TEXT} />
+                    <Text style={styles.emptyText}>Add widgets</Text>
+                  </Glass>
+                </Pressable>
+              )}
+            </View>
+          ))}
+        </Animated.View>
+      )}
+
+      {count > 1 && (
+        <View style={styles.dots} pointerEvents="none" accessible accessibilityLabel={`Home screen ${page + 1} of ${count}`}>
+          {screens.map((_, p) => (
+            <View key={p} style={[styles.dot, p === page && styles.dotOn]} />
+          ))}
         </View>
       )}
 
@@ -770,7 +903,7 @@ export function WidgetsPage({
         <WidgetMenu
           widget={menuWidget}
           first={menuIndex === 0}
-          last={menuIndex === layout.widgets.length - 1}
+          last={menuIndex === menuList.length - 1}
           fits={(shape) => fitsList(withShape(menuWidget.id, shape))}
           onResize={(shape) => layout.resize(menuWidget.id, shape.size, shape.step)}
           onMove={(by) => layout.move(menuWidget.id, by)}
@@ -785,9 +918,9 @@ export function WidgetsPage({
       <WidgetGallery
         visible={galleryOpen}
         apps={apps}
-        fits={(type, size) => fitsList([...layout.widgets, { id: 'new', type, size }])}
-        onAdd={(type, size, app) => layout.add(type, size, app)}
-        onAddHosted={layout.addHosted}
+        fits={(type, size) => fitsList([...onPage(layout.widgets, page), { id: 'new', type, size }])}
+        onAdd={(type, size, app) => layout.add(type, size, app, page)}
+        onAddHosted={(hostId, provider, label, size) => layout.addHosted(hostId, provider, label, size, page)}
         onClose={() => setGalleryOpen(false)}
       />
     </View>
@@ -805,6 +938,10 @@ const styles = StyleSheet.create({
   },
   flex: { flex: 1 },
   rows: { alignItems: 'center' },
+  strip: { flexDirection: 'row', alignSelf: 'flex-start' },
+  dots: { position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 7, paddingVertical: 4 },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.4)' },
+  dotOn: { backgroundColor: '#FFFFFF' },
   row: { flexDirection: 'row', justifyContent: 'space-between' },
   pressed: { opacity: 0.75, transform: [{ scale: 0.97 }] },
   editBar: {
