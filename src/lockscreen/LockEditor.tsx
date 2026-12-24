@@ -104,7 +104,7 @@ function Slider({ title, value, onChange }: { title: string; value: number; onCh
 const TABS = [
   ['clock', 'Clock'],
   ['background', 'Background'],
-  ['cards', 'Cards'],
+  ['cards', 'Widgets'],
   ['buttons', 'Buttons'],
 ] as const;
 type Tab = (typeof TABS)[number][0];
@@ -151,6 +151,7 @@ export function LockEditor({
     if (w === 'weather') weather.request();
     if (w === 'event') event.request();
   };
+  const resize = (by: number) => change({ size: Math.round(Math.min(1, Math.max(0, look.size + by)) * 20) / 20 });
   const move = (part: Part, by: number) => {
     const order = [...look.order];
     const from = order.indexOf(part);
@@ -176,6 +177,18 @@ export function LockEditor({
   const pages: Record<Tab, ReactNode> = {
     clock: (
       <>
+        {/* First, so it is in sight without scrolling. */}
+        <View style={styles.sizeRow}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Smaller clock" onPress={() => resize(-0.1)} style={styles.step}>
+            <Text style={styles.stepText}>−</Text>
+          </Pressable>
+          <View style={styles.grow}>
+            <Slider title="Clock size" value={look.size} onChange={(size) => change({ size })} />
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Bigger clock" onPress={() => resize(0.1)} style={styles.step}>
+            <Text style={styles.stepText}>+</Text>
+          </Pressable>
+        </View>
         <ScrollView horizontal showsHorizontalScrollIndicator persistentScrollbar contentContainerStyle={styles.strip}>
           {CLOCKS.map((c) => (
             <Big key={c} label={CLOCK_NAMES[c]} on={look.clock === c} onPress={() => change({ clock: c })}>
@@ -201,7 +214,6 @@ export function LockEditor({
             );
           })}
         </View>
-        <Slider title="Clock size" value={look.size} onChange={(size) => change({ size })} />
         <Text style={styles.label}>Colour</Text>
         <View style={styles.row}>
           {COLOURS.map((c, i) => (
@@ -248,13 +260,18 @@ export function LockEditor({
     ),
     cards: (
       <>
-        <View style={styles.row}>
-          {WIDGETS.map((w) => (
-            <Big key={w} label={WIDGET_NAMES[w]} on={look.widgets.includes(w)} onPress={() => toggle(w)} />
-          ))}
-          <Big label="Music" on={look.music} onPress={() => change({ music: !look.music })} />
-          <Big label="Greeting" on={look.greetingOn} onPress={() => change({ greetingOn: !look.greetingOn })} />
-        </View>
+        {[
+          ...WIDGETS.map((w) => ({ name: WIDGET_NAMES[w], on: look.widgets.includes(w), flip: () => toggle(w) })),
+          { name: 'Music', on: look.music, flip: () => change({ music: !look.music }) },
+          { name: 'Greeting', on: look.greetingOn, flip: () => change({ greetingOn: !look.greetingOn }) },
+        ].map(({ name, on, flip }) => (
+          <View key={name} style={styles.order}>
+            <Text style={[styles.bigText, styles.grow, !on && styles.faded]}>{name}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel={`${on ? 'Remove' : 'Add'} ${name}`} onPress={flip} style={[styles.addRemove, !on && styles.done]}>
+              <Text style={styles.linkText}>{on ? 'Remove' : '+ Add'}</Text>
+            </Pressable>
+          </View>
+        ))}
         {look.greetingOn && (
           <TextInput
             accessibilityLabel="Greeting text"
@@ -266,7 +283,7 @@ export function LockEditor({
             style={styles.input}
           />
         )}
-        <Text style={styles.label}>Order of the cards</Text>
+        <Text style={styles.label}>Order on the screen</Text>
         {look.order.map((part) => (
           <View key={part} style={styles.order}>
             <Text style={[styles.bigText, styles.grow]}>{PART_NAMES[part]}</Text>
@@ -355,6 +372,10 @@ const styles = StyleSheet.create({
   tabOn: { color: '#8B7BFF', fontWeight: '800' },
   page: { paddingTop: 4, paddingBottom: 10, gap: 10 },
   strip: { gap: 8, paddingBottom: 4 },
+  sizeRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 6 },
+  step: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.1)' },
+  stepText: { color: '#FFFFFF', fontSize: 22, fontWeight: '700' },
+  addRemove: { minHeight: 40, minWidth: 88, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.12)' },
   sample: { height: 58, minWidth: 68, alignItems: 'center', justifyContent: 'center' },
   label: { color: 'rgba(255,255,255,0.65)', fontSize: 12 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },

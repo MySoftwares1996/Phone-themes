@@ -49,7 +49,7 @@ export function LockFace({ layout, look, onPick }: { layout: Layout; look: Look;
   // The list scrolls only when it does not fit, so that otherwise a swipe up anywhere opens the phone.
   const [room, setRoom] = useState(0);
   const [needed, setNeeded] = useState(0);
-  const scale = 0.65 + look.size * 0.5; // 0.65 to 1.15
+  const scale = 0.5 + look.size * (0.5 / 0.7); // half size to about a fifth bigger; 1 at 0.7
   const round = look.clock === 'dial' || look.clock === 'dots';
   const size = Math.min((layout === 'corner' && !round ? 70 : 110) * scale, round ? width * 0.34 : Infinity);
   const date = now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });

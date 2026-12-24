@@ -56,7 +56,7 @@ export const SCENES: readonly (readonly [string, string, ...string[]])[] = [
 export type Look = {
   clock: ClockStyle;
   finish: Finish;
-  /** The clock's size, 0 (small) to 1 (large). */
+  /** The clock's size, 0 (small) to 1 (large); 0.7 is each design's ordinary size. */
   size: number;
   colour: string;
   widgets: Widget[];

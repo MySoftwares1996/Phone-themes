@@ -233,7 +233,7 @@ if open_settings && tap_node "^Lock screen$"; then
   if tap_node "Glass Glance"; then
     sleep 3; shot editor-step-1
     expect "Swipe for all 12 clock styles" "The editor opens on the clock styles"
-    for t in Background Cards Buttons; do
+    for t in Background Widgets Buttons; do
       tap_node "^$t$"; sleep 2; shot "editor-$t"
     done
     expect "Bottom text" "Editor tabs open"

@@ -105,7 +105,7 @@ test('Done hands back what was changed in the editor', async () => {
   await press('Mono');
   await press('Undo');
   await press('Background');
-  await press('Cards');
+  await press('Widgets');
   await press('Buttons');
   await press('Done');
   expect(onDone).toHaveBeenCalledWith({ ...DEFAULT_LOOKS.big, clock: 'serif' });
@@ -135,4 +135,26 @@ test('the texture finish shades towards white, and secret notifications stay off
   expect(JSON.stringify(tree.toJSON())).not.toContain('Vault');
   act(() => tree.unmount());
   LauncherKit.hasNotificationAccess = () => false;
+});
+
+test('widgets are added and removed, and the clock made bigger, in the editor', async () => {
+  const onDone = jest.fn();
+  let tree!: ReturnType<typeof create>;
+  await act(async () => {
+    tree = create(createElement(LockEditor, { layout: 'big', start: DEFAULT_LOOKS.big, onDone, onCancel: () => {} }));
+  });
+  const tap = (label: string) =>
+    act(async () => {
+      const found = tree.root.findAll(
+        (n) => !!n.props.onPress && (n.props.accessibilityLabel === label || n.findAll((c) => c.props.children === label).length > 0),
+      );
+      await found[found.length - 1].props.onPress();
+    });
+  await tap('Bigger clock');
+  await tap('Widgets');
+  await tap('Remove Weather');
+  await tap('Add Music');
+  await tap('Done');
+  expect(onDone).toHaveBeenCalledWith({ ...DEFAULT_LOOKS.big, size: 0.8, widgets: ['battery', 'event'], music: true });
+  act(() => tree.unmount());
 });
