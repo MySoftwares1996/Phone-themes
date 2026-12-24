@@ -7,14 +7,38 @@ import { COLORS, WALLPAPERS } from '../../lockscreen/config';
 import { CORNER } from '../../settings/homeOptions';
 import { useLauncherSettings } from '../../settings/LauncherSettings';
 import { applyTheme, THEME_IDS, themeBefore, THEMES, undoTheme } from '../../settings/themes';
-import { DIM, INK, LIFT } from './ui';
+import { canUsePhoto, pickWallpaper } from '../../photoWallpaper';
+import { noted } from '../../support/errorLog';
+import { Toggle } from '../Toggle';
+import { Card, DIM, Heading, INK, LIFT, Row } from './ui';
 
 /** Settings → Themes: one tap changes the home screen, the lock screen and the icons together. */
 export function ThemeSettings() {
   const { settings, update } = useLauncherSettings();
   const [canUndo, setCanUndo] = useState(() => !!themeBefore());
+  const choosePhoto = () => {
+    pickWallpaper(settings.photo)
+      .then((photo) => photo && update({ photo }))
+      .catch(noted('photo wallpaper'));
+  };
   return (
     <>
+      <Heading>Background</Heading>
+      <Card>
+        <Row
+          title="Day and night"
+          subtitle="The colours change through the day"
+          right={<Toggle label="Day and night" value={settings.dayNight} onValueChange={(dayNight) => update({ dayNight })} />}
+        />
+        <Row
+          title="Festival looks"
+          subtitle="Special colours and a greeting on festival days"
+          right={<Toggle label="Festival looks" value={settings.festivals} onValueChange={(festivals) => update({ festivals })} />}
+        />
+        {canUsePhoto() && <Row title="Photo wallpaper" subtitle={settings.photo ? 'Tap to choose another photo' : 'Choose from your photos'} onPress={choosePhoto} chevron />}
+        {!!settings.photo && <Row title="Remove photo" onPress={() => update({ photo: '' })} />}
+      </Card>
+      <Heading>Themes</Heading>
       <View style={styles.grid}>
         {THEME_IDS.map((id) => {
           const pack = THEMES[id];

@@ -1,6 +1,7 @@
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { AppGroup } from '../appGroups';
+import { showRename } from '../appMenu';
 import { radius, space, type } from '../design/tokens';
 import { Text } from '../design/systemFont';
 import { ICON_DP } from '../settings/homeOptions';
@@ -39,9 +40,17 @@ export function GroupPopup({
         onPress={onClose}
         style={[StyleSheet.absoluteFill, styles.scrim]}
       />
-      <Text accessibilityRole="header" numberOfLines={1} style={styles.title}>
-        {group.name}
-      </Text>
+      {/* Suggestions and Recently Added fill themselves: they keep their names. */}
+      <Pressable
+        disabled={group.title === undefined}
+        accessibilityRole="header"
+        accessibilityLabel={group.title === undefined ? group.name : `Rename ${group.title}`}
+        onPress={() => showRename(group.name)}
+      >
+        <Text numberOfLines={1} style={styles.title}>
+          {group.title === undefined ? group.name : `${group.title} ✎`}
+        </Text>
+      </Pressable>
       <View style={styles.box}>
         <ScrollView
           contentContainerStyle={styles.grid}

@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../../design/systemFont';
 
 import { space } from '../../design/tokens';
-import { CORNER, DRAWER_VIEWS, GRID_COLUMNS, GRID_ROWS, ICON_SHAPES, ICON_SIZES, type HomeOptions } from '../../settings/homeOptions';
+import { CORNER, DRAWER_VIEWS, GRID_COLUMNS, GRID_ROWS, ICON_SHAPES, ICON_SIZES, WORK_FROM, WORK_TO, type HomeOptions } from '../../settings/homeOptions';
 import { useLauncherSettings } from '../../settings/LauncherSettings';
 import { Toggle } from '../Toggle';
 import { Card, FILL, Heading, INK, Row, styles } from './ui';
@@ -146,6 +146,28 @@ export function HomeScreenSettings() {
           'Icon size',
           SIZE_NAMES[settings.iconSize],
           <Chips options={ICON_SIZES} value={settings.iconSize} onChange={(iconSize) => update({ iconSize })} label={(v) => SIZE_NAMES[v]} />,
+        )}
+      </Card>
+      <Heading>Work screen</Heading>
+      <Card>
+        <Row
+          title="Work screen"
+          subtitle="Shows your second home screen in work hours"
+          right={<Toggle label="Work screen" value={settings.workScreen} onValueChange={(workScreen) => update({ workScreen })} />}
+        />
+        {settings.workScreen && (
+          <View style={local.choices}>
+            <Text style={styles.rowSubtitle}>From</Text>
+            <Chips options={WORK_FROM} value={settings.workFrom} onChange={(workFrom) => update({ workFrom })} label={(h) => `${h} AM`} />
+            <Text style={styles.rowSubtitle}>To</Text>
+            <Chips options={WORK_TO} value={settings.workTo} onChange={(workTo) => update({ workTo })} label={(h) => `${h - 12} PM`} />
+          </View>
+        )}
+        {settings.workScreen && (
+          <Row
+            title="Saturday too"
+            right={<Toggle label="Saturday too" value={settings.workSaturday} onValueChange={(workSaturday) => update({ workSaturday })} />}
+          />
         )}
       </Card>
       <Heading>Search</Heading>

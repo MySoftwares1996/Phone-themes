@@ -15,7 +15,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import type { InstalledApp } from '../../modules/launcher-kit';
 import { groupApps, type AppGroup } from '../appGroups';
-import { useGroupMoves } from '../appMenu';
+import { groupTitle, useGroupConfig, useGroupMoves } from '../appMenu';
 import { useBackLayer } from '../backStack';
 import { over } from '../design/blend';
 import { appGrid, radius, space, type } from '../design/tokens';
@@ -169,6 +169,7 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
     return () => clearTimeout(id);
   }, [open, topGesture]);
   const moves = useGroupMoves();
+  const groupConfig = useGroupConfig();
   // Made again each time the drawer opens or closes, so the boxes don't move while a finger is on them.
   const groups = useMemo(() => {
     if (!library) return [];
@@ -177,9 +178,9 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
       { name: 'Recently Added', apps: appsOf(recentlyAdded(apps), apps) },
     ];
     // In every box the most opened app comes first.
-    return [...special, ...groupApps(apps, moves)].filter((g) => g.apps.length > 0).map((g) => ({ ...g, apps: byUse(g.apps) }));
+    return [...special, ...groupApps(apps, moves, groupConfig.custom).map((g) => ({ ...g, title: groupTitle(g.name, groupConfig) }))].filter((g) => g.apps.length > 0).map((g) => ({ ...g, apps: byUse(g.apps) }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [library, apps, open, settings.suggestions, moves]);
+  }, [library, apps, open, settings.suggestions, moves, groupConfig]);
   const group = groups.find((g) => g.name === groupName);
   // An open group is a box over the groups, which stay where they were.
   const showGroups = library;

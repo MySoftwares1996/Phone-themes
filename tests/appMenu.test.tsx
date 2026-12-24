@@ -6,7 +6,8 @@ const mockLaunch = jest.fn(() => Promise.resolve());
 jest.mock('../src/launch', () => ({ launchIntent: (...a: unknown[]) => mockLaunch(...(a as [])) }));
 
 import { groupApps } from '../src/appGroups';
-import { moveApp, showAppMenu } from '../src/appMenu';
+import { addGroup, groupTitle, moveApp, removeGroup, renameGroup, showAppMenu } from '../src/appMenu';
+import { GROUP_NAMES } from '../src/appGroups';
 import { AppMenu } from '../src/components/AppMenu';
 
 const app = { packageName: 'com.google.android.youtube', label: 'YouTube' };
@@ -36,4 +37,17 @@ test('the menu offers open, move, app info and uninstall, and moves the app', ()
   expect(JSON.parse(mockFake.store.get('groupMoves')!)).toEqual({ [app.packageName]: 'Games' });
   expect(row('Open')).toBeUndefined();
   act(() => tree.unmount());
+});
+
+test('groups of one\'s own: add, rename and remove', () => {
+  const id = addGroup('Office', GROUP_NAMES);
+  expect(addGroup(' office ', GROUP_NAMES)).toBe(id);
+  expect(addGroup('media', GROUP_NAMES)).toBe('Media');
+  moveApp(app.packageName, id);
+  expect(groupApps([app], { [app.packageName]: id }, [id]).map((g) => g.name)).toEqual(['Office']);
+  renameGroup(id, 'Work things');
+  expect(groupTitle(id)).toBe('Work things');
+  removeGroup(id);
+  expect(groupTitle(id)).toBe('Office');
+  expect(JSON.parse(mockFake.store.get('groupMoves')!)).toEqual({});
 });

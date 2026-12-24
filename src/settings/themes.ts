@@ -64,7 +64,7 @@ export const THEMES: Record<ThemeId, Pack> = {
 export const readThemeId = (value: unknown): ThemeId => (THEME_IDS.includes(value as ThemeId) ? (value as ThemeId) : 'original');
 
 /** What a theme replaced, so that one tap brings it back. */
-type Before = { theme: ThemeId; iconShape: HomeOptions['iconShape']; lock: LockConfig };
+type Before = { theme: ThemeId; iconShape: HomeOptions['iconShape']; lock: LockConfig; dayNight?: boolean; photo?: string };
 const BEFORE = 'beforeTheme';
 
 export function themeBefore(): Before | null {
@@ -77,22 +77,23 @@ export function themeBefore(): Before | null {
   }
 }
 
-type Current = { theme: ThemeId; iconShape: HomeOptions['iconShape'] };
+type Current = { theme: ThemeId; iconShape: HomeOptions['iconShape']; dayNight?: boolean; photo?: string };
 type Update = (patch: Current) => void;
 
 /** Puts a theme on. The lock screen stays on or off, and keeps its widgets, notifications and buttons. */
 export function applyTheme(id: ThemeId, current: Current, update: Update) {
   const pack = THEMES[id];
   const lock = loadLock();
-  LauncherKit?.setSetting(BEFORE, JSON.stringify({ theme: current.theme, iconShape: current.iconShape, lock } satisfies Before));
-  update({ theme: id, iconShape: pack.iconShape });
+  LauncherKit?.setSetting(BEFORE, JSON.stringify({ theme: current.theme, iconShape: current.iconShape, dayNight: current.dayNight, photo: current.photo, lock } satisfies Before));
+  // A theme brings its own background: it shows in place of the time of day's or a photo.
+  update({ theme: id, iconShape: pack.iconShape, dayNight: false, photo: '' });
   saveLock({ ...lock, ...STYLES.find((st) => st.id === pack.style)!.preset, ...pack.lock, style: pack.style });
 }
 
 export function undoTheme(update: Update) {
   const before = themeBefore();
   if (!before) return;
-  update({ theme: readThemeId(before.theme), iconShape: before.iconShape });
+  update({ theme: readThemeId(before.theme), iconShape: before.iconShape, dayNight: before.dayNight ?? false, photo: before.photo ?? '' });
   saveLock(before.lock);
   LauncherKit?.setSetting(BEFORE, '');
 }

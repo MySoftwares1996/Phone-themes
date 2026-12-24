@@ -4,6 +4,8 @@ export const GRID_COLUMNS = [4, 5, 6] as const;
 export const GRID_ROWS = [4, 5, 6] as const;
 export const ICON_SHAPES = ['system', 'circle', 'rounded', 'squircle', 'square'] as const;
 export const ICON_SIZES = ['small', 'medium', 'large'] as const;
+export const WORK_FROM = [7, 8, 9, 10] as const;
+export const WORK_TO = [17, 18, 19, 20] as const;
 
 export type HomeOptions = {
   /** What a swipe up shows: one A to Z list, or apps in groups. */
@@ -20,6 +22,17 @@ export type HomeOptions = {
   /** Suggested apps: a box in the app drawer and a row in search. */
   suggestions: boolean;
   iconSize: (typeof ICON_SIZES)[number];
+  /** The home background follows the time of day. */
+  dayNight: boolean;
+  /** A special background and greeting on festival days. */
+  festivals: boolean;
+  /** A photo of one's own behind the home screen ('' for none): its file on the phone. */
+  photo: string;
+  /** The second home screen shows by itself in work hours. */
+  workScreen: boolean;
+  workFrom: (typeof WORK_FROM)[number];
+  workTo: (typeof WORK_TO)[number];
+  workSaturday: boolean;
 };
 
 export const HOME_DEFAULTS: HomeOptions = {
@@ -31,6 +44,13 @@ export const HOME_DEFAULTS: HomeOptions = {
   iconShape: 'system',
   suggestions: false,
   iconSize: 'medium',
+  dayNight: true,
+  festivals: true,
+  photo: '',
+  workScreen: false,
+  workFrom: 9,
+  workTo: 18,
+  workSaturday: false,
 };
 
 /** How round each shape's corners are, as a share of the icon's size (0.5 is a circle).
@@ -53,5 +73,12 @@ export function readHomeOptions(saved: Record<string, unknown>): HomeOptions {
     iconShape: one(saved.iconShape, ICON_SHAPES, d.iconShape),
     suggestions: flag(saved.suggestions, d.suggestions),
     iconSize: one(saved.iconSize, ICON_SIZES, d.iconSize),
+    dayNight: flag(saved.dayNight, d.dayNight),
+    festivals: flag(saved.festivals, d.festivals),
+    photo: typeof saved.photo === 'string' ? saved.photo : d.photo,
+    workScreen: flag(saved.workScreen, d.workScreen),
+    workFrom: one(saved.workFrom, WORK_FROM, d.workFrom),
+    workTo: one(saved.workTo, WORK_TO, d.workTo),
+    workSaturday: flag(saved.workSaturday, d.workSaturday),
   };
 }

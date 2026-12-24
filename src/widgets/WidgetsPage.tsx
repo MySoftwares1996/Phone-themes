@@ -134,19 +134,34 @@ function shapeForDrag(widget: PlacedWidget, unit: number, factor: number, dx: nu
   );
 }
 
-/** A sideways swipe goes this far to change the home screen. */
-const PAGE_SWIPE = 50;
+/** Let go after this share of the width, or flicked this fast, the next home screen comes in. */
+const PAGE_SHARE = 0.2;
+const PAGE_FLICK = 0.3;
 /** A widget held this close to a side edge, this long, takes you to the next home screen. */
 const EDGE = 40;
 const EDGE_WAIT = 500;
 
-const sideways = (g: { dx: number; dy: number }) => Math.abs(g.dx) > 20 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5;
+const sideways = (g: { dx: number; dy: number }) => Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy) * 1.2;
+
+/** A soft glide to rest, carrying on at the finger's speed. */
+function glide(value: Animated.Value, velocity = 0) {
+  if (reduceMotion()) return value.setValue(0);
+  Animated.spring(value, { toValue: 0, velocity, stiffness: 170, damping: 26, mass: 1, overshootClamping: true, useNativeDriver: true }).start(
+    // Once at rest, told again from here, so that touches land where the widgets are drawn.
+    ({ finished }) => finished && value.setValue(0),
+  );
+}
 
 /** Swipes between home screens, and the wait at an edge while a widget is dragged there. */
 class Pages {
   readonly handlers: ReturnType<typeof PanResponder.create>['panHandlers'];
+  /** How far the screens follow the finger, and then glide from. */
+  readonly slide = new Animated.Value(0);
+  private dragged = 0;
   private editing = false;
   private width = 0;
+  private page = 0;
+  private count = 1;
   private turn: (by: -1 | 1) => void = () => {};
   private edge: -1 | 0 | 1 = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -156,15 +171,42 @@ class Pages {
       // Before the widgets and their buttons see it; while editing, only where no widget takes the drag.
       onMoveShouldSetPanResponderCapture: (_, g) => !this.editing && sideways(g),
       onMoveShouldSetPanResponder: (_, g) => sideways(g),
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: () => this.slide.stopAnimation(),
+      onPanResponderMove: (_, g) => this.slide.setValue(this.pull(g.dx)),
       onPanResponderRelease: (_, g) => {
-        if (Math.abs(g.dx) > PAGE_SWIPE) this.turn(g.dx < 0 ? 1 : -1);
+        const by = g.dx < 0 ? 1 : -1;
+        const far = Math.abs(g.dx) > this.width * PAGE_SHARE || (Math.abs(g.vx) > PAGE_FLICK && g.vx < 0 === g.dx < 0);
+        if (far && this.has(by)) {
+          this.dragged = g.dx;
+          this.turn(by);
+        } else glide(this.slide, g.vx);
       },
+      onPanResponderTerminate: () => glide(this.slide),
     }).panHandlers;
   }
 
-  set(editing: boolean, width: number, turn: (by: -1 | 1) => void) {
+  /** Where the finger let go of a swipe that changes the screen (asked for once). */
+  takeDragged() {
+    const dx = this.dragged;
+    this.dragged = 0;
+    return dx;
+  }
+
+  private has(by: -1 | 1) {
+    return this.page + by >= 0 && this.page + by < this.count;
+  }
+
+  /** Past the first or last screen the pull is stiff. */
+  private pull(dx: number) {
+    return this.has(dx < 0 ? 1 : -1) ? dx : dx * 0.25;
+  }
+
+  set(editing: boolean, width: number, page: number, count: number, turn: (by: -1 | 1) => void) {
     this.editing = editing;
     this.width = width;
+    this.page = page;
+    this.count = count;
     this.turn = turn;
   }
 
@@ -638,11 +680,14 @@ export function WidgetsPage({
   apps,
   active,
   onOpenSettings,
+  startPage = 0,
 }: {
   apps: InstalledApp[];
   active: boolean;
   /** A tap on empty space. */
   onOpenSettings: () => void;
+  /** The home screen to show: Home goes to it, and a change of it turns to it (the work screen). */
+  startPage?: number;
 }) {
   const layout = useWidgetLayout();
   const [box, setBox] = useState({ width: 0, height: 0 });
@@ -652,9 +697,13 @@ export function WidgetsPage({
   const [jiggle] = useState(() => new Jiggle());
   /** The widget being dragged. */
   const [lifted, setLifted] = useState<string | null>(null);
-  const [shownPage, setPage] = useState(0);
+  const [shownPage, setPage] = useState(startPage);
+  const [seenStart, setSeenStart] = useState(startPage);
+  if (seenStart !== startPage && !editing) {
+    setSeenStart(startPage);
+    setPage(startPage);
+  }
   const [pages] = useState(() => new Pages());
-  const [slide] = useState(() => new Animated.Value(0));
   const used = pageCount(layout.widgets);
   // While editing there is one empty screen more, to drop a widget on.
   const count = editing ? Math.min(MAX_PAGES, used + 1) : used;
@@ -676,10 +725,10 @@ export function WidgetsPage({
   useEffect(() => {
     const sub = LauncherKit?.addListener?.('onHomePress', () => {
       setEditing(false);
-      setPage(0);
+      setPage(startPage);
     });
     return () => sub?.remove?.();
-  }, []);
+  }, [startPage]);
 
   // Leave edit mode when the page goes off screen.
   useEffect(() => {
@@ -711,21 +760,23 @@ export function WidgetsPage({
 
   const screenWidth = box.width;
   useEffect(() => {
-    pages.set(editing, screenWidth, (by) => setPage(Math.max(0, Math.min(count - 1, page + by))));
+    pages.set(editing, screenWidth, page, count, (by) => setPage(Math.max(0, Math.min(count - 1, page + by))));
   }, [pages, editing, screenWidth, count, page]);
   useEffect(() => () => pages.dragAt(null), [pages]);
   const held = lifted !== null;
   // The screen shown is placed by layout, so touches land where the widgets are drawn (a transform left in place
   // puts them elsewhere on Android). The slide is only the way there from the screen before.
   const lastPage = useRef(page);
+  const { slide } = pages;
   useLayoutEffect(() => {
     const from = lastPage.current;
     lastPage.current = page;
+    const dragged = pages.takeDragged();
     // Under a dragged widget the screen changes at once, so the widget stays under the finger.
-    if (from === page || held || reduceMotion()) return slide.setValue(0);
-    slide.setValue((page - from) * screenWidth);
-    Animated.timing(slide, { toValue: 0, duration: 250, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
-  }, [slide, page, screenWidth, held]);
+    if (from === page || held) return slide.setValue(0);
+    slide.setValue((page - from) * screenWidth + dragged);
+    glide(slide);
+  }, [pages, slide, page, screenWidth, held]);
 
   // Each home screen: its rows, its widgets' size, and where each one sits (for drag and drop).
   const screens = Array.from({ length: count }, (_, p) => {

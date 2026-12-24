@@ -35,14 +35,86 @@ export function moveApp(packageName: string, group: string | null) {
   changed();
 }
 
+/** Groups of one's own, and new names for any group. A group keeps its first name as its id. */
+const GROUPS = 'groupConfig';
+export type GroupConfig = Readonly<{ custom: readonly string[]; names: Readonly<Record<string, string>> }>;
+
+let config: GroupConfig | null = null;
+let renaming: string | null = null;
+
+function loadConfig(): GroupConfig {
+  try {
+    const saved = JSON.parse(LauncherKit?.getSetting(GROUPS) || '{}') as Partial<GroupConfig>;
+    return { custom: saved.custom ?? [], names: saved.names ?? {} };
+  } catch {
+    return { custom: [], names: {} };
+  }
+}
+const getConfig = () => (config ??= loadConfig());
+function saveConfig(next: GroupConfig) {
+  config = next;
+  LauncherKit?.setSetting(GROUPS, JSON.stringify(next));
+  changed();
+}
+
+export const groupTitle = (id: string, c: GroupConfig = getConfig()) => c.names[id] ?? id;
+
+/** The group already called `title` (whatever the letters' case), among `builtIn` and one's own. */
+export function groupCalled(title: string, builtIn: readonly string[]): string | undefined {
+  const wanted = title.trim().toLowerCase();
+  return [...builtIn, ...getConfig().custom].find((id) => groupTitle(id).toLowerCase() === wanted);
+}
+
+/** A new group of one's own (or the one already called that); returns its id. */
+export function addGroup(title: string, builtIn: readonly string[]): string {
+  const name = title.trim();
+  const existing = groupCalled(name, builtIn);
+  if (existing) return existing;
+  const c = getConfig();
+  let id = name;
+  for (let n = 2; builtIn.includes(id) || c.custom.includes(id); n++) id = `${name} ${n}`;
+  saveConfig({ custom: [...c.custom, id], names: id === name ? c.names : { ...c.names, [id]: name } });
+  return id;
+}
+
+export function renameGroup(id: string, title: string) {
+  const c = getConfig();
+  const names = { ...c.names };
+  if (title.trim() === id) delete names[id];
+  else names[id] = title.trim();
+  saveConfig({ ...c, names });
+}
+
+/** Removes a group of one's own; its apps go back to where the launcher puts them. */
+export function removeGroup(id: string) {
+  const c = getConfig();
+  for (const [app, group] of Object.entries(getMoves())) if (group === id) moveApp(app, null);
+  const names = { ...c.names };
+  delete names[id];
+  saveConfig({ custom: c.custom.filter((g) => g !== id), names });
+}
+
+export function showRename(id: string) {
+  renaming = id;
+  changed();
+}
+export function closeRename() {
+  renaming = null;
+  changed();
+}
+
+export const useGroupConfig = () => useSyncExternalStore(subscribe, getConfig);
+export const useRenaming = () => useSyncExternalStore(subscribe, () => renaming);
+
 export function showAppMenu(app: InstalledApp) {
   menuFor = app;
   changed();
 }
 
 export function closeAppMenu() {
-  if (!menuFor) return;
+  if (!menuFor && !renaming) return;
   menuFor = null;
+  renaming = null;
   changed();
 }
 

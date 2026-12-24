@@ -2,7 +2,7 @@ import { BlurTargetView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { AppState, BackHandler, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Image, AppState, BackHandler, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './src/design/systemFont';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
@@ -27,6 +27,7 @@ import { closeAppMenu } from './src/appMenu';
 import { runBackLayer } from './src/backStack';
 import { LauncherSettingsProvider, useLauncherSettings } from './src/settings/LauncherSettings';
 import { THEMES } from './src/settings/themes';
+import { isWorkTime, useNow, useScenery } from './src/scenery';
 import { useTheme } from './src/theme/ThemeContext';
 
 function HomeScreen() {
@@ -64,6 +65,8 @@ function HomeScreen() {
   const [searchOpen, setSearchOpen] = useState(false);
   const openSearch = useCallback(() => setSearchOpen(true), []);
   const closeSearch = useCallback(() => setSearchOpen(false), []);
+  const now = useNow();
+  const scenery = useScenery(settings, THEMES[settings.theme].home, now);
   const markSwipeHintSeen = useCallback(() => update({ swipeHintSeen: true }), [update]);
   // The hint teaches once: gone after the first swipe up, or after a while on the home screen (a person who has
   // not swiped up by then has read it).
@@ -128,7 +131,14 @@ function HomeScreen() {
       {/* Always white: the light sheets put a dark strip behind the status bar (StatusBarBand). */}
       <StatusBar style="light" />
       <BlurTargetView ref={homeRef} style={styles.fill}>
-        <LinearGradient colors={THEMES[settings.theme].home} style={StyleSheet.absoluteFill} />
+        <LinearGradient colors={scenery.colors} style={StyleSheet.absoluteFill} />
+        {!!settings.photo && (
+          <>
+            <Image source={{ uri: settings.photo }} resizeMode="cover" style={StyleSheet.absoluteFill} />
+            {/* Dimmed, so the white text on it can always be read. */}
+            <View style={[StyleSheet.absoluteFill, styles.dim]} />
+          </>
+        )}
         {/* Empty space around the Search button and the bottom icons opens Settings too. */}
         {/* collapsable: without it Android drops this view (it draws nothing) and the taps with it. */}
         <Pressable accessible={false} collapsable={false} style={StyleSheet.absoluteFill} onPress={openHelp} />
@@ -142,7 +152,7 @@ function HomeScreen() {
             <SetupCard status={status} onSetDefault={requestDefault} onDeny={() => update({ homeCardDismissed: true })} />
           )}
           <View style={styles.fill}>
-            <WidgetsPage apps={apps} active={!drawer.open} onOpenSettings={openHelp} />
+            <WidgetsPage apps={apps} active={!drawer.open} onOpenSettings={openHelp} startPage={isWorkTime(settings, now) ? 1 : 0} />
           </View>
           {/* A View lets a tap on the hint through to Settings: Android ignores pointerEvents on text itself. */}
           {!settings.swipeHintSeen && (
@@ -150,6 +160,11 @@ function HomeScreen() {
               <Text style={[styles.swipeHint, { color: theme.colors.textMuted }]}>
                 Swipe up for apps · Swipe down for notifications
               </Text>
+            </View>
+          )}
+          {!!scenery.greeting && (
+            <View pointerEvents="none">
+              <Text style={[styles.greeting, { color: theme.colors.text }]}>{scenery.greeting}</Text>
             </View>
           )}
           {updates.isUpdatePending && <UpdateCard publishedAt={updates.readyDate} onRestart={updates.apply} />}
@@ -198,5 +213,7 @@ export default function App() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  dim: { backgroundColor: 'rgba(0,0,0,0.3)' },
+  greeting: { textAlign: 'center', fontSize: 20, marginBottom: 8 },
   swipeHint: { textAlign: 'center', fontSize: 12, marginBottom: 8 },
 });

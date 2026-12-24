@@ -1,12 +1,25 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useState, type ComponentProps } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useState, type ComponentProps, type ReactNode } from 'react';
+import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import type { InstalledApp } from '../../modules/launcher-kit';
 import { GROUP_NAMES, groupName } from '../appGroups';
-import { closeAppMenu, moveApp, useAppMenu, useGroupMoves } from '../appMenu';
+import {
+  addGroup,
+  closeAppMenu,
+  closeRename,
+  groupCalled,
+  groupTitle,
+  moveApp,
+  removeGroup,
+  renameGroup,
+  useAppMenu,
+  useGroupConfig,
+  useGroupMoves,
+  useRenaming,
+} from '../appMenu';
 import { ui } from '../design/controls';
-import { Text } from '../design/systemFont';
+import { Text, TextInput } from '../design/systemFont';
 import { space } from '../design/tokens';
 import { launchIntent } from '../launch';
 import { ink, useLightScheme } from '../pixel/md';
@@ -27,10 +40,72 @@ function Row({ icon, label, detail, onPress }: { icon: IconName; label: string; 
   );
 }
 
-function Menu({ app, onDone }: { app: InstalledApp; onDone: () => void }) {
+/** Names no group may take: the boxes that fill themselves. */
+const TAKEN = ['suggestions', 'recently added'];
+
+/** A name to type, and a button that takes it. */
+function NameField({ initial, action, allowed, onSave }: { initial: string; action: string; allowed: (name: string) => boolean; onSave: (name: string) => void }) {
+  const [name, setName] = useState(initial);
+  const ok = !!name.trim() && !TAKEN.includes(name.trim().toLowerCase()) && allowed(name.trim());
+  return (
+    <View style={styles.field}>
+      <TextInput accessibilityLabel="Group name" value={name} onChangeText={setName} autoFocus maxLength={24} placeholder="Group name" placeholderTextColor={ink.muted} style={ui.field} />
+      <Pressable accessibilityRole="button" accessibilityLabel={action} disabled={!ok} onPress={() => onSave(name.trim())} style={[ui.button, !ok && ui.quietButton]}>
+        <Text style={[ui.buttonText, !ok && { color: ink.muted }]}>{action}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+function Dialog({ title, onClose, onBack, children }: { title: string; onClose: () => void; onBack?: () => void; children: ReactNode }) {
   useLightScheme(); // redraw when the light or dark scheme changes
+  return (
+    <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onBack ?? onClose}>
+      <Pressable style={[StyleSheet.absoluteFill, ui.scrim]} onPress={onClose} accessibilityLabel="Close" />
+      <KeyboardAvoidingView behavior="padding" style={styles.wrap} pointerEvents="box-none">
+        <View style={[ui.dialog, styles.menu]}>
+          <Text numberOfLines={1} style={[ui.title, styles.title]}>
+            {title}
+          </Text>
+          {children}
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+function Rename({ id }: { id: string }) {
+  const config = useGroupConfig();
+  return (
+    <Dialog title={`Rename ${groupTitle(id, config)}`} onClose={closeRename}>
+      <NameField
+        initial={groupTitle(id, config)}
+        action="Save"
+        allowed={(name) => [undefined, id].includes(groupCalled(name, GROUP_NAMES))}
+        onSave={(name) => {
+          renameGroup(id, name);
+          closeRename();
+        }}
+      />
+      {config.custom.includes(id) && (
+        <Row
+          icon="remove-circle-outline"
+          label="Remove group"
+          detail="Its apps go back to their own groups"
+          onPress={() => {
+            closeRename();
+            removeGroup(id);
+          }}
+        />
+      )}
+    </Dialog>
+  );
+}
+
+function Menu({ app, onDone }: { app: InstalledApp; onDone: () => void }) {
   const moves = useGroupMoves();
-  const [choosing, setChoosing] = useState(false);
+  const config = useGroupConfig();
+  const [view, setView] = useState<'actions' | 'groups' | 'new'>('actions');
   const automatic = groupName(app);
   const current = moves[app.packageName] ?? automatic;
   // A cloned or work app: the phone's page would be the original app's, so it is not offered here.
@@ -39,53 +114,50 @@ function Menu({ app, onDone }: { app: InstalledApp; onDone: () => void }) {
     onDone();
     launchIntent('android.settings.APPLICATION_DETAILS_SETTINGS', { data: `package:${app.packageName}` }).catch(noted('AppMenu'));
   };
+  const moveTo = (id: string) => {
+    // Its own group again: nothing to remember.
+    moveApp(app.packageName, id === automatic ? null : id);
+    onDone();
+  };
   return (
-    <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={() => (choosing ? setChoosing(false) : onDone())}>
-      <Pressable style={[StyleSheet.absoluteFill, ui.scrim]} onPress={onDone} accessibilityLabel="Close" />
-      <View style={styles.wrap} pointerEvents="box-none">
-        <View style={[ui.dialog, styles.menu]}>
-          <Text numberOfLines={1} style={[ui.title, styles.title]}>
-            {choosing ? `Move ${app.label} to` : app.label}
-          </Text>
-          {choosing ? (
-            <ScrollView style={styles.list}>
-              {GROUP_NAMES.map((name) => (
-                <Row
-                  key={name}
-                  icon={name === current ? 'checkmark-circle' : 'ellipse-outline'}
-                  label={name}
-                  onPress={() => {
-                    // Its own group again: nothing to remember.
-                    moveApp(app.packageName, name === automatic ? null : name);
-                    onDone();
-                  }}
-                />
-              ))}
-            </ScrollView>
-          ) : (
-            <>
-              <Row
-                icon="open-outline"
-                label="Open"
-                onPress={() => {
-                  onDone();
-                  openApp(app.packageName);
-                }}
-              />
-              <Row icon="folder-outline" label="Move to group" detail={`Now in ${current}`} onPress={() => setChoosing(true)} />
-              {own && <Row icon="information-circle-outline" label="App info" onPress={appInfo} />}
-              {own && <Row icon="trash-outline" label="Uninstall" detail="Opens App info: tap Uninstall there" onPress={appInfo} />}
-            </>
-          )}
-        </View>
-      </View>
-    </Modal>
+    <Dialog
+      title={view === 'actions' ? app.label : `Move ${app.label} to`}
+      onClose={onDone}
+      onBack={view === 'actions' ? undefined : () => setView(view === 'new' ? 'groups' : 'actions')}
+    >
+      {view === 'new' ? (
+        <NameField initial="" action="Create and move" allowed={() => true} onSave={(name) => moveTo(addGroup(name, GROUP_NAMES))} />
+      ) : view === 'groups' ? (
+        <ScrollView style={styles.list}>
+          <Row icon="add-circle-outline" label="New group" onPress={() => setView('new')} />
+          {[...GROUP_NAMES, ...config.custom].map((id) => (
+            <Row key={id} icon={id === current ? 'checkmark-circle' : 'ellipse-outline'} label={groupTitle(id, config)} onPress={() => moveTo(id)} />
+          ))}
+        </ScrollView>
+      ) : (
+        <>
+          <Row
+            icon="open-outline"
+            label="Open"
+            onPress={() => {
+              onDone();
+              openApp(app.packageName);
+            }}
+          />
+          <Row icon="folder-outline" label="Move to group" detail={`Now in ${groupTitle(current, config)}`} onPress={() => setView('groups')} />
+          {own && <Row icon="information-circle-outline" label="App info" onPress={appInfo} />}
+          {own && <Row icon="trash-outline" label="Uninstall" detail="Opens App info: tap Uninstall there" onPress={appInfo} />}
+        </>
+      )}
+    </Dialog>
   );
 }
 
 /** What holding an app shows. Drawn once, over everything else. */
 export function AppMenu() {
   const app = useAppMenu();
+  const renaming = useRenaming();
+  if (renaming) return <Rename key={renaming} id={renaming} />;
   return app ? <Menu key={app.packageName} app={app} onDone={closeAppMenu} /> : null;
 }
 
@@ -95,5 +167,6 @@ const styles = StyleSheet.create({
   title: { paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.sm },
   list: { flexShrink: 1 },
   row: { paddingVertical: space.sm },
+  field: { gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.sm },
   flex: { flex: 1 },
 });

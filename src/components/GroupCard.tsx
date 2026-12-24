@@ -33,7 +33,7 @@ export function GroupCard({ group, onOpenGroup, onOpened }: { group: AppGroup; o
             <InstalledAppIcon key={app.packageName} app={app} showLabel={false} width={BIG} tileSize={BIG} onOpened={onOpened} />
           ))}
           {more && (
-            <Pressable accessibilityRole="button" accessibilityLabel={`All of ${group.name}`} onPress={onOpenGroup} style={styles.cluster}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`All of ${group.title ?? group.name}`} onPress={onOpenGroup} style={styles.cluster}>
               {group.apps.slice(3, 7).map((app) => (
                 <MiniIcon key={app.packageName} packageName={app.packageName} />
               ))}
@@ -43,7 +43,7 @@ export function GroupCard({ group, onOpenGroup, onOpened }: { group: AppGroup; o
       </View>
       <Pressable accessibilityRole="button" onPress={onOpenGroup} style={styles.nameArea}>
         <Text numberOfLines={1} style={styles.name}>
-          {group.name}
+          {group.title ?? group.name}
         </Text>
       </Pressable>
     </View>
