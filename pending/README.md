@@ -10,8 +10,9 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
   and opens the Dialer from the dock's Phone button. After applying, run `npm ci`.
   Changed from the standalone app: no self-updater (this app has its own updates); live blur became a frosted colour;
   swipes use React Native's own gestures; recordings, call notes and logs are kept out of Google backup.
-  **Android code has not been compiled**: the Google Maven host was blocked where it was written. Compile it (and
-  check the merged manifest) before any APK build. Nothing has run on a phone.
+  Checked on 24 Dec: the Android code compiles with this app (release Kotlin, merged manifest, linked resources; no APK
+  was made, and `expo-blur` was left out of that check because its download host was blocked), and the screens draw in
+  Jest against a stand-in for the phone side. Nothing has run on a phone or emulator.
   The Dialer can send SMS (the "Message" button, decline with a message) and record calls (microphone only): tell the
   owner before building. It takes calls only after being set as the phone's default Phone app. Settings from the
   standalone Dialer move over with its "Back Up Settings" and this one's "Restore Settings".
