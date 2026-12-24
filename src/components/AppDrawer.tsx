@@ -31,6 +31,7 @@ import { useLauncherSettings } from '../settings/LauncherSettings';
 import { noted } from '../support/errorLog';
 import { ThemeProvider, useTheme } from '../theme/ThemeContext';
 import { GroupCard } from './GroupCard';
+import { GroupPopup } from './GroupPopup';
 import { InstalledAppIcon, openApp } from './InstalledAppIcon';
 import { StatusBarBand } from './StatusBarBand';
 
@@ -155,8 +156,10 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [library, apps, open]);
   const group = groups.find((g) => g.name === groupName);
-  const showGroups = library && !q && !group;
-  const data: Entry[] = q ? apps.filter((a) => a.label.toLowerCase().includes(q)) : showGroups ? groups : (group?.apps ?? apps);
+  // An open group is a box over the groups, which stay where they were.
+  const showGroups = library && !q;
+  const popup = showGroups ? group : undefined;
+  const data: Entry[] = q ? apps.filter((a) => a.label.toLowerCase().includes(q)) : showGroups ? groups : apps;
   const columns = showGroups ? 2 : settings.columns;
   // As many rows on one screen as chosen, but never so low that an icon and its name do not fit.
   const rowHeight = Math.max(ICON_DP[settings.iconSize] + 30, Math.floor((listHeight - space.lg) / settings.rows));
@@ -168,19 +171,6 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
     setAtTop(true);
   };
   useBackLayer(open && !!group, () => goTo(null));
-  // Inside a group, a tap on empty space closes it too. Icons and buttons take their own taps first, and a finger
-  // that moved was a swipe, not a tap.
-  const touchStart = useRef({ x: 0, y: 0 });
-  const tapOutside: GestureResponderHandlers = {
-    onStartShouldSetResponder: () => !!group && !q,
-    onResponderGrant: (e) => {
-      touchStart.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
-    },
-    onResponderRelease: (e) => {
-      const moved = Math.hypot(e.nativeEvent.pageX - touchStart.current.x, e.nativeEvent.pageY - touchStart.current.y);
-      if (moved < 10) goTo(null);
-    },
-  };
   const searchWeb = () => {
     Linking.openURL(`https://www.google.com/search?q=${encodeURIComponent(query.trim())}`).then(onClose, noted('Search'));
   };
@@ -217,7 +207,7 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
           style={[styles.sheet, { backgroundColor: glass ? (light ? 'rgba(255,255,255,0.4)' : 'rgba(18,18,26,0.55)') : library ? '#1D2233' : md.surface }]}
         >
           {library && <LinearGradient pointerEvents="none" colors={LIBRARY_GLOW} style={StyleSheet.absoluteFill} />}
-          <SafeAreaView style={styles.fill} edges={['left', 'right', 'bottom']} {...tapOutside}>
+          <SafeAreaView style={styles.fill} edges={['left', 'right', 'bottom']}>
             <View style={styles.handleArea}>
               <View style={[styles.handle, { backgroundColor: theme.colors.textMuted }]} />
             </View>
@@ -245,14 +235,11 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
                 </Text>
               </Pressable>
             )}
-            {!q && group && (
-              <Pressable accessibilityRole="button" accessibilityLabel="All groups" onPress={() => goTo(null)} style={styles.line}>
-                <Text style={[type.button, { color: theme.colors.text }]}>‹ {group.name}</Text>
-              </Pressable>
-            )}
             {available ? (
+              <View style={styles.fill}>
               <View
-                style={styles.fill}
+                style={[styles.fill, popup && styles.behind]}
+                importantForAccessibility={popup ? 'no-hide-descendants' : 'auto'}
                 onLayout={(e) => {
                   setListHeight(e.nativeEvent.layout.height);
                   setWidth(e.nativeEvent.layout.width);
@@ -261,7 +248,7 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
               >
                 <FlatList<Entry>
                   // A new list for each view: a FlatList cannot change its number of columns.
-                  key={`${columns}|${group?.name ?? ''}|${q ? 'search' : ''}`}
+                  key={`${columns}|${q ? 'search' : ''}`}
                   ref={(list) => topGesture.setList(list as FlatList<unknown> | null)}
                   scrollEnabled={!atTop}
                   keyboardShouldPersistTaps="handled"
@@ -283,6 +270,8 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
                   contentContainerStyle={styles.list}
                 />
               </View>
+                {popup && <GroupPopup group={popup} onClose={() => goTo(null)} onOpened={onClose} onScrolled={onScrollSettled} />}
+              </View>
             ) : (
               <Text style={[styles.empty, { color: theme.colors.textMuted }]}>
                 The app list is available in the Android build of the launcher.
@@ -297,6 +286,7 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  behind: { opacity: 0.12 },
   sheet: { flex: 1, borderTopLeftRadius: radius.large, borderTopRightRadius: radius.large, overflow: 'hidden' },
   handleArea: { alignItems: 'center', paddingTop: space.sm },
   handle: { width: 40, height: 4, borderRadius: 2, opacity: 0.6 },
