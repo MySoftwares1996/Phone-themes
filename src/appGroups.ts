@@ -4,18 +4,18 @@ import type { InstalledApp } from '../modules/launcher-kit';
 const RULES = [
   ['Social', 'whatsapp telegram instagram facebook snapchat twitter x threads linkedin reddit messenger messages messaging signal discord pinterest sharechat moj josh gmail mail email outlook contacts phone dialer truecaller meet zoom skype duo viber arattai'],
   ['AI', 'chatgpt claude gemini copilot perplexity deepseek grok ai assistant openai anthropic'],
-  ['Banking', 'bank banking wallet paytm phonepe bhim upi pay gpay money finance loan insurance lic invest investing trading demat stocks groww zerodha kite upstox angel yono sbi hdfc icici imobile axis kotak canara pnb bob idfc indusind union cred jupiter navi mobikwik fastag epf umang'],
+  ['Banking', 'bank banking wallet paytm phonepe bhim upi pay gpay money finance loan insurance lic invest investing trading demat stocks groww zerodha kite upstox angel yono sbi hdfc icici imobile axis kotak canara pnb bob idfc indusind union cred jupiter navi mobikwik fastag epf umang rbl mybank onescore cibil credit idbi indmoney slice freecharge bajaj finserv kreditbee moneyview'],
   ['Shopping', 'amazon flipkart myntra meesho ajio nykaa snapdeal shop shopping store mart bazaar olx blinkit zepto instamart bigbasket jiomart lenskart tatacliq croma decathlon ikea alibaba temu shein'],
   ['Food & Travel', 'swiggy zomato dominos pizza food eats restaurant kfc mcdonalds uber ola rapido irctc rail railway train flight indigo makemytrip goibibo redbus abhibus ixigo yatra cleartrip oyo airbnb booking travel trip maps metro bus cab'],
-  ['Media', 'youtube netflix hotstar jiohotstar jiocinema sonyliv zee5 aha sunnxt xstream prime spotify wynk gaana saavn jiosaavn music video videos player mxplayer vlc radio tv fm movies movie podcast kindle'],
+  ['Media', 'youtube netflix hotstar jiohotstar jiocinema sonyliv zee5 aha sunnxt xstream prime spotify wynk gaana saavn jiosaavn music video videos player mxplayer vlc radio tv fm movies movie podcast kindle zee bookmyshow jiotv mxtakatak erosnow hungama audible pratilipi kuku'],
   ['Photos & Camera', 'camera photos photo gallery albums editor snapseed lightroom canva inshot capcut picsart'],
   ['Games', 'game games gaming ludo chess pubg bgmi freefire minecraft roblox candy crush puzzle racing cricket dream11 mpl carrom clash temple subway solitaire sudoku'],
-  ['Work', 'office word excel powerpoint docs sheets slides drive onedrive dropbox teams slack notion adobe acrobat pdf reader scanner scan notes keep tasks todo keka darwinbox zoho tally attendance jira github workspace'],
+  ['Work', 'office word excel powerpoint docs sheets slides drive onedrive dropbox teams slack notion adobe acrobat pdf reader scanner scan notes keep tasks todo keka darwinbox zoho tally attendance jira github workspace documents document wps polaris'],
   ['Health', 'health fit fitness workout yoga steps medical medicine pharmacy pharmeasy 1mg apollo practo doctor hospital cult period sleep meditation abha cowin aarogya'],
-  ['Mobile & SIM', 'sim airtel jio myjio vi bsnl vodafone jiofiber recharge'],
+  ['Mobile & SIM', 'sim airtel jio myjio vi bsnl vodafone jiofiber recharge roaming oroaming'],
   ['Government', 'digilocker mparivahan aadhaar maadhaar uidai gov passport voter digiyatra'],
   ['Browsers & Search', 'browser chrome firefox edge brave opera google search lens internet vpn'],
-  ['Utilities', 'calculator clock alarm calendar weather compass recorder torch flashlight translate magic remote print printer authenticator qr'],
+  ['Utilities', 'calculator clock alarm calendar weather compass recorder torch flashlight translate magic remote print printer authenticator qr tools toolbox'],
   ['Phone System', 'settings files manager security cleaner backup clone keyboard gboard theme themes wallpaper market services support update'],
 ] as const;
 

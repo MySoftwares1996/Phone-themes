@@ -32,6 +32,11 @@ test('camera and photo apps are kept apart from videos and music', () => {
   }
 });
 
+test('banking, entertainment, office and tool apps are not left in Other', () => {
+  const want = { OneScore: 'Banking', 'RBL MyBank': 'Banking', BookMyShow: 'Media', 'Zee 5': 'Media', Documents: 'Work', ORoaming: 'Mobile & SIM', Tools: 'Utilities' };
+  for (const [name, group] of Object.entries(want)) expect([name, groupName(app(name, 'a.zzz'))]).toEqual([name, group]);
+});
+
 test('only groups with apps are listed, and every app is in one', () => {
   const groups = groupApps([app('Zzz', 'a.zzz'), app('Chess'), app('Gmail')]);
   expect(groups.map((g) => g.name)).toEqual(['Social', 'Games', 'Other']);
