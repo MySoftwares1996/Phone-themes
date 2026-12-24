@@ -213,7 +213,9 @@ if want settings; then
 log "== Settings"
 home
 if see "Swipe up for apps"; then
-  tap_node "Swipe up for apps"; sleep 2; expect "Report a problem" "A tap on the swipe hint opens Settings"
+  # Tap from the dump that found it: the hint goes after a while, so a second look can miss it.
+  xy=$(find_node "Swipe up for apps") && adb shell input tap $xy; sleep 2
+  if see "Report a problem"; then pass "A tap on the swipe hint opens Settings"; else shot hint-tap-failed; fail "A tap on the swipe hint did not show Settings"; fi
 fi
 home; dump
 if xy=$(find_node "^Search apps and web$"); then
