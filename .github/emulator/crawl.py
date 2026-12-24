@@ -286,6 +286,7 @@ def crawl_settings():
     check_screen('Themes', s + [row('Themes')])
     check_screen('Lock screen page', s + [row('Lock screen')], skip=r'^Customize')
     check_screen('Phone check', s + [row('Phone check')])
+    check_screen('Save and restore', s + [row('Save and restore')])
     check_screen('Report a problem', s + [row('Report a problem')])
 
 

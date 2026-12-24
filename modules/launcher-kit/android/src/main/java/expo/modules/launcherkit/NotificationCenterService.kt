@@ -228,7 +228,7 @@ class NotificationCenterService : NotificationListenerService() {
         "title" to (title ?: ""),
         "artist" to (artist ?: ""),
         "playing" to (state?.state == PlaybackState.STATE_PLAYING),
-        "art" to art?.let { toDataUri(it) },
+        "art" to art?.let { coverFor("${c.packageName}|$title|$artist|${it.width}x${it.height}", it) },
       )
     }
 
@@ -242,6 +242,18 @@ class NotificationCenterService : NotificationListenerService() {
         else -> return false
       }
       return true
+    }
+
+    /** The cover last encoded. It is asked for every two seconds, and only a new song needs encoding. */
+    private var coverOf: String? = null
+    private var cover: String = ""
+
+    private fun coverFor(song: String, bitmap: Bitmap): String {
+      if (song != coverOf) {
+        cover = toDataUri(bitmap)
+        coverOf = song
+      }
+      return cover
     }
 
     private fun toDataUri(bitmap: Bitmap): String {

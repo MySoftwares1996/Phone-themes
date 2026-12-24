@@ -117,6 +117,11 @@ function Menu({ app, pinnedIn, onDone }: { app: InstalledApp; pinnedIn?: string;
     onDone();
     launchIntent('android.settings.APPLICATION_DETAILS_SETTINGS', { data: `package:${app.packageName}` }).catch(noted('AppMenu'));
   };
+  // Android's own "Do you want to uninstall this app?" box (it never removes anything by itself).
+  const uninstall = () => {
+    onDone();
+    launchIntent('android.intent.action.DELETE', { data: `package:${app.packageName}` }).catch(noted('AppMenu'));
+  };
   const moveTo = (id: string) => {
     // Its own group again: nothing to remember.
     moveApp(app.packageName, id === automatic ? null : id);
@@ -203,7 +208,7 @@ function Menu({ app, pinnedIn, onDone }: { app: InstalledApp; pinnedIn?: string;
           )}
           <Row icon="folder-outline" label="Move to group" detail={`Now in ${groupTitle(current, config)}`} onPress={() => setView('groups')} />
           {own && <Row icon="information-circle-outline" label="App info" onPress={appInfo} />}
-          {own && <Row icon="trash-outline" label="Uninstall" detail="Opens App info: tap Uninstall there" onPress={appInfo} />}
+          {own && <Row icon="trash-outline" label="Uninstall" onPress={uninstall} />}
         </>
       )}
     </Dialog>

@@ -116,7 +116,7 @@ W=$(sh_ wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | cut -dx -f1)
 H=$(sh_ wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | cut -dx -f2)
 note "Screen ${W}x${H}, Android $(sh_ getprop ro.build.version.release) (API $(sh_ getprop ro.build.version.sdk))"
 # Which parts run: all of them, or only those named in the commit message, e.g. [emulator-test: panels].
-# Parts: panels settings lockscreen themes crawlhome, crawllibrary, crawlwidgets, crawlsettings, crawlpickers, crawleditor, crawleditormore (setup always runs).
+# Parts: panels settings lockscreen themes newapk crawlhome, crawllibrary, crawlwidgets, crawlsettings, crawlpickers, crawleditor, crawleditormore (setup always runs).
 ONLY=${ONLY:-}
 want() { [ -z "$ONLY" ] || [[ " $ONLY " == *" $1 "* ]]; }
 [ -n "$ONLY" ] && note "Only these parts: $ONLY"
@@ -649,6 +649,215 @@ if open_settings && tap_node "^Themes$"; then
     fail "No Undo last theme"
   fi
 fi
+home
+fi
+
+########## 6. The new APK's native changes, and the newest features ##########
+if want newapk; then
+log "== New in this APK"
+scroll_on() { adb shell input swipe $((W / 2)) $((H * 72 / 100)) $((W / 2)) $((H * 38 / 100)) 500; sleep 1; }
+# Taps / looks for $1, scrolling down until it is there.
+reach() { local i; for i in 1 2 3 4 5 6 7 8; do tap_node "$1" && return 0; scroll_on; done; return 1; }
+find_down() { local i; for i in 1 2 3 4 5 6 7 8; do dump; screen_has "$1" && return 0; scroll_on; done; return 1; }
+keyboard_away() { sh_ dumpsys input_method | grep -q "mInputShown=true" && back; }
+front_is() { local i; for i in 1 2 3 4 5 6 7 8; do resumed | grep -qiE "$1" && return 0; sleep 1; done; return 1; }
+search_for() { home; tap_node "^Search apps and web$" || return 1; sleep 2; adb shell input text "$1"; sleep 2; }
+
+# A second app of our own, to rest and to uninstall: the emulator has only system apps.
+BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+JAR=$(ls "$ANDROID_HOME"/platforms/*/android.jar | sort -V | tail -1)
+mkdir -p dummy
+cat >dummy/AndroidManifest.xml <<'EOF'
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.dummybox">
+  <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35" />
+  <application android:label="Dummy Box" android:hasCode="false">
+    <activity android:name="android.app.Activity" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>
+EOF
+"$BT/aapt2" link -o dummy/plain.apk --manifest dummy/AndroidManifest.xml -I "$JAR" &&
+  "$BT/zipalign" -f 4 dummy/plain.apk dummy/aligned.apk &&
+  keytool -genkeypair -keystore dummy/k.jks -storepass android -keypass android -alias k -keyalg RSA -keysize 2048 -validity 100 -dname CN=Dummy >/dev/null 2>&1 &&
+  "$BT/apksigner" sign --ks dummy/k.jks --ks-pass pass:android --out dummy/app.apk dummy/aligned.apk
+has_dummy() { sh_ pm list packages com.example.dummybox | grep -q dummybox; }
+adb install -r dummy/app.apk >/dev/null 2>&1
+has_dummy && pass "Test app installed" || fail "Test app did not install"
+sleep 4
+
+log "-- Rest an app"
+if search_for Dummy && hold_node "^Top hit: Dummy Box"; then
+  sleep 2; tap_node "^Rest this app"; sleep 2; shot rest-choices
+  tap_node "^For 1 hour$"; sleep 2
+  expect "Dummy Box, resting" "An app can be rested"
+  tap_node "^Top hit: Dummy Box"; sleep 2; shot resting-question
+  expect "Dummy Box is resting" "A resting app is asked about first"
+  tap_node "^Cancel$"; sleep 2
+  expect "Top hit" "Cancel leaves search open"
+  tap_node "^Top hit: Dummy Box"; sleep 2; tap_node "^Open anyway$"
+  front_is dummybox && pass "Open anyway opens the app" || fail "Open anyway did not open the app (front $(resumed))"
+else
+  shot rest-no-menu; fail "Could not hold the test app in search"
+fi
+
+log "-- Uninstall"
+if search_for Dummy && hold_node "^Top hit: Dummy Box"; then
+  sleep 2
+  if reach "^Uninstall$"; then
+    sleep 3; shot uninstall-box
+    front_is "packageinstaller|uninstall" && pass "Uninstall shows Android's own box" || fail "No uninstall box (front $(resumed))"
+    tap_node "^(OK|Uninstall|UNINSTALL)$"; sleep 6
+    has_dummy && fail "The app is still installed" || pass "The app is uninstalled from that box"
+    search_for Dummy; dump; screen_has "Top hit: Dummy Box" && fail "The removed app still shows in search" || pass "The removed app is gone from search"
+  else
+    shot uninstall-missing; fail "No Uninstall in the menu"
+  fi
+else
+  fail "Could not hold the test app a second time"
+fi
+
+log "-- Speak to search"
+home
+if tap_node "^Search apps and web$" && sleep 2 && tap_node "^Speak to search$"; then
+  sleep 6; shot speech-box
+  note "Speak to search: front is $(resumed)"
+  alive && pass "Speak to search does not stop the app" || fail "The app stopped on Speak to search"
+  # Leaving the speech box with Home must not leave the app unable to open things.
+  home
+  if search_for Settings && tap_node "^Top hit: Settings"; then
+    front_is "settings" && pass "Apps still open after the speech box was left" || fail "Nothing opens after the speech box (front $(resumed))"
+  else
+    fail "Search did not work after the speech box"
+  fi
+else
+  fail "No Speak to search button"
+fi
+
+log "-- Holiday, meeting and a declined meeting"
+adb shell "content insert --uri 'content://com.android.calendar/calendars?caller_is_syncadapter=true&account_name=test&account_type=LOCAL' --bind account_name:s:test --bind account_type:s:LOCAL --bind name:s:test --bind calendar_displayName:s:Testcal --bind calendar_color:i:255 --bind visible:i:1 --bind sync_events:i:1 --bind calendar_access_level:i:700 --bind ownerAccount:s:test" >/dev/null 2>&1
+cal=$(sh_ content query --uri content://com.android.calendar/calendars --projection _id:calendar_displayName | grep "calendar_displayName=Testcal" | sed -E 's/.*_id=([0-9]+).*/\1/' | head -1)
+now=$(sh_ date +%s); today=$((now - now % 86400))
+# title, begin, end (seconds), all day, then more binds
+event() {
+  adb shell "content insert --uri 'content://com.android.calendar/events?caller_is_syncadapter=true&account_name=test&account_type=LOCAL' --bind calendar_id:i:$cal --bind title:s:$1 --bind dtstart:l:${2}000 --bind dtend:l:${3}000 --bind allDay:i:$4 --bind eventTimezone:s:UTC $5" >/dev/null 2>&1
+}
+if [ -z "$cal" ]; then
+  fail "Could not make a test calendar"
+elif [ "$((now - today))" -gt $((22 * 3600)) ]; then
+  note "Too close to midnight on the emulator for the meeting check"
+else
+  event Holiday "$today" $((today + 86400)) 1 ""
+  event Skipped $((now + 1800)) $((now + 3000)) 0 "--bind selfAttendeeStatus:i:2"
+  event Standup $((now + 3600)) $((now + 5400)) 0 ""
+  sh_ content query --uri content://com.android.calendar/events --projection title:selfAttendeeStatus | while IFS= read -r line; do note "Test event: $line"; done
+  adb shell am force-stop $PKG; home; sleep 8; shot calendar-widget
+  expect "Standup" "Today's meeting shows although there is a holiday"
+  dump; screen_has "Skipped" && fail "A declined meeting shows" || pass "A declined meeting is left out"
+fi
+
+log "-- Save and restore"
+save_page() { open_settings && reach "^Save and restore" && sleep 2; }
+if save_page; then
+  shot save-restore
+  tap_node "^Save my things"; sleep 6; shot folder-picker
+  tap_node "^Documents$" && sleep 3
+  tap_node "^(USE THIS FOLDER|Use this folder)$"; sleep 3; shot folder-allow
+  tap_node "^(ALLOW|Allow)$"; sleep 5; shot saved
+  sh_ ls /sdcard/Documents | grep -q "Phone Themes .*json" && pass "Save my things writes the file" || fail "No saved file in Documents: $(sh_ ls /sdcard/Documents | tr '\n' ' ')"
+  expect "Phone Themes [0-9-]+\.json" "The page says what was saved"
+  if open_settings && tap_node "^Themes(,|$)" && sleep 2 && tap_node "^Forest theme$"; then
+    sleep 2
+    save_page; tap_node "^Restore"; sleep 6; shot file-picker
+    if tap_node "Phone Themes [0-9-]+.*json"; then
+      sleep 4; shot replace-question
+      expect "Replace your things" "Restore asks before replacing"
+      tap_node "^Restore$"; sleep 10; shot after-restore
+      alive && pass "The app comes back after restoring" || fail "The app stopped after restoring"
+      if open_settings && tap_node "^Themes(,|$)"; then
+        sleep 2; shot themes-after-restore
+        expect "Original ✓" "Restore brings the saved look back"
+        dump; screen_has "Undo last theme" && fail "Undo theme is left over after a restore" || pass "No Undo theme after a restore"
+      else
+        fail "Themes did not open after restoring"
+      fi
+    else
+      fail "The saved file is not offered for restoring"
+    fi
+  else
+    fail "Could not change the theme before restoring"
+  fi
+else
+  fail "No Save and restore in Settings"
+fi
+
+log "-- Emergency card"
+adb shell settings put secure immersive_mode_confirmations confirmed
+adb shell settings put secure enabled_accessibility_services $PKG/$KIT.LockScreenService
+adb shell settings put secure accessibility_enabled 1
+if open_settings && tap_node "^Lock screen(,|$)"; then
+  sleep 2; tap_node "^Lock screen$" >/dev/null 2>&1; sleep 2
+  if reach "^Emergency card$"; then
+    sleep 2; scroll_on
+    reach "^Who to call$" && sleep 1 && adb shell input text Asha; sleep 1; keyboard_away
+    reach "^Their number$" && sleep 2; shot emergency-keyboard
+    adb shell input text 5551234; sleep 1; keyboard_away; shot emergency-filled
+    adb shell locksettings set-pin $PIN >/dev/null 2>&1
+    home; sleep 8
+    adb shell input keyevent KEYCODE_SLEEP; sleep 5; adb shell input keyevent KEYCODE_WAKEUP; sleep 4
+    shot lock-with-emergency
+    if tap_node "^Emergency card$"; then
+      sleep 2; shot emergency-open
+      expect "Please call: Asha, 5551234" "The card shows who to call"
+      tap_node "^Call Asha$"; sleep 6; shot emergency-calling
+      state=$(sh_ dumpsys telephony.registry | grep -m1 mCallState | tr -d ' ')
+      case "$state" in
+        *=[12]) pass "Call places the call from the locked phone" ;;
+        *) fail "No call was placed ($state, front $(resumed))" ;;
+      esac
+      adb shell input keyevent KEYCODE_ENDCALL; sleep 3
+    else
+      fail "No Emergency button on the lock screen"
+    fi
+    adb shell input keyevent KEYCODE_WAKEUP; sleep 2
+    adb shell input swipe $((W / 2)) $((H * 80 / 100)) $((W / 2)) $((H * 25 / 100)) 250; sleep 3
+    adb shell input text $PIN; adb shell input keyevent KEYCODE_ENTER; sleep 4
+    adb shell locksettings clear --old $PIN >/dev/null 2>&1
+  else
+    fail "No Emergency card switch"
+  fi
+else
+  fail "Could not open Settings, Lock screen"
+fi
+
+log "-- Another app's widget, with the Clear style"
+animations_() { local s; for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s "$1"; done; }
+animations_ 0
+home; adb shell input swipe $((W / 4)) $((H * 19 / 100)) $((W / 4)) $((H * 19 / 100)) 900; sleep 2
+tap_node "^Remove .* widget$" && sleep 2
+tap_node "^Remove .* widget$" && sleep 2
+if tap_node "^Add widget$" && sleep 2 && find_down "Widgets from your apps"; then
+  scroll_on; shot widgets-from-apps
+  if reach "[0-9] widgets?$" && sleep 2 && reach "^Add (?!widget$).+"; then
+    sleep 3; shot widget-allow
+    tap_node "^(CREATE|Create|ALLOW|Allow)$"; sleep 5
+    tap_node "^Done$"; sleep 3; shot hosted-widget-glass
+    if open_settings && tap_node "^Home screen$" && sleep 2 && reach "^Widget style" && sleep 1 && reach "^Clear$"; then
+      sleep 2; home; sleep 4; shot hosted-widget-clear
+      alive && pass "Another app's widget works with the Clear style" || fail "The app stopped with the Clear style"
+    else
+      fail "Could not choose the Clear widget style"
+    fi
+  else
+    shot no-app-widget; fail "Could not add another app's widget"
+  fi
+else
+  shot no-gallery; fail "The widget list did not open"
+fi
+animations_ 1
 home
 fi
 

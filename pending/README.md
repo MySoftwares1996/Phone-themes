@@ -5,16 +5,8 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 
 ## Parked now
 
-- `uninstall-box.patch`: holding an app and tapping Uninstall shows Android's own uninstall box (adds the permission
-  REQUEST_DELETE_PACKAGES). The owner asked for it to go into the next APK (24 Dec); building it still needs their
-  go-ahead.
-
-- `clear-widgets.patch`: with widget style "Clear", widgets from other apps lose their own card (the background that
-  covers the whole widget). The owner picked this from the drawing (24 Dec); building it needs their go-ahead. The new
-  Kotlin file compiles against Android 23; it has not run on any phone or emulator.
-
-- `music-cover.patch` (audit PT-12, 24 Dec): the music cover is encoded once per song, not every two seconds. Not
-  compiled by a Gradle build and not run on a phone. Owner: "If any apk build required you should include next build."
+Nothing. The uninstall box, the Clear style for other apps' widgets and the once-per-song music cover went into the APK
+the owner asked for on 24 Dec, together with the calendar fix (a holiday no longer hides the next meeting).
 
 ## To do as part of the next APK build
 
@@ -24,9 +16,6 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
   `apksigner` key rotation from the debug key so it installs over the current app. Try that on an emulator first. If
   rotation does not work, the only way is uninstall and reinstall, which erases notes and settings: ask the owner
   twice before that.
-- **Calendar: the meeting behind a holiday.** `HomeData.nextEvent` returns only the earliest-starting event that has
-  not ended, so an all-day holiday or birthday takes the place of a timed meeting on the home and lock screens. Prefer
-  the next timed event (or return both), and leave out events the owner declined. From code reading; not seen on a phone.
 - **Notification tap on Android 17.** `LockScreenActivity` and `NotificationCenterService` use
   `MODE_BACKGROUND_ACTIVITY_START_ALLOWED`, which Android 17's notes ask apps to move off (they speak of
   `IntentSender`, so the effect here is unconfirmed).
