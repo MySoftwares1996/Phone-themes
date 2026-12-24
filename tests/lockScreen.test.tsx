@@ -155,6 +155,8 @@ test('widgets are added and removed, and the clock made bigger, in the editor', 
   await tap('Widgets');
   await tap('Remove Weather');
   await tap('Add Music');
+  // Nothing is playing, yet the editor shows where Music will be.
+  expect(JSON.stringify(tree.toJSON())).toContain('Appears here while a song plays');
   await tap('Done');
   expect(onDone).toHaveBeenCalledWith({ ...DEFAULT_LOOKS.big, size: 0.8, widgets: ['battery', 'event'], music: true });
   act(() => tree.unmount());

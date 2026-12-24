@@ -59,10 +59,21 @@ function Facts({ look, onPress }: { look: Look; onPress?: () => void }) {
   );
 }
 
-/** What is playing, with its buttons; nothing at all when nothing is. */
-function Music({ glass }: { glass: ViewStyle }) {
+/** What is playing, with its buttons; nothing at all when nothing is, except in the editor, so adding it shows. */
+function Music({ glass, preview }: { glass: ViewStyle; preview: boolean }) {
   const { playing, control } = useNowPlaying(true);
-  if (!playing?.title) return null;
+  if (!playing?.title) {
+    if (!preview) return null;
+    return (
+      <View style={[styles.card, styles.music, glass]}>
+        <View style={[styles.art, styles.noArt]} />
+        <View style={styles.song}>
+          <Text style={styles.title}>Music</Text>
+          <Text style={styles.label}>Appears here while a song plays</Text>
+        </View>
+      </View>
+    );
+  }
   const button = (icon: Fact['icon'], label: string, action: Parameters<typeof control>[0]) => (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => control(action)} style={styles.button}>
       <Ionicons name={icon} size={22} color="#FFFFFF" />
@@ -91,7 +102,7 @@ export function Cards({ look, facts, onPick }: { look: Look; facts?: ReactNode; 
   const glass = cardStyle(look);
   const part: Record<Part, ReactNode> = {
     facts: <Fragment key="facts">{facts ?? <Facts look={look} onPress={onPick} />}</Fragment>,
-    music: look.music && <Music key="music" glass={glass} />,
+    music: look.music && <Music key="music" glass={glass} preview={!!onPick} />,
     notifications: <LockNotifications key="notifications" glass={glass} preview={!!onPick} />,
   };
   return <View style={styles.cards}>{look.order.map((p) => part[p])}</View>;
