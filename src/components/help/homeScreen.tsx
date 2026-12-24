@@ -104,7 +104,7 @@ function BottomIcons() {
 }
 
 /** One choice out of a few, side by side. */
-function Chips<T extends string | number>({
+export function Chips<T extends string | number>({
   options,
   value,
   onChange,

@@ -6,6 +6,8 @@ import { Text } from '../design/systemFont';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useBackLayer } from '../backStack';
+import { ControlCenterPage } from '../controlcenter/ControlCenterPage';
+import { controlCenter } from '../controlcenter/native';
 import { useCallPermission } from '../emergency';
 import { slide } from '../design/slide';
 import type { useOtaUpdates } from '../hooks/useOtaUpdates';
@@ -22,7 +24,7 @@ import { useLauncherSettings } from '../settings/LauncherSettings';
 import { THEMES } from '../settings/themes';
 import { Card, INK, PAGE, Row, styles, TINTS } from './help/ui';
 
-const TITLES = { home: 'Home screen', lock: 'Lock screen', themes: 'Themes', check: 'Phone check', about: 'About', save: 'Save and restore' } as const;
+const TITLES = { home: 'Home screen', lock: 'Lock screen', themes: 'Themes', check: 'Phone check', about: 'About', save: 'Save and restore', control: 'Control Center' } as const;
 
 /** Settings: the running version, updates and the problem report, on one page over the home screen. */
 export function HelpSheet({
@@ -100,11 +102,18 @@ export function HelpSheet({
             <VersionCard updates={updates} />
           ) : page === 'save' ? (
             <SaveRestore />
+          ) : page === 'control' ? (
+            <ControlCenterPage />
           ) : (
             <View style={styles.grow}>
               <Card>
                 <Row title="Phone Themes" subtitle="Version and updates" icon="layers" tint={TINTS.violet} onPress={() => setPage('about')} chevron />
               </Card>
+              {controlCenter && (
+                <Card icons>
+                  <Row title="Control Center" subtitle="Switches, notification history, reminders" icon="options" tint={TINTS.green} onPress={() => setPage('control')} chevron />
+                </Card>
+              )}
               <Card icons>
                 <Row title="Themes" value={THEMES[settings.theme].name} icon="color-palette" tint={TINTS.blue} onPress={() => setPage('themes')} chevron />
                 <Row title="Home screen" icon="home" tint={TINTS.violet} onPress={() => setPage('home')} chevron />

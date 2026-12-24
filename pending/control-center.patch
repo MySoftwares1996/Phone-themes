@@ -1,0 +1,889 @@
+diff --git a/modules/launcher-kit/android/src/main/AndroidManifest.xml b/modules/launcher-kit/android/src/main/AndroidManifest.xml
+index eeb770e..45f6fef 100644
+--- a/modules/launcher-kit/android/src/main/AndroidManifest.xml
++++ b/modules/launcher-kit/android/src/main/AndroidManifest.xml
+@@ -17,6 +17,19 @@
+   <!-- Clock: opens the Clock app at its alarms, which asks callers for this (install-time). -->
+   <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+ 
++  <!-- Control Center: brightness, rotation and screen timeout (the user allows it under "Modify system settings"). -->
++  <uses-permission android:name="android.permission.WRITE_SETTINGS" />
++  <!-- Control Center: Do not disturb and silent (the user allows it). -->
++  <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
++  <!-- Control Center: whether the network and Wi-Fi are on. -->
++  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
++  <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
++  <!-- Control Center reminders and rule alerts. -->
++  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
++  <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
++  <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
++  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
++
+   <!-- Android 11+ package visibility: lets the launcher see apps that have a launcher icon. -->
+   <queries>
+     <intent>
+@@ -26,6 +39,17 @@
+   </queries>
+ 
+   <application>
++    <!-- Control Center reminders: alarms, and setting them again after a restart or a clock change. -->
++    <receiver android:name="expo.modules.launcherkit.ControlCenterReceiver" android:exported="false">
++      <intent-filter>
++        <action android:name="android.intent.action.BOOT_COMPLETED" />
++        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
++        <action android:name="android.intent.action.TIME_SET" />
++        <action android:name="android.intent.action.TIMEZONE_CHANGED" />
++        <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
++      </intent-filter>
++    </receiver>
++
+     <!-- The lock screen, shown over Android's own when the phone is woken. Own task, never in Recents. -->
+     <activity
+       android:name="expo.modules.launcherkit.LockScreenActivity"
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterClassifier.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterClassifier.kt
+new file mode 100644
+index 0000000..6729623
+--- /dev/null
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterClassifier.kt
+@@ -0,0 +1,85 @@
++package expo.modules.launcherkit
++
++/**
++ * Sorts a notification by the app that sent it and the words in it, all on the phone, and removes one-time codes,
++ * passwords and long card or account numbers before anything is saved. Word lists, so sometimes wrong; rules let
++ * the user correct it.
++ */
++object ControlCenterClassifier {
++  data class Result(val category: String, val kind: String, val title: String, val text: String)
++
++  private val apps: Map<String, String> = buildMap {
++    fun all(category: String, vararg packages: String) = packages.forEach { put(it, category) }
++    all("banking", "com.sbi.lotusintouch", "com.sbi.SBIFreedomPlus", "com.csam.icici.bank.imobile", "com.snapwork.hdfc",
++      "com.hdfcbank.android.now", "com.axis.mobile", "com.msf.kbank.mobile", "com.bankofbaroda.mconnect",
++      "com.canarabank.mobility", "com.idfcfirstbank.optimus")
++    all("payments", "com.google.android.apps.nbu.paisa.user", "com.phonepe.app", "net.one97.paytm", "in.org.npci.upiapp",
++      "com.dreamplug.androidapp", "com.mobikwik_new", "com.paypal.android.p2pmobile")
++    all("shopping", "com.amazon.mShop.android.shopping", "in.amazon.mShop.android.shopping", "com.flipkart.android",
++      "com.myntra.android", "com.meesho.supply", "com.ril.ajio", "in.swiggy.android", "com.application.zomato",
++      "com.grofers.customerapp", "com.zeptoconsumerapp", "com.bigbasket.mobileapp")
++    all("travel", "cris.org.in.prs.ima", "com.makemytrip", "com.goibibo", "com.ubercab", "com.olacabs.customer",
++      "com.rapido.passenger", "in.redbus.android", "com.booking", "com.google.android.apps.maps", "in.goindigo.android")
++    all("office", "com.microsoft.teams", "com.Slack", "us.zoom.videomeetings", "com.google.android.gm",
++      "com.microsoft.office.outlook", "com.google.android.apps.meetings", "com.google.android.calendar",
++      "com.whatsapp.w4b", "com.linkedin.android")
++    all("social", "com.instagram.android", "com.facebook.katana", "com.twitter.android", "com.snapchat.android",
++      "com.google.android.youtube", "com.reddit.frontpage", "com.pinterest", "in.mohalla.sharechat")
++    all("personal", "com.whatsapp", "org.telegram.messenger", "org.thoughtcrime.securesms",
++      "com.google.android.apps.messaging", "com.android.mms", "com.android.messaging", "com.facebook.orca",
++      "com.google.android.dialer", "com.android.dialer", "com.android.server.telecom")
++  }
++
++  private val otpWords = Regex("(?i)\\b(otp|one[- ]time (password|passcode|code|pin)|verification code|security code|login code)\\b")
++  private val code = Regex("(?<![\\d.,])(\\d{3}[- ]\\d{3}|\\d{4,8})(?!\\d|[.,]\\d)")
++  private val secret = Regex("(?i)\\b(password|passcode|pin|cvv)(\\s*(?:is|:|=)\\s*)\\S+")
++  private val card = Regex("(?<!\\d)(?:\\d[ -]?){11,15}(\\d{4})(?!\\d)")
++  private val account = Regex("(?<!\\d)\\d{5,14}(\\d{4})(?!\\d)")
++  private val money = Regex("(?i)(₹|\\brs\\.?\\s?\\d|\\binr\\b|[$€£]\\s?\\d)")
++  private val debit = Regex("(?i)\\b(debited|spent|withdrawn|deducted)\\b")
++  private val credit = Regex("(?i)\\b(credited|received|deposited|refunded)\\b")
++  private val bill = Regex("(?i)\\b(bill (is )?(due|generated)|payment (is )?due|due date|overdue|emi (is )?due|amount due)\\b")
++  private val payment = Regex("(?i)\\b(paid|payment (of|successful|failed)|upi|transaction)\\b")
++  private val delivery = Regex("(?i)\\b(out for delivery|your (order|package|parcel|shipment)\\b.{0,60}\\b(shipped|delivered|arriving|dispatched))\\b")
++  private val missed = Regex("(?i)\\bmissed (voice |video )?call")
++
++  fun classify(packageName: String, title: String, text: String, androidCategory: String?): Result {
++    val words = "$title\n$text"
++    val isOtp = otpWords.containsMatchIn(words) && code.containsMatchIn(words)
++    val hasMoney = money.containsMatchIn(words)
++    val kind = when {
++      isOtp -> "otp"
++      androidCategory == "missed_call" || missed.containsMatchIn(words) -> "missed_call"
++      bill.containsMatchIn(words) -> "bill"
++      hasMoney && debit.containsMatchIn(words) -> "debit"
++      hasMoney && credit.containsMatchIn(words) -> "credit"
++      hasMoney && payment.containsMatchIn(words) -> "payment"
++      delivery.containsMatchIn(words) -> "delivery"
++      else -> ""
++    }
++    val fromApp = apps[packageName]
++    val category = when {
++      // A bank's text message arrives through the messaging app; the words decide.
++      (kind == "debit" || kind == "credit") && fromApp != "payments" -> "banking"
++      (kind == "bill" || kind == "payment") && (fromApp == null || fromApp == "personal") -> "payments"
++      fromApp != null -> fromApp
++      kind == "delivery" -> "shopping"
++      kind == "missed_call" || androidCategory == "msg" || androidCategory == "call" -> "personal"
++      androidCategory == "email" || androidCategory == "event" -> "office"
++      androidCategory == "social" -> "social"
++      else -> "other"
++    }
++    val financial = category == "banking" || category == "payments"
++    fun safe(s: String): String {
++      var out = secret.replace(s) { "${it.groupValues[1]}${it.groupValues[2]}••••" }
++      if (isOtp) out = code.replace(out, "••••")
++      out = card.replace(out) { "••${it.groupValues[1]}" }
++      if (financial) out = account.replace(out) { "••${it.groupValues[1]}" }
++      return out
++    }
++    return Result(category, kind, safe(title), safe(text))
++  }
++
++  /** Kinds worth marking important without being asked. */
++  fun isImportant(kind: String) = kind == "debit" || kind == "credit" || kind == "bill" || kind == "missed_call"
++}
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterModule.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterModule.kt
+new file mode 100644
+index 0000000..d1bcfb0
+--- /dev/null
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterModule.kt
+@@ -0,0 +1,293 @@
++package expo.modules.launcherkit
++
++import android.app.ActivityOptions
++import android.app.NotificationManager
++import android.bluetooth.BluetoothManager
++import android.content.Context
++import android.content.Intent
++import android.content.IntentFilter
++import android.content.pm.PackageManager
++import android.content.res.Resources
++import android.hardware.camera2.CameraCharacteristics
++import android.hardware.camera2.CameraManager
++import android.location.LocationManager
++import android.media.AudioManager
++import android.net.ConnectivityManager
++import android.net.NetworkCapabilities
++import android.net.Uri
++import android.net.wifi.WifiManager
++import android.nfc.NfcAdapter
++import android.os.BatteryManager
++import android.os.Build
++import android.os.Environment
++import android.os.Handler
++import android.os.Looper
++import android.os.PowerManager
++import android.os.StatFs
++import android.provider.Settings
++import expo.modules.kotlin.exception.Exceptions
++import expo.modules.kotlin.modules.Module
++import expo.modules.kotlin.modules.ModuleDefinition
++import kotlin.math.roundToInt
++import kotlin.math.sqrt
++
++/**
++ * The Control Center inside the launcher: the changes a normal app is allowed to make, the phone's state, and the
++ * history, rules and reminders. What Android keeps to itself is opened in Android's own Settings, never imitated.
++ */
++class ControlCenterModule : Module() {
++  private val context: Context
++    get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
++
++  @Volatile private var torchOn = false
++  private var torchCallback: CameraManager.TorchCallback? = null
++
++  private val camera get() = context.getSystemService(CameraManager::class.java)
++  private val audio get() = context.getSystemService(AudioManager::class.java)
++  private val notifications get() = context.getSystemService(NotificationManager::class.java)
++
++  /** The camera with a flash, looked up once: the state is read every second while the page is open. */
++  private val torchId: String? by lazy {
++    runCatching {
++      camera.cameraIdList.firstOrNull { camera.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true }
++    }.getOrNull()
++  }
++
++  private fun torchCamera(): String? = torchId
++
++  override fun definition() = ModuleDefinition {
++    Name("ControlCenter")
++
++    OnCreate {
++      val id = torchCamera()
++      val callback = object : CameraManager.TorchCallback() {
++        override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
++          if (cameraId == id) torchOn = enabled
++        }
++      }
++      torchCallback = callback
++      runCatching { camera.registerTorchCallback(callback, Handler(Looper.getMainLooper())) }
++    }
++
++    OnDestroy {
++      torchCallback?.let { runCatching { camera.unregisterTorchCallback(it) } }
++    }
++
++    Function("getState") { state() }
++
++    /** "ok", "needs_write", "needs_dnd", "dnd_elsewhere" or "failed": it says truthfully whether it happened. */
++    Function("set") { name: String, value: Double -> set(name, value) }
++
++    Function("openPage") { page: String -> open(pages(page)) }
++
++    Function("openAccess") { access: String ->
++      if (access == "write") {
++        open(listOf(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:${context.packageName}")), Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS)))
++      } else {
++        open(listOf(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)))
++      }
++    }
++
++    // ---- History and rules ----
++
++    AsyncFunction("getHistoryAsync") { ControlCenterStore.of(context).history() }
++    AsyncFunction("changeHistoryAsync") { action: String, id: Int, on: Boolean -> ControlCenterStore.of(context).change(action, id, on) }
++
++    Function("openHistory") { id: Int -> openHistory(id) }
++
++    Function("read") { key: String -> ControlCenterStore.of(context).read(key) }
++    Function("write") { key: String, value: String -> ControlCenterStore.of(context).write(key, value) }
++
++    // ---- Reminders ----
++
++    AsyncFunction("getRemindersAsync") {
++      ControlCenterReminders.restore(context)
++      ControlCenterReminders.all(context)
++    }
++    AsyncFunction("saveReminderAsync") { json: String -> ControlCenterReminders.save(context, json) }
++    AsyncFunction("changeReminderAsync") { action: String, id: Int -> ControlCenterReminders.change(context, action, id) }
++    Function("reminderAccess") {
++      mapOf("notify" to ControlCenterReminders.notifyAllowed(context), "exact" to ControlCenterReminders.exact(context))
++    }
++  }
++
++  private fun open(intents: List<Intent>): Boolean = intents.any {
++    runCatching { (appContext.currentActivity ?: context).startActivity(Intent(it).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
++  }
++
++  private fun pages(page: String): List<Intent> {
++    val actions = when (page) {
++      "wifi" -> listOfNotNull(if (Build.VERSION.SDK_INT >= 29) Settings.Panel.ACTION_WIFI else null, Settings.ACTION_WIFI_SETTINGS)
++      "bluetooth" -> listOf(Settings.ACTION_BLUETOOTH_SETTINGS)
++      "mobileData" -> listOfNotNull(
++        if (Build.VERSION.SDK_INT >= 29) Settings.Panel.ACTION_INTERNET_CONNECTIVITY else null,
++        Settings.ACTION_DATA_ROAMING_SETTINGS,
++      )
++      "airplane" -> listOf(Settings.ACTION_AIRPLANE_MODE_SETTINGS)
++      // Not a published action; the public wireless page stands behind it.
++      "hotspot" -> listOf("android.settings.TETHER_SETTINGS", Settings.ACTION_WIRELESS_SETTINGS)
++      "nfc" -> listOf(Settings.ACTION_NFC_SETTINGS)
++      "location" -> listOf(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
++      "batterySaver" -> listOf(Settings.ACTION_BATTERY_SAVER_SETTINGS)
++      "darkMode" -> listOf(Settings.ACTION_DISPLAY_SETTINGS)
++      "sound" -> listOf(Settings.ACTION_SOUND_SETTINGS)
++      "storage" -> listOf(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)
++      "about" -> listOf(Settings.ACTION_DEVICE_INFO_SETTINGS)
++      // This app's own info page, for permissions refused for good.
++      "appInfo" -> return listOf(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")), Intent(Settings.ACTION_SETTINGS))
++      else -> emptyList()
++    }
++    return actions.map { Intent(it) } + Intent(Settings.ACTION_SETTINGS)
++  }
++
++  private fun stream(name: String): Int? = when (name) {
++    "media" -> AudioManager.STREAM_MUSIC
++    "ring" -> AudioManager.STREAM_RING
++    "notification" -> AudioManager.STREAM_NOTIFICATION
++    "alarm" -> AudioManager.STREAM_ALARM
++    else -> null
++  }
++
++  private fun system(name: String, fallback: Int) = Settings.System.getInt(context.contentResolver, name, fallback)
++
++  /** Some phone makers use a far larger brightness scale than 255; the system's limits are looked up by name. */
++  private fun brightnessRange(): Pair<Int, Int> {
++    fun limit(name: String, fallback: Int): Int = runCatching {
++      val r = Resources.getSystem()
++      val id = r.getIdentifier(name, "integer", "android")
++      if (id == 0) fallback else r.getInteger(id)
++    }.getOrDefault(fallback)
++    val min = limit("config_screenBrightnessSettingMinimum", 1).coerceAtLeast(1)
++    val max = maxOf(limit("config_screenBrightnessSettingMaximum", 255), system(Settings.System.SCREEN_BRIGHTNESS, 0))
++    return min to max.coerceAtLeast(min + 1)
++  }
++
++  private fun dndOn(): Boolean = notifications.currentInterruptionFilter.let {
++    it != NotificationManager.INTERRUPTION_FILTER_ALL && it != NotificationManager.INTERRUPTION_FILTER_UNKNOWN
++  }
++
++  private fun set(name: String, value: Double): String {
++    val number = value.roundToInt()
++    val allowedDnd = notifications.isNotificationPolicyAccessGranted
++    fun attempt(block: () -> Unit) = runCatching { block(); "ok" }.getOrDefault("failed")
++    fun writing(write: () -> Boolean): String =
++      if (!Settings.System.canWrite(context)) "needs_write"
++      else runCatching { if (write()) "ok" else "failed" }.getOrDefault("failed")
++    fun put(key: String, v: Int) = Settings.System.putInt(context.contentResolver, key, v)
++    return when (name) {
++      "torch" -> torchCamera()?.let { attempt { camera.setTorchMode(it, value > 0) } } ?: "failed"
++      // The slider is squared on its way to the phone, so the dim end gets most of the travel. Never to 0.
++      "brightness" -> writing {
++        val (min, max) = brightnessRange()
++        val p = value.coerceIn(0.0, 1.0)
++        put(Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL) &&
++          put(Settings.System.SCREEN_BRIGHTNESS, (min + p * p * (max - min)).roundToInt().coerceIn(min, max))
++      }
++      "autoBrightness" -> writing { put(Settings.System.SCREEN_BRIGHTNESS_MODE, if (value > 0) 1 else 0) }
++      "rotation" -> writing { put(Settings.System.ACCELEROMETER_ROTATION, if (value > 0) 1 else 0) }
++      "timeout" -> writing { put(Settings.System.SCREEN_OFF_TIMEOUT, number) }
++      // 0 ring, 1 vibrate, 2 silent. Going to or from silent changes Do Not Disturb, which needs permission.
++      "ringer" -> {
++        val mode = when (number) { 1 -> AudioManager.RINGER_MODE_VIBRATE; 2 -> AudioManager.RINGER_MODE_SILENT; else -> AudioManager.RINGER_MODE_NORMAL }
++        val silent = mode == AudioManager.RINGER_MODE_SILENT || audio.ringerMode == AudioManager.RINGER_MODE_SILENT
++        if (silent && !allowedDnd) "needs_dnd" else attempt { audio.ringerMode = mode }
++      }
++      "dnd" -> {
++        if (!allowedDnd) return "needs_dnd"
++        val done = attempt {
++          notifications.setInterruptionFilter(
++            if (value > 0) NotificationManager.INTERRUPTION_FILTER_PRIORITY else NotificationManager.INTERRUPTION_FILTER_ALL,
++          )
++        }
++        // On Android 15 and later an app can only switch off what it switched on itself.
++        if (done == "ok" && value <= 0 && dndOn()) "dnd_elsewhere" else done
++      }
++      else -> {
++        val s = stream(name) ?: return "failed"
++        val done = attempt { audio.setStreamVolume(s, number, 0) }
++        // Turning the ring down to nothing is silent mode, which Android guards the same way.
++        if (done == "failed" && (name == "ring" || name == "notification") && !allowedDnd) "needs_dnd" else done
++      }
++    }
++  }
++
++  private fun state(): Map<String, Any?> {
++    val resolver = context.contentResolver
++    val connectivity = context.getSystemService(ConnectivityManager::class.java)
++    val caps = runCatching { connectivity.getNetworkCapabilities(connectivity.activeNetwork) }.getOrNull()
++    val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
++    val level = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
++    val scale = battery?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
++    val status = battery?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
++    val tenths = battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE) ?: Int.MIN_VALUE
++    val (min, max) = brightnessRange()
++    val brightness = system(Settings.System.SCREEN_BRIGHTNESS, min)
++    val storage = runCatching { StatFs(Environment.getDataDirectory().path) }.getOrNull()
++    val nfc = if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_NFC)) NfcAdapter.getDefaultAdapter(context) else null
++    return mapOf(
++      "battery" to if (level >= 0 && scale > 0) level * 100 / scale else null,
++      "charging" to (status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL),
++      "health" to when (battery?.getIntExtra(BatteryManager.EXTRA_HEALTH, 0)) {
++        BatteryManager.BATTERY_HEALTH_GOOD -> "Good"
++        BatteryManager.BATTERY_HEALTH_OVERHEAT -> "Overheating"
++        BatteryManager.BATTERY_HEALTH_COLD -> "Cold"
++        BatteryManager.BATTERY_HEALTH_DEAD -> "Dead"
++        BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE, BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE -> "Fault"
++        else -> null
++      },
++      "temperature" to if (tenths == Int.MIN_VALUE) null else tenths / 10.0,
++      "network" to when {
++        caps == null -> "none"
++        caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
++        caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "mobile"
++        else -> "other"
++      },
++      "internet" to (caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true),
++      "wifi" to runCatching { context.getSystemService(WifiManager::class.java).isWifiEnabled }.getOrNull(),
++      "bluetooth" to runCatching { context.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled }.getOrNull(),
++      "airplane" to (Settings.Global.getInt(resolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1),
++      "location" to runCatching {
++        if (Build.VERSION.SDK_INT >= 28) context.getSystemService(LocationManager::class.java).isLocationEnabled else null
++      }.getOrNull(),
++      "nfc" to nfc?.let { runCatching { it.isEnabled }.getOrNull() },
++      "batterySaver" to context.getSystemService(PowerManager::class.java).isPowerSaveMode,
++      "hasTorch" to (torchCamera() != null),
++      "torch" to torchOn,
++      "ringer" to when (audio.ringerMode) { AudioManager.RINGER_MODE_SILENT -> 2; AudioManager.RINGER_MODE_VIBRATE -> 1; else -> 0 },
++      "dnd" to dndOn(),
++      "canDnd" to notifications.isNotificationPolicyAccessGranted,
++      "canWrite" to Settings.System.canWrite(context),
++      "rotation" to (system(Settings.System.ACCELEROMETER_ROTATION, 0) == 1),
++      "brightness" to sqrt((brightness - min).coerceAtLeast(0).toDouble() / (max - min)).coerceIn(0.0, 1.0),
++      "autoBrightness" to (system(Settings.System.SCREEN_BRIGHTNESS_MODE, 0) == 1),
++      "timeout" to system(Settings.System.SCREEN_OFF_TIMEOUT, 0),
++      "volumes" to listOf("media", "ring", "notification", "alarm").map {
++        val s = stream(it)!!
++        mapOf("name" to it, "level" to audio.getStreamVolume(s), "min" to if (Build.VERSION.SDK_INT >= 28) audio.getStreamMinVolume(s) else 0, "max" to audio.getStreamMaxVolume(s))
++      },
++      "storageFree" to (storage?.availableBytes?.toDouble() ?: 0.0),
++      "storageTotal" to (storage?.totalBytes?.toDouble() ?: 0.0),
++    )
++  }
++
++  /** What the notification pointed to, or at least its app. */
++  private fun openHistory(id: Int): Boolean {
++    val (key, packageName) = ControlCenterStore.of(context).source(id) ?: return false
++    ControlCenterStore.of(context).change("read", id, true)
++    val from = appContext.currentActivity ?: context
++    ControlCenterStore.tap(key)?.let { tap ->
++      val sent = runCatching {
++        if (Build.VERSION.SDK_INT >= 34) {
++          val options = ActivityOptions.makeBasic()
++            .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
++          tap.send(from, 0, null, null, null, null, options.toBundle())
++        } else {
++          tap.send()
++        }
++      }
++      if (sent.isSuccess) return true
++    }
++    val launch = context.packageManager.getLaunchIntentForPackage(packageName) ?: return false
++    return open(listOf(launch))
++  }
++}
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterReminders.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterReminders.kt
+new file mode 100644
+index 0000000..39ec407
+--- /dev/null
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterReminders.kt
+@@ -0,0 +1,197 @@
++package expo.modules.launcherkit
++
++import android.app.AlarmManager
++import android.app.Notification
++import android.app.NotificationChannel
++import android.app.NotificationManager
++import android.app.PendingIntent
++import android.content.BroadcastReceiver
++import android.content.Context
++import android.content.Intent
++import android.os.Build
++import org.json.JSONArray
++import org.json.JSONObject
++
++/** Reminders: kept in the Control Center's store, rung by Android's alarm clock service. */
++object ControlCenterReminders {
++  private const val RING = "expo.modules.launcherkit.RING"
++  private const val DONE = "expo.modules.launcherkit.DONE"
++  private const val SNOOZE = "expo.modules.launcherkit.SNOOZE"
++  private const val ID = "id"
++  private const val SNOOZE_MS = 10 * 60_000L
++  private const val EARLY_MS = 5_000L
++
++  fun exact(context: Context): Boolean =
++    Build.VERSION.SDK_INT < 31 || context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
++
++  fun notifyAllowed(context: Context): Boolean =
++    Build.VERSION.SDK_INT < 24 || context.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
++
++  private fun load(context: Context): MutableList<JSONObject> {
++    val saved = runCatching { JSONArray(ControlCenterStore.of(context).read("reminders") ?: "[]") }.getOrDefault(JSONArray())
++    return (0 until saved.length()).mapNotNull { saved.optJSONObject(it) }.toMutableList()
++  }
++
++  private fun store(context: Context, all: List<JSONObject>) =
++    ControlCenterStore.of(context).write("reminders", JSONArray(all).toString())
++
++  private fun due(r: JSONObject): Long? = if (r.isNull("dueAt")) null else r.optLong("dueAt")
++
++  @Synchronized
++  fun all(context: Context): String = JSONArray(load(context)).toString()
++
++  /** A new reminder has id 0 and is given the next free one. */
++  @Synchronized
++  fun save(context: Context, json: String) {
++    val r = JSONObject(json)
++    val all = load(context)
++    if (r.optInt(ID) == 0) r.put(ID, (all.maxOfOrNull { it.optInt(ID) } ?: 0) + 1)
++    all.removeAll { it.optInt(ID) == r.optInt(ID) }
++    all.add(r)
++    store(context, all)
++    dismiss(context, r.optInt(ID))
++    set(context, r)
++  }
++
++  /** "delete", "done", "snooze", or "acknowledge" (Done on the notification: a repeating one just goes on). */
++  @Synchronized
++  fun change(context: Context, action: String, id: Int) {
++    val all = load(context)
++    val r = all.firstOrNull { it.optInt(ID) == id } ?: return
++    dismiss(context, id)
++    when (action) {
++      "delete" -> all.remove(r)
++      "done" -> r.put("done", true).put("dueAt", JSONObject.NULL)
++      "snooze" -> r.put("done", false).put("dueAt", System.currentTimeMillis() + SNOOZE_MS)
++      "acknowledge" -> if (r.optString("repeat", "none") == "none") r.put("done", true).put("dueAt", JSONObject.NULL)
++    }
++    store(context, all)
++    if (action == "delete") cancel(context, id) else set(context, r)
++  }
++
++  /** Rings only if it is due, so an alarm and a catch-up at the same moment ring once. */
++  @Synchronized
++  fun ring(context: Context, id: Int) {
++    val now = System.currentTimeMillis()
++    val all = load(context)
++    val r = all.firstOrNull { it.optInt(ID) == id } ?: return
++    val at = due(r)
++    if (r.optBoolean("done") || at == null || at > now + EARLY_MS) return
++    show(context, r)
++    val next = ControlCenterSchedule.nextAfter(r.optLong("startAt"), r.optString("repeat", "none"), now + EARLY_MS)
++    r.put("dueAt", next ?: JSONObject.NULL)
++    store(context, all)
++    set(context, r)
++  }
++
++  /** After a restart or a clock change, and when the list is opened: ring what was missed and set the rest again. */
++  @Synchronized
++  fun restore(context: Context) {
++    val now = System.currentTimeMillis()
++    for (r in load(context)) {
++      val at = due(r) ?: continue
++      if (r.optBoolean("done")) continue
++      if (at <= now) ring(context, r.optInt(ID)) else set(context, r)
++    }
++  }
++
++  private fun alarm(context: Context, id: Int): PendingIntent = PendingIntent.getBroadcast(
++    context, id,
++    Intent(context, ControlCenterReceiver::class.java).setAction(RING).putExtra(ID, id),
++    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
++  )
++
++  private fun set(context: Context, r: JSONObject) {
++    val at = due(r)
++    val id = r.optInt(ID)
++    if (r.optBoolean("done") || at == null) return cancel(context, id)
++    val alarms = context.getSystemService(AlarmManager::class.java)
++    runCatching {
++      if (exact(context)) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarm(context, id))
++      // Without the permission Android may deliver this some minutes late.
++      else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarm(context, id))
++    }
++  }
++
++  private fun cancel(context: Context, id: Int) = context.getSystemService(AlarmManager::class.java).cancel(alarm(context, id))
++
++  private fun dismiss(context: Context, id: Int) =
++    context.getSystemService(NotificationManager::class.java).cancel("reminder", id)
++
++  private fun builder(context: Context, channel: String, name: String, importance: Int, title: String, text: String): Notification.Builder {
++    val manager = context.getSystemService(NotificationManager::class.java)
++    val builder = if (Build.VERSION.SDK_INT >= 26) {
++      manager.createNotificationChannel(NotificationChannel(channel, name, importance))
++      Notification.Builder(context, channel)
++    } else {
++      @Suppress("DEPRECATION")
++      Notification.Builder(context).setDefaults(Notification.DEFAULT_ALL)
++    }
++    context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
++      builder.setContentIntent(PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE))
++    }
++    return builder
++      .setSmallIcon(context.applicationInfo.icon)
++      .setContentTitle(title)
++      .setContentText(text)
++      .setStyle(Notification.BigTextStyle().bigText(text))
++      .setVisibility(Notification.VISIBILITY_PRIVATE)
++      .setAutoCancel(true)
++  }
++
++  private fun show(context: Context, r: JSONObject) {
++    val id = r.optInt(ID)
++    val priority = r.optString("priority", "normal")
++    val importance = when (priority) { "high" -> 4; "low" -> 2; else -> 3 } // NotificationManager.IMPORTANCE_*
++    val name = when (priority) { "high" -> "Reminders: high"; "low" -> "Reminders: low"; else -> "Reminders" }
++    fun action(label: String, action: String, code: Int): Notification.Action {
++      val intent = PendingIntent.getBroadcast(
++        context, id * 10 + code,
++        Intent(context, ControlCenterReceiver::class.java).setAction(action).putExtra(ID, id),
++        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
++      )
++      @Suppress("DEPRECATION")
++      return Notification.Action.Builder(0, label, intent).build()
++    }
++    val notification = builder(context, "cc_reminders_$priority", name, importance, r.optString("title"), r.optString("note"))
++      .addAction(action("Done", DONE, 1))
++      .addAction(action("Snooze 10 min", SNOOZE, 2))
++      .build()
++    runCatching { context.getSystemService(NotificationManager::class.java).notify("reminder", id, notification) }
++  }
++
++  /** A rule asked to be told about this notification. */
++  fun alert(context: Context, id: Int, appName: String, title: String) {
++    val notification = builder(context, "cc_alerts", "Rule alerts", 4, "Important from $appName", title).build()
++    runCatching { context.getSystemService(NotificationManager::class.java).notify("alert", id, notification) }
++  }
++
++  fun received(context: Context, intent: Intent) {
++    val id = intent.getIntExtra(ID, 0)
++    when (intent.action) {
++      RING -> ring(context, id)
++      DONE -> change(context, "acknowledge", id)
++      SNOOZE -> change(context, "snooze", id)
++      Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED,
++      "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED",
++      -> restore(context)
++    }
++  }
++}
++
++/** Alarms, the buttons on a reminder, and the moments Android forgets or shifts alarms. */
++class ControlCenterReceiver : BroadcastReceiver() {
++  override fun onReceive(context: Context, intent: Intent) {
++    val pending: PendingResult? = goAsync()
++    val app = context.applicationContext
++    Thread {
++      try {
++        ControlCenterReminders.received(app, intent)
++      } catch (e: Exception) {
++        android.util.Log.w("PhoneThemes", "Reminder failed: ${e.javaClass.simpleName}")
++      } finally {
++        pending?.finish()
++      }
++    }.start()
++  }
++}
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterSchedule.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterSchedule.kt
+new file mode 100644
+index 0000000..ebd2a3c
+--- /dev/null
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterSchedule.kt
+@@ -0,0 +1,30 @@
++package expo.modules.launcherkit
++
++import java.util.Calendar
++import java.util.TimeZone
++
++/** When a repeating reminder rings next. */
++object ControlCenterSchedule {
++  /**
++   * The first time of the series after [now], counted from the start, so that a monthly reminder on the 31st comes
++   * back to the 31st and clock changes keep the same time of day. Null for one that does not repeat.
++   */
++  fun nextAfter(startAt: Long, repeat: String, now: Long, zone: TimeZone = TimeZone.getDefault()): Long? {
++    val field = when (repeat) {
++      "daily" -> Calendar.DAY_OF_MONTH to 1
++      "weekly" -> Calendar.DAY_OF_MONTH to 7
++      "monthly" -> Calendar.MONTH to 1
++      else -> return null
++    }
++    if (startAt > now) return startAt
++    fun at(n: Int) = Calendar.getInstance(zone).run {
++      timeInMillis = startAt
++      add(field.first, field.second * n)
++      timeInMillis
++    }
++    val period = when (repeat) { "daily" -> 1L; "weekly" -> 7L; else -> 31L } * 86_400_000L
++    var n = ((now - startAt) / period).toInt().coerceAtLeast(0)
++    while (at(n) <= now) n++
++    return at(n)
++  }
++}
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterStore.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterStore.kt
+new file mode 100644
+index 0000000..a652ebb
+--- /dev/null
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterStore.kt
+@@ -0,0 +1,178 @@
++package expo.modules.launcherkit
++
++import android.app.Notification
++import android.app.PendingIntent
++import android.content.ContentValues
++import android.content.Context
++import android.database.sqlite.SQLiteDatabase
++import android.database.sqlite.SQLiteOpenHelper
++import android.service.notification.StatusBarNotification
++import org.json.JSONArray
++import org.json.JSONObject
++import java.io.File
++import java.util.concurrent.Executors
++
++/**
++ * The Control Center's own data: the notification history (off until the user turns it on), its rules and its
++ * reminders. It lives in the folder Android never backs up, so none of it leaves the phone.
++ */
++class ControlCenterStore private constructor(context: Context) : SQLiteOpenHelper(
++  context, File(context.noBackupFilesDir, "control-center.db").path, null, 1,
++) {
++  private val app = context.applicationContext
++
++  override fun onCreate(db: SQLiteDatabase) {
++    db.execSQL(
++      "CREATE TABLE history (id INTEGER PRIMARY KEY AUTOINCREMENT, nkey TEXT, whenMs INTEGER, postedAt INTEGER, " +
++        "packageName TEXT, appName TEXT, title TEXT, body TEXT, category TEXT, kind TEXT, viewed INTEGER DEFAULT 0, " +
++        "pinned INTEGER DEFAULT 0, important INTEGER DEFAULT 0, archived INTEGER DEFAULT 0, " +
++        "UNIQUE (nkey, whenMs, title, body))",
++    )
++    db.execSQL("CREATE TABLE kv (k TEXT PRIMARY KEY, v TEXT)")
++  }
++
++  override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
++
++  // ---- Small settings, rules and reminders, kept as JSON ----
++
++  @Synchronized
++  fun read(key: String): String? =
++    readableDatabase.rawQuery("SELECT v FROM kv WHERE k = ?", arrayOf(key)).use { if (it.moveToFirst()) it.getString(0) else null }
++
++  @Synchronized
++  fun write(key: String, value: String) {
++    writableDatabase.insertWithOnConflict("kv", null, ContentValues().apply { put("k", key); put("v", value) }, SQLiteDatabase.CONFLICT_REPLACE)
++  }
++
++  private fun settings() = runCatching { JSONObject(read("settings") ?: "{}") }.getOrDefault(JSONObject())
++
++  // ---- History ----
++
++  /** Saves one notification, after removing codes and passwords. Nothing is saved while history is off. */
++  private fun keep(sbn: StatusBarNotification) {
++    val settings = settings()
++    if (!settings.optBoolean("record", false)) return
++    val n = sbn.notification
++    if (sbn.packageName == app.packageName) return
++    if (n.flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_GROUP_SUMMARY) != 0) return
++    val excluded = settings.optJSONArray("excluded") ?: JSONArray()
++    if ((0 until excluded.length()).any { excluded.optString(it) == sbn.packageName }) return
++    val title = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty().trim()
++    val text = (n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: n.extras.getCharSequence(Notification.EXTRA_TEXT))
++      ?.toString().orEmpty().trim()
++    if (title.isEmpty() && text.isEmpty()) return
++    val appName = runCatching {
++      app.packageManager.getApplicationLabel(app.packageManager.getApplicationInfo(sbn.packageName, 0)).toString()
++    }.getOrDefault(sbn.packageName)
++    val c = ControlCenterClassifier.classify(sbn.packageName, title, text, n.category)
++
++    var category = c.category
++    var important = ControlCenterClassifier.isImportant(c.kind)
++    var pinned = false
++    var archived = false
++    var alert = false
++    val rules = runCatching { JSONArray(read("rules") ?: "[]") }.getOrDefault(JSONArray())
++    // Rules look at the words as they arrived, and at the category the app worked out, not one an earlier rule set.
++    val words = "$title\n$text"
++    for (i in 0 until rules.length()) {
++      val r = rules.optJSONObject(i) ?: continue
++      val from = r.optString("packageName")
++      val keyword = r.optString("keyword").trim()
++      val only = r.optString("category")
++      // A rule with no condition would catch everything by accident, so it catches nothing.
++      if (!r.optBoolean("on", true) || (from.isEmpty() && keyword.isEmpty() && only.isEmpty())) continue
++      if (from.isNotEmpty() && from != sbn.packageName) continue
++      if (keyword.isNotEmpty() && !words.contains(keyword, ignoreCase = true)) continue
++      if (only.isNotEmpty() && only != c.category) continue
++      r.optString("setCategory").takeIf { it.isNotEmpty() }?.let { category = it }
++      important = important || r.optBoolean("important")
++      pinned = pinned || r.optBoolean("pin")
++      archived = archived || r.optBoolean("archive")
++      alert = alert || r.optBoolean("alert")
++    }
++
++    val values = ContentValues().apply {
++      put("nkey", sbn.key); put("whenMs", n.`when`); put("postedAt", sbn.postTime)
++      put("packageName", sbn.packageName); put("appName", appName); put("title", c.title); put("body", c.text)
++      put("category", category); put("kind", c.kind)
++      put("important", important); put("pinned", pinned); put("archived", archived)
++    }
++    val id = writableDatabase.insertWithOnConflict("history", null, values, SQLiteDatabase.CONFLICT_IGNORE)
++    if (id == -1L) return // already there
++    if (alert) ControlCenterReminders.alert(app, id.toInt(), appName, c.title)
++  }
++
++  /** Removes history older than the user keeps; pinned ones stay. */
++  private fun cleanUp() {
++    val days = settings().optInt("retentionDays", 30)
++    if (days <= 0) return
++    writableDatabase.delete("history", "postedAt < ? AND pinned = 0", arrayOf((System.currentTimeMillis() - days * 86_400_000L).toString()))
++  }
++
++  fun history(): List<Map<String, Any?>> {
++    cleanUp()
++    val out = ArrayList<Map<String, Any?>>()
++    readableDatabase.rawQuery(
++      "SELECT id, packageName, appName, title, body, category, kind, postedAt, viewed, pinned, important, archived " +
++        "FROM history ORDER BY pinned DESC, postedAt DESC LIMIT 500", null,
++    ).use {
++      while (it.moveToNext()) {
++        out.add(
++          mapOf(
++            "id" to it.getInt(0), "packageName" to it.getString(1), "appName" to it.getString(2), "title" to it.getString(3),
++            "text" to it.getString(4), "category" to it.getString(5), "kind" to it.getString(6), "postedAt" to it.getLong(7).toDouble(),
++            "viewed" to (it.getInt(8) == 1), "pinned" to (it.getInt(9) == 1), "important" to (it.getInt(10) == 1),
++            "archived" to (it.getInt(11) == 1),
++          ),
++        )
++      }
++    }
++    return out
++  }
++
++  /** "read", "readAll", "pin", "important", "archive" (each with its new value), "delete" or "clear". */
++  fun change(action: String, id: Int, on: Boolean) {
++    val db = writableDatabase
++    val one = arrayOf(id.toString())
++    fun set(column: String, value: Boolean) = db.update("history", ContentValues().apply { put(column, value) }, "id = ?", one)
++    when (action) {
++      "read" -> set("viewed", true)
++      "readAll" -> db.update("history", ContentValues().apply { put("viewed", true) }, null, null)
++      "pin" -> set("pinned", on)
++      "important" -> set("important", on)
++      "archive" -> set("archived", on)
++      "delete" -> db.delete("history", "id = ?", one)
++      "clear" -> db.delete("history", null, null)
++    }
++  }
++
++  /** The key and app of one saved notification, to open it. */
++  fun source(id: Int): Pair<String, String>? =
++    readableDatabase.rawQuery("SELECT nkey, packageName FROM history WHERE id = ?", arrayOf(id.toString())).use {
++      if (it.moveToFirst()) it.getString(0) to it.getString(1) else null
++    }
++
++  companion object {
++    @Volatile private var instance: ControlCenterStore? = null
++    private val worker = Executors.newSingleThreadExecutor()
++
++    fun of(context: Context): ControlCenterStore =
++      instance ?: synchronized(this) { instance ?: ControlCenterStore(context.applicationContext).also { instance = it } }
++
++    /** The tap action of notifications seen since the app started; Android does not let these be saved. */
++    private val taps = object : LinkedHashMap<String, PendingIntent>(16, 0.75f, true) {
++      override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, PendingIntent>) = size > 100
++    }
++
++    fun tap(key: String): PendingIntent? = synchronized(taps) { taps[key] }
++
++    /** From the notification listener: kept off its thread, one at a time, and never able to stop it. */
++    fun posted(context: Context, sbn: StatusBarNotification) {
++      sbn.notification.contentIntent?.let { synchronized(taps) { taps[sbn.key] = it } }
++      val app = context.applicationContext
++      worker.execute {
++        runCatching { of(app).keep(sbn) }.onFailure { android.util.Log.w("PhoneThemes", "History not saved: ${it.javaClass.simpleName}") }
++      }
++    }
++  }
++}
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt
+index a7b2f1e..5e60bb0 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt
+@@ -25,6 +25,8 @@ class NotificationCenterService : NotificationListenerService() {
+   override fun onListenerConnected() {
+     CrashLog.install(this)
+     instance = this
++    // What is already showing; anything saved before is skipped.
++    runCatching { activeNotifications }.getOrNull()?.forEach { ControlCenterStore.posted(this, it) }
+     version++ // the list was empty while we were disconnected: have callers read it again
+     changed()
+   }
+@@ -47,6 +49,8 @@ class NotificationCenterService : NotificationListenerService() {
+   override fun onNotificationPosted(sbn: StatusBarNotification?) {
+     // An alarm or call while the lock screen is up: open its full screen, not just a banner.
+     sbn?.notification?.fullScreenIntent?.let { LockScreenActivity.current?.fullScreenAlert(it) }
++    // The Control Center's history, when the user has turned it on.
++    if (sbn != null) ControlCenterStore.posted(this, sbn)
+     version++
+     changed()
+   }
+diff --git a/modules/launcher-kit/expo-module.config.json b/modules/launcher-kit/expo-module.config.json
+index 24a55a9..58332cc 100644
+--- a/modules/launcher-kit/expo-module.config.json
++++ b/modules/launcher-kit/expo-module.config.json
+@@ -1,6 +1,6 @@
+ {
+   "platforms": ["android"],
+   "android": {
+-    "modules": ["expo.modules.launcherkit.LauncherKitModule"]
++    "modules": ["expo.modules.launcherkit.LauncherKitModule", "expo.modules.launcherkit.ControlCenterModule"]
+   }
+ }

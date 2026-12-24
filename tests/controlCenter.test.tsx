@@ -1,0 +1,192 @@
+// The Control Center in Settings: its logic, and its three tabs against a stand-in for the Android side.
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+
+import { shared as mockFake } from './helpers';
+
+const mockCalls: unknown[][] = [];
+let mockSet = 'ok';
+let mockReminders: object[] = [];
+let mockHistory: object[] = [];
+
+jest.mock('../modules/launcher-kit', () => ({
+  LauncherKit: {
+    ...require('./helpers').shared.kit,
+    hasNotificationAccess: () => true,
+    haptic: () => true,
+  },
+}));
+jest.mock('../src/controlcenter/native', () => {
+  const store = new Map<string, unknown>();
+  const cc = {
+    getState: () => ({
+      battery: 80, charging: true, health: 'Good', temperature: 31, network: 'wifi', internet: true, wifi: true, bluetooth: false,
+      airplane: false, location: true, nfc: null, batterySaver: false, hasTorch: true, torch: false, ringer: 0, dnd: false,
+      canDnd: false, canWrite: false, rotation: false, brightness: 0.5, autoBrightness: false, timeout: 30000,
+      volumes: [{ name: 'media', level: 5, min: 0, max: 15 }], storageFree: 5e10, storageTotal: 2e11,
+    }),
+    set: (name: string, v: number) => (mockCalls.push(['set', name, v]), mockSet),
+    openPage: (p: string) => (mockCalls.push(['page', p]), true),
+    openAccess: (a: string) => (mockCalls.push(['access', a]), true),
+    openHistory: () => true,
+    getHistoryAsync: async () => mockHistory,
+    changeHistoryAsync: async (...a: unknown[]) => void mockCalls.push(['history', ...a]),
+    reminderAccess: () => ({ notify: true, exact: true }),
+    saveReminderAsync: async (json: string) => void mockCalls.push(['save', JSON.parse(json)]),
+    changeReminderAsync: async (...a: unknown[]) => void mockCalls.push(['reminder', ...a]),
+  };
+  return {
+    controlCenter: cc,
+    store,
+    readSaved: (k: string) => store.get(k) ?? null,
+    writeSaved: (k: string, v: unknown) => void store.set(k, v),
+    getReminders: async () => mockReminders,
+  };
+});
+
+import { Toggle } from '../src/components/Toggle';
+import { ControlCenterPage } from '../src/controlcenter/ControlCenterPage';
+import {
+  canSaveReminder, filterHistory, historyStats, readCcSettings, reminderTime, whenText, type HistoryItem,
+} from '../src/controlcenter/logic';
+
+const store = (jest.requireMock('../src/controlcenter/native') as { store: Map<string, unknown> }).store;
+const NOON = new Date(2026, 5, 15, 12, 0).getTime();
+const item = (over: Partial<HistoryItem>): HistoryItem => ({
+  id: 1, packageName: 'p', appName: 'Chat', title: 'Hello', text: 'there', category: 'personal', kind: '', postedAt: NOON,
+  viewed: false, pinned: false, important: false, archived: false, ...over,
+});
+
+let r: ReactTestRenderer;
+beforeEach(() => {
+  jest.useFakeTimers();
+  mockFake.store.clear();
+  store.clear();
+  mockCalls.length = 0;
+  mockSet = 'ok';
+  mockReminders = [];
+  mockHistory = [];
+});
+afterEach(() => {
+  act(() => r?.unmount());
+  jest.useRealTimers();
+});
+
+const open = async () => {
+  await act(async () => {
+    r = create(<ControlCenterPage />);
+  });
+};
+const settle = () => act(async () => void jest.advanceTimersByTime(1));
+const press = async (label: string) => {
+  const hit = r.root.findAll((n) => {
+    if (typeof n.props?.onPress !== 'function') return false;
+    if (n.props.accessibilityLabel === label || n.props.title === label) return true;
+    return n.findAll((c) => c.props?.children === label).length > 0;
+  });
+  if (!hit.length) throw new Error(`No button "${label}"`);
+  // The innermost one that has it.
+  await act(async () => hit[hit.length - 1].props.onPress());
+  await settle();
+};
+const shows = (text: string) => JSON.stringify(r.toJSON()).includes(text);
+const type = (label: string, text: string) =>
+  act(async () => r.root.findAll((n) => n.props?.accessibilityLabel === label && !!n.props.onChangeText)[0].props.onChangeText(text));
+
+test('history is off until asked for, and saved settings are read safely', () => {
+  expect(readCcSettings(null).record).toBe(false);
+  expect(readCcSettings({ record: 'yes', retentionDays: 5, order: ['sound', 'nonsense'] })).toMatchObject({ record: false, retentionDays: 30 });
+  expect(readCcSettings({ order: ['sound'] }).order[0]).toBe('sound');
+  expect(readCcSettings({ order: ['sound'] }).order).toContain('battery');
+});
+
+test('history filters, counts and reminder times', () => {
+  const items = [item({ id: 1 }), item({ id: 2, archived: true }), item({ id: 3, viewed: true, important: true, postedAt: NOON - 3 * 86_400_000 })];
+  const all = { view: 'all', category: '', today: false, query: '' } as const;
+  expect(filterHistory(items, all, NOON).map((n) => n.id)).toEqual([1, 3]);
+  expect(filterHistory(items, { ...all, today: true }, NOON).map((n) => n.id)).toEqual([1]);
+  expect(filterHistory(items, { ...all, view: 'archived' }, NOON).map((n) => n.id)).toEqual([2]);
+  expect(filterHistory(items, { ...all, query: 'HELL', category: 'office' }, NOON)).toEqual([]);
+  expect(historyStats(items, NOON)).toEqual({ today: 1, unread: 1, important: 0 });
+  const at = reminderTime(NOON, 1, 9, 30);
+  expect(whenText(at, NOON)).toBe('Tomorrow 9:30 am');
+  expect(canSaveReminder('Tea', NOON - 1, 'none', NOON)).toBe(false);
+  expect(canSaveReminder('Tea', NOON - 1, 'daily', NOON)).toBe(true);
+  expect(canSaveReminder('  ', at, 'none', NOON)).toBe(false);
+});
+
+test('switches change the phone, and a missing permission is explained before Android is opened', async () => {
+  await open();
+  await press('Torch');
+  expect(mockCalls).toContainEqual(['set', 'torch', 1]);
+  mockSet = 'needs_dnd';
+  await press('Do not disturb');
+  expect(shows('Do Not Disturb access')).toBe(true);
+  expect(mockCalls.some((c) => c[0] === 'access')).toBe(false);
+  await press('Open the setting');
+  expect(mockCalls).toContainEqual(['access', 'dnd']);
+});
+
+test('silent is skipped until it is allowed, and Wi-Fi only opens its page', async () => {
+  await open();
+  await press('Ring');
+  expect(mockCalls).toContainEqual(['set', 'ringer', 1]);
+  await press('Wi-Fi');
+  expect(mockCalls).toContainEqual(['page', 'wifi']);
+});
+
+test('a part of the page can be hidden', async () => {
+  await open();
+  await press('Arrange');
+  await act(async () => r.root.findAllByType(Toggle).find((t) => t.props.label === 'Show Storage')!.props.onValueChange(false));
+  await press('Done');
+  expect(shows('free of')).toBe(false);
+});
+
+test('saving history starts only when asked, and an entry can be pinned', async () => {
+  mockHistory = [item({ title: 'Lunch?' })];
+  await open();
+  await press('Notifications');
+  expect(shows('Keep a history')).toBe(true);
+  expect(store.get('settings')).toBeUndefined();
+  await press('Start saving');
+  expect(store.get('settings')).toMatchObject({ record: true });
+  await press('Lunch?');
+  await press('Pin');
+  expect(mockCalls).toContainEqual(['history', 'pin', 1, true]);
+});
+
+test('a rule needs a condition and an action before it can be saved', async () => {
+  await open();
+  await press('Notifications');
+  await press('Rules');
+  await press('New rule');
+  const save = () => r.root.findAll((n) => n.props?.title === 'Save' && typeof n.props.onPress === 'function')[0];
+  expect(save().props.disabled).toBe(true);
+  await type('Words', 'salary');
+  await act(async () => r.root.findAllByType(Toggle).find((t) => t.props.label === 'Alert me')!.props.onValueChange(true));
+  expect(save().props.disabled).toBe(false);
+  await press('Save');
+  expect(store.get('rules')).toEqual([expect.objectContaining({ id: 1, keyword: 'salary', alert: true, name: 'salary' })]);
+});
+
+test('a reminder is made for later and saved', async () => {
+  jest.setSystemTime(NOON);
+  await open();
+  await press('Reminders');
+  await press('New reminder');
+  await type('Reminder', 'Pay rent');
+  await press('Day: more');
+  await press('Save');
+  const saved = mockCalls.find((c) => c[0] === 'save')![1] as { title: string; dueAt: number };
+  expect(saved.title).toBe('Pay rent');
+  expect(whenText(saved.dueAt, NOON)).toMatch(/^Tomorrow 1:0[05] pm$/);
+});
+
+test('a rung reminder can be snoozed, one still to come cannot', async () => {
+  const base = { note: '', priority: 'normal', repeat: 'none', done: false, startAt: NOON };
+  mockReminders = [{ ...base, id: 1, title: 'Rung', dueAt: null }, { ...base, id: 2, title: 'Later', dueAt: NOON + 1e9 }];
+  jest.setSystemTime(NOON);
+  await open();
+  await press('Reminders');
+  expect(r.root.findAll((n) => n.props?.title === 'Snooze 10 min' && typeof n.type !== 'string')).toHaveLength(1);
+});
