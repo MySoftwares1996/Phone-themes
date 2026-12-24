@@ -15,7 +15,7 @@ const COLUMNS = 3;
  * drawer's own.
  */
 export function GroupPopup({ group, onClose, onOpened, onScrolled }: { group: AppGroup; onClose: () => void; onOpened: () => void; onScrolled: (y: number) => void }) {
-  const { width, height } = useWindowDimensions();
+  const { width } = useWindowDimensions();
   const { settings } = useLauncherSettings();
   const tile = Math.min(ICON_DP[settings.iconSize], Math.floor((width - space.xl * 2) / COLUMNS) - space.lg);
   return (
@@ -29,7 +29,7 @@ export function GroupPopup({ group, onClose, onOpened, onScrolled }: { group: Ap
       <Text accessibilityRole="header" numberOfLines={1} style={styles.title}>
         {group.name}
       </Text>
-      <View style={[styles.box, { maxHeight: height * 0.6 }]}>
+      <View style={styles.box}>
         <ScrollView
           contentContainerStyle={styles.grid}
           keyboardShouldPersistTaps="handled"
@@ -48,11 +48,12 @@ export function GroupPopup({ group, onClose, onOpened, onScrolled }: { group: Ap
 }
 
 const styles = StyleSheet.create({
-  fill: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, justifyContent: 'center', paddingHorizontal: space.lg },
+  fill: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, justifyContent: 'center', paddingHorizontal: space.lg, paddingVertical: space.lg },
   // Dark whatever the phone's theme: the app names are white.
   scrim: { backgroundColor: 'rgba(8,8,16,0.55)' },
   title: { ...type.title, color: '#FFFFFF', textAlign: 'center', marginBottom: space.md },
-  box: { borderRadius: radius.large, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.16)' },
+  // As tall as its apps need, up to the screen; only then does it scroll.
+  box: { flexShrink: 1, borderRadius: radius.large, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.16)' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', paddingVertical: space.lg, paddingHorizontal: space.sm },
   item: { width: `${100 / COLUMNS}%`, paddingVertical: space.sm },
 });
