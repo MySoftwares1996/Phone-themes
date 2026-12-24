@@ -333,29 +333,28 @@ adb shell input text $PIN; adb shell input keyevent KEYCODE_ENTER; sleep 4
 shot unlocked
 locked && fail "Still locked after the PIN" || pass "The PIN opens the phone"
 case "$(resumed)" in *LockScreenActivity*) fail "Lock screen still in front after unlocking" ;; *) pass "Lock screen gone after unlocking" ;; esac
-# A tap on a notification asks for the PIN, then opens what it points to.
+# A tap on a notification asks for the PIN, then opens what it points to. The shell may not make a tappable
+# notification on this Android, so a real one is used: a running timer of the Clock app.
+CLOCK=com.google.android.deskclock
+home
+adb shell pm grant $CLOCK android.permission.POST_NOTIFICATIONS >/dev/null 2>&1
+adb shell am start -a android.intent.action.SET_TIMER --ei android.intent.extra.alarm.LENGTH 900 --ez android.intent.extra.alarm.SKIP_UI true >/dev/null 2>&1
+sleep 5; home
+log "NOTE  Clock notifications held by Android: $(sh_ dumpsys notification --noredact | grep -c "NotificationRecord.*$CLOCK")"
 adb shell locksettings set-pin $PIN >/dev/null 2>&1
 adb shell input keyevent KEYCODE_SLEEP; sleep 5
 adb shell input keyevent KEYCODE_WAKEUP; sleep 4
-# A notification with a tap action has to come from a user Android lets attach one: try the system's, then root's.
-held() { sleep 3; sh_ dumpsys notification --noredact | grep -c 'Open me'; }
-for user in 1000 0; do
-  adb shell logcat -c
-  adb shell "su $user cmd notification post -t 'Open me' -c activity -a android.settings.SETTINGS com.android.settings open-test 'open'" >/dev/null 2>&1
-  n=$(held)
-  log "NOTE  'Open me' posted by user $user: Android holds $n"
-  [ "$n" != 0 ] && break
-  adb logcat -d 2>/dev/null | grep -iE "NotificationService|NotificationShellCmd|shell_cmd|open-test" | tail -6 | cut -c1-220 | while read -r line; do log "NOTE  why: $line"; done
-done
-sleep 3; shot before-tap-to-open
-if tap_node "^Open me$"; then
+shot before-tap-to-open
+# Its row is named after the timer or the app.
+if tap_node "^(Clock|Timer.*|.*[Tt]imer)$"; then
   sleep 3; shot tap-to-open-pin
   locked && pass "A tapped notification asks for the PIN" || fail "A tapped notification opened without the PIN"
   adb shell input text $PIN; adb shell input keyevent KEYCODE_ENTER; sleep 5
   shot tap-to-open-result
-  case "$(resumed)" in *com.android.settings*) pass "The notification opens after the PIN" ;; *) fail "After the PIN the front is $(resumed)" ;; esac
+  case "$(resumed)" in *$CLOCK*) pass "The notification opens after the PIN" ;; *) fail "After the PIN the front is $(resumed)" ;; esac
 else
   fail "The notification to open is not listed"
+  log "NOTE  On screen: $(grep -oE 'text="[^"]+"' "$LAST_XML" | cut -d'"' -f2 | tr '\n' '|')"
 fi
 adb shell locksettings clear --old $PIN >/dev/null 2>&1
 log "== Charging animation"
