@@ -13,3 +13,6 @@ recordJsErrors();
 registerRootComponent(guarded(App, 'Home screen', homeFallback));
 // The lock screen is a second screen of Android's (LockScreenActivity), with its own root.
 AppRegistry.registerComponent('lockscreen', () => guarded(LockScreen, 'Lock screen', lockFallback));
+// The phone app has its own two screens (DialerActivity and InCallActivity), loaded only when one of them opens.
+AppRegistry.registerComponent('Dialer', () => require('./src/dialer/root').DialerRoot);
+AppRegistry.registerComponent('InCall', () => require('./src/dialer/root').CallRoot);

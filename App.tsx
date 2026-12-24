@@ -27,6 +27,7 @@ import { ConfirmDialog } from './src/components/ConfirmDialog';
 import { closeConfirm } from './src/confirm';
 import { closeAppMenu } from './src/appMenu';
 import { runBackLayer } from './src/backStack';
+import { front } from './src/dialer/native';
 import { LauncherSettingsProvider, useLauncherSettings } from './src/settings/LauncherSettings';
 import { THEMES } from './src/settings/themes';
 import { isWorkTime, useNow, useScenery } from './src/scenery';
@@ -106,6 +107,8 @@ function HomeScreen() {
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      // One JavaScript serves every screen: the phone app's Back is its own.
+      if (front()) return false;
       if (searchOpen) setSearchOpen(false);
       else if (helpOpen) {
         if (!runBackLayer()) setHelpOpen(false);

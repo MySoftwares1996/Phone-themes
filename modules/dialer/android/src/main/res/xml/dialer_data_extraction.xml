@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and newer: recordings, call notes and logs stay out of the Google backup. A cable or Wi-Fi move to a
+     new phone still carries them. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="CallRecordings/" />
+        <exclude domain="file" path="logs/" />
+        <exclude domain="sharedpref" path="dialer_settings.xml" />
+        <exclude domain="sharedpref" path="dialer_focus_calls.xml" />
+    </cloud-backup>
+</data-extraction-rules>

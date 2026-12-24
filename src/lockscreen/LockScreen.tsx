@@ -47,6 +47,7 @@ import {
   type LockWidget,
 } from './config';
 import { LockClock, type ClockLook } from './LockClock';
+import { front } from '../dialer/native';
 
 /**
  * The theme's lock screen. Anyone holding the phone can see it, so by default notifications show only their app and
@@ -1074,7 +1075,7 @@ export default function LockScreenRoot() {
     return () => sub.remove();
   }, []);
   useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => !front());
     return () => sub.remove();
   }, []);
   return (

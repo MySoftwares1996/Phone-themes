@@ -1,14 +1,15 @@
 import { openApp } from './components/InstalledAppIcon';
 import { LauncherKit } from '../modules/launcher-kit';
+import { openDialer } from './dialer/native';
 import { launchIntent } from './launch';
 import { noted } from './support/errorLog';
 
 /**
- * Opens the phone's own Phone app (the launcher has no dialer of its own). The package comes from Android's default
- * phone app; without one, Android's dial screen is asked for.
+ * Opens the built-in Dialer. In a build without it, the phone's default Phone app, or Android's dial screen.
  */
 export async function openPhoneApp(): Promise<void> {
   try {
+    if (openDialer()) return;
     const defaults = await LauncherKit?.getDefaultAppsAsync();
     if (defaults?.phone) {
       openApp(defaults.phone);

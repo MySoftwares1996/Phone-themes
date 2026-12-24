@@ -1,0 +1,183 @@
+import React, {useRef, useState} from 'react';
+import {Animated, View, useWindowDimensions, PanResponder} from 'react-native';
+import {Text, TextInput} from '../../design/systemFont';
+import {CallUi, Native, quiet} from '../native';
+import {P, ask} from '../permissions';
+import {usePrefs} from '../prefs';
+import {LIGHT} from '../theme';
+import {toast} from '../toast';
+import {isBlankNumber} from '../logic/dial';
+import {describeNumber} from '../logic/number';
+import {useSpamFlags} from '../spamFlags';
+import {Icon, IconName} from '../components/Icon';
+import {Tap} from '../components/Tap';
+import {ActionSheet, Glass, Grad, RoundBtn, Sheet, useLoop} from '../components/ui';
+import {ON, INK, DIM, Caller, Capsule, capText, useSize, endCall} from './shared';
+
+const QUICK_REPLIES = ["Can't talk now. I'll call you back.", "I'm on my way.", "I'm in a meeting.", 'Call me later?'];
+
+export function Ringing({ui}: {ui: CallUi}) {
+  const size = useSize() + 4;
+  // Settings > Calls > Incoming call screen: slide to answer (default) or two big buttons.
+  const slide = usePrefs().get('call_style') === 0;
+  const [reply, setReply] = useState(false);
+  const [remind, setRemind] = useState(false);
+  const [custom, setCustom] = useState('');
+  const has = !isBlankNumber(ui.number);
+  const region = has && !ui.name ? describeNumber(ui.number) : null;
+  const isSpam = useSpamFlags(has && !ui.name ? [ui.number] : []);
+  const promo = has && !ui.name && isSpam(ui.number);
+
+  const send = async (text: string) => {
+    if (!(await Native.hasPermission(P.SEND_SMS)) && !(await ask(P.SEND_SMS))) {
+      toast('SMS permission denied — the call was declined without a message.');
+      endCall();
+      return;
+    }
+    Native.rejectWithMessage(text).catch(quiet);
+  };
+  const later = (minutes: number) => {
+    Native.remindLater(ui.number, ui.name, minutes)
+      .then(() => toast(minutes >= 60 ? 'Reminder set for 1 hour' : `Reminder set for ${minutes} minutes`))
+      .catch(() => toast("Couldn't set a reminder."));
+    endCall();
+  };
+
+  const small = (icon: IconName, label: string, onPress: () => void, red?: boolean) => (
+    <Tap onPress={onPress} accessibilityRole="button" accessibilityLabel={label} scaleTo={0.92} style={{alignItems: 'center', width: 96}}>
+      <View style={{width: 50, height: 50, borderRadius: 25, backgroundColor: red ? 'rgba(255,59,48,0.9)' : 'rgba(0,0,0,0.07)', alignItems: 'center', justifyContent: 'center'}}>
+        <Icon name={icon} size={22} color={red ? ON : INK} />
+      </View>
+      <Text style={{color: INK, fontSize: 13, fontWeight: '500', marginTop: 6}}>{label}</Text>
+    </Tap>
+  );
+
+  return (
+    <View style={{flex: 1, justifyContent: 'space-between'}}>
+      <Caller
+        ui={ui}
+        ringing
+        line={
+          <>
+            <Text style={{color: DIM, fontSize: 16}}>{ui.simLabel ? `Incoming call · ${ui.simLabel}` : 'Incoming call'}</Text>
+            {promo ? (
+              <Capsule dot={LIGHT.orange}>
+                <Text style={capText}>Suspected spam</Text>
+              </Capsule>
+            ) : null}
+            {region && region.kind !== 'unknown' ? (
+              <Capsule>
+                <Text style={capText}>{`${region.flag ? region.flag + '  ' : ''}${region.label}`}</Text>
+              </Capsule>
+            ) : null}
+          </>
+        }
+      />
+      <View style={{paddingBottom: 44}}>
+        <View style={{flexDirection: 'row', justifyContent: 'center', marginBottom: 34}}>
+          {small('clock', 'Remind Me', () => setRemind(true))}
+          {has ? small('messageFill', 'Message', () => setReply(true)) : null}
+          {slide ? small('endFill', 'Decline', () => endCall(), true) : null}
+        </View>
+        {slide ? (
+          <SlideToAnswer onDone={() => Native.answer().catch(quiet)} />
+        ) : (
+          <View style={{flexDirection: 'row', justifyContent: 'space-evenly'}}>
+            <RoundBtn icon="endFill" label="Decline" tone="red" glow size={size} iconColor={ON} captionColor={INK} onPress={() => endCall()} />
+            <RoundBtn icon="phoneFill" label="Accept" tone="green" glow size={size} iconColor={ON} captionColor={INK} onPress={() => Native.answer().catch(quiet)} />
+          </View>
+        )}
+      </View>
+
+      <ActionSheet
+        visible={remind}
+        onClose={() => setRemind(false)}
+        title="Remind me to call back"
+        message="The call is declined and you get a notification later."
+        actions={[
+          {label: 'In 15 minutes', icon: 'clock', onPress: () => later(15)},
+          {label: 'In 1 hour', icon: 'clock', onPress: () => later(60)},
+        ]}
+      />
+      <Sheet visible={reply} onClose={() => setReply(false)} title="Reply with message">
+        {QUICK_REPLIES.map(q => (
+          <Tap key={q} onPress={() => { setReply(false); send(q); }} accessibilityRole="button" scaleTo={0.98} style={{marginBottom: 8}}>
+            <Glass radius={18} style={{paddingHorizontal: 16, paddingVertical: 14}}>
+              <Text style={{color: LIGHT.text, fontSize: 16}}>{q}</Text>
+            </Glass>
+          </Tap>
+        ))}
+        <Glass radius={18} style={{flexDirection: 'row', alignItems: 'center', paddingLeft: 14}}>
+          <TextInput value={custom} onChangeText={setCustom} placeholder="Write your own…" placeholderTextColor={LIGHT.sub} style={{flex: 1, color: LIGHT.text, fontSize: 16, paddingVertical: 12}} />
+          <Tap
+            disabled={!custom.trim()}
+            onPress={() => { const m = custom.trim(); setReply(false); send(m); }}
+            accessibilityRole="button"
+            accessibilityLabel="Send"
+            style={{width: 38, height: 38, borderRadius: 19, margin: 6, backgroundColor: LIGHT.primary, alignItems: 'center', justifyContent: 'center', opacity: custom.trim() ? 1 : 0.4}}>
+            <Icon name="chevronUp" size={20} color={ON} strokeWidth={2.6} />
+          </Tap>
+        </Glass>
+      </Sheet>
+    </View>
+  );
+}
+
+/** Lock-screen answer: drag the green knob across the glass track (an accidental touch in a pocket won't answer). */
+export function SlideToAnswer({onDone}: {onDone: () => void}) {
+  const {width} = useWindowDimensions();
+  const track = Math.min(340, width - 48);
+  const knob = 64;
+  const max = track - knob - 8;
+  const x = useRef(new Animated.Value(0)).current;
+  const done = useRef(false);
+  const shimmer = useLoop(2400);
+  const live = useRef({max, onDone});
+  live.current = {max, onDone};
+  const pan = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy),
+      onPanResponderMove: (_e, g) => {
+        if (!done.current) x.setValue(Math.max(0, Math.min(live.current.max, g.dx)));
+      },
+      onPanResponderRelease: (_e, g) => {
+        if (g.dx > live.current.max * 0.82 && !done.current) {
+          done.current = true;
+          Animated.timing(x, {toValue: live.current.max, duration: 120, useNativeDriver: true}).start(() => live.current.onDone());
+        } else {
+          Animated.spring(x, {toValue: 0, useNativeDriver: true, bounciness: 8}).start();
+        }
+      },
+      onPanResponderTerminate: () => {
+        Animated.spring(x, {toValue: 0, useNativeDriver: true}).start();
+      },
+      onPanResponderTerminationRequest: () => false,
+    }),
+  ).current;
+  return (
+    <View style={{alignSelf: 'center', width: track, height: knob + 8, borderRadius: (knob + 8) / 2, backgroundColor: 'rgba(0,0,0,0.07)', borderWidth: 1, borderColor: 'rgba(0,0,0,0.10)', justifyContent: 'center'}}>
+      <Animated.Text
+        style={{
+          position: 'absolute', left: knob + 16, right: 16, textAlign: 'center', color: INK, fontSize: 18, fontWeight: '500',
+          opacity: Animated.multiply(
+            x.interpolate({inputRange: [0, max * 0.6], outputRange: [1, 0], extrapolate: 'clamp'}),
+            shimmer.interpolate({inputRange: [0, 0.5, 1], outputRange: [0.55, 1, 0.55]}),
+          ),
+        }}>
+        slide to answer
+      </Animated.Text>
+        <Animated.View
+          {...pan.panHandlers}
+          accessible
+          accessibilityRole="button"
+          accessibilityLabel="Answer"
+          accessibilityHint="Slide right to answer, or double-tap"
+          onAccessibilityTap={onDone}
+          style={{width: knob, height: knob, borderRadius: knob / 2, marginLeft: 4, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', transform: [{translateX: x}]}}>
+          <Grad from="#4BE07A" to={LIGHT.greenDeep} />
+          <Icon name="phoneFill" size={28} color={ON} />
+        </Animated.View>
+    </View>
+  );
+}
+

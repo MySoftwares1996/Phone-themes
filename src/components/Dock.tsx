@@ -2,6 +2,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { DefaultApps, InstalledApp } from '../../modules/launcher-kit';
 import type { Shortcut } from '../apps';
+import { hasDialer } from '../dialer/native';
 import { appGrid, space } from '../design/tokens';
 import { ICON_DP } from '../settings/homeOptions';
 import { useLauncherSettings } from '../settings/LauncherSettings';
@@ -37,7 +38,9 @@ export function Dock({ shortcuts, defaults, apps }: Props) {
       {shortcuts.map((s, i) => {
         const find = (pkg?: string | null) => (pkg ? apps.find((a) => a.packageName === pkg) : undefined);
         // The app chosen for this place; uninstalled since, the phone's own comes back.
-        const app = find(settings.dock[i]) ?? find(defaults[s.key as keyof DefaultApps]);
+        // The Phone place belongs to the built-in Dialer, unless another app was chosen for it.
+        const own = s.key === 'phone' && hasDialer;
+        const app = find(settings.dock[i]) ?? (own ? undefined : find(defaults[s.key as keyof DefaultApps]));
         return (
           <View key={s.key} style={styles.cell} pointerEvents="box-none">
             {app ? (
