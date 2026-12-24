@@ -155,8 +155,8 @@ shade_open() { sh_ dumpsys window | grep -E "mCurrentFocus" | grep -q "Notificat
 # $1 what, $2 the command that pulls it down
 expect_shade() {
   local i try
-  # A freshly started emulator sometimes drops a status bar pull: up to three tries, and say when it took more.
-  for try in 1 2 3; do
+  # A freshly started emulator sometimes drops a status bar pull: up to six tries, and say when it took more.
+  for try in 1 2 3 4 5 6; do
     $2
     for i in 1 2 3 4 5 6; do shade_open && break; sleep 0.5; done
     shade_open && break
@@ -432,7 +432,14 @@ if themes_page; then
   expect "Festival looks" "Themes has Festival looks"
   if tap_node "^Photo wallpaper"; then
     sleep 5; shot photo-picker
-    tap_node "^themeswall" || adb shell input tap $((W / 4)) $((H * 30 / 100))
+    if ! tap_node "^themeswall"; then
+      note "Picture on the phone: $(sh_ ls /sdcard/Pictures | tr '\n' ' ')"
+      tap_node "^Show roots$"; sleep 2
+      tap_node "^(sdk_gphone|Android SDK|Internal storage)"; sleep 2
+      tap_node "^Pictures$"; sleep 2
+      shot photo-folder
+      tap_node "^themeswall"
+    fi
     sleep 6; shot after-picking
     if see "Remove photo"; then
       pass "A photo can be chosen as wallpaper"
@@ -675,11 +682,11 @@ adb shell locksettings clear --old $PIN >/dev/null 2>&1
 if open_settings && tap_node "^Themes$"; then
   sleep 2
   adb shell input swipe $((W / 2)) $((H * 75 / 100)) $((W / 2)) $((H * 30 / 100)) 400; sleep 1
-  if tap_node "^Undo last theme$"; then
+  if tap_node "^Undo theme$"; then
     sleep 2; shot theme-undone
     expect "Midnight ✓" "Undo brings back the theme before"
   else
-    fail "No Undo last theme"
+    fail "No Undo theme"
   fi
 fi
 home
@@ -813,7 +820,7 @@ if save_page; then
       if open_settings && tap_node "^Themes(,|$)"; then
         sleep 2; shot themes-after-restore
         expect "Original ✓" "Restore brings the saved look back"
-        dump; screen_has "Undo last theme" && fail "Undo theme is left over after a restore" || pass "No Undo theme after a restore"
+        dump; screen_has "Undo theme" && fail "Undo theme is left over after a restore" || pass "No Undo theme after a restore"
       else
         fail "Themes did not open after restoring"
       fi
@@ -879,7 +886,16 @@ if tap_node "^Add widget$" && sleep 2 && far_down "Widgets from your apps"; then
     sleep 3; shot widget-allow
     tap_node "^(CREATE|Create|ALLOW|Allow)$"; sleep 5
     tap_node "^Done$"; sleep 3; shot hosted-widget-glass
-    if open_settings && tap_node "^Home screen$" && sleep 2 && reach "^Widget style" && sleep 1 && reach "^Clear$"; then
+    dump
+    if screen_has "Couldn.t add widget"; then
+      fail "The other app's widget shows \"Couldn't add widget\""
+      note "Widget log: $(adb logcat -d -v brief | grep -E "AppWidgetHostView|use method with RemoteViews|InflateException|ActionException" | head -4 | tr '\n' ' ' | cut -c1-700)"
+    else
+      pass "The other app's widget is drawn"
+    fi
+    # A tap beside the Search button.
+    settings_beside() { home; dump; local xy; xy=$(find_node "^Search apps and web$") && adb shell input tap $((W / 10)) "${xy#* }"; sleep 2; see "Report a problem"; }
+    if settings_beside && tap_node "^Home screen$" && sleep 2 && reach "^Widget style" && sleep 1 && reach "^Clear$"; then
       sleep 2; home; sleep 4; shot hosted-widget-clear
       alive && pass "Another app's widget works with the Clear style" || fail "The app stopped with the Clear style"
     else

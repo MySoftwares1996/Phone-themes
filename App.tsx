@@ -145,7 +145,8 @@ function HomeScreen() {
         )}
         {/* Empty space around the Search button and the bottom icons opens Settings too. */}
         {/* collapsable: without it Android drops this view (it draws nothing) and the taps with it. */}
-        <Pressable accessible={false} collapsable={false} style={StyleSheet.absoluteFill} onPress={openHelp} />
+        {/* Hidden from screen readers, which have "Open Settings": to them this would be a button with no name. */}
+        <Pressable accessible={false} importantForAccessibility="no" collapsable={false} style={StyleSheet.absoluteFill} onPress={openHelp} />
         <SafeAreaView
           style={styles.fill}
           pointerEvents="box-none"

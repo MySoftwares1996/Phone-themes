@@ -191,7 +191,9 @@ class HostedWidgetView(context: Context, appContext: AppContext) : ExpoView(cont
     try {
       WidgetHost.startListening(context)
       val info = WidgetHost.manager(context).getAppWidgetInfo(widgetId) ?: return
-      val v = WidgetHost.host(context).createView(context, widgetId, info)
+      // The application's plain context: the activity's inflater swaps in AppCompat views, which another app's
+      // widget cannot be drawn into ("Couldn't add widget").
+      val v = WidgetHost.host(context).createView(context.applicationContext, widgetId, info)
       v.setPadding(0, 0, 0, 0)
       (v as? ClearableHostView)?.clear = clear
       addView(v, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
