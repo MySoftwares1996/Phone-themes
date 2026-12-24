@@ -216,6 +216,11 @@ if open_settings; then
   expect "Report a problem" "Settings has Report a problem"
   tap_node "^Home screen$"; sleep 2; shot home-screen-settings
   expect "Icon size" "Home screen settings open"
+  # The arrow at the top left (not Android's Back).
+  tap_node "^Back$"; sleep 3; shot after-back-arrow
+  expect "Report a problem" "The Back arrow returns to the first settings page"
+  see "Report a problem" || back
+  tap_node "^Home screen$"; sleep 2
   # Android's Back: from a settings page to the first page, then out of Settings.
   back; sleep 1; expect "Report a problem" "Back returns to the first settings page"
   back; sleep 2; shot back-to-home
