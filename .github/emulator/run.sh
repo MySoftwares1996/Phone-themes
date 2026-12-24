@@ -337,7 +337,7 @@ case "$(resumed)" in *LockScreenActivity*) fail "Lock screen still in front afte
 adb shell locksettings set-pin $PIN >/dev/null 2>&1
 adb shell input keyevent KEYCODE_SLEEP; sleep 5
 adb shell input keyevent KEYCODE_WAKEUP; sleep 4
-adb shell "cmd notification post -t 'Open me' -c activity -a android.settings.SETTINGS com.android.settings open-test 'open'" 2>&1 | head -3 | while read -r line; do log "NOTE  post: $line"; done
+adb shell "su 0 cmd notification post -t 'Open me' -c activity -a android.settings.SETTINGS com.android.settings open-test 'open'" 2>&1 | head -3 | while read -r line; do log "NOTE  post: $line"; done
 log "NOTE  'Open me' notifications held by Android: $(sh_ dumpsys notification --noredact | grep -c 'Open me')"
 sleep 3; shot before-tap-to-open
 if tap_node "^Open me$"; then
