@@ -64,6 +64,8 @@ declare class LauncherKitModule extends NativeModule<{
 
   // Lock screen. Missing in builds without it, so call supportsLockScreen with `?.` first.
   supportsLockScreen?(): boolean;
+  /** Missing in builds without the charging animation. */
+  supportsChargingAnimation?(): boolean;
   /** Whether the user turned on the lock screen's service under Accessibility. */
   isLockServiceOn(): boolean;
   openLockServiceSettings(): void;

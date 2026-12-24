@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="launcherkit_lock_label">Phone Themes lock screen</string>
-  <string name="launcherkit_lock_description">Shows your lock screen design when the phone is woken. It only notices the screen turning off. It does not read your screen or what you type.</string>
+  <string name="launcherkit_lock_description">Shows your lock screen design when the phone is woken. Also shows the charging animation. It only notices the screen turning off and the charger going in or out. It does not read your screen or what you type.</string>
 
   <!-- Dark until the page draws, edge to edge, no open or close animation. -->
   <style name="LauncherKit.LockScreen" parent="Theme.AppCompat.NoActionBar">

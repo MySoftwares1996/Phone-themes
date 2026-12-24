@@ -103,7 +103,7 @@ calls, notifications and music) and pulls down Android's own panel. It draws not
 
 The lock screen (Settings → Lock screen: Glass Glance, Big clock, Stacked, Corner, Analog, each edited on its own on a full-size preview, with 12 clock styles in a Contrast or Texture finish) is shown over
 Android's own lock as the screen goes off; the PIN or fingerprint stays Android's. It needs the accessibility service
-"Phone Themes lock screen", which only notices the screen turning off and reads nothing on it. It lists every notification by app and sender; the message stays hidden.
+"Phone Themes lock screen", which only notices the screen turning off and reads nothing on it. It lists every notification by app and sender; the message stays hidden. The same service shows the charging animation (a ring with liquid inside) on every screen when the charger goes in or out; Settings has its switch.
 
 Permissions, each asked for only when its widget is tapped: calendar, rough location, contacts, call history, phone
 (calling with one tap). Music and an app's latest notification need Android's "Notification access".

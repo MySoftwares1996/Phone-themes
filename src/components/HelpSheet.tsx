@@ -13,6 +13,7 @@ import { LockScreenSettings } from './help/lockScreen';
 import { LauncherKit } from '../../modules/launcher-kit';
 import { ReportSection, UpdatesRow, VersionCard } from './help/sections';
 import { isLockOn, LAYOUT_NAMES, loadLock } from '../lockscreen/config';
+import { ChargingCard } from './help/charging';
 import { BACKDROP, Card, Row, styles, TINTS } from './help/ui';
 
 /** Settings: the running version, updates and the problem report, on one page over the home screen. */
@@ -99,6 +100,7 @@ export function HelpSheet({
                   />
                 </Card>
               )}
+              {LauncherKit?.supportsChargingAnimation?.() && <ChargingCard />}
               <UpdatesRow updates={updates} />
               <ReportSection />
             </View>

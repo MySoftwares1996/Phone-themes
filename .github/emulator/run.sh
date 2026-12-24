@@ -273,6 +273,23 @@ shot unlocked
 locked && fail "Still locked after the PIN" || pass "The PIN opens the phone"
 case "$(resumed)" in *LockScreenActivity*) fail "Lock screen still in front after unlocking" ;; *) pass "Lock screen gone after unlocking" ;; esac
 adb shell locksettings clear --old $PIN >/dev/null 2>&1
+log "== Charging animation"
+home
+overlay() { sh_ dumpsys window windows | grep -q "PhoneThemesCharging"; }
+adb shell dumpsys battery unplug >/dev/null; sleep 5
+adb shell dumpsys battery set level 46 >/dev/null
+adb shell dumpsys battery set ac 1 >/dev/null; sleep 2
+if overlay; then pass "Charger in shows the animation"; else fail "No animation on charger in"; fi
+burst charger-in
+sleep 5
+overlay && fail "The animation did not go away" || pass "The animation goes away by itself"
+adb shell am start -a android.settings.SETTINGS >/dev/null 2>&1; sleep 3
+adb shell dumpsys battery unplug >/dev/null; sleep 1
+if overlay; then pass "Charger out shows it over another app"; else fail "No animation on charger out over an app"; fi
+burst charger-out
+sleep 4
+adb shell dumpsys battery reset >/dev/null
+home
 fi
 
 ########## Crashes and errors ##########

@@ -11,20 +11,37 @@ import android.view.accessibility.AccessibilityEvent
 
 /**
  * Lets the lock screen appear: Android only allows a screen to be opened from the background by a service the user
- * turned on under Accessibility. It hears the screen going off and nothing else; it reads no screen and no typing.
+ * turned on under Accessibility. It hears the screen going off and the charger going in or out, and shows the
+ * charging animation on top; it reads no screen and no typing.
  */
 class LockScreenService : AccessibilityService() {
   private var watching = false
+  private val charging by lazy { ChargingOverlay(this) }
   private val screen = object : BroadcastReceiver() {
-    override fun onReceive(context: Context?, intent: Intent?) = LockScreenActivity.show(this@LockScreenService)
+    override fun onReceive(context: Context?, intent: Intent?) {
+      when (intent?.action) {
+        Intent.ACTION_SCREEN_OFF -> {
+          charging.remove()
+          LockScreenActivity.show(this@LockScreenService)
+        }
+        Intent.ACTION_POWER_CONNECTED -> charging.show(true)
+        Intent.ACTION_POWER_DISCONNECTED -> charging.show(false)
+      }
+    }
   }
 
   override fun onServiceConnected() {
     CrashLog.install(this)
-    if (!watching) watching = runCatching { registerReceiver(screen, IntentFilter(Intent.ACTION_SCREEN_OFF)) }.isSuccess
+    if (!watching) watching = runCatching {
+      val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
+      filter.addAction(Intent.ACTION_POWER_CONNECTED)
+      filter.addAction(Intent.ACTION_POWER_DISCONNECTED)
+      registerReceiver(screen, filter)
+    }.isSuccess
   }
 
   override fun onDestroy() {
+    charging.remove()
     if (watching) runCatching { unregisterReceiver(screen) }
     watching = false
     super.onDestroy()
