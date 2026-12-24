@@ -4,24 +4,22 @@ import { useEffect, useState } from 'react';
 import { Animated, PanResponder, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { LauncherKit, type AppNotification } from '../../modules/launcher-kit';
-import { Chips } from '../components/help/homeScreen';
-import { Card, INK, PAGE, styles as ui } from '../components/help/ui';
+import { INK, PAGE, styles as ui } from '../components/help/ui';
 import { slide } from '../design/slide';
-import { Text, TextInput } from '../design/systemFont';
+import { Text } from '../design/systemFont';
 import { space } from '../design/tokens';
+import { useMinute } from '../hooks/useMinute';
 import { useNotifications } from '../hooks/useNotifications';
 import { openAndroidPanel } from '../systemPanels';
 import { Controls } from './Controls';
-import { Entry } from './Entry';
 import { History } from './History';
-import { whenText } from './logic';
 import { controlCenter } from './native';
-import { Button, local, Note } from './parts';
+import { Now } from './Now';
+import { Button } from './parts';
 
 export type PanelKind = 'notifications' | 'controls';
 
-const TITLES: Record<PanelKind, string> = { notifications: 'Notification Center', controls: 'Control Center' };
+const TITLES: Record<PanelKind, string> = { notifications: 'Notifications', controls: 'Controls' };
 /** A clearly sideways drag. A slider being dragged keeps the finger: it refuses to hand it over. */
 export const isAcross = (dx: number, dy: number) => Math.abs(dx) > 24 && Math.abs(dx) > Math.abs(dy) * 2;
 
@@ -31,103 +29,6 @@ export function swipedTo(now: PanelKind, dx: number): PanelKind {
   return now;
 }
 
-const TABS = ['now', 'history'] as const;
-const TAB_NAMES = { now: 'Now', history: 'History' };
-
-/** The sending app's own buttons, an answer typed here where it allows one, and snooze. */
-function Actions({ n, onSnoozed }: { n: AppNotification; onSnoozed: () => void }) {
-  const [replying, setReplying] = useState<number | null>(null);
-  const [text, setText] = useState('');
-  const [result, setResult] = useState('');
-  const cc = controlCenter;
-  if (!cc?.notificationAction) return null;
-  const press = (index: number, reply: string) => {
-    const done = cc.notificationAction(n.key, index, reply);
-    setResult(done ? (reply ? 'Sent' : '') : 'The app did not accept that.');
-    if (done) {
-      setReplying(null);
-      setText('');
-    }
-  };
-  return (
-    <View style={local.block}>
-      <View style={local.actions}>
-        {(n.actions ?? []).map((a) => (
-          <Button key={a.index} title={a.title} quiet onPress={() => (a.reply ? setReplying(a.index) : press(a.index, ''))} />
-        ))}
-        {n.clearable && <Button title="Snooze 1 hour" quiet onPress={() => cc.snoozeNotification(n.key, 60) && onSnoozed()} />}
-      </View>
-      {replying !== null && (
-        <>
-          <TextInput accessibilityLabel="Your reply" placeholder="Your reply" value={text} onChangeText={setText} style={local.field} />
-          <Button title="Send" onPress={() => text.trim() && press(replying, text.trim())} />
-        </>
-      )}
-      {result ? <Note>{result}</Note> : null}
-    </View>
-  );
-}
-
-/** What is on the phone at this moment: tap to open, or clear. */
-function Now({ onOpened }: { onOpened: () => void }) {
-  const items = useNotifications(true);
-  const [access, setAccess] = useState(() => !!LauncherKit?.hasNotificationAccess());
-  const [now, setNow] = useState(() => Date.now());
-  // Cleared here: gone at once, without waiting for the phone to say so.
-  const [cleared, setCleared] = useState<string[]>([]);
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setNow(Date.now());
-      setAccess(!!LauncherKit?.hasNotificationAccess());
-    }, 2000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const id = (n: AppNotification) => `${n.key} ${n.postTime}`;
-  const shown = items.filter((n) => !cleared.includes(id(n)));
-  const clear = (list: AppNotification[]) => {
-    list.forEach((n) => LauncherKit?.dismissNotification?.(n.key));
-    setCleared((before) => [...before, ...list.map(id)]);
-  };
-
-  if (!access) {
-    return (
-      <Card>
-        <View style={local.block}>
-          <Text style={local.text}>To show your notifications here, turn on “Phone Themes widgets” in Android’s Notification access.</Text>
-          <Button title="Open notification access" onPress={() => void LauncherKit?.requestNotificationAccess()} />
-        </View>
-      </Card>
-    );
-  }
-  return (
-    <>
-      {shown.length === 0 && <Note>No notifications.</Note>}
-      {shown.map((n) => (
-        <Card key={id(n)}>
-          <View style={styles.row}>
-            <Entry
-              packageName={n.packageName}
-              head={`${n.appName ?? n.packageName} · ${whenText(n.postTime, now)}`}
-              title={n.title}
-              text={n.text}
-              onPress={() => {
-                if (LauncherKit?.openNotification?.(n.key)) onOpened();
-              }}
-            />
-            {n.clearable && (
-              <Pressable accessibilityRole="button" accessibilityLabel={`Clear ${n.title}`} hitSlop={10} onPress={() => clear([n])}>
-                <Ionicons name="close" size={20} color={INK} />
-              </Pressable>
-            )}
-          </View>
-          <Actions n={n} onSnoozed={() => setCleared((before) => [...before, id(n)])} />
-        </Card>
-      ))}
-      {shown.some((n) => n.clearable) && <Button title="Clear all" quiet onPress={() => clear(shown.filter((n) => n.clearable))} />}
-    </>
-  );
-}
 
 /** The launcher's own Notification Center and Control Center, pulled down over the home screen. */
 export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () => void }) {
@@ -148,7 +49,11 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const [anim] = useState(() => new Animated.Value(0));
-  const [tab, setTab] = useState<(typeof TABS)[number]>('now');
+  // Notifications: what is there now, or the history. Controls: the search.
+  const [history, setHistory] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const items = useNotifications(kind === 'notifications');
+  const now = useMinute();
   useEffect(() => slide(anim, 1), [anim]);
   if (!controlCenter) return null;
   return (
@@ -160,10 +65,24 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
       ]}
     >
       <StatusBar style="dark" />
-      <View style={[ui.header, { paddingTop: insets.top + 10 }]}>
-        <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={ui.title}>
-          {TITLES[kind]}
-        </Text>
+      <View style={[ui.header, styles.header, { paddingTop: insets.top + 10 }]}>
+        <View style={styles.fill}>
+          <Text style={styles.small}>
+            {kind === 'controls' ? new Date(now).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }) : `${items.length} new`}
+          </Text>
+          <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.title}>
+            {TITLES[kind]}
+          </Text>
+        </View>
+        {kind === 'controls' ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Search" onPress={() => setSearching(!searching)} style={ui.back}>
+            <Ionicons name="search" size={20} color={INK} />
+          </Pressable>
+        ) : (
+          <Pressable accessibilityRole="button" accessibilityLabel={history ? 'Show current' : 'Show history'} onPress={() => setHistory(!history)} style={ui.back}>
+            <Ionicons name={history ? 'notifications' : 'time'} size={20} color={INK} />
+          </Pressable>
+        )}
         <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={ui.back}>
           <Ionicons name="close" size={22} color={INK} />
         </Pressable>
@@ -175,12 +94,11 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
         showsVerticalScrollIndicator={false}
       >
         {kind === 'controls' ? (
-          <Controls cc={controlCenter} />
+          <Controls cc={controlCenter} searching={searching} onSearched={() => setSearching(false)} onClose={onClose} />
+        ) : history ? (
+          <History cc={controlCenter} />
         ) : (
-          <>
-            <Chips options={TABS} value={tab} onChange={setTab} label={(t) => TAB_NAMES[t]} />
-            {tab === 'now' ? <Now onOpened={onClose} /> : <History cc={controlCenter} />}
-          </>
+          <Now items={items} onOpened={onClose} />
         )}
         <Button title="Android’s own panel" quiet onPress={() => openAndroidPanel(kind === 'controls')} />
       </ScrollView>
@@ -190,5 +108,7 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  header: { alignItems: 'flex-end', gap: space.sm },
+  small: { color: '#6B6B70', fontSize: 12 },
+  title: { color: INK, fontSize: 30, fontWeight: '800' },
 });

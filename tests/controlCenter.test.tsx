@@ -21,6 +21,8 @@ jest.mock('../modules/launcher-kit', () => ({
     isLockServiceOn: () => false,
     openLockServiceSettings: () => {},
     getAppIconAsync: async () => '',
+    getInstalledAppsAsync: async () => [],
+    getDefaultAppsAsync: async () => ({}),
   },
 }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
@@ -32,11 +34,19 @@ jest.mock('../src/controlcenter/native', () => {
       airplane: false, location: true, nfc: null, batterySaver: false, hasTorch: true, torch: false, ringer: 0, dnd: false,
       canDnd: false, canWrite: false, rotation: false, brightness: 0.5, autoBrightness: false, timeout: 30000,
       volumes: [{ name: 'media', level: 5, min: 0, max: 15 }], storageFree: 5e10, storageTotal: 2e11,
+      touchSounds: true, touchVibration: true, dialTones: true, fontScale: 1, torchLevels: 1, vpn: false, speedDown: 50, signal: 3,
+      operator: null, service: false, recording: false, canRecord: true,
     }),
     set: (name: string, v: number) => (mockCalls.push(['set', name, v]), mockSet),
     openPage: (p: string) => (mockCalls.push(['page', p]), true),
     openAccess: (a: string) => (mockCalls.push(['access', a]), true),
     openHistory: () => true,
+    getDevice: () => ({ model: 'Test', android: '15', patch: '2026-12-01', processor: 'x', ramFree: 3e9, ramTotal: 8e9, voltage: 4, screen: '1 × 1' }),
+    getBluetoothDevices: () => null,
+    action: (name: string, v: number) => (mockCalls.push(['action', name, v]), name === 'lockNow' ? 'needs_service' : 'ok'),
+    readClipboard: () => 'copied words',
+    copyText: () => {},
+    scanCodeAsync: async () => 'hello',
     getHistoryAsync: async () => mockHistory,
     changeHistoryAsync: async (...a: unknown[]) => void mockCalls.push(['history', ...a]),
     reminderAccess: () => ({ notify: true, exact: true }),
@@ -57,8 +67,11 @@ import { isAcross, swipedTo } from '../src/controlcenter/Panel';
 import { ControlCenterPage } from '../src/controlcenter/ControlCenterPage';
 import { Panel } from '../src/controlcenter/Panel';
 import { pullDown } from '../src/systemPanels';
+import { byApp, matches } from '../src/controlcenter/Now';
+import { DEFAULT_LARGE, moveUp, place, searchControls } from '../src/controlcenter/tiles';
+import { qrRows } from '../src/controlcenter/ToolSheet';
 import {
-  canSaveReminder, categoryOf, decorate, filterHistory, groupByApp, historyStats, readCcSettings, reminderTime, searchTiles, setOverride, statistics, whenText,
+  canSaveReminder, categoryOf, decorate, filterHistory, groupByApp, historyStats, readCcSettings, reminderTime, setOverride, statistics, whenText,
   type HistoryItem,
 } from '../src/controlcenter/logic';
 
@@ -107,9 +120,7 @@ const type = (label: string, text: string) =>
 
 test('history is off until asked for, and saved settings are read safely', () => {
   expect(readCcSettings(null).record).toBe(false);
-  expect(readCcSettings({ record: 'yes', retentionDays: 5, order: ['sound', 'nonsense'] })).toMatchObject({ record: false, retentionDays: 30 });
-  expect(readCcSettings({ order: ['sound'] }).order[0]).toBe('sound');
-  expect(readCcSettings({ order: ['sound'] }).order).toContain('battery');
+  expect(readCcSettings({ record: 'yes', retentionDays: 5 })).toMatchObject({ record: false, retentionDays: 30 });
 });
 
 test('history filters, counts and reminder times', () => {
@@ -141,18 +152,33 @@ test('switches change the phone, and a missing permission is explained before An
 
 test('silent is skipped until it is allowed, and Wi-Fi only opens its page', async () => {
   await open();
+  await press('More');
   await press('Ring');
   expect(mockCalls).toContainEqual(['set', 'ringer', 1]);
   await press('Wi-Fi');
   expect(mockCalls).toContainEqual(['page', 'wifi']);
 });
 
-test('a part of the page can be hidden', async () => {
+test('tiles can be resized, removed and searched', async () => {
   await open();
-  await press('Arrange');
-  await act(async () => r.root.findAllByType(Toggle).find((t) => t.props.label === 'Show Storage')!.props.onValueChange(false));
+  await press('Edit tiles');
+  await press('Camera: Large');
+  await press('Wi-Fi: Off');
   await press('Done');
-  expect(shows('free of')).toBe(false);
+  const saved = store.get('settings') as { large: string[]; small: string[] };
+  expect(saved.large).toContain('camera');
+  expect([...saved.large, ...saved.small]).not.toContain('wifi');
+});
+
+test('actions run, a tile that needs Accessibility says so, and the tools open', async () => {
+  await open();
+  await press('Timer 5 min');
+  expect(mockCalls).toContainEqual(['action', 'timer', 5]);
+  await press('Lock phone');
+  expect(shows('under Accessibility')).toBe(true);
+  await press('More');
+  await press('Clipboard');
+  expect(shows('copied words')).toBe(true);
 });
 
 test('saving history starts only when asked, and an entry can be pinned', async () => {
@@ -212,14 +238,14 @@ test('a swipe down opens the launcher’s own panels, each with its contents', a
   await act(async () => {
     r = create(<Panel kind="controls" onClose={() => {}} />);
   });
-  expect(shows('Control Center')).toBe(true);
+  expect(shows('Controls')).toBe(true);
   expect(shows('Torch')).toBe(true);
   await act(async () => r.unmount());
   await act(async () => {
     r = create(<Panel kind="notifications" onClose={() => {}} />);
   });
   expect(shows('No notifications.')).toBe(true);
-  await press('History');
+  await press('Show history');
   expect(shows('Keep a history')).toBe(true);
 });
 
@@ -272,8 +298,21 @@ test('a swipe across moves between the two centres, one way each', () => {
   expect(isAcross(30, 60)).toBe(false);
 });
 
-test('tiles: defaults, unknown ones dropped, and the search', () => {
-  expect(readCcSettings(null).tiles).toEqual(['torch', 'ringer', 'dnd', 'rotation']);
-  expect(readCcSettings({ tiles: ['wifi', 'nonsense', 'wifi'] }).tiles).toEqual(['wifi']);
-  expect(searchTiles('blue')).toEqual(['bluetooth']);
+test('tiles: defaults, unknown ones dropped, sizes, order and the search', () => {
+  expect(readCcSettings(null).large).toEqual(DEFAULT_LARGE);
+  expect(readCcSettings({ small: ['wifi', 'nonsense', 'app:a.b', 'wifi'] }).small).toEqual(['wifi', 'app:a.b']);
+  expect(searchControls('blue').map((c) => c.id)).toEqual(['bluetooth']);
+  expect(place(['wifi'], ['camera'], 'camera', 'large')).toEqual({ large: ['wifi', 'camera'], small: [] });
+  expect(place(['wifi'], [], 'wifi', 'off')).toEqual({ large: [], small: [] });
+  expect(moveUp(['a', 'b', 'c'], 'c')).toEqual(['a', 'c', 'b']);
+  expect(qrRows('hello')!.length).toBe(21);
+});
+
+test('current notifications are filtered and grouped by app', () => {
+  const n = (packageName: string, text: string) => ({ key: text, packageName, title: '', text, postTime: 1, secret: false, clearable: true });
+  const list = [n('a', 'Rs 250 debited'), n('com.whatsapp', 'hi'), n('a', 'Your OTP is hidden')];
+  expect(list.filter((x) => matches(x, 'bank')).length).toBe(1);
+  expect(list.filter((x) => matches(x, 'chats')).length).toBe(1);
+  expect(list.filter((x) => matches(x, 'important')).length).toBe(1);
+  expect(byApp(list).map((g) => g.length)).toEqual([2, 1]);
 });

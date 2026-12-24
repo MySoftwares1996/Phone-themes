@@ -1,3 +1,4 @@
+import { DEFAULT_LARGE, DEFAULT_SMALL, isTile } from './tiles';
 /** What the Control Center's screens work out from what the phone says. No native calls here. */
 
 /** The kinds the Android side sorts into, which rules can use. */
@@ -164,35 +165,6 @@ export type Reminder = {
   done: boolean;
 };
 
-/** Tiles that switch something here. */
-export const SWITCH_TILES = ['torch', 'ringer', 'dnd', 'rotation'] as const;
-/** Tiles that open the phone's own page: a normal app may not switch these. */
-export const PAGE_TILES = {
-  wifi: 'Wi-Fi', bluetooth: 'Bluetooth', mobileData: 'Mobile data', hotspot: 'Hotspot', airplane: 'Aeroplane mode',
-  location: 'Location', nfc: 'NFC', batterySaver: 'Battery saver', darkMode: 'Dark mode', sound: 'Sound', display: 'Display',
-  battery: 'Battery use', storage: 'Storage', apps: 'Apps', permissions: 'Privacy', accessibility: 'Accessibility',
-  security: 'Security', date: 'Date and time', about: 'About phone',
-} as const;
-export type PageTile = keyof typeof PAGE_TILES;
-export type TileId = (typeof SWITCH_TILES)[number] | PageTile;
-export const TILE_NAMES: Record<TileId, string> = { torch: 'Torch', ringer: 'Ring mode', dnd: 'Do not disturb', rotation: 'Auto rotate', ...PAGE_TILES };
-export const ALL_TILES = Object.keys(TILE_NAMES) as TileId[];
-
-export function searchTiles(query: string): TileId[] {
-  const q = query.trim().toLowerCase();
-  return q ? ALL_TILES.filter((t) => TILE_NAMES[t].toLowerCase().includes(q)) : ALL_TILES;
-}
-
-export const BLOCKS = ['battery', 'switches', 'brightness', 'sound', 'shortcuts', 'storage'] as const;
-export type Block = (typeof BLOCKS)[number];
-export const BLOCK_NAMES: Record<Block, string> = {
-  battery: 'Battery and network',
-  switches: 'Quick switches',
-  brightness: 'Screen',
-  sound: 'Volume',
-  shortcuts: 'Phone settings',
-  storage: 'Storage',
-};
 
 /** Days of history to keep; 0 keeps everything. */
 export const KEEP_DAYS = [7, 30, 90, 0] as const;
@@ -203,23 +175,21 @@ export type CcSettings = {
   retentionDays: number;
   /** Apps whose notifications are never saved. */
   excluded: string[];
-  order: Block[];
-  hidden: Block[];
-  /** The tiles shown, in order. */
-  tiles: TileId[];
+  /** The big tiles, in order. */
+  large: string[];
+  /** The small ones under the sliders. */
+  small: string[];
 };
 
 export function readCcSettings(saved: unknown): CcSettings {
   const s = (saved && typeof saved === 'object' ? saved : {}) as Partial<Record<keyof CcSettings, unknown>>;
-  const blocks = (v: unknown) => (Array.isArray(v) ? v.filter((b): b is Block => (BLOCKS as readonly unknown[]).includes(b)) : []);
+  const tiles = (v: unknown, otherwise: string[]) => (Array.isArray(v) ? [...new Set(v.filter(isTile))] : [...otherwise]);
   return {
-    tiles: Array.isArray(s.tiles) ? [...new Set(s.tiles.filter((t): t is TileId => (ALL_TILES as unknown[]).includes(t)))] : [...SWITCH_TILES],
+    large: tiles(s.large, DEFAULT_LARGE),
+    small: tiles(s.small, DEFAULT_SMALL),
     record: s.record === true,
     retentionDays: (KEEP_DAYS as readonly unknown[]).includes(s.retentionDays) ? (s.retentionDays as number) : 30,
     excluded: Array.isArray(s.excluded) ? s.excluded.filter((p): p is string => typeof p === 'string') : [],
-    // A block added by a later version shows up at the end.
-    order: [...new Set([...blocks(s.order), ...BLOCKS])],
-    hidden: blocks(s.hidden),
   };
 }
 

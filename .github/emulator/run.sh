@@ -497,8 +497,9 @@ service_on() {
   adb shell settings put secure accessibility_enabled 1
   sleep 6
 }
-NC='text="Notification Center"'
-CC='text="Control Center"'
+# Each centre is known by something only it has: the history button, and the torch tile.
+NC='content-desc="Show (history|current)"'
+CC='content-desc="Torch"'
 shade_open() { sh_ dumpsys window | grep -E "mCurrentFocus" | grep -q "NotificationShade"; }
 # Reading the screen pauses accessibility services: a moment for the strips to come back before a pull.
 pull() { sleep 4; adb shell input swipe "$1" 5 "$1" $((H * 40 / 100)) 300; sleep 4; }
@@ -549,7 +550,7 @@ if tap_node "^Snooze 1 hour$"; then
 else
   shot no-snooze; fail "No Snooze button"
 fi
-tap_node "^History$"; sleep 2
+tap_node "^Show history$"; sleep 2
 if tap_node "^Start saving$"; then
   sleep 2
   adb shell "cmd notification post -S bigtext -t 'Bank sender' bank-test 'Rs 250 debited from your account'" >/dev/null
@@ -563,21 +564,85 @@ else
 fi
 slide_right
 is "$CC" "Swipe works from the history list"
-if tap_node "^Add or remove tiles$"; then
-  sleep 2; tap_node "^Search tiles$"; sleep 1; adb shell input text "blue"; sleep 2
-  tap_node "^Tile Bluetooth$"; sleep 1; shot tile-search
+home; pull_right
+# Scrolls down until a node is named $1.
+scroll_to() {
+  local i
+  for i in 1 2 3 4 5 6 7 8 9; do
+    dump; find_node "$1" >/dev/null && return 0
+    adb shell input swipe $((W / 2)) $((H * 78 / 100)) $((W / 2)) $((H * 38 / 100)) 300; sleep 1
+  done
+  return 1
+}
+scroll_up() { local i; for i in 1 2 3 4 5 6; do adb shell input swipe $((W / 2)) $((H * 30 / 100)) $((W / 2)) $((H * 85 / 100)) 150; done; sleep 1; }
+# Taps it a moment after finding it, when the accessibility service is connected again.
+press_() {
+  scroll_to "$1" || return 1
+  local xy
+  xy=$(find_node "$1") || return 1
+  sleep 4; adb shell input tap $xy; sleep 2
+}
+adb shell appops set $PKG WRITE_SETTINGS allow
+adb shell cmd notification allow_dnd $PKG
+rot=$(setting system accelerometer_rotation)
+press_ "^Auto rotate$"; [ "$(setting system accelerometer_rotation)" != "$rot" ] && pass "Auto rotate tile changes the phone" || fail "Auto rotate tile did not change the phone"
+press_ "^Auto rotate$"; [ "$(setting system accelerometer_rotation)" = "$rot" ] && pass "Auto rotate tile changes it back" || fail "Auto rotate did not change back"
+press_ "^Do not disturb$"; [ "$(setting global zen_mode)" != 0 ] && pass "Do not disturb tile turns it on" || fail "Do not disturb did not turn on"
+press_ "^Do not disturb$"; [ "$(setting global zen_mode)" = 0 ] && pass "Do not disturb tile turns it off" || fail "Do not disturb stayed on"
+shot controls
+shots() { sh_ "ls /sdcard/Pictures/Screenshots 2>/dev/null" | grep -c . ; }
+n=$(shots); press_ "^Screenshot$"; sleep 5
+[ "$(shots)" -gt "$n" ] && pass "Screenshot tile saves a screenshot" || fail "No screenshot was saved"
+in_panel && fail "The panel stayed open for the screenshot" || pass "The panel closes before the screenshot"
+home; pull_right
+if press_ "^More$"; then
+  press_ "^Make QR$" && sleep 1 && tap_node "^Make a QR code$" && sleep 1 && adb shell input text "hello" && sleep 2
+  shot make-qr
+  is 'content-desc="QR code"' "A QR code is drawn for typed text"
+  back; sleep 1; in_panel || pull_right
+  tap_node "^Done$"; sleep 1; scroll_up
+  scroll_to "^Screen off after$|^SCREEN OFF AFTER$" && pass "More shows the other settings" || fail "More did not open"
+  scroll_to "^This phone$|^THIS PHONE$" && pass "The phone's own details show" || fail "No This phone section"
+  shot this-phone
+else
+  shot no-more; fail "No More tile"
+fi
+home; pull_right
+if press_ "^Edit tiles$"; then
+  tap_node "^Search tiles$"; sleep 1; adb shell input text "flight"; sleep 2
+  tap_node "^Aeroplane mode: Small$"; sleep 1; shot tile-editor
   adb shell input keyevent KEYCODE_ESCAPE; sleep 1
   in_panel || pull_right
-  tap_node "^Done$"; sleep 2
-  is "Bluetooth ›" "A tile can be added from the search"
+  press_ "^Done$"; scroll_up
+  scroll_to "^Aeroplane mode$" && pass "A tile can be added from the search" || fail "The added tile is not shown"
 else
-  shot no-tile-button; fail "No Add or remove tiles button"
+  shot no-edit-tiles; fail "No Edit tiles button"
 fi
-for i in 1 2 3 4 5; do dump; screen_has "This phone" && break; adb shell input swipe $((W / 2)) $((H * 80 / 100)) $((W / 2)) $((H * 25 / 100)) 250; sleep 1; done
-shot this-phone
-screen_has "This phone" && pass "The phone's own details show" || fail "No This phone card"
-if tap_node "^Android.s own panel$"; then
-  sleep 4; shade_open && pass "Android's own panel is still reachable from its button" || fail "Android's own panel did not open from the button"
+home; pull_right
+# Screen recording: Android's own question, then a video in Movies.
+videos() { sh_ "ls /sdcard/Movies/PhoneThemes 2>/dev/null" | grep -c '\.mp4' ; }
+n=$(videos)
+if press_ "^Screen record$"; then
+  sleep 2; shot record-consent
+  tap_node "^A single app$|^Share one app$|^Record one app$" && sleep 1 && tap_node "^Entire screen$|^Share entire screen$|^Record entire screen$" && sleep 1
+  tap_node "^Start$|^Start now$|^Start recording$|^Share screen$|^Next$"; sleep 6
+  shot recording
+  in_panel || pull_right
+  press_ "^Screen record$"; sleep 5
+  [ "$(videos)" -gt "$n" ] && pass "Screen recording saves a video" || fail "No recording was saved"
+else
+  shot no-record; fail "No Screen record tile"
+fi
+home; pull_right
+if press_ "^Lock phone$"; then
+  sleep 3; if locked || [ "$(sh_ dumpsys power | grep -c 'mWakefulness=Awake')" = 0 ]; then pass "Lock tile locks the phone"; else shot lock-tile; fail "Lock tile did not lock"; fi
+  adb shell input keyevent KEYCODE_WAKEUP; sleep 1; adb shell wm dismiss-keyguard; sleep 2
+else
+  shot no-lock-tile; fail "No Lock phone tile"
+fi
+home; pull_right
+if press_ "^Android.s own panel$"; then
+  sleep 3; shade_open && pass "Android's own panel is still reachable from its button" || fail "Android's own panel did not open from the button"
   back; sleep 2
 else
   shot no-own-panel; fail "No button for Android's own panel"
