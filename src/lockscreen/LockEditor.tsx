@@ -1,427 +1,455 @@
-import { useState, type ReactNode } from 'react';
-import { Alert, KeyboardAvoidingView, Modal, PanResponder, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useEffect, useState, type ReactNode } from 'react';
+import {
+  Animated,
+  Modal,
+  PermissionsAndroid,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type Permission,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LauncherKit } from '../../modules/launcher-kit';
-import { Text, TextInput } from '../design/systemFont';
-import { useMinute } from '../hooks/useMinute';
+import { Slider } from '../components/Slider';
+import { Text } from '../design/systemFont';
 import { noted } from '../support/errorLog';
-import { useNextEvent, useWeather } from '../widgets/useWidgetData';
+import { CITIES } from '../widgets/parts/clock';
 import {
-  BACKGROUNDS,
-  CLOCK_NAMES,
-  CLOCKS,
-  COLOUR_NAMES,
-  COLOURS,
-  DEFAULT_LOOKS,
-  FINISHES,
-  SCENES,
-  WIDGET_NAMES,
+  BUTTONS,
+  CLOCK_MAX,
+  CLOCK_MIN,
+  COLORS,
+  DEFAULT_LOCK,
+  FONTS,
+  INFO_LINES,
+  loadLock,
+  MAX_WIDGETS,
+  saveLock,
+  SIZE_PICKS,
+  STYLES,
+  WALLPAPERS,
+  WEIGHTS,
   WIDGETS,
-  type Layout,
-  type Look,
-  type Part,
-  type Widget,
+  type ClockFont,
+  type ClockWeight,
+  type LockConfig,
 } from './config';
-import { Clock } from './Clock';
-import { LockFace } from './LockFace';
-import { LockFoot } from './LockFoot';
+import { LockScreen, type LockRegion } from './LockScreen';
 
-const SCENE_NAMES = ['Aurora', 'Slate', 'Sunset', 'Black', 'Forest', 'Amber'];
-const PART_NAMES: Record<Part, string> = { facts: 'Info card', music: 'Music', note: 'My note', notifications: 'Notifications' };
+type Section = LockRegion | 'look' | 'style';
+const SHEET_H = 330;
+const SECTIONS: { id: Section; label: string }[] = [
+  { id: 'style', label: 'Style' },
+  { id: 'clock', label: 'Clock' },
+  { id: 'widgets', label: 'Widgets' },
+  { id: 'notes', label: 'Notifications' },
+  { id: 'buttons', label: 'Buttons' },
+  { id: 'look', label: 'Wallpaper' },
+];
 
-function Choices<T extends string | number | boolean>({
-  title,
-  options,
-  value,
-  onChange,
-}: {
-  title: string;
-  options: readonly (readonly [T, string])[];
-  value: T;
-  onChange: (v: T) => void;
-}) {
-  return (
-    <>
-      <Text style={styles.label}>{title}</Text>
-      <View style={styles.row}>
-        {options.map(([v, name]) => (
-          <Big key={String(v)} label={name} on={v === value} onPress={() => onChange(v)} />
-        ))}
-      </View>
-    </>
-  );
+/** A tap felt in the hand. */
+function tap() {
+  try {
+    LauncherKit?.haptic();
+  } catch {
+    // no window to tap from
+  }
 }
 
-function Big({ label, on, onPress, children }: { label: string; on?: boolean; onPress: () => void; children?: ReactNode }) {
+function Chip({ label, on, onPress, wide }: { label: string; on?: boolean; onPress: () => void; wide?: boolean }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={children ? label : undefined}
       accessibilityState={{ selected: !!on }}
-      onPress={onPress}
-      style={[styles.big, on && styles.bigOn]}
+      onPress={() => {
+        tap();
+        onPress();
+      }}
+      style={({ pressed }) => [styles.chip, on && styles.chipOn, wide && { paddingHorizontal: 14 }, pressed && { opacity: 0.7 }]}
     >
-      {children ?? <Text style={styles.bigText}>{label}</Text>}
+      <Text style={[styles.chipText, on && styles.chipTextOn]}>{label}</Text>
     </Pressable>
   );
 }
 
-/** A plain slider from 0 to 1: drag or tap. */
-function Slider({ title, value, onChange }: { title: string; value: number; onChange: (v: number) => void }) {
-  const [width, setWidth] = useState(1);
-  const at = (x: number) => onChange(Math.round(Math.min(1, Math.max(0, x / width)) * 20) / 20);
-  const pan = PanResponder.create({
-    onStartShouldSetPanResponder: () => true,
-    onPanResponderTerminationRequest: () => false,
-    onPanResponderGrant: (e) => at(e.nativeEvent.locationX),
-    onPanResponderMove: (e) => at(e.nativeEvent.locationX),
-  });
+function Group({ title, children, note }: { title: string; children: ReactNode; note?: string }) {
   return (
-    <>
-      <Text style={styles.label}>{title}</Text>
-      <View
-        accessible
-        accessibilityRole="adjustable"
-        accessibilityLabel={title}
-        accessibilityValue={{ min: 0, max: 100, now: Math.round(value * 100) }}
-        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-        onAccessibilityAction={(e) => onChange(Math.min(1, Math.max(0, value + (e.nativeEvent.actionName === 'increment' ? 0.1 : -0.1))))}
-        onLayout={(e) => setWidth(e.nativeEvent.layout.width || 1)}
-        style={styles.slider}
-        {...pan.panHandlers}
-      >
-        {/* Touches go to the whole slider, so their position is measured from its left edge. */}
-        <View pointerEvents="none" style={styles.track}>
-          <View style={[styles.filled, { width: `${value * 100}%` }]} />
-        </View>
-        <View pointerEvents="none" style={[styles.knob, { left: `${value * 100}%` }]} />
-      </View>
-    </>
+    <View style={{ marginTop: 12 }}>
+      <Text style={styles.groupTitle}>{title}</Text>
+      {!!note && <Text style={styles.note}>{note}</Text>}
+      <View style={styles.chips}>{children}</View>
+    </View>
   );
 }
 
-const TABS = [
-  ['clock', 'Clock'],
-  ['background', 'Background'],
-  ['cards', 'Widgets'],
-  ['buttons', 'Buttons'],
-] as const;
-type Tab = (typeof TABS)[number][0];
+function Toggle({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
+  return <Chip label={`${value ? '✓ ' : ''}${label}`} on={value} onPress={() => onChange(!value)} wide />;
+}
 
-/**
- * Edits one layout's look on the lock screen itself, drawn full size, with the choices in a drawer at the bottom. Done
- * keeps the changes, Close drops them, and tapping the open tab again puts the drawer away to see the whole screen.
- */
-export function LockEditor({
-  layout,
-  start,
-  onDone,
-  onCancel,
-  onPhoto,
-}: {
-  layout: Layout;
-  start: Look;
-  onDone: (look: Look) => void;
-  onCancel: () => void;
-  /** A new picture was chosen: the phone keeps one, so whoever used the old one must get this one. */
-  onPhoto?: (photo: string) => void;
-}) {
-  const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
-  const now = useMinute();
-  const [tab, setTab] = useState<Tab | null>('clock');
-  // Each change keeps the look before it, for Undo; dragging one slider counts as one change.
-  const [{ look, past, last }, setState] = useState({ look: start, past: [] as Look[], last: '' });
-  const change = (patch: Partial<Look>) =>
-    setState((s) => {
-      const key = Object.keys(patch).join();
-      const again = key === s.last && ('size' in patch || 'dim' in patch || 'blur' in patch || 'solid' in patch || 'greeting' in patch);
-      return { look: { ...s.look, ...patch }, past: again ? s.past : [...s.past, s.look], last: key };
-    });
-  const undo = () => setState((s) => (s.past.length ? { look: s.past[s.past.length - 1], past: s.past.slice(0, -1), last: '' } : s));
-  // Only for asking Android's permission when such a widget is added.
-  const weather = useWeather(false);
-  const event = useNextEvent(false);
+/** The weight that goes with a font, so picking Thin or Light shows them as they are. */
+const FONT_WEIGHT: Partial<Record<ClockFont, ClockWeight>> = { thin: 'thin', light: 'light', bold: 'bold', glass: 'bold' };
 
-  const toggle = (w: Widget) => {
-    const on = look.widgets.includes(w);
-    change({ widgets: WIDGETS.filter((x) => (x === w ? !on : look.widgets.includes(x))) });
-    if (on) return;
-    if (w === 'weather') weather.request();
-    if (w === 'event') event.request();
-  };
-  const resize = (by: number) => change({ size: Math.round(Math.min(1, Math.max(0, look.size + by)) * 20) / 20 });
-  const move = (part: Part, by: number) => {
-    const order = [...look.order];
-    const from = order.indexOf(part);
-    const to = from + by;
-    if (to < 0 || to >= order.length) return;
-    [order[from], order[to]] = [order[to], order[from]];
-    change({ order });
-  };
-  const choosePhoto = () => {
-    LauncherKit?.pickLockPhotoAsync().then((photo) => {
-      if (!photo) return;
-      // The phone deletes the picture used before, so Undo must not bring back its address.
-      setState((s) => ({
-        look: { ...s.look, photo, sky: false },
-        past: [...s.past, s.look].map((l) => (l.photo ? { ...l, photo } : l)),
-        last: 'photo',
-      }));
-      onPhoto?.(photo);
-    }, noted('LockScreen'));
-  };
-  const digits = !['words', 'dial', 'dots'].includes(look.clock);
-  const toggleSky = () => {
-    change({ sky: !look.sky, ...(look.sky ? {} : { photo: null, scene: null }) });
-    // The sky greys over with the weather, which needs Android's permission.
-    if (!look.sky) weather.request();
-  };
-  // Close and Back ask first, so changes are not lost by a stray swipe.
-  const leave = () => {
-    if (!past.length) return onCancel();
-    Alert.alert('Discard your changes?', undefined, [
-      { text: 'Keep editing', style: 'cancel' },
-      { text: 'Discard', style: 'destructive', onPress: onCancel },
-    ]);
-  };
+/** The clock's size: drag for any size, or tap a quick pick. */
+function SizeControl({ value, set }: { value: number; set: (size: number) => void }) {
+  const toValue = (v: number) => Math.round(CLOCK_MIN + v * (CLOCK_MAX - CLOCK_MIN));
+  return (
+    <View style={{ marginTop: 12 }}>
+      <Text style={styles.groupTitle}>Size · {value}</Text>
+      <Slider
+        value={(value - CLOCK_MIN) / (CLOCK_MAX - CLOCK_MIN)}
+        onChange={(v) => {
+          const next = toValue(v);
+          if (next !== value) set(next);
+        }}
+        icon={() => null}
+        accessibilityLabel="Clock size"
+        orientation="horizontal"
+        trackColor="rgba(255,255,255,0.12)"
+        fillColor="#0A84FF"
+        style={styles.sizeTrack}
+      />
+      <View style={styles.chips}>
+        {SIZE_PICKS.map((p) => (
+          <Chip key={p.label} label={p.label} on={value === p.size} onPress={() => set(p.size)} />
+        ))}
+      </View>
+    </View>
+  );
+}
 
-  const pages: Record<Tab, ReactNode> = {
-    clock: (
-      <>
-        {/* First, so it is in sight without scrolling. */}
-        <View style={styles.sizeRow}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Smaller clock" onPress={() => resize(-0.1)} style={styles.step}>
-            <Text style={styles.stepText}>−</Text>
-          </Pressable>
-          <View style={styles.grow}>
-            <Slider title="Clock size" value={look.size} onChange={(size) => change({ size })} />
-          </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Bigger clock" onPress={() => resize(0.1)} style={styles.step}>
-            <Text style={styles.stepText}>+</Text>
-          </Pressable>
-        </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator persistentScrollbar contentContainerStyle={styles.strip}>
-          {CLOCKS.map((c) => (
-            <Big key={c} label={CLOCK_NAMES[c]} on={look.clock === c} onPress={() => change({ clock: c })}>
-              <View style={styles.sample}>
-                <Clock finish={look.finish} kind={c} colour={look.colour} now={now} format={look.format} size={24} />
+function Options({ section, lock, set }: { section: Section; lock: LockConfig; set: (p: Partial<LockConfig>) => void }) {
+  switch (section) {
+    case 'style':
+      return (
+        <>
+          <Group title="Style" note="Sets the whole look in one tap; your colours, widgets and buttons stay.">
+            {STYLES.map((st) => (
+              <Pressable
+                key={st.id}
+                accessibilityRole="button"
+                accessibilityState={{ selected: lock.style === st.id }}
+                accessibilityHint={st.hint}
+                onPress={() => {
+                  tap();
+                  // A style's own colour (Neon, Digital) only replaces plain white: a colour the user chose stays.
+                  const { color, ...rest } = st.preset;
+                  set({ ...rest, ...(color && lock.color === 'white' ? { color } : {}), style: st.id });
+                }}
+                style={({ pressed }) => [styles.styleCard, lock.style === st.id && styles.chipOn, pressed && { opacity: 0.7 }]}
+              >
+                <Ionicons name={st.icon as keyof typeof Ionicons.glyphMap} size={18} color={lock.style === st.id ? '#000' : '#fff'} />
+                <Text style={[styles.chipText, lock.style === st.id && styles.chipTextOn]}>{st.label}</Text>
+              </Pressable>
+            ))}
+          </Group>
+          <SizeControl value={lock.clockSize} set={(clockSize) => set({ clockSize })} />
+          <Group title="Position">
+            <Chip label="Top" on={lock.position === 'top'} onPress={() => set({ position: 'top' })} />
+            <Chip label="Middle" on={lock.position === 'middle'} onPress={() => set({ position: 'middle' })} />
+            <Chip label="Lower" on={lock.position === 'lower'} onPress={() => set({ position: 'lower' })} />
+          </Group>
+          <Group title="Align">
+            <Chip label="Left" on={lock.align === 'left'} onPress={() => set({ align: 'left' })} />
+            <Chip label="Centre" on={lock.align === 'center'} onPress={() => set({ align: 'center' })} />
+            <Chip label="Right" on={lock.align === 'right'} onPress={() => set({ align: 'right' })} />
+          </Group>
+          <Group title="Weight">
+            {WEIGHTS.map((w) => (
+              <Chip key={w.id} label={w.label} on={lock.weight === w.id} onPress={() => set({ weight: w.id })} />
+            ))}
+          </Group>
+          <Group title="Date">
+            <Chip label="Above" on={lock.date === 'above'} onPress={() => set({ date: 'above' })} />
+            <Chip label="Below" on={lock.date === 'below'} onPress={() => set({ date: 'below' })} />
+            <Chip label="Hidden" on={lock.date === 'hidden'} onPress={() => set({ date: 'hidden' })} />
+          </Group>
+          <Group title="Time">
+            <Chip label="12-hour" on={!lock.hour24} onPress={() => set({ hour24: false })} />
+            <Chip label="24-hour" on={lock.hour24} onPress={() => set({ hour24: true })} />
+            <Toggle label="Leading zero" value={lock.leadingZero} onChange={(leadingZero) => set({ leadingZero })} />
+            <Toggle label="Seconds" value={lock.seconds} onChange={(seconds) => set({ seconds })} />
+          </Group>
+        </>
+      );
+    case 'clock':
+      return (
+        <>
+          <Group title="Font">
+            {FONTS.map((f) => (
+              <Chip
+                key={f.id}
+                label={f.label}
+                on={lock.font === f.id}
+                onPress={() => set({ font: f.id, ...(FONT_WEIGHT[f.id] ? { weight: FONT_WEIGHT[f.id] } : {}) })}
+              />
+            ))}
+          </Group>
+          <Group title="Colour">
+            {COLORS.map((c) => (
+              <Pressable
+                key={c.id}
+                accessibilityRole="button"
+                accessibilityLabel={c.label}
+                accessibilityState={{ selected: lock.color === c.id }}
+                onPress={() => {
+                  tap();
+                  set({ color: c.id });
+                }}
+                style={[styles.swatch, lock.color === c.id && styles.swatchOn]}
+              >
+                {c.colors.map((col, i) => (
+                  <View key={i} style={{ flex: 1, backgroundColor: col }} />
+                ))}
+              </Pressable>
+            ))}
+          </Group>
+          <Group title="Line with the date">
+            {INFO_LINES.map((i) => (
+              <Chip key={i.id} label={i.label} on={lock.info === i.id} onPress={() => set({ info: i.id })} />
+            ))}
+          </Group>
+        </>
+      );
+    case 'widgets': {
+      const move = (i: number, by: number) => {
+        const next = [...lock.widgets];
+        const j = i + by;
+        if (j < 0 || j >= next.length) return;
+        [next[i], next[j]] = [next[j], next[i]];
+        set({ widgets: next });
+      };
+      return (
+        <>
+          <Group title={`On the lock screen (${lock.widgets.length} of ${MAX_WIDGETS})`} note="Tap ‹ › to reorder, × to remove.">
+            {lock.widgets.length === 0 && <Text style={styles.note}>None yet: add some below.</Text>}
+            {lock.widgets.map((w, i) => (
+              <View key={w} style={[styles.chip, styles.chipOn, styles.slot]}>
+                <Pressable hitSlop={12} onPress={() => move(i, -1)} accessibilityLabel="Move left">
+                  <Ionicons name="chevron-back" size={16} color="#000" />
+                </Pressable>
+                <Text style={styles.chipTextOn}>{WIDGETS.find((x) => x.id === w)?.label}</Text>
+                <Pressable hitSlop={12} onPress={() => move(i, 1)} accessibilityLabel="Move right">
+                  <Ionicons name="chevron-forward" size={16} color="#000" />
+                </Pressable>
+                <Pressable hitSlop={12} onPress={() => set({ widgets: lock.widgets.filter((x) => x !== w) })} accessibilityLabel="Remove">
+                  <Ionicons name="close-circle" size={17} color="#FF3B30" />
+                </Pressable>
               </View>
-              <Text style={styles.small}>{CLOCK_NAMES[c]}</Text>
-            </Big>
-          ))}
-        </ScrollView>
-        <Text style={styles.label}>Swipe for all {CLOCKS.length} clock styles</Text>
-        <Text style={styles.label}>Finish</Text>
-        <View style={styles.row}>
-          {FINISHES.map((f) => {
-            const name = f === 'texture' ? 'Texture' : 'Contrast';
-            return (
-              <Big key={f} label={name} on={look.finish === f} onPress={() => change({ finish: f })}>
-                <View style={styles.sample}>
-                  <Clock finish={f} kind={look.clock} colour={look.colour} now={now} format={look.format} size={24} />
-                </View>
-                <Text style={styles.small}>{name}</Text>
-              </Big>
-            );
-          })}
-        </View>
-        <Text style={styles.label}>Colour</Text>
-        <View style={styles.row}>
-          {COLOURS.map((c, i) => (
-            <Pressable
-              key={c}
-              accessibilityRole="button"
-              accessibilityLabel={COLOUR_NAMES[i]}
-              accessibilityState={{ selected: look.colour === c }}
-              onPress={() => change({ colour: c })}
-              style={[styles.dot, { backgroundColor: c }, look.colour === c && styles.dotOn]}
+            ))}
+          </Group>
+          <Group title="Add">
+            {WIDGETS.filter((w) => !lock.widgets.includes(w.id)).map((w) => (
+              <Chip
+                key={w.id}
+                label={`＋ ${w.label}`}
+                onPress={() => {
+                  if (lock.widgets.length >= MAX_WIDGETS) return;
+                  set({ widgets: [...lock.widgets, w.id] });
+                  // Earbud battery needs "Nearby devices" access (asked once, on builds that have the widget).
+                  if (w.id === 'buds' && Platform.OS === 'android' && Number(Platform.Version) >= 31) {
+                    PermissionsAndroid.request('android.permission.BLUETOOTH_CONNECT' as Permission).catch(noted('LockEditor'));
+                  }
+                }}
+              />
+            ))}
+          </Group>
+          {lock.widgets.includes('world') && (
+            <Group title="World clock city">
+              {CITIES.map((c) => (
+                <Chip key={c.zone} label={c.name} on={lock.worldZone === c.zone} onPress={() => set({ worldZone: c.zone })} />
+              ))}
+            </Group>
+          )}
+        </>
+      );
+    }
+    case 'notes':
+      return (
+        <>
+          <Group title="Show as">
+            <Chip label="Count" on={lock.notes === 'count'} onPress={() => set({ notes: 'count' })} />
+            <Chip label="Stack by app" on={lock.notes === 'stack'} onPress={() => set({ notes: 'stack' })} />
+            <Chip label="List" on={lock.notes === 'list'} onPress={() => set({ notes: 'list' })} />
+          </Group>
+          <Group title="Before unlocking" note="Anyone holding your phone can see the lock screen.">
+            <Chip label="Hide text (app and count)" on={lock.privacy === 'hide'} onPress={() => set({ privacy: 'hide' })} />
+            <Chip label="Show text" on={lock.privacy === 'show'} onPress={() => set({ privacy: 'show' })} />
+            <Chip label="Show nothing" on={lock.privacy === 'none'} onPress={() => set({ privacy: 'none' })} />
+          </Group>
+          <Group title="Also show">
+            <Toggle label="Now playing" value={lock.media} onChange={(media) => set({ media })} />
+            <Toggle label="Darker cards" value={lock.shade} onChange={(shade) => set({ shade })} />
+          </Group>
+        </>
+      );
+    case 'buttons':
+      return (
+        <>
+          <Group title="Left button">
+            {BUTTONS.map((b) => (
+              <Chip key={b.id} label={b.label} on={lock.left === b.id} onPress={() => set({ left: b.id })} />
+            ))}
+          </Group>
+          <Group title="Right button">
+            {BUTTONS.map((b) => (
+              <Chip key={b.id} label={b.label} on={lock.right === b.id} onPress={() => set({ right: b.id })} />
+            ))}
+          </Group>
+        </>
+      );
+    default:
+      return (
+        <>
+          <Group title="Wallpaper">
+            <Chip label="Same as home" on={lock.wallpaper === 'same'} onPress={() => set({ wallpaper: 'same' })} />
+            {WALLPAPERS.map((w) => (
+              <Chip key={w.id} label={w.name} on={lock.wallpaper === w.id} onPress={() => set({ wallpaper: w.id })} />
+            ))}
+            {!!lock.photo && <Chip label="My photo" on={lock.wallpaper === 'photo'} onPress={() => set({ wallpaper: 'photo' })} />}
+            <Chip
+              label="Choose a photo…"
+              onPress={() => {
+                LauncherKit?.pickLockPhotoAsync?.().then((photo) => photo && set({ wallpaper: 'photo', photo }), noted('LockEditor'));
+              }}
+              wide
             />
-          ))}
-        </View>
-        <Choices title="Place" options={[['left', 'Left'], ['centre', 'Middle'], ['right', 'Right']]} value={look.place} onChange={(place) => change({ place })} />
-        {digits && (
-          <Choices title="Format" options={[['auto', 'Phone default'], ['12', '12 hour'], ['24', '24 hour']]} value={look.format} onChange={(format) => change({ format })} />
-        )}
-      </>
-    ),
-    background: (
-      <>
-        <View style={styles.row}>
-          <Big label="Living sky: follows time and weather" on={look.sky} onPress={toggleSky} />
-        </View>
-        <Choices title="Night mode (10 pm to 6 am)" options={[[true, 'Dim'], [false, 'Off']]} value={look.night} onChange={(night) => change({ night })} />
-        <View style={styles.row}>
-          {[null, ...SCENES.map((_, i) => i)].map((i) => {
-            const colours = i === null ? BACKGROUNDS[layout] : SCENES[i];
-            return (
-              <Big key={String(i)} label={i === null ? 'Own colours' : SCENE_NAMES[i]} on={!look.sky && look.scene === i && !look.photo} onPress={() => change({ scene: i, photo: null, sky: false })}>
-                <View style={[styles.swatch, { backgroundColor: colours[0] }]} />
-                <Text style={styles.small}>{i === null ? 'Own' : SCENE_NAMES[i]}</Text>
-              </Big>
-            );
-          })}
-        </View>
-        <View style={styles.row}>
-          <Big label={look.photo ? 'Change photo' : 'Choose photo'} on={!!look.photo} onPress={choosePhoto} />
-          {look.photo && <Big label="Remove photo" onPress={() => change({ photo: null })} />}
-        </View>
-        {look.photo && (
-          <>
-            <Slider title="Darken photo" value={look.dim} onChange={(dim) => change({ dim })} />
-            <Slider title="Blur photo" value={look.blur} onChange={(blur) => change({ blur })} />
-          </>
-        )}
-      </>
-    ),
-    cards: (
-      <>
-        {[
-          ...WIDGETS.map((w) => ({ name: WIDGET_NAMES[w], on: look.widgets.includes(w), flip: () => toggle(w) })),
-          { name: 'Music', on: look.music, flip: () => change({ music: !look.music }) },
-          { name: 'My note', on: look.noteOn, flip: () => change({ noteOn: !look.noteOn }) },
-          { name: 'Greeting', on: look.greetingOn, flip: () => change({ greetingOn: !look.greetingOn }) },
-        ].map(({ name, on, flip }) => (
-          <View key={name} style={styles.order}>
-            <Text style={[styles.bigText, styles.grow, !on && styles.faded]}>{name}</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel={`${on ? 'Remove' : 'Add'} ${name}`} onPress={flip} style={[styles.addRemove, !on && styles.done]}>
-              <Text style={styles.linkText}>{on ? 'Remove' : '+ Add'}</Text>
-            </Pressable>
-          </View>
-        ))}
-        {look.greetingOn && (
-          <TextInput
-            accessibilityLabel="Greeting text"
-            placeholder="Good morning (automatic), or type your own"
-            placeholderTextColor="rgba(255,255,255,0.5)"
-            value={look.greeting}
-            maxLength={40}
-            onChangeText={(greeting) => change({ greeting })}
-            style={styles.input}
-          />
-        )}
-        {look.noteOn && (
-          <TextInput
-            accessibilityLabel="Note text"
-            placeholder="Write your note. Anyone can read it on the locked phone."
-            placeholderTextColor="rgba(255,255,255,0.5)"
-            value={look.note}
-            maxLength={200}
-            multiline
-            onChangeText={(note) => change({ note })}
-            style={styles.input}
-          />
-        )}
-        <Choices title="Notifications" options={[[true, 'Grouped by app'], [false, 'One by one']]} value={look.grouped} onChange={(grouped) => change({ grouped })} />
-        <Text style={styles.label}>Order on the screen</Text>
-        {look.order.map((part) => (
-          <View key={part} style={styles.order}>
-            <Text style={[styles.bigText, styles.grow]}>{PART_NAMES[part]}</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel={`${PART_NAMES[part]} up`} onPress={() => move(part, -1)} style={styles.arrow}>
-              <Text style={styles.bigText}>▲</Text>
-            </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel={`${PART_NAMES[part]} down`} onPress={() => move(part, 1)} style={styles.arrow}>
-              <Text style={styles.bigText}>▼</Text>
-            </Pressable>
-          </View>
-        ))}
-        <Slider title="How solid the cards are" value={look.solid} onChange={(solid) => change({ solid })} />
-        <Choices title="Card corners" options={[['round', 'Round'], ['soft', 'Soft'], ['square', 'Square']]} value={look.corners} onChange={(corners) => change({ corners })} />
-      </>
-    ),
-    buttons: (
-      <>
-        <Choices title="Left button" options={[['torch', 'Torch'], ['camera', 'Camera'], ['none', 'None']]} value={look.left} onChange={(left) => change({ left })} />
-        <Choices title="Right button" options={[['torch', 'Torch'], ['camera', 'Camera'], ['none', 'None']]} value={look.right} onChange={(right) => change({ right })} />
-        <Choices title="Bottom text" options={[['both', 'Bar and words'], ['bar', 'Bar only'], ['none', 'Hidden']]} value={look.hint} onChange={(hint) => change({ hint })} />
-        <View style={styles.row}>
-          <Big label="Reset this lock screen" onPress={() => change(DEFAULT_LOOKS[layout])} />
-        </View>
-      </>
-    ),
+          </Group>
+          <Group title="Dim">
+            {[0, 0.15, 0.3, 0.45].map((d) => (
+              <Chip key={d} label={d === 0 ? 'Off' : `${Math.round(d * 100)}%`} on={lock.dim === d} onPress={() => set({ dim: d })} />
+            ))}
+          </Group>
+          <Group title="Comfort">
+            <Toggle label="Darker at night (8 pm–6 am)" value={lock.nightDim} onChange={(nightDim) => set({ nightDim })} />
+            <Toggle label="Night & charging glance" value={lock.glance} onChange={(glance) => set({ glance })} />
+          </Group>
+          <Group title="Start over">
+            <Chip label="Reset lock screen" onPress={() => set({ ...DEFAULT_LOCK, photo: lock.photo })} wide />
+          </Group>
+        </>
+      );
+  }
+}
+
+/** Changing styles: the new look settles in with a short fade and lift instead of jumping. */
+function StyleChange({ children }: { children: ReactNode }) {
+  const [t] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.timing(t, { toValue: 1, duration: 260, useNativeDriver: true }).start();
+  }, [t]);
+  const scale = t.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1] });
+  return <Animated.View style={{ flex: 1, opacity: t, transform: [{ scale }] }}>{children}</Animated.View>;
+}
+
+/** Customize the lock screen on a live copy of it: tap a part (or a tab) and pick from the sheet. Saved as you go. */
+export function LockEditor({ onClose }: { onClose: () => void }) {
+  const insets = useSafeAreaInsets();
+  const [section, setSection] = useState<Section>('style');
+  const [lock, setLock] = useState(loadLock);
+  // Applied to the newest settings, not the ones drawn: a chosen photo arrives after the chooser closes.
+  const set = (patch: Partial<LockConfig>) => {
+    const next = { ...loadLock(), ...patch };
+    saveLock(next);
+    setLock(next);
   };
+  const { width, height } = useWindowDimensions();
+  // The whole lock screen stays in view, shrunk above the options sheet (like the iPhone's editor).
+  const topH = insets.top + 44;
+  const previewScale = Math.min(1, Math.max(0.4, (height - topH - SHEET_H - insets.bottom - 12) / height));
 
   return (
-    <Modal visible animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={leave}>
+    <Modal visible animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <View style={styles.fill}>
-        <LockFace layout={layout} look={look} onPick={(part) => setTab(part === 'clock' ? 'clock' : 'cards')} />
-        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-          <LockFoot look={look} glass={layout === 'glance'} />
+        <View
+          style={[
+            styles.previewBox,
+            {
+              width,
+              height,
+              top: topH,
+              transform: [{ scale: previewScale }],
+              borderRadius: 36 / previewScale,
+            },
+          ]}
+        >
+          <StyleChange key={lock.style}>
+          <LockScreen
+            config={lock}
+            preview
+            selected={section === 'look' ? null : section === 'style' ? 'clock' : section}
+            onRegion={(r) => {
+              tap();
+              setSection(r);
+            }}
+          />
+          </StyleChange>
         </View>
-        <View style={[styles.top, { top: insets.top + 6 }]}>
-          <Pressable accessibilityRole="button" onPress={leave} style={styles.link}>
-            <Text style={styles.linkText}>Close</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityState={{ disabled: !past.length }} disabled={!past.length} onPress={undo} style={[styles.link, !past.length && styles.faded]}>
-            <Text style={styles.linkText}>Undo</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" onPress={() => onDone(look)} style={[styles.link, styles.done]}>
-            <Text style={styles.linkText}>Done</Text>
+        <View style={[styles.top, { paddingTop: insets.top + 6 }]}>
+          <Text style={styles.topTitle}>Customize lock screen</Text>
+          <Pressable accessibilityRole="button" onPress={onClose} hitSlop={10} style={styles.done}>
+            <Text style={styles.doneText}>Done</Text>
           </Pressable>
         </View>
-        <KeyboardAvoidingView behavior="padding" pointerEvents="box-none" style={styles.bottom}>
-          <View style={[styles.drawer, { paddingBottom: insets.bottom + 6 }]}>
-            <View style={styles.tabs}>
-              {TABS.map(([id, name]) => (
-                <Pressable
-                  key={id}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: tab === id }}
-                  onPress={() => setTab(tab === id ? null : id)}
-                  style={styles.tab}
-                >
-                  <Text style={[styles.tabText, tab === id && styles.tabOn]}>{name}</Text>
-                </Pressable>
-              ))}
-            </View>
-            {tab && (
-              <ScrollView key={tab} style={{ maxHeight: height * 0.34 }} contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled" persistentScrollbar>
-                {pages[tab]}
-              </ScrollView>
-            )}
-          </View>
-        </KeyboardAvoidingView>
+        <View style={[styles.sheet, { paddingBottom: insets.bottom + 12, height: SHEET_H + insets.bottom }]}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabBar} contentContainerStyle={styles.tabs}>
+            {SECTIONS.map((s) => (
+              <Chip key={s.id} label={s.label} on={section === s.id} onPress={() => setSection(s.id)} />
+            ))}
+          </ScrollView>
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 6 }}>
+            <Options section={section} lock={lock} set={set} />
+          </ScrollView>
+        </View>
       </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, backgroundColor: '#101218' },
-  grow: { flex: 1 },
-  top: { position: 'absolute', left: 12, right: 12, flexDirection: 'row', justifyContent: 'space-between' },
-  link: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 18, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.5)' },
-  done: { backgroundColor: '#8B7BFF' },
-  linkText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
-  faded: { opacity: 0.35 },
-  bottom: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, justifyContent: 'flex-end' },
-  drawer: { backgroundColor: 'rgba(16,18,24,0.94)', borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 14 },
-  tabs: { flexDirection: 'row' },
-  tab: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
-  tabText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
-  tabOn: { color: '#8B7BFF', fontWeight: '800' },
-  page: { paddingTop: 4, paddingBottom: 10, gap: 10 },
-  strip: { gap: 8, paddingBottom: 4 },
-  sizeRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 6 },
-  step: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.1)' },
-  stepText: { color: '#FFFFFF', fontSize: 22, fontWeight: '700' },
-  addRemove: { minHeight: 40, minWidth: 88, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.12)' },
-  sample: { height: 58, minWidth: 68, alignItems: 'center', justifyContent: 'center' },
-  label: { color: 'rgba(255,255,255,0.65)', fontSize: 12 },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  big: { minHeight: 52, minWidth: 72, flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, borderWidth: 2, borderColor: 'rgba(255,255,255,0.14)', backgroundColor: 'rgba(255,255,255,0.08)' },
-  bigOn: { borderColor: '#8B7BFF', backgroundColor: 'rgba(139,123,255,0.25)' },
-  bigText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
-  small: { color: '#FFFFFF', fontSize: 11, marginTop: 4 },
-  swatch: { width: 34, height: 34, borderRadius: 10, borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' },
-  dot: { width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: 'rgba(255,255,255,0.4)' },
-  dotOn: { borderWidth: 5, borderColor: '#8B7BFF' },
-  input: { color: '#FFFFFF', fontSize: 14, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12 },
-  order: { flexDirection: 'row', alignItems: 'center', minHeight: 48 },
-  arrow: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  slider: { height: 40, justifyContent: 'center', marginHorizontal: 10 },
-  track: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.15)', overflow: 'hidden' },
-  filled: { height: 6, backgroundColor: '#8B7BFF' },
-  knob: { position: 'absolute', width: 22, height: 22, marginLeft: -11, borderRadius: 11, backgroundColor: '#FFFFFF' },
+  fill: { flex: 1, backgroundColor: '#000' },
+  previewBox: { position: 'absolute', left: 0, overflow: 'hidden', transformOrigin: 'top center' },
+  top: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingBottom: 8,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+  },
+  topTitle: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  done: { position: 'absolute', right: 16, bottom: 6, backgroundColor: '#0A84FF', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 6 },
+  doneText: { color: '#fff', fontWeight: '700', fontSize: 14 },
+  sheet: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(28,30,40,0.97)',
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+  },
+  tabBar: { flexGrow: 0, flexShrink: 0 },
+  tabs: { gap: 7, paddingBottom: 4, alignItems: 'center' },
+  groupTitle: { color: '#fff', fontSize: 14, fontWeight: '700' },
+  note: { color: 'rgba(200,210,230,0.75)', fontSize: 12, marginTop: 2 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 7 },
+  chip: { paddingHorizontal: 11, paddingVertical: 7, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.1)' },
+  chipOn: { backgroundColor: '#fff' },
+  chipText: { color: '#fff', fontSize: 13 },
+  chipTextOn: { color: '#000', fontSize: 13, fontWeight: '700' },
+  slot: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  swatch: { width: 32, height: 32, borderRadius: 16, overflow: 'hidden', borderWidth: 2, borderColor: 'rgba(255,255,255,0.25)' },
+  swatchOn: { borderColor: '#0A84FF', borderWidth: 3 },
+  styleCard: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.1)' },
+  sizeTrack: { height: 30, borderRadius: 15, marginTop: 8 },
 });

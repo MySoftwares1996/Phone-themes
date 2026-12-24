@@ -12,7 +12,7 @@ import { HomeScreenSettings } from './help/homeScreen';
 import { LockScreenSettings } from './help/lockScreen';
 import { LauncherKit } from '../../modules/launcher-kit';
 import { CrashCard, ReportRow, UpdatesRow, VersionCard } from './help/sections';
-import { isLockOn } from '../lockscreen/config';
+import { editorAsked, isLockOn } from '../lockscreen/config';
 import { ChargingRow } from './help/charging';
 import { readChecks, SetupCheck } from './help/setupCheck';
 import { ThemeSettings } from './help/themes';
@@ -41,6 +41,8 @@ export function HelpSheet({
   const needed = visible && !page ? readChecks().filter((c) => !c.ok).length : 0;
   // Settings always opens on its first page.
   if (!visible && !mounted && page) setPage(null);
+  // Touch and hold on the lock screen: straight to its page, which opens the editor.
+  if (visible && !page && editorAsked()) setPage('lock');
   useBackLayer(visible && !!page, () => setPage(null));
 
   useEffect(() => {

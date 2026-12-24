@@ -1,23 +1,24 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { AppState, StyleSheet, Switch } from 'react-native';
+import { AppState, Switch } from 'react-native';
 
 import { LauncherKit } from '../../../modules/launcher-kit';
-import { BACKGROUNDS, LAYOUT_NAMES, LAYOUTS, isLockOn, loadLock, saveLock, setLockOn, sharePhoto, type Layout, type LockConfig } from '../../lockscreen/config';
+import { editorAsked, editorOpened, isLockOn, setLockOn } from '../../lockscreen/config';
 import { LockEditor } from '../../lockscreen/LockEditor';
-import { ACCENT, Card, Heading, Row, SWITCH_TRACK, TINTS } from './ui';
+import { Card, Row, SWITCH_TRACK, TINTS } from './ui';
 
 const serviceOn = () => !!LauncherKit?.isLockServiceOn();
 
-/** Settings → Lock screen: on or off, then the four layouts; tapping one uses it and opens its editor. */
+/** Settings → Lock screen: on or off, then Customize: the clock styles, widgets, notifications, buttons and wallpaper. */
 export function LockScreenSettings() {
   const [on, setOn] = useState(isLockOn);
   const [allowed, setAllowed] = useState(serviceOn);
   const [notes, setNotes] = useState(() => !!LauncherKit?.hasNotificationAccess());
-  const [config, setConfig] = useState(loadLock);
-  const [editing, setEditing] = useState<Layout | null>(null);
+  // Asked for by touch and hold on the lock screen: the editor is open at once.
+  const [editing, setEditing] = useState(editorAsked);
+  useEffect(() => {
+    if (editing) editorOpened();
+  }, [editing]);
   // Back from one of Android's settings pages: look again.
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => {
@@ -27,11 +28,6 @@ export function LockScreenSettings() {
     });
     return () => sub.remove();
   }, []);
-
-  const keep = (next: LockConfig) => {
-    saveLock(next);
-    setConfig(next);
-  };
 
   return (
     <>
@@ -72,42 +68,12 @@ export function LockScreenSettings() {
           />
         )}
       </Card>
-      <Heading>Designs</Heading>
       <Card>
-        {LAYOUTS.map((layout) => (
-          <Row
-            key={layout}
-            title={LAYOUT_NAMES[layout]}
-            subtitle={config.layout === layout ? 'In use · tap to edit' : undefined}
-            // A small patch of the design's own colours.
-            left={<LinearGradient colors={BACKGROUNDS[layout]} style={styles.swatch} />}
-            right={config.layout === layout ? <Ionicons name="checkmark-circle" size={22} color={ACCENT} /> : undefined}
-            onPress={() => {
-              keep({ ...config, layout });
-              setEditing(layout);
-            }}
-            chevron
-          />
-        ))}
+        <Row title="Customize" subtitle="Clock style, widgets, notifications, buttons, wallpaper" icon="color-palette" tint={TINTS.blue} onPress={() => setEditing(true)} chevron />
       </Card>
       {/* The editor is dark: light clock and battery over it. */}
       {editing && <StatusBar style="light" />}
-      {editing && (
-        <LockEditor
-          layout={editing}
-          start={config.looks[editing]}
-          onCancel={() => setEditing(null)}
-          onPhoto={(photo) => keep(sharePhoto(config, photo))}
-          onDone={(look) => {
-            keep({ ...config, looks: { ...config.looks, [editing]: look } });
-            setEditing(null);
-          }}
-        />
-      )}
+      {editing && <LockEditor onClose={() => setEditing(false)} />}
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  swatch: { width: 36, height: 44, borderRadius: 9, borderWidth: 1, borderColor: 'rgba(0,0,0,0.12)' },
-});

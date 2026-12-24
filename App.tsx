@@ -8,6 +8,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { LauncherKit } from './modules/launcher-kit';
 import { dockShortcuts } from './src/apps';
+import { editorAsked, editorPending } from './src/lockscreen/config';
 import { AppDrawer } from './src/components/AppDrawer';
 import { Dock } from './src/components/Dock';
 import { HelpSheet } from './src/components/HelpSheet';
@@ -34,6 +35,26 @@ function HomeScreen() {
   const updates = useOtaUpdates();
   const [helpOpen, setHelpOpen] = useState(false);
   const openHelp = useCallback(() => setHelpOpen(true), []);
+  // Touch and hold on the lock screen asks for its editor: open Settings once the phone is unlocked. A moment
+  // later than the Home press that comes with it, which closes everything.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const check = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (editorAsked()) setHelpOpen(true);
+        else if (editorPending()) check(); // still locked: look again shortly
+      }, 500);
+    };
+    check();
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && check());
+    const home = LauncherKit?.addListener('onHomePress', check);
+    return () => {
+      clearTimeout(timer);
+      sub.remove();
+      home?.remove();
+    };
+  }, []);
   /** The home screen, blurred behind the app drawer. */
   const homeRef = useRef<ComponentRef<typeof View>>(null);
 

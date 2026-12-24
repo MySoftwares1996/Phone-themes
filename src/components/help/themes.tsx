@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from '../../design/systemFont';
-import { BACKGROUNDS, SCENES } from '../../lockscreen/config';
+import { COLORS, WALLPAPERS } from '../../lockscreen/config';
 import { CORNER } from '../../settings/homeOptions';
 import { useLauncherSettings } from '../../settings/LauncherSettings';
 import { applyTheme, THEME_IDS, themeBefore, THEMES, undoTheme } from '../../settings/themes';
@@ -19,7 +19,7 @@ export function ThemeSettings() {
         {THEME_IDS.map((id) => {
           const pack = THEMES[id];
           const on = settings.theme === id;
-          const scene = pack.look.scene == null ? BACKGROUNDS[pack.layout] : SCENES[pack.look.scene];
+          const scene = WALLPAPERS.find((w) => w.id === pack.lock.wallpaper)?.colors ?? pack.home;
           return (
             <Pressable
               key={id}
@@ -36,7 +36,7 @@ export function ThemeSettings() {
               {/* The lock screen and the home screen, side by side. */}
               <View style={styles.pair}>
                 <LinearGradient colors={scene} style={styles.phone}>
-                  <Text style={[styles.time, { color: pack.look.colour }]}>8:30</Text>
+                  <Text style={[styles.time, { color: COLORS.find((c) => c.id === pack.lock.color)!.colors[0] }]}>8:30</Text>
                 </LinearGradient>
                 <LinearGradient colors={pack.home} style={[styles.phone, styles.home]}>
                   {[0, 1, 2, 3].map((i) => (
@@ -49,7 +49,7 @@ export function ThemeSettings() {
           );
         })}
       </View>
-      <Text style={styles.note}>A theme replaces that lock screen design’s clock and background. Turning the lock screen on or off stays with you.</Text>
+      <Text style={styles.note}>A theme replaces the lock screen’s clock style and background. Turning the lock screen on or off stays with you.</Text>
       {canUndo && (
         <Pressable
           accessibilityRole="button"

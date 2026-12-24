@@ -138,7 +138,7 @@ export function ClockWidget({ widget, width, height, active, editing, onLongPres
 
 // ---------- World clock ----------
 
-const CITIES: { name: string; zone: string }[] = [
+export const CITIES: { name: string; zone: string }[] = [
   { name: 'New York', zone: 'America/New_York' },
   { name: 'London', zone: 'Europe/London' },
   { name: 'Dubai', zone: 'Asia/Dubai' },
