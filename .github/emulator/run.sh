@@ -116,7 +116,7 @@ W=$(sh_ wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | cut -dx -f1)
 H=$(sh_ wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | cut -dx -f2)
 note "Screen ${W}x${H}, Android $(sh_ getprop ro.build.version.release) (API $(sh_ getprop ro.build.version.sdk))"
 # Which parts run: all of them, or only those named in the commit message, e.g. [emulator-test: panels].
-# Parts: panels settings lockscreen themes newapk crawlhome, crawllibrary, crawlwidgets, crawlsettings, crawlpickers, crawleditor, crawleditormore (setup always runs).
+# Parts: panels centres settings lockscreen themes newapk crawlhome, crawllibrary, crawlwidgets, crawlsettings, crawlpickers, crawleditor, crawleditormore (setup always runs).
 ONLY=${ONLY:-}
 want() { [ -z "$ONLY" ] || [[ " $ONLY " == *" $1 "* ]]; }
 [ -n "$ONLY" ] && note "Only these parts: $ONLY"
@@ -169,7 +169,6 @@ expect_shade() {
   else fail "$1: Android's panel did not open (front $(resumed))"; fi
   back; sleep 2
 }
-from_home() { adb shell input swipe $((W / 4)) $((H * 45 / 100)) $((W / 4)) $((H * 75 / 100)) 250; }
 over_app() { adb shell am start -a android.settings.SETTINGS >/dev/null 2>&1; sleep 3; }
 if want panels; then
 log "== Android's panels"
@@ -180,7 +179,7 @@ home; expect_shade "right edge at home" open_cc
 over_app; before=$(resumed)
 expect_shade "left edge over an app" open_nc
 [ "$(resumed)" = "$before" ] && pass "Back in the same app after the panel" || fail "After the panel the front is $(resumed), was $before"
-home; expect_shade "swipe down on the home screen" from_home
+# A swipe down in the middle of the home screen opens the theme's own centre (see the centres part).
 home
 # Control: if a pull failed, count the same pull over Settings with our app installed and without it, on this emulator.
 pulls() {
@@ -486,6 +485,144 @@ else
 fi
 grep_log() { adb logcat -d -v brief 2>/dev/null | grep -E "ReactNativeJS.*\[[A-Za-z ]+\]" | tail -8; }
 grep_log | while IFS= read -r line; do note "App error: $line"; done
+home
+fi
+
+########## The launcher's own Notification Center and Control Center ##########
+if want centres; then
+log "== Centres"
+SERVICE=$PKG/$KIT.LockScreenService
+service_on() {
+  adb shell settings put secure enabled_accessibility_services $SERVICE
+  adb shell settings put secure accessibility_enabled 1
+  sleep 6
+}
+NC='text="Notification Center"'
+CC='text="Control Center"'
+shade_open() { sh_ dumpsys window | grep -E "mCurrentFocus" | grep -q "NotificationShade"; }
+# Reading the screen pauses accessibility services: a moment for the strips to come back before a pull.
+pull() { sleep 4; adb shell input swipe "$1" 5 "$1" $((H * 40 / 100)) 300; sleep 4; }
+pull_left() { pull $((W / 5)); }
+pull_right() { pull $((W * 4 / 5)); }
+# A sideways swipe near the title, clear of the sliders.
+slide_right() { adb shell input swipe $((W / 5)) $((H * 11 / 100)) $((W * 4 / 5)) $((H * 11 / 100)) 250; sleep 2; }
+slide_left() { adb shell input swipe $((W * 4 / 5)) $((H * 11 / 100)) $((W / 5)) $((H * 11 / 100)) 250; sleep 2; }
+# $1 which title, $2 what is being checked
+is() {
+  if see "$1"; then pass "$2"; else shot "$(echo "$2" | tr -c 'A-Za-z0-9' '-')"; fail "$2 (front $(resumed))"; fi
+}
+in_panel() { case "$(resumed)" in *PanelActivity*) return 0 ;; *) return 1 ;; esac; }
+service_on
+adb shell "cmd notification post -S bigtext -t 'Centre sender' centre-test 'Centre test message'" >/dev/null
+sleep 3
+for where in home app; do
+  if [ $where = app ]; then adb shell am start -a android.settings.SETTINGS >/dev/null 2>&1; sleep 3; else home; fi
+  before=$(resumed)
+  pull_left; shot "nc-from-$where"
+  is "$NC" "Left pull at $where opens the theme's Notification Center"
+  shade_open && fail "Android's panel also opened ($where)" || pass "Android's panel stays closed ($where, left)"
+  slide_right; is "$CC" "Swipe right goes to Control Center ($where)"
+  slide_left; is "$NC" "Swipe left goes back to Notification Center ($where)"
+  slide_left; is "$NC" "Swipe left again stays on Notification Center ($where)"
+  back; sleep 2
+  [ "$(resumed)" = "$before" ] && pass "Back returns to where it was ($where)" || fail "Back left the front at $(resumed), was $before ($where)"
+  pull_right; shot "cc-from-$where"
+  is "$CC" "Right pull at $where opens the theme's Control Center"
+  shade_open && fail "Android's panel also opened ($where)" || pass "Android's panel stays closed ($where, right)"
+  slide_right; is "$CC" "Swipe right again stays on Control Center ($where)"
+  tap_node "^Close$"; sleep 3
+  [ "$(resumed)" = "$before" ] && pass "The close button returns to where it was ($where)" || fail "Close left the front at $(resumed), was $before ($where)"
+done
+home
+pull_left; pull_right
+is "$CC" "A right pull while the Notification Center is open shows Control Center"
+pull_left
+is "$NC" "A left pull while Control Center is open shows Notification Center"
+home; sleep 2
+in_panel && fail "Home did not leave the centre" || pass "Home leaves the centre"
+
+log "== Centre contents"
+pull_left
+is "Centre test message" "A notification shows in the Now list"
+if tap_node "^Snooze 1 hour$"; then
+  sleep 3; dump; screen_has "Centre test message" && fail "Snooze left it in the list" || pass "Snooze takes it off the list"
+else
+  shot no-snooze; fail "No Snooze button"
+fi
+tap_node "^History$"; sleep 2
+if tap_node "^Start saving$"; then
+  sleep 2
+  adb shell "cmd notification post -S bigtext -t 'Bank sender' bank-test 'Rs 250 debited from your account'" >/dev/null
+  sleep 5
+  is "Bank sender" "History saves a new notification once turned on"
+  shot history
+  tap_node "Bank sender"; sleep 2; shot history-open
+  is "Remind me" "An entry opens with reminder, kind and priority"
+else
+  shot no-start-saving; fail "No Start saving button"
+fi
+slide_right
+is "$CC" "Swipe works from the history list"
+if tap_node "^Add or remove tiles$"; then
+  sleep 2; tap_node "^Search tiles$"; sleep 1; adb shell input text "blue"; sleep 2
+  tap_node "^Tile Bluetooth$"; sleep 1; shot tile-search
+  adb shell input keyevent KEYCODE_ESCAPE; sleep 1
+  in_panel || pull_right
+  tap_node "^Done$"; sleep 2
+  is "Bluetooth ›" "A tile can be added from the search"
+else
+  shot no-tile-button; fail "No Add or remove tiles button"
+fi
+for i in 1 2 3 4 5; do dump; screen_has "This phone" && break; adb shell input swipe $((W / 2)) $((H * 80 / 100)) $((W / 2)) $((H * 25 / 100)) 250; sleep 1; done
+shot this-phone
+screen_has "This phone" && pass "The phone's own details show" || fail "No This phone card"
+if tap_node "^Android.s own panel$"; then
+  sleep 4; shade_open && pass "Android's own panel is still reachable from its button" || fail "Android's own panel did not open from the button"
+  back; sleep 2
+else
+  shot no-own-panel; fail "No button for Android's own panel"
+fi
+home
+# Android's panel opened some other way (a phone that handles the status bar itself): taken over.
+sleep 5
+adb shell cmd statusbar expand-notifications; sleep 6; shot takeover
+is "$NC" "Android's panel opened another way is replaced by the theme's"
+shade_open && fail "Android's panel stayed open behind" || pass "Android's panel was put away"
+home
+
+log "== Centres from the home screen itself"
+adb shell input swipe $((W / 4)) $((H * 45 / 100)) $((W / 4)) $((H * 75 / 100)) 250; sleep 3
+is "$NC" "A swipe down on the left of the home screen opens Notification Center"
+slide_right; is "$CC" "Swipe right from there goes to Control Center"
+back; sleep 1
+adb shell input swipe $((W * 3 / 4)) $((H * 45 / 100)) $((W * 3 / 4)) $((H * 75 / 100)) 250; sleep 3
+is "$CC" "A swipe down on the right of the home screen opens Control Center"
+back; sleep 1
+
+log "== Lock screen and the switch"
+adb shell locksettings set-pin $PIN >/dev/null 2>&1
+sleep 6
+adb shell input keyevent KEYCODE_SLEEP; sleep 4
+adb shell input keyevent KEYCODE_WAKEUP; sleep 3
+pull_left; shot pull-on-lock
+in_panel && fail "A centre opened on the locked phone" || pass "No centre on the locked phone"
+adb shell wm dismiss-keyguard; sleep 1; adb shell input text $PIN; adb shell input keyevent KEYCODE_ENTER; sleep 3
+adb shell locksettings clear --old $PIN >/dev/null 2>&1
+home; sleep 3
+pull_left
+is "$NC" "After unlocking the pull works again"
+back; sleep 1
+if open_settings && tap_node "^Control Center$"; then
+  sleep 2; tap_node "^Swipe down from the top, anywhere$"; sleep 1; shot swipe-switch-off
+  home; pull_left
+  if shade_open && ! in_panel; then pass "Switched off, Android's own panel is back"; else fail "Switched off, the pull still gave $(resumed)"; fi
+  back; sleep 2; home
+  open_settings && tap_node "^Control Center$" && sleep 2 && tap_node "^Swipe down from the top, anywhere$"
+  home; pull_left
+  is "$NC" "Switched on again, the theme's centre opens"
+else
+  shot no-control-settings; fail "Could not open Settings, Control Center"
+fi
 home
 fi
 

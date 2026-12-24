@@ -16,6 +16,10 @@ jest.mock('../modules/launcher-kit', () => ({
     getNotifications: () => [],
     addListener: () => ({ remove: () => {} }),
     haptic: () => true,
+    getSetting: () => null,
+    setSetting: () => {},
+    isLockServiceOn: () => false,
+    openLockServiceSettings: () => {},
     getAppIconAsync: async () => '',
   },
 }));
@@ -49,11 +53,12 @@ jest.mock('../src/controlcenter/native', () => {
 });
 
 import { Toggle } from '../src/components/Toggle';
+import { isAcross, swipedTo } from '../src/controlcenter/Panel';
 import { ControlCenterPage } from '../src/controlcenter/ControlCenterPage';
 import { Panel } from '../src/controlcenter/Panel';
 import { pullDown } from '../src/systemPanels';
 import {
-  canSaveReminder, categoryOf, decorate, filterHistory, groupByApp, historyStats, readCcSettings, reminderTime, setOverride, statistics, whenText,
+  canSaveReminder, categoryOf, decorate, filterHistory, groupByApp, historyStats, readCcSettings, reminderTime, searchTiles, setOverride, statistics, whenText,
   type HistoryItem,
 } from '../src/controlcenter/logic';
 
@@ -256,4 +261,19 @@ test('from a saved notification: a reminder, a corrected kind, and the statistic
   expect(store.get('overrides')).toBeDefined();
   await press('Statistics');
   expect(shows('Last 30 days')).toBe(true);
+});
+
+test('a swipe across moves between the two centres, one way each', () => {
+  expect(swipedTo('notifications', 100)).toBe('controls');
+  expect(swipedTo('notifications', -100)).toBe('notifications');
+  expect(swipedTo('controls', -100)).toBe('notifications');
+  expect(swipedTo('controls', 100)).toBe('controls');
+  expect(isAcross(80, 10)).toBe(true);
+  expect(isAcross(30, 60)).toBe(false);
+});
+
+test('tiles: defaults, unknown ones dropped, and the search', () => {
+  expect(readCcSettings(null).tiles).toEqual(['torch', 'ringer', 'dnd', 'rotation']);
+  expect(readCcSettings({ tiles: ['wifi', 'nonsense', 'wifi'] }).tiles).toEqual(['wifi']);
+  expect(searchTiles('blue')).toEqual(['bluetooth']);
 });

@@ -6,24 +6,28 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Configuration
 import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 
 /**
- * Lets the lock screen appear: Android only allows a screen to be opened from the background by a service the user
- * turned on under Accessibility. It hears the screen going off and the charger going in or out, and shows the
- * charging animation on top; it reads no screen and no typing.
+ * The one service the user turns on under Accessibility. It opens the lock screen as the screen goes off (Android
+ * only allows that from such a service), shows the charging animation, and runs the swipe from the top of any screen
+ * ([TopSwipe]). It looks at which system windows are open; it reads no typing.
  */
 class LockScreenService : AccessibilityService() {
   private var watching = false
   private val charging by lazy { ChargingOverlay(this) }
+  private var topSwipe: TopSwipe? = null
   private val screen = object : BroadcastReceiver() {
     override fun onReceive(context: Context?, intent: Intent?) {
       when (intent?.action) {
         Intent.ACTION_SCREEN_OFF -> {
           charging.remove()
+          topSwipe?.sync(off = true)
           LockScreenActivity.show(this@LockScreenService)
         }
+        Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> topSwipe?.sync()
         Intent.ACTION_POWER_CONNECTED -> charging.show(true)
         Intent.ACTION_POWER_DISCONNECTED -> charging.show(false)
       }
@@ -36,18 +40,32 @@ class LockScreenService : AccessibilityService() {
       val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
       filter.addAction(Intent.ACTION_POWER_CONNECTED)
       filter.addAction(Intent.ACTION_POWER_DISCONNECTED)
+      filter.addAction(Intent.ACTION_SCREEN_ON)
+      filter.addAction(Intent.ACTION_USER_PRESENT)
       registerReceiver(screen, filter)
     }.isSuccess
+    if (topSwipe == null) topSwipe = TopSwipe(this).also { it.start() }
+  }
+
+  /** The screen turned or changed size: the strips are made again to fit. */
+  override fun onConfigurationChanged(newConfig: Configuration) {
+    super.onConfigurationChanged(newConfig)
+    topSwipe?.restart()
   }
 
   override fun onDestroy() {
+    topSwipe?.stop()
+    topSwipe = null
     charging.remove()
     if (watching) runCatching { unregisterReceiver(screen) }
     watching = false
     super.onDestroy()
   }
 
-  override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+  /** Runs for every window change on the phone: a failure here must never take the launcher down. */
+  override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+    runCatching { if (event != null) topSwipe?.onEvent(event) }
+  }
 
   override fun onInterrupt() {}
 

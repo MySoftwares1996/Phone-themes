@@ -154,6 +154,12 @@ class NotificationCenterService : NotificationListenerService() {
             "postTime" to sbn.postTime.toDouble(),
             "secret" to isSecret(service, sbn),
             "clearable" to sbn.isClearable,
+            // The sending app's own buttons; "reply" marks one that takes typed text.
+            "actions" to (sbn.notification.actions?.mapIndexedNotNull { i, a ->
+              val label = a.title?.toString()
+              if (label.isNullOrBlank()) null
+              else mapOf("index" to i, "title" to label, "reply" to (a.remoteInputs?.any { it.allowFreeFormInput } == true))
+            } ?: emptyList<Map<String, Any>>()),
           )
         }
         .sortedByDescending { it["postTime"] as Double }
@@ -163,6 +169,37 @@ class NotificationCenterService : NotificationListenerService() {
     fun dismiss(key: String): Boolean {
       val service = instance ?: return false
       return runCatching { service.cancelNotification(key) }.isSuccess
+    }
+
+    /** Presses one of the notification's own buttons; [reply] is the typed answer for one that takes text. */
+    fun act(context: Context, key: String, index: Int, reply: String): Boolean {
+      val service = instance ?: return false
+      val sbn = runCatching { service.activeNotifications.firstOrNull { it.key == key } }.getOrNull() ?: return false
+      val action = sbn.notification.actions?.getOrNull(index) ?: return false
+      val inputs = action.remoteInputs
+      val input = inputs?.firstOrNull { it.allowFreeFormInput }
+      if (input != null && reply.isBlank()) return false
+      return runCatching {
+        val fill = Intent()
+        if (input != null) {
+          val results = android.os.Bundle().apply { putCharSequence(input.resultKey, reply) }
+          android.app.RemoteInput.addResultsToIntent(inputs, fill, results)
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 34) {
+          val options = ActivityOptions.makeBasic()
+            .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+          action.actionIntent.send(context, 0, fill, null, null, null, options.toBundle())
+        } else {
+          action.actionIntent.send(context, 0, fill)
+        }
+      }.isSuccess
+    }
+
+    /** Takes it off the phone's list for a while; Android puts it back. */
+    fun snooze(key: String, minutes: Int): Boolean {
+      val service = instance ?: return false
+      if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) return false
+      return runCatching { service.snoozeNotification(key, minutes * 60_000L) }.isSuccess
     }
 
     /** What tapping it would do, or its app when it has no tap of its own; null when there is neither. */

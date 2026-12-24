@@ -35,7 +35,7 @@ export function readChecks(callsAllowed = true, lookAgain: () => void = () => {}
         ok: kit.isLockServiceOn(),
         optional: !lockOn && !charging,
         good: 'Allowed, for the lock screen and charging animation',
-        bad: 'Tap, then turn on “Phone Themes lock screen” under Accessibility',
+        bad: 'Tap, then turn on “Phone Themes swipe and lock screen” under Accessibility',
         fix: () => kit.openLockServiceSettings(),
       },
     );

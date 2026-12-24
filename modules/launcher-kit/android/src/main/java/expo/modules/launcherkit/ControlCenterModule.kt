@@ -80,6 +80,12 @@ class ControlCenterModule : Module() {
 
     Function("openPage") { page: String -> open(pages(page)) }
 
+    Function("notificationAction") { key: String, index: Int, reply: String ->
+      NotificationCenterService.act(appContext.currentActivity ?: context, key, index, reply)
+    }
+    Function("snoozeNotification") { key: String, minutes: Int -> NotificationCenterService.snooze(key, minutes) }
+    Function("getDevice") { device() }
+
     Function("openAccess") { access: String ->
       if (access == "write") {
         open(listOf(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:${context.packageName}")), Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS)))
@@ -133,6 +139,13 @@ class ControlCenterModule : Module() {
       "sound" -> listOf(Settings.ACTION_SOUND_SETTINGS)
       "storage" -> listOf(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)
       "about" -> listOf(Settings.ACTION_DEVICE_INFO_SETTINGS)
+      "apps" -> listOf(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS)
+      "permissions" -> listOf("android.settings.PRIVACY_SETTINGS")
+      "accessibility" -> listOf(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+      "display" -> listOf(Settings.ACTION_DISPLAY_SETTINGS)
+      "security" -> listOf(Settings.ACTION_SECURITY_SETTINGS)
+      "battery" -> listOf(Intent.ACTION_POWER_USAGE_SUMMARY)
+      "date" -> listOf(Settings.ACTION_DATE_SETTINGS)
       // This app's own info page, for permissions refused for good.
       "appInfo" -> return listOf(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")), Intent(Settings.ACTION_SETTINGS))
       else -> emptyList()
@@ -267,6 +280,25 @@ class ControlCenterModule : Module() {
       },
       "storageFree" to (storage?.availableBytes?.toDouble() ?: 0.0),
       "storageTotal" to (storage?.totalBytes?.toDouble() ?: 0.0),
+    )
+  }
+
+  /** What the phone says about itself: model, Android, memory, battery voltage and screen. */
+  private fun device(): Map<String, Any?> {
+    val memory = android.app.ActivityManager.MemoryInfo()
+    runCatching { context.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(memory) }
+    val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+    val millivolts = battery?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) ?: 0
+    val metrics = context.resources.displayMetrics
+    return mapOf(
+      "model" to listOf(Build.MANUFACTURER, Build.MODEL).joinToString(" "),
+      "android" to Build.VERSION.RELEASE,
+      "patch" to Build.VERSION.SECURITY_PATCH,
+      "processor" to if (Build.VERSION.SDK_INT >= 31) "${Build.SOC_MANUFACTURER} ${Build.SOC_MODEL}" else Build.HARDWARE,
+      "ramFree" to memory.availMem.toDouble(),
+      "ramTotal" to memory.totalMem.toDouble(),
+      "voltage" to if (millivolts > 0) millivolts / 1000.0 else null,
+      "screen" to "${metrics.widthPixels} × ${metrics.heightPixels}",
     )
   }
 

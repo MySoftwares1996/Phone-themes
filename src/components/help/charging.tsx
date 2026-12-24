@@ -21,7 +21,7 @@ export function ChargingRow() {
   return (
     <Row
       title="Charging animation"
-      subtitle={needs ? 'Tap here, then turn on “Phone Themes lock screen” under Accessibility' : undefined}
+      subtitle={needs ? 'Tap here, then turn on “Phone Themes swipe and lock screen” under Accessibility' : undefined}
       icon="battery-charging"
       tint={TINTS.green}
       onPress={needs ? () => LauncherKit?.openLockServiceSettings() : undefined}

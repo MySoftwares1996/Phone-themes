@@ -546,6 +546,7 @@ class LauncherKitModule : Module() {
 
     /** Pulls down the system notification shade (quick = true: the full quick settings). */
     Function("expandSystemShade") { quick: Boolean ->
+      TopSwipe.allowSystem()
       try {
         @Suppress("WrongConstant")
         val service = context.getSystemService("statusbar")

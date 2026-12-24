@@ -57,7 +57,7 @@ jobs:
           import json, sys
           named = sys.argv[1].split()
           # Every part, grouped so the emulators take about as long as each other.
-          default = ["panels", "settings", "lockscreen", "themes", "newapk", "crawlhome", "crawllibrary", "crawlwidgets", "crawlsettings", "crawlpickers", "crawleditor", "crawleditormore"]
+          default = ["panels", "centres", "settings", "lockscreen", "themes", "newapk", "crawlhome", "crawllibrary", "crawlwidgets", "crawlsettings", "crawlpickers", "crawleditor", "crawleditormore"]
           print("parts=" + json.dumps(named or default))
           PY
           cat "$GITHUB_OUTPUT"

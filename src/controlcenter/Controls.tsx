@@ -7,9 +7,11 @@ import { Slider } from '../components/Slider';
 import { Toggle } from '../components/Toggle';
 import { Text } from '../design/systemFont';
 import { space } from '../design/tokens';
-import { BLOCK_NAMES, gigabytes, readCcSettings, TIMEOUTS, timeoutName, type Block, type CcSettings } from './logic';
+import { Device } from './Device';
+import { BLOCK_NAMES, gigabytes, readCcSettings, TILE_NAMES, TIMEOUTS, timeoutName, type Block, type CcSettings, type PageTile, type TileId } from './logic';
 import { controlCenter, readSaved, writeSaved, type PhoneState, type SetResult } from './native';
 import { Button, local, Note, Pills } from './parts';
+import { TileEditor } from './Tiles';
 
 type Cc = NonNullable<typeof controlCenter>;
 type Ask = 'write' | 'dnd';
@@ -17,6 +19,12 @@ type Ask = 'write' | 'dnd';
 const RINGER = ['Ring', 'Vibrate', 'Silent'];
 const VOLUME_NAMES = { media: 'Media', ring: 'Ring', notification: 'Notifications', alarm: 'Alarm' };
 const NETWORK = { none: 'No network', wifi: 'Wi-Fi', mobile: 'Mobile data', other: 'Connected' };
+const PAGE_ICONS: Record<PageTile, ComponentProps<typeof Ionicons>['name']> = {
+  wifi: 'wifi', bluetooth: 'bluetooth', mobileData: 'cellular', hotspot: 'radio', airplane: 'airplane', location: 'location',
+  nfc: 'card', batterySaver: 'battery-half', darkMode: 'contrast', sound: 'volume-high', display: 'sunny', battery: 'battery-charging',
+  storage: 'server', apps: 'apps', permissions: 'shield-checkmark', accessibility: 'accessibility', security: 'lock-closed',
+  date: 'calendar', about: 'information-circle',
+};
 const onOff = (v: boolean | null) => (v === null ? undefined : v ? 'On' : 'Off');
 const ASK: Record<Ask, string> = {
   write: 'To change brightness, rotation and screen timeout, Android needs you to allow “Modify system settings” for Phone Themes. It is used for those three only.',
@@ -56,6 +64,7 @@ export function Controls({ cc }: { cc: Cc }) {
   const [ask, setAsk] = useState<Ask | null>(null);
   const [message, setMessage] = useState('');
   const [arranging, setArranging] = useState(false);
+  const [editingTiles, setEditingTiles] = useState(false);
   const [settings, setSettings] = useState(() => readCcSettings(readSaved('settings')));
   const save = (patch: Partial<CcSettings>) => {
     // Read again first: the Notifications tab changes the same settings.
@@ -87,6 +96,21 @@ export function Controls({ cc }: { cc: Cc }) {
     set('ringer', next === 2 && !state.canDnd ? 0 : next);
   };
 
+  const tile = (id: TileId) => {
+    switch (id) {
+      case 'torch':
+        return state.hasTorch ? <Tile key={id} icon="flashlight" label="Torch" on={state.torch} onPress={() => set('torch', state.torch ? 0 : 1)} /> : null;
+      case 'ringer':
+        return <Tile key={id} icon={state.ringer === 0 ? 'notifications' : state.ringer === 1 ? 'phone-portrait' : 'notifications-off'} label={RINGER[state.ringer]} on={state.ringer !== 0} onPress={nextRinger} />;
+      case 'dnd':
+        return <Tile key={id} icon="moon" label="Do not disturb" on={state.dnd} onPress={() => set('dnd', state.dnd ? 0 : 1)} />;
+      case 'rotation':
+        return <Tile key={id} icon="sync" label="Auto rotate" on={state.rotation} onPress={() => set('rotation', state.rotation ? 0 : 1)} />;
+      default:
+        return <Tile key={id} icon={PAGE_ICONS[id]} label={`${TILE_NAMES[id]} ›`} on={false} onPress={() => open(id)} />;
+    }
+  };
+
   const blocks: Record<Block, ReactNode> = {
     battery: (
       <Card>
@@ -98,12 +122,10 @@ export function Controls({ cc }: { cc: Cc }) {
       </Card>
     ),
     switches: (
-      <View style={local.grid}>
-        {state.hasTorch && <Tile icon="flashlight" label="Torch" on={state.torch} onPress={() => set('torch', state.torch ? 0 : 1)} />}
-        <Tile icon={state.ringer === 0 ? 'notifications' : state.ringer === 1 ? 'phone-portrait' : 'notifications-off'} label={RINGER[state.ringer]} on={state.ringer !== 0} onPress={nextRinger} />
-        <Tile icon="moon" label="Do not disturb" on={state.dnd} onPress={() => set('dnd', state.dnd ? 0 : 1)} />
-        <Tile icon="sync" label="Auto rotate" on={state.rotation} onPress={() => set('rotation', state.rotation ? 0 : 1)} />
-      </View>
+      <>
+        <View style={local.grid}>{settings.tiles.map(tile)}</View>
+        <Button title="Add or remove tiles" quiet onPress={() => setEditingTiles(true)} />
+      </>
     ),
     brightness: (
       <>
@@ -178,6 +200,10 @@ export function Controls({ cc }: { cc: Cc }) {
     ),
   };
 
+  if (editingTiles) {
+    return <TileEditor tiles={settings.tiles} onChange={(tiles) => save({ tiles })} onDone={() => setEditingTiles(false)} />;
+  }
+
   if (arranging) {
     const shown = readCcSettings(settings);
     return (
@@ -234,6 +260,7 @@ export function Controls({ cc }: { cc: Cc }) {
       {message ? <Note>{message}</Note> : null}
       {settings.order.filter((b) => !settings.hidden.includes(b)).map((b) => <View key={b} style={styles.group}>{blocks[b]}</View>)}
       <Button title="Arrange" quiet onPress={() => setArranging(true)} />
+      <Device cc={cc} />
     </>
   );
 }

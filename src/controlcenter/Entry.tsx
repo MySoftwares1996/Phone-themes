@@ -27,7 +27,7 @@ export function Entry({ packageName, head, title, text, open, onPress }: {
       <View style={styles.words}>
         <Text style={local.text} numberOfLines={1}>{head}</Text>
         {title ? <Text style={[local.text, styles.title]} numberOfLines={open ? undefined : 1}>{title}</Text> : null}
-        {text ? <Text style={local.text} numberOfLines={open ? undefined : 3}>{text}</Text> : null}
+        {text ? <Text style={local.text} numberOfLines={open ? undefined : 3} selectable={open}>{text}</Text> : null}
       </View>
     </Pressable>
   );

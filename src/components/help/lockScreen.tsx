@@ -54,7 +54,7 @@ export function LockScreenSettings() {
         {on && !allowed && (
           <Row
             title="One more step"
-            subtitle="Turn on “Phone Themes lock screen” under Accessibility"
+            subtitle="Turn on “Phone Themes swipe and lock screen” under Accessibility"
             onPress={() => LauncherKit?.openLockServiceSettings()}
             chevron
           />
