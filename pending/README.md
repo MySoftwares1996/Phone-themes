@@ -5,8 +5,19 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 
 ## Parked now
 
-Nothing. The uninstall box, the Clear style for other apps' widgets and the once-per-song music cover went into the APK
-the owner asked for on 24 Dec, together with the calendar fix (a holiday no longer hides the next meeting).
+- **`dialer.patch`: the owner's Dialer (1.7.2) built into this app** (owner, 24 Dec: "Build this dialer into this
+  app"). Adds `modules/dialer/` (Android), `src/dialer/` (screens), `tests/dialer/`, the `react-native-svg` package,
+  and opens the Dialer from the dock's Phone button. After applying, run `npm ci`.
+  Changed from the standalone app: no self-updater (this app has its own updates); live blur became a frosted colour;
+  swipes use React Native's own gestures; recordings, call notes and logs are kept out of Google backup.
+  **Android code has not been compiled**: the Google Maven host was blocked where it was written. Compile it (and
+  check the merged manifest) before any APK build. Nothing has run on a phone.
+  The Dialer can send SMS (the "Message" button, decline with a message) and record calls (microphone only): tell the
+  owner before building. It takes calls only after being set as the phone's default Phone app. Settings from the
+  standalone Dialer move over with its "Back Up Settings" and this one's "Restore Settings".
+
+The uninstall box, the Clear style for other apps' widgets and the once-per-song music cover went into the APK the owner
+asked for on 24 Dec, together with the calendar fix (a holiday no longer hides the next meeting).
 
 ## To do as part of the next APK build
 
@@ -41,10 +52,6 @@ If this app was ever made the phone's device owner (one adb command; the owner n
 given back BEFORE installing this APK, with an APK that still has `releaseDeviceOwner`.
 
 What earlier APKs contained is in this file's git history (last long version: 2475ab7).
-
-## Ideas that need an APK (nothing written)
-
-- Call recording and decline-with-SMS were never built (privacy, legal and cost questions).
 
 ## Rolling back a bad over-the-air update
 GitHub → Actions → "Roll back the last over-the-air update" → Run workflow. Blank group = the latest update on the
