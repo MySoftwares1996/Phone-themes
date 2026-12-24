@@ -7,7 +7,7 @@ import { Row, SWITCH_TRACK, TINTS } from './ui';
 /** Read by the Android side as the charger goes in or out. */
 const KEY = 'chargingAnimationOn';
 
-/** Settings → Charging animation: on or off. It is shown by the lock screen's service, so that must be allowed. */
+/** Settings → Charging animation: on or off. It is shown by the accessibility service, so that must be allowed. */
 export function ChargingRow() {
   const [on, setOn] = useState(() => LauncherKit?.getSetting(KEY) !== 'off');
   const [allowed, setAllowed] = useState(() => !!LauncherKit?.isLockServiceOn());

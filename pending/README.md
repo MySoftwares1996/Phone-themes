@@ -5,7 +5,10 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 
 ## Parked now
 
-Nothing.
+No patch written yet. The lock screen was removed from the JavaScript (24 Dec) and is switched off at start-up, but
+its Android side is still in the APK: `LockScreenActivity`, its part of `LockScreenService` (the charging animation
+stays), the notification dismiss/open and photo-picker functions, the service's name "Phone Themes lock screen", and
+`src/retiredLockScreen.tsx` which goes with them.
 
 ## Already built
 

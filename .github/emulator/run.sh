@@ -115,7 +115,7 @@ W=$(sh_ wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | cut -dx -f1)
 H=$(sh_ wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | cut -dx -f2)
 note "Screen ${W}x${H}, Android $(sh_ getprop ro.build.version.release) (API $(sh_ getprop ro.build.version.sdk))"
 # Which parts run: all of them, or only those named in the commit message, e.g. [emulator-test: panels].
-# Parts: panels settings lockscreen themes (setup always runs).
+# Parts: panels settings themes (setup always runs).
 ONLY=${ONLY:-}
 want() { [ -z "$ONLY" ] || [[ " $ONLY " == *" $1 "* ]]; }
 [ -n "$ONLY" ] && note "Only these parts: $ONLY"
@@ -212,7 +212,7 @@ log "== Settings"
 if open_settings; then
   shot settings
   expect "Home screen" "Settings opens with Home screen"
-  expect "Lock screen" "Settings has Lock screen"
+  expect "Phone check" "Settings has the Phone check"
   expect "Report a problem" "Settings has Report a problem"
   tap_node "^Home screen$"; sleep 2; shot home-screen-settings
   expect "Icon size" "Home screen settings open"
@@ -240,145 +240,7 @@ fi
 home
 fi
 
-########## 4. The lock screen ##########
-if want lockscreen; then
-log "== Lock screen"
-SERVICE=$PKG/$KIT.LockScreenService
-adb shell settings put secure enabled_accessibility_services $SERVICE
-adb shell settings put secure accessibility_enabled 1
-if open_settings && tap_node "^Lock screen$"; then
-  sleep 2
-  dump; tap_node "^Lock screen$" >/dev/null 2>&1
-  # The switch carries the page's name; the row title is not a button. Turn it on if it is off.
-  sleep 2; shot lock-settings
-  expect "Glass Glance" "Lock screen page lists the layouts"
-  if tap_node "Glass Glance"; then
-    sleep 3; shot editor-step-1
-    expect "Swipe for all [0-9]+ clock styles" "The editor opens on the clock styles"
-    tap_node "^Bigger clock$"; sleep 1
-    tap_node "^Bold$" || fail "No Bold clock style"
-    tap_node "^Texture$"; sleep 2; shot editor-texture
-    tap_node "^Widgets$"; sleep 2
-    tap_node "^Remove Weather$"; sleep 2; shot editor-widgets
-    expect "Add Weather" "A widget can be removed"
-    tap_node "^Add Weather$"; sleep 1
-    for t in Background Buttons; do
-      tap_node "^$t$"; sleep 2; shot "editor-$t"
-    done
-    expect "Bottom text" "Editor tabs open"
-    tap_node "^Done$"; sleep 2
-    expect "In use" "Done keeps Glass Glance in use"
-  else
-    fail "No Glass Glance row"
-  fi
-else
-  fail "Could not open Settings, Lock screen"
-fi
-home
-adb shell "cmd notification post -S bigtext -t 'Lock test sender' lock-test 'Secret code 4821'" >/dev/null
-adb shell locksettings set-pin $PIN >/dev/null 2>&1
-# Reading the screen pauses accessibility services: give it time to come back before the screen goes off.
-sleep 8
-sh_ dumpsys accessibility | grep -q "LockScreenService\|Phone Themes lock screen" && pass "Lock screen service on" || fail "Lock screen service not on"
-adb shell input keyevent KEYCODE_SLEEP; sleep 5
-adb shell input keyevent KEYCODE_WAKEUP; sleep 4
-shot lock-screen
-case "$(resumed)" in *LockScreenActivity*) pass "Our lock screen is in front after waking" ;; *) fail "Lock screen not in front: $(resumed)" ;; esac
-# Home while locked leaves for the phone's own screen; the next time the screen goes off, ours must be back.
-adb shell input keyevent KEYCODE_HOME; sleep 2
-adb shell input keyevent KEYCODE_SLEEP; sleep 4
-adb shell input keyevent KEYCODE_WAKEUP; sleep 4
-case "$(resumed)" in *LockScreenActivity*) pass "Ours is back after Home and screen off" ;; *) fail "After Home the lock screen did not come back: $(resumed)" ;; esac
-# With gesture navigation, a swipe from the very bottom must not leave our screen.
-adb shell cmd overlay enable com.android.internal.systemui.navbar.gestural >/dev/null 2>&1; sleep 6
-adb shell input keyevent KEYCODE_SLEEP; sleep 4
-adb shell input keyevent KEYCODE_WAKEUP; sleep 4
-shot lock-screen-gestures
-adb shell input swipe $((W / 2)) $((H - 3)) $((W / 2)) $((H / 2)) 200; sleep 3
-shot after-edge-swipe
-case "$(resumed)" in *LockScreenActivity*) pass "A swipe from the bottom edge stays on our lock screen" ;; *) fail "A bottom edge swipe left for: $(resumed)" ;; esac
-back; sleep 2
-expect "Swipe up to open" "Lock screen shows how to open"
-expect "Lock test sender" "Lock screen shows the sender"
-screen_has "4821" && fail "The message text shows on the lock screen" || pass "The message text stays hidden"
-# Three from one app make a pile; a tap opens it, a swipe clears one, Clear all takes the rest.
-adb shell "cmd notification post -t 'Second sender' lock-test-2 'two'" >/dev/null
-adb shell "cmd notification post -t 'Third sender' lock-test-3 'three'" >/dev/null
-sleep 3; shot notification-pile
-if tap_node "^3 notifications$"; then
-  expect "Show less" "A tap opens the pile"
-  shot pile-open
-  dump
-  if xy=$(find_node "^Second sender$"); then
-    y=${xy#* }
-    adb shell input swipe $((W * 85 / 100)) "$y" $((W * 5 / 100)) "$y" 250; sleep 3
-    shot swiped-left
-    dump; screen_has "Second sender" && fail "A swipe left did not clear the notification" || pass "A swipe left clears a notification"
-  else
-    fail "Second sender is not listed"
-  fi
-  if tap_node "^Clear all$"; then
-    sleep 3; shot cleared-all
-    dump; screen_has "Third sender|Lock test sender" && fail "Clear all left notifications" || pass "Clear all clears them"
-  else
-    fail "No Clear all button"
-  fi
-else
-  fail "No pile of 3 notifications"
-fi
-adb shell input swipe $((W / 2)) $((H * 80 / 100)) $((W / 2)) $((H * 25 / 100)) 250; sleep 3
-shot pin-pad
-locked && pass "Swiping up asks for the PIN" || fail "Opened without the PIN"
-adb shell input text $PIN; adb shell input keyevent KEYCODE_ENTER; sleep 4
-shot unlocked
-locked && fail "Still locked after the PIN" || pass "The PIN opens the phone"
-case "$(resumed)" in *LockScreenActivity*) fail "Lock screen still in front after unlocking" ;; *) pass "Lock screen gone after unlocking" ;; esac
-# A tap on a notification asks for the PIN, then opens what it points to. The shell may not make a tappable
-# notification on this Android, so a real one is used: a running timer of the Clock app.
-CLOCK=com.google.android.deskclock
-home
-adb shell pm grant $CLOCK android.permission.POST_NOTIFICATIONS >/dev/null 2>&1
-adb shell am start -a android.intent.action.SET_TIMER --ei android.intent.extra.alarm.LENGTH 900 --ez android.intent.extra.alarm.SKIP_UI true >/dev/null 2>&1
-sleep 5; home
-log "NOTE  Clock notifications held by Android: $(sh_ dumpsys notification --noredact | grep -c "NotificationRecord.*$CLOCK")"
-adb shell locksettings set-pin $PIN >/dev/null 2>&1
-adb shell input keyevent KEYCODE_SLEEP; sleep 5
-adb shell input keyevent KEYCODE_WAKEUP; sleep 4
-shot before-tap-to-open
-# Its row is named after the timer or the app.
-if tap_node "^(Clock|Timer.*|.*[Tt]imer)$"; then
-  sleep 3; shot tap-to-open-pin
-  locked && pass "A tapped notification asks for the PIN" || fail "A tapped notification opened without the PIN"
-  adb shell input text $PIN; adb shell input keyevent KEYCODE_ENTER; sleep 5
-  shot tap-to-open-result
-  case "$(resumed)" in *$CLOCK*) pass "The notification opens after the PIN" ;; *) fail "After the PIN the front is $(resumed)" ;; esac
-else
-  fail "The notification to open is not listed"
-  log "NOTE  On screen: $(grep -oE 'text="[^"]+"' "$LAST_XML" | cut -d'"' -f2 | tr '\n' '|')"
-fi
-adb shell locksettings clear --old $PIN >/dev/null 2>&1
-log "== Charging animation"
-home
-overlay() { sh_ dumpsys window windows | grep -q "PhoneThemesCharging"; }
-# The test emulator runs with animations off; turn them on so the moving drawing is what gets tried.
-adb shell settings put global animator_duration_scale 1
-adb shell dumpsys battery unplug >/dev/null; sleep 5
-adb shell dumpsys battery set level 46 >/dev/null
-adb shell dumpsys battery set ac 1 >/dev/null; sleep 2
-if overlay; then pass "Charger in shows the animation"; else fail "No animation on charger in"; fi
-burst charger-in
-sleep 5
-overlay && fail "The animation did not go away" || pass "The animation goes away by itself"
-adb shell am start -a android.settings.SETTINGS >/dev/null 2>&1; sleep 3
-adb shell dumpsys battery unplug >/dev/null; sleep 1
-if overlay; then pass "Charger out shows it over another app"; else fail "No animation on charger out over an app"; fi
-burst charger-out
-sleep 4
-adb shell dumpsys battery reset >/dev/null
-home
-fi
-
-########## 5. One-tap themes and the phone check ##########
+########## 4. One-tap themes and the phone check ##########
 if want themes; then
 log "== Themes and phone check"
 adb shell settings put secure immersive_mode_confirmations confirmed
@@ -387,13 +249,9 @@ adb shell settings put secure accessibility_enabled 1
 if open_settings && tap_node "^Phone check$"; then
   sleep 2; shot phone-check
   expect "Battery saving" "Phone check lists what the launcher needs"
-  if tap_node "^Lock screen$"; then sleep 2; shot phone-check-lock-on; fi
 else
   fail "No Phone check in Settings"
 fi
-unlock_ours() { adb shell input swipe $((W / 2)) $((H * 80 / 100)) $((W / 2)) $((H * 25 / 100)) 250; sleep 3; adb shell input text $PIN; adb shell input keyevent KEYCODE_ENTER; sleep 4; }
-adb shell locksettings set-pin $PIN >/dev/null 2>&1
-sleep 8
 for theme in Aurora Sunset Forest Midnight Original; do
   lower=$(echo "$theme" | tr 'A-Z' 'a-z')
   if open_settings && tap_node "^Themes$"; then
@@ -413,13 +271,7 @@ for theme in Aurora Sunset Forest Midnight Original; do
   home; sleep 1; shot "theme-$lower-home"
   open_drawer; shot "theme-$lower-library"
   home
-  adb shell input keyevent KEYCODE_SLEEP; sleep 5
-  adb shell input keyevent KEYCODE_WAKEUP; sleep 4
-  shot "theme-$lower-lock"
-  case "$(resumed)" in *LockScreenActivity*) pass "$theme lock screen shows" ;; *) fail "$theme: lock screen not in front: $(resumed)" ;; esac
-  unlock_ours
 done
-adb shell locksettings clear --old $PIN >/dev/null 2>&1
 if open_settings && tap_node "^Themes$"; then
   sleep 2
   if tap_node "^Undo last theme$"; then
