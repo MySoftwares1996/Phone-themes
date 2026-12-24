@@ -228,7 +228,8 @@ if open_settings; then
   back; sleep 2; shot back-to-home
   dump; screen_has "Report a problem" && fail "Back did not close Settings" || pass "Back closes Settings"
 else
-  fail "No Settings button on the home screen"
+  shot settings-not-open
+  fail "A tap on empty space did not show Settings"
 fi
 log "== Widget editing"
 # Jiggling widgets never let the screen be read: "Remove animations" holds them still.

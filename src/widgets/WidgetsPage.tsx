@@ -86,7 +86,8 @@ class Jiggle {
   private loop: Animated.CompositeAnimation | null = null;
 
   set(on: boolean) {
-    if (on && !this.loop) {
+    // Still with the phone's "Remove animations" setting on.
+    if (on && !this.loop && !reduceMotion()) {
       this.loop = Animated.loop(
         Animated.sequence([
           Animated.timing(this.value, {
