@@ -62,6 +62,8 @@ class TopOfListGesture {
   private atTop = true;
   private list: FlatList<unknown> | null = null;
   private onLeftTop: () => void = () => {};
+  /** Whether the list itself (not an open group's box) rests at its top. */
+  private rests = true;
 
   constructor() {
     this.handlers = PanResponder.create({
@@ -71,7 +73,10 @@ class TopOfListGesture {
       onPanResponderRelease: (_, g) => {
         const offset = Math.max(0, -g.dy - g.vy * 350); // carry on a little, like a flick
         this.list?.scrollToOffset({ offset, animated: true });
-        if (offset > 0) this.onLeftTop();
+        if (offset > 0) {
+          this.rests = false;
+          this.onLeftTop();
+        }
       },
     }).panHandlers;
   }
@@ -82,6 +87,19 @@ class TopOfListGesture {
 
   setList(list: FlatList<unknown> | null) {
     this.list = list;
+  }
+
+  get restsAtTop() {
+    return this.rests;
+  }
+
+  setRestsAtTop(rests: boolean) {
+    this.rests = rests;
+  }
+
+  toTop() {
+    this.rests = true;
+    this.list?.scrollToOffset({ offset: 0, animated: false });
   }
 
   setOnLeftTop(fn: () => void) {
@@ -134,8 +152,12 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
     }
   }
   useEffect(() => {
-    if (!open) Keyboard.dismiss();
-  }, [open]);
+    if (open) return;
+    Keyboard.dismiss();
+    // Once the sheet has slid away, so the jump is not seen.
+    const id = setTimeout(() => topGesture.toTop(), 300);
+    return () => clearTimeout(id);
+  }, [open, topGesture]);
   useEffect(() => {
     if (searchRequest === 0) return;
     // After the sheet has slid up.
@@ -168,7 +190,8 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
 
   const goTo = (name: string | null) => {
     setGroupName(name);
-    setAtTop(true);
+    // A group's box starts at its top; the groups behind it are where they were left.
+    setAtTop(name !== null || topGesture.restsAtTop);
   };
   useBackLayer(open && !!group, () => goTo(null));
   const searchWeb = () => {
@@ -185,6 +208,10 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
 
   useEffect(() => topGesture.setOnLeftTop(() => setAtTop(false)), [topGesture]);
   const onScrollSettled = (y: number) => setAtTop(y <= 0);
+  const onListSettled = (y: number) => {
+    topGesture.setRestsAtTop(y <= 0);
+    onScrollSettled(y);
+  };
 
   return (
     <ThemeProvider value={theme}>
@@ -255,8 +282,8 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
                   data={data}
                   numColumns={columns}
                   keyExtractor={(a) => ('packageName' in a ? a.packageName : a.name)}
-                  onScrollEndDrag={(e) => onScrollSettled(e.nativeEvent.contentOffset.y)}
-                  onMomentumScrollEnd={(e) => onScrollSettled(e.nativeEvent.contentOffset.y)}
+                  onScrollEndDrag={(e) => onListSettled(e.nativeEvent.contentOffset.y)}
+                  onMomentumScrollEnd={(e) => onListSettled(e.nativeEvent.contentOffset.y)}
                   renderItem={({ item }) =>
                     'packageName' in item ? (
                       <View style={{ width: `${100 / settings.columns}%`, height: rowHeight }}>
