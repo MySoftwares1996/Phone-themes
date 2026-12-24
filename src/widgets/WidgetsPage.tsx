@@ -577,7 +577,6 @@ export function WidgetsPage({
   onOpenSettings: () => void;
 }) {
   const layout = useWidgetLayout();
-  const insets = useSafeAreaInsets();
   const [box, setBox] = useState({ width: 0, height: 0 });
   const [editing, setEditing] = useState(false);
   const [menuFor, setMenuFor] = useState<string | null>(null);
@@ -613,7 +612,8 @@ export function WidgetsPage({
 
   const onLayout = (e: LayoutChangeEvent) => setBox(e.nativeEvent.layout);
   const areaWidth = box.width - 40;
-  const topPad = insets.top + 12;
+  // The home screen already keeps clear of the clock and battery: only a small gap below them.
+  const topPad = 12;
   const areaHeight = box.height - EDIT_TOP - 16;
   const fitsList = (list: PlacedWidget[]) => unitFor(toRows(list), areaWidth, areaHeight) >= MIN_UNIT;
   const withShape = (id: string, shape: Shape) =>
