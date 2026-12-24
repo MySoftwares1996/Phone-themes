@@ -95,12 +95,15 @@ const COMMON: Omit<Look, keyof Own> = {
   hint: 'both',
 };
 
+/** The other layouts start without the greeting and the music card. */
+const PLAIN = { ...COMMON, greetingOn: false, music: false };
+
 export const DEFAULT_LOOKS: Record<Layout, Look> = {
   glance: { ...COMMON, font: 'thin', size: 0.7, colour: '#FFFFFF', widgets: ['weather', 'battery', 'event', 'notifications'] },
-  big: { ...COMMON, font: 'thin', size: 0.7, colour: '#FFFFFF', widgets: ['weather', 'battery', 'event'] },
-  stacked: { ...COMMON, font: 'bold', size: 0.7, colour: '#FFD3A8', widgets: ['weather'] },
-  corner: { ...COMMON, font: 'bold', size: 0.7, colour: '#FFFFFF', widgets: ['notifications'], place: 'left' },
-  analog: { ...COMMON, font: 'thin', size: 0.7, colour: '#FFD3A8', widgets: ['weather', 'battery'] },
+  big: { ...PLAIN, font: 'thin', size: 0.7, colour: '#FFFFFF', widgets: ['weather', 'battery', 'event'] },
+  stacked: { ...PLAIN, font: 'bold', size: 0.7, colour: '#FFD3A8', widgets: ['weather'] },
+  corner: { ...PLAIN, font: 'bold', size: 0.7, colour: '#FFFFFF', widgets: ['notifications'], place: 'left' },
+  analog: { ...PLAIN, font: 'thin', size: 0.7, colour: '#FFD3A8', widgets: ['weather', 'battery'] },
 };
 
 export const BACKGROUNDS: Record<Layout, readonly [string, string, ...string[]]> = {

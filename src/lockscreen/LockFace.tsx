@@ -5,8 +5,8 @@ import { Text } from '../design/systemFont';
 import { shortTime, useMinute } from '../hooks/useMinute';
 import { useBattery, useNextEvent, useWeather } from '../widgets/useWidgetData';
 import { BACKGROUNDS, SCENES, type Layout, type Look } from './config';
-import { GlanceCards, greeting } from './Glance';
-import { LockNotifications } from './LockNotifications';
+import { cardStyle } from './cardStyle';
+import { Cards, greeting } from './Glance';
 
 const FACES: Record<Look['font'], TextStyle> = {
   thin: { fontFamily: 'sans-serif-thin' },
@@ -37,7 +37,7 @@ function Pills({ look }: { look: Look }) {
   return (
     <View style={styles.pills}>
       {pills.map((p, i) => (
-        <View key={i} style={styles.pill}>
+        <View key={i} style={[styles.pill, cardStyle(look)]}>
           <Text numberOfLines={1} style={styles.pillText}>
             {p}
           </Text>
@@ -69,7 +69,7 @@ export function LockFace({ layout, look, onPick }: { layout: Layout; look: Look;
   const glance = layout === 'glance';
   const align = { textAlign: ALIGN[look.place] };
   const hello = look.greetingOn ? look.greeting.trim() || greeting(now.getHours()) : '';
-  const dateText = <Text style={[styles.date, align]}>{glance && hello ? `${hello} · ${date}` : date}</Text>;
+  const dateText = <Text style={[styles.date, align]}>{hello ? `${hello} · ${date}` : date}</Text>;
   const scene = look.scene == null ? BACKGROUNDS[layout] : SCENES[look.scene];
   const dial = Math.min(width * 0.75, 260 * scale);
 
@@ -106,27 +106,22 @@ export function LockFace({ layout, look, onPick }: { layout: Layout; look: Look;
           accessibilityLabel={onPick ? 'Edit clock' : `${hour}:${minute}`}
           disabled={!onPick}
           onPress={() => onPick?.('clock')}
-          style={[styles.clock, onPick && styles.picked, layout !== 'analog' && layout !== 'stacked' && { alignSelf: SIDE[look.place] }]}
+          style={[styles.clock, onPick && styles.picked, { alignSelf: SIDE[look.place] }]}
         >
           {clock}
         </Pressable>
         {layout !== 'big' && !glance && dateText}
         {glance ? (
-          <GlanceCards look={look} onPick={onPick && (() => onPick('widgets'))} />
+          <Cards look={look} max={look.alertMax} onPick={onPick && (() => onPick('widgets'))} />
         ) : (
           <Pressable disabled={!onPick} onPress={() => onPick?.('widgets')} style={[styles.widgets, layout === 'corner' && styles.bottom]}>
-            <Pills look={look} />
-            {look.widgets.includes('notifications') && (
-              // Fewer under the tall clocks, so they stay above Torch and Camera.
-              <View style={styles.notifications}>
-                <LockNotifications
-                show={look.alerts}
-                max={Math.min(look.alertMax, layout === 'stacked' || layout === 'analog' ? 2 : 3)}
-                grouped={look.grouped}
-                preview={!!onPick}
-              />
-              </View>
-            )}
+            {/* Fewer notifications under the tall clocks, so they stay above the bottom buttons. */}
+            <Cards
+              look={look}
+              max={Math.min(look.alertMax, layout === 'stacked' || layout === 'analog' ? 2 : 3)}
+              facts={<Pills look={look} />}
+              onPick={onPick && (() => onPick('widgets'))}
+            />
           </Pressable>
         )}
       </View>
@@ -143,10 +138,9 @@ const styles = StyleSheet.create({
   centre: { textAlign: 'center', includeFontPadding: false },
   date: { color: '#FFFFFF', fontSize: 17, textAlign: 'center', marginVertical: 8 },
   dial: { borderWidth: 3, borderColor: 'rgba(255,255,255,0.65)', marginVertical: 8 },
-  pills: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 8 },
-  pill: { backgroundColor: 'rgba(0,0,0,0.35)', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 9, maxWidth: 260 },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
+  pill: { paddingHorizontal: 14, paddingVertical: 9, maxWidth: 260 },
   pillText: { color: '#FFFFFF', fontSize: 13 },
   widgets: { alignSelf: 'stretch' },
-  notifications: { marginTop: 10 },
   bottom: { marginTop: 'auto' },
 });

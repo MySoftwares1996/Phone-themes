@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import type { ComponentProps, ReactNode } from 'react';
+import { Fragment, type ComponentProps, type ReactNode } from 'react';
 import { Image, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { Text } from '../design/systemFont';
@@ -86,14 +86,14 @@ function Music({ glass }: { glass: ViewStyle }) {
   );
 }
 
-/** Everything under the clock in the Glass Glance layout, in the chosen order. */
-export function GlanceCards({ look, onPick }: { look: Look; onPick?: () => void }) {
+/** Everything under the clock, in the chosen order. A layout with its own info cards passes them as `facts`. */
+export function Cards({ look, max, facts, onPick }: { look: Look; max: number; facts?: ReactNode; onPick?: () => void }) {
   const glass = cardStyle(look);
   const part: Record<Part, ReactNode> = {
-    facts: <Facts key="facts" look={look} onPress={onPick} />,
+    facts: <Fragment key="facts">{facts ?? <Facts look={look} onPress={onPick} />}</Fragment>,
     music: look.music && <Music key="music" glass={glass} />,
     notifications: look.widgets.includes('notifications') && (
-      <LockNotifications key="notifications" show={look.alerts} max={look.alertMax} grouped={look.grouped} glass={glass} preview={!!onPick} />
+      <LockNotifications key="notifications" show={look.alerts} max={max} grouped={look.grouped} glass={glass} preview={!!onPick} />
     ),
   };
   return <View style={styles.cards}>{look.order.map((p) => part[p])}</View>;

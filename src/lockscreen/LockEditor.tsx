@@ -145,6 +145,9 @@ export function LockEditor({
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const [step, setStep] = useState(0);
+  // Says so when choices continue below the part that is showing.
+  const [sizes, setSizes] = useState({ view: 0, all: 0, at: 0 });
+  const more = sizes.all - sizes.view - sizes.at > 8;
   // Each change keeps the look before it, for Undo; dragging one slider counts as one change.
   const [{ look, past, last }, setState] = useState({ look: start, past: [] as Look[], last: '' });
   const change = (patch: Partial<Look>) =>
@@ -181,8 +184,11 @@ export function LockEditor({
       onPhoto?.(photo);
     }, noted('LockScreen'));
   };
-  const glance = layout === 'glance';
-  const back = () => (step === 0 ? onCancel() : setStep(step - 1));
+  const goTo = (next: number) => {
+    setSizes((s) => ({ ...s, at: 0 }));
+    setStep(next);
+  };
+  const back = () => (step === 0 ? onCancel() : goTo(step - 1));
 
   const pages: ReactNode[] = [
     <>
@@ -228,11 +234,9 @@ export function LockEditor({
           />
         ))}
       </View>
+      <Choices title="Place" options={[['left', 'Left'], ['centre', 'Middle'], ['right', 'Right']]} value={look.place} onChange={(place) => change({ place })} />
       {layout !== 'analog' && (
         <>
-          {layout !== 'stacked' && (
-            <Choices title="Place" options={[['left', 'Left'], ['centre', 'Middle'], ['right', 'Right']]} value={look.place} onChange={(place) => change({ place })} />
-          )}
           <Choices title="Format" options={[['auto', 'Phone default'], ['12', '12 hour'], ['24', '24 hour']]} value={look.format} onChange={(format) => change({ format })} />
         </>
       )}
@@ -242,10 +246,10 @@ export function LockEditor({
         {WIDGETS.map((w) => (
           <Big key={w} label={WIDGET_NAMES[w]} on={look.widgets.includes(w)} onPress={() => toggle(w)} />
         ))}
-        {glance && <Big label="Music" on={look.music} onPress={() => change({ music: !look.music })} />}
-        {glance && <Big label="Greeting" on={look.greetingOn} onPress={() => change({ greetingOn: !look.greetingOn })} />}
+        <Big label="Music" on={look.music} onPress={() => change({ music: !look.music })} />
+        <Big label="Greeting" on={look.greetingOn} onPress={() => change({ greetingOn: !look.greetingOn })} />
       </View>
-      {glance && look.greetingOn && (
+      {look.greetingOn && (
         <TextInput
           accessibilityLabel="Greeting text"
           placeholder="Good morning (automatic), or type your own"
@@ -256,24 +260,20 @@ export function LockEditor({
           style={styles.input}
         />
       )}
-      {glance && (
-        <>
-          <Text style={styles.label}>Order of the cards</Text>
-          {look.order.map((part) => (
-            <View key={part} style={styles.order}>
-              <Text style={[styles.bigText, styles.grow]}>{PART_NAMES[part]}</Text>
-              <Pressable accessibilityRole="button" accessibilityLabel={`${PART_NAMES[part]} up`} onPress={() => move(part, -1)} style={styles.arrow}>
-                <Text style={styles.bigText}>▲</Text>
-              </Pressable>
-              <Pressable accessibilityRole="button" accessibilityLabel={`${PART_NAMES[part]} down`} onPress={() => move(part, 1)} style={styles.arrow}>
-                <Text style={styles.bigText}>▼</Text>
-              </Pressable>
-            </View>
-          ))}
-          <Slider title="How solid the cards are" value={look.solid} onChange={(solid) => change({ solid })} />
-          <Choices title="Card corners" options={[['round', 'Round'], ['soft', 'Soft'], ['square', 'Square']]} value={look.corners} onChange={(corners) => change({ corners })} />
-        </>
-      )}
+      <Text style={styles.label}>Order of the cards</Text>
+      {look.order.map((part) => (
+        <View key={part} style={styles.order}>
+          <Text style={[styles.bigText, styles.grow]}>{PART_NAMES[part]}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={`${PART_NAMES[part]} up`} onPress={() => move(part, -1)} style={styles.arrow}>
+            <Text style={styles.bigText}>▲</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={`${PART_NAMES[part]} down`} onPress={() => move(part, 1)} style={styles.arrow}>
+            <Text style={styles.bigText}>▼</Text>
+          </Pressable>
+        </View>
+      ))}
+      <Slider title="How solid the cards are" value={look.solid} onChange={(solid) => change({ solid })} />
+      <Choices title="Card corners" options={[['round', 'Round'], ['soft', 'Soft'], ['square', 'Square']]} value={look.corners} onChange={(corners) => change({ corners })} />
     </>,
     look.widgets.includes('notifications') ? (
       <>
@@ -332,15 +332,32 @@ export function LockEditor({
         <Text accessibilityRole="header" style={styles.question}>
           {STEPS[step]}
         </Text>
-        <ScrollView key={step} style={styles.grow} contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          key={step}
+          style={styles.grow}
+          contentContainerStyle={styles.page}
+          keyboardShouldPersistTaps="handled"
+          persistentScrollbar
+          scrollEventThrottle={50}
+          onLayout={(e) => {
+            const view = e.nativeEvent.layout.height;
+            setSizes((s) => ({ ...s, view }));
+          }}
+          onContentSizeChange={(_, all) => setSizes((s) => ({ ...s, all, at: Math.min(s.at, Math.max(0, all - s.view)) }))}
+          onScroll={(e) => {
+            const at = e.nativeEvent.contentOffset.y;
+            setSizes((s) => ({ ...s, at }));
+          }}
+        >
           {pages[step]}
         </ScrollView>
-        <Preview layout={layout} look={look} height={Math.min(280, height * 0.33)} />
+        <Text style={[styles.more, !more && styles.hidden]}>▼ Scroll up for more choices</Text>
+        <Preview layout={layout} look={look} height={Math.min(220, height * 0.26)} />
         <View style={styles.nav}>
           <Pressable accessibilityRole="button" onPress={back} style={styles.link}>
             <Text style={styles.linkText}>Back</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" onPress={() => (lastStep ? onDone(look) : setStep(step + 1))} style={styles.next}>
+          <Pressable accessibilityRole="button" onPress={() => (lastStep ? onDone(look) : goTo(step + 1))} style={styles.next}>
             <Text style={styles.nextText}>{lastStep ? 'Done' : 'Next'}</Text>
           </Pressable>
         </View>
@@ -362,6 +379,8 @@ const styles = StyleSheet.create({
   question: { color: '#FFFFFF', fontSize: 22, fontWeight: '700' },
   page: { paddingVertical: 10, gap: 10 },
   label: { color: 'rgba(255,255,255,0.65)', fontSize: 12 },
+  more: { color: '#8B7BFF', fontSize: 12, fontWeight: '700', textAlign: 'center', paddingVertical: 4 },
+  hidden: { opacity: 0 },
   warning: { color: '#FFB95C', fontSize: 13 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   big: { minHeight: 52, minWidth: 72, flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, borderWidth: 2, borderColor: 'rgba(255,255,255,0.14)', backgroundColor: 'rgba(255,255,255,0.08)' },
