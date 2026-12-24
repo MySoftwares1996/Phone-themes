@@ -2,6 +2,10 @@ import { useEffect, useState } from 'react';
 import { AppState, StyleSheet, View, type TextStyle } from 'react-native';
 
 import { Text } from '../design/systemFont';
+import { GlassDigits, hasGlassDigits } from './GlassDigits';
+import { mix } from './mix';
+
+export { mix };
 import { CLOCK_MAX, COLORS, type ClockColor, type ClockFinish, type ClockFont, type ClockStyle, type ClockWeight, type ClockAlign } from './config';
 
 /** Android's built-in families: no font files to download, so every style works offline and costs nothing. */
@@ -34,21 +38,6 @@ const DIGIT_WIDTH: Record<ClockFont, number> = {
   serif: 0.55,
   glass: 0.56,
 };
-
-function hexToRgb(hex: string): [number, number, number] {
-  const n = parseInt(hex.slice(1), 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
-
-/** The colour `t` (0..1) of the way down a list of colours, with the given opacity. */
-export function mix(colors: string[], t: number, alpha = 1): string {
-  const at = colors.length === 1 ? 0 : Math.min(colors.length - 1.0001, Math.max(0, t * (colors.length - 1)));
-  const i = Math.floor(at);
-  const f = at - i;
-  const a = hexToRgb(colors[i]);
-  const b = hexToRgb(colors[Math.min(colors.length - 1, i + 1)]);
-  return `rgba(${a.map((v, k) => Math.round(v + (b[k] - v) * f)).join(',')},${alpha})`;
-}
 
 const SLICES = 14;
 /** Texture uses finer slices, so its fade from see-through to solid shows no bands. */
@@ -202,6 +191,10 @@ function Tall({ text, style, look, maxWidth, height }: { text: string; style: Te
   const line = Math.round(size * 1.1);
   const base: TextStyle = { ...style, textAlign: 'center', fontSize: size, lineHeight: line, includeFontPadding: false };
   const glass = look.style === 'tallGlass';
+  // The preset's own font as pictures with a shiny edge; another font or weight picked by hand is drawn as text.
+  if (glass && look.font === 'stretch' && (look.weight === 'thin' || look.weight === 'light') && hasGlassDigits(text)) {
+    return <GlassDigits text={text} colors={colors} clarity={look.clarity} maxWidth={maxWidth} height={height} />;
+  }
   return (
     <View style={{ height, alignSelf: 'stretch' }}>
       <View style={{ height: line, transformOrigin: 'top', transform: [{ scaleY: height / line }] }}>

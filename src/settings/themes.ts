@@ -25,7 +25,7 @@ export const THEMES: Record<ThemeId, Pack> = {
     glow: ['rgba(107,91,149,0.75)', 'rgba(29,34,51,0.72)', 'rgba(47,143,157,0.6)'],
     iconShape: 'system',
     style: 'stacked',
-    lock: { color: 'white', wallpaper: 'same' },
+    lock: { color: 'white', wallpaper: 'waves' },
   },
   aurora: {
     name: 'Aurora',

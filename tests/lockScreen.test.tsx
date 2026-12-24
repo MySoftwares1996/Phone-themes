@@ -58,7 +58,7 @@ const button = (tree: Tree, label: string) =>
 test('saved settings are made whole, and dropped choices fall back', () => {
   expect(loadLock()).toEqual(DEFAULT_LOCK);
   const got = normalizeLock({ style: 'neon', clockSize: 999, widgets: ['alarm', 'date', 'date'], left: 'dnd', wallpaper: 'nope' });
-  expect(got).toMatchObject({ style: 'neon', clockSize: 210, widgets: ['date'], left: DEFAULT_LOCK.left, wallpaper: 'same' });
+  expect(got).toMatchObject({ style: 'neon', clockSize: 210, widgets: ['date'], left: DEFAULT_LOCK.left, wallpaper: 'waves' });
 });
 
 test.each(STYLES.map((s) => s.id))('the %s clock style draws with its widgets', async (style) => {
@@ -104,4 +104,10 @@ test('the request for the editor runs out', () => {
   expect(editorAsked()).toBe(false);
   gone();
   expect(editorAsked()).toBe(true);
+});
+
+test('an older save with no background of its own moves to the waves once; choosing “Same as home” afterwards stays', () => {
+  expect(normalizeLock({ wallpaper: 'same' }).wallpaper).toBe('waves');
+  expect(normalizeLock({ wallpaper: 'sunset' }).wallpaper).toBe('sunset');
+  expect(normalizeLock(normalizeLock({ version: 2, wallpaper: 'same' })).wallpaper).toBe('same');
 });

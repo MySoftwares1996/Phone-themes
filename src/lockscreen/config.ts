@@ -64,6 +64,8 @@ export type LockConfig = {
   wallpaper: string;
   /** The launcher's own copy of the chosen picture, or ''. */
   photo: string;
+  /** 2 since the wave wallpaper arrived: an older save with no background of its own moves to it once. */
+  version: number;
 };
 
 export const MAX_WIDGETS = 4;
@@ -110,8 +112,9 @@ export const DEFAULT_LOCK: LockConfig = {
   dim: 0,
   nightDim: true,
   glance: true,
-  wallpaper: 'same',
+  wallpaper: 'waves',
   photo: '',
+  version: 2,
 };
 
 /** Saved settings from any version, made whole (new fields get their defaults, unknown values are dropped). */
@@ -152,13 +155,24 @@ export function normalizeLock(saved: unknown): LockConfig {
     dim: typeof s.dim === 'number' ? Math.min(0.45, Math.max(0, s.dim)) : DEFAULT_LOCK.dim,
     nightDim: typeof s.nightDim === 'boolean' ? s.nightDim : DEFAULT_LOCK.nightDim,
     glance: typeof s.glance === 'boolean' ? s.glance : DEFAULT_LOCK.glance,
-    wallpaper: s.wallpaper === 'photo' || WALLPAPERS.some((w) => w.id === s.wallpaper) ? s.wallpaper! : DEFAULT_LOCK.wallpaper,
+    wallpaper:
+      // "Same as home" was the only default before the wave wallpaper; chosen again afterwards, it stays.
+      s.wallpaper === 'same' && s.version === 2
+        ? 'same'
+        : s.wallpaper === 'photo' || WALLPAPERS.some((w) => w.id === s.wallpaper)
+          ? s.wallpaper!
+          : DEFAULT_LOCK.wallpaper,
     photo: typeof s.photo === 'string' ? s.photo : DEFAULT_LOCK.photo,
+    version: 2,
   };
 }
 
 /** The backgrounds besides "Same as home" and a picture of one's own. */
-export const WALLPAPERS: { id: string; name: string; colors: readonly [string, string, ...string[]] }[] = [
+export const WALLPAPERS: { id: string; name: string; colors: readonly [string, string, ...string[]]; image?: number }[] = [
+  { id: 'waves', name: 'Waves', colors: ['#1C3A55', '#4D8FAE', '#0D2236'], image: require('../../assets/lock/waves.jpg') },
+  { id: 'waves-dusk', name: 'Dusk waves', colors: ['#35245E', '#C46A7E', '#1F1640'], image: require('../../assets/lock/waves-dusk.jpg') },
+  { id: 'waves-sand', name: 'Sand waves', colors: ['#5B4638', '#C9AB8B', '#3A2C24'], image: require('../../assets/lock/waves-sand.jpg') },
+  { id: 'waves-red', name: 'Red waves', colors: ['#14060A', '#5A1420', '#2C0A10'], image: require('../../assets/lock/waves-red.jpg') },
   { id: 'default', name: 'Slate', colors: ['#1E2A3A', '#2E4057', '#4F6D7A'] },
   { id: 'midnight', name: 'Midnight', colors: ['#050816', '#10163A', '#2A2F6B'] },
   { id: 'ocean', name: 'Ocean', colors: ['#0B2A3A', '#14506B', '#2A8FA3'] },

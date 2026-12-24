@@ -228,6 +228,9 @@ function WidgetTile({ id, ctx }: { id: LockWidget; ctx: WidgetCtx }) {
   let big: string;
   let small: string;
   let icon: keyof typeof Ionicons.glyphMap | null = null;
+  // How full the ring round it is, 0 to 100; null for a plain circle.
+  let level: number | null = null;
+  let low = false;
   switch (id) {
     case 'weather':
       if (ctx.weather) {
@@ -242,10 +245,13 @@ function WidgetTile({ id, ctx }: { id: LockWidget; ctx: WidgetCtx }) {
     case 'battery':
       big = ctx.battery == null ? '–' : `${ctx.battery}%`;
       small = ctx.charging ? 'Charging' : 'Phone';
+      level = ctx.battery;
+      low = !ctx.charging && ctx.battery != null && ctx.battery <= 20;
       break;
     case 'buds':
       big = ctx.buds == null ? '–' : `${ctx.buds}%`;
       small = 'Earbuds';
+      level = ctx.buds;
       break;
     case 'event':
       big = ctx.event ? timeOf(ctx.event).replace(/\s?[AP]M$/i, '') : String(ctx.now.getDate());
@@ -265,30 +271,60 @@ function WidgetTile({ id, ctx }: { id: LockWidget; ctx: WidgetCtx }) {
       big = String(ctx.now.getDate());
       small = ctx.now.toLocaleDateString([], { weekday: 'short' });
   }
+  // Weather is plain text on the wallpaper; everything else sits in a round glass button, ringed when it has a level.
+  if (id === 'weather') {
+    return (
+      <View style={styles.weather} accessible>
+        {icon ? <Ionicons name={icon} size={22} color="#fff" /> : <Text style={styles.weatherBig}>{big}</Text>}
+        <Text style={styles.weatherSmall} numberOfLines={2}>
+          {small}
+        </Text>
+        {ctx.weather && (
+          <Text style={styles.weatherRange} numberOfLines={1}>
+            H:{ctx.weather.high}° L:{ctx.weather.low}°
+          </Text>
+        )}
+      </View>
+    );
+  }
   return (
-    <Card style={styles.widget}>
-      {icon ? <Ionicons name={icon} size={20} color="#fff" /> : <Text style={styles.widgetBig}>{big}</Text>}
-      <Text style={styles.widgetSmall} numberOfLines={1}>
-        {small}
+    <View style={styles.widget} accessible accessibilityLabel={`${small} ${big}`}>
+      {level != null && <Ring level={level} color={low ? '#FF453A' : '#FFFFFF'} />}
+      <Text style={styles.widgetBig} numberOfLines={1}>
+        {big}
       </Text>
-      {id === 'battery' && ctx.battery != null && (
-        <View style={styles.widgetBar}>
-          <View
-            style={{
-              width: `${ctx.battery}%`,
-              height: '100%',
-              backgroundColor: ctx.charging || ctx.battery > 20 ? '#30D158' : '#FF453A',
-            }}
-          />
-        </View>
-      )}
-    </Card>
+      <Text style={styles.widgetSmall} numberOfLines={1}>
+        {id === 'buds' ? 'Buds' : id === 'event' ? (ctx.event ? 'Next' : 'Free') : small}
+      </Text>
+    </View>
+  );
+}
+
+/** A progress ring from two half circles, each turned inside a half-width window. */
+function Ring({ level, color }: { level: number; color: string }) {
+  const turn = Math.min(100, Math.max(0, level)) * 3.6;
+  const half = (left: boolean, degrees: number) => (
+    <View style={[styles.ringHalf, left ? { left: -3.5 } : { right: -3.5 }]}>
+      <View
+        style={[
+          styles.ringArc,
+          left ? { left: 0, borderBottomColor: color, borderLeftColor: color } : { right: 0, borderTopColor: color, borderRightColor: color },
+          { transform: [{ rotate: `${45 + degrees - 180}deg` }] },
+        ]}
+      />
+    </View>
+  );
+  return (
+    <View pointerEvents="none" style={styles.ring}>
+      {half(false, Math.min(180, turn))}
+      {half(true, Math.max(0, turn - 180))}
+    </View>
   );
 }
 
 type WidgetCtx = {
   now: Date;
-  weather: { temp: number; code: number } | null;
+  weather: { temp: number; code: number; high: number; low: number } | null;
   /** Why there is no weather yet, in two words. */
   weatherNote: string;
   battery: number | null;
@@ -642,8 +678,10 @@ function wallpaperOf(config: LockConfig) {
   } catch (e) {
     noted('LockScreen')(e);
   }
+  const chosen = WALLPAPERS.find((w) => w.id === config.wallpaper);
   return {
-    colors: WALLPAPERS.find((w) => w.id === config.wallpaper)?.colors ?? home,
+    image: chosen?.image,
+    colors: chosen?.colors ?? home,
     photo: config.wallpaper === 'photo' ? config.photo : '',
   };
 }
@@ -847,8 +885,8 @@ export function LockScreen({
   return (
     <View style={StyleSheet.absoluteFill} {...(preview ? {} : pan.panHandlers)}>
       <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ scale: zoom }] }]}>
-        {background.photo ? (
-          <Image source={{ uri: background.photo }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+        {background.photo || background.image ? (
+          <Image source={background.photo ? { uri: background.photo } : background.image} style={styles.wallpaper} resizeMode="cover" />
         ) : (
           <LinearGradient colors={background.colors} style={StyleSheet.absoluteFill} />
         )}
@@ -975,10 +1013,25 @@ const styles = StyleSheet.create({
   editorialText: { color: 'rgba(255,255,255,0.92)', fontSize: 15, fontWeight: '700', letterSpacing: 0.5, textAlign: 'right' },
   widgetsArea: { marginTop: 4, paddingVertical: 2 },
   widgets: { flexDirection: 'row', gap: 8, paddingHorizontal: 10, justifyContent: 'center', minHeight: 40, alignItems: 'center' },
-  widget: { flex: 1, maxWidth: 110, height: 64, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
-  widgetBig: { color: '#fff', fontSize: 18, fontWeight: '700' },
-  widgetSmall: { color: 'rgba(235,240,255,0.92)', fontSize: 11.5, marginTop: 1 },
-  widgetBar: { width: '62%', height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.22)', overflow: 'hidden', marginTop: 4 },
+  widget: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 5,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+  },
+  widgetBig: { color: '#fff', fontSize: 14, fontWeight: '700' },
+  widgetSmall: { color: 'rgba(255,255,255,0.88)', fontSize: 9.5 },
+  weather: { flex: 1, alignItems: 'flex-start', paddingLeft: 6 },
+  weatherBig: { color: '#fff', fontSize: 24, fontWeight: '600' },
+  weatherSmall: { color: 'rgba(255,255,255,0.92)', fontSize: 12.5 },
+  weatherRange: { color: 'rgba(255,255,255,0.78)', fontSize: 11.5 },
+  ring: { position: 'absolute', left: 3, top: 3, width: 54, height: 54, borderRadius: 27, borderWidth: 3.5, borderColor: 'rgba(255,255,255,0.28)' },
+  ringHalf: { position: 'absolute', top: -3.5, width: 27, height: 54, overflow: 'hidden' },
+  ringArc: { position: 'absolute', top: 0, width: 54, height: 54, borderRadius: 27, borderWidth: 3.5, borderColor: 'transparent' },
+  wallpaper: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' },
   card: {
     borderRadius: 22,
     backgroundColor: 'rgba(255,255,255,0.16)',
