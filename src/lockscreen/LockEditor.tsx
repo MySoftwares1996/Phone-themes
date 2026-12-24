@@ -371,6 +371,11 @@ function Options({ section, lock, set }: { section: Section; lock: LockConfig; s
               />
             ))}
           </Group>
+          {(lock.widgets.includes('event') || lock.widgets.includes('note')) && (
+            <Group title="Privacy" note="Anyone holding your phone can read the lock screen.">
+              <Toggle label="Show event and note names" value={lock.names} onChange={(names) => set({ names })} />
+            </Group>
+          )}
           {lock.widgets.includes('world') && (
             <Group title="World clock city">
               {CITIES.map((c) => (

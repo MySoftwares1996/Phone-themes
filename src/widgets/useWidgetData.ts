@@ -76,6 +76,8 @@ export type Weather = {
   day?: boolean;
   /** Now and the next 4 hours. Missing in readings saved by older versions. */
   hours?: WeatherHour[];
+  /** Tomorrow's high. Missing in readings saved by older versions. */
+  tomorrow?: number;
 };
 type WeatherState =
   | { kind: 'unavailable' }
@@ -148,6 +150,7 @@ export function useWeather(active: boolean) {
         at: Date.now(),
         day: json.current.is_day !== 0,
         hours: nextHours(json),
+        tomorrow: json.daily.temperature_2m_max[1] == null ? undefined : Math.round(json.daily.temperature_2m_max[1]),
       };
       LauncherKit.setSetting(weatherKey(), JSON.stringify(weather));
       setState({ kind: 'ready', weather });

@@ -50,7 +50,7 @@ import { openApp } from '../src/components/InstalledAppIcon';
 import { closeConfirm } from '../src/confirm';
 import { CARD_TEXT_CAP } from '../src/design/systemFont';
 import { loadLock, saveLock } from '../src/lockscreen/config';
-import { ListTouch, LockScreen } from '../src/lockscreen/LockScreen';
+import { ListTouch, LockScreen, summaryRows } from '../src/lockscreen/LockScreen';
 import { restApp, wakeApp } from '../src/rest';
 import { applyTheme, themeBefore } from '../src/settings/themes';
 import { applyBackup, makeBackup, partNames, readBackup } from '../src/support/backup';
@@ -225,13 +225,34 @@ test('HC-09: the editor’s preview keeps to the same large-text limit as the lo
   expect([...new Set(caps)]).toEqual([CARD_TEXT_CAP]);
 });
 
-test('lock screen: widgets sit under the clock', async () => {
-  // A saved setting from before this change is simply ignored.
-  store.set('lockStyle', JSON.stringify({ widgetsLow: true }));
-  const r = await show(<LockScreen config={loadLock()} preview />);
-  const drawn = words(r);
+test('lock screen card: names stay hidden until chosen, and an older save moves to its rows', async () => {
+  store.set('homeWidgets', JSON.stringify([{ id: 'n1', type: 'notes', size: 'medium' }]));
+  store.set('note:n1', JSON.stringify('Shopping\n[x] bread\n[ ] Buy milk\n[ ] Pay the bill'));
+  // Saved by the version with round widgets.
+  store.set('lockStyle', JSON.stringify({ version: 2, widgets: ['battery', 'weather'], widgetsLow: true, wallpaper: 'same' }));
+  expect(loadLock()).toMatchObject({ version: 3, widgets: ['event', 'weather', 'note', 'buds'], names: false, wallpaper: 'same' });
   expect(loadLock()).not.toHaveProperty('widgetsLow');
-  expect(drawn.indexOf('Notifications show here')).toBeGreaterThan(drawn.indexOf('Charging'));
+  // Chosen afterwards, the rows stay as chosen.
+  saveLock({ ...loadLock(), widgets: ['note'] });
+  expect(loadLock().widgets).toEqual(['note']);
+
+  const hidden = words(await show(<LockScreen config={loadLock()} />));
+  expect(hidden).toContain('2 items · unlock to read');
+  expect(hidden).not.toContain('Buy milk');
+  const shown = words(await show(<LockScreen config={{ ...loadLock(), names: true }} />));
+  expect(shown).toContain('Buy milk');
+  expect(shown).toContain('1 more in your note');
+  expect(shown).not.toContain('bread');
+});
+
+test('lock screen card: it gives up rows to make room for notifications', () => {
+  expect(summaryRows(0, 2, 1, 4)).toBe(4);
+  expect(summaryRows(393, 0, 1, 4)).toBe(4);
+  expect(summaryRows(393, 1, 1, 4)).toBe(4);
+  expect(summaryRows(393, 2, 1, 4)).toBe(4 - 1);
+  // More than two notification cards scroll; the card keeps its share.
+  expect(summaryRows(393, 9, 1, 4)).toBe(3);
+  expect(summaryRows(120, 9, 1, 4)).toBe(1);
 });
 
 test('lock screen: every app gets a card, and a long list scrolls without unlocking', async () => {

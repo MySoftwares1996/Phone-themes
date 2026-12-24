@@ -23,7 +23,7 @@ const CHECK = /^\s*(?:[-*]\s*)?(?:\[( |x|X)?\]|(☐|☑|✓))\s?(.*)$/;
 type NoteLine = { text: string; check: null | boolean; index: number };
 
 /** A note's lines; "[ ] milk" and "[x] bread" (or ☐ ☑) become checkboxes. */
-function parseNote(note: string): NoteLine[] {
+export function parseNote(note: string): NoteLine[] {
   return note.split('\n').map((line, index) => {
     const m = CHECK.exec(line);
     if (!m) return { text: line, check: null, index };

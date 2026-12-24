@@ -6,7 +6,7 @@ import { noted } from '../support/errorLog';
 export type ClockFont = 'bold' | 'thin' | 'light' | 'stretch' | 'mono' | 'serif' | 'glass';
 export type ClockColor = 'white' | 'peach' | 'sky' | 'mint' | 'rose' | 'gold' | 'lilac' | 'sunset' | 'rainbow';
 export type InfoLine = 'weather' | 'event' | 'date';
-export type LockWidget = 'weather' | 'battery' | 'buds' | 'event' | 'world' | 'unread' | 'date';
+export type LockWidget = 'weather' | 'battery' | 'buds' | 'event' | 'world' | 'unread' | 'date' | 'note';
 export type LockButton = 'torch' | 'camera' | 'timer' | 'calculator' | 'lens' | 'recorder' | 'none';
 export type NoteStyle = 'count' | 'stack' | 'list';
 export type NotePrivacy = 'hide' | 'show' | 'none';
@@ -59,11 +59,13 @@ export type LockConfig = {
   wallpaper: string;
   /** The launcher's own copy of the chosen picture, or ''. */
   photo: string;
-  /** 2 since the wave wallpaper arrived: an older save with no background of its own moves to it once. */
+  /** Whether the summary card names the next event and the note's words; anyone holding the phone can read them. */
+  names: boolean;
+  /** 3 since the summary card replaced the round widgets: an older save moves to its rows once. */
   version: number;
 };
 
-export const MAX_WIDGETS = 4;
+export const MAX_WIDGETS = 5;
 export const CLOCK_MIN = 40;
 export const CLOCK_MAX = 210;
 
@@ -90,7 +92,7 @@ export const DEFAULT_LOCK: LockConfig = {
   hour24: false,
   leadingZero: false,
   info: 'weather',
-  widgets: ['weather', 'battery', 'event'],
+  widgets: ['event', 'weather', 'note', 'buds'],
   worldZone: 'Europe/London',
   left: 'torch',
   right: 'camera',
@@ -103,14 +105,16 @@ export const DEFAULT_LOCK: LockConfig = {
   glance: true,
   wallpaper: 'waves',
   photo: '',
-  version: 2,
+  names: false,
+  version: 3,
 };
 
 /** Saved settings from any version, made whole (new fields get their defaults, unknown values are dropped). */
 export function normalizeLock(saved: unknown): LockConfig {
   const s = (saved && typeof saved === 'object' ? saved : {}) as Partial<LockConfig> & { size?: string };
   const pick = <T extends string>(v: unknown, ok: readonly T[], d: T): T => (ok.includes(v as T) ? (v as T) : d);
-  const widgets = Array.isArray(s.widgets)
+  // The round widgets' choice (battery and weather said twice) makes way for the summary card's own rows.
+  const widgets = Array.isArray(s.widgets) && s.version !== 2
     ? s.widgets.filter((w): w is LockWidget => WIDGET_IDS.includes(w as LockWidget)).slice(0, MAX_WIDGETS)
     : DEFAULT_LOCK.widgets;
   const bool = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d);
@@ -145,13 +149,14 @@ export function normalizeLock(saved: unknown): LockConfig {
     glance: typeof s.glance === 'boolean' ? s.glance : DEFAULT_LOCK.glance,
     wallpaper:
       // "Same as home" was the only default before the wave wallpaper; chosen again afterwards, it stays.
-      s.wallpaper === 'same' && s.version === 2
+      s.wallpaper === 'same' && (s.version ?? 0) >= 2
         ? 'same'
         : s.wallpaper === 'photo' || WALLPAPERS.some((w) => w.id === s.wallpaper)
           ? s.wallpaper!
           : DEFAULT_LOCK.wallpaper,
     photo: typeof s.photo === 'string' ? s.photo : DEFAULT_LOCK.photo,
-    version: 2,
+    names: bool(s.names, DEFAULT_LOCK.names),
+    version: 3,
   };
   if (!gone) return made;
   const { font, weight, clockSize, leadingZero } = DEFAULT_LOCK;
@@ -254,6 +259,7 @@ export const WIDGETS: { id: LockWidget; label: string }[] = [
   { id: 'world', label: 'World clock' },
   { id: 'unread', label: 'Unread' },
   { id: 'date', label: 'Date' },
+  { id: 'note', label: 'Your note' },
 ];
 const WIDGET_IDS = WIDGETS.map((w) => w.id);
 

@@ -494,8 +494,8 @@ if open_settings && tap_node "^Lock screen$"; then
     back; sleep 1
     tap_node "^Widgets$"; sleep 2
     tap_node "^Remove$"; sleep 2; shot editor-widgets
-    expect "＋ Weather" "A widget can be removed"
-    tap_node "^＋ Weather$"; sleep 1
+    expect "＋ Next event" "A widget can be removed"
+    tap_node "^＋ Next event$"; sleep 1
     back; sleep 1
     tap_node "^Notifications$"; sleep 2; shot editor-notifications
     expect "Big music card" "The music card has its own switch"

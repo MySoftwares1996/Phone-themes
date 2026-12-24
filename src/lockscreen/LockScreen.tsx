@@ -30,6 +30,8 @@ import { mdDark as md, useLightScheme } from '../pixel/md';
 import { readThemeId, THEMES } from '../settings/themes';
 import { noted } from '../support/errorLog';
 import { CITIES } from '../widgets/parts/clock';
+import { parseNote } from '../widgets/parts/notes';
+import { noteKey } from '../widgets/personalData';
 import { describeWeather, useNextEvent, useNowPlaying, useWeather, weatherAge } from '../widgets/useWidgetData';
 import { EmergencyCard } from './EmergencyCard';
 import { eventWhen } from './eventWhen';
@@ -227,122 +229,131 @@ function cityTime(now: Date, zone: string): string {
   }
 }
 
-function WidgetTile({ id, ctx }: { id: LockWidget; ctx: WidgetCtx }) {
-  let big: string;
-  let small: string;
-  let icon: keyof typeof Ionicons.glyphMap | null = null;
-  // How full the ring round it is, 0 to 100; null for a plain circle.
-  let level: number | null = null;
-  let low = false;
-  // What a screen reader says, where the two short words alone would not do.
-  let spoken: string | null = null;
-  switch (id) {
-    case 'weather':
-      if (ctx.weather) {
-        big = `${ctx.weather.temp}°`;
-        small = weatherAge(ctx.weather.at, ctx.now.getTime()) ?? describeWeather(ctx.weather.code).label;
-      } else {
-        icon = 'partly-sunny';
-        big = '';
-        small = ctx.weatherNote;
-      }
-      break;
-    case 'battery':
-      big = ctx.battery == null ? '–' : `${ctx.battery}%`;
-      small = ctx.charging ? 'Charging' : 'Phone';
-      level = ctx.battery;
-      low = !ctx.charging && ctx.battery != null && ctx.battery <= 20;
-      break;
-    case 'buds':
-      big = ctx.buds == null ? '–' : `${ctx.buds}%`;
-      small = 'Earbuds';
-      level = ctx.buds;
-      break;
-    case 'event': {
-      const when = ctx.event && eventWhen(ctx.event, ctx.now);
-      const time = when?.time.replace(/\s?[AP]M$/i, '') ?? '';
-      // Another day: the weekday large and the time under it, so it cannot pass for today's.
-      big = when?.day ? when.weekday : time || String(ctx.now.getDate());
-      small = !when ? 'No events' : when.day ? time || 'All day' : time ? 'Next' : 'All day';
-      spoken = when ? `Next event: ${when.line}` : 'No events';
-      break;
+/** What is still to do in the first note on the home screen: unticked boxes, or else its lines. */
+function noteLines(): string[] {
+  try {
+    const layout = JSON.parse(LauncherKit?.getSetting('homeWidgets') || '[]') as { id: string; type: string }[];
+    for (const w of layout) {
+      if (w.type !== 'notes') continue;
+      const note: unknown = JSON.parse(LauncherKit?.getSetting(noteKey(w.id)) || '""');
+      if (typeof note !== 'string') continue;
+      const lines = parseNote(note).filter((l) => l.text.trim() && l.check !== true);
+      const boxes = lines.filter((l) => l.check === false);
+      const open = (boxes.length ? boxes : lines).map((l) => l.text.trim());
+      if (open.length) return open;
     }
-    case 'world': {
-      const city = CITIES.find((c) => c.zone === ctx.worldZone) ?? CITIES[1];
-      big = cityTime(ctx.now, city.zone).replace(/\s?[AP]M$/i, '');
-      small = city.name;
-      break;
-    }
-    case 'unread':
-      big = String(ctx.unread);
-      small = 'Unread';
-      break;
-    default:
-      big = String(ctx.now.getDate());
-      small = ctx.now.toLocaleDateString([], { weekday: 'short' });
+  } catch (e) {
+    noted('LockScreen')(e);
   }
-  // Weather is plain text on the wallpaper; everything else sits in a round glass button, ringed when it has a level.
-  if (id === 'weather') {
-    return (
-      <View style={styles.weather} accessible>
-        {icon ? <Ionicons name={icon} size={22} color="#fff" /> : <Text style={styles.weatherBig}>{big}</Text>}
-        <Text style={styles.weatherSmall} numberOfLines={2}>
-          {small}
-        </Text>
-        {ctx.weather && (
-          <Text style={styles.weatherRange} numberOfLines={1}>
-            H:{ctx.weather.high}° L:{ctx.weather.low}°
-          </Text>
-        )}
-      </View>
-    );
-  }
-  return (
-    <View style={styles.widget} accessible accessibilityLabel={spoken ?? `${small} ${big}`}>
-      {level != null && <Ring level={level} color={low ? '#FF453A' : '#FFFFFF'} />}
-      <Text style={styles.widgetBig} numberOfLines={1}>
-        {big}
-      </Text>
-      <Text style={styles.widgetSmall} numberOfLines={1}>
-        {id === 'buds' ? 'Buds' : id === 'event' && !ctx.event ? 'Free' : small}
-      </Text>
-    </View>
-  );
+  return [];
 }
 
-/** A progress ring from two half circles, each turned inside a half-width window. */
-function Ring({ level, color }: { level: number; color: string }) {
-  const turn = Math.min(100, Math.max(0, level)) * 3.6;
-  const half = (left: boolean, degrees: number) => (
-    <View style={[styles.ringHalf, left ? { left: -3.5 } : { right: -3.5 }]}>
-      <View
-        style={[
-          styles.ringArc,
-          left ? { left: 0, borderBottomColor: color, borderLeftColor: color } : { right: 0, borderTopColor: color, borderRightColor: color },
-          { transform: [{ rotate: `${45 + degrees - 180}deg` }] },
-        ]}
-      />
-    </View>
-  );
+type SummaryRow = { icon: keyof typeof Ionicons.glyphMap; title: string; detail: string };
+
+function rowFor(id: LockWidget, ctx: WidgetCtx): SummaryRow {
+  switch (id) {
+    case 'weather': {
+      const w = ctx.weather;
+      if (!w) return { icon: 'partly-sunny-outline', title: 'Weather', detail: ctx.weatherNote };
+      const tomorrow = w.tomorrow == null ? '' : ` · Tomorrow ${w.tomorrow}°`;
+      return {
+        icon: 'partly-sunny-outline',
+        title: `${w.temp}° ${describeWeather(w.code).label}`,
+        detail: weatherAge(w.at, ctx.now.getTime()) ?? `H ${w.high}° · L ${w.low}°${tomorrow}`,
+      };
+    }
+    case 'event': {
+      const icon = 'calendar-outline';
+      if (!ctx.event) return { icon, title: ctx.eventNote.title, detail: ctx.eventNote.detail };
+      const when = eventWhen(ctx.event, ctx.now);
+      return {
+        icon,
+        title: (ctx.names && ctx.event.title) || 'Next event',
+        detail: when.time ? `${when.day || 'Today'} ${when.time}` : when.line,
+      };
+    }
+    case 'note': {
+      const icon = 'document-text-outline';
+      const n = ctx.note.length;
+      if (!n) return { icon, title: 'Nothing in your note', detail: 'Write it in the Notes widget on the home screen' };
+      if (!ctx.names) return { icon, title: 'Your note', detail: `${n} ${n === 1 ? 'item' : 'items'} · unlock to read` };
+      return { icon, title: ctx.note[0], detail: n === 1 ? 'Your note' : `${n - 1} more in your note` };
+    }
+    case 'buds':
+      return ctx.buds == null
+        ? { icon: 'headset-outline', title: 'Buds not connected', detail: 'Their battery shows here when they are' }
+        : { icon: 'headset-outline', title: `Buds ${ctx.buds}%`, detail: 'Connected' };
+    case 'battery':
+      return {
+        icon: ctx.charging ? 'battery-charging-outline' : 'battery-half-outline',
+        title: `Battery ${ctx.battery == null ? '–' : `${ctx.battery}%`}`,
+        detail: ctx.charging ? 'Charging' : 'On battery',
+      };
+    case 'world': {
+      const city = CITIES.find((c) => c.zone === ctx.worldZone) ?? CITIES[1];
+      return { icon: 'earth-outline', title: `${cityTime(ctx.now, city.zone)} ${city.name}`, detail: 'World clock' };
+    }
+    case 'unread':
+      return { icon: 'notifications-outline', title: `${ctx.unread} unread`, detail: ctx.unread ? 'Notifications waiting' : 'Nothing waiting' };
+    default:
+      return {
+        icon: 'today-outline',
+        title: ctx.now.toLocaleDateString([], { weekday: 'long' }),
+        detail: ctx.now.toLocaleDateString([], { day: 'numeric', month: 'long' }),
+      };
+  }
+}
+
+/**
+ * How many summary rows fit under the notifications. They always keep room for two cards (more than that scroll),
+ * and one row always shows.
+ */
+export function summaryRows(room: number, cards: number, scale: number, total: number): number {
+  // Not measured yet.
+  if (!room) return total;
+  const needed = cards ? (38 + Math.min(cards, 2) * 78) * scale : 0;
+  return Math.max(1, Math.min(total, Math.floor((room - needed - 28) / (46 * scale))));
+}
+
+/** The card at the foot of the screen: a line each for what is worth knowing before unlocking. */
+function Summary({ ids, ctx, dark }: { ids: LockWidget[]; ctx: WidgetCtx; dark: boolean }) {
   return (
-    <View pointerEvents="none" style={styles.ring}>
-      {half(false, Math.min(180, turn))}
-      {half(true, Math.max(0, turn - 180))}
-    </View>
+    <Card dark={dark} style={styles.summary}>
+      {ids.map((id) => {
+        const row = rowFor(id, ctx);
+        return (
+          <View key={id} style={styles.summaryRow} accessible accessibilityLabel={`${row.title}. ${row.detail}`}>
+            <Ionicons name={row.icon} size={22} color="#fff" style={styles.summaryIcon} />
+            <View style={styles.shrink}>
+              <Text style={styles.noteTitle} numberOfLines={1}>
+                {row.title}
+              </Text>
+              <Text style={styles.noteSub} numberOfLines={1}>
+                {row.detail}
+              </Text>
+            </View>
+          </View>
+        );
+      })}
+    </Card>
   );
 }
 
 type WidgetCtx = {
   now: Date;
-  weather: { temp: number; code: number; high: number; low: number; at: number } | null;
+  weather: { temp: number; code: number; high: number; low: number; at: number; tomorrow?: number } | null;
   /** Why there is no weather yet, in two words. */
   weatherNote: string;
   battery: number | null;
   charging: boolean;
   buds: number | null;
-  event: Pick<CalendarEvent, 'begin' | 'allDay'> | null;
+  event: Pick<CalendarEvent, 'title' | 'begin' | 'allDay'> | null;
   worldZone: string;
   unread: number;
+  /** What the event row says when there is no event to show. */
+  eventNote: { title: string; detail: string };
+  note: string[];
+  names: boolean;
 };
 
 function NowPlayingCard({ music, dark, big }: { music: ReturnType<typeof useNowPlaying>; dark: boolean; big: boolean }) {
@@ -779,7 +790,7 @@ function LockPage({
   onRegion,
 }: Props) {
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const { width, height, fontScale } = useWindowDimensions();
   const minute = useMinute();
   const now = minute;
   const items = useWaiting(config.privacy !== 'none' || config.widgets.includes('unread'));
@@ -790,6 +801,11 @@ function LockPage({
   const next = useNextEvent(config.info === 'event' || config.widgets.includes('event'));
   const event = next.state.kind === 'ready' ? next.state.event : null;
   const buds = useBuds(minute);
+  // Read again on the minute: the note may have been changed on the home screen.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const note = useMemo(() => noteLines(), [minute]);
+  const [room, setRoom] = useState(0);
+  const [mediaHeight, setMediaHeight] = useState(0);
 
   const music = useNowPlaying(config.media);
   // Music or notifications waiting: the Tall clock makes room for them, as there is not space for both.
@@ -854,9 +870,9 @@ function LockPage({
   const date = now.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
   const stale = weather && weatherAge(weather.at, now.getTime());
   const extra =
-    config.info === 'weather' && weather
+    config.info === 'weather' && weather && !config.widgets.includes('weather')
       ? `  ·  ${describeWeather(weather.code).label} ${weather.temp}°${stale ? ` (${stale})` : ''}`
-      : config.info === 'event' && event
+      : config.info === 'event' && event && !config.widgets.includes('event')
         ? `  ·  ${eventWhen(event, now).line}`
         : '';
   const look: ClockLook = {
@@ -905,17 +921,25 @@ function LockPage({
     event,
     worldZone: config.worldZone,
     unread: items.length,
+    eventNote:
+      next.state.kind === 'ready'
+        ? { title: 'No events', detail: 'Nothing in the next 7 days' }
+        : { title: 'Calendar', detail: next.state.kind === 'needs-permission' ? 'Allow it on the home screen' : 'Loading…' },
+    note,
+    names: config.names,
   };
+  // Notifications, and music, come first: the card gives up rows from its foot to make room for them.
+  const cards =
+    (config.privacy === 'none' ? 0 : config.notes === 'list' ? items.length : config.notes === 'count' ? Math.min(1, items.length) : stacksOf(items).length);
+  const rows = summaryRows(room - mediaHeight, cards, Math.min(fontScale || 1, CARD_TEXT_CAP), config.widgets.length);
 
-  const widgetRow = (
-    <Region preview={preview} id="widgets" selected={selected} onRegion={onRegion} style={styles.widgetsArea}>
-      <View style={styles.widgets}>
-        {config.widgets.length === 0 && preview ? (
-          <Text style={styles.more}>Tap to add widgets</Text>
-        ) : (
-          config.widgets.map((w) => <WidgetTile key={w} id={w} ctx={ctx} />)
-        )}
-      </View>
+  const summary = (
+    <Region preview={preview} id="widgets" selected={selected} onRegion={onRegion} style={styles.summaryArea}>
+      {config.widgets.length === 0 ? (
+        preview ? <Text style={[styles.more, { paddingVertical: 10 }]}>Tap to add to the card</Text> : null
+      ) : (
+        <Summary ids={config.widgets.slice(0, rows)} ctx={ctx} dark={config.shade} />
+      )}
     </Region>
   );
 
@@ -1003,9 +1027,10 @@ function LockPage({
           </Region>
         </Pressable>
         {glance && !!glanceLine && <Text style={styles.glance}>{glanceLine}</Text>}
-        {widgetRow}
-        <View style={styles.rest}>
-          {config.media && <NowPlayingCard music={music} dark={config.shade} big={config.bigMedia} />}
+        <View style={styles.rest} onLayout={(e) => setRoom(e.nativeEvent.layout.height)}>
+          <View onLayout={(e) => setMediaHeight(e.nativeEvent.layout.height)}>
+            {config.media && <NowPlayingCard music={music} dark={config.shade} big={config.bigMedia} />}
+          </View>
             <Region preview={preview} id="notes" selected={selected} onRegion={onRegion} style={styles.shrink}>
               {preview && (config.privacy === 'none' || items.length === 0) ? (
                 <Text style={[styles.more, { paddingVertical: 10 }]}>
@@ -1015,6 +1040,8 @@ function LockPage({
                 <Notes items={items} config={config} now={now.getTime()} preview={preview} finger={finger} />
               )}
             </Region>
+          <View style={styles.rest} />
+          {summary}
         </View>
       </Animated.View>
 
@@ -1080,26 +1107,10 @@ const styles = StyleSheet.create({
   rest: { flex: 1 },
   clockArea: { marginTop: 6, paddingVertical: 2 },
   info: { color: 'rgba(255,255,255,0.95)', fontSize: 17, fontWeight: '600', textAlign: 'center', paddingHorizontal: 12 },
-  widgetsArea: { marginTop: 8, marginBottom: 12, paddingVertical: 2 },
-  widgets: { flexDirection: 'row', gap: 8, paddingHorizontal: 10, justifyContent: 'center', minHeight: 40, alignItems: 'center' },
-  widget: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 5,
-    backgroundColor: 'rgba(255,255,255,0.14)',
-  },
-  widgetBig: { color: '#fff', fontSize: 14, fontWeight: '700' },
-  widgetSmall: { color: 'rgba(255,255,255,0.88)', fontSize: 9.5 },
-  weather: { flex: 1, alignItems: 'flex-start', paddingLeft: 6 },
-  weatherBig: { color: '#fff', fontSize: 24, fontWeight: '600' },
-  weatherSmall: { color: 'rgba(255,255,255,0.92)', fontSize: 12.5 },
-  weatherRange: { color: 'rgba(255,255,255,0.78)', fontSize: 11.5 },
-  ring: { position: 'absolute', left: 3, top: 3, width: 54, height: 54, borderRadius: 27, borderWidth: 3.5, borderColor: 'rgba(255,255,255,0.28)' },
-  ringHalf: { position: 'absolute', top: -3.5, width: 27, height: 54, overflow: 'hidden' },
-  ringArc: { position: 'absolute', top: 0, width: 54, height: 54, borderRadius: 27, borderWidth: 3.5, borderColor: 'transparent' },
+  summaryArea: { marginTop: 10 },
+  summary: { paddingHorizontal: 14, paddingVertical: 12, gap: 10 },
+  summaryRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  summaryIcon: { width: 26, textAlign: 'center' },
   wallpaper: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' },
   card: {
     borderRadius: 22,
