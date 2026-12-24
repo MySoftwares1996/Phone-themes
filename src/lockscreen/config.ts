@@ -61,7 +61,7 @@ export type LockConfig = {
   photo: string;
   /** Whether the summary card names the next event and the note's words; anyone holding the phone can read them. */
   names: boolean;
-  /** 3 since the summary card replaced the round widgets: an older save moves to its rows once. */
+  /** 4 since the card at the foot is off unless added: a save that had it starts without it. */
   version: number;
 };
 
@@ -92,7 +92,7 @@ export const DEFAULT_LOCK: LockConfig = {
   hour24: false,
   leadingZero: false,
   info: 'weather',
-  widgets: ['event', 'weather', 'note', 'buds'],
+  widgets: [],
   worldZone: 'Europe/London',
   left: 'torch',
   right: 'camera',
@@ -106,15 +106,15 @@ export const DEFAULT_LOCK: LockConfig = {
   wallpaper: 'waves',
   photo: '',
   names: false,
-  version: 3,
+  version: 4,
 };
 
 /** Saved settings from any version, made whole (new fields get their defaults, unknown values are dropped). */
 export function normalizeLock(saved: unknown): LockConfig {
   const s = (saved && typeof saved === 'object' ? saved : {}) as Partial<LockConfig> & { size?: string };
   const pick = <T extends string>(v: unknown, ok: readonly T[], d: T): T => (ok.includes(v as T) ? (v as T) : d);
-  // The round widgets' choice (battery and weather said twice) makes way for the summary card's own rows.
-  const widgets = Array.isArray(s.widgets) && s.version !== 2
+  // Rows saved while the card was there to begin with (or as round widgets) were not asked for: it starts empty.
+  const widgets = Array.isArray(s.widgets) && s.version !== 2 && s.version !== 3
     ? s.widgets.filter((w): w is LockWidget => WIDGET_IDS.includes(w as LockWidget)).slice(0, MAX_WIDGETS)
     : DEFAULT_LOCK.widgets;
   const bool = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d);
@@ -156,7 +156,7 @@ export function normalizeLock(saved: unknown): LockConfig {
           : DEFAULT_LOCK.wallpaper,
     photo: typeof s.photo === 'string' ? s.photo : DEFAULT_LOCK.photo,
     names: bool(s.names, DEFAULT_LOCK.names),
-    version: 3,
+    version: 4,
   };
   if (!gone) return made;
   const { font, weight, clockSize, leadingZero } = DEFAULT_LOCK;

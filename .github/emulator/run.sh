@@ -518,9 +518,10 @@ if open_settings && tap_node "^Lock screen$"; then
     expect "Waves" "The background pictures are listed"
     back; sleep 1
     tap_node "^Widgets$"; sleep 2
+    # The card starts empty: add a row, then take it away.
+    tap_node "^＋ Next event$"; sleep 2
     tap_node "^Remove$"; sleep 2; shot editor-widgets
     expect "＋ Next event" "A widget can be removed"
-    tap_node "^＋ Next event$"; sleep 1
     back; sleep 1
     tap_node "^Notifications$"; sleep 2; shot editor-notifications
     expect "Big music card" "The music card has its own switch"
@@ -615,7 +616,7 @@ if open_settings && tap_node "^Lock screen(,|$)" && sleep 2 && tap_node "^Custom
   adb shell input keyevent KEYCODE_SLEEP; sleep 5; adb shell input keyevent KEYCODE_WAKEUP; sleep 4
   shot list-before
   # A swipe that starts on a card and is long enough to unlock, were it not on the list: the list moves instead.
-  # (The list fills roughly 41% to 68% of the height, above the summary card.)
+  # (The list fills roughly 41% to 84% of the height.)
   y_of() { local xy; xy=$(find_node "$1") && echo "${xy#* }" || echo 0; }
   dump; was=$(y_of "Listed 7")
   adb shell input swipe $((W / 2)) $((H * 66 / 100)) $((W / 2)) $((H * 43 / 100)) 500; sleep 3

@@ -225,14 +225,17 @@ test('HC-09: the editor’s preview keeps to the same large-text limit as the lo
   expect([...new Set(caps)]).toEqual([CARD_TEXT_CAP]);
 });
 
-test('lock screen card: names stay hidden until chosen, and an older save moves to its rows', async () => {
+test('lock screen card: off unless added, and names stay hidden until chosen', async () => {
   store.set('homeWidgets', JSON.stringify([{ id: 'n1', type: 'notes', size: 'medium' }]));
   store.set('note:n1', JSON.stringify('Shopping\n[x] bread\n[ ] Buy milk\n[ ] Pay the bill'));
-  // Saved by the version with round widgets.
-  store.set('lockStyle', JSON.stringify({ version: 2, widgets: ['battery', 'weather'], widgetsLow: true, wallpaper: 'same' }));
-  expect(loadLock()).toMatchObject({ version: 3, widgets: ['event', 'weather', 'note', 'buds'], names: false, wallpaper: 'same' });
+  // Saved by the version where the card was there to begin with.
+  store.set('lockStyle', JSON.stringify({ version: 3, widgets: ['event', 'weather', 'note', 'buds'], widgetsLow: true, wallpaper: 'same' }));
+  expect(loadLock()).toMatchObject({ version: 4, widgets: [], names: false, wallpaper: 'same' });
   expect(loadLock()).not.toHaveProperty('widgetsLow');
-  // Chosen afterwards, the rows stay as chosen.
+  const bare = words(await show(<LockScreen config={loadLock()} />));
+  expect(bare).not.toContain('Nothing in your note');
+  expect(bare).not.toContain('Buds not connected');
+  // Added by choice, a row stays.
   saveLock({ ...loadLock(), widgets: ['note'] });
   expect(loadLock().widgets).toEqual(['note']);
 
