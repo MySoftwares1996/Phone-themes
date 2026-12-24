@@ -12,10 +12,10 @@ type Extra = { key: string; value: string | number | boolean };
 /**
  * Opens another app's screen (a settings page, the camera, contacts...) without waiting for it to report back.
  *
- * expo-intent-launcher waits for a result and refuses every later launch until one arrives. A result meant for
- * a screen that has already closed never arrives, so from then
- * on every such button silently did nothing until the app restarted. Plain launches go through Android's
- * ordinary start instead; the rest start in their own task, which ends the wait at once.
+ * expo-intent-launcher waits for a result and refuses every later launch until one arrives, and one can be left
+ * waiting: from then on every such button silently did nothing until the app restarted. So plain launches go
+ * through Android's ordinary start, and the rest through the app's own, which waits for nothing. Only builds
+ * without that one still use the launcher, in a task of its own.
  */
 export async function launchIntent(action: string, params: IntentLauncher.IntentLauncherParams = {}): Promise<void> {
   const plain = !params.data && !params.type && !params.category && !params.className && !params.packageName && !params.flags;
@@ -30,7 +30,12 @@ export async function launchIntent(action: string, params: IntentLauncher.Intent
       // Not resolvable this way; try the launcher below (it reports a missing screen the same way).
     }
   }
-  await IntentLauncher.startActivityAsync(action, { ...params, flags: (params.flags ?? 0) | NEW_TASK });
+  const flags = (params.flags ?? 0) | NEW_TASK;
+  if (LauncherKit?.startScreen && !params.type && !params.className && !params.packageName && !params.extra) {
+    LauncherKit.startScreen(action, params.data ?? null, params.category ?? null, flags);
+    return;
+  }
+  await IntentLauncher.startActivityAsync(action, { ...params, flags });
 }
 
 const CLOCK_PACKAGE = /deskclock|alarmclock|\.clock$|\.clock\./i;

@@ -164,7 +164,9 @@ expect_shade() {
   done
   [ "$try" = 1 ] || note "$1: needed $try tries"
   shot "$(echo "$1" | tr ' ' '-')"
-  shade_open && pass "$1: Android's own panel is open" || fail "$1: Android's panel did not open (front $(resumed))"
+  if shade_open; then pass "$1: Android's own panel is open"
+  elif [ "$try" != 6 ]; then fail "$1: Android's panel did not open to stay: it opened and closed again"
+  else fail "$1: Android's panel did not open (front $(resumed))"; fi
   back; sleep 2
 }
 from_home() { adb shell input swipe $((W / 4)) $((H * 45 / 100)) $((W / 4)) $((H * 75 / 100)) 250; }
@@ -190,7 +192,22 @@ pulls() {
   done
   echo $n
 }
+# The same from the home screen, with this app as home and then with Android's own.
+home_pulls() {
+  local n=0 k
+  for k in 1 2 3 4 5 6 7 8 9 10; do
+    home; open_nc; sleep 2.5
+    shade_open && n=$((n + 1))
+    back; sleep 2
+  done
+  echo $n
+}
 if grep -q "^FAIL.*panel did not open" "$REPORT"; then
+  note "CONTROL at home: with the app, $(home_pulls) of 10 pulls left the panel open"
+  adb uninstall $PKG >/dev/null 2>&1; home; sleep 5
+  note "CONTROL at home: with Android's own home screen, $(home_pulls) of 10"
+  adb install -r -g "$APK" >/dev/null 2>&1; adb shell cmd role add-role-holder android.app.role.HOME $PKG >/dev/null 2>&1
+  home; sleep 8
   note "CONTROL: with the app, $(pulls) of 10 pulls opened the panel"
   adb uninstall $PKG >/dev/null 2>&1
   note "CONTROL: without the app, $(pulls) of 10 pulls opened the panel"
@@ -356,6 +373,7 @@ work_switch() {
 }
 if work_switch; then
   shot work-screen-settings
+  see "Saturday too" || { adb shell input swipe $((W / 2)) $((H * 70 / 100)) $((W / 2)) $((H * 45 / 100)) 500; sleep 1; }
   expect "Saturday too" "Work screen shows its hours"
   home; expect "Home screen $want_page of 2" "With Work screen on, Home shows screen $want_page"
   work_switch || fail "Work screen could not be switched off"
@@ -681,10 +699,12 @@ done
 adb shell locksettings clear --old $PIN >/dev/null 2>&1
 if open_settings && tap_node "^Themes$"; then
   sleep 2
+  tap_node "^Aurora theme$"; sleep 2
+  expect "Aurora ✓" "A theme is put on, to be undone"
   adb shell input swipe $((W / 2)) $((H * 75 / 100)) $((W / 2)) $((H * 30 / 100)) 400; sleep 1
   if tap_node "^Undo theme$"; then
     sleep 2; shot theme-undone
-    expect "Midnight ✓" "Undo brings back the theme before"
+    expect "Original ✓" "Undo brings back the theme before"
   else
     fail "No Undo theme"
   fi
@@ -730,7 +750,7 @@ has_dummy && pass "Test app installed" || fail "Test app did not install"
 sleep 4
 
 log "-- Rest an app"
-if search_for Dummy && hold_node "^Top hit: Dummy Box"; then
+if { search_for Dummy && see "Top hit" || search_for Dummy; } && hold_node "^Top hit: Dummy Box"; then
   sleep 2; tap_node "^Rest this app"; sleep 2; shot rest-choices
   tap_node "^For 1 hour$"; sleep 2
   expect "Dummy Box, resting" "An app can be rested"
@@ -745,7 +765,7 @@ else
 fi
 
 log "-- Uninstall"
-if search_for Dummy && hold_node "^Top hit: Dummy Box"; then
+if { search_for Dummy && see "Top hit" || search_for Dummy; } && hold_node "^Top hit: Dummy Box"; then
   sleep 2
   if reach "^Uninstall$"; then
     sleep 3; shot uninstall-box
@@ -880,7 +900,7 @@ home; adb shell input swipe $((W / 4)) $((H * 19 / 100)) $((W / 4)) $((H * 19 / 
 tap_node "^Remove .* widget$" && sleep 2
 tap_node "^Remove .* widget$" && sleep 2
 far_down() { local i; for i in $(seq 1 30); do dump; screen_has "$1" && return 0; adb shell input swipe $((W / 2)) $((H * 85 / 100)) $((W / 2)) $((H * 20 / 100)) 250; sleep 1; done; return 1; }
-if tap_node "^Add widget$" && sleep 2 && far_down "Widgets from your apps"; then
+if tap_node "^Add widget$" && sleep 2 && far_down "Widgets from your apps|[0-9] widgets?$"; then
   scroll_on; shot widgets-from-apps
   if reach "[0-9] widgets?$" && sleep 2 && reach "^Add (?!widget$).+"; then
     sleep 3; shot widget-allow

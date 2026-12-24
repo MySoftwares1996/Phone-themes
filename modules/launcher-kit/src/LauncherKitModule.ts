@@ -66,6 +66,8 @@ declare class LauncherKitModule extends NativeModule<{
   /** Starts a call; without the permission it opens the phone's dial pad with the number and returns false. */
   placeCall(number: string): boolean;
 
+  /** Opens another app's screen without waiting for it. Missing in older builds. */
+  startScreen?(action: string, data: string | null, category: string | null, flags: number): void;
   // Lock screen. Missing in builds without it, so call supportsLockScreen with `?.` first.
   supportsLockScreen?(): boolean;
   /** Missing in builds without the charging animation. */

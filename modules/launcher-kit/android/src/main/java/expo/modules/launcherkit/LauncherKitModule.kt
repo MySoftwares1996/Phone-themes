@@ -179,6 +179,16 @@ class LauncherKitModule : Module() {
       true
     }
 
+    // Opens another app's screen without waiting for it to report back. A launch that waits for a result can be
+    // left waiting, and every later one is then refused ("App info" doing nothing until the app restarts).
+    Function("startScreen") { action: String, data: String?, category: String?, flags: Int ->
+      val intent = Intent(action).addFlags(flags or Intent.FLAG_ACTIVITY_NEW_TASK)
+      if (data != null) intent.data = Uri.parse(data)
+      if (category != null) intent.addCategory(category)
+      // Throws when nothing answers, so the caller can try something else.
+      (appContext.currentActivity ?: context).startActivity(intent)
+    }
+
     // ---- Lock screen ----
 
     Function("supportsLockScreen") { true }
