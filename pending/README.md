@@ -5,8 +5,7 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 
 ## Parked now
 
-`only-lock-screen.patch`: keeps our lock screen up when the phone's own screen lock is switched off. Without it the
-screen leaves as soon as the phone wakes. Not compiled yet.
+Nothing.
 
 ## Already built
 
