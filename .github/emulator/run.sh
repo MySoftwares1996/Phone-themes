@@ -262,6 +262,20 @@ adb shell input keyevent KEYCODE_SLEEP; sleep 5
 adb shell input keyevent KEYCODE_WAKEUP; sleep 4
 shot lock-screen
 case "$(resumed)" in *LockScreenActivity*) pass "Our lock screen is in front after waking" ;; *) fail "Lock screen not in front: $(resumed)" ;; esac
+# Home while locked leaves for the phone's own screen; the next time the screen goes off, ours must be back.
+adb shell input keyevent KEYCODE_HOME; sleep 2
+adb shell input keyevent KEYCODE_SLEEP; sleep 4
+adb shell input keyevent KEYCODE_WAKEUP; sleep 4
+case "$(resumed)" in *LockScreenActivity*) pass "Ours is back after Home and screen off" ;; *) fail "After Home the lock screen did not come back: $(resumed)" ;; esac
+# With gesture navigation, a swipe from the very bottom must not leave our screen.
+adb shell cmd overlay enable com.android.internal.systemui.navbar.gestural >/dev/null 2>&1; sleep 6
+adb shell input keyevent KEYCODE_SLEEP; sleep 4
+adb shell input keyevent KEYCODE_WAKEUP; sleep 4
+shot lock-screen-gestures
+adb shell input swipe $((W / 2)) $((H - 3)) $((W / 2)) $((H / 2)) 200; sleep 3
+shot after-edge-swipe
+case "$(resumed)" in *LockScreenActivity*) pass "A swipe from the bottom edge stays on our lock screen" ;; *) fail "A bottom edge swipe left for: $(resumed)" ;; esac
+back; sleep 2
 expect "Swipe up to open" "Lock screen shows how to open"
 expect "Lock test sender" "Lock screen shows the sender"
 screen_has "4821" && fail "The message text shows on the lock screen" || pass "The message text stays hidden"
