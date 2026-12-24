@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Control Center</string>
+
+    <string name="tab_home">Home</string>
+    <string name="tab_controls">Controls</string>
+    <string name="tab_settings">Settings</string>
+
+    <string name="battery">Battery</string>
+    <string name="percent">%1$d%%</string>
+    <string name="charging">Charging</string>
+    <string name="not_charging">On battery</string>
+    <string name="health">Health: %1$s</string>
+    <string name="health_good">Good</string>
+    <string name="health_overheat">Too hot</string>
+    <string name="health_cold">Too cold</string>
+    <string name="health_dead">Worn out</string>
+    <string name="health_fault">Fault</string>
+    <string name="health_unknown">Not reported</string>
+    <string name="temperature">%1$s °C</string>
+    <string name="internet">Internet</string>
+    <string name="internet_wifi">Connected over Wi-Fi</string>
+    <string name="internet_mobile">Connected over mobile data</string>
+    <string name="internet_wired">Connected by cable</string>
+    <string name="internet_other">Connected</string>
+    <string name="internet_no_access">Connected, but no internet</string>
+    <string name="internet_none">Not connected</string>
+    <string name="storage">Storage</string>
+    <string name="storage_free">%1$s free of %2$s</string>
+    <string name="quick_controls">Quick controls</string>
+    <string name="device">Device</string>
+    <string name="device_android">Android %1$s</string>
+
+    <string name="section_switch">Switch here</string>
+    <string name="section_open">Opens Android settings</string>
+    <string name="section_open_note">Android does not let apps switch these. A tap opens the right page.</string>
+
+    <string name="torch">Torch</string>
+    <string name="rotation">Auto-rotate</string>
+    <string name="ringer">Ringer</string>
+    <string name="dnd">Do Not Disturb</string>
+    <string name="wifi">Wi-Fi</string>
+    <string name="bluetooth">Bluetooth</string>
+    <string name="mobile_data">Mobile data</string>
+    <string name="airplane">Airplane mode</string>
+    <string name="hotspot">Hotspot</string>
+    <string name="nfc">NFC</string>
+    <string name="location">Location</string>
+    <string name="battery_saver">Battery saver</string>
+    <string name="dark_mode">Dark mode</string>
+    <string name="display">Display</string>
+    <string name="sound">Sound</string>
+    <string name="accessibility">Accessibility</string>
+    <string name="apps">Apps and permissions</string>
+    <string name="storage_settings">Storage settings</string>
+    <string name="about_phone">About phone</string>
+    <string name="network">Network</string>
+
+    <string name="on">On</string>
+    <string name="off">Off</string>
+    <string name="open">Open</string>
+    <string name="unavailable">Not available</string>
+    <string name="ringer_normal">Ring</string>
+    <string name="ringer_vibrate">Vibrate</string>
+    <string name="ringer_silent">Silent</string>
+
+    <string name="brightness">Brightness</string>
+    <string name="brightness_auto">Automatic</string>
+    <string name="screen_timeout">Screen turns off after</string>
+    <string name="seconds">%1$d s</string>
+    <string name="minutes">%1$d min</string>
+    <string name="volume">Volume</string>
+    <string name="volume_media">Media</string>
+    <string name="volume_ring">Ring</string>
+    <string name="volume_notification">Notifications</string>
+    <string name="volume_alarm">Alarm</string>
+
+    <string name="access_settings_title">Allow changing system settings</string>
+    <string name="access_settings_body">Needed to change brightness, auto-rotate and screen timeout. On the next screen, turn it on for Control Center. You can turn it off again at any time.</string>
+    <string name="access_dnd_title">Allow Do Not Disturb access</string>
+    <string name="access_dnd_body">Needed to switch Do Not Disturb and silent mode. On the next screen, turn it on for Control Center. You can turn it off again at any time.</string>
+    <string name="access_allow">Open settings</string>
+    <string name="access_later">Not now</string>
+
+    <string name="failed">The phone did not allow this change.</string>
+    <string name="no_screen">This phone has no page for that.</string>
+    <string name="dnd_elsewhere">Do Not Disturb was turned on elsewhere. Turn it off in settings.</string>
+
+    <string name="theme">Appearance</string>
+    <string name="theme_system">Follow phone</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="access">Access you have given</string>
+    <string name="access_write">Change system settings</string>
+    <string name="access_write_why">Brightness, auto-rotate, screen timeout</string>
+    <string name="access_policy">Do Not Disturb access</string>
+    <string name="access_policy_why">Do Not Disturb and silent mode</string>
+    <string name="allowed">Allowed</string>
+    <string name="allow">Allow</string>
+    <string name="privacy">Privacy</string>
+    <string name="privacy_body">This app has no internet permission, so it cannot send anything from your phone. It saves only your appearance choice.</string>
+    <string name="version">Version %1$s</string>
+</resources>
