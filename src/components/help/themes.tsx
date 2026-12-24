@@ -3,12 +3,13 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from '../../design/systemFont';
+import { BACKGROUNDS, SCENES } from '../../lockscreen/config';
 import { CORNER } from '../../settings/homeOptions';
 import { useLauncherSettings } from '../../settings/LauncherSettings';
 import { applyTheme, THEME_IDS, themeBefore, THEMES, undoTheme } from '../../settings/themes';
-import { ACCENT, INK } from './ui';
+import { ACCENT, DIM, INK } from './ui';
 
-/** Settings → Themes: one tap changes the home screen, the App Library and the icons together. */
+/** Settings → Themes: one tap changes the home screen, the lock screen and the icons together. */
 export function ThemeSettings() {
   const { settings, update } = useLauncherSettings();
   const [canUndo, setCanUndo] = useState(() => !!themeBefore());
@@ -18,6 +19,7 @@ export function ThemeSettings() {
         {THEME_IDS.map((id) => {
           const pack = THEMES[id];
           const on = settings.theme === id;
+          const scene = pack.look.scene == null ? BACKGROUNDS[pack.layout] : SCENES[pack.look.scene];
           return (
             <Pressable
               key={id}
@@ -31,16 +33,23 @@ export function ThemeSettings() {
               }}
               style={[styles.cell, on && styles.on]}
             >
-              <LinearGradient colors={pack.home} style={styles.phone}>
-                {[0, 1, 2, 3].map((i) => (
-                  <View key={i} style={[styles.icon, { borderRadius: 14 * CORNER[pack.iconShape] }]} />
-                ))}
-              </LinearGradient>
+              {/* The lock screen and the home screen, side by side. */}
+              <View style={styles.pair}>
+                <LinearGradient colors={scene} style={styles.phone}>
+                  <Text style={[styles.time, { color: pack.look.colour }]}>8:30</Text>
+                </LinearGradient>
+                <LinearGradient colors={pack.home} style={[styles.phone, styles.home]}>
+                  {[0, 1, 2, 3].map((i) => (
+                    <View key={i} style={[styles.icon, { borderRadius: 14 * CORNER[pack.iconShape] }]} />
+                  ))}
+                </LinearGradient>
+              </View>
               <Text style={styles.name}>{on ? `${pack.name} ✓` : pack.name}</Text>
             </Pressable>
           );
         })}
       </View>
+      <Text style={styles.note}>A theme replaces that lock screen design’s clock and background. Turning the lock screen on or off stays with you.</Text>
       {canUndo && (
         <Pressable
           accessibilityRole="button"
@@ -61,9 +70,13 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
   cell: { width: '48%', borderRadius: 20, padding: 10, borderWidth: 2, borderColor: 'transparent', backgroundColor: '#FFFFFF' },
   on: { borderColor: ACCENT },
-  phone: { height: 116, borderRadius: 12, flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end', gap: 6, paddingBottom: 14 },
+  pair: { flexDirection: 'row', gap: 6 },
+  phone: { flex: 1, height: 116, borderRadius: 12, alignItems: 'center', paddingTop: 22 },
+  time: { fontSize: 20 },
+  home: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignContent: 'flex-end', gap: 6, paddingTop: 0, paddingBottom: 14 },
   icon: { width: 14, height: 14, backgroundColor: 'rgba(255,255,255,0.85)' },
   name: { color: INK, fontSize: 14, fontWeight: '700', textAlign: 'center', marginTop: 8 },
   undoText: { color: '#FFFFFF' },
+  note: { color: DIM, fontSize: 12, marginTop: 14, marginHorizontal: 4 },
   undo: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 24, paddingBottom: 8, marginTop: 12, borderRadius: 22, backgroundColor: ACCENT },
 });

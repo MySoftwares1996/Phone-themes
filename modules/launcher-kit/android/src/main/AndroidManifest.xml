@@ -26,7 +26,19 @@
   </queries>
 
   <application>
-    <!-- The charging animation; the user turns it on under Accessibility. -->
+    <!-- The lock screen, shown over Android's own when the phone is woken. Own task, never in Recents. -->
+    <activity
+      android:name="expo.modules.launcherkit.LockScreenActivity"
+      android:theme="@style/LauncherKit.LockScreen"
+      android:taskAffinity="${applicationId}.lockscreen"
+      android:launchMode="singleInstance"
+      android:excludeFromRecents="true"
+      android:showWhenLocked="true"
+      android:screenOrientation="portrait"
+      android:exported="false"
+      android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode" />
+
+    <!-- Opens the lock screen as the screen goes off; the user turns it on under Accessibility. -->
     <service
       android:name="expo.modules.launcherkit.LockScreenService"
       android:label="@string/launcherkit_lock_label"

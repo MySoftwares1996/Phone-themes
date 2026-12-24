@@ -4,7 +4,6 @@ import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.media.AudioManager
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -33,7 +32,7 @@ class ChargingOverlay(private val service: AccessibilityService) {
 
   fun show(plugged: Boolean) {
     remove()
-    if (!enabled(service) || inCall(service)) return
+    if (!enabled(service) || LockScreenActivity.inCall(service)) return
     val battery = service.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return
     val scale = battery.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
     val level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
@@ -163,11 +162,6 @@ class ChargingOverlay(private val service: AccessibilityService) {
     private const val SHOW_MS = 3200L
 
     /** On unless switched off in the launcher's Settings. */
-    private fun inCall(context: Context): Boolean {
-      val mode = context.getSystemService(AudioManager::class.java)?.mode
-      return mode == AudioManager.MODE_RINGTONE || mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION
-    }
-
     fun enabled(context: Context): Boolean =
       context.getSharedPreferences("launcher_kit", Context.MODE_PRIVATE).getString("setting:chargingAnimationOn", null) != "off"
   }

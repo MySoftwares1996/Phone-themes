@@ -7,7 +7,7 @@ import { Row, SWITCH_TRACK, TINTS } from './ui';
 /** Read by the Android side as the charger goes in or out. */
 const KEY = 'chargingAnimationOn';
 
-/** Settings → Charging animation: on or off. It is shown by the accessibility service, so that must be allowed. */
+/** Settings → Charging animation: on or off. It is shown by the lock screen's service, so that must be allowed. */
 export function ChargingRow() {
   const [on, setOn] = useState(() => LauncherKit?.getSetting(KEY) !== 'off');
   const [allowed, setAllowed] = useState(() => !!LauncherKit?.isLockServiceOn());
@@ -20,7 +20,7 @@ export function ChargingRow() {
   return (
     <Row
       title="Charging animation"
-      subtitle={needs ? 'Tap here, then turn on “Phone Themes charging animation” under Accessibility' : undefined}
+      subtitle={needs ? 'Tap here, then turn on “Phone Themes lock screen” under Accessibility' : undefined}
       icon="battery-charging"
       tint={TINTS.green}
       onPress={needs ? () => LauncherKit?.openLockServiceSettings() : undefined}

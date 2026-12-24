@@ -101,10 +101,9 @@ Everything native is one small Expo module, `modules/launcher-kit/android` (Kotl
 their icons, hosts other apps' widgets, reads what the widgets show (battery, calendar, rough location, contacts, recent
 calls, notifications and music) and pulls down Android's own panel. It draws nothing over other apps.
 
-The charging animation (a ring with liquid inside) shows on every screen when the charger goes in or out; Settings
-has its switch. It needs the accessibility service "Phone Themes charging animation": it
-only notices the screen and the charger and reads nothing on screen. Settings also has one-tap Themes and a Phone check.
-The launcher has no lock screen of its own: the phone's is the only one.
+The lock screen (Settings → Lock screen: Glass Glance, Big clock, Stacked, Corner, Analog, each edited on its own on a full-size preview, with 12 clock styles in a Contrast or Texture finish) is shown over
+Android's own lock as the screen goes off; the PIN or fingerprint stays Android's. It needs the accessibility service
+"Phone Themes lock screen", which only notices the screen turning off and reads nothing on it. It lists every notification by app and sender; the message stays hidden. Swipe one left to clear it, or right to open it after unlocking. Notifications can be grouped by app, and the lock screen can show your own note, a "day ring" clock and a background that follows the time and weather. Settings has one-tap Themes and a Phone check. There is a Clear all button, a tap opens a notification, the screen dims from 10 pm to 6 am and fades in on waking. The same service shows the charging animation (a ring with liquid inside) on every screen when the charger goes in or out; Settings has its switch.
 
 Permissions, each asked for only when its widget is tapped: calendar, rough location, contacts, call history, phone
 (calling with one tap). Music and an app's latest notification need Android's "Notification access".

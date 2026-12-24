@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { LauncherKit } from '../../../modules/launcher-kit';
+import { isLockOn, setLockOn } from '../../lockscreen/config';
 import { launchIntent } from '../../launch';
 import { noted } from '../../support/errorLog';
 import { Card, Row, TINTS } from './ui';
@@ -21,15 +22,17 @@ export function readChecks(): Check[] {
       fix: () => void kit.requestDefaultLauncherAsync().catch(noted('SetupCheck')),
     },
   ];
-  if (kit.supportsChargingAnimation?.()) {
-    checks.push({
-      title: 'Charging animation permission',
-      ok: kit.isLockServiceOn(),
-      good: 'Allowed',
-      // The name Android shows for it, from the installed app.
-      bad: 'Tap, then turn on “Phone Themes charging animation” under Accessibility',
-      fix: () => kit.openLockServiceSettings(),
-    });
+  if (kit.supportsLockScreen?.()) {
+    checks.push(
+      { title: 'Lock screen', ok: isLockOn(), good: 'On', bad: 'Off. Tap to turn on.', fix: () => setLockOn(true) },
+      {
+        title: 'Lock screen permission',
+        ok: kit.isLockServiceOn(),
+        good: 'Allowed, for the lock screen and charging animation',
+        bad: 'Tap, then turn on “Phone Themes lock screen” under Accessibility',
+        fix: () => kit.openLockServiceSettings(),
+      },
+    );
   }
   checks.push(
     {
@@ -43,7 +46,7 @@ export function readChecks(): Check[] {
       title: 'Battery saving',
       ok: kit.isIgnoringBatteryOptimizations(),
       good: 'The phone lets the launcher keep running',
-      bad: 'The phone may stop the launcher. Tap, find Phone Themes and choose “Don’t optimise”.',
+      bad: 'The phone may stop the lock screen. Tap, find Phone Themes and choose “Don’t optimise”.',
       fix: () => void launchIntent('android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS').catch(noted('SetupCheck')),
     },
   );

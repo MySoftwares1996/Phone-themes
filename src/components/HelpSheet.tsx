@@ -9,8 +9,10 @@ import { useBackLayer } from '../backStack';
 import { slide } from '../design/slide';
 import type { useOtaUpdates } from '../hooks/useOtaUpdates';
 import { HomeScreenSettings } from './help/homeScreen';
+import { LockScreenSettings } from './help/lockScreen';
 import { LauncherKit } from '../../modules/launcher-kit';
 import { CrashCard, ReportRow, UpdatesRow, VersionCard } from './help/sections';
+import { isLockOn } from '../lockscreen/config';
 import { ChargingRow } from './help/charging';
 import { readChecks, SetupCheck } from './help/setupCheck';
 import { ThemeSettings } from './help/themes';
@@ -18,7 +20,7 @@ import { useLauncherSettings } from '../settings/LauncherSettings';
 import { THEMES } from '../settings/themes';
 import { Card, INK, PAGE, Row, styles, TINTS } from './help/ui';
 
-const TITLES = { home: 'Home screen', themes: 'Themes', check: 'Phone check', about: 'About' } as const;
+const TITLES = { home: 'Home screen', lock: 'Lock screen', themes: 'Themes', check: 'Phone check', about: 'About' } as const;
 
 /** Settings: the running version, updates and the problem report, on one page over the home screen. */
 export function HelpSheet({
@@ -90,6 +92,8 @@ export function HelpSheet({
             <SetupCheck />
           ) : page === 'home' ? (
             <HomeScreenSettings />
+          ) : page === 'lock' ? (
+            <LockScreenSettings />
           ) : page === 'about' ? (
             <VersionCard updates={updates} />
           ) : (
@@ -100,6 +104,9 @@ export function HelpSheet({
               <Card icons>
                 <Row title="Themes" value={THEMES[settings.theme].name} icon="color-palette" tint={TINTS.blue} onPress={() => setPage('themes')} chevron />
                 <Row title="Home screen" icon="home" tint={TINTS.violet} onPress={() => setPage('home')} chevron />
+                {LauncherKit?.supportsLockScreen?.() && (
+                  <Row title="Lock screen" value={isLockOn() ? 'On' : 'Off'} icon="lock-closed" tint={TINTS.orange} onPress={() => setPage('lock')} chevron />
+                )}
                 {LauncherKit?.supportsChargingAnimation?.() && <ChargingRow />}
               </Card>
               <CrashCard />
