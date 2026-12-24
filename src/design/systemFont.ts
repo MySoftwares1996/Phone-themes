@@ -1,4 +1,4 @@
-import { createElement, useContext, useSyncExternalStore, type ComponentType } from 'react';
+import { createContext, createElement, useContext, useSyncExternalStore, type ComponentType } from 'react';
 import { Text as RNText, TextInput as RNTextInput, type TextInputProps, type TextProps, type TextStyle } from 'react-native';
 
 /**
@@ -30,6 +30,10 @@ export function setAppFont(choice: keyof typeof FAMILIES) {
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const TextAncestorContext: React.Context<boolean | null> = require('react-native/Libraries/Text/TextAncestorContext').default;
 
+/** Around fixed-size places (a widget, the lock screen): how far the phone's large-text setting may grow the words. */
+export const TextCap = createContext<number | undefined>(undefined);
+export const CARD_TEXT_CAP = 1.15;
+
 type WithStyle = { style?: unknown };
 
 /**
@@ -40,8 +44,10 @@ export function withDefaultFont<P extends WithStyle>(Base: ComponentType<P>, fam
   const Wrapped = (props: P) => {
     const nested = useContext(TextAncestorContext);
     const chosen = useSyncExternalStore(subscribe, () => appFont);
+    const cap = useContext(TextCap);
     if (inherits && nested) return createElement(Base, props);
-    return createElement(Base, { ...props, style: [family === SANS ? chosen : family, props.style] });
+    const capped = cap ? { maxFontSizeMultiplier: cap } : null;
+    return createElement(Base, { ...capped, ...props, style: [family === SANS ? chosen : family, props.style] });
   };
   Wrapped.displayName = `SansDefault(${(Base as { displayName?: string }).displayName ?? 'Text'})`;
   // Keep static helpers (TextInput.State), but none of React's own markers of a wrapped component.

@@ -43,6 +43,8 @@ export type HomeOptions = {
   /** How dark a glass widget is: 0 clear to 1 solid. */
   widgetShade: number;
   font: (typeof FONT_CHOICES)[number];
+  /** A tap on a contact or a recent call asks first, so a brush of the screen calls nobody. */
+  askBeforeCalling: boolean;
 };
 
 export const HOME_DEFAULTS: HomeOptions = {
@@ -65,6 +67,7 @@ export const HOME_DEFAULTS: HomeOptions = {
   widgetStyle: 'glass',
   widgetShade: 0.46,
   font: 'phone',
+  askBeforeCalling: true,
 };
 
 /** How round each shape's corners are, as a share of the icon's size (0.5 is a circle).
@@ -98,5 +101,6 @@ export function readHomeOptions(saved: Record<string, unknown>): HomeOptions {
     widgetStyle: one(saved.widgetStyle, WIDGET_STYLES, d.widgetStyle),
     widgetShade: typeof saved.widgetShade === 'number' && saved.widgetShade >= 0 && saved.widgetShade <= 1 ? saved.widgetShade : d.widgetShade,
     font: one(saved.font, FONT_CHOICES, d.font),
+    askBeforeCalling: flag(saved.askBeforeCalling, d.askBeforeCalling),
   };
 }

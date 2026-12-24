@@ -198,7 +198,7 @@ export function shapeFor(type: WidgetType, look: Look): { size: WidgetSize; step
   return null;
 }
 
-const DEFAULT: PlacedWidget[] = [
+export const DEFAULT_LAYOUT: PlacedWidget[] = [
   { id: 'w1', type: 'weather', size: 'small' },
   { id: 'w2', type: 'calendar', size: 'small' },
   { id: 'w3', type: 'music', size: 'medium' },
@@ -295,13 +295,13 @@ export function holdsWriting(id: string): boolean {
 function load(): PlacedWidget[] {
   try {
     const raw = LauncherKit?.getSetting(KEY);
-    if (!raw) return DEFAULT;
+    if (!raw) return DEFAULT_LAYOUT;
     const list = JSON.parse(raw) as PlacedWidget[];
     return list
       .filter((w) => WIDGET_INFO[w.type]?.sizes.includes(w.size))
       .map((w) => (w.step && !stepsFor(w.type).includes(w.step) ? { ...w, step: undefined } : w));
   } catch {
-    return DEFAULT;
+    return DEFAULT_LAYOUT;
   }
 }
 

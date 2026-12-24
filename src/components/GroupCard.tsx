@@ -5,6 +5,7 @@ import { radius, space, type } from '../design/tokens';
 import { Text } from '../design/systemFont';
 import { CORNER } from '../settings/homeOptions';
 import { useLauncherSettings } from '../settings/LauncherSettings';
+import { useResting } from '../rest';
 import { IconImage, InstalledAppIcon, useAppIcon } from './InstalledAppIcon';
 
 const BIG = 52;
@@ -14,8 +15,13 @@ const SMALL = 24;
 function MiniIcon({ packageName }: { packageName: string }) {
   const corner = CORNER[useLauncherSettings().settings.iconShape];
   const uri = useAppIcon(packageName, corner);
+  const resting = useResting(packageName);
   if (!uri) return <View style={styles.mini} />;
-  return <IconImage uri={uri} size={SMALL} corner={corner} />;
+  return (
+    <View style={resting && styles.resting}>
+      <IconImage uri={uri} size={SMALL} corner={corner} />
+    </View>
+  );
 }
 
 /**
@@ -56,6 +62,7 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', width: BIG * 2 + space.md, height: BIG * 2 + space.md, gap: space.md },
   cluster: { width: BIG, height: BIG, flexDirection: 'row', flexWrap: 'wrap', gap: BIG - SMALL * 2 },
   mini: { width: SMALL, height: SMALL, borderRadius: 6, backgroundColor: 'rgba(255,255,255,0.12)' },
+  resting: { opacity: 0.4 },
   nameArea: { minHeight: 32, justifyContent: 'center' },
   name: { ...type.label, color: '#FFFFFF', textAlign: 'center' },
 });

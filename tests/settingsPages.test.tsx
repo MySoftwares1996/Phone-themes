@@ -1,0 +1,77 @@
+// Every page of Settings opens, and its choices are saved.
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+
+import { shared as mockFake } from './helpers';
+
+jest.mock('../modules/launcher-kit', () => {
+  const { shared } = require('./helpers');
+  const base: Record<string, unknown> = {
+    ...shared.kit,
+    getPhoneStatus: () => ({ batteryLevel: 50, charging: false, darkTheme: false }),
+    getInstalledAppsAsync: async () => [{ packageName: 'p', label: 'Chat' }],
+    getDefaultAppsAsync: async () => ({ phone: null, messages: null, browser: null, camera: null }),
+    getAppIconAsync: async () => '',
+    supportsLockScreen: () => true,
+  };
+  return { LauncherKit: new Proxy(base, { get: (t, n: string) => (n in t ? t[n] : () => null) }) };
+});
+jest.mock('react-native-safe-area-context', () => {
+  const { View } = require('react-native');
+  return {
+    useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+    SafeAreaProvider: ({ children }: { children: unknown }) => children,
+    SafeAreaView: (p: object) => <View {...p} />,
+  };
+});
+
+import { HelpSheet } from '../src/components/HelpSheet';
+import { Row } from '../src/components/help/ui';
+import { Toggle } from '../src/components/Toggle';
+import { LauncherSettingsProvider } from '../src/settings/LauncherSettings';
+
+const updates = { isUpdatePending: false, readyDate: null, apply: () => {}, check: async () => {}, status: 'idle' } as never;
+let r: ReactTestRenderer;
+
+beforeEach(() => mockFake.store.clear());
+afterEach(() => act(() => r.unmount()));
+
+const open = async () => {
+  await act(async () => {
+    r = create(
+      <LauncherSettingsProvider>
+        <HelpSheet visible updates={updates} onClose={() => {}} />
+      </LauncherSettingsProvider>,
+    );
+  });
+};
+const row = (title: string) => r.root.findAllByType(Row).find((n) => n.props.title === title)!;
+const tap = (title: string) => act(async () => row(title).props.onPress());
+const back = () =>
+  act(async () => r.root.findAll((n) => n.props?.accessibilityLabel === 'Back' && !!n.props.onPress)[0].props.onPress());
+const flip = (label: string) =>
+  act(async () => {
+    const toggle = r.root.findAllByType(Toggle).find((n) => n.props.label === label)!;
+    toggle.props.onValueChange(!toggle.props.value);
+  });
+
+test('each page opens from the first one and comes back', async () => {
+  await open();
+  for (const title of ['Themes', 'Home screen', 'Lock screen', 'Phone check', 'Save and restore']) {
+    await tap(title);
+    expect(r.root.findAll((n) => n.props?.accessibilityRole === 'header' && n.props.children === title).length).toBeGreaterThan(0);
+    await back();
+  }
+});
+
+test('the home screen choices open and are saved', async () => {
+  await open();
+  await tap('Home screen');
+  for (const title of ['App drawer', 'Rows and columns', 'App icons', 'Icon shape', 'Icon size', 'Widget style', 'Font']) await tap(title);
+  await flip('Ask before calling');
+  await flip('Suggestions');
+  await flip('Work screen');
+  await flip('Saturday too');
+  await flip('Search bar');
+  const saved = JSON.parse(mockFake.store.get('launcherSettings')!);
+  expect(saved).toMatchObject({ askBeforeCalling: false, suggestions: true, workScreen: true, workSaturday: true, searchBar: false });
+});

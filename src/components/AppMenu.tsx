@@ -22,6 +22,7 @@ import { ui } from '../design/controls';
 import { Text, TextInput } from '../design/systemFont';
 import { space } from '../design/tokens';
 import { launchIntent } from '../launch';
+import { restApp, restChoices, restOf, untilWords, wakeApp } from '../rest';
 import { ink, useLightScheme } from '../pixel/md';
 import { noted } from '../support/errorLog';
 import { openApp } from './InstalledAppIcon';
@@ -106,7 +107,8 @@ function Rename({ id }: { id: string }) {
 function Menu({ app, pinnedIn, onDone }: { app: InstalledApp; pinnedIn?: string; onDone: () => void }) {
   const moves = useGroupMoves();
   const config = useGroupConfig();
-  const [view, setView] = useState<'actions' | 'groups' | 'new'>('actions');
+  const [view, setView] = useState<'actions' | 'groups' | 'new' | 'rest'>('actions');
+  const resting = restOf(app.packageName);
   const automatic = groupName(app);
   const current = moves[app.packageName] ?? automatic;
   // A cloned or work app: the phone's page would be the original app's, so it is not offered here.
@@ -122,12 +124,24 @@ function Menu({ app, pinnedIn, onDone }: { app: InstalledApp; pinnedIn?: string;
   };
   return (
     <Dialog
-      title={view === 'actions' ? app.label : `Move ${app.label} to`}
+      title={view === 'actions' ? app.label : view === 'rest' ? `Rest ${app.label}` : `Move ${app.label} to`}
       onClose={onDone}
       onBack={view === 'actions' ? undefined : () => setView(view === 'new' ? 'groups' : 'actions')}
     >
       {view === 'new' ? (
         <NameField initial="" action="Create and move" allowed={() => true} onSave={(name) => moveTo(addGroup(name, GROUP_NAMES))} />
+      ) : view === 'rest' ? (
+        restChoices(new Date()).map((c) => (
+          <Row
+            key={c.label}
+            icon="moon-outline"
+            label={c.label}
+            onPress={() => {
+              restApp(app.packageName, app.label, c.until);
+              onDone();
+            }}
+          />
+        ))
       ) : view === 'groups' ? (
         <ScrollView style={styles.list}>
           <Row icon="add-circle-outline" label="New group" onPress={() => setView('new')} />
@@ -173,6 +187,19 @@ function Menu({ app, pinnedIn, onDone }: { app: InstalledApp; pinnedIn?: string;
                 requestWidgets({ kind: 'pin', packageName: app.packageName });
               }}
             />
+          )}
+          {resting ? (
+            <Row
+              icon="sunny-outline"
+              label="Stop resting"
+              detail={`Resting until ${untilWords(resting.until, new Date())}`}
+              onPress={() => {
+                wakeApp(app.packageName);
+                onDone();
+              }}
+            />
+          ) : (
+            <Row icon="moon-outline" label="Rest this app" detail="Ask before opening it, for a while" onPress={() => setView('rest')} />
           )}
           <Row icon="folder-outline" label="Move to group" detail={`Now in ${groupTitle(current, config)}`} onPress={() => setView('groups')} />
           {own && <Row icon="information-circle-outline" label="App info" onPress={appInfo} />}

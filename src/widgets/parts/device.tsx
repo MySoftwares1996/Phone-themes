@@ -7,6 +7,8 @@ import { InstalledAppIcon, openApp } from '../../components/InstalledAppIcon';
 import type { InstalledApp, RecentCall } from '../../../modules/launcher-kit';
 import { useNotifications } from '../../hooks/useNotifications';
 import { getOpenedApps } from '../../openedApps';
+import { useLauncherSettings } from '../../settings/LauncherSettings';
+import { askToConfirm } from '../../confirm';
 import { avatarColors, formatWhen, initials, placeCall } from '../people';
 import { lastMusic, useBattery, useFavourites, useNowPlaying, useRecentCalls } from '../useWidgetData';
 import { type IconName, TEXT, MUTED, INK, type WidgetProps, scaleOf, Shell, Cap, Action, LineWidget, OUTLINE, styles } from './shared';
@@ -439,8 +441,18 @@ export function AppWidget({ widget, width, height, active, apps, editing, onLong
   );
 }
 
+/** Calls, after asking when Settings says so: a widget is easily brushed. */
+function useCall() {
+  const { askBeforeCalling } = useLauncherSettings().settings;
+  return (number: string, who: string) => {
+    if (!askBeforeCalling) return placeCall(number);
+    askToConfirm({ title: `Call ${who}?`, body: number, action: 'Call', onYes: () => placeCall(number) });
+  };
+}
+
 /** Starred contacts as round coloured avatars: tap to call. Asks for Contacts when tapped. */
 export function FavouritesWidget({ widget, width, height, active, editing, onLongPress: onHold }: WidgetProps) {
+  const call = useCall();
   const { people, request } = useFavourites(active);
   const s = scaleOf(height);
   const wide = widget.size !== 'small';
@@ -464,7 +476,7 @@ export function FavouritesWidget({ widget, width, height, active, editing, onLon
                 key={c.id}
                 accessibilityRole="button"
                 accessibilityLabel={`Call ${c.name}`}
-                onPress={() => placeCall(c.number)}
+                onPress={() => call(c.number, c.name)}
                 onLongPress={onHold}
                 style={({ pressed }) => [{ width: (width - pad * 2) / cols, alignItems: 'center', gap: 4 }, pressed && styles.pressed]}
               >
@@ -501,6 +513,7 @@ const CALL_MARK: Record<RecentCall['type'], string> = {
 
 /** The latest calls; missed ones in red. Tap a row to call back. Asks for the call history when tapped. */
 export function CallsWidget({ widget, width, height, active, editing, onLongPress: onHold }: WidgetProps) {
+  const call = useCall();
   const { calls, request } = useRecentCalls(active);
   const s = scaleOf(widget.size === 'large' ? 160 : height);
   const twoLine = widget.size !== 'medium';
@@ -528,7 +541,7 @@ export function CallsWidget({ widget, width, height, active, editing, onLongPres
                 key={c.id}
                 accessibilityRole="button"
                 accessibilityLabel={`Call ${name}`}
-                onPress={() => c.number && placeCall(c.number)}
+                onPress={() => c.number && call(c.number, name)}
                 onLongPress={onHold}
                 style={({ pressed }) => [twoLine ? undefined : styles.rowCenter, pressed && styles.pressed]}
               >

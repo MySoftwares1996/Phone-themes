@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import * as IntentLauncher from 'expo-intent-launcher';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Keyboard, KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, ToastAndroid, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { InstalledApp } from '../../modules/launcher-kit';
@@ -12,6 +13,7 @@ import { showAppMenu } from '../appMenu';
 import { CORNER } from '../settings/homeOptions';
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import { noted } from '../support/errorLog';
+import { useResting } from '../rest';
 import { IconImage, InstalledAppIcon, openApp, useAppIcon } from './InstalledAppIcon';
 
 type Props = {
@@ -27,10 +29,11 @@ const COLUMNS = 4;
 function TopHit({ app, onOpened }: { app: InstalledApp; onOpened: () => void }) {
   const corner = CORNER[useLauncherSettings().settings.iconShape];
   const icon = useAppIcon(app.packageName, corner);
+  const resting = useResting(app.packageName);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Top hit: ${app.label}`}
+      accessibilityLabel={`Top hit: ${app.label}${resting ? ', resting' : ''}`}
       onPress={() => {
         openApp(app.packageName);
         onOpened();
@@ -38,7 +41,7 @@ function TopHit({ app, onOpened }: { app: InstalledApp; onOpened: () => void }) 
       onLongPress={() => showAppMenu(app)}
       style={({ pressed }) => [styles.line, pressed && styles.pressed]}
     >
-      {icon ? <IconImage uri={icon} size={44} corner={corner} /> : <View style={styles.blank} />}
+      <View style={resting && styles.resting}>{icon ? <IconImage uri={icon} size={44} corner={corner} /> : <View style={styles.blank} />}</View>
       <Text numberOfLines={1} style={[styles.name, styles.flex]}>
         {app.label}
       </Text>
@@ -67,6 +70,27 @@ export function SearchScreen({ apps, onClose, onOpened }: Props) {
   const ranked = useMemo(() => byUse(apps), [apps]);
   const q = query.trim();
   const found = searchApps(ranked, q);
+
+  // The phone's own "speak now" box; what it heard goes into the search field.
+  const listening = useRef(false);
+  const speak = async () => {
+    if (listening.current) return;
+    listening.current = true;
+    try {
+      const heard = await IntentLauncher.startActivityAsync('android.speech.action.RECOGNIZE_SPEECH', {
+        extra: { 'android.speech.extra.LANGUAGE_MODEL': 'free_form' },
+      });
+      const said = (heard.extra as Record<string, unknown> | undefined)?.['android.speech.extra.RESULTS'];
+      const first: unknown = Array.isArray(said) ? said[0] : null;
+      // "Open camera" means the camera.
+      if (typeof first === 'string') setQuery(first.replace(/^open\s+/i, ''));
+    } catch (e) {
+      noted('Search')(e);
+      ToastAndroid.show('Speech typing did not open', ToastAndroid.SHORT);
+    } finally {
+      listening.current = false;
+    }
+  };
 
   const searchWeb = () => {
     Linking.openURL(`https://www.google.com/search?q=${encodeURIComponent(q)}`).then(onOpened, noted('Search'));
@@ -138,6 +162,9 @@ export function SearchScreen({ apps, onClose, onOpened }: Props) {
                 placeholderTextColor="rgba(255,255,255,0.6)"
                 style={styles.input}
               />
+              <Pressable accessibilityRole="button" accessibilityLabel="Speak to search" hitSlop={12} onPress={speak}>
+                <Ionicons name="mic-outline" size={20} color="rgba(255,255,255,0.85)" />
+              </Pressable>
             </View>
             <Pressable accessibilityRole="button" onPress={onClose} style={({ pressed }) => [styles.cancel, pressed && styles.pressed]}>
               <Text style={styles.name}>Cancel</Text>
@@ -158,6 +185,7 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: space.md },
   cell: { width: `${100 / COLUMNS}%` },
   line: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: touch.min },
+  resting: { opacity: 0.4 },
   blank: { width: 44, height: 44 },
   name: { ...type.body, color: '#FFFFFF' },
   bottom: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.sm },

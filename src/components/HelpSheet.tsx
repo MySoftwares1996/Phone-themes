@@ -16,11 +16,12 @@ import { editorAsked, isLockOn } from '../lockscreen/config';
 import { ChargingRow } from './help/charging';
 import { readChecks, SetupCheck } from './help/setupCheck';
 import { ThemeSettings } from './help/themes';
+import { savedWords, SaveRestore } from './help/saveRestore';
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import { THEMES } from '../settings/themes';
 import { Card, INK, PAGE, Row, styles, TINTS } from './help/ui';
 
-const TITLES = { home: 'Home screen', lock: 'Lock screen', themes: 'Themes', check: 'Phone check', about: 'About' } as const;
+const TITLES = { home: 'Home screen', lock: 'Lock screen', themes: 'Themes', check: 'Phone check', about: 'About', save: 'Save and restore' } as const;
 
 /** Settings: the running version, updates and the problem report, on one page over the home screen. */
 export function HelpSheet({
@@ -95,6 +96,8 @@ export function HelpSheet({
             <LockScreenSettings />
           ) : page === 'about' ? (
             <VersionCard updates={updates} />
+          ) : page === 'save' ? (
+            <SaveRestore />
           ) : (
             <View style={styles.grow}>
               <Card>
@@ -107,6 +110,9 @@ export function HelpSheet({
                   <Row title="Lock screen" value={isLockOn() ? 'On' : 'Off'} icon="lock-closed" tint={TINTS.orange} onPress={() => setPage('lock')} chevron />
                 )}
                 {LauncherKit?.supportsChargingAnimation?.() && <ChargingRow />}
+              </Card>
+              <Card icons>
+                <Row title="Save and restore" value={savedWords()} icon="save" tint={TINTS.blue} onPress={() => setPage('save')} chevron />
               </Card>
               <CrashCard />
               <Card icons>

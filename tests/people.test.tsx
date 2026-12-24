@@ -14,6 +14,7 @@ jest.mock('../modules/launcher-kit', () => {
   return { LauncherKit: shared.kit };
 });
 
+import { ConfirmDialog } from '../src/components/ConfirmDialog';
 import { CallsWidget, FavouritesWidget } from '../src/widgets/parts/device';
 import type { PlacedWidget } from '../src/widgets/widgetLayout';
 
@@ -24,6 +25,7 @@ let allowed = false;
 let answer = PermissionsAndroid.RESULTS.GRANTED as string;
 const asked: string[][] = [];
 let tree: ReactTestRenderer;
+let question: ReactTestRenderer;
 const texts = () => JSON.stringify(tree.toJSON());
 const settle = () => act(async () => void (await jest.advanceTimersByTimeAsync(50)));
 async function show(type: 'favourites' | 'calls') {
@@ -69,8 +71,14 @@ test('Favourites asks when it is tapped, never by itself, then shows the starred
   expect(asked).toEqual([['READ_CONTACTS', 'CALL_PHONE']]);
   expect(texts()).toContain('Maya');
   expect(texts()).not.toContain('Asha');
+  // Asked first: a brush of the screen calls nobody.
+  act(() => void (question = create(<ConfirmDialog />)));
   await press('Call Maya');
+  expect(mockPhone.called).toEqual([]);
+  expect(JSON.stringify(question.toJSON())).toContain('Call Maya?');
+  act(() => question.root.findAll((n) => n.props?.accessibilityLabel === 'Call' && !!n.props.onPress)[0].props.onPress());
   expect(mockPhone.called).toEqual(['+919876543210']);
+  act(() => question.unmount());
 });
 
 test('Recent calls does the same for the call history', async () => {

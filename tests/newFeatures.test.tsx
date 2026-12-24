@@ -1,0 +1,274 @@
+// Save and restore, resting an app, asking before a call, the emergency card, speaking a search and large text.
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+
+import { shared as mockFake } from './helpers';
+
+const mockCalls: string[] = [];
+let mockCallPlaced = true;
+const mockSaved: { name: string; text: string }[] = [];
+let mockPicked: string | null = null;
+const mockReload = jest.fn(async () => {});
+const mockOpen = jest.fn();
+const mockSpeech = jest.fn();
+
+jest.mock('../modules/launcher-kit', () => {
+  const { shared } = require('./helpers');
+  const base: Record<string, unknown> = {
+    ...shared.kit,
+    placeCall: (n: string) => {
+      mockCalls.push(n);
+      return mockCallPlaced;
+    },
+    getAppIconAsync: async () => '',
+    getAppIcon: () => null,
+  };
+  return { LauncherKit: new Proxy(base, { get: (t, n: string) => (n in t ? t[n] : () => null) }) };
+});
+jest.mock('../src/support/files', () => ({
+  saveTextFile: async (name: string, text: string) => {
+    mockSaved.push({ name, text });
+    return { folder: 'Documents' };
+  },
+  pickTextFile: async () => mockPicked,
+}));
+jest.mock('expo-updates', () => ({ reloadAsync: () => mockReload() }));
+jest.mock('expo-intent-launcher', () => ({
+  openApplication: (p: string) => mockOpen(p),
+  startActivityAsync: (...args: unknown[]) => mockSpeech(...args),
+}));
+jest.mock('react-native-safe-area-context', () => {
+  const { View } = require('react-native');
+  return {
+    useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+    SafeAreaProvider: ({ children }: { children: unknown }) => children,
+    SafeAreaView: (p: object) => <View {...p} />,
+  };
+});
+
+import { ConfirmDialog } from '../src/components/ConfirmDialog';
+import { EmergencySettings } from '../src/components/help/emergency';
+import { SaveRestore } from '../src/components/help/saveRestore';
+import { openApp } from '../src/components/InstalledAppIcon';
+import { SearchScreen } from '../src/components/SearchScreen';
+import { closeConfirm } from '../src/confirm';
+import { CARD_TEXT_CAP, Text, TextCap } from '../src/design/systemFont';
+import { EmergencyCard } from '../src/lockscreen/EmergencyCard';
+import { restApp, restChoices, restOf, wakeApp } from '../src/rest';
+import { readHomeOptions } from '../src/settings/homeOptions';
+import { applyBackup, makeBackup, readBackup, summaryOf } from '../src/support/backup';
+
+const store = mockFake.store;
+const mounted: ReactTestRenderer[] = [];
+function show(node: React.ReactElement) {
+  let r!: ReactTestRenderer;
+  act(() => {
+    r = create(node);
+  });
+  mounted.push(r);
+  return r;
+}
+const press = async (r: ReactTestRenderer, label: string) => {
+  const found = r.root.findAll((n) => typeof n.props?.onPress === 'function' && n.props.accessibilityLabel === label);
+  await act(async () => {
+    found[0].props.onPress();
+  });
+};
+const words = (r: ReactTestRenderer) => JSON.stringify(r.toJSON());
+/** A Settings row has no label of its own: press the one holding this title. */
+const pressRow = async (r: ReactTestRenderer, title: string) => {
+  const { Row } = require('../src/components/help/ui');
+  await act(async () => {
+    r.root.findAllByType(Row).find((n) => n.props?.title === title)!.props.onPress();
+  });
+};
+
+beforeEach(() => {
+  store.clear();
+  mockCalls.length = 0;
+  mockSaved.length = 0;
+  mockPicked = null;
+  mockCallPlaced = true;
+  mockReload.mockClear();
+  mockOpen.mockClear();
+  mockSpeech.mockReset();
+});
+afterEach(() => {
+  act(() => {
+    closeConfirm();
+    mounted.splice(0).forEach((r) => r.unmount());
+  });
+});
+
+const fill = () => {
+  store.set(
+    'homeWidgets',
+    JSON.stringify([
+      { id: 'n1', type: 'notes', size: 'medium' },
+      { id: 'c1', type: 'countdown', size: 'small' },
+      { id: 'a1', type: 'android', size: 'medium', hostId: 7 },
+    ]),
+  );
+  store.set('note:n1', JSON.stringify('milk'));
+  store.set('note:c1', JSON.stringify({ title: 'Trip', date: '2027-01-02' }));
+  store.set('weightLog', JSON.stringify([{ day: '2026-12-01', kg: 70 }]));
+  store.set('launcherSettings', JSON.stringify({ version: 13, columns: 4, photo: 'file:///mine.jpg' }));
+  store.set('lockStyle', JSON.stringify({ wallpaper: 'photo', photo: 'file:///lock.jpg' }));
+  store.set('lockScreenOn', 'on');
+  store.set('installedAppsCache', '[]');
+};
+
+test('a saved file brings the same things back, and leaves out what only this install has', () => {
+  fill();
+  const file = makeBackup(new Date(2026, 11, 24));
+  expect(file.data.installedAppsCache).toBeUndefined();
+  expect(file.data.homeWidgets).not.toContain('android');
+  expect(file.data.launcherSettings).not.toContain('mine.jpg');
+  expect(file.data.lockStyle).toBe('{"photo":""}');
+  expect(summaryOf(file)).toBe('1 note, 1 countdown, 1 weight, 2 widgets');
+
+  const read = readBackup(JSON.stringify(file))!;
+  store.clear();
+  applyBackup(read);
+  expect(store.get('note:n1')).toBe(JSON.stringify('milk'));
+  expect(store.get('weightLog')).toContain('70');
+  expect(JSON.parse(store.get('launcherSettings')!).columns).toBe(4);
+  expect(store.get('lockScreenOn')).toBe('on');
+  expect(JSON.parse(store.get('homeWidgets')!).map((w: { id: string }) => w.id)).toEqual(['n1', 'c1']);
+});
+
+test('restoring keeps the widgets of other apps and the chosen photo, and clears what the file does not have', () => {
+  fill();
+  const file = makeBackup(new Date());
+  store.set('note:n2', JSON.stringify('later'));
+  store.set('homeWidgets', JSON.stringify([{ id: 'n2', type: 'notes', size: 'medium' }, { id: 'a1', type: 'android', size: 'medium', hostId: 7 }]));
+  store.set('worldCities', '["Europe/London"]');
+  applyBackup(file);
+  expect(store.get('homeWidgets')).toContain('"hostId":7');
+  expect(JSON.parse(store.get('launcherSettings')!).photo).toBe('file:///mine.jpg');
+  expect(store.get('note:n2')).toBe('');
+  expect(store.get('worldCities')).toBe('');
+});
+
+test('a damaged or foreign file is refused', () => {
+  fill();
+  const good = makeBackup(new Date());
+  const bad = (data: unknown) => readBackup(JSON.stringify({ ...good, data }));
+  expect(readBackup('')).toBeNull();
+  expect(readBackup('not a file')).toBeNull();
+  expect(readBackup('{"app":"other"}')).toBeNull();
+  expect(readBackup(JSON.stringify(good).slice(0, -20))).toBeNull();
+  expect(readBackup(JSON.stringify({ ...good, version: 2 }))).toBeNull();
+  expect(bad({ ...good.data, weightLog: '{"a":1}' })).toBeNull();
+  expect(bad({ ...good.data, lockScreenOn: 'yes' })).toBeNull();
+  expect(bad({ ...good.data, lastJsError: 'x' })).toBeNull();
+  expect(bad({ ...good.data, homeWidgets: '[{"id":1}]' })).toBeNull();
+  expect(bad({ ...good.data, 'note:n1': '{' })).toBeNull();
+});
+
+test('Save and restore asks before it replaces anything, and a bad file changes nothing', async () => {
+  fill();
+  const r = show(
+    <>
+      <SaveRestore />
+      <ConfirmDialog />
+    </>,
+  );
+  await pressRow(r, 'Save my things');
+  expect(mockSaved[0].name).toMatch(/^Phone Themes \d{4}-\d{2}-\d{2}\.json$/);
+  expect(words(r)).toContain('Documents');
+  expect(store.get('lastSaved')).toBeTruthy();
+
+  store.set('note:n1', JSON.stringify('changed'));
+  mockPicked = 'rubbish';
+  await pressRow(r, 'Restore');
+  expect(words(r)).toContain('That file cannot be used');
+  expect(store.get('note:n1')).toBe(JSON.stringify('changed'));
+
+  mockPicked = mockSaved[0].text;
+  await pressRow(r, 'Restore');
+  expect(words(r)).toContain('Replace your things?');
+  expect(store.get('note:n1')).toBe(JSON.stringify('changed'));
+  await press(r, 'Restore');
+  expect(store.get('note:n1')).toBe(JSON.stringify('milk'));
+  expect(mockReload).toHaveBeenCalled();
+});
+
+test('a resting app is asked about before it opens, until its time is up', async () => {
+  jest.useFakeTimers({ now: new Date(2026, 11, 24, 10, 0) });
+  const r = show(<ConfirmDialog />);
+  restApp('com.chat', 'Chat', Date.now() + 3600_000);
+  await act(async () => openApp('com.chat'));
+  expect(mockOpen).not.toHaveBeenCalled();
+  expect(words(r)).toContain('Chat is resting');
+  await press(r, 'Open anyway');
+  expect(mockOpen).toHaveBeenCalledWith('com.chat');
+
+  jest.setSystemTime(new Date(2026, 11, 24, 11, 1));
+  mockOpen.mockClear();
+  await act(async () => openApp('com.chat'));
+  expect(mockOpen).toHaveBeenCalledWith('com.chat');
+  wakeApp('com.chat');
+  expect(restOf('com.chat')).toBeUndefined();
+  jest.useRealTimers();
+});
+
+test('the choices for resting an app follow the time of day', () => {
+  const at = (hour: number) => restChoices(new Date(2026, 11, 24, hour, 0)).map((c) => c.label);
+  expect(at(10)).toEqual(['For 1 hour', 'Until 6 pm', 'Until tomorrow morning']);
+  expect(at(19)).toEqual(['For 1 hour', 'Until tomorrow morning']);
+  expect(at(2)).toEqual(['For 1 hour', 'Until 6 pm', 'Until morning']);
+});
+
+test('asking before a call is on unless switched off', () => {
+  expect(readHomeOptions({}).askBeforeCalling).toBe(true);
+  expect(readHomeOptions({ askBeforeCalling: false }).askBeforeCalling).toBe(false);
+});
+
+test('the emergency card shows only when turned on, and calls its contact', async () => {
+  const off = show(<EmergencyCard top={0} onDialPad={() => {}} />);
+  expect(off.toJSON()).toBeNull();
+
+  const settings = show(<EmergencySettings />);
+  const { Toggle } = require('../src/components/Toggle');
+  act(() => settings.root.findByType(Toggle).props.onValueChange(true));
+  const type = (label: string, v: string) =>
+    act(() => settings.root.findAll((n) => n.props?.accessibilityLabel === label && !!n.props.onChangeText)[0].props.onChangeText(v));
+  type('Who to call', 'Asha');
+  type('Their number', '+91 90000 00000');
+
+  const dialPad = jest.fn();
+  const lock = show(<EmergencyCard top={0} onDialPad={dialPad} />);
+  expect(words(lock)).not.toContain('Asha');
+  await press(lock, 'Emergency card');
+  expect(words(lock)).toContain('Asha');
+  expect(mockCalls).toEqual([]);
+  await press(lock, 'Call Asha');
+  expect(mockCalls).toEqual(['+919000000000']);
+  expect(dialPad).not.toHaveBeenCalled();
+  // A phone that will not place the call itself leaves its dial pad behind the lock.
+  mockCallPlaced = false;
+  await press(lock, 'Call Asha');
+  expect(dialPad).toHaveBeenCalled();
+});
+
+test('what is said goes into the search field', async () => {
+  mockSpeech.mockResolvedValue({ resultCode: -1, extra: { 'android.speech.extra.RESULTS': ['open camera'] } });
+  const r = show(<SearchScreen apps={[]} onClose={() => {}} onOpened={() => {}} />);
+  await press(r, 'Speak to search');
+  const field = () => r.root.findAll((n) => typeof n.props?.onChangeText === 'function')[0];
+  expect(field().props.value).toBe('camera');
+  // Backing out of the speech box leaves the field alone.
+  mockSpeech.mockResolvedValue({ resultCode: 0 });
+  await press(r, 'Speak to search');
+  expect(field().props.value).toBe('camera');
+});
+
+test('large text grows only so far on a widget or the lock screen', () => {
+  const r = show(
+    <TextCap.Provider value={CARD_TEXT_CAP}>
+      <Text>a</Text>
+    </TextCap.Provider>,
+  );
+  expect(words(r)).toContain(`"maxFontSizeMultiplier":${CARD_TEXT_CAP}`);
+  expect(words(show(<Text>a</Text>))).not.toContain('maxFontSizeMultiplier');
+});

@@ -307,6 +307,16 @@ export function HomeScreenSettings() {
           />
         )}
       </Card>
+      <Heading>Calls</Heading>
+      <Card>
+        <Row
+          title="Ask before calling"
+          subtitle="For a tap on a favourite or a recent call"
+          right={
+            <Toggle label="Ask before calling" value={settings.askBeforeCalling} onValueChange={(askBeforeCalling) => update({ askBeforeCalling })} />
+          }
+        />
+      </Card>
       <Heading>Search</Heading>
       <Card>
         <Row

@@ -6,6 +6,7 @@ import { LauncherKit } from '../../../modules/launcher-kit';
 import { editorAsked, editorOpened, isLockOn, setLockOn } from '../../lockscreen/config';
 import { LockEditor } from '../../lockscreen/LockEditor';
 import { Toggle } from '../Toggle';
+import { EmergencySettings } from './emergency';
 import { Card, Row, TINTS } from './ui';
 
 const serviceOn = () => !!LauncherKit?.isLockServiceOn();
@@ -70,6 +71,7 @@ export function LockScreenSettings() {
       <Card>
         <Row title="Customize" subtitle="Clock style, widgets, notifications, buttons, wallpaper" icon="color-palette" tint={TINTS.blue} onPress={() => setEditing(true)} chevron />
       </Card>
+      <EmergencySettings />
       {/* The editor is dark: light clock and battery over it. */}
       {editing && <StatusBar style="light" />}
       {editing && <LockEditor onClose={() => setEditing(false)} />}

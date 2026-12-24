@@ -20,7 +20,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { LauncherKit, type AppNotification, type CalendarEvent, type InstalledApp } from '../../modules/launcher-kit';
 import { openApp, useAppIcon } from '../components/InstalledAppIcon';
 import { reduceMotion } from '../design/motionPrefs';
-import { Text } from '../design/systemFont';
+import { CARD_TEXT_CAP, Text, TextCap } from '../design/systemFont';
 import { onStatusChanged } from '../hooks/changeEvents';
 import { useMinute } from '../hooks/useMinute';
 import { useNotifications } from '../hooks/useNotifications';
@@ -30,6 +30,7 @@ import { readThemeId, THEMES } from '../settings/themes';
 import { noted } from '../support/errorLog';
 import { CITIES } from '../widgets/parts/clock';
 import { describeWeather, useNextEvent, useNowPlaying, useWeather, weatherAge } from '../widgets/useWidgetData';
+import { EmergencyCard } from './EmergencyCard';
 import { eventWhen } from './eventWhen';
 import {
   askForEditor,
@@ -883,7 +884,7 @@ export function LockScreen({
         (LauncherKit?.getInstalledAppsAsync() ?? Promise.resolve([]))
           .then((list) => {
             if (!list.some((a) => a.packageName === 'com.google.ar.lens')) return camera();
-            openApp('com.google.ar.lens');
+            openApp('com.google.ar.lens', { anyway: true });
             unlock();
           })
           .catch(noted('LockScreen'));
@@ -961,6 +962,7 @@ export function LockScreen({
           <Text style={styles.hintText}>Swipe up to unlock</Text>
         </View>
       )}
+      {!preview && <EmergencyCard top={insets.top + 2} onDialPad={unlock} />}
     </View>
   );
 }
@@ -982,7 +984,9 @@ export default function LockScreenRoot() {
     <SafeAreaProvider>
       <StatusBar style="light" />
       <View style={styles.fill}>
-        <LockScreen config={config} />
+        <TextCap.Provider value={CARD_TEXT_CAP}>
+          <LockScreen config={config} />
+        </TextCap.Provider>
       </View>
     </SafeAreaProvider>
   );

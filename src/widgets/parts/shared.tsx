@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { type ComponentProps, type ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
-import { Text } from '../../design/systemFont';
+import { CARD_TEXT_CAP, Text, TextCap } from '../../design/systemFont';
 import { type InstalledApp } from '../../../modules/launcher-kit';
 import { ui } from '../../design/controls';
 import { hitSlopFor, radius, type } from '../../design/tokens';
@@ -91,7 +91,7 @@ export function Shell({
       ]}
     >
       {decor}
-      {children}
+      <TextCap.Provider value={CARD_TEXT_CAP}>{children}</TextCap.Provider>
     </View>
   );
   if (editing)

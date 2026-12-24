@@ -9,13 +9,26 @@ import { CORNER, ICON_DP } from '../settings/homeOptions';
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import { recordAppOpened } from '../openedApps';
 import { showAppMenu } from '../appMenu';
+import { askToConfirm } from '../confirm';
+import { restOf, untilWords, useResting } from '../rest';
 import { useTheme } from '../theme/ThemeContext';
 import { Press } from './Press';
 import { noted } from '../support/errorLog';
 
 const iconCache = new Map<string, string>();
 
-export function openApp(packageName: string) {
+/** Opens an app. One that was set aside for a while is asked about first; `anyway` skips the question. */
+export function openApp(packageName: string, { anyway = false }: { anyway?: boolean } = {}) {
+  const rest = anyway ? undefined : restOf(packageName);
+  if (rest) {
+    askToConfirm({
+      title: `${rest.label} is resting`,
+      body: `You set it aside until ${untilWords(rest.until, new Date())}.`,
+      action: 'Open anyway',
+      onYes: () => openApp(packageName, { anyway: true }),
+    });
+    return;
+  }
   try {
     // A cloned or work app ("<package>@<profile>") opens in its own profile.
     if (packageName.includes('@')) LauncherKit?.launchProfileApp(packageName);
@@ -146,10 +159,11 @@ export function InstalledAppIcon({
   const tile = tileSize ?? ICON_DP[settings.iconSize];
   const corner = CORNER[settings.iconShape];
   const icon = useAppIcon(app.packageName, corner);
+  const resting = useResting(app.packageName);
 
   return (
     <Press
-      accessibilityLabel={app.label}
+      accessibilityLabel={resting ? `${app.label}, resting` : app.label}
       onPress={() => {
         openApp(app.packageName);
         onOpened?.();
@@ -157,7 +171,7 @@ export function InstalledAppIcon({
       onLongPress={onLongPress ?? (() => showAppMenu(app))}
       style={{ width }}
     >
-      <View style={[styles.tile, { width: tile, height: tile }]}>
+      <View style={[styles.tile, { width: tile, height: tile }, resting && styles.resting]}>
         {icon ? (
           <IconImage uri={icon} size={tile} corner={corner} />
         ) : (
@@ -176,6 +190,7 @@ export function InstalledAppIcon({
 
 const styles = StyleSheet.create({
   tile: { alignItems: 'center', justifyContent: 'center' },
+  resting: { opacity: 0.4 },
   grey: { filter: [{ grayscale: 1 }] },
   tint: { position: 'absolute', top: 0, left: 0, opacity: 0.55 },
   waiting: { backgroundColor: 'rgba(255,255,255,0.10)' },
