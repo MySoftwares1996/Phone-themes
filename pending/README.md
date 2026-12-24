@@ -9,6 +9,10 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
   REQUEST_DELETE_PACKAGES). The owner asked for it to go into the next APK (24 Dec); building it still needs their
   go-ahead.
 
+- `clear-widgets.patch`: with widget style "Clear", widgets from other apps lose their own card (the background that
+  covers the whole widget). The owner picked this from the drawing (24 Dec); building it needs their go-ahead. The new
+  Kotlin file compiles against Android 23; it has not run on any phone or emulator.
+
 ## Already built
 
 The lock screen and Android 17 targeting went into the APK the owner asked for with "all pending items" (24 Dec).

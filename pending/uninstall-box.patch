@@ -11,10 +11,10 @@ index abf792b..f970be1 100644
          "android.permission.SYSTEM_ALERT_WINDOW",
          "android.permission.READ_EXTERNAL_STORAGE",
 diff --git a/src/components/AppMenu.tsx b/src/components/AppMenu.tsx
-index 6aa33da..0fb26a6 100644
+index d7de14c..045a2a4 100644
 --- a/src/components/AppMenu.tsx
 +++ b/src/components/AppMenu.tsx
-@@ -114,6 +114,11 @@ function Menu({ app, onDone }: { app: InstalledApp; onDone: () => void }) {
+@@ -115,6 +115,11 @@ function Menu({ app, pinnedIn, onDone }: { app: InstalledApp; pinnedIn?: string;
      onDone();
      launchIntent('android.settings.APPLICATION_DETAILS_SETTINGS', { data: `package:${app.packageName}` }).catch(noted('AppMenu'));
    };
@@ -26,8 +26,8 @@ index 6aa33da..0fb26a6 100644
    const moveTo = (id: string) => {
      // Its own group again: nothing to remember.
      moveApp(app.packageName, id === automatic ? null : id);
-@@ -146,7 +151,7 @@ function Menu({ app, onDone }: { app: InstalledApp; onDone: () => void }) {
-           />
+@@ -176,7 +181,7 @@ function Menu({ app, pinnedIn, onDone }: { app: InstalledApp; pinnedIn?: string;
+           )}
            <Row icon="folder-outline" label="Move to group" detail={`Now in ${groupTitle(current, config)}`} onPress={() => setView('groups')} />
            {own && <Row icon="information-circle-outline" label="App info" onPress={appInfo} />}
 -          {own && <Row icon="trash-outline" label="Uninstall" detail="Opens App info: tap Uninstall there" onPress={appInfo} />}
