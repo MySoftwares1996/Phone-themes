@@ -140,10 +140,13 @@ function HomeScreen() {
           <View style={styles.fill}>
             <WidgetsPage apps={apps} active={!drawer.open} onOpenSettings={openHelp} />
           </View>
+          {/* A View lets a tap on the hint through to Settings: Android ignores pointerEvents on text itself. */}
           {!settings.swipeHintSeen && (
-            <Text pointerEvents="none" style={[styles.swipeHint, { color: theme.colors.textMuted }]}>
-              Swipe up for apps · Swipe down for notifications
-            </Text>
+            <View pointerEvents="none">
+              <Text style={[styles.swipeHint, { color: theme.colors.textMuted }]}>
+                Swipe up for apps · Swipe down for notifications
+              </Text>
+            </View>
           )}
           {updates.isUpdatePending && <UpdateCard publishedAt={updates.readyDate} onRestart={updates.apply} />}
           {settings.searchBar && (

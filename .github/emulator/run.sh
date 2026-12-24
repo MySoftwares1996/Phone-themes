@@ -211,6 +211,10 @@ open_drawer() { home; adb shell input swipe $((W / 2)) $((H * 70 / 100)) $((W / 
 open_settings() { home; adb shell input tap $((W / 2)) $((H * 72 / 100)); sleep 2; see "Report a problem"; }
 if want settings; then
 log "== Settings"
+home
+if see "Swipe up for apps"; then
+  tap_node "Swipe up for apps"; sleep 2; expect "Report a problem" "A tap on the swipe hint opens Settings"
+fi
 if open_settings; then
   shot settings
   expect "Home screen" "Settings opens with Home screen"
@@ -244,6 +248,25 @@ if tap_node "^Add widget$"; then sleep 2; shot widget-picker; pass "The widget l
 tap_node "^Done$" || fail "No Done button while editing"
 sleep 2; expect "Open Settings" "Done ends widget editing"
 hold_widget; home; sleep 1; dump; screen_has "Add widget" && fail "Home did not end widget editing" || pass "Home ends widget editing"
+# A widget dragged to the right edge goes to a second home screen, and back again from the left edge.
+touch_() { adb shell input motionevent "$@"; }
+# Drags the widget at the top left to the screen edge at x=$1, waits there, then drops it at the top left.
+drag_to_edge() {
+  local x=$((W / 4)) y=$((H * 19 / 100))
+  touch_ DOWN $x $y; touch_ MOVE $((W / 2)) $y; touch_ MOVE "$1" $y; sleep 0.8
+  touch_ MOVE $x $y; touch_ UP $x $y; sleep 2
+}
+home; hold_widget; drag_to_edge $((W - 8)); shot widget-on-screen-2
+expect "Home screen 2 of" "A widget dragged to the right edge moves to a second home screen"
+tap_node "^Done$" || fail "No Done button after dragging"
+sleep 2; expect "Home screen 2 of 2" "The second home screen stays after Done"
+adb shell input swipe $((W / 5)) $((H * 55 / 100)) $((W * 4 / 5)) $((H * 55 / 100)) 250; sleep 2; shot swiped-to-screen-1
+expect "Home screen 1 of 2" "A swipe to the right shows the first screen"
+adb shell input swipe $((W * 4 / 5)) $((H * 55 / 100)) $((W / 5)) $((H * 55 / 100)) 250; sleep 2
+expect "Home screen 2 of 2" "A swipe to the left shows the second screen"
+hold_widget; drag_to_edge 8; tap_node "^Done$" || fail "No Done button after dragging back"
+sleep 2; shot widget-back
+if see "Open Settings" && ! screen_has "Home screen [0-9] of"; then pass "Dragged back, the empty second screen goes away"; else fail "The second home screen did not go away"; fi
 animations 1
 # With animations on, as on a phone: edit, finish, and swipe up must still work.
 home; hold_widget; adb shell input keyevent KEYCODE_BACK; sleep 2
