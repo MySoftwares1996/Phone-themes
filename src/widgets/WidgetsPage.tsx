@@ -674,14 +674,13 @@ export function WidgetsPage({
       {/* Touch and hold empty space to edit; tap it to finish. */}
       <Pressable
         style={StyleSheet.absoluteFill}
-        onLongPress={
-          editing
-            ? undefined
-            : () => {
-                hapticLong();
-                startEditing();
-              }
-        }
+        // It stays while editing: with no long-press action left, lifting the finger after the hold that started
+        // editing would count as a tap and end it again.
+        onLongPress={() => {
+          if (editing) return;
+          hapticLong();
+          startEditing();
+        }}
         delayLongPress={400}
         onPress={editing ? () => setEditing(false) : undefined}
         accessibilityLabel={

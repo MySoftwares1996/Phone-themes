@@ -223,6 +223,14 @@ if open_settings; then
 else
   fail "No Settings button on the home screen"
 fi
+log "== Widget editing"
+home
+# Touch and hold on the empty space under the widgets: edit mode must still be open after the finger lifts.
+adb shell input swipe $((W / 2)) $((H * 72 / 100)) $((W / 2)) $((H * 72 / 100)) 900; sleep 2; shot widget-editing
+expect "Add widget" "Touch and hold opens widget editing and it stays open"
+if tap_node "^Add widget$"; then sleep 2; shot widget-picker; pass "The widget list opens"; back; else fail "No Add widget button"; fi
+tap_node "^Done$" >/dev/null 2>&1; sleep 2
+dump; screen_has "Add widget" && fail "Done did not end widget editing" || pass "Done ends widget editing"
 log "== App Library"
 open_drawer
 shot app-library

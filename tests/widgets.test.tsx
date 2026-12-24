@@ -11,6 +11,9 @@ jest.mock('../modules/launcher-kit', () => {
   return { LauncherKit: kit };
 });
 
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
+
+import { WidgetsPage } from '../src/widgets/WidgetsPage';
 import { WIDGET_INFO, type PlacedWidget, type WidgetType } from '../src/widgets/widgetLayout';
 import { WidgetView } from '../src/widgets/widgets';
 import { useAskingWidgets } from '../src/widgets/askRows';
@@ -74,5 +77,18 @@ test('the suggested apps fit side by side inside the outline and padding of thei
   const cells = styles.filter((s: any) => s.justifyContent === 'center' && typeof s.width === 'number' && s.width > 50 && s.width < 80) as any[];
   expect(cells.length).toBeGreaterThanOrEqual(4);
   expect(cells[0].width * 2).toBeLessThanOrEqual(frame.width - 2 * (frame.padding + frame.borderWidth));
+  act(() => tree.unmount());
+});
+
+test('the hold that starts editing does not count as the tap that ends it', () => {
+  let tree!: ReturnType<typeof create>;
+  act(() => void (tree = create(<WidgetsPage apps={[]} active onOpenSettings={() => {}} />)));
+  const page = () => tree.root.findAll((n) => /widgets/i.test(n.props.accessibilityLabel ?? '') && 'onPress' in n.props)[0];
+  act(() => page().props.onLongPress());
+  expect(page().props.accessibilityLabel).toBe('Finish editing widgets');
+  // React Native runs onPress on release unless the button still has a long-press action.
+  expect(page().props.onLongPress).toBeInstanceOf(Function);
+  act(() => page().props.onPress());
+  expect(page().props.accessibilityLabel).toBe('Widgets page. Touch and hold to edit widgets');
   act(() => tree.unmount());
 });
