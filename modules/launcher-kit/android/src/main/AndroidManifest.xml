@@ -17,6 +17,19 @@
   <!-- Clock: opens the Clock app at its alarms, which asks callers for this (install-time). -->
   <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
 
+  <!-- Control Center: brightness, rotation and screen timeout (the user allows it under "Modify system settings"). -->
+  <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+  <!-- Control Center: Do not disturb and silent (the user allows it). -->
+  <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+  <!-- Control Center: whether the network and Wi-Fi are on. -->
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+  <!-- Control Center reminders and rule alerts. -->
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+  <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
   <!-- Android 11+ package visibility: lets the launcher see apps that have a launcher icon. -->
   <queries>
     <intent>
@@ -26,6 +39,17 @@
   </queries>
 
   <application>
+    <!-- Control Center reminders: alarms, and setting them again after a restart or a clock change. -->
+    <receiver android:name="expo.modules.launcherkit.ControlCenterReceiver" android:exported="false">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+        <action android:name="android.intent.action.TIME_SET" />
+        <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+        <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+      </intent-filter>
+    </receiver>
+
     <!-- The lock screen, shown over Android's own when the phone is woken. Own task, never in Recents. -->
     <activity
       android:name="expo.modules.launcherkit.LockScreenActivity"

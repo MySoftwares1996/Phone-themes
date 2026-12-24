@@ -1,6 +1,6 @@
 {
   "platforms": ["android"],
   "android": {
-    "modules": ["expo.modules.launcherkit.LauncherKitModule"]
+    "modules": ["expo.modules.launcherkit.LauncherKitModule", "expo.modules.launcherkit.ControlCenterModule"]
   }
 }

@@ -25,6 +25,8 @@ class NotificationCenterService : NotificationListenerService() {
   override fun onListenerConnected() {
     CrashLog.install(this)
     instance = this
+    // What is already showing; anything saved before is skipped.
+    runCatching { activeNotifications }.getOrNull()?.forEach { ControlCenterStore.posted(this, it) }
     version++ // the list was empty while we were disconnected: have callers read it again
     changed()
   }
@@ -47,6 +49,8 @@ class NotificationCenterService : NotificationListenerService() {
   override fun onNotificationPosted(sbn: StatusBarNotification?) {
     // An alarm or call while the lock screen is up: open its full screen, not just a banner.
     sbn?.notification?.fullScreenIntent?.let { LockScreenActivity.current?.fullScreenAlert(it) }
+    // The Control Center's history, when the user has turned it on.
+    if (sbn != null) ControlCenterStore.posted(this, sbn)
     version++
     changed()
   }

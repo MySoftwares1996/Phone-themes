@@ -5,18 +5,13 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 
 ## Parked now
 
-- **`dialer-crash.patch`** (fixes a crash seen on the phone, 25 Dec). The APK with the Dialer closed the whole launcher
-  ("Pausing an activity that is not the current activity", from `DialerActivity.onPause`): the guard `MainActivity`
-  has was missing from the Dialer's two screens. Also marks the build with `safePause`, without which JavaScript opens
-  the phone's own Phone app instead, and moves the cut-out window change to Android's main thread.
-- **`control-center.patch`** (owner, 25 Dec: "implement this control center into this themes app only, not the
-  seperate app now"). The Android side of Settings → Control Center: switches and phone state, notification history
-  (off until turned on, kept in `noBackupFilesDir`), rules and reminders. The screens are already in `src/controlcenter/`
-  and stay hidden until the app has this module. Adds permissions to modify system settings, Do Not Disturb access,
-  post notifications, exact alarms and start at boot. Compiled; not run on a phone or emulator.
+Nothing. The Dialer crash fix (guard on both Dialer screens, `safePause`, cut-out change on the main thread) and the
+Control Center's Android side went into the APK the owner asked for on 25 Dec ("Publish the update and start the APK
+build"), without a private signing key. Neither has run on a phone yet: ask the owner to open and leave the Dialer, try
+a call each way, and go through Settings → Control Center.
 
-The owner's Dialer went into the APK started on 24 Dec ("Start APK build"), without a private signing key. It can send
-SMS ("Message", decline with a message) and record calls (microphone only). Code: `modules/dialer/`, `src/dialer/`.
+The owner's Dialer can send SMS ("Message", decline with a message) and record calls (microphone only). Code:
+`modules/dialer/`, `src/dialer/`.
 
 The uninstall box, the Clear style for other apps' widgets and the once-per-song music cover went into the APK the owner
 asked for on 24 Dec, together with the calendar fix (a holiday no longer hides the next meeting).

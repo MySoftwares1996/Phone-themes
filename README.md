@@ -108,3 +108,9 @@ Android's own lock as the screen goes off; the PIN or fingerprint stays Android'
 Permissions, each asked for only when its widget is tapped: calendar, rough location, contacts, call history, phone
 (calling with one tap). Music and an app's latest notification need Android's "Notification access".
 `tests/nativeModule.test.ts` compares the app's and the Android code's lists of functions and pins the permissions.
+
+Settings → Control Center (`src/controlcenter/`, a second module class in the same library) switches the torch, sound,
+Do not disturb, rotation, brightness, screen timeout and volumes; what Android keeps to itself (Wi-Fi, Bluetooth,
+mobile data and the like) opens the phone's own page. It can keep a notification history (off until turned on, codes and
+passwords hidden, not backed up), apply rules to it and ring reminders. "Modify system settings" and "Do Not Disturb
+access" are explained and asked for only when a switch needs them.

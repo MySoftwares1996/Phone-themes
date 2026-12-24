@@ -295,18 +295,21 @@ class LauncherKitModule : Module() {
       appContext.reactContext?.let { WidgetHost.startListening(it) }
       // Tell the phone this window may reach under the camera cut-out. Without it some phones (ColorOS) keep their
       // own status bar on top of the app, and leave a band of wallpaper colour above the home.
-      try {
-        appContext.currentActivity?.let { a ->
-          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            val lp = a.window.attributes
-            if (lp.layoutInDisplayCutoutMode != android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES) {
-              lp.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-              a.window.attributes = lp
+      // On Android's main thread: a window may only be changed there.
+      appContext.currentActivity?.let { a ->
+        a.runOnUiThread {
+          try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+              val lp = a.window.attributes
+              if (lp.layoutInDisplayCutoutMode != android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES) {
+                lp.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                a.window.attributes = lp
+              }
             }
+          } catch (e: Exception) {
+            android.util.Log.w("PhoneThemes", "cut-out mode: ${e.message}")
           }
         }
-      } catch (e: Exception) {
-        android.util.Log.w("PhoneThemes", "cut-out mode: ${e.message}")
       }
     }
 

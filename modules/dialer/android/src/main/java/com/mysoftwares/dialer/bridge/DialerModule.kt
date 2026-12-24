@@ -31,6 +31,9 @@ class DialerModule : Module() {
 
     override fun definition() = ModuleDefinition {
         Name("Dialer")
+
+        // This build's Dialer screens survive being paused out of order; JavaScript opens them only then.
+        Constant("safePause") { true }
         Events("callState", "callAudio", "callEnded", "recording", "dataChanged", "newIntent", "front")
 
         OnCreate {

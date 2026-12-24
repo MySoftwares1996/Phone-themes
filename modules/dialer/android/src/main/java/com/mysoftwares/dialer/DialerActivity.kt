@@ -20,7 +20,13 @@ class DialerActivity : ReactActivity() {
     override fun onPause() {
         com.mysoftwares.dialer.diag.StallWatch.stop()
         DialerFront.leave("dialer")
-        super.onPause()
+        // Android may pause this screen after the home screen has already taken over. React Native stops the whole app
+        // when that happens; the order is harmless here, so the check is skipped (the same guard as MainActivity's).
+        try {
+            super.onPause()
+        } catch (e: AssertionError) {
+            android.util.Log.w("PhoneThemes", "Paused out of order: ${e.message}")
+        }
     }
 
 

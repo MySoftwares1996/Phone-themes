@@ -36,7 +36,13 @@ class InCallActivity : ReactActivity() {
         CallNotifier.screenShowing = false
         com.mysoftwares.dialer.DialerFront.leave("incall")
         CallNotifier.update(this) // if the call is still ringing, the notification is the way back to it
-        super.onPause()
+        // Android may pause this screen after the home screen has already taken over. React Native stops the whole app
+        // when that happens; the order is harmless here, so the check is skipped (the same guard as MainActivity's).
+        try {
+            super.onPause()
+        } catch (e: AssertionError) {
+            android.util.Log.w("PhoneThemes", "Paused out of order: ${e.message}")
+        }
     }
 
     private var proximity: PowerManager.WakeLock? = null

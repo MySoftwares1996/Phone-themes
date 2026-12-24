@@ -8,34 +8,54 @@ import { join } from 'path';
 const root = join(__dirname, '..');
 const android = join(root, 'modules/launcher-kit/android/src/main');
 const kotlinDir = join(android, 'java/expo/modules/launcherkit');
-const kotlin = readdirSync(kotlinDir).map((f) => readFileSync(join(kotlinDir, f), 'utf8')).join('\n');
+const files = readdirSync(kotlinDir);
+const source = (names: string[]) => names.map((f) => readFileSync(join(kotlinDir, f), 'utf8')).join('\n');
+const kotlin = source(files);
+// Two modules in one library, each with its own list on the JavaScript side.
+const controlKotlin = source(['ControlCenterModule.kt']);
+const launcherKotlin = source(files.filter((f) => f !== 'ControlCenterModule.kt'));
+const controlDeclared = readFileSync(join(root, 'src/controlcenter/native.ts'), 'utf8').split('type ControlCenterModule = {')[1].split('\n};')[0];
 const manifest = readFileSync(join(android, 'AndroidManifest.xml'), 'utf8');
 const declared = readFileSync(join(root, 'modules/launcher-kit/src/LauncherKitModule.ts'), 'utf8');
 
 const all = (text: string, pattern: RegExp) => [...text.matchAll(pattern)].map((m) => m[1]).sort();
 
 test('the app declares exactly the functions the Android code has', () => {
-  const native = all(kotlin, /\b(?:Async)?Function\("(\w+)"\)/g);
+  const native = all(launcherKotlin, /\b(?:Async)?Function\("(\w+)"\)/g);
   expect(native.length).toBeGreaterThan(20);
   expect(all(declared, /^ {2}(\w+)\??\(/gm).filter((n) => !n.startsWith('on'))).toEqual(native);
 });
 
+test('the Control Center declares exactly the functions its Android code has', () => {
+  const native = all(controlKotlin, /\b(?:Async)?Function\("(\w+)"\)/g);
+  expect(native.length).toBeGreaterThan(10);
+  expect(all(controlDeclared, /^ {2}(\w+)\(/gm)).toEqual(native);
+});
+
 test('every screen or service in the manifest exists in the Android code', () => {
   const classes = all(manifest, /android:name="expo\.modules\.launcherkit\.(\w+)"/g);
-  expect(classes).toEqual(['LockScreenActivity', 'LockScreenService', 'NotificationCenterService']);
+  expect(classes).toEqual(['ControlCenterReceiver', 'LockScreenActivity', 'LockScreenService', 'NotificationCenterService']);
   for (const name of classes) expect(kotlin).toContain(`class ${name}`);
 });
 
-test('the app asks for no more than its widgets and the swipe down need', () => {
+test('the app asks for no more than its widgets, the swipe down and the Control Center need', () => {
   expect(all(manifest, /uses-permission android:name="[\w.]+\.permission\.(\w+)"/g)).toEqual([
     'ACCESS_COARSE_LOCATION',
+    'ACCESS_NETWORK_STATE',
+    'ACCESS_NOTIFICATION_POLICY',
+    'ACCESS_WIFI_STATE',
     'BLUETOOTH',
     'BLUETOOTH_CONNECT',
     'CALL_PHONE',
     'EXPAND_STATUS_BAR',
+    'POST_NOTIFICATIONS',
     'READ_CALENDAR',
     'READ_CALL_LOG',
     'READ_CONTACTS',
+    'RECEIVE_BOOT_COMPLETED',
+    'SCHEDULE_EXACT_ALARM',
     'SET_ALARM',
+    'USE_EXACT_ALARM',
+    'WRITE_SETTINGS',
   ]);
 });
