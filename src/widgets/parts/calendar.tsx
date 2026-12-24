@@ -2,6 +2,7 @@ import { View } from 'react-native';
 import { Text } from '../../design/systemFont';
 import { launchIntent } from '../../launch';
 import { useMinute } from '../../hooks/useMinute';
+import { eventWhen } from '../../lockscreen/eventWhen';
 import { useNextEvent } from '../useWidgetData';
 import { noted } from '../../support/errorLog';
 import { RED_SOFT, type WidgetProps, scaleOf, Shell, Action, smallText, styles } from './shared';
@@ -60,7 +61,9 @@ export function CalendarWidget({ widget, width, height, active, editing, onLongP
       data: `content://com.android.calendar/time/${now.getTime()}`,
     }).catch(noted('widgets'));
   const event = state.kind === 'ready' ? state.event : null;
-  const today = !!event && new Date(event.begin).toDateString() === now.toDateString();
+  const eventDay = event && eventWhen(event, now);
+  // One that started on an earlier day and is still on belongs to today too.
+  const today = !!eventDay && !eventDay.day;
   const when = event ? (event.allDay ? 'All day' : event.end > event.begin && today ? `${timeOf(event.begin)} – ${timeOf(event.end)}` : timeOf(event.begin)) : '';
 
   const eventView =
@@ -85,7 +88,7 @@ export function CalendarWidget({ widget, width, height, active, editing, onLongP
         </Text>
         {event && (
           <Text numberOfLines={1} style={[styles.inkMuted, { fontSize: smallText(s) }]}>
-            {new Date(event.begin).toLocaleDateString([], { weekday: 'short' })} · {event.title || 'Event'}
+            {eventDay?.weekday} · {event.title || 'Event'}
           </Text>
         )}
       </View>

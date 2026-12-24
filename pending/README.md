@@ -24,6 +24,12 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
   `apksigner` key rotation from the debug key so it installs over the current app. Try that on an emulator first. If
   rotation does not work, the only way is uninstall and reinstall, which erases notes and settings: ask the owner
   twice before that.
+- **Calendar: the meeting behind a holiday.** `HomeData.nextEvent` returns only the earliest-starting event that has
+  not ended, so an all-day holiday or birthday takes the place of a timed meeting on the home and lock screens. Prefer
+  the next timed event (or return both), and leave out events the owner declined. From code reading; not seen on a phone.
+- **Notification tap on Android 17.** `LockScreenActivity` and `NotificationCenterService` use
+  `MODE_BACKGROUND_ACTIVITY_START_ALLOWED`, which Android 17's notes ask apps to move off (they speak of
+  `IntentSender`, so the effect here is unconfirmed).
 
 ## Already built
 
