@@ -57,7 +57,7 @@ jobs:
           import json, sys
           named = sys.argv[1].split()
           # Every part, grouped so the emulators take about as long as each other.
-          default = ["panels", "settings", "lockscreen", "themes"]
+          default = ["panels", "settings", "lockscreen", "themes", "crawlhome", "crawlsettings", "crawleditor"]
           print("parts=" + json.dumps(named or default))
           PY
           cat "$GITHUB_OUTPUT"
@@ -179,7 +179,7 @@ jobs:
       cancel-in-progress: true
     name: test (${{ matrix.part }})
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v5
 
