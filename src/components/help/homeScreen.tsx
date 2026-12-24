@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../../design/systemFont';
@@ -9,7 +10,7 @@ import { Toggle } from '../Toggle';
 import { Card, FILL, Heading, INK, Row, styles } from './ui';
 
 const VIEW_NAMES: Record<HomeOptions['drawerView'], string> = { all: 'All apps', library: 'App Library' };
-const SHAPE_NAMES: Record<HomeOptions['iconShape'], string> = { circle: 'Circle', rounded: 'Rounded', squircle: 'Squircle', square: 'Square' };
+const SHAPE_NAMES: Record<HomeOptions['iconShape'], string> = { system: 'System', circle: 'Circle', rounded: 'Rounded', squircle: 'Squircle', square: 'Square' };
 const SIZE_NAMES: Record<HomeOptions['iconSize'], string> = { small: 'Small', medium: 'Medium', large: 'Large' };
 const DOT = { small: 0.55, medium: 0.7, large: 0.85 } as const;
 
@@ -122,7 +123,13 @@ export function HomeScreenSettings() {
                 onPress={() => update({ iconShape: shape })}
                 style={[local.shapeBox, settings.iconShape === shape && { borderColor: INK }]}
               >
-                <View style={[local.shape, { borderRadius: CORNER[shape] * 40 }]} />
+                {shape === 'system' ? (
+                  <View style={[local.shape, local.system]}>
+                    <Ionicons name="phone-portrait-outline" size={22} color="#FFFFFF" />
+                  </View>
+                ) : (
+                  <View style={[local.shape, { borderRadius: CORNER[shape] * 40 }]} />
+                )}
               </Pressable>
             ))}
           </View>,
@@ -159,4 +166,5 @@ const local = StyleSheet.create({
   shapes: { flexDirection: 'row', justifyContent: 'space-between' },
   shapeBox: { padding: space.sm, borderWidth: 2, borderColor: 'transparent', borderRadius: 16 },
   shape: { width: 40, height: 40, backgroundColor: '#8E8E93' },
+  system: { borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
 });

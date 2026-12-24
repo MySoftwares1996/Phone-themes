@@ -24,7 +24,7 @@ const OLD_CHOICES_KEY = 'launcherSettingsBefore13';
 const SETTINGS_VERSION = 13;
 
 function save(settings: LauncherSettings) {
-  LauncherKit?.setSetting(STORAGE_KEY, JSON.stringify({ ...settings, version: SETTINGS_VERSION, iosIcons: true }));
+  LauncherKit?.setSetting(STORAGE_KEY, JSON.stringify({ ...settings, version: SETTINGS_VERSION, systemIcons: true }));
 }
 
 function load(): LauncherSettings {
@@ -44,9 +44,10 @@ function load(): LauncherSettings {
       homeCardDismissed: saved.homeCardDismissed === true,
     };
     if (old) LauncherKit?.setSetting(OLD_CHOICES_KEY, raw);
-    // The glass icons arrived with the rounded-square shape: switch to it once. It can be changed back.
-    const reshape = !saved.iosIcons && result.iconShape === 'circle';
-    if (reshape) result.iconShape = 'squircle';
+    // The launcher's own icon pictures are gone: every icon shows as the phone draws it. Switched once; a shape
+    // chosen afterwards stays.
+    const reshape = !saved.systemIcons && result.iconShape !== 'system';
+    if (reshape) result.iconShape = 'system';
     if (old || reshape) save(result);
     return result;
   } catch (e) {

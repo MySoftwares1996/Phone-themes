@@ -2,7 +2,7 @@
 export const DRAWER_VIEWS = ['all', 'library'] as const;
 export const GRID_COLUMNS = [4, 5, 6] as const;
 export const GRID_ROWS = [4, 5, 6] as const;
-export const ICON_SHAPES = ['circle', 'rounded', 'squircle', 'square'] as const;
+export const ICON_SHAPES = ['system', 'circle', 'rounded', 'squircle', 'square'] as const;
 export const ICON_SIZES = ['small', 'medium', 'large'] as const;
 
 export type HomeOptions = {
@@ -26,12 +26,13 @@ export const HOME_DEFAULTS: HomeOptions = {
   rows: 6,
   themedIcons: false,
   searchBar: true,
-  iconShape: 'squircle',
+  iconShape: 'system',
   iconSize: 'medium',
 };
 
-/** How round each shape's corners are, as a share of the icon's size (0.5 is a circle). */
-export const CORNER: Record<HomeOptions['iconShape'], number> = { circle: 0.5, rounded: 0.32, squircle: 0.22, square: 0.06 };
+/** How round each shape's corners are, as a share of the icon's size (0.5 is a circle).
+ * "system" leaves every icon as the phone draws it; its number only shapes old square icons and tiles. */
+export const CORNER: Record<HomeOptions['iconShape'], number> = { system: 0.22, circle: 0.5, rounded: 0.32, squircle: 0.22, square: 0.06 };
 /** Icon sizes in dp. */
 export const ICON_DP: Record<HomeOptions['iconSize'], number> = { small: 48, medium: 56, large: 64 };
 

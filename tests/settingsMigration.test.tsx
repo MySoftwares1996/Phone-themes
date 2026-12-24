@@ -37,7 +37,7 @@ const load = (saved?: object, then?: () => void): LauncherSettings => {
 };
 
 /** What version 12 saved, with the choices of the pages that are gone. */
-const HOME = { drawerView: 'library', columns: 5, rows: 6, themedIcons: false, searchBar: true, iconShape: 'squircle', iconSize: 'medium', theme: 'original' };
+const HOME = { drawerView: 'library', columns: 5, rows: 6, themedIcons: false, searchBar: true, iconShape: 'system', iconSize: 'medium', theme: 'original' };
 const VERSION_12 = {
   version: 12, pixelColors: 'dark', themeId: 'ocean', homeWallpaper: 'photo', homePhoto: 'file:///photo.jpg', layout: 'standard',
   columns: 6, iconStyle: 'glass', clockMode: 'home', badges: true, animations: true, liveWallpaper: true, chargeAnimation: true,
@@ -50,7 +50,7 @@ test('a fresh install shows the swipe hint and the home app card', () => {
 
 test('only what the launcher still uses is kept in use', () => {
   expect(load(VERSION_12)).toEqual({ ...HOME, swipeHintSeen: true, homeCardDismissed: true });
-  expect(stored('launcherSettings')).toEqual({ version: 13, iosIcons: true, ...HOME, swipeHintSeen: true, homeCardDismissed: true });
+  expect(stored('launcherSettings')).toEqual({ version: 13, systemIcons: true, ...HOME, swipeHintSeen: true, homeCardDismissed: true });
 });
 
 test('the old choices are copied whole before they are dropped, and that copy is not written again', () => {
@@ -68,12 +68,12 @@ test('settings of a person who is up to date are not rewritten', () => {
 
 test('what changes while the launcher is open is saved', () => {
   expect(load({ version: 13 }, () => seen.update({ swipeHintSeen: true })).swipeHintSeen).toBe(true);
-  expect(stored('launcherSettings')).toEqual({ version: 13, iosIcons: true, ...HOME, swipeHintSeen: true, homeCardDismissed: false });
+  expect(stored('launcherSettings')).toEqual({ version: 13, systemIcons: true, ...HOME, swipeHintSeen: true, homeCardDismissed: false });
 });
 
-test('the old round shape becomes the rounded square once, and a later choice of circle stays', () => {
-  expect(load({ version: 13, iconShape: 'circle' }).iconShape).toBe('squircle');
-  expect(load({ version: 13, iosIcons: true, iconShape: 'circle' }).iconShape).toBe('circle');
+test('icons switch to the phone’s own once, and a shape chosen afterwards stays', () => {
+  expect(load({ version: 13, iconShape: 'squircle' }).iconShape).toBe('system');
+  expect(load({ version: 13, systemIcons: true, iconShape: 'circle' }).iconShape).toBe('circle');
 });
 
 test('something unreadable on the phone does not stop the launcher', () => {
@@ -86,6 +86,6 @@ test('something unreadable on the phone does not stop the launcher', () => {
 });
 
 test('home screen choices are kept, and one that is not a choice falls back to the default', () => {
-  const settings = load({ version: 13, columns: 4, iconShape: 'square', searchBar: false, rows: 99 });
+  const settings = load({ version: 13, systemIcons: true, columns: 4, iconShape: 'square', searchBar: false, rows: 99 });
   expect(settings).toMatchObject({ columns: 4, iconShape: 'square', searchBar: false, rows: 6 });
 });

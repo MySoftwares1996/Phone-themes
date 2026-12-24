@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { LauncherKit, type DefaultApps, type InstalledApp } from '../../modules/launcher-kit';
-import { rememberLabels } from '../icons/glassIcons';
 import { noted } from '../support/errorLog';
 
 const NO_DEFAULTS: DefaultApps = { phone: null, messages: null, browser: null, camera: null };
@@ -33,18 +32,13 @@ const RELOAD_GAP_MS = 8000;
 /** Installed apps and the phone's default dock apps; reloads when the launcher comes back to the front. */
 export function useInstalledApps() {
   // Start from what was shown last time (instant), then check the phone in the background.
-  const [apps, setApps] = useState<InstalledApp[]>(() => {
-    const cached = readCache<InstalledApp[]>(CACHE_KEY, []);
-    rememberLabels(cached);
-    return cached;
-  });
+  const [apps, setApps] = useState<InstalledApp[]>(() => readCache<InstalledApp[]>(CACHE_KEY, []));
   const [defaults, setDefaults] = useState<DefaultApps>(() => readCache(DEFAULTS_KEY, NO_DEFAULTS));
 
   const reload = useCallback(() => {
     if (!LauncherKit) return;
     LauncherKit.getInstalledAppsAsync()
       .then((fresh) => {
-        rememberLabels(fresh);
         // Unchanged lists keep their identity: no re-render, no icon reloading.
         setApps((prev) => {
           if (JSON.stringify(prev) === JSON.stringify(fresh)) return prev;

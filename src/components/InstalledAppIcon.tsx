@@ -9,8 +9,6 @@ import { CORNER, ICON_DP } from '../settings/homeOptions';
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import { recordAppOpened } from '../openedApps';
 import { useTheme } from '../theme/ThemeContext';
-import { glassIconFor, glassKind, isOwnPicture } from '../icons/glassIcons';
-import { GlassTile } from './GlassTile';
 import { Press } from './Press';
 import { noted } from '../support/errorLog';
 
@@ -40,15 +38,14 @@ function remember(key: string, uri: string) {
   iconCache.set(key, uri);
 }
 
-/** An app's picture: the launcher's glass one where it has one, else the app's own (data URI), '' until loaded. */
+/** An app's own icon (data URI), '' until loaded. */
 export function useAppIcon(packageName: string, corner: number) {
   const cacheKey = cacheKeyOf(packageName, corner);
   const [loaded, setLoaded] = useState<{ key: string; uri: string } | null>(null);
-  const ours = glassIconFor(packageName);
-  const icon = ours || (iconCache.get(cacheKey) ?? (loaded?.key === cacheKey ? loaded.uri : ''));
+  const icon = iconCache.get(cacheKey) ?? (loaded?.key === cacheKey ? loaded.uri : '');
 
   useEffect(() => {
-    if (ours || iconCache.has(cacheKey) || !LauncherKit) return;
+    if (iconCache.has(cacheKey) || !LauncherKit) return;
     let cancelled = false;
     readIcon(LauncherKit, packageName, corner)
       .then((uri) => {
@@ -59,7 +56,7 @@ export function useAppIcon(packageName: string, corner: number) {
     return () => {
       cancelled = true;
     };
-  }, [ours, cacheKey, packageName, corner]);
+  }, [cacheKey, packageName, corner]);
 
   return icon;
 }
@@ -75,7 +72,7 @@ export function useIconPreload(apps: InstalledApp[]) {
     const kit = LauncherKit;
     if (!kit || apps.length === 0) return;
     let stopped = false;
-    const queue = apps.map((a) => a.packageName).filter((p) => !glassKind(p));
+    const queue = apps.map((a) => a.packageName);
     const worker = async () => {
       while (!stopped && queue.length > 0) {
         if (AppState.currentState !== 'active') {
@@ -110,24 +107,15 @@ export function useIconPreload(apps: InstalledApp[]) {
 export function IconImage({ uri, size, corner }: { uri: string; size: number; corner: number }) {
   const { settings } = useLauncherSettings();
   useLightScheme(); // themed icons follow the phone's colours
-  // The launcher's own pictures bring their own tile and shadow: nothing is cut off them.
-  const own = isOwnPicture(uri);
-  const shape = { width: size, height: size, borderRadius: own ? 0 : size * corner };
-  const picture = settings.themedIcons ? (
-        // Grey first, then the theme colour over the icon's own pixels only.
-        <View>
-          <Image source={{ uri }} style={[shape, styles.grey]} />
-          <Image source={{ uri }} style={[shape, styles.tint, { tintColor: md.primary }]} />
-        </View>
-      ) : (
-    <Image source={{ uri }} style={shape} />
-  );
-  return own ? (
-    picture
-  ) : (
-    <GlassTile size={size} radius={size * corner}>
-      {picture}
-    </GlassTile>
+  // "System" shows the icon exactly as the phone draws it: nothing is cut off.
+  const shape = { width: size, height: size, borderRadius: settings.iconShape === 'system' ? 0 : size * corner };
+  if (!settings.themedIcons) return <Image source={{ uri }} style={shape} />;
+  // Grey first, then the theme colour over the icon's own pixels only.
+  return (
+    <View>
+      <Image source={{ uri }} style={[shape, styles.grey]} />
+      <Image source={{ uri }} style={[shape, styles.tint, { tintColor: md.primary }]} />
+    </View>
   );
 }
 
