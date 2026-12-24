@@ -1,9 +1,9 @@
 import { Image } from 'react-native';
 
 /**
- * The launcher's own glass-style pictures for the everyday apps (original drawings, in assets/icons). An app is
- * matched by its package, or, for the phone maker's and Google's own apps, by its name. Every other app keeps
- * its own picture, which IconImage puts on the same glass tile.
+ * The launcher's own 3D pictures for the everyday apps (renders, in assets/icons), each with its own tile and
+ * shadow. An app is matched by its package, or, for the phone maker's and Google's own apps, by its name.
+ * Every other app keeps its own picture, which IconImage puts on a glass tile.
  */
 const PICTURES = {
   browser: require('../../assets/icons/browser.png'),
@@ -78,6 +78,9 @@ export function glassKind(packageName: string): GlassKind | null {
 }
 
 export const glassPicture = (kind: GlassKind): string => Image.resolveAssetSource(PICTURES[kind])?.uri ?? '';
+
+/** Whether this is one of the launcher's own pictures, which needs no tile under it. */
+export const isOwnPicture = (uri: string) => (Object.keys(PICTURES) as GlassKind[]).some((k) => glassPicture(k) === uri);
 
 /** The picture for an app that has one of the launcher's own, or ''. */
 export function glassIconFor(packageName: string): string {

@@ -9,7 +9,7 @@ import { CORNER, ICON_DP } from '../settings/homeOptions';
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import { recordAppOpened } from '../openedApps';
 import { useTheme } from '../theme/ThemeContext';
-import { glassIconFor, glassKind } from '../icons/glassIcons';
+import { glassIconFor, glassKind, isOwnPicture } from '../icons/glassIcons';
 import { GlassTile } from './GlassTile';
 import { Press } from './Press';
 import { noted } from '../support/errorLog';
@@ -110,18 +110,23 @@ export function useIconPreload(apps: InstalledApp[]) {
 export function IconImage({ uri, size, corner }: { uri: string; size: number; corner: number }) {
   const { settings } = useLauncherSettings();
   useLightScheme(); // themed icons follow the phone's colours
-  const shape = { width: size, height: size, borderRadius: size * corner };
-  return (
-    <GlassTile size={size} radius={size * corner}>
-      {settings.themedIcons ? (
+  // The launcher's own pictures bring their own tile and shadow: nothing is cut off them.
+  const own = isOwnPicture(uri);
+  const shape = { width: size, height: size, borderRadius: own ? 0 : size * corner };
+  const picture = settings.themedIcons ? (
         // Grey first, then the theme colour over the icon's own pixels only.
         <View>
           <Image source={{ uri }} style={[shape, styles.grey]} />
           <Image source={{ uri }} style={[shape, styles.tint, { tintColor: md.primary }]} />
         </View>
       ) : (
-        <Image source={{ uri }} style={shape} />
-      )}
+    <Image source={{ uri }} style={shape} />
+  );
+  return own ? (
+    picture
+  ) : (
+    <GlassTile size={size} radius={size * corner}>
+      {picture}
     </GlassTile>
   );
 }
