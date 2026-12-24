@@ -121,7 +121,12 @@ function HomeScreen() {
       <StatusBar style="light" />
       <BlurTargetView ref={homeRef} style={styles.fill}>
         <LinearGradient colors={THEMES[settings.theme].home} style={StyleSheet.absoluteFill} />
-        <SafeAreaView style={styles.fill} pointerEvents="box-none">
+        <SafeAreaView
+          style={styles.fill}
+          pointerEvents="box-none"
+          // Behind Settings or the app drawer the home screen is covered: screen readers must not reach it.
+          importantForAccessibility={helpOpen || drawer.open ? 'no-hide-descendants' : 'auto'}
+        >
           {!settings.homeCardDismissed && (
             <SetupCard status={status} onSetDefault={requestDefault} onDeny={() => update({ homeCardDismissed: true })} />
           )}

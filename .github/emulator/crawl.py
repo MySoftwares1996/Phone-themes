@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Opens each screen of the launcher, taps every control on it one at a time, and records what happened.
 
-Run by run.sh (parts crawlhome, crawlsettings, crawleditor) on an emulator where the launcher is already set up.
+Run by run.sh (the crawl... parts) on an emulator where the launcher is already set up.
 For every control: the app must stay alive, log no JavaScript error, and it is noted whether the screen changed.
 """
 import hashlib, io, os, re, subprocess, sys, time
@@ -147,7 +147,7 @@ def goto(path):
                 swipe(W // 2, H * 70 // 100, W // 2, H * 20 // 100, 200)
                 time.sleep(2)
             elif step == '@edit':
-                swipe(W // 2, H * 12 // 100, W // 2, H * 12 // 100, 900)
+                swipe(W // 2, H * 72 // 100, W // 2, H * 72 // 100, 900)
                 time.sleep(2)
             else:
                 n = find(step)
@@ -178,13 +178,19 @@ def controls():
 
 
 def errors():
-    out = adb('logcat', '-d', '-v', 'brief', 'ReactNativeJS:W', 'AndroidRuntime:E', '*:S')
-    crash = adb('logcat', '-b', 'crash', '-d')
+    """(ours, others): JavaScript errors, crashes and hangs of the launcher; crashes of other apps apart."""
+    js = adb('logcat', '-d', '-v', 'brief', 'ReactNativeJS:E', '*:S')
+    ours = [l for l in js.splitlines() if re.match(r'[EF]/', l)]
+    others = []
+    crash = adb('logcat', '-b', 'crash', '-d', '-v', 'brief').splitlines()
+    for k, line in enumerate(crash):
+        m = re.search(r'Process: ([\w.:]+)', line)
+        if m:
+            why = ' '.join(l.split('): ', 1)[-1] for l in crash[k + 1:k + 4])
+            (ours if m.group(1).startswith(PKG) else others).append(f'{m.group(1)}: {why}')
     anr = adb('logcat', '-d', '-v', 'brief', 'ActivityManager:E', '*:S')
-    bad = [l for l in out.splitlines() if re.match(r'[EF]/', l)]
-    bad += [l for l in crash.splitlines() if PKG in l]
-    bad += [l for l in anr.splitlines() if 'ANR in ' + PKG in l]
-    return bad
+    ours += [l for l in anr.splitlines() if 'ANR in ' + PKG in l]
+    return ours, others
 
 
 def clear_logs():
@@ -200,10 +206,12 @@ def check_screen(title, path, long_press=False, skip=None, limit=45):
     time.sleep(1.5)
     save(title)
     found = controls()
-    for bad in errors()[:5]:
+    for bad in errors()[0][:5]:
         log(f'FAIL  {title}: error on opening: {bad[:220]}')
     log(f'NOTE  {title}: {len(found)} controls: {", ".join(repr(c[:30]) for c in found)}'[:1500])
-    for index, label in enumerate(found[:limit]):
+    home = signature(nodes())
+    fresh = False
+    for label in found[:limit]:
         for hold in ((False, True) if long_press else (False,)):
             what = f'{title} > {label[:45] or "(no name)"}' + (' [hold]' if hold else '')
             if time.time() > DEADLINE:
@@ -214,12 +222,16 @@ def check_screen(title, path, long_press=False, skip=None, limit=45):
             if not label:
                 log(f'FAIL  {what}: a control has no name for screen readers')
                 break
-            if not goto(path):
-                log(f'FAIL  {what}: could not get back to the screen')
-                continue
+            # Still on the screen as it was: no need to walk there again.
+            if not (fresh and front().startswith(PKG) and signature(nodes()) == home):
+                if not goto(path):
+                    log(f'FAIL  {what}: could not get back to the screen')
+                    continue
+            fresh = True
             n = find(re.escape(label))
             if not n:
                 log(f'NOTE  {what}: not found again')
+                fresh = False
                 continue
             clear_logs()
             before_nodes, before = nodes(), picture()
@@ -229,17 +241,32 @@ def check_screen(title, path, long_press=False, skip=None, limit=45):
             else:
                 tap(n)
             after_nodes, after, where = nodes(), picture(), front()
-            bad = errors()
+            unchanged = where.startswith(PKG) and signature(before_nodes) == signature(after_nodes) and not differs(small(before), small(after))
+            slow = ''
+            if unchanged and 's' not in n[4]:
+                time.sleep(4)
+                after_nodes, after, where = nodes(), picture(), front()
+                unchanged = signature(before_nodes) == signature(after_nodes) and not differs(small(before), small(after))
+                slow = '' if unchanged else ' (slow: more than 3 seconds)'
+            bad, others = errors()
             running = bool(adb('shell', 'pidof', PKG).strip())
+            for other in others[:1]:
+                log(f'NOTE  {what}: another app crashed: {other[:200]}')
             if bad or not running:
                 log(f'FAIL  {what}: {"the app stopped" if not running else "error"}: {(bad or [""])[0][:220]}')
                 save(what, after)
+                fresh = False
             elif not where.startswith(PKG):
                 log(f'PASS  {what}: opens {where.split("/")[0]}')
-            elif signature(before_nodes) != signature(after_nodes) or differs(small(before), small(after)):
-                log(f'PASS  {what}: the screen changes')
+                fresh = False
+            elif not unchanged:
+                log(f'PASS  {what}: the screen changes{slow}')
+                if slow:
+                    log(f'NOTE  {what}: slow to respond')
             else:
                 log(f'NOTE  {what}: NO VISIBLE CHANGE (selected={n[4] or "no"})')
+                if 's' not in n[4]:
+                    save(what, after)
 
 
 PICKERS = [('App drawer', 'App drawer'), ('Rows and columns', 'Rows and columns'), ('App icons', 'App icons'), ('Icon shape', 'Icon shape'), ('Icon size', 'Icon size')]
@@ -254,35 +281,57 @@ def crawl_settings():
     check_screen('Settings', s)
     check_screen('About', s + [row('Phone Themes')])
     check_screen('Themes', s + [row('Themes')])
-    check_screen('Home screen settings', s + [row('Home screen')])
-    for name, step in PICKERS:
-        check_screen(f'Home screen > {name}', s + [row('Home screen'), row(step)], limit=14)
     check_screen('Lock screen page', s + [row('Lock screen')], skip=r'^Customize')
     check_screen('Phone check', s + [row('Phone check')])
     check_screen('Report a problem', s + [row('Report a problem')])
 
 
-def crawl_editor():
+def crawl_pickers():
+    s = ['Settings', row('Home screen')]
+    check_screen('Home screen settings', s)
+    for name, step in PICKERS:
+        check_screen(f'Home screen > {name}', s + [row(step)], limit=14)
+
+
+def editor_path():
     base = ['Settings', row('Lock screen')]
     go_home()
     if goto(base) and not find(r'Customize.*', 1):
         n = find(row('Lock screen'), 1)
         if n:
             tap(n)
-    editor = base + [r'Customize.*']
+    return base + [r'Customize.*']
+
+
+def crawl_editor():
+    editor = editor_path()
     check_screen('Lock editor list', editor)
-    for name in ('Clock', 'Colour', 'Background', 'Widgets', 'Notifications', 'Buttons'):
-        check_screen(f'Lock editor > {name}', editor + [name], limit=40)
+    for name in ('Clock', 'Colour', 'Widgets'):
+        check_screen(f'Lock editor > {name}', editor + [row(name)])
+
+
+def crawl_editor_more():
+    editor = editor_path()
+    for name in ('Background', 'Notifications', 'Buttons'):
+        check_screen(f'Lock editor > {name}', editor + [row(name)])
 
 
 def crawl_home():
     for i, (title, text) in enumerate([('Shop list', 'milk'), ('Second notice', 'two')]):
         adb('shell', f"cmd notification post -t '{title}' crawl-{i} '{text}'")
     check_screen('Home', [], long_press=True)
-    check_screen('App Library', ['@drawer'], long_press=True, limit=20)
+
+
+def crawl_library():
+    check_screen('App Library', ['@drawer'], long_press=True, limit=24)
+
+
+def crawl_widgets():
+    check_screen('Widget picker', ['@edit', r'Add widget'])
     check_screen('Home edit mode', ['@edit'])
-    check_screen('Widget picker', ['@edit', r'Add widget'], limit=40)
+    check_screen('Home with every widget', [], long_press=True)
 
 
 log(f'== Crawl {sys.argv[1]}')
-{'crawlhome': crawl_home, 'crawlsettings': crawl_settings, 'crawleditor': crawl_editor}[sys.argv[1]]()
+{'crawlhome': crawl_home, 'crawllibrary': crawl_library, 'crawlwidgets': crawl_widgets, 'crawlsettings': crawl_settings,
+ 'crawlpickers': crawl_pickers, 'crawleditor': crawl_editor, 'crawleditormore': crawl_editor_more}[sys.argv[1]]()

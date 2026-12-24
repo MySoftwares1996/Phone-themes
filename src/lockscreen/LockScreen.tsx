@@ -604,7 +604,10 @@ function CornerButton({
 }
 
 /** The padlock. Tap it to unlock. */
-function Padlock({ onPress }: { onPress: () => void }) {
+function Padlock({ onPress }: { onPress?: () => void }) {
+  const lock = <Ionicons name="lock-closed" size={15} color="rgba(255,255,255,0.9)" />;
+  // In the editor's preview it is only a picture: there is nothing to unlock.
+  if (!onPress) return <View style={{ alignSelf: 'center' }}>{lock}</View>;
   return (
     <Pressable
       accessibilityRole="button"
@@ -613,7 +616,7 @@ function Padlock({ onPress }: { onPress: () => void }) {
       onPress={onPress}
       style={{ alignSelf: 'center' }}
     >
-      <Ionicons name="lock-closed" size={15} color="rgba(255,255,255,0.9)" />
+      {lock}
     </Pressable>
   );
 }
@@ -896,7 +899,7 @@ export function LockScreen({
           delayLongPress={600}
           accessibilityHint="Touch and hold to customize the lock screen"
         >
-          <Padlock onPress={preview ? () => {} : unlock} />
+          <Padlock onPress={preview ? undefined : unlock} />
           <Region preview={preview} id="clock" selected={selected} onRegion={onRegion} style={[styles.clockArea, { marginTop: clockTop }]}>
             <Animated.View style={{ transform: [{ translateY: clockLift }] }}>
               {config.style === 'compact' ? (

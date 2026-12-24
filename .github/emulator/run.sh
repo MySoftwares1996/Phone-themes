@@ -115,7 +115,7 @@ W=$(sh_ wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | cut -dx -f1)
 H=$(sh_ wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | cut -dx -f2)
 note "Screen ${W}x${H}, Android $(sh_ getprop ro.build.version.release) (API $(sh_ getprop ro.build.version.sdk))"
 # Which parts run: all of them, or only those named in the commit message, e.g. [emulator-test: panels].
-# Parts: panels settings lockscreen themes crawlhome crawlsettings crawleditor (setup always runs).
+# Parts: panels settings lockscreen themes crawlhome, crawllibrary, crawlwidgets, crawlsettings, crawlpickers, crawleditor, crawleditormore (setup always runs).
 ONLY=${ONLY:-}
 want() { [ -z "$ONLY" ] || [[ " $ONLY " == *" $1 "* ]]; }
 [ -n "$ONLY" ] && note "Only these parts: $ONLY"
@@ -435,7 +435,7 @@ home
 fi
 
 ########## Every control on every screen (see crawl.py) ##########
-for part in crawlhome crawlsettings crawleditor; do
+for part in crawlhome crawllibrary crawlwidgets crawlsettings crawlpickers crawleditor crawleditormore; do
   if [[ " $ONLY " == *" $part "* ]]; then
     OUT="$OUT" python3 "$(dirname "$0")/crawl.py" "$part" || fail "The $part tester stopped early"
     home
