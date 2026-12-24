@@ -2,7 +2,7 @@ import { BlurTargetView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { AppState, BackHandler, Platform, StyleSheet, View } from 'react-native';
+import { AppState, BackHandler, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './src/design/systemFont';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
@@ -126,6 +126,9 @@ function HomeScreen() {
       <StatusBar style="light" />
       <BlurTargetView ref={homeRef} style={styles.fill}>
         <LinearGradient colors={THEMES[settings.theme].home} style={StyleSheet.absoluteFill} />
+        {/* A tap on empty space around the Search button and the bottom icons opens Settings too. A long hold there
+            does nothing. */}
+        <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={openHelp} onLongPress={() => {}} />
         <SafeAreaView
           style={styles.fill}
           pointerEvents="box-none"

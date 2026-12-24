@@ -89,6 +89,6 @@ test('the hold that starts editing does not count as the tap that ends it', () =
   // React Native runs onPress on release unless the button still has a long-press action.
   expect(page().props.onLongPress).toBeInstanceOf(Function);
   act(() => page().props.onPress());
-  expect(page().props.accessibilityLabel).toBe('Widgets page. Touch and hold to edit widgets');
+  expect(page().props.accessibilityLabel).toBe('Open Settings. Touch and hold to edit widgets');
   act(() => tree.unmount());
 });

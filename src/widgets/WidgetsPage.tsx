@@ -55,8 +55,6 @@ const TEXT = '#FFFFFF';
 const MUTED = 'rgba(255,255,255,0.7)';
 /** Edit mode: the bar at the top (add, a hint, Done), and where the widgets start under it. */
 const EDIT_TOP = 64;
-/** Room above the widgets for the gear button. */
-const GEAR_ROW = 52;
 const SIZE_LABEL: Record<WidgetSize, string> = { small: 'Small', medium: 'Medium', large: 'Large' };
 const WIDTH_LABEL: Record<Look['width'], string> = { half: 'Half', full: 'Full' };
 const HEIGHT_LABEL: Record<Look['height'], string> = { short: 'Short', normal: 'Normal', tall: 'Tall', double: 'Double' };
@@ -574,7 +572,7 @@ export function WidgetsPage({
 }: {
   apps: InstalledApp[];
   active: boolean;
-  /** The gear button at the top. */
+  /** A tap on empty space. */
   onOpenSettings: () => void;
 }) {
   const layout = useWidgetLayout();
@@ -608,8 +606,7 @@ export function WidgetsPage({
 
   const onLayout = (e: LayoutChangeEvent) => setBox(e.nativeEvent.layout);
   const areaWidth = box.width - 40;
-  // Never less than the gear button's own row.
-  const topPad = Math.max(insets.top + 12, GEAR_ROW);
+  const topPad = insets.top + 12;
   const areaHeight = box.height - EDIT_TOP - 16;
   const fitsList = (list: PlacedWidget[]) => unitFor(toRows(list), areaWidth, areaHeight) >= MIN_UNIT;
   const withShape = (id: string, shape: Shape) =>
@@ -671,7 +668,7 @@ export function WidgetsPage({
       style={[styles.page, { paddingTop: editing ? EDIT_TOP : topPad }]}
       onLayout={onLayout}
     >
-      {/* Touch and hold empty space to edit; tap it to finish. */}
+      {/* Empty space: a tap opens Settings, touch and hold edits the widgets; while editing, a tap finishes. */}
       <Pressable
         style={StyleSheet.absoluteFill}
         // It stays while editing: with no long-press action left, lifting the finger after the hold that started
@@ -682,25 +679,11 @@ export function WidgetsPage({
           startEditing();
         }}
         delayLongPress={400}
-        onPress={editing ? () => setEditing(false) : undefined}
+        onPress={editing ? () => setEditing(false) : onOpenSettings}
         accessibilityLabel={
-          editing ? 'Finish editing widgets' : 'Widgets page. Touch and hold to edit widgets'
+          editing ? 'Finish editing widgets' : 'Open Settings. Touch and hold to edit widgets'
         }
       />
-
-      {!editing && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Settings"
-          onPress={onOpenSettings}
-          hitSlop={hitSlopFor(40)}
-          style={({ pressed }) => [styles.gear, pressed && styles.pressed]}
-        >
-          <Glass radius={20} style={styles.plus}>
-            <Ionicons name="settings-sharp" size={20} color={TEXT} />
-          </Glass>
-        </Pressable>
-      )}
 
       {editing && (
         <View style={[styles.editBar, { width: areaWidth }]}>
@@ -832,7 +815,6 @@ const styles = StyleSheet.create({
     height: 44,
     zIndex: 2,
   },
-  gear: { position: 'absolute', top: 6, right: 20, zIndex: 2 },
   editHint: {
     flex: 1,
     color: MUTED,

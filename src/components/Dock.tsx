@@ -32,12 +32,12 @@ export function Dock({ shortcuts, defaults, apps }: Props) {
   const tile = dockTile(width, shortcuts.length, ICON_DP[useLauncherSettings().settings.iconSize]);
 
   return (
-    <View style={styles.dock}>
+    <View style={styles.dock} pointerEvents="box-none">
       {shortcuts.map((s) => {
         const pkg = defaults[s.key as keyof DefaultApps];
         const app = pkg ? apps.find((a) => a.packageName === pkg) : undefined;
         return (
-          <View key={s.key} style={styles.cell}>
+          <View key={s.key} style={styles.cell} pointerEvents="box-none">
             {app ? (
               <InstalledAppIcon app={app} showLabel={false} width="100%" tileSize={tile} />
             ) : (

@@ -146,6 +146,9 @@ def goto(path):
             if step == '@drawer':
                 swipe(W // 2, H * 70 // 100, W // 2, H * 20 // 100, 200)
                 time.sleep(2)
+            elif step == '@settings':
+                adb('shell', 'input', 'tap', str(W // 2), str(H * 72 // 100))
+                time.sleep(2)
             elif step == '@edit':
                 swipe(W // 2, H * 72 // 100, W // 2, H * 72 // 100, 900)
                 time.sleep(2)
@@ -277,7 +280,7 @@ def row(name):
 
 
 def crawl_settings():
-    s = ['Settings']
+    s = ['@settings']
     check_screen('Settings', s)
     check_screen('About', s + [row('Phone Themes')])
     check_screen('Themes', s + [row('Themes')])
@@ -287,14 +290,14 @@ def crawl_settings():
 
 
 def crawl_pickers():
-    s = ['Settings', row('Home screen')]
+    s = ['@settings', row('Home screen')]
     check_screen('Home screen settings', s)
     for name, step in PICKERS:
         check_screen(f'Home screen > {name}', s + [row(step)], limit=14)
 
 
 def editor_path():
-    base = ['Settings', row('Lock screen')]
+    base = ['@settings', row('Lock screen')]
     go_home()
     if goto(base) and not find(r'Customize.*', 1):
         n = find(row('Lock screen'), 1)
