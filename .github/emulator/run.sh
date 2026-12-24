@@ -902,7 +902,8 @@ tap_node "^Remove .* widget$" && sleep 2
 far_down() { local i; for i in $(seq 1 30); do dump; screen_has "$1" && return 0; adb shell input swipe $((W / 2)) $((H * 85 / 100)) $((W / 2)) $((H * 20 / 100)) 250; sleep 1; done; return 1; }
 if tap_node "^Add widget$" && sleep 2 && far_down "Widgets from your apps|[0-9] widgets?$"; then
   scroll_on; shot widgets-from-apps
-  if reach "[0-9] widgets?$" && sleep 2 && reach "^Add (?!widget$).+"; then
+  # Always the Calendar's widget, found by searching: another app's may open a screen of its own first.
+  if reach "^Search apps$" && sleep 1 && adb shell input text Calendar && sleep 2 && { keyboard_away; sleep 1; } && reach "[0-9] widgets?$" && sleep 2 && reach "^Add (?!widget$).+"; then
     sleep 3; shot widget-allow
     tap_node "^(CREATE|Create|ALLOW|Allow)$"; sleep 5
     tap_node "^Done$"; sleep 3; shot hosted-widget-glass
@@ -910,8 +911,10 @@ if tap_node "^Add widget$" && sleep 2 && far_down "Widgets from your apps|[0-9] 
     if screen_has "Couldn.t add widget"; then
       fail "The other app's widget shows \"Couldn't add widget\""
       note "Widget log: $(adb logcat -d -v brief | grep -E "AppWidgetHostView|use method with RemoteViews|InflateException|ActionException" | head -4 | tr '\n' ' ' | cut -c1-700)"
-    else
+    elif resumed | grep -q "$PKG"; then
       pass "The other app's widget is drawn"
+    else
+      fail "Another app's screen was left open after adding its widget: $(resumed)"
     fi
     # A tap beside the Search button.
     settings_beside() { home; dump; local xy; xy=$(find_node "^Search apps and web$") && adb shell input tap $((W / 10)) "${xy#* }"; sleep 2; see "Report a problem"; }
