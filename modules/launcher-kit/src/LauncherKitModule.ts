@@ -51,6 +51,10 @@ declare class LauncherKitModule extends NativeModule<{
   requestNotificationAccess(): boolean;
   getNotificationsVersion(): number;
   getNotifications(): AppNotification[];
+  // Missing in builds without them, so call supportsNotificationActions with `?.` first.
+  supportsNotificationActions?(): boolean;
+  dismissNotification?(key: string): boolean;
+  openNotification?(key: string): boolean;
   getNowPlaying(): NowPlaying | null;
   mediaControl(action: MediaAction): boolean;
 

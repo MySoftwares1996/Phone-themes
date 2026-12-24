@@ -1,8 +1,10 @@
 package expo.modules.launcherkit
 
+import android.app.ActivityOptions
 import android.app.Notification
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.media.MediaMetadata
 import android.media.session.MediaController
@@ -145,9 +147,39 @@ class NotificationCenterService : NotificationListenerService() {
             "text" to (if (blank) "Tap to open" else (text ?: "")),
             "postTime" to sbn.postTime.toDouble(),
             "secret" to isSecret(service, sbn),
+            "clearable" to sbn.isClearable,
           )
         }
         .sortedByDescending { it["postTime"] as Double }
+    }
+
+    /** Clears it from the phone, as swiping it away in Android's own panel does. */
+    fun dismiss(key: String): Boolean {
+      val service = instance ?: return false
+      return runCatching { service.cancelNotification(key) }.isSuccess
+    }
+
+    /** What tapping it would do, or its app when it has no tap of its own; null when there is neither. */
+    fun opener(context: Context, key: String): ((Context) -> Unit)? {
+      val service = instance ?: return null
+      val sbn = runCatching { service.activeNotifications.firstOrNull { it.key == key } }.getOrNull() ?: return null
+      val tap = sbn.notification.contentIntent
+      val app = context.packageManager.getLaunchIntentForPackage(sbn.packageName)
+      if (tap == null && app == null) return null
+      return { from ->
+        runCatching {
+          if (tap == null) {
+            from.startActivity(app!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+          } else if (android.os.Build.VERSION.SDK_INT >= 34) {
+            val options = ActivityOptions.makeBasic()
+              .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+            tap.send(from, 0, null, null, null, null, options.toBundle())
+          } else {
+            tap.send()
+          }
+          if (sbn.notification.flags and Notification.FLAG_AUTO_CANCEL != 0) dismiss(key)
+        }.onFailure { android.util.Log.w("PhoneThemes", "Notification couldn't open: ${it.javaClass.simpleName}") }
+      }
     }
 
     /** The app, or the person for that kind of notification, asked for it never to show on a lock screen. */

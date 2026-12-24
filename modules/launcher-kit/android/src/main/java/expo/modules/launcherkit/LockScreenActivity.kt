@@ -101,14 +101,18 @@ class LockScreenActivity : ReactActivity() {
   override fun onBackPressed() {}
 
   /** Android's own unlock: its fingerprint, face or PIN prompt, or straight through on a phone without a lock. */
-  fun unlock() {
+  fun unlock(then: () -> Unit = {}) {
     val km = getSystemService(KeyguardManager::class.java)
     if (km == null || !km.isKeyguardLocked || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+      then()
       leave()
       return
     }
     km.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
-      override fun onDismissSucceeded() = leave()
+      override fun onDismissSucceeded() {
+        then()
+        leave()
+      }
     })
   }
 

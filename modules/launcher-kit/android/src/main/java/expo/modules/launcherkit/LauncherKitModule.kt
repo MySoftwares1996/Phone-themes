@@ -487,6 +487,18 @@ class LauncherKitModule : Module() {
       NotificationCenterService.list(context)
     }
 
+    Function("supportsNotificationActions") { true }
+    Function("dismissNotification") { key: String -> NotificationCenterService.dismiss(key) }
+    /** From the lock screen, Android's unlock comes first. */
+    Function("openNotification") { key: String ->
+      val open = NotificationCenterService.opener(context, key)
+      val lock = LockScreenActivity.current
+      if (open != null) {
+        if (lock != null) lock.runOnUiThread { lock.unlock { open(lock) } } else open(context)
+      }
+      open != null
+    }
+
     // ---- Widgets ----
 
     /** What is playing now (needs notification access), or null. */
