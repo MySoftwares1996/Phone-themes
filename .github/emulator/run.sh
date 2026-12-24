@@ -179,12 +179,21 @@ expect_shade "left edge over an app" open_nc
 [ "$(resumed)" = "$before" ] && pass "Back in the same app after the panel" || fail "After the panel the front is $(resumed), was $before"
 home; expect_shade "swipe down on the home screen" from_home
 home
-# Control: if a pull failed, the same pull without our app installed shows whether the app has anything to do with it.
+# Control: if a pull failed, count the same pull over Settings with our app installed and without it, on this emulator.
+pulls() {
+  local n=0 k
+  for k in 1 2 3 4 5 6 7 8 9 10; do
+    over_app; open_nc; sleep 2.5
+    shade_open && n=$((n + 1))
+    back; sleep 2
+  done
+  echo $n
+}
 if grep -q "^FAIL.*panel did not open" "$REPORT"; then
+  note "CONTROL: with the app, $(pulls) of 10 pulls opened the panel"
   adb uninstall $PKG >/dev/null 2>&1
-  over_app; open_nc; sleep 3
-  if shade_open; then note "CONTROL: without the app the same pull opens the panel"; else note "CONTROL: without the app the same pull fails too"; fi
-  back; adb install -r -g "$APK" >/dev/null 2>&1; adb shell cmd role add-role-holder android.app.role.HOME $PKG >/dev/null 2>&1
+  note "CONTROL: without the app, $(pulls) of 10 pulls opened the panel"
+  adb install -r -g "$APK" >/dev/null 2>&1; adb shell cmd role add-role-holder android.app.role.HOME $PKG >/dev/null 2>&1
 fi
 fi
 
