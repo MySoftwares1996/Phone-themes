@@ -55,6 +55,7 @@ EOF
 
 # Taps the node matching $1 (dumping the screen first). Returns 1 when it isn't on screen.
 tap_node() {
+  rm -f "$OUT/_tap.xml"; adb shell rm -f /sdcard/ui.xml
   adb shell uiautomator dump --compressed /sdcard/ui.xml >/dev/null 2>&1 && adb pull /sdcard/ui.xml "$OUT/_tap.xml" >/dev/null 2>&1
   LAST_XML="$OUT/_tap.xml"
   local xy
@@ -72,7 +73,7 @@ burst() {
   done
 }
 # Dumps the screen (no screenshot) into LAST_XML.
-dump() { adb shell uiautomator dump --compressed /sdcard/ui.xml >/dev/null 2>&1 && adb pull /sdcard/ui.xml "$OUT/_tap.xml" >/dev/null 2>&1; LAST_XML="$OUT/_tap.xml"; }
+dump() { rm -f "$OUT/_tap.xml"; adb shell rm -f /sdcard/ui.xml; adb shell uiautomator dump --compressed /sdcard/ui.xml >/dev/null 2>&1 && adb pull /sdcard/ui.xml "$OUT/_tap.xml" >/dev/null 2>&1; LAST_XML="$OUT/_tap.xml"; }
 # Press and hold the node matching $1.
 hold_node() {
   dump
@@ -230,13 +231,21 @@ else
   fail "No Settings button on the home screen"
 fi
 log "== Widget editing"
-home
-# Touch and hold on the empty space under the widgets: edit mode must still be open after the finger lifts.
-adb shell input swipe $((W / 2)) $((H * 72 / 100)) $((W / 2)) $((H * 72 / 100)) 900; sleep 2; shot widget-editing
+# Jiggling widgets never let the screen be read: "Remove animations" holds them still.
+animations() { local s; for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s "$1"; done; }
+animations 0
+hold_empty() { adb shell input swipe $((W / 2)) $((H * 72 / 100)) $((W / 2)) $((H * 72 / 100)) 900; sleep 2; }
+home; hold_empty; shot widget-editing
 expect "Add widget" "Touch and hold opens widget editing and it stays open"
 if tap_node "^Add widget$"; then sleep 2; shot widget-picker; pass "The widget list opens"; back; else fail "No Add widget button"; fi
-tap_node "^Done$" >/dev/null 2>&1; sleep 2
-dump; screen_has "Add widget" && fail "Done did not end widget editing" || pass "Done ends widget editing"
+tap_node "^Done$" || fail "No Done button while editing"
+sleep 2; expect "Open Settings" "Done ends widget editing"
+hold_empty; home; sleep 1; dump; screen_has "Add widget" && fail "Home did not end widget editing" || pass "Home ends widget editing"
+animations 1
+# With animations on, as on a phone: edit, finish, and swipe up must still work.
+home; hold_empty; adb shell input keyevent KEYCODE_BACK; sleep 2
+open_drawer; shot drawer-after-editing
+expect "Social" "Swipe up works after widget editing"
 log "== App Library"
 open_drawer
 shot app-library
@@ -272,6 +281,7 @@ else
   fail "No Search button on the home screen"
 fi
 open_drawer
+expect "Social" "The drawer is open before its Search is tried"
 if tap_node "^Search apps and web$"; then
   sleep 2; shot search-from-drawer
   expect "Cancel" "The Search button in the App Library opens search"

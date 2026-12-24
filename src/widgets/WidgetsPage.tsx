@@ -45,6 +45,7 @@ import {
 } from './widgetLayout';
 import { useBackLayer } from '../backStack';
 import { setWidgetEditing } from './editState';
+import { LauncherKit } from '../../modules/launcher-kit';
 import { useAskingWidgets } from './askRows';
 import { WidgetView } from './widgets';
 import { AppWidgetPicker } from './AppWidgetPicker';
@@ -595,6 +596,12 @@ export function WidgetsPage({
 
   // Back leaves edit mode.
   useBackLayer(editing, () => setEditing(false));
+
+  // Home leaves edit mode too.
+  useEffect(() => {
+    const sub = LauncherKit?.addListener?.('onHomePress', () => setEditing(false));
+    return () => sub?.remove?.();
+  }, []);
 
   // Leave edit mode when the page goes off screen.
   useEffect(() => {
