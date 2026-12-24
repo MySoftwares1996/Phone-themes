@@ -22,8 +22,8 @@ import { useOtaUpdates } from './src/hooks/useOtaUpdates';
 import { WidgetsPage } from './src/widgets/WidgetsPage';
 import { runBackLayer } from './src/backStack';
 import { LauncherSettingsProvider, useLauncherSettings } from './src/settings/LauncherSettings';
+import { THEMES } from './src/settings/themes';
 import { useTheme } from './src/theme/ThemeContext';
-import { HOME_BACKGROUND } from './src/theme/themes';
 
 function HomeScreen() {
   const theme = useTheme();
@@ -99,7 +99,7 @@ function HomeScreen() {
       {/* Always white: the light sheets put a dark strip behind the status bar (StatusBarBand). */}
       <StatusBar style="light" />
       <BlurTargetView ref={homeRef} style={styles.fill}>
-        <LinearGradient colors={HOME_BACKGROUND} style={StyleSheet.absoluteFill} />
+        <LinearGradient colors={THEMES[settings.theme].home} style={StyleSheet.absoluteFill} />
         <SafeAreaView style={styles.fill} pointerEvents="box-none">
           {!settings.homeCardDismissed && (
             <SetupCard status={status} onSetDefault={requestDefault} onDeny={() => update({ homeCardDismissed: true })} />

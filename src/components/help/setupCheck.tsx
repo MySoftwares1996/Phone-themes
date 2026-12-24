@@ -1,0 +1,86 @@
+import { useCallback, useEffect, useState } from 'react';
+import { AppState } from 'react-native';
+
+import { LauncherKit } from '../../../modules/launcher-kit';
+import { isLockOn, setLockOn } from '../../lockscreen/config';
+import { launchIntent } from '../../launch';
+import { noted } from '../../support/errorLog';
+import { Card, Row, TINTS } from './ui';
+
+export type Check = { title: string; ok: boolean; good: string; bad: string; fix: () => void };
+
+/** What the launcher needs from the phone, and whether it has it. */
+export function readChecks(): Check[] {
+  const kit = LauncherKit;
+  if (!kit) return [];
+  const checks: Check[] = [
+    {
+      title: 'Home app',
+      ok: kit.isDefaultLauncher(),
+      good: 'Phone Themes is your home screen',
+      bad: 'Another app is your home screen. Tap to change.',
+      fix: () => void kit.requestDefaultLauncherAsync().catch(noted('SetupCheck')),
+    },
+  ];
+  if (kit.supportsLockScreen?.()) {
+    checks.push(
+      { title: 'Lock screen', ok: isLockOn(), good: 'On', bad: 'Off. Tap to turn on.', fix: () => setLockOn(true) },
+      {
+        title: 'Lock screen permission',
+        ok: kit.isLockServiceOn(),
+        good: 'Allowed, for the lock screen and charging animation',
+        bad: 'Tap, then turn on “Phone Themes lock screen” under Accessibility',
+        fix: () => kit.openLockServiceSettings(),
+      },
+    );
+  }
+  checks.push(
+    {
+      title: 'Notification access',
+      ok: kit.hasNotificationAccess(),
+      good: 'Allowed, for notifications and music',
+      bad: 'Needed for notifications and music. Tap to allow.',
+      fix: () => void kit.requestNotificationAccess(),
+    },
+    {
+      title: 'Battery saving',
+      ok: kit.isIgnoringBatteryOptimizations(),
+      good: 'The phone lets the launcher keep running',
+      bad: 'The phone may stop the lock screen. Tap, find Phone Themes and choose “Don’t optimise”.',
+      fix: () => void launchIntent('android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS').catch(noted('SetupCheck')),
+    },
+  );
+  return checks;
+}
+
+/** Settings → Phone check. Looks again each time you come back from Android's settings. */
+export function SetupCheck() {
+  const [checks, setChecks] = useState(readChecks);
+  const look = useCallback(() => setChecks(readChecks()), []);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && look());
+    return () => sub.remove();
+  }, [look]);
+  return (
+    <Card>
+      {checks.map((c) => (
+        <Row
+          key={c.title}
+          title={c.title}
+          subtitle={c.ok ? c.good : c.bad}
+          icon={c.ok ? 'checkmark' : 'alert'}
+          tint={c.ok ? TINTS.green : TINTS.orange}
+          onPress={
+            c.ok
+              ? undefined
+              : () => {
+                  c.fix();
+                  look();
+                }
+          }
+          chevron={!c.ok}
+        />
+      ))}
+    </Card>
+  );
+}

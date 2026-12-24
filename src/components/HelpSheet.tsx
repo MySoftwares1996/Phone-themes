@@ -14,6 +14,10 @@ import { LauncherKit } from '../../modules/launcher-kit';
 import { ReportSection, UpdatesRow, VersionCard } from './help/sections';
 import { isLockOn, LAYOUT_NAMES, loadLock } from '../lockscreen/config';
 import { ChargingCard } from './help/charging';
+import { readChecks, SetupCheck } from './help/setupCheck';
+import { ThemeSettings } from './help/themes';
+import { useLauncherSettings } from '../settings/LauncherSettings';
+import { THEMES } from '../settings/themes';
 import { BACKDROP, Card, Row, styles, TINTS } from './help/ui';
 
 /** Settings: the running version, updates and the problem report, on one page over the home screen. */
@@ -30,7 +34,9 @@ export function HelpSheet({
   const { height } = useWindowDimensions();
   const [anim] = useState(() => new Animated.Value(0));
   const [mounted, setMounted] = useState(visible);
-  const [page, setPage] = useState<'home' | 'lock' | null>(null);
+  const [page, setPage] = useState<'home' | 'lock' | 'themes' | 'check' | null>(null);
+  const { settings } = useLauncherSettings();
+  const needed = visible && !page ? readChecks().filter((c) => !c.ok).length : 0;
   // Settings always opens on its first page.
   if (!visible && !mounted && page) setPage(null);
   useBackLayer(visible && !!page, () => setPage(null));
@@ -67,7 +73,7 @@ export function HelpSheet({
             </Pressable>
           )}
           <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.title}>
-            {page === 'home' ? 'Home screen' : page === 'lock' ? 'Lock screen' : 'Settings'}
+            {page === 'home' ? 'Home screen' : page === 'lock' ? 'Lock screen' : page === 'themes' ? 'Themes' : page === 'check' ? 'Phone check' : 'Settings'}
           </Text>
           <Pressable accessibilityRole="button" onPress={onClose} style={({ pressed }) => [styles.doneButton, pressed && styles.rowPressed]}>
             <Text style={styles.doneText}>Done</Text>
@@ -78,13 +84,23 @@ export function HelpSheet({
           contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}
           showsVerticalScrollIndicator={false}
         >
-          {page === 'home' ? (
+          {page === 'themes' ? (
+            <ThemeSettings />
+          ) : page === 'check' ? (
+            <SetupCheck />
+          ) : page === 'home' ? (
             <HomeScreenSettings />
           ) : page === 'lock' ? (
             <LockScreenSettings />
           ) : (
             <View style={styles.grow}>
               <VersionCard updates={updates} />
+              <Card>
+                <Row title="Themes" subtitle={THEMES[settings.theme].name} icon="color-palette" tint={TINTS.blue} onPress={() => setPage('themes')} chevron />
+              </Card>
+              <Card>
+                <Row title="Phone check" subtitle={needed ? `${needed} to fix` : 'All good'} icon={needed ? 'alert' : 'checkmark'} tint={needed ? TINTS.orange : TINTS.green} onPress={() => setPage('check')} chevron />
+              </Card>
               <Card>
                 <Row title="Home screen" subtitle="Grid, icons, search bar" icon="home" tint={TINTS.violet} onPress={() => setPage('home')} chevron />
               </Card>

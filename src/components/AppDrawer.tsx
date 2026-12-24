@@ -28,6 +28,7 @@ import { md, ink } from '../pixel/md';
 import { useLightScheme } from '../pixel/scheme';
 import { ICON_DP } from '../settings/homeOptions';
 import { useLauncherSettings } from '../settings/LauncherSettings';
+import { THEMES } from '../settings/themes';
 import { noted } from '../support/errorLog';
 import { ThemeProvider, useTheme } from '../theme/ThemeContext';
 import { GroupCard } from './GroupCard';
@@ -89,7 +90,6 @@ class TopOfListGesture {
 }
 
 /** The colours behind the App Library's frosted boxes, top to bottom. */
-const LIBRARY_GLOW = ['rgba(107,91,149,0.75)', 'rgba(29,34,51,0.72)', 'rgba(47,143,157,0.6)'] as const;
 
 /** Packages as the installed apps they are, in the same order; those gone meanwhile are left out. */
 const appsOf = (packages: string[], apps: InstalledApp[]) =>
@@ -206,7 +206,7 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
           tint={light ? 'light' : 'dark'}
           style={[styles.sheet, { backgroundColor: glass ? (light ? 'rgba(255,255,255,0.4)' : 'rgba(18,18,26,0.55)') : library ? '#1D2233' : md.surface }]}
         >
-          {library && <LinearGradient pointerEvents="none" colors={LIBRARY_GLOW} style={StyleSheet.absoluteFill} />}
+          {library && <LinearGradient pointerEvents="none" colors={THEMES[settings.theme].glow} style={StyleSheet.absoluteFill} />}
           <SafeAreaView style={styles.fill} edges={['left', 'right', 'bottom']}>
             <View style={styles.handleArea}>
               <View style={[styles.handle, { backgroundColor: theme.colors.textMuted }]} />

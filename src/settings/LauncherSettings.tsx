@@ -3,16 +3,19 @@ import { createContext, useCallback, useContext, useState, type ReactNode } from
 import { LauncherKit } from '../../modules/launcher-kit';
 import { noted } from '../support/errorLog';
 import { HOME_DEFAULTS, readHomeOptions, type HomeOptions } from './homeOptions';
+import { readThemeId, type ThemeId } from './themes';
 
 /** What the launcher remembers: the Home screen choices and what has been seen. */
 export type LauncherSettings = HomeOptions & {
+  /** The one-tap theme in use. */
+  theme: ThemeId;
   /** Hide the "Swipe up for apps" hint once the user has swiped up. */
   swipeHintSeen: boolean;
   /** "Not allowed" on the card that asks to be the home app. */
   homeCardDismissed: boolean;
 };
 
-const DEFAULTS: LauncherSettings = { ...HOME_DEFAULTS, swipeHintSeen: false, homeCardDismissed: false };
+const DEFAULTS: LauncherSettings = { ...HOME_DEFAULTS, theme: 'original', swipeHintSeen: false, homeCardDismissed: false };
 
 const STORAGE_KEY = 'launcherSettings';
 /** Everything a person had chosen before version 13 took the choices away, so nothing of it is lost. */
@@ -36,6 +39,7 @@ function load(): LauncherSettings {
     const result: LauncherSettings = {
       // Before version 13 some names meant other things: start those from the defaults.
       ...(old ? HOME_DEFAULTS : readHomeOptions(saved)),
+      theme: readThemeId(saved.theme),
       swipeHintSeen: saved.swipeHintSeen === true,
       homeCardDismissed: saved.homeCardDismissed === true,
     };
