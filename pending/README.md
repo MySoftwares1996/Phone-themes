@@ -5,10 +5,11 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 
 ## Parked now
 
-No patch written yet. The lock screen was removed from the JavaScript (24 Dec) and is switched off at start-up, but
-its Android side is still in the APK: `LockScreenActivity`, its part of `LockScreenService` (the charging animation
-stays), the notification dismiss/open and photo-picker functions, the service's name "Phone Themes lock screen", and
-`src/retiredLockScreen.tsx` which goes with them.
+`remove-lock-screen.patch` (24 Dec, asked by the owner: "Remove these as well"): takes the removed lock screen's Android
+side out of the app (its screen, the notification dismiss/open, torch, camera and photo-picker functions) and
+`src/retiredLockScreen.tsx`. The charging animation stays; its Accessibility service is now called "Phone Themes
+charging animation" (same class, so the permission stays). The checks pass with it applied (fingerprint 58c2965d). The
+Kotlin has not been compiled: only an APK build or the emulator test does that.
 
 ## Already built
 
