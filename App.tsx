@@ -13,6 +13,7 @@ import { AppDrawer } from './src/components/AppDrawer';
 import { Dock } from './src/components/Dock';
 import { HelpSheet } from './src/components/HelpSheet';
 import { SearchBar } from './src/components/SearchBar';
+import { SearchScreen } from './src/components/SearchScreen';
 import { SetupCard } from './src/components/SetupCard';
 import { UpdateCard } from './src/components/UpdateCard';
 import { useHomeSheets } from './src/hooks/useHomeSheets';
@@ -58,8 +59,9 @@ function HomeScreen() {
   /** The home screen, blurred behind the app drawer. */
   const homeRef = useRef<ComponentRef<typeof View>>(null);
 
-  /** Goes up each time the search bar is tapped: the drawer then puts the cursor in its search field. */
-  const [searchRequest, setSearchRequest] = useState(0);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const openSearch = useCallback(() => setSearchOpen(true), []);
+  const closeSearch = useCallback(() => setSearchOpen(false), []);
   const markSwipeHintSeen = useCallback(() => update({ swipeHintSeen: true }), [update]);
   // The hint teaches once: gone after the first swipe up, or after a while on the home screen (a person who has
   // not swiped up by then has read it).
@@ -77,6 +79,7 @@ function HomeScreen() {
   useEffect(() => {
     const sub = LauncherKit?.addListener('onHomePress', () => {
       setHelpOpen(false);
+      setSearchOpen(false);
       hideDrawer();
     });
     return () => sub?.remove();
@@ -93,7 +96,8 @@ function HomeScreen() {
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (helpOpen) {
+      if (searchOpen) setSearchOpen(false);
+      else if (helpOpen) {
         if (!runBackLayer()) setHelpOpen(false);
       }
       else if (drawerController.isOpen) {
@@ -106,6 +110,7 @@ function HomeScreen() {
     return () => sub.remove();
   }, [
     helpOpen,
+    searchOpen,
     drawer.open,
     backEpoch,
     drawerController,
@@ -116,7 +121,7 @@ function HomeScreen() {
     // Swipe up anywhere on the home screen: All apps. Swipe down: Android's own panel.
     // The gesture lives on the outermost view, outside the blur target, so the
     // blur layer can't get between it and the touches.
-    <View style={styles.fill} {...(helpOpen ? undefined : homeHandlers)}>
+    <View style={styles.fill} {...(helpOpen || searchOpen ? undefined : homeHandlers)}>
       {/* Always white: the light sheets put a dark strip behind the status bar (StatusBarBand). */}
       <StatusBar style="light" />
       <BlurTargetView ref={homeRef} style={styles.fill}>
@@ -125,7 +130,7 @@ function HomeScreen() {
           style={styles.fill}
           pointerEvents="box-none"
           // Behind Settings or the app drawer the home screen is covered: screen readers must not reach it.
-          importantForAccessibility={helpOpen || drawer.open ? 'no-hide-descendants' : 'auto'}
+          importantForAccessibility={helpOpen || searchOpen || drawer.open ? 'no-hide-descendants' : 'auto'}
         >
           {!settings.homeCardDismissed && (
             <SetupCard status={status} onSetDefault={requestDefault} onDeny={() => update({ homeCardDismissed: true })} />
@@ -140,12 +145,7 @@ function HomeScreen() {
           )}
           {updates.isUpdatePending && <UpdateCard publishedAt={updates.readyDate} onRestart={updates.apply} />}
           {settings.searchBar && (
-            <SearchBar
-              onPress={() => {
-                setSearchRequest((n) => n + 1);
-                drawer.show();
-              }}
-            />
+            <SearchBar onPress={openSearch} />
           )}
           <Dock shortcuts={dockShortcuts} defaults={defaults} apps={apps} />
         </SafeAreaView>
@@ -158,8 +158,19 @@ function HomeScreen() {
         apps={apps}
         available={available}
         onClose={drawer.hide}
-        searchRequest={searchRequest}
+        onSearch={openSearch}
+        covered={searchOpen}
       />
+      {searchOpen && (
+        <SearchScreen
+          apps={apps}
+          onClose={closeSearch}
+          onOpened={() => {
+            closeSearch();
+            hideDrawer();
+          }}
+        />
+      )}
       <HelpSheet visible={helpOpen} updates={updates} onClose={() => setHelpOpen(false)} />
     </View>
   );

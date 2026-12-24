@@ -145,7 +145,7 @@ export function HomeScreenSettings() {
       <Card>
         <Row
           title="Search bar"
-          subtitle="Above the bottom icons: apps and the web"
+          subtitle="A Search button above the bottom icons, and in the app drawer"
           right={
             <Toggle label="Search bar" value={settings.searchBar} onValueChange={(searchBar) => update({ searchBar })} />
           }

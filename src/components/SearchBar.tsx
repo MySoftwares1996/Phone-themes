@@ -2,30 +2,37 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, StyleSheet } from 'react-native';
 import { Text } from '../design/systemFont';
 
-import { radius, space, touch, type } from '../design/tokens';
+import { hitSlopFor, radius, space, type } from '../design/tokens';
 
-/** The search bar above the dock: opens the app drawer with the cursor in its search field. */
+/** The small Search button above the dock, as on an iPhone: opens the search screen. */
 export function SearchBar({ onPress }: { onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="search" accessibilityLabel="Search apps and web" onPress={onPress} style={styles.bar}>
-      <Ionicons name="search" size={18} color="rgba(255,255,255,0.85)" />
-      <Text style={styles.text}>Search apps and web</Text>
+    <Pressable
+      accessibilityRole="search"
+      accessibilityLabel="Search apps and web"
+      onPress={onPress}
+      hitSlop={hitSlopFor(30)}
+      style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
+    >
+      <Ionicons name="search" size={13} color="#FFFFFF" />
+      <Text style={styles.text}>Search</Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: {
+  pill: {
+    alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.sm,
-    minHeight: touch.min,
-    marginHorizontal: space.md,
-    paddingHorizontal: space.lg,
+    gap: space.xs,
+    minHeight: 30,
+    paddingHorizontal: space.md,
     borderRadius: radius.pill,
-    backgroundColor: 'rgba(255,255,255,0.16)',
+    backgroundColor: 'rgba(255,255,255,0.18)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.3)',
+    borderColor: 'rgba(255,255,255,0.25)',
   },
-  text: { ...type.body, color: 'rgba(255,255,255,0.85)' },
+  pressed: { opacity: 0.6 },
+  text: { ...type.button, fontSize: 13, color: '#FFFFFF' },
 });

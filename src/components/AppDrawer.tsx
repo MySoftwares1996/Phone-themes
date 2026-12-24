@@ -4,22 +4,21 @@ import { useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject
 import {
   Animated,
   FlatList,
-  Keyboard,
-  Linking,
   PanResponder,
   Pressable,
   StyleSheet,
   View,
   type GestureResponderHandlers,
 } from 'react-native';
-import { Text, TextInput } from '../design/systemFont';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Text } from '../design/systemFont';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { InstalledApp } from '../../modules/launcher-kit';
 import { groupApps, type AppGroup } from '../appGroups';
 import { useBackLayer } from '../backStack';
 import { ui } from '../design/controls';
-import { appGrid, radius, space, touch, type } from '../design/tokens';
+import { appGrid, radius, space, type } from '../design/tokens';
 import { usePowerSave } from '../hooks/powerSave';
 import { byUse, getOpenedApps } from '../openedApps';
 import { recentlyAdded } from '../recentlyAdded';
@@ -29,11 +28,10 @@ import { useLightScheme } from '../pixel/scheme';
 import { ICON_DP } from '../settings/homeOptions';
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import { THEMES } from '../settings/themes';
-import { noted } from '../support/errorLog';
 import { ThemeProvider, useTheme } from '../theme/ThemeContext';
 import { GroupCard } from './GroupCard';
 import { GroupPopup } from './GroupPopup';
-import { InstalledAppIcon, openApp } from './InstalledAppIcon';
+import { InstalledAppIcon } from './InstalledAppIcon';
 import { StatusBarBand } from './StatusBarBand';
 
 type Props = {
@@ -46,8 +44,10 @@ type Props = {
   apps: InstalledApp[];
   available: boolean;
   onClose: () => void;
-  /** Goes up when the home screen's search bar is tapped. */
-  searchRequest: number;
+  /** Opens the search screen. */
+  onSearch: () => void;
+  /** The search screen lies over the drawer. */
+  covered: boolean;
 };
 
 /**
@@ -116,13 +116,11 @@ const appsOf = (packages: string[], apps: InstalledApp[]) =>
 /** A row of the list: one app, or one App Library group. */
 type Entry = InstalledApp | AppGroup;
 
-/** Every app on the phone, as one A to Z grid or in App Library groups, with search when the search bar is on. */
-export function AppDrawer({ open, controller, blurTarget, apps, available, onClose, searchRequest }: Props) {
+/** Every app on the phone, as one A to Z grid or in App Library groups, with a way to search when that is on. */
+export function AppDrawer({ open, controller, blurTarget, apps, available, onClose, onSearch, covered }: Props) {
   const { settings } = useLauncherSettings();
-  const [query, setQuery] = useState('');
   const [groupName, setGroupName] = useState<string | null>(null);
   const [listHeight, setListHeight] = useState(0);
-  const field = useRef<ComponentRef<typeof TextInput>>(null);
   const baseTheme = useTheme();
   // The App Library is dark glass whatever the phone's theme.
   const library = settings.drawerView === 'library';
@@ -146,26 +144,16 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
   if (wasOpen !== open) {
     setWasOpen(open);
     if (!open) {
-      setQuery('');
       setGroupName(null);
       setAtTop(true);
     }
   }
   useEffect(() => {
     if (open) return;
-    Keyboard.dismiss();
     // Once the sheet has slid away, so the jump is not seen.
     const id = setTimeout(() => topGesture.toTop(), 300);
     return () => clearTimeout(id);
   }, [open, topGesture]);
-  useEffect(() => {
-    if (searchRequest === 0) return;
-    // After the sheet has slid up.
-    const id = setTimeout(() => field.current?.focus(), 250);
-    return () => clearTimeout(id);
-  }, [searchRequest]);
-
-  const q = settings.searchBar ? query.trim().toLowerCase() : '';
   // Made again each time the drawer opens or closes, so the boxes don't move while a finger is on them.
   const groups = useMemo(() => {
     if (!library) return [];
@@ -179,9 +167,9 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
   }, [library, apps, open]);
   const group = groups.find((g) => g.name === groupName);
   // An open group is a box over the groups, which stay where they were.
-  const showGroups = library && !q;
+  const showGroups = library;
   const popup = showGroups ? group : undefined;
-  const data: Entry[] = q ? apps.filter((a) => a.label.toLowerCase().includes(q)) : showGroups ? groups : apps;
+  const data: Entry[] = showGroups ? groups : apps;
   const columns = showGroups ? 2 : settings.columns;
   // As many rows on one screen as chosen, but never so low that an icon and its name do not fit.
   const rowHeight = Math.max(ICON_DP[settings.iconSize] + 30, Math.floor((listHeight - space.lg) / settings.rows));
@@ -194,18 +182,6 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
     setAtTop(name !== null || topGesture.restsAtTop);
   };
   useBackLayer(open && !!group, () => goTo(null));
-  const searchWeb = () => {
-    Linking.openURL(`https://www.google.com/search?q=${encodeURIComponent(query.trim())}`).then(onClose, noted('Search'));
-  };
-  const submit = () => {
-    if (!q) return;
-    const first = data[0];
-    if (first && 'packageName' in first) {
-      openApp(first.packageName);
-      onClose();
-    } else searchWeb();
-  };
-
   useEffect(() => topGesture.setOnLeftTop(() => setAtTop(false)), [topGesture]);
   const onScrollSettled = (y: number) => setAtTop(y <= 0);
   const onListSettled = (y: number) => {
@@ -218,8 +194,8 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
       <Animated.View
         style={[StyleSheet.absoluteFill, { transform: [{ translateY: controller.translateY }] }]}
         pointerEvents={open ? 'auto' : 'none'}
-        accessibilityElementsHidden={!open}
-        importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
+        accessibilityElementsHidden={!open || covered}
+        importantForAccessibility={open && !covered ? 'auto' : 'no-hide-descendants'}
         {...controller.sheetHandlers}
       >
         {/* Behind the sheet's rounded corners too, so the strip and the sheet read as one. */}
@@ -239,27 +215,14 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
               <View style={[styles.handle, { backgroundColor: theme.colors.textMuted }]} />
             </View>
             {available && settings.searchBar && (
-              <TextInput
-                ref={field}
-                value={query}
-                onChangeText={(v) => {
-                  setQuery(v);
-                  setAtTop(true);
-                }}
-                onSubmitEditing={submit}
-                returnKeyType="search"
-                autoCorrect={false}
+              <Pressable
+                accessibilityRole="search"
                 accessibilityLabel="Search apps and web"
-                placeholder={library ? 'App Library' : 'Search apps and web'}
-                placeholderTextColor={theme.colors.textMuted}
-                style={[ui.field, styles.search, library && styles.librarySearch]}
-              />
-            )}
-            {!!q && (
-              <Pressable accessibilityRole="button" onPress={searchWeb} style={styles.line}>
-                <Text numberOfLines={1} style={[type.button, { color: theme.colors.text }]}>
-                  Search the web for “{query.trim()}”
-                </Text>
+                onPress={onSearch}
+                style={({ pressed }) => [ui.field, styles.search, library && styles.librarySearch, pressed && styles.pressed]}
+              >
+                <Ionicons name="search" size={17} color={theme.colors.textMuted} />
+                <Text style={[type.body, { color: theme.colors.textMuted }]}>{library ? 'App Library' : 'Search apps and web'}</Text>
               </Pressable>
             )}
             {available ? (
@@ -275,10 +238,9 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
               >
                 <FlatList<Entry>
                   // A new list for each view: a FlatList cannot change its number of columns.
-                  key={`${columns}|${q ? 'search' : ''}`}
+                  key={columns}
                   ref={(list) => topGesture.setList(list as FlatList<unknown> | null)}
                   scrollEnabled={!atTop}
-                  keyboardShouldPersistTaps="handled"
                   data={data}
                   numColumns={columns}
                   keyExtractor={(a) => ('packageName' in a ? a.packageName : a.name)}
@@ -318,8 +280,8 @@ const styles = StyleSheet.create({
   handleArea: { alignItems: 'center', paddingTop: space.sm },
   handle: { width: 40, height: 4, borderRadius: 2, opacity: 0.6 },
   list: { flexGrow: 1, paddingHorizontal: appGrid.pad, paddingTop: space.lg, paddingBottom: space.xxl },
-  search: { marginHorizontal: space.lg, marginTop: space.md },
-  librarySearch: { backgroundColor: 'rgba(255,255,255,0.18)', color: '#FFFFFF', textAlign: 'center' },
-  line: { minHeight: touch.min, justifyContent: 'center', paddingHorizontal: space.xl },
+  search: { marginHorizontal: space.lg, marginTop: space.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
+  librarySearch: { backgroundColor: 'rgba(255,255,255,0.18)' },
+  pressed: { opacity: 0.6 },
   empty: { textAlign: 'center', marginTop: space.huge, paddingHorizontal: space.huge, ...type.body },
 });

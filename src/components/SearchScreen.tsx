@@ -1,0 +1,176 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { Keyboard, KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import type { InstalledApp } from '../../modules/launcher-kit';
+import { space, touch, type } from '../design/tokens';
+import { Text, TextInput } from '../design/systemFont';
+import { byUse, getOpenedApps } from '../openedApps';
+import { searchApps } from '../searchApps';
+import { CORNER } from '../settings/homeOptions';
+import { useLauncherSettings } from '../settings/LauncherSettings';
+import { noted } from '../support/errorLog';
+import { IconImage, InstalledAppIcon, openApp, useAppIcon } from './InstalledAppIcon';
+
+type Props = {
+  apps: InstalledApp[];
+  onClose: () => void;
+  /** After an app or a web search was opened from here. */
+  onOpened: () => void;
+};
+
+const SUGGESTED = 4;
+const COLUMNS = 4;
+
+function TopHit({ app, onOpened }: { app: InstalledApp; onOpened: () => void }) {
+  const corner = CORNER[useLauncherSettings().settings.iconShape];
+  const icon = useAppIcon(app.packageName, corner);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Top hit: ${app.label}`}
+      onPress={() => {
+        openApp(app.packageName);
+        onOpened();
+      }}
+      style={({ pressed }) => [styles.line, pressed && styles.pressed]}
+    >
+      {icon ? <IconImage uri={icon} size={44} corner={corner} /> : <View style={styles.blank} />}
+      <Text numberOfLines={1} style={[styles.name, styles.flex]}>
+        {app.label}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** Search as on an iPhone: suggestions first, results as you type, the box just above the keyboard. */
+export function SearchScreen({ apps, onClose, onOpened }: Props) {
+  const [query, setQuery] = useState('');
+  const field = useRef<ComponentRef<typeof TextInput>>(null);
+  // A moment after the screen is up, or Android may not bring the keyboard.
+  useEffect(() => {
+    const id = setTimeout(() => field.current?.focus(), 100);
+    return () => {
+      clearTimeout(id);
+      Keyboard.dismiss();
+    };
+  }, []);
+
+  const suggested = useMemo(() => {
+    const opened = getOpenedApps().flatMap((p) => apps.find((a) => a.packageName === p) ?? []);
+    return [...opened, ...apps.filter((a) => !opened.includes(a))].slice(0, SUGGESTED);
+  }, [apps]);
+  const ranked = useMemo(() => byUse(apps), [apps]);
+  const q = query.trim();
+  const found = searchApps(ranked, q);
+
+  const searchWeb = () => {
+    Linking.openURL(`https://www.google.com/search?q=${encodeURIComponent(q)}`).then(onOpened, noted('Search'));
+  };
+  const submit = () => {
+    if (!q) return;
+    if (found[0]) {
+      openApp(found[0].packageName);
+      onOpened();
+    } else searchWeb();
+  };
+
+  const grid = (list: InstalledApp[]) => (
+    <View style={styles.grid}>
+      {list.map((a) => (
+        <View key={a.packageName} style={styles.cell}>
+          <InstalledAppIcon app={a} width="100%" tileSize={52} onOpened={onOpened} />
+        </View>
+      ))}
+    </View>
+  );
+
+  return (
+    <View style={styles.screen}>
+      <SafeAreaView style={styles.flex}>
+        <KeyboardAvoidingView style={styles.flex} behavior="padding">
+          <ScrollView style={styles.flex} contentContainerStyle={styles.results} keyboardShouldPersistTaps="handled">
+            {!q && suggested.length > 0 && (
+              <View style={styles.card}>
+                <Text style={styles.heading}>Suggestions</Text>
+                {grid(suggested)}
+              </View>
+            )}
+            {!!q && found.length > 0 && (
+              <>
+                <View style={styles.card}>
+                  <Text style={styles.heading}>Top hit</Text>
+                  <TopHit app={found[0]} onOpened={onOpened} />
+                </View>
+                {found.length > 1 && (
+                  <View style={styles.card}>
+                    <Text style={styles.heading}>Apps</Text>
+                    {grid(found.slice(1))}
+                  </View>
+                )}
+              </>
+            )}
+            {!!q && (
+              <Pressable accessibilityRole="button" onPress={searchWeb} style={({ pressed }) => [styles.card, styles.line, pressed && styles.pressed]}>
+                <Ionicons name="globe-outline" size={20} color="#FFFFFF" />
+                <Text numberOfLines={1} style={[styles.name, styles.flex]}>
+                  Search the web for “{q}”
+                </Text>
+              </Pressable>
+            )}
+          </ScrollView>
+          <View style={styles.bottom}>
+            <View style={styles.box}>
+              <Ionicons name="search" size={17} color="rgba(255,255,255,0.8)" />
+              <TextInput
+                ref={field}
+                value={query}
+                onChangeText={setQuery}
+                onSubmitEditing={submit}
+                returnKeyType="search"
+                autoCorrect={false}
+                accessibilityLabel="Search field"
+                placeholder="Search"
+                placeholderTextColor="rgba(255,255,255,0.6)"
+                style={styles.input}
+              />
+            </View>
+            <Pressable accessibilityRole="button" onPress={onClose} style={({ pressed }) => [styles.cancel, pressed && styles.pressed]}>
+              <Text style={styles.name}>Cancel</Text>
+            </Pressable>
+          </View>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(20,22,36,0.98)' },
+  flex: { flex: 1 },
+  results: { padding: space.lg, gap: space.md },
+  card: { backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 22, padding: space.md, gap: space.sm },
+  heading: { ...type.button, fontSize: 13, color: 'rgba(255,255,255,0.7)' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: space.md },
+  cell: { width: `${100 / COLUMNS}%` },
+  line: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: touch.min },
+  blank: { width: 44, height: 44 },
+  name: { ...type.body, color: '#FFFFFF' },
+  bottom: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.sm },
+  box: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    minHeight: touch.min,
+    paddingHorizontal: space.lg,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.35)',
+  },
+  input: { flex: 1, ...type.body, color: '#FFFFFF', paddingVertical: space.sm },
+  cancel: { minHeight: touch.min, justifyContent: 'center' },
+  pressed: { opacity: 0.6 },
+});

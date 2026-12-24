@@ -241,6 +241,29 @@ if tap_node "^(Utilities|Phone System|Social|Media|Work|Other|Browsers & Search|
 else
   note "No group box found by name"
 fi
+log "== Search"
+home
+if tap_node "^Search apps and web$"; then
+  sleep 2; shot search-empty
+  expect "Suggestions" "The Search button opens search with suggestions"
+  adb shell input text "cam"; sleep 2; shot search-typed
+  expect "Top hit" "Typing shows a top hit"
+  expect "Search the web" "Typing offers a web search"
+  tap_node "^Cancel$"; sleep 2
+  dump; screen_has "Top hit" && fail "Cancel did not close search" || pass "Cancel closes search"
+  tap_node "^Search apps and web$"; sleep 2; back; back; sleep 1
+  dump; screen_has "Cancel" && fail "Back did not close search" || pass "Back closes search"
+else
+  fail "No Search button on the home screen"
+fi
+open_drawer
+if tap_node "^Search apps and web$"; then
+  sleep 2; shot search-from-drawer
+  expect "Cancel" "The box in the App Library opens search"
+  home; dump; screen_has "Cancel" && fail "Home did not close search" || pass "Home closes search"
+else
+  fail "No search box in the App Library"
+fi
 home
 fi
 
