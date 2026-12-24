@@ -26,20 +26,48 @@ object HomeData {
       CalendarContract.Instances.END,
       CalendarContract.Instances.ALL_DAY,
     )
+    // All-day events are stored as UTC days: today as the same kind of number, and where the local day ends.
+    val local = java.util.Calendar.getInstance()
+    val utc = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"))
+    utc.clear()
+    utc.set(local.get(java.util.Calendar.YEAR), local.get(java.util.Calendar.MONTH), local.get(java.util.Calendar.DAY_OF_MONTH))
+    val todayUtc = utc.timeInMillis
+    local.set(java.util.Calendar.HOUR_OF_DAY, 0)
+    local.set(java.util.Calendar.MINUTE, 0)
+    local.set(java.util.Calendar.SECOND, 0)
+    local.set(java.util.Calendar.MILLISECOND, 0)
+    local.add(java.util.Calendar.DAY_OF_MONTH, 1)
+    val tonight = local.timeInMillis
+    val self = CalendarContract.Instances.SELF_ATTENDEE_STATUS
     return try {
       context.contentResolver.query(
         builder.build(), projection,
-        "${CalendarContract.Instances.VISIBLE} = 1 AND ${CalendarContract.Instances.END} > ?",
+        // A meeting the owner turned down is left out.
+        "${CalendarContract.Instances.VISIBLE} = 1 AND ${CalendarContract.Instances.END} > ?" +
+          " AND ($self IS NULL OR $self != ${CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED})",
         arrayOf(now.toString()),
         "${CalendarContract.Instances.BEGIN} ASC"
       )?.use { c ->
-        if (!c.moveToFirst()) return@use null
-        mapOf(
-          "title" to (c.getString(0) ?: ""),
-          "begin" to c.getLong(1).toDouble(),
-          "end" to c.getLong(2).toDouble(),
-          "allDay" to (c.getInt(3) == 1),
-        )
+        // Today's next meeting comes first: a holiday or birthday that lasts all day must not take its place.
+        // Without one, the earliest event that is left.
+        var first: Map<String, Any?>? = null
+        while (c.moveToNext()) {
+          val begin = c.getLong(1)
+          val end = c.getLong(2)
+          val allDay = c.getInt(3) == 1
+          // Yesterday's holiday still counts as running until UTC midnight, which is later east of London.
+          if (allDay && end <= todayUtc) continue
+          val event = mapOf<String, Any?>(
+            "title" to (c.getString(0) ?: ""),
+            "begin" to begin.toDouble(),
+            "end" to end.toDouble(),
+            "allDay" to allDay,
+          )
+          if (!allDay && begin < tonight && end - begin < 24 * 3600_000L) return@use event
+          if (first == null) first = event
+          if (begin >= tonight) break
+        }
+        first
       }
     } catch (e: Exception) {
       null

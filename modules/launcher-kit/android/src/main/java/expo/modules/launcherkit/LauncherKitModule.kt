@@ -273,6 +273,9 @@ class LauncherKitModule : Module() {
 
     View(HostedWidgetView::class) {
       Events("onHold")
+      Prop("clear") { view: HostedWidgetView, clear: Boolean ->
+        view.setClear(clear)
+      }
       Prop("widgetId") { view: HostedWidgetView, id: Int ->
         view.setWidgetId(id)
       }
