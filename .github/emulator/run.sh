@@ -248,28 +248,29 @@ adb shell settings put secure enabled_accessibility_services $SERVICE
 adb shell settings put secure accessibility_enabled 1
 if open_settings && tap_node "^Lock screen$"; then
   sleep 2
-  dump; tap_node "^Lock screen$" >/dev/null 2>&1
-  # The switch carries the page's name; the row title is not a button. Turn it on if it is off.
+  # The switch carries the page's name (the row title is not a button): turns the lock screen on.
+  tap_node "^Lock screen$" >/dev/null 2>&1
   sleep 2; shot lock-settings
-  expect "Glass Glance" "Lock screen page lists the layouts"
-  if tap_node "Glass Glance"; then
-    sleep 3; shot editor-step-1
-    expect "Swipe for all [0-9]+ clock styles" "The editor opens on the clock styles"
-    tap_node "^Bigger clock$"; sleep 1
-    tap_node "^Bold$" || fail "No Bold clock style"
-    tap_node "^Texture$"; sleep 2; shot editor-texture
-    tap_node "^Widgets$"; sleep 2
-    tap_node "^Remove Weather$"; sleep 2; shot editor-widgets
-    expect "Add Weather" "A widget can be removed"
-    tap_node "^Add Weather$"; sleep 1
-    for t in Background Buttons; do
-      tap_node "^$t$"; sleep 2; shot "editor-$t"
+  expect "Customize" "Lock screen page has Customize"
+  if tap_node "^Customize$"; then
+    sleep 3; shot editor-style
+    expect "Customize lock screen" "The editor opens"
+    for style in "Small on top" "Tall solid" "Tall glass"; do
+      if tap_node "^$style$"; then sleep 2; shot "editor-$(echo "$style" | tr ' A-Z' '-a-z')"; else fail "No $style style"; fi
     done
-    expect "Bottom text" "Editor tabs open"
+    tap_node "^Font & Colour$"; sleep 2; shot editor-font-colour
+    expect "Thickness" "The Font and Colour panel opens"
+    expect "Glass strength" "Tall glass has a glass strength slider"
+    tap_node "^Widgets$"; sleep 2
+    tap_node "^Remove$"; sleep 2; shot editor-widgets
+    expect "＋ Weather" "A widget can be removed"
+    tap_node "^＋ Weather$"; sleep 1
+    tap_node "^Notifications$"; sleep 2; shot editor-notifications
+    expect "Big music card" "The music card has its own switch"
     tap_node "^Done$"; sleep 2
-    expect "In use" "Done keeps Glass Glance in use"
+    expect "Customize" "Done returns to the lock screen page"
   else
-    fail "No Glass Glance row"
+    fail "No Customize row"
   fi
 else
   fail "Could not open Settings, Lock screen"
@@ -298,33 +299,29 @@ adb shell input swipe $((W / 2)) $((H - 3)) $((W / 2)) $((H / 2)) 200; sleep 3
 shot after-edge-swipe
 case "$(resumed)" in *LockScreenActivity*) pass "A swipe from the bottom edge stays on our lock screen" ;; *) fail "A bottom edge swipe left for: $(resumed)" ;; esac
 back; sleep 2
-expect "Swipe up to open" "Lock screen shows how to open"
-expect "Lock test sender" "Lock screen shows the sender"
-screen_has "4821" && fail "The message text shows on the lock screen" || pass "The message text stays hidden"
-# Three from one app make a pile; a tap opens it, a swipe clears one, Clear all takes the rest.
+shot lock-screen-notification
+expect "Swipe up to unlock" "Lock screen shows how to open"
+expect "Shell, [0-9]+ notification" "Lock screen shows which app has a notification"
+screen_has "4821|Lock test sender" && fail "The message shows on the lock screen" || pass "The sender and text stay hidden"
 adb shell "cmd notification post -t 'Second sender' lock-test-2 'two'" >/dev/null
 adb shell "cmd notification post -t 'Third sender' lock-test-3 'three'" >/dev/null
-sleep 3; shot notification-pile
-if tap_node "^3 notifications$"; then
-  expect "Show less" "A tap opens the pile"
-  shot pile-open
-  dump
-  if xy=$(find_node "^Second sender$"); then
-    y=${xy#* }
-    adb shell input swipe $((W * 85 / 100)) "$y" $((W * 5 / 100)) "$y" 250; sleep 3
-    shot swiped-left
-    dump; screen_has "Second sender" && fail "A swipe left did not clear the notification" || pass "A swipe left clears a notification"
-  else
-    fail "Second sender is not listed"
-  fi
-  if tap_node "^Clear all$"; then
-    sleep 3; shot cleared-all
-    dump; screen_has "Third sender|Lock test sender" && fail "Clear all left notifications" || pass "Clear all clears them"
-  else
-    fail "No Clear all button"
-  fi
+sleep 3; shot notification-stack
+dump
+if xy=$(find_node "^Shell, [0-9]+ notifications$"); then
+  y=${xy#* }
+  adb shell input swipe $((W * 85 / 100)) "$y" $((W * 5 / 100)) "$y" 250; sleep 3
+  shot swiped-left
+  dump; screen_has "Shell, [0-9]+ notification" && fail "A swipe left did not clear the app's notifications" || pass "A swipe left clears them"
 else
-  fail "No pile of 3 notifications"
+  fail "No stack of notifications from one app"
+fi
+adb shell "cmd notification post -t 'Fourth sender' lock-test-4 'four'" >/dev/null
+sleep 3
+if tap_node "^Clear all notifications$"; then
+  sleep 3; shot cleared-all
+  dump; screen_has "Shell, [0-9]+ notification" && fail "Clear all left notifications" || pass "Clear all clears them"
+else
+  fail "No Clear all button"
 fi
 adb shell input swipe $((W / 2)) $((H * 80 / 100)) $((W / 2)) $((H * 25 / 100)) 250; sleep 3
 shot pin-pad
@@ -333,28 +330,19 @@ adb shell input text $PIN; adb shell input keyevent KEYCODE_ENTER; sleep 4
 shot unlocked
 locked && fail "Still locked after the PIN" || pass "The PIN opens the phone"
 case "$(resumed)" in *LockScreenActivity*) fail "Lock screen still in front after unlocking" ;; *) pass "Lock screen gone after unlocking" ;; esac
-# A tap on a notification asks for the PIN, then opens what it points to. The shell may not make a tappable
-# notification on this Android, so a real one is used: a running timer of the Clock app.
-CLOCK=com.google.android.deskclock
-home
-adb shell pm grant $CLOCK android.permission.POST_NOTIFICATIONS >/dev/null 2>&1
-adb shell am start -a android.intent.action.SET_TIMER --ei android.intent.extra.alarm.LENGTH 900 --ez android.intent.extra.alarm.SKIP_UI true >/dev/null 2>&1
-sleep 5; home
-log "NOTE  Clock notifications held by Android: $(sh_ dumpsys notification --noredact | grep -c "NotificationRecord.*$CLOCK")"
+# A tap on a notification card asks for the PIN.
 adb shell locksettings set-pin $PIN >/dev/null 2>&1
+adb shell "cmd notification post -t 'Tap sender' lock-test-5 'five'" >/dev/null
 adb shell input keyevent KEYCODE_SLEEP; sleep 5
 adb shell input keyevent KEYCODE_WAKEUP; sleep 4
-shot before-tap-to-open
-# Its row is named after the timer or the app.
-if tap_node "^(Clock|Timer.*|.*[Tt]imer)$"; then
-  sleep 3; shot tap-to-open-pin
+shot before-tap
+if tap_node "^Shell, [0-9]+ notifications?$"; then
+  sleep 3; shot tap-pin
   locked && pass "A tapped notification asks for the PIN" || fail "A tapped notification opened without the PIN"
-  adb shell input text $PIN; adb shell input keyevent KEYCODE_ENTER; sleep 5
-  shot tap-to-open-result
-  case "$(resumed)" in *$CLOCK*) pass "The notification opens after the PIN" ;; *) fail "After the PIN the front is $(resumed)" ;; esac
+  adb shell input text $PIN; adb shell input keyevent KEYCODE_ENTER; sleep 4
+  locked && fail "Still locked after the PIN" || pass "The PIN opens the phone after a tap"
 else
-  fail "The notification to open is not listed"
-  log "NOTE  On screen: $(grep -oE 'text="[^"]+"' "$LAST_XML" | cut -d'"' -f2 | tr '\n' '|')"
+  fail "No notification card to tap"
 fi
 adb shell locksettings clear --old $PIN >/dev/null 2>&1
 log "== Charging animation"
