@@ -153,9 +153,15 @@ sh_ dumpsys notification | grep -q "NotificationCenterService" && pass "Notifica
 shade_open() { sh_ dumpsys window | grep -E "mCurrentFocus" | grep -q "NotificationShade"; }
 # $1 what, $2 the command that pulls it down
 expect_shade() {
-  $2
-  local i
-  for i in 1 2 3 4 5 6; do shade_open && break; sleep 0.5; done
+  local i try
+  # A freshly started emulator sometimes drops a status bar pull: up to three tries, and say when it took more.
+  for try in 1 2 3; do
+    $2
+    for i in 1 2 3 4 5 6; do shade_open && break; sleep 0.5; done
+    shade_open && break
+    sleep 8
+  done
+  [ "$try" = 1 ] || note "$1: needed $try tries"
   shot "$(echo "$1" | tr ' ' '-')"
   shade_open && pass "$1: Android's own panel is open" || fail "$1: Android's panel did not open (front $(resumed))"
   back; sleep 2
@@ -173,6 +179,13 @@ expect_shade "left edge over an app" open_nc
 [ "$(resumed)" = "$before" ] && pass "Back in the same app after the panel" || fail "After the panel the front is $(resumed), was $before"
 home; expect_shade "swipe down on the home screen" from_home
 home
+# Control: if a pull failed, the same pull without our app installed shows whether the app has anything to do with it.
+if grep -q "^FAIL.*panel did not open" "$REPORT"; then
+  adb uninstall $PKG >/dev/null 2>&1
+  over_app; open_nc; sleep 3
+  if shade_open; then note "CONTROL: without the app the same pull opens the panel"; else note "CONTROL: without the app the same pull fails too"; fi
+  back; adb install -r -g "$APK" >/dev/null 2>&1; adb shell cmd role add-role-holder android.app.role.HOME $PKG >/dev/null 2>&1
+fi
 fi
 
 ########## 3. Settings and the App Library ##########
