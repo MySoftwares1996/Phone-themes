@@ -1,17 +1,16 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Chips } from '../components/help/homeScreen';
 import { Card, Heading, Row } from '../components/help/ui';
 import { Toggle } from '../components/Toggle';
 import { useBackLayer } from '../backStack';
 import { askToConfirm } from '../confirm';
 import { Text, TextInput } from '../design/systemFont';
-import { CATEGORIES, CATEGORY_NAMES, ruleHasAction, ruleHasCondition, type HistoryItem, type Rule } from './logic';
+import { CATEGORY_NAMES, RULE_CATEGORIES, ruleHasAction, ruleHasCondition, type HistoryItem, type Rule } from './logic';
 import { readSaved, writeSaved } from './native';
-import { Button, local, Note } from './parts';
+import { Button, local, Note, Pills } from './parts';
 
-const ANY = ['', ...CATEGORIES] as const;
+const ANY = ['', ...RULE_CATEGORIES] as const;
 const ACTIONS = [
   ['important', 'Mark important'],
   ['pin', 'Pin'],
@@ -44,7 +43,7 @@ export function Rules({ apps, onClose }: { apps: HistoryItem[]; onClose: () => v
         <Card>
           <View style={local.block}>
             <Text style={local.text}>From the app</Text>
-            <Chips options={['', ...names.keys()]} value={draft.packageName} onChange={(p) => set({ packageName: p, appName: names.get(p) ?? '' })} label={(p) => (p ? names.get(p)! : 'Any app')} />
+            <Pills options={['', ...names.keys()]} value={draft.packageName} onChange={(p) => set({ packageName: p, appName: names.get(p) ?? '' })} label={(p) => (p ? names.get(p)! : 'Any app')} />
           </View>
           <View style={local.block}>
             <Text style={local.text}>Contains the words</Text>
@@ -52,7 +51,7 @@ export function Rules({ apps, onClose }: { apps: HistoryItem[]; onClose: () => v
           </View>
           <View style={local.block}>
             <Text style={local.text}>Of the kind</Text>
-            <Chips options={ANY} value={draft.category} onChange={(category) => set({ category })} label={(c) => (c ? CATEGORY_NAMES[c] : 'Any')} />
+            <Pills options={ANY} value={draft.category} onChange={(category) => set({ category })} label={(c) => (c ? CATEGORY_NAMES[c] : 'Any')} />
           </View>
         </Card>
         <Heading>Then</Heading>
@@ -62,7 +61,7 @@ export function Rules({ apps, onClose }: { apps: HistoryItem[]; onClose: () => v
           ))}
           <View style={local.block}>
             <Text style={local.text}>Move to the kind</Text>
-            <Chips options={ANY} value={draft.setCategory} onChange={(setCategory) => set({ setCategory })} label={(c) => (c ? CATEGORY_NAMES[c] : 'Keep')} />
+            <Pills options={ANY} value={draft.setCategory} onChange={(setCategory) => set({ setCategory })} label={(c) => (c ? CATEGORY_NAMES[c] : 'Keep')} />
           </View>
         </Card>
         {!(ruleHasCondition(draft) && ruleHasAction(draft)) && <Note>Choose at least one thing under “When” and one under “Then”.</Note>}

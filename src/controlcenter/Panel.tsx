@@ -13,6 +13,7 @@ import { space } from '../design/tokens';
 import { useNotifications } from '../hooks/useNotifications';
 import { openAndroidPanel } from '../systemPanels';
 import { Controls } from './Controls';
+import { Entry } from './Entry';
 import { History } from './History';
 import { whenText } from './logic';
 import { controlCenter } from './native';
@@ -62,17 +63,15 @@ function Now({ onOpened }: { onOpened: () => void }) {
       {shown.map((n) => (
         <Card key={id(n)}>
           <View style={styles.row}>
-            <Pressable
-              accessibilityRole="button"
-              style={[local.block, styles.fill]}
+            <Entry
+              packageName={n.packageName}
+              head={`${n.appName ?? n.packageName} · ${whenText(n.postTime, now)}`}
+              title={n.title}
+              text={n.text}
               onPress={() => {
                 if (LauncherKit?.openNotification?.(n.key)) onOpened();
               }}
-            >
-              <Text style={local.text} numberOfLines={1}>{`${n.appName ?? n.packageName} · ${whenText(n.postTime, now)}`}</Text>
-              {n.title ? <Text style={[local.text, styles.title]} numberOfLines={1}>{n.title}</Text> : null}
-              {n.text ? <Text style={local.text} numberOfLines={3}>{n.text}</Text> : null}
-            </Pressable>
+            />
             {n.clearable && (
               <Pressable accessibilityRole="button" accessibilityLabel={`Clear ${n.title}`} hitSlop={10} onPress={() => clear([n])}>
                 <Ionicons name="close" size={20} color={INK} />
@@ -133,5 +132,4 @@ export function Panel({ kind, onClose }: { kind: PanelKind; onClose: () => void 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  title: { fontWeight: '700' },
 });

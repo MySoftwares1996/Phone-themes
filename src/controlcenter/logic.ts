@@ -1,18 +1,34 @@
 /** What the Control Center's screens work out from what the phone says. No native calls here. */
 
-export const CATEGORIES = ['banking', 'payments', 'office', 'personal', 'shopping', 'travel', 'social', 'other'] as const;
+/** The kinds the Android side sorts into, which rules can use. */
+export const RULE_CATEGORIES = ['banking', 'payments', 'office', 'personal', 'shopping', 'travel', 'social', 'other'] as const;
+/** Every kind shown: the finer ones are worked out here from the app and the words. */
+export const CATEGORIES = [
+  'security', 'otp', 'banking', 'upi', 'payments', 'bills', 'office', 'communication', 'personal', 'shopping', 'travel',
+  'social', 'entertainment', 'other',
+] as const;
 export type Category = (typeof CATEGORIES)[number];
 
 export const CATEGORY_NAMES: Record<Category, string> = {
+  security: 'Security',
+  otp: 'OTP',
   banking: 'Banking',
+  upi: 'UPI',
   payments: 'Payments',
+  bills: 'Bills',
   office: 'Office',
+  communication: 'Calls',
   personal: 'Personal',
   shopping: 'Shopping',
   travel: 'Travel',
   social: 'Social',
+  entertainment: 'Entertainment',
   other: 'Other',
 };
+
+export const PRIORITY_LEVELS = ['critical', 'high', 'normal', 'low'] as const;
+export type Priority = (typeof PRIORITY_LEVELS)[number];
+export const PRIORITY_LABELS: Record<Priority, string> = { critical: 'Critical', high: 'High', normal: 'Normal', low: 'Low' };
 
 export type HistoryItem = {
   id: number;
@@ -27,7 +43,93 @@ export type HistoryItem = {
   pinned: boolean;
   important: boolean;
   archived: boolean;
+  priority?: Priority;
 };
+
+/** What the person corrected by hand, by history entry. */
+export type Override = { category?: Category; priority?: Priority };
+export type Overrides = Record<string, Override>;
+
+const UPI_APPS = ['com.phonepe.app', 'com.google.android.apps.nbu.paisa.user', 'net.one97.paytm', 'in.org.npci.upiapp'];
+const CALL_APPS = ['com.google.android.dialer', 'com.android.dialer', 'com.android.server.telecom', 'com.android.incallui'];
+const PLAY_APPS = [
+  'com.google.android.youtube', 'com.netflix.mediaclient', 'com.spotify.music', 'in.startv.hotstar', 'com.jio.media.ondemand',
+  'com.amazon.avod.thirdpartyclient', 'com.sonyliv', 'com.gaana', 'com.google.android.apps.youtube.music',
+];
+const SECURITY = /new (sign[- ]?in|log[- ]?in|device)|password (was |has been )?(changed|reset)|suspicious|unauthori[sz]ed|fraud|security alert|account (has been )?(locked|blocked)/i;
+
+export function categoryOf(n: HistoryItem): Category {
+  const words = `${n.title}\n${n.text}`;
+  if (SECURITY.test(words)) return 'security';
+  if (n.kind === 'otp') return 'otp';
+  if (n.kind === 'bill') return 'bills';
+  if (UPI_APPS.includes(n.packageName) || /\bUPI\b/.test(words)) return 'upi';
+  if (PLAY_APPS.includes(n.packageName)) return 'entertainment';
+  if (n.kind === 'missed_call' || CALL_APPS.includes(n.packageName)) return 'communication';
+  return n.category;
+}
+
+function priorityOf(n: HistoryItem, category: Category): Priority {
+  if (category === 'security') return 'critical';
+  if (n.important || category === 'otp' || category === 'bills') return 'high';
+  if (category === 'shopping' || category === 'social' || category === 'entertainment') return 'low';
+  return 'normal';
+}
+
+/** Each entry with the kind and priority shown for it: the person's correction, else what its words say. */
+export function decorate(items: HistoryItem[], overrides: Overrides): HistoryItem[] {
+  return items.map((n) => {
+    const own = overrides[n.id];
+    const category = own?.category ?? categoryOf(n);
+    const priority = own?.priority ?? priorityOf(n, category);
+    return { ...n, category, priority, important: n.important || priority === 'critical' || own?.priority === 'high' };
+  });
+}
+
+export function readOverrides(saved: unknown): Overrides {
+  return saved && typeof saved === 'object' && !Array.isArray(saved) ? (saved as Overrides) : {};
+}
+
+/** Keeps the newest corrections only, as many as history can show. */
+export function setOverride(all: Overrides, id: number, patch: Override): Overrides {
+  const next: Overrides = { ...all, [id]: { ...all[id], ...patch } };
+  const newest = Object.keys(next).sort((a, b) => Number(b) - Number(a)).slice(0, 500);
+  return Object.fromEntries(newest.map((key) => [key, next[key]]));
+}
+
+/** Apps with the newest entry first, each with its entries in order. */
+export function groupByApp(items: HistoryItem[]): { packageName: string; appName: string; items: HistoryItem[] }[] {
+  const groups = new Map<string, { packageName: string; appName: string; items: HistoryItem[] }>();
+  for (const n of items) {
+    const g = groups.get(n.packageName) ?? { packageName: n.packageName, appName: n.appName, items: [] };
+    g.items.push(n);
+    groups.set(n.packageName, g);
+  }
+  const newest = (g: { items: HistoryItem[] }) => Math.max(...g.items.map((n) => n.postedAt));
+  return [...groups.values()].sort((a, b) => newest(b) - newest(a));
+}
+
+/** Counts from what is saved: today, the last 7 and 30 days, by app, by kind, and each of the last 7 days. */
+export function statistics(items: HistoryItem[], now: number) {
+  const today = startOfDay(now);
+  const daysAgo = (n: HistoryItem) => Math.round((today - startOfDay(n.postedAt)) / 86_400_000);
+  const month = items.filter((n) => daysAgo(n) < 30);
+  const week = month.filter((n) => daysAgo(n) < 7);
+  const count = (keys: string[]) => {
+    const totals = new Map<string, number>();
+    keys.forEach((k) => totals.set(k, (totals.get(k) ?? 0) + 1));
+    return [...totals].sort((a, b) => b[1] - a[1]);
+  };
+  return {
+    today: week.filter((n) => daysAgo(n) === 0).length,
+    week: week.length,
+    month: month.length,
+    important: month.filter((n) => n.important).length,
+    byApp: count(month.map((n) => n.appName)).slice(0, 5),
+    byCategory: count(month.map((n) => n.category)) as [Category, number][],
+    byDay: Array.from({ length: 7 }, (_, i) => ({ at: today - (6 - i) * 86_400_000 + 43_200_000, count: week.filter((n) => daysAgo(n) === 6 - i).length })),
+  };
+}
 
 export type Rule = {
   id: number;
@@ -102,7 +204,7 @@ export function readCcSettings(saved: unknown): CcSettings {
 export const VIEWS = ['all', 'unread', 'pinned', 'important', 'archived'] as const;
 export type View = (typeof VIEWS)[number];
 
-export type Filter = { view: View; category: Category | ''; today: boolean; query: string };
+export type Filter = { view: View; category: Category | ''; priority?: Priority | ''; today: boolean; query: string };
 
 export const startOfDay = (now: number) => new Date(now).setHours(0, 0, 0, 0);
 
@@ -119,6 +221,7 @@ export function filterHistory(items: HistoryItem[], f: Filter, now: number): His
     return (
       inView &&
       (!f.category || n.category === f.category) &&
+      (!f.priority || n.priority === f.priority) &&
       n.postedAt >= from &&
       (!query || [n.title, n.text, n.appName].some((t) => t.toLowerCase().includes(query)))
     );

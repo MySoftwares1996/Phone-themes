@@ -16,6 +16,7 @@ jest.mock('../modules/launcher-kit', () => ({
     getNotifications: () => [],
     addListener: () => ({ remove: () => {} }),
     haptic: () => true,
+    getAppIconAsync: async () => '',
   },
 }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
@@ -52,7 +53,8 @@ import { ControlCenterPage } from '../src/controlcenter/ControlCenterPage';
 import { Panel } from '../src/controlcenter/Panel';
 import { pullDown } from '../src/systemPanels';
 import {
-  canSaveReminder, filterHistory, historyStats, readCcSettings, reminderTime, whenText, type HistoryItem,
+  canSaveReminder, categoryOf, decorate, filterHistory, groupByApp, historyStats, readCcSettings, reminderTime, setOverride, statistics, whenText,
+  type HistoryItem,
 } from '../src/controlcenter/logic';
 
 const store = (jest.requireMock('../src/controlcenter/native') as { store: Map<string, unknown> }).store;
@@ -214,4 +216,44 @@ test('a swipe down opens the launcher’s own panels, each with its contents', a
   expect(shows('No notifications.')).toBe(true);
   await press('History');
   expect(shows('Keep a history')).toBe(true);
+});
+
+test('finer kinds and priorities are worked out, and a correction wins', () => {
+  expect(categoryOf(item({ text: 'Suspicious sign-in to your account' }))).toBe('security');
+  expect(categoryOf(item({ kind: 'otp' }))).toBe('otp');
+  expect(categoryOf(item({ kind: 'bill', category: 'payments' }))).toBe('bills');
+  expect(categoryOf(item({ packageName: 'com.phonepe.app', category: 'payments' }))).toBe('upi');
+  expect(categoryOf(item({ packageName: 'com.netflix.mediaclient' }))).toBe('entertainment');
+  const [a] = decorate([item({ category: 'shopping' })], {});
+  expect(a.priority).toBe('low');
+  const [b] = decorate([item({ category: 'shopping' })], setOverride({}, 1, { priority: 'critical', category: 'office' }));
+  expect(b).toMatchObject({ priority: 'critical', category: 'office', important: true });
+});
+
+test('grouping by app and the counts', () => {
+  const items = [
+    item({ id: 1, packageName: 'a', appName: 'A' }),
+    item({ id: 2, packageName: 'b', appName: 'B', postedAt: NOON + 1 }),
+    item({ id: 3, packageName: 'a', appName: 'A', postedAt: NOON - 10 * 86_400_000 }),
+  ];
+  expect(groupByApp(items).map((g) => [g.appName, g.items.length])).toEqual([['B', 1], ['A', 2]]);
+  const s = statistics(items, NOON);
+  expect([s.today, s.week, s.month]).toEqual([2, 2, 3]);
+  expect(s.byApp[0]).toEqual(['A', 2]);
+  expect(s.byDay.map((d) => d.count)).toEqual([0, 0, 0, 0, 0, 0, 2]);
+});
+
+test('from a saved notification: a reminder, a corrected kind, and the statistics page', async () => {
+  jest.setSystemTime(NOON);
+  mockHistory = [item({ title: 'Pay the milk' })];
+  await open();
+  await press('Notifications');
+  await press('Pay the milk');
+  await press('In 1 hour');
+  expect(mockCalls.find((c) => c[0] === 'save')![1]).toMatchObject({ title: 'Pay the milk', dueAt: expect.any(Number) });
+  // The last "Office" on the page is the correction under the open entry.
+  await press('Office');
+  expect(store.get('overrides')).toBeDefined();
+  await press('Statistics');
+  expect(shows('Last 30 days')).toBe(true);
 });

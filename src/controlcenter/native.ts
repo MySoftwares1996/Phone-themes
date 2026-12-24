@@ -1,7 +1,7 @@
 import { requireOptionalNativeModule } from 'expo';
 
 import { noted } from '../support/errorLog';
-import type { CcSettings, HistoryItem, Reminder, Rule } from './logic';
+import type { CcSettings, HistoryItem, Overrides, Reminder, Rule } from './logic';
 
 export type PhoneState = {
   battery: number | null;
@@ -62,6 +62,6 @@ function json(text: string | null | undefined, fallback: unknown): unknown {
   }
 }
 
-export const readSaved = (key: 'settings' | 'rules'): unknown => json(controlCenter?.read(key), null);
-export const writeSaved = (key: 'settings' | 'rules', value: CcSettings | Rule[]) => controlCenter?.write(key, JSON.stringify(value));
+export const readSaved = (key: 'settings' | 'rules' | 'overrides'): unknown => json(controlCenter?.read(key), null);
+export const writeSaved = (key: 'settings' | 'rules' | 'overrides', value: CcSettings | Rule[] | Overrides) => controlCenter?.write(key, JSON.stringify(value));
 export const getReminders = async (): Promise<Reminder[]> => json(await controlCenter?.getRemindersAsync(), []) as Reminder[];

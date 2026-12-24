@@ -3,14 +3,13 @@ import { useCallback, useEffect, useState, type ComponentProps, type ReactNode }
 import { AppState, Pressable, StyleSheet, View } from 'react-native';
 
 import { ACCENT, Card, FILL, Heading, INK, Row } from '../components/help/ui';
-import { Chips } from '../components/help/homeScreen';
 import { Slider } from '../components/Slider';
 import { Toggle } from '../components/Toggle';
 import { Text } from '../design/systemFont';
 import { space } from '../design/tokens';
 import { BLOCK_NAMES, gigabytes, readCcSettings, TIMEOUTS, timeoutName, type Block, type CcSettings } from './logic';
 import { controlCenter, readSaved, writeSaved, type PhoneState, type SetResult } from './native';
-import { Button, local, Note } from './parts';
+import { Button, local, Note, Pills } from './parts';
 
 type Cc = NonNullable<typeof controlCenter>;
 type Ask = 'write' | 'dnd';
@@ -124,7 +123,7 @@ export function Controls({ cc }: { cc: Cc }) {
           <Row title="Automatic brightness" right={<Toggle label="Automatic brightness" value={state.autoBrightness} onValueChange={(v) => set('autoBrightness', v ? 1 : 0)} />} />
           <View style={local.block}>
             <Text style={styles.label}>Screen off after</Text>
-            <Chips options={TIMEOUTS} value={state.timeout as (typeof TIMEOUTS)[number]} onChange={(v) => set('timeout', v)} label={timeoutName} />
+            <Pills options={TIMEOUTS} value={state.timeout as (typeof TIMEOUTS)[number]} onChange={(v) => set('timeout', v)} label={timeoutName} />
           </View>
         </Card>
       </>
