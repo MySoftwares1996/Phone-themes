@@ -258,9 +258,9 @@ hold_widget; home; sleep 1; dump; screen_has "Add widget" && fail "Home did not 
 touch_() { adb shell input motionevent "$@"; }
 # Drags the widget at the top left to the screen edge at x=$1, waits there, then drops it at the top left.
 drag_to_edge() {
-  local x=$((W / 4)) y=$((H * 19 / 100))
+  local x=${2:-$((W / 4))} y=$((H * 19 / 100))
   touch_ DOWN $x $y; touch_ MOVE $((W / 2)) $y; touch_ MOVE "$1" $y; sleep 0.8
-  touch_ MOVE $x $y; touch_ UP $x $y; sleep 2
+  touch_ MOVE $((W / 4)) $y; touch_ UP $((W / 4)) $y; sleep 2
 }
 home; hold_widget; drag_to_edge $((W - 8)); shot widget-on-screen-2
 expect "Home screen 2 of" "A widget dragged to the right edge moves to a second home screen"
@@ -321,6 +321,126 @@ if tap_node "^Search apps and web$"; then
   home; dump; screen_has "Cancel" && fail "Home did not close search" || pass "Home closes search"
 else
   fail "No Search button in the App Library"
+fi
+home
+log "== Softer swipe"
+# The calendar (top right) goes to a second screen; a tap on it there shows that touches land where it is drawn.
+Y=$((H * 19 / 100))
+animations 0
+home; adb shell input swipe $((W * 3 / 4)) $Y $((W * 3 / 4)) $Y 900; sleep 2
+drag_to_edge $((W - 8)) $((W * 3 / 4)); tap_node "^Done$" || fail "No Done button after moving the calendar"
+sleep 2; expect "Home screen 2 of 2" "The calendar is on a second screen"
+animations 1
+home; expect "Home screen 1 of 2" "Home shows the first screen"
+adb shell input swipe $((W * 60 / 100)) $((H * 55 / 100)) $((W * 50 / 100)) $((H * 55 / 100)) 1500; sleep 2
+expect "Home screen 1 of 2" "A short slow drag glides back"
+adb shell input swipe $((W * 62 / 100)) $((H * 55 / 100)) $((W * 44 / 100)) $((H * 55 / 100)) 90; sleep 2
+expect "Home screen 2 of 2" "A short quick flick turns to the next screen"
+shot second-screen-after-flick
+adb shell input tap $((W / 4)) $Y; sleep 6
+case "$(resumed)" in
+  *calendar*) pass "A tap on a widget on the second screen works with animations on" ;;
+  *) shot calendar-tap; fail "A tap on the calendar on the second screen did not open it (front $(resumed))" ;;
+esac
+log "== Work screen"
+hour=$((10#$(sh_ date +%H))); day=$(sh_ date +%u)
+want_page=1
+if [ "$day" -le 5 ] && [ "$hour" -ge 9 ] && [ "$hour" -lt 18 ]; then want_page=2; fi
+note "Phone time: day $day, hour $hour, so the work screen should be screen $want_page"
+work_switch() {
+  open_settings && tap_node "^Home screen$" || return 1
+  sleep 2
+  adb shell input swipe $((W / 2)) $((H * 80 / 100)) $((W / 2)) $((H * 25 / 100)) 300; sleep 2
+  tap_node "^Work screen$" && sleep 2
+}
+if work_switch; then
+  shot work-screen-settings
+  expect "Saturday too" "Work screen shows its hours"
+  home; expect "Home screen $want_page of 2" "With Work screen on, Home shows screen $want_page"
+  work_switch || fail "Work screen could not be switched off"
+  home; expect "Home screen 1 of 2" "With Work screen off, Home shows the first screen"
+else
+  shot work-screen-missing; fail "No Work screen switch in Home screen settings"
+fi
+# The calendar goes back.
+animations 0
+home; adb shell input swipe $((W * 62 / 100)) $((H * 55 / 100)) $((W * 30 / 100)) $((H * 55 / 100)) 200; sleep 2
+adb shell input swipe $((W / 4)) $Y $((W / 4)) $Y 900; sleep 2
+drag_to_edge 8; tap_node "^Done$" || fail "No Done button after moving the calendar back"
+sleep 2
+animations 1
+log "== Hold an app"
+# Whether a node is named exactly $1.
+there() { dump; find_node "$1" >/dev/null; }
+social() { open_drawer; tap_node "^Social$" && sleep 2; }
+if social && hold_node "^Gmail$"; then
+  sleep 2; shot app-menu
+  expect "Move to group" "Holding an app shows its menu"
+  screen_has "App info" && screen_has "Uninstall" && pass "The menu has App info and Uninstall" || fail "App info or Uninstall is missing from the menu"
+  tap_node "^Move to group$"; sleep 2; shot menu-groups
+  tap_node "^New group$"; sleep 3
+  adb shell input text "Office"; sleep 2; shot new-group
+  if tap_node "^Create and move$"; then
+    sleep 3; back; sleep 1
+    for i in 1 2 3; do adb shell input swipe $((W / 2)) $((H * 75 / 100)) $((W / 2)) $((H * 25 / 100)) 250; sleep 1; done
+    shot library-with-office
+    there "^Office$" && pass "A new group appears with the app moved into it" || fail "The new group is not in the App Library"
+    tap_node "^Office$"; sleep 2
+    if tap_node "^Rename Office$"; then
+      sleep 3; adb shell input text "2"; sleep 1; shot rename-group
+      tap_node "^Save$"; sleep 3
+      expect "Office2" "A group can be renamed"
+      tap_node "^Rename Office2$"; sleep 2; tap_node "^Remove group$" || fail "No Remove group"; sleep 3
+      shot group-removed
+      there "^Office2$" && fail "The removed group is still there" || pass "A group of one's own can be removed"
+      social; expect "Gmail" "Its app is back in its own group"
+    else
+      shot no-rename; fail "The group's name cannot be tapped to rename it"
+    fi
+  else
+    fail "No Create and move button (is it under the keyboard?)"
+  fi
+  if social && hold_node "^Gmail$"; then
+    sleep 2; tap_node "^App info$"; sleep 4; shot app-info
+    case "$(resumed)" in
+      *settings*) pass "App info opens the phone's page for the app" ;;
+      *) fail "App info did not open (front $(resumed))" ;;
+    esac
+  else
+    fail "The app menu did not open a second time"
+  fi
+else
+  shot no-app-menu; fail "Could not hold Gmail in the Social group"
+fi
+log "== Background and photo wallpaper"
+python3 - <<'EOF'
+import struct, zlib
+w, h = 540, 1200
+raw = b''.join(b'\x00' + bytes([40 + y * 200 // h, 160 - y * 100 // h, 90]) * w for y in range(h))
+chunk = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d))
+open('themeswall.png', 'wb').write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b''))
+EOF
+adb push themeswall.png /sdcard/Pictures/themeswall.png >/dev/null 2>&1
+adb shell content call --uri content://media --method scan_volume --arg external_primary >/dev/null 2>&1
+sleep 3
+themes_page() { open_settings && tap_node "^Themes(,|$)" && sleep 2; }
+if themes_page; then
+  shot themes-page
+  expect "Day and night" "Themes has Day and night"
+  expect "Festival looks" "Themes has Festival looks"
+  if tap_node "^Photo wallpaper"; then
+    sleep 5; shot photo-picker
+    tap_node "^themeswall" || adb shell input tap $((W / 4)) $((H * 30 / 100))
+    sleep 6; shot after-picking
+    expect "Remove photo" "A photo can be chosen as wallpaper"
+    home; shot home-with-photo
+    themes_page && tap_node "^Remove photo$"; sleep 2
+    dump; screen_has "Remove photo" && fail "The photo was not removed" || pass "The photo can be removed"
+  else
+    fail "No Photo wallpaper row"
+  fi
+else
+  shot no-themes-page; fail "Settings, Themes did not open"
 fi
 home
 fi
