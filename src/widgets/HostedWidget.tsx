@@ -6,6 +6,7 @@ import { Text } from '../design/systemFont';
 
 import { LauncherKit } from '../../modules/launcher-kit';
 import { Glass } from '../components/Glass';
+import { useLauncherSettings } from '../settings/LauncherSettings';
 import { widgetRadius } from './widgetLayout';
 import type { WidgetProps } from './widgets';
 
@@ -31,6 +32,8 @@ export function canHostWidgets() {
  */
 export function HostedWidget({ widget, width, height, editing, onLongPress }: WidgetProps) {
   const radius = widgetRadius(height);
+  // "Clear": nothing of ours behind the other app's widget. What that app paints itself stays.
+  const clear = useLauncherSettings().settings.widgetStyle === 'clear';
   if (!Native || widget.hostId == null) {
     return (
       <Glass radius={radius} intensity={1.1} style={[styles.missing, { width, height }]}>
@@ -45,10 +48,10 @@ export function HostedWidget({ widget, width, height, editing, onLongPress }: Wi
     <View
       accessibilityLabel={widget.label ?? 'App widget'}
       pointerEvents={editing ? 'none' : 'auto'}
-      style={[styles.frame, { width, height, borderRadius: radius }]}
+      style={[!clear && styles.frame, { width, height, borderRadius: radius }]}
     >
       {/* The same rounded glass frame and shadow as the launcher's own widgets. */}
-      <Glass radius={radius} intensity={0.6} style={StyleSheet.absoluteFill} />
+      {!clear && <Glass radius={radius} intensity={0.6} style={StyleSheet.absoluteFill} />}
       <View style={{ width, height, borderRadius: radius, overflow: 'hidden' }}>
         <Native widgetId={widget.hostId} onHold={onLongPress} style={{ width, height }} />
       </View>

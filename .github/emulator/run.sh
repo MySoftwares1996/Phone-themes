@@ -215,6 +215,7 @@ home
 if see "Swipe up for apps"; then
   # Tap from the dump that found it: the hint goes after a while, so a second look can miss it.
   xy=$(find_node "Swipe up for apps") && adb shell input tap $xy; sleep 2
+  note "Swipe hint tapped at $xy"
   if see "Report a problem"; then pass "A tap on the swipe hint opens Settings"; else shot hint-tap-failed; fail "A tap on the swipe hint did not show Settings"; fi
 fi
 home; dump
@@ -432,16 +433,32 @@ if themes_page; then
     sleep 5; shot photo-picker
     tap_node "^themeswall" || adb shell input tap $((W / 4)) $((H * 30 / 100))
     sleep 6; shot after-picking
-    expect "Remove photo" "A photo can be chosen as wallpaper"
-    home; shot home-with-photo
-    themes_page && tap_node "^Remove photo$"; sleep 2
-    dump; screen_has "Remove photo" && fail "The photo was not removed" || pass "The photo can be removed"
+    if see "Remove photo"; then
+      pass "A photo can be chosen as wallpaper"
+      home; shot home-with-photo
+      themes_page && tap_node "^Remove photo$"; sleep 2
+      dump; screen_has "Remove photo" && fail "The photo was not removed" || pass "The photo can be removed"
+    else
+      fail "A photo can be chosen as wallpaper (not on screen: Remove photo)"
+    fi
   else
     fail "No Photo wallpaper row"
   fi
 else
   shot no-themes-page; fail "Settings, Themes did not open"
 fi
+# A screen of the phone's opened from the app must still open after all that.
+if social && hold_node "^Gmail$"; then
+  sleep 2; tap_node "^App info$"; sleep 4
+  case "$(resumed)" in
+    *settings*) pass "App info opens again later" ;;
+    *) shot app-info-again; fail "App info did not open a second time (front $(resumed))" ;;
+  esac
+else
+  fail "The app menu did not open for the second App info"
+fi
+grep_log() { adb logcat -d -v brief 2>/dev/null | grep -E "ReactNativeJS.*\[[A-Za-z ]+\]" | tail -8; }
+grep_log | while IFS= read -r line; do note "App error: $line"; done
 home
 fi
 

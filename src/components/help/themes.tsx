@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, ToastAndroid, View } from 'react-native';
 
 import { Text } from '../../design/systemFont';
 import { COLORS, WALLPAPERS } from '../../lockscreen/config';
@@ -19,7 +19,10 @@ export function ThemeSettings() {
   const choosePhoto = () => {
     pickWallpaper(settings.photo)
       .then((photo) => photo && update({ photo }))
-      .catch(noted('photo wallpaper'));
+      .catch((e) => {
+        noted('photo wallpaper')(e);
+        if (Platform.OS === 'android') ToastAndroid.show('Could not use that photo', ToastAndroid.SHORT);
+      });
   };
   return (
     <>

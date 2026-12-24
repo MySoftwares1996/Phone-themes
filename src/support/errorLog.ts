@@ -26,6 +26,8 @@ export function noted(where: string) {
   return (error?: unknown) => {
     try {
       const why = (error instanceof Error ? error.message : String(error ?? 'failed')).slice(0, 140);
+      // In the phone's log too, where a device test can read it.
+      console.warn(`[${where}] ${why}`);
       const list = read();
       // The same failure again just counts up (and moves to the end), so a stuck button, or two that fail in turn,
       // can't push everything else out.

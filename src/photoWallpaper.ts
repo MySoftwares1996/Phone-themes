@@ -1,5 +1,4 @@
 import { requireOptionalNativeModule } from 'expo';
-import * as IntentLauncher from 'expo-intent-launcher';
 
 type Files = {
   documentDirectory: string;
@@ -7,11 +6,16 @@ type Files = {
   deleteAsync: (uri: string, options: { idempotent: boolean }) => Promise<void>;
 };
 
-// Expo's file module is already inside the installed app (the `expo` package brings it). Asking for it by name keeps
-// package.json, and with it over-the-air updates, unchanged.
-const files = () => requireOptionalNativeModule<Files>('ExponentFileSystem');
+type Picker = { pickFileAsync: (options: { mimeTypes: string[] }) => Promise<{ uri: string }> };
 
-export const canUsePhoto = () => !!files();
+// Expo's file modules are already inside the installed app (the `expo` package brings them). Asking for them by name
+// keeps package.json, and with it over-the-air updates, unchanged.
+const files = () => requireOptionalNativeModule<Files>('ExponentFileSystem');
+// Its own photo picker: the general "open another screen" module waits for one answer at a time, and here did not
+// open the picker at all.
+const picker = () => requireOptionalNativeModule<Picker>('FileSystem');
+
+export const canUsePhoto = () => !!files() && !!picker();
 
 /**
  * Lets the person pick a photo and keeps a copy of it for the home screen. Resolves with the copy's address, or null
@@ -19,15 +23,19 @@ export const canUsePhoto = () => !!files();
  */
 export async function pickWallpaper(old: string): Promise<string | null> {
   const fs = files();
-  if (!fs) return null;
-  const result = await IntentLauncher.startActivityAsync('android.intent.action.OPEN_DOCUMENT', {
-    type: 'image/*',
-    category: 'android.intent.category.OPENABLE',
-  });
-  if (result.resultCode !== -1 || !result.data) return null;
+  const photos = picker();
+  if (!fs || !photos) return null;
+  let picked: string;
+  try {
+    picked = (await photos.pickFileAsync({ mimeTypes: ['image/*'] })).uri;
+  } catch (e) {
+    // Closed without choosing.
+    if (/cancel/i.test(String((e as Error)?.message))) return null;
+    throw e;
+  }
   // A new name each time, so the old picture is not shown from memory.
   const to = `${fs.documentDirectory.replace(/\/?$/, '/')}wallpaper-${Date.now()}`;
-  await fs.copyAsync({ from: result.data, to });
+  await fs.copyAsync({ from: picked, to });
   if (old) await fs.deleteAsync(old, { idempotent: true });
   return to;
 }
