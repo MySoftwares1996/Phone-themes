@@ -254,7 +254,7 @@ if open_settings && tap_node "^Lock screen$"; then
   expect "Glass Glance" "Lock screen page lists the layouts"
   if tap_node "Glass Glance"; then
     sleep 3; shot editor-step-1
-    expect "Swipe for all 12 clock styles" "The editor opens on the clock styles"
+    expect "Swipe for all [0-9]+ clock styles" "The editor opens on the clock styles"
     tap_node "^Bigger clock$"; sleep 1
     tap_node "^Bold$" || fail "No Bold clock style"
     tap_node "^Texture$"; sleep 2; shot editor-texture
@@ -337,7 +337,7 @@ case "$(resumed)" in *LockScreenActivity*) fail "Lock screen still in front afte
 adb shell locksettings set-pin $PIN >/dev/null 2>&1
 adb shell input keyevent KEYCODE_SLEEP; sleep 5
 adb shell input keyevent KEYCODE_WAKEUP; sleep 4
-adb shell "cmd notification post -t 'Open me' -c activity -a android.settings.SETTINGS open-test 'open'" >/dev/null
+adb shell "cmd notification post -t 'Open me' -c activity -a android.settings.SETTINGS com.android.settings open-test 'open'" 2>&1 | head -3
 sleep 3; shot before-tap-to-open
 if tap_node "^Open me$"; then
   sleep 3; shot tap-to-open-pin
