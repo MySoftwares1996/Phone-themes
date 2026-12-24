@@ -11,10 +11,10 @@ index abf792b..f970be1 100644
          "android.permission.SYSTEM_ALERT_WINDOW",
          "android.permission.READ_EXTERNAL_STORAGE",
 diff --git a/src/components/AppMenu.tsx b/src/components/AppMenu.tsx
-index bae6a42..205872c 100644
+index 6aa33da..0fb26a6 100644
 --- a/src/components/AppMenu.tsx
 +++ b/src/components/AppMenu.tsx
-@@ -39,6 +39,11 @@ function Menu({ app, onDone }: { app: InstalledApp; onDone: () => void }) {
+@@ -114,6 +114,11 @@ function Menu({ app, onDone }: { app: InstalledApp; onDone: () => void }) {
      onDone();
      launchIntent('android.settings.APPLICATION_DETAILS_SETTINGS', { data: `package:${app.packageName}` }).catch(noted('AppMenu'));
    };
@@ -23,23 +23,23 @@ index bae6a42..205872c 100644
 +    onDone();
 +    launchIntent('android.intent.action.DELETE', { data: `package:${app.packageName}` }).catch(noted('AppMenu'));
 +  };
-   return (
-     <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={() => (choosing ? setChoosing(false) : onDone())}>
-       <Pressable style={[StyleSheet.absoluteFill, ui.scrim]} onPress={onDone} accessibilityLabel="Close" />
-@@ -74,7 +79,7 @@ function Menu({ app, onDone }: { app: InstalledApp; onDone: () => void }) {
-               />
-               <Row icon="folder-outline" label="Move to group" detail={`Now in ${current}`} onPress={() => setChoosing(true)} />
-               {own && <Row icon="information-circle-outline" label="App info" onPress={appInfo} />}
--              {own && <Row icon="trash-outline" label="Uninstall" detail="Opens App info: tap Uninstall there" onPress={appInfo} />}
-+              {own && <Row icon="trash-outline" label="Uninstall" onPress={uninstall} />}
-             </>
-           )}
-         </View>
+   const moveTo = (id: string) => {
+     // Its own group again: nothing to remember.
+     moveApp(app.packageName, id === automatic ? null : id);
+@@ -146,7 +151,7 @@ function Menu({ app, onDone }: { app: InstalledApp; onDone: () => void }) {
+           />
+           <Row icon="folder-outline" label="Move to group" detail={`Now in ${groupTitle(current, config)}`} onPress={() => setView('groups')} />
+           {own && <Row icon="information-circle-outline" label="App info" onPress={appInfo} />}
+-          {own && <Row icon="trash-outline" label="Uninstall" detail="Opens App info: tap Uninstall there" onPress={appInfo} />}
++          {own && <Row icon="trash-outline" label="Uninstall" onPress={uninstall} />}
+         </>
+       )}
+     </Dialog>
 diff --git a/tests/appMenu.test.tsx b/tests/appMenu.test.tsx
-index 8f8aa9c..260cf64 100644
+index d154b52..ecf4510 100644
 --- a/tests/appMenu.test.tsx
 +++ b/tests/appMenu.test.tsx
-@@ -31,6 +31,9 @@ test('the menu offers open, move, app info and uninstall, and moves the app', ()
+@@ -32,6 +32,9 @@ test('the menu offers open, move, app info and uninstall, and moves the app', ()
    act(() => row('App info').props.onPress());
    expect(mockLaunch).toHaveBeenCalledWith('android.settings.APPLICATION_DETAILS_SETTINGS', { data: `package:${app.packageName}` });
    act(() => showAppMenu(app));
