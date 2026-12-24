@@ -36,6 +36,7 @@ class LockScreenService : AccessibilityService() {
 
   override fun onServiceConnected() {
     CrashLog.install(this)
+    instance = this
     if (!watching) watching = runCatching {
       val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
       filter.addAction(Intent.ACTION_POWER_CONNECTED)
@@ -54,6 +55,7 @@ class LockScreenService : AccessibilityService() {
   }
 
   override fun onDestroy() {
+    if (instance === this) instance = null
     topSwipe?.stop()
     topSwipe = null
     charging.remove()
@@ -70,6 +72,11 @@ class LockScreenService : AccessibilityService() {
   override fun onInterrupt() {}
 
   companion object {
+    /** The connected service, which alone may take a screenshot, show the power menu or lock the phone. */
+    @Volatile
+    var instance: LockScreenService? = null
+      private set
+
     fun isOn(context: Context): Boolean {
       val enabled = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
       val me = ComponentName(context, LockScreenService::class.java)

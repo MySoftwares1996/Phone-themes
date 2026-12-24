@@ -1,7 +1,9 @@
 package expo.modules.launcherkit
 
+import android.accessibilityservice.AccessibilityService
 import android.app.ActivityOptions
 import android.app.NotificationManager
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.Intent
@@ -24,7 +26,11 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.StatFs
+import android.provider.AlarmClock
+import android.provider.MediaStore
 import android.provider.Settings
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -86,6 +92,35 @@ class ControlCenterModule : Module() {
     Function("snoozeNotification") { key: String, minutes: Int -> NotificationCenterService.snooze(key, minutes) }
     Function("getDevice") { device() }
 
+    /** "ok", "needs_service", "needs_bluetooth", "unsupported" or "failed". */
+    Function("action") { name: String, value: Double -> action(name, value.roundToInt()) }
+
+    Function("getBluetoothDevices") {
+      runCatching { context.getSystemService(BluetoothManager::class.java)?.adapter?.bondedDevices?.mapNotNull { it.name }?.sorted() }.getOrNull()
+    }
+    Function("readClipboard") {
+      val clip = context.getSystemService(android.content.ClipboardManager::class.java).primaryClip
+      if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(context).toString().take(2000) else ""
+    }
+    Function("copyText") { text: String ->
+      context.getSystemService(android.content.ClipboardManager::class.java)
+        .setPrimaryClip(android.content.ClipData.newPlainText("Phone Themes", text))
+    }
+    /** Google's own scanner screen: no camera permission, and only the code's text comes back. */
+    AsyncFunction("scanCodeAsync") { promise: Promise ->
+      val activity = appContext.currentActivity
+      if (activity == null) {
+        promise.resolve(null)
+      } else {
+        runCatching {
+          GmsBarcodeScanning.getClient(activity).startScan()
+            .addOnSuccessListener { promise.resolve(it.rawValue) }
+            .addOnCanceledListener { promise.resolve(null) }
+            .addOnFailureListener { promise.reject("ERR_SCAN", "The scanner is not available on this phone", it) }
+        }.onFailure { promise.reject("ERR_SCAN", "The scanner is not available on this phone", it) }
+      }
+    }
+
     Function("openAccess") { access: String ->
       if (access == "write") {
         open(listOf(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:${context.packageName}")), Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS)))
@@ -132,7 +167,19 @@ class ControlCenterModule : Module() {
       "airplane" -> listOf(Settings.ACTION_AIRPLANE_MODE_SETTINGS)
       // Not a published action; the public wireless page stands behind it.
       "hotspot" -> listOf("android.settings.TETHER_SETTINGS", Settings.ACTION_WIRELESS_SETTINGS)
-      "nfc" -> listOf(Settings.ACTION_NFC_SETTINGS)
+      "nfc" -> listOfNotNull(if (Build.VERSION.SDK_INT >= 29) Settings.Panel.ACTION_NFC else null, Settings.ACTION_NFC_SETTINGS)
+      "vpn" -> listOf(Settings.ACTION_VPN_SETTINGS)
+      "cast" -> listOf(Settings.ACTION_CAST_SETTINGS)
+      "dataUsage" -> listOf(Settings.ACTION_DATA_USAGE_SETTINGS)
+      "nightLight" -> listOf(Settings.ACTION_NIGHT_DISPLAY_SETTINGS)
+      "wallpaper" -> listOf(Intent.ACTION_SET_WALLPAPER)
+      "doNotDisturb" -> listOf("android.settings.ZEN_MODE_SETTINGS")
+      "notificationAccess" -> listOf(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+      // Google's Find My Device, where the phone has it.
+      "findDevice" -> return listOfNotNull(
+        context.packageManager.getLaunchIntentForPackage("com.google.android.apps.adm"),
+        Intent(Settings.ACTION_SECURITY_SETTINGS),
+      )
       "location" -> listOf(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
       "batterySaver" -> listOf(Settings.ACTION_BATTERY_SAVER_SETTINGS)
       "darkMode" -> listOf(Settings.ACTION_DISPLAY_SETTINGS)
@@ -152,6 +199,68 @@ class ControlCenterModule : Module() {
     }
     return actions.map { Intent(it) } + Intent(Settings.ACTION_SETTINGS)
   }
+
+  /** The things done at a press: a change the phone makes, or the app or Android screen that does it. */
+  private fun action(name: String, value: Int): String {
+    fun done(ok: Boolean) = if (ok) "ok" else "failed"
+    fun start(vararg intents: Intent) = done(open(intents.toList()))
+    fun global(action: Int, delayMs: Long = 0): String {
+      if (Build.VERSION.SDK_INT < 28) return "unsupported"
+      val service = LockScreenService.instance ?: return "needs_service"
+      if (delayMs == 0L) return done(service.performGlobalAction(action))
+      Handler(Looper.getMainLooper()).postDelayed({ service.performGlobalAction(action) }, delayMs)
+      return "ok"
+    }
+    fun app(category: String) = start(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, category))
+    return when (name) {
+      // The panel closes first, so that the picture is of the screen behind it.
+      "screenshot" -> global(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT, 900)
+      "powerMenu" -> global(AccessibilityService.GLOBAL_ACTION_POWER_DIALOG)
+      "lockNow" -> global(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
+      "output" ->
+        if (Build.VERSION.SDK_INT >= 34 && runCatching { android.media.MediaRouter2.getInstance(context).showSystemOutputSwitcher() }.getOrDefault(false)) "ok"
+        else start(Intent("com.android.settings.panel.action.VOLUME"), Intent(Settings.ACTION_SOUND_SETTINGS))
+      "camera" -> start(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))
+      "calculator" -> app(Intent.CATEGORY_APP_CALCULATOR)
+      "calendar" -> app(Intent.CATEGORY_APP_CALENDAR)
+      "alarms" -> start(Intent(AlarmClock.ACTION_SHOW_ALARMS))
+      "timer" -> start(
+        Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, value.coerceIn(1, 600) * 60)
+          .putExtra(AlarmClock.EXTRA_SKIP_UI, true),
+      )
+      // Only fills in the number: the person presses call.
+      "emergency" -> start(Intent(Intent.ACTION_DIAL, Uri.parse("tel:112")))
+      "bluetoothOn" ->
+        if (Build.VERSION.SDK_INT >= 31 && context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) "needs_bluetooth"
+        else start(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+      "recordStart" ->
+        if (Build.VERSION.SDK_INT < 29) "unsupported" else start(Intent(context, RecordConsentActivity::class.java))
+      "recordStop" -> {
+        ScreenRecordService.stop(context)
+        "ok"
+      }
+      else -> "unsupported"
+    }
+  }
+
+  /** How bright the torch can be made: 1 where the phone has one level only. */
+  private fun torchLevels(): Int {
+    val id = torchCamera() ?: return 1
+    if (Build.VERSION.SDK_INT < 33) return 1
+    return runCatching { camera.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL) }.getOrNull() ?: 1
+  }
+
+  /** Bars from 0 to 4, or null where the phone does not say. */
+  private fun signal(caps: NetworkCapabilities?): Int? = runCatching {
+    if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true) {
+      if (Build.VERSION.SDK_INT < 29 || caps.signalStrength == Int.MIN_VALUE) null
+      else ((caps.signalStrength + 100) / 12).coerceIn(0, 4)
+    } else if (Build.VERSION.SDK_INT >= 28) {
+      context.getSystemService(android.telephony.TelephonyManager::class.java)?.signalStrength?.level
+    } else {
+      null
+    }
+  }.getOrNull()
 
   private fun stream(name: String): Int? = when (name) {
     "media" -> AudioManager.STREAM_MUSIC
@@ -189,6 +298,13 @@ class ControlCenterModule : Module() {
     fun put(key: String, v: Int) = Settings.System.putInt(context.contentResolver, key, v)
     return when (name) {
       "torch" -> torchCamera()?.let { attempt { camera.setTorchMode(it, value > 0) } } ?: "failed"
+      "torchLevel" -> torchCamera()?.let {
+        if (Build.VERSION.SDK_INT >= 33) attempt { camera.turnOnTorchWithStrengthLevel(it, number) } else "failed"
+      } ?: "failed"
+      "touchSounds" -> writing { put(Settings.System.SOUND_EFFECTS_ENABLED, if (value > 0) 1 else 0) }
+      "touchVibration" -> writing { put(Settings.System.HAPTIC_FEEDBACK_ENABLED, if (value > 0) 1 else 0) }
+      "dialTones" -> writing { put(Settings.System.DTMF_TONE_WHEN_DIALING, if (value > 0) 1 else 0) }
+      "fontScale" -> writing { Settings.System.putFloat(context.contentResolver, Settings.System.FONT_SCALE, value.toFloat().coerceIn(0.85f, 1.3f)) }
       // The slider is squared on its way to the phone, so the dim end gets most of the travel. Never to 0.
       "brightness" -> writing {
         val (min, max) = brightnessRange()
@@ -278,6 +394,20 @@ class ControlCenterModule : Module() {
         val s = stream(it)!!
         mapOf("name" to it, "level" to audio.getStreamVolume(s), "min" to if (Build.VERSION.SDK_INT >= 28) audio.getStreamMinVolume(s) else 0, "max" to audio.getStreamMaxVolume(s))
       },
+      "touchSounds" to (system(Settings.System.SOUND_EFFECTS_ENABLED, 1) == 1),
+      "touchVibration" to (system(Settings.System.HAPTIC_FEEDBACK_ENABLED, 1) == 1),
+      "dialTones" to (system(Settings.System.DTMF_TONE_WHEN_DIALING, 1) == 1),
+      "fontScale" to Settings.System.getFloat(resolver, Settings.System.FONT_SCALE, 1f).toDouble(),
+      "torchLevels" to torchLevels(),
+      "vpn" to (caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true),
+      "speedDown" to caps?.linkDownstreamBandwidthKbps?.let { it / 1000.0 },
+      "signal" to signal(caps),
+      "operator" to runCatching {
+        context.getSystemService(android.telephony.TelephonyManager::class.java)?.networkOperatorName?.takeIf { it.isNotBlank() }
+      }.getOrNull(),
+      "service" to (LockScreenService.instance != null),
+      "recording" to ScreenRecordService.recording,
+      "canRecord" to (Build.VERSION.SDK_INT >= 29),
       "storageFree" to (storage?.availableBytes?.toDouble() ?: 0.0),
       "storageTotal" to (storage?.totalBytes?.toDouble() ?: 0.0),
     )

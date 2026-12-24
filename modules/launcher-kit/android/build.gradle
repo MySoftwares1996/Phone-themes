@@ -20,4 +20,6 @@ android {
 dependencies {
   // React Native views: the hosted widget view (WidgetHost.kt) is one.
   implementation 'com.facebook.react:react-android'
+  // The Control Center's QR scanner: Google's own scanning screen, no camera permission.
+  implementation 'com.google.android.gms:play-services-code-scanner:16.1.0'
 }

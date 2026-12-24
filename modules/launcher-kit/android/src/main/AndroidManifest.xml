@@ -24,6 +24,9 @@
   <!-- Control Center: whether the network and Wi-Fi are on. -->
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
   <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+  <!-- Screen recording, started only after Android's own question is agreed to. -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
   <!-- Control Center reminders and rule alerts. -->
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
   <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
@@ -49,6 +52,16 @@
         <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
       </intent-filter>
     </receiver>
+
+    <activity
+      android:name="expo.modules.launcherkit.RecordConsentActivity"
+      android:theme="@android:style/Theme.Translucent.NoTitleBar"
+      android:excludeFromRecents="true"
+      android:exported="false" />
+    <service
+      android:name="expo.modules.launcherkit.ScreenRecordService"
+      android:foregroundServiceType="mediaProjection"
+      android:exported="false" />
 
     <!-- The Notification Center and Control Center opened over any app. Own task, so closing returns to that app. -->
     <activity

@@ -30,7 +30,25 @@ export type PhoneState = {
   volumes: { name: 'media' | 'ring' | 'notification' | 'alarm'; level: number; min: number; max: number }[];
   storageFree: number;
   storageTotal: number;
+  // Below: missing only in an app built before they were added.
+  touchSounds: boolean;
+  touchVibration: boolean;
+  dialTones: boolean;
+  fontScale: number;
+  /** 1 where the torch has one brightness only. */
+  torchLevels: number;
+  vpn: boolean;
+  speedDown: number | null;
+  /** Bars, 0 to 4. */
+  signal: number | null;
+  operator: string | null;
+  /** The accessibility service is connected: screenshot, power menu and lock work. */
+  service: boolean;
+  recording: boolean;
+  canRecord: boolean;
 };
+
+export type ActionResult = 'ok' | 'needs_service' | 'needs_bluetooth' | 'unsupported' | 'failed';
 
 export type DeviceInfo = {
   model: string;
@@ -52,6 +70,11 @@ type ControlCenterModule = {
   notificationAction(key: string, index: number, reply: string): boolean;
   snoozeNotification(key: string, minutes: number): boolean;
   getDevice(): DeviceInfo;
+  action(name: string, value: number): ActionResult;
+  getBluetoothDevices(): string[] | null;
+  readClipboard(): string;
+  copyText(text: string): void;
+  scanCodeAsync(): Promise<string | null>;
   openAccess(access: 'write' | 'dnd'): boolean;
   getHistoryAsync(): Promise<HistoryItem[]>;
   changeHistoryAsync(action: string, id: number, on: boolean): Promise<void>;
@@ -76,6 +99,6 @@ function json(text: string | null | undefined, fallback: unknown): unknown {
   }
 }
 
-export const readSaved = (key: 'settings' | 'rules' | 'overrides'): unknown => json(controlCenter?.read(key), null);
-export const writeSaved = (key: 'settings' | 'rules' | 'overrides', value: CcSettings | Rule[] | Overrides) => controlCenter?.write(key, JSON.stringify(value));
+export const readSaved = (key: 'settings' | 'rules' | 'overrides' | 'note'): unknown => json(controlCenter?.read(key), null);
+export const writeSaved = (key: 'settings' | 'rules' | 'overrides' | 'note', value: CcSettings | Rule[] | Overrides | string) => controlCenter?.write(key, JSON.stringify(value));
 export const getReminders = async (): Promise<Reminder[]> => json(await controlCenter?.getRemindersAsync(), []) as Reminder[];
