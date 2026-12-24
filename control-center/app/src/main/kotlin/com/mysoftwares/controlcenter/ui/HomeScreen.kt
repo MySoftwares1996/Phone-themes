@@ -3,6 +3,7 @@ package com.mysoftwares.controlcenter.ui
 import android.os.Build
 import android.text.format.DateFormat
 import android.text.format.Formatter
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,32 +26,94 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mysoftwares.controlcenter.R
 import com.mysoftwares.controlcenter.core.BatteryHealth
 import com.mysoftwares.controlcenter.core.Connection
 import com.mysoftwares.controlcenter.core.DeviceState
 import com.mysoftwares.controlcenter.core.usedFraction
+import com.mysoftwares.controlcenter.data.NotificationItem
+import com.mysoftwares.controlcenter.data.Reminder
+import com.mysoftwares.controlcenter.data.Section
+import com.mysoftwares.controlcenter.data.Settings
+import com.mysoftwares.controlcenter.domain.stats
 import java.util.Date
 import kotlinx.coroutines.delay
 
 @Composable
-fun HomeScreen(state: DeviceState, actions: Actions, modifier: Modifier = Modifier) {
+fun HomeScreen(
+    state: DeviceState,
+    actions: Actions,
+    modifier: Modifier = Modifier,
+    settings: Settings = Settings(),
+    notes: List<NotificationItem> = emptyList(),
+    reminders: List<Reminder> = emptyList(),
+    onTab: (Tab) -> Unit = {},
+) {
     Column(
         modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Clock()
-        BatteryPanel(state)
-        InternetPanel(state)
-        StoragePanel(state)
-        Heading(stringResource(R.string.quick_controls))
-        TileGrid(switchTiles(state, actions))
-        Heading(stringResource(R.string.device))
-        Panel {
-            val locale = LocalLocale.current.platformLocale
-            Text("${Build.MANUFACTURER.replaceFirstChar { it.titlecase(locale) }} ${Build.MODEL}")
-            Secondary(stringResource(R.string.device_android, Build.VERSION.RELEASE))
+        settings.sections.filterNot { it in settings.hiddenSections }.forEach { section ->
+            when (section) {
+                Section.BATTERY -> BatteryPanel(state)
+                Section.CONNECTIONS -> ConnectionsPanel(state)
+                Section.STORAGE -> StoragePanel(state)
+                Section.QUICK -> {
+                    val tiles = switchTiles(state, actions, settings.hiddenQuick)
+                    if (tiles.isNotEmpty()) {
+                        Heading(stringResource(R.string.quick_controls))
+                        TileGrid(tiles)
+                    }
+                }
+                Section.NOTIFICATIONS -> NotificationsPanel(notes, settings.showText) { onTab(Tab.NOTIFICATIONS) }
+                Section.REMINDERS -> RemindersPanel(reminders) { onTab(Tab.REMINDERS) }
+                Section.DEVICE -> {
+                    Heading(stringResource(R.string.device))
+                    Panel {
+                        val locale = LocalLocale.current.platformLocale
+                        Text("${Build.MANUFACTURER.replaceFirstChar { it.titlecase(locale) }} ${Build.MODEL}")
+                        Secondary(stringResource(R.string.device_android, Build.VERSION.RELEASE))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NotificationsPanel(items: List<NotificationItem>, showText: Boolean, onOpen: () -> Unit) {
+    val counts = stats(items, System.currentTimeMillis())
+    // Important unread ones first, then whatever is newest.
+    val recent = items.filterNot { it.archived }
+        .sortedWith(compareByDescending<NotificationItem> { it.important && !it.viewed }.thenByDescending { it.postedAt })
+        .take(3)
+    Heading(stringResource(R.string.tab_notifications))
+    Panel(Modifier.clickable(onClick = onOpen)) {
+        Secondary(stringResource(R.string.note_stats, counts.today, counts.unread, counts.important))
+        if (recent.isEmpty()) Text(stringResource(R.string.notes_empty))
+        recent.forEach {
+            Column {
+                Text(it.title.ifBlank { it.appName }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Secondary(if (showText) "${it.appName} · ${it.text}" else it.appName, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RemindersPanel(items: List<Reminder>, onOpen: () -> Unit) {
+    val next = items.filterNot { it.done }.take(3)
+    Heading(stringResource(R.string.tab_reminders))
+    Panel(Modifier.clickable(onClick = onOpen)) {
+        if (next.isEmpty()) Text(stringResource(R.string.reminders_empty))
+        next.forEach {
+            Column {
+                Text(it.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Secondary(whenText(it.dueAt ?: it.startAt))
+            }
         }
     }
 }
@@ -107,7 +170,7 @@ private fun BatteryPanel(state: DeviceState) {
 }
 
 @Composable
-private fun InternetPanel(state: DeviceState) {
+private fun ConnectionsPanel(state: DeviceState) {
     Panel {
         Text(stringResource(R.string.internet), style = MaterialTheme.typography.titleSmall)
         Secondary(
@@ -119,6 +182,25 @@ private fun InternetPanel(state: DeviceState) {
                     state.connection == Connection.MOBILE -> R.string.internet_mobile
                     state.connection == Connection.WIRED -> R.string.internet_wired
                     else -> R.string.internet_other
+                },
+            ),
+        )
+        ConnectionRow(R.string.wifi, state.wifiOn)
+        ConnectionRow(R.string.bluetooth, state.bluetoothOn)
+        ConnectionRow(R.string.mobile_data, state.mobileDataOn)
+    }
+}
+
+@Composable
+private fun ConnectionRow(name: Int, on: Boolean?) {
+    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+        Text(stringResource(name))
+        Secondary(
+            stringResource(
+                when (on) {
+                    true -> R.string.on
+                    false -> R.string.off
+                    null -> R.string.unavailable
                 },
             ),
         )

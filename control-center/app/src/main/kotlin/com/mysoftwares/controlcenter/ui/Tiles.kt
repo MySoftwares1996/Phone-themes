@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.mysoftwares.controlcenter.R
 import com.mysoftwares.controlcenter.core.DeviceState
+import com.mysoftwares.controlcenter.data.Quick
 import com.mysoftwares.controlcenter.core.Ringer
 import com.mysoftwares.controlcenter.core.SettingsPage
 
@@ -40,8 +41,8 @@ private fun onOff(on: Boolean?): String = stringResource(
 
 /** The controls the app can switch itself. */
 @Composable
-fun switchTiles(state: DeviceState, actions: Actions): List<Tile> = buildList {
-    if (state.hasTorch) {
+fun switchTiles(state: DeviceState, actions: Actions, hidden: Set<Quick> = emptySet()): List<Tile> = buildList {
+    if (state.hasTorch && Quick.TORCH !in hidden) {
         add(Tile(stringResource(R.string.torch), onOff(state.torchOn), Icons.Outlined.FlashlightOn, state.torchOn, actions::toggleTorch))
     }
     val (ringerName, ringerIcon) = when (state.ringer) {
@@ -49,9 +50,12 @@ fun switchTiles(state: DeviceState, actions: Actions): List<Tile> = buildList {
         Ringer.VIBRATE -> R.string.ringer_vibrate to Icons.Outlined.Vibration
         Ringer.SILENT -> R.string.ringer_silent to Icons.AutoMirrored.Outlined.VolumeOff
     }
-    add(Tile(stringResource(R.string.ringer), stringResource(ringerName), ringerIcon, null, actions::cycleRinger))
-    add(Tile(stringResource(R.string.dnd), onOff(state.dndOn), Icons.Outlined.DoNotDisturbOn, state.dndOn, actions::toggleDnd))
-    add(Tile(stringResource(R.string.rotation), onOff(state.rotationOn), Icons.Outlined.ScreenRotation, state.rotationOn, actions::toggleRotation))
+    val ringer = Tile(stringResource(R.string.ringer), stringResource(ringerName), ringerIcon, null, actions::cycleRinger)
+    val dnd = Tile(stringResource(R.string.dnd), onOff(state.dndOn), Icons.Outlined.DoNotDisturbOn, state.dndOn, actions::toggleDnd)
+    val rotation = Tile(stringResource(R.string.rotation), onOff(state.rotationOn), Icons.Outlined.ScreenRotation, state.rotationOn, actions::toggleRotation)
+    if (Quick.RINGER !in hidden) add(ringer)
+    if (Quick.DND !in hidden) add(dnd)
+    if (Quick.ROTATION !in hidden) add(rotation)
 }
 
 /**

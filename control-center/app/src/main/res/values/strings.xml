@@ -1,10 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Control Center</string>
 
     <string name="tab_home">Home</string>
     <string name="tab_controls">Controls</string>
     <string name="tab_settings">Settings</string>
+    <string name="tab_notifications">Notifications</string>
+    <string name="tab_alerts">Alerts</string>
+    <string name="tab_reminders">Reminders</string>
 
     <string name="battery">Battery</string>
     <string name="percent">%1$d%%</string>
@@ -80,6 +83,7 @@
     <string name="access_dnd_title">Allow Do Not Disturb access</string>
     <string name="access_dnd_body">Needed to switch Do Not Disturb and silent mode. On the next screen, turn it on for Control Center. You can turn it off again at any time.</string>
     <string name="access_allow">Open settings</string>
+    <string name="continue_on">Continue</string>
     <string name="access_later">Not now</string>
 
     <string name="failed">The phone did not allow this change.</string>
@@ -98,6 +102,133 @@
     <string name="allowed">Allowed</string>
     <string name="allow">Allow</string>
     <string name="privacy">Privacy</string>
-    <string name="privacy_body">This app has no internet permission, so it cannot send anything from your phone. It saves only your appearance choice.</string>
+    <string name="privacy_body">This app has no internet permission, so nothing it reads can leave your phone. History, rules, reminders and your choices are kept only on this phone and are not backed up. One-time codes and passwords are removed before anything is saved.</string>
     <string name="version">Version %1$s</string>
+
+    <string name="connections">Connections</string>
+    <string name="note_stats" tools:ignore="PluralsCandidate">%1$d today · %2$d unread · %3$d important unread</string>
+    <string name="notes_empty">No notifications here.</string>
+    <string name="reminders_empty">No reminders.</string>
+    <string name="alert_title">Important from %1$s</string>
+
+    <string name="channel_high">Reminders: high priority</string>
+    <string name="channel_normal">Reminders: normal</string>
+    <string name="channel_low">Reminders: low priority</string>
+    <string name="channel_alerts">Alerts from your rules</string>
+
+    <string name="cat_banking">Banking</string>
+    <string name="cat_payments">Payments</string>
+    <string name="cat_office">Office</string>
+    <string name="cat_personal">Personal</string>
+    <string name="cat_shopping">Shopping</string>
+    <string name="cat_travel">Travel</string>
+    <string name="cat_social">Social</string>
+    <string name="cat_other">Other</string>
+    <string name="cat_bills">Bills</string>
+    <string name="kind_otp">One-time code</string>
+    <string name="kind_debit">Money out</string>
+    <string name="kind_credit">Money in</string>
+    <string name="kind_payment">Payment</string>
+    <string name="kind_bill">Bill due</string>
+    <string name="kind_delivery">Delivery</string>
+    <string name="kind_missed_call">Missed call</string>
+
+    <string name="view_all">All</string>
+    <string name="view_unread">Unread</string>
+    <string name="view_pinned">Pinned</string>
+    <string name="view_important">Important</string>
+    <string name="view_archived">Archived</string>
+    <string name="search">Search</string>
+    <string name="any_category">Any category</string>
+    <string name="any_app">Any app</string>
+    <string name="any_time">Any time</string>
+    <string name="today">Today</string>
+    <string name="tomorrow">Tomorrow</string>
+    <string name="yesterday">Yesterday</string>
+    <string name="date_time">%1$s, %2$s</string>
+    <string name="last_week">Last 7 days</string>
+    <string name="group_by_app">Group by app</string>
+    <string name="mark_all_read">Mark all as read</string>
+    <string name="delete_history">Delete history</string>
+    <string name="delete_history_body">Every saved notification will be removed. This cannot be undone. Your phone\'s own notifications are not touched.</string>
+    <string name="delete">Delete</string>
+    <string name="cancel">Cancel</string>
+    <string name="more">More</string>
+    <string name="pin">Pin</string>
+    <string name="unpin">Unpin</string>
+    <string name="mark_important">Mark important</string>
+    <string name="unmark_important">Not important</string>
+    <string name="archive">Archive</string>
+    <string name="unarchive">Move out of archive</string>
+    <string name="access_off">Notification access is off, so nothing new is being saved.</string>
+    <string name="access_note_title">Allow notification access</string>
+    <string name="access_note_body">The app will keep a list of your notifications on this phone, so you can search and sort them. It removes one-time codes and passwords, never changes other apps\' notifications, and sends nothing anywhere. On the next screen, turn it on for Control Center.</string>
+    <string name="restricted_title">Is the switch greyed out?</string>
+    <string name="restricted_body">For apps installed from a file, Android blocks this at first. Try the switch once, then open App info, tap the three dots at the top, choose \"Allow restricted settings\", and try again.</string>
+    <string name="app_info">App info</string>
+
+    <string name="rules">Rules</string>
+    <string name="rules_note">Rules sort the copy in this app. They cannot silence, hide or change another app\'s notification.</string>
+    <string name="rule_add">Add rule</string>
+    <string name="rule_new_name">Rule %1$d</string>
+    <string name="rule_when">When all of these match</string>
+    <string name="rule_then">Then</string>
+    <string name="rule_contains">contains \"%1$s\"</string>
+    <string name="rule_move_to">Put in %1$s</string>
+    <string name="rule_keep_category">Keep its category</string>
+    <string name="rule_alert">Alert me with sound</string>
+    <string name="rule_summary">When: %1$s\nThen: %2$s</string>
+    <string name="rule_needs">Choose at least one thing to match and one thing to do.</string>
+    <string name="keyword">Word or phrase</string>
+    <string name="name">Name</string>
+    <string name="edit">Edit</string>
+    <string name="save">Save</string>
+    <string name="back">Back</string>
+
+    <string name="reminder_add">Add reminder</string>
+    <string name="title">Title</string>
+    <string name="note">Details</string>
+    <string name="repeat_none">Once</string>
+    <string name="repeat_daily">Daily</string>
+    <string name="repeat_weekly">Weekly</string>
+    <string name="repeat_monthly">Monthly</string>
+    <string name="priority_low">Low</string>
+    <string name="priority_normal">Normal</string>
+    <string name="priority_high">High</string>
+    <string name="time_passed">That time has passed. Pick a later one.</string>
+    <string name="done">Done</string>
+    <string name="stop_repeating">Stop</string>
+    <string name="snooze">Snooze 10 min</string>
+    <string name="completed">Completed</string>
+    <string name="was_due">Was due %1$s</string>
+    <string name="notify_off">Notifications are off for this app, so reminders cannot appear.</string>
+    <string name="notify_title">Allow notifications</string>
+    <string name="notify_body">Needed to show your reminders and the alerts from your rules.</string>
+    <string name="exact_off">Exact alarms are off, so reminders may arrive some minutes late.</string>
+    <string name="delivery_note">No app can promise every reminder on time. Some phones stop apps to save battery; allowing this app to run unrestricted helps.</string>
+    <string name="battery_settings">Battery settings</string>
+
+    <string name="accent">Colour</string>
+    <string name="blue">Blue</string>
+    <string name="green">Green</string>
+    <string name="purple">Purple</string>
+    <string name="orange">Orange</string>
+    <string name="small_tiles">Small tiles</string>
+    <string name="home_layout">Home screen</string>
+    <string name="move_up">Move %1$s up</string>
+    <string name="move_down">Move %1$s down</string>
+    <string name="history">Notification history</string>
+    <string name="keep_history">Save notifications</string>
+    <string name="show_text">Show message text</string>
+    <string name="keep_for">Keep for</string>
+    <string name="days" tools:ignore="PluralsCandidate">%1$d days</string>
+    <string name="always">Always</string>
+    <string name="keep_note">Older ones are removed once a day. Pinned ones stay.</string>
+    <string name="record_apps">Apps to save</string>
+    <string name="sounds">Sounds and vibration</string>
+    <string name="sounds_note">These open Android\'s page for each, where you choose its sound.</string>
+    <string name="sounds_reminder">Reminders: %1$s</string>
+    <string name="access_notifications">Notification access</string>
+    <string name="access_notifications_why">To keep your notification history</string>
+    <string name="reset_look">Reset looks to default</string>
 </resources>

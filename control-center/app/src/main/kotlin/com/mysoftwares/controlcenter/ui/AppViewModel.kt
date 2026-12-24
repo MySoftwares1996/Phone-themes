@@ -1,6 +1,10 @@
 package com.mysoftwares.controlcenter.ui
 
 import android.app.Application
+import com.mysoftwares.controlcenter.data.Prefs
+import com.mysoftwares.controlcenter.data.Settings
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.mysoftwares.controlcenter.R
@@ -41,10 +45,10 @@ interface Actions {
     fun askFor(access: Access)
 }
 
-class AppViewModel(app: Application) : AndroidViewModel(app), Actions {
+@HiltViewModel
+class AppViewModel @Inject constructor(app: Application, private val prefs: Prefs) : AndroidViewModel(app), Actions {
     private val monitor = DeviceMonitor(app)
     private val controls = Controls(app, monitor)
-    private val themes = ThemeStore(app)
     private val again = MutableStateFlow(0)
 
     /** The listeners run only while a screen is watching. */
@@ -53,8 +57,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app), Actions {
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DeviceState())
 
-    val theme: StateFlow<ThemeChoice> = themes.choice
-        .stateIn(viewModelScope, SharingStarted.Eagerly, ThemeChoice.SYSTEM)
+    val settings: StateFlow<Settings> = prefs.settings
+        .stateIn(viewModelScope, SharingStarted.Eagerly, Settings())
+
+    private val _tab = MutableStateFlow(Tab.HOME)
+    val tab = _tab.asStateFlow()
+
+    fun select(tab: Tab) { _tab.value = tab }
 
     /** Access waiting to be explained to the user before Settings opens. */
     private val _asking = MutableStateFlow<Access?>(null)
@@ -65,7 +74,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), Actions {
 
     fun refresh() { again.value++ }
 
-    fun setTheme(choice: ThemeChoice) { viewModelScope.launch { themes.set(choice) } }
+    fun change(update: (Settings) -> Settings) { viewModelScope.launch { prefs.update(update) } }
 
     fun dismissAccess() { _asking.value = null }
 

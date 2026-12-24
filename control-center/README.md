@@ -13,9 +13,30 @@ JDK 17 and the Android SDK (platform 37.1) are needed.
 
 ## Layout
 
-- `core/`   plain data and arithmetic, no Android
-- `system/` reads the phone (`DeviceMonitor`), changes what an app may change (`Controls`), opens Settings pages
-- `ui/`     screens and the view model
+- `core/`   device data and arithmetic, no Android
+- `data/`   the database (Room), the user's choices (DataStore)
+- `domain/` sorting, rules, filters and reminder times; plain Kotlin, unit tested
+- `system/` reads and changes the phone, listens for notifications, sets alarms
+- `ui/`     screens and view models (Hilt)
+
+## Permissions
+
+| Permission | Why | Who grants it |
+| --- | --- | --- |
+| Notification access | keep a searchable history | the user, in Settings |
+| Modify system settings | brightness, auto-rotate, screen timeout | the user, in Settings |
+| Do Not Disturb access | Do Not Disturb, silent mode | the user, in Settings |
+| Post notifications | reminders and rule alerts | the user, when asked |
+| Exact alarms, run at start-up | reminders on time, set again after a restart | at install |
+| Network, Wi-Fi state | only to show what is on | at install |
+
+There is no internet permission, and nothing is backed up.
+
+## Database
+
+`notifications`, `rules`, `reminders` (schema in `app/schemas`). One-time codes, passwords and long card or
+account numbers are removed before a row is written. The file sits in the app's private storage and is not
+separately encrypted.
 
 ## What Android allows
 
@@ -23,13 +44,14 @@ JDK 17 and the Android SDK (platform 37.1) are needed.
 | --- | --- |
 | Torch, volume, vibrate | switched here |
 | Brightness, auto-rotate, screen timeout | switched here, after "Modify system settings" is allowed |
-| Silent, Do Not Disturb | switched here, after Do Not Disturb access is allowed; on Android 15+ only the app's own mode can be switched off |
+| Silent, Do Not Disturb | switched here, after access is allowed; on Android 15+ only the app's own mode can be switched off |
 | Wi-Fi, Bluetooth, mobile data, airplane, hotspot, NFC, location, battery saver, dark mode | only opens the Settings page |
 
-The app asks for no internet permission.
+Other limits: Android 15+ hides one-time codes from this app. History starts when access is turned on.
+Sorting by word lists will sometimes be wrong. No reminder can be guaranteed; phone makers may stop apps.
 
-## Status
+## Not done
 
-Done: controls, dashboard, appearance choice. Tested on a computer only, not yet on a phone.
-
-Next: notification center and rules (with Room and Hilt), then reminders, then customising and a release APK.
+- Not yet run on a phone or emulator.
+- Tile sizes are two only; the dashboard cannot be freely dragged.
+- No release signing key yet, so no installable release APK.
