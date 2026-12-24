@@ -46,6 +46,7 @@ function TopHit({ app, onOpened }: { app: InstalledApp; onOpened: () => void }) 
 
 /** Search as on an iPhone: suggestions first, results as you type, the box just above the keyboard. */
 export function SearchScreen({ apps, onClose, onOpened }: Props) {
+  const { settings } = useLauncherSettings();
   const [query, setQuery] = useState('');
   const field = useRef<ComponentRef<typeof TextInput>>(null);
   // A moment after the screen is up, or Android may not bring the keyboard.
@@ -91,7 +92,7 @@ export function SearchScreen({ apps, onClose, onOpened }: Props) {
       <SafeAreaView style={styles.flex}>
         <KeyboardAvoidingView style={styles.flex} behavior="padding">
           <ScrollView style={styles.flex} contentContainerStyle={styles.results} keyboardShouldPersistTaps="handled">
-            {!q && suggested.length > 0 && (
+            {!q && settings.suggestions && suggested.length > 0 && (
               <View style={styles.card}>
                 <Text style={styles.heading}>Suggestions</Text>
                 {grid(suggested)}

@@ -96,6 +96,13 @@ export function HomeScreenSettings() {
             <Chips options={GRID_ROWS} value={settings.rows} onChange={(rows) => update({ rows })} />
           </>,
         )}
+        <Row
+          title="Suggestions"
+          subtitle="Your recent apps, in the app drawer and search"
+          right={
+            <Toggle label="Suggestions" value={settings.suggestions} onValueChange={(suggestions) => update({ suggestions })} />
+          }
+        />
       </Card>
       <Heading>Icons</Heading>
       <Card>

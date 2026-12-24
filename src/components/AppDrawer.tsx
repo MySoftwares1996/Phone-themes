@@ -158,13 +158,13 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
   const groups = useMemo(() => {
     if (!library) return [];
     const special = [
-      { name: 'Suggestions', apps: appsOf(getOpenedApps(), apps).slice(0, 7) },
+      { name: 'Suggestions', apps: settings.suggestions ? appsOf(getOpenedApps(), apps).slice(0, 7) : [] },
       { name: 'Recently Added', apps: appsOf(recentlyAdded(apps), apps) },
     ];
     // In every box the most opened app comes first.
     return [...special, ...groupApps(apps)].filter((g) => g.apps.length > 0).map((g) => ({ ...g, apps: byUse(g.apps) }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [library, apps, open]);
+  }, [library, apps, open, settings.suggestions]);
   const group = groups.find((g) => g.name === groupName);
   // An open group is a box over the groups, which stay where they were.
   const showGroups = library;

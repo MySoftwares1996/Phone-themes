@@ -245,7 +245,8 @@ log "== Search"
 home
 if tap_node "^Search apps and web$"; then
   sleep 2; shot search-empty
-  expect "Suggestions" "The Search button opens search with suggestions"
+  expect "Cancel" "The Search button opens search"
+  screen_has "Suggestions" && fail "Suggestions show although they are off" || pass "No suggestions while they are off"
   adb shell input text "cam"; sleep 2; shot search-typed
   expect "Top hit" "Typing shows a top hit"
   expect "Search the web" "Typing offers a web search"

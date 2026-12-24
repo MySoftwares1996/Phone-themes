@@ -17,6 +17,8 @@ export type HomeOptions = {
   /** The search bar above the dock. */
   searchBar: boolean;
   iconShape: (typeof ICON_SHAPES)[number];
+  /** Suggested apps: a box in the app drawer and a row in search. */
+  suggestions: boolean;
   iconSize: (typeof ICON_SIZES)[number];
 };
 
@@ -27,6 +29,7 @@ export const HOME_DEFAULTS: HomeOptions = {
   themedIcons: false,
   searchBar: true,
   iconShape: 'system',
+  suggestions: false,
   iconSize: 'medium',
 };
 
@@ -48,6 +51,7 @@ export function readHomeOptions(saved: Record<string, unknown>): HomeOptions {
     themedIcons: flag(saved.themedIcons, d.themedIcons),
     searchBar: flag(saved.searchBar, d.searchBar),
     iconShape: one(saved.iconShape, ICON_SHAPES, d.iconShape),
+    suggestions: flag(saved.suggestions, d.suggestions),
     iconSize: one(saved.iconSize, ICON_SIZES, d.iconSize),
   };
 }
