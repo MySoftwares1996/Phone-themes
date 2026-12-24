@@ -1,0 +1,64 @@
+import { useState, type ReactNode } from 'react';
+import { Animated, PanResponder, StyleSheet, useWindowDimensions, View } from 'react-native';
+
+import { Text } from '../design/systemFont';
+
+const FAR = 90;
+
+/**
+ * A card swiped sideways: left clears it, right opens it. Only a mostly sideways drag counts, so a swipe up still
+ * opens the phone. Without `onClear` (a notification Android will not clear) the card only gives a little to the left.
+ */
+export function SwipeRow({ children, onClear, onOpen }: { children: ReactNode; onClear?: () => boolean; onOpen: () => void }) {
+  const { width } = useWindowDimensions();
+  const [x] = useState(() => new Animated.Value(0));
+  const back = () => Animated.spring(x, { toValue: 0, useNativeDriver: true }).start();
+  // Made again each render, so it always calls the newest handlers.
+  const pan = PanResponder.create({
+    onMoveShouldSetPanResponderCapture: (_, g) => Math.abs(g.dx) > 12 && Math.abs(g.dx) > 2 * Math.abs(g.dy),
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderMove: (_, g) => x.setValue(g.dx < 0 && !onClear ? g.dx * 0.15 : g.dx),
+    onPanResponderTerminate: back,
+    onPanResponderRelease: (_, g) => {
+      if (g.dx < -FAR && onClear?.()) {
+        // The card leaves when the list updates; should Android keep the notification, it comes back.
+        Animated.sequence([
+          Animated.timing(x, { toValue: -width, duration: 150, useNativeDriver: true }),
+          Animated.timing(x, { toValue: 0, duration: 0, delay: 900, useNativeDriver: true }),
+        ]).start();
+        return;
+      }
+      if (g.dx > FAR) onOpen();
+      back();
+    },
+  });
+  const seen = (side: 1 | -1) => x.interpolate({ inputRange: side === 1 ? [0, 24] : [-24, 0], outputRange: side === 1 ? [0, 1] : [1, 0], extrapolate: 'clamp' });
+  return (
+    <View>
+      <Animated.View style={[styles.behind, styles.open, { opacity: seen(1) }]}>
+        <Text style={styles.word}>Open</Text>
+      </Animated.View>
+      {onClear && (
+        <Animated.View style={[styles.behind, styles.clear, { opacity: seen(-1) }]}>
+          <Text style={styles.word}>Clear</Text>
+        </Animated.View>
+      )}
+      <Animated.View
+        {...pan.panHandlers}
+        accessible
+        accessibilityActions={[{ name: 'open', label: 'Open' }, ...(onClear ? [{ name: 'clear', label: 'Clear' }] : [])]}
+        onAccessibilityAction={(e) => (e.nativeEvent.actionName === 'clear' ? onClear?.() : onOpen())}
+        style={{ transform: [{ translateX: x }] }}
+      >
+        {children}
+      </Animated.View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  behind: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: 20, justifyContent: 'center', paddingHorizontal: 22 },
+  open: { backgroundColor: '#3B82F6', alignItems: 'flex-start' },
+  clear: { backgroundColor: '#E5484D', alignItems: 'flex-end' },
+  word: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
+});

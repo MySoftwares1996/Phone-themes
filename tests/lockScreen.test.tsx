@@ -59,6 +59,35 @@ test('waiting notifications show their title and text', async () => {
   LauncherKit.hasNotificationAccess = () => false;
 });
 
+test('a notification can be cleared or opened, but not one Android keeps', async () => {
+  const { LauncherKit } = jest.requireMock('../modules/launcher-kit');
+  const dismiss = jest.fn(() => true);
+  const open = jest.fn(() => true);
+  Object.assign(LauncherKit, {
+    hasNotificationAccess: () => true,
+    getNotificationsVersion: () => 3,
+    getNotifications: () => [
+      { key: 'a', packageName: 'p', title: 'Ravi', text: '', postTime: 0 },
+      { key: 'b', packageName: 'p', title: 'Player', text: '', postTime: 0, clearable: false },
+    ],
+    getNowPlaying: () => null,
+    supportsNotificationActions: () => true,
+    dismissNotification: dismiss,
+    openNotification: open,
+  });
+  let tree!: ReturnType<typeof create>;
+  await act(async () => void (tree = create(createElement(LockFace, { layout: 'glance', look: DEFAULT_LOOKS.glance }))));
+  const rows = tree.root.findAll((n) => typeof n.type === 'string' && !!n.props.accessibilityActions);
+  expect(rows.map((r) => r.props.accessibilityActions.map((a: { name: string }) => a.name))).toEqual([['open', 'clear'], ['open']]);
+  const run = (row: number, actionName: string) => act(() => void rows[row].props.onAccessibilityAction({ nativeEvent: { actionName } }));
+  run(0, 'clear');
+  run(1, 'open');
+  expect(dismiss).toHaveBeenCalledWith('a');
+  expect(open).toHaveBeenCalledWith('b');
+  act(() => tree.unmount());
+  Object.assign(LauncherKit, { hasNotificationAccess: () => false, supportsNotificationActions: undefined });
+});
+
 test('every waiting notification is listed', async () => {
   const { LauncherKit } = jest.requireMock('../modules/launcher-kit');
   Object.assign(LauncherKit, {

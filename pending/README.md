@@ -5,7 +5,8 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 
 ## Parked now
 
-Nothing.
+`notification-swipe.patch`: swipe a lock screen notification left to clear it, right to open it. The JavaScript is in
+the app already and stays off until this is built. Not compiled yet.
 
 ## Already built
 

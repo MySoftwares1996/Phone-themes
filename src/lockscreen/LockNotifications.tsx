@@ -6,6 +6,15 @@ import { Text } from '../design/systemFont';
 import { useAppIcon } from '../components/InstalledAppIcon';
 import { useNotifications } from '../hooks/useNotifications';
 import { noted } from '../support/errorLog';
+import { SwipeRow } from './SwipeRow';
+
+/** Clearing and opening need an APK with them (pending/notification-swipe.patch); older ones have neither. */
+const actions = () =>
+  LauncherKit as unknown as {
+    supportsNotificationActions?(): boolean;
+    dismissNotification?(key: string): boolean;
+    openNotification?(key: string): boolean;
+  } | null;
 
 /** The app names, read once: notifications carry only the package name. */
 function useAppNames() {
@@ -37,9 +46,19 @@ export function LockNotifications({ preview, glass }: { preview: boolean; glass?
   }
   return (
     <View style={styles.list}>
-      {items.map((n) => (
-        <Card key={n.key} n={n} app={nameOf(n.packageName)} glass={glass} />
-      ))}
+      {items.map((n) => {
+        const card = <Card key={n.key} n={n} app={nameOf(n.packageName)} glass={glass} />;
+        if (preview || !actions()?.supportsNotificationActions?.()) return card;
+        return (
+          <SwipeRow
+            key={n.key}
+            onClear={n.clearable === false ? undefined : () => !!actions()?.dismissNotification?.(n.key)}
+            onOpen={() => actions()?.openNotification?.(n.key)}
+          >
+            {card}
+          </SwipeRow>
+        );
+      })}
     </View>
   );
 }
