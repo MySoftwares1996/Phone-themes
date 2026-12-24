@@ -25,6 +25,7 @@ import { WidgetsPage } from './src/widgets/WidgetsPage';
 import { AppMenu } from './src/components/AppMenu';
 import { ConfirmDialog } from './src/components/ConfirmDialog';
 import { closeConfirm } from './src/confirm';
+import { Panel, type PanelKind } from './src/controlcenter/Panel';
 import { closeAppMenu } from './src/appMenu';
 import { runBackLayer } from './src/backStack';
 import { front } from './src/dialer/native';
@@ -79,7 +80,11 @@ function HomeScreen() {
     const id = setTimeout(markSwipeHintSeen, 20000);
     return () => clearTimeout(id);
   }, [settings.swipeHintSeen, markSwipeHintSeen]);
+  const [panel, setPanel] = useState<PanelKind | null>(null);
+  const openPanel = useCallback((quick: boolean) => setPanel(quick ? 'controls' : 'notifications'), []);
+  const closePanel = useCallback(() => setPanel(null), []);
   const { homeHandlers, drawer } = useHomeSheets({
+    onPanel: openPanel,
     onDrawerOpened: settings.swipeHintSeen ? undefined : markSwipeHintSeen,
   });
   const { controller: drawerController, hide: hideDrawer } = drawer;
@@ -89,6 +94,7 @@ function HomeScreen() {
     const sub = LauncherKit?.addListener('onHomePress', () => {
       setHelpOpen(false);
       setSearchOpen(false);
+      setPanel(null);
       closeAppMenu();
       closeConfirm();
       hideDrawer();
@@ -109,7 +115,11 @@ function HomeScreen() {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       // One JavaScript serves every screen: the phone app's Back is its own.
       if (front()) return false;
-      if (searchOpen) setSearchOpen(false);
+      if (panel) {
+        // Inside the history's rules or settings, Back returns to the list first.
+        if (!runBackLayer()) setPanel(null);
+      }
+      else if (searchOpen) setSearchOpen(false);
       else if (helpOpen) {
         if (!runBackLayer()) setHelpOpen(false);
       }
@@ -124,6 +134,7 @@ function HomeScreen() {
   }, [
     helpOpen,
     searchOpen,
+    panel,
     drawer.open,
     backEpoch,
     drawerController,
@@ -134,7 +145,7 @@ function HomeScreen() {
     // Swipe up anywhere on the home screen: All apps. Swipe down: Android's own panel.
     // The gesture lives on the outermost view, outside the blur target, so the
     // blur layer can't get between it and the touches.
-    <View style={styles.fill} {...(helpOpen || searchOpen ? undefined : homeHandlers)}>
+    <View style={styles.fill} {...(helpOpen || searchOpen || panel ? undefined : homeHandlers)}>
       {/* Always white: the light sheets put a dark strip behind the status bar (StatusBarBand). */}
       <StatusBar style="light" />
       <BlurTargetView ref={homeRef} style={styles.fill}>
@@ -154,7 +165,7 @@ function HomeScreen() {
           style={styles.fill}
           pointerEvents="box-none"
           // Behind Settings or the app drawer the home screen is covered: screen readers must not reach it.
-          importantForAccessibility={helpOpen || searchOpen || drawer.open ? 'no-hide-descendants' : 'auto'}
+          importantForAccessibility={helpOpen || searchOpen || panel || drawer.open ? 'no-hide-descendants' : 'auto'}
         >
           {!settings.homeCardDismissed && (
             <SetupCard status={status} onSetDefault={requestDefault} onDeny={() => update({ homeCardDismissed: true })} />
@@ -203,6 +214,7 @@ function HomeScreen() {
           }}
         />
       )}
+      {panel && <Panel kind={panel} onClose={closePanel} />}
       <AppMenu />
       <ConfirmDialog />
       <HelpSheet visible={helpOpen} updates={updates} onClose={() => setHelpOpen(false)} />

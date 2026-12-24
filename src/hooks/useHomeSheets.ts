@@ -9,7 +9,7 @@ import {
 
 import { reduceMotion } from '../design/motionPrefs';
 import { motion } from '../design/tokens';
-import { openAndroidPanel } from '../systemPanels';
+import { pullDown } from '../systemPanels';
 import { isWidgetEditing } from '../widgets/editState';
 
 /** How far (fraction of screen height) or fast a swipe must go to open. */
@@ -23,7 +23,7 @@ function isVertical(g: PanResponderGestureState) {
   return Math.abs(g.dy) > 10 && Math.abs(g.dy) > Math.abs(g.dx) * 1.2;
 }
 
-/** How far down (dp) a swipe on the home screen goes before Android's own panel opens. */
+/** How far down (dp) a swipe on the home screen goes before a panel opens. */
 const PANEL_PULL = 36;
 
 /**
@@ -99,13 +99,15 @@ export class SheetController {
 }
 
 /**
- * Routes a vertical swipe on the home screen: up opens the app drawer; down opens Android's own panel (the left half its
- * notifications, the right half its quick settings), since the home screen has nothing of its own to scroll there.
+ * Routes a vertical swipe on the home screen: up opens the app drawer; down opens a panel (the left half
+ * notifications, the right half controls), since the home screen has nothing of its own to scroll there.
  */
 class HomeGestures {
   readonly handlers: GestureResponderHandlers;
   private mode: 'drawer' | 'notifications' | 'controls' | null = null;
   private width = 400;
+  /** Opens the launcher's own panel. */
+  openOwn: (quickSettings: boolean) => void = () => {};
 
   constructor(drawer: SheetController) {
     this.handlers = PanResponder.create({
@@ -123,7 +125,7 @@ class HomeGestures {
       onPanResponderMove: (_, g) => {
         if (this.mode === 'drawer') drawer.trackFromHome(g.dy);
         else if (this.mode && g.dy > PANEL_PULL) {
-          openAndroidPanel(this.mode === 'controls');
+          pullDown(this.mode === 'controls', this.openOwn);
           this.mode = null;
         }
       },
@@ -141,16 +143,23 @@ class HomeGestures {
   setWidth(width: number) {
     this.width = width;
   }
+
+  setOnPanel(open: (quickSettings: boolean) => void) {
+    this.openOwn = open;
+  }
 }
 
-/** The home screen's swipes: the app drawer (up) and Android's own panel (down). */
-export function useHomeSheets({ onDrawerOpened }: { onDrawerOpened?: () => void } = {}) {
+/** The home screen's swipes: the app drawer (up) and a panel (down). */
+export function useHomeSheets({ onDrawerOpened, onPanel }: { onDrawerOpened?: () => void; onPanel?: (quickSettings: boolean) => void } = {}) {
   const { height, width } = useWindowDimensions();
   const [{ controller, home }] = useState(() => {
     const drawer = new SheetController(height);
     return { controller: drawer, home: new HomeGestures(drawer) };
   });
   useEffect(() => home.setWidth(width), [home, width]);
+  useEffect(() => {
+    if (onPanel) home.setOnPanel(onPanel);
+  }, [home, onPanel]);
   useEffect(() => controller.setHeight(height), [controller, height]);
   const [open, setOpen] = useState(false);
   useEffect(() => {

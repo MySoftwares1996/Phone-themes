@@ -12,9 +12,13 @@ jest.mock('../modules/launcher-kit', () => ({
   LauncherKit: {
     ...require('./helpers').shared.kit,
     hasNotificationAccess: () => true,
+    getNotificationsVersion: () => 1,
+    getNotifications: () => [],
+    addListener: () => ({ remove: () => {} }),
     haptic: () => true,
   },
 }));
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('../src/controlcenter/native', () => {
   const store = new Map<string, unknown>();
   const cc = {
@@ -45,6 +49,8 @@ jest.mock('../src/controlcenter/native', () => {
 
 import { Toggle } from '../src/components/Toggle';
 import { ControlCenterPage } from '../src/controlcenter/ControlCenterPage';
+import { Panel } from '../src/controlcenter/Panel';
+import { pullDown } from '../src/systemPanels';
 import {
   canSaveReminder, filterHistory, historyStats, readCcSettings, reminderTime, whenText, type HistoryItem,
 } from '../src/controlcenter/logic';
@@ -189,4 +195,23 @@ test('a rung reminder can be snoozed, one still to come cannot', async () => {
   await open();
   await press('Reminders');
   expect(r.root.findAll((n) => n.props?.title === 'Snooze 10 min' && typeof n.type !== 'string')).toHaveLength(1);
+});
+
+test('a swipe down opens the launcher’s own panels, each with its contents', async () => {
+  const opened: boolean[] = [];
+  pullDown(false, (quick) => opened.push(quick));
+  pullDown(true, (quick) => opened.push(quick));
+  expect(opened).toEqual([false, true]);
+  await act(async () => {
+    r = create(<Panel kind="controls" onClose={() => {}} />);
+  });
+  expect(shows('Control Center')).toBe(true);
+  expect(shows('Torch')).toBe(true);
+  await act(async () => r.unmount());
+  await act(async () => {
+    r = create(<Panel kind="notifications" onClose={() => {}} />);
+  });
+  expect(shows('No notifications.')).toBe(true);
+  await press('History');
+  expect(shows('Keep a history')).toBe(true);
 });
