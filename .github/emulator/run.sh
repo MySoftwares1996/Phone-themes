@@ -301,6 +301,31 @@ back; sleep 2
 expect "Swipe up to open" "Lock screen shows how to open"
 expect "Lock test sender" "Lock screen shows the sender"
 screen_has "4821" && fail "The message text shows on the lock screen" || pass "The message text stays hidden"
+# Three from one app make a pile; a tap opens it, a swipe clears one, Clear all takes the rest.
+adb shell "cmd notification post -t 'Second sender' lock-test-2 'two'" >/dev/null
+adb shell "cmd notification post -t 'Third sender' lock-test-3 'three'" >/dev/null
+sleep 3; shot notification-pile
+if tap_node "^3 notifications$"; then
+  expect "Show less" "A tap opens the pile"
+  shot pile-open
+  dump
+  if xy=$(find_node "^Second sender$"); then
+    y=${xy#* }
+    adb shell input swipe $((W * 85 / 100)) "$y" $((W * 5 / 100)) "$y" 250; sleep 3
+    shot swiped-left
+    dump; screen_has "Second sender" && fail "A swipe left did not clear the notification" || pass "A swipe left clears a notification"
+  else
+    fail "Second sender is not listed"
+  fi
+  if tap_node "^Clear all$"; then
+    sleep 3; shot cleared-all
+    dump; screen_has "Third sender|Lock test sender" && fail "Clear all left notifications" || pass "Clear all clears them"
+  else
+    fail "No Clear all button"
+  fi
+else
+  fail "No pile of 3 notifications"
+fi
 adb shell input swipe $((W / 2)) $((H * 80 / 100)) $((W / 2)) $((H * 25 / 100)) 250; sleep 3
 shot pin-pad
 locked && pass "Swiping up asks for the PIN" || fail "Opened without the PIN"
@@ -308,6 +333,21 @@ adb shell input text $PIN; adb shell input keyevent KEYCODE_ENTER; sleep 4
 shot unlocked
 locked && fail "Still locked after the PIN" || pass "The PIN opens the phone"
 case "$(resumed)" in *LockScreenActivity*) fail "Lock screen still in front after unlocking" ;; *) pass "Lock screen gone after unlocking" ;; esac
+# A tap on a notification asks for the PIN, then opens what it points to.
+adb shell locksettings set-pin $PIN >/dev/null 2>&1
+adb shell input keyevent KEYCODE_SLEEP; sleep 5
+adb shell input keyevent KEYCODE_WAKEUP; sleep 4
+adb shell "cmd notification post -t 'Open me' -c activity -a android.settings.SETTINGS open-test 'open'" >/dev/null
+sleep 3; shot before-tap-to-open
+if tap_node "^Open me$"; then
+  sleep 3; shot tap-to-open-pin
+  locked && pass "A tapped notification asks for the PIN" || fail "A tapped notification opened without the PIN"
+  adb shell input text $PIN; adb shell input keyevent KEYCODE_ENTER; sleep 5
+  shot tap-to-open-result
+  case "$(resumed)" in *com.android.settings*) pass "The notification opens after the PIN" ;; *) fail "After the PIN the front is $(resumed)" ;; esac
+else
+  fail "The notification to open is not listed"
+fi
 adb shell locksettings clear --old $PIN >/dev/null 2>&1
 log "== Charging animation"
 home
