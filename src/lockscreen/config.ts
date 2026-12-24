@@ -10,7 +10,7 @@ export type LockWidget = 'weather' | 'battery' | 'buds' | 'event' | 'world' | 'u
 export type LockButton = 'torch' | 'camera' | 'timer' | 'calculator' | 'lens' | 'recorder' | 'none';
 export type NoteStyle = 'count' | 'stack' | 'list';
 export type NotePrivacy = 'hide' | 'show' | 'none';
-export type ClockStyle = 'classic' | 'stacked' | 'analog' | 'minimal' | 'outline' | 'neon' | 'editorial' | 'digital';
+export type ClockStyle = 'classic' | 'stacked' | 'analog' | 'minimal' | 'outline' | 'neon' | 'editorial' | 'digital' | 'tallGlass' | 'tall' | 'compact';
 export type ClockWeight = 'thin' | 'light' | 'regular' | 'bold' | 'heavy';
 export type ClockPlace = 'top' | 'middle' | 'lower';
 export type ClockAlign = 'left' | 'center' | 'right';
@@ -24,6 +24,12 @@ export type LockConfig = {
   color: ClockColor;
   /** Contrast is solid digits; Texture lets the wallpaper show softly through them. */
   finish: ClockFinish;
+  /** How solid the Tall glass digits are, 0 (clearest) to 1. */
+  clarity: number;
+  /** Widgets sit at the foot of the screen, above the buttons, instead of under the clock. */
+  widgetsLow: boolean;
+  /** The music card with a big cover and controls of its own row. */
+  bigMedia: boolean;
   /** The clock's text size (the dial's size for Analog), CLOCK_MIN to CLOCK_MAX; shrunk to fit the width. */
   clockSize: number;
   weight: ClockWeight;
@@ -81,6 +87,9 @@ export const DEFAULT_LOCK: LockConfig = {
   font: 'bold',
   color: 'white',
   finish: 'contrast',
+  clarity: 0.55,
+  widgetsLow: false,
+  bigMedia: true,
   clockSize: 150,
   weight: 'regular',
   position: 'top',
@@ -120,6 +129,9 @@ export function normalizeLock(saved: unknown): LockConfig {
     font: pick(s.font, FONT_IDS, DEFAULT_LOCK.font),
     color: pick(s.color, COLOR_IDS, DEFAULT_LOCK.color),
     finish: pick(s.finish, ['contrast', 'texture'] as const, DEFAULT_LOCK.finish),
+    clarity: typeof s.clarity === 'number' ? Math.min(1, Math.max(0, s.clarity)) : DEFAULT_LOCK.clarity,
+    widgetsLow: bool(s.widgetsLow, DEFAULT_LOCK.widgetsLow),
+    bigMedia: bool(s.bigMedia, DEFAULT_LOCK.bigMedia),
     clockSize: Math.round(Math.min(CLOCK_MAX, Math.max(CLOCK_MIN, size))),
     weight: pick(s.weight, WEIGHT_IDS, DEFAULT_LOCK.weight),
     position: pick(s.position, ['top', 'middle', 'lower'] as const, DEFAULT_LOCK.position),
@@ -218,6 +230,27 @@ export const STYLES: { id: ClockStyle; label: string; hint: string; icon: string
     hint: 'A mono display with seconds',
     icon: 'keypad',
     preset: { font: 'mono', weight: 'regular', clockSize: 84, position: 'top', align: 'center', date: 'above', seconds: true, leadingZero: true, color: 'mint' },
+  },
+  {
+    id: 'tallGlass',
+    label: 'Tall glass',
+    hint: 'Very tall see-through digits',
+    icon: 'water-outline',
+    preset: { font: 'stretch', weight: 'light', clockSize: 150, position: 'top', align: 'center', date: 'above', seconds: false, leadingZero: false, widgetsLow: true },
+  },
+  {
+    id: 'tall',
+    label: 'Tall solid',
+    hint: 'Very tall digits',
+    icon: 'resize',
+    preset: { font: 'stretch', weight: 'light', clockSize: 150, position: 'top', align: 'center', date: 'above', seconds: false, leadingZero: false, widgetsLow: true },
+  },
+  {
+    id: 'compact',
+    label: 'Small on top',
+    hint: 'The time beside the date, wallpaper clear',
+    icon: 'contract',
+    preset: { position: 'top', align: 'center', date: 'above', seconds: false, leadingZero: false, widgetsLow: false },
   },
 ];
 const STYLE_IDS = STYLES.map((s) => s.id);

@@ -20,3 +20,17 @@ test('Texture draws the digits from see-through to nearly solid', async () => {
   expect(drawn).toContain('rgba(255,255,255,0.96)');
   act(() => tree.unmount());
 });
+
+test('Tall glass is see-through and Tall solid is not, both stretched to the height asked for', async () => {
+  for (const [style, glass] of [['tallGlass', true], ['tall', false]] as const) {
+    const look = { ...DEFAULT_LOCK, style, font: 'stretch' as const, size: 150 };
+    const element = createElement(LockClock, { now: new Date(2026, 0, 1, 9, 41), format: () => '9:41', look, maxWidth: 320, maxHeight: 300 });
+    let tree!: ReturnType<typeof create>;
+    await act(async () => void (tree = create(element)));
+    const drawn = JSON.stringify(tree.toJSON());
+    expect(drawn).toContain('"height":300');
+    expect(drawn).toContain('scaleY');
+    expect(drawn.includes('rgba(255,255,255,0.4)')).toBe(glass);
+    act(() => tree.unmount());
+  }
+});

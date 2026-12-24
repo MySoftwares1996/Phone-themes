@@ -320,7 +320,8 @@ export function useNowPlaying(active: boolean) {
       const access = LauncherKit.hasNotificationAccess();
       const playing = access ? LauncherKit.getNowPlaying() : null;
       if (playing?.packageName) rememberMusic(playing);
-      setState({ access, playing });
+      // The same song in the same state: keep what is there, so nothing redraws every two seconds.
+      setState((was) => (was.access === access && JSON.stringify(was.playing) === JSON.stringify(playing) ? was : { access, playing }));
     } catch {
       // The notification listener is reconnecting: keep what is shown.
     }

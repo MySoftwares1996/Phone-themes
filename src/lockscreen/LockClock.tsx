@@ -64,6 +64,7 @@ export type ClockLook = {
   font: ClockFont;
   color: ClockColor;
   finish: ClockFinish;
+  clarity: number;
   weight: ClockWeight;
   align: ClockAlign;
   size: number;
@@ -87,6 +88,7 @@ function useSecondTick(on: boolean): Date | null {
 function fontFor(font: ClockFont, weight: ClockWeight): TextStyle {
   const base = FONT_STYLE[font];
   if (font === 'bold' || font === 'thin' || font === 'light' || font === 'glass') return { ...base, ...SANS_WEIGHT[weight] };
+  if (font === 'stretch' && (weight === 'thin' || weight === 'light')) return { ...base, fontWeight: '300' };
   return { ...base, fontWeight: weight === 'bold' || weight === 'heavy' ? '700' : '400' };
 }
 
@@ -156,6 +158,47 @@ function Digits({ text, style, look, size }: { text: string; style: TextStyle; l
   );
 }
 
+/**
+ * Very tall digits: the text is fitted to the width, then stretched up to `height`. As glass it is drawn in
+ * see-through slices, clearest in the middle, with a soft light round the edges. It does not bend the picture
+ * behind it (that would need native code).
+ */
+function Tall({ text, style, look, maxWidth, height }: { text: string; style: TextStyle; look: ClockLook; maxWidth: number; height: number }) {
+  const colors = COLORS.find((c) => c.id === look.color)?.colors ?? ['#FFFFFF'];
+  const size = fitted(text, look.font, 170, maxWidth * 0.92);
+  const line = Math.round(size * 1.1);
+  const base: TextStyle = { ...style, textAlign: 'center', fontSize: size, lineHeight: line, includeFontPadding: false };
+  const glass = look.style === 'tallGlass';
+  const edge = (i: number) => Math.round((i * line) / TEXTURE_SLICES);
+  return (
+    <View style={{ height, alignSelf: 'stretch' }}>
+      <View style={{ height: line, transformOrigin: 'top', transform: [{ scaleY: height / line }] }}>
+        {!glass && colors.length === 1 ? (
+          <Text style={[base, { color: colors[0], textShadowColor: 'rgba(0,0,0,0.18)', textShadowRadius: 14 }]}>{text}</Text>
+        ) : (
+          Array.from({ length: TEXTURE_SLICES }, (_, i) => {
+            const t = i / (TEXTURE_SLICES - 1);
+            const alpha = glass ? Math.min(0.96, (0.75 - 1.6 * t + 1.45 * t * t) * (0.5 + look.clarity)) : 1;
+            return (
+              <View key={i} style={[styles.slice, { top: edge(i), height: edge(i + 1) - edge(i) + (glass ? 0 : 0.5) }]}>
+                <Text
+                  style={[
+                    base,
+                    { color: mix(colors, t, Math.round(alpha * 100) / 100), marginTop: -edge(i) },
+                    glass && { textShadowColor: 'rgba(255,255,255,0.4)', textShadowRadius: 2 },
+                  ]}
+                >
+                  {text}
+                </Text>
+              </View>
+            );
+          })
+        )}
+      </View>
+    </View>
+  );
+}
+
 function Hand({ r, len, w, deg, color }: { r: number; len: number; w: number; deg: number; color: string }) {
   return (
     <View
@@ -220,6 +263,7 @@ export function LockClock({
   look,
   maxWidth,
   seconds = false,
+  maxHeight = 340,
 }: {
   /** The time to the minute (from the screen); with seconds on, the clock keeps its own time instead. */
   now: Date;
@@ -228,6 +272,8 @@ export function LockClock({
   look: ClockLook;
   maxWidth: number;
   seconds?: boolean;
+  /** The most the Tall styles may stretch to. */
+  maxHeight?: number;
 }) {
   // Only the clock ticks each second, not the whole lock screen (widgets, notifications) around it.
   const tick = useSecondTick(seconds);
@@ -238,6 +284,14 @@ export function LockClock({
   const font = fontFor(look.font, look.weight);
   const style: TextStyle = { ...font, textAlign };
 
+  if (look.style === 'tall' || look.style === 'tallGlass') {
+    const tallHeight = Math.round(Math.min(maxHeight, Math.max(120, look.size * 2.2)));
+    return (
+      <View style={{ alignSelf: 'stretch' }} accessible accessibilityRole="header" accessibilityLabel={text}>
+        <Tall text={text} style={font} look={look} maxWidth={maxWidth} height={tallHeight} />
+      </View>
+    );
+  }
   if (look.style === 'analog') {
     return (
       <View style={{ alignItems }} accessible accessibilityRole="header" accessibilityLabel={text}>

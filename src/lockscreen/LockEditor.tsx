@@ -11,6 +11,7 @@ import {
   View,
   useWindowDimensions,
   type Permission,
+  type TextStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -36,6 +37,7 @@ import {
   WEIGHTS,
   WIDGETS,
   type ClockFont,
+  type ClockStyle,
   type ClockWeight,
   type LockConfig,
 } from './config';
@@ -45,7 +47,7 @@ type Section = LockRegion | 'look' | 'style';
 const SHEET_H = 330;
 const SECTIONS: { id: Section; label: string }[] = [
   { id: 'style', label: 'Style' },
-  { id: 'clock', label: 'Clock' },
+  { id: 'clock', label: 'Font & Colour' },
   { id: 'widgets', label: 'Widgets' },
   { id: 'notes', label: 'Notifications' },
   { id: 'buttons', label: 'Buttons' },
@@ -94,6 +96,17 @@ function Toggle({ label, value, onChange }: { label: string; value: boolean; onC
 /** The weight that goes with a font, so picking Thin or Light shows them as they are. */
 const FONT_WEIGHT: Partial<Record<ClockFont, ClockWeight>> = { thin: 'thin', light: 'light', bold: 'bold', glass: 'bold' };
 
+/** How the "12" on each font's card is drawn. */
+const FONT_SAMPLE: Record<ClockFont, TextStyle> = {
+  bold: { fontWeight: '800' },
+  thin: { fontFamily: 'sans-serif-thin', fontWeight: '100' },
+  light: { fontFamily: 'sans-serif-light', fontWeight: '300' },
+  stretch: { fontFamily: 'sans-serif-condensed', fontWeight: '400' },
+  mono: { fontFamily: 'monospace' },
+  serif: { fontFamily: 'serif' },
+  glass: { fontWeight: '800', color: 'rgba(255,255,255,0.45)' },
+};
+
 /** The clock's size: drag for any size, or tap a quick pick. */
 function SizeControl({ value, set }: { value: number; set: (size: number) => void }) {
   const toValue = (v: number) => Math.round(CLOCK_MIN + v * (CLOCK_MAX - CLOCK_MIN));
@@ -138,7 +151,7 @@ function Options({ section, lock, set }: { section: Section; lock: LockConfig; s
                   tap();
                   // A style's own colour (Neon, Digital) only replaces plain white: a colour the user chose stays.
                   const { color, ...rest } = st.preset;
-                  set({ ...rest, ...(color && lock.color === 'white' ? { color } : {}), style: st.id });
+                  set({ widgetsLow: false, ...rest, ...(color && lock.color === 'white' ? { color } : {}), style: st.id });
                 }}
                 style={({ pressed }) => [styles.styleCard, lock.style === st.id && styles.chipOn, pressed && { opacity: 0.7 }]}
               >
@@ -148,13 +161,13 @@ function Options({ section, lock, set }: { section: Section; lock: LockConfig; s
             ))}
           </Group>
           {/* Outline, Neon, Digital, Analog and the Glass font draw their digits their own way. */}
-          {!['outline', 'neon', 'digital', 'analog'].includes(lock.style) && lock.font !== 'glass' && (
+          {!(['outline', 'neon', 'digital', 'analog', 'tall', 'tallGlass', 'compact'] as ClockStyle[]).includes(lock.style) && lock.font !== 'glass' && (
             <Group title="Clock look">
               <Chip label="Texture" on={lock.finish === 'texture'} onPress={() => set({ finish: 'texture' })} />
               <Chip label="Contrast" on={lock.finish === 'contrast'} onPress={() => set({ finish: 'contrast' })} />
             </Group>
           )}
-          <SizeControl value={lock.clockSize} set={(clockSize) => set({ clockSize })} />
+          {lock.style !== 'compact' && <SizeControl value={lock.clockSize} set={(clockSize) => set({ clockSize })} />}
           <Group title="Position">
             <Chip label="Top" on={lock.position === 'top'} onPress={() => set({ position: 'top' })} />
             <Chip label="Middle" on={lock.position === 'middle'} onPress={() => set({ position: 'middle' })} />
@@ -183,19 +196,42 @@ function Options({ section, lock, set }: { section: Section; lock: LockConfig; s
           </Group>
         </>
       );
-    case 'clock':
+    case 'clock': {
+      const tall = lock.style === 'tall' || lock.style === 'tallGlass';
+      const weight = Math.max(0, WEIGHTS.findIndex((w) => w.id === lock.weight));
       return (
         <>
-          <Group title="Font">
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.fontRow}>
             {FONTS.map((f) => (
-              <Chip
+              <Pressable
                 key={f.id}
-                label={f.label}
-                on={lock.font === f.id}
-                onPress={() => set({ font: f.id, ...(FONT_WEIGHT[f.id] ? { weight: FONT_WEIGHT[f.id] } : {}) })}
-              />
+                accessibilityRole="button"
+                accessibilityLabel={f.label}
+                accessibilityState={{ selected: lock.font === f.id }}
+                onPress={() => {
+                  tap();
+                  set({ font: f.id, ...(FONT_WEIGHT[f.id] ? { weight: FONT_WEIGHT[f.id] } : {}) });
+                }}
+                style={[styles.fontCard, lock.font === f.id && styles.fontCardOn]}
+              >
+                <Text style={[styles.fontSample, FONT_SAMPLE[f.id]]}>12</Text>
+              </Pressable>
             ))}
-          </Group>
+          </ScrollView>
+          <Text style={[styles.groupTitle, { marginTop: 12 }]}>Thickness · {WEIGHTS[weight].label}</Text>
+          <Slider
+            value={weight / (WEIGHTS.length - 1)}
+            onChange={(v) => {
+              const next = WEIGHTS[Math.round(v * (WEIGHTS.length - 1))].id;
+              if (next !== lock.weight) set({ weight: next });
+            }}
+            icon={() => null}
+            accessibilityLabel="Clock thickness"
+            orientation="horizontal"
+            trackColor="rgba(255,255,255,0.12)"
+            fillColor="rgba(255,255,255,0.55)"
+            style={styles.sizeTrack}
+          />
           <Group title="Colour">
             {COLORS.map((c) => (
               <Pressable
@@ -215,6 +251,27 @@ function Options({ section, lock, set }: { section: Section; lock: LockConfig; s
               </Pressable>
             ))}
           </Group>
+          {lock.style === 'tallGlass' && (
+            <>
+              <Text style={[styles.groupTitle, { marginTop: 12 }]}>Glass strength</Text>
+              <Slider
+                value={lock.clarity}
+                onChange={(v) => set({ clarity: Math.round(v * 20) / 20 })}
+                icon={() => null}
+                accessibilityLabel="Glass strength"
+                orientation="horizontal"
+                trackColor="rgba(255,255,255,0.12)"
+                fillColor="rgba(255,255,255,0.55)"
+                style={styles.sizeTrack}
+              />
+            </>
+          )}
+          {tall && (
+            <Group title="Digits">
+              <Chip label="Glass" on={lock.style === 'tallGlass'} onPress={() => set({ style: 'tallGlass' })} />
+              <Chip label="Solid" on={lock.style === 'tall'} onPress={() => set({ style: 'tall' })} />
+            </Group>
+          )}
           <Group title="Line with the date">
             {INFO_LINES.map((i) => (
               <Chip key={i.id} label={i.label} on={lock.info === i.id} onPress={() => set({ info: i.id })} />
@@ -222,6 +279,7 @@ function Options({ section, lock, set }: { section: Section; lock: LockConfig; s
           </Group>
         </>
       );
+    }
     case 'widgets': {
       const move = (i: number, by: number) => {
         const next = [...lock.widgets];
@@ -290,6 +348,7 @@ function Options({ section, lock, set }: { section: Section; lock: LockConfig; s
           </Group>
           <Group title="Also show">
             <Toggle label="Now playing" value={lock.media} onChange={(media) => set({ media })} />
+            <Toggle label="Big music card" value={lock.bigMedia} onChange={(bigMedia) => set({ bigMedia })} />
             <Toggle label="Darker cards" value={lock.shade} onChange={(shade) => set({ shade })} />
           </Group>
         </>
@@ -439,7 +498,8 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(28,30,40,0.97)',
+    backgroundColor: 'rgba(40,42,52,0.86)',
+    boxShadow: 'inset 0px 1px 0px rgba(255,255,255,0.22)',
     borderTopLeftRadius: 26,
     borderTopRightRadius: 26,
     paddingHorizontal: 16,
@@ -459,4 +519,8 @@ const styles = StyleSheet.create({
   swatchOn: { borderColor: '#FFFFFF', borderWidth: 3 },
   styleCard: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 17, backgroundColor: 'rgba(255,255,255,0.14)' },
   sizeTrack: { height: 30, borderRadius: 15, marginTop: 8 },
+  fontRow: { gap: 10, paddingTop: 8 },
+  fontCard: { width: 58, height: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  fontCardOn: { backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.5)' },
+  fontSample: { color: '#fff', fontSize: 26 },
 });

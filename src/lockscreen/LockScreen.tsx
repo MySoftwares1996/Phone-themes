@@ -299,16 +299,16 @@ type WidgetCtx = {
   unread: number;
 };
 
-function NowPlayingCard({ dark }: { dark: boolean }) {
-  const music = useNowPlaying(true);
+function NowPlayingCard({ music, dark, big }: { music: ReturnType<typeof useNowPlaying>; dark: boolean; big: boolean }) {
   const p = music.playing;
   if (!p) return null;
-  return (
-    <Card dark style={[styles.media, !dark && { backgroundColor: 'rgba(12,12,20,0.5)' }]}>
+  const art = big ? styles.artBig : styles.art;
+  const about = (
+    <>
       {p.art ? (
-        <Image source={{ uri: p.art }} style={styles.art} />
+        <Image source={{ uri: p.art }} style={art} />
       ) : (
-        <View style={[styles.art, styles.artEmpty]}>
+        <View style={[art, styles.artEmpty]}>
           <Ionicons name="musical-notes" size={22} color="#fff" />
         </View>
       )}
@@ -316,7 +316,9 @@ function NowPlayingCard({ dark }: { dark: boolean }) {
         <Text style={styles.liveTitle} numberOfLines={1}>{p.title || 'Playing'}</Text>
         {!!p.artist && <Text style={styles.liveSub} numberOfLines={1}>{p.artist}</Text>}
       </View>
-      {(['previous', p.playing ? 'pause' : 'play', 'next'] as const).map((a) => (
+    </>
+  );
+  const controls = (['previous', p.playing ? 'pause' : 'play', 'next'] as const).map((a) => (
         <Pressable
           key={a}
           hitSlop={8}
@@ -326,15 +328,28 @@ function NowPlayingCard({ dark }: { dark: boolean }) {
             tap();
             music.control(a);
           }}
-          style={{ paddingHorizontal: 6 }}
+          style={{ paddingHorizontal: big ? 18 : 6 }}
         >
           <Ionicons
             name={a === 'previous' ? 'play-skip-back' : a === 'next' ? 'play-skip-forward' : a === 'pause' ? 'pause' : 'play'}
-            size={a === 'pause' || a === 'play' ? 26 : 20}
+            size={(a === 'pause' || a === 'play' ? 26 : 20) * (big ? 1.4 : 1)}
             color="#fff"
           />
         </Pressable>
-      ))}
+  ));
+  return (
+    <Card dark style={[big ? styles.mediaBig : styles.media, !dark && { backgroundColor: 'rgba(12,12,20,0.5)' }]}>
+      {big ? (
+        <>
+          <View style={styles.mediaAbout}>{about}</View>
+          <View style={styles.mediaControls}>{controls}</View>
+        </>
+      ) : (
+        <>
+          {about}
+          {controls}
+        </>
+      )}
     </Card>
   );
 }
@@ -656,6 +671,9 @@ export function LockScreen({
   const event = next.state.kind === 'ready' && next.state.event ? next.state.event.begin : null;
   const buds = useBuds(minute);
 
+  const music = useNowPlaying(config.media);
+  // Music or notifications waiting: the Tall clock makes room for them, as there is not space for both.
+  const busy = !preview && ((config.media && !!music.playing) || (config.privacy !== 'none' && items.length > 0));
   const reduce = reduceMotion();
   const hintShown = useUnlockHint(!preview);
   const background = wallpaperOf(config);
@@ -724,6 +742,7 @@ export function LockScreen({
     font: config.font,
     color: config.color,
     finish: config.finish,
+    clarity: config.clarity,
     weight: config.weight,
     align: config.align,
     size: glance ? Math.min(config.clockSize, 110) : config.clockSize,
@@ -746,9 +765,9 @@ export function LockScreen({
       look={look}
       maxWidth={(editorial ? width * 0.62 : width) - 40}
       seconds={config.seconds}
+      maxHeight={height * (busy ? 0.2 : 0.4)}
     />
   );
-
   const ctx: WidgetCtx = {
     now,
     weather,
@@ -769,6 +788,18 @@ export function LockScreen({
     worldZone: config.worldZone,
     unread: items.length,
   };
+
+  const widgetRow = (
+    <Region preview={preview} id="widgets" selected={selected} onRegion={onRegion} style={styles.widgetsArea}>
+      <View style={styles.widgets}>
+        {config.widgets.length === 0 && preview ? (
+          <Text style={styles.more}>Tap to add widgets</Text>
+        ) : (
+          config.widgets.map((w) => <WidgetTile key={w} id={w} ctx={ctx} />)
+        )}
+      </View>
+    </Region>
+  );
 
   const glanceLine = status?.charging ? `⚡ Charging${status.battery != null ? ` · ${status.battery}%` : ''}` : '';
 
@@ -833,7 +864,12 @@ export function LockScreen({
           <Padlock onPress={preview ? () => {} : unlock} />
           <Region preview={preview} id="clock" selected={selected} onRegion={onRegion} style={[styles.clockArea, { marginTop: clockTop }]}>
             <Animated.View style={{ transform: [{ translateY: clockLift }] }}>
-              {editorial ? (
+              {config.style === 'compact' ? (
+                <View style={styles.compact} accessible accessibilityRole="header">
+                  <Text style={styles.compactTime}>{clockText(now, config)}</Text>
+                  {config.date !== 'hidden' && infoLine}
+                </View>
+              ) : editorial ? (
                 <View style={styles.editorial}>
                   {clock}
                   {config.date !== 'hidden' && (
@@ -860,18 +896,10 @@ export function LockScreen({
             </Animated.View>
           </Region>
         </Pressable>
-        <Region preview={preview} id="widgets" selected={selected} onRegion={onRegion} style={styles.widgetsArea}>
-          <View style={styles.widgets}>
-            {config.widgets.length === 0 && preview ? (
-              <Text style={styles.more}>Tap to add widgets</Text>
-            ) : (
-              config.widgets.map((w) => <WidgetTile key={w} id={w} ctx={ctx} />)
-            )}
-          </View>
-        </Region>
+        {!config.widgetsLow && widgetRow}
         {glance && !!glanceLine && <Text style={styles.glance}>{glanceLine}</Text>}
         <View style={{ flex: 1 }} />
-        {config.media && <NowPlayingCard dark={config.shade} />}
+        {config.media && <NowPlayingCard music={music} dark={config.shade} big={config.bigMedia} />}
         <Region preview={preview} id="notes" selected={selected} onRegion={onRegion}>
           {preview && (config.privacy === 'none' || items.length === 0) ? (
             <Text style={[styles.more, { paddingVertical: 10 }]}>
@@ -881,6 +909,7 @@ export function LockScreen({
             <Notes items={items} config={config} now={now.getTime()} preview={preview} />
           )}
         </Region>
+        {config.widgetsLow && widgetRow}
       </Animated.View>
 
       <View style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, 12) }]} pointerEvents="box-none">
@@ -960,6 +989,22 @@ const styles = StyleSheet.create({
   regionOn: { borderColor: '#0A84FF', backgroundColor: 'rgba(10,132,255,0.10)' },
   media: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, height: 76, marginBottom: 10, borderRadius: 26 },
   art: { width: 50, height: 50, borderRadius: 10 },
+  artBig: { width: 60, height: 60, borderRadius: 14 },
+  mediaBig: { padding: 14, gap: 10, marginBottom: 10, borderRadius: 30 },
+  mediaAbout: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  mediaControls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  compact: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+    marginHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    boxShadow: 'inset 0px 0px 0px 1px rgba(255,255,255,0.22)',
+  },
+  compactTime: { color: '#fff', fontSize: 17, fontWeight: '800' },
   artEmpty: { backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
   liveTitle: { color: '#fff', fontSize: 14, fontWeight: '600' },
   liveSub: { color: 'rgba(200,210,235,0.9)', fontSize: 12, marginTop: 1 },
