@@ -11,7 +11,7 @@ test('the clock look is Contrast unless Texture was chosen', () => {
 });
 
 test('Texture draws the digits from see-through to nearly solid', async () => {
-  const look = { ...DEFAULT_LOCK, style: 'classic' as const, finish: 'texture' as const, size: 100 };
+  const look = { ...DEFAULT_LOCK, style: 'tall' as const, finish: 'texture' as const, size: 100 };
   const element = createElement(LockClock, { now: new Date(2026, 0, 1, 6, 21), format: () => '6:21', look, maxWidth: 320 });
   let tree!: ReturnType<typeof create>;
   await act(async () => void (tree = create(element)));
@@ -31,8 +31,9 @@ test('Tall glass is see-through and Tall solid is not, both stretched to the hei
     await act(async () => void (tree = create(element)));
     const drawn = JSON.stringify(tree.toJSON());
     expect(drawn).toContain('"height":300');
-    expect(drawn).toContain('scaleY');
-    expect(drawn.includes('rgba(255,255,255,0.4)')).toBe(glass);
+    // Glass is the edged digit pictures; solid is text, stretched.
+    expect(drawn.includes('glass-9-rim.png')).toBe(glass);
+    expect(drawn.includes('scaleY')).toBe(!glass);
     act(() => tree.unmount());
   }
 });

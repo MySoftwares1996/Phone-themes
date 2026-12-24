@@ -37,7 +37,6 @@ import {
   WEIGHTS,
   WIDGETS,
   type ClockFont,
-  type ClockStyle,
   type ClockWeight,
   type LockConfig,
 } from './config';
@@ -149,9 +148,7 @@ function Options({ section, lock, set }: { section: Section; lock: LockConfig; s
                 accessibilityHint={st.hint}
                 onPress={() => {
                   tap();
-                  // A style's own colour (Neon, Digital) only replaces plain white: a colour the user chose stays.
-                  const { color, ...rest } = st.preset;
-                  set({ widgetsLow: false, ...rest, ...(color && lock.color === 'white' ? { color } : {}), style: st.id });
+                  set({ widgetsLow: false, ...st.preset, style: st.id });
                 }}
                 style={({ pressed }) => [styles.styleCard, lock.style === st.id && styles.chipOn, pressed && { opacity: 0.7 }]}
               >
@@ -160,8 +157,7 @@ function Options({ section, lock, set }: { section: Section; lock: LockConfig; s
               </Pressable>
             ))}
           </Group>
-          {/* Outline, Neon, Digital, Analog and the Glass font draw their digits their own way. */}
-          {!(['outline', 'neon', 'digital', 'analog', 'tall', 'tallGlass', 'compact'] as ClockStyle[]).includes(lock.style) && lock.font !== 'glass' && (
+          {lock.style === 'tall' && (
             <Group title="Clock look">
               <Chip label="Texture" on={lock.finish === 'texture'} onPress={() => set({ finish: 'texture' })} />
               <Chip label="Contrast" on={lock.finish === 'contrast'} onPress={() => set({ finish: 'contrast' })} />
@@ -172,11 +168,6 @@ function Options({ section, lock, set }: { section: Section; lock: LockConfig; s
             <Chip label="Top" on={lock.position === 'top'} onPress={() => set({ position: 'top' })} />
             <Chip label="Middle" on={lock.position === 'middle'} onPress={() => set({ position: 'middle' })} />
             <Chip label="Lower" on={lock.position === 'lower'} onPress={() => set({ position: 'lower' })} />
-          </Group>
-          <Group title="Align">
-            <Chip label="Left" on={lock.align === 'left'} onPress={() => set({ align: 'left' })} />
-            <Chip label="Centre" on={lock.align === 'center'} onPress={() => set({ align: 'center' })} />
-            <Chip label="Right" on={lock.align === 'right'} onPress={() => set({ align: 'right' })} />
           </Group>
           <Group title="Weight">
             {WEIGHTS.map((w) => (
@@ -192,7 +183,6 @@ function Options({ section, lock, set }: { section: Section; lock: LockConfig; s
             <Chip label="12-hour" on={!lock.hour24} onPress={() => set({ hour24: false })} />
             <Chip label="24-hour" on={lock.hour24} onPress={() => set({ hour24: true })} />
             <Toggle label="Leading zero" value={lock.leadingZero} onChange={(leadingZero) => set({ leadingZero })} />
-            <Toggle label="Seconds" value={lock.seconds} onChange={(seconds) => set({ seconds })} />
           </Group>
         </>
       );

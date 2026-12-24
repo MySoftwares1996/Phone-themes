@@ -57,8 +57,8 @@ const button = (tree: Tree, label: string) =>
 
 test('saved settings are made whole, and dropped choices fall back', () => {
   expect(loadLock()).toEqual(DEFAULT_LOCK);
-  const got = normalizeLock({ style: 'neon', clockSize: 999, widgets: ['alarm', 'date', 'date'], left: 'dnd', wallpaper: 'nope' });
-  expect(got).toMatchObject({ style: 'neon', clockSize: 210, widgets: ['date'], left: DEFAULT_LOCK.left, wallpaper: 'waves' });
+  const got = normalizeLock({ style: 'compact', clockSize: 999, widgets: ['alarm', 'date', 'date'], left: 'dnd', wallpaper: 'nope' });
+  expect(got).toMatchObject({ style: 'compact', clockSize: 210, widgets: ['date'], left: DEFAULT_LOCK.left, wallpaper: 'waves' });
 });
 
 test.each(STYLES.map((s) => s.id))('the %s clock style draws with its widgets', async (style) => {
@@ -88,8 +88,8 @@ test('Clear all clears on the phone, and the torch button lights the torch', asy
 test('the editor saves each choice at once', async () => {
   saveLock(DEFAULT_LOCK);
   const tree = await draw(createElement(LockEditor, { onClose: () => {} }));
-  act(() => button(tree, 'Neon').props.onPress());
-  expect(loadLock()).toMatchObject({ style: 'neon', color: 'rose' });
+  act(() => button(tree, 'Tall solid').props.onPress());
+  expect(loadLock()).toMatchObject({ style: 'tall' });
   act(() => button(tree, 'Widgets').props.onPress());
   act(() => button(tree, '＋ World clock').props.onPress());
   expect(loadLock().widgets).toContain('world');
@@ -110,4 +110,8 @@ test('an older save with no background of its own moves to the waves once; choos
   expect(normalizeLock({ wallpaper: 'same' }).wallpaper).toBe('waves');
   expect(normalizeLock({ wallpaper: 'sunset' }).wallpaper).toBe('sunset');
   expect(normalizeLock(normalizeLock({ version: 2, wallpaper: 'same' })).wallpaper).toBe('same');
+});
+
+test('a clock style that is gone becomes Tall glass, keeping the colour', () => {
+  expect(normalizeLock({ style: 'neon', color: 'rose', font: 'light', clockSize: 56 })).toMatchObject({ style: 'tallGlass', color: 'rose', font: 'stretch', clockSize: 150 });
 });

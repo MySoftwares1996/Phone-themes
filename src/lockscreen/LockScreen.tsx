@@ -783,16 +783,13 @@ export function LockScreen({
     finish: config.finish,
     clarity: config.clarity,
     weight: config.weight,
-    align: config.align,
     size: glance ? Math.min(config.clockSize, 110) : config.clockSize,
   };
-  const textAlign = config.align;
   const clockTop = config.position === 'middle' ? height * 0.12 : config.position === 'lower' ? height * 0.24 : 6;
   // The clock rises a little faster than the page on the swipe up, for depth.
   const clockLift = lift.interpolate({ inputRange: [-height, 0], outputRange: [reduce ? 0 : -height * 0.15, 0], extrapolate: 'clamp' });
-  const editorial = config.style === 'editorial';
   const infoLine = (
-    <Text style={[styles.info, { textAlign }]} numberOfLines={1}>
+    <Text style={styles.info} numberOfLines={1}>
       {date}
       {extra}
     </Text>
@@ -802,8 +799,7 @@ export function LockScreen({
       now={now}
       format={(d) => clockText(d, config)}
       look={look}
-      maxWidth={(editorial ? width * 0.62 : width) - 40}
-      seconds={config.seconds}
+      maxWidth={width - 40}
       maxHeight={height * (busy ? 0.2 : 0.4)}
     />
   );
@@ -908,23 +904,6 @@ export function LockScreen({
                   <Text style={styles.compactTime}>{clockText(now, config)}</Text>
                   {config.date !== 'hidden' && infoLine}
                 </View>
-              ) : editorial ? (
-                <View style={styles.editorial}>
-                  {clock}
-                  {config.date !== 'hidden' && (
-                    <View style={styles.editorialSide}>
-                      <Text style={styles.editorialText}>{now.toLocaleDateString(undefined, { weekday: 'short' }).toUpperCase()}</Text>
-                      <Text style={styles.editorialText}>
-                        {now.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }).toUpperCase()}
-                      </Text>
-                      {!!extra && (
-                        <Text style={[styles.editorialText, { opacity: 0.85 }]} numberOfLines={2}>
-                          {extra.replace(/^\s*·\s*/, '')}
-                        </Text>
-                      )}
-                    </View>
-                  )}
-                </View>
               ) : (
                 <>
                   {config.date === 'above' && infoLine}
@@ -1008,9 +987,6 @@ const styles = StyleSheet.create({
   page: { flex: 1, paddingHorizontal: 14, paddingBottom: 150 },
   clockArea: { marginTop: 6, paddingVertical: 2 },
   info: { color: 'rgba(255,255,255,0.95)', fontSize: 17, fontWeight: '600', textAlign: 'center', paddingHorizontal: 12 },
-  editorial: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 12 },
-  editorialSide: { flex: 1, alignItems: 'flex-end', paddingTop: 18, gap: 2 },
-  editorialText: { color: 'rgba(255,255,255,0.92)', fontSize: 15, fontWeight: '700', letterSpacing: 0.5, textAlign: 'right' },
   widgetsArea: { marginTop: 4, paddingVertical: 2 },
   widgets: { flexDirection: 'row', gap: 8, paddingHorizontal: 10, justifyContent: 'center', minHeight: 40, alignItems: 'center' },
   widget: {
