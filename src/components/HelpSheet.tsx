@@ -79,9 +79,6 @@ export function HelpSheet({
           <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.title}>
             {page ? TITLES[page] : 'Settings'}
           </Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Done" onPress={onClose} style={({ pressed }) => [styles.doneButton, pressed && styles.rowPressed]}>
-            <Ionicons name="checkmark" size={22} color={INK} />
-          </Pressable>
         </View>
         <ScrollView
           style={styles.fill}
