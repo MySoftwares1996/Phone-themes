@@ -103,19 +103,6 @@ index be2cf09..6efa1e0 100644
      /** The app, or the person for that kind of notification, asked for it never to show on a lock screen. */
      private fun isSecret(service: NotificationListenerService, sbn: StatusBarNotification): Boolean {
        if (sbn.notification.visibility == Notification.VISIBILITY_SECRET) return true
-diff --git a/modules/launcher-kit/src/LauncherKit.types.ts b/modules/launcher-kit/src/LauncherKit.types.ts
-index e92a927..3b46eb4 100644
---- a/modules/launcher-kit/src/LauncherKit.types.ts
-+++ b/modules/launcher-kit/src/LauncherKit.types.ts
-@@ -32,6 +32,8 @@ export type AppNotification = {
-   postTime: number;
-   /** The app asked for it never to show on a lock screen. Older APKs do not send it. */
-   secret?: boolean;
-+  /** False for one Android will not let be swiped away, such as a music player's. Older APKs do not send it. */
-+  clearable?: boolean;
- };
- 
- export type NowPlaying = {
 diff --git a/modules/launcher-kit/src/LauncherKitModule.ts b/modules/launcher-kit/src/LauncherKitModule.ts
 index 8e253a0..9945596 100644
 --- a/modules/launcher-kit/src/LauncherKitModule.ts
