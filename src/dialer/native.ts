@@ -62,8 +62,11 @@ export const ROUTE = {EARPIECE: 1, BLUETOOTH: 2, WIRED: 4, SPEAKER: 8};
 /** The phone side (modules/dialer). Null in a build that does not have it. */
 const N = requireOptionalNativeModule<any>('Dialer');
 
-/** Whether this build of the app has the phone app in it. */
-export const hasDialer = !!N && Number(Platform.Version) >= 29; // the default-phone-app role
+/**
+ * Whether this build of the app has a phone app to open. The first build with it (safePause missing) closed the whole
+ * launcher when its screens were paused out of order, so there the phone's own Phone app is used instead.
+ */
+export const hasDialer = !!N?.safePause && Number(Platform.Version) >= 29; // the default-phone-app role
 
 function parse<T>(s: string | null | undefined): T | null {
   if (s == null) return null;

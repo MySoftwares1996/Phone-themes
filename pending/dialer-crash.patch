@@ -1,0 +1,87 @@
+diff --git a/modules/dialer/android/src/main/java/com/mysoftwares/dialer/DialerActivity.kt b/modules/dialer/android/src/main/java/com/mysoftwares/dialer/DialerActivity.kt
+index 8024573..da1a6c7 100644
+--- a/modules/dialer/android/src/main/java/com/mysoftwares/dialer/DialerActivity.kt
++++ b/modules/dialer/android/src/main/java/com/mysoftwares/dialer/DialerActivity.kt
+@@ -20,7 +20,13 @@ class DialerActivity : ReactActivity() {
+     override fun onPause() {
+         com.mysoftwares.dialer.diag.StallWatch.stop()
+         DialerFront.leave("dialer")
+-        super.onPause()
++        // Android may pause this screen after the home screen has already taken over. React Native stops the whole app
++        // when that happens; the order is harmless here, so the check is skipped (the same guard as MainActivity's).
++        try {
++            super.onPause()
++        } catch (e: AssertionError) {
++            android.util.Log.w("PhoneThemes", "Paused out of order: ${e.message}")
++        }
+     }
+ 
+ 
+diff --git a/modules/dialer/android/src/main/java/com/mysoftwares/dialer/bridge/DialerModule.kt b/modules/dialer/android/src/main/java/com/mysoftwares/dialer/bridge/DialerModule.kt
+index 56f32b3..e5e8d38 100644
+--- a/modules/dialer/android/src/main/java/com/mysoftwares/dialer/bridge/DialerModule.kt
++++ b/modules/dialer/android/src/main/java/com/mysoftwares/dialer/bridge/DialerModule.kt
+@@ -31,6 +31,9 @@ class DialerModule : Module() {
+ 
+     override fun definition() = ModuleDefinition {
+         Name("Dialer")
++
++        // This build's Dialer screens survive being paused out of order; JavaScript opens them only then.
++        Constant("safePause") { true }
+         Events("callState", "callAudio", "callEnded", "recording", "dataChanged", "newIntent", "front")
+ 
+         OnCreate {
+diff --git a/modules/dialer/android/src/main/java/com/mysoftwares/dialer/call/InCallActivity.kt b/modules/dialer/android/src/main/java/com/mysoftwares/dialer/call/InCallActivity.kt
+index b0b8731..4d6747e 100644
+--- a/modules/dialer/android/src/main/java/com/mysoftwares/dialer/call/InCallActivity.kt
++++ b/modules/dialer/android/src/main/java/com/mysoftwares/dialer/call/InCallActivity.kt
+@@ -36,7 +36,13 @@ class InCallActivity : ReactActivity() {
+         CallNotifier.screenShowing = false
+         com.mysoftwares.dialer.DialerFront.leave("incall")
+         CallNotifier.update(this) // if the call is still ringing, the notification is the way back to it
+-        super.onPause()
++        // Android may pause this screen after the home screen has already taken over. React Native stops the whole app
++        // when that happens; the order is harmless here, so the check is skipped (the same guard as MainActivity's).
++        try {
++            super.onPause()
++        } catch (e: AssertionError) {
++            android.util.Log.w("PhoneThemes", "Paused out of order: ${e.message}")
++        }
+     }
+ 
+     private var proximity: PowerManager.WakeLock? = null
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
+index c8c5fcd..5c58e16 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
+@@ -295,18 +295,21 @@ class LauncherKitModule : Module() {
+       appContext.reactContext?.let { WidgetHost.startListening(it) }
+       // Tell the phone this window may reach under the camera cut-out. Without it some phones (ColorOS) keep their
+       // own status bar on top of the app, and leave a band of wallpaper colour above the home.
+-      try {
+-        appContext.currentActivity?.let { a ->
+-          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+-            val lp = a.window.attributes
+-            if (lp.layoutInDisplayCutoutMode != android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES) {
+-              lp.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+-              a.window.attributes = lp
++      // On Android's main thread: a window may only be changed there.
++      appContext.currentActivity?.let { a ->
++        a.runOnUiThread {
++          try {
++            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
++              val lp = a.window.attributes
++              if (lp.layoutInDisplayCutoutMode != android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES) {
++                lp.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
++                a.window.attributes = lp
++              }
+             }
++          } catch (e: Exception) {
++            android.util.Log.w("PhoneThemes", "cut-out mode: ${e.message}")
+           }
+         }
+-      } catch (e: Exception) {
+-        android.util.Log.w("PhoneThemes", "cut-out mode: ${e.message}")
+       }
+     }
+ 
