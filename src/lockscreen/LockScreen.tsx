@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { BackHandler, PanResponder, Pressable, StyleSheet, View } from 'react-native';
+import { AppState, BackHandler, PanResponder, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { LauncherKit } from '../../modules/launcher-kit';
@@ -13,7 +13,12 @@ import { isNight } from './night';
 
 /** The screen Android shows when the phone is woken: the chosen layout, Torch, Camera and swipe up to open. */
 export default function LockScreen() {
-  const [{ layout, looks }] = useState(loadLock);
+  const [{ layout, looks }, setConfig] = useState(loadLock);
+  // A screen left behind by Home comes back as it was: read the settings again, in case they were changed.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && setConfig(loadLock()));
+    return () => sub.remove();
+  }, []);
   const [swipe] = useState(() =>
     PanResponder.create({
       onMoveShouldSetPanResponder: (_, g) => g.dy < -12 && Math.abs(g.dy) > Math.abs(g.dx),

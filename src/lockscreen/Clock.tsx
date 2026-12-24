@@ -68,7 +68,8 @@ const SLICES = 28;
  */
 export function Clock({ finish = 'contrast', ...props }: ClockProps & { finish?: Finish }) {
   const [height, setHeight] = useState(0);
-  if (finish !== 'texture') return <Digits {...props} />;
+  // The round clocks have no digits to shade, and 28 copies of their many small parts would slow the phone.
+  if (finish !== 'texture' || props.kind === 'dial' || props.kind === 'dots' || props.kind === 'ring') return <Digits {...props} />;
   // White has nothing to shade from, so it starts at a soft violet.
   const top = props.colour === '#FFFFFF' ? '#C9BFFF' : props.colour;
   // Cut on whole pixels, so no line shows between one slice and the next.

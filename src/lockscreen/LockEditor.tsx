@@ -165,7 +165,7 @@ export function LockEditor({
       if (!photo) return;
       // The phone deletes the picture used before, so Undo must not bring back its address.
       setState((s) => ({
-        look: { ...s.look, photo },
+        look: { ...s.look, photo, sky: false },
         past: [...s.past, s.look].map((l) => (l.photo ? { ...l, photo } : l)),
         last: 'photo',
       }));
