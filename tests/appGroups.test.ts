@@ -23,6 +23,15 @@ test('the package name is the second guess, and the phone’s own apps fall back
   expect(groupName(app('Zzz', 'com.example.zzz'))).toBe('Other');
 });
 
+test('camera and photo apps are kept apart from videos and music', () => {
+  for (const name of ['Camera', 'Photos', 'Gallery']) expect(groupName(app(name))).toBe('Photos & Camera');
+  const media = ['Pocket FM', 'YouTube', 'aha', 'Airtel Xstream Play', 'Amazon Music', 'Google TV', 'JioHotstar', 'JioSaavn', 'Music', 'Netflix', 'Prime Video', 'Sun NXT', 'Videos'];
+  for (const name of media) {
+    const id = name === 'Sun NXT' ? 'com.suntv.sunnxt' : 'a.zzz';
+    expect([name, groupName(app(name, id))]).toEqual([name, 'Media']);
+  }
+});
+
 test('only groups with apps are listed, and every app is in one', () => {
   const groups = groupApps([app('Zzz', 'a.zzz'), app('Chess'), app('Gmail')]);
   expect(groups.map((g) => g.name)).toEqual(['Social', 'Games', 'Other']);
