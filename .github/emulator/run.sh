@@ -374,6 +374,7 @@ fi
 ########## 5. One-tap themes and the phone check ##########
 if want themes; then
 log "== Themes and phone check"
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell settings put secure enabled_accessibility_services $PKG/$KIT.LockScreenService
 adb shell settings put secure accessibility_enabled 1
 if open_settings && tap_node "^Phone check$"; then
