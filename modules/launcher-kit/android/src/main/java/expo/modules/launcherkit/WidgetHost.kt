@@ -33,7 +33,7 @@ object WidgetHost {
   private var listening = false
 
   fun host(context: Context): AppWidgetHost =
-    host ?: ClearableHost(context.applicationContext, HOST_ID).also { host = it }
+    host ?: AppWidgetHost(context.applicationContext, HOST_ID).also { host = it }
 
   fun manager(context: Context): AppWidgetManager = AppWidgetManager.getInstance(context.applicationContext)
 
@@ -155,7 +155,6 @@ class HostedWidgetView(context: Context, appContext: AppContext) : ExpoView(cont
   private val onHold by EventDispatcher()
   private var widgetId = -1
   private var hostView: AppWidgetHostView? = null
-  private var clear = false
   private var held = false
   private var downX = 0f
   private var downY = 0f
@@ -177,13 +176,6 @@ class HostedWidgetView(context: Context, appContext: AppContext) : ExpoView(cont
     build()
   }
 
-  fun setClear(value: Boolean) {
-    if (value == clear) return
-    clear = value
-    // Drawn afresh when the card is wanted back.
-    if (value) (hostView as? ClearableHostView)?.clear = true else if (hostView != null) build()
-  }
-
   private fun build() {
     removeAllViews()
     hostView = null
@@ -193,7 +185,6 @@ class HostedWidgetView(context: Context, appContext: AppContext) : ExpoView(cont
       val info = WidgetHost.manager(context).getAppWidgetInfo(widgetId) ?: return
       val v = WidgetHost.host(context).createView(context, widgetId, info)
       v.setPadding(0, 0, 0, 0)
-      (v as? ClearableHostView)?.clear = clear
       addView(v, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
       hostView = v
       reportSize(width, height)

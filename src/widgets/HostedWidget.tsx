@@ -10,7 +10,7 @@ import { useLauncherSettings } from '../settings/LauncherSettings';
 import { widgetRadius } from './widgetLayout';
 import type { WidgetProps } from './widgets';
 
-type NativeProps = { widgetId: number; clear?: boolean; onHold?: () => void; style?: StyleProp<ViewStyle> };
+type NativeProps = { widgetId: number; onHold?: () => void; style?: StyleProp<ViewStyle> };
 
 /** The native widget view; null without the Android code (tests, Expo Go). */
 const Native: ComponentType<NativeProps> | null = (() => {
@@ -53,7 +53,7 @@ export function HostedWidget({ widget, width, height, editing, onLongPress }: Wi
       {/* The same rounded glass frame and shadow as the launcher's own widgets. */}
       {!clear && <Glass radius={radius} intensity={0.6} style={StyleSheet.absoluteFill} />}
       <View style={{ width, height, borderRadius: radius, overflow: 'hidden' }}>
-        <Native widgetId={widget.hostId} clear={clear} onHold={onLongPress} style={{ width, height }} />
+        <Native widgetId={widget.hostId} onHold={onLongPress} style={{ width, height }} />
       </View>
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.rim, { borderRadius: radius }]} />
     </View>

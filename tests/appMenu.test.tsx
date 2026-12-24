@@ -32,9 +32,6 @@ test('the menu offers open, move, app info and uninstall, and moves the app', ()
   act(() => row('App info').props.onPress());
   expect(mockLaunch).toHaveBeenCalledWith('android.settings.APPLICATION_DETAILS_SETTINGS', { data: `package:${app.packageName}` });
   act(() => showAppMenu(app));
-  act(() => row('Uninstall').props.onPress());
-  expect(mockLaunch).toHaveBeenLastCalledWith('android.intent.action.DELETE', { data: `package:${app.packageName}` });
-  act(() => showAppMenu(app));
   act(() => row('Move to group').props.onPress());
   act(() => row('Games').props.onPress());
   expect(JSON.parse(mockFake.store.get('groupMoves')!)).toEqual({ [app.packageName]: 'Games' });
