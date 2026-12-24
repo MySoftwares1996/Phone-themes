@@ -8,6 +8,7 @@ import { md, useLightScheme } from '../pixel/md';
 import { CORNER, ICON_DP } from '../settings/homeOptions';
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import { recordAppOpened } from '../openedApps';
+import { showAppMenu } from '../appMenu';
 import { useTheme } from '../theme/ThemeContext';
 import { Press } from './Press';
 import { noted } from '../support/errorLog';
@@ -135,7 +136,7 @@ export function InstalledAppIcon({
   tileSize?: number;
   /** Called after the app is launched (e.g. to close the drawer). */
   onOpened?: () => void;
-  /** What holding it does, where that means something (a widget: edit the widgets). */
+  /** What holding it does instead of showing the app's menu (in a widget: edit the widgets). */
   onLongPress?: () => void;
 }) {
   const theme = useTheme();
@@ -151,7 +152,7 @@ export function InstalledAppIcon({
         openApp(app.packageName);
         onOpened?.();
       }}
-      onLongPress={onLongPress}
+      onLongPress={onLongPress ?? (() => showAppMenu(app))}
       style={{ width }}
     >
       <View style={[styles.tile, { width: tile, height: tile }]}>

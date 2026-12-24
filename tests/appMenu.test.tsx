@@ -1,0 +1,39 @@
+import { act, create } from 'react-test-renderer';
+import { shared as mockFake } from './helpers';
+
+jest.mock('../modules/launcher-kit', () => ({ LauncherKit: require('./helpers').shared.kit }));
+const mockLaunch = jest.fn(() => Promise.resolve());
+jest.mock('../src/launch', () => ({ launchIntent: (...a: unknown[]) => mockLaunch(...(a as [])) }));
+
+import { groupApps } from '../src/appGroups';
+import { moveApp, showAppMenu } from '../src/appMenu';
+import { AppMenu } from '../src/components/AppMenu';
+
+const app = { packageName: 'com.google.android.youtube', label: 'YouTube' };
+const groupsOf = (moves: Record<string, string>) => groupApps([app], moves).map((g) => g.name);
+
+test('an app moved by hand is in its new group, and moving it home forgets the move', () => {
+  expect(groupsOf({})).toEqual(['Media']);
+  expect(groupsOf({ [app.packageName]: 'Work' })).toEqual(['Work']);
+  expect(groupsOf({ [app.packageName]: 'No such group' })).toEqual(['Media']);
+  moveApp(app.packageName, 'Work');
+  expect(JSON.parse(mockFake.store.get('groupMoves')!)).toEqual({ [app.packageName]: 'Work' });
+  moveApp(app.packageName, null);
+  expect(JSON.parse(mockFake.store.get('groupMoves')!)).toEqual({});
+});
+
+test('the menu offers open, move, app info and uninstall, and moves the app', () => {
+  let tree!: ReturnType<typeof create>;
+  act(() => void (tree = create(<AppMenu />)));
+  const row = (label: string) => tree.root.findAll((n) => n.props.accessibilityLabel === label && typeof n.props.onPress === 'function')[0];
+  act(() => showAppMenu(app));
+  for (const label of ['Open', 'Move to group', 'App info', 'Uninstall']) expect(row(label)).toBeTruthy();
+  act(() => row('App info').props.onPress());
+  expect(mockLaunch).toHaveBeenCalledWith('android.settings.APPLICATION_DETAILS_SETTINGS', { data: `package:${app.packageName}` });
+  act(() => showAppMenu(app));
+  act(() => row('Move to group').props.onPress());
+  act(() => row('Games').props.onPress());
+  expect(JSON.parse(mockFake.store.get('groupMoves')!)).toEqual({ [app.packageName]: 'Games' });
+  expect(row('Open')).toBeUndefined();
+  act(() => tree.unmount());
+});

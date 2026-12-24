@@ -22,6 +22,8 @@ import { useIconPreload } from './src/components/InstalledAppIcon';
 import { useLauncherSetup } from './src/hooks/useLauncherSetup';
 import { useOtaUpdates } from './src/hooks/useOtaUpdates';
 import { WidgetsPage } from './src/widgets/WidgetsPage';
+import { AppMenu } from './src/components/AppMenu';
+import { closeAppMenu } from './src/appMenu';
 import { runBackLayer } from './src/backStack';
 import { LauncherSettingsProvider, useLauncherSettings } from './src/settings/LauncherSettings';
 import { THEMES } from './src/settings/themes';
@@ -80,6 +82,7 @@ function HomeScreen() {
     const sub = LauncherKit?.addListener('onHomePress', () => {
       setHelpOpen(false);
       setSearchOpen(false);
+      closeAppMenu();
       hideDrawer();
     });
     return () => sub?.remove();
@@ -176,6 +179,7 @@ function HomeScreen() {
           }}
         />
       )}
+      <AppMenu />
       <HelpSheet visible={helpOpen} updates={updates} onClose={() => setHelpOpen(false)} />
     </View>
   );

@@ -8,6 +8,7 @@ import { space, touch, type } from '../design/tokens';
 import { Text, TextInput } from '../design/systemFont';
 import { byUse, getOpenedApps } from '../openedApps';
 import { searchApps } from '../searchApps';
+import { showAppMenu } from '../appMenu';
 import { CORNER } from '../settings/homeOptions';
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import { noted } from '../support/errorLog';
@@ -34,6 +35,7 @@ function TopHit({ app, onOpened }: { app: InstalledApp; onOpened: () => void }) 
         openApp(app.packageName);
         onOpened();
       }}
+      onLongPress={() => showAppMenu(app)}
       style={({ pressed }) => [styles.line, pressed && styles.pressed]}
     >
       {icon ? <IconImage uri={icon} size={44} corner={corner} /> : <View style={styles.blank} />}

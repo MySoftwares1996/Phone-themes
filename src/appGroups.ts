@@ -54,13 +54,18 @@ export function groupName(app: InstalledApp): string {
 }
 
 /** The groups that have apps, each with its apps in the order given. */
-export function groupApps(apps: InstalledApp[]): AppGroup[] {
+/** Every group there is, in the order the App Library shows them. */
+export const GROUP_NAMES: string[] = [...RULES.map(([name]) => name), 'Other'];
+
+/** The apps by group; `moves` holds the ones put somewhere else by hand (package name to group). */
+export function groupApps(apps: InstalledApp[], moves: Readonly<Record<string, string>> = {}): AppGroup[] {
   const byName = new Map<string, InstalledApp[]>();
   for (const app of apps) {
-    const name = groupName(app);
+    const moved = moves[app.packageName];
+    const name = moved && GROUP_NAMES.includes(moved) ? moved : groupName(app);
     byName.set(name, [...(byName.get(name) ?? []), app]);
   }
-  return [...RULES.map(([name]) => name), 'Other'].flatMap((name) => {
+  return GROUP_NAMES.flatMap((name) => {
     const found = byName.get(name);
     return found ? [{ name, apps: found }] : [];
   });
