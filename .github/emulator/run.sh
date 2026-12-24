@@ -589,11 +589,17 @@ if open_settings && tap_node "^Lock screen(,|$)" && sleep 2 && tap_node "^Custom
   sleep 6
   adb shell input keyevent KEYCODE_SLEEP; sleep 5; adb shell input keyevent KEYCODE_WAKEUP; sleep 4
   shot list-before
-  # The lowest card in sight, swiped upwards: the list moves.
-  adb shell input swipe $((W / 2)) $((H * 74 / 100)) $((W / 2)) $((H * 55 / 100)) 400; sleep 3
+  # A swipe that starts on a card and is long enough to unlock, were it not on the list: the list moves instead.
+  # (The list fills roughly 41% to 68% of the height, above the summary card.)
+  y_of() { local xy; xy=$(find_node "$1") && echo "${xy#* }" || echo 0; }
+  dump; was=$(y_of "Listed 7")
+  adb shell input swipe $((W / 2)) $((H * 66 / 100)) $((W / 2)) $((H * 43 / 100)) 500; sleep 3
   shot list-after
   expect "Notifications · " "A swipe up on a long list stays on the lock screen"
-  screen_has "Listed 1([^0-9]|$)|Listed 2|Listed 3" && pass "The older notifications come into sight" || fail "The list did not move to the older notifications"
+  now_at=$(y_of "Listed 7")
+  note "Card 'Listed 7' was at $was, is at $now_at"
+  # Gone from sight counts as moved: it has left the top.
+  [ "$was" -gt 0 ] && [ "$now_at" -lt $((was - 100)) ] && pass "The list moves under the finger" || fail "The list did not move"
   # Above the list, the swipe up still unlocks.
   adb shell input swipe $((W / 2)) $((H * 38 / 100)) $((W / 2)) $((H * 8 / 100)) 250; sleep 3
   shot list-pin
