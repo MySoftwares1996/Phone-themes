@@ -337,7 +337,8 @@ case "$(resumed)" in *LockScreenActivity*) fail "Lock screen still in front afte
 adb shell locksettings set-pin $PIN >/dev/null 2>&1
 adb shell input keyevent KEYCODE_SLEEP; sleep 5
 adb shell input keyevent KEYCODE_WAKEUP; sleep 4
-adb shell "cmd notification post -t 'Open me' -c activity -a android.settings.SETTINGS com.android.settings open-test 'open'" 2>&1 | head -3
+adb shell "cmd notification post -t 'Open me' -c activity -a android.settings.SETTINGS com.android.settings open-test 'open'" 2>&1 | head -3 | while read -r line; do log "NOTE  post: $line"; done
+log "NOTE  'Open me' notifications held by Android: $(sh_ dumpsys notification --noredact | grep -c 'Open me')"
 sleep 3; shot before-tap-to-open
 if tap_node "^Open me$"; then
   sleep 3; shot tap-to-open-pin
@@ -382,7 +383,9 @@ if open_settings && tap_node "^Phone check$"; then
 else
   fail "No Phone check in Settings"
 fi
-unlock_ours() { adb shell input swipe $((W / 2)) $((H * 80 / 100)) $((W / 2)) $((H * 25 / 100)) 250; sleep 3; }
+unlock_ours() { adb shell input swipe $((W / 2)) $((H * 80 / 100)) $((W / 2)) $((H * 25 / 100)) 250; sleep 3; adb shell input text $PIN; adb shell input keyevent KEYCODE_ENTER; sleep 4; }
+adb shell locksettings set-pin $PIN >/dev/null 2>&1
+sleep 8
 for theme in Aurora Sunset Forest Midnight Original; do
   lower=$(echo "$theme" | tr 'A-Z' 'a-z')
   if open_settings && tap_node "^Themes$"; then
@@ -408,6 +411,7 @@ for theme in Aurora Sunset Forest Midnight Original; do
   case "$(resumed)" in *LockScreenActivity*) pass "$theme lock screen shows" ;; *) fail "$theme: lock screen not in front: $(resumed)" ;; esac
   unlock_ours
 done
+adb shell locksettings clear --old $PIN >/dev/null 2>&1
 if open_settings && tap_node "^Themes$"; then
   sleep 2
   if tap_node "^Undo last theme$"; then
