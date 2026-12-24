@@ -337,8 +337,16 @@ case "$(resumed)" in *LockScreenActivity*) fail "Lock screen still in front afte
 adb shell locksettings set-pin $PIN >/dev/null 2>&1
 adb shell input keyevent KEYCODE_SLEEP; sleep 5
 adb shell input keyevent KEYCODE_WAKEUP; sleep 4
-adb shell "su 0 cmd notification post -t 'Open me' -c activity -a android.settings.SETTINGS com.android.settings open-test 'open'" 2>&1 | head -3 | while read -r line; do log "NOTE  post: $line"; done
-log "NOTE  'Open me' notifications held by Android: $(sh_ dumpsys notification --noredact | grep -c 'Open me')"
+# A notification with a tap action has to come from a user Android lets attach one: try the system's, then root's.
+held() { sleep 3; sh_ dumpsys notification --noredact | grep -c 'Open me'; }
+for user in 1000 0; do
+  adb shell logcat -c
+  adb shell "su $user cmd notification post -t 'Open me' -c activity -a android.settings.SETTINGS com.android.settings open-test 'open'" >/dev/null 2>&1
+  n=$(held)
+  log "NOTE  'Open me' posted by user $user: Android holds $n"
+  [ "$n" != 0 ] && break
+  adb logcat -d 2>/dev/null | grep -iE "NotificationService|NotificationShellCmd|shell_cmd|open-test" | tail -6 | cut -c1-220 | while read -r line; do log "NOTE  why: $line"; done
+done
 sleep 3; shot before-tap-to-open
 if tap_node "^Open me$"; then
   sleep 3; shot tap-to-open-pin
