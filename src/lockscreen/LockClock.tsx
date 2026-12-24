@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { AppState, StyleSheet, View, type TextStyle } from 'react-native';
 
 import { Text } from '../design/systemFont';
-import { CLOCK_MAX, COLORS, type ClockColor, type ClockFont, type ClockStyle, type ClockWeight, type ClockAlign } from './config';
+import { CLOCK_MAX, COLORS, type ClockColor, type ClockFinish, type ClockFont, type ClockStyle, type ClockWeight, type ClockAlign } from './config';
 
 /** Android's built-in families: no font files to download, so every style works offline and costs nothing. */
 const FONT_STYLE: Record<ClockFont, TextStyle> = {
@@ -51,6 +51,8 @@ export function mix(colors: string[], t: number, alpha = 1): string {
 }
 
 const SLICES = 14;
+/** Texture uses finer slices, so its fade from see-through to solid shows no bands. */
+const TEXTURE_SLICES = 24;
 /**
  * Android draws a text shadow at the text's own opacity when the shadow colour is fully opaque, so a clear text
  * would lose its glow. A shadow colour a hair short of opaque makes Android use the shadow's own opacity instead.
@@ -61,6 +63,7 @@ export type ClockLook = {
   style: ClockStyle;
   font: ClockFont;
   color: ClockColor;
+  finish: ClockFinish;
   weight: ClockWeight;
   align: ClockAlign;
   size: number;
@@ -130,17 +133,25 @@ function Digits({ text, style, look, size }: { text: string; style: TextStyle; l
     const lit = mix(colors, 0.5);
     return <Text style={[base, { color: lit, textShadowColor: mix(colors, 0.5, 0.6), textShadowRadius: 10 }]}>{text}</Text>;
   }
-  if (colors.length === 1) {
+  const texture = look.finish === 'texture';
+  if (colors.length === 1 && !texture) {
     return <Text style={[base, { color: colors[0], textShadowColor: 'rgba(0,0,0,0.18)', textShadowRadius: 18 }]}>{text}</Text>;
   }
-  const slice = lineHeight / SLICES;
+  // Texture: see-through at the top, nearly solid at the foot.
+  const count = texture ? TEXTURE_SLICES : SLICES;
+  const edge = (i: number) => Math.round((i * lineHeight) / count);
   return (
     <View style={{ height: lineHeight, alignSelf: 'stretch' }}>
-      {Array.from({ length: SLICES }, (_, i) => (
-        <View key={i} style={[styles.slice, { top: i * slice, height: slice + 0.5 }]}>
-          <Text style={[base, { color: mix(colors, i / (SLICES - 1)), marginTop: -i * slice }]}>{text}</Text>
-        </View>
-      ))}
+      {Array.from({ length: count }, (_, i) => {
+        const t = i / (count - 1);
+        // See-through slices must not overlap: the doubled strip would show as a line.
+        const height = edge(i + 1) - edge(i) + (texture ? 0 : 0.5);
+        return (
+          <View key={i} style={[styles.slice, { top: edge(i), height }]}>
+            <Text style={[base, { color: mix(colors, t, texture ? 0.58 + 0.38 * t : 1), marginTop: -edge(i) }]}>{text}</Text>
+          </View>
+        );
+      })}
     </View>
   );
 }

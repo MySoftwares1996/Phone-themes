@@ -723,6 +723,7 @@ export function LockScreen({
     style: config.style,
     font: config.font,
     color: config.color,
+    finish: config.finish,
     weight: config.weight,
     align: config.align,
     size: glance ? Math.min(config.clockSize, 110) : config.clockSize,

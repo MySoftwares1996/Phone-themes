@@ -147,6 +147,13 @@ function Options({ section, lock, set }: { section: Section; lock: LockConfig; s
               </Pressable>
             ))}
           </Group>
+          {/* Outline, Neon, Digital, Analog and the Glass font draw their digits their own way. */}
+          {!['outline', 'neon', 'digital', 'analog'].includes(lock.style) && lock.font !== 'glass' && (
+            <Group title="Clock look">
+              <Chip label="Texture" on={lock.finish === 'texture'} onPress={() => set({ finish: 'texture' })} />
+              <Chip label="Contrast" on={lock.finish === 'contrast'} onPress={() => set({ finish: 'contrast' })} />
+            </Group>
+          )}
           <SizeControl value={lock.clockSize} set={(clockSize) => set({ clockSize })} />
           <Group title="Position">
             <Chip label="Top" on={lock.position === 'top'} onPress={() => set({ position: 'top' })} />

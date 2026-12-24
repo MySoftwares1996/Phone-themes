@@ -15,12 +15,15 @@ export type ClockWeight = 'thin' | 'light' | 'regular' | 'bold' | 'heavy';
 export type ClockPlace = 'top' | 'middle' | 'lower';
 export type ClockAlign = 'left' | 'center' | 'right';
 export type DatePlace = 'above' | 'below' | 'hidden';
+export type ClockFinish = 'contrast' | 'texture';
 
 export type LockConfig = {
   /** The whole look of the clock; picking one also sets the fine-tuning below to that look's own. */
   style: ClockStyle;
   font: ClockFont;
   color: ClockColor;
+  /** Contrast is solid digits; Texture lets the wallpaper show softly through them. */
+  finish: ClockFinish;
   /** The clock's text size (the dial's size for Analog), CLOCK_MIN to CLOCK_MAX; shrunk to fit the width. */
   clockSize: number;
   weight: ClockWeight;
@@ -77,6 +80,7 @@ export const DEFAULT_LOCK: LockConfig = {
   style: 'stacked',
   font: 'bold',
   color: 'white',
+  finish: 'contrast',
   clockSize: 150,
   weight: 'regular',
   position: 'top',
@@ -115,6 +119,7 @@ export function normalizeLock(saved: unknown): LockConfig {
     style: pick(s.style, STYLE_IDS, DEFAULT_LOCK.style),
     font: pick(s.font, FONT_IDS, DEFAULT_LOCK.font),
     color: pick(s.color, COLOR_IDS, DEFAULT_LOCK.color),
+    finish: pick(s.finish, ['contrast', 'texture'] as const, DEFAULT_LOCK.finish),
     clockSize: Math.round(Math.min(CLOCK_MAX, Math.max(CLOCK_MIN, size))),
     weight: pick(s.weight, WEIGHT_IDS, DEFAULT_LOCK.weight),
     position: pick(s.position, ['top', 'middle', 'lower'] as const, DEFAULT_LOCK.position),
