@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { type ComponentProps, useCallback, useEffect, useRef, useState } from 'react';
+import { type ComponentProps, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -715,10 +715,16 @@ export function WidgetsPage({
   }, [pages, editing, screenWidth, count, page]);
   useEffect(() => () => pages.dragAt(null), [pages]);
   const held = lifted !== null;
-  useEffect(() => {
+  // The screen shown is placed by layout, so touches land where the widgets are drawn (a transform left in place
+  // puts them elsewhere on Android). The slide is only the way there from the screen before.
+  const lastPage = useRef(page);
+  useLayoutEffect(() => {
+    const from = lastPage.current;
+    lastPage.current = page;
     // Under a dragged widget the screen changes at once, so the widget stays under the finger.
-    if (held || reduceMotion()) slide.setValue(-page * screenWidth);
-    else Animated.timing(slide, { toValue: -page * screenWidth, duration: 250, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    if (from === page || held || reduceMotion()) return slide.setValue(0);
+    slide.setValue((page - from) * screenWidth);
+    Animated.timing(slide, { toValue: 0, duration: 250, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
   }, [slide, page, screenWidth, held]);
 
   // Each home screen: its rows, its widgets' size, and where each one sits (for drag and drop).
@@ -827,7 +833,10 @@ export function WidgetsPage({
       )}
 
       {box.width > 0 && (
-        <Animated.View style={[styles.strip, { width: box.width * count, transform: [{ translateX: slide }] }]} pointerEvents="box-none">
+        <Animated.View
+          style={[styles.strip, { width: box.width * count, marginLeft: -page * box.width, transform: [{ translateX: slide }] }]}
+          pointerEvents="box-none"
+        >
           {screens.map(({ list, rows, lines, unit }, p) => (
             <View
               key={p}

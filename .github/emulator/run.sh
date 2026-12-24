@@ -215,6 +215,10 @@ home
 if see "Swipe up for apps"; then
   tap_node "Swipe up for apps"; sleep 2; expect "Report a problem" "A tap on the swipe hint opens Settings"
 fi
+home; dump
+if xy=$(find_node "^Search apps and web$"); then
+  adb shell input tap $((W / 10)) "${xy#* }"; sleep 2; expect "Report a problem" "A tap beside the Search button opens Settings"
+fi
 if open_settings; then
   shot settings
   expect "Home screen" "Settings opens with Home screen"
@@ -264,7 +268,8 @@ adb shell input swipe $((W / 5)) $((H * 55 / 100)) $((W * 4 / 5)) $((H * 55 / 10
 expect "Home screen 1 of 2" "A swipe to the right shows the first screen"
 adb shell input swipe $((W * 4 / 5)) $((H * 55 / 100)) $((W / 5)) $((H * 55 / 100)) 250; sleep 2
 expect "Home screen 2 of 2" "A swipe to the left shows the second screen"
-hold_widget; drag_to_edge 8; tap_node "^Done$" || fail "No Done button after dragging back"
+hold_widget; expect "Add widget" "Holding a widget on the second screen opens editing"
+drag_to_edge 8; tap_node "^Done$" || fail "No Done button after dragging back"
 sleep 2; shot widget-back
 if see "Open Settings" && ! screen_has "Home screen [0-9] of"; then pass "Dragged back, the empty second screen goes away"; else fail "The second home screen did not go away"; fi
 animations 1

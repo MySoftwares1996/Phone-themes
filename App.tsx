@@ -130,7 +130,8 @@ function HomeScreen() {
       <BlurTargetView ref={homeRef} style={styles.fill}>
         <LinearGradient colors={THEMES[settings.theme].home} style={StyleSheet.absoluteFill} />
         {/* Empty space around the Search button and the bottom icons opens Settings too. */}
-        <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={openHelp} />
+        {/* collapsable: without it Android drops this view (it draws nothing) and the taps with it. */}
+        <Pressable accessible={false} collapsable={false} style={StyleSheet.absoluteFill} onPress={openHelp} />
         <SafeAreaView
           style={styles.fill}
           pointerEvents="box-none"
