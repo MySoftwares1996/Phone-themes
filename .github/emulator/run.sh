@@ -290,6 +290,8 @@ adb shell locksettings clear --old $PIN >/dev/null 2>&1
 log "== Charging animation"
 home
 overlay() { sh_ dumpsys window windows | grep -q "PhoneThemesCharging"; }
+# The test emulator runs with animations off; turn them on so the moving drawing is what gets tried.
+adb shell settings put global animator_duration_scale 1
 adb shell dumpsys battery unplug >/dev/null; sleep 5
 adb shell dumpsys battery set level 46 >/dev/null
 adb shell dumpsys battery set ac 1 >/dev/null; sleep 2

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, View, type TextStyle } from 'react-native';
+import { PixelRatio, StyleSheet, View, type TextStyle } from 'react-native';
 
 import { Text } from '../design/systemFont';
 import { shortTime } from '../hooks/useMinute';
@@ -60,7 +60,7 @@ type ClockProps = {
 export const towardsWhite = (hex: string, by: number) =>
   `#${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - by) + 255 * by).toString(16).padStart(2, '0')).join('')}`;
 
-const SLICES = 12;
+const SLICES = 28;
 
 /**
  * The clock in the chosen finish. Text cannot be filled with a gradient without another native library, so "Texture"
@@ -71,7 +71,8 @@ export function Clock({ finish = 'contrast', ...props }: ClockProps & { finish?:
   if (finish !== 'texture') return <Digits {...props} />;
   // White has nothing to shade from, so it starts at a soft violet.
   const top = props.colour === '#FFFFFF' ? '#C9BFFF' : props.colour;
-  const step = height / SLICES;
+  // Cut on whole pixels, so no line shows between one slice and the next.
+  const edge = (i: number) => PixelRatio.roundToNearestPixel((i * height) / SLICES);
   return (
     <View>
       {/* Gives the size; drawn unseen until measured. */}
@@ -86,9 +87,9 @@ export function Clock({ finish = 'contrast', ...props }: ClockProps & { finish?:
               key={i}
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
-              style={[styles.slice, { top: i * step, height: step, opacity: 0.65 + t * 0.33 }]}
+              style={[styles.slice, { top: edge(i), height: edge(i + 1) - edge(i), opacity: 0.68 + t * 0.3 }]}
             >
-              <View style={{ position: 'absolute', left: 0, right: 0, top: -i * step, height }}>
+              <View style={{ position: 'absolute', left: 0, right: 0, top: -edge(i), height }}>
                 <Digits {...props} colour={towardsWhite(top, t * 0.8)} />
               </View>
             </View>

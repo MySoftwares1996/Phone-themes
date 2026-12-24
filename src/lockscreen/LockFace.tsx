@@ -63,7 +63,7 @@ export function LockFace({ layout, look, onPick }: { layout: Layout; look: Look;
       <LinearGradient colors={scene} style={StyleSheet.absoluteFill} />
       {look.photo && <Image source={{ uri: look.photo }} style={StyleSheet.absoluteFill} resizeMode="cover" blurRadius={look.blur * 20} />}
       {look.photo && <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0,0,0,${(look.dim * 0.8).toFixed(2)})` }]} />}
-      <View style={[styles.content, glance && styles.glance, { paddingTop: insets.top + (glance ? 24 : 48), paddingBottom: insets.bottom + 88 }]}>
+      <View style={[styles.content, glance && styles.glance, { paddingTop: insets.top + (glance ? 24 : 48) + (onPick ? (glance ? 36 : 16) : 0), paddingBottom: insets.bottom + 88 }]}>
         {(layout === 'big' || glance) && dateText}
         <Pressable
           accessibilityRole={onPick ? 'button' : undefined}
