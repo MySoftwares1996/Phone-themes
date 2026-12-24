@@ -578,6 +578,30 @@ if tap_node "^Shell, [0-9]+ notifications?$"; then
 else
   fail "No notification card to tap"
 fi
+log "== A long list of notifications scrolls"
+home
+if open_settings && tap_node "^Lock screen(,|$)" && sleep 2 && tap_node "^Customize(,|$)" && sleep 3 && tap_node "^Notifications" && sleep 2; then
+  tap_node "^List$"; sleep 1; tap_node "^Show text$"; sleep 1
+  back; sleep 1; tap_node "^Done$"; sleep 2
+  adb shell locksettings set-pin $PIN >/dev/null 2>&1
+  home
+  for i in 1 2 3 4 5 6 7 8 9; do adb shell "cmd notification post -t 'Listed $i' list-$i 'message $i'" >/dev/null; sleep 1; done
+  sleep 6
+  adb shell input keyevent KEYCODE_SLEEP; sleep 5; adb shell input keyevent KEYCODE_WAKEUP; sleep 4
+  shot list-before
+  # The lowest card in sight, swiped upwards: the list moves.
+  adb shell input swipe $((W / 2)) $((H * 74 / 100)) $((W / 2)) $((H * 55 / 100)) 400; sleep 3
+  shot list-after
+  expect "Notifications · " "A swipe up on a long list stays on the lock screen"
+  screen_has "Listed 1([^0-9]|$)|Listed 2|Listed 3" && pass "The older notifications come into sight" || fail "The list did not move to the older notifications"
+  # Above the list, the swipe up still unlocks.
+  adb shell input swipe $((W / 2)) $((H * 38 / 100)) $((W / 2)) $((H * 8 / 100)) 250; sleep 3
+  shot list-pin
+  dump; screen_has "Notifications · " && fail "A swipe up above the list did not ask for the PIN" || pass "A swipe up above the list asks for the PIN"
+  adb shell input text $PIN; adb shell input keyevent KEYCODE_ENTER; sleep 4
+else
+  fail "Could not choose the list of notifications"
+fi
 adb shell locksettings clear --old $PIN >/dev/null 2>&1
 log "== Charging animation"
 home

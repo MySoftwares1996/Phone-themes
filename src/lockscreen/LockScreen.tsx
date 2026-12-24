@@ -1,13 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
   Animated,
   AppState,
   BackHandler,
   Image,
   PanResponder,
+  ScrollView,
   Pressable,
   StyleSheet,
   View,
@@ -210,7 +211,9 @@ function Region({
       accessibilityLabel={`Edit ${id}`}
       style={[style, styles.region, selected === id && styles.regionOn]}
     >
-      <View pointerEvents="none">{children}</View>
+      <View pointerEvents="none" style={styles.shrink}>
+        {children}
+      </View>
     </Pressable>
   );
 }
@@ -427,26 +430,54 @@ function SwipeAway({ children, onClear, enabled }: { children: ReactNode; onClea
   );
 }
 
-/** Heights on screen: the "Notifications" line, the "+N more" line, the gap, a card and the fold under a stack. */
-const HEAD = 38;
-const MORE = 24;
-const GAP = 8;
-const CARD = 60;
-const LONG_CARD = 78;
-const FOLD = 9;
-
-/** How many of `cards` (their heights) fit in `room`, keeping a line for "+N more" when some are left out. */
-export function fitting(cards: number[], room: number, head: number, scale = 1): number {
-  let used = head * scale;
-  let n = 0;
-  while (n < cards.length) {
-    const next = used + cards[n] * scale + GAP;
-    if (next + (n + 1 < cards.length ? MORE * scale : 0) > room) break;
-    used = next;
-    n++;
+/** Whether a finger is on a card list that has more than fits: a swipe up there moves the list, and must not unlock. */
+export class ListTouch {
+  private scrolls = false;
+  private inside = false;
+  setScrolls(value: boolean) {
+    this.scrolls = value;
   }
-  // One is always shown, however little room there is.
-  return Math.max(1, n);
+  setInside(value: boolean) {
+    this.inside = value;
+  }
+  holds() {
+    return this.inside && this.scrolls;
+  }
+}
+
+/** The notification cards, all of them: moved with the finger when there are more than there is room for. */
+function CardList({ children, finger }: { children: ReactNode; finger: ListTouch }) {
+  const [view, setView] = useState(0);
+  const [content, setContent] = useState(0);
+  const scrolls = view > 0 && content > view + 1;
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  useEffect(() => {
+    finger.setScrolls(scrolls);
+    return () => finger.setScrolls(false);
+  }, [finger, scrolls]);
+  // The phone woken again shows the newest.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && scroller.current?.scrollTo({ y: 0, animated: false }));
+    return () => sub.remove();
+  }, []);
+  return (
+    <ScrollView
+      ref={scroller}
+      style={styles.cardScroll}
+      contentContainerStyle={styles.cards}
+      // A list that all fits lets the swipe up through, to unlock as before.
+      scrollEnabled={scrolls}
+      // The bar stays in sight, to say there is more.
+      persistentScrollbar
+      onLayout={(e) => setView(e.nativeEvent.layout.height)}
+      onContentSizeChange={(_w, h) => setContent(h)}
+      onTouchStart={() => finger.setInside(true)}
+      onTouchEnd={() => finger.setInside(false)}
+      onTouchCancel={() => finger.setInside(false)}
+    >
+      {children}
+    </ScrollView>
+  );
 }
 
 function Notes({
@@ -454,17 +485,14 @@ function Notes({
   config,
   now,
   preview,
-  room,
+  finger,
 }: {
   items: Waiting[];
   config: LockConfig;
   now: number;
   preview: boolean;
-  /** The height left for notifications; 0 until the screen has been measured. */
-  room: number;
+  finger: ListTouch;
 }) {
-  // Larger phone text makes each card taller.
-  const scale = Math.min(useWindowDimensions().fontScale || 1, CARD_TEXT_CAP);
   const [expanded, setExpanded] = useState(false);
   // Cleared here: gone at once, while Android removes them (the list is read again when it does).
   const [cleared, setCleared] = useState<ReadonlySet<string>>(() => new Set());
@@ -542,74 +570,69 @@ function Notes({
   }
 
   if (config.notes === 'list') {
-    const height = hidden ? CARD : LONG_CARD;
-    const shown = items.slice(0, room ? fitting(items.map(() => height), room, header ? HEAD : 0, scale) : 4);
-    const more = items.length - shown.length;
     return (
       <View style={styles.notes}>
         {header}
-        {shown.map((n) => (
-          <SwipeAway key={n.key} enabled={clears} onClear={() => clearKeys([n])}>
-            <Pressable onPress={() => open(n)} accessibilityLabel={hidden ? `${n.appLabel} notification` : `${n.appLabel}: ${n.title}`}>
-              <Card dark={dark} style={styles.note}>
-                <AppBadge packageName={n.packageName} size={34} />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.noteTitle} numberOfLines={1}>
-                    {hidden ? n.appLabel : n.title || n.appLabel}
-                  </Text>
-                  <Text style={styles.noteSub} numberOfLines={hidden ? 1 : 2}>
-                    {hidden ? 'Notification' : n.text || n.appLabel}
-                  </Text>
-                </View>
-                <Text style={styles.noteWhen}>{ago(n.postTime, now)}</Text>
-              </Card>
-            </Pressable>
-          </SwipeAway>
-        ))}
-        {more > 0 && <Text style={styles.more}>+{more} more</Text>}
+        <CardList finger={finger}>
+          {items.map((n) => (
+            <SwipeAway key={n.key} enabled={clears} onClear={() => clearKeys([n])}>
+              <Pressable onPress={() => open(n)} accessibilityLabel={hidden ? `${n.appLabel} notification` : `${n.appLabel}: ${n.title}`}>
+                <Card dark={dark} style={styles.note}>
+                  <AppBadge packageName={n.packageName} size={34} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.noteTitle} numberOfLines={1}>
+                      {hidden ? n.appLabel : n.title || n.appLabel}
+                    </Text>
+                    <Text style={styles.noteSub} numberOfLines={hidden ? 1 : 2}>
+                      {hidden ? 'Notification' : n.text || n.appLabel}
+                    </Text>
+                  </View>
+                  <Text style={styles.noteWhen}>{ago(n.postTime, now)}</Text>
+                </Card>
+              </Pressable>
+            </SwipeAway>
+          ))}
+        </CardList>
       </View>
     );
   }
 
-  // As many apps as there is room for, newest first; the rest folded behind "+N more".
-  const heights = stacks.map((s) => CARD + (s.count > 1 ? FOLD : 0));
-  const shown = stacks.slice(0, room ? fitting(heights, room, header ? HEAD : 0, scale) : 2);
-  const more = stacks.length - shown.length;
   return (
     <View style={styles.notes}>
       {header}
-      {shown.map((s) => {
-        const newest = items.find((n) => n.packageName === s.packageName);
-        return (
-          <SwipeAway
-            key={s.packageName}
-            enabled={clears}
-            onClear={() => clearKeys(items.filter((n) => n.packageName === s.packageName))}
-          >
-            <Pressable onPress={() => open(newest)} accessibilityLabel={`${s.appLabel}, ${s.count} notifications`}>
-              <Card dark={dark} style={styles.note}>
-                <AppBadge packageName={s.packageName} size={36} />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.noteTitle} numberOfLines={1}>
-                    {s.appLabel} · {s.count} {s.count === 1 ? 'notification' : 'notifications'}
-                  </Text>
-                  <Text style={styles.noteSub} numberOfLines={1}>
-                    {hidden ? 'Unlock to see them' : newest?.title || newest?.text || 'Unlock to see them'}
-                  </Text>
-                </View>
-                <Text style={styles.noteWhen}>{ago(s.latest, now)}</Text>
-              </Card>
-              {s.count > 1 && <View style={[styles.peek, dark && { backgroundColor: 'rgba(12,12,20,0.4)' }]} />}
-            </Pressable>
-          </SwipeAway>
-        );
-      })}
-      {more > 0 && <Text style={styles.more}>+{more} more {more === 1 ? 'app' : 'apps'}</Text>}
-      {config.notes === 'count' && (
-        <Pressable onPress={() => setExpanded(false)} accessibilityRole="button" accessibilityLabel="Show fewer notifications" hitSlop={10} style={{ alignSelf: 'center' }}>
-          <Text style={styles.more}>Show less</Text>
-        </Pressable>
-      )}
+      <CardList finger={finger}>
+        {stacks.map((s) => {
+          const newest = items.find((n) => n.packageName === s.packageName);
+          return (
+            <SwipeAway
+              key={s.packageName}
+              enabled={clears}
+              onClear={() => clearKeys(items.filter((n) => n.packageName === s.packageName))}
+            >
+              <Pressable onPress={() => open(newest)} accessibilityLabel={`${s.appLabel}, ${s.count} notifications`}>
+                <Card dark={dark} style={styles.note}>
+                  <AppBadge packageName={s.packageName} size={36} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.noteTitle} numberOfLines={1}>
+                      {s.appLabel} · {s.count} {s.count === 1 ? 'notification' : 'notifications'}
+                    </Text>
+                    <Text style={styles.noteSub} numberOfLines={1}>
+                      {hidden ? 'Unlock to see them' : newest?.title || newest?.text || 'Unlock to see them'}
+                    </Text>
+                  </View>
+                  <Text style={styles.noteWhen}>{ago(s.latest, now)}</Text>
+                </Card>
+                {s.count > 1 && <View style={[styles.peek, dark && { backgroundColor: 'rgba(12,12,20,0.4)' }]} />}
+              </Pressable>
+            </SwipeAway>
+          );
+        })}
+        {config.notes === 'count' && (
+          <Pressable onPress={() => setExpanded(false)} accessibilityRole="button" accessibilityLabel="Show fewer notifications" hitSlop={10} style={{ alignSelf: 'center' }}>
+            <Text style={styles.more}>Show less</Text>
+          </Pressable>
+        )}
+      </CardList>
     </View>
   );
 }
@@ -769,7 +792,6 @@ function LockPage({
   const buds = useBuds(minute);
 
   const music = useNowPlaying(config.media);
-  const [room, setRoom] = useState(0);
   // Music or notifications waiting: the Tall clock makes room for them, as there is not space for both.
   const busy = !preview && ((config.media && !!(music.playing?.playing || music.playing?.title)) || (config.privacy !== 'none' && items.length > 0));
   const reduce = reduceMotion();
@@ -780,6 +802,7 @@ function LockPage({
   // Swipe left: the camera.
   const [lift] = useState(() => new Animated.Value(0));
   const [gesture] = useState(() => new Crossing());
+  const [finger] = useState(() => new ListTouch());
   const settleBack = useCallback(() => {
     gesture.reset();
     Animated.spring(lift, { toValue: 0, useNativeDriver: true, bounciness: 6 }).start();
@@ -789,7 +812,7 @@ function LockPage({
     () =>
       PanResponder.create({
         onMoveShouldSetPanResponder: (_e, g) =>
-          !preview && ((g.dy < -8 && Math.abs(g.dy) > Math.abs(g.dx)) || (g.dx < -14 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5)),
+          !preview && ((g.dy < -8 && Math.abs(g.dy) > Math.abs(g.dx) && !finger.holds()) || (g.dx < -14 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5)),
         onPanResponderMove: (_e, g) => {
           if (Math.abs(g.dx) > Math.abs(g.dy)) return;
           lift.setValue(Math.min(0, g.dy));
@@ -813,7 +836,7 @@ function LockPage({
         },
         onPanResponderTerminate: settleBack,
       }),
-    [height, width, lift, settleBack, threshold, preview, gesture],
+    [height, width, lift, settleBack, threshold, preview, gesture, finger],
   );
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => s === 'active' && lift.setValue(0));
@@ -983,17 +1006,15 @@ function LockPage({
         {widgetRow}
         <View style={styles.rest}>
           {config.media && <NowPlayingCard music={music} dark={config.shade} big={config.bigMedia} />}
-          <View style={styles.rest} onLayout={(e) => setRoom(e.nativeEvent.layout.height)}>
-            <Region preview={preview} id="notes" selected={selected} onRegion={onRegion}>
+            <Region preview={preview} id="notes" selected={selected} onRegion={onRegion} style={styles.shrink}>
               {preview && (config.privacy === 'none' || items.length === 0) ? (
                 <Text style={[styles.more, { paddingVertical: 10 }]}>
                   {config.privacy === 'none' ? 'Notifications: off' : 'Notifications show here'}
                 </Text>
               ) : (
-                <Notes items={items} config={config} now={now.getTime()} preview={preview} room={room} />
+                <Notes items={items} config={config} now={now.getTime()} preview={preview} finger={finger} />
               )}
             </Region>
-          </View>
         </View>
       </Animated.View>
 
@@ -1111,7 +1132,11 @@ const styles = StyleSheet.create({
   liveTitle: { color: '#fff', fontSize: 14, fontWeight: '600' },
   liveSub: { color: 'rgba(200,210,235,0.9)', fontSize: 12, marginTop: 1 },
   liveValue: { color: '#fff', fontSize: 20, fontWeight: '700' },
-  notes: { gap: 8 },
+  notes: { gap: 8, flexShrink: 1 },
+  shrink: { flexShrink: 1 },
+  // Out to the screen's edges, so that a card swiped away is not cut off short of them.
+  cardScroll: { flexGrow: 0, marginHorizontal: -14 },
+  cards: { gap: 8, paddingHorizontal: 14 },
   noteHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 6, marginBottom: 2 },
   noteHeadText: { color: '#fff', fontSize: 12.5, fontWeight: '700' },
   clearChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 13, paddingVertical: 7, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.18)', boxShadow: GLASS },

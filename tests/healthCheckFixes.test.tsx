@@ -1,10 +1,11 @@
 // One test for each fault the health check of 24 December found and fixed, so that none can come back unnoticed.
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { PermissionsAndroid, Platform } from 'react-native';
+import { PermissionsAndroid, Platform, ScrollView } from 'react-native';
 
 import { shared as mockFake } from './helpers';
 
 let mockPicked: string | null = null;
+let mockWaiting: object[] = [];
 const mockReload = jest.fn(async () => {});
 const mockOpen = jest.fn();
 
@@ -16,6 +17,10 @@ jest.mock('../modules/launcher-kit', () => {
     supportsLockScreen: () => true,
     getInstalledAppsAsync: async () => [],
     getPhoneStatus: () => ({ batteryLevel: 50, charging: false }),
+    hasNotificationAccess: () => mockWaiting.length > 0,
+    getNotificationsVersion: () => 1,
+    getNotifications: () => mockWaiting,
+    supportsNotificationActions: () => true,
   };
   return { LauncherKit: new Proxy(base, { get: (t, n: string) => (n in t ? t[n] : () => null) }) };
 });
@@ -45,7 +50,7 @@ import { openApp } from '../src/components/InstalledAppIcon';
 import { closeConfirm } from '../src/confirm';
 import { CARD_TEXT_CAP } from '../src/design/systemFont';
 import { loadLock, saveLock } from '../src/lockscreen/config';
-import { fitting, LockScreen } from '../src/lockscreen/LockScreen';
+import { ListTouch, LockScreen } from '../src/lockscreen/LockScreen';
 import { restApp, wakeApp } from '../src/rest';
 import { applyTheme, themeBefore } from '../src/settings/themes';
 import { applyBackup, makeBackup, partNames, readBackup } from '../src/support/backup';
@@ -77,6 +82,7 @@ const CARD = JSON.stringify({ on: true, name: 'A', blood: '', contact: 'Asha', p
 beforeEach(() => {
   store.clear();
   mockPicked = null;
+  mockWaiting = [];
   mockReload.mockClear();
   mockOpen.mockClear();
   granted = false;
@@ -219,16 +225,37 @@ test('HC-09: the editor’s preview keeps to the same large-text limit as the lo
   expect([...new Set(caps)]).toEqual([CARD_TEXT_CAP]);
 });
 
-test('lock screen: widgets sit under the clock, and notifications take the room that is left', async () => {
-  // As many cards as fit; one is kept even when nothing does.
-  expect(fitting([60, 60, 60, 60], 300, 38)).toBe(3);
-  expect(fitting([60, 60], 300, 38)).toBe(2);
-  expect(fitting([60, 60, 60], 40, 38)).toBe(1);
-  expect(fitting([60, 60, 60, 60], 300, 38, CARD_TEXT_CAP)).toBe(2);
+test('lock screen: widgets sit under the clock', async () => {
   // A saved setting from before this change is simply ignored.
   store.set('lockStyle', JSON.stringify({ widgetsLow: true }));
   const r = await show(<LockScreen config={loadLock()} preview />);
   const drawn = words(r);
   expect(loadLock()).not.toHaveProperty('widgetsLow');
   expect(drawn.indexOf('Notifications show here')).toBeGreaterThan(drawn.indexOf('Charging'));
+});
+
+test('lock screen: every app gets a card, and a long list scrolls without unlocking', async () => {
+  mockWaiting = ['one', 'two', 'three', 'four', 'five', 'six'].map((app, i) => ({
+    key: app, packageName: `com.${app}`, appName: app, title: app, text: '', postTime: 1000 + i, clearable: true,
+  }));
+  const r = await show(<LockScreen config={loadLock()} />);
+  for (const app of ['one', 'six']) expect(words(r)).toContain(app);
+  expect(words(r)).not.toContain('more app');
+  const list = () => r.root.findByType(ScrollView);
+  // All of it fits: a swipe up on the cards still unlocks.
+  await act(async () => {
+    list().props.onLayout({ nativeEvent: { layout: { height: 300 } } });
+    list().props.onContentSizeChange(0, 200);
+  });
+  expect(list().props.scrollEnabled).toBe(false);
+  await act(async () => list().props.onContentSizeChange(0, 500));
+  expect(list().props.scrollEnabled).toBe(true);
+
+  const finger = new ListTouch();
+  finger.setInside(true);
+  expect(finger.holds()).toBe(false);
+  finger.setScrolls(true);
+  expect(finger.holds()).toBe(true);
+  finger.setInside(false);
+  expect(finger.holds()).toBe(false);
 });
