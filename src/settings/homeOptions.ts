@@ -26,7 +26,7 @@ export const HOME_DEFAULTS: HomeOptions = {
   rows: 6,
   themedIcons: false,
   searchBar: true,
-  iconShape: 'circle',
+  iconShape: 'squircle',
   iconSize: 'medium',
 };
 

@@ -4,13 +4,9 @@ import { Linking, Platform } from 'react-native';
 import { launchIntent } from './launch';
 import { openPhoneApp } from './phoneApp';
 
-export type Logo = { icon: string; colors: [string, string] };
-
 export type Shortcut = {
-  key: string;
+  key: 'phone' | 'messages' | 'browser' | 'camera';
   label: string;
-  /** Full-color icon (Ionicons name on a gradient), shown until the phone's own app is known. */
-  logo: Logo;
   /** Android package to open, when known. */
   androidPackage?: string;
   /** Android request that opens whichever app the phone has for this (when the package above isn't installed). */
@@ -20,10 +16,10 @@ export type Shortcut = {
 };
 
 export const dockShortcuts: Shortcut[] = [
-  { key: 'phone', label: 'Phone', logo: { icon: 'call', colors: ['#5DE27A', '#1FA83F'] }, url: 'tel:' },
-  { key: 'messages', label: 'Messages', logo: { icon: 'chatbubble', colors: ['#64D2FF', '#0A84FF'] }, url: 'sms:' },
-  { key: 'browser', label: 'Browser', logo: { icon: 'compass', colors: ['#FFB340', '#FF7A00'] }, url: 'https://www.google.com' },
-  { key: 'camera', label: 'Camera', logo: { icon: 'camera', colors: ['#9A9AA0', '#3A3A3E'] }, androidPackage: 'com.android.camera', intent: 'android.media.action.STILL_IMAGE_CAMERA' },
+  { key: 'phone', label: 'Phone', url: 'tel:' },
+  { key: 'messages', label: 'Messages', url: 'sms:' },
+  { key: 'browser', label: 'Browser', url: 'https://www.google.com' },
+  { key: 'camera', label: 'Camera', androidPackage: 'com.android.camera', intent: 'android.media.action.STILL_IMAGE_CAMERA' },
 ];
 
 /**

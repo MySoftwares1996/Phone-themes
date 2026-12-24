@@ -9,6 +9,8 @@ import { CORNER, ICON_DP } from '../settings/homeOptions';
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import { recordAppOpened } from '../openedApps';
 import { useTheme } from '../theme/ThemeContext';
+import { glassIconFor, glassKind } from '../icons/glassIcons';
+import { GlassTile } from './GlassTile';
 import { Press } from './Press';
 import { noted } from '../support/errorLog';
 
@@ -38,14 +40,15 @@ function remember(key: string, uri: string) {
   iconCache.set(key, uri);
 }
 
-/** An app's own icon (data URI), '' until loaded. */
+/** An app's picture: the launcher's glass one where it has one, else the app's own (data URI), '' until loaded. */
 export function useAppIcon(packageName: string, corner: number) {
   const cacheKey = cacheKeyOf(packageName, corner);
   const [loaded, setLoaded] = useState<{ key: string; uri: string } | null>(null);
-  const icon = iconCache.get(cacheKey) ?? (loaded?.key === cacheKey ? loaded.uri : '');
+  const ours = glassIconFor(packageName);
+  const icon = ours || (iconCache.get(cacheKey) ?? (loaded?.key === cacheKey ? loaded.uri : ''));
 
   useEffect(() => {
-    if (iconCache.has(cacheKey) || !LauncherKit) return;
+    if (ours || iconCache.has(cacheKey) || !LauncherKit) return;
     let cancelled = false;
     readIcon(LauncherKit, packageName, corner)
       .then((uri) => {
@@ -56,7 +59,7 @@ export function useAppIcon(packageName: string, corner: number) {
     return () => {
       cancelled = true;
     };
-  }, [cacheKey, packageName, corner]);
+  }, [ours, cacheKey, packageName, corner]);
 
   return icon;
 }
@@ -72,7 +75,7 @@ export function useIconPreload(apps: InstalledApp[]) {
     const kit = LauncherKit;
     if (!kit || apps.length === 0) return;
     let stopped = false;
-    const queue = apps.map((a) => a.packageName);
+    const queue = apps.map((a) => a.packageName).filter((p) => !glassKind(p));
     const worker = async () => {
       while (!stopped && queue.length > 0) {
         if (AppState.currentState !== 'active') {
@@ -108,13 +111,18 @@ export function IconImage({ uri, size, corner }: { uri: string; size: number; co
   const { settings } = useLauncherSettings();
   useLightScheme(); // themed icons follow the phone's colours
   const shape = { width: size, height: size, borderRadius: size * corner };
-  if (!settings.themedIcons) return <Image source={{ uri }} style={shape} />;
-  // Grey first, then the theme colour over the icon's own pixels only.
   return (
-    <View>
-      <Image source={{ uri }} style={[shape, styles.grey]} />
-      <Image source={{ uri }} style={[shape, styles.tint, { tintColor: md.primary }]} />
-    </View>
+    <GlassTile size={size} radius={size * corner}>
+      {settings.themedIcons ? (
+        // Grey first, then the theme colour over the icon's own pixels only.
+        <View>
+          <Image source={{ uri }} style={[shape, styles.grey]} />
+          <Image source={{ uri }} style={[shape, styles.tint, { tintColor: md.primary }]} />
+        </View>
+      ) : (
+        <Image source={{ uri }} style={shape} />
+      )}
+    </GlassTile>
   );
 }
 

@@ -24,7 +24,7 @@ const OLD_CHOICES_KEY = 'launcherSettingsBefore13';
 const SETTINGS_VERSION = 13;
 
 function save(settings: LauncherSettings) {
-  LauncherKit?.setSetting(STORAGE_KEY, JSON.stringify({ ...settings, version: SETTINGS_VERSION }));
+  LauncherKit?.setSetting(STORAGE_KEY, JSON.stringify({ ...settings, version: SETTINGS_VERSION, iosIcons: true }));
 }
 
 function load(): LauncherSettings {
@@ -43,10 +43,11 @@ function load(): LauncherSettings {
       swipeHintSeen: saved.swipeHintSeen === true,
       homeCardDismissed: saved.homeCardDismissed === true,
     };
-    if (old) {
-      LauncherKit?.setSetting(OLD_CHOICES_KEY, raw);
-      save(result);
-    }
+    if (old) LauncherKit?.setSetting(OLD_CHOICES_KEY, raw);
+    // The glass icons arrived with the rounded-square shape: switch to it once. It can be changed back.
+    const reshape = !saved.iosIcons && result.iconShape === 'circle';
+    if (reshape) result.iconShape = 'squircle';
+    if (old || reshape) save(result);
     return result;
   } catch (e) {
     noted('LauncherSettings')(e);
