@@ -34,6 +34,8 @@ export type AppNotification = {
   secret?: boolean;
   /** False for one Android will not let be swiped away, such as a music player's. Older APKs do not send it. */
   clearable?: boolean;
+  /** The app's name as Android has it, for apps with no home screen icon. Older APKs do not send it. */
+  appName?: string | null;
 };
 
 export type NowPlaying = {

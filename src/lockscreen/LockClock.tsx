@@ -98,6 +98,44 @@ function fitted(text: string, font: ClockFont, size: number, maxWidth: number): 
   return Math.max(24, Math.min(size, Math.floor(maxWidth / Math.max(1, units))));
 }
 
+/**
+ * See-through digits that are clearer in one place than another. Slices side by side show a hairline where they
+ * meet (most of all when stretched), so the digits are drawn once at their clearest and then thickened with layers
+ * that each reach from the top or the foot: nothing meets edge to edge.
+ */
+function Faded({ text, base, colors, height, alphaAt, glow }: {
+  text: string;
+  base: TextStyle;
+  colors: string[];
+  height: number;
+  alphaAt: (t: number) => number;
+  glow?: TextStyle;
+}) {
+  const alphas = Array.from({ length: TEXTURE_SLICES }, (_, i) => alphaAt(i / (TEXTURE_SLICES - 1)));
+  const clearest = alphas.indexOf(Math.min(...alphas));
+  const edge = (i: number) => Math.round((i * height) / TEXTURE_SLICES);
+  // What a layer must add over the one inside it to reach this band's strength.
+  const layers = alphas.flatMap((a, i) => {
+    if (i === clearest) return [];
+    const inner = alphas[i < clearest ? i + 1 : i - 1];
+    const add = 1 - (1 - a) / (1 - inner);
+    if (add < 0.005) return [];
+    const top = i < clearest ? 0 : edge(i);
+    return [{ i, top, height: i < clearest ? edge(i + 1) : height - edge(i), add }];
+  });
+  const colorAt = (i: number, a: number) => mix(colors, i / (TEXTURE_SLICES - 1), Math.round(a * 1000) / 1000);
+  return (
+    <View style={{ height, alignSelf: 'stretch' }}>
+      <Text style={[base, { color: colorAt(clearest, alphas[clearest]) }, glow]}>{text}</Text>
+      {layers.map((l) => (
+        <View key={l.i} style={[styles.slice, { top: l.top, height: l.height }]}>
+          <Text style={[base, { color: colorAt(l.i, l.add), marginTop: -l.top }]}>{text}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 /** One run of clock text in the look's colour: plain, a gradient of slices, hollow, glowing or clear glass. */
 function Digits({ text, style, look, size }: { text: string; style: TextStyle; look: ClockLook; size: number }) {
   const colors = COLORS.find((c) => c.id === look.color)?.colors ?? ['#FFFFFF'];
@@ -140,20 +178,15 @@ function Digits({ text, style, look, size }: { text: string; style: TextStyle; l
     return <Text style={[base, { color: colors[0], textShadowColor: 'rgba(0,0,0,0.18)', textShadowRadius: 18 }]}>{text}</Text>;
   }
   // Texture: see-through at the top, nearly solid at the foot.
-  const count = texture ? TEXTURE_SLICES : SLICES;
-  const edge = (i: number) => Math.round((i * lineHeight) / count);
+  if (texture) return <Faded text={text} base={base} colors={colors} height={lineHeight} alphaAt={(t) => 0.58 + 0.38 * t} />;
+  const slice = lineHeight / SLICES;
   return (
     <View style={{ height: lineHeight, alignSelf: 'stretch' }}>
-      {Array.from({ length: count }, (_, i) => {
-        const t = i / (count - 1);
-        // See-through slices must not overlap: the doubled strip would show as a line.
-        const height = edge(i + 1) - edge(i) + (texture ? 0 : 0.5);
-        return (
-          <View key={i} style={[styles.slice, { top: edge(i), height }]}>
-            <Text style={[base, { color: mix(colors, t, texture ? 0.58 + 0.38 * t : 1), marginTop: -edge(i) }]}>{text}</Text>
-          </View>
-        );
-      })}
+      {Array.from({ length: SLICES }, (_, i) => (
+        <View key={i} style={[styles.slice, { top: i * slice, height: slice + 0.5 }]}>
+          <Text style={[base, { color: mix(colors, i / (SLICES - 1)), marginTop: -i * slice }]}>{text}</Text>
+        </View>
+      ))}
     </View>
   );
 }
@@ -169,30 +202,26 @@ function Tall({ text, style, look, maxWidth, height }: { text: string; style: Te
   const line = Math.round(size * 1.1);
   const base: TextStyle = { ...style, textAlign: 'center', fontSize: size, lineHeight: line, includeFontPadding: false };
   const glass = look.style === 'tallGlass';
-  const edge = (i: number) => Math.round((i * line) / TEXTURE_SLICES);
   return (
     <View style={{ height, alignSelf: 'stretch' }}>
       <View style={{ height: line, transformOrigin: 'top', transform: [{ scaleY: height / line }] }}>
-        {!glass && colors.length === 1 ? (
+        {glass ? (
+          <Faded
+            text={text}
+            base={base}
+            colors={colors}
+            height={line}
+            alphaAt={(t) => Math.min(0.96, (0.75 - 1.6 * t + 1.45 * t * t) * (0.5 + look.clarity))}
+            glow={{ textShadowColor: 'rgba(255,255,255,0.4)', textShadowRadius: 2 }}
+          />
+        ) : colors.length === 1 ? (
           <Text style={[base, { color: colors[0], textShadowColor: 'rgba(0,0,0,0.18)', textShadowRadius: 14 }]}>{text}</Text>
         ) : (
-          Array.from({ length: TEXTURE_SLICES }, (_, i) => {
-            const t = i / (TEXTURE_SLICES - 1);
-            const alpha = glass ? Math.min(0.96, (0.75 - 1.6 * t + 1.45 * t * t) * (0.5 + look.clarity)) : 1;
-            return (
-              <View key={i} style={[styles.slice, { top: edge(i), height: edge(i + 1) - edge(i) + (glass ? 0 : 0.5) }]}>
-                <Text
-                  style={[
-                    base,
-                    { color: mix(colors, t, Math.round(alpha * 100) / 100), marginTop: -edge(i) },
-                    glass && { textShadowColor: 'rgba(255,255,255,0.4)', textShadowRadius: 2 },
-                  ]}
-                >
-                  {text}
-                </Text>
-              </View>
-            );
-          })
+          Array.from({ length: SLICES }, (_, i) => (
+            <View key={i} style={[styles.slice, { top: (i * line) / SLICES, height: line / SLICES + 0.5 }]}>
+              <Text style={[base, { color: mix(colors, i / (SLICES - 1)), marginTop: (-i * line) / SLICES }]}>{text}</Text>
+            </View>
+          ))
         )}
       </View>
     </View>

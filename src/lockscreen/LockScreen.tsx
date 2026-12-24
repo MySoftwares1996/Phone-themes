@@ -136,7 +136,7 @@ function useWaiting(enabled: boolean): Waiting[] {
     () =>
       all
         .filter((n) => !n.secret && n.clearable !== false)
-        .map((n) => ({ ...n, appLabel: apps.find((a) => a.packageName === n.packageName)?.label ?? 'App' }))
+        .map((n) => ({ ...n, appLabel: apps.find((a) => a.packageName === n.packageName)?.label ?? (n.appName || 'App') }))
         .sort((a, b) => b.postTime - a.postTime),
     [all, apps],
   );
@@ -301,7 +301,8 @@ type WidgetCtx = {
 
 function NowPlayingCard({ music, dark, big }: { music: ReturnType<typeof useNowPlaying>; dark: boolean; big: boolean }) {
   const p = music.playing;
-  if (!p) return null;
+  // A player with no song named and nothing playing is not worth a card.
+  if (!p || !(p.playing || p.title)) return null;
   const art = big ? styles.artBig : styles.art;
   const about = (
     <>
@@ -673,7 +674,7 @@ export function LockScreen({
 
   const music = useNowPlaying(config.media);
   // Music or notifications waiting: the Tall clock makes room for them, as there is not space for both.
-  const busy = !preview && ((config.media && !!music.playing) || (config.privacy !== 'none' && items.length > 0));
+  const busy = !preview && ((config.media && !!(music.playing?.playing || music.playing?.title)) || (config.privacy !== 'none' && items.length > 0));
   const reduce = reduceMotion();
   const hintShown = useUnlockHint(!preview);
   const background = wallpaperOf(config);

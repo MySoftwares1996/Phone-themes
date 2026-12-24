@@ -16,8 +16,10 @@ test('Texture draws the digits from see-through to nearly solid', async () => {
   let tree!: ReturnType<typeof create>;
   await act(async () => void (tree = create(element)));
   const drawn = JSON.stringify(tree.toJSON());
-  expect(drawn).toContain('rgba(255,255,255,0.58)');
-  expect(drawn).toContain('rgba(255,255,255,0.96)');
+  // Drawn once at its clearest, then thickened by layers reaching from the foot: 0.96 in all at the bottom.
+  const alphas = [...drawn.matchAll(/rgba\(255,255,255,([0-9.]+)\)/g)].map((m) => Number(m[1]));
+  expect(alphas[0]).toBe(0.58);
+  expect(1 - alphas.reduce((left, a) => left * (1 - a), 1)).toBeCloseTo(0.96, 2);
   act(() => tree.unmount());
 });
 

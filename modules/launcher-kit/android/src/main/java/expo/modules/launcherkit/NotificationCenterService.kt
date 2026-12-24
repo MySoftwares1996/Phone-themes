@@ -143,6 +143,8 @@ class NotificationCenterService : NotificationListenerService() {
           mapOf<String, Any?>(
             "key" to sbn.key,
             "packageName" to sbn.packageName,
+            // For apps with no home screen icon (Android's own), which the launcher's app list does not name.
+            "appName" to appLabel(context, sbn.packageName).takeIf { it != sbn.packageName },
             "title" to (if (blank) appLabel(context, sbn.packageName) else (title ?: "")),
             "text" to (if (blank) "Tap to open" else (text ?: "")),
             "postTime" to sbn.postTime.toDouble(),

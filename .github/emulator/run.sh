@@ -247,6 +247,8 @@ fi
 ########## 4. The lock screen ##########
 if want lockscreen; then
 log "== Lock screen"
+# Android's one-off "Viewing full screen" note would cover the lock screen.
+adb shell settings put secure immersive_mode_confirmations confirmed
 SERVICE=$PKG/$KIT.LockScreenService
 adb shell settings put secure enabled_accessibility_services $SERVICE
 adb shell settings put secure accessibility_enabled 1
@@ -288,6 +290,8 @@ sh_ dumpsys accessibility | grep -q "LockScreenService\|Phone Themes lock screen
 adb shell input keyevent KEYCODE_SLEEP; sleep 5
 adb shell input keyevent KEYCODE_WAKEUP; sleep 4
 shot lock-screen
+# Shown only the first few times the lock screen appears: look now.
+expect "Swipe up to unlock" "Lock screen shows how to open"
 case "$(resumed)" in *LockScreenActivity*) pass "Our lock screen is in front after waking" ;; *) fail "Lock screen not in front: $(resumed)" ;; esac
 # Home while locked leaves for the phone's own screen; the next time the screen goes off, ours must be back.
 adb shell input keyevent KEYCODE_HOME; sleep 2
@@ -304,7 +308,6 @@ shot after-edge-swipe
 case "$(resumed)" in *LockScreenActivity*) pass "A swipe from the bottom edge stays on our lock screen" ;; *) fail "A bottom edge swipe left for: $(resumed)" ;; esac
 back; sleep 2
 shot lock-screen-notification
-expect "Swipe up to unlock" "Lock screen shows how to open"
 expect "Shell, [0-9]+ notification" "Lock screen shows which app has a notification"
 screen_has "4821|Lock test sender" && fail "The message shows on the lock screen" || pass "The sender and text stay hidden"
 adb shell "cmd notification post -t 'Second sender' lock-test-2 'two'" >/dev/null
