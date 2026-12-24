@@ -123,7 +123,8 @@ test('a saved file brings the same things back, and leaves out what only this in
   expect(file.data.installedAppsCache).toBeUndefined();
   expect(file.data.homeWidgets).not.toContain('android');
   expect(file.data.launcherSettings).not.toContain('mine.jpg');
-  expect(file.data.lockStyle).toBe('{"photo":""}');
+  expect(file.data.lockStyle).not.toContain('lock.jpg');
+  expect(JSON.parse(file.data.lockStyle)).toEqual({ wallpaper: 'photo', photo: '' });
   expect(summaryOf(file)).toBe('1 note, 1 countdown, 1 weight, 2 widgets');
 
   const read = readBackup(JSON.stringify(file))!;

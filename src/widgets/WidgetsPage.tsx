@@ -729,7 +729,7 @@ export function WidgetsPage({
   const [pages] = useState(() => new Pages());
   const used = pageCount(layout.widgets);
   // While editing there is one empty screen more, to drop a widget on.
-  const count = editing ? Math.min(MAX_PAGES, used + 1) : used;
+  const count = editing ? Math.max(used, Math.min(MAX_PAGES, used + 1)) : used;
   const page = Math.min(shownPage, count - 1);
 
   useEffect(() => {

@@ -1,11 +1,10 @@
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
+import { useEffect, useMemo, useState, type ComponentRef, type RefObject } from 'react';
 import {
   Animated,
   FlatList,
   PanResponder,
-  Pressable,
   StyleSheet,
   View,
   type GestureResponderHandlers,

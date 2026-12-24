@@ -6,7 +6,18 @@ import { StyleSheet, View } from 'react-native';
 import { askToConfirm } from '../../confirm';
 import { Text } from '../../design/systemFont';
 import { space } from '../../design/tokens';
-import { applyBackup, lastSaved, makeBackup, markSaved, readBackup, summaryOf, type Backup } from '../../support/backup';
+import { allowCalls, dialOf, loadEmergency } from '../../emergency';
+import {
+  applyBackup,
+  hasOtherAppWidgets,
+  lastSaved,
+  makeBackup,
+  markSaved,
+  partNames,
+  readBackup,
+  summaryOf,
+  type Backup,
+} from '../../support/backup';
 import { noted } from '../../support/errorLog';
 import { pickTextFile, saveTextFile } from '../../support/files';
 import { Card, DIM, Heading, INK, Row, styles, TINTS } from './ui';
@@ -59,10 +70,11 @@ export function SaveRestore() {
       const done = await saveTextFile(name, JSON.stringify(file));
       if (!done) return;
       markSaved(file.savedAt);
-      setSaid({ title: 'Saved', detail: `${name}\nin ${done.folder}`, ok: true });
+      const left = file.left ? `\nLeft out, as it is damaged: ${partNames(file.left)}` : '';
+      setSaid({ title: 'Saved', detail: `${name}\nin ${done.folder}${left}`, ok: !file.left });
     }, 'Could not save there');
 
-  const restoreFrom = (file: Backup) => {
+  const restoreFrom = async (file: Backup) => {
     try {
       applyBackup(file);
     } catch (e) {
@@ -70,6 +82,9 @@ export function SaveRestore() {
       setSaid({ title: 'Could not restore', detail: 'Try the same file again.', ok: false });
       return;
     }
+    // An emergency card that came back switched on: its calls are allowed now, while the phone is unlocked.
+    const card = loadEmergency();
+    if (card.on && dialOf(card)) await allowCalls();
     // Everything on screen is read again from the start.
     Updates.reloadAsync().catch((e) => {
       noted('SaveRestore')(e);
@@ -89,7 +104,9 @@ export function SaveRestore() {
       }
       askToConfirm({
         title: 'Replace your things?',
-        body: `This file was saved on ${dayOf(file.savedAt)}: ${summaryOf(file)}.\n\nWhat is on the phone now will be replaced.`,
+        body: `This file was saved on ${dayOf(file.savedAt)}: ${summaryOf(file)}.\n\nWhat is on the phone now will be replaced.${
+          hasOtherAppWidgets() ? ' Widgets from other apps move to a screen of their own.' : ''
+        }`,
         action: 'Restore',
         onYes: () => restoreFrom(file),
       });

@@ -17,15 +17,18 @@ import { noted } from '../support/errorLog';
 
 const iconCache = new Map<string, string>();
 
-/** Opens an app. One that was set aside for a while is asked about first; `anyway` skips the question. */
-export function openApp(packageName: string, { anyway = false }: { anyway?: boolean } = {}) {
+/**
+ * Opens an app. One that was set aside for a while is asked about first; `anyway` skips the question. `onOpened`
+ * runs once it was opened (or tried), so that whatever it was tapped in stays put if the answer is Cancel.
+ */
+export function openApp(packageName: string, { anyway = false, onOpened }: { anyway?: boolean; onOpened?: () => void } = {}) {
   const rest = anyway ? undefined : restOf(packageName);
   if (rest) {
     askToConfirm({
       title: `${rest.label} is resting`,
       body: `You set it aside until ${untilWords(rest.until, new Date())}.`,
       action: 'Open anyway',
-      onYes: () => openApp(packageName, { anyway: true }),
+      onYes: () => openApp(packageName, { anyway: true, onOpened }),
     });
     return;
   }
@@ -39,6 +42,7 @@ export function openApp(packageName: string, { anyway = false }: { anyway?: bool
     noted('openApp')(e);
     if (Platform.OS === 'android') ToastAndroid.show('Could not open this app', ToastAndroid.SHORT);
   }
+  onOpened?.();
 }
 
 /** Icons are remembered by app and corner shape (only old square icons are cut to it). */
@@ -165,8 +169,7 @@ export function InstalledAppIcon({
     <Press
       accessibilityLabel={resting ? `${app.label}, resting` : app.label}
       onPress={() => {
-        openApp(app.packageName);
-        onOpened?.();
+        openApp(app.packageName, { onOpened });
       }}
       onLongPress={onLongPress ?? (() => showAppMenu(app))}
       style={{ width }}

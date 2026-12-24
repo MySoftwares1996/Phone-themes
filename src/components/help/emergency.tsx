@@ -1,10 +1,9 @@
 import { useState } from 'react';
-import { PermissionsAndroid, Platform, StyleSheet, View, type KeyboardTypeOptions } from 'react-native';
+import { StyleSheet, View, type KeyboardTypeOptions } from 'react-native';
 
-import { loadEmergency, saveEmergency, type Emergency } from '../../emergency';
+import { allowCalls, loadEmergency, saveEmergency, useCallPermission, type Emergency } from '../../emergency';
 import { TextInput } from '../../design/systemFont';
 import { space } from '../../design/tokens';
-import { noted } from '../../support/errorLog';
 import { Toggle } from '../Toggle';
 import { Card, DIM, FILL, INK, Row, TINTS } from './ui';
 
@@ -23,10 +22,11 @@ export function EmergencySettings() {
     saveEmergency(next);
     setCard(next);
   };
+  const { allowed, look } = useCallPermission();
   const turn = (on: boolean) => {
     change({ on });
     // Allowed now, while the phone is unlocked: a helper cannot be asked for it on the lock screen.
-    if (on && Platform.OS === 'android') PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.CALL_PHONE).catch(noted('Emergency'));
+    if (on) allowCalls().then(look);
   };
 
   return (
@@ -38,6 +38,16 @@ export function EmergencySettings() {
         tint={TINTS.orange}
         right={<Toggle label="Emergency card" value={card.on} onValueChange={turn} />}
       />
+      {card.on && !allowed && (
+        <Row
+          title="Allow phone calls"
+          subtitle="Without it, nobody can call your contact from the lock screen"
+          icon="alert"
+          tint={TINTS.orange}
+          onPress={() => allowCalls({ orSettings: true }).then(look)}
+          chevron
+        />
+      )}
       {card.on && (
         <View style={local.fields}>
           {FIELDS.map((f) => (

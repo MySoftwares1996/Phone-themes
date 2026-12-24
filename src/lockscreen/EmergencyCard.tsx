@@ -4,7 +4,7 @@ import { AppState, Pressable, StyleSheet, View } from 'react-native';
 
 import { LauncherKit } from '../../modules/launcher-kit';
 import { Text } from '../design/systemFont';
-import { loadEmergency, showsEmergency } from '../emergency';
+import { dialOf, loadEmergency, showsEmergency } from '../emergency';
 import { noted } from '../support/errorLog';
 
 /**
@@ -25,7 +25,7 @@ export function EmergencyCard({ top, onDialPad }: { top: number; onDialPad: () =
   }, []);
   if (!showsEmergency(card)) return null;
 
-  const number = card.phone.replace(/[^\d+*#]/g, '');
+  const number = dialOf(card);
   const call = () => {
     try {
       if (LauncherKit?.placeCall(number) === false) onDialPad();

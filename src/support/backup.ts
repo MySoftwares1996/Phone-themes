@@ -1,5 +1,5 @@
 import { LauncherKit } from '../../modules/launcher-kit';
-import { closeEmptyPages, DEFAULT_LAYOUT, type PlacedWidget } from '../widgets/widgetLayout';
+import { closeEmptyPages, DEFAULT_LAYOUT, pageCount, pageOf, type PlacedWidget } from '../widgets/widgetLayout';
 
 /**
  * "Save and restore": what a person typed, picked or set, as one text they keep. Caches, error records and anything
@@ -25,7 +25,26 @@ const KEYS: Record<string, Shape> = {
 };
 const NOTE = /^note:[\w-]+$/;
 
-export type Backup = { app: 'phone-themes'; version: 1; savedAt: string; data: Record<string, string> };
+/** `left`: parts that were damaged when saving. They are not in the file, and restoring leaves them as they are. */
+export type Backup = { app: 'phone-themes'; version: 1; savedAt: string; data: Record<string, string>; left?: string[] };
+
+/** What a person calls each part, for saying which one is damaged. */
+const NAMES: Record<string, string> = {
+  homeWidgets: 'widgets',
+  launcherSettings: 'home screen settings',
+  lockStyle: 'lock screen look',
+  lockScreenOn: 'lock screen switch',
+  chargingAnimationOn: 'charging animation switch',
+  groupMoves: 'app groups',
+  groupConfig: 'app groups',
+  recentApps: 'recent apps',
+  openCounts: 'recent apps',
+  weightLog: 'weight log',
+  worldCities: 'world clock cities',
+  appRests: 'resting apps',
+  emergencyCard: 'emergency card',
+};
+export const partNames = (keys: string[]) => [...new Set(keys.map((k) => NAMES[k] ?? 'a note'))].join(', ');
 
 const read = (key: string) => LauncherKit?.getSetting(key) || '';
 const write = (key: string, value: string) => LauncherKit?.setSetting(key, value);
@@ -42,25 +61,24 @@ const layoutOf = (text: string | undefined) => json<PlacedWidget[]>(text, DEFAUL
 
 export function makeBackup(now: Date): Backup {
   const data: Record<string, string> = {};
-  for (const key of Object.keys(KEYS)) {
+  const left: string[] = [];
+  // Only what can be read back goes in, so that a file that says "Saved" can always be restored.
+  const keep = (key: string) => {
     const value = read(key);
-    if (value) data[key] = value;
-  }
-  const layout = layoutOf(read('homeWidgets'));
-  for (const w of layout) {
-    const note = read(`note:${w.id}`);
-    if (note) data[`note:${w.id}`] = note;
-  }
+    if (!value) return;
+    if (sound(key, value)) data[key] = value;
+    else left.push(key);
+  };
+  Object.keys(KEYS).forEach(keep);
+  const layout = layoutOf(data.homeWidgets);
+  for (const w of layout) keep(`note:${w.id}`);
   // Another app's widget is known to Android by a number that only means something on this install.
   if (data.homeWidgets) data.homeWidgets = JSON.stringify(closeEmptyPages(layout.filter((w) => w.type !== 'android')));
-  // A chosen photo is a file of the launcher's own: its address is no use anywhere else.
+  // A chosen photo is a file of the launcher's own: its address is no use anywhere else. That the lock screen
+  // shows "my photo" is kept, for the phone that still has one.
   if (data.launcherSettings) data.launcherSettings = JSON.stringify({ ...json<object>(data.launcherSettings, {}), photo: '' });
-  if (data.lockStyle) {
-    const lock = json<{ photo?: string; wallpaper?: string }>(data.lockStyle, {});
-    if (lock.wallpaper === 'photo') delete lock.wallpaper;
-    data.lockStyle = JSON.stringify({ ...lock, photo: '' });
-  }
-  return { app: 'phone-themes', version: 1, savedAt: now.toISOString(), data };
+  if (data.lockStyle) data.lockStyle = JSON.stringify({ ...json<object>(data.lockStyle, {}), photo: '' });
+  return { app: 'phone-themes', version: 1, savedAt: now.toISOString(), data, ...(left.length ? { left } : {}) };
 }
 
 function holds(shape: Shape, text: string) {
@@ -70,19 +88,26 @@ function holds(shape: Shape, text: string) {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
+const isWidget = (w: PlacedWidget) => typeof w?.id === 'string' && typeof w?.type === 'string';
+
+/** Whether a setting's text is as this app writes it. */
+function sound(key: string, value: string) {
+  if (NOTE.test(key)) {
+    const note = json<unknown>(value, undefined);
+    return typeof note === 'string' || (!!note && typeof note === 'object');
+  }
+  if (!Object.prototype.hasOwnProperty.call(KEYS, key) || !holds(KEYS[key], value)) return false;
+  return key !== 'homeWidgets' || json<PlacedWidget[]>(value, []).every(isWidget);
+}
+
 /** The text of a saved file, checked from end to end; null when anything in it is not as this app writes it. */
 export function readBackup(text: string): Backup | null {
   const file = json<Partial<Backup> | null>(text, null);
   if (!file || file.app !== 'phone-themes' || file.version !== 1 || typeof file.savedAt !== 'string') return null;
-  const data = file.data;
+  const { data, left } = file;
   if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
-  for (const [key, value] of Object.entries(data)) {
-    if (typeof value !== 'string') return null;
-    if (NOTE.test(key)) {
-      if (json<unknown>(value, undefined) === undefined) return null;
-    } else if (!Object.prototype.hasOwnProperty.call(KEYS, key) || !holds(KEYS[key], value)) return null;
-  }
-  if (data.homeWidgets && !json<PlacedWidget[]>(data.homeWidgets, []).every((w) => typeof w?.id === 'string' && typeof w?.type === 'string')) return null;
+  if (left !== undefined && !(Array.isArray(left) && left.every((k) => typeof k === 'string'))) return null;
+  if (!Object.entries(data).every(([key, value]) => typeof value === 'string' && sound(key, value))) return null;
   return file as Backup;
 }
 
@@ -102,24 +127,39 @@ export function summaryOf({ data }: Backup): string {
   ].join(', ');
 }
 
+const otherApps = (list: PlacedWidget[]) => list.filter((w) => w.type === 'android');
+export const hasOtherAppWidgets = () => otherApps(layoutOf(read('homeWidgets'))).length > 0;
+
 /** Puts a checked file's contents in place of what is on the phone. The app must be restarted afterwards. */
-export function applyBackup({ data }: Backup) {
+export function applyBackup({ data, left = [] }: Backup) {
+  const skip = new Set(left);
   const now = layoutOf(read('homeWidgets'));
   // What only this phone has stays: other apps' widgets, and the chosen photos.
-  const hosted = now.filter((w) => w.type === 'android');
+  const hosted = otherApps(now);
   const saved = data.homeWidgets ? layoutOf(data.homeWidgets) : DEFAULT_LAYOUT;
-  const layout = data.homeWidgets || hosted.length ? JSON.stringify(closeEmptyPages([...saved, ...hosted])) : '';
-  for (const w of now) if (!data[`note:${w.id}`]) write(`note:${w.id}`, '');
+  // They go to home screens of their own, after the restored ones: added to a full one they would not fit.
+  const after = pageCount(saved);
+  const moved = closeEmptyPages(hosted).map((w) => ({ ...w, page: after + pageOf(w) }));
+  const layout = data.homeWidgets || hosted.length ? JSON.stringify(closeEmptyPages([...saved, ...moved])) : '';
+  if (!skip.has('homeWidgets')) {
+    for (const w of now) if (!data[`note:${w.id}`] && !skip.has(`note:${w.id}`)) write(`note:${w.id}`, '');
+  }
   for (const key of Object.keys(KEYS)) {
+    if (skip.has(key)) continue;
     if (key === 'homeWidgets') write(key, layout);
     else if (key === 'launcherSettings' || key === 'lockStyle') {
       // A file without them says nothing about them: they stay as they are.
       if (!data[key]) continue;
       const photo = json<{ photo?: string }>(read(key), {}).photo ?? '';
-      write(key, JSON.stringify({ ...json<object>(data[key], {}), photo }));
+      // A lock screen saved without its background (an earlier save) showed a photo.
+      const next: Record<string, unknown> = { ...(key === 'lockStyle' ? { wallpaper: 'photo' } : {}), ...json<object>(data[key], {}), photo };
+      if (next.wallpaper === 'photo' && !photo) delete next.wallpaper;
+      write(key, JSON.stringify(next));
     } else write(key, data[key] ?? '');
   }
   for (const key of Object.keys(data)) if (NOTE.test(key)) write(key, data[key]);
+  // "Undo theme" remembers the look from before the restore: it no longer belongs to anything.
+  write('beforeTheme', '');
 }
 
 const LAST = 'lastSaved';

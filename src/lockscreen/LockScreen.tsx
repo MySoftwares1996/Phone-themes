@@ -703,17 +703,29 @@ export function wallpaperOf(config: LockConfig) {
   };
 }
 
-export function LockScreen({
-  config,
-  preview = false,
-  selected,
-  onRegion,
-}: {
+type Props = {
   config: LockConfig;
   preview?: boolean;
   selected?: LockRegion | null;
   onRegion?: (r: LockRegion) => void;
-}) {
+};
+
+/** The lock screen, and its picture in the editor. The phone's large-text setting may grow the words only so far:
+ * the page has no room to scroll. */
+export function LockScreen(props: Props) {
+  return (
+    <TextCap.Provider value={CARD_TEXT_CAP}>
+      <LockPage {...props} />
+    </TextCap.Provider>
+  );
+}
+
+function LockPage({
+  config,
+  preview = false,
+  selected,
+  onRegion,
+}: Props) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const minute = useMinute();
@@ -984,9 +996,7 @@ export default function LockScreenRoot() {
     <SafeAreaProvider>
       <StatusBar style="light" />
       <View style={styles.fill}>
-        <TextCap.Provider value={CARD_TEXT_CAP}>
-          <LockScreen config={config} />
-        </TextCap.Provider>
+        <LockScreen config={config} />
       </View>
     </SafeAreaProvider>
   );

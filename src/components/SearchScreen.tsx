@@ -35,8 +35,7 @@ function TopHit({ app, onOpened }: { app: InstalledApp; onOpened: () => void }) 
       accessibilityRole="button"
       accessibilityLabel={`Top hit: ${app.label}${resting ? ', resting' : ''}`}
       onPress={() => {
-        openApp(app.packageName);
-        onOpened();
+        openApp(app.packageName, { onOpened });
       }}
       onLongPress={() => showAppMenu(app)}
       style={({ pressed }) => [styles.line, pressed && styles.pressed]}
@@ -98,8 +97,7 @@ export function SearchScreen({ apps, onClose, onOpened }: Props) {
   const submit = () => {
     if (!q) return;
     if (found[0]) {
-      openApp(found[0].packageName);
-      onOpened();
+      openApp(found[0].packageName, { onOpened });
     } else searchWeb();
   };
 

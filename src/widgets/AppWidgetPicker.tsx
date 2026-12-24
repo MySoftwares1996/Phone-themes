@@ -6,7 +6,7 @@ import { Text, TextInput } from '../design/systemFont';
 import { LauncherKit, type WidgetProvider } from '../../modules/launcher-kit';
 import { Segmented } from '../components/Segmented';
 import { signal, ui } from '../design/controls';
-import { ink, md, themed, useLightScheme } from '../pixel/md';
+import { ink, themed, useLightScheme } from '../pixel/md';
 import { useAppIcon } from '../components/InstalledAppIcon';
 import { canHostWidgets } from './HostedWidget';
 import type { WidgetSize } from './widgetLayout';

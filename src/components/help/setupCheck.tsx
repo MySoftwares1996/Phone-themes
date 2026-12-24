@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useReducer } from 'react';
 import { AppState } from 'react-native';
 
 import { LauncherKit } from '../../../modules/launcher-kit';
+import { allowCalls, dialOf, loadEmergency, useCallPermission } from '../../emergency';
 import { isLockOn, setLockOn } from '../../lockscreen/config';
 import { launchIntent } from '../../launch';
 import { noted } from '../../support/errorLog';
@@ -11,7 +12,7 @@ import { Card, Row, TINTS } from './ui';
 export type Check = { title: string; ok: boolean; optional?: boolean; good: string; bad: string; fix: () => void };
 
 /** What the launcher needs from the phone, and whether it has it. */
-export function readChecks(): Check[] {
+export function readChecks(callsAllowed = true, lookAgain: () => void = () => {}): Check[] {
   const kit = LauncherKit;
   if (!kit) return [];
   const checks: Check[] = [
@@ -55,17 +56,29 @@ export function readChecks(): Check[] {
       fix: () => void launchIntent('android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS').catch(noted('SetupCheck')),
     },
   );
+  const card = loadEmergency();
+  if (kit.supportsLockScreen?.() && card.on && dialOf(card)) {
+    checks.push({
+      title: 'Emergency calls',
+      ok: callsAllowed,
+      good: 'The lock screen can call your contact',
+      bad: 'The emergency card cannot call. Tap to allow phone calls.',
+      fix: () => void allowCalls({ orSettings: true }).then(lookAgain),
+    });
+  }
   return checks;
 }
 
 /** Settings → Phone check. Looks again each time you come back from Android's settings. */
 export function SetupCheck() {
-  const [checks, setChecks] = useState(readChecks);
-  const look = useCallback(() => setChecks(readChecks()), []);
+  // Read afresh each time it is drawn; `look` draws it again.
+  const [, look] = useReducer((n: number) => n + 1, 0);
+  const calls = useCallPermission();
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => s === 'active' && look());
     return () => sub.remove();
-  }, [look]);
+  }, []);
+  const checks = readChecks(calls.allowed, calls.look);
   return (
     <Card icons>
       {checks.map((c) => (

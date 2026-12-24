@@ -3,7 +3,7 @@ import { Children, Fragment, type ComponentProps, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from '../../design/systemFont';
-import { space, touch } from '../../design/tokens';
+import { space } from '../../design/tokens';
 
 /**
  * The look of every Settings page: white grouped cards on a light grey page, in the manner of an iPhone's settings,

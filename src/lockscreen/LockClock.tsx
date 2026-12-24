@@ -3,9 +3,9 @@ import { StyleSheet, View, type TextStyle } from 'react-native';
 import { Text } from '../design/systemFont';
 import { GlassDigits, hasGlassDigits } from './GlassDigits';
 import { mix } from './mix';
+import { COLORS, type ClockColor, type ClockFinish, type ClockFont, type ClockStyle, type ClockWeight } from './config';
 
 export { mix };
-import { COLORS, type ClockColor, type ClockFinish, type ClockFont, type ClockStyle, type ClockWeight } from './config';
 
 /** Android's built-in families: no font files to download, so every style works offline and costs nothing. */
 const FONT_STYLE: Record<ClockFont, TextStyle> = {

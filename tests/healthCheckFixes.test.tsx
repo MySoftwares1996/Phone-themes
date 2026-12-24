@@ -1,0 +1,220 @@
+// One test for each fault the health check of 24 December found and fixed, so that none can come back unnoticed.
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { PermissionsAndroid, Platform } from 'react-native';
+
+import { shared as mockFake } from './helpers';
+
+let mockPicked: string | null = null;
+const mockReload = jest.fn(async () => {});
+const mockOpen = jest.fn();
+
+jest.mock('../modules/launcher-kit', () => {
+  const { shared } = require('./helpers');
+  const base: Record<string, unknown> = {
+    ...shared.kit,
+    getAppIconAsync: async () => '',
+    supportsLockScreen: () => true,
+    getInstalledAppsAsync: async () => [],
+    getPhoneStatus: () => ({ batteryLevel: 50, charging: false }),
+  };
+  return { LauncherKit: new Proxy(base, { get: (t, n: string) => (n in t ? t[n] : () => null) }) };
+});
+jest.mock('../src/support/files', () => ({
+  saveTextFile: async () => ({ folder: 'Documents' }),
+  pickTextFile: async () => mockPicked,
+}));
+// Icons are drawn as text in tests; on the phone they never grow with the large-text setting.
+jest.mock('@expo/vector-icons/Ionicons', () => () => null);
+jest.mock('expo-updates', () => ({ reloadAsync: () => mockReload() }));
+jest.mock('expo-intent-launcher', () => ({ openApplication: (p: string) => mockOpen(p) }));
+jest.mock('react-native-safe-area-context', () => {
+  const { View } = require('react-native');
+  return {
+    useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+    SafeAreaProvider: ({ children }: { children: unknown }) => children,
+    SafeAreaView: (p: object) => <View {...p} />,
+  };
+});
+
+import { ConfirmDialog } from '../src/components/ConfirmDialog';
+import { EmergencySettings } from '../src/components/help/emergency';
+import { SaveRestore } from '../src/components/help/saveRestore';
+import { readChecks } from '../src/components/help/setupCheck';
+import { Row } from '../src/components/help/ui';
+import { openApp } from '../src/components/InstalledAppIcon';
+import { closeConfirm } from '../src/confirm';
+import { CARD_TEXT_CAP } from '../src/design/systemFont';
+import { loadLock, saveLock } from '../src/lockscreen/config';
+import { LockScreen } from '../src/lockscreen/LockScreen';
+import { restApp, wakeApp } from '../src/rest';
+import { applyTheme, themeBefore } from '../src/settings/themes';
+import { applyBackup, makeBackup, partNames, readBackup } from '../src/support/backup';
+import type { PlacedWidget } from '../src/widgets/widgetLayout';
+
+const store = mockFake.store;
+const mounted: ReactTestRenderer[] = [];
+async function show(node: React.ReactElement) {
+  let r!: ReactTestRenderer;
+  await act(async () => {
+    r = create(node);
+  });
+  mounted.push(r);
+  return r;
+}
+const press = async (r: ReactTestRenderer, label: string) => {
+  const found = r.root.findAll((n) => typeof n.props?.onPress === 'function' && n.props.accessibilityLabel === label);
+  await act(async () => found[0].props.onPress());
+};
+const pressRow = (r: ReactTestRenderer, title: string) =>
+  act(async () => r.root.findAllByType(Row).find((n) => n.props.title === title)!.props.onPress());
+const words = (r: ReactTestRenderer) => JSON.stringify(r.toJSON());
+
+const os = Platform.OS;
+let granted = false;
+let request: jest.SpyInstance;
+const CARD = JSON.stringify({ on: true, name: 'A', blood: '', contact: 'Asha', phone: '12345' });
+
+beforeEach(() => {
+  store.clear();
+  mockPicked = null;
+  mockReload.mockClear();
+  mockOpen.mockClear();
+  granted = false;
+  jest.spyOn(PermissionsAndroid, 'check').mockImplementation(async () => granted);
+  request = jest.spyOn(PermissionsAndroid, 'request').mockImplementation(async () => {
+    granted = true;
+    return PermissionsAndroid.RESULTS.GRANTED;
+  });
+});
+afterEach(() => {
+  (Platform as { OS: string }).OS = os;
+  act(() => {
+    closeConfirm();
+    mounted.splice(0).forEach((r) => r.unmount());
+  });
+  jest.restoreAllMocks();
+});
+
+test('HC-02: a card that is on without the phone permission says so, and asks for it', async () => {
+  (Platform as { OS: string }).OS = 'android';
+  store.set('emergencyCard', CARD);
+  const check = () => readChecks(granted).find((c) => c.title === 'Emergency calls')!;
+  expect(check().ok).toBe(false);
+  const r = await show(<EmergencySettings />);
+  expect(words(r)).toContain('Allow phone calls');
+  await pressRow(r, 'Allow phone calls');
+  expect(request).toHaveBeenCalled();
+  expect(words(r)).not.toContain('Allow phone calls');
+  expect(check().ok).toBe(true);
+});
+
+test('HC-02: restoring a card that is on asks for the permission before restarting', async () => {
+  (Platform as { OS: string }).OS = 'android';
+  store.set('emergencyCard', CARD);
+  mockPicked = JSON.stringify(makeBackup(new Date()));
+  store.clear();
+  const r = await show(
+    <>
+      <SaveRestore />
+      <ConfirmDialog />
+    </>,
+  );
+  await pressRow(r, 'Restore');
+  expect(request).not.toHaveBeenCalled();
+  await press(r, 'Restore');
+  expect(request).toHaveBeenCalledWith(PermissionsAndroid.PERMISSIONS.CALL_PHONE);
+  expect(mockReload).toHaveBeenCalled();
+});
+
+test('HC-03: the lock screen photo stays chosen after a restore, also from an earlier save', () => {
+  saveLock({ ...loadLock(), wallpaper: 'photo', photo: 'file:///lock.jpg' });
+  const file = makeBackup(new Date());
+  applyBackup(file);
+  expect(loadLock()).toMatchObject({ wallpaper: 'photo', photo: 'file:///lock.jpg' });
+
+  // A file saved before the fix has no background written at all.
+  const { wallpaper: _, ...rest } = JSON.parse(file.data.lockStyle);
+  applyBackup({ ...file, data: { ...file.data, lockStyle: JSON.stringify(rest) } });
+  expect(loadLock().wallpaper).toBe('photo');
+
+  // A phone without that photo gets the usual background, not an empty one.
+  store.clear();
+  applyBackup(file);
+  expect(loadLock()).toMatchObject({ wallpaper: 'waves', photo: '' });
+});
+
+test('HC-04: widgets of other apps move to home screens of their own', () => {
+  const full: PlacedWidget[] = [
+    { id: 'w1', type: 'weather', size: 'small' },
+    { id: 'w2', type: 'notes', size: 'medium' },
+    { id: 'w3', type: 'calendar', size: 'small', page: 1 },
+  ];
+  store.set('homeWidgets', JSON.stringify(full));
+  const file = makeBackup(new Date());
+  store.set(
+    'homeWidgets',
+    JSON.stringify([
+      { id: 'a1', type: 'android', size: 'large', hostId: 3 },
+      { id: 'a2', type: 'android', size: 'large', hostId: 4, page: 2 },
+    ]),
+  );
+  applyBackup(file);
+  const after = () => (JSON.parse(store.get('homeWidgets')!) as PlacedWidget[]).map((w) => `${w.id}:${w.page ?? 0}`);
+  expect(after()).toEqual(['w1:0', 'w2:0', 'w3:1', 'a1:2', 'a2:3']);
+  // Restoring the same file again changes nothing.
+  applyBackup(file);
+  expect(after()).toEqual(['w1:0', 'w2:0', 'w3:1', 'a1:2', 'a2:3']);
+});
+
+test('HC-06: no "Undo theme" is left over from before a restore', () => {
+  const file = makeBackup(new Date());
+  applyTheme('forest', { theme: 'original', iconShape: 'system' }, () => {});
+  expect(themeBefore()).not.toBeNull();
+  applyBackup(file);
+  expect(themeBefore()).toBeNull();
+});
+
+test('HC-07: a damaged part is left out, named, and left alone by a restore', async () => {
+  store.set('homeWidgets', JSON.stringify([{ id: 'n1', type: 'notes', size: 'medium' }]));
+  store.set('note:n1', '{broken');
+  store.set('weightLog', '{broken');
+  store.set('worldCities', '["Asia/Kolkata"]');
+  const file = makeBackup(new Date());
+  expect(readBackup(JSON.stringify(file))).not.toBeNull();
+  expect(file.left).toEqual(['weightLog', 'note:n1']);
+  expect(partNames(file.left!)).toBe('weight log, a note');
+
+  store.set('weightLog', '[{"day":"2026-12-01","kg":70}]');
+  store.set('note:n1', '"new words"');
+  applyBackup(file);
+  expect(store.get('weightLog')).toContain('70');
+  expect(store.get('note:n1')).toBe('"new words"');
+
+  store.set('weightLog', '{broken');
+  const r = await show(<SaveRestore />);
+  await pressRow(r, 'Save my things');
+  expect(words(r)).toContain('Left out, as it is damaged: weight log');
+});
+
+test('HC-08: Cancel on a resting app leaves the screen it was tapped in', async () => {
+  const r = await show(<ConfirmDialog />);
+  const onOpened = jest.fn();
+  restApp('com.chat', 'Chat', Date.now() + 3600_000);
+  await act(async () => openApp('com.chat', { onOpened }));
+  await press(r, 'Cancel');
+  expect(onOpened).not.toHaveBeenCalled();
+  await act(async () => openApp('com.chat', { onOpened }));
+  await press(r, 'Open anyway');
+  expect(onOpened).toHaveBeenCalledTimes(1);
+  wakeApp('com.chat');
+});
+
+test('HC-09: the editor’s preview keeps to the same large-text limit as the lock screen', async () => {
+  const r = await show(<LockScreen config={loadLock()} preview />);
+  // The words as Android gets them. Plain values only: a failure that prints screen nodes never finishes.
+  const caps = r.root
+    .findAll((n) => (n.type as unknown) === 'Text')
+    .map((n) => n.props.maxFontSizeMultiplier ?? 'no limit');
+  expect(caps.length).toBeGreaterThan(0);
+  expect([...new Set(caps)]).toEqual([CARD_TEXT_CAP]);
+});
