@@ -52,7 +52,7 @@ const styles = StyleSheet.create({
   // Dark whatever the phone's theme: the app names are white.
   scrim: { backgroundColor: 'rgba(8,8,16,0.55)' },
   title: { ...type.title, color: '#FFFFFF', textAlign: 'center', marginBottom: space.md },
-  box: { borderRadius: radius.large, overflow: 'hidden', backgroundColor: 'rgba(58,60,86,0.96)' },
+  box: { borderRadius: radius.large, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.16)' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', paddingVertical: space.lg, paddingHorizontal: space.sm },
   item: { width: `${100 / COLUMNS}%`, paddingVertical: space.sm },
 });
