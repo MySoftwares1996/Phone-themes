@@ -83,6 +83,7 @@ export function NotesWidget({ widget, width, height, editing, onLongPress: onHol
                   disabled={editing}
                   hitSlop={8}
                   onPress={() => setNote(toggleLine(note, l.index))}
+                  onLongPress={onHold}
                   style={styles.rowCenterTight}
                 >
                   <Ionicons name={l.check ? 'checkbox' : 'square-outline'} size={14 * s} color={l.check ? NOTE_ACCENT : TEXT} />

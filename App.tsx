@@ -126,9 +126,8 @@ function HomeScreen() {
       <StatusBar style="light" />
       <BlurTargetView ref={homeRef} style={styles.fill}>
         <LinearGradient colors={THEMES[settings.theme].home} style={StyleSheet.absoluteFill} />
-        {/* A tap on empty space around the Search button and the bottom icons opens Settings too. A long hold there
-            does nothing. */}
-        <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={openHelp} onLongPress={() => {}} />
+        {/* Empty space around the Search button and the bottom icons opens Settings too. */}
+        <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={openHelp} />
         <SafeAreaView
           style={styles.fill}
           pointerEvents="box-none"

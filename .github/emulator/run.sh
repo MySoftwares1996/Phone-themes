@@ -234,16 +234,18 @@ log "== Widget editing"
 # Jiggling widgets never let the screen be read: "Remove animations" holds them still.
 animations() { local s; for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s "$1"; done; }
 animations 0
-hold_empty() { adb shell input swipe $((W / 2)) $((H * 72 / 100)) $((W / 2)) $((H * 72 / 100)) 900; sleep 2; }
-home; hold_empty; shot widget-editing
-expect "Add widget" "Touch and hold opens widget editing and it stays open"
+hold_widget() { adb shell input swipe $((W / 4)) $((H * 19 / 100)) $((W / 4)) $((H * 19 / 100)) 900; sleep 2; }
+home; adb shell input swipe $((W / 2)) $((H * 72 / 100)) $((W / 2)) $((H * 72 / 100)) 900; sleep 2
+expect "Report a problem" "Holding empty space opens Settings, not widget editing"
+home; hold_widget; shot widget-editing
+expect "Add widget" "Holding a widget opens widget editing and it stays open"
 if tap_node "^Add widget$"; then sleep 2; shot widget-picker; pass "The widget list opens"; back; else fail "No Add widget button"; fi
 tap_node "^Done$" || fail "No Done button while editing"
 sleep 2; expect "Open Settings" "Done ends widget editing"
-hold_empty; home; sleep 1; dump; screen_has "Add widget" && fail "Home did not end widget editing" || pass "Home ends widget editing"
+hold_widget; home; sleep 1; dump; screen_has "Add widget" && fail "Home did not end widget editing" || pass "Home ends widget editing"
 animations 1
 # With animations on, as on a phone: edit, finish, and swipe up must still work.
-home; hold_empty; adb shell input keyevent KEYCODE_BACK; sleep 2
+home; hold_widget; adb shell input keyevent KEYCODE_BACK; sleep 2
 open_drawer; shot drawer-after-editing
 expect "Social" "Swipe up works after widget editing"
 log "== App Library"

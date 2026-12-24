@@ -22,7 +22,6 @@ import { signal, ui } from '../design/controls';
 import { hitSlopFor, type } from '../design/tokens';
 import { ink, md, mdDark, themed, useLightScheme } from '../pixel/md';
 import { InstalledAppIcon } from '../components/InstalledAppIcon';
-import { hapticLong } from '../haptics';
 import {
   GAP,
   LINE_HEIGHT,
@@ -44,6 +43,7 @@ import {
   type WidgetType,
 } from './widgetLayout';
 import { useBackLayer } from '../backStack';
+import { hapticLong } from '../haptics';
 import { setWidgetEditing } from './editState';
 import { LauncherKit } from '../../modules/launcher-kit';
 import { useAskingWidgets } from './askRows';
@@ -668,28 +668,22 @@ export function WidgetsPage({
   const menuIndex = menuWidget ? layout.widgets.indexOf(menuWidget) : -1;
   let index = 0;
 
-  const startEditing = () => setEditing(true);
+  const startEditing = () => {
+    hapticLong();
+    setEditing(true);
+  };
 
   return (
     <View
       style={[styles.page, { paddingTop: editing ? EDIT_TOP : topPad }]}
       onLayout={onLayout}
     >
-      {/* Empty space: a tap opens Settings, touch and hold edits the widgets; while editing, a tap finishes. */}
+      {/* Empty space opens Settings, however long the touch; editing starts by holding a widget. While editing, a tap
+          on empty space finishes. */}
       <Pressable
         style={StyleSheet.absoluteFill}
-        // It stays while editing: with no long-press action left, lifting the finger after the hold that started
-        // editing would count as a tap and end it again.
-        onLongPress={() => {
-          if (editing) return;
-          hapticLong();
-          startEditing();
-        }}
-        delayLongPress={400}
         onPress={editing ? () => setEditing(false) : onOpenSettings}
-        accessibilityLabel={
-          editing ? 'Finish editing widgets' : 'Open Settings. Touch and hold to edit widgets'
-        }
+        accessibilityLabel={editing ? 'Finish editing widgets' : 'Open Settings'}
       />
 
       {editing && (

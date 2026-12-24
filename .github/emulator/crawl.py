@@ -150,7 +150,7 @@ def goto(path):
                 adb('shell', 'input', 'tap', str(W // 2), str(H * 72 // 100))
                 time.sleep(2)
             elif step == '@edit':
-                swipe(W // 2, H * 72 // 100, W // 2, H * 72 // 100, 900)
+                swipe(W // 4, H * 19 // 100, W // 4, H * 19 // 100, 900)
                 time.sleep(2)
             else:
                 n = find(step)

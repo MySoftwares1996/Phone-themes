@@ -80,15 +80,21 @@ test('the suggested apps fit side by side inside the outline and padding of thei
   act(() => tree.unmount());
 });
 
-test('the hold that starts editing does not count as the tap that ends it', () => {
+test('empty space only opens Settings; holding a widget starts editing', () => {
+  const opened = jest.fn();
   let tree!: ReturnType<typeof create>;
-  act(() => void (tree = create(<WidgetsPage apps={[]} active onOpenSettings={() => {}} />)));
-  const page = () => tree.root.findAll((n) => /widgets/i.test(n.props.accessibilityLabel ?? '') && 'onPress' in n.props)[0];
-  act(() => page().props.onLongPress());
-  expect(page().props.accessibilityLabel).toBe('Finish editing widgets');
-  // React Native runs onPress on release unless the button still has a long-press action.
-  expect(page().props.onLongPress).toBeInstanceOf(Function);
-  act(() => page().props.onPress());
-  expect(page().props.accessibilityLabel).toBe('Open Settings. Touch and hold to edit widgets');
+  act(() => void (tree = create(<WidgetsPage apps={[]} active onOpenSettings={opened} />)));
+  const empty = () => tree.root.findAll((n) => /Open Settings|Finish editing/.test(n.props.accessibilityLabel ?? '') && 'onPress' in n.props)[0];
+  expect(empty().props.onLongPress).toBeUndefined();
+  act(() => empty().props.onPress());
+  expect(opened).toHaveBeenCalledTimes(1);
+  const page = tree.root.findAll((n) => typeof n.type === 'string' && typeof n.props.onLayout === 'function')[0];
+  act(() => page.props.onLayout({ nativeEvent: { layout: { width: 400, height: 800 } } }));
+  const widget = tree.root.findAll((n) => typeof n.props.onLongPress === 'function')[0];
+  act(() => widget.props.onLongPress());
+  expect(empty().props.accessibilityLabel).toBe('Finish editing widgets');
+  act(() => empty().props.onPress());
+  expect(empty().props.accessibilityLabel).toBe('Open Settings');
+  expect(opened).toHaveBeenCalledTimes(1);
   act(() => tree.unmount());
 });

@@ -40,6 +40,7 @@ export function MusicWidget({ widget, width, height, line, active, apps, editing
       hitSlop={8}
       disabled={editing}
       onPress={onPress}
+      onLongPress={onHold}
       style={({ pressed }) => [styles.playCircle, { width: 40 * s, height: 40 * s, borderRadius: 20 * s }, pressed && styles.pressed]}
     >
       <Ionicons name={playing ? 'pause' : 'play'} size={18 * s} color={INK} style={!playing && styles.playNudge} />
@@ -164,11 +165,11 @@ export function MusicWidget({ widget, width, height, line, active, apps, editing
             <View style={styles.mt4}>{titles}</View>
           </View>
           <View style={styles.transport}>
-            <Pressable accessibilityLabel="Previous" hitSlop={10} disabled={editing} onPress={() => music.control('previous')}>
+            <Pressable accessibilityLabel="Previous" hitSlop={10} disabled={editing} onPress={() => music.control('previous')} onLongPress={onHold}>
               <Ionicons name="play-skip-back" size={21 * s} color={TEXT} />
             </Pressable>
             {playCircle(p.playing, toggle)}
-            <Pressable accessibilityLabel="Next" hitSlop={10} disabled={editing} onPress={() => music.control('next')}>
+            <Pressable accessibilityLabel="Next" hitSlop={10} disabled={editing} onPress={() => music.control('next')} onLongPress={onHold}>
               <Ionicons name="play-skip-forward" size={21 * s} color={TEXT} />
             </Pressable>
           </View>
@@ -464,6 +465,7 @@ export function FavouritesWidget({ widget, width, height, active, editing, onLon
                 accessibilityRole="button"
                 accessibilityLabel={`Call ${c.name}`}
                 onPress={() => placeCall(c.number)}
+                onLongPress={onHold}
                 style={({ pressed }) => [{ width: (width - pad * 2) / cols, alignItems: 'center', gap: 4 }, pressed && styles.pressed]}
               >
                 <View style={[styles.avatarShadow, { width: size, height: size, borderRadius: size / 2 }]}>
@@ -527,6 +529,7 @@ export function CallsWidget({ widget, width, height, active, editing, onLongPres
                 accessibilityRole="button"
                 accessibilityLabel={`Call ${name}`}
                 onPress={() => c.number && placeCall(c.number)}
+                onLongPress={onHold}
                 style={({ pressed }) => [twoLine ? undefined : styles.rowCenter, pressed && styles.pressed]}
               >
                 <Text numberOfLines={1} style={[twoLine ? undefined : styles.flex, styles.callName, { color: bad ? '#FF453A' : TEXT, fontSize: 13 * s }]}>
