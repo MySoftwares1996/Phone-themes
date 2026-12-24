@@ -21,7 +21,7 @@ import { useBackLayer } from '../backStack';
 import { ui } from '../design/controls';
 import { appGrid, radius, space, touch, type } from '../design/tokens';
 import { usePowerSave } from '../hooks/powerSave';
-import { getOpenedApps } from '../openedApps';
+import { byUse, getOpenedApps } from '../openedApps';
 import { recentlyAdded } from '../recentlyAdded';
 import type { SheetController } from '../hooks/useHomeSheets';
 import { md, ink } from '../pixel/md';
@@ -150,7 +150,8 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
       { name: 'Suggestions', apps: appsOf(getOpenedApps(), apps).slice(0, 7) },
       { name: 'Recently Added', apps: appsOf(recentlyAdded(apps), apps) },
     ];
-    return [...special, ...groupApps(apps)].filter((g) => g.apps.length > 0);
+    // In every box the most opened app comes first.
+    return [...special, ...groupApps(apps)].filter((g) => g.apps.length > 0).map((g) => ({ ...g, apps: byUse(g.apps) }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [library, apps, open]);
   const group = groups.find((g) => g.name === groupName);
