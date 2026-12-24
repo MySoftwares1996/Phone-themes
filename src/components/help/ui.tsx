@@ -16,7 +16,8 @@ export const LINE = '#DCDCE0';
 export const FILL = '#E9E9EE';
 export const ACCENT = '#0A6FE8';
 export const TINTS = { violet: '#5E5CE6', orange: '#FF453A', green: '#30B352', blue: '#0A84FF', grey: '#8E8E93' } as const;
-export const SWITCH_TRACK = { true: '#34C759', false: FILL };
+/** A white round or capsule button lifted off the page. */
+export const LIFT = '0px 2px 8px rgba(0,0,0,0.08)';
 
 export function Divider({ inset }: { inset?: boolean }) {
   return <View style={[styles.divider, inset && styles.dividerInset]} />;
@@ -106,8 +107,8 @@ export const styles = StyleSheet.create({
     paddingBottom: space.sm,
   },
   title: { flex: 1, color: INK, fontSize: 32, fontWeight: '800' },
-  back: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
-  doneButton: { minHeight: 40, minWidth: 40, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.md, borderRadius: 20, backgroundColor: '#FFFFFF' },
+  back: { width: 44, height: 44, borderRadius: 22, boxShadow: LIFT, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  doneButton: { minHeight: 44, minWidth: 44, boxShadow: LIFT, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.md, borderRadius: 22, backgroundColor: '#FFFFFF' },
   doneText: { color: INK, fontSize: 14, fontWeight: '700' },
   content: { paddingHorizontal: space.lg, paddingTop: space.sm, flexGrow: 1, gap: space.md },
 

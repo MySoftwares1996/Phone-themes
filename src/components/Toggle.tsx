@@ -1,0 +1,31 @@
+import { useEffect, useState } from 'react';
+import { Animated, Pressable, StyleSheet } from 'react-native';
+
+import { reduceMotion } from '../design/motionPrefs';
+
+/** The wide iPhone switch: green when on, with a long white thumb. */
+export function Toggle({ value, onValueChange, label }: { value: boolean; onValueChange: (v: boolean) => void; label: string }) {
+  const [at] = useState(() => new Animated.Value(value ? 1 : 0));
+  useEffect(() => {
+    if (reduceMotion()) at.setValue(value ? 1 : 0);
+    else Animated.spring(at, { toValue: value ? 1 : 0, useNativeDriver: true, bounciness: 6 }).start();
+  }, [at, value]);
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityState={{ checked: value }}
+      hitSlop={10}
+      onPress={() => onValueChange(!value)}
+      style={[styles.track, value && styles.on]}
+    >
+      <Animated.View style={[styles.thumb, { transform: [{ translateX: at.interpolate({ inputRange: [0, 1], outputRange: [0, 21] }) }] }]} />
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  track: { width: 64, height: 28, borderRadius: 14, padding: 2, backgroundColor: '#DCDCE0' },
+  on: { backgroundColor: '#34C759' },
+  thumb: { width: 39, height: 24, borderRadius: 12, backgroundColor: '#FFFFFF', boxShadow: '0px 2px 5px rgba(0,0,0,0.2)' },
+});

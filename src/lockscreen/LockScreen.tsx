@@ -419,10 +419,10 @@ function Notes({
         accessibilityRole="button"
         accessibilityLabel="Clear all notifications"
       >
-        <Card dark={dark} style={styles.clearChip}>
+        <View style={styles.clearChip}>
           <Text style={styles.clearChipText}>Clear all</Text>
           <Ionicons name="close" size={14} color="#fff" />
-        </Card>
+        </View>
       </Pressable>
     </View>
   );
@@ -542,16 +542,11 @@ function CornerButton({
       accessibilityLabel={def.label}
       style={({ pressed }) => [
         styles.corner,
-        // Tonal circles, the primary colour while on (torch lit).
-        { width: 56, height: 56, borderRadius: 28, borderWidth: 0, backgroundColor: on ? md.primary : md.surfaceContainerHigh },
+        on && styles.cornerOn,
         pressed && { transform: [{ scale: 0.9 }] },
       ]}
     >
-      <Ionicons
-        name={def.icon as keyof typeof Ionicons.glyphMap}
-        size={22}
-        color={on ? md.onPrimary : '#E2E2E9'}
-      />
+      <Ionicons name={def.icon as keyof typeof Ionicons.glyphMap} size={22} color={on ? '#000000' : '#FFFFFF'} />
     </Pressable>
   );
 }
@@ -935,6 +930,9 @@ export const lockFallback = () => (
   </Pressable>
 );
 
+/** The lit edge of a glass button. */
+const GLASS = 'inset 0px 1px 0px rgba(255,255,255,0.45), inset 0px 0px 0px 1px rgba(255,255,255,0.14)';
+
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: '#000000' },
   broken: { alignItems: 'center', justifyContent: 'center' },
@@ -968,7 +966,7 @@ const styles = StyleSheet.create({
   notes: { gap: 8 },
   noteHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 6, marginBottom: 2 },
   noteHeadText: { color: '#fff', fontSize: 12.5, fontWeight: '700' },
-  clearChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 11, paddingVertical: 5, borderRadius: 14 },
+  clearChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 13, paddingVertical: 7, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.18)', boxShadow: GLASS },
   clearChipText: { color: '#fff', fontSize: 12, fontWeight: '600' },
   hint: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   hintText: { color: 'rgba(255,255,255,0.92)', fontSize: 12, fontWeight: '600', textShadowColor: 'rgba(0,0,0,0.35)', textShadowRadius: 4 },
@@ -988,10 +986,10 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: 'rgba(255,255,255,0.17)',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,255,255,0.22)',
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    boxShadow: GLASS,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  cornerOn: { backgroundColor: '#FFFFFF' },
 });

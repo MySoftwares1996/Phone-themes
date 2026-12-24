@@ -110,7 +110,7 @@ function SizeControl({ value, set }: { value: number; set: (size: number) => voi
         accessibilityLabel="Clock size"
         orientation="horizontal"
         trackColor="rgba(255,255,255,0.12)"
-        fillColor="#0A84FF"
+        fillColor="rgba(255,255,255,0.55)"
         style={styles.sizeTrack}
       />
       <View style={styles.chips}>
@@ -425,8 +425,8 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.45)',
   },
   topTitle: { color: '#fff', fontSize: 15, fontWeight: '700' },
-  done: { position: 'absolute', right: 16, bottom: 6, backgroundColor: '#0A84FF', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 6 },
-  doneText: { color: '#fff', fontWeight: '700', fontSize: 14 },
+  done: { position: 'absolute', right: 16, bottom: 6, backgroundColor: '#FFFFFF', borderRadius: 17, paddingHorizontal: 16, paddingVertical: 8 },
+  doneText: { color: '#000', fontWeight: '700', fontSize: 14 },
   sheet: {
     position: 'absolute',
     left: 0,
@@ -443,13 +443,13 @@ const styles = StyleSheet.create({
   groupTitle: { color: '#fff', fontSize: 14, fontWeight: '700' },
   note: { color: 'rgba(200,210,230,0.75)', fontSize: 12, marginTop: 2 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 7 },
-  chip: { paddingHorizontal: 11, paddingVertical: 7, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.1)' },
+  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 17, backgroundColor: 'rgba(255,255,255,0.14)' },
   chipOn: { backgroundColor: '#fff' },
   chipText: { color: '#fff', fontSize: 13 },
   chipTextOn: { color: '#000', fontSize: 13, fontWeight: '700' },
   slot: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   swatch: { width: 32, height: 32, borderRadius: 16, overflow: 'hidden', borderWidth: 2, borderColor: 'rgba(255,255,255,0.25)' },
-  swatchOn: { borderColor: '#0A84FF', borderWidth: 3 },
-  styleCard: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.1)' },
+  swatchOn: { borderColor: '#FFFFFF', borderWidth: 3 },
+  styleCard: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 17, backgroundColor: 'rgba(255,255,255,0.14)' },
   sizeTrack: { height: 30, borderRadius: 15, marginTop: 8 },
 });

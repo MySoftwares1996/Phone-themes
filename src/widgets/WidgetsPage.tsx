@@ -491,7 +491,7 @@ function GalleryItem({
         onPress={() => onAdd(size, type === 'app' ? app : undefined)}
         style={({ pressed }) => [ui.button, !ok && ui.quietButton, pressed && styles.pressed]}
       >
-        <Ionicons name={ok ? 'add-circle' : 'alert-circle'} size={18} color={ok ? md.onPrimary : ink.muted} />
+        <Ionicons name={ok ? 'add-circle' : 'alert-circle'} size={18} color={ok ? ui.buttonText.color : ink.muted} />
         <Text style={[ui.buttonText, !ok && { color: ink.muted }]}>
           {ok ? 'Add widget' : 'No space — remove one first'}
         </Text>
@@ -721,9 +721,9 @@ export function WidgetsPage({
             onPress={() => setEditing(false)}
             style={({ pressed }) => pressed && styles.pressed}
           >
-            <Glass radius={20} style={styles.donePill}>
+            <View style={styles.donePill}>
               <Text style={styles.doneText}>Done</Text>
-            </Glass>
+            </View>
           </Pressable>
         </View>
       )}
@@ -849,11 +849,13 @@ const styles = StyleSheet.create({
   },
   donePill: {
     height: 40,
+    borderRadius: 20,
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  doneText: { color: TEXT, ...type.button },
+  doneText: { color: '#000000', ...type.button },
   ghost: {
     position: 'absolute',
     left: 0,

@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../../design/systemFont';
 
 import { space } from '../../design/tokens';
 import { CORNER, DRAWER_VIEWS, GRID_COLUMNS, GRID_ROWS, ICON_SHAPES, ICON_SIZES, type HomeOptions } from '../../settings/homeOptions';
 import { useLauncherSettings } from '../../settings/LauncherSettings';
-import { ACCENT, Card, FILL, Heading, INK, Row, styles, SWITCH_TRACK } from './ui';
+import { Toggle } from '../Toggle';
+import { Card, FILL, Heading, INK, Row, styles } from './ui';
 
 const VIEW_NAMES: Record<HomeOptions['drawerView'], string> = { all: 'All apps', library: 'App Library' };
 const SHAPE_NAMES: Record<HomeOptions['iconShape'], string> = { circle: 'Circle', rounded: 'Rounded', squircle: 'Squircle', square: 'Square' };
@@ -119,7 +120,7 @@ export function HomeScreenSettings() {
                 accessibilityLabel={SHAPE_NAMES[shape]}
                 accessibilityState={{ selected: settings.iconShape === shape }}
                 onPress={() => update({ iconShape: shape })}
-                style={[local.shapeBox, settings.iconShape === shape && { borderColor: ACCENT }]}
+                style={[local.shapeBox, settings.iconShape === shape && { borderColor: INK }]}
               >
                 <View style={[local.shape, { borderRadius: CORNER[shape] * 40 }]} />
               </Pressable>
@@ -139,13 +140,7 @@ export function HomeScreenSettings() {
           title="Search bar"
           subtitle="Above the bottom icons: apps and the web"
           right={
-            <Switch
-              accessibilityLabel="Search bar"
-              value={settings.searchBar}
-              onValueChange={(searchBar) => update({ searchBar })}
-              trackColor={SWITCH_TRACK}
-              thumbColor="#FFFFFF"
-            />
+            <Toggle label="Search bar" value={settings.searchBar} onValueChange={(searchBar) => update({ searchBar })} />
           }
         />
       </Card>
@@ -156,11 +151,11 @@ export function HomeScreenSettings() {
 const local = StyleSheet.create({
   phone: { alignSelf: 'center', flexDirection: 'row', flexWrap: 'wrap', padding: 7, borderRadius: 14, backgroundColor: '#FFFFFF' },
   choices: { gap: space.sm, paddingBottom: space.lg },
-  chips: { flexDirection: 'row', gap: space.sm },
-  chip: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 14, borderWidth: 2, borderColor: 'transparent', backgroundColor: FILL },
-  chipOn: { borderColor: ACCENT, backgroundColor: ACCENT },
+  chips: { flexDirection: 'row', gap: 3, padding: 3, borderRadius: 25, backgroundColor: FILL },
+  chip: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
+  chipOn: { backgroundColor: '#FFFFFF', boxShadow: '0px 1px 4px rgba(0,0,0,0.15)' },
   chipText: { color: INK, fontSize: 13, fontWeight: '600' },
-  chipTextOn: { color: '#FFFFFF' },
+  chipTextOn: { fontWeight: '800' },
   shapes: { flexDirection: 'row', justifyContent: 'space-between' },
   shapeBox: { padding: space.sm, borderWidth: 2, borderColor: 'transparent', borderRadius: 16 },
   shape: { width: 40, height: 40, backgroundColor: '#8E8E93' },

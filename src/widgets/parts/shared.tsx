@@ -210,7 +210,7 @@ export function EditorModal({
         <View style={[ui.dialog, styles.editor]}>
           <View style={styles.editorHead}>
             <Text style={ui.title}>{title}</Text>
-            <Pressable accessibilityRole="button" onPress={onClose} hitSlop={hitSlopFor(20)}>
+            <Pressable accessibilityRole="button" onPress={onClose} hitSlop={hitSlopFor(20)} style={[ui.button, ui.quietButton, styles.done]}>
               <Text style={ui.link}>Done</Text>
             </Pressable>
           </View>
@@ -285,6 +285,7 @@ export const styles = StyleSheet.create({
   noteDone: { textDecorationLine: 'line-through', opacity: 0.6 },
   editorWrap: { flex: 1, justifyContent: 'center', padding: 24 },
   editor: { alignSelf: 'stretch', padding: 20, gap: 16 },
+  done: { minHeight: 36, paddingHorizontal: 16 },
   editorHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   noteInput: { minHeight: 180, maxHeight: 360 },
   weightRow: { flexDirection: 'row', alignItems: 'center', gap: 12, alignSelf: 'stretch' },

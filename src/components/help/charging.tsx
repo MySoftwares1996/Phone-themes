@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { AppState, Switch } from 'react-native';
+import { AppState } from 'react-native';
 
 import { LauncherKit } from '../../../modules/launcher-kit';
-import { Row, SWITCH_TRACK, TINTS } from './ui';
+import { Toggle } from '../Toggle';
+import { Row, TINTS } from './ui';
 
 /** Read by the Android side as the charger goes in or out. */
 const KEY = 'chargingAnimationOn';
@@ -25,15 +26,13 @@ export function ChargingRow() {
       tint={TINTS.green}
       onPress={needs ? () => LauncherKit?.openLockServiceSettings() : undefined}
       right={
-        <Switch
-          accessibilityLabel="Charging animation"
+        <Toggle
+          label="Charging animation"
           value={on}
           onValueChange={(v) => {
             LauncherKit?.setSetting(KEY, v ? 'on' : 'off');
             setOn(v);
           }}
-          trackColor={SWITCH_TRACK}
-          thumbColor="#FFFFFF"
         />
       }
     />

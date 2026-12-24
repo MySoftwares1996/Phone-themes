@@ -1,11 +1,12 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { AppState, Switch } from 'react-native';
+import { AppState } from 'react-native';
 
 import { LauncherKit } from '../../../modules/launcher-kit';
 import { editorAsked, editorOpened, isLockOn, setLockOn } from '../../lockscreen/config';
 import { LockEditor } from '../../lockscreen/LockEditor';
-import { Card, Row, SWITCH_TRACK, TINTS } from './ui';
+import { Toggle } from '../Toggle';
+import { Card, Row, TINTS } from './ui';
 
 const serviceOn = () => !!LauncherKit?.isLockServiceOn();
 
@@ -38,16 +39,14 @@ export function LockScreenSettings() {
           icon="lock-closed"
           tint={TINTS.orange}
           right={
-            <Switch
-              accessibilityLabel="Lock screen"
+            <Toggle
+              label="Lock screen"
               value={on}
               onValueChange={(v) => {
                 setLockOn(v);
                 setOn(v);
                 if (v && !allowed) LauncherKit?.openLockServiceSettings();
               }}
-              trackColor={SWITCH_TRACK}
-              thumbColor="#FFFFFF"
             />
           }
         />

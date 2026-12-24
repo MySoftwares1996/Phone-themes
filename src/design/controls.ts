@@ -26,19 +26,19 @@ export const ui = themed(() => ({
   pressed: { backgroundColor: ink.a(0.1) },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: ink.a(0.14) },
 
-  button: { minHeight: touch.min, paddingHorizontal: space.xxl, borderRadius: radius.pill, flexDirection: 'row', gap: space.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: md.primary },
-  buttonText: { color: md.onPrimary, ...type.button },
+  button: { minHeight: touch.min, paddingHorizontal: space.xxl, borderRadius: radius.pill, flexDirection: 'row', gap: space.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: ink.pick('#1C1C1E', '#FFFFFF') },
+  buttonText: { color: ink.pick('#FFFFFF', '#000000'), ...type.button },
   /** The other choice next to a main button. */
-  quietButton: { backgroundColor: ink.a(0.1) },
+  quietButton: { backgroundColor: ink.pick('#FFFFFF', 'rgba(255,255,255,0.14)'), boxShadow: '0px 2px 8px rgba(0,0,0,0.08)' },
   quietButtonText: { color: ink.text },
-  link: { color: md.primary, ...type.button },
+  link: { color: ink.text, ...type.button },
 
-  segmented: { flexDirection: 'row', borderRadius: radius.small + 3, padding: 3, backgroundColor: ink.a(0.1) },
-  segment: { flex: 1, height: 42, borderRadius: radius.small, alignItems: 'center', justifyContent: 'center' },
-  segmentOn: { backgroundColor: md.secondaryContainer },
+  segmented: { flexDirection: 'row', borderRadius: radius.pill, padding: 3, backgroundColor: ink.a(0.1) },
+  segment: { flex: 1, height: 42, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  segmentOn: { backgroundColor: ink.pick('#FFFFFF', '#636366'), boxShadow: '0px 1px 4px rgba(0,0,0,0.18)' },
   segmentOff: { opacity: 0.38 },
   segmentText: { color: ink.text, ...type.button },
-  segmentTextOn: { color: md.onSecondaryContainer },
+  segmentTextOn: { color: ink.text, fontWeight: '700' },
 }));
 
 /** Colours that carry a meaning, dark enough to read on light surfaces and light enough on dark ones. */

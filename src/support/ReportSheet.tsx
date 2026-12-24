@@ -4,7 +4,7 @@ import { ActivityIndicator, Modal, Pressable, ScrollView, Share, StyleSheet, Vie
 import { Text } from '../design/systemFont';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ACCENT, DIM, INK, PAGE, styles as page } from '../components/help/ui';
+import { DIM, INK, PAGE, styles as page } from '../components/help/ui';
 import { radius, space } from '../design/tokens';
 import { buildReport, clearReport } from './report';
 import { noted } from './errorLog';
@@ -64,7 +64,7 @@ export function ReportSheet({ visible, onClose }: { visible: boolean; onClose: (
             then paste or attach it in your chat with Claude.
           </Text>
           <ScrollView style={styles.box} contentContainerStyle={styles.boxInner}>
-            {text ? <Text style={styles.mono} selectable>{text}</Text> : <ActivityIndicator color={ACCENT} />}
+            {text ? <Text style={styles.mono} selectable>{text}</Text> : <ActivityIndicator color={INK} />}
           </ScrollView>
           <Pressable
             accessibilityRole="button"
@@ -91,7 +91,7 @@ const styles = StyleSheet.create({
   box: { flex: 1, borderRadius: radius.medium, backgroundColor: '#FFFFFF' },
   boxInner: { padding: space.md },
   mono: { color: INK, fontSize: 12, fontFamily: 'monospace', lineHeight: 17 },
-  button: { minHeight: 52, flexDirection: 'row', gap: space.sm, alignItems: 'center', justifyContent: 'center', borderRadius: 26, backgroundColor: ACCENT },
+  button: { minHeight: 52, flexDirection: 'row', gap: space.sm, alignItems: 'center', justifyContent: 'center', borderRadius: 26, backgroundColor: '#1C1C1E' },
   buttonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
   pressed: { opacity: 0.5 },
 });

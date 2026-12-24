@@ -74,10 +74,10 @@ function ProviderCard({
         style={({ pressed }) => [ui.button, (!ok || busy) && ui.quietButton, pressed && styles.pressed]}
       >
         {busy ? (
-          <ActivityIndicator color={md.primary} />
+          <ActivityIndicator color={ui.buttonText.color} />
         ) : (
           <>
-            <Ionicons name={ok ? 'add-circle' : 'alert-circle'} size={18} color={ok ? md.onPrimary : ink.muted} />
+            <Ionicons name={ok ? 'add-circle' : 'alert-circle'} size={18} color={ok ? ui.buttonText.color : ink.muted} />
             <Text style={[ui.buttonText, !ok && { color: ink.muted }]}>{ok ? 'Add widget' : 'No space — remove one first'}</Text>
           </>
         )}
