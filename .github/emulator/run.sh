@@ -226,7 +226,7 @@ fi
 log "== App Library"
 open_drawer
 shot app-library
-expect "App Library" "Swipe up opens the App Library"
+expect "Social" "Swipe up opens the App Library"
 # The first group name that is a button: a box always has its name under it.
 if tap_node "^(Utilities|Phone System|Social|Media|Work|Other|Browsers & Search|Health|Shopping)$"; then
   sleep 2; shot group
@@ -260,10 +260,10 @@ fi
 open_drawer
 if tap_node "^Search apps and web$"; then
   sleep 2; shot search-from-drawer
-  expect "Cancel" "The box in the App Library opens search"
+  expect "Cancel" "The Search button in the App Library opens search"
   home; dump; screen_has "Cancel" && fail "Home did not close search" || pass "Home closes search"
 else
-  fail "No search box in the App Library"
+  fail "No Search button in the App Library"
 fi
 home
 fi

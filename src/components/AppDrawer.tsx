@@ -10,14 +10,12 @@ import {
   View,
   type GestureResponderHandlers,
 } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Text } from '../design/systemFont';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { InstalledApp } from '../../modules/launcher-kit';
 import { groupApps, type AppGroup } from '../appGroups';
 import { useBackLayer } from '../backStack';
-import { ui } from '../design/controls';
 import { appGrid, radius, space, type } from '../design/tokens';
 import { usePowerSave } from '../hooks/powerSave';
 import { byUse, getOpenedApps } from '../openedApps';
@@ -32,6 +30,7 @@ import { ThemeProvider, useTheme } from '../theme/ThemeContext';
 import { GroupCard } from './GroupCard';
 import { GroupPopup } from './GroupPopup';
 import { InstalledAppIcon } from './InstalledAppIcon';
+import { SearchBar } from './SearchBar';
 import { StatusBarBand } from './StatusBarBand';
 
 type Props = {
@@ -214,17 +213,6 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
             <View style={styles.handleArea}>
               <View style={[styles.handle, { backgroundColor: theme.colors.textMuted }]} />
             </View>
-            {available && settings.searchBar && (
-              <Pressable
-                accessibilityRole="search"
-                accessibilityLabel="Search apps and web"
-                onPress={onSearch}
-                style={({ pressed }) => [ui.field, styles.search, library && styles.librarySearch, pressed && styles.pressed]}
-              >
-                <Ionicons name="search" size={17} color={theme.colors.textMuted} />
-                <Text style={[type.body, { color: theme.colors.textMuted }]}>{library ? 'App Library' : 'Search apps and web'}</Text>
-              </Pressable>
-            )}
             {available ? (
               <View style={styles.fill}>
               <View
@@ -266,6 +254,12 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
                 The app list is available in the Android build of the launcher.
               </Text>
             )}
+            {/* The same small button as on the home screen, in the same place. */}
+            {available && settings.searchBar && (
+              <View style={styles.search}>
+                <SearchBar onPress={onSearch} />
+              </View>
+            )}
           </SafeAreaView>
         </BlurView>
       </Animated.View>
@@ -280,8 +274,6 @@ const styles = StyleSheet.create({
   handleArea: { alignItems: 'center', paddingTop: space.sm },
   handle: { width: 40, height: 4, borderRadius: 2, opacity: 0.6 },
   list: { flexGrow: 1, paddingHorizontal: appGrid.pad, paddingTop: space.lg, paddingBottom: space.xxl },
-  search: { marginHorizontal: space.lg, marginTop: space.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
-  librarySearch: { backgroundColor: 'rgba(255,255,255,0.18)' },
-  pressed: { opacity: 0.6 },
+  search: { paddingVertical: space.sm },
   empty: { textAlign: 'center', marginTop: space.huge, paddingHorizontal: space.huge, ...type.body },
 });
