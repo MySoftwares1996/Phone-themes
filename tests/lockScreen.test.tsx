@@ -88,8 +88,15 @@ test('Clear all clears on the phone, and the torch button lights the torch', asy
 test('the editor saves each choice at once', async () => {
   saveLock(DEFAULT_LOCK);
   const tree = await draw(createElement(LockEditor, { onClose: () => {} }));
+  // One row for each thing, each on its own page with a way back.
+  act(() => button(tree, 'Clock').props.onPress());
   act(() => button(tree, 'Tall solid').props.onPress());
   expect(loadLock()).toMatchObject({ style: 'tall' });
+  act(() => button(tree, 'Back').props.onPress());
+  act(() => button(tree, 'Background').props.onPress());
+  act(() => button(tree, 'Dusk waves').props.onPress());
+  expect(loadLock().wallpaper).toBe('waves-dusk');
+  act(() => button(tree, 'Back').props.onPress());
   act(() => button(tree, 'Widgets').props.onPress());
   act(() => button(tree, '＋ World clock').props.onPress());
   expect(loadLock().widgets).toContain('world');

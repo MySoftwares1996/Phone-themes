@@ -260,19 +260,26 @@ if open_settings && tap_node "^Lock screen$"; then
   expect "Customize" "Lock screen page has Customize"
   if tap_node "^Customize$"; then
     sleep 3; shot editor-style
-    expect "Customize lock screen" "The editor opens"
+    expect "Notifications" "The editor opens"
+    tap_node "^Clock$"; sleep 2
     for style in "Small on top" "Tall solid" "Tall glass"; do
       if tap_node "^$style$"; then sleep 2; shot "editor-$(echo "$style" | tr ' A-Z' '-a-z')"; else fail "No $style style"; fi
     done
-    tap_node "^Font & Colour$"; sleep 2; shot editor-font-colour
-    expect "Thickness" "The Font and Colour panel opens"
+    back; sleep 1
+    tap_node "^Colour$"; sleep 2; shot editor-colour
     expect "Glass strength" "Tall glass has a glass strength slider"
+    back; sleep 1
+    tap_node "^Background$"; sleep 2; shot editor-background
+    expect "Waves" "The background pictures are listed"
+    back; sleep 1
     tap_node "^Widgets$"; sleep 2
     tap_node "^Remove$"; sleep 2; shot editor-widgets
     expect "＋ Weather" "A widget can be removed"
     tap_node "^＋ Weather$"; sleep 1
+    back; sleep 1
     tap_node "^Notifications$"; sleep 2; shot editor-notifications
     expect "Big music card" "The music card has its own switch"
+    back; sleep 1
     tap_node "^Done$"; sleep 2
     expect "Customize" "Done returns to the lock screen page"
   else

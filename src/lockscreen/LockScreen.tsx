@@ -671,7 +671,7 @@ function camera() {
 }
 
 /** The background: the chosen picture, a chosen set of colours, or the home screen's own. */
-function wallpaperOf(config: LockConfig) {
+export function wallpaperOf(config: LockConfig) {
   let home = THEMES.original.home;
   try {
     home = THEMES[readThemeId(JSON.parse(LauncherKit?.getSetting('launcherSettings') || '{}').theme)].home;
