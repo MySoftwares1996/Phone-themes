@@ -78,13 +78,19 @@ export function RoundTile({ tile, onPress, onLongPress, look, size = 70, colored
 }
 
 /** A wide button: icon, name and how it stands. */
-export function PillTile({ tile, onPress, onLongPress, look }: Props & { look?: ViewStyle }) {
+export function PillTile({ tile, onPress, onLongPress, look, badge }: Props & { look?: ViewStyle; badge?: string }) {
   // "Open" and "Press" say nothing that the button does not.
   const state = tile.state === 'Open' || tile.state === 'Press' ? '' : tile.state;
   const ink = tile.on ? '#0D2440' : '#FFFFFF';
   return (
     <Soft {...spoken(tile, onPress, onLongPress)} style={[styles.pill, look, tile.on && styles.lit, tile.dim && styles.dim]}>
-      <Picture tile={tile} size={26} color={tile.on ? tile.color : '#FFFFFF'} />
+      {badge && !tile.on ? (
+        <View style={[styles.badge, { backgroundColor: badge }]}>
+          <Picture tile={tile} size={24} color="#FFFFFF" />
+        </View>
+      ) : (
+        <Picture tile={tile} size={26} color={tile.on ? tile.color : '#FFFFFF'} />
+      )}
       <View style={styles.words}>
         <Text numberOfLines={2} style={[styles.name, { color: ink }]}>{tile.name}</Text>
         {state ? <Text numberOfLines={1} style={[styles.state, tile.on && styles.stateOn]}>{state}</Text> : null}
@@ -97,6 +103,7 @@ const styles = StyleSheet.create({
   round: { alignItems: 'center', justifyContent: 'center' },
   pill: { minHeight: 56, borderRadius: 31, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 4, backgroundColor: GLASS, ...SHINE },
   lit: { backgroundColor: LIT, borderColor: LIT },
+  badge: { width: 48, height: 48, borderRadius: 24, marginLeft: -6, alignItems: 'center', justifyContent: 'center' },
   words: { flex: 1, minWidth: 0 },
   name: { fontSize: 13, fontWeight: '600' },
   state: { fontSize: 11, color: '#7FCBEA' },

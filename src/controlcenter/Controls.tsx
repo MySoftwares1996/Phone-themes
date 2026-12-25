@@ -295,7 +295,7 @@ export function Controls({ cc, onClose }: {
   };
 
   const pane = glass(strengthOfGlass);
-  const tile = (id: string, style?: typeof pane) => <PillTile tile={look(id, state, appName)} look={style} onPress={() => press(id)} onLongPress={() => hold(id)} />;
+  const tile = (id: string, style?: typeof pane, badge?: string) => <PillTile tile={look(id, state, appName)} look={style} badge={badge} onPress={() => press(id)} onLongPress={() => hold(id)} />;
   const round = (id: string, size?: number, colored?: boolean) => (
     <RoundTile key={id} tile={look(id, state, appName)} look={pane} size={size} colored={colored} onPress={() => press(id)} onLongPress={() => hold(id)} />
   );
@@ -571,7 +571,7 @@ export function Controls({ cc, onClose }: {
       <View style={styles.row}>
         <View style={styles.column}>
           <View style={styles.pair}>{beside.map((id) => round(id))}</View>
-          {has('ringer') && <View style={styles.ring}>{tile('ringer', pane)}</View>}
+          {has('ringer') && <View style={styles.ring}>{tile('ringer', pane, '#FF453A')}</View>}
         </View>
         <View style={styles.bars}>
           <Slider
