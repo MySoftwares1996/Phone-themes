@@ -3,7 +3,7 @@ import { Animated, PanResponder, useWindowDimensions } from 'react-native';
 
 import { hapticLong } from '../haptics';
 
-/** Whether the finger is on a notification: a sideways swipe there clears it, anywhere else it changes centre. */
+/** Whether the finger is on something with a sideways swipe of its own (a notification, the small shortcut pages). */
 export const onCard = { now: false };
 
 /** Slides with the finger and, pushed far or fast enough, off the side; then onClear is called. */

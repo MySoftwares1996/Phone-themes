@@ -47,9 +47,20 @@ test('more shortcuts are added once, and stay off once removed', async () => {
   mockStore.clear();
   mockStore.set('settings', JSON.stringify({ tiles: ['torch', 'camera'] }));
   await draw();
-  expect(JSON.parse(mockStore.get('settings')!).tiles).toEqual(['torch', 'camera', 'ringer', 'calculator', 'alarms', 'screenshot', 'lockNow', 'location', 'dnd']);
+  const tiles = () => JSON.parse(mockStore.get('settings')!).tiles as string[];
+  expect(tiles()).toEqual(expect.arrayContaining(['torch', 'camera', 'ringer', 'calendar', 'storage']));
+  expect(tiles().filter((t) => t === 'camera')).toHaveLength(1);
   act(() => tree.unmount());
   mockStore.set('settings', JSON.stringify({ tiles: ['torch'] }));
   await draw();
-  expect(JSON.parse(mockStore.get('settings')!).tiles).toEqual(['torch']);
+  expect(tiles()).toEqual(['torch']);
+});
+
+test('ten buttons stay put and the rest are small icons in pages of twelve', async () => {
+  mockStore.clear();
+  mockStore.set('moreShortcuts', '2');
+  const ids = ['airplane', 'mobileData', 'wifi', 'bluetooth', 'hotspot', 'scanQr', 'torch', 'record', 'camera', 'batterySaver', 'rotation', 'ringer', 'calculator', 'alarms', 'screenshot', 'lockNow', 'location', 'dnd', 'calendar', 'timer', 'cast', 'darkMode', 'note', 'clipboard'];
+  mockStore.set('settings', JSON.stringify({ tiles: ids }));
+  await draw();
+  expect(find('Page 1 of 2').length).toBeGreaterThan(0);
 });

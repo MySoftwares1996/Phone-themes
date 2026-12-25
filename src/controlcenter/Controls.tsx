@@ -15,6 +15,7 @@ import { HoldPopup, PopupChoices, PopupLabel, PopupLink, PopupSwitch } from './H
 import { gigabytes, readCcSettings, TIMEOUTS, timeoutName } from './logic';
 import { controlCenter, readSaved, writeSaved, type PhoneState } from './native';
 import { Button, local, Note, Pills } from './parts';
+import { SmallPages } from './SmallPages';
 import { Soft } from './Soft';
 import { useStepBack } from './useStepBack';
 import { GLASS, LIT, PillTile, RoundTile, SHINE, type TileLook } from './TileViews';
@@ -45,14 +46,19 @@ const ASK: Record<Ask, string> = {
 
 /** Everyday shortcuts, put after one's own chosen ones once (the owner asked); taken off again with + like any other. */
 const MORE_SHORTCUTS = ['ringer', 'camera', 'calculator', 'alarms', 'screenshot', 'lockNow', 'location', 'dnd'];
+/** Those on the small icon pages as they were shown to the owner. */
+const PAGE_SHORTCUTS = ['calendar', 'timer', 'cast', 'darkMode', 'note', 'clipboard', 'makeQr', 'nfc', 'emergency', 'dataUsage', 'wallpaper', 'storage'];
 function withMoreShortcuts() {
   const stored = readSaved('settings') as { tiles?: unknown } | null;
   const saved = readCcSettings(stored);
+  // true: the first set was added. 2: the second too.
+  const done = readSaved('moreShortcuts');
   // Never chosen: the standard set stays as it is.
-  if (!Array.isArray(stored?.tiles) || readSaved('moreShortcuts')) return saved;
-  const next = { ...saved, tiles: [...saved.tiles, ...MORE_SHORTCUTS.filter((id) => !saved.tiles.includes(id))] };
+  if (!Array.isArray(stored?.tiles) || done === 2) return saved;
+  const more = [...(done ? [] : MORE_SHORTCUTS), ...PAGE_SHORTCUTS];
+  const next = { ...saved, tiles: [...saved.tiles, ...more.filter((id) => !saved.tiles.includes(id))] };
   writeSaved('settings', next);
-  writeSaved('moreShortcuts', true);
+  writeSaved('moreShortcuts', 2);
   return next;
 }
 
@@ -449,10 +455,13 @@ export function Controls({ cc, onClose }: {
   );
 
   const others = CONTROLS.filter((c) => !settings.tiles.includes(c.id));
-  // Auto rotate is a button like the others, after the rest (the owner's pick).
-  const listed = [...settings.tiles.filter((id) => id !== 'rotation'), ...(settings.tiles.includes('rotation') ? ['rotation'] : [])];
-  const rounds = listed.slice(0, 4);
-  const pills = listed.slice(4);
+  // Four round buttons and six wide ones stay put; the rest are small icons in pages underneath.
+  const fixed = settings.tiles.filter((id) => id !== 'rotation');
+  const rounds = fixed.slice(0, 4);
+  const pills = fixed.slice(4, 10);
+  const small = fixed.slice(10);
+  // Auto rotate is among the small ones, on the first page.
+  if (settings.tiles.includes('rotation')) small.splice(8, 0, 'rotation');
   const playing = heard ? music.playing : null;
 
   // Further settings are a view of their own: under the tiles they opened out of sight.
@@ -605,7 +614,7 @@ export function Controls({ cc, onClose }: {
           )}
         </View>
       </View>
-      {pills.length > 6 && <View style={styles.grid}>{pills.slice(6).map(cell)}</View>}
+      {small.length > 0 && <SmallPages tiles={small.map((id) => look(id, state, appName))} onPress={press} onHold={hold} />}
       {popup}
 
     </View>
