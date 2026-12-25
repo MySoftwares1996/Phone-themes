@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState, type ReactNode } from 'react';
 import { Image, ScrollView, StyleSheet, View } from 'react-native';
+import { SOFT_SCROLL } from '../../design/softScroll';
 import { SoftPressable as Pressable } from '../../design/SoftPressable';
 import { Text, TextInput } from '../../design/systemFont';
 import type { InstalledApp } from '../../../modules/launcher-kit';
@@ -91,7 +92,7 @@ function BottomIcons() {
           placeholderTextColor={ink.muted}
           style={ui.field}
         />
-        <ScrollView style={local.picks} keyboardShouldPersistTaps="handled">
+        <ScrollView {...SOFT_SCROLL} style={local.picks} keyboardShouldPersistTaps="handled">
           {!wanted && (
             <Pressable accessibilityRole="button" onPress={() => choose('')} style={local.pick}>
               <View style={local.pickIcon}>
@@ -144,7 +145,7 @@ function HiddenApps() {
           placeholderTextColor={ink.muted}
           style={ui.field}
         />
-        <ScrollView style={local.picks} keyboardShouldPersistTaps="handled">
+        <ScrollView {...SOFT_SCROLL} style={local.picks} keyboardShouldPersistTaps="handled">
           {apps
             .filter((a) => a.label.toLowerCase().includes(wanted))
             .map((a) => (

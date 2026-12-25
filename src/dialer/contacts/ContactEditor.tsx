@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import { ActivityIndicator, KeyboardTypeOptions, ScrollView, StyleSheet, View } from 'react-native';
+import { SOFT_SCROLL } from '../../design/softScroll';
 import { SoftPressable as Pressable } from '../../design/SoftPressable';
 import {Text, TextInput} from '../../design/systemFont';
 import {ActionSheet, Avatar, Button, Confirm, Glass, SheetAction} from '../components/ui';
@@ -182,7 +183,7 @@ export function ContactEditor({
       {!form ? (
         <ActivityIndicator color={t.primary} style={{marginTop: 80}} />
       ) : (
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingBottom: 80}}>
+        <ScrollView {...SOFT_SCROLL} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingBottom: 80}}>
           <View style={{alignItems: 'center', paddingVertical: 12}}>
             <Pressable onPress={() => setPhotoMenu(true)} accessibilityRole="button" accessibilityLabel="Change photo">
               <Avatar name={name || null} uri={shownPhoto} size={112} />

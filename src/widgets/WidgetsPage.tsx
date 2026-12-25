@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { SOFT_SCROLL } from '../design/softScroll';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { PopIn } from '../design/PopIn';
 import { WIDGET_STYLES } from '../settings/homeOptions';
@@ -159,7 +160,7 @@ const sideways = (g: { dx: number; dy: number }) => Math.abs(g.dx) > 8 && Math.a
 /** A soft glide to rest, carrying on at the finger's speed. */
 function glide(value: Animated.Value, velocity = 0) {
   if (reduceMotion()) return value.setValue(0);
-  Animated.spring(value, { toValue: 0, velocity, stiffness: 170, damping: 26, mass: 1, overshootClamping: true, useNativeDriver: true }).start(
+  Animated.spring(value, { toValue: 0, velocity, stiffness: 120, damping: 22, mass: 1, overshootClamping: true, useNativeDriver: true }).start(
     // Once at rest, told again from here, so that touches land where the widgets are drawn.
     ({ finished }) => finished && value.setValue(0),
   );
@@ -620,7 +621,7 @@ function GalleryItem({
         />
       </View>
       {type === 'app' && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.appPick}>
+        <ScrollView {...SOFT_SCROLL} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.appPick}>
           {apps.map((a) => (
             <Pressable
               key={a.packageName}
@@ -682,7 +683,7 @@ function WidgetGallery({
             </View>
           </Pressable>
         </View>
-        <ScrollView
+        <ScrollView {...SOFT_SCROLL}
           contentContainerStyle={[styles.galleryList, { paddingBottom: insets.bottom + 24 }]}
           showsVerticalScrollIndicator={false}
         >

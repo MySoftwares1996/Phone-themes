@@ -1,3 +1,4 @@
+import { SOFT_SCROLL } from '../design/softScroll';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { PopIn } from '../design/PopIn';
 import { type ReactNode } from 'react';
@@ -17,7 +18,7 @@ export function HoldPopup({ title, onClose, children }: { title: string; onClose
           <Text accessibilityRole="header" numberOfLines={1} style={styles.title}>
             {title}
           </Text>
-          <ScrollView style={styles.scroll} contentContainerStyle={styles.body}>
+          <ScrollView {...SOFT_SCROLL} style={styles.scroll} contentContainerStyle={styles.body}>
             {children}
           </ScrollView>
         </PopIn>

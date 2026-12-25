@@ -1,5 +1,6 @@
 import {memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState} from 'react';
 import {FlatList, StyleSheet, TextInputInstance, View, PanResponder} from 'react-native';
+import { SOFT_SCROLL } from '../../design/softScroll';
 import {Text} from '../../design/systemFont';
 import {Avatar, Button, ContextMenu, Empty, Glass, Row, SearchField, SheetAction} from '../components/ui';
 import {SwipeRow} from '../components/Swipe';
@@ -106,7 +107,7 @@ export function ContactsScreen() {
   return (
     <View style={{flex: 1}}>
       <SearchField value={query} onChange={setQuery} placeholder={people.length ? `Search ${people.length} contacts` : 'Search'} inputRef={searchRef} style={{marginHorizontal: 16, marginTop: 6, marginBottom: 6}} />
-      <FlatList
+      <FlatList {...SOFT_SCROLL}
         ref={listRef}
         data={items}
         keyExtractor={it => (it.kind === 'letter' ? `l-${it.letter}` : `p-${it.p.contactId}`)}

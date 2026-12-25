@@ -1,5 +1,6 @@
 import {memo, useEffect, useMemo, useRef, useState} from 'react';
 import { ScrollView, View, useWindowDimensions } from 'react-native';
+import { SOFT_SCROLL } from '../../design/softScroll';
 import { SoftPressable as Pressable } from '../../design/SoftPressable';
 import {Text, TextInput} from '../../design/systemFont';
 import {Avatar, Confirm, Glass, Glow, Grad} from '../components/ui';
@@ -171,7 +172,7 @@ export function KeypadScreen({request}: {request?: {number: string; seq: number}
   const display = (
     <View style={{flex: 1, justifyContent: 'flex-end', paddingBottom: 8}}>
       {matchesList.length > 0 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal: 16, gap: 10}} style={{flexGrow: 0, marginBottom: 10}}>
+        <ScrollView {...SOFT_SCROLL} horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal: 16, gap: 10}} style={{flexGrow: 0, marginBottom: 10}}>
           {matchesList.map(c => (
             <Tap key={`${c.id}`} onPress={() => setNumber(digitsOnly(c.number))} onLongPress={() => contactUI.openContact(c.contactId)} scaleTo={0.96} accessibilityRole="button" accessibilityLabel={`${c.name}, ${formatNumber(c.number)}. Tap to use this number.`}>
               <Glass radius={20} style={{width: 206, flexDirection: 'row', alignItems: 'center', paddingLeft: 10, paddingRight: 6, paddingVertical: 9}}>

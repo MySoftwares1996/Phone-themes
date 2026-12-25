@@ -1,5 +1,6 @@
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { SOFT_SCROLL } from '../design/softScroll';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import type { AppGroup } from '../appGroups';
 import { showRename } from '../appMenu';
@@ -53,7 +54,7 @@ export function GroupPopup({
         </Text>
       </Pressable>
       <View style={styles.box}>
-        <ScrollView
+        <ScrollView {...SOFT_SCROLL}
           contentContainerStyle={styles.grid}
           keyboardShouldPersistTaps="handled"
           onScrollEndDrag={(e) => onScrolled(e.nativeEvent.contentOffset.y)}

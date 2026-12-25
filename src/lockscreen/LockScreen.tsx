@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { SOFT_SCROLL } from '../design/softScroll';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { Press } from '../components/Press';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -491,7 +492,7 @@ function CardList({ children, finger }: { children: ReactNode; finger: ListTouch
     return () => sub.remove();
   }, []);
   return (
-    <ScrollView
+    <ScrollView {...SOFT_SCROLL}
       ref={scroller}
       style={styles.cardScroll}
       contentContainerStyle={styles.cards}

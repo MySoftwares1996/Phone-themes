@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Animated, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { SOFT_SCROLL } from '../design/softScroll';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { Text } from '../design/systemFont';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -84,7 +85,7 @@ export function HelpSheet({
             {page ? TITLES[page] : 'Settings'}
           </Text>
         </View>
-        <ScrollView
+        <ScrollView {...SOFT_SCROLL}
           style={styles.fill}
           contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}
           showsVerticalScrollIndicator={false}

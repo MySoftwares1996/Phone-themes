@@ -1,5 +1,6 @@
 import {useCallback, useEffect, useState} from 'react';
 import {ScrollView, View} from 'react-native';
+import { SOFT_SCROLL } from '../../design/softScroll';
 import {Text} from '../../design/systemFont';
 import {ActionSheet, Cell, Confirm, Glass, Group, Segmented, Switch} from '../components/ui';
 import {AppIcon} from '../components/AppIcon';
@@ -72,7 +73,7 @@ export function SettingsScreen({page, onPage}: {page: SettingsPage | null; onPag
   }
 
   return (
-    <ScrollView contentContainerStyle={scroll}>
+    <ScrollView {...SOFT_SCROLL} contentContainerStyle={scroll}>
       <Glass radius={26} style={{marginHorizontal: 16, marginTop: 8, padding: 16, flexDirection: 'row', alignItems: 'center'}}>
         <View style={{borderRadius: 18, overflow: 'hidden'}}>
           <AppIcon size={62} />
@@ -113,7 +114,7 @@ function VoicePage() {
     </View>
   );
   return (
-    <ScrollView contentContainerStyle={scroll}>
+    <ScrollView {...SOFT_SCROLL} contentContainerStyle={scroll}>
       <Group footer="Bluetooth carries calls as low-quality mono, which sounds thin and muffled. With this on, a call starts on the phone's earpiece even when a Bluetooth device is connected. You can still switch to Bluetooth from the call screen.">
         <Toggle label="Prefer Phone Over Bluetooth" value={get('prefer_earpiece')} onChange={v => set('prefer_earpiece', v)} />
       </Group>
@@ -215,7 +216,7 @@ function CallsPage() {
   }, []);
   const current = get('default_sim') as string | null;
   return (
-    <ScrollView contentContainerStyle={scroll}>
+    <ScrollView {...SOFT_SCROLL} contentContainerStyle={scroll}>
       {sims.length > 1 ? (
         <Group header="Default SIM for calls">
           <Cell title="Ask Every Time" onPress={() => set('default_sim', null)} right={!current ? <Icon name="check" size={20} color={t.primary} strokeWidth={2.6} /> : undefined} />
@@ -255,7 +256,7 @@ function CallsPage() {
 function RecordingsPage() {
   const {get, set} = usePrefs();
   return (
-    <ScrollView contentContainerStyle={scroll}>
+    <ScrollView {...SOFT_SCROLL} contentContainerStyle={scroll}>
       <Group footer="Otherwise the reminder that the call is being recorded shows only the first time.">
         <Toggle label="Ask Before Recording" value={get('ask_record')} onChange={v => set('ask_record', v)} />
       </Group>
@@ -267,7 +268,7 @@ function RecordingsPage() {
 function DisplayPage() {
   const {get, set} = usePrefs();
   return (
-    <ScrollView contentContainerStyle={scroll}>
+    <ScrollView {...SOFT_SCROLL} contentContainerStyle={scroll}>
       <Group header="Appearance">
         <View style={{padding: 12}}>
           <Segmented options={['Automatic', 'Dark', 'Light']} selected={get('theme_mode') as number} onSelect={i => set('theme_mode', i)} />
@@ -331,7 +332,7 @@ function AboutPage({ver}: {ver: VersionInfo | null}) {
   };
   const pasteBackup = async () => apply((await Native.readClipboard().catch(() => null)) ?? '');
   return (
-    <ScrollView contentContainerStyle={scroll}>
+    <ScrollView {...SOFT_SCROLL} contentContainerStyle={scroll}>
       <View style={{alignItems: 'center', paddingTop: 14, paddingBottom: 8}}>
         <View style={{borderRadius: 24, overflow: 'hidden', elevation: 6}}>
           <AppIcon size={86} />

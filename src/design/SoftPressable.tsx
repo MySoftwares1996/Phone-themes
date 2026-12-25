@@ -15,7 +15,7 @@ export function SoftPressable({ style, onPressIn, onPressOut, onLayout, ...props
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [pressed, setPressed] = useState(false);
   const still = !(props.onPress || props.onLongPress) || props.disabled || size.height > BUTTON_MAX_HEIGHT;
-  const give = useGive(size.width > WIDE ? 0.975 : 0.93);
+  const give = useGive(size.width > WIDE ? 0.955 : 0.88);
   const own = (typeof style === 'function' ? style({ pressed }) : style) as StyleProp<ViewStyle>;
   const transform = StyleSheet.flatten(own)?.transform;
   return (

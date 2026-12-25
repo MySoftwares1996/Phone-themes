@@ -10,7 +10,7 @@ type Props = Omit<PressableProps, 'style' | 'children'> & { style?: StyleProp<Vi
 
 /** A button that gives under the finger, springs back, and ticks as it does its job. */
 export function Soft({ style, children, onPress, onLongPress, ...props }: Props) {
-  const { scale, onPressIn, onPressOut } = useGive(0.92);
+  const { scale, onPressIn, onPressOut } = useGive(0.86);
   return (
     <AnimatedPressable
       {...props}

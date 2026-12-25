@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { SOFT_SCROLL } from '../design/softScroll';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { PopIn } from '../design/PopIn';
 import { useState, type ComponentProps, type ReactNode } from 'react';
@@ -152,7 +153,7 @@ function Menu({ app, pinnedIn, onDone }: { app: InstalledApp; pinnedIn?: string;
           />
         ))
       ) : view === 'groups' ? (
-        <ScrollView style={styles.list}>
+        <ScrollView {...SOFT_SCROLL} style={styles.list}>
           <Row icon="add-circle-outline" label="New group" onPress={() => setView('new')} />
           {[...GROUP_NAMES, ...config.custom].map((id) => (
             <Row key={id} icon={id === current ? 'checkmark-circle' : 'ellipse-outline'} label={groupTitle(id, config)} onPress={() => moveTo(id)} />

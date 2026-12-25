@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Keyboard, KeyboardAvoidingView, Linking, ScrollView, StyleSheet, ToastAndroid, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { SOFT_SCROLL } from '../design/softScroll';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import type { InstalledApp } from '../../modules/launcher-kit';
 import { space, touch, type } from '../design/tokens';
@@ -116,7 +117,7 @@ export function SearchScreen({ apps, onClose, onOpened }: Props) {
     <View style={styles.screen}>
       <SafeAreaView style={styles.flex}>
         <KeyboardAvoidingView style={styles.flex} behavior="padding">
-          <ScrollView style={styles.flex} contentContainerStyle={styles.results} keyboardShouldPersistTaps="handled">
+          <ScrollView {...SOFT_SCROLL} style={styles.flex} contentContainerStyle={styles.results} keyboardShouldPersistTaps="handled">
             {!q && settings.suggestions && suggested.length > 0 && (
               <View style={styles.card}>
                 <Text style={styles.heading}>Suggestions</Text>

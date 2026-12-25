@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Modal, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { SOFT_SCROLL } from '../design/softScroll';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { Text } from '../design/systemFont';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -64,7 +65,7 @@ export function ReportSheet({ visible, onClose }: { visible: boolean; onClose: (
             the last crash and recent errors. No contacts, numbers, messages or notifications. Share it to yourself,
             then paste or attach it in your chat with Claude.
           </Text>
-          <ScrollView style={styles.box} contentContainerStyle={styles.boxInner}>
+          <ScrollView {...SOFT_SCROLL} style={styles.box} contentContainerStyle={styles.boxInner}>
             {text ? <Text style={styles.mono} selectable>{text}</Text> : <ActivityIndicator color={INK} />}
           </ScrollView>
           <Pressable

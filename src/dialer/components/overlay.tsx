@@ -1,5 +1,6 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import { Animated, Easing, Modal, PanResponder, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { SOFT_SCROLL } from '../../design/softScroll';
 import { SoftPressable as Pressable } from '../../design/SoftPressable';
 import {Text} from '../../design/systemFont';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -102,7 +103,7 @@ export function Sheet({
               ) : null}
             </View>
           {scroll ? (
-            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal: 16, paddingBottom: 18}}>{children}</ScrollView>
+            <ScrollView {...SOFT_SCROLL} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal: 16, paddingBottom: 18}}>{children}</ScrollView>
           ) : (
             children
           )}
@@ -148,7 +149,7 @@ export function ActionSheet({
       <Animated.View
         style={{position: 'absolute', left: 10, right: 10, bottom: 10 + bottom, transform: [{translateY: a.interpolate({inputRange: [0, 1], outputRange: [420, 0]})}]}}>
         <Glass radius={26} style={{backgroundColor: t.sheet, maxHeight: height * 0.7}}>
-          <ScrollView bounces={false}>
+          <ScrollView {...SOFT_SCROLL} bounces={false}>
             {title || message ? (
               <View style={{paddingHorizontal: 20, paddingVertical: 14, alignItems: 'center'}}>
                 {title ? <Text style={{color: t.sub, fontSize: 13.5, fontWeight: '700', textAlign: 'center'}}>{title}</Text> : null}

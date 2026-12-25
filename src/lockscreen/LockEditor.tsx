@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { SOFT_SCROLL } from '../design/softScroll';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { LauncherKit } from '../../modules/launcher-kit';
 import { askToConfirm } from '../confirm';
@@ -227,7 +228,7 @@ function Options({ section, lock, set }: { section: Section; lock: LockConfig; s
             <>
               <SizeControl value={lock.clockSize} set={(clockSize) => set({ clockSize })} />
               <Text style={[styles.groupTitle, { marginTop: 18 }]}>Font</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.fontRow}>
+              <ScrollView {...SOFT_SCROLL} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.fontRow}>
                 {FONTS.map((f) => (
                   <Pressable
                     key={f.id}
@@ -524,7 +525,7 @@ export function LockEditor({ onClose }: { onClose: () => void }) {
           </Pressable>
         </View>
         {/* A new page starts at its top. */}
-        <ScrollView key={section ?? 'list'} style={{ flex: 1 }} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 28 }]}>
+        <ScrollView {...SOFT_SCROLL} key={section ?? 'list'} style={{ flex: 1 }} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 28 }]}>
           {section !== 'clock' && preview}
           {section ? (
             <Options section={section} lock={lock} set={set} />

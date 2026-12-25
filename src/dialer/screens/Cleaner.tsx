@@ -1,5 +1,6 @@
 import React, {useMemo, useState} from 'react';
 import {ScrollView, View} from 'react-native';
+import { SOFT_SCROLL } from '../../design/softScroll';
 import {Text} from '../../design/systemFont';
 import {Avatar, Button, Cell, Confirm, Empty, Glass, Group} from '../components/ui';
 import {BAR_SPACE} from '../components/GlassBar';
@@ -60,7 +61,7 @@ export function CleanerScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={{paddingTop: 4, paddingBottom: BAR_SPACE / 2}}>
+    <ScrollView {...SOFT_SCROLL} contentContainerStyle={{paddingTop: 4, paddingBottom: BAR_SPACE / 2}}>
       {groups.length === 0 && nameless.length === 0 ? (
         <Empty icon="check" title="All Tidy" text="No duplicate contacts found." />
       ) : null}

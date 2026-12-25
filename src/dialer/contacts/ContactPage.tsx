@@ -1,5 +1,6 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import { Animated, Image, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { SOFT_SCROLL } from '../../design/softScroll';
 import { SoftPressable as Pressable } from '../../design/SoftPressable';
 import {Text} from '../../design/systemFont';
 import {ActionSheet, Confirm, Glass, Grad, Poster, RoundBtn, SheetAction} from '../components/ui';
@@ -140,7 +141,7 @@ export function ContactPage({route, onBack}: {route: PageRoute; onBack: () => vo
 
   return (
     <View style={{flex: 1}}>
-      <Animated.ScrollView
+      <Animated.ScrollView {...SOFT_SCROLL}
         contentContainerStyle={{paddingBottom: 48}}
         scrollEventThrottle={16}
         onScroll={Animated.event([{nativeEvent: {contentOffset: {y: scrollY}}}], {useNativeDriver: true})}>

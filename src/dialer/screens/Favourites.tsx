@@ -1,5 +1,6 @@
 import {useMemo, useState} from 'react';
 import {Image, ScrollView, StyleSheet, View, useWindowDimensions} from 'react-native';
+import { SOFT_SCROLL } from '../../design/softScroll';
 import {Text} from '../../design/systemFont';
 import {ActionSheet, Avatar, Button, Cell, ContextMenu, Empty, Glass, Grad, Group, IconBtn, Poster, SheetAction} from '../components/ui';
 import {Icon} from '../components/Icon';
@@ -58,7 +59,7 @@ export function FavouritesScreen({onOpenContacts}: {onOpenContacts: () => void})
     : [];
 
   return (
-    <ScrollView onScroll={onScroll} scrollEventThrottle={32} contentContainerStyle={{paddingBottom: BAR_SPACE}}>
+    <ScrollView {...SOFT_SCROLL} onScroll={onScroll} scrollEventThrottle={32} contentContainerStyle={{paddingBottom: BAR_SPACE}}>
       {favs.length === 0 ? (
         !ready ? null : <Empty
           icon="star"

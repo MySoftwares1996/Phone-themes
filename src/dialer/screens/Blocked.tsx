@@ -1,5 +1,6 @@
 import {useCallback, useEffect, useState} from 'react';
 import {ScrollView} from 'react-native';
+import { SOFT_SCROLL } from '../../design/softScroll';
 import {Text, TextInput} from '../../design/systemFont';
 import {Button, Cell, Confirm, Empty, Group} from '../components/ui';
 import {BlockedEntry, Native} from '../native';
@@ -33,7 +34,7 @@ export function BlockedScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={{paddingBottom: 32}}>
+    <ScrollView {...SOFT_SCROLL} contentContainerStyle={{paddingBottom: 32}}>
       {!can ? (
         <Empty
           icon="block"

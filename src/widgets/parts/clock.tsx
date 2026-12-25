@@ -1,4 +1,5 @@
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { SOFT_SCROLL } from '../../design/softScroll';
 import { SoftPressable as Pressable } from '../../design/SoftPressable';
 import { ui } from '../../design/controls';
 import { Text } from '../../design/systemFont';
@@ -178,7 +179,7 @@ export function CityChoices() {
     <View style={cityStyles.block}>
       <Text style={ui.label}>Cities (up to 4)</Text>
       {/* A short scrolling box, so the menu never runs off the screen. */}
-      <ScrollView style={cityStyles.scroll} contentContainerStyle={cityStyles.chips} nestedScrollEnabled>
+      <ScrollView {...SOFT_SCROLL} style={cityStyles.scroll} contentContainerStyle={cityStyles.chips} nestedScrollEnabled>
         {CITIES.map((c) => {
           const on = zones.includes(c.zone);
           return (

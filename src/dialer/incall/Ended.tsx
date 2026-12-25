@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState} from 'react';
 import {Animated, Easing, ScrollView, View} from 'react-native';
+import { SOFT_SCROLL } from '../../design/softScroll';
 import {Text, TextInput} from '../../design/systemFont';
 import {EndedCall, Native, quiet} from '../native';
 import {LIGHT} from '../theme';
@@ -80,7 +81,7 @@ export function Ended({e, recorded}: {e: EndedCall; recorded: boolean}) {
 
   return (
     <Animated.View style={{flex: 1, opacity: fade}} onTouchStart={hold}>
-      <ScrollView contentContainerStyle={{flexGrow: 1, justifyContent: 'center', padding: 20}} keyboardShouldPersistTaps="handled">
+      <ScrollView {...SOFT_SCROLL} contentContainerStyle={{flexGrow: 1, justifyContent: 'center', padding: 20}} keyboardShouldPersistTaps="handled">
         <Glass radius={30} style={{padding: 18}}>
           <View style={{alignItems: 'center'}}>
             <Glass radius={32} style={{width: 64, height: 64, alignItems: 'center', justifyContent: 'center'}}>

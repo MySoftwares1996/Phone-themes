@@ -4,8 +4,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { Animated, Image, PanResponder, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { SOFT_SCROLL } from '../design/softScroll';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { INK, PAGE, styles as ui } from '../components/help/ui';
+import { reduceMotion } from '../design/motionPrefs';
 import { slide } from '../design/slide';
 import { Text } from '../design/systemFont';
 import { space } from '../design/tokens';
@@ -89,8 +91,14 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
   const leave = useCallback(() => {
     if (list.leave()) slide(lift, 0, onClose);
   }, [list, lift, onClose]);
+  // Sideways, what is on show follows the finger, and the other centre glides in after it.
+  const [across] = useState(() => new Animated.Value(0));
   const [swipe] = useState(() => {
     let up = false;
+    const settle = () => {
+      if (reduceMotion()) return across.setValue(0);
+      Animated.spring(across, { toValue: 0, stiffness: 180, damping: 24, mass: 1, useNativeDriver: true }).start();
+    };
     return PanResponder.create({
       onMoveShouldSetPanResponderCapture: (_, g) => {
         up = !isAcross(g.dx, g.dy) && isUp(g.dx, g.dy) && atEnd(list);
@@ -98,9 +106,17 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
         return up || (isAcross(g.dx, g.dy) && !onCard.now);
       },
       onPanResponderTerminationRequest: () => false,
+      onPanResponderMove: (_, g) => {
+        if (!up && !reduceMotion()) across.setValue(g.dx * 0.6);
+      },
+      onPanResponderTerminate: settle,
       onPanResponderRelease: (_, g) => {
-        if (!up) setKind((now) => swipedTo(now, g.dx));
-        else if (g.dy < -60 && list.leave()) slide(lift, 0, onClose);
+        if (!up) {
+          setKind((now) => swipedTo(now, g.dx));
+          // Far enough to change: the new one comes in from the side the finger pulls it from.
+          if (Math.abs(g.dx) > 40) across.setValue(-Math.sign(g.dx) * 140);
+          settle();
+        } else if (g.dy < -60 && list.leave()) slide(lift, 0, onClose);
       },
     });
   });
@@ -152,7 +168,8 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
           </View>
         </>
       )}
-      <ScrollView
+      <Animated.View style={[styles.fill, { transform: [{ translateX: across }] }]}>
+      <ScrollView {...SOFT_SCROLL}
         style={styles.fill}
         contentContainerStyle={[ui.content, styles.tall, glass && { paddingTop: insets.top + 10 }, { paddingBottom: insets.bottom + (kind === 'controls' ? 12 : 32) }]}
         keyboardShouldPersistTaps="handled"
@@ -175,6 +192,7 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
           <Now items={items} onOpened={onClose} onHistory={() => setHistory(true)} />
         )}
       </ScrollView>
+      </Animated.View>
     </Animated.View>
   );
 }

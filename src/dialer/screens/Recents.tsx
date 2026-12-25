@@ -1,5 +1,6 @@
 import {memo, useDeferredValue, useEffect, useMemo, useRef, useState} from 'react';
 import {FlatList, LayoutAnimation, ScrollView, StyleSheet, TextInputInstance, View} from 'react-native';
+import { SOFT_SCROLL } from '../../design/softScroll';
 import {Text} from '../../design/systemFont';
 import {Avatar, Chip, Confirm, ContextMenu, Empty, Glass, IconBtn, Row, SearchField, SheetAction} from '../components/ui';
 import {CallTypeIcon} from '../components/CallTypeIcon';
@@ -149,7 +150,7 @@ export function RecentsScreen() {
   const header = (
     <View>
       <SearchField value={query} onChange={setQuery} placeholder="Search" inputRef={searchRef} style={{marginHorizontal: 16, marginTop: 6}} />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{paddingHorizontal: 16, paddingVertical: 12, gap: 8}}>
+      <ScrollView {...SOFT_SCROLL} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{paddingHorizontal: 16, paddingVertical: 12, gap: 8}}>
         {FILTERS.map((f, i) => (
           <Chip
             key={f}
@@ -173,7 +174,7 @@ export function RecentsScreen() {
       {!perm.granted ? (
         <PermissionCard title="Allow call-log access" body="Dialer needs permission to show your recent calls. It never leaves your phone." blocked={perm.blocked} onPress={perm.request} />
       ) : (
-        <FlatList
+        <FlatList {...SOFT_SCROLL}
           {...LIST_PERF}
           ref={listRef}
           data={items}

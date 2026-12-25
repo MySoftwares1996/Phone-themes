@@ -1,4 +1,5 @@
 import React, {useCallback, useDeferredValue, useEffect, useMemo, useRef, useState} from 'react';
+import { SOFT_SCROLL } from '../../design/softScroll';
 import {ContactCtx, ContactRoute, ContactUI} from './context';
 import {Animated, Easing, FlatList, StyleSheet, View, useWindowDimensions} from 'react-native';
 import {ActionSheet, Avatar, Row, SearchField, Sheet} from '../components/ui';
@@ -170,7 +171,7 @@ function ContactPicker({visible, title, onClose, onPick}: {visible: boolean; tit
   return (
     <Sheet visible={visible} onClose={onClose} title={title} scroll={false}>
       <SearchField value={query} onChange={setQuery} placeholder="Search contacts" style={{marginHorizontal: 12}} />
-      <FlatList
+      <FlatList {...SOFT_SCROLL}
         style={{height: height * 0.62}}
         data={list}
         keyExtractor={p => String(p.contactId)}
