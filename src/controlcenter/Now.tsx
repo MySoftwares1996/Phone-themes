@@ -78,6 +78,15 @@ function Actions({ n, onSnoozed }: { n: AppNotification; onSnoozed: () => void }
  */
 const PUT_AWAY_MINUTES = 24 * 60;
 
+const CALL = /^(hang ?up|end( call)?|answer|decline)$/i;
+const CALL_OR_ALARM = /(incallui|dialer|telecom|deskclock|alarmclock)/i;
+
+/** A call, an alarm or the music that is playing: "Clear all" leaves these; only their own Clear takes them off. */
+export function isLive(n: AppNotification, playing: string | undefined): boolean {
+  if (n.clearable) return false;
+  return n.packageName === playing || CALL_OR_ALARM.test(n.packageName) || !!n.actions?.some((a) => CALL.test(a.title.trim()));
+}
+
 export function Now({ items, onOpened, onCount }: { items: AppNotification[]; onOpened: () => void; onCount?: (n: number) => void }) {
   const [access, setAccess] = useState(() => !!LauncherKit?.hasNotificationAccess());
   const [now, setNow] = useState(() => Date.now());
@@ -104,6 +113,12 @@ export function Now({ items, onOpened, onCount }: { items: AppNotification[]; on
     gone(removable);
     // These leave the list when the phone says they have gone: if it refuses, they stay on show.
     list.filter((n) => !n.clearable).forEach((n) => controlCenter?.snoozeNotification?.(n.key, PUT_AWAY_MINUTES));
+  };
+
+  // The app whose music is playing this moment.
+  const playing = () => {
+    const music = LauncherKit?.getNowPlaying?.();
+    return music?.playing ? music.packageName : undefined;
   };
 
   if (!access) {
@@ -183,7 +198,8 @@ export function Now({ items, onOpened, onCount }: { items: AppNotification[]; on
           </Card>
         );
       })}
-      {shown.length > 0 && <Button title="Clear all" quiet onPress={() => clear(shown)} />}
+      {shown.length > 0 && <Button title="Clear all" quiet onPress={() => clear(shown.filter((n) => !isLive(n, playing())))} />}
+      {shown.some((n) => isLive(n, playing())) && <Note>Clear all keeps calls, alarms and the music that is playing.</Note>}
     </>
   );
 }

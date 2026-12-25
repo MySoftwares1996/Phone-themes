@@ -219,7 +219,8 @@ export function Controls({ cc, onClose }: {
     </View>
   );
 
-  const notices = (
+  // Shown at the top, and again under More, where the top is out of sight.
+  const notices = (onDark: boolean) => (
     <>
       {ask && (
         <Card>
@@ -239,7 +240,7 @@ export function Controls({ cc, onClose }: {
           </View>
         </Card>
       )}
-      {message ? <Text style={styles.message}>{message}</Text> : null}
+      {message ? <Text style={[styles.message, !onDark && styles.messageOnLight]}>{message}</Text> : null}
     </>
   );
 
@@ -293,10 +294,10 @@ export function Controls({ cc, onClose }: {
           <Ionicons name="power" size={20} color="#FFFFFF" />
         </Pressable>
       </View>
-      {notices}
+      {notices(true)}
       <View style={styles.rounds}>
-        {rounds.map((id) => (
-          <View key={id}>{tile(id, true)}</View>
+        {[0, 1, 2, 3].map((i) => (
+          <View key={rounds[i] ?? i} style={styles.slot}>{rounds[i] ? tile(rounds[i], true) : null}</View>
         ))}
       </View>
 
@@ -365,6 +366,7 @@ export function Controls({ cc, onClose }: {
 
       {more && (
         <View style={styles.sheet}>
+          {notices(false)}
           <Heading>Volume</Heading>
           <Card>
             <View style={local.block}>{state.volumes.filter((v) => v.name !== 'media').map(volume)}</View>
@@ -437,6 +439,8 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: space.sm },
   topButton: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
   message: { color: '#FFFFFF', fontSize: 13, textAlign: 'center' },
+  messageOnLight: { color: INK },
+  slot: { width: 62 },
   rounds: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: space.sm },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: space.md },
   cell: { width: '48%' },

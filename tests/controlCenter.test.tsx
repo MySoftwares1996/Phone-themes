@@ -69,7 +69,7 @@ import { isAcross, swipedTo } from '../src/controlcenter/Panel';
 import { ControlCenterPage } from '../src/controlcenter/ControlCenterPage';
 import { Panel } from '../src/controlcenter/Panel';
 import { pullDown } from '../src/systemPanels';
-import { byApp, matches, Now } from '../src/controlcenter/Now';
+import { byApp, isLive, matches, Now } from '../src/controlcenter/Now';
 import { DEFAULT_TILES, moveUp, searchControls } from '../src/controlcenter/tiles';
 import { qrRows } from '../src/controlcenter/ToolSheet';
 import {
@@ -351,6 +351,19 @@ test('clear all removes what it can and snoozes what Android keeps', async () =>
   expect(mockCalls).toContainEqual(['snooze', 'running', 1440]);
   // Still listed until the phone says it has gone.
   expect(shows('running title')).toBe(true);
+});
+
+test('clear all leaves a call and the music that is playing', async () => {
+  const n = (packageName: string, clearable: boolean, action?: string) => ({
+    key: packageName, packageName, title: packageName, text: '', postTime: 1, secret: false, clearable,
+    actions: action ? [{ index: 0, title: action, reply: false }] : [],
+  });
+  expect(isLive(n('com.android.incallui', false), undefined)).toBe(true);
+  expect(isLive(n('a.chat', false, 'Hang up'), undefined)).toBe(true);
+  expect(isLive(n('a.music', false), 'a.music')).toBe(true);
+  expect(isLive(n('a.music', false), undefined)).toBe(false);
+  expect(isLive(n('a.recorder', false, 'Stop'), undefined)).toBe(false);
+  expect(isLive(n('com.android.dialer', true), undefined)).toBe(false);
 });
 
 test('current notifications are filtered and grouped by app', () => {
