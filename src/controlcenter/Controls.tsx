@@ -1,20 +1,21 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, PermissionsAndroid, StyleSheet, View } from 'react-native';
+import { AppState, Image, PermissionsAndroid, Pressable, StyleSheet, View } from 'react-native';
 
 import { LauncherKit } from '../../modules/launcher-kit';
-import { Card, FILL, Heading, INK, Row } from '../components/help/ui';
+import { Card, FILL, Heading, INK, PAGE, Row } from '../components/help/ui';
 import { openApp } from '../components/InstalledAppIcon';
 import { Slider } from '../components/Slider';
-import { Text, TextInput } from '../design/systemFont';
+import { Text } from '../design/systemFont';
 import { space } from '../design/tokens';
 import { useInstalledApps } from '../hooks/useInstalledApps';
 import { noted } from '../support/errorLog';
+import { useNowPlaying } from '../widgets/useWidgetData';
 import { gigabytes, readCcSettings, TIMEOUTS, timeoutName } from './logic';
 import { controlCenter, readSaved, writeSaved, type PhoneState } from './native';
 import { Button, local, Note, Pills } from './parts';
-import { LargeTile, SmallTile, type TileLook } from './TileViews';
-import { CONTROLS, searchControls } from './tiles';
+import { GLASS, LIT, PillTile, RIM, RoundTile, type TileLook } from './TileViews';
+import { CONTROLS } from './tiles';
 import { TileEditor } from './Tiles';
 import { ToolSheet, type Sheet } from './ToolSheet';
 
@@ -40,9 +41,9 @@ export function look(id: string, state: PhoneState, appName: (pkg: string) => st
   const control = CONTROLS.find((c) => c.id === id);
   if (!control) {
     const name = appName(id.slice(4));
-    return { id, name, label: name, icon: null, color: '#0A6FE8', state: 'Open', on: false };
+    return { id, name, icon: null, color: '#0A6FE8', state: 'Open', on: false };
   }
-  const base = { id, name: control.name, label: control.short ?? control.name, icon: control.icon, color: control.color };
+  const base = { id, name: control.name, icon: control.icon, color: control.color };
   const onOff = (v: boolean | null | undefined, after = '') => (v === null || v === undefined ? `Android ${after ? 'panel' : 'settings'} ›` : `${v ? 'On' : 'Off'}${after}`);
   const switched = (on: boolean) => ({ ...base, on, state: NEEDS_WRITE.includes(id) && !state.canWrite ? 'Needs permission' : on ? 'On' : 'Off' });
   const missing = { ...base, on: false, dim: true, state: 'Not on this phone' };
@@ -50,7 +51,7 @@ export function look(id: string, state: PhoneState, appName: (pkg: string) => st
     case 'torch':
       return state.hasTorch ? switched(state.torch) : missing;
     case 'ringer':
-      return { ...base, name: RINGER[state.ringer], label: RINGER[state.ringer], icon: state.ringer === 0 ? 'notifications' : state.ringer === 1 ? 'phone-portrait' : 'notifications-off', on: state.ringer !== 0, state: 'Tap to change' };
+      return { ...base, name: RINGER[state.ringer], icon: state.ringer === 0 ? 'notifications' : state.ringer === 1 ? 'phone-portrait' : 'notifications-off', on: state.ringer !== 0, state: 'Tap to change' };
     case 'dnd':
       return switched(state.dnd);
     case 'rotation':
@@ -97,10 +98,8 @@ function usePhoneState(cc: Cc) {
   return [state, read] as const;
 }
 
-export function Controls({ cc, searching = false, onSearched, onClose }: {
+export function Controls({ cc, onClose }: {
   cc: Cc;
-  searching?: boolean;
-  onSearched?: () => void;
   /** Closes the panel, so that a screenshot is of the screen behind it. */
   onClose?: () => void;
 }) {
@@ -110,16 +109,19 @@ export function Controls({ cc, searching = false, onSearched, onClose }: {
   const [editing, setEditing] = useState(false);
   const [more, setMore] = useState(false);
   const [sheet, setSheet] = useState<Sheet | null>(null);
-  const [query, setQuery] = useState('');
   const [settings, setSettings] = useState(() => readCcSettings(readSaved('settings')));
   const [device] = useState(() => cc.getDevice?.());
   const [paired, setPaired] = useState<string[] | null>(() => cc.getBluetoothDevices?.() ?? null);
   const { apps } = useInstalledApps();
   const appName = (pkg: string) => apps.find((a) => a.packageName === pkg)?.label ?? 'App';
+  const music = useNowPlaying(true);
+  // The player stays while it is paused from here; a player that was only left paused does not show.
+  const [heard, setHeard] = useState(false);
+  if (music.playing?.playing && !heard) setHeard(true);
 
-  const save = (patch: { large: string[]; small: string[] }) => {
+  const save = (tiles: string[]) => {
     // Read again first: the Notifications tab changes the same settings.
-    const next = { ...readCcSettings(readSaved('settings')), ...patch };
+    const next = { ...readCcSettings(readSaved('settings')), tiles };
     writeSaved('settings', next);
     setSettings(next);
   };
@@ -207,10 +209,15 @@ export function Controls({ cc, searching = false, onSearched, onClose }: {
     if (page) open(page);
   };
 
-  const tile = (id: string, size: 'large' | 'small') => {
-    const View_ = size === 'large' ? LargeTile : SmallTile;
-    return <View_ key={id} tile={look(id, state, appName)} onPress={() => press(id)} onLongPress={() => hold(id)} />;
+  const tile = (id: string, round = false) => {
+    const Shape = round ? RoundTile : PillTile;
+    return <Shape tile={look(id, state, appName)} onPress={() => press(id)} onLongPress={() => hold(id)} />;
   };
+  const cell = (id: string) => (
+    <View key={id} style={styles.cell}>
+      {tile(id)}
+    </View>
+  );
 
   const notices = (
     <>
@@ -232,24 +239,22 @@ export function Controls({ cc, searching = false, onSearched, onClose }: {
           </View>
         </Card>
       )}
-      {message ? <Note>{message}</Note> : null}
+      {message ? <Text style={styles.message}>{message}</Text> : null}
     </>
   );
 
   if (editing) {
-    return <TileEditor large={settings.large} small={settings.small} onChange={save} onDone={() => setEditing(false)} />;
-  }
-  if (sheet) return <ToolSheet sheet={sheet} cc={cc} onClose={() => setSheet(null)} />;
-  if (searching) {
-    const found = searchControls(query);
     return (
-      <>
-        <TextInput accessibilityLabel="Search controls" placeholder="Search controls" value={query} onChangeText={setQuery} style={local.field} autoFocus />
-        {notices}
-        <View style={styles.larges}>{found.map((c) => tile(c.id, 'large'))}</View>
-        {found.length === 0 && <Note>No control by that name.</Note>}
-        <Button title="Done" quiet onPress={() => { setQuery(''); onSearched?.(); }} />
-      </>
+      <View style={styles.sheet}>
+        <TileEditor tiles={settings.tiles} onChange={save} onDone={() => setEditing(false)} />
+      </View>
+    );
+  }
+  if (sheet) {
+    return (
+      <View style={styles.sheet}>
+        <ToolSheet sheet={sheet} cc={cc} onClose={() => setSheet(null)} />
+      </View>
     );
   }
 
@@ -262,50 +267,104 @@ export function Controls({ cc, searching = false, onSearched, onClose }: {
           const level = Math.round(v.min + p * (v.max - v.min));
           if (level !== v.level) set(v.name, level);
         }}
-        icon={() => <Ionicons name={v.name === 'media' ? 'volume-high' : v.name === 'alarm' ? 'alarm' : v.name === 'ring' ? 'call' : 'notifications'} size={20} color={INK} />}
+        icon={() => <Ionicons name={v.name === 'alarm' ? 'alarm' : v.name === 'ring' ? 'call' : 'notifications'} size={20} color={INK} />}
         trackColor={FILL}
         fillColor="#A8D1FF"
         style={styles.slider}
       />
     </View>
   );
-  const others = CONTROLS.filter((c) => !settings.large.includes(c.id) && !settings.small.includes(c.id));
-  const stats: [string, string][] = [
-    [state.battery === null ? '—' : `${state.battery}%`, state.charging ? 'Charging' : 'Battery'],
-    ...(device ? [[gigabytes(device.ramFree), 'RAM free'] as [string, string]] : []),
-    [gigabytes(state.storageFree), 'Storage free'],
-  ];
+  const media = state.volumes.find((v) => v.name === 'media');
+
+  const others = CONTROLS.filter((c) => !settings.tiles.includes(c.id));
+  const rotate = settings.tiles.includes('rotation');
+  const listed = settings.tiles.filter((id) => id !== 'rotation');
+  const rounds = listed.slice(0, 4);
+  const pills = listed.slice(4);
+  const playing = heard ? music.playing : null;
 
   return (
     <>
+      <View style={styles.top}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Edit tiles" onPress={() => setEditing(true)} style={styles.topButton}>
+          <Ionicons name="add" size={22} color="#FFFFFF" />
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Power menu button" onPress={() => press('powerMenu')} style={styles.topButton}>
+          <Ionicons name="power" size={20} color="#FFFFFF" />
+        </Pressable>
+      </View>
       {notices}
-      <View style={styles.larges}>{settings.large.map((id) => tile(id, 'large'))}</View>
-      <Card>
-        <View style={local.block}>
+      <View style={styles.rounds}>
+        {rounds.map((id) => (
+          <View key={id}>{tile(id, true)}</View>
+        ))}
+      </View>
+
+      {playing && (
+        <View style={styles.player}>
+          {playing.art ? (
+            <Image source={{ uri: playing.art }} style={styles.art} />
+          ) : (
+            <View style={[styles.art, styles.noArt]}>
+              <Ionicons name="musical-notes" size={26} color="#FFFFFF" />
+            </View>
+          )}
+          <View style={styles.song}>
+            <Text numberOfLines={1} style={styles.songTitle}>{playing.title}</Text>
+            <Text numberOfLines={1} style={styles.artist}>{playing.artist}</Text>
+          </View>
+          {([['previous', 'play-back', 'Previous'] as const, playing.playing ? (['pause', 'pause', 'Pause'] as const) : (['play', 'play', 'Play'] as const), ['next', 'play-forward', 'Next'] as const]).map(
+            ([action, icon, label]) => (
+              <Pressable key={label} accessibilityRole="button" accessibilityLabel={label} hitSlop={8} onPress={() => music.control(action)}>
+                <Ionicons name={icon} size={action === 'previous' || action === 'next' ? 22 : 30} color="#FFFFFF" />
+              </Pressable>
+            ),
+          )}
+        </View>
+      )}
+
+      {pills.length > 0 && <View style={styles.grid}>{pills.slice(0, 4).map(cell)}</View>}
+      <View style={styles.beside}>
+        <View style={styles.column}>{pills.slice(4, 6).map((id) => <View key={id}>{tile(id)}</View>)}</View>
+        <View style={styles.bars}>
           <Slider
             accessibilityLabel="Brightness"
+            orientation="vertical"
             value={state.brightness}
             onChange={(v) => set('brightness', v)}
-            icon={() => <Ionicons name="sunny" size={20} color={INK} />}
-            trackColor={FILL}
-            fillColor="#FFD60A"
-            style={styles.slider}
+            icon={() => <Ionicons name="sunny" size={26} color="#FFB300" />}
+            trackColor={GLASS}
+            fillColor={LIT}
+            style={styles.bar}
           />
-          {state.volumes.filter((v) => v.name === 'media').map(volume)}
+          {media && (
+            <Slider
+              accessibilityLabel="Media volume"
+              orientation="vertical"
+              value={media.max > media.min ? (media.level - media.min) / (media.max - media.min) : 0}
+              onChange={(p) => {
+                const level = Math.round(media.min + p * (media.max - media.min));
+                if (level !== media.level) set('media', level);
+              }}
+              icon={() => <Ionicons name="volume-high" size={26} color="#1F9BD1" />}
+              trackColor={GLASS}
+              fillColor={LIT}
+              style={styles.bar}
+            />
+          )}
         </View>
-      </Card>
-      <Card>
-        <View style={styles.smalls}>
-          {settings.small.map((id) => tile(id, 'small'))}
-          <SmallTile
-            tile={{ id: 'more', name: more ? 'Less' : 'More', label: more ? 'Less' : 'More', icon: more ? 'chevron-up' : 'grid', color: '#0A6FE8', state: '', on: false }}
-            onPress={() => setMore(!more)}
-          />
-        </View>
-      </Card>
+      </View>
+      <View style={styles.grid}>
+        {pills.slice(6).map(cell)}
+        {rotate && <View style={[styles.cell, styles.corner]}>{tile('rotation', true)}</View>}
+      </View>
+
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: more }} onPress={() => setMore(!more)} style={styles.more}>
+        <Text style={styles.moreText}>{more ? 'Less' : 'More'}</Text>
+      </Pressable>
 
       {more && (
-        <>
+        <View style={styles.sheet}>
           <Heading>Volume</Heading>
           <Card>
             <View style={local.block}>{state.volumes.filter((v) => v.name !== 'media').map(volume)}</View>
@@ -338,9 +397,9 @@ export function Controls({ cc, searching = false, onSearched, onClose }: {
             </View>
           </Card>
           <Heading>More controls</Heading>
-          <Card>
-            <View style={styles.smalls}>{others.map((c) => tile(c.id, 'small'))}</View>
-          </Card>
+          <View style={styles.dark}>
+            <View style={styles.others}>{others.map((c) => cell(c.id))}</View>
+          </View>
           <Heading>Network and phone</Heading>
           <Card>
             <Row title="Network" value={state.network === 'none' ? NETWORK.none : `${NETWORK[state.network]}${state.internet ? '' : ', no internet'}`} />
@@ -368,31 +427,35 @@ export function Controls({ cc, searching = false, onSearched, onClose }: {
             </>
           )}
           <Note>Touch and hold a tile for its page in the phone’s settings.</Note>
-        </>
-      )}
-
-      <Card>
-        <View style={styles.stats}>
-          {stats.map(([value, label]) => (
-            <View key={label} style={styles.stat}>
-              <Text style={styles.statValue} numberOfLines={1}>{value}</Text>
-              <Text style={styles.statLabel}>{label}</Text>
-            </View>
-          ))}
         </View>
-      </Card>
-      <Button title="Edit tiles" quiet onPress={() => setEditing(true)} />
+      )}
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  larges: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: space.sm },
-  smalls: { flexDirection: 'row', flexWrap: 'wrap', paddingVertical: space.sm, marginHorizontal: -space.sm },
+  top: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: space.sm },
+  topButton: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
+  message: { color: '#FFFFFF', fontSize: 13, textAlign: 'center' },
+  rounds: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: space.sm },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: space.md },
+  cell: { width: '48%' },
+  corner: { alignItems: 'flex-end' },
+  beside: { flexDirection: 'row', justifyContent: 'space-between' },
+  column: { width: '48%', gap: space.md },
+  bars: { width: '48%', flexDirection: 'row', justifyContent: 'space-between' },
+  bar: { width: 62, height: 138, borderRadius: 31, borderWidth: 1, borderColor: RIM },
+  player: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: 10, paddingRight: space.lg, borderRadius: 30, backgroundColor: GLASS, borderWidth: 1, borderColor: RIM },
+  art: { width: 56, height: 56, borderRadius: 18 },
+  noArt: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#C93B8A' },
+  song: { flex: 1, minWidth: 0 },
+  songTitle: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
+  artist: { color: '#B9D6E6', fontSize: 12 },
+  more: { alignSelf: 'center', minHeight: 40, justifyContent: 'center', paddingHorizontal: space.xl, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.14)' },
+  moreText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
+  sheet: { gap: space.md, padding: space.sm, borderRadius: 28, backgroundColor: PAGE },
+  others: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: space.sm, paddingVertical: space.sm },
+  dark: { paddingHorizontal: space.sm, borderRadius: 24, backgroundColor: '#17384F' },
   slider: { height: 44, borderRadius: 22 },
   sliderRow: { marginTop: space.sm },
-  stats: { flexDirection: 'row', paddingVertical: space.md },
-  stat: { flex: 1, alignItems: 'center' },
-  statValue: { color: INK, fontSize: 16, fontWeight: '800' },
-  statLabel: { color: '#6B6B70', fontSize: 11 },
 });

@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Animated, PanResponder, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -8,7 +9,6 @@ import { INK, PAGE, styles as ui } from '../components/help/ui';
 import { slide } from '../design/slide';
 import { Text } from '../design/systemFont';
 import { space } from '../design/tokens';
-import { useMinute } from '../hooks/useMinute';
 import { useNotifications } from '../hooks/useNotifications';
 import { Controls } from './Controls';
 import { History } from './History';
@@ -17,7 +17,6 @@ import { Now } from './Now';
 
 export type PanelKind = 'notifications' | 'controls';
 
-const TITLES: Record<PanelKind, string> = { notifications: 'Notifications', controls: 'Controls' };
 /** A clearly sideways drag. A slider being dragged keeps the finger: it refuses to hand it over. */
 export const isAcross = (dx: number, dy: number) => Math.abs(dx) > 24 && Math.abs(dx) > Math.abs(dy) * 2;
 
@@ -47,13 +46,11 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const [anim] = useState(() => new Animated.Value(0));
-  // Notifications: what is there now, or the history. Controls: the search.
+  // Notifications: what is there now, or the history.
   const [history, setHistory] = useState(false);
-  const [searching, setSearching] = useState(false);
   const items = useNotifications(kind === 'notifications');
   // How many the list shows: without those cleared from it.
   const [count, setCount] = useState<number | null>(null);
-  const now = useMinute();
   useEffect(() => slide(anim, 1), [anim]);
   if (!controlCenter) return null;
   return (
@@ -64,34 +61,35 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
         { backgroundColor: PAGE, opacity: anim, transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [-height * 0.12, 0] }) }] },
       ]}
     >
-      <StatusBar style="dark" />
-      <View style={[ui.header, styles.header, { paddingTop: insets.top + 10 }]}>
-        <View style={styles.fill}>
-          <Text style={styles.small}>
-            {kind === 'controls' ? new Date(now).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }) : `${count ?? items.length} new`}
-          </Text>
-          <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.title}>
-            {TITLES[kind]}
-          </Text>
-        </View>
-        {kind === 'controls' ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Search" onPress={() => setSearching(!searching)} style={ui.back}>
-            <Ionicons name="search" size={20} color={INK} />
-          </Pressable>
-        ) : (
-          <Pressable accessibilityRole="button" accessibilityLabel={history ? 'Show current' : 'Show history'} onPress={() => setHistory(!history)} style={ui.back}>
-            <Ionicons name={history ? 'notifications' : 'time'} size={20} color={INK} />
-          </Pressable>
-        )}
-      </View>
+      {kind === 'controls' ? (
+        <>
+          <StatusBar style="light" />
+          <LinearGradient pointerEvents="none" colors={['#17435C', '#0D2440', '#14333C']} style={StyleSheet.absoluteFill} />
+        </>
+      ) : (
+        <>
+          <StatusBar style="dark" />
+          <View style={[ui.header, styles.header, { paddingTop: insets.top + 10 }]}>
+            <View style={styles.fill}>
+              <Text style={styles.small}>{`${count ?? items.length} new`}</Text>
+              <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.title}>
+                Notifications
+              </Text>
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel={history ? 'Show current' : 'Show history'} onPress={() => setHistory(!history)} style={ui.back}>
+              <Ionicons name={history ? 'notifications' : 'time'} size={20} color={INK} />
+            </Pressable>
+          </View>
+        </>
+      )}
       <ScrollView
         style={styles.fill}
-        contentContainerStyle={[ui.content, { paddingBottom: insets.bottom + 32 }]}
+        contentContainerStyle={[ui.content, kind === 'controls' && { paddingTop: insets.top + 10 }, { paddingBottom: insets.bottom + 32 }]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
         {kind === 'controls' ? (
-          <Controls cc={controlCenter} searching={searching} onSearched={() => setSearching(false)} onClose={onClose} />
+          <Controls cc={controlCenter} onClose={onClose} />
         ) : history ? (
           <History cc={controlCenter} />
         ) : (

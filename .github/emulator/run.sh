@@ -592,6 +592,19 @@ press_ "^Auto rotate$"; [ "$(setting system accelerometer_rotation)" = "$rot" ] 
 press_ "^Do not disturb$"; [ "$(setting global zen_mode)" != 0 ] && pass "Do not disturb tile turns it on" || fail "Do not disturb did not turn on"
 press_ "^Do not disturb$"; [ "$(setting global zen_mode)" = 0 ] && pass "Do not disturb tile turns it off" || fail "Do not disturb stayed on"
 shot controls
+# Puts a shortcut on the Control Center: $1 what to type, $2 its name.
+add_tile() {
+  press_ "^Edit tiles$" && tap_node "^Search tiles$" && sleep 1 && adb shell input text "$1" && sleep 2 && tap_node "^Add $2$" && sleep 1
+  shot tile-editor
+  adb shell input keyevent KEYCODE_ESCAPE; sleep 1
+  in_panel || pull_right
+  press_ "^Done$"; sleep 1; scroll_up
+}
+bright=$(setting system screen_brightness)
+xy=$(dump; find_node "^Brightness$") && { x=${xy% *}; y=${xy#* }; sleep 4; adb shell input swipe $x $((y - H / 25)) $x $((y + H / 25)) 400; sleep 2; }
+[ "$(setting system screen_brightness)" != "$bright" ] && pass "The upright brightness slider changes the phone" || fail "Brightness did not change"
+add_tile screensh Screenshot
+add_tile lock "Lock phone"
 shots() { sh_ "ls /sdcard/Pictures/Screenshots 2>/dev/null" | grep -c . ; }
 n=$(shots); press_ "^Screenshot$"; sleep 5
 [ "$(shots)" -gt "$n" ] && pass "Screenshot tile saves a screenshot" || fail "No screenshot was saved"
@@ -610,16 +623,12 @@ else
   shot no-more; fail "No More tile"
 fi
 home; pull_right
-if press_ "^Edit tiles$"; then
-  tap_node "^Search tiles$"; sleep 1; adb shell input text "flight"; sleep 2
-  tap_node "^Aeroplane mode: Small$"; sleep 1; shot tile-editor
-  adb shell input keyevent KEYCODE_ESCAPE; sleep 1
-  in_panel || pull_right
-  press_ "^Done$"; scroll_up
-  scroll_to "^Aeroplane mode$" && pass "A tile can be added from the search" || fail "The added tile is not shown"
-else
-  shot no-edit-tiles; fail "No Edit tiles button"
-fi
+add_tile saver "Battery saver"
+scroll_to "^Battery saver$" && pass "A shortcut can be added from the search" || fail "The added shortcut is not shown"
+scroll_up
+press_ "^Edit tiles$" && tap_node "^Remove Airplane|^Remove Aeroplane mode$" && sleep 1
+press_ "^Done$"; sleep 1; scroll_up; dump
+screen_has 'content-desc="Aeroplane mode"' && fail "The removed shortcut is still shown" || pass "A shortcut can be removed"
 home; pull_right
 # Screen recording: Android's own question, then a video in Movies.
 videos() { sh_ "ls /sdcard/Movies/PhoneThemes 2>/dev/null" | grep -c '\.mp4' ; }

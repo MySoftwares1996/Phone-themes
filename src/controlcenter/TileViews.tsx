@@ -1,16 +1,19 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 
-import { INK } from '../components/help/ui';
 import { useAppIcon } from '../components/InstalledAppIcon';
 import { Text } from '../design/systemFont';
-import { space } from '../design/tokens';
 import { CORNER } from '../settings/homeOptions';
 import type { IconName } from './tiles';
 
-export type TileLook = { id: string; name: string; label: string; icon: IconName | null; color: string; state: string; on: boolean; dim?: boolean };
+export type TileLook = { id: string; name: string; icon: IconName | null; color: string; state: string; on: boolean; dim?: boolean };
 
 type Props = { tile: TileLook; onPress: () => void; onLongPress?: () => void };
+
+/** The glass of the Control Center, and what a switched-on control lights up to. */
+export const GLASS = 'rgba(120,190,230,0.2)';
+export const RIM = 'rgba(160,220,255,0.28)';
+export const LIT = '#E6FBFF';
 
 function AppPicture({ packageName, size }: { packageName: string; size: number }) {
   const icon = useAppIcon(packageName, CORNER.rounded);
@@ -18,58 +21,51 @@ function AppPicture({ packageName, size }: { packageName: string; size: number }
   return icon ? <Image source={{ uri: icon }} style={box} /> : <View style={box} />;
 }
 
-/** A wide tile: what it is and how it stands. */
-export function LargeTile({ tile, onPress, onLongPress }: Props) {
-  const ink = tile.on ? '#FFFFFF' : INK;
+function Picture({ tile, size, color }: { tile: TileLook; size: number; color: string }) {
+  return tile.icon ? <Ionicons name={tile.icon} size={size} color={color} /> : <AppPicture packageName={tile.id.slice(4)} size={size + 6} />;
+}
+
+const spoken = (tile: TileLook, onPress: () => void, onLongPress?: () => void) => ({
+  accessibilityRole: 'button' as const,
+  accessibilityLabel: tile.name,
+  accessibilityState: { selected: tile.on },
+  accessibilityHint: tile.state || undefined,
+  onPress,
+  onLongPress,
+});
+
+/** A round button: only its icon. */
+export function RoundTile({ tile, onPress, onLongPress }: Props) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={tile.name}
-      accessibilityState={{ selected: tile.on }}
-      onPress={onPress}
-      onLongPress={onLongPress}
-      style={[styles.large, tile.on && { backgroundColor: tile.color }, tile.dim && styles.dim]}
-    >
-      <View style={[styles.circle, tile.on && styles.circleOn]}>
-        {tile.icon ? <Ionicons name={tile.icon} size={20} color={tile.on ? '#FFFFFF' : tile.color} /> : <AppPicture packageName={tile.id.slice(4)} size={30} />}
-      </View>
-      <View style={styles.words}>
-        <Text numberOfLines={2} style={[styles.name, { color: ink }]}>{tile.name}</Text>
-        {tile.state ? <Text numberOfLines={1} style={[styles.state, { color: ink }]}>{tile.state}</Text> : null}
-      </View>
+    <Pressable {...spoken(tile, onPress, onLongPress)} style={[styles.round, tile.on && styles.lit, tile.dim && styles.dim]}>
+      <Picture tile={tile} size={28} color={tile.on ? tile.color : '#FFFFFF'} />
     </Pressable>
   );
 }
 
-/** A small tile: an icon over its short name. */
-export function SmallTile({ tile, onPress, onLongPress }: Props) {
+/** A wide button: icon, name and how it stands. */
+export function PillTile({ tile, onPress, onLongPress }: Props) {
+  // "Open" and "Press" say nothing that the button does not.
+  const state = tile.state === 'Open' || tile.state === 'Press' ? '' : tile.state;
+  const ink = tile.on ? '#0D2440' : '#FFFFFF';
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={tile.name}
-      accessibilityState={{ selected: tile.on }}
-      accessibilityHint={tile.state || undefined}
-      onPress={onPress}
-      onLongPress={onLongPress}
-      style={[styles.small, tile.dim && styles.dim]}
-    >
-      <View style={[styles.square, tile.on && { backgroundColor: tile.color }]}>
-        {tile.icon ? <Ionicons name={tile.icon} size={22} color={tile.on ? '#FFFFFF' : tile.color} /> : <AppPicture packageName={tile.id.slice(4)} size={34} />}
+    <Pressable {...spoken(tile, onPress, onLongPress)} style={[styles.pill, tile.on && styles.lit, tile.dim && styles.dim]}>
+      <Picture tile={tile} size={26} color={tile.on ? tile.color : '#FFFFFF'} />
+      <View style={styles.words}>
+        <Text numberOfLines={2} style={[styles.name, { color: ink }]}>{tile.name}</Text>
+        {state ? <Text numberOfLines={1} style={[styles.state, tile.on && styles.stateOn]}>{state}</Text> : null}
       </View>
-      <Text numberOfLines={2} style={styles.label}>{tile.label}</Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  large: { width: '48.5%', minHeight: 66, flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.sm, borderRadius: 34, backgroundColor: '#FFFFFF' },
-  circle: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: '#EDEDF2' },
-  circleOn: { backgroundColor: 'rgba(255,255,255,0.25)' },
+  round: { width: 62, height: 62, borderRadius: 31, alignItems: 'center', justifyContent: 'center', backgroundColor: GLASS, borderWidth: 1, borderColor: RIM },
+  pill: { minHeight: 62, borderRadius: 31, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 6, backgroundColor: GLASS, borderWidth: 1, borderColor: RIM },
+  lit: { backgroundColor: LIT, borderColor: LIT },
   words: { flex: 1, minWidth: 0 },
-  name: { fontSize: 13, fontWeight: '700' },
-  state: { fontSize: 11, opacity: 0.75 },
-  small: { width: '25%', alignItems: 'center', gap: space.xs, paddingVertical: space.xs },
-  square: { width: 50, height: 50, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: '#EAF2FD' },
-  label: { color: INK, fontSize: 11, textAlign: 'center' },
+  name: { fontSize: 13, fontWeight: '600' },
+  state: { fontSize: 11, color: '#8FD0F5' },
+  stateOn: { color: '#3C6E8F' },
   dim: { opacity: 0.45 },
 });

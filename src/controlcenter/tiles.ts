@@ -65,8 +65,14 @@ export const CONTROLS: Control[] = [
   c('about', 'About phone', 'information-circle', 'page', BLUE, 'about'),
 ];
 
-export const DEFAULT_LARGE = ['wifi', 'bluetooth', 'torch', 'dnd', 'mobileData', 'rotation'];
-export const DEFAULT_SMALL = ['camera', 'scanQr', 'timer', 'calculator', 'record', 'lockNow', 'screenshot'];
+/**
+ * The first four are the round buttons; Auto rotate is the round one at the bottom; the rest are the pills, two of
+ * them beside the brightness and volume sliders.
+ */
+export const DEFAULT_TILES = [
+  'airplane', 'mobileData', 'wifi', 'bluetooth', 'hotspot', 'scanQr', 'dnd', 'torch', 'record', 'camera', 'cast', 'darkMode',
+  'calculator', 'rotation',
+];
 
 /** A tile is a control's id, or "app:<package>" for an app of one's own choosing. */
 export const isTile = (t: unknown): t is string =>
@@ -75,20 +81,6 @@ export const isTile = (t: unknown): t is string =>
 export function searchControls(query: string): Control[] {
   const q = query.trim().toLowerCase();
   return q ? CONTROLS.filter((x) => x.name.toLowerCase().includes(q) || x.short?.toLowerCase().includes(q)) : CONTROLS;
-}
-
-export type Size = 'large' | 'small' | 'off';
-
-export function sizeOf(large: string[], small: string[], id: string): Size {
-  return large.includes(id) ? 'large' : small.includes(id) ? 'small' : 'off';
-}
-
-/** Puts a tile in the large tiles, the small ones, or takes it off; a new one goes to the end. */
-export function place(large: string[], small: string[], id: string, size: Size): { large: string[]; small: string[] } {
-  if (size === sizeOf(large, small, id)) return { large, small };
-  const l = large.filter((x) => x !== id);
-  const s = small.filter((x) => x !== id);
-  return { large: size === 'large' ? [...l, id] : l, small: size === 'small' ? [...s, id] : s };
 }
 
 export function moveUp(list: string[], id: string): string[] {

@@ -17,6 +17,7 @@ jest.mock('../modules/launcher-kit', () => ({
     addListener: () => ({ remove: () => {} }),
     haptic: () => true,
     getSetting: () => null,
+    getNowPlaying: () => null,
     setSetting: () => {},
     isLockServiceOn: () => false,
     openLockServiceSettings: () => {},
@@ -69,7 +70,7 @@ import { ControlCenterPage } from '../src/controlcenter/ControlCenterPage';
 import { Panel } from '../src/controlcenter/Panel';
 import { pullDown } from '../src/systemPanels';
 import { byApp, matches, Now } from '../src/controlcenter/Now';
-import { DEFAULT_LARGE, moveUp, place, searchControls } from '../src/controlcenter/tiles';
+import { DEFAULT_TILES, moveUp, searchControls } from '../src/controlcenter/tiles';
 import { qrRows } from '../src/controlcenter/ToolSheet';
 import {
   canSaveReminder, categoryOf, decorate, filterHistory, groupByApp, historyStats, readCcSettings, reminderTime, setOverride, statistics, whenText,
@@ -160,21 +161,39 @@ test('silent is skipped until it is allowed, and Wi-Fi only opens its page', asy
   expect(mockCalls).toContainEqual(['page', 'wifi']);
 });
 
-test('tiles can be resized, removed and searched', async () => {
+test('shortcuts can be removed and added', async () => {
   await open();
   await press('Edit tiles');
-  await press('Camera: Large');
-  await press('Wi-Fi: Off');
+  await press('Remove Wi-Fi');
+  await press('Add Screenshot');
   await press('Done');
-  const saved = store.get('settings') as { large: string[]; small: string[] };
-  expect(saved.large).toContain('camera');
-  expect([...saved.large, ...saved.small]).not.toContain('wifi');
+  const saved = store.get('settings') as { tiles: string[] };
+  expect(saved.tiles).toContain('screenshot');
+  expect(saved.tiles).not.toContain('wifi');
+});
+
+test('the player shows only while music is on', async () => {
+  const kit = jest.requireMock('../modules/launcher-kit').LauncherKit;
+  await open();
+  expect(shows('Sample Song')).toBe(false);
+  await act(async () => r.unmount());
+  kit.getNowPlaying = () => ({ packageName: 'm', title: 'Sample Song', artist: 'Sample Artist', playing: true, art: null });
+  await open();
+  await act(async () => void jest.advanceTimersByTime(2100));
+  expect(shows('Sample Song')).toBe(true);
+  kit.getNowPlaying = () => null;
 });
 
 test('actions run, a tile that needs Accessibility says so, and the tools open', async () => {
   await open();
+  await press('Edit tiles');
+  await press('Add Timer 5 min');
+  await press('Done');
   await press('Timer 5 min');
   expect(mockCalls).toContainEqual(['action', 'timer', 5]);
+  await press('Edit tiles');
+  await press('Add Lock phone');
+  await press('Done');
   await press('Lock phone');
   expect(shows('under Accessibility')).toBe(true);
   await press('More');
@@ -239,7 +258,6 @@ test('a swipe down opens the launcher’s own panels, each with its contents', a
   await act(async () => {
     r = create(<Panel kind="controls" onClose={() => {}} />);
   });
-  expect(shows('Controls')).toBe(true);
   expect(shows('Torch')).toBe(true);
   await act(async () => r.unmount());
   await act(async () => {
@@ -299,12 +317,10 @@ test('a swipe across moves between the two centres, one way each', () => {
   expect(isAcross(30, 60)).toBe(false);
 });
 
-test('tiles: defaults, unknown ones dropped, sizes, order and the search', () => {
-  expect(readCcSettings(null).large).toEqual(DEFAULT_LARGE);
-  expect(readCcSettings({ small: ['wifi', 'nonsense', 'app:a.b', 'wifi'] }).small).toEqual(['wifi', 'app:a.b']);
+test('tiles: defaults, unknown ones dropped, order and the search', () => {
+  expect(readCcSettings(null).tiles).toEqual(DEFAULT_TILES);
+  expect(readCcSettings({ tiles: ['wifi', 'nonsense', 'app:a.b', 'wifi'] }).tiles).toEqual(['wifi', 'app:a.b']);
   expect(searchControls('blue').map((c) => c.id)).toEqual(['bluetooth']);
-  expect(place(['wifi'], ['camera'], 'camera', 'large')).toEqual({ large: ['wifi', 'camera'], small: [] });
-  expect(place(['wifi'], [], 'wifi', 'off')).toEqual({ large: [], small: [] });
   expect(moveUp(['a', 'b', 'c'], 'c')).toEqual(['a', 'c', 'b']);
   expect(qrRows('hello')!.length).toBe(21);
 });

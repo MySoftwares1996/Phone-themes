@@ -1,4 +1,4 @@
-import { DEFAULT_LARGE, DEFAULT_SMALL, isTile } from './tiles';
+import { DEFAULT_TILES, isTile } from './tiles';
 /** What the Control Center's screens work out from what the phone says. No native calls here. */
 
 /** The kinds the Android side sorts into, which rules can use. */
@@ -175,18 +175,15 @@ export type CcSettings = {
   retentionDays: number;
   /** Apps whose notifications are never saved. */
   excluded: string[];
-  /** The big tiles, in order. */
-  large: string[];
-  /** The small ones under the sliders. */
-  small: string[];
+  /** The Control Center's tiles, in order. */
+  tiles: string[];
 };
 
 export function readCcSettings(saved: unknown): CcSettings {
   const s = (saved && typeof saved === 'object' ? saved : {}) as Partial<Record<keyof CcSettings, unknown>>;
   const tiles = (v: unknown, otherwise: string[]) => (Array.isArray(v) ? [...new Set(v.filter(isTile))] : [...otherwise]);
   return {
-    large: tiles(s.large, DEFAULT_LARGE),
-    small: tiles(s.small, DEFAULT_SMALL),
+    tiles: tiles(s.tiles, DEFAULT_TILES),
     record: s.record === true,
     retentionDays: (KEEP_DAYS as readonly unknown[]).includes(s.retentionDays) ? (s.retentionDays as number) : 30,
     excluded: Array.isArray(s.excluded) ? s.excluded.filter((p): p is string => typeof p === 'string') : [],
