@@ -18,6 +18,11 @@ asked for on 24 Dec, together with the calendar fix (a holiday no longer hides t
 
 ## To do as part of the next APK build
 
+- **Mobile data and Wi-Fi on/off from their tiles (owner, 25 Dec: "all apk required you should include in the next
+  build").** Android lets no app switch them, so: the tile opens Android's panel and the app's accessibility service
+  taps that one switch and closes the panel, only after a press on the tile. If the switch is not found, leave the
+  panel open. Show the real on/off state (mobile data also while on Wi-Fi). NOT written yet; cannot be proven for
+  ColorOS on the emulator.
 - **Private signing key (audit PT-02).** Release APKs are signed with the public React Native debug key, so anyone can
   sign an APK that installs over this one. Owner asked for it to be part of the next build (24 Dec). The signing step
   is written (`.github/scripts/sign-release.sh`, run by `android-apk.yml`) and does nothing until the repository has
