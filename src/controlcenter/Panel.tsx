@@ -152,7 +152,7 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
       )}
       <ScrollView
         style={styles.fill}
-        contentContainerStyle={[ui.content, styles.tall, glass && { paddingTop: insets.top + 10 }, { paddingBottom: insets.bottom + 32 }]}
+        contentContainerStyle={[ui.content, styles.tall, glass && { paddingTop: insets.top + 10 }, { paddingBottom: insets.bottom + (kind === 'controls' ? 12 : 32) }]}
         keyboardShouldPersistTaps="handled"
         // A long list scrolls itself: pulled up again when it is already at its end, it closes the centre.
         scrollEventThrottle={16}
