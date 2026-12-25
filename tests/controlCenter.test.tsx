@@ -313,7 +313,7 @@ test('from a saved notification: a reminder, a corrected kind, and the statistic
   expect(shows('Last 30 days')).toBe(true);
 });
 
-test('a swipe across moves between the two centres, one way each', () => {
+test('a swipe across, either way, moves to the other centre', () => {
   expect(swipedTo('notifications', 100)).toBe('controls');
   expect(swipedTo('notifications', -100)).toBe('controls');
   expect(swipedTo('controls', -100)).toBe('notifications');
