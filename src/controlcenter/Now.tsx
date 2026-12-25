@@ -7,7 +7,7 @@ import { Card } from '../components/help/ui';
 import { Text, TextInput } from '../design/systemFont';
 import { space } from '../design/tokens';
 import { AppBadge } from './Entry';
-import { gigabytes, whenText } from './logic';
+import { whenText } from './logic';
 import { controlCenter } from './native';
 import { Button, local } from './parts';
 import { Soft } from './Soft';
@@ -198,16 +198,6 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
   }
   // As in the picture: the newest above the heading, the others under it.
   const [first, ...rest] = byApp(shown);
-  const info = controlCenter?.getState?.();
-  const device = controlCenter?.getDevice?.();
-  const rings: [string, string][] = info
-    ? [
-        [info.battery === null ? '—' : `${info.battery}%`, 'Battery'],
-        [String(date.getDate()), date.toLocaleDateString(undefined, { weekday: 'short' })],
-        [device ? gigabytes(device.ramFree) : '—', 'RAM free'],
-        [gigabytes(info.storageFree), 'Space free'],
-      ]
-    : [];
   return (
     <View style={styles.page}>
       {clock}
@@ -220,23 +210,12 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
       <Pressable accessibilityRole="button" accessibilityLabel="Show history" hitSlop={10} onPress={onHistory}>
         <Text style={styles.history}>History</Text>
       </Pressable>
-      {/* The rings sit at the foot of the screen, as on the lock screen they are drawn after. */}
-      <View style={styles.fill} />
-      <View style={styles.rings}>
-        {rings.map(([value, label]) => (
-          <View key={label} accessible accessibilityLabel={`${value} ${label}`} style={styles.ring}>
-            <Text style={styles.ringValue} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
-            <Text style={styles.ringLabel} numberOfLines={1}>{label}</Text>
-          </View>
-        ))}
-      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   page: { flexGrow: 1, gap: space.md },
-  fill: { flexGrow: 1 },
   clock: { alignItems: 'center' },
   date: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
   time: { color: 'rgba(225,238,255,0.72)', fontSize: 88, fontWeight: '700', lineHeight: 100 },
@@ -257,8 +236,4 @@ const styles = StyleSheet.create({
   text: { color: '#FFFFFF', fontSize: 12, lineHeight: 16 },
   action: { alignSelf: 'flex-start', minHeight: 30, maxWidth: '100%', justifyContent: 'center', paddingHorizontal: space.md, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.16)' },
   actionText: { color: '#FFFFFF', fontSize: 12, fontWeight: '600' },
-  rings: { flexDirection: 'row', justifyContent: 'space-evenly', marginTop: space.lg },
-  ring: { width: 58, height: 58, borderRadius: 29, borderWidth: 4, borderColor: 'rgba(255,255,255,0.55)', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.08)' },
-  ringValue: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
-  ringLabel: { color: 'rgba(255,255,255,0.7)', fontSize: 8 },
 });
