@@ -43,10 +43,7 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
     PanResponder.create({
       onMoveShouldSetPanResponderCapture: (_, g) => isAcross(g.dx, g.dy),
       onPanResponderTerminationRequest: () => false,
-      onPanResponderRelease: (_, g) => {
-        console.log(`Panel swipe ${Math.round(g.dx)} ${Math.round(g.dy)}`);
-        setKind((now) => swipedTo(now, g.dx));
-      },
+      onPanResponderRelease: (_, g) => setKind((now) => swipedTo(now, g.dx)),
     }),
   );
   const insets = useSafeAreaInsets();

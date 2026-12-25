@@ -682,7 +682,13 @@ is "$NC" "After unlocking the pull works again"
 back; sleep 1
 if open_settings && tap_node "^Control Center$"; then
   sleep 2; tap_node "^Swipe down from the top, anywhere$"; sleep 1; shot swipe-switch-off
-  home; pull_left
+  # The emulator sometimes drops a status bar pull: up to three tries, none of which may open a centre.
+  for try in 1 2 3; do
+    home; pull_left
+    in_panel && break
+    shade_open && break
+  done
+  [ "$try" = 1 ] || log "NOTE  Android's panel needed $try pulls"
   if shade_open && ! in_panel; then pass "Switched off, Android's own panel is back"; else fail "Switched off, the pull still gave $(resumed)"; why; fi
   back; sleep 2; home
   open_settings && tap_node "^Control Center$" && sleep 2 && tap_node "^Swipe down from the top, anywhere$"
