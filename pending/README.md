@@ -18,6 +18,12 @@ asked for on 24 Dec, together with the calendar fix (a holiday no longer hides t
 
 ## To do as part of the next APK build
 
+- **Quick switches: second page, cover, recorder fallback** (`quick-switch-pages.patch`, owner's screenshot of
+  25 Dec: "Switch not found" with Android's panel showing): swipes to the other page of switches
+  (`canPerformGestures`; if it has no effect after the update, turn the accessibility service off and on), always
+  covers Android's panel (a plain sheet if the picture fails), and Screen record falls back to this app's recorder.
+  Not tried on any device. Apply with `git apply pending/quick-switch-pages.patch`.
+
 ## Already built
 
 The lock screen and Android 17 targeting went into the APK the owner asked for with "all pending items" (24 Dec).
