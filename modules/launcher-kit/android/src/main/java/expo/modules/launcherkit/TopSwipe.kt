@@ -147,28 +147,48 @@ class TopSwipe(private val service: AccessibilityService) {
       if (shadeOpen()) allowSystemUntil = now + 1500
       return
     }
-    if (!shadeOpen()) return
+    if (!shadeOpen()) {
+      // It may still be sliding down, with no further event once it has arrived: look once more.
+      main.removeCallbacks(again)
+      main.postDelayed(again, 400)
+      return
+    }
+    takeOver((event.text.joinToString(" ") + " " + (event.contentDescription ?: "")).lowercase())
+  }
+
+  private val again = Runnable { if (on && !locked() && SystemClock.uptimeMillis() >= allowSystemUntil && shadeOpen()) takeOver("") }
+
+  private fun takeOver(words: String) {
+    val now = SystemClock.uptimeMillis()
     // Just unlocked: that was the lock screen going away.
     if (now - lockSeenAt < UNLOCK_GRACE_MS || now - lastTakeover < 900) {
       if (now - lastTakeover < 900) close()
       return
     }
     lastTakeover = now
-    val words = (event.text.joinToString(" ") + " " + (event.contentDescription ?: "")).lowercase()
     val panel = if ("quick setting" in words || "control cent" in words) CONTROLS else NOTIFICATIONS
     close()
     if (!PanelActivity.visible) main.postDelayed({ PanelActivity.open(service, panel) }, 120)
   }
 
+  /**
+   * Android's pulled-down panel: a large system window with the focus, known by its name or by what is in it (the
+   * name differs by version and language). The power menu and the volume bar have neither.
+   */
   private fun shadeOpen(): Boolean = runCatching {
     val screen = service.resources.displayMetrics.heightPixels
     val bounds = Rect()
     service.windows.any { w ->
-      if (w.type != AccessibilityWindowInfo.TYPE_SYSTEM) return@any false
-      val title = w.title?.toString()?.lowercase()?.replace(" ", "") ?: return@any false
-      if ("notificationshade" !in title && "statusbar" !in title) return@any false
+      if (w.type != AccessibilityWindowInfo.TYPE_SYSTEM || !(w.isFocused || w.isActive)) return@any false
       w.getBoundsInScreen(bounds)
-      bounds.height() > screen / 2 && w.isFocused
+      if (bounds.height() <= screen / 2) return@any false
+      val title = w.title?.toString()?.lowercase()?.replace(" ", "").orEmpty()
+      val root = w.root
+      val found = "notificationshade" in title || "statusbar" in title ||
+        (root != null && SHADE_IDS.any { root.findAccessibilityNodeInfosByViewId("com.android.systemui:id/$it").isNotEmpty() })
+      // Names only of system windows, to find out what a phone calls its panel.
+      Log.i(TAG, "System window \"$title\" of ${root?.packageName}: panel=$found")
+      found
     }
   }.getOrDefault(false)
 
@@ -185,6 +205,7 @@ class TopSwipe(private val service: AccessibilityService) {
     const val CONTROLS = "controls"
     private const val TAG = "PhoneThemes"
     private const val UNLOCK_GRACE_MS = 1500L
+    private val SHADE_IDS = listOf("notification_panel", "notification_stack_scroller", "quick_settings_panel", "quick_qs_panel", "qs_frame")
 
     @Volatile private var allowSystemUntil = 0L
 

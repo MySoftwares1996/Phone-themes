@@ -653,6 +653,7 @@ sleep 5
 adb shell cmd statusbar expand-notifications; sleep 6; shot takeover
 is "$NC" "Android's panel opened another way is replaced by the theme's"
 shade_open && fail "Android's panel stayed open behind" || pass "Android's panel was put away"
+adb logcat -d -s PhoneThemes 2>/dev/null | tail -8 | while read -r l; do log "NOTE  ${l#*PhoneThemes}"; done
 home
 
 log "== Centres from the home screen itself"

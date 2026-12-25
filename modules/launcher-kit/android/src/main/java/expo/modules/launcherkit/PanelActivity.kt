@@ -30,15 +30,14 @@ class PanelActivity : ReactActivity() {
   override fun createReactActivityDelegate(): ReactActivityDelegate =
     object : DefaultReactActivityDelegate(this, mainComponentName, fabricEnabled) {
       override fun getLaunchOptions(): Bundle =
-        Bundle().apply { putString("panel", this@PanelActivity.intent.getStringExtra(EXTRA) ?: TopSwipe.CONTROLS) }
+        Bundle().apply { putString("panel", wanted) }
     }
 
   /** Pulled again while open: show the side that was pulled now. */
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     // One pull can be reported twice (the strip, then Android's panel it set off).
-    if (SystemClock.uptimeMillis() - openedAt < 1500) return
-    setIntent(intent)
+    if (SystemClock.uptimeMillis() - openedAt < 600) return
     recreate()
   }
 
@@ -72,18 +71,19 @@ class PanelActivity : ReactActivity() {
   }
 
   companion object {
-    private const val EXTRA = "panel"
-
     @Volatile
     var visible = false
       private set
 
+    /** The side last pulled. Kept here: a recreated activity is handed its first Intent again. */
+    @Volatile private var wanted = TopSwipe.CONTROLS
+
     fun open(context: Context, panel: String) {
       if (context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true) return
+      wanted = panel
       runCatching {
         context.startActivity(
           Intent(context, PanelActivity::class.java)
-            .putExtra(EXTRA, panel)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION),
         )
       }.onFailure { android.util.Log.w("PhoneThemes", "Panel couldn't open: ${it.javaClass.simpleName}") }
