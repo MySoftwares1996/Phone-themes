@@ -547,7 +547,7 @@ in_panel && fail "Home did not leave the centre" || pass "Home leaves the centre
 log "== Centre contents"
 pull_left
 is "Centre test message" "A notification shows in the Now list"
-if tap_node "^Snooze 1 hour$"; then
+if hold_node "Centre test message" && sleep 2 && tap_node "^Snooze 1 hour$"; then
   sleep 3; dump; screen_has "Centre test message" && fail "Snooze left it in the list" || pass "Snooze takes it off the list"
 else
   shot no-snooze; fail "No Snooze button"
@@ -626,7 +626,7 @@ n=$(shots); press_ "^Screenshot$"; sleep 5
 [ "$(shots)" -gt "$n" ] && pass "Screenshot tile saves a screenshot" || fail "No screenshot was saved"
 in_panel && fail "The panel stayed open for the screenshot" || pass "The panel closes before the screenshot"
 home; pull_right
-if press_ "^More$"; then
+if press_ "^Edit tiles$" && press_ "^More settings$"; then
   press_ "^Make QR$" && sleep 1 && tap_node "^Make a QR code$" && sleep 1 && adb shell input text "hello" && sleep 2
   shot make-qr
   is 'content-desc="QR code"' "A QR code is drawn for typed text"

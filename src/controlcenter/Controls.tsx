@@ -15,7 +15,7 @@ import { gigabytes, readCcSettings, TIMEOUTS, timeoutName } from './logic';
 import { controlCenter, readSaved, writeSaved, type PhoneState } from './native';
 import { Button, local, Note, Pills } from './parts';
 import { Soft } from './Soft';
-import { GLASS, LIT, PillTile, RIM, RoundTile, type TileLook } from './TileViews';
+import { GLASS, LIT, PillTile, RoundTile, SHINE, type TileLook } from './TileViews';
 import { CONTROLS } from './tiles';
 import { TileEditor } from './Tiles';
 import { ToolSheet, type Sheet } from './ToolSheet';
@@ -282,6 +282,7 @@ export function Controls({ cc, onClose }: {
     return (
       <View style={styles.sheet}>
         <TileEditor tiles={settings.tiles} onChange={save} onDone={() => setEditing(false)} />
+        <Button title="More settings" quiet onPress={() => { setEditing(false); setMore(true); }} />
       </View>
     );
   }
@@ -320,7 +321,7 @@ export function Controls({ cc, onClose }: {
   const playing = heard ? music.playing : null;
 
   return (
-    <>
+    <View style={styles.page}>
       <View style={styles.top}>
         <Soft accessibilityRole="button" accessibilityLabel="Edit tiles" onPress={() => setEditing(true)} style={styles.topButton}>
           <Ionicons name="add" size={22} color="#FFFFFF" />
@@ -397,9 +398,11 @@ export function Controls({ cc, onClose }: {
         {rotate && <View style={[styles.cell, styles.corner]}>{tile('rotation', true)}</View>}
       </View>
 
-      <Soft accessibilityRole="button" accessibilityState={{ expanded: more }} onPress={() => setMore(!more)} style={styles.more}>
-        <Text style={styles.moreText}>{more ? 'Less' : 'More'}</Text>
-      </Soft>
+      {more && (
+        <Soft accessibilityRole="button" onPress={() => setMore(false)} style={styles.more}>
+          <Text style={styles.moreText}>Close more settings</Text>
+        </Soft>
+      )}
 
       {more && (
         <View style={styles.sheet}>
@@ -468,35 +471,36 @@ export function Controls({ cc, onClose }: {
           <Note>Touch and hold a tile for its page in the phone’s settings.</Note>
         </View>
       )}
-    </>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  top: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: space.sm },
+  page: { paddingHorizontal: 18, gap: 15 },
+  top: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
   topButton: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
   message: { color: '#FFFFFF', fontSize: 13, textAlign: 'center' },
   messageOnLight: { color: INK },
   slot: { width: 62 },
-  rounds: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: space.sm },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: space.md },
+  rounds: { flexDirection: 'row', justifyContent: 'space-between' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 15 },
   cell: { width: '48%' },
   corner: { alignItems: 'flex-end' },
   beside: { flexDirection: 'row', justifyContent: 'space-between' },
-  column: { width: '48%', gap: space.md },
+  column: { width: '48%', gap: 15 },
   bars: { width: '48%', flexDirection: 'row', justifyContent: 'space-between' },
-  bar: { width: 62, height: 138, borderRadius: 31, borderWidth: 1, borderColor: RIM },
-  player: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: 10, paddingRight: space.lg, borderRadius: 30, backgroundColor: GLASS, borderWidth: 1, borderColor: RIM },
+  bar: { width: 62, height: 138, borderRadius: 31, ...SHINE },
+  player: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: 10, paddingRight: space.lg, borderRadius: 30, backgroundColor: GLASS, ...SHINE },
   art: { width: 56, height: 56, borderRadius: 18 },
   noArt: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#C93B8A' },
   song: { flex: 1, minWidth: 0 },
   songTitle: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
-  artist: { color: '#B9D6E6', fontSize: 12 },
+  artist: { color: '#D6F6FF', fontSize: 12 },
   more: { alignSelf: 'center', minHeight: 40, justifyContent: 'center', paddingHorizontal: space.xl, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.14)' },
   moreText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
   sheet: { gap: space.md, padding: space.sm, borderRadius: 28, backgroundColor: PAGE },
   others: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: space.sm, paddingVertical: space.sm },
-  dark: { paddingHorizontal: space.sm, borderRadius: 24, backgroundColor: '#17384F' },
+  dark: { paddingHorizontal: space.sm, borderRadius: 24, backgroundColor: '#13293C' },
   slider: { height: 44, borderRadius: 22 },
   sliderRow: { marginTop: space.sm },
 });

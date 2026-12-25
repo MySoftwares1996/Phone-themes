@@ -1,8 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { Animated, PanResponder, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Image, PanResponder, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { INK, PAGE, styles as ui } from '../components/help/ui';
@@ -14,6 +13,12 @@ import { Controls } from './Controls';
 import { History } from './History';
 import { controlCenter } from './native';
 import { Now } from './Now';
+
+// The colours of the pictures the owner chose, one for each centre.
+const BACKGROUNDS = {
+  controls: require('../../assets/control-background.jpg') as number,
+  notifications: require('../../assets/notification-background.jpg') as number,
+};
 
 export type PanelKind = 'notifications' | 'controls';
 
@@ -44,47 +49,53 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
     }),
   );
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const [anim] = useState(() => new Animated.Value(0));
   // Notifications: what is there now, or the history.
   const [history, setHistory] = useState(false);
   const items = useNotifications(kind === 'notifications');
-  // How many the list shows: without those cleared from it.
-  const [count, setCount] = useState<number | null>(null);
   useEffect(() => slide(anim, 1), [anim]);
+  const glass = kind === 'controls' || !history;
   if (!controlCenter) return null;
   return (
     <Animated.View
       {...swipe.panHandlers}
       style={[
         StyleSheet.absoluteFill,
-        { backgroundColor: PAGE, opacity: anim, transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [-height * 0.12, 0] }) }] },
+        {
+          backgroundColor: glass ? '#13293C' : PAGE,
+          opacity: anim,
+          transform: [
+            opened === 'notifications'
+              ? { translateX: anim.interpolate({ inputRange: [0, 1], outputRange: [-width, 0] }) }
+              : { translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [-height * 0.12, 0] }) },
+          ],
+        },
       ]}
     >
-      {kind === 'controls' ? (
+      {glass ? (
         <>
           <StatusBar style="light" />
-          <LinearGradient pointerEvents="none" colors={['#17435C', '#0D2440', '#14333C']} style={StyleSheet.absoluteFill} />
+          <Image source={BACKGROUNDS[kind]} resizeMode="cover" style={[StyleSheet.absoluteFill, styles.background]} />
         </>
       ) : (
         <>
           <StatusBar style="dark" />
           <View style={[ui.header, styles.header, { paddingTop: insets.top + 10 }]}>
             <View style={styles.fill}>
-              <Text style={styles.small}>{`${count ?? items.length} new`}</Text>
               <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.title}>
-                Notifications
+                History
               </Text>
             </View>
-            <Pressable accessibilityRole="button" accessibilityLabel={history ? 'Show current' : 'Show history'} onPress={() => setHistory(!history)} style={ui.back}>
-              <Ionicons name={history ? 'notifications' : 'time'} size={20} color={INK} />
+            <Pressable accessibilityRole="button" accessibilityLabel="Show current" onPress={() => setHistory(false)} style={ui.back}>
+              <Ionicons name="notifications" size={20} color={INK} />
             </Pressable>
           </View>
         </>
       )}
       <ScrollView
         style={styles.fill}
-        contentContainerStyle={[ui.content, kind === 'controls' && { paddingTop: insets.top + 10 }, { paddingBottom: insets.bottom + 32 }]}
+        contentContainerStyle={[ui.content, glass && { paddingTop: insets.top + 10 }, { paddingBottom: insets.bottom + 32 }]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -93,7 +104,7 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
         ) : history ? (
           <History cc={controlCenter} />
         ) : (
-          <Now items={items} onOpened={onClose} onCount={setCount} />
+          <Now items={items} onOpened={onClose} onHistory={() => setHistory(true)} />
         )}
       </ScrollView>
     </Animated.View>
@@ -103,6 +114,6 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   header: { alignItems: 'flex-end', gap: space.sm },
-  small: { color: '#6B6B70', fontSize: 12 },
+  background: { width: '100%', height: '100%' },
   title: { color: INK, fontSize: 30, fontWeight: '800' },
 });

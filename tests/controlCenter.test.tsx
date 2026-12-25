@@ -70,7 +70,7 @@ import { isAcross, swipedTo } from '../src/controlcenter/Panel';
 import { ControlCenterPage } from '../src/controlcenter/ControlCenterPage';
 import { Panel } from '../src/controlcenter/Panel';
 import { pullDown } from '../src/systemPanels';
-import { byApp, isLive, matches, Now } from '../src/controlcenter/Now';
+import { byApp, isLive, Now } from '../src/controlcenter/Now';
 import { DEFAULT_TILES, moveUp, searchControls } from '../src/controlcenter/tiles';
 import { qrRows } from '../src/controlcenter/ToolSheet';
 import {
@@ -155,7 +155,8 @@ test('switches change the phone, and a missing permission is explained before An
 
 test('silent is skipped until it is allowed, and Wi-Fi is switched through quick settings', async () => {
   await open();
-  await press('More');
+  await press('Edit tiles');
+  await press('More settings');
   await press('Ring');
   expect(mockCalls).toContainEqual(['set', 'ringer', 1]);
   await press('Wi-Fi');
@@ -197,7 +198,8 @@ test('actions run, a tile that needs Accessibility says so, and the tools open',
   await press('Done');
   await press('Lock phone');
   expect(shows('under Accessibility')).toBe(true);
-  await press('More');
+  await press('Edit tiles');
+  await press('More settings');
   await press('Clipboard');
   expect(shows('copied words')).toBe(true);
 });
@@ -334,6 +336,7 @@ test('one app\u2019s notifications can be cleared from its card', async () => {
   await act(async () => {
     r = create(<Now items={[n('one', 'Water'), n('two', 'Water'), n('three', 'Work')]} onOpened={() => {}} />);
   });
+  await act(async () => r.root.findAll((x) => !!x.props?.onLongPress && x.props.accessibilityHint === 'Touch and hold for more' && typeof x.type !== 'string')[0].props.onLongPress());
   await press('Clear Water');
   expect(gone).toEqual(['one', 'two']);
   expect(shows('three')).toBe(true);
@@ -367,11 +370,7 @@ test('clear all leaves a call and the music that is playing', async () => {
   expect(isLive(n('com.android.dialer', true), undefined)).toBe(false);
 });
 
-test('current notifications are filtered and grouped by app', () => {
+test('current notifications are grouped by app', () => {
   const n = (packageName: string, text: string) => ({ key: text, packageName, title: '', text, postTime: 1, secret: false, clearable: true });
-  const list = [n('a', 'Rs 250 debited'), n('com.whatsapp', 'hi'), n('a', 'Your OTP is hidden')];
-  expect(list.filter((x) => matches(x, 'bank')).length).toBe(1);
-  expect(list.filter((x) => matches(x, 'chats')).length).toBe(1);
-  expect(list.filter((x) => matches(x, 'important')).length).toBe(1);
-  expect(byApp(list).map((g) => g.length)).toEqual([2, 1]);
+  expect(byApp([n('a', 'one'), n('b', 'two'), n('a', 'three')]).map((g) => g.length)).toEqual([2, 1]);
 });

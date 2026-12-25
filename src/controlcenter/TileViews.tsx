@@ -12,8 +12,10 @@ export type TileLook = { id: string; name: string; icon: IconName | null; color:
 type Props = { tile: TileLook; onPress: () => void; onLongPress?: () => void };
 
 /** The glass of the Control Center, and what a switched-on control lights up to. */
-export const GLASS = 'rgba(120,190,230,0.2)';
-export const RIM = 'rgba(160,220,255,0.28)';
+export const GLASS = 'rgba(96,165,200,0.22)';
+export const RIM = 'rgba(150,215,240,0.24)';
+/** Light catching the top and bottom of the glass, as on water. */
+export const SHINE = { borderWidth: 1, borderColor: RIM, borderTopColor: 'rgba(200,240,255,0.5)', borderBottomColor: 'rgba(120,225,240,0.55)' };
 export const LIT = '#E6FBFF';
 
 function AppPicture({ packageName, size }: { packageName: string; size: number }) {
@@ -61,12 +63,12 @@ export function PillTile({ tile, onPress, onLongPress }: Props) {
 }
 
 const styles = StyleSheet.create({
-  round: { width: 62, height: 62, borderRadius: 31, alignItems: 'center', justifyContent: 'center', backgroundColor: GLASS, borderWidth: 1, borderColor: RIM },
-  pill: { minHeight: 62, borderRadius: 31, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 6, backgroundColor: GLASS, borderWidth: 1, borderColor: RIM },
+  round: { width: 62, height: 62, borderRadius: 31, alignItems: 'center', justifyContent: 'center', backgroundColor: GLASS, ...SHINE },
+  pill: { minHeight: 62, borderRadius: 31, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 6, backgroundColor: GLASS, ...SHINE },
   lit: { backgroundColor: LIT, borderColor: LIT },
   words: { flex: 1, minWidth: 0 },
   name: { fontSize: 13, fontWeight: '600' },
-  state: { fontSize: 11, color: '#8FD0F5' },
+  state: { fontSize: 11, color: '#7FCBEA' },
   stateOn: { color: '#3C6E8F' },
   dim: { opacity: 0.45 },
 });

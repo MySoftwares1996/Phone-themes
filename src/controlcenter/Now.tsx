@@ -1,31 +1,16 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { LauncherKit, type AppNotification } from '../../modules/launcher-kit';
-import { Card, INK } from '../components/help/ui';
+import { Card } from '../components/help/ui';
 import { Text, TextInput } from '../design/systemFont';
 import { space } from '../design/tokens';
 import { AppBadge } from './Entry';
-import { whenText } from './logic';
+import { gigabytes, whenText } from './logic';
 import { controlCenter } from './native';
-import { Button, local, Note } from './parts';
-
-const CHAT_APPS = ['com.whatsapp', 'com.whatsapp.w4b', 'org.telegram.messenger', 'com.google.android.apps.messaging', 'org.thoughtcrime.securesms'];
-const BANK = /debited|credited|\bbank\b|\bupi\b|a\/c|₹|\brs\.? ?\d/i;
-const IMPORTANT = /suspicious|sign[- ]?in|\botp\b|one[- ]time|password|due (today|tomorrow)|missed call|security/i;
-
-export const FILTERS = ['all', 'important', 'bank', 'chats'] as const;
-export type NowFilter = (typeof FILTERS)[number];
-const FILTER_NAMES: Record<NowFilter, string> = { all: 'All', important: 'Important', bank: 'Bank', chats: 'Chats' };
-
-export function matches(n: AppNotification, filter: NowFilter): boolean {
-  const words = `${n.title}\n${n.text}`;
-  if (filter === 'important') return IMPORTANT.test(words);
-  if (filter === 'bank') return BANK.test(words);
-  if (filter === 'chats') return CHAT_APPS.includes(n.packageName) || !!n.actions?.some((a) => a.reply);
-  return true;
-}
+import { Button, local } from './parts';
+import { Soft } from './Soft';
 
 /** Apps in the order of their newest notification. */
 export function byApp(items: AppNotification[]): AppNotification[][] {
@@ -66,7 +51,7 @@ function Actions({ n, onSnoozed }: { n: AppNotification; onSnoozed: () => void }
           <Button title="Send" onPress={() => text.trim() && press(replying, text.trim())} />
         </>
       )}
-      {result ? <Note>{result}</Note> : null}
+      {result ? <Text style={styles.faint}>{result}</Text> : null}
     </>
   );
 }
@@ -87,10 +72,9 @@ export function isLive(n: AppNotification, playing: string | undefined): boolean
   return n.packageName === playing || CALL_OR_ALARM.test(n.packageName) || !!n.actions?.some((a) => CALL.test(a.title.trim()));
 }
 
-export function Now({ items, onOpened, onCount }: { items: AppNotification[]; onOpened: () => void; onCount?: (n: number) => void }) {
+export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; onOpened: () => void; onHistory?: () => void }) {
   const [access, setAccess] = useState(() => !!LauncherKit?.hasNotificationAccess());
   const [now, setNow] = useState(() => Date.now());
-  const [filter, setFilter] = useState<NowFilter>('all');
   const [expanded, setExpanded] = useState<string[]>([]);
   // Cleared here: gone at once, without waiting for the phone to say so.
   const [cleared, setCleared] = useState<string[]>([]);
@@ -103,9 +87,7 @@ export function Now({ items, onOpened, onCount }: { items: AppNotification[]; on
   }, []);
 
   const id = (n: AppNotification) => `${n.key} ${n.postTime}`;
-  const present = items.filter((n) => !cleared.includes(id(n)));
-  const shown = present.filter((n) => matches(n, filter));
-  useEffect(() => onCount?.(present.length), [onCount, present.length]);
+  const shown = items.filter((n) => !cleared.includes(id(n)));
   const gone = (list: AppNotification[]) => setCleared((before) => [...before, ...list.map(id)]);
   const clear = (list: AppNotification[]) => {
     const removable = list.filter((n) => n.clearable);
@@ -121,106 +103,168 @@ export function Now({ items, onOpened, onCount }: { items: AppNotification[]; on
     return music?.playing ? music.packageName : undefined;
   };
 
+  const date = new Date(now);
+  const clearable = shown.filter((n) => !isLive(n, playing()));
+  const clock = (
+    <View style={styles.clock}>
+      <Text style={styles.date}>{date.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'long' })}</Text>
+      <Text style={styles.time} numberOfLines={1} adjustsFontSizeToFit>
+        {date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }).replace(/\s?[ap]\.?m\.?$/i, '')}
+      </Text>
+    </View>
+  );
+  const heading = (
+    <View style={styles.bar}>
+      <Text accessibilityRole="header" numberOfLines={1} style={styles.heading}>Notification Center</Text>
+      {access && clearable.length > 0 && (
+        <Soft accessibilityRole="button" accessibilityLabel="Clear all" hitSlop={8} onPress={() => clear(clearable)} style={styles.circle}>
+          <Ionicons name="close" size={16} color="#FFFFFF" />
+        </Soft>
+      )}
+    </View>
+  );
+
+  /** One app's card. Touch and hold, or tap the stack under it, for its buttons and the rest. */
+  const card = (group: AppNotification[]) => {
+    const app = group[0];
+    const open = expanded.includes(app.packageName);
+    const name = app.appName ?? app.packageName;
+    const toggle = () => setExpanded(open ? expanded.filter((p) => p !== app.packageName) : [...expanded, app.packageName]);
+    return (
+      <View key={app.packageName}>
+        <View style={styles.card}>
+          {(open ? group : group.slice(0, 1)).map((n) => (
+            <View key={id(n)} style={styles.item}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityHint="Touch and hold for more"
+                style={styles.row}
+                onPress={() => {
+                  if (LauncherKit?.openNotification?.(n.key)) onOpened();
+                }}
+                onLongPress={toggle}
+              >
+                <AppBadge packageName={app.packageName} size={36} />
+                <View style={styles.words}>
+                  <View style={styles.titleRow}>
+                    <Text style={styles.title} numberOfLines={1}>{n.title || name}</Text>
+                    <Text style={styles.faint}>{whenText(n.postTime, now).replace(/^Today /, '')}</Text>
+                  </View>
+                  {n.text ? <Text style={styles.text} numberOfLines={open ? 6 : 2}>{n.text}</Text> : null}
+                </View>
+              </Pressable>
+              {open && (
+                <>
+                  <Actions n={n} onSnoozed={() => gone([n])} />
+                  <View style={local.actions}>
+                    <Soft accessibilityRole="button" accessibilityLabel={`Clear ${n.title}`} onPress={() => clear([n])} style={styles.action}>
+                      <Text style={styles.actionText}>Clear</Text>
+                    </Soft>
+                  </View>
+                </>
+              )}
+            </View>
+          ))}
+          {open && group.length > 1 && (
+            <Soft accessibilityRole="button" accessibilityLabel={`Clear ${name}`} onPress={() => clear(group)} style={styles.action}>
+              <Text style={styles.actionText}>{`Clear all from ${name}`}</Text>
+            </Soft>
+          )}
+        </View>
+        {/* The edges of the ones underneath, as a stack of cards shows them. */}
+        {!open && group.length > 1 && (
+          <Pressable accessibilityRole="button" accessibilityLabel={`${name}, ${group.length}`} hitSlop={8} onPress={toggle}>
+            <View style={styles.under} />
+            {group.length > 2 && <View style={[styles.under, styles.underTwo]} />}
+          </Pressable>
+        )}
+      </View>
+    );
+  };
+
   if (!access) {
     return (
-      <Card>
-        <View style={local.block}>
-          <Text style={local.text}>To show your notifications here, turn on “Phone Themes widgets” in Android’s Notification access.</Text>
-          <Button title="Open notification access" onPress={() => void LauncherKit?.requestNotificationAccess()} />
-        </View>
-      </Card>
+      <View style={styles.page}>
+        {clock}
+        {heading}
+        <Card>
+          <View style={local.block}>
+            <Text style={local.text}>To show your notifications here, turn on “Phone Themes widgets” in Android’s Notification access.</Text>
+            <Button title="Open notification access" onPress={() => void LauncherKit?.requestNotificationAccess()} />
+          </View>
+        </Card>
+      </View>
     );
   }
+  // As in the picture: the newest above the heading, the others under it.
+  const [first, ...rest] = byApp(shown);
+  const info = controlCenter?.getState?.();
+  const device = controlCenter?.getDevice?.();
+  const rings: [string, string][] = info
+    ? [
+        [info.battery === null ? '—' : `${info.battery}%`, 'Battery'],
+        [String(date.getDate()), date.toLocaleDateString(undefined, { weekday: 'short' })],
+        [device ? gigabytes(device.ramFree).replace(' GB', '') : '—', 'GB RAM'],
+        [gigabytes(info.storageFree).replace(' GB', ''), 'GB free'],
+      ]
+    : [];
   return (
-    <>
-      {present.length > 0 && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.chipRow}>
-          {FILTERS.map((f) => {
-            const n = present.filter((x) => matches(x, f)).length;
-            if (f !== 'all' && n === 0 && filter !== f) return null;
-            return (
-              <Pressable key={f} accessibilityRole="button" accessibilityState={{ selected: filter === f }} onPress={() => setFilter(f)} style={[styles.chip, filter === f && styles.chipOn]}>
-                <Text style={[styles.chipText, filter === f && styles.chipTextOn]}>{`${FILTER_NAMES[f]} ${n}`}</Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      )}
-      {shown.length === 0 && <Note>No notifications.</Note>}
-      {byApp(shown).map((group) => {
-        const app = group[0];
-        const open = expanded.includes(app.packageName);
-        const name = app.appName ?? app.packageName;
-        return (
-          <Card key={app.packageName}>
-            <View style={styles.group}>
-              <View style={styles.head}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`${name}, ${group.length}`}
-                  accessibilityState={{ expanded: open }}
-                  onPress={() => setExpanded(open ? expanded.filter((p) => p !== app.packageName) : [...expanded, app.packageName])}
-                  style={[styles.head, styles.words]}
-                >
-                  <AppBadge packageName={app.packageName} size={22} />
-                  <Text numberOfLines={1} style={styles.app}>{name}</Text>
-                  <Text style={styles.count}>{group.length}</Text>
-                  <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color="#6B6B70" />
-                </Pressable>
-                <Pressable accessibilityRole="button" accessibilityLabel={`Clear ${name}`} hitSlop={8} onPress={() => clear(group)} style={styles.action}>
-                  <Text style={styles.actionText}>Clear</Text>
-                </Pressable>
-              </View>
-              {(open ? group : group.slice(0, 1)).map((n) => (
-                <View key={id(n)} style={styles.item}>
-                  <View style={styles.row}>
-                    <Pressable
-                      accessibilityRole="button"
-                      style={styles.words}
-                      onPress={() => {
-                        if (LauncherKit?.openNotification?.(n.key)) onOpened();
-                      }}
-                    >
-                      <View style={styles.titleRow}>
-                        <Text style={styles.title} numberOfLines={1}>{n.title || name}</Text>
-                        <Text style={styles.count}>{whenText(n.postTime, now).replace(/^Today /, '')}</Text>
-                      </View>
-                      {n.text ? <Text style={styles.text} numberOfLines={open ? 6 : 1}>{n.text}</Text> : null}
-                    </Pressable>
-                    <Pressable accessibilityRole="button" accessibilityLabel={`Clear ${n.title}`} hitSlop={10} onPress={() => clear([n])}>
-                      <Ionicons name="close" size={16} color={INK} />
-                    </Pressable>
-                  </View>
-                  <Actions n={n} onSnoozed={() => gone([n])} />
-                </View>
-              ))}
-            </View>
-          </Card>
-        );
-      })}
-      {shown.length > 0 && <Button title="Clear all" quiet onPress={() => clear(shown.filter((n) => !isLive(n, playing())))} />}
-      {shown.some((n) => isLive(n, playing())) && <Note>Clear all keeps calls, alarms and the music that is playing.</Note>}
-    </>
+    <View style={styles.page}>
+      {clock}
+      {first && card(first)}
+      {heading}
+      {shown.length === 0 && <Text style={styles.empty}>No notifications.</Text>}
+      {rest.map(card)}
+      {shown.some((n) => isLive(n, playing())) && <Text style={styles.empty}>Clear all keeps calls, alarms and the music that is playing.</Text>}
+      <Pressable accessibilityRole="button" accessibilityLabel="Show history" hitSlop={10} onPress={onHistory}>
+        <Text style={styles.history}>History</Text>
+      </Pressable>
+      <View style={styles.rings}>
+        {rings.map(([value, label]) => (
+          <View key={label} accessible accessibilityLabel={`${value} ${label}`} style={styles.ring}>
+            <Text style={styles.ringValue} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+            <Text style={styles.ringLabel} numberOfLines={1}>{label}</Text>
+          </View>
+        ))}
+      </View>
+      <View style={styles.foot}>
+        <Soft accessibilityRole="button" accessibilityLabel="Torch" onPress={() => void controlCenter?.set?.('torch', controlCenter.getState().torch ? 0 : 1)} style={styles.round}>
+          <Ionicons name="flashlight" size={22} color="#FFFFFF" />
+        </Soft>
+        <Soft accessibilityRole="button" accessibilityLabel="Camera" onPress={() => void controlCenter?.action?.('camera', 0)} style={styles.round}>
+          <Ionicons name="camera" size={22} color="#FFFFFF" />
+        </Soft>
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  chipRow: { flexGrow: 0 },
-  chips: { gap: space.sm },
-  chip: { minHeight: 36, justifyContent: 'center', paddingHorizontal: space.md, borderRadius: 18, backgroundColor: '#FFFFFF' },
-  chipOn: { backgroundColor: '#000000' },
-  chipText: { color: INK, fontSize: 12, fontWeight: '700' },
-  chipTextOn: { color: '#FFFFFF' },
-  group: { paddingVertical: space.sm, gap: space.xs },
-  head: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  app: { flex: 1, color: INK, fontSize: 12, fontWeight: '800' },
-  count: { color: '#6B6B70', fontSize: 11 },
+  page: { gap: space.md },
+  clock: { alignItems: 'center' },
+  date: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
+  time: { color: 'rgba(225,238,255,0.72)', fontSize: 88, fontWeight: '700', lineHeight: 100 },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.xs },
+  heading: { flex: 1, color: '#FFFFFF', fontSize: 19, fontWeight: '500' },
+  circle: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.22)' },
+  empty: { color: '#FFFFFF', fontSize: 13, textAlign: 'center' },
+  history: { color: 'rgba(255,255,255,0.7)', fontSize: 11, textAlign: 'center' },
+  card: { padding: space.md, gap: space.sm, borderRadius: 22, backgroundColor: 'rgba(150,185,225,0.2)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)', borderTopColor: 'rgba(255,255,255,0.3)' },
+  under: { height: 7, marginHorizontal: 14, borderBottomLeftRadius: 16, borderBottomRightRadius: 16, backgroundColor: 'rgba(150,185,225,0.14)' },
+  underTwo: { marginHorizontal: 28 },
   item: { gap: space.xs },
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   words: { flex: 1, minWidth: 0 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  title: { flexShrink: 1, color: INK, fontSize: 13, fontWeight: '700' },
-  text: { color: INK, fontSize: 12, lineHeight: 16 },
-  action: { minHeight: 30, maxWidth: '100%', justifyContent: 'center', paddingHorizontal: space.md, borderRadius: 15, backgroundColor: '#EDEDF2' },
-  actionText: { color: INK, fontSize: 12, fontWeight: '600' },
+  title: { flex: 1, color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
+  faint: { color: 'rgba(255,255,255,0.6)', fontSize: 11 },
+  text: { color: '#FFFFFF', fontSize: 12, lineHeight: 16 },
+  action: { alignSelf: 'flex-start', minHeight: 30, maxWidth: '100%', justifyContent: 'center', paddingHorizontal: space.md, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.16)' },
+  actionText: { color: '#FFFFFF', fontSize: 12, fontWeight: '600' },
+  rings: { flexDirection: 'row', justifyContent: 'space-evenly', marginTop: space.lg },
+  ring: { width: 58, height: 58, borderRadius: 29, borderWidth: 4, borderColor: 'rgba(255,255,255,0.55)', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.08)' },
+  ringValue: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
+  ringLabel: { color: 'rgba(255,255,255,0.7)', fontSize: 8 },
+  foot: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: space.xl },
+  round: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)' },
 });
