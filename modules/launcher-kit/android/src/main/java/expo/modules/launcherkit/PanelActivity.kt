@@ -9,6 +9,7 @@ import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
 import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnabled
 import com.facebook.react.defaults.DefaultReactActivityDelegate
+import java.lang.ref.WeakReference
 
 /**
  * The Notification Center or Control Center as a screen of its own, so it opens over any app and closing it goes
@@ -41,6 +42,11 @@ class PanelActivity : ReactActivity() {
     // One pull can be reported twice (the strip, then Android's panel it set off).
     if (SystemClock.uptimeMillis() - openedAt < 600) return
     recreate()
+  }
+
+  override fun onResume() {
+    super.onResume()
+    front = WeakReference(this)
   }
 
   override fun onStart() {
@@ -79,6 +85,9 @@ class PanelActivity : ReactActivity() {
   }
 
   companion object {
+    /** The panel last in front, for a picture of it. */
+    @Volatile var front: WeakReference<PanelActivity>? = null
+
     @Volatile
     var visible = false
       private set

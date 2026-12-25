@@ -1,7 +1,10 @@
 package expo.modules.launcherkit
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Path
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Handler
@@ -49,11 +52,11 @@ object QuickTap {
     main.removeCallbacksAndMessages(null)
     // A cover from the press before has just lost its timer with the rest.
     uncover(service)
-    picture(screen) { shot ->
-      if (shot != null) show(service, shot)
+    picture(service, screen) { shot ->
+      show(service, shot)
       TopSwipe.allowSystem()
       if (service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)) {
-        main.postDelayed({ look(service, names, 0) }, 350)
+        main.postDelayed({ look(service, id, names, 0) }, 350)
       } else {
         uncover(service)
       }
@@ -61,14 +64,32 @@ object QuickTap {
     return "ok"
   }
 
-  /** The theme's screen as it looks now, or null where Android can't give it. */
-  private fun picture(screen: Window?, then: (Bitmap?) -> Unit) {
+  /** One page along in Android's panel, over the switches and well below its sliders. */
+  private fun swipe(service: AccessibilityService, forward: Boolean) {
+    val screen = service.resources.displayMetrics
+    val y = screen.heightPixels * 0.68f
+    val path = Path().apply {
+      moveTo(screen.widthPixels * (if (forward) 0.85f else 0.15f), y)
+      lineTo(screen.widthPixels * (if (forward) 0.15f else 0.85f), y)
+    }
+    val gesture = GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 180)).build()
+    if (!service.dispatchGesture(gesture, null, null)) Log.w(TAG, "Quick tap: the page could not be swiped")
+  }
+
+  /** The theme's screen as it looks now, or a plain dark sheet where Android can't give it. */
+  private fun picture(service: AccessibilityService, screen: Window?, then: (Bitmap) -> Unit) {
+    fun plain(why: String) {
+      Log.w(TAG, "Quick tap: a plain cover, $why")
+      val size = service.resources.displayMetrics
+      // Taller than the metrics say, so that the status and navigation bars are covered too.
+      then(Bitmap.createBitmap(size.widthPixels, size.heightPixels + size.heightPixels / 8, Bitmap.Config.RGB_565).apply { eraseColor(0xFF10243A.toInt()) })
+    }
     val view = screen?.peekDecorView()
-    if (Build.VERSION.SDK_INT < 26 || view == null || view.width <= 0 || view.height <= 0) return then(null)
+    if (Build.VERSION.SDK_INT < 26 || view == null || view.width <= 0 || view.height <= 0) return plain("no screen to copy")
     runCatching {
       val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-      PixelCopy.request(screen, bitmap, { result -> then(bitmap.takeIf { result == PixelCopy.SUCCESS }) }, main)
-    }.onFailure { then(null) }
+      PixelCopy.request(screen, bitmap, { result -> if (result == PixelCopy.SUCCESS) then(bitmap) else plain("copy refused $result") }, main)
+    }.onFailure { plain(it.javaClass.simpleName) }
   }
 
   /**
@@ -106,7 +127,7 @@ object QuickTap {
     runCatching { service.getSystemService(WindowManager::class.java).removeView(view) }
   }
 
-  private fun look(service: AccessibilityService, names: List<String>, tries: Int) {
+  private fun look(service: AccessibilityService, id: String, names: List<String>, tries: Int) {
     runCatching {
       TopSwipe.allowSystem()
       val tile = find(service, names)
@@ -116,23 +137,35 @@ object QuickTap {
         // Closed by the person: nothing more is pressed or said.
         uncover(service)
         return
-      } else if (tries < 14) {
-        // Where the cover hides the switches from the search itself, it goes on without it.
-        if (tries == 8 && find(service, listOf("wi-fi", "wifi", "wlan", "internet", "bluetooth")) == null) uncover(service)
+      } else if (tries < 16) {
+        // The cover hides Android's panel from the search itself: better seen than not working.
+        if (tries == 8 && cover != null && nodes(service).none()) {
+          Log.w(TAG, "Quick tap: nothing can be read under the cover, so it is taken away")
+          uncover(service)
+        }
         // Not there yet, or on a further page of switches. Never a slider: scrolling one would change its value.
-        if (tries % 4 == 3) {
+        if (tries == 3) {
           nodes(service).filter { it.isScrollable && it.rangeInfo == null }.toList()
             .forEach { it.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) }
         }
-        main.postDelayed({ look(service, names, tries + 1) }, 250)
+        // Where scrolling moves no page, a swipe does: to the next page, and later back, as the panel may have
+        // been left on the second one.
+        if (tries == 6) swipe(service, forward = true)
+        if (tries == 11) swipe(service, forward = false)
+        main.postDelayed({ look(service, id, names, tries + 1) }, 250)
       } else {
         // Written where the problem report picks it up, with what the switches here are called.
         val seen = nodes(service).filter { it.isClickable && it.isVisibleToUser }.mapNotNull { nameOf(it, 0)?.take(24) }
         Log.w(TAG, "Quick tap: no switch called ${names.first()} among: ${seen.take(30).joinToString(" | ")}")
-        // Said, so that a panel left open does not look like a press that did nothing.
-        Toast.makeText(service, "Switch not found here. Add it to the phone's quick settings.", Toast.LENGTH_SHORT).show()
         // Android's panel is not left standing in front of the theme's.
         finish(service)
+        if (id == "record") {
+          // No recorder switch: the app's own recorder, which Android asks about first.
+          runCatching { service.startActivity(Intent(service, RecordConsentActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        } else {
+          // Said, so that it does not look like a press that did nothing.
+          Toast.makeText(service, "Switch not found here. Add it to the phone's quick settings.", Toast.LENGTH_SHORT).show()
+        }
       }
     }.onFailure {
       uncover(service)
