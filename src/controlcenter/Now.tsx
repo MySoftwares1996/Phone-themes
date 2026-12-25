@@ -8,10 +8,11 @@ import { Card } from '../components/help/ui';
 import { Text, TextInput } from '../design/systemFont';
 import { space } from '../design/tokens';
 import { AppBadge } from './Entry';
+import { glass, readGlass } from './glass';
 import { HoldPopup, PopupLabel, PopupLink } from './HoldPopup';
-import { whenText } from './logic';
+import { ago } from './logic';
 import { muteApp, unmuteApp, useMutedApps } from './muted';
-import { controlCenter } from './native';
+import { controlCenter, readSaved } from './native';
 import { Button, local } from './parts';
 import { Soft } from './Soft';
 import { SwipeAway } from './SwipeAway';
@@ -79,6 +80,8 @@ export function isLive(n: AppNotification, playing: string | undefined): boolean
 export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; onOpened: () => void; onHistory?: () => void }) {
   const [access, setAccess] = useState(() => !!LauncherKit?.hasNotificationAccess());
   const [now, setNow] = useState(() => Date.now());
+  // The same glass as Control Center, at the strength chosen there.
+  const [pane] = useState(() => glass(readGlass(readSaved('glass'))));
   const [expanded, setExpanded] = useState<string[]>([]);
   // Cleared here: gone at once, without waiting for the phone to say so.
   const [cleared, setCleared] = useState<string[]>([]);
@@ -114,7 +117,7 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
   const clearable = shown.filter((n) => !isLive(n, playing()));
   const clock = (
     <View style={styles.clock}>
-      <Text style={styles.date}>{date.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'long' })}</Text>
+      <Text style={styles.date}>{date.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'long' }).replace(',', '')}</Text>
       <Text style={styles.time} numberOfLines={1} adjustsFontSizeToFit>
         {date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }).replace(/\s?[ap]\.?m\.?$/i, '')}
       </Text>
@@ -124,7 +127,7 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
     <View style={styles.bar}>
       <Text accessibilityRole="header" numberOfLines={1} style={styles.heading}>Notification Center</Text>
       {access && clearable.length > 0 && (
-        <Soft accessibilityRole="button" accessibilityLabel="Clear all" hitSlop={8} onPress={() => clear(clearable)} style={styles.clearAll}>
+        <Soft accessibilityRole="button" accessibilityLabel="Clear all" hitSlop={8} onPress={() => clear(clearable)} style={[styles.clearAll, pane]}>
           <Text style={styles.actionText}>Clear all</Text>
         </Soft>
       )}
@@ -153,11 +156,11 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
             }}
             onLongPress={() => setHeld(n)}
           >
-            <AppBadge packageName={app.packageName} size={36} />
+            <AppBadge packageName={app.packageName} size={38} />
             <View style={styles.words}>
               <View style={styles.titleRow}>
                 <Text style={styles.title} numberOfLines={1}>{n.title || name}</Text>
-                <Text style={styles.faint}>{whenText(n.postTime, now).replace(/^Today /, '')}</Text>
+                <Text style={styles.faint}>{ago(n.postTime, now)}</Text>
               </View>
               {/* Closed, the lines run on, so a short first one ("Hi,") does not use up the room. */}
               {n.text ? <Text style={styles.text} numberOfLines={open ? undefined : 2}>{open ? n.text : n.text.replace(/\s*\n\s*/g, ' ')}</Text> : null}
@@ -172,7 +175,7 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
       </View>
     );
     const box = (
-      <View style={styles.card}>
+      <View style={[styles.card, pane]}>
         {solo
           ? entry(app)
           : group.map((n) => (
@@ -199,8 +202,8 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
         {/* The edges of the ones underneath, as a stack of cards shows them. */}
         {!open && group.length > 1 && (
           <Pressable accessibilityRole="button" accessibilityLabel={`${name}, ${group.length}`} hitSlop={8} onPress={toggle}>
-            <View style={styles.under} />
-            {group.length > 2 && <View style={[styles.under, styles.underTwo]} />}
+            <View style={[styles.under, pane, styles.underEdge]} />
+            {group.length > 2 && <View style={[styles.under, pane, styles.underEdge, styles.underTwo]} />}
           </Pressable>
         )}
       </View>
@@ -251,15 +254,12 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
       </View>
     );
   }
-  // As in the picture: the newest above the heading, the others under it.
-  const [first, ...rest] = byApp(shown);
   return (
     <View style={styles.page}>
       {clock}
       {heading}
-      {first && card(first)}
       {shown.length === 0 && <Text style={styles.empty}>No notifications.</Text>}
-      {rest.map(card)}
+      {byApp(shown).map(card)}
       {/* Said only beside a "Clear all" that leaves something behind. */}
       {clearable.length > 0 && clearable.length < shown.length && <Text style={styles.empty}>Clear all keeps calls, alarms and the music that is playing.</Text>}
       {muted.length > 0 && (
@@ -268,8 +268,8 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
         </Pressable>
       )}
       {popup}
-      <Pressable accessibilityRole="button" accessibilityLabel="Show history" hitSlop={10} onPress={onHistory}>
-        <Text style={styles.history}>History</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="Show history" hitSlop={10} onPress={onHistory} style={[styles.historyButton, pane]}>
+        <Text style={styles.actionText}>History</Text>
       </Pressable>
     </View>
   );
@@ -278,16 +278,19 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
 const styles = StyleSheet.create({
   page: { flexGrow: 1, gap: space.md },
   clock: { alignItems: 'center' },
-  date: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
-  time: { color: 'rgba(225,238,255,0.72)', fontSize: 88, fontWeight: '700', lineHeight: 100 },
+  date: { color: 'rgba(255,255,255,0.92)', fontSize: 19, fontWeight: '600' },
+  // Tall numerals, as on an iPhone's lock screen.
+  time: { color: 'rgba(255,255,255,0.82)', fontSize: 108, fontWeight: '600', lineHeight: 118, transform: [{ scaleY: 1.2 }], marginVertical: 10 },
   bar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.xs },
   heading: { flex: 1, color: '#FFFFFF', fontSize: 19, fontWeight: '500' },
-  clearAll: { minHeight: 30, justifyContent: 'center', paddingHorizontal: space.md, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.22)' },
+  clearAll: { minHeight: 32, justifyContent: 'center', paddingHorizontal: space.md, borderRadius: 16 },
   empty: { color: '#FFFFFF', fontSize: 13, textAlign: 'center' },
   history: { color: 'rgba(255,255,255,0.7)', fontSize: 11, textAlign: 'center' },
-  card: { padding: space.md, gap: space.sm, borderRadius: 22, backgroundColor: 'rgba(150,185,225,0.2)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.24)' },
-  under: { height: 7, marginHorizontal: 14, borderBottomLeftRadius: 16, borderBottomRightRadius: 16, backgroundColor: 'rgba(150,185,225,0.14)' },
-  underTwo: { marginHorizontal: 28 },
+  card: { padding: space.md, gap: space.sm, borderRadius: 28 },
+  under: { height: 8, marginHorizontal: 16, borderBottomLeftRadius: 18, borderBottomRightRadius: 18 },
+  underEdge: { borderTopWidth: 0 },
+  underTwo: { marginHorizontal: 32 },
+  historyButton: { alignSelf: 'center', minHeight: 32, justifyContent: 'center', paddingHorizontal: space.lg, borderRadius: 16 },
   item: { gap: space.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   press: { flex: 1, minWidth: 0 },

@@ -195,6 +195,15 @@ export type View = (typeof VIEWS)[number];
 
 export type Filter = { view: View; category: Category | ''; priority?: Priority | ''; today: boolean; query: string };
 
+/** How long ago, as an iPhone says it: "now", "3m ago", "1h ago"; a day or more old, when it was. */
+export function ago(at: number, now: number) {
+  const minutes = Math.floor((now - at) / 60_000);
+  if (minutes < 1) return 'now';
+  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)}h ago`;
+  return whenText(at, now);
+}
+
 export const startOfDay = (now: number) => new Date(now).setHours(0, 0, 0, 0);
 
 export function filterHistory(items: HistoryItem[], f: Filter, now: number): HistoryItem[] {

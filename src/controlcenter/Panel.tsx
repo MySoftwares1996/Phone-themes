@@ -19,11 +19,8 @@ import { Now } from './Now';
 import { onCard } from './SwipeAway';
 import { useStepBack } from './useStepBack';
 
-// The colours of the pictures the owner chose, one for each centre.
-const BACKGROUNDS = {
-  controls: require('../../assets/control-background-27.jpg') as number,
-  notifications: require('../../assets/notification-background.jpg') as number,
-};
+// The colours of the picture the owner chose, behind both centres.
+const BACKGROUND = require('../../assets/control-background-27.jpg') as number;
 
 export type PanelKind = 'notifications' | 'controls';
 
@@ -138,7 +135,7 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
       style={[
         StyleSheet.absoluteFill,
         {
-          backgroundColor: glass ? '#13293C' : PAGE,
+          backgroundColor: glass ? '#141A30' : PAGE,
           opacity: anim,
           transform: [
             { translateY: lift.interpolate({ inputRange: [0, 1], outputRange: [-height, 0] }) },
@@ -151,7 +148,7 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
       {glass ? (
         <>
           <StatusBar style="light" />
-          <Image source={BACKGROUNDS[kind]} resizeMode="cover" style={[StyleSheet.absoluteFill, styles.background]} />
+          <Image source={BACKGROUND} resizeMode="cover" style={[StyleSheet.absoluteFill, styles.background]} />
         </>
       ) : (
         <>
