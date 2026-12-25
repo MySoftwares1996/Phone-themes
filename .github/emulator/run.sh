@@ -510,8 +510,10 @@ slide_right() { adb shell input swipe $((W / 5)) $((H * 11 / 100)) $((W * 4 / 5)
 slide_left() { adb shell input swipe $((W * 4 / 5)) $((H * 11 / 100)) $((W / 5)) $((H * 11 / 100)) 250; sleep 2; }
 # $1 which title, $2 what is being checked
 is() {
-  if see "$1"; then pass "$2"; else shot "$(echo "$2" | tr -c 'A-Za-z0-9' '-')"; fail "$2 (front $(resumed))"; fi
+  if see "$1"; then pass "$2"; else shot "$(echo "$2" | tr -c 'A-Za-z0-9' '-')"; fail "$2 (front $(resumed))"; why; fi
 }
+# The last things the swipe strips and the panel said, to tell a swipe the emulator dropped from one the app missed.
+why() { adb logcat -d -v time -s PhoneThemes ReactNativeJS 2>/dev/null | tail -14 | while read -r l; do log "NOTE  $l"; done; }
 in_panel() { case "$(resumed)" in *PanelActivity*) return 0 ;; *) return 1 ;; esac; }
 service_on
 adb shell "cmd notification post -S bigtext -t 'Centre sender' centre-test 'Centre test message'" >/dev/null
@@ -681,7 +683,7 @@ back; sleep 1
 if open_settings && tap_node "^Control Center$"; then
   sleep 2; tap_node "^Swipe down from the top, anywhere$"; sleep 1; shot swipe-switch-off
   home; pull_left
-  if shade_open && ! in_panel; then pass "Switched off, Android's own panel is back"; else fail "Switched off, the pull still gave $(resumed)"; fi
+  if shade_open && ! in_panel; then pass "Switched off, Android's own panel is back"; else fail "Switched off, the pull still gave $(resumed)"; why; fi
   back; sleep 2; home
   open_settings && tap_node "^Control Center$" && sleep 2 && tap_node "^Swipe down from the top, anywhere$"
   home; pull_left

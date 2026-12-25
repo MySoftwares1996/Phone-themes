@@ -83,6 +83,7 @@ class TopSwipe(private val service: AccessibilityService) {
 
   private fun remove() {
     val wm = service.getSystemService(WindowManager::class.java)
+    if (zones.isNotEmpty()) Log.i(TAG, "Strips off")
     zones.forEach { runCatching { wm.removeView(it) } }
     zones.clear()
   }
@@ -100,6 +101,7 @@ class TopSwipe(private val service: AccessibilityService) {
           startX = e.rawX
           startY = e.rawY
           fired = false
+          Log.i(TAG, "Touch on the $panel strip")
         }
         MotionEvent.ACTION_MOVE -> {
           val dy = e.rawY - startY
@@ -129,6 +131,7 @@ class TopSwipe(private val service: AccessibilityService) {
     }
     wm.addView(view, params)
     zones.add(view)
+    Log.i(TAG, "Strip on for $panel")
   }
 
   /** Android's own panel opened anyway: put it away and open the launcher's. */

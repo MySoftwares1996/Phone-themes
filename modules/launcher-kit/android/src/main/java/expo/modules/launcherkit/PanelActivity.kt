@@ -81,6 +81,7 @@ class PanelActivity : ReactActivity() {
     fun open(context: Context, panel: String) {
       if (context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true) return
       wanted = panel
+      android.util.Log.i("PhoneThemes", "Opening the $panel centre")
       runCatching {
         context.startActivity(
           Intent(context, PanelActivity::class.java)
