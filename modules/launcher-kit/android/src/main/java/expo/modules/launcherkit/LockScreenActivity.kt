@@ -12,6 +12,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
@@ -30,6 +31,8 @@ class LockScreenActivity : ReactActivity() {
   private var resumed = false
   private var left = false
   private var watching = false
+  /** Android's own unlock was asked for: its PIN pad stops this screen, and must not be covered again. */
+  private var unlocking = false
   private val unlocked = object : BroadcastReceiver() {
     override fun onReceive(context: Context?, intent: Intent?) = leave()
   }
@@ -78,6 +81,7 @@ class LockScreenActivity : ReactActivity() {
   override fun onResume() {
     super.onResume()
     resumed = true
+    unlocking = false
     hideNavigationBar()
     // Unlocked while this screen was hidden: leave at once. Not while the screen is off: Android may lock a moment
     // after the screen goes dark. Never in the way of a call.
@@ -95,6 +99,12 @@ class LockScreenActivity : ReactActivity() {
     }
   }
 
+  /** Pushed aside with the phone still locked, as by a Home swipe from the very bottom: it comes back. */
+  override fun onStop() {
+    super.onStop()
+    if (!left && !unlocking) comeBack(this)
+  }
+
   /** Back does nothing on a lock screen. */
   @Deprecated("Back is handled here on purpose")
   override fun onBackPressed() {}
@@ -107,6 +117,7 @@ class LockScreenActivity : ReactActivity() {
       leave()
       return
     }
+    unlocking = true
     km.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
       override fun onDismissSucceeded() {
         then()
@@ -149,6 +160,32 @@ class LockScreenActivity : ReactActivity() {
     @Volatile
     var current: LockScreenActivity? = null
       private set
+
+    private val main = Handler(Looper.getMainLooper())
+    private val returns = ArrayDeque<Long>()
+
+    /**
+     * Puts the screen back if, a moment from now, the phone is awake, still locked and showing only its own lock
+     * screen. Anything else in front (camera, a call, an alarm) is left alone. After three returns in ten seconds the
+     * phone's own screen is let through, so that a fault here can never keep the person out.
+     */
+    fun comeBack(context: Context) {
+      val app = context.applicationContext
+      main.postDelayed({
+        val service = LockScreenService.instance ?: return@postDelayed
+        val awake = app.getSystemService(PowerManager::class.java)?.isInteractive == true
+        val locked = app.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
+        if (!awake || !locked || current?.resumed == true || current?.unlocking == true) return@postDelayed
+        val front = runCatching { service.rootInActiveWindow?.packageName?.toString() }.getOrNull()
+        if (front != null && !front.contains("systemui") && !front.contains("keyguard")) return@postDelayed
+        val now = SystemClock.uptimeMillis()
+        while (returns.firstOrNull()?.let { now - it > 10_000 } == true) returns.removeFirst()
+        if (returns.size >= 3) return@postDelayed
+        returns.addLast(now)
+        android.util.Log.w("PhoneThemes", "Lock screen put back, the phone showed ${front ?: "its own"}")
+        show(service)
+      }, 500L)
+    }
 
     fun inCall(context: Context): Boolean {
       val mode = context.getSystemService(AudioManager::class.java)?.mode

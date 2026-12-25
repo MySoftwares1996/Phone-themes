@@ -27,7 +27,12 @@ class LockScreenService : AccessibilityService() {
           topSwipe?.sync(off = true)
           LockScreenActivity.show(this@LockScreenService)
         }
-        Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> topSwipe?.sync()
+        Intent.ACTION_SCREEN_ON -> {
+          topSwipe?.sync()
+          // Woken to the phone's own lock screen, the launcher's having been closed meanwhile.
+          LockScreenActivity.comeBack(this@LockScreenService)
+        }
+        Intent.ACTION_USER_PRESENT -> topSwipe?.sync()
         Intent.ACTION_POWER_CONNECTED -> charging.show(true)
         Intent.ACTION_POWER_DISCONNECTED -> charging.show(false)
       }
