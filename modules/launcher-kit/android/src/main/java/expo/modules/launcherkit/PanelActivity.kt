@@ -3,8 +3,6 @@ package expo.modules.launcherkit
 import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
-import android.graphics.Rect
-import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import com.facebook.react.ReactActivity
@@ -27,18 +25,6 @@ class PanelActivity : ReactActivity() {
     overridePendingTransition(0, 0)
     // Never behind the lock, to appear later at unlock.
     if (getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true) finish()
-  }
-
-  /**
-   * A sideways swipe from the screen's edge is Android's Back, which would close the panel where the person meant to
-   * change sides. Over the middle of both edges the swipe is left to the panel (200 dp is the most Android allows).
-   */
-  override fun onWindowFocusChanged(hasFocus: Boolean) {
-    super.onWindowFocusChanged(hasFocus)
-    if (!hasFocus || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
-    val view = window.decorView
-    val half = (100 * resources.displayMetrics.density).toInt()
-    view.systemGestureExclusionRects = listOf(Rect(0, view.height / 2 - half, view.width, view.height / 2 + half))
   }
 
   override fun getMainComponentName(): String = "panel"

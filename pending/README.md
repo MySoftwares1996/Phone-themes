@@ -18,27 +18,6 @@ asked for on 24 Dec, together with the calendar fix (a holiday no longer hides t
 
 ## To do as part of the next APK build
 
-- **Private signing key (audit PT-02).** Release APKs are signed with the public React Native debug key, so anyone can
-  sign an APK that installs over this one. Owner asked for it to be part of the next build (24 Dec). The signing step
-  is written (`.github/scripts/sign-release.sh`, run by `android-apk.yml`) and does nothing until the repository has
-  the secrets `SIGNING_KEYSTORE_B64`, `SIGNING_STORE_PASSWORD` and `SIGNING_KEY_ALIAS`. Still needed: the owner makes
-  and keeps the key (never committed; lose it and the app can only be uninstalled and reinstalled); then try
-  installing the re-signed APK over a debug-signed one on an emulator BEFORE the owner installs it. Tried so far only
-  on a tiny test APK with Ubuntu's older `apksigner`. If rotation does not work, the only way is uninstall and
-  reinstall, which erases notes and settings: ask the owner twice before that.
-
-- **Screen record uses the phone's recorder** (`phone-screen-recorder.patch`, owner's report of 25 Dec: the tile
-  brought up what looks like screen sharing): it presses the phone's own quick-settings switch; this app's recorder
-  stays as the fallback. Apply with `git apply pending/phone-screen-recorder.patch`.
-
-- **Back with a light swipe in the centres** (`soft-back.patch`, owner's report of 25 Dec: Back from the right edge
-  only worked when pressed hard): the middle of both edges no longer refuses Android's Back gesture. A sideways
-  swipe that starts away from the edge still changes centre. Apply with `git apply pending/soft-back.patch`.
-
-- **Incoming calls full screen, no banner** (`full-screen-calls.patch`, owner's request of 25 Dec): the call's
-  notification goes up quietly while the call screen opens; the banner appears only if the screen did not open
-  within 1.5 s. Apply with `git apply pending/full-screen-calls.patch`.
-
 ## Already built
 
 The lock screen and Android 17 targeting went into the APK the owner asked for with "all pending items" (24 Dec).

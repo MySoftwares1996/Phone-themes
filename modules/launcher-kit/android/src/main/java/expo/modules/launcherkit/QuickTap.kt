@@ -29,6 +29,8 @@ object QuickTap {
     "darkMode" to listOf("dark mode", "dark theme"),
     "nfc" to listOf("nfc"),
     "nightLight" to listOf("night light", "eye comfort", "eye protection"),
+    // The phone's own recorder, in place of asking to share the screen with this app.
+    "record" to listOf("screen record", "screen recorder"),
   )
 
   fun press(service: AccessibilityService, id: String): String {

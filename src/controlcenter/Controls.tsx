@@ -226,7 +226,13 @@ export function Controls({ cc, onClose }: {
       case 'nightLight':
         return quick(id);
       case 'record':
-        return void act(state.recording ? 'recordStop' : 'recordStart');
+        if (state.recording) return void act('recordStop');
+        // The phone's own recorder, where its switch can be pressed; else this app's, which Android asks about first.
+        {
+          const result = cc.quickTap?.('record');
+          if (result === 'ok') return setAsk(null);
+          return void act('recordStart');
+        }
       case 'screenshot':
         return void act('screenshot', 0, onClose);
       case 'timer':
