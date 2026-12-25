@@ -19,7 +19,10 @@ on:
         description: Android API level of the emulator
         default: '35'
       parts:
-        description: Only these parts (empty = all), e.g. "panels"
+        description: Only these parts (empty = all), e.g. "panels"; "newkey" checks the private signing key instead
+        default: ''
+      apk_run:
+        description: For "newkey", the APK build run whose (public key) APK is updated
         default: ''
 
 permissions:
@@ -30,7 +33,7 @@ env:
 
 jobs:
   prepare:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[emulator-test')
+    if: (github.event_name == 'workflow_dispatch' && inputs.parts != 'newkey') || contains(github.event.head_commit.message, '[emulator-test')
     # Only test runs queue here (a push that runs no test never cancels one that is running).
     concurrency:
       group: emulator-${{ github.ref }}
@@ -238,3 +241,63 @@ jobs:
       - name: Report
         if: always()
         run: cat out/report.txt || true
+
+  # Does an APK signed with the private key install over the phone's one and keep its data? Re-signs a finished
+  # APK build; builds nothing, and the re-signed APK is never uploaded.
+  newkey:
+    if: github.event_name == 'workflow_dispatch' && inputs.parts == 'newkey'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: The APK as the phone has it, and the public key it was signed with
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.apk_run }}
+        run: |
+          gh run download "$RUN" -D apk
+          cp "$(find apk -name '*.apk' | head -1)" old.apk
+          npm ci
+          CI=1 npx expo prebuild --platform android --no-install
+
+      - name: A copy signed with the private key
+        env:
+          SIGNING_KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+        run: |
+          test -n "$SIGNING_KEYSTORE_B64" || { echo "::error::No private signing key is set"; exit 1; }
+          cp old.apk new.apk
+          bash .github/scripts/sign-release.sh new.apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install one over the other on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          disk-size: 6000M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash .github/emulator/newkey.sh
+
+      - name: Report
+        if: always()
+        run: cat out/*.txt || true
