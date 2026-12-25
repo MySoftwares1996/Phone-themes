@@ -504,6 +504,7 @@ shade_open() { sh_ dumpsys window | grep -E "mCurrentFocus" | grep -q "Notificat
 # Reading the screen pauses accessibility services: a moment for the strips to come back before a pull.
 pull() { sleep 4; adb shell input swipe "$1" 5 "$1" $((H * 40 / 100)) 300; sleep 4; }
 pull_left() { pull $((W / 5)); }
+swipe_up() { adb shell input swipe $((W / 2)) $((H * 88 / 100)) $((W / 2)) $((H * 45 / 100)) 250; sleep 3; }
 pull_right() { pull $((W * 4 / 5)); }
 # A sideways swipe near the title, clear of the sliders.
 slide_right() { adb shell input swipe $((W / 5)) $((H * 11 / 100)) $((W * 4 / 5)) $((H * 11 / 100)) 250; sleep 2; }
@@ -529,6 +530,11 @@ for where in home app; do
   slide_right; is "$CC" "Swipe right goes to Control Center ($where)"
   slide_left; is "$NC" "Swipe left goes back to Notification Center ($where)"
   slide_left; is "$NC" "Swipe left again stays on Notification Center ($where)"
+  # As a thumb does it: across the middle of the screen, over tiles and cards, and not quite level.
+  adb shell input swipe $((W / 5)) $((H * 45 / 100)) $((W * 4 / 5)) $((H * 55 / 100)) 250; sleep 2
+  is "$CC" "A slanted swipe right in the middle goes to Control Center ($where)"
+  adb shell input swipe $((W * 4 / 5)) $((H * 75 / 100)) $((W / 5)) $((H * 68 / 100)) 250; sleep 2
+  is "$NC" "A slanted swipe left goes back ($where)"
   back; sleep 2
   [ "$(resumed)" = "$before" ] && pass "Back returns to where it was ($where)" || fail "Back left the front at $(resumed), was $before ($where)"
   for try in 1 2 3; do pull_right; in_panel && break; sleep 5; done
@@ -539,6 +545,13 @@ for where in home app; do
   slide_right; is "$CC" "Swipe right again stays on Control Center ($where)"
   back; sleep 3
   [ "$(resumed)" = "$before" ] && pass "Back closes Control Center ($where)" || fail "Back left the front at $(resumed), was $before ($where)"
+  # Swiped up, from the empty part below the tiles and cards: each centre closes.
+  for side in left right; do
+    for try in 1 2 3; do pull_$side; in_panel && break; sleep 5; done
+    swipe_up
+    if in_panel; then swipe_up; fi
+    [ "$(resumed)" = "$before" ] && pass "Swipe up closes the $side centre ($where)" || { fail "Swipe up left $(resumed) ($where, $side)"; back; sleep 2; }
+  done
 done
 home
 pull_left; pull_right

@@ -24,11 +24,50 @@ const BACKGROUNDS = {
 export type PanelKind = 'notifications' | 'controls';
 
 /** A clearly sideways drag. A slider being dragged keeps the finger: it refuses to hand it over. */
-export const isAcross = (dx: number, dy: number) => Math.abs(dx) > 24 && Math.abs(dx) > Math.abs(dy) * 2;
+export const isAcross = (dx: number, dy: number) => Math.abs(dx) > 16 && Math.abs(dx) > Math.abs(dy) * 1.3;
+
+/** A clearly upward drag, which closes a centre once its list has nothing more to scroll to. */
+export const isUp = (dx: number, dy: number) => dy < -24 && -dy > Math.abs(dx) * 2;
+
+/** Where the list is: its scroll offset, how tall the window on it is, and how tall it is. */
+export type ListPlace = { offset: number; view: number; content: number };
+export const atEnd = (at: ListPlace) => at.offset + at.view >= at.content - 4;
+
+/** The list's place, kept outside rendering: it changes with every scroll and draws nothing. */
+class ListState implements ListPlace {
+  offset = 0;
+  view = 0;
+  content = 0;
+  private fromEnd = false;
+  private left = false;
+  measured(view: number) {
+    this.view = view;
+  }
+  grew(content: number) {
+    this.content = content;
+  }
+  scrolled(offset: number) {
+    this.offset = offset;
+  }
+  beganDrag() {
+    this.fromEnd = atEnd(this);
+  }
+  /** A drag of a long list that began and ended at its end: it was pulled up with nothing more to show. */
+  pulledPast(offset: number) {
+    this.offset = offset;
+    return this.fromEnd && atEnd(this) && this.content > this.view;
+  }
+  /** True the first time only: a centre closes once. */
+  leave() {
+    const first = !this.left;
+    this.left = true;
+    return first;
+  }
+}
 
 export function swipedTo(now: PanelKind, dx: number): PanelKind {
-  if (now === 'notifications' && dx > 60) return 'controls';
-  if (now === 'controls' && dx < -60) return 'notifications';
+  if (now === 'notifications' && dx > 40) return 'controls';
+  if (now === 'controls' && dx < -40) return 'notifications';
   return now;
 }
 
@@ -42,13 +81,26 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
     setFrom(opened);
     setKind(opened);
   }
-  const [swipe] = useState(() =>
-    PanResponder.create({
-      onMoveShouldSetPanResponderCapture: (_, g) => isAcross(g.dx, g.dy),
+  const [list] = useState(() => new ListState());
+  // Up and away, then closed.
+  const [lift] = useState(() => new Animated.Value(1));
+  const leave = useCallback(() => {
+    if (list.leave()) slide(lift, 0, onClose);
+  }, [list, lift, onClose]);
+  const [swipe] = useState(() => {
+    let up = false;
+    return PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_, g) => {
+        up = !isAcross(g.dx, g.dy) && isUp(g.dx, g.dy) && atEnd(list);
+        return up || isAcross(g.dx, g.dy);
+      },
       onPanResponderTerminationRequest: () => false,
-      onPanResponderRelease: (_, g) => setKind((now) => swipedTo(now, g.dx)),
-    }),
-  );
+      onPanResponderRelease: (_, g) => {
+        if (!up) setKind((now) => swipedTo(now, g.dx));
+        else if (g.dy < -60 && list.leave()) slide(lift, 0, onClose);
+      },
+    });
+  });
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [anim] = useState(() => new Animated.Value(0));
@@ -70,6 +122,7 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
           backgroundColor: glass ? '#13293C' : PAGE,
           opacity: anim,
           transform: [
+            { translateY: lift.interpolate({ inputRange: [0, 1], outputRange: [-height, 0] }) },
             opened === 'notifications'
               ? { translateX: anim.interpolate({ inputRange: [0, 1], outputRange: [-width, 0] }) }
               : { translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [-height * 0.12, 0] }) },
@@ -101,6 +154,15 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
         style={styles.fill}
         contentContainerStyle={[ui.content, glass && { paddingTop: insets.top + 10 }, { paddingBottom: insets.bottom + 32 }]}
         keyboardShouldPersistTaps="handled"
+        // A long list scrolls itself: pulled up again when it is already at its end, it closes the centre.
+        scrollEventThrottle={16}
+        onLayout={(e) => list.measured(e.nativeEvent.layout.height)}
+        onContentSizeChange={(_, h) => list.grew(h)}
+        onScroll={(e) => list.scrolled(e.nativeEvent.contentOffset.y)}
+        onScrollBeginDrag={() => list.beganDrag()}
+        onScrollEndDrag={(e) => {
+          if (list.pulledPast(e.nativeEvent.contentOffset.y)) leave();
+        }}
         showsVerticalScrollIndicator={false}
       >
         {kind === 'controls' ? (

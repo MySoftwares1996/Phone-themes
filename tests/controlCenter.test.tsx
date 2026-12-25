@@ -1,4 +1,5 @@
 // The Control Center in Settings: its logic, and its three tabs against a stand-in for the Android side.
+import { atEnd, isUp } from '../src/controlcenter/Panel';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { shared as mockFake } from './helpers';
@@ -374,4 +375,13 @@ test('clear all leaves a call and the music that is playing', async () => {
 test('current notifications are grouped by app', () => {
   const n = (packageName: string, text: string) => ({ key: text, packageName, title: '', text, postTime: 1, secret: false, clearable: true });
   expect(byApp([n('a', 'one'), n('b', 'two'), n('a', 'three')]).map((g) => g.length)).toEqual([2, 1]);
+});
+
+test('an upward drag closes a centre only when its list has nothing more to show', () => {
+  expect(isUp(5, -80)).toBe(true);
+  expect(isUp(60, -80)).toBe(false);
+  expect(isUp(0, 80)).toBe(false);
+  expect(atEnd({ offset: 0, view: 800, content: 600 })).toBe(true);
+  expect(atEnd({ offset: 0, view: 800, content: 2000 })).toBe(false);
+  expect(atEnd({ offset: 1200, view: 800, content: 2000 })).toBe(true);
 });
