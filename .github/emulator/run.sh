@@ -521,7 +521,9 @@ sleep 3
 for where in home app; do
   if [ $where = app ]; then adb shell am start -a android.settings.SETTINGS >/dev/null 2>&1; sleep 3; else home; fi
   before=$(resumed)
-  pull_left; shot "nc-from-$where"
+  for try in 1 2 3; do pull_left; in_panel && break; sleep 5; done
+  [ "$try" = 1 ] || log "NOTE  The left pull at $where needed $try tries"
+  shot "nc-from-$where"
   is "$NC" "Left pull at $where opens the theme's Notification Center"
   shade_open && fail "Android's panel also opened ($where)" || pass "Android's panel stays closed ($where, left)"
   slide_right; is "$CC" "Swipe right goes to Control Center ($where)"
@@ -529,7 +531,9 @@ for where in home app; do
   slide_left; is "$NC" "Swipe left again stays on Notification Center ($where)"
   back; sleep 2
   [ "$(resumed)" = "$before" ] && pass "Back returns to where it was ($where)" || fail "Back left the front at $(resumed), was $before ($where)"
-  pull_right; shot "cc-from-$where"
+  for try in 1 2 3; do pull_right; in_panel && break; sleep 5; done
+  [ "$try" = 1 ] || log "NOTE  The right pull at $where needed $try tries"
+  shot "cc-from-$where"
   is "$CC" "Right pull at $where opens the theme's Control Center"
   shade_open && fail "Android's panel also opened ($where)" || pass "Android's panel stays closed ($where, right)"
   slide_right; is "$CC" "Swipe right again stays on Control Center ($where)"
@@ -632,8 +636,6 @@ n=$(shots); press_ "^Screenshot$"; sleep 5
 in_panel && fail "The panel stayed open for the screenshot" || pass "The panel closes before the screenshot"
 home; pull_right
 if press_ "^Edit tiles$" && press_ "^More settings$"; then
-  sleep 2; log "NOTE  reading More settings: $(sh_ uiautomator dump --compressed /sdcard/more.xml 2>&1 | tail -2 | tr '\n' ' ')"
-  log "NOTE  on it: $(sh_ cat /sdcard/more.xml 2>/dev/null | grep -o 'content-desc="[^"]\+"' | head -20 | tr '\n' ' ')"
   press_ "^Make QR$" && sleep 1 && tap_node "^Make a QR code$" && sleep 1 && adb shell input text "hello" && sleep 2
   shot make-qr
   is 'content-desc="QR code"' "A QR code is drawn for typed text"

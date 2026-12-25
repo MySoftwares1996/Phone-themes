@@ -289,8 +289,9 @@ export function Controls({ cc, onClose }: {
   if (editing) {
     return (
       <View style={styles.sheet}>
-        <TileEditor tiles={settings.tiles} onChange={save} onDone={() => setEditing(false)} />
+        {/* Above the long list: pressed from under it, the further settings opened scrolled to their end. */}
         <Button title="More settings" quiet onPress={() => { setEditing(false); setMore(true); }} />
+        <TileEditor tiles={settings.tiles} onChange={save} onDone={() => setEditing(false)} />
       </View>
     );
   }

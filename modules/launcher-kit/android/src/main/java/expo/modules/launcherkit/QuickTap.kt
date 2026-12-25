@@ -78,8 +78,11 @@ object QuickTap {
       val name = if (node.isVisibleToUser && node.isClickable && node.viewIdResourceName?.contains("privacy") != true) nameOf(node, 0) else null
       name != null && name.length < 60 && names.any { name.startsWith(it) }
     }.toList()
-    // A switch before a button: the button of the same name opens a question (Internet, in aeroplane mode).
-    return matches.firstOrNull { it.isCheckable } ?: matches.firstOrNull()
+    // In aeroplane mode the Internet tile, which comes first, goes by the same name and only asks a question. The
+    // real switch is one that says it is a switch, and failing that the later tile.
+    val best = matches.lastOrNull { it.isCheckable && it.className?.contains("Switch") == true } ?: matches.lastOrNull()
+    if (matches.size > 1) Log.i(TAG, "Quick tap: ${matches.size} called ${names.first()}: " + matches.joinToString { "${nameOf(it, 0)}/${it.className}/${it.isCheckable}" })
+    return best
   }
 
   /** Its description, or else the first words on it. */
