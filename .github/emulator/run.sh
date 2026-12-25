@@ -572,7 +572,7 @@ scroll_to() {
   local i
   for i in 1 2 3 4 5 6 7 8 9; do
     dump; find_node "$1" >/dev/null && return 0
-    adb shell input swipe $((W / 2)) $((H * 78 / 100)) $((W / 2)) $((H * 38 / 100)) 300; sleep 1
+    adb shell input swipe $((W / 2)) $((H * 78 / 100)) $((W / 2)) $((H * 38 / 100)) 900; sleep 1
   done
   return 1
 }
@@ -602,7 +602,9 @@ add_tile() {
 }
 # The switches Android keeps to itself: pressed for us in quick settings.
 adb shell settings put secure sysui_qs_tiles "internet,bt,airplane,dark,location,battery"
+adb shell cmd statusbar set-tiles "internet,bt,airplane,dark,location,battery" >/dev/null 2>&1
 sleep 3
+log "NOTE  quick settings tiles: $(setting secure sysui_qs_tiles)"
 press_ "^Aeroplane mode$"; sleep 6
 [ "$(setting global airplane_mode_on)" = 1 ] && pass "Aeroplane mode turns on from its tile" || { shot quick-airplane; fail "Aeroplane mode did not turn on"; why; }
 shade_open && fail "Quick settings stayed open" || pass "Quick settings are closed again"
@@ -701,11 +703,12 @@ is "$NC" "After unlocking the pull works again"
 back; sleep 1
 if open_settings && tap_node "^Control Center$"; then
   sleep 2; tap_node "^Swipe down from the top, anywhere$"; sleep 1; shot swipe-switch-off
-  # The emulator sometimes drops a status bar pull: up to three tries, none of which may open a centre.
-  for try in 1 2 3; do
+  # The emulator sometimes drops a status bar pull: up to six tries, none of which may open a centre.
+  for try in 1 2 3 4 5 6; do
     home; pull_left
     in_panel && break
     shade_open && break
+    sleep 8
   done
   [ "$try" = 1 ] || log "NOTE  Android's panel needed $try pulls"
   if shade_open && ! in_panel; then pass "Switched off, Android's own panel is back"; else fail "Switched off, the pull still gave $(resumed)"; why; fi

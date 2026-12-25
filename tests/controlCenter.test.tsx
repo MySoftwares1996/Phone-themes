@@ -159,6 +159,7 @@ test('silent is skipped until it is allowed, and Wi-Fi is switched through quick
   await press('More settings');
   await press('Ring');
   expect(mockCalls).toContainEqual(['set', 'ringer', 1]);
+  await press('Close more settings');
   await press('Wi-Fi');
   expect(mockCalls).toContainEqual(['quick', 'wifi']);
 });

@@ -66,19 +66,24 @@ object QuickTap {
     }
   }
 
-  /** The thing to press for the tile with one of these names, in Android's own panel. */
+  /**
+   * The thing to press for the tile with one of these names, in Android's own panel. A tile is known by its own name,
+   * not by any line on it: in aeroplane mode the Internet tile says "Aeroplane mode" too.
+   */
   private fun find(service: AccessibilityService, names: List<String>): AccessibilityNodeInfo? {
     for (node in nodes(service)) {
-      if (!node.isVisibleToUser || node.viewIdResourceName?.contains("privacy") == true) continue
-      val said = listOfNotNull(node.contentDescription, node.text).map { it.toString().trim().lowercase() }
-      if (said.none { s -> s.length < 60 && names.any { s.startsWith(it) } }) continue
-      var target: AccessibilityNodeInfo? = node
-      for (up in 0..4) {
-        val current = target ?: break
-        if (current.isClickable) return current
-        target = current.parent
-      }
+      if (!node.isVisibleToUser || !node.isClickable || node.viewIdResourceName?.contains("privacy") == true) continue
+      val name = nameOf(node, 0) ?: continue
+      if (name.length < 60 && names.any { name.startsWith(it) }) return node
     }
+    return null
+  }
+
+  /** Its description, or else the first words on it. */
+  private fun nameOf(node: AccessibilityNodeInfo, depth: Int): String? {
+    val said = node.contentDescription?.toString()?.takeIf { it.isNotBlank() } ?: node.text?.toString()?.takeIf { it.isNotBlank() }
+    if (said != null) return said.trim().lowercase()
+    if (depth < 4) for (i in 0 until node.childCount) node.getChild(i)?.let { child -> nameOf(child, depth + 1)?.let { return it } }
     return null
   }
 

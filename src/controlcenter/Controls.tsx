@@ -118,17 +118,21 @@ export function Controls({ cc, onClose }: {
   const [message, setMessage] = useState('');
   const [editing, setEditing] = useState(false);
   const [more, setMore] = useState(false);
+  const [sheet, setSheet] = useState<Sheet | null>(null);
   // Back leaves the editor or the further settings first, and only then the panel.
   useEffect(() => {
-    if (!editing && !more) return;
+    if (!editing && !more && !sheet) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      setEditing(false);
-      setMore(false);
+      // The nearest first: a tool's sheet, then the editor or the further settings.
+      if (sheet) setSheet(null);
+      else {
+        setEditing(false);
+        setMore(false);
+      }
       return true;
     });
     return () => sub.remove();
-  }, [editing, more]);
-  const [sheet, setSheet] = useState<Sheet | null>(null);
+  }, [editing, more, sheet]);
   const [settings, setSettings] = useState(() => readCcSettings(readSaved('settings')));
   const [device] = useState(() => cc.getDevice?.());
   const [paired, setPaired] = useState<string[] | null>(() => cc.getBluetoothDevices?.() ?? null);
@@ -330,6 +334,80 @@ export function Controls({ cc, onClose }: {
   const pills = listed.slice(4);
   const playing = heard ? music.playing : null;
 
+  // Further settings are a view of their own: under the tiles they opened out of sight.
+  if (more) {
+    return (
+      <View style={[styles.page, styles.sheet]}>
+        <Soft accessibilityRole="button" onPress={() => setMore(false)} style={styles.more}>
+          <Text style={styles.moreText}>Close more settings</Text>
+        </Soft>
+          {notices(false)}
+          <Heading>Volume</Heading>
+          <Card>
+            <View style={local.block}>{state.volumes.filter((v) => v.name !== 'media').map(volume)}</View>
+          </Card>
+          {state.torch && (state.torchLevels ?? 1) > 1 && (
+            <>
+              <Heading>Torch strength</Heading>
+              <Card>
+                <View style={local.block}>
+                  <Pills options={Array.from({ length: state.torchLevels }, (_, i) => i + 1)} value={0} onChange={(v) => set('torchLevel', v)} />
+                </View>
+              </Card>
+            </>
+          )}
+          <Heading>Screen off after</Heading>
+          <Card>
+            <View style={local.block}>
+              <Pills options={TIMEOUTS} value={state.timeout as (typeof TIMEOUTS)[number]} onChange={(v) => set('timeout', v)} label={timeoutName} />
+            </View>
+          </Card>
+          <Heading>Text size</Heading>
+          <Card>
+            <View style={local.block}>
+              <Pills
+                options={TEXT_SIZES}
+                value={(TEXT_SIZES.find((s) => Math.abs(s - (state.fontScale ?? 1)) < 0.02) ?? 0) as (typeof TEXT_SIZES)[number]}
+                onChange={(v) => set('fontScale', v)}
+                label={(v) => TEXT_SIZE_NAMES[v]}
+              />
+            </View>
+          </Card>
+          <Heading>More controls</Heading>
+          <View style={styles.dark}>
+            <View style={styles.others}>{others.map((c) => cell(c.id))}</View>
+          </View>
+          <Heading>Network and phone</Heading>
+          <Card>
+            <Row title="Network" value={state.network === 'none' ? NETWORK.none : `${NETWORK[state.network]}${state.internet ? '' : ', no internet'}`} />
+            {state.signal != null && <Row title="Signal" value={SIGNAL[state.signal]} />}
+            {state.speedDown ? <Row title="Link speed, about" value={`${state.speedDown.toFixed(0)} Mbps`} /> : null}
+            {state.operator ? <Row title="Mobile operator" value={state.operator} /> : null}
+            <Row title="VPN" value={state.vpn ? 'On' : 'Off'} />
+            {paired?.length ? <Row title="Paired Bluetooth" subtitle={paired.join(', ')} /> : null}
+            {(state.health !== null || state.temperature !== null) && (
+              <Row title="Battery health" value={[state.health, state.temperature === null ? null : `${state.temperature.toFixed(0)}°C`].filter(Boolean).join(', ')} />
+            )}
+            <Row title="Storage" value={`${gigabytes(state.storageFree)} free of ${gigabytes(state.storageTotal)}`} />
+          </Card>
+          {device && (
+            <>
+              <Heading>This phone</Heading>
+              <Card>
+                <Row title="Model" value={device.model} />
+                <Row title="Android" value={`${device.android}, security update ${device.patch}`} />
+                <Row title="Processor" value={device.processor} />
+                <Row title="Memory" value={`${gigabytes(device.ramFree)} free of ${gigabytes(device.ramTotal)}`} />
+                <Row title="Screen" value={device.screen} />
+                {device.voltage !== null && <Row title="Battery voltage" value={`${device.voltage.toFixed(2)} V`} />}
+              </Card>
+            </>
+          )}
+          <Note>Touch and hold a tile for its page in the phone’s settings.</Note>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.page}>
       <View style={styles.top}>
@@ -408,79 +486,6 @@ export function Controls({ cc, onClose }: {
         {rotate && <View style={[styles.cell, styles.corner]}>{tile('rotation', true)}</View>}
       </View>
 
-      {more && (
-        <Soft accessibilityRole="button" onPress={() => setMore(false)} style={styles.more}>
-          <Text style={styles.moreText}>Close more settings</Text>
-        </Soft>
-      )}
-
-      {more && (
-        <View style={styles.sheet}>
-          {notices(false)}
-          <Heading>Volume</Heading>
-          <Card>
-            <View style={local.block}>{state.volumes.filter((v) => v.name !== 'media').map(volume)}</View>
-          </Card>
-          {state.torch && (state.torchLevels ?? 1) > 1 && (
-            <>
-              <Heading>Torch strength</Heading>
-              <Card>
-                <View style={local.block}>
-                  <Pills options={Array.from({ length: state.torchLevels }, (_, i) => i + 1)} value={0} onChange={(v) => set('torchLevel', v)} />
-                </View>
-              </Card>
-            </>
-          )}
-          <Heading>Screen off after</Heading>
-          <Card>
-            <View style={local.block}>
-              <Pills options={TIMEOUTS} value={state.timeout as (typeof TIMEOUTS)[number]} onChange={(v) => set('timeout', v)} label={timeoutName} />
-            </View>
-          </Card>
-          <Heading>Text size</Heading>
-          <Card>
-            <View style={local.block}>
-              <Pills
-                options={TEXT_SIZES}
-                value={(TEXT_SIZES.find((s) => Math.abs(s - (state.fontScale ?? 1)) < 0.02) ?? 0) as (typeof TEXT_SIZES)[number]}
-                onChange={(v) => set('fontScale', v)}
-                label={(v) => TEXT_SIZE_NAMES[v]}
-              />
-            </View>
-          </Card>
-          <Heading>More controls</Heading>
-          <View style={styles.dark}>
-            <View style={styles.others}>{others.map((c) => cell(c.id))}</View>
-          </View>
-          <Heading>Network and phone</Heading>
-          <Card>
-            <Row title="Network" value={state.network === 'none' ? NETWORK.none : `${NETWORK[state.network]}${state.internet ? '' : ', no internet'}`} />
-            {state.signal != null && <Row title="Signal" value={SIGNAL[state.signal]} />}
-            {state.speedDown ? <Row title="Link speed, about" value={`${state.speedDown.toFixed(0)} Mbps`} /> : null}
-            {state.operator ? <Row title="Mobile operator" value={state.operator} /> : null}
-            <Row title="VPN" value={state.vpn ? 'On' : 'Off'} />
-            {paired?.length ? <Row title="Paired Bluetooth" subtitle={paired.join(', ')} /> : null}
-            {(state.health !== null || state.temperature !== null) && (
-              <Row title="Battery health" value={[state.health, state.temperature === null ? null : `${state.temperature.toFixed(0)}°C`].filter(Boolean).join(', ')} />
-            )}
-            <Row title="Storage" value={`${gigabytes(state.storageFree)} free of ${gigabytes(state.storageTotal)}`} />
-          </Card>
-          {device && (
-            <>
-              <Heading>This phone</Heading>
-              <Card>
-                <Row title="Model" value={device.model} />
-                <Row title="Android" value={`${device.android}, security update ${device.patch}`} />
-                <Row title="Processor" value={device.processor} />
-                <Row title="Memory" value={`${gigabytes(device.ramFree)} free of ${gigabytes(device.ramTotal)}`} />
-                <Row title="Screen" value={device.screen} />
-                {device.voltage !== null && <Row title="Battery voltage" value={`${device.voltage.toFixed(2)} V`} />}
-              </Card>
-            </>
-          )}
-          <Note>Touch and hold a tile for its page in the phone’s settings.</Note>
-        </View>
-      )}
     </View>
   );
 }
