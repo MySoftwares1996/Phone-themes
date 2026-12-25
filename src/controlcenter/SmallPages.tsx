@@ -10,6 +10,12 @@ import { CONTROLS } from './tiles';
 /** Small round shortcuts to a page: three rows of four. */
 export const PER_PAGE = 12;
 
+/** The whole name where it fits under a small icon; a short one for the long ones ("DND" for Do not disturb). */
+const FITS = 11;
+function labelOf(tile: TileLook) {
+  return tile.name.length <= FITS || tile.id === 'ringer' ? tile.name : (CONTROLS.find((c) => c.id === tile.id)?.short ?? tile.name);
+}
+
 type Props = { tiles: TileLook[]; onPress: (id: string) => void; onHold: (id: string) => void };
 
 /**
@@ -54,7 +60,7 @@ export function SmallPages({ tiles, onPress, onHold }: Props) {
                   <Picture tile={tile} size={22} color={tile.on ? tile.color : '#FFFFFF'} />
                 </Soft>
                 <Text numberOfLines={1} style={styles.name}>
-                  {(tile.id === 'ringer' ? null : CONTROLS.find((c) => c.id === tile.id)?.short) ?? tile.name}
+                  {labelOf(tile)}
                 </Text>
               </View>
             ))}
