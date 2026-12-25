@@ -61,9 +61,11 @@ class PanelActivity : ReactActivity() {
     }
   }
 
-  /** Back closes the panel, whatever the home screen behind it would do with Back. */
-  @Deprecated("Back is handled here on purpose")
-  override fun onBackPressed() = finish()
+  /**
+   * The panel's screens see Back first (the tile editor, History). When none of them takes it, the panel closes,
+   * whatever the home screen behind it would do with Back.
+   */
+  override fun invokeDefaultOnBackPressed() = finish()
 
   override fun finish() {
     super.finish()

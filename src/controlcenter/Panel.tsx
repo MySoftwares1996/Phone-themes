@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { Animated, Image, PanResponder, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { BackHandler, Animated, Image, PanResponder, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { INK, PAGE, styles as ui } from '../components/help/ui';
@@ -53,6 +53,11 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
   const [anim] = useState(() => new Animated.Value(0));
   // Notifications: what is there now, or the history.
   const [history, setHistory] = useState(false);
+  useEffect(() => {
+    if (!history) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => (setHistory(false), true));
+    return () => sub.remove();
+  }, [history]);
   const items = useNotifications(kind === 'notifications');
   useEffect(() => slide(anim, 1), [anim]);
   const glass = kind === 'controls' || !history;

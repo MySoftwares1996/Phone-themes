@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, Image, PermissionsAndroid, StyleSheet, View } from 'react-native';
+import { BackHandler, AppState, Image, PermissionsAndroid, StyleSheet, View } from 'react-native';
 
 import { LauncherKit } from '../../modules/launcher-kit';
 import { Card, FILL, Heading, INK, PAGE, Row } from '../components/help/ui';
@@ -118,6 +118,16 @@ export function Controls({ cc, onClose }: {
   const [message, setMessage] = useState('');
   const [editing, setEditing] = useState(false);
   const [more, setMore] = useState(false);
+  // Back leaves the editor or the further settings first, and only then the panel.
+  useEffect(() => {
+    if (!editing && !more) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setEditing(false);
+      setMore(false);
+      return true;
+    });
+    return () => sub.remove();
+  }, [editing, more]);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [settings, setSettings] = useState(() => readCcSettings(readSaved('settings')));
   const [device] = useState(() => cc.getDevice?.());
