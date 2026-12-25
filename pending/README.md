@@ -31,6 +31,10 @@ asked for on 24 Dec, together with the calendar fix (a holiday no longer hides t
   brought up what looks like screen sharing): it presses the phone's own quick-settings switch; this app's recorder
   stays as the fallback. Apply with `git apply pending/phone-screen-recorder.patch`.
 
+- **Back with a light swipe in the centres** (`soft-back.patch`, owner's report of 25 Dec: Back from the right edge
+  only worked when pressed hard): the middle of both edges no longer refuses Android's Back gesture. A sideways
+  swipe that starts away from the edge still changes centre. Apply with `git apply pending/soft-back.patch`.
+
 ## Already built
 
 The lock screen and Android 17 targeting went into the APK the owner asked for with "all pending items" (24 Dec).
