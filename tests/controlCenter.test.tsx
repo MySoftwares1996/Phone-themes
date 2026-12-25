@@ -315,9 +315,10 @@ test('from a saved notification: a reminder, a corrected kind, and the statistic
 
 test('a swipe across moves between the two centres, one way each', () => {
   expect(swipedTo('notifications', 100)).toBe('controls');
-  expect(swipedTo('notifications', -100)).toBe('notifications');
+  expect(swipedTo('notifications', -100)).toBe('controls');
   expect(swipedTo('controls', -100)).toBe('notifications');
-  expect(swipedTo('controls', 100)).toBe('controls');
+  expect(swipedTo('controls', 100)).toBe('notifications');
+  expect(swipedTo('controls', 30)).toBe('controls');
   expect(isAcross(80, 10)).toBe(true);
   expect(isAcross(30, 60)).toBe(false);
 });

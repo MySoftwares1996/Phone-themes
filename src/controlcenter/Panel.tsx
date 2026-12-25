@@ -65,10 +65,10 @@ class ListState implements ListPlace {
   }
 }
 
+/** There are two centres, so a sideways swipe either way goes to the other one. */
 export function swipedTo(now: PanelKind, dx: number): PanelKind {
-  if (now === 'notifications' && dx > 40) return 'controls';
-  if (now === 'controls' && dx < -40) return 'notifications';
-  return now;
+  if (Math.abs(dx) <= 40) return now;
+  return now === 'notifications' ? 'controls' : 'notifications';
 }
 
 
