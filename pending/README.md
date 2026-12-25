@@ -26,6 +26,11 @@ asked for on 24 Dec, together with the calendar fix (a holiday no longer hides t
   installing the re-signed APK over a debug-signed one on an emulator BEFORE the owner installs it. Tried so far only
   on a tiny test APK with Ubuntu's older `apksigner`. If rotation does not work, the only way is uninstall and
   reinstall, which erases notes and settings: ask the owner twice before that.
+
+- **Screen record uses the phone's recorder** (`phone-screen-recorder.patch`, owner's report of 25 Dec: the tile
+  brought up what looks like screen sharing): it presses the phone's own quick-settings switch; this app's recorder
+  stays as the fallback. Apply with `git apply pending/phone-screen-recorder.patch`.
+
 ## Already built
 
 The lock screen and Android 17 targeting went into the APK the owner asked for with "all pending items" (24 Dec).
