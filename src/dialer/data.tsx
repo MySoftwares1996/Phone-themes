@@ -24,11 +24,20 @@ export function DataProvider({children}: {children: React.ReactNode}) {
   const [ready, setReady] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // What is on screen now: the same answer again (most returns to the app) redraws and re-sorts nothing.
+  const shown = useRef({recents: '', contacts: ''});
+
   const load = useCallback(async () => {
     // Each list on its own: a failure in one (e.g. a missing permission) must not blank the other.
     const [r, c] = await Promise.allSettled([Native.recents(), Native.contacts()]);
-    if (r.status === 'fulfilled') setRecents(r.value);
-    if (c.status === 'fulfilled') setContacts(c.value);
+    const fresh = (key: keyof typeof shown.current, value: unknown) => {
+      const text = JSON.stringify(value);
+      if (text === shown.current[key]) return false;
+      shown.current[key] = text;
+      return true;
+    };
+    if (r.status === 'fulfilled' && fresh('recents', r.value)) setRecents(r.value);
+    if (c.status === 'fulfilled' && fresh('contacts', c.value)) setContacts(c.value);
     setReady(true);
   }, []);
 

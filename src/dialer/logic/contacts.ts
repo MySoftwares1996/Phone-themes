@@ -18,7 +18,12 @@ export interface ContactPerson {
   starred: boolean;
 }
 
+// Several screens ask for the same list: merged and sorted once (name sorting is slow on a phone).
+const merged = new WeakMap<ContactEntry[], ContactPerson[]>();
+
 export function toPeople(entries: ContactEntry[]): ContactPerson[] {
+  const done = merged.get(entries);
+  if (done) return done;
   const byId = new Map<number, ContactEntry[]>();
   for (const e of entries) {
     const list = byId.get(e.contactId);
@@ -44,7 +49,9 @@ export function toPeople(entries: ContactEntry[]): ContactPerson[] {
       starred: rows.some(r => r.starred),
     });
   });
-  return people.sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+  people.sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+  merged.set(entries, people);
+  return people;
 }
 
 /** Fast number -> contact lookup (bucketed by the last digits, confirmed with a fuzzy compare). */
