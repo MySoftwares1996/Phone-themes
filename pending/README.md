@@ -18,6 +18,10 @@ asked for on 24 Dec, together with the calendar fix (a holiday no longer hides t
 
 ## To do as part of the next APK build
 
+- **Home screen crash and Scan QR** (`crash-and-scanner.patch`, from the owner's report of 25 Dec): the "pausing an
+  activity that is not the current one" assertion is caught in MainActivity's delegate (the catch round its own
+  onPause never saw it: Expo calls the delegate from a coroutine); and ML Kit is kept from R8, the likely cause of the
+  NullPointerException when the scanner starts. Apply with `git apply pending/crash-and-scanner.patch`.
 - **Private signing key (audit PT-02).** Release APKs are signed with the public React Native debug key, so anyone can
   sign an APK that installs over this one. Owner asked for it to be part of the next build (24 Dec). The signing step
   is written (`.github/scripts/sign-release.sh`, run by `android-apk.yml`) and does nothing until the repository has
