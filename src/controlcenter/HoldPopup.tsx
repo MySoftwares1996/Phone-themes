@@ -1,6 +1,7 @@
+import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { PopIn } from '../design/PopIn';
 import { type ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Toggle } from '../components/Toggle';
 import { Text } from '../design/systemFont';

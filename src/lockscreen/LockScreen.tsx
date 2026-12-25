@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { Press } from '../components/Press';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
@@ -10,7 +11,6 @@ import {
   Image,
   PanResponder,
   ScrollView,
-  Pressable,
   StyleSheet,
   View,
   useWindowDimensions,

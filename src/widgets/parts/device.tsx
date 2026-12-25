@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useMemo, type ReactNode } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
+import { SoftPressable as Pressable } from '../../design/SoftPressable';
 import { Text } from '../../design/systemFont';
 import { InstalledAppIcon, openApp } from '../../components/InstalledAppIcon';
 import type { InstalledApp, RecentCall } from '../../../modules/launcher-kit';

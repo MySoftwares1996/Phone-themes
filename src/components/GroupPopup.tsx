@@ -1,5 +1,6 @@
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { SoftPressable as Pressable } from '../design/SoftPressable';
 import type { AppGroup } from '../appGroups';
 import { showRename } from '../appMenu';
 import { radius, space, type } from '../design/tokens';

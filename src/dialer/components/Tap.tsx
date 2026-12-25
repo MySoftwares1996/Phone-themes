@@ -1,5 +1,7 @@
 import React, {useRef} from 'react';
-import {Animated, Pressable, PressableProps, StyleProp, ViewStyle} from 'react-native';
+import { Animated, PressableProps, StyleProp, ViewStyle } from 'react-native';
+
+import { SoftPressable as Pressable } from '../../design/SoftPressable';
 
 /**
  * Pressable with a quick spring "press" scale on the native driver (runs on the UI thread,

@@ -1,4 +1,5 @@
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { SoftPressable as Pressable } from '../../design/SoftPressable';
 import { ui } from '../../design/controls';
 import { Text } from '../../design/systemFont';
 import { openClockApp } from '../../launch';

@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
-import { AppState, Pressable, StyleSheet, View } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
 
+import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { LauncherKit } from '../../modules/launcher-kit';
 import { Text } from '../design/systemFont';
 import { dialOf, loadEmergency, showsEmergency } from '../emergency';

@@ -1,5 +1,6 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { SoftPressable as Pressable } from '../design/SoftPressable';
 import type { AppGroup } from '../appGroups';
 import { radius, space, type } from '../design/tokens';
 import { Text } from '../design/systemFont';

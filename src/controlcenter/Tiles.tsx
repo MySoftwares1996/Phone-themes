@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { ACCENT, Card, Heading, INK } from '../components/help/ui';
 import { Text, TextInput } from '../design/systemFont';
 import { space } from '../design/tokens';

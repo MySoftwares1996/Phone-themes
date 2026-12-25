@@ -1,5 +1,6 @@
 import React from 'react';
-import {Pressable, View} from 'react-native';
+import { View } from 'react-native';
+import { SoftPressable as Pressable } from '../../design/SoftPressable';
 import {Text} from '../../design/systemFont';
 import {Native} from '../native';
 

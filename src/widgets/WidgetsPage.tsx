@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { PopIn } from '../design/PopIn';
 import { WIDGET_STYLES } from '../settings/homeOptions';
 import { useLauncherSettings } from '../settings/LauncherSettings';
@@ -8,7 +9,6 @@ import {
   Easing,
   Modal,
   PanResponder,
-  Pressable,
   ScrollView,
   Platform,
   StyleSheet,

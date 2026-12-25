@@ -1,5 +1,6 @@
 import React, {createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState} from 'react';
-import {Animated, Easing, Keyboard, LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, Pressable, View} from 'react-native';
+import { Animated, Easing, Keyboard, LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, View } from 'react-native';
+import { SoftPressable as Pressable } from '../../design/SoftPressable';
 import {Text} from '../../design/systemFont';
 import {Palette, useTheme} from '../theme';
 import {Icon, IconName} from './Icon';

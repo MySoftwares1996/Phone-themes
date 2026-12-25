@@ -1,7 +1,8 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, ToastAndroid, View } from 'react-native';
+import { Platform, StyleSheet, ToastAndroid, View } from 'react-native';
 
+import { SoftPressable as Pressable } from '../../design/SoftPressable';
 import { Text } from '../../design/systemFont';
 import { COLORS, WALLPAPERS } from '../../lockscreen/config';
 import { CORNER } from '../../settings/homeOptions';

@@ -1,5 +1,6 @@
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 
+import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { useAppIcon } from '../components/InstalledAppIcon';
 import { Text } from '../design/systemFont';
 import { space } from '../design/tokens';

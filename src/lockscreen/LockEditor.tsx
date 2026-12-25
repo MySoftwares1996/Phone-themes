@@ -6,7 +6,6 @@ import {
   Modal,
   PermissionsAndroid,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   View,
@@ -16,6 +15,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { LauncherKit } from '../../modules/launcher-kit';
 import { askToConfirm } from '../confirm';
 import { Slider } from '../components/Slider';

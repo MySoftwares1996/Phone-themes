@@ -1,5 +1,6 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
-import {Animated, Image, Pressable, StyleSheet, View, useWindowDimensions} from 'react-native';
+import { Animated, Image, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { SoftPressable as Pressable } from '../../design/SoftPressable';
 import {Text} from '../../design/systemFont';
 import {ActionSheet, Confirm, Glass, Grad, Poster, RoundBtn, SheetAction} from '../components/ui';
 import {Icon, IconName} from '../components/Icon';

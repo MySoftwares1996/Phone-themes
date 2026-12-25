@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Animated, Pressable, StyleSheet } from 'react-native';
+import { Animated, StyleSheet } from 'react-native';
 
+import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { reduceMotion } from '../design/motionPrefs';
 
 /** The wide iPhone switch: green when on, with a long white thumb. */

@@ -1,5 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {Animated, PanResponder, Pressable, View, useWindowDimensions} from 'react-native';
+import { Animated, PanResponder, View, useWindowDimensions } from 'react-native';
+import { SoftPressable as Pressable } from '../../design/SoftPressable';
 import {Text} from '../../design/systemFont';
 import {Icon, IconName} from './Icon';
 import {Native} from '../native';

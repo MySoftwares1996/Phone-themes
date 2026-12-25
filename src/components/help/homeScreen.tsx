@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState, type ReactNode } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, View } from 'react-native';
+import { SoftPressable as Pressable } from '../../design/SoftPressable';
 import { Text, TextInput } from '../../design/systemFont';
 import type { InstalledApp } from '../../../modules/launcher-kit';
 import { dockShortcuts } from '../../apps';

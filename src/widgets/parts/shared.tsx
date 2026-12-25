@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { SoftPressable as Pressable } from '../../design/SoftPressable';
 import { PopIn } from '../../design/PopIn';
 import { type ComponentProps, type ReactNode } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, StyleSheet, View } from 'react-native';
 import { CARD_TEXT_CAP, Text, TextCap } from '../../design/systemFont';
 import { type InstalledApp } from '../../../modules/launcher-kit';
 import { ui } from '../../design/controls';

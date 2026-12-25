@@ -1,9 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as IntentLauncher from 'expo-intent-launcher';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Keyboard, KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, ToastAndroid, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Linking, ScrollView, StyleSheet, ToastAndroid, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { SoftPressable as Pressable } from '../design/SoftPressable';
 import type { InstalledApp } from '../../modules/launcher-kit';
 import { space, touch, type } from '../design/tokens';
 import { Text, TextInput } from '../design/systemFont';

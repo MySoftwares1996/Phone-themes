@@ -1,5 +1,6 @@
 import React, {memo, useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, Animated, Easing, Image, Pressable, StyleProp, StyleSheet, TextInputInstance, TextStyle, View, ViewStyle} from 'react-native';
+import { ActivityIndicator, Animated, Easing, Image, StyleProp, StyleSheet, TextInputInstance, TextStyle, View, ViewStyle } from 'react-native';
+import { SoftPressable as Pressable } from '../../design/SoftPressable';
 import {Text, TextInput} from '../../design/systemFont';
 import {meshFor, useTheme} from '../theme';
 import {initialsOf} from '../logic/contactForm';

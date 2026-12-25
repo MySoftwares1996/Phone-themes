@@ -1,5 +1,6 @@
+import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { PopIn } from '../design/PopIn';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, StyleSheet, View } from 'react-native';
 
 import { closeConfirm, useQuestion } from '../confirm';
 import { ui } from '../design/controls';

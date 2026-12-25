@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, KeyboardTypeOptions, Pressable, ScrollView, StyleSheet, View} from 'react-native';
+import { ActivityIndicator, KeyboardTypeOptions, ScrollView, StyleSheet, View } from 'react-native';
+import { SoftPressable as Pressable } from '../../design/SoftPressable';
 import {Text, TextInput} from '../../design/systemFont';
 import {ActionSheet, Avatar, Button, Confirm, Glass, SheetAction} from '../components/ui';
 import {Icon, IconName} from '../components/Icon';

@@ -1,5 +1,6 @@
 import {memo, useEffect, useMemo, useRef, useState} from 'react';
-import {Pressable, ScrollView, View, useWindowDimensions} from 'react-native';
+import { ScrollView, View, useWindowDimensions } from 'react-native';
+import { SoftPressable as Pressable } from '../../design/SoftPressable';
 import {Text, TextInput} from '../../design/systemFont';
 import {Avatar, Confirm, Glass, Glow, Grad} from '../components/ui';
 import {Icon} from '../components/Icon';
