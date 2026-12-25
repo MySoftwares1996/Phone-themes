@@ -9,6 +9,8 @@ version = '0.1.0'
 android {
   namespace "expo.modules.launcherkit"
   defaultConfig {
+    // Kept from the shrinker: Google's code scanner finds its parts by name.
+    consumerProguardFiles 'consumer-rules.pro'
     versionCode 1
     versionName "0.1.0"
   }

@@ -1,6 +1,5 @@
 package expo.modules.launcherkit
 
-import android.app.ActivityOptions
 import android.app.KeyguardManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -125,9 +124,7 @@ class LockScreenActivity : ReactActivity() {
       if (!resumed || left || isFinishing) return@postDelayed
       runCatching {
         if (Build.VERSION.SDK_INT >= 34) {
-          val options = ActivityOptions.makeBasic()
-            .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
-          intent.send(this, 0, null, null, null, null, options.toBundle())
+          intent.send(this, 0, null, null, null, null, mayOpenScreen())
         } else {
           intent.send()
         }

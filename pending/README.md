@@ -18,10 +18,6 @@ asked for on 24 Dec, together with the calendar fix (a holiday no longer hides t
 
 ## To do as part of the next APK build
 
-- **Home screen crash and Scan QR** (`crash-and-scanner.patch`, from the owner's report of 25 Dec): the "pausing an
-  activity that is not the current one" assertion is caught in MainActivity's delegate (the catch round its own
-  onPause never saw it: Expo calls the delegate from a coroutine); and ML Kit is kept from R8, the likely cause of the
-  NullPointerException when the scanner starts. Apply with `git apply pending/crash-and-scanner.patch`.
 - **Private signing key (audit PT-02).** Release APKs are signed with the public React Native debug key, so anyone can
   sign an APK that installs over this one. Owner asked for it to be part of the next build (24 Dec). The signing step
   is written (`.github/scripts/sign-release.sh`, run by `android-apk.yml`) and does nothing until the repository has
@@ -30,10 +26,6 @@ asked for on 24 Dec, together with the calendar fix (a holiday no longer hides t
   installing the re-signed APK over a debug-signed one on an emulator BEFORE the owner installs it. Tried so far only
   on a tiny test APK with Ubuntu's older `apksigner`. If rotation does not work, the only way is uninstall and
   reinstall, which erases notes and settings: ask the owner twice before that.
-- **Notification tap on Android 17.** `LockScreenActivity` and `NotificationCenterService` use
-  `MODE_BACKGROUND_ACTIVITY_START_ALLOWED`, which Android 17's notes ask apps to move off (they speak of
-  `IntentSender`, so the effect here is unconfirmed).
-
 ## Already built
 
 The lock screen and Android 17 targeting went into the APK the owner asked for with "all pending items" (24 Dec).

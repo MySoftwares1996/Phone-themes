@@ -1,6 +1,5 @@
 package expo.modules.launcherkit
 
-import android.app.ActivityOptions
 import android.app.Notification
 import android.content.ComponentName
 import android.content.Context
@@ -186,9 +185,7 @@ class NotificationCenterService : NotificationListenerService() {
           android.app.RemoteInput.addResultsToIntent(inputs, fill, results)
         }
         if (android.os.Build.VERSION.SDK_INT >= 34) {
-          val options = ActivityOptions.makeBasic()
-            .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
-          action.actionIntent.send(context, 0, fill, null, null, null, options.toBundle())
+          action.actionIntent.send(context, 0, fill, null, null, null, mayOpenScreen())
         } else {
           action.actionIntent.send(context, 0, fill)
         }
@@ -214,9 +211,7 @@ class NotificationCenterService : NotificationListenerService() {
           if (tap == null) {
             from.startActivity(app!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
           } else if (android.os.Build.VERSION.SDK_INT >= 34) {
-            val options = ActivityOptions.makeBasic()
-              .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
-            tap.send(from, 0, null, null, null, null, options.toBundle())
+            tap.send(from, 0, null, null, null, null, mayOpenScreen())
           } else {
             tap.send()
           }

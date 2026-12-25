@@ -1,7 +1,6 @@
 package expo.modules.launcherkit
 
 import android.accessibilityservice.AccessibilityService
-import android.app.ActivityOptions
 import android.app.NotificationManager
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
@@ -466,9 +465,7 @@ class ControlCenterModule : Module() {
     ControlCenterStore.tap(key)?.let { tap ->
       val sent = runCatching {
         if (Build.VERSION.SDK_INT >= 34) {
-          val options = ActivityOptions.makeBasic()
-            .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
-          tap.send(from, 0, null, null, null, null, options.toBundle())
+          tap.send(from, 0, null, null, null, null, mayOpenScreen())
         } else {
           tap.send()
         }
