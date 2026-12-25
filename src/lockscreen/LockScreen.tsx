@@ -807,8 +807,13 @@ function LockPage({
   // The phone's own answer, so the button is right however the torch was last switched.
   const [torch, setTorch] = useState(readTorch);
   useEffect(() => {
+    // Android sends the app no word when the torch changes (from Control Center, say): look each second, as Control Center does.
+    const id = setInterval(() => AppState.currentState !== 'background' && setTorch(readTorch()), 1000);
     const sub = AppState.addEventListener('change', (s) => s === 'active' && setTorch(readTorch()));
-    return () => sub.remove();
+    return () => {
+      clearInterval(id);
+      sub.remove();
+    };
   }, []);
   const weatherState = useWeather(config.info === 'weather' || config.widgets.includes('weather')).state;
   const weather = weatherState.kind === 'ready' ? weatherState.weather : null;
