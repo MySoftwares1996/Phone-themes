@@ -13,9 +13,9 @@ type Props = { tile: TileLook; onPress: () => void; onLongPress?: () => void };
 
 /** The glass of the Control Center, and what a switched-on control lights up to. */
 export const GLASS = 'rgba(96,165,200,0.22)';
-export const RIM = 'rgba(150,215,240,0.24)';
-/** Light catching the top and bottom of the glass, as on water. */
-export const SHINE = { borderWidth: 1, borderColor: RIM, borderTopColor: 'rgba(200,240,255,0.5)', borderBottomColor: 'rgba(120,225,240,0.55)' };
+export const RIM = 'rgba(160,222,245,0.45)';
+/** The edge of the glass: one colour all the way round. Sides in different colours break up on a rounded shape. */
+export const SHINE = { borderWidth: 1, borderColor: RIM };
 export const LIT = '#E6FBFF';
 
 function AppPicture({ packageName, size }: { packageName: string; size: number }) {

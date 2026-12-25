@@ -244,7 +244,7 @@ const styles = StyleSheet.create({
   circle: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.22)' },
   empty: { color: '#FFFFFF', fontSize: 13, textAlign: 'center' },
   history: { color: 'rgba(255,255,255,0.7)', fontSize: 11, textAlign: 'center' },
-  card: { padding: space.md, gap: space.sm, borderRadius: 22, backgroundColor: 'rgba(150,185,225,0.2)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)', borderTopColor: 'rgba(255,255,255,0.3)' },
+  card: { padding: space.md, gap: space.sm, borderRadius: 22, backgroundColor: 'rgba(150,185,225,0.2)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.24)' },
   under: { height: 7, marginHorizontal: 14, borderBottomLeftRadius: 16, borderBottomRightRadius: 16, backgroundColor: 'rgba(150,185,225,0.14)' },
   underTwo: { marginHorizontal: 28 },
   item: { gap: space.xs },
