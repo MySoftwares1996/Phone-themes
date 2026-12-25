@@ -563,12 +563,49 @@ for where in home app; do
 done
 home
 pull_left; pull_right
+# The emulator sometimes drops a pull, as above: two more, and say so.
+for try in 1 2 3; do see "$CC" && break; why; pull_right; done
+[ "$try" = 1 ] || log "NOTE  The right pull over the Notification Center needed $try tries"
 is "$CC" "A right pull while the Notification Center is open shows Control Center"
 pull_left
 is "$NC" "A left pull while Control Center is open shows Notification Center"
 home; sleep 2
 in_panel && fail "Home did not leave the centre" || pass "Home leaves the centre"
 
+# Films the screen while a switch is pressed, to look at every frame for Android's panel.
+press_unseen() {
+  scroll_to "$1" || return 1
+  local xy film
+  xy=$(find_node "$1") || return 1
+  sleep 4
+  film="$OUT/film-$2"
+  adb shell screenrecord --time-limit 12 --bit-rate 4000000 /sdcard/film.mp4 >/dev/null 2>&1 &
+  sleep 2; adb shell input tap $xy; wait $!; sleep 1
+  adb pull /sdcard/film.mp4 "$film.mp4" >/dev/null 2>&1
+  mkdir -p "$film" && ffmpeg -v error -i "$film.mp4" -vf "fps=10,scale=270:-2" "$film/%03d.png"
+}
+# The share of the screen (status and navigation bars left out) that differs from the first picture, at worst.
+worst_change() {
+  python3 - "$@" <<'PY'
+import sys
+from PIL import Image, ImageChops
+def middle(p):
+    return Image.open(p).convert('RGB').resize((270, 600)).crop((0, 36, 270, 570))
+base = middle(sys.argv[1]); worst = 0.0
+for p in sys.argv[2:]:
+    d = ImageChops.difference(base, middle(p)).convert('L').point(lambda v: 255 if v > 24 else 0)
+    worst = max(worst, d.histogram()[255] / (d.width * d.height))
+print(round(worst * 100))
+PY
+}
+unseen() {
+  local frames worst
+  frames=("$OUT/film-$1"/*.png)
+  [ -f "${frames[0]}" ] || { fail "$2: the screen was not filmed"; return; }
+  worst=$(worst_change "${frames[@]}")
+  note "$2: at most $worst% of the screen changed over ${#frames[@]} frames"
+  if [ "$worst" -le 12 ]; then pass "$2: Android's panel was never seen"; else fail "$2: the screen changed $worst% (Android's panel seen?)"; fi
+}
 log "== Centre contents"
 pull_left
 is "Centre test message" "A notification shows in the Now list"
@@ -662,40 +699,6 @@ adb shell cmd statusbar collapse; sleep 3
 adb shell cmd statusbar set-tiles "internet,bt,airplane,dark,location,battery" >/dev/null 2>&1
 home; pull_right
 in_panel || pull_right
-# Films the screen while a switch is pressed, to look at every frame for Android's panel.
-press_unseen() {
-  scroll_to "$1" || return 1
-  local xy film
-  xy=$(find_node "$1") || return 1
-  sleep 4
-  film="$OUT/film-$2"
-  adb shell screenrecord --time-limit 12 --bit-rate 4000000 /sdcard/film.mp4 >/dev/null 2>&1 &
-  sleep 2; adb shell input tap $xy; wait $!; sleep 1
-  adb pull /sdcard/film.mp4 "$film.mp4" >/dev/null 2>&1
-  mkdir -p "$film" && ffmpeg -v error -i "$film.mp4" -vf "fps=10,scale=270:-2" "$film/%03d.png"
-}
-# The share of the screen (status and navigation bars left out) that differs from the first picture, at worst.
-worst_change() {
-  python3 - "$@" <<'PY'
-import sys
-from PIL import Image, ImageChops
-def middle(p):
-    return Image.open(p).convert('RGB').resize((270, 600)).crop((0, 36, 270, 570))
-base = middle(sys.argv[1]); worst = 0.0
-for p in sys.argv[2:]:
-    d = ImageChops.difference(base, middle(p)).convert('L').point(lambda v: 255 if v > 24 else 0)
-    worst = max(worst, d.histogram()[255] / (d.width * d.height))
-print(round(worst * 100))
-PY
-}
-unseen() {
-  local frames worst
-  frames=("$OUT/film-$1"/*.png)
-  [ -f "${frames[0]}" ] || { fail "$2: the screen was not filmed"; return; }
-  worst=$(worst_change "${frames[@]}")
-  note "$2: at most $worst% of the screen changed over ${#frames[@]} frames"
-  if [ "$worst" -le 12 ]; then pass "$2: Android's panel was never seen"; else fail "$2: the screen changed $worst% (Android's panel seen?)"; fi
-}
 night() { sh_ cmd uimode night | tr -d '\r'; }
 was=$(night); press_ "^Dark mode$"; sleep 7
 [ "$(night)" != "$was" ] && pass "Dark mode switches from its tile" || { shot quick-dark; fail "Dark mode did not switch"; why; }
