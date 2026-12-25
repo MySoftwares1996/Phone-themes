@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -117,8 +116,8 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
     <View style={styles.bar}>
       <Text accessibilityRole="header" numberOfLines={1} style={styles.heading}>Notification Center</Text>
       {access && clearable.length > 0 && (
-        <Soft accessibilityRole="button" accessibilityLabel="Clear all" hitSlop={8} onPress={() => clear(clearable)} style={styles.circle}>
-          <Ionicons name="close" size={16} color="#FFFFFF" />
+        <Soft accessibilityRole="button" accessibilityLabel="Clear all" hitSlop={8} onPress={() => clear(clearable)} style={styles.clearAll}>
+          <Text style={styles.actionText}>Clear all</Text>
         </Soft>
       )}
     </View>
@@ -150,7 +149,8 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
                     <Text style={styles.title} numberOfLines={1}>{n.title || name}</Text>
                     <Text style={styles.faint}>{whenText(n.postTime, now).replace(/^Today /, '')}</Text>
                   </View>
-                  {n.text ? <Text style={styles.text} numberOfLines={open ? 6 : 2}>{n.text}</Text> : null}
+                  {/* Closed, the lines run on, so a short first one ("Hi,") does not use up the room. */}
+                  {n.text ? <Text style={styles.text} numberOfLines={open ? 6 : 2}>{open ? n.text : n.text.replace(/\s*\n\s*/g, ' ')}</Text> : null}
                 </View>
               </Pressable>
               {open && (
@@ -221,7 +221,7 @@ const styles = StyleSheet.create({
   time: { color: 'rgba(225,238,255,0.72)', fontSize: 88, fontWeight: '700', lineHeight: 100 },
   bar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.xs },
   heading: { flex: 1, color: '#FFFFFF', fontSize: 19, fontWeight: '500' },
-  circle: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.22)' },
+  clearAll: { minHeight: 30, justifyContent: 'center', paddingHorizontal: space.md, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.22)' },
   empty: { color: '#FFFFFF', fontSize: 13, textAlign: 'center' },
   history: { color: 'rgba(255,255,255,0.7)', fontSize: 11, textAlign: 'center' },
   card: { padding: space.md, gap: space.sm, borderRadius: 22, backgroundColor: 'rgba(150,185,225,0.2)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.24)' },
