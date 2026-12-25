@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -134,10 +135,11 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
         <View style={styles.card}>
           {(open ? group : group.slice(0, 1)).map((n) => (
             <View key={id(n)} style={styles.item}>
+              <View style={styles.row}>
               <Pressable
                 accessibilityRole="button"
                 accessibilityHint="Touch and hold for more"
-                style={styles.row}
+                style={[styles.row, styles.press]}
                 onPress={() => {
                   if (LauncherKit?.openNotification?.(n.key)) onOpened();
                 }}
@@ -150,9 +152,14 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
                     <Text style={styles.faint}>{whenText(n.postTime, now).replace(/^Today /, '')}</Text>
                   </View>
                   {/* Closed, the lines run on, so a short first one ("Hi,") does not use up the room. */}
-                  {n.text ? <Text style={styles.text} numberOfLines={open ? 6 : 2}>{open ? n.text : n.text.replace(/\s*\n\s*/g, ' ')}</Text> : null}
+                  {n.text ? <Text style={styles.text} numberOfLines={open ? undefined : 2}>{open ? n.text : n.text.replace(/\s*\n\s*/g, ' ')}</Text> : null}
                 </View>
               </Pressable>
+                {/* The arrow opens the whole message and its buttons; tapping the words still opens the app. */}
+                <Soft accessibilityRole="button" accessibilityLabel={`${open ? 'Hide' : 'Show'} details of ${n.title || name}`} accessibilityState={{ expanded: open }} hitSlop={10} onPress={toggle} style={styles.arrow}>
+                  <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color="#FFFFFF" />
+                </Soft>
+              </View>
               {open && (
                 <>
                   <Actions n={n} onSnoozed={() => gone([n])} />
@@ -229,6 +236,8 @@ const styles = StyleSheet.create({
   underTwo: { marginHorizontal: 28 },
   item: { gap: space.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  press: { flex: 1, minWidth: 0 },
+  arrow: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)' },
   words: { flex: 1, minWidth: 0 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   title: { flex: 1, color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
