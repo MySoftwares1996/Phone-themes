@@ -30,14 +30,21 @@ const PLACES = ['First', 'Second', 'Third', 'Fourth'];
 
 type Item = 'drawer' | 'grid' | 'icons' | 'shape' | 'size' | 'style' | 'font';
 
-function PickRow({ app, onPick }: { app: InstalledApp; onPick: () => void }) {
+function PickRow({ app, onPick, ticked }: { app: InstalledApp; onPick: () => void; ticked?: boolean }) {
   const icon = useAppIcon(app.packageName, CORNER.rounded);
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={app.label} onPress={onPick} style={local.pick}>
+    <Pressable
+      accessibilityRole={ticked === undefined ? 'button' : 'checkbox'}
+      accessibilityState={ticked === undefined ? undefined : { checked: ticked }}
+      accessibilityLabel={app.label}
+      onPress={onPick}
+      style={local.pick}
+    >
       {icon ? <Image source={{ uri: icon }} style={local.pickIcon} /> : <View style={local.pickIcon} />}
       <Text numberOfLines={1} style={[ui.item, local.pickName]}>
         {app.label}
       </Text>
+      {ticked !== undefined && <Ionicons name={ticked ? 'checkbox' : 'square-outline'} size={22} color={ink.text} />}
     </Pressable>
   );
 }
@@ -96,6 +103,51 @@ function BottomIcons() {
             .filter((a) => a.label.toLowerCase().includes(wanted))
             .map((a) => (
               <PickRow key={a.packageName} app={a} onPick={() => choose(a.packageName)} />
+            ))}
+        </ScrollView>
+      </EditorModal>
+    </>
+  );
+}
+
+/** Which apps are kept out of the app drawer and search. */
+function HiddenApps() {
+  const { settings, update } = useLauncherSettings();
+  const { apps } = useInstalledApps();
+  const [picking, setPicking] = useState(false);
+  const [query, setQuery] = useState('');
+  const wanted = query.trim().toLowerCase();
+  const count = apps.filter((a) => settings.hidden.includes(a.packageName)).length;
+  const flip = (pkg: string) =>
+    update({ hidden: settings.hidden.includes(pkg) ? settings.hidden.filter((p) => p !== pkg) : [...settings.hidden, pkg] });
+  return (
+    <>
+      <Card>
+        <Row
+          title="Hide apps"
+          value={count === 0 ? 'None' : String(count)}
+          chevron
+          onPress={() => {
+            setQuery('');
+            setPicking(true);
+          }}
+        />
+      </Card>
+      <EditorModal visible={picking} title="Hide apps" onClose={() => setPicking(false)}>
+        <Text style={ui.body}>Ticked apps are left out of the app drawer and search. They stay on the phone.</Text>
+        <TextInput
+          accessibilityLabel="Find an app to hide"
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Find an app"
+          placeholderTextColor={ink.muted}
+          style={ui.field}
+        />
+        <ScrollView style={local.picks} keyboardShouldPersistTaps="handled">
+          {apps
+            .filter((a) => a.label.toLowerCase().includes(wanted))
+            .map((a) => (
+              <PickRow key={a.packageName} app={a} ticked={settings.hidden.includes(a.packageName)} onPick={() => flip(a.packageName)} />
             ))}
         </ScrollView>
       </EditorModal>
@@ -239,6 +291,8 @@ export function HomeScreenSettings() {
           <Chips options={ICON_SIZES} value={settings.iconSize} onChange={(iconSize) => update({ iconSize })} label={(v) => SIZE_NAMES[v]} />,
         )}
       </Card>
+      <Heading>Hidden apps</Heading>
+      <HiddenApps />
       <Heading>Bottom icons</Heading>
       <BottomIcons />
       <Heading>Look</Heading>

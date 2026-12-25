@@ -1,0 +1,122 @@
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ChargeReminder.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ChargeReminder.kt
+new file mode 100644
+index 0000000..7da26ad
+--- /dev/null
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ChargeReminder.kt
+@@ -0,0 +1,62 @@
++package expo.modules.launcherkit
++
++import android.app.NotificationChannel
++import android.app.NotificationManager
++import android.content.BroadcastReceiver
++import android.content.Context
++import android.content.Intent
++import android.content.IntentFilter
++import android.os.BatteryManager
++import android.os.Build
++import android.widget.Toast
++
++/**
++ * One note to unplug when the battery reaches 80% on the charger, once for each time it is plugged in. Switched on
++ * in the launcher's Settings; runs from the accessibility service, so it works with the app closed.
++ */
++class ChargeReminder(private val context: Context) : BroadcastReceiver() {
++  private var said = false
++
++  override fun onReceive(c: Context?, intent: Intent?) {
++    intent ?: return
++    if (intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) == 0) {
++      said = false
++      return
++    }
++    val on = context.getSharedPreferences("launcher_kit", Context.MODE_PRIVATE).getString("setting:chargeReminder", null) == "on"
++    val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
++    val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
++    if (!on || said || level < 0 || scale <= 0) return
++    val percent = level * 100 / scale
++    // Plugged in when already well past it: the person has chosen to fill up.
++    if (percent < AT) return
++    said = true
++    if (percent <= AT + 2) runCatching { tell(percent) }.onFailure { android.util.Log.w("PhoneThemes", "Charge reminder failed: ${it.javaClass.simpleName}") }
++  }
++
++  private fun tell(percent: Int) {
++    val words = "Battery at $percent%. Unplug now to be gentle on it."
++    val notes = context.getSystemService(NotificationManager::class.java)
++    // Notifications turned off for the app: said on screen instead.
++    if (!notes.areNotificationsEnabled()) {
++      Toast.makeText(context, words, Toast.LENGTH_LONG).show()
++      return
++    }
++    val builder = if (Build.VERSION.SDK_INT >= 26) {
++      notes.createNotificationChannel(NotificationChannel(CHANNEL, "Charge reminder", NotificationManager.IMPORTANCE_HIGH))
++      android.app.Notification.Builder(context, CHANNEL)
++    } else {
++      @Suppress("DEPRECATION")
++      android.app.Notification.Builder(context)
++    }
++    notes.notify(ID, builder.setSmallIcon(android.R.drawable.ic_lock_idle_charging).setContentTitle("Charged to $percent%").setContentText(words).setAutoCancel(true).build())
++  }
++
++  fun register() = context.registerReceiver(this, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
++
++  private companion object {
++    const val AT = 80
++    const val CHANNEL = "charge_reminder"
++    const val ID = 4800
++  }
++}
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
+index 24adaaf..55f80fc 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
+@@ -193,6 +193,7 @@ class LauncherKitModule : Module() {
+ 
+     Function("supportsLockScreen") { true }
+     Function("supportsChargingAnimation") { true }
++    Function("supportsChargeReminder") { true }
+     Function("isLockServiceOn") { LockScreenService.isOn(context) }
+     Function("openLockServiceSettings") {
+       context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenService.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenService.kt
+index 5404a71..8288e08 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenService.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenService.kt
+@@ -19,6 +19,7 @@ class LockScreenService : AccessibilityService() {
+   private var watching = false
+   private val charging by lazy { ChargingOverlay(this) }
+   private var topSwipe: TopSwipe? = null
++  private var reminder: ChargeReminder? = null
+   private val screen = object : BroadcastReceiver() {
+     override fun onReceive(context: Context?, intent: Intent?) {
+       when (intent?.action) {
+@@ -51,6 +52,7 @@ class LockScreenService : AccessibilityService() {
+       registerReceiver(screen, filter)
+     }.isSuccess
+     if (topSwipe == null) topSwipe = TopSwipe(this).also { it.start() }
++    if (reminder == null) reminder = ChargeReminder(this).also { runCatching { it.register() } }
+   }
+ 
+   /** The screen turned or changed size: the strips are made again to fit. */
+@@ -64,6 +66,8 @@ class LockScreenService : AccessibilityService() {
+     topSwipe?.stop()
+     topSwipe = null
+     charging.remove()
++    reminder?.let { runCatching { unregisterReceiver(it) } }
++    reminder = null
+     if (watching) runCatching { unregisterReceiver(screen) }
+     watching = false
+     super.onDestroy()
+diff --git a/modules/launcher-kit/src/LauncherKitModule.ts b/modules/launcher-kit/src/LauncherKitModule.ts
+index 0622ac0..912ff72 100644
+--- a/modules/launcher-kit/src/LauncherKitModule.ts
++++ b/modules/launcher-kit/src/LauncherKitModule.ts
+@@ -74,6 +74,8 @@ declare class LauncherKitModule extends NativeModule<{
+   supportsLockScreen?(): boolean;
+   /** Missing in builds without the charging animation. */
+   supportsChargingAnimation?(): boolean;
++  /** Missing in builds without the reminder at 80%. */
++  supportsChargeReminder?(): boolean;
+   /** Whether the user turned on the lock screen's service under Accessibility. */
+   isLockServiceOn(): boolean;
+   openLockServiceSettings(): void;

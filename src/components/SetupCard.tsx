@@ -1,6 +1,8 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../design/systemFont';
 
+import { LauncherKit } from '../../modules/launcher-kit';
 import type { SetupStatus } from '../hooks/useLauncherSetup';
 import { ui } from '../design/controls';
 import { useLightScheme } from '../pixel/md';
@@ -11,7 +13,11 @@ function PermissionCard({
   body,
   onAllow,
   onDeny,
+  allow = 'Allow',
+  deny = 'Not allowed',
 }: {
+  allow?: string;
+  deny?: string;
   title: string;
   body: string;
   onAllow: () => void;
@@ -28,14 +34,14 @@ function PermissionCard({
           onPress={onDeny}
           style={({ pressed }) => [ui.button, ui.quietButton, styles.grow, pressed && styles.pressed]}
         >
-          <Text style={[ui.buttonText, ui.quietButtonText]}>Not allowed</Text>
+          <Text style={[ui.buttonText, ui.quietButtonText]}>{deny}</Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
           onPress={onAllow}
           style={({ pressed }) => [ui.button, styles.grow, pressed && styles.pressed]}
         >
-          <Text style={ui.buttonText}>Allow</Text>
+          <Text style={ui.buttonText}>{allow}</Text>
         </Pressable>
       </View>
     </View>
@@ -57,6 +63,38 @@ export function SetupCard({ status, onSetDefault, onDeny }: Props) {
       body="The Home button and gesture will open it. You can change this in Android’s settings."
       onAllow={onSetDefault}
       onDeny={onDeny}
+    />
+  );
+}
+
+/** Off only when Android says so: a build that cannot say counts as on. */
+function swipeIsOff() {
+  try {
+    const wanted = LauncherKit?.getSetting('topSwipe') !== 'off' || LauncherKit?.getSetting('lockScreenOn') === 'on';
+    return wanted && LauncherKit?.isLockServiceOn?.() === false;
+  } catch {
+    return false;
+  }
+}
+
+/** Android turned the accessibility setting off (it can after an update): the swipe and lock screen stop with it. */
+export function SwipeOffCard() {
+  const [off, setOff] = useState(swipeIsOff);
+  // "Not now" lasts until the app next starts.
+  const [later, setLater] = useState(false);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && setOff(swipeIsOff()));
+    return () => sub.remove();
+  }, []);
+  if (!off || later) return null;
+  return (
+    <PermissionCard
+      title="Swipe is off"
+      body="Turn on “Phone Themes swipe and lock screen” under Accessibility. The swipe from the top and the lock screen need it."
+      allow="Turn on"
+      deny="Not now"
+      onAllow={() => LauncherKit?.openLockServiceSettings()}
+      onDeny={() => setLater(true)}
     />
   );
 }

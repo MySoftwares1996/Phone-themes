@@ -18,6 +18,7 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { controlCenter } from '../controlcenter/native';
 import { LauncherKit, type AppNotification, type CalendarEvent, type InstalledApp } from '../../modules/launcher-kit';
 import { openApp, useAppIcon } from '../components/InstalledAppIcon';
 import { reduceMotion } from '../design/motionPrefs';
@@ -84,6 +85,14 @@ function tap() {
     LauncherKit?.haptic();
   } catch {
     // no window to tap from
+  }
+}
+
+function readTorch() {
+  try {
+    return !!controlCenter?.getState().torch;
+  } catch {
+    return false;
   }
 }
 
@@ -795,7 +804,12 @@ function LockPage({
   const now = minute;
   const items = useWaiting(config.privacy !== 'none' || config.widgets.includes('unread'));
   const status = useLockStatus();
-  const [torch, setTorch] = useState(false);
+  // The phone's own answer, so the button is right however the torch was last switched.
+  const [torch, setTorch] = useState(readTorch);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && setTorch(readTorch()));
+    return () => sub.remove();
+  }, []);
   const weatherState = useWeather(config.info === 'weather' || config.widgets.includes('weather')).state;
   const weather = weatherState.kind === 'ready' ? weatherState.weather : null;
   const next = useNextEvent(config.info === 'event' || config.widgets.includes('event'));
@@ -954,7 +968,12 @@ function LockPage({
     switch (kind) {
       case 'torch':
         try {
-          setTorch(!!LauncherKit?.toggleTorch());
+          if (controlCenter) {
+            const next = !controlCenter.getState().torch;
+            if (controlCenter.set('torch', next ? 1 : 0) === 'ok') setTorch(next);
+          } else {
+            setTorch(!!LauncherKit?.toggleTorch());
+          }
         } catch {
           // no torch
         }

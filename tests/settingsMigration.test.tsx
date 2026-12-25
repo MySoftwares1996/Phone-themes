@@ -37,7 +37,7 @@ const load = (saved?: object, then?: () => void): LauncherSettings => {
 };
 
 /** What version 12 saved, with the choices of the pages that are gone. */
-const HOME = { drawerView: 'library', columns: 5, rows: 6, themedIcons: false, searchBar: true, iconShape: 'system', suggestions: false, iconSize: 'medium', theme: 'original', dayNight: true, festivals: true, photo: '', workScreen: false, workFrom: 9, workTo: 18, workSaturday: false, dock: [], widgetStyle: 'glass', widgetShade: 0.46, font: 'phone', askBeforeCalling: true };
+const HOME = { drawerView: 'library', columns: 5, rows: 6, themedIcons: false, searchBar: true, iconShape: 'system', suggestions: false, iconSize: 'medium', theme: 'original', dayNight: true, festivals: true, photo: '', workScreen: false, workFrom: 9, workTo: 18, workSaturday: false, dock: [], hidden: [], widgetStyle: 'glass', widgetShade: 0.46, font: 'phone', askBeforeCalling: true };
 const VERSION_12 = {
   version: 12, pixelColors: 'dark', themeId: 'ocean', homeWallpaper: 'photo', homePhoto: 'file:///photo.jpg', layout: 'standard',
   columns: 6, iconStyle: 'glass', clockMode: 'home', badges: true, animations: true, liveWallpaper: true, chargeAnimation: true,

@@ -39,6 +39,8 @@ export type HomeOptions = {
   workSaturday: boolean;
   /** The bottom row's apps chosen by hand, in order; '' keeps the phone's own app for that place. */
   dock: string[];
+  /** Apps kept out of the app drawer, search and suggestions. They stay installed. */
+  hidden: string[];
   widgetStyle: (typeof WIDGET_STYLES)[number];
   /** How dark a glass widget is: 0 clear to 1 solid. */
   widgetShade: number;
@@ -64,6 +66,7 @@ export const HOME_DEFAULTS: HomeOptions = {
   workTo: 18,
   workSaturday: false,
   dock: [],
+  hidden: [],
   widgetStyle: 'glass',
   widgetShade: 0.46,
   font: 'phone',
@@ -98,6 +101,7 @@ export function readHomeOptions(saved: Record<string, unknown>): HomeOptions {
     workTo: one(saved.workTo, WORK_TO, d.workTo),
     workSaturday: flag(saved.workSaturday, d.workSaturday),
     dock: Array.isArray(saved.dock) ? saved.dock.slice(0, DOCK_SLOTS).map((p) => (typeof p === 'string' ? p : '')) : d.dock,
+    hidden: Array.isArray(saved.hidden) ? saved.hidden.filter((p): p is string => typeof p === 'string') : d.hidden,
     widgetStyle: one(saved.widgetStyle, WIDGET_STYLES, d.widgetStyle),
     widgetShade: typeof saved.widgetShade === 'number' && saved.widgetShade >= 0 && saved.widgetShade <= 1 ? saved.widgetShade : d.widgetShade,
     font: one(saved.font, FONT_CHOICES, d.font),

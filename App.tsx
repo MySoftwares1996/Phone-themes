@@ -1,7 +1,7 @@
 import { BlurTargetView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, AppState, BackHandler, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './src/design/systemFont';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -14,7 +14,7 @@ import { Dock } from './src/components/Dock';
 import { HelpSheet } from './src/components/HelpSheet';
 import { SearchBar } from './src/components/SearchBar';
 import { SearchScreen } from './src/components/SearchScreen';
-import { SetupCard } from './src/components/SetupCard';
+import { SetupCard, SwipeOffCard } from './src/components/SetupCard';
 import { UpdateCard } from './src/components/UpdateCard';
 import { useHomeSheets } from './src/hooks/useHomeSheets';
 import { useInstalledApps } from './src/hooks/useInstalledApps';
@@ -41,6 +41,8 @@ function HomeScreen() {
   const { status, requestDefault } = useLauncherSetup(!settings.homeCardDismissed);
   const { apps, defaults, available } = useInstalledApps();
   useIconPreload(apps);
+  // Hidden apps are left out of the app drawer, search and the widgets; the bottom icons keep what was chosen for them.
+  const shownApps = useMemo(() => apps.filter((a) => !settings.hidden.includes(a.packageName)), [apps, settings.hidden]);
   const updates = useOtaUpdates();
   const [helpOpen, setHelpOpen] = useState(false);
   const openHelp = useCallback(() => setHelpOpen(true), []);
@@ -170,8 +172,9 @@ function HomeScreen() {
           {!settings.homeCardDismissed && (
             <SetupCard status={status} onSetDefault={requestDefault} onDeny={() => update({ homeCardDismissed: true })} />
           )}
+          {status === 'ready' && <SwipeOffCard />}
           <View style={styles.fill}>
-            <WidgetsPage apps={apps} active={!drawer.open} onOpenSettings={openHelp} startPage={isWorkTime(settings, now) ? 1 : 0} />
+            <WidgetsPage apps={shownApps} active={!drawer.open} onOpenSettings={openHelp} startPage={isWorkTime(settings, now) ? 1 : 0} />
           </View>
           {/* A View lets a tap on the hint through to Settings: Android ignores pointerEvents on text itself. */}
           {!settings.swipeHintSeen && (
@@ -198,7 +201,7 @@ function HomeScreen() {
         open={drawer.open}
         controller={drawerController}
         blurTarget={homeRef}
-        apps={apps}
+        apps={shownApps}
         available={available}
         onClose={drawer.hide}
         onSearch={openSearch}
@@ -206,7 +209,7 @@ function HomeScreen() {
       />
       {searchOpen && (
         <SearchScreen
-          apps={apps}
+          apps={shownApps}
           onClose={closeSearch}
           onOpened={() => {
             closeSearch();
