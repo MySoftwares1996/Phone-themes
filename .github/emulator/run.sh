@@ -533,8 +533,8 @@ for where in home app; do
   is "$CC" "Right pull at $where opens the theme's Control Center"
   shade_open && fail "Android's panel also opened ($where)" || pass "Android's panel stays closed ($where, right)"
   slide_right; is "$CC" "Swipe right again stays on Control Center ($where)"
-  tap_node "^Close$"; sleep 3
-  [ "$(resumed)" = "$before" ] && pass "The close button returns to where it was ($where)" || fail "Close left the front at $(resumed), was $before ($where)"
+  back; sleep 3
+  [ "$(resumed)" = "$before" ] && pass "Back closes Control Center ($where)" || fail "Back left the front at $(resumed), was $before ($where)"
 done
 home
 pull_left; pull_right
@@ -643,12 +643,6 @@ else
   shot no-lock-tile; fail "No Lock phone tile"
 fi
 home; pull_right
-if press_ "^Android.s own panel$"; then
-  sleep 3; shade_open && pass "Android's own panel is still reachable from its button" || fail "Android's own panel did not open from the button"
-  back; sleep 2
-else
-  shot no-own-panel; fail "No button for Android's own panel"
-fi
 home
 # Android's panel opened some other way (a phone that handles the status bar itself): taken over.
 sleep 5

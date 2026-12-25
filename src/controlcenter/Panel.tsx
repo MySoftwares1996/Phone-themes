@@ -10,12 +10,10 @@ import { Text } from '../design/systemFont';
 import { space } from '../design/tokens';
 import { useMinute } from '../hooks/useMinute';
 import { useNotifications } from '../hooks/useNotifications';
-import { openAndroidPanel } from '../systemPanels';
 import { Controls } from './Controls';
 import { History } from './History';
 import { controlCenter } from './native';
 import { Now } from './Now';
-import { Button } from './parts';
 
 export type PanelKind = 'notifications' | 'controls';
 
@@ -85,9 +83,6 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
             <Ionicons name={history ? 'notifications' : 'time'} size={20} color={INK} />
           </Pressable>
         )}
-        <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={ui.back}>
-          <Ionicons name="close" size={22} color={INK} />
-        </Pressable>
       </View>
       <ScrollView
         style={styles.fill}
@@ -102,7 +97,6 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
         ) : (
           <Now items={items} onOpened={onClose} onCount={setCount} />
         )}
-        <Button title="Android’s own panel" quiet onPress={() => openAndroidPanel(kind === 'controls')} />
       </ScrollView>
     </Animated.View>
   );

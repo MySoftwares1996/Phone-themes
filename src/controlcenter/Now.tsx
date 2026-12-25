@@ -8,7 +8,7 @@ import { Text, TextInput } from '../design/systemFont';
 import { space } from '../design/tokens';
 import { AppBadge } from './Entry';
 import { whenText } from './logic';
-import { controlCenter, readSaved, writeSaved } from './native';
+import { controlCenter } from './native';
 import { Button, local, Note } from './parts';
 
 const CHAT_APPS = ['com.whatsapp', 'com.whatsapp.w4b', 'org.telegram.messenger', 'com.google.android.apps.messaging', 'org.thoughtcrime.securesms'];
@@ -73,14 +73,10 @@ function Actions({ n, onSnoozed }: { n: AppNotification; onSnoozed: () => void }
 
 /** What is on the phone at this moment, by app: tap to open, or clear. */
 /**
- * A notification Android will not let anyone remove (a running service, a pinned reminder) can only be taken off this
- * list. Known by its title, so that a changing text does not bring it back.
+ * Android ignores a request to remove a running service or a pinned reminder, but it does let a notification reader
+ * snooze it, which takes it off the phone's panel too. A day, after which it comes back if it is still true.
  */
-const hiddenId = (n: AppNotification) => `${n.key}|${n.title}`;
-export function readHidden(): string[] {
-  const saved = readSaved('hidden');
-  return Array.isArray(saved) ? saved.filter((x): x is string => typeof x === 'string') : [];
-}
+const PUT_AWAY_MINUTES = 24 * 60;
 
 export function Now({ items, onOpened, onCount }: { items: AppNotification[]; onOpened: () => void; onCount?: (n: number) => void }) {
   const [access, setAccess] = useState(() => !!LauncherKit?.hasNotificationAccess());
@@ -98,23 +94,16 @@ export function Now({ items, onOpened, onCount }: { items: AppNotification[]; on
   }, []);
 
   const id = (n: AppNotification) => `${n.key} ${n.postTime}`;
-  const [hidden, setHidden] = useState(readHidden);
-  const isHidden = (n: AppNotification) => !n.clearable && hidden.includes(hiddenId(n));
-  const present = items.filter((n) => !cleared.includes(id(n)) && !isHidden(n));
-  const hiddenNow = items.filter(isHidden).length;
-  useEffect(() => onCount?.(present.length), [onCount, present.length]);
+  const present = items.filter((n) => !cleared.includes(id(n)));
   const shown = present.filter((n) => matches(n, filter));
+  useEffect(() => onCount?.(present.length), [onCount, present.length]);
   const gone = (list: AppNotification[]) => setCleared((before) => [...before, ...list.map(id)]);
   const clear = (list: AppNotification[]) => {
     const removable = list.filter((n) => n.clearable);
     removable.forEach((n) => LauncherKit?.dismissNotification?.(n.key));
     gone(removable);
-    const kept = list.filter((n) => !n.clearable).map(hiddenId);
-    if (kept.length) save([...hidden.filter((h) => !kept.includes(h)), ...kept].slice(-200));
-  };
-  const save = (next: string[]) => {
-    writeSaved('hidden', next);
-    setHidden(next);
+    // These leave the list when the phone says they have gone: if it refuses, they stay on show.
+    list.filter((n) => !n.clearable).forEach((n) => controlCenter?.snoozeNotification?.(n.key, PUT_AWAY_MINUTES));
   };
 
   if (!access) {
@@ -195,12 +184,6 @@ export function Now({ items, onOpened, onCount }: { items: AppNotification[]; on
         );
       })}
       {shown.length > 0 && <Button title="Clear all" quiet onPress={() => clear(shown)} />}
-      {hiddenNow > 0 && (
-        <>
-          <Button title={`Show ${hiddenNow} hidden`} quiet onPress={() => save([])} />
-          <Note>Android does not allow these to be removed, so they are only hidden from this list.</Note>
-        </>
-      )}
     </>
   );
 }

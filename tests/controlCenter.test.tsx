@@ -41,6 +41,7 @@ jest.mock('../src/controlcenter/native', () => {
     openPage: (p: string) => (mockCalls.push(['page', p]), true),
     openAccess: (a: string) => (mockCalls.push(['access', a]), true),
     openHistory: () => true,
+    snoozeNotification: (k: string, m: number) => (mockCalls.push(['snooze', k, m]), true),
     getDevice: () => ({ model: 'Test', android: '15', patch: '2026-12-01', processor: 'x', ramFree: 3e9, ramTotal: 8e9, voltage: 4, screen: '1 × 1' }),
     getBluetoothDevices: () => null,
     action: (name: string, v: number) => (mockCalls.push(['action', name, v]), name === 'lockNow' ? 'needs_service' : 'ok'),
@@ -321,26 +322,18 @@ test('one app\u2019s notifications can be cleared from its card', async () => {
   expect(shows('three')).toBe(true);
 });
 
-test('clear all takes off the ones Android keeps as well, and they can be shown again', async () => {
+test('clear all removes what it can and snoozes what Android keeps', async () => {
   const kit = jest.requireMock('../modules/launcher-kit').LauncherKit;
   const gone: string[] = [];
   const n = (key: string, clearable: boolean) => ({ key, packageName: key, appName: key, title: `${key} title`, text: '', postTime: 1, secret: false, clearable });
   kit.dismissNotification = (k: string) => gone.push(k);
-  const items = [n('running', false), n('plain', true)];
   await act(async () => {
-    r = create(<Now items={items} onOpened={() => {}} />);
+    r = create(<Now items={[n('running', false), n('plain', true)]} onOpened={() => {}} />);
   });
   await press('Clear all');
   expect(gone).toEqual(['plain']);
-  expect(shows('running title')).toBe(false);
-  expect(store.get('hidden')).toEqual(['running|running title']);
-  // Still off after the panel is opened again.
-  await act(async () => r.unmount());
-  await act(async () => {
-    r = create(<Now items={[items[0]]} onOpened={() => {}} />);
-  });
-  expect(shows('No notifications.')).toBe(true);
-  await press('Show 1 hidden');
+  expect(mockCalls).toContainEqual(['snooze', 'running', 1440]);
+  // Still listed until the phone says it has gone.
   expect(shows('running title')).toBe(true);
 });
 
