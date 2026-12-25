@@ -18,6 +18,11 @@ asked for on 24 Dec, together with the calendar fix (a holiday no longer hides t
 
 ## To do as part of the next APK build
 
+- **Android's panel hidden during a quick switch** (`hide-android-panel.patch`, owner's recording of 25 Dec): a
+  still picture of the Control Center lies over quick settings while the switch is pressed (accessibility overlay, no
+  new permission). If the overlay hides the switches from the search, it is removed and the press goes on as before.
+  Not tried on any device. Apply with `git apply pending/hide-android-panel.patch`.
+
 ## Already built
 
 The lock screen and Android 17 targeting went into the APK the owner asked for with "all pending items" (24 Dec).

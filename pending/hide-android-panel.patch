@@ -1,0 +1,152 @@
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterModule.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterModule.kt
+index 0ba6106..c0ea6e3 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterModule.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterModule.kt
+@@ -98,7 +98,7 @@ class ControlCenterModule : Module() {
+ 
+     /** Presses that control's switch in Android's quick settings: see [QuickTap]. */
+     Function("quickTap") { id: String ->
+-      LockScreenService.instance?.let { QuickTap.press(it, id) } ?: "needs_service"
++      LockScreenService.instance?.let { QuickTap.press(it, id, appContext.currentActivity?.window) } ?: "needs_service"
+     }
+ 
+     /** Whether Back has somewhere to go inside the panel before closing it. */
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/QuickTap.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/QuickTap.kt
+index 81de0c8..632ad82 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/QuickTap.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/QuickTap.kt
+@@ -1,17 +1,26 @@
+ package expo.modules.launcherkit
+ 
+ import android.accessibilityservice.AccessibilityService
++import android.graphics.Bitmap
++import android.graphics.PixelFormat
+ import android.os.Build
+ import android.os.Handler
+ import android.os.Looper
+ import android.util.Log
++import android.view.Gravity
++import android.view.PixelCopy
++import android.view.Window
++import android.view.WindowManager
+ import android.view.accessibility.AccessibilityNodeInfo
++import android.widget.ImageView
+ import android.widget.Toast
+ 
+ /**
+  * Android lets no ordinary app switch Wi-Fi, mobile data, aeroplane mode and the like. When the person presses one of
+  * these in the Control Center, this opens Android's quick settings, presses that one switch and closes them again.
+  * It runs only for such a press. A switch it can't find, or one that asks something first, is left open for the person.
++ *
++ * Android's panel is not meant to be seen: a still picture of the theme's own screen lies over it meanwhile.
+  */
+ object QuickTap {
+   private const val TAG = "PhoneThemes"
+@@ -33,15 +42,70 @@ object QuickTap {
+     "record" to listOf("screen record", "screen recorder"),
+   )
+ 
+-  fun press(service: AccessibilityService, id: String): String {
++  private var cover: ImageView? = null
++
++  fun press(service: AccessibilityService, id: String, screen: Window?): String {
+     val names = NAMES[id] ?: return "unsupported"
+     main.removeCallbacksAndMessages(null)
+-    TopSwipe.allowSystem()
+-    if (!service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)) return "failed"
+-    main.postDelayed({ look(service, names, 0) }, 350)
++    // A cover from the press before has just lost its timer with the rest.
++    uncover(service)
++    picture(screen) { shot ->
++      if (shot != null) show(service, shot)
++      TopSwipe.allowSystem()
++      if (service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)) {
++        main.postDelayed({ look(service, names, 0) }, 350)
++      } else {
++        uncover(service)
++      }
++    }
+     return "ok"
+   }
+ 
++  /** The theme's screen as it looks now, or null where Android can't give it. */
++  private fun picture(screen: Window?, then: (Bitmap?) -> Unit) {
++    val view = screen?.peekDecorView()
++    if (Build.VERSION.SDK_INT < 26 || view == null || view.width <= 0 || view.height <= 0) return then(null)
++    runCatching {
++      val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
++      PixelCopy.request(screen, bitmap, { result -> then(bitmap.takeIf { result == PixelCopy.SUCCESS }) }, main)
++    }.onFailure { then(null) }
++  }
++
++  /**
++   * Lies over everything, Android's panel too, and takes no touches: the switches under it can still be read and
++   * pressed. It never stays longer than a few seconds, whatever happens.
++   */
++  private fun show(service: AccessibilityService, shot: Bitmap) {
++    uncover(service)
++    runCatching {
++      val view = ImageView(service).apply {
++        setImageBitmap(shot)
++        scaleType = ImageView.ScaleType.FIT_XY
++      }
++      val params = WindowManager.LayoutParams(
++        shot.width, shot.height,
++        WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
++        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
++          WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
++        PixelFormat.OPAQUE,
++      )
++      params.gravity = Gravity.TOP or Gravity.START
++      if (Build.VERSION.SDK_INT >= 30) {
++        params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
++        params.fitInsetsTypes = 0
++      }
++      service.getSystemService(WindowManager::class.java).addView(view, params)
++      cover = view
++      main.postDelayed({ uncover(service) }, 5000)
++    }.onFailure { Log.w(TAG, "Quick tap: no cover: ${it.javaClass.simpleName}") }
++  }
++
++  private fun uncover(service: AccessibilityService) {
++    val view = cover ?: return
++    cover = null
++    runCatching { service.getSystemService(WindowManager::class.java).removeView(view) }
++  }
++
+   private fun look(service: AccessibilityService, names: List<String>, tries: Int) {
+     runCatching {
+       TopSwipe.allowSystem()
+@@ -50,8 +114,11 @@ object QuickTap {
+         main.postDelayed({ finish(service) }, 500)
+       } else if (tries > 2 && !open(service)) {
+         // Closed by the person: nothing more is pressed or said.
++        uncover(service)
+         return
+       } else if (tries < 14) {
++        // Where the cover hides the switches from the search itself, it goes on without it.
++        if (tries == 8 && find(service, listOf("wi-fi", "wifi", "wlan", "internet", "bluetooth")) == null) uncover(service)
+         // Not there yet, or on a further page of switches. Never a slider: scrolling one would change its value.
+         if (tries % 4 == 3) {
+           nodes(service).filter { it.isScrollable && it.rangeInfo == null }.toList()
+@@ -67,7 +134,10 @@ object QuickTap {
+         // Android's panel is not left standing in front of the theme's.
+         finish(service)
+       }
+-    }.onFailure { Log.w(TAG, "Quick tap failed: ${it.javaClass.simpleName}") }
++    }.onFailure {
++      uncover(service)
++      Log.w(TAG, "Quick tap failed: ${it.javaClass.simpleName}")
++    }
+   }
+ 
+   /** Whether Android's panel still covers the screen. */
+@@ -82,6 +152,8 @@ object QuickTap {
+    */
+   private fun finish(service: AccessibilityService) {
+     runCatching {
++      // Uncovered once Android's panel has slid away; a question the switch asked is then there to answer.
++      main.postDelayed({ uncover(service) }, 450)
+       if (!open(service)) return
+       service.performGlobalAction(
+         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE
