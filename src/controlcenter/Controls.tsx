@@ -338,8 +338,8 @@ export function Controls({ cc, onClose }: {
   const media = state.volumes.find((v) => v.name === 'media');
 
   const others = CONTROLS.filter((c) => !settings.tiles.includes(c.id));
-  const rotate = settings.tiles.includes('rotation');
-  const listed = settings.tiles.filter((id) => id !== 'rotation');
+  // Auto rotate is a button like the others, after the rest (the owner's pick).
+  const listed = [...settings.tiles.filter((id) => id !== 'rotation'), ...(settings.tiles.includes('rotation') ? ['rotation'] : [])];
   const rounds = listed.slice(0, 4);
   const pills = listed.slice(4);
   const playing = heard ? music.playing : null;
@@ -491,10 +491,7 @@ export function Controls({ cc, onClose }: {
           )}
         </View>
       </View>
-      <View style={styles.grid}>
-        {pills.slice(6).map(cell)}
-        {rotate && <View style={[styles.cell, styles.corner]}>{tile('rotation', true)}</View>}
-      </View>
+      {pills.length > 6 && <View style={styles.grid}>{pills.slice(6).map(cell)}</View>}
 
     </View>
   );
@@ -510,7 +507,6 @@ const styles = StyleSheet.create({
   rounds: { flexDirection: 'row', justifyContent: 'space-between' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 },
   cell: { width: '48%' },
-  corner: { alignItems: 'flex-end' },
   beside: { flexDirection: 'row', justifyContent: 'space-between' },
   column: { width: '48%', gap: 10 },
   bars: { width: '48%', flexDirection: 'row', justifyContent: 'space-between' },

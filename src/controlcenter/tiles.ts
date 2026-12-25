@@ -69,8 +69,8 @@ export const CONTROLS: Control[] = [
 ];
 
 /**
- * The first four are the round buttons; Auto rotate is the round one at the bottom; the rest are the pills, two of
- * them beside the brightness and volume sliders.
+ * The first four are the round buttons; the rest are the pills, two of them beside the brightness and volume
+ * sliders, with Auto rotate last.
  */
 export const DEFAULT_TILES = [
   'airplane', 'mobileData', 'wifi', 'bluetooth', 'hotspot', 'scanQr', 'dnd', 'torch', 'record', 'camera', 'cast', 'darkMode',
