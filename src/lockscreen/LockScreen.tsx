@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { Children, isValidElement, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
   Animated,
   AppState,
@@ -473,6 +473,12 @@ function CardList({ children, finger }: { children: ReactNode; finger: ListTouch
   const [view, setView] = useState(0);
   const [content, setContent] = useState(0);
   const scrolls = view > 0 && content > view + 1;
+  // Where each card is, so that one the edge would cut in half is left out until it is scrolled to.
+  const [boxes, setBoxes] = useState<Record<string, { y: number; height: number }>>({});
+  const [offset, setOffset] = useState(0);
+  const cards = Children.toArray(children).map((child, i) => ({ key: isValidElement(child) && child.key ? child.key : String(i), child }));
+  const whole = (box?: { y: number; height: number }) =>
+    !scrolls || !box || box.height > view || (box.y >= offset - 2 && box.y + box.height <= offset + view + 2);
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   useEffect(() => {
     finger.setScrolls(scrolls);
@@ -492,13 +498,28 @@ function CardList({ children, finger }: { children: ReactNode; finger: ListTouch
       scrollEnabled={scrolls}
       // The bar stays in sight, to say there is more.
       persistentScrollbar
+      // A scroll comes to rest with a card at the top.
+      snapToOffsets={scrolls ? cards.flatMap((c) => (boxes[c.key] ? [boxes[c.key].y] : [])) : undefined}
+      onScroll={(e) => setOffset(e.nativeEvent.contentOffset.y)}
+      scrollEventThrottle={32}
       onLayout={(e) => setView(e.nativeEvent.layout.height)}
       onContentSizeChange={(_w, h) => setContent(h)}
       onTouchStart={() => finger.setInside(true)}
       onTouchEnd={() => finger.setInside(false)}
       onTouchCancel={() => finger.setInside(false)}
     >
-      {children}
+      {cards.map(({ key, child }) => (
+        <View
+          key={key}
+          style={{ opacity: whole(boxes[key]) ? 1 : 0 }}
+          onLayout={(e) => {
+            const { y, height } = e.nativeEvent.layout;
+            setBoxes((was) => (was[key]?.y === y && was[key]?.height === height ? was : { ...was, [key]: { y, height } }));
+          }}
+        >
+          {child}
+        </View>
+      ))}
     </ScrollView>
   );
 }
