@@ -102,7 +102,7 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
     });
   });
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const { height } = useWindowDimensions();
   const [anim] = useState(() => new Animated.Value(0));
   // Notifications: what is there now, or the history.
   const [history, setHistory] = useState(false);
@@ -123,9 +123,8 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
           opacity: anim,
           transform: [
             { translateY: lift.interpolate({ inputRange: [0, 1], outputRange: [-height, 0] }) },
-            opened === 'notifications'
-              ? { translateX: anim.interpolate({ inputRange: [0, 1], outputRange: [-width, 0] }) }
-              : { translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [-height * 0.12, 0] }) },
+            // Both centres come down from the top the same way.
+            { translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [-height * 0.12, 0] }) },
           ],
         },
       ]}

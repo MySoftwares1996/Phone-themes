@@ -529,7 +529,8 @@ for where in home app; do
   shade_open && fail "Android's panel also opened ($where)" || pass "Android's panel stays closed ($where, left)"
   slide_right; is "$CC" "Swipe right goes to Control Center ($where)"
   slide_left; is "$NC" "Swipe left goes back to Notification Center ($where)"
-  slide_left; is "$NC" "Swipe left again stays on Notification Center ($where)"
+  slide_left; is "$CC" "Swipe left from Notification Center goes to Control Center too ($where)"
+  slide_right; is "$NC" "Swipe right from Control Center goes back too ($where)"
   # As a thumb does it: across the middle of the screen, over tiles and cards, and not quite level.
   adb shell input swipe $((W / 5)) $((H * 45 / 100)) $((W * 4 / 5)) $((H * 55 / 100)) 250; sleep 2
   is "$CC" "A slanted swipe right in the middle goes to Control Center ($where)"
@@ -542,7 +543,8 @@ for where in home app; do
   shot "cc-from-$where"
   is "$CC" "Right pull at $where opens the theme's Control Center"
   shade_open && fail "Android's panel also opened ($where)" || pass "Android's panel stays closed ($where, right)"
-  slide_right; is "$CC" "Swipe right again stays on Control Center ($where)"
+  slide_right; is "$NC" "Swipe right on Control Center goes to Notification Center ($where)"
+  slide_left; is "$CC" "Swipe left from there returns to Control Center ($where)"
   back; sleep 3
   [ "$(resumed)" = "$before" ] && pass "Back closes Control Center ($where)" || fail "Back left the front at $(resumed), was $before ($where)"
   # Swiped up, from the empty part below the tiles and cards: each centre closes.
@@ -622,13 +624,72 @@ adb shell settings put secure sysui_qs_tiles "internet,bt,airplane,dark,location
 adb shell cmd statusbar set-tiles "internet,bt,airplane,dark,location,battery" >/dev/null 2>&1
 sleep 3
 log "NOTE  quick settings tiles: $(setting secure sysui_qs_tiles)"
-press_ "^Aeroplane mode$"; sleep 6
+press_unseen "^Aeroplane mode$" airplane-on
 [ "$(setting global airplane_mode_on)" = 1 ] && pass "Aeroplane mode turns on from its tile" || { shot quick-airplane; fail "Aeroplane mode did not turn on"; why; }
 shade_open && fail "Quick settings stayed open" || pass "Quick settings are closed again"
+unseen airplane-on "Aeroplane mode on"
+adb logcat -d -s PhoneThemes 2>/dev/null | grep "Quick tap" | tail -6 | while read -r l; do log "NOTE  ${l#*PhoneThemes}"; done
 in_panel || pull_right
-press_ "^Aeroplane mode$"; sleep 6
+press_unseen "^Aeroplane mode$" airplane-off
 [ "$(setting global airplane_mode_on)" = 0 ] && pass "Aeroplane mode turns off from its tile" || { shot quick-airplane-off; fail "Aeroplane mode did not turn off"; why; }
+unseen airplane-off "Aeroplane mode off"
+# The same switch on the second page of Android's panel.
+second="internet,bt,dark,battery,location,rotation,dnd,flashlight,cast,saver,nfc,airplane"
+adb shell settings put secure sysui_qs_tiles "$second"
+adb shell cmd statusbar set-tiles "$second" >/dev/null 2>&1
+sleep 3
 in_panel || pull_right
+press_unseen "^Aeroplane mode$" second-page
+[ "$(setting global airplane_mode_on)" = 1 ] && pass "A switch on the second page of Android's panel is pressed" || { fail "The second-page switch was not pressed"; why; }
+unseen second-page "Second page"
+in_panel || pull_right
+press_ "^Aeroplane mode$"; sleep 8
+[ "$(setting global airplane_mode_on)" = 0 ] && pass "And switched off again" || { fail "Aeroplane mode stayed on"; why; }
+# The check must be able to tell the panel apart, or the passes above mean nothing.
+in_panel || pull_right
+adb exec-out screencap -p >"$OUT/_ours.png"
+adb shell cmd statusbar expand-settings; sleep 1
+adb exec-out screencap -p >"$OUT/_theirs.png"
+seen=$(worst_change "$OUT/_ours.png" "$OUT/_theirs.png")
+[ "$seen" -gt 12 ] && pass "The check does notice Android's panel ($seen% differs)" || note "The panel was gone before the check could be tried ($seen%)"
+adb shell cmd statusbar collapse; sleep 3
+adb shell cmd statusbar set-tiles "internet,bt,airplane,dark,location,battery" >/dev/null 2>&1
+home; pull_right
+in_panel || pull_right
+# Films the screen while a switch is pressed, to look at every frame for Android's panel.
+press_unseen() {
+  scroll_to "$1" || return 1
+  local xy film
+  xy=$(find_node "$1") || return 1
+  sleep 4
+  film="$OUT/film-$2"
+  adb shell screenrecord --time-limit 12 --bit-rate 4000000 /sdcard/film.mp4 >/dev/null 2>&1 &
+  sleep 2; adb shell input tap $xy; wait $!; sleep 1
+  adb pull /sdcard/film.mp4 "$film.mp4" >/dev/null 2>&1
+  mkdir -p "$film" && ffmpeg -v error -i "$film.mp4" -vf "fps=10,scale=270:-2" "$film/%03d.png"
+}
+# The share of the screen (status and navigation bars left out) that differs from the first picture, at worst.
+worst_change() {
+  python3 - "$@" <<'PY'
+import sys
+from PIL import Image, ImageChops
+def middle(p):
+    return Image.open(p).convert('RGB').resize((270, 600)).crop((0, 36, 270, 570))
+base = middle(sys.argv[1]); worst = 0.0
+for p in sys.argv[2:]:
+    d = ImageChops.difference(base, middle(p)).convert('L').point(lambda v: 255 if v > 24 else 0)
+    worst = max(worst, d.histogram()[255] / (d.width * d.height))
+print(round(worst * 100))
+PY
+}
+unseen() {
+  local frames worst
+  frames=("$OUT/film-$1"/*.png)
+  [ -f "${frames[0]}" ] || { fail "$2: the screen was not filmed"; return; }
+  worst=$(worst_change "${frames[@]}")
+  note "$2: at most $worst% of the screen changed over ${#frames[@]} frames"
+  if [ "$worst" -le 12 ]; then pass "$2: Android's panel was never seen"; else fail "$2: the screen changed $worst% (Android's panel seen?)"; fi
+}
 night() { sh_ cmd uimode night | tr -d '\r'; }
 was=$(night); press_ "^Dark mode$"; sleep 7
 [ "$(night)" != "$was" ] && pass "Dark mode switches from its tile" || { shot quick-dark; fail "Dark mode did not switch"; why; }
@@ -672,7 +733,7 @@ home; pull_right
 videos() { sh_ "ls /sdcard/Movies/PhoneThemes 2>/dev/null" | grep -c '\.mp4' ; }
 n=$(videos)
 if press_ "^Screen record$"; then
-  sleep 2; shot record-consent
+  sleep 9; shot record-consent
   tap_node "^A single app$|^Share one app$|^Record one app$" && sleep 1 && tap_node "^Entire screen$|^Share entire screen$|^Record entire screen$" && sleep 1
   tap_node "^Start$|^Start now$|^Start recording$|^Share screen$|^Next$"; sleep 6
   shot recording

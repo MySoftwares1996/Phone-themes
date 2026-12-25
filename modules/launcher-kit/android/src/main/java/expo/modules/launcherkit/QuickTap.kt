@@ -23,7 +23,11 @@ import android.widget.Toast
  * these in the Control Center, this opens Android's quick settings, presses that one switch and closes them again.
  * It runs only for such a press. A switch it can't find, or one that asks something first, is left open for the person.
  *
- * Android's panel is not meant to be seen: a still picture of the theme's own screen lies over it meanwhile.
+ * Android's panel is not meant to be seen: a still picture of the theme's own screen lies over it from before it
+ * opens until after it has closed. Nothing here takes the picture away early.
+ *
+ * The picture is in two pieces with a hair's gap between them. A phone may hide a fully covered panel from the
+ * accessibility service, which then cannot read the switches (seen on ColorOS).
  */
 object QuickTap {
   private const val TAG = "PhoneThemes"
@@ -45,7 +49,9 @@ object QuickTap {
     "record" to listOf("screen record", "screen recorder"),
   )
 
-  private var cover: ImageView? = null
+  private var cover: List<ImageView> = emptyList()
+  /** Kept bare between the two pieces, near the foot of the screen where Android's panel has nothing. */
+  private const val GAP = 3
 
   fun press(service: AccessibilityService, id: String, screen: Window?): String {
     val names = NAMES[id] ?: return "unsupported"
@@ -99,32 +105,38 @@ object QuickTap {
   private fun show(service: AccessibilityService, shot: Bitmap) {
     uncover(service)
     runCatching {
-      val view = ImageView(service).apply {
-        setImageBitmap(shot)
-        scaleType = ImageView.ScaleType.FIT_XY
+      val cut = shot.height * 93 / 100
+      for ((top, height) in listOf(0 to cut, cut + GAP to shot.height - cut - GAP)) {
+        val view = ImageView(service).apply {
+          setImageBitmap(Bitmap.createBitmap(shot, 0, top, shot.width, height))
+          scaleType = ImageView.ScaleType.FIT_XY
+        }
+        val params = WindowManager.LayoutParams(
+          shot.width, height,
+          WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+          WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+          PixelFormat.OPAQUE,
+        )
+        params.gravity = Gravity.TOP or Gravity.START
+        params.y = top
+        params.windowAnimations = 0
+        if (Build.VERSION.SDK_INT >= 30) {
+          params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+          params.fitInsetsTypes = 0
+        }
+        service.getSystemService(WindowManager::class.java).addView(view, params)
+        cover = cover + view
       }
-      val params = WindowManager.LayoutParams(
-        shot.width, shot.height,
-        WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-          WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-        PixelFormat.OPAQUE,
-      )
-      params.gravity = Gravity.TOP or Gravity.START
-      if (Build.VERSION.SDK_INT >= 30) {
-        params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-        params.fitInsetsTypes = 0
-      }
-      service.getSystemService(WindowManager::class.java).addView(view, params)
-      cover = view
-      main.postDelayed({ uncover(service) }, 5000)
+      Log.i(TAG, "Quick tap: covered, ${shot.width}x${shot.height}")
+      main.postDelayed({ uncover(service) }, 8000)
     }.onFailure { Log.w(TAG, "Quick tap: no cover: ${it.javaClass.simpleName}") }
   }
 
   private fun uncover(service: AccessibilityService) {
-    val view = cover ?: return
-    cover = null
-    runCatching { service.getSystemService(WindowManager::class.java).removeView(view) }
+    val views = cover
+    cover = emptyList()
+    views.forEach { view -> runCatching { service.getSystemService(WindowManager::class.java).removeView(view) } }
   }
 
   private fun look(service: AccessibilityService, id: String, names: List<String>, tries: Int) {
@@ -138,11 +150,7 @@ object QuickTap {
         uncover(service)
         return
       } else if (tries < 16) {
-        // The cover hides Android's panel from the search itself: better seen than not working.
-        if (tries == 8 && cover != null && nodes(service).none()) {
-          Log.w(TAG, "Quick tap: nothing can be read under the cover, so it is taken away")
-          uncover(service)
-        }
+        if (tries == 8 && nodes(service).none()) Log.w(TAG, "Quick tap: nothing of Android's panel can be read")
         // Not there yet, or on a further page of switches. Never a slider: scrolling one would change its value.
         if (tries == 3) {
           nodes(service).filter { it.isScrollable && it.rangeInfo == null }.toList()
@@ -174,10 +182,19 @@ object QuickTap {
   }
 
   /** Whether Android's panel still covers the screen. */
-  private fun open(service: AccessibilityService): Boolean = service.windows.any { window ->
-    val bounds = android.graphics.Rect().also { window.getBoundsInScreen(it) }
-    window.root?.packageName?.contains("systemui") == true && bounds.height() > service.resources.displayMetrics.heightPixels / 2
+  private fun open(service: AccessibilityService): Boolean = roots(service).any { root ->
+    val bounds = android.graphics.Rect().also { root.getBoundsInScreen(it) }
+    bounds.height() > service.resources.displayMetrics.heightPixels / 2
   }
+
+  /**
+   * What can be read of Android's own windows. The one in front is asked for by itself too: it stays readable where
+   * the list of windows leaves out a covered one.
+   */
+  private fun roots(service: AccessibilityService): List<AccessibilityNodeInfo> =
+    (service.windows.mapNotNull { it.root } + listOfNotNull(service.rootInActiveWindow))
+      .filter { it.packageName?.contains("systemui") == true }
+      .distinctBy { it.windowId }
 
   /**
    * Closed again, whatever the switch is called by now (Wi-Fi takes the network's name once on). A question it
@@ -186,8 +203,9 @@ object QuickTap {
   private fun finish(service: AccessibilityService) {
     runCatching {
       // Uncovered once Android's panel has slid away; a question the switch asked is then there to answer.
-      main.postDelayed({ uncover(service) }, 450)
-      if (!open(service)) return
+      main.postDelayed({ uncover(service) }, 700)
+      // Android 12 and later: putting away a panel that is already shut does nothing, so there is no need to look.
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && !open(service)) return
       service.performGlobalAction(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE
         else AccessibilityService.GLOBAL_ACTION_BACK,
@@ -222,7 +240,7 @@ object QuickTap {
 
   private fun nodes(service: AccessibilityService): Sequence<AccessibilityNodeInfo> = sequence {
     val queue = ArrayDeque<AccessibilityNodeInfo>()
-    service.windows.mapNotNull { it.root }.filter { it.packageName?.contains("systemui") == true }.forEach { queue.add(it) }
+    queue.addAll(roots(service))
     var seen = 0
     while (queue.isNotEmpty() && seen++ < 1500) {
       val node = queue.removeFirst()
