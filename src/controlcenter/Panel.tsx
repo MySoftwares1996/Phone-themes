@@ -53,6 +53,8 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
   const [history, setHistory] = useState(false);
   const [searching, setSearching] = useState(false);
   const items = useNotifications(kind === 'notifications');
+  // How many the list shows: without those cleared from it.
+  const [count, setCount] = useState<number | null>(null);
   const now = useMinute();
   useEffect(() => slide(anim, 1), [anim]);
   if (!controlCenter) return null;
@@ -68,7 +70,7 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
       <View style={[ui.header, styles.header, { paddingTop: insets.top + 10 }]}>
         <View style={styles.fill}>
           <Text style={styles.small}>
-            {kind === 'controls' ? new Date(now).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }) : `${items.length} new`}
+            {kind === 'controls' ? new Date(now).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }) : `${count ?? items.length} new`}
           </Text>
           <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.title}>
             {TITLES[kind]}
@@ -98,7 +100,7 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
         ) : history ? (
           <History cc={controlCenter} />
         ) : (
-          <Now items={items} onOpened={onClose} />
+          <Now items={items} onOpened={onClose} onCount={setCount} />
         )}
         <Button title="Android’s own panel" quiet onPress={() => openAndroidPanel(kind === 'controls')} />
       </ScrollView>

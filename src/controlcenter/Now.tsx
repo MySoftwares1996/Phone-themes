@@ -8,7 +8,7 @@ import { Text, TextInput } from '../design/systemFont';
 import { space } from '../design/tokens';
 import { AppBadge } from './Entry';
 import { whenText } from './logic';
-import { controlCenter } from './native';
+import { controlCenter, readSaved, writeSaved } from './native';
 import { Button, local, Note } from './parts';
 
 const CHAT_APPS = ['com.whatsapp', 'com.whatsapp.w4b', 'org.telegram.messenger', 'com.google.android.apps.messaging', 'org.thoughtcrime.securesms'];
@@ -72,7 +72,17 @@ function Actions({ n, onSnoozed }: { n: AppNotification; onSnoozed: () => void }
 }
 
 /** What is on the phone at this moment, by app: tap to open, or clear. */
-export function Now({ items, onOpened }: { items: AppNotification[]; onOpened: () => void }) {
+/**
+ * A notification Android will not let anyone remove (a running service, a pinned reminder) can only be taken off this
+ * list. Known by its title, so that a changing text does not bring it back.
+ */
+const hiddenId = (n: AppNotification) => `${n.key}|${n.title}`;
+export function readHidden(): string[] {
+  const saved = readSaved('hidden');
+  return Array.isArray(saved) ? saved.filter((x): x is string => typeof x === 'string') : [];
+}
+
+export function Now({ items, onOpened, onCount }: { items: AppNotification[]; onOpened: () => void; onCount?: (n: number) => void }) {
   const [access, setAccess] = useState(() => !!LauncherKit?.hasNotificationAccess());
   const [now, setNow] = useState(() => Date.now());
   const [filter, setFilter] = useState<NowFilter>('all');
@@ -88,12 +98,23 @@ export function Now({ items, onOpened }: { items: AppNotification[]; onOpened: (
   }, []);
 
   const id = (n: AppNotification) => `${n.key} ${n.postTime}`;
-  const present = items.filter((n) => !cleared.includes(id(n)));
+  const [hidden, setHidden] = useState(readHidden);
+  const isHidden = (n: AppNotification) => !n.clearable && hidden.includes(hiddenId(n));
+  const present = items.filter((n) => !cleared.includes(id(n)) && !isHidden(n));
+  const hiddenNow = items.filter(isHidden).length;
+  useEffect(() => onCount?.(present.length), [onCount, present.length]);
   const shown = present.filter((n) => matches(n, filter));
   const gone = (list: AppNotification[]) => setCleared((before) => [...before, ...list.map(id)]);
   const clear = (list: AppNotification[]) => {
-    list.forEach((n) => LauncherKit?.dismissNotification?.(n.key));
-    gone(list);
+    const removable = list.filter((n) => n.clearable);
+    removable.forEach((n) => LauncherKit?.dismissNotification?.(n.key));
+    gone(removable);
+    const kept = list.filter((n) => !n.clearable).map(hiddenId);
+    if (kept.length) save([...hidden.filter((h) => !kept.includes(h)), ...kept].slice(-200));
+  };
+  const save = (next: string[]) => {
+    writeSaved('hidden', next);
+    setHidden(next);
   };
 
   if (!access) {
@@ -142,17 +163,9 @@ export function Now({ items, onOpened }: { items: AppNotification[]; onOpened: (
                   <Text style={styles.count}>{group.length}</Text>
                   <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color="#6B6B70" />
                 </Pressable>
-                {group.some((n) => n.clearable) && (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Clear ${name}`}
-                    hitSlop={8}
-                    onPress={() => clear(group.filter((n) => n.clearable))}
-                    style={styles.action}
-                  >
-                    <Text style={styles.actionText}>Clear</Text>
-                  </Pressable>
-                )}
+                <Pressable accessibilityRole="button" accessibilityLabel={`Clear ${name}`} hitSlop={8} onPress={() => clear(group)} style={styles.action}>
+                  <Text style={styles.actionText}>Clear</Text>
+                </Pressable>
               </View>
               {(open ? group : group.slice(0, 1)).map((n) => (
                 <View key={id(n)} style={styles.item}>
@@ -170,11 +183,9 @@ export function Now({ items, onOpened }: { items: AppNotification[]; onOpened: (
                       </View>
                       {n.text ? <Text style={styles.text} numberOfLines={open ? 6 : 1}>{n.text}</Text> : null}
                     </Pressable>
-                    {n.clearable && (
-                      <Pressable accessibilityRole="button" accessibilityLabel={`Clear ${n.title}`} hitSlop={10} onPress={() => clear([n])}>
-                        <Ionicons name="close" size={16} color={INK} />
-                      </Pressable>
-                    )}
+                    <Pressable accessibilityRole="button" accessibilityLabel={`Clear ${n.title}`} hitSlop={10} onPress={() => clear([n])}>
+                      <Ionicons name="close" size={16} color={INK} />
+                    </Pressable>
                   </View>
                   <Actions n={n} onSnoozed={() => gone([n])} />
                 </View>
@@ -183,7 +194,13 @@ export function Now({ items, onOpened }: { items: AppNotification[]; onOpened: (
           </Card>
         );
       })}
-      {shown.some((n) => n.clearable) && <Button title="Clear all" quiet onPress={() => clear(shown.filter((n) => n.clearable))} />}
+      {shown.length > 0 && <Button title="Clear all" quiet onPress={() => clear(shown)} />}
+      {hiddenNow > 0 && (
+        <>
+          <Button title={`Show ${hiddenNow} hidden`} quiet onPress={() => save([])} />
+          <Note>Android does not allow these to be removed, so they are only hidden from this list.</Note>
+        </>
+      )}
     </>
   );
 }

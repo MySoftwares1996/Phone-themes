@@ -321,6 +321,29 @@ test('one app\u2019s notifications can be cleared from its card', async () => {
   expect(shows('three')).toBe(true);
 });
 
+test('clear all takes off the ones Android keeps as well, and they can be shown again', async () => {
+  const kit = jest.requireMock('../modules/launcher-kit').LauncherKit;
+  const gone: string[] = [];
+  const n = (key: string, clearable: boolean) => ({ key, packageName: key, appName: key, title: `${key} title`, text: '', postTime: 1, secret: false, clearable });
+  kit.dismissNotification = (k: string) => gone.push(k);
+  const items = [n('running', false), n('plain', true)];
+  await act(async () => {
+    r = create(<Now items={items} onOpened={() => {}} />);
+  });
+  await press('Clear all');
+  expect(gone).toEqual(['plain']);
+  expect(shows('running title')).toBe(false);
+  expect(store.get('hidden')).toEqual(['running|running title']);
+  // Still off after the panel is opened again.
+  await act(async () => r.unmount());
+  await act(async () => {
+    r = create(<Now items={[items[0]]} onOpened={() => {}} />);
+  });
+  expect(shows('No notifications.')).toBe(true);
+  await press('Show 1 hidden');
+  expect(shows('running title')).toBe(true);
+});
+
 test('current notifications are filtered and grouped by app', () => {
   const n = (packageName: string, text: string) => ({ key: text, packageName, title: '', text, postTime: 1, secret: false, clearable: true });
   const list = [n('a', 'Rs 250 debited'), n('com.whatsapp', 'hi'), n('a', 'Your OTP is hidden')];
