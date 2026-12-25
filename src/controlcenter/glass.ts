@@ -14,3 +14,13 @@ export function glass(strength: number) {
     boxShadow: 'inset 0px 1.5px 1px rgba(255,255,255,0.55)',
   } as const;
 }
+
+/** Crystal glass, for the light Notification Center: clear panes with a bright edge and a soft shadow under them. */
+export function crystal(strength: number) {
+  return {
+    backgroundColor: white(0.15 + strength * 0.55),
+    borderWidth: 1.5,
+    borderColor: white(0.95),
+    boxShadow: '0px 6px 18px rgba(90,74,138,0.16), inset 0px 2px 3px rgba(255,255,255,0.95), inset 0px -8px 14px rgba(255,255,255,0.35)',
+  } as const;
+}

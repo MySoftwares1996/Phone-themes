@@ -7,9 +7,8 @@ import { LauncherKit, type AppNotification } from '../../modules/launcher-kit';
 import { Card } from '../components/help/ui';
 import { Text, TextInput } from '../design/systemFont';
 import { space } from '../design/tokens';
-import { BigClock } from './BigClock';
 import { AppBadge } from './Entry';
-import { glass, readGlass } from './glass';
+import { crystal, readGlass } from './glass';
 import { HoldPopup, PopupLabel, PopupLink } from './HoldPopup';
 import { ago } from './logic';
 import { muteApp, unmuteApp, useMutedApps } from './muted';
@@ -81,8 +80,8 @@ export function isLive(n: AppNotification, playing: string | undefined): boolean
 export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; onOpened: () => void; onHistory?: () => void }) {
   const [access, setAccess] = useState(() => !!LauncherKit?.hasNotificationAccess());
   const [now, setNow] = useState(() => Date.now());
-  // The same glass as Control Center, at the strength chosen there.
-  const [pane] = useState(() => glass(readGlass(readSaved('glass'))));
+  // Crystal glass, as see-through as the strength chosen in Control Center.
+  const [pane] = useState(() => crystal(readGlass(readSaved('glass'))));
   const [expanded, setExpanded] = useState<string[]>([]);
   // Cleared here: gone at once, without waiting for the phone to say so.
   const [cleared, setCleared] = useState<string[]>([]);
@@ -116,16 +115,12 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
 
   const date = new Date(now);
   const clearable = shown.filter((n) => !isLive(n, playing()));
-  const clock = (
-    <View style={styles.clock}>
-      <Text style={styles.date}>{date.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'long' }).replace(',', '')}</Text>
-      {/* Digits of another script would not be drawn, so these are always 0 to 9. */}
-      <BigClock time={`${date.getHours() % 12 || 12}:${String(date.getMinutes()).padStart(2, '0')}`} />
-    </View>
-  );
   const heading = (
     <View style={styles.bar}>
-      <Text accessibilityRole="header" numberOfLines={1} style={styles.heading}>Notification Center</Text>
+      <View style={styles.words}>
+        <Text style={styles.date}>{date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase()}</Text>
+        <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.heading}>Notifications</Text>
+      </View>
       {access && clearable.length > 0 && (
         <Soft accessibilityRole="button" accessibilityLabel="Clear all" hitSlop={8} onPress={() => clear(clearable)} style={[styles.clearAll, pane]}>
           <Text style={styles.actionText}>Clear all</Text>
@@ -168,7 +163,7 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
           </Pressable>
           {/* The arrow opens the whole message and its buttons; tapping the words still opens the app. */}
           <Soft accessibilityRole="button" accessibilityLabel={`${open ? 'Hide' : 'Show'} details of ${n.title || name}`} accessibilityState={{ expanded: open }} hitSlop={10} onPress={toggle} style={styles.arrow}>
-            <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color="#FFFFFF" />
+            <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={DARK} />
           </Soft>
         </View>
         {open && <Actions n={n} onSnoozed={() => gone([n])} />}
@@ -243,7 +238,6 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
   if (!access) {
     return (
       <View style={styles.page}>
-        {clock}
         {heading}
         <Card>
           <View style={local.block}>
@@ -256,7 +250,6 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
   }
   return (
     <View style={styles.page}>
-      {clock}
       {heading}
       {shown.length === 0 && <Text style={styles.empty}>No notifications.</Text>}
       {byApp(shown).map(card)}
@@ -275,15 +268,18 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
   );
 }
 
+// Words on the light background.
+const DARK = '#1C1C28';
+const MUTED = 'rgba(28,28,40,0.65)';
+
 const styles = StyleSheet.create({
   page: { flexGrow: 1, gap: space.md },
-  clock: { alignItems: 'center' },
-  date: { color: 'rgba(255,255,255,0.92)', fontSize: 19, fontWeight: '600' },
-  bar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.xs },
-  heading: { flex: 1, color: '#FFFFFF', fontSize: 19, fontWeight: '500' },
-  clearAll: { minHeight: 32, justifyContent: 'center', paddingHorizontal: space.md, borderRadius: 16 },
-  empty: { color: '#FFFFFF', fontSize: 13, textAlign: 'center' },
-  history: { color: 'rgba(255,255,255,0.7)', fontSize: 11, textAlign: 'center' },
+  date: { color: MUTED, fontSize: 13, fontWeight: '600' },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.xs, paddingTop: space.sm },
+  heading: { color: DARK, fontSize: 30, fontWeight: '800' },
+  clearAll: { minHeight: 36, justifyContent: 'center', paddingHorizontal: space.md, borderRadius: 18 },
+  empty: { color: DARK, fontSize: 13, textAlign: 'center' },
+  history: { color: MUTED, fontSize: 11, textAlign: 'center' },
   card: { padding: space.md, gap: space.sm, borderRadius: 28 },
   under: { height: 8, marginHorizontal: 16, borderBottomLeftRadius: 18, borderBottomRightRadius: 18 },
   underEdge: { borderTopWidth: 0 },
@@ -292,12 +288,12 @@ const styles = StyleSheet.create({
   item: { gap: space.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   press: { flex: 1, minWidth: 0 },
-  arrow: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)' },
+  arrow: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(28,28,40,0.07)' },
   words: { flex: 1, minWidth: 0 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  title: { flex: 1, color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
-  faint: { color: 'rgba(255,255,255,0.6)', fontSize: 11 },
-  text: { color: '#FFFFFF', fontSize: 12, lineHeight: 16 },
-  action: { alignSelf: 'flex-start', minHeight: 30, maxWidth: '100%', justifyContent: 'center', paddingHorizontal: space.md, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.16)' },
-  actionText: { color: '#FFFFFF', fontSize: 12, fontWeight: '600' },
+  title: { flex: 1, color: DARK, fontSize: 13, fontWeight: '700' },
+  faint: { color: MUTED, fontSize: 11 },
+  text: { color: DARK, fontSize: 12, lineHeight: 16 },
+  action: { alignSelf: 'flex-start', minHeight: 30, maxWidth: '100%', justifyContent: 'center', paddingHorizontal: space.md, borderRadius: 15, backgroundColor: 'rgba(28,28,40,0.07)' },
+  actionText: { color: DARK, fontSize: 12, fontWeight: '600' },
 });
