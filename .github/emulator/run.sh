@@ -155,6 +155,7 @@ shade_open() { sh_ dumpsys window | grep -E "mCurrentFocus" | grep -q "Notificat
 # $1 what, $2 the command that pulls it down
 expect_shade() {
   local i try
+  adb logcat -c 2>/dev/null
   # A freshly started emulator sometimes drops a status bar pull: up to six tries, and say when it took more.
   for try in 1 2 3 4 5 6; do
     $2
@@ -164,6 +165,11 @@ expect_shade() {
   done
   [ "$try" = 1 ] || note "$1: needed $try tries"
   shot "$(echo "$1" | tr ' ' '-')"
+  # What was on the log if the panel shut again by itself, to tell the app's doing from the emulator's.
+  if ! shade_open; then
+    note "$1: accessibility services on: $(setting secure enabled_accessibility_services)"
+    adb logcat -d -b all -v time 2>/dev/null | grep -iE "collaps|ShadeController|NotificationShade|phonethemes|START u0|input_focus" | grep -viE "Choreographer|NotificationListeners" | tail -30 | while read -r l; do log "NOTE  ${l:0:220}"; done
+  fi
   if shade_open; then pass "$1: Android's own panel is open"
   elif [ "$try" != 6 ]; then fail "$1: Android's panel did not open to stay: it opened and closed again"
   else fail "$1: Android's panel did not open (front $(resumed))"; fi
