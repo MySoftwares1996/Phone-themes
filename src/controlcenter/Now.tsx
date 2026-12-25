@@ -219,6 +219,8 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
       <Pressable accessibilityRole="button" accessibilityLabel="Show history" hitSlop={10} onPress={onHistory}>
         <Text style={styles.history}>History</Text>
       </Pressable>
+      {/* The rings and buttons sit at the foot of the screen, as on the lock screen they are drawn after. */}
+      <View style={styles.fill} />
       <View style={styles.rings}>
         {rings.map(([value, label]) => (
           <View key={label} accessible accessibilityLabel={`${value} ${label}`} style={styles.ring}>
@@ -240,7 +242,8 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
 }
 
 const styles = StyleSheet.create({
-  page: { gap: space.md },
+  page: { flexGrow: 1, gap: space.md },
+  fill: { flexGrow: 1 },
   clock: { alignItems: 'center' },
   date: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
   time: { color: 'rgba(225,238,255,0.72)', fontSize: 88, fontWeight: '700', lineHeight: 100 },

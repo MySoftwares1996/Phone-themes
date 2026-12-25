@@ -48,7 +48,7 @@ export function look(id: string, state: PhoneState, appName: (pkg: string) => st
   const base = { id, name: control.name, icon: control.icon, color: control.color };
   const onOff = (v: boolean | null | undefined) => (v === null || v === undefined ? 'Tap to switch' : v ? 'On' : 'Off');
   const switched = (on: boolean) => ({ ...base, on, state: NEEDS_WRITE.includes(id) && !state.canWrite ? 'Needs permission' : on ? 'On' : 'Off' });
-  const missing = { ...base, on: false, dim: true, state: 'Not on this phone' };
+  const missing = { ...base, on: false, dim: true, state: 'Not here' };
   switch (id) {
     case 'torch':
       return state.hasTorch ? switched(state.torch) : missing;
@@ -234,7 +234,8 @@ export function Controls({ cc, onClose }: {
       case 'scanQr':
         return void cc.scanCodeAsync().then((text) => text && setSheet({ kind: 'scanned', text }), (e) => {
           noted('controls')(e);
-          setMessage('The scanner is not available on this phone.');
+          // Google's scanner won't run here: the phone's own camera reads codes too.
+          if (act('camera') === 'ok') setMessage('Point the camera at the code.');
         });
       case 'makeQr':
       case 'clipboard':
