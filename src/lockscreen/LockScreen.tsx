@@ -571,7 +571,7 @@ function Notes({
         accessibilityRole="button"
         accessibilityLabel={`${items.length} notifications. Tap to show`}
       >
-        <Card dark={dark} style={styles.countPill}>
+        <Card style={[styles.countPill, styles.noteGlass]}>
           <Ionicons name="notifications" size={15} color="#fff" />
           <Text style={styles.countText}>
             {items.length} {items.length === 1 ? 'notification' : 'notifications'}
@@ -589,7 +589,7 @@ function Notes({
           {items.map((n) => (
             <SwipeAway key={n.key} enabled={clears} onClear={() => clearKeys([n])}>
               <Pressable onPress={() => open(n)} accessibilityLabel={hidden ? `${n.appLabel} notification` : `${n.appLabel}: ${n.title}`}>
-                <Card dark={dark} style={styles.note}>
+                <Card style={[styles.note, styles.noteGlass]}>
                   <AppBadge packageName={n.packageName} size={34} />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.noteTitle} numberOfLines={1}>
@@ -622,7 +622,7 @@ function Notes({
               onClear={() => clearKeys(items.filter((n) => n.packageName === s.packageName))}
             >
               <Pressable onPress={() => open(newest)} accessibilityLabel={`${s.appLabel}, ${s.count} notifications`}>
-                <Card dark={dark} style={styles.note}>
+                <Card style={[styles.note, styles.noteGlass]}>
                   <AppBadge packageName={s.packageName} size={36} />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.noteTitle} numberOfLines={1}>
@@ -634,7 +634,7 @@ function Notes({
                   </View>
                   <Text style={styles.noteWhen}>{ago(s.latest, now)}</Text>
                 </Card>
-                {s.count > 1 && <View style={[styles.peek, dark && { backgroundColor: 'rgba(12,12,20,0.4)' }]} />}
+                {s.count > 1 && <View style={styles.peek} />}
               </Pressable>
             </SwipeAway>
           );
@@ -1157,7 +1157,9 @@ const styles = StyleSheet.create({
   hintText: { color: 'rgba(255,255,255,0.92)', fontSize: 12, fontWeight: '600', textShadowColor: 'rgba(0,0,0,0.35)', textShadowRadius: 4 },
   glance: { color: 'rgba(255,255,255,0.9)', fontSize: 13, textAlign: 'center', marginTop: 8 },
   note: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 13, paddingVertical: 11 },
-  noteTitle: { color: '#fff', fontSize: 14, fontWeight: '600' },
+  // Clear glass, the owner's pick: the wallpaper shows through, so the words carry a soft shadow.
+  noteGlass: { backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.32)' },
+  noteTitle: { color: '#fff', fontSize: 14, fontWeight: '600', textShadowColor: 'rgba(0,0,0,0.4)', textShadowRadius: 4 },
   noteSub: { color: 'rgba(220,228,245,0.92)', fontSize: 12.5, marginTop: 1 },
   noteWhen: { color: 'rgba(205,214,235,0.9)', fontSize: 11, alignSelf: 'flex-start' },
   peek: { height: 9, marginHorizontal: 12, borderBottomLeftRadius: 16, borderBottomRightRadius: 16, backgroundColor: 'rgba(255,255,255,0.1)' },
