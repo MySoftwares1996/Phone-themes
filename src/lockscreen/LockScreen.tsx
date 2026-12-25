@@ -513,6 +513,8 @@ function CardList({ children, finger }: { children: ReactNode; finger: ListTouch
         <View
           key={key}
           style={{ opacity: whole(boxes[key]) ? 1 : 0 }}
+          // Not on show, so not there to be tapped or swiped away either.
+          pointerEvents={whole(boxes[key]) ? 'auto' : 'none'}
           onLayout={(e) => {
             const { y, height } = e.nativeEvent.layout;
             setBoxes((was) => (was[key]?.y === y && was[key]?.height === height ? was : { ...was, [key]: { y, height } }));
