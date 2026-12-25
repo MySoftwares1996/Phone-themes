@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="launcherkit_lock_label">Phone Themes swipe and lock screen</string>
-  <string name="launcherkit_lock_description">Opens your Notification Center and Control Center when you swipe down from the top of any screen, shows your lock screen design and the charging animation. It notices which system panels are open, the screen turning on and off, and the charger. It does not read what you type, and nothing leaves the phone.</string>
+  <string name="launcherkit_lock_description">Opens your Notification Center and Control Center when you swipe down from the top of any screen, shows your lock screen design and the charging animation. It notices which system panels are open, the screen turning on and off, and the charger. When you press a switch such as Wi-Fi or mobile data in Control Center, it opens Android\'s quick settings and presses that switch for you. It does not read what you type, and nothing leaves the phone.</string>
 
   <!-- Dark until the page draws, edge to edge, no open or close animation. -->
   <style name="LauncherKit.LockScreen" parent="Theme.AppCompat.NoActionBar">

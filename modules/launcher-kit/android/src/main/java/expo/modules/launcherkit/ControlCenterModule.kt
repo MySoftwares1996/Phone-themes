@@ -95,6 +95,11 @@ class ControlCenterModule : Module() {
     /** "ok", "needs_service", "needs_bluetooth", "unsupported" or "failed". */
     Function("action") { name: String, value: Double -> action(name, value.roundToInt()) }
 
+    /** Presses that control's switch in Android's quick settings: see [QuickTap]. */
+    Function("quickTap") { id: String ->
+      LockScreenService.instance?.let { QuickTap.press(it, id) } ?: "needs_service"
+    }
+
     Function("getBluetoothDevices") {
       runCatching { context.getSystemService(BluetoothManager::class.java)?.adapter?.bondedDevices?.mapNotNull { it.name }?.sorted() }.getOrNull()
     }
@@ -374,6 +379,10 @@ class ControlCenterModule : Module() {
       "internet" to (caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true),
       "wifi" to runCatching { context.getSystemService(WifiManager::class.java).isWifiEnabled }.getOrNull(),
       "bluetooth" to runCatching { context.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled }.getOrNull(),
+      "mobileData" to runCatching {
+        if (Build.VERSION.SDK_INT >= 26) context.getSystemService(android.telephony.TelephonyManager::class.java)?.isDataEnabled else null
+      }.getOrNull(),
+      "darkMode" to (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES),
       "airplane" to (Settings.Global.getInt(resolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1),
       "location" to runCatching {
         if (Build.VERSION.SDK_INT >= 28) context.getSystemService(LocationManager::class.java).isLocationEnabled else null

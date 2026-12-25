@@ -47,6 +47,7 @@ jest.mock('../src/controlcenter/native', () => {
     getBluetoothDevices: () => null,
     action: (name: string, v: number) => (mockCalls.push(['action', name, v]), name === 'lockNow' ? 'needs_service' : 'ok'),
     readClipboard: () => 'copied words',
+    quickTap: (id: string) => (mockCalls.push(['quick', id]), 'ok'),
     copyText: () => {},
     scanCodeAsync: async () => 'hello',
     getHistoryAsync: async () => mockHistory,
@@ -152,13 +153,13 @@ test('switches change the phone, and a missing permission is explained before An
   expect(mockCalls).toContainEqual(['access', 'dnd']);
 });
 
-test('silent is skipped until it is allowed, and Wi-Fi only opens its page', async () => {
+test('silent is skipped until it is allowed, and Wi-Fi is switched through quick settings', async () => {
   await open();
   await press('More');
   await press('Ring');
   expect(mockCalls).toContainEqual(['set', 'ringer', 1]);
   await press('Wi-Fi');
-  expect(mockCalls).toContainEqual(['page', 'wifi']);
+  expect(mockCalls).toContainEqual(['quick', 'wifi']);
 });
 
 test('shortcuts can be removed and added', async () => {

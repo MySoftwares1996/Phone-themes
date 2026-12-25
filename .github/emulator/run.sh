@@ -600,6 +600,22 @@ add_tile() {
   in_panel || pull_right
   press_ "^Done$"; sleep 1; scroll_up
 }
+# The switches Android keeps to itself: pressed for us in quick settings.
+adb shell settings put secure sysui_qs_tiles "internet,bt,airplane,dark,location,battery"
+sleep 3
+press_ "^Aeroplane mode$"; sleep 6
+[ "$(setting global airplane_mode_on)" = 1 ] && pass "Aeroplane mode turns on from its tile" || { shot quick-airplane; fail "Aeroplane mode did not turn on"; why; }
+shade_open && fail "Quick settings stayed open" || pass "Quick settings are closed again"
+in_panel || pull_right
+press_ "^Aeroplane mode$"; sleep 6
+[ "$(setting global airplane_mode_on)" = 0 ] && pass "Aeroplane mode turns off from its tile" || { shot quick-airplane-off; fail "Aeroplane mode did not turn off"; why; }
+in_panel || pull_right
+night() { sh_ cmd uimode night | tr -d '\r'; }
+was=$(night); press_ "^Dark mode$"; sleep 7
+[ "$(night)" != "$was" ] && pass "Dark mode switches from its tile" || { shot quick-dark; fail "Dark mode did not switch"; why; }
+home; pull_right
+press_ "^Dark mode$"; sleep 7
+home; pull_right
 bright=$(setting system screen_brightness)
 xy=$(dump; find_node "^Brightness$") && { x=${xy% *}; y=${xy#* }; sleep 4; adb shell input swipe $x $((y - H / 25)) $x $((y + H / 25)) 400; sleep 2; }
 [ "$(setting system screen_brightness)" != "$bright" ] && pass "The upright brightness slider changes the phone" || fail "Brightness did not change"

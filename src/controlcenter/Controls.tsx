@@ -34,7 +34,7 @@ const NEEDS_SERVICE = ['lockNow', 'screenshot', 'powerMenu'];
 const ASK: Record<Ask, string> = {
   write: 'For brightness, rotation, screen timeout, text size and touch sounds, Android needs you to allow “Modify system settings” for Phone Themes.',
   dnd: 'For Do not disturb and silent, Android needs you to allow “Do Not Disturb access” for Phone Themes.',
-  service: 'For screenshot, lock and the power menu, turn on “Phone Themes swipe and lock screen” under Accessibility.',
+  service: 'For this, turn on “Phone Themes swipe and lock screen” under Accessibility.',
 };
 
 /** How one control stands right now, read from the phone: never a guess. */
@@ -45,7 +45,7 @@ export function look(id: string, state: PhoneState, appName: (pkg: string) => st
     return { id, name, icon: null, color: '#0A6FE8', state: 'Open', on: false };
   }
   const base = { id, name: control.name, icon: control.icon, color: control.color };
-  const onOff = (v: boolean | null | undefined, after = '') => (v === null || v === undefined ? `Android ${after ? 'panel' : 'settings'} ›` : `${v ? 'On' : 'Off'}${after}`);
+  const onOff = (v: boolean | null | undefined) => (v === null || v === undefined ? 'Tap to switch' : v ? 'On' : 'Off');
   const switched = (on: boolean) => ({ ...base, on, state: NEEDS_WRITE.includes(id) && !state.canWrite ? 'Needs permission' : on ? 'On' : 'Off' });
   const missing = { ...base, on: false, dim: true, state: 'Not on this phone' };
   switch (id) {
@@ -68,17 +68,22 @@ export function look(id: string, state: PhoneState, appName: (pkg: string) => st
     case 'bluetooth':
       return { ...base, on: state.bluetooth === true, state: state.bluetooth === null ? 'Not on this phone' : state.bluetooth ? 'On' : 'Off' };
     case 'wifi':
-      return { ...base, on: state.wifi === true, state: onOff(state.wifi, ' · panel ›') };
+      return { ...base, on: state.wifi === true, state: onOff(state.wifi) };
     case 'nfc':
-      return state.nfc === null ? missing : { ...base, on: state.nfc, state: onOff(state.nfc, ' · panel ›') };
+      return state.nfc === null ? missing : { ...base, on: state.nfc, state: onOff(state.nfc) };
     case 'mobileData':
-      return { ...base, on: state.network === 'mobile', state: 'Android panel ›' };
+      return { ...base, on: state.mobileData === true, state: onOff(state.mobileData) };
     case 'airplane':
-      return { ...base, on: state.airplane, state: `${state.airplane ? 'On' : 'Off'} ›` };
+      return { ...base, on: state.airplane, state: onOff(state.airplane) };
     case 'location':
-      return { ...base, on: state.location === true, state: state.location === null ? 'Settings ›' : `${state.location ? 'On' : 'Off'} ›` };
+      return { ...base, on: state.location === true, state: onOff(state.location) };
     case 'batterySaver':
-      return { ...base, on: state.batterySaver, state: `${state.batterySaver ? 'On' : 'Off'} ›` };
+      return { ...base, on: state.batterySaver, state: onOff(state.batterySaver) };
+    case 'darkMode':
+      return { ...base, on: state.darkMode === true, state: onOff(state.darkMode) };
+    case 'hotspot':
+    case 'nightLight':
+      return { ...base, on: false, state: 'Tap to switch' };
     case 'vpn':
       return { ...base, on: !!state.vpn, state: `${state.vpn ? 'On' : 'Off'} ›` };
     case 'record':
@@ -162,8 +167,16 @@ export function Controls({ cc, onClose }: {
     return result;
   };
 
+  /** For what Android lets no app switch: its quick settings are opened and the switch pressed there. */
+  const quick = (id: string) => {
+    const result = cc.quickTap?.(id);
+    if (result === undefined) return open(CONTROLS.find((c) => c.id === id)?.page ?? id);
+    setAsk(result === 'needs_service' ? 'service' : null);
+    if (result === 'failed' || result === 'unsupported') setMessage('The phone could not do that.');
+  };
+
   const bluetooth = () => {
-    if (state.bluetooth) return open('bluetooth');
+    if (state.bluetooth) return quick('bluetooth');
     if (act('bluetoothOn') !== 'needs_bluetooth') return;
     PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT)
       .then((answer) => {
@@ -194,6 +207,16 @@ export function Controls({ cc, onClose }: {
         return set(id, state[id] ? 0 : 1);
       case 'bluetooth':
         return bluetooth();
+      case 'wifi':
+      case 'mobileData':
+      case 'airplane':
+      case 'hotspot':
+      case 'location':
+      case 'batterySaver':
+      case 'darkMode':
+      case 'nfc':
+      case 'nightLight':
+        return quick(id);
       case 'record':
         return void act(state.recording ? 'recordStop' : 'recordStart');
       case 'screenshot':

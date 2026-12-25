@@ -46,6 +46,8 @@ export type PhoneState = {
   service: boolean;
   recording: boolean;
   canRecord: boolean;
+  mobileData?: boolean | null;
+  darkMode?: boolean;
 };
 
 export type ActionResult = 'ok' | 'needs_service' | 'needs_bluetooth' | 'unsupported' | 'failed';
@@ -71,6 +73,8 @@ type ControlCenterModule = {
   snoozeNotification(key: string, minutes: number): boolean;
   getDevice(): DeviceInfo;
   action(name: string, value: number): ActionResult;
+  /** Presses the control's switch in Android's quick settings. */
+  quickTap(id: string): ActionResult;
   getBluetoothDevices(): string[] | null;
   readClipboard(): string;
   copyText(text: string): void;
