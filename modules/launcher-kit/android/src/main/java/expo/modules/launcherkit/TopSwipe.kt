@@ -151,15 +151,16 @@ class TopSwipe(private val service: AccessibilityService) {
       return
     }
     if (!shadeOpen()) {
-      // It may still be sliding down, with no further event once it has arrived: look once more.
+      // It may still be sliding down, with no further event once it has arrived: look again as it comes.
       main.removeCallbacks(again)
-      main.postDelayed(again, 400)
+      LOOK_AGAIN_MS.forEach { main.postDelayed(again, it) }
       return
     }
     takeOver((event.text.joinToString(" ") + " " + (event.contentDescription ?: "")).lowercase())
   }
 
   private val again = Runnable { if (on && !locked() && SystemClock.uptimeMillis() >= allowSystemUntil && shadeOpen()) takeOver("") }
+  private var unknownSaidAt = 0L
 
   private fun takeOver(words: String) {
     val now = SystemClock.uptimeMillis()
@@ -189,8 +190,12 @@ class TopSwipe(private val service: AccessibilityService) {
       val root = w.root
       val found = "notificationshade" in title || "statusbar" in title ||
         (root != null && SHADE_IDS.any { root.findAccessibilityNodeInfosByViewId("com.android.systemui:id/$it").isNotEmpty() })
-      // Names only of system windows, to find out what a phone calls its panel.
-      Log.i(TAG, "System window \"$title\" of ${root?.packageName}: panel=$found")
+      // Names only of system windows, to find out what a phone calls its panel. One not known to be it goes where
+      // the problem report picks it up, at most every ten seconds.
+      if (!found && SystemClock.uptimeMillis() - unknownSaidAt > 10_000) {
+        unknownSaidAt = SystemClock.uptimeMillis()
+        Log.w(TAG, "Large system window \"$title\" of ${root?.packageName} not taken for Android's panel")
+      }
       found
     }
   }.getOrDefault(false)
@@ -208,6 +213,7 @@ class TopSwipe(private val service: AccessibilityService) {
     const val CONTROLS = "controls"
     private const val TAG = "PhoneThemes"
     private const val UNLOCK_GRACE_MS = 1500L
+    private val LOOK_AGAIN_MS = longArrayOf(120, 300, 600, 1000)
     private val SHADE_IDS = listOf("notification_panel", "notification_stack_scroller", "quick_settings_panel", "quick_qs_panel", "qs_frame")
 
     @Volatile private var allowSystemUntil = 0L
@@ -215,6 +221,11 @@ class TopSwipe(private val service: AccessibilityService) {
     /** The person asked for Android's own panel: leave it alone until it closes. */
     fun allowSystem() {
       allowSystemUntil = SystemClock.uptimeMillis() + 2500
+    }
+
+    /** The switch has been pressed and the panel put away: from a moment on, it is taken over again. */
+    fun stopAllowingSystem() {
+      allowSystemUntil = SystemClock.uptimeMillis() + 600
     }
   }
 }

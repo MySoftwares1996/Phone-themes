@@ -219,7 +219,7 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
       <Pressable accessibilityRole="button" accessibilityLabel="Show history" hitSlop={10} onPress={onHistory}>
         <Text style={styles.history}>History</Text>
       </Pressable>
-      {/* The rings and buttons sit at the foot of the screen, as on the lock screen they are drawn after. */}
+      {/* The rings sit at the foot of the screen, as on the lock screen they are drawn after. */}
       <View style={styles.fill} />
       <View style={styles.rings}>
         {rings.map(([value, label]) => (
@@ -228,14 +228,6 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
             <Text style={styles.ringLabel} numberOfLines={1}>{label}</Text>
           </View>
         ))}
-      </View>
-      <View style={styles.foot}>
-        <Soft accessibilityRole="button" accessibilityLabel="Torch" onPress={() => void controlCenter?.set?.('torch', controlCenter.getState().torch ? 0 : 1)} style={styles.round}>
-          <Ionicons name="flashlight" size={22} color="#FFFFFF" />
-        </Soft>
-        <Soft accessibilityRole="button" accessibilityLabel="Camera" onPress={() => void controlCenter?.action?.('camera', 0)} style={styles.round}>
-          <Ionicons name="camera" size={22} color="#FFFFFF" />
-        </Soft>
       </View>
     </View>
   );
@@ -268,6 +260,4 @@ const styles = StyleSheet.create({
   ring: { width: 58, height: 58, borderRadius: 29, borderWidth: 4, borderColor: 'rgba(255,255,255,0.55)', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.08)' },
   ringValue: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
   ringLabel: { color: 'rgba(255,255,255,0.7)', fontSize: 8 },
-  foot: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: space.xl },
-  round: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)' },
 });
