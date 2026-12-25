@@ -568,6 +568,8 @@ for try in 1 2 3; do see "$CC" && break; why; pull_right; done
 [ "$try" = 1 ] || log "NOTE  The right pull over the Notification Center needed $try tries"
 is "$CC" "A right pull while the Notification Center is open shows Control Center"
 pull_left
+for try in 1 2 3; do see "$NC" && break; why; pull_left; done
+[ "$try" = 1 ] || log "NOTE  The left pull over the Control Center needed $try tries"
 is "$NC" "A left pull while Control Center is open shows Notification Center"
 home; sleep 2
 in_panel && fail "Home did not leave the centre" || pass "Home leaves the centre"

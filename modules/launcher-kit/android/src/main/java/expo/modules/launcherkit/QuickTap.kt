@@ -9,6 +9,7 @@ import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.util.Log
 import android.view.Gravity
 import android.view.PixelCopy
@@ -52,6 +53,8 @@ object QuickTap {
   private var cover: List<ImageView> = emptyList()
   /** Kept bare between the two pieces, near the foot of the screen where Android's panel has nothing. */
   private const val GAP = 3
+  /** By this look every page has been seen, and the first one is back: whatever goes by the name there is pressed. */
+  private const val LAST_PAGE_TRY = 12
 
   fun press(service: AccessibilityService, id: String, screen: Window?): String {
     val names = NAMES[id] ?: return "unsupported"
@@ -142,7 +145,9 @@ object QuickTap {
   private fun look(service: AccessibilityService, id: String, names: List<String>, tries: Int) {
     runCatching {
       TopSwipe.allowSystem()
-      val tile = find(service, names)
+      // In aeroplane mode the Internet tile says "Aeroplane mode" too, and only the real switch shows as on. It may be on
+      // a further page, so one that shows as off is passed over until the pages have been looked through.
+      val tile = find(service, names)?.takeUnless { id == "airplane" && tries < LAST_PAGE_TRY && airplaneOn(service) && !it.isChecked }
       if (tile != null && tile.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
         main.postDelayed({ finish(service) }, 500)
       } else if (tries > 2 && !open(service)) {
@@ -159,7 +164,7 @@ object QuickTap {
         // Where scrolling moves no page, a swipe does: to the next page, and later back, as the panel may have
         // been left on the second one.
         if (tries == 6) swipe(service, forward = true)
-        if (tries == 11) swipe(service, forward = false)
+        if (tries == LAST_PAGE_TRY - 1) swipe(service, forward = false)
         main.postDelayed({ look(service, id, names, tries + 1) }, 250)
       } else {
         // Written where the problem report picks it up, with what the switches here are called.
@@ -180,6 +185,9 @@ object QuickTap {
       Log.w(TAG, "Quick tap failed: ${it.javaClass.simpleName}")
     }
   }
+
+  private fun airplaneOn(service: AccessibilityService) =
+    Settings.Global.getInt(service.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1
 
   /** Whether Android's panel still covers the screen. */
   private fun open(service: AccessibilityService): Boolean = roots(service).any { root ->
