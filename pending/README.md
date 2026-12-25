@@ -35,6 +35,10 @@ asked for on 24 Dec, together with the calendar fix (a holiday no longer hides t
   only worked when pressed hard): the middle of both edges no longer refuses Android's Back gesture. A sideways
   swipe that starts away from the edge still changes centre. Apply with `git apply pending/soft-back.patch`.
 
+- **Incoming calls full screen, no banner** (`full-screen-calls.patch`, owner's request of 25 Dec): the call's
+  notification goes up quietly while the call screen opens; the banner appears only if the screen did not open
+  within 1.5 s. Apply with `git apply pending/full-screen-calls.patch`.
+
 ## Already built
 
 The lock screen and Android 17 targeting went into the APK the owner asked for with "all pending items" (24 Dec).
