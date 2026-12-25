@@ -72,6 +72,7 @@ import { ControlCenterPage } from '../src/controlcenter/ControlCenterPage';
 import { Panel } from '../src/controlcenter/Panel';
 import { pullDown } from '../src/systemPanels';
 import { byApp, isLive, Now } from '../src/controlcenter/Now';
+import { onCard } from '../src/controlcenter/SwipeAway';
 import { DEFAULT_TILES, moveUp, searchControls } from '../src/controlcenter/tiles';
 import { qrRows } from '../src/controlcenter/ToolSheet';
 import {
@@ -339,10 +340,31 @@ test('one app\u2019s notifications can be cleared from its card', async () => {
   await act(async () => {
     r = create(<Now items={[n('one', 'Water'), n('two', 'Water'), n('three', 'Work')]} onOpened={() => {}} />);
   });
-  await act(async () => r.root.findAll((x) => !!x.props?.onLongPress && x.props.accessibilityHint === 'Touch and hold for more' && typeof x.type !== 'string')[0].props.onLongPress());
+  await act(async () => r.root.findAll((x) => !!x.props?.onLongPress && x.props.accessibilityHint === 'Touch and hold for more, swipe sideways to clear' && typeof x.type !== 'string')[0].props.onLongPress());
+  // Opened, each slides on its own, and "Clear all from Water" stays; there is no Clear button on each one.
+  expect(r.root.findAll((x) => x.props?.accessibilityLabel === 'Clear one')).toHaveLength(0);
   await press('Clear Water');
   expect(gone).toEqual(['one', 'two']);
   expect(shows('three')).toBe(true);
+});
+
+test('a sideways swipe on a notification clears it, and does not change centre', async () => {
+  const kit = jest.requireMock('../modules/launcher-kit').LauncherKit;
+  const gone: string[] = [];
+  const n = (key: string) => ({ key, packageName: key, appName: key, title: key, text: '', postTime: 1, secret: false, clearable: true });
+  kit.dismissNotification = (k: string) => gone.push(k);
+  await act(async () => {
+    r = create(<Now items={[n('one'), n('two')]} onOpened={() => {}} />);
+  });
+  const card = r.root.findAll((x) => !!x.props?.onTouchStart && typeof x.type === 'string')[0];
+  act(() => card.props.onTouchStart());
+  expect(onCard.now).toBe(true);
+  act(() => card.props.onTouchEnd());
+  expect(onCard.now).toBe(false);
+  const first = r.root.findAll((x) => !!x.props?.onAccessibilityAction && typeof x.type !== 'string')[0];
+  await act(async () => first.props.onAccessibilityAction({ nativeEvent: { actionName: 'clear' } }));
+  expect(gone).toEqual(['one']);
+  expect(shows('two')).toBe(true);
 });
 
 test('clear all removes what it can and snoozes what Android keeps', async () => {

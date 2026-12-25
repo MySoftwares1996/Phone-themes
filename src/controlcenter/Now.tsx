@@ -11,6 +11,7 @@ import { whenText } from './logic';
 import { controlCenter } from './native';
 import { Button, local } from './parts';
 import { Soft } from './Soft';
+import { SwipeAway } from './SwipeAway';
 
 /** Apps in the order of their newest notification. */
 export function byApp(items: AppNotification[]): AppNotification[][] {
@@ -56,7 +57,7 @@ function Actions({ n, onSnoozed }: { n: AppNotification; onSnoozed: () => void }
   );
 }
 
-/** What is on the phone at this moment, by app: tap to open, or clear. */
+/** What is on the phone at this moment, by app: tap to open, swipe to the side to clear. */
 /**
  * Android ignores a request to remove a running service or a pinned reminder, but it does let a notification reader
  * snooze it, which takes it off the phone's panel too. A day, after which it comes back if it is still true.
@@ -66,7 +67,7 @@ const PUT_AWAY_MINUTES = 24 * 60;
 const CALL = /^(hang ?up|end( call)?|answer|decline)$/i;
 const CALL_OR_ALARM = /(incallui|dialer|telecom|deskclock|alarmclock)/i;
 
-/** A call, an alarm or the music that is playing: "Clear all" leaves these; only their own Clear takes them off. */
+/** A call, an alarm or the music that is playing: "Clear all" leaves these; only a swipe of their own takes them off. */
 export function isLive(n: AppNotification, playing: string | undefined): boolean {
   if (n.clearable) return false;
   return n.packageName === playing || CALL_OR_ALARM.test(n.packageName) || !!n.actions?.some((a) => CALL.test(a.title.trim()));
@@ -130,54 +131,65 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
     const open = expanded.includes(app.packageName);
     const name = app.appName ?? app.packageName;
     const toggle = () => setExpanded(open ? expanded.filter((p) => p !== app.packageName) : [...expanded, app.packageName]);
-    return (
-      <View key={app.packageName}>
-        <View style={styles.card}>
-          {(open ? group : group.slice(0, 1)).map((n) => (
-            <View key={id(n)} style={styles.item}>
-              <View style={styles.row}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityHint="Touch and hold for more"
-                style={[styles.row, styles.press]}
-                onPress={() => {
-                  if (LauncherKit?.openNotification?.(n.key)) onOpened();
-                }}
-                onLongPress={toggle}
-              >
-                <AppBadge packageName={app.packageName} size={36} />
-                <View style={styles.words}>
-                  <View style={styles.titleRow}>
-                    <Text style={styles.title} numberOfLines={1}>{n.title || name}</Text>
-                    <Text style={styles.faint}>{whenText(n.postTime, now).replace(/^Today /, '')}</Text>
-                  </View>
-                  {/* Closed, the lines run on, so a short first one ("Hi,") does not use up the room. */}
-                  {n.text ? <Text style={styles.text} numberOfLines={open ? undefined : 2}>{open ? n.text : n.text.replace(/\s*\n\s*/g, ' ')}</Text> : null}
-                </View>
-              </Pressable>
-                {/* The arrow opens the whole message and its buttons; tapping the words still opens the app. */}
-                <Soft accessibilityRole="button" accessibilityLabel={`${open ? 'Hide' : 'Show'} details of ${n.title || name}`} accessibilityState={{ expanded: open }} hitSlop={10} onPress={toggle} style={styles.arrow}>
-                  <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color="#FFFFFF" />
-                </Soft>
+    // One card on show (closed, or the app's only one) slides as a whole; opened with several, each slides alone.
+    const solo = !open || group.length === 1;
+    const entry = (n: AppNotification) => (
+      <View style={styles.item}>
+        <View style={styles.row}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint="Touch and hold for more, swipe sideways to clear"
+            accessibilityActions={[{ name: 'clear', label: 'Clear' }]}
+            onAccessibilityAction={(e) => e.nativeEvent.actionName === 'clear' && clear(solo ? group : [n])}
+            style={[styles.row, styles.press]}
+            onPress={() => {
+              if (LauncherKit?.openNotification?.(n.key)) onOpened();
+            }}
+            onLongPress={toggle}
+          >
+            <AppBadge packageName={app.packageName} size={36} />
+            <View style={styles.words}>
+              <View style={styles.titleRow}>
+                <Text style={styles.title} numberOfLines={1}>{n.title || name}</Text>
+                <Text style={styles.faint}>{whenText(n.postTime, now).replace(/^Today /, '')}</Text>
               </View>
-              {open && (
-                <>
-                  <Actions n={n} onSnoozed={() => gone([n])} />
-                  <View style={local.actions}>
-                    <Soft accessibilityRole="button" accessibilityLabel={`Clear ${n.title}`} onPress={() => clear([n])} style={styles.action}>
-                      <Text style={styles.actionText}>Clear</Text>
-                    </Soft>
-                  </View>
-                </>
-              )}
+              {/* Closed, the lines run on, so a short first one ("Hi,") does not use up the room. */}
+              {n.text ? <Text style={styles.text} numberOfLines={open ? undefined : 2}>{open ? n.text : n.text.replace(/\s*\n\s*/g, ' ')}</Text> : null}
             </View>
-          ))}
+          </Pressable>
+          {/* The arrow opens the whole message and its buttons; tapping the words still opens the app. */}
+          <Soft accessibilityRole="button" accessibilityLabel={`${open ? 'Hide' : 'Show'} details of ${n.title || name}`} accessibilityState={{ expanded: open }} hitSlop={10} onPress={toggle} style={styles.arrow}>
+            <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color="#FFFFFF" />
+          </Soft>
+        </View>
+        {open && <Actions n={n} onSnoozed={() => gone([n])} />}
+      </View>
+    );
+    const box = (
+      <View style={styles.card}>
+        {solo
+          ? entry(app)
+          : group.map((n) => (
+              <SwipeAway key={id(n)} onClear={() => clear([n])}>
+                {entry(n)}
+              </SwipeAway>
+            ))}
           {open && group.length > 1 && (
             <Soft accessibilityRole="button" accessibilityLabel={`Clear ${name}`} onPress={() => clear(group)} style={styles.action}>
               <Text style={styles.actionText}>{`Clear all from ${name}`}</Text>
             </Soft>
           )}
-        </View>
+      </View>
+    );
+    return (
+      <View key={app.packageName}>
+        {solo ? (
+          <SwipeAway key={id(app)} onClear={() => clear(group)}>
+            {box}
+          </SwipeAway>
+        ) : (
+          box
+        )}
         {/* The edges of the ones underneath, as a stack of cards shows them. */}
         {!open && group.length > 1 && (
           <Pressable accessibilityRole="button" accessibilityLabel={`${name}, ${group.length}`} hitSlop={8} onPress={toggle}>

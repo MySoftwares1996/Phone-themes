@@ -13,6 +13,7 @@ import { Controls } from './Controls';
 import { History } from './History';
 import { controlCenter } from './native';
 import { Now } from './Now';
+import { onCard } from './SwipeAway';
 import { useStepBack } from './useStepBack';
 
 // The colours of the pictures the owner chose, one for each centre.
@@ -92,7 +93,8 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
     return PanResponder.create({
       onMoveShouldSetPanResponderCapture: (_, g) => {
         up = !isAcross(g.dx, g.dy) && isUp(g.dx, g.dy) && atEnd(list);
-        return up || isAcross(g.dx, g.dy);
+        // Sideways on a notification is for clearing it.
+        return up || (isAcross(g.dx, g.dy) && !onCard.now);
       },
       onPanResponderTerminationRequest: () => false,
       onPanResponderRelease: (_, g) => {
