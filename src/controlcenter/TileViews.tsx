@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image, StyleSheet, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 
 import { useAppIcon } from '../components/InstalledAppIcon';
 import { Text } from '../design/systemFont';
@@ -24,7 +25,21 @@ function AppPicture({ packageName, size }: { packageName: string; size: number }
   return icon ? <Image source={{ uri: icon }} style={box} /> : <View style={box} />;
 }
 
+/** The owner's picks for these two, in place of Ionicons: scissors and a leaf from Phosphor Icons (MIT). */
+const DRAWN: Record<string, string> = {
+  screenshot: 'M236.52,187.09l-143-97.87a36,36,0,1,0-14.38,17.27l21.39,21.69L79.15,149.54l0,0a35.91,35.91,0,1,0,14.38,17.27l26.91-18.41L170,198.64a32.26,32.26,0,0,0,22.7,9.37,31.52,31.52,0,0,0,4.11-.27l.28,0,36.27-6.11a8,8,0,0,0,3.19-14.5Zm-162.38-97A20,20,0,1,1,80,76,20,20,0,0,1,74.14,90.13Zm0,104A20,20,0,1,1,80,180,20,20,0,0,1,74.14,194.15Zm61-101.5L169.94,57.4a32.19,32.19,0,0,1,26.84-9.14l.28,0,36,6.07a8.21,8.21,0,0,1,6.09,4.42,8,8,0,0,1-2.67,10.12l-69.93,47.85a4,4,0,0,1-4.51,0l-26.31-18A4,4,0,0,1,135.18,92.65Z',
+  batterySaver: 'M223.45,40.07a8,8,0,0,0-7.52-7.52C139.8,28.08,78.82,51,52.82,94a87.09,87.09,0,0,0-12.76,49A101.72,101.72,0,0,0,46.7,175.2a4,4,0,0,0,6.61,1.43l85-86.3a8,8,0,0,1,11.32,11.32L56.74,195.94,42.55,210.13a8.2,8.2,0,0,0-.6,11.1,8,8,0,0,0,11.71.43l16.79-16.79c14.14,6.84,28.41,10.57,42.56,11.07q1.67.06,3.33.06A86.93,86.93,0,0,0,162,203.18C205,177.18,227.93,116.21,223.45,40.07Z',
+};
+
 function Picture({ tile, size, color }: { tile: TileLook; size: number; color: string }) {
+  const path = DRAWN[tile.id];
+  if (path) {
+    return (
+      <Svg width={size + 2} height={size + 2} viewBox="0 0 256 256">
+        <Path d={path} fill={color} />
+      </Svg>
+    );
+  }
   return tile.icon ? <Ionicons name={tile.icon} size={size} color={color} /> : <AppPicture packageName={tile.id.slice(4)} size={size + 6} />;
 }
 
