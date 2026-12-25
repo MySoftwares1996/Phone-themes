@@ -98,6 +98,10 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
         if: steps.apk.outputs.cache-hit != 'true'
+        # By default only the default branch may save Gradle's cache, so a work branch compiled everything from
+        # nothing each time. The tests run on the APK exactly as before.
+        with:
+          cache-read-only: false
 
       - name: Generate native Android project
         if: steps.apk.outputs.cache-hit != 'true'
@@ -109,7 +113,7 @@ jobs:
         if: steps.apk.outputs.cache-hit != 'true'
         working-directory: android
         run: |
-          ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
+          ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon --build-cache
           mkdir -p ../cached-apk
           cp app/build/outputs/apk/release/app-release.apk ../cached-apk/app.apk
           cp ../cached-apk/app.apk ../app.apk
