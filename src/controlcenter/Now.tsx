@@ -204,15 +204,15 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
     ? [
         [info.battery === null ? '—' : `${info.battery}%`, 'Battery'],
         [String(date.getDate()), date.toLocaleDateString(undefined, { weekday: 'short' })],
-        [device ? gigabytes(device.ramFree).replace(' GB', '') : '—', 'GB RAM'],
-        [gigabytes(info.storageFree).replace(' GB', ''), 'GB free'],
+        [device ? gigabytes(device.ramFree) : '—', 'RAM free'],
+        [gigabytes(info.storageFree), 'Space free'],
       ]
     : [];
   return (
     <View style={styles.page}>
       {clock}
-      {first && card(first)}
       {heading}
+      {first && card(first)}
       {shown.length === 0 && <Text style={styles.empty}>No notifications.</Text>}
       {rest.map(card)}
       {/* Said only beside a "Clear all" that leaves something behind. */}
