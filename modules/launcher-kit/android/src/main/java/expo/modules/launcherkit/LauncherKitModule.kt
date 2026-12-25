@@ -193,6 +193,7 @@ class LauncherKitModule : Module() {
 
     Function("supportsLockScreen") { true }
     Function("supportsChargingAnimation") { true }
+    Function("supportsChargeReminder") { true }
     Function("isLockServiceOn") { LockScreenService.isOn(context) }
     Function("openLockServiceSettings") {
       context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

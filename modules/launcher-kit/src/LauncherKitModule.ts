@@ -74,6 +74,8 @@ declare class LauncherKitModule extends NativeModule<{
   supportsLockScreen?(): boolean;
   /** Missing in builds without the charging animation. */
   supportsChargingAnimation?(): boolean;
+  /** Missing in builds without the reminder at 80%. */
+  supportsChargeReminder?(): boolean;
   /** Whether the user turned on the lock screen's service under Accessibility. */
   isLockServiceOn(): boolean;
   openLockServiceSettings(): void;

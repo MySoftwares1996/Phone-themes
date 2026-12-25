@@ -19,6 +19,7 @@ class LockScreenService : AccessibilityService() {
   private var watching = false
   private val charging by lazy { ChargingOverlay(this) }
   private var topSwipe: TopSwipe? = null
+  private var reminder: ChargeReminder? = null
   private val screen = object : BroadcastReceiver() {
     override fun onReceive(context: Context?, intent: Intent?) {
       when (intent?.action) {
@@ -51,6 +52,7 @@ class LockScreenService : AccessibilityService() {
       registerReceiver(screen, filter)
     }.isSuccess
     if (topSwipe == null) topSwipe = TopSwipe(this).also { it.start() }
+    if (reminder == null) reminder = ChargeReminder(this).also { runCatching { it.register() } }
   }
 
   /** The screen turned or changed size: the strips are made again to fit. */
@@ -64,6 +66,8 @@ class LockScreenService : AccessibilityService() {
     topSwipe?.stop()
     topSwipe = null
     charging.remove()
+    reminder?.let { runCatching { unregisterReceiver(it) } }
+    reminder = null
     if (watching) runCatching { unregisterReceiver(screen) }
     watching = false
     super.onDestroy()
