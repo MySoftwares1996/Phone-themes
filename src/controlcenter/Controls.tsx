@@ -559,9 +559,6 @@ export function Controls({ cc, onClose }: {
         <Soft accessibilityRole="button" accessibilityLabel="Edit tiles" onPress={() => setEditing(true)} style={styles.topButton}>
           <Ionicons name="add" size={22} color="#FFFFFF" />
         </Soft>
-        <Soft accessibilityRole="button" accessibilityLabel="Power menu button" onPress={() => press('powerMenu')} style={styles.topButton}>
-          <Ionicons name="power" size={20} color="#FFFFFF" />
-        </Soft>
       </View>
       {notices(true)}
       <View style={styles.row}>
