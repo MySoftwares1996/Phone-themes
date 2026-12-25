@@ -1,28 +1,19 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
 
-import { Text } from '../design/systemFont';
-import { Soft } from './Soft';
 import { onCard } from './SwipeAway';
-import { GLASS, LIT, Picture, SHINE, type TileLook } from './TileViews';
-import { CONTROLS } from './tiles';
+import { RoundTile, type TileLook } from './TileViews';
 
-/** Small round shortcuts to a page: three rows of four. */
+/** Round shortcuts to a page: three rows of four. */
 export const PER_PAGE = 12;
 
-/** The whole name where it fits under a small icon; a short one for the long ones ("DND" for Do not disturb). */
-const FITS = 11;
-function labelOf(tile: TileLook) {
-  return tile.name.length <= FITS || tile.id === 'ringer' ? tile.name : (CONTROLS.find((c) => c.id === tile.id)?.short ?? tile.name);
-}
-
-type Props = { tiles: TileLook[]; onPress: (id: string) => void; onHold: (id: string) => void };
+type Props = { tiles: TileLook[]; look: ViewStyle; onPress: (id: string) => void; onHold: (id: string) => void };
 
 /**
  * The shortcuts under the fixed half of Control Center, in pages moved sideways. A sideways swipe that starts
  * here turns the page; anywhere else it changes centre, as before.
  */
-export function SmallPages({ tiles, onPress, onHold }: Props) {
+export function SmallPages({ tiles, look, onPress, onHold }: Props) {
   const [width, setWidth] = useState(0);
   const [page, setPage] = useState(0);
   const pages = Array.from({ length: Math.ceil(tiles.length / PER_PAGE) }, (_, i) => tiles.slice(i * PER_PAGE, (i + 1) * PER_PAGE));
@@ -48,20 +39,7 @@ export function SmallPages({ tiles, onPress, onHold }: Props) {
           <View key={i} style={[styles.page, width ? { width } : null]}>
             {list.map((tile) => (
               <View key={tile.id} style={styles.cell}>
-                <Soft
-                  accessibilityRole="button"
-                  accessibilityLabel={tile.name}
-                  accessibilityState={{ selected: tile.on }}
-                  accessibilityHint={tile.state || undefined}
-                  onPress={() => onPress(tile.id)}
-                  onLongPress={() => onHold(tile.id)}
-                  style={[styles.round, tile.on && styles.lit, tile.dim && styles.dim]}
-                >
-                  <Picture tile={tile} size={22} color={tile.on ? tile.color : '#FFFFFF'} />
-                </Soft>
-                <Text numberOfLines={1} style={styles.name}>
-                  {labelOf(tile)}
-                </Text>
+                <RoundTile tile={tile} look={look} onPress={() => onPress(tile.id)} onLongPress={() => onHold(tile.id)} />
               </View>
             ))}
           </View>
@@ -79,13 +57,9 @@ export function SmallPages({ tiles, onPress, onHold }: Props) {
 }
 
 const styles = StyleSheet.create({
-  box: { gap: 8 },
-  page: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'flex-start', rowGap: 10 },
-  cell: { width: '25%', alignItems: 'center', gap: 4 },
-  round: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: GLASS, ...SHINE },
-  lit: { backgroundColor: LIT, borderColor: LIT },
-  dim: { opacity: 0.45 },
-  name: { color: '#D6F0FA', fontSize: 11, maxWidth: '96%' },
+  box: { gap: 10 },
+  page: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'flex-start', rowGap: 14 },
+  cell: { width: '25%', alignItems: 'center' },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 6 },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.3)' },
   dotOn: { backgroundColor: '#FFFFFF' },

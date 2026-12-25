@@ -10,7 +10,7 @@ import { TopSwipeCard } from './TopSwipeCard';
 
 const TABS = ['controls', 'history', 'reminders'] as const;
 const TAB_NAMES = { controls: 'Controls', history: 'Notifications', reminders: 'Reminders' };
-const BACKGROUND = require('../../assets/control-background.jpg') as number;
+const BACKGROUND = require('../../assets/control-background-27.jpg') as number;
 
 /** Settings → Control Center. */
 export function ControlCenterPage() {

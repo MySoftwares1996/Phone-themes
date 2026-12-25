@@ -56,11 +56,18 @@ test('more shortcuts are added once, and stay off once removed', async () => {
   expect(tiles()).toEqual(['torch']);
 });
 
-test('ten buttons stay put and the rest are small icons in pages of twelve', async () => {
+test('connections sit in their box, the rest in pages of twelve', async () => {
   mockStore.clear();
   mockStore.set('moreShortcuts', '2');
-  const ids = ['airplane', 'mobileData', 'wifi', 'bluetooth', 'hotspot', 'scanQr', 'torch', 'record', 'camera', 'batterySaver', 'rotation', 'ringer', 'calculator', 'alarms', 'screenshot', 'lockNow', 'location', 'dnd', 'calendar', 'timer', 'cast', 'darkMode', 'note', 'clipboard'];
+  const ids = ['airplane', 'mobileData', 'wifi', 'bluetooth', 'hotspot', 'scanQr', 'torch', 'record', 'camera', 'batterySaver', 'rotation', 'ringer', 'calculator', 'alarms', 'screenshot', 'lockNow', 'location', 'dnd', 'calendar', 'timer', 'cast'];
   mockStore.set('settings', JSON.stringify({ tiles: ids }));
   await draw();
+  // 21 chosen: four connections, rotation, Do not disturb and the ringer are placed; fourteen go to two pages.
   expect(find('Page 1 of 2').length).toBeGreaterThan(0);
+});
+
+test('with nothing playing the music buttons cannot be pressed', async () => {
+  mockStore.clear();
+  await draw();
+  expect(find('Play')[0].props.disabled).toBe(true);
 });

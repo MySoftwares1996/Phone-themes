@@ -1,0 +1,53 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Image, StyleSheet, View, type ViewStyle } from 'react-native';
+
+import { Text } from '../design/systemFont';
+import { useNowPlaying } from '../widgets/useWidgetData';
+import { Soft } from './Soft';
+
+/** What is playing, with its buttons. With nothing to control they are dimmed and cannot be pressed. */
+export function MusicCard({ look }: { look: ViewStyle }) {
+  const { playing, access, control, requestAccess } = useNowPlaying(true);
+  const buttons = [
+    ['previous', 'play-back', 'Previous'] as const,
+    playing?.playing ? (['pause', 'pause', 'Pause'] as const) : (['play', 'play', 'Play'] as const),
+    ['next', 'play-forward', 'Next'] as const,
+  ];
+  return (
+    <View style={[styles.card, look]}>
+      {playing?.art ? (
+        <Image source={{ uri: playing.art }} style={styles.art} />
+      ) : (
+        <View style={[styles.art, styles.noArt]}>
+          <Ionicons name="musical-notes" size={22} color="#FFFFFF" />
+        </View>
+      )}
+      {access === false ? (
+        <Soft accessibilityRole="button" onPress={requestAccess}>
+          <Text style={styles.title}>Allow to see music</Text>
+        </Soft>
+      ) : (
+        <Text numberOfLines={1} style={[styles.title, !playing && styles.quiet]}>{playing ? playing.title : 'Not playing'}</Text>
+      )}
+      {playing?.artist ? <Text numberOfLines={1} style={styles.artist}>{playing.artist}</Text> : null}
+      <View style={styles.buttons}>
+        {buttons.map(([action, icon, label]) => (
+          <Soft key={label} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !playing }} disabled={!playing} hitSlop={8} onPress={() => control(action)} style={!playing && styles.off}>
+            <Ionicons name={icon} size={action === 'previous' || action === 'next' ? 20 : 28} color="#FFFFFF" />
+          </Soft>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { flex: 1, height: 158, borderRadius: 34, alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 10 },
+  art: { width: 44, height: 44, borderRadius: 12 },
+  noArt: { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
+  title: { color: '#FFFFFF', fontSize: 13, fontWeight: '600', maxWidth: 130 },
+  quiet: { fontWeight: '400', opacity: 0.75 },
+  artist: { color: '#FFFFFF', opacity: 0.7, fontSize: 11 },
+  buttons: { flexDirection: 'row', alignItems: 'center', gap: 22 },
+  off: { opacity: 0.4 },
+});

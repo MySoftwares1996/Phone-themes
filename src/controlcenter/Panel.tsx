@@ -21,7 +21,7 @@ import { useStepBack } from './useStepBack';
 
 // The colours of the pictures the owner chose, one for each centre.
 const BACKGROUNDS = {
-  controls: require('../../assets/control-background.jpg') as number,
+  controls: require('../../assets/control-background-27.jpg') as number,
   notifications: require('../../assets/notification-background.jpg') as number,
 };
 

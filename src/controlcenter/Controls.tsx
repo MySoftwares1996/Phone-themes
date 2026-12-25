@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, Image, PermissionsAndroid, StyleSheet, View } from 'react-native';
+import { AppState, PermissionsAndroid, StyleSheet, View } from 'react-native';
 
 import { LauncherKit } from '../../modules/launcher-kit';
 import { Card, FILL, Heading, INK, PAGE, Row } from '../components/help/ui';
@@ -10,15 +10,16 @@ import { Text } from '../design/systemFont';
 import { space } from '../design/tokens';
 import { useInstalledApps } from '../hooks/useInstalledApps';
 import { noted } from '../support/errorLog';
-import { useNowPlaying } from '../widgets/useWidgetData';
+import { glass, readGlass } from './glass';
 import { HoldPopup, PopupChoices, PopupLabel, PopupLink, PopupSwitch } from './HoldPopup';
 import { gigabytes, readCcSettings, TIMEOUTS, timeoutName } from './logic';
 import { controlCenter, readSaved, writeSaved, type PhoneState } from './native';
+import { MusicCard } from './MusicCard';
 import { Button, local, Note, Pills } from './parts';
 import { SmallPages } from './SmallPages';
 import { Soft } from './Soft';
 import { useStepBack } from './useStepBack';
-import { GLASS, LIT, PillTile, RoundTile, SHINE, type TileLook } from './TileViews';
+import { LIT, PillTile, RoundTile, type TileLook } from './TileViews';
 import { CONTROLS, PAY_SCANNERS } from './tiles';
 import { TileEditor } from './Tiles';
 import { ToolSheet, type Sheet } from './ToolSheet';
@@ -158,11 +159,7 @@ export function Controls({ cc, onClose }: {
   const [paired, setPaired] = useState<string[] | null>(() => cc.getBluetoothDevices?.() ?? null);
   const { apps } = useInstalledApps();
   const appName = (pkg: string) => apps.find((a) => a.packageName === pkg)?.label ?? 'App';
-  const music = useNowPlaying(true);
-  // The player stays while it is paused from here; a player that was only left paused does not show.
-  const [heard, setHeard] = useState(false);
-  if (music.playing?.playing && !heard) setHeard(true);
-
+  const [strengthOfGlass, setGlass] = useState(() => readGlass(readSaved('glass')));
   const save = (tiles: string[]) => {
     // Read again first: the Notifications tab changes the same settings.
     const next = { ...readCcSettings(readSaved('settings')), tiles };
@@ -297,10 +294,11 @@ export function Controls({ cc, onClose }: {
     if (page) open(page);
   };
 
-  const tile = (id: string, round = false) => {
-    const Shape = round ? RoundTile : PillTile;
-    return <Shape tile={look(id, state, appName)} onPress={() => press(id)} onLongPress={() => hold(id)} />;
-  };
+  const pane = glass(strengthOfGlass);
+  const tile = (id: string, style?: typeof pane) => <PillTile tile={look(id, state, appName)} look={style} onPress={() => press(id)} onLongPress={() => hold(id)} />;
+  const round = (id: string, size?: number, colored?: boolean) => (
+    <RoundTile key={id} tile={look(id, state, appName)} look={pane} size={size} colored={colored} onPress={() => press(id)} onLongPress={() => hold(id)} />
+  );
   const cell = (id: string) => (
     <View key={id} style={styles.cell}>
       {tile(id)}
@@ -337,6 +335,23 @@ export function Controls({ cc, onClose }: {
       <View style={styles.sheet}>
         {/* Above the long list: pressed from under it, the further settings opened scrolled to their end. */}
         <Button title="More settings" quiet onPress={() => { setEditing(false); setMore(true); }} />
+        <Card>
+          <View style={local.block}>
+            <Text style={local.text}>Glass strength: left is clear, right is frosted.</Text>
+            <Slider
+              accessibilityLabel="Glass strength"
+              value={strengthOfGlass}
+              onChange={(v) => {
+                setGlass(v);
+                writeSaved('glass', v);
+              }}
+              icon={() => <Ionicons name="water" size={20} color={INK} />}
+              trackColor={FILL}
+              fillColor="#A8D1FF"
+              style={styles.slider}
+            />
+          </View>
+        </Card>
         <TileEditor tiles={settings.tiles} onChange={save} onDone={() => setEditing(false)} />
       </View>
     );
@@ -455,14 +470,13 @@ export function Controls({ cc, onClose }: {
   );
 
   const others = CONTROLS.filter((c) => !settings.tiles.includes(c.id));
-  // Four round buttons and six wide ones stay put; the rest are small icons in pages underneath.
-  const fixed = settings.tiles.filter((id) => id !== 'rotation');
-  const rounds = fixed.slice(0, 4);
-  const pills = fixed.slice(4, 10);
-  const small = fixed.slice(10);
-  // Auto rotate is among the small ones, on the first page.
-  if (settings.tiles.includes('rotation')) small.splice(8, 0, 'rotation');
-  const playing = heard ? music.playing : null;
+  // As on an iPhone: the connections in one box, rotation, Do not disturb and the ringer beside the bars, and all
+  // the rest round, in pages underneath. What was removed with + is left out.
+  const has = (id: string) => settings.tiles.includes(id);
+  const connections = ['airplane', 'wifi', 'mobileData', 'bluetooth'].filter(has);
+  const beside = ['rotation', 'dnd'].filter(has);
+  const rest = settings.tiles.filter((id) => id !== 'ringer' && !connections.includes(id) && !beside.includes(id));
+  const bars = [styles.bar, pane];
 
   // Further settings are a view of their own: under the tiles they opened out of sight.
   if (more) {
@@ -550,38 +564,15 @@ export function Controls({ cc, onClose }: {
         </Soft>
       </View>
       {notices(true)}
-      <View style={styles.rounds}>
-        {[0, 1, 2, 3].map((i) => (
-          <View key={rounds[i] ?? i} style={styles.slot}>{rounds[i] ? tile(rounds[i], true) : null}</View>
-        ))}
+      <View style={styles.row}>
+        {connections.length > 0 && <View style={[styles.box, pane]}>{connections.map((id) => round(id, 62, true))}</View>}
+        <MusicCard look={pane} />
       </View>
-
-      {playing && (
-        <View style={styles.player}>
-          {playing.art ? (
-            <Image source={{ uri: playing.art }} style={styles.art} />
-          ) : (
-            <View style={[styles.art, styles.noArt]}>
-              <Ionicons name="musical-notes" size={26} color="#FFFFFF" />
-            </View>
-          )}
-          <View style={styles.song}>
-            <Text numberOfLines={1} style={styles.songTitle}>{playing.title}</Text>
-            <Text numberOfLines={1} style={styles.artist}>{playing.artist}</Text>
-          </View>
-          {([['previous', 'play-back', 'Previous'] as const, playing.playing ? (['pause', 'pause', 'Pause'] as const) : (['play', 'play', 'Play'] as const), ['next', 'play-forward', 'Next'] as const]).map(
-            ([action, icon, label]) => (
-              <Soft key={label} accessibilityRole="button" accessibilityLabel={label} hitSlop={8} onPress={() => music.control(action)}>
-                <Ionicons name={icon} size={action === 'previous' || action === 'next' ? 22 : 30} color="#FFFFFF" />
-              </Soft>
-            ),
-          )}
+      <View style={styles.row}>
+        <View style={styles.column}>
+          <View style={styles.pair}>{beside.map((id) => round(id))}</View>
+          {has('ringer') && <View style={styles.ring}>{tile('ringer', pane)}</View>}
         </View>
-      )}
-
-      {pills.length > 0 && <View style={styles.grid}>{pills.slice(0, 4).map(cell)}</View>}
-      <View style={styles.beside}>
-        <View style={styles.column}>{pills.slice(4, 6).map((id) => <View key={id}>{tile(id)}</View>)}</View>
         <View style={styles.bars}>
           <Slider
             accessibilityLabel="Brightness"
@@ -590,10 +581,10 @@ export function Controls({ cc, onClose }: {
             onChange={(v) => drag('brightness', v)}
             onEnd={read}
             onLongPress={() => setHeld('brightness')}
-            icon={() => <Ionicons name="sunny" size={26} color="#FFB300" />}
-            trackColor={GLASS}
+            icon={() => <Ionicons name="sunny" size={28} color="#E6A400" />}
+            trackColor={pane.backgroundColor}
             fillColor={LIT}
-            style={styles.bar}
+            style={bars}
           />
           {media && (
             <Slider
@@ -606,15 +597,15 @@ export function Controls({ cc, onClose }: {
               }}
               onEnd={read}
               onLongPress={() => setHeld('volume')}
-              icon={() => <Ionicons name="volume-high" size={26} color="#1F9BD1" />}
-              trackColor={GLASS}
+              icon={() => <Ionicons name="volume-high" size={28} color="#0A84FF" />}
+              trackColor={pane.backgroundColor}
               fillColor={LIT}
-              style={styles.bar}
+              style={bars}
             />
           )}
         </View>
       </View>
-      {small.length > 0 && <SmallPages tiles={small.map((id) => look(id, state, appName))} onPress={press} onHold={hold} />}
+      {rest.length > 0 && <SmallPages tiles={rest.map((id) => look(id, state, appName))} look={pane} onPress={press} onHold={hold} />}
       {popup}
 
     </View>
@@ -623,25 +614,19 @@ export function Controls({ cc, onClose }: {
 
 const styles = StyleSheet.create({
   // No side padding of its own: the centre around it already has one, and two left a wide empty strip.
-  page: { gap: 10 },
+  page: { gap: 14 },
   top: { flexDirection: 'row', justifyContent: 'space-between' },
   topButton: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
   message: { color: '#FFFFFF', fontSize: 13, textAlign: 'center' },
   messageOnLight: { color: INK },
-  slot: { width: 72 },
-  rounds: { flexDirection: 'row', justifyContent: 'space-between' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 },
+  row: { flexDirection: 'row', justifyContent: 'space-between', gap: 14 },
+  box: { flex: 1, height: 158, borderRadius: 34, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'center', justifyContent: 'space-evenly', rowGap: 8 },
   cell: { width: '48%' },
-  beside: { flexDirection: 'row', justifyContent: 'space-between' },
-  column: { width: '48%', gap: 10 },
-  bars: { width: '48%', flexDirection: 'row', justifyContent: 'space-evenly' },
-  bar: { width: 62, height: 122, borderRadius: 31, ...SHINE },
-  player: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: 10, paddingRight: space.lg, borderRadius: 30, backgroundColor: GLASS, ...SHINE },
-  art: { width: 56, height: 56, borderRadius: 18 },
-  noArt: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#C93B8A' },
-  song: { flex: 1, minWidth: 0 },
-  songTitle: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
-  artist: { color: '#D6F6FF', fontSize: 12 },
+  column: { flex: 1, gap: 14, justifyContent: 'space-between' },
+  pair: { flexDirection: 'row', justifyContent: 'space-evenly' },
+  ring: { height: 72, justifyContent: 'center' },
+  bars: { flex: 1, flexDirection: 'row', justifyContent: 'space-evenly' },
+  bar: { width: 70, height: 158, borderRadius: 35 },
   more: { alignSelf: 'center', minHeight: 40, justifyContent: 'center', paddingHorizontal: space.xl, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.14)' },
   moreText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
   sheet: { gap: space.md, padding: space.sm, borderRadius: 28, backgroundColor: PAGE },
