@@ -50,7 +50,7 @@ class PanelActivity : ReactActivity() {
   override fun onStop() {
     visible = false
     super.onStop()
-    if (!isChangingConfigurations && !isFinishing) finish()
+    if (!isChangingConfigurations && !isFinishing && !waiting) finish()
   }
 
   override fun onPause() {
@@ -76,6 +76,9 @@ class PanelActivity : ReactActivity() {
     @Volatile
     var visible = false
       private set
+
+    /** A screen of ours is waiting for an answer (the code scanner): the panel stays to receive it. */
+    @Volatile var waiting = false
 
     /** The side last pulled. Kept here: a recreated activity is handed its first Intent again. */
     @Volatile private var wanted = TopSwipe.CONTROLS

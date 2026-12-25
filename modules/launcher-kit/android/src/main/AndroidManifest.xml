@@ -109,5 +109,7 @@
         <action android:name="android.service.notification.NotificationListenerService" />
       </intent-filter>
     </service>
+    <!-- Google's code scanner is fetched when the app is installed, not at the first scan. -->
+    <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui" />
   </application>
 </manifest>

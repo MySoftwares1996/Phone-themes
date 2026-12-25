@@ -29,6 +29,8 @@ import android.os.StatFs
 import android.provider.AlarmClock
 import android.provider.MediaStore
 import android.provider.Settings
+import com.google.android.gms.common.moduleinstall.ModuleInstall
+import com.google.android.gms.common.moduleinstall.ModuleInstallRequest
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.Exceptions
@@ -117,12 +119,24 @@ class ControlCenterModule : Module() {
       if (activity == null) {
         promise.resolve(null)
       } else {
+        val failed = { e: Throwable ->
+          PanelActivity.waiting = false
+          // The reason is kept in the message: it is what the problem report shows.
+          promise.reject("ERR_SCAN", "The scanner is not available on this phone (${e.javaClass.simpleName}: ${e.message})", e)
+        }
         runCatching {
-          GmsBarcodeScanning.getClient(activity).startScan()
-            .addOnSuccessListener { promise.resolve(it.rawValue) }
-            .addOnCanceledListener { promise.resolve(null) }
-            .addOnFailureListener { promise.reject("ERR_SCAN", "The scanner is not available on this phone", it) }
-        }.onFailure { promise.reject("ERR_SCAN", "The scanner is not available on this phone", it) }
+          val scanner = GmsBarcodeScanning.getClient(activity)
+          // The scanner is a part of Google Play services that may still have to be fetched.
+          ModuleInstall.getClient(activity)
+            .installModules(ModuleInstallRequest.newBuilder().addApi(scanner).build())
+            .continueWithTask {
+              PanelActivity.waiting = true
+              scanner.startScan()
+            }
+            .addOnSuccessListener { PanelActivity.waiting = false; promise.resolve(it.rawValue) }
+            .addOnCanceledListener { PanelActivity.waiting = false; promise.resolve(null) }
+            .addOnFailureListener { failed(it) }
+        }.onFailure { failed(it) }
       }
     }
 
