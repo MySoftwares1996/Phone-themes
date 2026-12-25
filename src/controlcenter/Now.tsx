@@ -7,6 +7,7 @@ import { LauncherKit, type AppNotification } from '../../modules/launcher-kit';
 import { Card } from '../components/help/ui';
 import { Text, TextInput } from '../design/systemFont';
 import { space } from '../design/tokens';
+import { BigClock } from './BigClock';
 import { AppBadge } from './Entry';
 import { glass, readGlass } from './glass';
 import { HoldPopup, PopupLabel, PopupLink } from './HoldPopup';
@@ -118,9 +119,8 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
   const clock = (
     <View style={styles.clock}>
       <Text style={styles.date}>{date.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'long' }).replace(',', '')}</Text>
-      <Text style={styles.time} numberOfLines={1} adjustsFontSizeToFit>
-        {date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }).replace(/\s?[ap]\.?m\.?$/i, '')}
-      </Text>
+      {/* Digits of another script would not be drawn, so these are always 0 to 9. */}
+      <BigClock time={`${date.getHours() % 12 || 12}:${String(date.getMinutes()).padStart(2, '0')}`} />
     </View>
   );
   const heading = (
@@ -279,8 +279,6 @@ const styles = StyleSheet.create({
   page: { flexGrow: 1, gap: space.md },
   clock: { alignItems: 'center' },
   date: { color: 'rgba(255,255,255,0.92)', fontSize: 19, fontWeight: '600' },
-  // Tall numerals, as on an iPhone's lock screen.
-  time: { color: 'rgba(255,255,255,0.82)', fontSize: 108, fontWeight: '600', lineHeight: 118, transform: [{ scaleY: 1.2 }], marginVertical: 10 },
   bar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.xs },
   heading: { flex: 1, color: '#FFFFFF', fontSize: 19, fontWeight: '500' },
   clearAll: { minHeight: 32, justifyContent: 'center', paddingHorizontal: space.md, borderRadius: 16 },
