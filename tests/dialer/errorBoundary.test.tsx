@@ -1,4 +1,3 @@
-import React from 'react';
 import {Text} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
 import {ErrorBoundary} from '../../src/dialer/components/ErrorBoundary';

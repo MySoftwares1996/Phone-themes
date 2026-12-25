@@ -1,4 +1,4 @@
-import React, {useRef, useState} from 'react';
+import {useRef, useState} from 'react';
 import {Animated, View, useWindowDimensions, PanResponder} from 'react-native';
 import {Text, TextInput} from '../../design/systemFont';
 import {CallUi, Native, quiet} from '../native';

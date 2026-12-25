@@ -1,4 +1,3 @@
-import React from 'react';
 import {View} from 'react-native';
 import {Text} from '../../design/systemFont';
 import {Button, Glass} from '../components/ui';

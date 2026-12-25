@@ -217,7 +217,7 @@ function HomeScreen() {
       {panel && <Panel kind={panel} onClose={closePanel} />}
       <AppMenu />
       <ConfirmDialog />
-      <HelpSheet visible={helpOpen} updates={updates} onClose={() => setHelpOpen(false)} />
+      <HelpSheet visible={helpOpen} updates={updates} />
     </View>
   );
 }

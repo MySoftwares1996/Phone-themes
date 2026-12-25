@@ -523,7 +523,6 @@ function Notes({
   }, []);
   if (config.privacy === 'none' || items.length === 0) return null;
   const clears = !preview && !!LauncherKit?.supportsNotificationActions?.();
-  const dark = config.shade;
   // Unlocks, then opens that notification. Android's side asks for the unlock itself.
   const open = (n?: Waiting) => {
     if (preview) return;

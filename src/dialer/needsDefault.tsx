@@ -1,4 +1,4 @@
-import React, {useCallback, useState} from 'react';
+import {useCallback, useState} from 'react';
 import {Text} from '../design/systemFont';
 import {Dialog} from './components/ui';
 import {Native} from './native';

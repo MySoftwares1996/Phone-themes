@@ -30,11 +30,9 @@ const TITLES = { home: 'Home screen', lock: 'Lock screen', themes: 'Themes', che
 export function HelpSheet({
   visible,
   updates,
-  onClose,
 }: {
   visible: boolean;
   updates: ReturnType<typeof useOtaUpdates>;
-  onClose: () => void;
 }) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();

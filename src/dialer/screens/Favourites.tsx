@@ -1,4 +1,4 @@
-import React, {useMemo, useState} from 'react';
+import {useMemo, useState} from 'react';
 import {Image, ScrollView, StyleSheet, View, useWindowDimensions} from 'react-native';
 import {Text} from '../../design/systemFont';
 import {ActionSheet, Avatar, Button, Cell, ContextMenu, Empty, Glass, Grad, Group, IconBtn, Poster, SheetAction} from '../components/ui';

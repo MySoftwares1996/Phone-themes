@@ -1,4 +1,3 @@
-import React from 'react';
 import {Icon} from './Icon';
 import {useTheme} from '../theme';
 import {CALL_INCOMING, CALL_OUTGOING, isMissed} from '../logic/recents';

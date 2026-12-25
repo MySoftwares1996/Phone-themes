@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useState} from 'react';
+import {useCallback, useEffect, useState} from 'react';
 import {View} from 'react-native';
 import {Text} from '../../design/systemFont';
 import {ActionSheet, Cell, Confirm, Glass, Group, Segmented} from '../components/ui';

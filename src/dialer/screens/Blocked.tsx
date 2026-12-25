@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useState} from 'react';
+import {useCallback, useEffect, useState} from 'react';
 import {ScrollView} from 'react-native';
 import {Text, TextInput} from '../../design/systemFont';
 import {Button, Cell, Confirm, Empty, Group} from '../components/ui';

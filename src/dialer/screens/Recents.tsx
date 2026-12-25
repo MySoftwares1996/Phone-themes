@@ -1,4 +1,4 @@
-import React, {memo, useDeferredValue, useEffect, useMemo, useRef, useState} from 'react';
+import {memo, useDeferredValue, useEffect, useMemo, useRef, useState} from 'react';
 import {FlatList, LayoutAnimation, ScrollView, StyleSheet, TextInputInstance, View} from 'react-native';
 import {Text} from '../../design/systemFont';
 import {Avatar, Chip, Confirm, ContextMenu, Empty, Glass, IconBtn, Row, SearchField, SheetAction} from '../components/ui';

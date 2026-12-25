@@ -1,4 +1,4 @@
-import React, {memo} from 'react';
+import {memo} from 'react';
 import Svg, {Defs, LinearGradient, Path, Rect, Stop} from 'react-native-svg';
 
 /** The app's own launcher icon (the same artwork as the Android adaptive icon), drawn as vectors. */

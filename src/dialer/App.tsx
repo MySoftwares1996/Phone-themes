@@ -1,4 +1,4 @@
-import React, {memo, useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {memo, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {Animated, Easing, StatusBar, View, useWindowDimensions} from 'react-native';
 import {Text} from '../design/systemFont';
 import {DataProvider, useData} from './data';

@@ -1,4 +1,4 @@
-import React, {memo, useEffect, useMemo, useRef, useState} from 'react';
+import {memo, useEffect, useMemo, useRef, useState} from 'react';
 import {Pressable, ScrollView, View, useWindowDimensions} from 'react-native';
 import {Text, TextInput} from '../../design/systemFont';
 import {Avatar, Confirm, Glass, Glow, Grad} from '../components/ui';
