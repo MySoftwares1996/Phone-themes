@@ -1,0 +1,72 @@
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopSwipe.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopSwipe.kt
+index 02f91fe..0434f28 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopSwipe.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopSwipe.kt
+@@ -90,7 +90,7 @@ class TopSwipe(private val service: AccessibilityService) {
+ 
+   @SuppressLint("ClickableViewAccessibility", "RtlHardcoded")
+   private fun add(wm: WindowManager, gravity: Int, width: Int, height: Int, panel: String) {
+-    val trigger = 14 * service.resources.displayMetrics.density
++    val trigger = 8 * service.resources.displayMetrics.density
+     val view = View(service)
+     var startX = 0f
+     var startY = 0f
+@@ -107,10 +107,19 @@ class TopSwipe(private val service: AccessibilityService) {
+           val dy = e.rawY - startY
+           if (!fired && dy > trigger && dy > abs(e.rawX - startX) && !locked()) {
+             fired = true
+-            lastTakeover = SystemClock.uptimeMillis()
+-            PanelActivity.open(service, panel)
++            pulled(panel)
+           }
+         }
++        // The phone took the finger for its own panel before the swipe got far enough (seen on ColorOS).
++        MotionEvent.ACTION_CANCEL -> {
++          if (!fired && view.isAttachedToWindow && !locked()) {
++            fired = true
++            Log.w(TAG, "The phone took the swipe on the $panel strip")
++            pulled(panel)
++          }
++        }
++        // The phone's panel may only have followed the finger out by now.
++        MotionEvent.ACTION_UP -> if (fired) putAway()
+       }
+       true
+     }
+@@ -134,6 +143,26 @@ class TopSwipe(private val service: AccessibilityService) {
+     Log.i(TAG, "Strip on for $panel")
+   }
+ 
++  /** A swipe from a strip: the launcher's panel opens, and the phone's is kept shut behind it. */
++  private fun pulled(panel: String) {
++    lastTakeover = SystemClock.uptimeMillis()
++    PanelActivity.open(service, panel)
++    putAway()
++  }
++
++  /**
++   * Closed a few times over, without waiting to recognise it: the phone's panel can open late, and may not look like
++   * one to [shadeOpen]. Closing a shut panel does nothing from Android 12; earlier it would press Back, so there it
++   * is left to [onEvent].
++   */
++  private fun putAway() {
++    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
++    main.removeCallbacks(closeAgain)
++    PUT_AWAY_MS.forEach { main.postDelayed(closeAgain, it) }
++  }
++
++  private val closeAgain = Runnable { if (SystemClock.uptimeMillis() >= allowSystemUntil) close() }
++
+   /** Android's own panel opened anyway: put it away and open the launcher's. */
+   fun onEvent(event: AccessibilityEvent) {
+     val type = event.eventType
+@@ -213,7 +242,8 @@ class TopSwipe(private val service: AccessibilityService) {
+     const val CONTROLS = "controls"
+     private const val TAG = "PhoneThemes"
+     private const val UNLOCK_GRACE_MS = 1500L
+-    private val LOOK_AGAIN_MS = longArrayOf(120, 300, 600, 1000)
++    private val LOOK_AGAIN_MS = longArrayOf(120, 300, 600, 1000, 1800, 3000)
++    private val PUT_AWAY_MS = longArrayOf(150, 450, 900, 1600)
+     private val SHADE_IDS = listOf("notification_panel", "notification_stack_scroller", "quick_settings_panel", "quick_qs_panel", "qs_frame")
+ 
+     @Volatile private var allowSystemUntil = 0L
