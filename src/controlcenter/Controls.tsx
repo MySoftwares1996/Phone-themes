@@ -622,19 +622,20 @@ export function Controls({ cc, onClose }: {
 }
 
 const styles = StyleSheet.create({
-  page: { paddingHorizontal: 18, gap: 10 },
+  // No side padding of its own: the centre around it already has one, and two left a wide empty strip.
+  page: { gap: 10 },
   top: { flexDirection: 'row', justifyContent: 'space-between' },
   topButton: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
   message: { color: '#FFFFFF', fontSize: 13, textAlign: 'center' },
   messageOnLight: { color: INK },
-  slot: { width: 62 },
+  slot: { width: 72 },
   rounds: { flexDirection: 'row', justifyContent: 'space-between' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 },
   cell: { width: '48%' },
   beside: { flexDirection: 'row', justifyContent: 'space-between' },
   column: { width: '48%', gap: 10 },
   bars: { width: '48%', flexDirection: 'row', justifyContent: 'space-between' },
-  bar: { width: 62, height: 122, borderRadius: 31, ...SHINE },
+  bar: { width: 74, height: 122, borderRadius: 37, ...SHINE },
   player: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: 10, paddingRight: space.lg, borderRadius: 30, backgroundColor: GLASS, ...SHINE },
   art: { width: 56, height: 56, borderRadius: 18 },
   noArt: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#C93B8A' },

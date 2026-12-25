@@ -76,7 +76,7 @@ const styles = StyleSheet.create({
   box: { gap: 8 },
   page: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'flex-start', rowGap: 10 },
   cell: { width: '25%', alignItems: 'center', gap: 4 },
-  round: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: GLASS, ...SHINE },
+  round: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: GLASS, ...SHINE },
   lit: { backgroundColor: LIT, borderColor: LIT },
   dim: { opacity: 0.45 },
   name: { color: '#D6F0FA', fontSize: 11, maxWidth: '96%' },

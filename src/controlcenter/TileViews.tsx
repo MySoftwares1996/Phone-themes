@@ -82,7 +82,7 @@ export function PillTile({ tile, onPress, onLongPress }: Props) {
 }
 
 const styles = StyleSheet.create({
-  round: { width: 62, height: 62, borderRadius: 31, alignItems: 'center', justifyContent: 'center', backgroundColor: GLASS, ...SHINE },
+  round: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', backgroundColor: GLASS, ...SHINE },
   pill: { minHeight: 56, borderRadius: 31, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 4, backgroundColor: GLASS, ...SHINE },
   lit: { backgroundColor: LIT, borderColor: LIT },
   words: { flex: 1, minWidth: 0 },
