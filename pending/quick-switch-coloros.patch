@@ -1,0 +1,62 @@
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/QuickTap.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/QuickTap.kt
+index a57db29..d85cc05 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/QuickTap.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/QuickTap.kt
+@@ -20,7 +20,7 @@ object QuickTap {
+   /** What each control may be called in quick settings: how a tile's name starts. */
+   private val NAMES = mapOf(
+     "wifi" to listOf("wi-fi", "wifi", "wlan", "internet"),
+-    "mobileData" to listOf("mobile data", "cellular data", "mobile network"),
++    "mobileData" to listOf("mobile data", "cellular data", "mobile network", "sim1", "sim 1", "sim2", "sim 2"),
+     "bluetooth" to listOf("bluetooth"),
+     "airplane" to listOf("aeroplane", "airplane", "flight mode"),
+     "hotspot" to listOf("hotspot", "mobile hotspot", "personal hotspot", "portable hotspot"),
+@@ -36,7 +36,7 @@ object QuickTap {
+     main.removeCallbacksAndMessages(null)
+     TopSwipe.allowSystem()
+     if (!service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)) return "failed"
+-    main.postDelayed({ look(service, names, 0) }, 600)
++    main.postDelayed({ look(service, names, 0) }, 350)
+     return "ok"
+   }
+ 
+@@ -45,19 +45,33 @@ object QuickTap {
+       TopSwipe.allowSystem()
+       val tile = find(service, names)
+       if (tile != null && tile.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+-        main.postDelayed({ finish(service, names) }, 900)
++        main.postDelayed({ finish(service, names) }, 500)
++      } else if (tries > 2 && !open(service)) {
++        // Closed by the person: nothing more is pressed or said.
++        return
+       } else if (tries < 14) {
+-        // Not there yet, or on a further page of switches.
+-        if (tries % 4 == 3) nodes(service).firstOrNull { it.isScrollable }?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+-        main.postDelayed({ look(service, names, tries + 1) }, 300)
++        // Not there yet, or on a further page of switches. Never a slider: scrolling one would change its value.
++        if (tries % 4 == 3) {
++          nodes(service).filter { it.isScrollable && it.rangeInfo == null }.toList()
++            .forEach { it.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) }
++        }
++        main.postDelayed({ look(service, names, tries + 1) }, 250)
+       } else {
+-        Log.i(TAG, "Quick tap: no switch called ${names.first()}")
++        // Written where the problem report picks it up, with what the switches here are called.
++        val seen = nodes(service).filter { it.isClickable && it.isVisibleToUser }.mapNotNull { nameOf(it, 0)?.take(24) }
++        Log.w(TAG, "Quick tap: no switch called ${names.first()} among: ${seen.take(30).joinToString(" | ")}")
+         // Said, so that a panel left open does not look like a press that did nothing.
+-        Toast.makeText(service, "Switch not found here. Add it to the phone's quick settings.", Toast.LENGTH_LONG).show()
++        Toast.makeText(service, "Switch not found here. Add it to the phone's quick settings.", Toast.LENGTH_SHORT).show()
+       }
+     }.onFailure { Log.w(TAG, "Quick tap failed: ${it.javaClass.simpleName}") }
+   }
+ 
++  /** Whether Android's panel still covers the screen. */
++  private fun open(service: AccessibilityService): Boolean = service.windows.any { window ->
++    val bounds = android.graphics.Rect().also { window.getBoundsInScreen(it) }
++    window.root?.packageName?.contains("systemui") == true && bounds.height() > service.resources.displayMetrics.heightPixels / 2
++  }
++
+   /** Closed again, unless the press brought up a question or a list: that is left for the person. */
+   private fun finish(service: AccessibilityService, names: List<String>) {
+     runCatching {

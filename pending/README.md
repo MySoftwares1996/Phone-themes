@@ -18,6 +18,10 @@ asked for on 24 Dec, together with the calendar fix (a holiday no longer hides t
 
 ## To do as part of the next APK build
 
+- **Quick switches on ColorOS** (`quick-switch-coloros.patch`, from the owner's recording of 25 Dec): the data switch
+  is called SIM1 there; further pages of switches are tried without touching sliders; nothing is said once the person
+  has closed Android's panel; when a switch is not found, the names of those there go into the problem report. Apply
+  with `git apply pending/quick-switch-coloros.patch`. Compiled, not tried on a device.
 - **Private signing key (audit PT-02).** Release APKs are signed with the public React Native debug key, so anyone can
   sign an APK that installs over this one. Owner asked for it to be part of the next build (24 Dec). The signing step
   is written (`.github/scripts/sign-release.sh`, run by `android-apk.yml`) and does nothing until the repository has
