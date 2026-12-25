@@ -17,7 +17,7 @@ import { Button, local, Note, Pills } from './parts';
 import { Soft } from './Soft';
 import { useStepBack } from './useStepBack';
 import { GLASS, LIT, PillTile, RoundTile, SHINE, type TileLook } from './TileViews';
-import { CONTROLS } from './tiles';
+import { CONTROLS, PAY_SCANNERS } from './tiles';
 import { TileEditor } from './Tiles';
 import { ToolSheet, type Sheet } from './ToolSheet';
 
@@ -235,6 +235,14 @@ export function Controls({ cc, onClose }: {
         }
       case 'screenshot':
         return void act('screenshot', 0, onClose);
+      case 'scanPhonePe':
+      case 'scanGPay':
+      case 'scanPaytm': {
+        const pay = PAY_SCANNERS[id];
+        if (LauncherKit?.openShortcut?.(pay.app, 'scan')) return onClose?.();
+        // No "Scan" shortcut to be had: the app itself, where Scan is on the first screen.
+        return openApp(pay.app, { onOpened: onClose });
+      }
       case 'timer':
         return void act('timer', 5, () => setMessage('A 5 minute timer has started in the clock app.'));
       case 'scanQr':

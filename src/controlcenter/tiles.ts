@@ -29,6 +29,9 @@ export const CONTROLS: Control[] = [
   c('vpn', 'VPN', 'key', 'page', BLUE, 'vpn'),
   c('camera', 'Camera', 'camera', 'action'),
   c('scanQr', 'Scan QR', 'scan', 'action'),
+  c('scanPhonePe', 'PhonePe scanner', 'qr-code', 'action', '#5F259F', undefined, 'PhonePe'),
+  c('scanGPay', 'Google Pay scanner', 'qr-code', 'action', '#1A73E8', undefined, 'GPay'),
+  c('scanPaytm', 'Paytm scanner', 'qr-code', 'action', '#0093C4', undefined, 'Paytm'),
   c('timer', 'Timer 5 min', 'timer', 'action', BLUE, undefined, 'Timer'),
   c('calculator', 'Calculator', 'calculator', 'action', BLUE, undefined, 'Calc'),
   c('record', 'Screen record', 'radio-button-on', 'action', '#D13438', undefined, 'Record'),
@@ -90,3 +93,10 @@ export function moveUp(list: string[], id: string): string[] {
   [next[i - 1], next[i]] = [next[i], next[i - 1]];
   return next;
 }
+
+/** The payment apps behind the scanner shortcuts. */
+export const PAY_SCANNERS: Record<string, { app: string; name: string }> = {
+  scanPhonePe: { app: 'com.phonepe.app', name: 'PhonePe' },
+  scanGPay: { app: 'com.google.android.apps.nbu.paisa.user', name: 'Google Pay' },
+  scanPaytm: { app: 'net.one97.paytm', name: 'Paytm' },
+};

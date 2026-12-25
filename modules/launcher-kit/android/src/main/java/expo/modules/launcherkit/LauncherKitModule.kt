@@ -672,6 +672,32 @@ class LauncherKitModule : Module() {
     }
 
     /**
+     * Starts one of an app's own shortcuts (those shown on a long press of its icon), found by a word in its name,
+     * such as a payment app's "Scan". False when this is not the home app or the app offers no such shortcut.
+     */
+    Function("openShortcut") { pkg: String, word: String ->
+      if (Build.VERSION.SDK_INT < 25) return@Function false
+      runCatching {
+        val launcherApps = context.getSystemService(LauncherApps::class.java)
+        if (!launcherApps.hasShortcutHostPermission()) return@runCatching false
+        val query = LauncherApps.ShortcutQuery().setPackage(pkg).setQueryFlags(
+          LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or
+            LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED,
+        )
+        val shortcuts = launcherApps.getShortcuts(query, Process.myUserHandle()).orEmpty().filter { it.isEnabled }
+        val names = shortcuts.map { "${it.id} ${it.shortLabel} ${it.longLabel ?: ""}".lowercase() }
+        val at = names.indexOfFirst { word in it }
+        if (at < 0) {
+          android.util.Log.w("PhoneThemes", "No '$word' shortcut in $pkg among: ${names.joinToString(" | ")}")
+          false
+        } else {
+          launcherApps.startShortcut(shortcuts[at], null, null)
+          true
+        }
+      }.getOrDefault(false)
+    }
+
+    /**
      * An app's own icon as a transparent PNG data URI, '' when it can't be read. Old square icons get rounded
      * corners: cornerRatio is their radius as a fraction of the icon size.
      */

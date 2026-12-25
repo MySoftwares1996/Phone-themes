@@ -6,7 +6,7 @@ import { useAppIcon } from '../components/InstalledAppIcon';
 import { Text } from '../design/systemFont';
 import { CORNER } from '../settings/homeOptions';
 import { Soft } from './Soft';
-import type { IconName } from './tiles';
+import { PAY_SCANNERS, type IconName } from './tiles';
 
 export type TileLook = { id: string; name: string; icon: IconName | null; color: string; state: string; on: boolean; dim?: boolean };
 
@@ -32,6 +32,10 @@ const DRAWN: Record<string, string> = {
 };
 
 function Picture({ tile, size, color }: { tile: TileLook; size: number; color: string }) {
+  // A payment scanner wears its app's own icon, so the three can be told apart; the QR sign where it isn't installed.
+  const pay = PAY_SCANNERS[tile.id];
+  const icon = useAppIcon(pay?.app ?? '', CORNER.rounded);
+  if (pay && icon) return <Image source={{ uri: icon }} style={{ width: size + 6, height: size + 6 }} />;
   const path = DRAWN[tile.id];
   if (path) {
     return (

@@ -32,6 +32,8 @@ declare class LauncherKitModule extends NativeModule<{
   getDefaultAppsAsync(): Promise<DefaultApps>;
   /** Opens a cloned or work app. */
   launchProfileApp(id: string): boolean;
+  /** Starts an app's own shortcut whose name has this word; false when it has none. */
+  openShortcut?(packageName: string, word: string): boolean;
 
   // Saved on the phone
   getSetting(key: string): string | null;
