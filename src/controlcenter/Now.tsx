@@ -129,18 +129,31 @@ export function Now({ items, onOpened }: { items: AppNotification[]; onOpened: (
         return (
           <Card key={app.packageName}>
             <View style={styles.group}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`${name}, ${group.length}`}
-                accessibilityState={{ expanded: open }}
-                onPress={() => setExpanded(open ? expanded.filter((p) => p !== app.packageName) : [...expanded, app.packageName])}
-                style={styles.head}
-              >
-                <AppBadge packageName={app.packageName} size={22} />
-                <Text numberOfLines={1} style={styles.app}>{name}</Text>
-                <Text style={styles.count}>{group.length}</Text>
-                <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color="#6B6B70" />
-              </Pressable>
+              <View style={styles.head}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${name}, ${group.length}`}
+                  accessibilityState={{ expanded: open }}
+                  onPress={() => setExpanded(open ? expanded.filter((p) => p !== app.packageName) : [...expanded, app.packageName])}
+                  style={[styles.head, styles.words]}
+                >
+                  <AppBadge packageName={app.packageName} size={22} />
+                  <Text numberOfLines={1} style={styles.app}>{name}</Text>
+                  <Text style={styles.count}>{group.length}</Text>
+                  <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color="#6B6B70" />
+                </Pressable>
+                {group.some((n) => n.clearable) && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Clear ${name}`}
+                    hitSlop={8}
+                    onPress={() => clear(group.filter((n) => n.clearable))}
+                    style={styles.action}
+                  >
+                    <Text style={styles.actionText}>Clear</Text>
+                  </Pressable>
+                )}
+              </View>
               {(open ? group : group.slice(0, 1)).map((n) => (
                 <View key={id(n)} style={styles.item}>
                   <View style={styles.row}>

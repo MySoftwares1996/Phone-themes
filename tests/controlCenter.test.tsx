@@ -67,7 +67,7 @@ import { isAcross, swipedTo } from '../src/controlcenter/Panel';
 import { ControlCenterPage } from '../src/controlcenter/ControlCenterPage';
 import { Panel } from '../src/controlcenter/Panel';
 import { pullDown } from '../src/systemPanels';
-import { byApp, matches } from '../src/controlcenter/Now';
+import { byApp, matches, Now } from '../src/controlcenter/Now';
 import { DEFAULT_LARGE, moveUp, place, searchControls } from '../src/controlcenter/tiles';
 import { qrRows } from '../src/controlcenter/ToolSheet';
 import {
@@ -306,6 +306,19 @@ test('tiles: defaults, unknown ones dropped, sizes, order and the search', () =>
   expect(place(['wifi'], [], 'wifi', 'off')).toEqual({ large: [], small: [] });
   expect(moveUp(['a', 'b', 'c'], 'c')).toEqual(['a', 'c', 'b']);
   expect(qrRows('hello')!.length).toBe(21);
+});
+
+test('one app\u2019s notifications can be cleared from its card', async () => {
+  const kit = jest.requireMock('../modules/launcher-kit').LauncherKit;
+  const gone: string[] = [];
+  const n = (key: string, packageName: string) => ({ key, packageName, appName: packageName, title: key, text: '', postTime: 1, secret: false, clearable: true });
+  kit.dismissNotification = (k: string) => gone.push(k);
+  await act(async () => {
+    r = create(<Now items={[n('one', 'Water'), n('two', 'Water'), n('three', 'Work')]} onOpened={() => {}} />);
+  });
+  await press('Clear Water');
+  expect(gone).toEqual(['one', 'two']);
+  expect(shows('three')).toBe(true);
 });
 
 test('current notifications are filtered and grouped by app', () => {
