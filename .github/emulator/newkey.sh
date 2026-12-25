@@ -13,8 +13,12 @@ start() {
   adb logcat -c
   sh_ monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null
   sleep 12
-  [ -n "$(sh_ pidof $PKG)" ] && ! adb logcat -d -b crash | grep -q "$PKG"
-  check $? "$1: the app starts and stays open"
+  adb logcat -d -b crash >"$OUT/crash-${1// /-}.txt"
+  [ -n "$(sh_ pidof $PKG)" ] && ! grep -q "$PKG" "$OUT/crash-${1// /-}.txt"
+  rc=$?
+  check $rc "$1: the app starts and stays open"
+  # Why not, in the report itself.
+  [ $rc = 0 ] || grep -E "FATAL|Exception|Error|signal|backtrace|#0[0-9]" "$OUT/crash-${1// /-}.txt" | head -15 | sed 's/^/NOTE  /' | tee -a "$OUT/report.txt"
 }
 installed() { sh_ dumpsys package $PKG | grep -m1 firstInstallTime; }
 

@@ -27,9 +27,11 @@ printf '%s' "$SIGNING_KEYSTORE_B64" | base64 -d > "$work/release.keystore"
 old=(--ks "$debug" --ks-pass pass:android --ks-key-alias androiddebugkey)
 new=(--ks "$work/release.keystore" --ks-pass env:SIGNING_STORE_PASSWORD --ks-key-alias "$SIGNING_KEY_ALIAS")
 
-# The old key may still be named as this app's past signer, and nothing more: no shared data, permissions or logins.
+# The old key may still be named as this app's past signer: no shared data or logins. It does keep "permission":
+# the installed app owns a permission of its own (androidx declares one), and without this Android refuses the
+# update as a duplicate (INSTALL_FAILED_DUPLICATE_PERMISSION).
 "$tools" rotate --out "$work/lineage" \
-  --old-signer "${old[@]}" --set-shared-uid false --set-permission false --set-auth false \
+  --old-signer "${old[@]}" --set-shared-uid false --set-permission true --set-auth false \
   --new-signer "${new[@]}"
 "$tools" sign "${old[@]}" --next-signer "${new[@]}" --lineage "$work/lineage" "$@" "$apk"
 "$tools" verify "$@" "$apk"
