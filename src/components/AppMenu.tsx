@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { PopIn } from '../design/PopIn';
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -66,12 +67,12 @@ function Dialog({ title, onClose, onBack, children }: { title: string; onClose: 
     <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onBack ?? onClose}>
       <Pressable style={[StyleSheet.absoluteFill, ui.scrim]} onPress={onClose} accessibilityLabel="Close" />
       <KeyboardAvoidingView behavior="padding" style={styles.wrap} pointerEvents="box-none">
-        <View style={[ui.dialog, styles.menu]}>
+        <PopIn style={[ui.dialog, styles.menu]}>
           <Text numberOfLines={1} style={[ui.title, styles.title]}>
             {title}
           </Text>
           {children}
-        </View>
+        </PopIn>
       </KeyboardAvoidingView>
     </Modal>
   );

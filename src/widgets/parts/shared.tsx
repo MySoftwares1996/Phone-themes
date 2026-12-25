@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { PopIn } from '../../design/PopIn';
 import { type ComponentProps, type ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { CARD_TEXT_CAP, Text, TextCap } from '../../design/systemFont';
@@ -211,7 +212,7 @@ export function EditorModal({
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={[styles.editorWrap, ui.scrim]}>
         <Pressable accessibilityLabel="Close" style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={[ui.dialog, styles.editor]}>
+        <PopIn style={[ui.dialog, styles.editor]}>
           <View style={styles.editorHead}>
             <Text style={ui.title}>{title}</Text>
             <Pressable accessibilityRole="button" onPress={onClose} hitSlop={hitSlopFor(20)} style={[ui.button, ui.quietButton, styles.done]}>
@@ -219,7 +220,7 @@ export function EditorModal({
             </Pressable>
           </View>
           {children}
-        </View>
+        </PopIn>
       </View>
     </Modal>
   );

@@ -1,3 +1,4 @@
+import { PopIn } from '../design/PopIn';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 
 import { closeConfirm, useQuestion } from '../confirm';
@@ -14,7 +15,7 @@ export function ConfirmDialog() {
     <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={closeConfirm}>
       <Pressable style={[StyleSheet.absoluteFill, ui.scrim]} onPress={closeConfirm} accessibilityLabel="Close" />
       <View style={styles.wrap} pointerEvents="box-none">
-        <View style={[ui.dialog, styles.card]}>
+        <PopIn style={[ui.dialog, styles.card]}>
           <Text style={ui.title}>{q.title}</Text>
           <Text style={[ui.body, styles.body]}>{q.body}</Text>
           <View style={styles.row}>
@@ -38,7 +39,7 @@ export function ConfirmDialog() {
               <Text style={ui.buttonText}>{q.action}</Text>
             </Pressable>
           </View>
-        </View>
+        </PopIn>
       </View>
     </Modal>
   );

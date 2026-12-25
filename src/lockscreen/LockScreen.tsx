@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { Press } from '../components/Press';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { Children, isValidElement, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
@@ -619,7 +620,7 @@ function Notes({
         <CardList finger={finger}>
           {items.map((n) => (
             <SwipeAway key={n.key} enabled={clears} onClear={() => clearKeys([n])}>
-              <Pressable onPress={() => open(n)} accessibilityLabel={hidden ? `${n.appLabel} notification` : `${n.appLabel}: ${n.title}`}>
+              <Press onPress={() => open(n)} style={styles.softCard} accessibilityLabel={hidden ? `${n.appLabel} notification` : `${n.appLabel}: ${n.title}`}>
                 <Card style={[styles.note, styles.noteGlass]}>
                   <AppBadge packageName={n.packageName} size={34} />
                   <View style={{ flex: 1 }}>
@@ -632,7 +633,7 @@ function Notes({
                   </View>
                   <Text style={styles.noteWhen}>{ago(n.postTime, now)}</Text>
                 </Card>
-              </Pressable>
+              </Press>
             </SwipeAway>
           ))}
         </CardList>
@@ -652,7 +653,7 @@ function Notes({
               enabled={clears}
               onClear={() => clearKeys(items.filter((n) => n.packageName === s.packageName))}
             >
-              <Pressable onPress={() => open(newest)} accessibilityLabel={`${s.appLabel}, ${s.count} notifications`}>
+              <Press onPress={() => open(newest)} style={styles.softCard} accessibilityLabel={`${s.appLabel}, ${s.count} notifications`}>
                 <Card style={[styles.note, styles.noteGlass]}>
                   <AppBadge packageName={s.packageName} size={36} />
                   <View style={{ flex: 1 }}>
@@ -666,7 +667,7 @@ function Notes({
                   <Text style={styles.noteWhen}>{ago(s.latest, now)}</Text>
                 </Card>
                 {s.count > 1 && <View style={styles.peek} />}
-              </Pressable>
+              </Press>
             </SwipeAway>
           );
         })}
@@ -1195,6 +1196,7 @@ const styles = StyleSheet.create({
   // Out to the screen's edges, so that a card swiped away is not cut off short of them.
   cardScroll: { flexGrow: 0, marginHorizontal: -14 },
   cards: { gap: 8, paddingHorizontal: 14 },
+  softCard: { alignItems: 'stretch' },
   noteHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 6, marginBottom: 2 },
   noteHeadText: { color: '#fff', fontSize: 12.5, fontWeight: '700' },
   clearChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 13, paddingVertical: 7, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.18)', boxShadow: GLASS },

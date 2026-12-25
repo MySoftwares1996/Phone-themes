@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { PopIn } from '../design/PopIn';
 import { WIDGET_STYLES } from '../settings/homeOptions';
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import { type ComponentProps, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -515,7 +516,7 @@ function WidgetMenu({
     <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <Pressable style={[StyleSheet.absoluteFill, ui.scrim]} onPress={onClose} accessibilityLabel="Close" />
       <View style={styles.menuWrap} pointerEvents="box-none">
-        <View style={[ui.dialog, styles.menu]}>
+        <PopIn style={[ui.dialog, styles.menu]}>
           <View style={styles.menuHead}>
             <View style={[styles.typeIcon, { backgroundColor: info.color }]}>
               <Ionicons name={info.icon as IconName} size={18} color={TEXT} />
@@ -567,7 +568,7 @@ function WidgetMenu({
             <View style={[ui.divider, styles.hairline]} />
             {action('remove-circle', 'Remove widget', onRemove, false, true)}
           </View>
-        </View>
+        </PopIn>
       </View>
     </Modal>
   );

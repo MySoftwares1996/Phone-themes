@@ -1,3 +1,4 @@
+import { PopIn } from '../design/PopIn';
 import { type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -11,14 +12,14 @@ export function HoldPopup({ title, onClose, children }: { title: string; onClose
     <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
       <Pressable accessibilityLabel="Close" style={styles.scrim} onPress={onClose} />
       <View style={styles.wrap} pointerEvents="box-none">
-        <View style={styles.box}>
+        <PopIn style={styles.box}>
           <Text accessibilityRole="header" numberOfLines={1} style={styles.title}>
             {title}
           </Text>
           <ScrollView style={styles.scroll} contentContainerStyle={styles.body}>
             {children}
           </ScrollView>
-        </View>
+        </PopIn>
       </View>
     </Modal>
   );

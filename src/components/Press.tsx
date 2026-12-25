@@ -1,9 +1,12 @@
-import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Animated, Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 
+import { useGive } from '../design/useGive';
 import { hapticLong } from '../haptics';
 
-/** A button that dims under the finger, with a tick when it is held. */
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+/** A button that gives softly under the finger, with a tick when it is held. */
 export function Press({
   onPress,
   onLongPress,
@@ -17,11 +20,21 @@ export function Press({
   children: ReactNode;
   accessibilityLabel?: string;
 }) {
+  const { scale, onPressIn, onPressOut } = useGive();
+  const [pressed, setPressed] = useState(false);
   return (
-    <Pressable
+    <AnimatedPressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
+      onPressIn={() => {
+        setPressed(true);
+        onPressIn();
+      }}
+      onPressOut={() => {
+        setPressed(false);
+        onPressOut();
+      }}
       onLongPress={
         onLongPress &&
         (() => {
@@ -30,14 +43,14 @@ export function Press({
         })
       }
       delayLongPress={350}
-      style={({ pressed }) => [styles.center, style, pressed && styles.pressed]}
+      style={[styles.center, style, pressed && styles.pressed, { transform: [{ scale }] }]}
     >
       {children}
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
 const styles = StyleSheet.create({
   center: { alignItems: 'center' },
-  pressed: { opacity: 0.6 },
+  pressed: { opacity: 0.75 },
 });
