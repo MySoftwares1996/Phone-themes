@@ -621,6 +621,9 @@ home; pull_right
 bright=$(setting system screen_brightness)
 xy=$(dump; find_node "^Brightness$") && { x=${xy% *}; y=${xy#* }; sleep 4; adb shell input swipe $x $((y - H / 25)) $x $((y + H / 25)) 400; sleep 2; }
 [ "$(setting system screen_brightness)" != "$bright" ] && pass "The upright brightness slider changes the phone" || fail "Brightness did not change"
+press_ "^Edit tiles$" && sleep 1 && back && sleep 2
+in_panel && dump && screen_has 'content-desc="Edit tiles"' && pass "Back leaves the tile editor, not the panel" || { fail "Back in the tile editor did not return to the controls"; why; }
+in_panel || pull_right
 add_tile screensh Screenshot
 add_tile lock "Lock phone"
 shots() { sh_ "ls /sdcard/Pictures/Screenshots 2>/dev/null" | grep -c . ; }
@@ -629,6 +632,8 @@ n=$(shots); press_ "^Screenshot$"; sleep 5
 in_panel && fail "The panel stayed open for the screenshot" || pass "The panel closes before the screenshot"
 home; pull_right
 if press_ "^Edit tiles$" && press_ "^More settings$"; then
+  sleep 2; log "NOTE  reading More settings: $(sh_ uiautomator dump --compressed /sdcard/more.xml 2>&1 | tail -2 | tr '\n' ' ')"
+  log "NOTE  on it: $(sh_ cat /sdcard/more.xml 2>/dev/null | grep -o 'content-desc="[^"]\+"' | head -20 | tr '\n' ' ')"
   press_ "^Make QR$" && sleep 1 && tap_node "^Make a QR code$" && sleep 1 && adb shell input text "hello" && sleep 2
   shot make-qr
   is 'content-desc="QR code"' "A QR code is drawn for typed text"

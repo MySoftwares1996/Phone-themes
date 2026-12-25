@@ -71,12 +71,12 @@ object QuickTap {
    * not by any line on it: in aeroplane mode the Internet tile says "Aeroplane mode" too.
    */
   private fun find(service: AccessibilityService, names: List<String>): AccessibilityNodeInfo? {
-    for (node in nodes(service)) {
-      if (!node.isVisibleToUser || !node.isClickable || node.viewIdResourceName?.contains("privacy") == true) continue
-      val name = nameOf(node, 0) ?: continue
-      if (name.length < 60 && names.any { name.startsWith(it) }) return node
-    }
-    return null
+    val matches = nodes(service).filter { node ->
+      val name = if (node.isVisibleToUser && node.isClickable && node.viewIdResourceName?.contains("privacy") != true) nameOf(node, 0) else null
+      name != null && name.length < 60 && names.any { name.startsWith(it) }
+    }.toList()
+    // A switch before a button: the button of the same name opens a question (Internet, in aeroplane mode).
+    return matches.firstOrNull { it.isCheckable } ?: matches.firstOrNull()
   }
 
   /** Its description, or else the first words on it. */

@@ -20,6 +20,7 @@ class PanelActivity : ReactActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(null)
     openedAt = SystemClock.uptimeMillis()
+    stepsBack = false
     overridePendingTransition(0, 0)
     // Never behind the lock, to appear later at unlock.
     if (getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true) finish()
@@ -62,10 +63,14 @@ class PanelActivity : ReactActivity() {
   }
 
   /**
-   * The panel's screens see Back first (the tile editor, History). When none of them takes it, the panel closes,
-   * whatever the home screen behind it would do with Back.
+   * Back closes the panel, whatever the home screen behind it would do with Back (its JavaScript shares the panel's).
+   * Only while the panel says it has a step of its own to go back (the tile editor, History) is Back handed to it.
    */
-  override fun invokeDefaultOnBackPressed() = finish()
+  @Deprecated("Back is handled here on purpose")
+  override fun onBackPressed() {
+    @Suppress("DEPRECATION")
+    if (stepsBack) super.onBackPressed() else finish()
+  }
 
   override fun finish() {
     super.finish()
@@ -79,6 +84,8 @@ class PanelActivity : ReactActivity() {
 
     /** A screen of ours is waiting for an answer (the code scanner): the panel stays to receive it. */
     @Volatile var waiting = false
+
+    @Volatile var stepsBack = false
 
     /** The side last pulled. Kept here: a recreated activity is handed its first Intent again. */
     @Volatile private var wanted = TopSwipe.CONTROLS

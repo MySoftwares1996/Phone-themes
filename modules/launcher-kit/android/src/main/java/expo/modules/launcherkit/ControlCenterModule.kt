@@ -102,6 +102,9 @@ class ControlCenterModule : Module() {
       LockScreenService.instance?.let { QuickTap.press(it, id) } ?: "needs_service"
     }
 
+    /** Whether Back has somewhere to go inside the panel before closing it. */
+    Function("setPanelBack") { value: Boolean -> PanelActivity.stepsBack = value }
+
     Function("getBluetoothDevices") {
       runCatching { context.getSystemService(BluetoothManager::class.java)?.adapter?.bondedDevices?.mapNotNull { it.name }?.sorted() }.getOrNull()
     }

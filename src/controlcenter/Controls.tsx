@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCallback, useEffect, useState } from 'react';
-import { BackHandler, AppState, Image, PermissionsAndroid, StyleSheet, View } from 'react-native';
+import { AppState, Image, PermissionsAndroid, StyleSheet, View } from 'react-native';
 
 import { LauncherKit } from '../../modules/launcher-kit';
 import { Card, FILL, Heading, INK, PAGE, Row } from '../components/help/ui';
@@ -15,6 +15,7 @@ import { gigabytes, readCcSettings, TIMEOUTS, timeoutName } from './logic';
 import { controlCenter, readSaved, writeSaved, type PhoneState } from './native';
 import { Button, local, Note, Pills } from './parts';
 import { Soft } from './Soft';
+import { useStepBack } from './useStepBack';
 import { GLASS, LIT, PillTile, RoundTile, SHINE, type TileLook } from './TileViews';
 import { CONTROLS } from './tiles';
 import { TileEditor } from './Tiles';
@@ -119,20 +120,13 @@ export function Controls({ cc, onClose }: {
   const [editing, setEditing] = useState(false);
   const [more, setMore] = useState(false);
   const [sheet, setSheet] = useState<Sheet | null>(null);
-  // Back leaves the editor or the further settings first, and only then the panel.
-  useEffect(() => {
-    if (!editing && !more && !sheet) return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      // The nearest first: a tool's sheet, then the editor or the further settings.
-      if (sheet) setSheet(null);
-      else {
-        setEditing(false);
-        setMore(false);
-      }
-      return true;
-    });
-    return () => sub.remove();
-  }, [editing, more, sheet]);
+  // Back goes a step, the nearest first: a tool's sheet, then the editor or the further settings.
+  const back = useCallback(() => {
+    if (sheet) return setSheet(null);
+    setEditing(false);
+    setMore(false);
+  }, [sheet]);
+  useStepBack(editing || more || !!sheet, back);
   const [settings, setSettings] = useState(() => readCcSettings(readSaved('settings')));
   const [device] = useState(() => cc.getDevice?.());
   const [paired, setPaired] = useState<string[] | null>(() => cc.getBluetoothDevices?.() ?? null);

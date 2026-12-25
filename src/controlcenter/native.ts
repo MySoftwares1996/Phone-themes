@@ -75,6 +75,7 @@ type ControlCenterModule = {
   action(name: string, value: number): ActionResult;
   /** Presses the control's switch in Android's quick settings. */
   quickTap(id: string): ActionResult;
+  setPanelBack(value: boolean): void;
   getBluetoothDevices(): string[] | null;
   readClipboard(): string;
   copyText(text: string): void;
