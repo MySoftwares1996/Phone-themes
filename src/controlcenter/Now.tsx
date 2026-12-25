@@ -49,13 +49,16 @@ function Actions({ n, onSnoozed }: { n: AppNotification; onSnoozed: () => void }
       setText('');
     }
   };
+  const chip = (key: string | number, title: string, onPress: () => void) => (
+    <Pressable key={key} accessibilityRole="button" hitSlop={6} onPress={onPress} style={styles.action}>
+      <Text numberOfLines={1} style={styles.actionText}>{title}</Text>
+    </Pressable>
+  );
   return (
     <>
       <View style={local.actions}>
-        {(n.actions ?? []).map((a) => (
-          <Button key={a.index} title={a.title} quiet onPress={() => (a.reply ? setReplying(a.index) : press(a.index, ''))} />
-        ))}
-        {n.clearable && <Button title="Snooze 1 hour" quiet onPress={() => cc.snoozeNotification(n.key, 60) && onSnoozed()} />}
+        {(n.actions ?? []).map((a) => chip(a.index, a.title, () => (a.reply ? setReplying(a.index) : press(a.index, ''))))}
+        {n.clearable && chip('snooze', 'Snooze 1 hour', () => cc.snoozeNotification(n.key, 60) && onSnoozed())}
       </View>
       {replying !== null && (
         <>
@@ -133,7 +136,7 @@ export function Now({ items, onOpened }: { items: AppNotification[]; onOpened: (
                 onPress={() => setExpanded(open ? expanded.filter((p) => p !== app.packageName) : [...expanded, app.packageName])}
                 style={styles.head}
               >
-                <AppBadge packageName={app.packageName} />
+                <AppBadge packageName={app.packageName} size={22} />
                 <Text numberOfLines={1} style={styles.app}>{name}</Text>
                 <Text style={styles.count}>{group.length}</Text>
                 <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color="#6B6B70" />
@@ -148,13 +151,15 @@ export function Now({ items, onOpened }: { items: AppNotification[]; onOpened: (
                         if (LauncherKit?.openNotification?.(n.key)) onOpened();
                       }}
                     >
-                      <Text style={styles.title} numberOfLines={1}>{n.title || name}</Text>
-                      {n.text ? <Text style={local.text} numberOfLines={open ? 6 : 2}>{n.text}</Text> : null}
-                      <Text style={styles.count}>{whenText(n.postTime, now)}</Text>
+                      <View style={styles.titleRow}>
+                        <Text style={styles.title} numberOfLines={1}>{n.title || name}</Text>
+                        <Text style={styles.count}>{whenText(n.postTime, now).replace(/^Today /, '')}</Text>
+                      </View>
+                      {n.text ? <Text style={styles.text} numberOfLines={open ? 6 : 1}>{n.text}</Text> : null}
                     </Pressable>
                     {n.clearable && (
                       <Pressable accessibilityRole="button" accessibilityLabel={`Clear ${n.title}`} hitSlop={10} onPress={() => clear([n])}>
-                        <Ionicons name="close" size={20} color={INK} />
+                        <Ionicons name="close" size={16} color={INK} />
                       </Pressable>
                     )}
                   </View>
@@ -177,12 +182,16 @@ const styles = StyleSheet.create({
   chipOn: { backgroundColor: '#000000' },
   chipText: { color: INK, fontSize: 12, fontWeight: '700' },
   chipTextOn: { color: '#FFFFFF' },
-  group: { paddingVertical: space.md, gap: space.sm },
+  group: { paddingVertical: space.sm, gap: space.xs },
   head: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  app: { flex: 1, color: INK, fontSize: 13, fontWeight: '800' },
-  count: { color: '#6B6B70', fontSize: 12 },
-  item: { gap: space.sm },
+  app: { flex: 1, color: INK, fontSize: 12, fontWeight: '800' },
+  count: { color: '#6B6B70', fontSize: 11 },
+  item: { gap: space.xs },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
-  words: { flex: 1, minWidth: 0, gap: 2 },
-  title: { color: INK, fontSize: 14, fontWeight: '700' },
+  words: { flex: 1, minWidth: 0 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  title: { flexShrink: 1, color: INK, fontSize: 13, fontWeight: '700' },
+  text: { color: INK, fontSize: 12, lineHeight: 16 },
+  action: { minHeight: 30, maxWidth: '100%', justifyContent: 'center', paddingHorizontal: space.md, borderRadius: 15, backgroundColor: '#EDEDF2' },
+  actionText: { color: INK, fontSize: 12, fontWeight: '600' },
 });

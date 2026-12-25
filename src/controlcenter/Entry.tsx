@@ -7,9 +7,10 @@ import { CORNER } from '../settings/homeOptions';
 import { local } from './parts';
 
 /** The sending app's icon; an empty place of the same size while it is read, or for an app with none. */
-export function AppBadge({ packageName }: { packageName: string }) {
+export function AppBadge({ packageName, size }: { packageName: string; size?: number }) {
   const icon = useAppIcon(packageName, CORNER.rounded);
-  return icon ? <Image source={{ uri: icon }} style={styles.icon} /> : <View style={styles.icon} />;
+  const box = size ? { width: size, height: size } : styles.icon;
+  return icon ? <Image source={{ uri: icon }} style={box} /> : <View style={box} />;
 }
 
 /** One notification: who and when, what it says; open shows all of it. */
