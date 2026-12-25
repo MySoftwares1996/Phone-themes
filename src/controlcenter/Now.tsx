@@ -215,7 +215,8 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
       {heading}
       {shown.length === 0 && <Text style={styles.empty}>No notifications.</Text>}
       {rest.map(card)}
-      {shown.some((n) => isLive(n, playing())) && <Text style={styles.empty}>Clear all keeps calls, alarms and the music that is playing.</Text>}
+      {/* Said only beside a "Clear all" that leaves something behind. */}
+      {clearable.length > 0 && clearable.length < shown.length && <Text style={styles.empty}>Clear all keeps calls, alarms and the music that is playing.</Text>}
       <Pressable accessibilityRole="button" accessibilityLabel="Show history" hitSlop={10} onPress={onHistory}>
         <Text style={styles.history}>History</Text>
       </Pressable>
