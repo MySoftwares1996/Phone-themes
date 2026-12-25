@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, Image, PermissionsAndroid, Pressable, StyleSheet, View } from 'react-native';
+import { AppState, Image, PermissionsAndroid, StyleSheet, View } from 'react-native';
 
 import { LauncherKit } from '../../modules/launcher-kit';
 import { Card, FILL, Heading, INK, PAGE, Row } from '../components/help/ui';
@@ -14,6 +14,7 @@ import { useNowPlaying } from '../widgets/useWidgetData';
 import { gigabytes, readCcSettings, TIMEOUTS, timeoutName } from './logic';
 import { controlCenter, readSaved, writeSaved, type PhoneState } from './native';
 import { Button, local, Note, Pills } from './parts';
+import { Soft } from './Soft';
 import { GLASS, LIT, PillTile, RIM, RoundTile, type TileLook } from './TileViews';
 import { CONTROLS } from './tiles';
 import { TileEditor } from './Tiles';
@@ -90,7 +91,11 @@ export function look(id: string, state: PhoneState, appName: (pkg: string) => st
 /** The phone's state, read again every second while the page is open and the app is in front. */
 function usePhoneState(cc: Cc) {
   const [state, setState] = useState<PhoneState>(() => cc.getState());
-  const read = useCallback(() => setState(cc.getState()), [cc]);
+  // The same readings keep the same object, so that the page is not drawn again every second.
+  const read = useCallback(() => {
+    const next = cc.getState();
+    setState((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
+  }, [cc]);
   useEffect(() => {
     const timer = setInterval(() => AppState.currentState !== 'background' && read(), 1000);
     return () => clearInterval(timer);
@@ -139,6 +144,12 @@ export function Controls({ cc, onClose }: {
     },
     [cc, read],
   );
+  /** While a slider is dragged: only the change itself. The phone is read once the finger lifts. */
+  const drag = (name: string, value: number) => {
+    const result = cc.set(name, value);
+    if (result === 'needs_write') setAsk('write');
+    else if (result === 'needs_dnd') setAsk('dnd');
+  };
   const open = (page: string) => {
     if (!cc.openPage(page)) setMessage('This phone has no such settings page.');
   };
@@ -266,8 +277,9 @@ export function Controls({ cc, onClose }: {
         value={v.max > v.min ? (v.level - v.min) / (v.max - v.min) : 0}
         onChange={(p) => {
           const level = Math.round(v.min + p * (v.max - v.min));
-          if (level !== v.level) set(v.name, level);
+          if (level !== v.level) drag(v.name, level);
         }}
+        onEnd={read}
         icon={() => <Ionicons name={v.name === 'alarm' ? 'alarm' : v.name === 'ring' ? 'call' : 'notifications'} size={20} color={INK} />}
         trackColor={FILL}
         fillColor="#A8D1FF"
@@ -287,12 +299,12 @@ export function Controls({ cc, onClose }: {
   return (
     <>
       <View style={styles.top}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Edit tiles" onPress={() => setEditing(true)} style={styles.topButton}>
+        <Soft accessibilityRole="button" accessibilityLabel="Edit tiles" onPress={() => setEditing(true)} style={styles.topButton}>
           <Ionicons name="add" size={22} color="#FFFFFF" />
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Power menu button" onPress={() => press('powerMenu')} style={styles.topButton}>
+        </Soft>
+        <Soft accessibilityRole="button" accessibilityLabel="Power menu button" onPress={() => press('powerMenu')} style={styles.topButton}>
           <Ionicons name="power" size={20} color="#FFFFFF" />
-        </Pressable>
+        </Soft>
       </View>
       {notices(true)}
       <View style={styles.rounds}>
@@ -316,9 +328,9 @@ export function Controls({ cc, onClose }: {
           </View>
           {([['previous', 'play-back', 'Previous'] as const, playing.playing ? (['pause', 'pause', 'Pause'] as const) : (['play', 'play', 'Play'] as const), ['next', 'play-forward', 'Next'] as const]).map(
             ([action, icon, label]) => (
-              <Pressable key={label} accessibilityRole="button" accessibilityLabel={label} hitSlop={8} onPress={() => music.control(action)}>
+              <Soft key={label} accessibilityRole="button" accessibilityLabel={label} hitSlop={8} onPress={() => music.control(action)}>
                 <Ionicons name={icon} size={action === 'previous' || action === 'next' ? 22 : 30} color="#FFFFFF" />
-              </Pressable>
+              </Soft>
             ),
           )}
         </View>
@@ -332,7 +344,8 @@ export function Controls({ cc, onClose }: {
             accessibilityLabel="Brightness"
             orientation="vertical"
             value={state.brightness}
-            onChange={(v) => set('brightness', v)}
+            onChange={(v) => drag('brightness', v)}
+            onEnd={read}
             icon={() => <Ionicons name="sunny" size={26} color="#FFB300" />}
             trackColor={GLASS}
             fillColor={LIT}
@@ -345,8 +358,9 @@ export function Controls({ cc, onClose }: {
               value={media.max > media.min ? (media.level - media.min) / (media.max - media.min) : 0}
               onChange={(p) => {
                 const level = Math.round(media.min + p * (media.max - media.min));
-                if (level !== media.level) set('media', level);
+                if (level !== media.level) drag('media', level);
               }}
+              onEnd={read}
               icon={() => <Ionicons name="volume-high" size={26} color="#1F9BD1" />}
               trackColor={GLASS}
               fillColor={LIT}
@@ -360,9 +374,9 @@ export function Controls({ cc, onClose }: {
         {rotate && <View style={[styles.cell, styles.corner]}>{tile('rotation', true)}</View>}
       </View>
 
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: more }} onPress={() => setMore(!more)} style={styles.more}>
+      <Soft accessibilityRole="button" accessibilityState={{ expanded: more }} onPress={() => setMore(!more)} style={styles.more}>
         <Text style={styles.moreText}>{more ? 'Less' : 'More'}</Text>
-      </Pressable>
+      </Soft>
 
       {more && (
         <View style={styles.sheet}>

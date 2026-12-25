@@ -1,9 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 
 import { useAppIcon } from '../components/InstalledAppIcon';
 import { Text } from '../design/systemFont';
 import { CORNER } from '../settings/homeOptions';
+import { Soft } from './Soft';
 import type { IconName } from './tiles';
 
 export type TileLook = { id: string; name: string; icon: IconName | null; color: string; state: string; on: boolean; dim?: boolean };
@@ -37,9 +38,9 @@ const spoken = (tile: TileLook, onPress: () => void, onLongPress?: () => void) =
 /** A round button: only its icon. */
 export function RoundTile({ tile, onPress, onLongPress }: Props) {
   return (
-    <Pressable {...spoken(tile, onPress, onLongPress)} style={[styles.round, tile.on && styles.lit, tile.dim && styles.dim]}>
+    <Soft {...spoken(tile, onPress, onLongPress)} style={[styles.round, tile.on && styles.lit, tile.dim && styles.dim]}>
       <Picture tile={tile} size={28} color={tile.on ? tile.color : '#FFFFFF'} />
-    </Pressable>
+    </Soft>
   );
 }
 
@@ -49,13 +50,13 @@ export function PillTile({ tile, onPress, onLongPress }: Props) {
   const state = tile.state === 'Open' || tile.state === 'Press' ? '' : tile.state;
   const ink = tile.on ? '#0D2440' : '#FFFFFF';
   return (
-    <Pressable {...spoken(tile, onPress, onLongPress)} style={[styles.pill, tile.on && styles.lit, tile.dim && styles.dim]}>
+    <Soft {...spoken(tile, onPress, onLongPress)} style={[styles.pill, tile.on && styles.lit, tile.dim && styles.dim]}>
       <Picture tile={tile} size={26} color={tile.on ? tile.color : '#FFFFFF'} />
       <View style={styles.words}>
         <Text numberOfLines={2} style={[styles.name, { color: ink }]}>{tile.name}</Text>
         {state ? <Text numberOfLines={1} style={[styles.state, tile.on && styles.stateOn]}>{state}</Text> : null}
       </View>
-    </Pressable>
+    </Soft>
   );
 }
 
