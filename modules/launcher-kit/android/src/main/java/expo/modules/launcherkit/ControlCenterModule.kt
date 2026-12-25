@@ -98,7 +98,7 @@ class ControlCenterModule : Module() {
 
     /** Presses that control's switch in Android's quick settings: see [QuickTap]. */
     Function("quickTap") { id: String ->
-      LockScreenService.instance?.let { QuickTap.press(it, id) } ?: "needs_service"
+      LockScreenService.instance?.let { QuickTap.press(it, id, appContext.currentActivity?.window) } ?: "needs_service"
     }
 
     /** Whether Back has somewhere to go inside the panel before closing it. */
