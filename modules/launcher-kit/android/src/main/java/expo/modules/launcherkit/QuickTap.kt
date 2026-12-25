@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.Toast
 
 /**
  * Android lets no ordinary app switch Wi-Fi, mobile data, aeroplane mode and the like. When the person presses one of
@@ -51,6 +52,8 @@ object QuickTap {
         main.postDelayed({ look(service, names, tries + 1) }, 300)
       } else {
         Log.i(TAG, "Quick tap: no switch called ${names.first()}")
+        // Said, so that a panel left open does not look like a press that did nothing.
+        Toast.makeText(service, "Switch not found here. Add it to the phone's quick settings.", Toast.LENGTH_LONG).show()
       }
     }.onFailure { Log.w(TAG, "Quick tap failed: ${it.javaClass.simpleName}") }
   }

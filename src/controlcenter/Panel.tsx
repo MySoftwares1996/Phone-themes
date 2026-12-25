@@ -55,7 +55,8 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
   // Notifications: what is there now, or the history.
   const [history, setHistory] = useState(false);
   const leaveHistory = useCallback(() => setHistory(false), []);
-  useStepBack(history, leaveHistory);
+  // Only while History is what is on show: a swipe to Control Center leaves it behind.
+  useStepBack(history && kind === 'notifications', leaveHistory);
   const items = useNotifications(kind === 'notifications');
   useEffect(() => slide(anim, 1), [anim]);
   const glass = kind === 'controls' || !history;

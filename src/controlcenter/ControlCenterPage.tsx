@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ImageBackground, StyleSheet } from 'react-native';
 
 import { Chips } from '../components/help/homeScreen';
 import { Controls } from './Controls';
@@ -9,6 +10,7 @@ import { TopSwipeCard } from './TopSwipeCard';
 
 const TABS = ['controls', 'history', 'reminders'] as const;
 const TAB_NAMES = { controls: 'Controls', history: 'Notifications', reminders: 'Reminders' };
+const BACKGROUND = require('../../assets/control-background.jpg') as number;
 
 /** Settings → Control Center. */
 export function ControlCenterPage() {
@@ -18,7 +20,21 @@ export function ControlCenterPage() {
     <>
       <Chips options={TABS} value={tab} onChange={setTab} label={(t) => TAB_NAMES[t]} />
       {tab === 'controls' && <TopSwipeCard />}
-      {tab === 'controls' ? <Controls cc={controlCenter} /> : tab === 'history' ? <History cc={controlCenter} /> : <Reminders cc={controlCenter} />}
+      {tab === 'controls' ? (
+        // The glass needs its dark picture behind it: on the white page its white words could not be read.
+        <ImageBackground source={BACKGROUND} resizeMode="cover" style={styles.glass} imageStyle={styles.picture}>
+          <Controls cc={controlCenter} />
+        </ImageBackground>
+      ) : tab === 'history' ? (
+        <History cc={controlCenter} />
+      ) : (
+        <Reminders cc={controlCenter} />
+      )}
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  glass: { paddingVertical: 16, borderRadius: 28, overflow: 'hidden', backgroundColor: '#13293C' },
+  picture: { borderRadius: 28 },
+});

@@ -21,6 +21,7 @@ class PanelActivity : ReactActivity() {
     super.onCreate(null)
     openedAt = SystemClock.uptimeMillis()
     stepsBack = false
+    waiting = false
     overridePendingTransition(0, 0)
     // Never behind the lock, to appear later at unlock.
     if (getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true) finish()
