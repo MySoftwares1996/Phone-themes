@@ -11,7 +11,7 @@ import java.net.URL
  * ending in *, see spam-list/spam.txt in the repo.
  */
 object SpamList {
-    const val URL_TEXT = "https://raw.githubusercontent.com/MySoftwares1996/Dialer/claude/dazzling-meitner-6m9ik5/spam-list/spam.txt"
+    const val URL_TEXT = "https://raw.githubusercontent.com/MySoftwares1996/Dialer/HEAD/spam-list/spam.txt"
     private const val MAX_BYTES = 2_000_000
     private const val DAY = 24L * 60 * 60 * 1000
 
