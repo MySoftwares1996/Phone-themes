@@ -340,7 +340,7 @@ test('one app\u2019s notifications can be cleared from its card', async () => {
   await act(async () => {
     r = create(<Now items={[n('one', 'Water'), n('two', 'Water'), n('three', 'Work')]} onOpened={() => {}} />);
   });
-  await act(async () => r.root.findAll((x) => !!x.props?.onLongPress && x.props.accessibilityHint === 'Touch and hold for more, swipe sideways to clear' && typeof x.type !== 'string')[0].props.onLongPress());
+  await press('Show details of one');
   // Opened, each slides on its own, and "Clear all from Water" stays; there is no Clear button on each one.
   expect(r.root.findAll((x) => x.props?.accessibilityLabel === 'Clear one')).toHaveLength(0);
   await press('Clear Water');
@@ -365,6 +365,20 @@ test('a sideways swipe on a notification clears it, and does not change centre',
   await act(async () => first.props.onAccessibilityAction({ nativeEvent: { actionName: 'clear' } }));
   expect(gone).toEqual(['one']);
   expect(shows('two')).toBe(true);
+});
+
+test('holding a notification can block its app here, and it can be shown again', async () => {
+  const n = (key: string, packageName: string) => ({ key, packageName, appName: packageName, title: key, text: '', postTime: 1, secret: false, clearable: true });
+  await act(async () => {
+    r = create(<Now items={[n('one', 'Water'), n('three', 'Work')]} onOpened={() => {}} />);
+  });
+  await act(async () => r.root.findAll((x) => !!x.props?.onLongPress && typeof x.type !== 'string')[0].props.onLongPress());
+  await press('Block Water here');
+  expect(shows('one')).toBe(false);
+  expect(shows('three')).toBe(true);
+  await press('Blocked apps');
+  await press('Show Water again');
+  expect(shows('one')).toBe(true);
 });
 
 test('clear all removes what it can and snoozes what Android keeps', async () => {

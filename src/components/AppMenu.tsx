@@ -22,6 +22,7 @@ import { ui } from '../design/controls';
 import { Text, TextInput } from '../design/systemFont';
 import { space } from '../design/tokens';
 import { launchIntent } from '../launch';
+import { useLauncherSettings } from '../settings/LauncherSettings';
 import { restApp, restChoices, restOf, untilWords, wakeApp } from '../rest';
 import { ink, useLightScheme } from '../pixel/md';
 import { noted } from '../support/errorLog';
@@ -107,6 +108,7 @@ function Rename({ id }: { id: string }) {
 function Menu({ app, pinnedIn, onDone }: { app: InstalledApp; pinnedIn?: string; onDone: () => void }) {
   const moves = useGroupMoves();
   const config = useGroupConfig();
+  const { settings, update } = useLauncherSettings();
   const [view, setView] = useState<'actions' | 'groups' | 'new' | 'rest'>('actions');
   const resting = restOf(app.packageName);
   const automatic = groupName(app);
@@ -207,6 +209,15 @@ function Menu({ app, pinnedIn, onDone }: { app: InstalledApp; pinnedIn?: string;
             <Row icon="moon-outline" label="Rest this app" detail="Ask before opening it, for a while" onPress={() => setView('rest')} />
           )}
           <Row icon="folder-outline" label="Move to group" detail={`Now in ${groupTitle(current, config)}`} onPress={() => setView('groups')} />
+          <Row
+            icon="eye-off-outline"
+            label="Hide app"
+            detail="Bring it back in Settings → Home screen → Hide apps"
+            onPress={() => {
+              onDone();
+              update({ hidden: [...settings.hidden.filter((p) => p !== app.packageName), app.packageName] });
+            }}
+          />
           {own && <Row icon="information-circle-outline" label="App info" onPress={appInfo} />}
           {own && <Row icon="trash-outline" label="Uninstall" onPress={uninstall} />}
         </>

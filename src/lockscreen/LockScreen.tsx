@@ -18,6 +18,7 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useMutedApps } from '../controlcenter/muted';
 import { controlCenter } from '../controlcenter/native';
 import { LauncherKit, type AppNotification, type CalendarEvent, type InstalledApp } from '../../modules/launcher-kit';
 import { openApp, useAppIcon } from '../components/InstalledAppIcon';
@@ -143,6 +144,7 @@ type Waiting = AppNotification & { appLabel: string };
  */
 function useWaiting(enabled: boolean): Waiting[] {
   const all = useNotifications(enabled);
+  const muted = useMutedApps();
   const [apps, setApps] = useState<InstalledApp[]>([]);
   useEffect(() => {
     LauncherKit?.getInstalledAppsAsync?.().then(setApps, noted('LockScreen'));
@@ -150,10 +152,10 @@ function useWaiting(enabled: boolean): Waiting[] {
   return useMemo(
     () =>
       all
-        .filter((n) => !n.secret && n.clearable !== false)
+        .filter((n) => !n.secret && n.clearable !== false && !muted.some((m) => m.packageName === n.packageName))
         .map((n) => ({ ...n, appLabel: apps.find((a) => a.packageName === n.packageName)?.label ?? (n.appName || 'App') }))
         .sort((a, b) => b.postTime - a.postTime),
-    [all, apps],
+    [all, apps, muted],
   );
 }
 

@@ -1,4 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { WIDGET_STYLES } from '../settings/homeOptions';
+import { useLauncherSettings } from '../settings/LauncherSettings';
 import { type ComponentProps, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Animated,
@@ -460,6 +462,8 @@ function EditableWidget({
 
 // ---------- Widget menu (size, move, remove) ----------
 
+const STYLE_LABEL = { glass: 'Glass', solid: 'Solid', clear: 'Clear' };
+
 function WidgetMenu({
   widget,
   first,
@@ -468,8 +472,11 @@ function WidgetMenu({
   onResize,
   onMove,
   onRemove,
+  onArrange,
   onClose,
 }: {
+  /** Into edit mode, to drag widgets about; missing when already there. */
+  onArrange?: () => void;
   widget: PlacedWidget;
   first: boolean;
   last: boolean;
@@ -480,6 +487,7 @@ function WidgetMenu({
   onClose: () => void;
 }) {
   useLightScheme(); // redraw when the light or dark scheme changes
+  const { settings, update } = useLauncherSettings();
   const info = WIDGET_INFO[widget.type];
   const look = lookOf(widget);
   /** Whether this widget can be that wide and tall, and the page has room for it. */
@@ -494,6 +502,7 @@ function WidgetMenu({
   const action = (icon: IconName, label: string, onPress: () => void, disabled?: boolean, danger?: boolean) => (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [ui.row, styles.menuRow, pressed && ui.pressed, disabled && ui.segmentOff]}
@@ -539,7 +548,19 @@ function WidgetMenu({
             </>
           )}
           {widget.type === 'worldclock' && <CityChoices />}
+          <View style={styles.menuBlock}>
+            <Text style={ui.label}>Style of all widgets</Text>
+            <Segmented<(typeof WIDGET_STYLES)[number]>
+              options={[...WIDGET_STYLES]}
+              value={settings.widgetStyle}
+              label={(v) => STYLE_LABEL[v]}
+              enabled={() => true}
+              onChange={(widgetStyle) => update({ widgetStyle })}
+            />
+          </View>
           <View style={[ui.card, styles.menuList]}>
+            {onArrange && action('move', 'Move widgets', onArrange)}
+            {onArrange && <View style={[ui.divider, styles.hairline]} />}
             {action('arrow-up', 'Move earlier', () => onMove(-1), first)}
             <View style={[ui.divider, styles.hairline]} />
             {action('arrow-down', 'Move later', () => onMove(1), last)}
@@ -976,7 +997,10 @@ export function WidgetsPage({
                           apps={apps}
                           onEdit={() => setMenuFor(w.id)}
                           onRemove={() => removeWidget(w)}
-                          onHold={startEditing}
+                          onHold={() => {
+                            hapticLong();
+                            setMenuFor(w.id);
+                          }}
                           fits={(shape) => fitsList(withShape(w.id, shape))}
                           onDrop={(dx, dy) => dropAt(w.id, dx, dy)}
                           onResize={(shape) => layout.resize(w.id, shape.size, shape.step)}
@@ -1026,6 +1050,14 @@ export function WidgetsPage({
           onResize={(shape) => layout.resize(menuWidget.id, shape.size, shape.step)}
           onMove={(by) => layout.move(menuWidget.id, by)}
           onRemove={() => removeWidget(menuWidget)}
+          onArrange={
+            editing
+              ? undefined
+              : () => {
+                  setMenuFor(null);
+                  startEditing();
+                }
+          }
           onClose={() => setMenuFor(null)}
         />
       )}

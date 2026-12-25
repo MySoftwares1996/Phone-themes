@@ -11,6 +11,7 @@ import { space } from '../design/tokens';
 import { useInstalledApps } from '../hooks/useInstalledApps';
 import { noted } from '../support/errorLog';
 import { useNowPlaying } from '../widgets/useWidgetData';
+import { HoldPopup, PopupChoices, PopupLabel, PopupLink, PopupSwitch } from './HoldPopup';
 import { gigabytes, readCcSettings, TIMEOUTS, timeoutName } from './logic';
 import { controlCenter, readSaved, writeSaved, type PhoneState } from './native';
 import { Button, local, Note, Pills } from './parts';
@@ -31,12 +32,29 @@ const SIGNAL = ['very weak', 'weak', 'fair', 'good', 'strong'];
 const TEXT_SIZES = [0.85, 1, 1.15, 1.3] as const;
 const TEXT_SIZE_NAMES: Record<number, string> = { 0.85: 'Small', 1: 'Normal', 1.15: 'Large', 1.3: 'Largest' };
 const NEEDS_WRITE = ['rotation', 'autoBrightness', 'touchSounds', 'touchVibration', 'dialTones'];
+/** Held, these open a pop-up here; every other tile opens its page in the phone's settings. */
+const HAS_POPUP = ['torch', 'wifi', 'bluetooth', 'mobileData'] as const;
+type Held = 'brightness' | 'volume' | (typeof HAS_POPUP)[number];
+const HELD_TITLES: Record<Held, string> = { brightness: 'Brightness', volume: 'Sound', torch: 'Torch', wifi: 'Wi-Fi', bluetooth: 'Bluetooth', mobileData: 'Mobile data' };
 const NEEDS_SERVICE = ['lockNow', 'screenshot', 'powerMenu'];
 const ASK: Record<Ask, string> = {
   write: 'For brightness, rotation, screen timeout, text size and touch sounds, Android needs you to allow “Modify system settings” for Phone Themes.',
   dnd: 'For Do not disturb and silent, Android needs you to allow “Do Not Disturb access” for Phone Themes.',
   service: 'For this, turn on “Phone Themes swipe and lock screen” under Accessibility.',
 };
+
+/** Everyday shortcuts, put after one's own chosen ones once (the owner asked); taken off again with + like any other. */
+const MORE_SHORTCUTS = ['ringer', 'camera', 'calculator', 'alarms', 'screenshot', 'lockNow', 'location', 'dnd'];
+function withMoreShortcuts() {
+  const stored = readSaved('settings') as { tiles?: unknown } | null;
+  const saved = readCcSettings(stored);
+  // Never chosen: the standard set stays as it is.
+  if (!Array.isArray(stored?.tiles) || readSaved('moreShortcuts')) return saved;
+  const next = { ...saved, tiles: [...saved.tiles, ...MORE_SHORTCUTS.filter((id) => !saved.tiles.includes(id))] };
+  writeSaved('settings', next);
+  writeSaved('moreShortcuts', true);
+  return next;
+}
 
 /** How one control stands right now, read from the phone: never a guess. */
 export function look(id: string, state: PhoneState, appName: (pkg: string) => string): TileLook {
@@ -119,6 +137,8 @@ export function Controls({ cc, onClose }: {
   const [message, setMessage] = useState('');
   const [editing, setEditing] = useState(false);
   const [more, setMore] = useState(false);
+  const [held, setHeld] = useState<Held | null>(null);
+  const [strength, setStrength] = useState(0);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   // Back goes a step, the nearest first: a tool's sheet, then the editor or the further settings.
   const back = useCallback(() => {
@@ -127,7 +147,7 @@ export function Controls({ cc, onClose }: {
     setMore(false);
   }, [sheet]);
   useStepBack(editing || more || !!sheet, back);
-  const [settings, setSettings] = useState(() => readCcSettings(readSaved('settings')));
+  const [settings, setSettings] = useState(withMoreShortcuts);
   const [device] = useState(() => cc.getDevice?.());
   const [paired, setPaired] = useState<string[] | null>(() => cc.getBluetoothDevices?.() ?? null);
   const { apps } = useInstalledApps();
@@ -154,6 +174,7 @@ export function Controls({ cc, onClose }: {
         : '',
       );
       read();
+      return result;
     },
     [cc, read],
   );
@@ -162,6 +183,8 @@ export function Controls({ cc, onClose }: {
     const result = cc.set(name, value);
     if (result === 'needs_write') setAsk('write');
     else if (result === 'needs_dnd') setAsk('dnd');
+    // What has to be allowed is said on the page, under the pop-up.
+    if (result === 'needs_write' || result === 'needs_dnd') setHeld(null);
   };
   const open = (page: string) => {
     if (!cc.openPage(page)) setMessage('This phone has no such settings page.');
@@ -260,8 +283,10 @@ export function Controls({ cc, onClose }: {
     if (control?.kind === 'page' || control?.kind === 'panel') return open(control.page ?? id);
     act(id);
   };
-  /** Touch and hold: the phone's own page for that control. */
+  /** Touch and hold: a pop-up with more for that control, or else the phone's own page for it. */
   const hold = (id: string) => {
+    const popup = HAS_POPUP.find((h) => h === id);
+    if (popup) return setHeld(popup);
     const page = CONTROLS.find((c) => c.id === id)?.page;
     if (page) open(page);
   };
@@ -337,6 +362,92 @@ export function Controls({ cc, onClose }: {
   );
   const media = state.volumes.find((v) => v.name === 'media');
 
+  /** A change made in the pop-up; one the phone refuses or must first allow closes it, so the reason shows. */
+  const change = (name: string, value: number) => {
+    if (set(name, value) !== 'ok') setHeld(null);
+  };
+  const bar = (label: string, value: number, onChange: (v: number) => void) => (
+    <View key={label}>
+      <PopupLabel>{label}</PopupLabel>
+      <Slider accessibilityLabel={`${label} level`} value={value} onChange={onChange} onEnd={read} icon={() => null} trackColor="#1C3649" fillColor={LIT} style={styles.slider} />
+    </View>
+  );
+  const levels = state.torchLevels ?? 1;
+  const strengths = [...new Set([1, Math.ceil(levels / 2), levels])];
+  const popup = held && (
+    <HoldPopup title={HELD_TITLES[held]} onClose={() => setHeld(null)}>
+      {held === 'brightness' && (
+        <>
+          {bar('Brightness', state.brightness, (v) => drag('brightness', v))}
+          <PopupSwitch label="Automatic brightness" value={state.autoBrightness} onChange={(v) => change('autoBrightness', v ? 1 : 0)} />
+          <PopupSwitch
+            label="Dark mode"
+            value={!!state.darkMode}
+            onChange={() => {
+              setHeld(null);
+              press('darkMode');
+            }}
+          />
+          <PopupLabel>Screen off after</PopupLabel>
+          <PopupChoices options={TIMEOUTS} value={state.timeout} label={timeoutName} onChange={(v) => change('timeout', v)} />
+        </>
+      )}
+      {held === 'volume' && (
+        <>
+          {state.volumes.map((v) =>
+            bar(VOLUME_NAMES[v.name], v.max > v.min ? (v.level - v.min) / (v.max - v.min) : 0, (p) => {
+              const level = Math.round(v.min + p * (v.max - v.min));
+              if (level !== v.level) drag(v.name, level);
+            }),
+          )}
+          <PopupChoices options={[0, 1, 2]} value={state.ringer} label={(v) => RINGER[v]} onChange={(v) => change('ringer', v)} />
+          <PopupSwitch label="Do Not Disturb" value={!!state.dnd} onChange={(v) => change('dnd', v ? 1 : 0)} />
+        </>
+      )}
+      {held === 'torch' &&
+        (state.hasTorch ? (
+          <>
+            <PopupSwitch label="Torch" value={state.torch} onChange={(v) => change('torch', v ? 1 : 0)} />
+            {levels > 1 && (
+              <>
+                <PopupLabel>Strength</PopupLabel>
+                <PopupChoices
+                  options={strengths}
+                  value={state.torch ? strength : 0}
+                  label={(v) => (v === 1 ? 'Low' : v === levels ? 'High' : 'Medium')}
+                  onChange={(v) => {
+                    setStrength(v);
+                    change('torchLevel', v);
+                  }}
+                />
+              </>
+            )}
+          </>
+        ) : (
+          <PopupLabel>This phone has no torch.</PopupLabel>
+        ))}
+      {(held === 'wifi' || held === 'bluetooth' || held === 'mobileData') && (
+        <>
+          <PopupSwitch
+            label={HELD_TITLES[held]}
+            value={!!state[held]}
+            onChange={() => {
+              setHeld(null);
+              press(held);
+            }}
+          />
+          <PopupLink
+            title={`Open ${HELD_TITLES[held]} settings`}
+            onPress={() => {
+              setHeld(null);
+              open(CONTROLS.find((c) => c.id === held)?.page ?? held);
+            }}
+          />
+        </>
+      )}
+    </HoldPopup>
+  );
+
   const others = CONTROLS.filter((c) => !settings.tiles.includes(c.id));
   // Auto rotate is a button like the others, after the rest (the owner's pick).
   const listed = [...settings.tiles.filter((id) => id !== 'rotation'), ...(settings.tiles.includes('rotation') ? ['rotation'] : [])];
@@ -400,6 +511,7 @@ export function Controls({ cc, onClose }: {
             )}
             <Row title="Storage" value={`${gigabytes(state.storageFree)} free of ${gigabytes(state.storageTotal)}`} />
           </Card>
+          {popup}
           {device && (
             <>
               <Heading>This phone</Heading>
@@ -413,7 +525,7 @@ export function Controls({ cc, onClose }: {
               </Card>
             </>
           )}
-          <Note>Touch and hold a tile for its page in the phone’s settings.</Note>
+          <Note>Touch and hold a tile, the brightness bar or the volume bar for more.</Note>
       </View>
     );
   }
@@ -468,6 +580,7 @@ export function Controls({ cc, onClose }: {
             value={state.brightness}
             onChange={(v) => drag('brightness', v)}
             onEnd={read}
+            onLongPress={() => setHeld('brightness')}
             icon={() => <Ionicons name="sunny" size={26} color="#FFB300" />}
             trackColor={GLASS}
             fillColor={LIT}
@@ -483,6 +596,7 @@ export function Controls({ cc, onClose }: {
                 if (level !== media.level) drag('media', level);
               }}
               onEnd={read}
+              onLongPress={() => setHeld('volume')}
               icon={() => <Ionicons name="volume-high" size={26} color="#1F9BD1" />}
               trackColor={GLASS}
               fillColor={LIT}
@@ -492,6 +606,7 @@ export function Controls({ cc, onClose }: {
         </View>
       </View>
       {pills.length > 6 && <View style={styles.grid}>{pills.slice(6).map(cell)}</View>}
+      {popup}
 
     </View>
   );

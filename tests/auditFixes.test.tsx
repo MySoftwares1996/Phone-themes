@@ -110,6 +110,9 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
+const hold = async (tree: Tree) => {
+  await act(async () => void tree.root.findAll((n) => !!n.props?.onLongPress)[0].props.onLongPress());
+};
 const notesPage = async (note: string) => {
   mockFake.store.set('homeWidgets', JSON.stringify([{ id: 'n1', type: 'notes', size: 'medium' }]));
   mockFake.store.set('note:n1', JSON.stringify(note));
@@ -120,17 +123,18 @@ const notesPage = async (note: string) => {
     </>,
   );
   await lay(tree);
-  await act(async () => void tree.root.findAll((n) => !!n.props?.onLongPress)[0].props.onLongPress());
+  await hold(tree);
   return tree;
 };
 
 test('PT-01: removing a widget with a note asks first, and Cancel keeps it', async () => {
   const tree = await notesPage('milk');
-  await press(tree, 'Remove Notes widget');
+  await press(tree, 'Remove widget');
   expect(mockFake.store.get('note:n1')).toBe('"milk"');
   await press(tree, 'Cancel');
   expect(mockFake.store.get('note:n1')).toBe('"milk"');
-  await press(tree, 'Remove Notes widget');
+  await hold(tree);
+  await press(tree, 'Remove widget');
   await press(tree, 'Remove');
   expect(mockFake.store.get('note:n1')).toBe('');
   expect(mockFake.store.get('homeWidgets')).toBe('[]');
@@ -138,7 +142,7 @@ test('PT-01: removing a widget with a note asks first, and Cancel keeps it', asy
 
 test('PT-01: an empty widget goes at once', async () => {
   const tree = await notesPage('   ');
-  await press(tree, 'Remove Notes widget');
+  await press(tree, 'Remove widget');
   expect(mockFake.store.get('homeWidgets')).toBe('[]');
 });
 

@@ -7,7 +7,9 @@ import { Card } from '../components/help/ui';
 import { Text, TextInput } from '../design/systemFont';
 import { space } from '../design/tokens';
 import { AppBadge } from './Entry';
+import { HoldPopup, PopupLabel, PopupLink } from './HoldPopup';
 import { whenText } from './logic';
+import { muteApp, unmuteApp, useMutedApps } from './muted';
 import { controlCenter } from './native';
 import { Button, local } from './parts';
 import { Soft } from './Soft';
@@ -88,7 +90,10 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
   }, []);
 
   const id = (n: AppNotification) => `${n.key} ${n.postTime}`;
-  const shown = items.filter((n) => !cleared.includes(id(n)));
+  const muted = useMutedApps();
+  const shown = items.filter((n) => !cleared.includes(id(n)) && !muted.some((m) => m.packageName === n.packageName));
+  // The notification being held, or 'blocked' for the list of blocked apps.
+  const [held, setHeld] = useState<AppNotification | 'blocked' | null>(null);
   const gone = (list: AppNotification[]) => setCleared((before) => [...before, ...list.map(id)]);
   const clear = (list: AppNotification[]) => {
     const removable = list.filter((n) => n.clearable);
@@ -145,7 +150,7 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
             onPress={() => {
               if (LauncherKit?.openNotification?.(n.key)) onOpened();
             }}
-            onLongPress={toggle}
+            onLongPress={() => setHeld(n)}
           >
             <AppBadge packageName={app.packageName} size={36} />
             <View style={styles.words}>
@@ -201,6 +206,36 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
     );
   };
 
+  const popup =
+    held === 'blocked' ? (
+      <HoldPopup title="Blocked apps" onClose={() => setHeld(null)}>
+        {muted.length === 0 && <PopupLabel>None.</PopupLabel>}
+        {muted.map((m) => (
+          <PopupLink key={m.packageName} title={`Show ${m.name} again`} onPress={() => unmuteApp(m.packageName)} />
+        ))}
+      </HoldPopup>
+    ) : held ? (
+      <HoldPopup title={held.title || held.appName || 'Notification'} onClose={() => setHeld(null)}>
+        {held.clearable && !!controlCenter?.snoozeNotification && (
+          <PopupLink
+            title="Snooze 1 hour"
+            onPress={() => {
+              if (controlCenter?.snoozeNotification?.(held.key, 60)) gone([held]);
+              setHeld(null);
+            }}
+          />
+        )}
+        <PopupLink
+          title={`Block ${held.appName || 'this app'} here`}
+          onPress={() => {
+            muteApp(held.packageName, held.appName || held.packageName);
+            setHeld(null);
+          }}
+        />
+        <PopupLabel>Blocked apps are left out of the Notification Center and lock screen. Their notifications stay on the phone.</PopupLabel>
+      </HoldPopup>
+    ) : null;
+
   if (!access) {
     return (
       <View style={styles.page}>
@@ -226,6 +261,12 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
       {rest.map(card)}
       {/* Said only beside a "Clear all" that leaves something behind. */}
       {clearable.length > 0 && clearable.length < shown.length && <Text style={styles.empty}>Clear all keeps calls, alarms and the music that is playing.</Text>}
+      {muted.length > 0 && (
+        <Pressable accessibilityRole="button" accessibilityLabel="Blocked apps" hitSlop={10} onPress={() => setHeld('blocked')}>
+          <Text style={styles.history}>{`Blocked apps (${muted.length})`}</Text>
+        </Pressable>
+      )}
+      {popup}
       <Pressable accessibilityRole="button" accessibilityLabel="Show history" hitSlop={10} onPress={onHistory}>
         <Text style={styles.history}>History</Text>
       </Pressable>

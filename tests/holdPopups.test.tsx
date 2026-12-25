@@ -1,0 +1,55 @@
+import { createElement } from 'react';
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+
+import { Controls } from '../src/controlcenter/Controls';
+import { controlCenter } from '../src/controlcenter/native';
+import { shared as mockFake } from './helpers';
+
+jest.mock('../src/hooks/useInstalledApps', () => ({ useInstalledApps: () => ({ apps: [], defaults: {}, available: true }) }));
+jest.mock('../modules/launcher-kit', () => ({
+  get LauncherKit() {
+    return require('./helpers').shared.kit;
+  },
+}));
+
+const mockSet = jest.fn((_name: string, _value: number) => 'ok');
+const mockStore = new Map<string, string>();
+jest.mock('../src/controlcenter/native', () => ({
+  readSaved: (key: string) => JSON.parse(mockStore.get(key) ?? 'null'),
+  writeSaved: (key: string, value: unknown) => mockStore.set(key, JSON.stringify(value)),
+  controlCenter: {
+    getState: () => ({ brightness: 0.5, autoBrightness: false, darkMode: false, timeout: 30000, volumes: [{ name: 'media', level: 3, min: 0, max: 10 }], ringer: 0, dnd: false, torch: false, hasTorch: true, torchLevels: 4, health: null, temperature: null, storageFree: 1, storageTotal: 2, network: 'wifi' }),
+    set: (name: string, value: number) => mockSet(name, value),
+    getDevice: () => undefined,
+    getBluetoothDevices: () => null,
+  },
+}));
+
+let tree: ReactTestRenderer;
+const find = (label: string) => tree.root.findAll((n) => n.props?.accessibilityLabel === label);
+const draw = () => act(async () => void (tree = create(createElement(Controls, { cc: controlCenter! }))));
+beforeEach(() => {
+  mockFake.store.clear();
+  (mockFake.kit as unknown as { getAppIconAsync: () => Promise<null> }).getAppIconAsync = async () => null;
+});
+afterEach(() => act(() => tree.unmount()));
+
+test('holding the brightness bar opens a pop-up with Automatic brightness', async () => {
+  await draw();
+  expect(find('Automatic brightness')).toHaveLength(0);
+  const bar = tree.root.findAll((n) => n.props?.accessibilityLabel === 'Brightness' && !!n.props.onLongPress)[0];
+  await act(async () => bar.props.onLongPress());
+  await act(async () => find('Automatic brightness').find((n) => n.props.onPress)!.props.onPress());
+  expect(mockSet).toHaveBeenCalledWith('autoBrightness', 1);
+});
+
+test('more shortcuts are added once, and stay off once removed', async () => {
+  mockStore.clear();
+  mockStore.set('settings', JSON.stringify({ tiles: ['torch', 'camera'] }));
+  await draw();
+  expect(JSON.parse(mockStore.get('settings')!).tiles).toEqual(['torch', 'camera', 'ringer', 'calculator', 'alarms', 'screenshot', 'lockNow', 'location', 'dnd']);
+  act(() => tree.unmount());
+  mockStore.set('settings', JSON.stringify({ tiles: ['torch'] }));
+  await draw();
+  expect(JSON.parse(mockStore.get('settings')!).tiles).toEqual(['torch']);
+});
