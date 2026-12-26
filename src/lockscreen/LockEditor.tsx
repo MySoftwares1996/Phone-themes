@@ -537,7 +537,7 @@ function Tray({ lock, onAdd, onClose }: { lock: LockConfig; onAdd: (id: LockWidg
               style={[styles.trayTile, (on || full) && { opacity: 0.4 }]}
             >
               <Ionicons name={on ? 'checkmark-circle' : 'add-circle-outline'} size={20} color="#fff" />
-              <Text style={styles.trayName} numberOfLines={1}>
+              <Text style={styles.trayName} numberOfLines={2}>
                 {w.label}
               </Text>
             </Pressable>
@@ -856,9 +856,9 @@ const styles = StyleSheet.create({
   cancel: { backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 20, paddingHorizontal: 18, paddingVertical: 10 },
   cancelText: { color: '#fff', fontWeight: '700', fontSize: 14 },
   moreBar: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
-  tray: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingTop: 14, gap: 12, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: 'rgba(28,26,34,0.97)' },
+  tray: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingTop: 14, gap: 12, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: '#1C1A22' },
   trayHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   trayTitle: { color: '#fff', fontSize: 18, fontWeight: '700' },
-  trayTile: { width: '30%', minHeight: 62, borderRadius: 16, alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: 'rgba(255,255,255,0.12)', paddingHorizontal: 4 },
-  trayName: { color: '#fff', fontSize: 12.5 },
+  trayTile: { width: '22.5%', minHeight: 62, borderRadius: 16, alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: 'rgba(255,255,255,0.12)', paddingHorizontal: 4 },
+  trayName: { color: '#fff', fontSize: 11.5, textAlign: 'center' },
 });

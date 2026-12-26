@@ -1,4 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import type { PhoneState } from '../controlcenter/native';
+import { gigabytes } from '../controlcenter/logic';
+import { daysLeftInYear, SOUND, weekNumber } from './widgetValues';
 import { CRYSTAL } from '../design/crystal';
 import { SOFT_SCROLL } from '../design/softScroll';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
@@ -319,6 +322,26 @@ function rowFor(id: LockWidget, ctx: WidgetCtx): SummaryRow {
     }
     case 'unread':
       return { icon: 'notifications-outline', title: `${ctx.unread} unread`, detail: ctx.unread ? 'Notifications waiting' : 'Nothing waiting' };
+    case 'highlow':
+      return { icon: 'thermometer-outline', title: ctx.weather ? `High ${ctx.weather.high}° · Low ${ctx.weather.low}°` : 'High and low', detail: ctx.weather ? 'Today' : ctx.weatherNote };
+    case 'week':
+      return { icon: 'calendar-number-outline', title: `Week ${weekNumber(ctx.now)}`, detail: 'Of this year' };
+    case 'year':
+      return { icon: 'hourglass-outline', title: `${daysLeftInYear(ctx.now)} days left`, detail: 'In this year' };
+    case 'storage':
+      return {
+        icon: 'server-outline',
+        title: ctx.phone ? `${gigabytes(ctx.phone.storageFree)} free` : 'Free space',
+        detail: ctx.phone ? `Of ${gigabytes(ctx.phone.storageTotal)}` : 'Not known',
+      };
+    case 'sound':
+      return { icon: 'volume-high-outline', title: (ctx.phone && SOUND[ctx.phone.ringer]) || 'Sound', detail: 'Sound mode' };
+    case 'network':
+      return {
+        icon: 'cellular-outline',
+        title: ctx.phone?.operator || 'Network',
+        detail: ctx.phone?.signal == null ? 'Signal not known' : `${ctx.phone.signal} of 4 bars`,
+      };
     default:
       return {
         icon: 'today-outline',
@@ -350,6 +373,18 @@ function tileFor(id: LockWidget, ctx: WidgetCtx): [string, string] {
     }
     case 'unread':
       return [String(ctx.unread), 'Unread'];
+    case 'highlow':
+      return [ctx.weather ? `${ctx.weather.high}°/${ctx.weather.low}°` : '–', 'High · Low'];
+    case 'week':
+      return [String(weekNumber(ctx.now)), 'Week'];
+    case 'year':
+      return [String(daysLeftInYear(ctx.now)), 'Days left'];
+    case 'storage':
+      return [ctx.phone ? gigabytes(ctx.phone.storageFree) : '–', 'Free'];
+    case 'sound':
+      return [(ctx.phone && SOUND[ctx.phone.ringer]) || '–', 'Sound'];
+    case 'network':
+      return [ctx.phone?.signal == null ? '–' : `${ctx.phone.signal}/4`, ctx.phone?.operator || 'Signal'];
     default:
       return [String(ctx.now.getDate()), ctx.now.toLocaleDateString([], { weekday: 'short' })];
   }
@@ -435,7 +470,19 @@ type WidgetCtx = {
   eventNote: { title: string; detail: string };
   note: string[];
   names: boolean;
+  /** Read only when one of its widgets is shown; null where the phone does not say. */
+  phone: Pick<PhoneState, 'storageFree' | 'storageTotal' | 'ringer' | 'signal' | 'operator'> | null;
 };
+
+/** The phone's own numbers for the widgets that show them. */
+function readPhone(): WidgetCtx['phone'] {
+  try {
+    return controlCenter?.getState() ?? null;
+  } catch (e) {
+    noted('LockScreen')(e);
+    return null;
+  }
+}
 
 function NowPlayingCard({ music, dark, big }: { music: ReturnType<typeof useNowPlaying>; dark: boolean; big: boolean }) {
   const p = music.playing;
@@ -1038,6 +1085,7 @@ function LockPage({
         : { title: 'Calendar', detail: next.state.kind === 'needs-permission' ? 'Allow it on the home screen' : 'Loading…' },
     note,
     names: config.names,
+    phone: config.widgets.some((w) => w === 'storage' || w === 'sound' || w === 'network') ? readPhone() : null,
   };
   const widgetRow = <WidgetRow ids={config.widgets} ctx={ctx} dark={config.shade} edit={edit} />;
   const widgets = edit ? (

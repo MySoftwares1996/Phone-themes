@@ -6,7 +6,7 @@ import { noted } from '../support/errorLog';
 export type ClockFont = 'bold' | 'thin' | 'light' | 'stretch' | 'mono' | 'serif' | 'glass';
 export type ClockColor = 'white' | 'peach' | 'sky' | 'mint' | 'rose' | 'gold' | 'lilac' | 'sunset' | 'rainbow';
 export type InfoLine = 'weather' | 'event' | 'date';
-export type LockWidget = 'weather' | 'battery' | 'buds' | 'event' | 'world' | 'unread' | 'date' | 'note';
+export type LockWidget = 'weather' | 'battery' | 'buds' | 'event' | 'world' | 'unread' | 'date' | 'note' | 'highlow' | 'week' | 'year' | 'storage' | 'sound' | 'network';
 export type LockButton = 'torch' | 'camera' | 'timer' | 'calculator' | 'lens' | 'recorder' | 'none';
 export type NoteStyle = 'count' | 'stack' | 'list';
 export type NotePrivacy = 'hide' | 'show' | 'none';
@@ -266,6 +266,12 @@ export const WIDGETS: { id: LockWidget; label: string }[] = [
   { id: 'unread', label: 'Unread' },
   { id: 'date', label: 'Date' },
   { id: 'note', label: 'Your note' },
+  { id: 'highlow', label: 'High and low' },
+  { id: 'week', label: 'Week number' },
+  { id: 'year', label: 'Days left' },
+  { id: 'storage', label: 'Free space' },
+  { id: 'sound', label: 'Sound mode' },
+  { id: 'network', label: 'Network' },
 ];
 const WIDGET_IDS = WIDGETS.map((w) => w.id);
 
