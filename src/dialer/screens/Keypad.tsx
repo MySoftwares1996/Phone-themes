@@ -37,7 +37,7 @@ const Key = memo(function Key({t, d, letters, size, onPress, onLongPress}: {t: P
       style={{marginHorizontal: size * 0.14}}>
       <Glass radius={size / 2} style={{width: size, height: size, alignItems: 'center', justifyContent: 'center'}}>
         <Text style={{color: t.text, fontSize: size * 0.43, lineHeight: size * 0.5, fontWeight: '400'}}>{d}</Text>
-        <Text style={{color: t.sub, fontSize: 11, fontWeight: '700', letterSpacing: 1.8, height: 12}}>{d === '1' ? '' : letters}</Text>
+        <Text style={{color: t.sub, fontSize: 11, fontWeight: '700', letterSpacing: 1.8, lineHeight: 16, height: 16}}>{d === '1' ? '' : letters}</Text>
         {d === '1' ? <View style={{position: 'absolute', bottom: size * 0.14}}><Icon name="voicemail" size={12} color={t.sub} /></View> : null}
       </Glass>
     </Tap>

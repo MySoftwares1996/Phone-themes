@@ -1,4 +1,5 @@
 import {memo, useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {LauncherKit} from '../../modules/launcher-kit';
 import {Animated, Easing, StatusBar, View, useWindowDimensions} from 'react-native';
 import {Text} from '../design/systemFont';
 import {DataProvider, useData} from './data';
@@ -256,6 +257,8 @@ function LiveCall({ui}: {ui: CallUi}) {
   }, [active]);
   const who = ui.name ?? (isBlankNumber(ui.number) ? 'Private number' : formatNumber(ui.number));
   const status = ringing ? 'Incoming call' : active ? formatElapsed(elapsedSec(ui.connectTimeMs, now)) : ui.state === CALL_STATE.HOLDING ? 'On hold' : 'Calling…';
+  // The pill over the screen already says it: this bar would lie under it. Its room is kept, so the pill covers nothing.
+  if ((LauncherKit as { callIslandShowing?(): boolean } | null)?.callIslandShowing?.()) return <View style={{height: 44}} />;
   return (
     <Tap onPress={() => Native.openInCall()} accessibilityRole="button" accessibilityLabel={`${status}, ${who}. Open call screen`} scaleTo={0.97} style={{marginHorizontal: 14, marginTop: 6}}>
       <View style={{height: 50, borderRadius: 25, backgroundColor: '#0B0B10', flexDirection: 'row', alignItems: 'center', paddingLeft: 8, paddingRight: 6, elevation: 6}}>
