@@ -1,3 +1,4 @@
+import { Appear } from '../design/Appear';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as IntentLauncher from 'expo-intent-launcher';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
@@ -114,7 +115,7 @@ export function SearchScreen({ apps, onClose, onOpened }: Props) {
   );
 
   return (
-    <View style={styles.screen}>
+    <Appear style={styles.screen}>
       <SafeAreaView style={styles.flex}>
         <KeyboardAvoidingView style={styles.flex} behavior="padding">
           <ScrollView {...SOFT_SCROLL} style={styles.flex} contentContainerStyle={styles.results} keyboardShouldPersistTaps="handled">
@@ -172,7 +173,7 @@ export function SearchScreen({ apps, onClose, onOpened }: Props) {
           </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
-    </View>
+    </Appear>
   );
 }
 

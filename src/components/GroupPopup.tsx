@@ -1,3 +1,4 @@
+import { Appear } from '../design/Appear';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { SOFT_SCROLL } from '../design/softScroll';
@@ -35,7 +36,7 @@ export function GroupPopup({
   const { settings } = useLauncherSettings();
   const tile = Math.min(ICON_DP[settings.iconSize], Math.floor((width - space.xl * 2) / COLUMNS) - space.lg);
   return (
-    <View style={[styles.fill, inset && { paddingTop: inset.top + space.lg, paddingBottom: inset.bottom + space.lg }]}>
+    <Appear style={[styles.fill, inset && { paddingTop: inset.top + space.lg, paddingBottom: inset.bottom + space.lg }]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="All groups"
@@ -67,7 +68,7 @@ export function GroupPopup({
           ))}
         </ScrollView>
       </View>
-    </View>
+    </Appear>
   );
 }
 

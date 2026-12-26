@@ -5,6 +5,7 @@ import { Animated, Image, PanResponder, ScrollView, StyleSheet, View, useWindowD
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SOFT_SCROLL } from '../design/softScroll';
+import { Appear } from '../design/Appear';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { INK, PAGE, styles as ui } from '../components/help/ui';
 import { reduceMotion } from '../design/motionPrefs';
@@ -184,13 +185,16 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
         }}
         showsVerticalScrollIndicator={false}
       >
-        {kind === 'controls' ? (
-          <Controls cc={controlCenter} onClose={onClose} />
-        ) : history ? (
-          <History cc={controlCenter} />
-        ) : (
-          <Now items={items} onOpened={onClose} onHistory={() => setHistory(true)} />
-        )}
+        {/* A new one each time what is on show changes, so that it arrives softly. */}
+        <Appear key={kind === 'controls' ? 'controls' : history ? 'history' : 'now'} style={styles.page}>
+          {kind === 'controls' ? (
+            <Controls cc={controlCenter} onClose={onClose} />
+          ) : history ? (
+            <History cc={controlCenter} />
+          ) : (
+            <Now items={items} onOpened={onClose} onHistory={() => setHistory(true)} />
+          )}
+        </Appear>
       </ScrollView>
       </Animated.View>
     </Animated.View>
@@ -200,6 +204,7 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   tall: { flexGrow: 1 },
+  page: { flexGrow: 1, gap: space.md },
   header: { alignItems: 'flex-end', gap: space.sm },
   background: { width: '100%', height: '100%' },
   title: { color: INK, fontSize: 30, fontWeight: '800' },

@@ -12,6 +12,7 @@ import { ControlCenterPage } from '../controlcenter/ControlCenterPage';
 import { controlCenter } from '../controlcenter/native';
 import { useCallPermission } from '../emergency';
 import { slide } from '../design/slide';
+import { Appear } from '../design/Appear';
 import type { useOtaUpdates } from '../hooks/useOtaUpdates';
 import { HomeScreenSettings } from './help/homeScreen';
 import { LockScreenSettings } from './help/lockScreen';
@@ -90,49 +91,52 @@ export function HelpSheet({
           contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}
           showsVerticalScrollIndicator={false}
         >
-          {page === 'themes' ? (
-            <ThemeSettings />
-          ) : page === 'check' ? (
-            <SetupCheck />
-          ) : page === 'home' ? (
-            <HomeScreenSettings />
-          ) : page === 'lock' ? (
-            <LockScreenSettings />
-          ) : page === 'about' ? (
-            <VersionCard updates={updates} />
-          ) : page === 'save' ? (
-            <SaveRestore />
-          ) : page === 'control' ? (
-            <ControlCenterPage />
-          ) : (
-            <View style={styles.grow}>
-              <Card>
-                <Row title="Phone Themes" subtitle="Version and updates" icon="layers" tint={TINTS.violet} onPress={() => setPage('about')} chevron />
-              </Card>
-              {controlCenter && (
-                <Card icons>
-                  <Row title="Control Center" subtitle="Switches, notification history, reminders" icon="options" tint={TINTS.green} onPress={() => setPage('control')} chevron />
+          {/* A new one for each page, so that it arrives softly. */}
+          <Appear key={page ?? 'first'} style={styles.grow}>
+            {page === 'themes' ? (
+              <ThemeSettings />
+            ) : page === 'check' ? (
+              <SetupCheck />
+            ) : page === 'home' ? (
+              <HomeScreenSettings />
+            ) : page === 'lock' ? (
+              <LockScreenSettings />
+            ) : page === 'about' ? (
+              <VersionCard updates={updates} />
+            ) : page === 'save' ? (
+              <SaveRestore />
+            ) : page === 'control' ? (
+              <ControlCenterPage />
+            ) : (
+              <View style={styles.grow}>
+                <Card>
+                  <Row title="Phone Themes" subtitle="Version and updates" icon="layers" tint={TINTS.violet} onPress={() => setPage('about')} chevron />
                 </Card>
-              )}
-              <Card icons>
-                <Row title="Themes" value={THEMES[settings.theme].name} icon="color-palette" tint={TINTS.blue} onPress={() => setPage('themes')} chevron />
-                <Row title="Home screen" icon="home" tint={TINTS.violet} onPress={() => setPage('home')} chevron />
-                {LauncherKit?.supportsLockScreen?.() && (
-                  <Row title="Lock screen" value={isLockOn() ? 'On' : 'Off'} icon="lock-closed" tint={TINTS.orange} onPress={() => setPage('lock')} chevron />
+                {controlCenter && (
+                  <Card icons>
+                    <Row title="Control Center" subtitle="Switches, notification history, reminders" icon="options" tint={TINTS.green} onPress={() => setPage('control')} chevron />
+                  </Card>
                 )}
-                {LauncherKit?.supportsChargingAnimation?.() && <ChargingRow />}
-              </Card>
-              <Card icons>
-                <Row title="Save and restore" value={savedWords()} icon="save" tint={TINTS.blue} onPress={() => setPage('save')} chevron />
-              </Card>
-              <CrashCard />
-              <Card icons>
-                <Row title="Phone check" value={needed ? `${needed} to fix` : 'All good'} icon={needed ? 'alert' : 'checkmark'} tint={needed ? TINTS.orange : TINTS.green} onPress={() => setPage('check')} chevron />
-                {updates.supported && <UpdatesRow updates={updates} />}
-                <ReportRow />
-              </Card>
-            </View>
-          )}
+                <Card icons>
+                  <Row title="Themes" value={THEMES[settings.theme].name} icon="color-palette" tint={TINTS.blue} onPress={() => setPage('themes')} chevron />
+                  <Row title="Home screen" icon="home" tint={TINTS.violet} onPress={() => setPage('home')} chevron />
+                  {LauncherKit?.supportsLockScreen?.() && (
+                    <Row title="Lock screen" value={isLockOn() ? 'On' : 'Off'} icon="lock-closed" tint={TINTS.orange} onPress={() => setPage('lock')} chevron />
+                  )}
+                  {LauncherKit?.supportsChargingAnimation?.() && <ChargingRow />}
+                </Card>
+                <Card icons>
+                  <Row title="Save and restore" value={savedWords()} icon="save" tint={TINTS.blue} onPress={() => setPage('save')} chevron />
+                </Card>
+                <CrashCard />
+                <Card icons>
+                  <Row title="Phone check" value={needed ? `${needed} to fix` : 'All good'} icon={needed ? 'alert' : 'checkmark'} tint={needed ? TINTS.orange : TINTS.green} onPress={() => setPage('check')} chevron />
+                  {updates.supported && <UpdatesRow updates={updates} />}
+                  <ReportRow />
+                </Card>
+              </View>
+            )}
+          </Appear>
         </ScrollView>
       </Animated.View>
     </View>

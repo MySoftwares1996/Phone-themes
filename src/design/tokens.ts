@@ -36,8 +36,8 @@ export const touch = { min: 48 } as const;
 
 /** Motion: one duration (ms) and one spring for sheets (no bounce). */
 export const motion = {
-  base: 280,
-  sheet: { stiffness: 210, damping: 28, mass: 1 },
+  base: 340,
+  sheet: { stiffness: 150, damping: 23, mass: 1 },
 } as const;
 
 /** Hit slop that lifts a smaller control to the minimum touch target on every side. */

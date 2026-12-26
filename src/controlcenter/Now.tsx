@@ -2,6 +2,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { Appear } from '../design/Appear';
+import { ease } from '../design/ease';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { LauncherKit, type AppNotification } from '../../modules/launcher-kit';
 import { Card } from '../components/help/ui';
@@ -88,6 +90,7 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
   const [closing, setClosing] = useState<string | null>(null);
   const [detailed, setDetailed] = useState<string[]>([]);
   const closed = useCallback(() => {
+    ease();
     setExpanded((open) => open.filter((p) => p !== closing));
     setClosing(null);
   }, [closing]);
@@ -106,7 +109,10 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
   const shown = items.filter((n) => !cleared.includes(id(n)) && !muted.some((m) => m.packageName === n.packageName));
   // The notification being held, or 'blocked' for the list of blocked apps.
   const [held, setHeld] = useState<AppNotification | 'blocked' | null>(null);
-  const gone = (list: AppNotification[]) => setCleared((before) => [...before, ...list.map(id)]);
+  const gone = (list: AppNotification[]) => {
+    ease();
+    setCleared((before) => [...before, ...list.map(id)]);
+  };
   const clear = (list: AppNotification[]) => {
     const removable = list.filter((n) => n.clearable);
     removable.forEach((n) => LauncherKit?.dismissNotification?.(n.key));
@@ -143,10 +149,15 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
     const stack = behind.length > 0;
     const open = !stack && detailed.includes(n.key);
     const openStack = () => {
+      ease();
       setClosing(null);
       setExpanded((before) => [...before.filter((p) => p !== n.packageName), n.packageName]);
     };
-    const toggle = () => (stack ? openStack() : setDetailed(open ? detailed.filter((k) => k !== n.key) : [...detailed, n.key]));
+    const toggle = () => {
+      if (stack) return openStack();
+      ease();
+      setDetailed(open ? detailed.filter((k) => k !== n.key) : [...detailed, n.key]);
+    };
     return (
       <View style={styles.item}>
         <View style={styles.row}>
@@ -200,7 +211,11 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
         <View key={top.packageName}>
           {card(top, group, rest)}
           {/* The edges of the ones underneath. */}
-          <Pressable accessibilityRole="button" accessibilityLabel={`${name}, ${group.length}`} hitSlop={8} onPress={() => setExpanded([...expanded, top.packageName])}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`${name}, ${group.length}`} hitSlop={8} onPress={() => {
+            ease();
+            setClosing(null);
+            setExpanded([...expanded, top.packageName]);
+          }}>
             <View style={[styles.under, pane, styles.underEdge]} />
             {group.length > 2 && <View style={[styles.under, pane, styles.underEdge, styles.underTwo]} />}
           </Pressable>

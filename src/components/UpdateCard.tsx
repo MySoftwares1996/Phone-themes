@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { SoftPressable as Pressable } from '../design/SoftPressable';
+import { Appear } from '../design/Appear';
 import { ui } from '../design/controls';
 import { Text } from '../design/systemFont';
 import { space } from '../design/tokens';
@@ -10,7 +11,7 @@ import { useLightScheme } from '../pixel/md';
 export function UpdateCard({ publishedAt, onRestart }: { publishedAt: Date | null; onRestart: () => void }) {
   useLightScheme(); // redraw when the light or dark scheme changes
   return (
-    <View style={[ui.dialog, styles.card]}>
+    <Appear style={[ui.dialog, styles.card]}>
       <View style={styles.words}>
         <Text style={ui.title}>Update ready</Text>
         {publishedAt && (
@@ -22,7 +23,7 @@ export function UpdateCard({ publishedAt, onRestart }: { publishedAt: Date | nul
       <Pressable accessibilityRole="button" onPress={onRestart} style={({ pressed }) => [ui.button, pressed && styles.pressed]}>
         <Text style={ui.buttonText}>Restart</Text>
       </Pressable>
-    </View>
+    </Appear>
   );
 }
 
