@@ -291,6 +291,9 @@ class LauncherKitModule : Module() {
       Prop("clear") { view: HostedWidgetView, clear: Boolean ->
         view.setClear(clear)
       }
+      Prop("lightWords") { view: HostedWidgetView, light: Boolean ->
+        view.setLightWords(light)
+      }
       Prop("widgetId") { view: HostedWidgetView, id: Int ->
         view.setWidgetId(id)
       }

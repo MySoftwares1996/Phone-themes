@@ -156,6 +156,7 @@ class HostedWidgetView(context: Context, appContext: AppContext) : ExpoView(cont
   private var widgetId = -1
   private var hostView: AppWidgetHostView? = null
   private var clear = false
+  private var lightWords = false
   private var held = false
   private var downX = 0f
   private var downY = 0f
@@ -184,6 +185,11 @@ class HostedWidgetView(context: Context, appContext: AppContext) : ExpoView(cont
     if (value) (hostView as? ClearableHostView)?.clear = true else if (hostView != null) build()
   }
 
+  fun setLightWords(value: Boolean) {
+    lightWords = value
+    (hostView as? ClearableHostView)?.lightWords = value
+  }
+
   private fun build() {
     removeAllViews()
     hostView = null
@@ -196,6 +202,7 @@ class HostedWidgetView(context: Context, appContext: AppContext) : ExpoView(cont
       val v = WidgetHost.host(context).createView(context.applicationContext, widgetId, info)
       v.setPadding(0, 0, 0, 0)
       (v as? ClearableHostView)?.clear = clear
+      (v as? ClearableHostView)?.lightWords = lightWords
       addView(v, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
       hostView = v
       reportSize(width, height)

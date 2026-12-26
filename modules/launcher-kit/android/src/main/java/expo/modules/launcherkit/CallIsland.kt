@@ -30,6 +30,20 @@ object CallIsland {
   private var view: View? = null
   private var open = false
   private var last: Notification? = null
+  private const val TUCK_MS = 6000L
+  private var tuckedUntil = 0L
+  private val back = Runnable { last?.let { show(it) } }
+
+  /** A banner comes down where the pill sits: the pill steps aside and comes back when the banner has gone. */
+  fun tuck() {
+    main.post {
+      if (view == null && SystemClock.elapsedRealtime() >= tuckedUntil) return@post
+      tuckedUntil = SystemClock.elapsedRealtime() + TUCK_MS
+      hide()
+      main.removeCallbacks(back)
+      main.postDelayed(back, TUCK_MS)
+    }
+  }
 
   @Volatile var showing = false
     private set
@@ -47,13 +61,14 @@ object CallIsland {
   }
 
   fun removed(context: Context, sbn: StatusBarNotification) {
-    if (isCall(context, sbn)) main.post { last = null; open = false; hide() }
+    if (isCall(context, sbn)) main.post { last = null; open = false; tuckedUntil = 0L; hide() }
   }
 
   private fun show(call: Notification) {
     val service = LockScreenService.instance ?: return
     hide()
     last = call
+    if (SystemClock.elapsedRealtime() < tuckedUntil) return
     // The theme's lock screen has its own way back to a call.
     if (service.getSystemService(KeyguardManager::class.java).isKeyguardLocked) return
     runCatching {

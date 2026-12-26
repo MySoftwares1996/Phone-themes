@@ -10,7 +10,7 @@ import { useLauncherSettings } from '../settings/LauncherSettings';
 import { widgetRadius } from './widgetLayout';
 import type { WidgetProps } from './widgets';
 
-type NativeProps = { widgetId: number; clear?: boolean; onHold?: () => void; style?: StyleProp<ViewStyle> };
+type NativeProps = { widgetId: number; clear?: boolean; lightWords?: boolean; onHold?: () => void; style?: StyleProp<ViewStyle> };
 
 /** The native widget view; null without the Android code (tests, Expo Go). */
 const Native: ComponentType<NativeProps> | null = (() => {
@@ -56,10 +56,10 @@ export function HostedWidget({ widget, width, height, editing, onLongPress }: Wi
       {widgetStyle === 'glass' && <Glass radius={radius} intensity={0.6} style={StyleSheet.absoluteFill} />}
       {widgetStyle === 'solid' && <View style={[StyleSheet.absoluteFill, styles.solid, { borderRadius: radius }]} />}
       {clear && widget.words === 'panel' && <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.light, { borderRadius: radius }]} />}
-      {/* The app's card is gone, and most such widgets have dark words, lost on the wallpaper: the colours are turned
-          round, dark to light, keeping greens green and oranges orange. */}
-      <View style={[{ width, height, borderRadius: radius, overflow: 'hidden' }, clear && !widget.words && styles.turned]}>
-        <Native widgetId={widget.hostId} clear={clear} onHold={onLongPress} style={{ width, height }} />
+      {/* The app's card is gone, and most such widgets have dark words, lost on the wallpaper: the Android code makes
+          the dark words white. */}
+      <View style={{ width, height, borderRadius: radius, overflow: 'hidden' }}>
+        <Native widgetId={widget.hostId} clear={clear} lightWords={clear && !widget.words} onHold={onLongPress} style={{ width, height }} />
       </View>
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.rim, { borderRadius: radius }]} />
     </View>
@@ -69,7 +69,6 @@ export function HostedWidget({ widget, width, height, editing, onLongPress }: Wi
 const styles = StyleSheet.create({
   frame: { boxShadow: '0px 8px 20px rgba(0,0,0,0.26)' },
   solid: { backgroundColor: '#1C2030' },
-  turned: { filter: [{ invert: 1 }, { hueRotate: '180deg' }] },
   light: { backgroundColor: 'rgba(255,255,255,0.72)' },
   rim: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' },
   missing: { alignItems: 'center', justifyContent: 'center', gap: 6, padding: 12 },

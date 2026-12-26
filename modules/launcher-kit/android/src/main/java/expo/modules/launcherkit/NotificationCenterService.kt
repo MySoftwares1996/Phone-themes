@@ -1,6 +1,7 @@
 package expo.modules.launcherkit
 
 import android.app.Notification
+import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -51,6 +52,11 @@ class NotificationCenterService : NotificationListenerService() {
     // The Control Center's history, when the user has turned it on.
     if (sbn != null) ControlCenterStore.posted(this, sbn)
     if (sbn != null) CallIsland.posted(this, sbn)
+    if (sbn != null && sbn.packageName != packageName && !sbn.isOngoing) {
+      // Important enough to drop a banner from the top.
+      val rank = Ranking()
+      if (currentRanking.getRanking(sbn.key, rank) && rank.importance >= NotificationManager.IMPORTANCE_HIGH) CallIsland.tuck()
+    }
     version++
     changed()
   }
