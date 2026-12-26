@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useLeftovers } from '../controlcenter/leftovers';
 import type { PhoneState } from '../controlcenter/native';
 import { gigabytes } from '../controlcenter/logic';
 import { daysLeftInYear, SOUND, weekNumber } from './widgetValues';
@@ -643,7 +644,7 @@ function CardList({ children, finger }: { children: ReactNode; finger: ListTouch
 }
 
 function Notes({
-  items: all,
+  items: listed,
   config,
   now,
   preview,
@@ -660,9 +661,11 @@ function Notes({
   const [cleared, setCleared] = useState<ReadonlySet<string>>(() => new Set());
   // Remembered by key and post time: the same chat posting a new message again comes back as a new card.
   const stamp = (n: Waiting) => `${n.key}|${n.postTime}`;
+  const [all, swept] = useLeftovers(listed);
   const items = useMemo(() => all.filter((n) => !cleared.has(stamp(n))), [all, cleared]);
   const clearKeys = useCallback((list: Waiting[]) => {
     setCleared((prev) => new Set([...prev, ...list.map(stamp)]));
+    swept(list);
     for (const n of list) {
       try {
         LauncherKit?.dismissNotification?.(n.key);
@@ -670,7 +673,7 @@ function Notes({
         // the listener is reconnecting; the card stays hidden until the list is read again
       }
     }
-  }, []);
+  }, [swept]);
   if (config.privacy === 'none' || items.length === 0) return null;
   const clears = !preview && !!LauncherKit?.supportsNotificationActions?.();
   // Unlocks, then opens that notification. Android's side asks for the unlock itself.

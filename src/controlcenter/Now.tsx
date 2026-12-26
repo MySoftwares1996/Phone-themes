@@ -16,6 +16,7 @@ import { Fan } from './Fan';
 import { ClockFace, loadNc, NcEdit, saveNc, type NcLook } from './NcEdit';
 import { crystal, readGlass } from './glass';
 import { HoldPopup, PopupLabel, PopupLink } from './HoldPopup';
+import { useLeftovers } from './leftovers';
 import { ago } from './logic';
 import { muteApp, unmuteApp, useMutedApps } from './muted';
 import { controlCenter, readSaved } from './native';
@@ -83,7 +84,7 @@ export function isLive(n: AppNotification, playing: string | undefined): boolean
   return n.packageName === playing || CALL_OR_ALARM.test(n.packageName) || !!n.actions?.some((a) => CALL.test(a.title.trim()));
 }
 
-export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; onOpened: () => void; onHistory?: () => void }) {
+export function Now({ items: all, onOpened, onHistory }: { items: AppNotification[]; onOpened: () => void; onHistory?: () => void }) {
   const [access, setAccess] = useState(() => !!LauncherKit?.hasNotificationAccess());
   const [now, setNow] = useState(() => Date.now());
   // Crystal glass, as see-through as the strength chosen in Control Center.
@@ -114,6 +115,7 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
     saveNc(next);
     setNc(next);
   };
+  const [items, swept] = useLeftovers(all);
   const id = (n: AppNotification) => `${n.key} ${n.postTime}`;
   const muted = useMutedApps();
   const shown = items.filter((n) => !cleared.includes(id(n)) && !muted.some((m) => m.packageName === n.packageName));
@@ -126,6 +128,7 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
   const clear = (list: AppNotification[]) => {
     const removable = list.filter((n) => n.clearable);
     removable.forEach((n) => LauncherKit?.dismissNotification?.(n.key));
+    swept(removable);
     gone(removable);
     // These leave the list when the phone says they have gone: if it refuses, they stay on show.
     list.filter((n) => !n.clearable).forEach((n) => controlCenter?.snoozeNotification?.(n.key, PUT_AWAY_MINUTES));
