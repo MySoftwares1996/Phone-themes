@@ -247,7 +247,9 @@ export function movePage(list: PlacedWidget[], from: number, to: number): Placed
 export type WidgetRequest =
   | { kind: 'pin'; packageName: string }
   | { kind: 'unpin'; id: string; packageName: string }
-  | { kind: 'edit' };
+  | { kind: 'edit' }
+  /** Another app's widget, already allowed by Android, to be put on a home screen. */
+  | { kind: 'hosted'; hostId: number; provider: string; label: string; size: WidgetSize };
 const requestListeners = new Set<(r: WidgetRequest) => void>();
 export function onWidgetRequest(listener: (r: WidgetRequest) => void) {
   requestListeners.add(listener);

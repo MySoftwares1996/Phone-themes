@@ -34,7 +34,8 @@ export function HostedWidget({ widget, width, height, editing, onLongPress }: Wi
   const radius = widgetRadius(height);
   // "Clear": nothing of ours behind the other app's widget. Its own card is never taken away (the Android code can):
   // a widget designed for a white card has dark words, which vanished on the wallpaper.
-  const clear = useLauncherSettings().settings.widgetStyle === 'clear';
+  const { widgetStyle } = useLauncherSettings().settings;
+  const clear = widgetStyle === 'clear';
   if (!Native || widget.hostId == null) {
     return (
       <Glass radius={radius} intensity={1.1} style={[styles.missing, { width, height }]}>
@@ -52,7 +53,8 @@ export function HostedWidget({ widget, width, height, editing, onLongPress }: Wi
       style={[!clear && styles.frame, { width, height, borderRadius: radius }]}
     >
       {/* The same rounded glass frame and shadow as the launcher's own widgets. */}
-      {!clear && <Glass radius={radius} intensity={0.6} style={StyleSheet.absoluteFill} />}
+      {widgetStyle === 'glass' && <Glass radius={radius} intensity={0.6} style={StyleSheet.absoluteFill} />}
+      {widgetStyle === 'solid' && <View style={[StyleSheet.absoluteFill, styles.solid, { borderRadius: radius }]} />}
       <View style={{ width, height, borderRadius: radius, overflow: 'hidden' }}>
         <Native widgetId={widget.hostId} onHold={onLongPress} style={{ width, height }} />
       </View>
@@ -63,6 +65,7 @@ export function HostedWidget({ widget, width, height, editing, onLongPress }: Wi
 
 const styles = StyleSheet.create({
   frame: { boxShadow: '0px 8px 20px rgba(0,0,0,0.26)' },
+  solid: { backgroundColor: '#1C2030' },
   rim: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' },
   missing: { alignItems: 'center', justifyContent: 'center', gap: 6, padding: 12 },
   missingText: { color: '#FFFFFF', fontWeight: '600', textAlign: 'center' },

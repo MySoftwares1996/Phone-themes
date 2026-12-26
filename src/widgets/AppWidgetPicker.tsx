@@ -44,11 +44,13 @@ function Preview({ provider }: { provider: string }) {
   return <Image source={{ uri }} style={styles.preview} resizeMode="contain" />;
 }
 
-function ProviderCard({
+export function ProviderCard({
   p,
   fits,
   onAdd,
+  inMenu,
 }: {
+  inMenu?: boolean;
   p: WidgetProvider;
   fits: (size: WidgetSize) => boolean;
   onAdd: (p: WidgetProvider, size: WidgetSize) => Promise<void>;
@@ -57,7 +59,7 @@ function ProviderCard({
   const [busy, setBusy] = useState(false);
   const ok = fits(size);
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, inMenu && styles.inMenu]}>
       <Preview provider={p.provider} />
       <Text style={ui.item} numberOfLines={2}>
         {p.label}
@@ -209,6 +211,7 @@ const styles = themed(() => ({
   cards: { gap: 12, paddingVertical: 8 },
   card: { borderRadius: 20, padding: 16, gap: 12, backgroundColor: ink.a(0.06) },
   preview: { alignSelf: 'center', width: '100%', height: 140 },
+  inMenu: { marginHorizontal: 12, marginBottom: 12 },
   previewIcon: { alignSelf: 'center', marginVertical: 30 },
   pressed: { opacity: 0.85 },
 }));

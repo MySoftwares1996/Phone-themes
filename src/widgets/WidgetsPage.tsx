@@ -936,6 +936,18 @@ export function WidgetsPage({
     if (r.kind === 'edit') return startEditing();
     if (r.kind === 'unpin') return layout.change((list) => removeIcon(list, r.id, r.packageName));
     const say = (message: string) => Platform.OS === 'android' && ToastAndroid.show(message, ToastAndroid.SHORT);
+    if (r.kind === 'hosted') {
+      const widget: PlacedWidget = { id: 'new', type: 'android', size: r.size };
+      const free = Array.from({ length: Math.min(MAX_PAGES, pageCount(layout.widgets) + 1) }, (_, p) => p).find((p) =>
+        fitsList([...onPage(layout.widgets, p), widget]),
+      );
+      if (free === undefined) {
+        LauncherKit?.removeHostedWidget(r.hostId);
+        return say('No room on your home screens');
+      }
+      layout.addHosted(r.hostId, r.provider, r.label, r.size, free);
+      return say(`Added to home screen ${free + 1}`);
+    }
     const result = addIcon(layout.widgets, r.packageName, fitsList, (p) => apps.some((a) => a.packageName === p));
     if (!result) return say('No room on your home screens');
     layout.change(() => result.list);
