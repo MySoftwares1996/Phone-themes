@@ -12,6 +12,7 @@ import { editorAsked, editorPending } from './src/lockscreen/config';
 import { AppDrawer } from './src/components/AppDrawer';
 import { Dock } from './src/components/Dock';
 import { HelpSheet } from './src/components/HelpSheet';
+import { requestWidgets } from './src/widgets/widgetLayout';
 import { SearchBar } from './src/components/SearchBar';
 import { SearchScreen } from './src/components/SearchScreen';
 import { SetupCard, SwipeOffCard } from './src/components/SetupCard';
@@ -222,7 +223,14 @@ function HomeScreen() {
       {panel && <Panel kind={panel} onClose={closePanel} />}
       <AppMenu />
       <ConfirmDialog />
-      <HelpSheet visible={helpOpen} updates={updates} />
+      <HelpSheet
+        visible={helpOpen}
+        updates={updates}
+        onAddWidgets={() => {
+          setHelpOpen(false);
+          requestWidgets({ kind: 'gallery' });
+        }}
+      />
     </View>
   );
 }

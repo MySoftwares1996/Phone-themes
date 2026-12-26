@@ -934,6 +934,7 @@ export function WidgetsPage({
   // What an app's menu asks for: its icon on the home screen, off it, or moving the icons.
   const onRequest = (r: WidgetRequest) => {
     if (r.kind === 'edit') return startEditing();
+    if (r.kind === 'gallery') return setGalleryOpen(true);
     if (r.kind === 'unpin') return layout.change((list) => removeIcon(list, r.id, r.packageName));
     const say = (message: string) => Platform.OS === 'android' && ToastAndroid.show(message, ToastAndroid.SHORT);
     if (r.kind === 'hosted') {

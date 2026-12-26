@@ -35,7 +35,9 @@ const TITLES = { home: 'Home screen', lock: 'Lock screen', themes: 'Themes', che
 export function HelpSheet({
   visible,
   updates,
+  onAddWidgets,
 }: {
+  onAddWidgets: () => void;
   visible: boolean;
   updates: ReturnType<typeof useOtaUpdates>;
 }) {
@@ -124,6 +126,7 @@ export function HelpSheet({
                 <Card icons>
                   <Row title="Themes" value={THEMES[settings.theme].name} icon="color-palette" tint={TINTS.blue} onPress={() => setPage('themes')} chevron />
                   <Row title="Home screen" icon="home" tint={TINTS.violet} onPress={() => setPage('home')} chevron />
+                  <Row title="Add widgets" icon="apps" tint={TINTS.green} onPress={onAddWidgets} chevron />
                   {LauncherKit?.supportsLockScreen?.() && (
                     <Row title="Lock screen" value={isLockOn() ? 'On' : 'Off'} icon="lock-closed" tint={TINTS.orange} onPress={() => setPage('lock')} chevron />
                   )}

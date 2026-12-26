@@ -248,6 +248,8 @@ export type WidgetRequest =
   | { kind: 'pin'; packageName: string }
   | { kind: 'unpin'; id: string; packageName: string }
   | { kind: 'edit' }
+  /** The list of widgets, opened from Settings. */
+  | { kind: 'gallery' }
   /** Another app's widget, already allowed by Android, to be put on a home screen. */
   | { kind: 'hosted'; hostId: number; provider: string; label: string; size: WidgetSize };
 const requestListeners = new Set<(r: WidgetRequest) => void>();

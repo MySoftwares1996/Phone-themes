@@ -39,7 +39,7 @@ const open = async () => {
   await act(async () => {
     r = create(
       <LauncherSettingsProvider>
-        <HelpSheet visible updates={updates} />
+        <HelpSheet visible updates={updates} onAddWidgets={() => {}} />
       </LauncherSettingsProvider>,
     );
   });
