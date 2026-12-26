@@ -31,13 +31,14 @@ export function byApp(items: AppNotification[]): AppNotification[][] {
   return [...groups.values()];
 }
 
-/** The sending app's own buttons, an answer typed here where it allows one, and snooze. */
-function Actions({ n, onSnoozed }: { n: AppNotification; onSnoozed: () => void }) {
+/** The sending app's own buttons and an answer typed here where it allows one; with `onSnoozed`, snooze as well. */
+export function Actions({ n, onSnoozed }: { n: AppNotification; onSnoozed?: () => void }) {
   const [replying, setReplying] = useState<number | null>(null);
   const [text, setText] = useState('');
   const [result, setResult] = useState('');
   const cc = controlCenter;
-  if (!cc?.notificationAction) return null;
+  const snooze = !!onSnoozed && n.clearable;
+  if (!cc?.notificationAction || (!n.actions?.length && !snooze)) return null;
   const press = (index: number, reply: string) => {
     const done = cc.notificationAction(n.key, index, reply);
     setResult(done ? (reply ? 'Sent' : '') : 'The app did not accept that.');
@@ -55,7 +56,7 @@ function Actions({ n, onSnoozed }: { n: AppNotification; onSnoozed: () => void }
     <>
       <View style={local.actions}>
         {(n.actions ?? []).map((a) => chip(a.index, a.title, () => (a.reply ? setReplying(a.index) : press(a.index, ''))))}
-        {n.clearable && chip('snooze', 'Snooze 1 hour', () => cc.snoozeNotification(n.key, 60) && onSnoozed())}
+        {snooze && chip('snooze', 'Snooze 1 hour', () => cc.snoozeNotification(n.key, 60) && onSnoozed?.())}
       </View>
       {replying !== null && (
         <>
@@ -204,7 +205,8 @@ export function Now({ items: all, onOpened, onHistory }: { items: AppNotificatio
             <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={ink.pick('#1C1C28', '#FFFFFF')} />
           </Soft>
         </View>
-        {open && <Actions n={n} onSnoozed={() => gone([n])} />}
+        {/* The app's buttons are there without opening anything; the arrow adds the whole message and snooze. */}
+        {!hidden && <Actions n={n} onSnoozed={open ? () => gone([n]) : undefined} />}
       </View>
     );
   };
