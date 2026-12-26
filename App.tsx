@@ -13,7 +13,6 @@ import { AppDrawer } from './src/components/AppDrawer';
 import { Dock } from './src/components/Dock';
 import { HelpSheet } from './src/components/HelpSheet';
 import { requestWidgets } from './src/widgets/widgetLayout';
-import { NoticeCard } from './src/components/NoticeCard';
 import { SearchBar } from './src/components/SearchBar';
 import { SearchScreen } from './src/components/SearchScreen';
 import { SetupCard, SwipeOffCard } from './src/components/SetupCard';
@@ -193,8 +192,7 @@ function HomeScreen() {
               <Text style={[styles.greeting, { color: theme.colors.text }]}>{scenery.greeting}</Text>
             </View>
           )}
-          {/* One card over the dock at a time. Made anew once a centre closes, so it follows what was changed there. */}
-          {updates.isUpdatePending ? <UpdateCard publishedAt={updates.readyDate} onRestart={updates.apply} /> : !panel && <NoticeCard />}
+          {updates.isUpdatePending && <UpdateCard publishedAt={updates.readyDate} onRestart={updates.apply} />}
           {settings.searchBar && (
             <SearchBar onPress={openSearch} />
           )}
