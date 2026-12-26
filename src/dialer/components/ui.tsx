@@ -189,7 +189,8 @@ export function Row({
       {left ? <View style={{marginRight: 13}}>{left}</View> : null}
       <View style={{flex: 1}}>
         {typeof title === 'string' ? (
-          <Text numberOfLines={1} style={[{color: titleColor ?? t.text, fontSize: 16.5, fontWeight: '600', letterSpacing: -0.2}, titleStyle]}>{title}</Text>
+          // A little smaller before anything is cut off: a number with its last digits missing is no use.
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[{color: titleColor ?? t.text, fontSize: 16.5, fontWeight: '600', letterSpacing: -0.2}, titleStyle]}>{title}</Text>
         ) : (
           title
         )}
