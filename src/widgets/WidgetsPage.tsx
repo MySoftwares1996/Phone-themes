@@ -945,6 +945,17 @@ export function WidgetsPage({
     setEditing(true);
   };
 
+  /** The home screen a new widget goes on: this one, else the first with room, a new one included. */
+  const roomFor = (type: WidgetType, size: WidgetSize) => {
+    const others = Array.from({ length: Math.min(MAX_PAGES, pageCount(layout.widgets) + 1) }, (_, p) => p);
+    return [page, ...others].find((p) => fitsList([...onPage(layout.widgets, p), { id: 'new', type, size }]));
+  };
+  /** Shows the screen it went to, and says so when that is not the one that was being looked at. */
+  const showAdded = (to: number) => {
+    if (to !== page) setPage(to);
+    if (to !== page && Platform.OS === 'android') ToastAndroid.show(`Added to home screen ${to + 1}`, ToastAndroid.SHORT);
+  };
+
   // What an app's menu asks for: its icon on the home screen, off it, or moving the icons.
   const onRequest = (r: WidgetRequest) => {
     if (r.kind === 'edit') return startEditing();
@@ -952,16 +963,13 @@ export function WidgetsPage({
     if (r.kind === 'unpin') return layout.change((list) => removeIcon(list, r.id, r.packageName));
     const say = (message: string) => Platform.OS === 'android' && ToastAndroid.show(message, ToastAndroid.SHORT);
     if (r.kind === 'hosted') {
-      const widget: PlacedWidget = { id: 'new', type: 'android', size: r.size };
-      const free = Array.from({ length: Math.min(MAX_PAGES, pageCount(layout.widgets) + 1) }, (_, p) => p).find((p) =>
-        fitsList([...onPage(layout.widgets, p), widget]),
-      );
+      const free = roomFor('android', r.size);
       if (free === undefined) {
         LauncherKit?.removeHostedWidget(r.hostId);
         return say('No room on your home screens');
       }
       layout.addHosted(r.hostId, r.provider, r.label, r.size, free);
-      return say(`Added to home screen ${free + 1}`);
+      return showAdded(free);
     }
     const result = addIcon(layout.widgets, r.packageName, fitsList, (p) => apps.some((a) => a.packageName === p));
     if (!result) return say('No room on your home screens');
@@ -1119,9 +1127,17 @@ export function WidgetsPage({
       <WidgetGallery
         visible={galleryOpen}
         apps={apps}
-        fits={(type, size) => fitsList([...onPage(layout.widgets, page), { id: 'new', type, size }])}
-        onAdd={(type, size, app) => layout.add(type, size, app, page)}
-        onAddHosted={(hostId, provider, label, size) => layout.addHosted(hostId, provider, label, size, page)}
+        fits={(type, size) => roomFor(type, size) !== undefined}
+        onAdd={(type, size, app) => {
+          const to = roomFor(type, size) ?? page;
+          layout.add(type, size, app, to);
+          showAdded(to);
+        }}
+        onAddHosted={(hostId, provider, label, size) => {
+          const to = roomFor('android', size) ?? page;
+          layout.addHosted(hostId, provider, label, size, to);
+          showAdded(to);
+        }}
         onClose={() => setGalleryOpen(false)}
       />
     </View>
