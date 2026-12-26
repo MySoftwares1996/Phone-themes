@@ -31,7 +31,6 @@ import { onStatusChanged } from '../hooks/changeEvents';
 import { useMinute } from '../hooks/useMinute';
 import { useNotifications } from '../hooks/useNotifications';
 import { launchIntent } from '../launch';
-import { mdDark as md, useLightScheme } from '../pixel/md';
 import { readThemeId, THEMES } from '../settings/themes';
 import { noted } from '../support/errorLog';
 import { CITIES } from '../widgets/parts/clock';
@@ -208,15 +207,8 @@ function AppBadge({ packageName, size }: { packageName: string; size: number }) 
   );
 }
 
-function Card({ children, style, dark }: { children: ReactNode; style?: StyleProp<ViewStyle>; dark?: boolean }) {
-  useLightScheme(); // redraw when the light or dark scheme changes
-  return (
-    <View
-      style={[styles.card, dark && styles.cardDark, { backgroundColor: md.surfaceContainer, borderWidth: 0, borderRadius: 24 }, style]}
-    >
-      {children}
-    </View>
-  );
+function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return <View style={[styles.card, style]}>{children}</View>;
 }
 
 /** In the editor: a dashed outline around a part, tap to edit it. */
@@ -363,7 +355,7 @@ function tileFor(id: LockWidget, ctx: WidgetCtx): [string, string] {
 }
 
 /** The widgets in one row, a tile each. */
-function WidgetRow({ ids, ctx, dark, edit }: { ids: LockWidget[]; ctx: WidgetCtx; dark: boolean; edit?: LockEdit }) {
+function WidgetRow({ ids, ctx, edit }: { ids: LockWidget[]; ctx: WidgetCtx; edit?: LockEdit }) {
   return (
     <View style={styles.widgetRow}>
       {ids.map((id) => {
@@ -372,7 +364,7 @@ function WidgetRow({ ids, ctx, dark, edit }: { ids: LockWidget[]; ctx: WidgetCtx
         return (
           <View key={id} style={styles.tileSlot}>
             <View accessible accessibilityLabel={`${row.title}. ${row.detail}`}>
-              <Card dark={dark} style={styles.tile}>
+              <Card style={styles.tile}>
                 <Text style={styles.tileValue} numberOfLines={1} adjustsFontSizeToFit>
                   {value}
                 </Text>
@@ -444,7 +436,7 @@ type WidgetCtx = {
   names: boolean;
 };
 
-function NowPlayingCard({ music, dark, big }: { music: ReturnType<typeof useNowPlaying>; dark: boolean; big: boolean }) {
+function NowPlayingCard({ music, big }: { music: ReturnType<typeof useNowPlaying>; big: boolean }) {
   const p = music.playing;
   // A player with no song named and nothing playing is not worth a card.
   if (!p || !(p.playing || p.title)) return null;
@@ -484,7 +476,7 @@ function NowPlayingCard({ music, dark, big }: { music: ReturnType<typeof useNowP
         </Pressable>
   ));
   return (
-    <Card dark style={[big ? styles.mediaBig : styles.media, !dark && { backgroundColor: 'rgba(12,12,20,0.5)' }]}>
+    <Card style={big ? styles.mediaBig : styles.media}>
       {big ? (
         <>
           <View style={styles.mediaAbout}>{about}</View>
@@ -680,7 +672,7 @@ function Notes({
         accessibilityRole="button"
         accessibilityLabel={`${items.length} notifications. Tap to show`}
       >
-        <Card style={[styles.countPill, styles.noteGlass]}>
+        <Card style={styles.countPill}>
           <Ionicons name="notifications" size={15} color="#fff" />
           <Text style={styles.countText}>
             {items.length} {items.length === 1 ? 'notification' : 'notifications'}
@@ -698,7 +690,7 @@ function Notes({
           {items.map((n) => (
             <SwipeAway key={n.key} enabled={clears} onClear={() => clearKeys([n])}>
               <Press onPress={() => open(n)} style={styles.softCard} accessibilityLabel={hidden ? `${n.appLabel} notification` : `${n.appLabel}: ${n.title}`}>
-                <Card style={[styles.note, styles.noteGlass]}>
+                <Card style={styles.note}>
                   <AppBadge packageName={n.packageName} size={34} />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.noteTitle} numberOfLines={1}>
@@ -731,7 +723,7 @@ function Notes({
               onClear={() => clearKeys(items.filter((n) => n.packageName === s.packageName))}
             >
               <Press onPress={() => open(newest)} style={styles.softCard} accessibilityLabel={`${s.appLabel}, ${s.count} notifications`}>
-                <Card style={[styles.note, styles.noteGlass]}>
+                <Card style={styles.note}>
                   <AppBadge packageName={s.packageName} size={36} />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.noteTitle} numberOfLines={1}>
@@ -1046,7 +1038,7 @@ function LockPage({
     note,
     names: config.names,
   };
-  const widgetRow = <WidgetRow ids={config.widgets} ctx={ctx} dark={config.shade} edit={edit} />;
+  const widgetRow = <WidgetRow ids={config.widgets} ctx={ctx} edit={edit} />;
   const widgets = edit ? (
     config.widgets.length === 0 ? (
       <Pressable accessibilityRole="button" accessibilityLabel="Add widgets" onPress={edit.onAddWidgets} style={[styles.editBox, styles.addBox]}>
@@ -1164,7 +1156,7 @@ function LockPage({
         {config.widgetsAt === 'top' && widgets}
         <View style={styles.rest}>
           {/* The editor's page keeps to what can be changed on it. */}
-          {!edit && config.media && <NowPlayingCard music={music} dark={config.shade} big={config.bigMedia} />}
+          {!edit && config.media && <NowPlayingCard music={music} big={config.bigMedia} />}
           {!edit && (
             <Region preview={preview} id="notes" selected={selected} onRegion={onRegion} style={styles.shrink}>
               {preview && (config.privacy === 'none' || items.length === 0) ? (
@@ -1246,7 +1238,15 @@ export const lockFallback = () => (
 const BUTTONS_HEIGHT = 80;
 
 /** The lit edge of a glass button. */
-const GLASS = 'inset 0px 1px 0px rgba(255,255,255,0.45), inset 0px 0px 0px 1px rgba(255,255,255,0.14)';
+// Clear crystal, the owner's pick for every surface: see-through, with a bright thin edge and a soft glint.
+const CRYSTAL = {
+  backgroundColor: 'transparent',
+  experimental_backgroundImage: 'linear-gradient(160deg, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0.04) 45%, rgba(255,255,255,0.1) 100%)',
+  boxShadow:
+    'inset 0px 0px 0px 1px rgba(255,255,255,0.28), inset 0px 1.5px 0px rgba(255,255,255,0.65), inset 0px -1px 0px rgba(255,255,255,0.3), 0px 8px 20px rgba(0,0,0,0.18)',
+};
+// So that white words stay readable on a bright wallpaper.
+const LIFT = { textShadowColor: 'rgba(0,0,0,0.45)', textShadowRadius: 4 };
 
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: '#000000' },
@@ -1260,8 +1260,8 @@ const styles = StyleSheet.create({
   widgetRow: { flexDirection: 'row', justifyContent: 'center', gap: 8 },
   tileSlot: { flex: 1, maxWidth: 76 },
   tile: { height: 62, borderRadius: 20, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
-  tileValue: { color: '#fff', fontSize: 17, fontWeight: '700' },
-  tileLabel: { color: 'rgba(230,235,250,0.92)', fontSize: 10.5, marginTop: 1 },
+  tileValue: { color: '#fff', fontSize: 17, fontWeight: '700', ...LIFT },
+  tileLabel: { color: 'rgba(230,235,250,0.92)', fontSize: 10.5, marginTop: 1, ...LIFT },
   addTile: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.7)' },
   editBox: {
     marginTop: 14,
@@ -1277,13 +1277,7 @@ const styles = StyleSheet.create({
   moveChip: { flexDirection: 'row', alignSelf: 'center', alignItems: 'center', gap: 5, paddingTop: 8 },
   moveText: { color: '#fff', fontSize: 11.5 },
   wallpaper: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' },
-  card: {
-    borderRadius: 22,
-    backgroundColor: 'rgba(255,255,255,0.16)',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,255,255,0.22)',
-  },
-  cardDark: { backgroundColor: 'rgba(12,12,20,0.62)', borderColor: 'rgba(255,255,255,0.12)' },
+  card: { borderRadius: 24, ...CRYSTAL },
   region: { borderWidth: 2, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.55)', borderRadius: 18 },
   regionOn: { borderColor: '#0A84FF', backgroundColor: 'rgba(10,132,255,0.10)' },
   media: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, height: 76, marginBottom: 10, borderRadius: 26 },
@@ -1300,13 +1294,12 @@ const styles = StyleSheet.create({
     marginHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.14)',
-    boxShadow: 'inset 0px 0px 0px 1px rgba(255,255,255,0.22)',
+    ...CRYSTAL,
   },
   compactTime: { color: '#fff', fontSize: 17, fontWeight: '800' },
   artEmpty: { backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
-  liveTitle: { color: '#fff', fontSize: 14, fontWeight: '600' },
-  liveSub: { color: 'rgba(200,210,235,0.9)', fontSize: 12, marginTop: 1 },
+  liveTitle: { color: '#fff', fontSize: 14, fontWeight: '600', ...LIFT },
+  liveSub: { color: 'rgba(200,210,235,0.9)', fontSize: 12, marginTop: 1, ...LIFT },
   liveValue: { color: '#fff', fontSize: 20, fontWeight: '700' },
   notes: { gap: 8, flexShrink: 1 },
   shrink: { flexShrink: 1 },
@@ -1316,14 +1309,12 @@ const styles = StyleSheet.create({
   softCard: { alignItems: 'stretch' },
   noteHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 6, marginBottom: 2 },
   noteHeadText: { color: '#fff', fontSize: 12.5, fontWeight: '700' },
-  clearChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 13, paddingVertical: 7, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.18)', boxShadow: GLASS },
+  clearChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 13, paddingVertical: 7, borderRadius: 16, ...CRYSTAL },
   clearChipText: { color: '#fff', fontSize: 12, fontWeight: '600' },
   hint: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   hintText: { color: 'rgba(255,255,255,0.92)', fontSize: 12, fontWeight: '600', textShadowColor: 'rgba(0,0,0,0.35)', textShadowRadius: 4 },
   glance: { color: 'rgba(255,255,255,0.9)', fontSize: 13, textAlign: 'center', marginTop: 8, marginBottom: 12 },
   note: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 13, paddingVertical: 11 },
-  // Clear glass, the owner's pick: the wallpaper shows through, so the words carry a soft shadow.
-  noteGlass: { backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.32)' },
   noteTitle: { color: '#fff', fontSize: 14, fontWeight: '600', textShadowColor: 'rgba(0,0,0,0.4)', textShadowRadius: 4 },
   noteSub: { color: 'rgba(220,228,245,0.92)', fontSize: 12.5, marginTop: 1 },
   noteWhen: { color: 'rgba(205,214,235,0.9)', fontSize: 11, alignSelf: 'flex-start' },
@@ -1338,10 +1329,9 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    boxShadow: GLASS,
+    ...CRYSTAL,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cornerOn: { backgroundColor: '#FFFFFF' },
+  cornerOn: { backgroundColor: '#FFFFFF', experimental_backgroundImage: undefined },
 });
