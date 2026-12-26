@@ -204,13 +204,18 @@ export function Controls({ cc, onClose }: {
   /** For what Android lets no app switch: its quick settings are opened and the switch pressed there. */
   const quick = (id: string) => {
     const result = cc.quickTap?.(id);
-    if (result === undefined) return open(CONTROLS.find((c) => c.id === id)?.page ?? id);
+    // An older app that has no button for this one opens its settings page instead.
+    if (result === undefined || result === 'unsupported') return open(CONTROLS.find((c) => c.id === id)?.page ?? id);
     setAsk(result === 'needs_service' ? 'service' : null);
-    if (result === 'failed' || result === 'unsupported') setMessage('The phone could not do that.');
+    if (result === 'failed') setMessage('The phone could not do that.');
   };
 
   const bluetooth = () => {
+    // Pressed in quick settings both ways, so Android's own question never comes up. The question stays for a phone
+    // where the accessibility service is off, or an older app.
     if (state.bluetooth) return quick('bluetooth');
+    const pressed = cc.quickTap?.('bluetooth');
+    if (pressed === 'ok') return setAsk(null);
     if (act('bluetoothOn') !== 'needs_bluetooth') return;
     PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT)
       .then((answer) => {
@@ -250,6 +255,8 @@ export function Controls({ cc, onClose }: {
       case 'darkMode':
       case 'nfc':
       case 'nightLight':
+      case 'cast':
+      case 'vpn':
         return quick(id);
       case 'record':
         if (state.recording) return void act('recordStop');

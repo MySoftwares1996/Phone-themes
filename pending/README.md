@@ -5,14 +5,8 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 
 ## Parked now
 
-`quicktap-cast-vpn.patch`: Cast and VPN pressed directly through quick settings like Wi-Fi, and a log line saying
-which button was pressed (the owner reports that taps open settings; ask for a problem report before the build and add
-the fix for what it shows). The Kotlin has not been compiled yet.
-
-The Dialer crash fix (guard on both Dialer screens, `safePause`, cut-out change on the main thread) and the
-Control Center's Android side went into the APK the owner asked for on 25 Dec ("Publish the update and start the APK
-build"), without a private signing key. Neither has run on a phone yet: ask the owner to open and leave the Dialer, try
-a call each way, and go through Settings → Control Center.
+Nothing. Direct Cast and VPN buttons and the Quick tap fix for ColorOS's panel went into the APK the owner asked for on
+26 Dec.
 
 The owner's Dialer can send SMS ("Message", decline with a message) and record calls (microphone only). Code:
 `modules/dialer/`, `src/dialer/`.
