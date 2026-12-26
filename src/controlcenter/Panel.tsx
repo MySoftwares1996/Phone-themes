@@ -175,8 +175,9 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
       )}
       <Animated.View style={[styles.fill, { transform: [{ translateX: across }] }]}>
       <ScrollView {...SOFT_SCROLL}
-        style={styles.fill}
-        contentContainerStyle={[ui.content, styles.tall, glass && { paddingTop: insets.top + 10 }, { paddingBottom: insets.bottom + (kind === 'controls' ? 12 : 32) }]}
+        // Starts under the clock and battery: a list scrolled up is cut off there instead of running into them.
+        style={[styles.fill, glass && { marginTop: insets.top }]}
+        contentContainerStyle={[ui.content, styles.tall, glass && { paddingTop: 10 }, { paddingBottom: insets.bottom + (kind === 'controls' ? 12 : 32) }]}
         keyboardShouldPersistTaps="handled"
         // A long list scrolls itself: pulled up again when it is already at its end, it closes the centre.
         scrollEventThrottle={16}
