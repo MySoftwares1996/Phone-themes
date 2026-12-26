@@ -12,6 +12,7 @@ const KEYS: Record<string, Shape> = {
   homeWidgets: 'list',
   launcherSettings: 'object',
   lockStyle: 'object',
+  lockSlots: 'object',
   lockScreenOn: 'word',
   chargingAnimationOn: 'word',
   groupMoves: 'object',
@@ -34,6 +35,7 @@ const NAMES: Record<string, string> = {
   homeWidgets: 'widgets',
   launcherSettings: 'home screen settings',
   lockStyle: 'lock screen look',
+  lockSlots: 'saved lock screens',
   lockScreenOn: 'lock screen switch',
   chargingAnimationOn: 'charging animation switch',
   groupMoves: 'app groups',
@@ -61,6 +63,12 @@ function json<T>(text: string | undefined, fallback: T): T {
 
 const layoutOf = (text: string | undefined) => json<PlacedWidget[]>(text, DEFAULT_LAYOUT);
 
+/** The other saved lock screens with their photo's address replaced. */
+function withPhoto(slots: string, photo: string): string {
+  const saved = json<{ others?: object[] }>(slots, {});
+  return JSON.stringify({ ...saved, others: (Array.isArray(saved.others) ? saved.others : []).map((o) => ({ ...o, photo })) });
+}
+
 export function makeBackup(now: Date): Backup {
   const data: Record<string, string> = {};
   const left: string[] = [];
@@ -80,6 +88,7 @@ export function makeBackup(now: Date): Backup {
   // shows "my photo" is kept, for the phone that still has one.
   if (data.launcherSettings) data.launcherSettings = JSON.stringify({ ...json<object>(data.launcherSettings, {}), photo: '' });
   if (data.lockStyle) data.lockStyle = JSON.stringify({ ...json<object>(data.lockStyle, {}), photo: '' });
+  if (data.lockSlots) data.lockSlots = withPhoto(data.lockSlots, '');
   return { app: 'phone-themes', version: 1, savedAt: now.toISOString(), data, ...(left.length ? { left } : {}) };
 }
 
@@ -153,6 +162,7 @@ export function applyBackup({ data, left = [] }: Backup) {
     if (skip.has(key)) continue;
     if (key === 'homeWidgets') write(key, layout);
     else if (!data[key]) continue;
+    else if (key === 'lockSlots') write(key, withPhoto(data[key]!, json<{ photo?: string }>(read('lockStyle'), {}).photo ?? ''));
     else if (key === 'launcherSettings' || key === 'lockStyle') {
       const photo = json<{ photo?: string }>(read(key), {}).photo ?? '';
       // A lock screen saved without its background (an earlier save) showed a photo.

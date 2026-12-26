@@ -50,7 +50,7 @@ import { openApp } from '../src/components/InstalledAppIcon';
 import { closeConfirm } from '../src/confirm';
 import { CARD_TEXT_CAP } from '../src/design/systemFont';
 import { loadLock, saveLock } from '../src/lockscreen/config';
-import { ListTouch, LockScreen, summaryRows } from '../src/lockscreen/LockScreen';
+import { ListTouch, LockScreen } from '../src/lockscreen/LockScreen';
 import { restApp, wakeApp } from '../src/rest';
 import { applyTheme, themeBefore } from '../src/settings/themes';
 import { applyBackup, makeBackup, partNames, readBackup } from '../src/support/backup';
@@ -246,16 +246,6 @@ test('lock screen card: off unless added, and names stay hidden until chosen', a
   expect(shown).toContain('Buy milk');
   expect(shown).toContain('1 more in your note');
   expect(shown).not.toContain('bread');
-});
-
-test('lock screen card: it gives up rows to make room for notifications', () => {
-  expect(summaryRows(0, 2, 1, 4)).toBe(4);
-  expect(summaryRows(393, 0, 1, 4)).toBe(4);
-  expect(summaryRows(393, 1, 1, 4)).toBe(4);
-  expect(summaryRows(393, 2, 1, 4)).toBe(4 - 1);
-  // More than two notification cards scroll; the card keeps its share.
-  expect(summaryRows(393, 9, 1, 4)).toBe(3);
-  expect(summaryRows(120, 9, 1, 4)).toBe(1);
 });
 
 test('lock screen: every app gets a card, and a long list scrolls without unlocking', async () => {

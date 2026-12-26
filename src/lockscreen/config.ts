@@ -14,6 +14,8 @@ export type ClockStyle = 'tallGlass' | 'tall' | 'compact';
 export type ClockWeight = 'thin' | 'light' | 'regular' | 'bold' | 'heavy';
 export type ClockPlace = 'top' | 'middle' | 'lower';
 export type DatePlace = 'above' | 'below' | 'hidden';
+/** Where the widget row sits. */
+export type WidgetPlace = 'top' | 'bottom';
 export type ClockFinish = 'contrast' | 'texture';
 
 export type LockConfig = {
@@ -36,8 +38,10 @@ export type LockConfig = {
   leadingZero: boolean;
   /** The line above the clock: the date, plus one more thing. */
   info: InfoLine;
-  /** Up to four small widgets under the clock, in this order. */
+  /** Up to five small widgets in one row, in this order. */
   widgets: LockWidget[];
+  /** Under the clock, or at the foot of the screen. */
+  widgetsAt: WidgetPlace;
   /** The world clock widget's city (an IANA time zone). */
   worldZone: string;
   left: LockButton;
@@ -93,6 +97,7 @@ export const DEFAULT_LOCK: LockConfig = {
   leadingZero: false,
   info: 'weather',
   widgets: [],
+  widgetsAt: 'bottom',
   worldZone: 'Europe/London',
   left: 'torch',
   right: 'camera',
@@ -137,6 +142,7 @@ export function normalizeLock(saved: unknown): LockConfig {
     leadingZero: bool(s.leadingZero, DEFAULT_LOCK.leadingZero),
     info: pick(s.info, ['weather', 'event', 'date'] as const, DEFAULT_LOCK.info),
     widgets: Array.from(new Set(widgets)),
+    widgetsAt: pick(s.widgetsAt, ['top', 'bottom'] as const, DEFAULT_LOCK.widgetsAt),
     worldZone: typeof s.worldZone === 'string' && s.worldZone ? s.worldZone : DEFAULT_LOCK.worldZone,
     left: pick(s.left, BUTTON_IDS, DEFAULT_LOCK.left),
     right: pick(s.right, BUTTON_IDS, DEFAULT_LOCK.right),
@@ -295,6 +301,55 @@ export function loadLock(): LockConfig {
 
 export function saveLock(config: LockConfig) {
   LauncherKit?.setSetting(KEY, JSON.stringify(config));
+}
+
+/**
+ * Saved screens: the one in use is under `lockStyle` (themes, backup and the lock screen read it there), the others
+ * beside it, with the place the one in use has among them.
+ */
+export const MAX_SCREENS = 3;
+const SLOTS_KEY = 'lockSlots';
+
+export function loadScreens(): { screens: LockConfig[]; at: number } {
+  let saved: { at?: unknown; others?: unknown } = {};
+  try {
+    saved = JSON.parse(LauncherKit?.getSetting(SLOTS_KEY) || '{}') ?? {};
+  } catch (e) {
+    noted('LockScreen')(e);
+  }
+  const others = (Array.isArray(saved.others) ? saved.others : []).slice(0, MAX_SCREENS - 1).map(normalizeLock);
+  const at = typeof saved.at === 'number' ? Math.min(others.length, Math.max(0, Math.floor(saved.at))) : 0;
+  return { screens: [...others.slice(0, at), loadLock(), ...others.slice(at)], at };
+}
+
+function saveScreens(screens: LockConfig[], at: number) {
+  saveLock(screens[at]);
+  LauncherKit?.setSetting(SLOTS_KEY, JSON.stringify({ at, others: screens.filter((_, i) => i !== at) }));
+}
+
+/** Puts the screen at this place in use. */
+export function chooseScreen(index: number) {
+  const { screens, at } = loadScreens();
+  if (index !== at && screens[index]) saveScreens(screens, index);
+}
+
+/** A new screen, a copy of the one in use, put in use after the others. */
+export function addScreen() {
+  const { screens } = loadScreens();
+  if (screens.length < MAX_SCREENS) saveScreens([...screens, loadLock()], screens.length);
+}
+
+export function removeScreen(index: number) {
+  const { screens, at } = loadScreens();
+  if (screens.length < 2 || !screens[index]) return;
+  const left = screens.filter((_, i) => i !== index);
+  saveScreens(left, Math.min(left.length - 1, index < at ? at - 1 : at));
+}
+
+/** The phone keeps one lock screen photo: a newly chosen one replaces it on every saved screen that shows a photo. */
+export function sharePhoto(photo: string) {
+  const { screens, at } = loadScreens();
+  saveScreens(screens.map((s) => (s.photo ? { ...s, photo } : s)), at);
 }
 
 export const isLockOn = () => LauncherKit?.getSetting(ON_KEY) === 'on';

@@ -45,10 +45,15 @@ import {
   clockText,
   loadLock,
   lockScreenShown,
+  CLOCK_MAX,
+  CLOCK_MIN,
+  MAX_WIDGETS,
   WALLPAPERS,
+  WIDGETS,
   type LockButton,
   type LockConfig,
   type LockWidget,
+  type WidgetPlace,
 } from './config';
 import { LockClock, type ClockLook } from './LockClock';
 import { front } from '../dialer/native';
@@ -58,8 +63,18 @@ import { front } from '../dialer/native';
  * how many there are. Swiping up hands over to Android's own unlock (fingerprint, face or PIN).
  *
  * `preview`: drawn inside the Customize editor (no swipes, no unlock); tapping a part calls `onRegion`.
+ * `edit`: the editor's full-screen page, where the clock is resized and widgets and buttons are added and removed.
  */
 export type LockRegion = 'clock' | 'widgets' | 'notes' | 'buttons';
+
+export type LockEdit = {
+  onResize: (clockSize: number) => void;
+  onAddWidgets: () => void;
+  onRemoveWidget: (id: LockWidget) => void;
+  onMoveWidgets: (place: WidgetPlace) => void;
+  onRemoveButton: (side: 'left' | 'right') => void;
+  onAddButton: (side: 'left' | 'right') => void;
+};
 
 function unlock() {
   try {
@@ -219,10 +234,11 @@ function Region({
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
-  if (!preview) return <View style={style}>{children}</View>;
+  // A plain picture of the screen (the editor's cards) has no outlines.
+  if (!preview || !onRegion) return <View style={style}>{children}</View>;
   return (
     <Pressable
-      onPress={() => onRegion?.(id)}
+      onPress={() => onRegion(id)}
       accessibilityRole="button"
       accessibilityLabel={`Edit ${id}`}
       style={[style, styles.region, selected === id && styles.regionOn]}
@@ -318,38 +334,156 @@ function rowFor(id: LockWidget, ctx: WidgetCtx): SummaryRow {
   }
 }
 
-/**
- * How many summary rows fit under the notifications. They always keep room for two cards (more than that scroll),
- * and one row always shows.
- */
-export function summaryRows(room: number, cards: number, scale: number, total: number): number {
-  // Not measured yet.
-  if (!room) return total;
-  const needed = cards ? (38 + Math.min(cards, 2) * 78) * scale : 0;
-  return Math.max(1, Math.min(total, Math.floor((room - needed - 28) / (46 * scale))));
+/** A widget's few characters and what they are, for its tile. */
+function tileFor(id: LockWidget, ctx: WidgetCtx): [string, string] {
+  switch (id) {
+    case 'weather':
+      return ctx.weather ? [`${ctx.weather.temp}°`, describeWeather(ctx.weather.code).label] : ['–', 'Weather'];
+    case 'event': {
+      if (!ctx.event) return ['–', 'No event'];
+      const when = eventWhen(ctx.event, ctx.now);
+      return [[when.day, when.time].filter(Boolean).join(' ') || 'Today', (ctx.names && ctx.event.title) || 'Event'];
+    }
+    case 'note':
+      return [String(ctx.note.length), (ctx.names && ctx.note[0]) || 'Note'];
+    case 'buds':
+      return [ctx.buds == null ? '–' : `${ctx.buds}%`, 'Buds'];
+    case 'battery':
+      return [ctx.battery == null ? '–' : `${ctx.battery}%`, ctx.charging ? 'Charging' : 'Battery'];
+    case 'world': {
+      const city = CITIES.find((c) => c.zone === ctx.worldZone) ?? CITIES[1];
+      return [cityTime(ctx.now, city.zone), city.name];
+    }
+    case 'unread':
+      return [String(ctx.unread), 'Unread'];
+    default:
+      return [String(ctx.now.getDate()), ctx.now.toLocaleDateString([], { weekday: 'short' })];
+  }
 }
 
-/** The card at the foot of the screen: a line each for what is worth knowing before unlocking. */
-function Summary({ ids, ctx, dark }: { ids: LockWidget[]; ctx: WidgetCtx; dark: boolean }) {
+/** The "−" on something that can be taken off. */
+function Minus({ label, onPress }: { label: string; onPress: () => void }) {
   return (
-    <Card dark={dark} style={styles.summary}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${label}`} hitSlop={10} onPress={onPress} style={styles.minus}>
+      <Ionicons name="remove" size={18} color="#17181d" />
+    </Pressable>
+  );
+}
+
+/** The widgets in one row, a tile each. */
+function WidgetRow({ ids, ctx, dark, edit }: { ids: LockWidget[]; ctx: WidgetCtx; dark: boolean; edit?: LockEdit }) {
+  return (
+    <View style={styles.widgetRow}>
       {ids.map((id) => {
         const row = rowFor(id, ctx);
+        const [value, label] = tileFor(id, ctx);
         return (
-          <View key={id} style={styles.summaryRow} accessible accessibilityLabel={`${row.title}. ${row.detail}`}>
-            <Ionicons name={row.icon} size={22} color="#fff" style={styles.summaryIcon} />
-            <View style={styles.shrink}>
-              <Text style={styles.noteTitle} numberOfLines={1}>
-                {row.title}
-              </Text>
-              <Text style={styles.noteSub} numberOfLines={1}>
-                {row.detail}
-              </Text>
+          <View key={id} style={styles.tileSlot}>
+            <View accessible accessibilityLabel={`${row.title}. ${row.detail}`}>
+              <Card dark={dark} style={styles.tile}>
+                <Text style={styles.tileValue} numberOfLines={1} adjustsFontSizeToFit>
+                  {value}
+                </Text>
+                <Text style={styles.tileLabel} numberOfLines={1}>
+                  {label}
+                </Text>
+              </Card>
             </View>
+            {edit && <Minus label={WIDGETS.find((w) => w.id === id)?.label ?? id} onPress={() => edit.onRemoveWidget(id)} />}
           </View>
         );
       })}
-    </Card>
+      {edit && ids.length > 0 && ids.length < MAX_WIDGETS && (
+        <Pressable accessibilityRole="button" accessibilityLabel="Add widgets" onPress={edit.onAddWidgets} style={[styles.tileSlot, styles.tile, styles.addTile]}>
+          <Ionicons name="add" size={26} color="#fff" />
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+/** A finger dragging a part in the editor. Its answer is kept up to date without the responder being made again. */
+class Drag {
+  private from = 0;
+  private value = 0;
+  private done: (next: number) => void = () => {};
+  keep(value: number, done: (next: number) => void) {
+    this.value = value;
+    this.done = done;
+  }
+  start() {
+    this.from = this.value;
+  }
+  move(by: number) {
+    this.done(this.from + by);
+  }
+}
+
+/** The round grip at the clock's corner: down makes the digits taller. */
+function ResizeHandle({ size, max, onResize }: { size: number; max: number; onResize: (size: number) => void }) {
+  const [drag] = useState(() => new Drag());
+  useEffect(() => {
+    drag.keep(size, (next) => {
+      const made = Math.round(Math.min(max, Math.max(CLOCK_MIN, next)));
+      if (made !== size) onResize(made);
+    });
+  });
+  const pan = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onPanResponderGrant: () => drag.start(),
+        // The digits grow 2.2 for each step of size.
+        onPanResponderMove: (_e, g) => drag.move(g.dy / 2.2),
+        onPanResponderTerminationRequest: () => false,
+      }),
+    [drag],
+  );
+  return (
+    <View
+      {...pan.panHandlers}
+      style={styles.handle}
+      accessible
+      accessibilityRole="adjustable"
+      accessibilityLabel="Clock height"
+      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+      onAccessibilityAction={(e) => onResize(Math.min(max, Math.max(CLOCK_MIN, size + (e.nativeEvent.actionName === 'increment' ? 10 : -10))))}
+    >
+      <Ionicons name="resize" size={20} color="#17181d" />
+    </View>
+  );
+}
+
+/** The widget row in the editor: drag it, or tap the arrows, to move it under the clock or to the foot. */
+function MovableWidgets({ place, onMove, children }: { place: WidgetPlace; onMove: (place: WidgetPlace) => void; children: ReactNode }) {
+  const [y] = useState(() => new Animated.Value(0));
+  const pan = useMemo(() => {
+    const back = () => Animated.spring(y, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
+    return PanResponder.create({
+      onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dy) > 8 && Math.abs(g.dy) > Math.abs(g.dx),
+      onPanResponderMove: (_e, g) => y.setValue(g.dy),
+      onPanResponderRelease: (_e, g) => {
+        if (Math.abs(g.dy) < 60) return back();
+        y.setValue(0);
+        onMove(g.dy < 0 ? 'top' : 'bottom');
+      },
+      onPanResponderTerminate: back,
+    });
+  }, [y, onMove]);
+  return (
+    <Animated.View {...pan.panHandlers} style={[styles.editBox, { transform: [{ translateY: y }] }]}>
+      {children}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={place === 'top' ? 'Move widgets to the bottom' : 'Move widgets under the clock'}
+        onPress={() => onMove(place === 'top' ? 'bottom' : 'top')}
+        hitSlop={8}
+        style={styles.moveChip}
+      >
+        <Ionicons name="swap-vertical" size={14} color="#fff" />
+        <Text style={styles.moveText}>Drag to move</Text>
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -806,8 +940,7 @@ type Props = {
   config: LockConfig;
   preview?: boolean;
   selected?: LockRegion | null;
-  onRegion?: (r: LockRegion) => void;
-};
+  onRegion?: (r: LockRegion) => void; edit?: LockEdit };
 
 /** The lock screen, and its picture in the editor. The phone's large-text setting may grow the words only so far:
  * the page has no room to scroll. */
@@ -824,6 +957,7 @@ function LockPage({
   preview = false,
   selected,
   onRegion,
+  edit,
 }: Props) {
   const insets = useSafeAreaInsets();
   const { width, height, fontScale } = useWindowDimensions();
@@ -850,8 +984,6 @@ function LockPage({
   // Read again on the minute: the note may have been changed on the home screen.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const note = useMemo(() => noteLines(), [minute]);
-  const [room, setRoom] = useState(0);
-  const [mediaHeight, setMediaHeight] = useState(0);
 
   const music = useNowPlaying(config.media);
   // Music or notifications waiting: the Tall clock makes room for them, as there is not space for both.
@@ -974,20 +1106,29 @@ function LockPage({
     note,
     names: config.names,
   };
-  // Notifications, and music, come first: the card gives up rows from its foot to make room for them.
-  const cards =
-    (config.privacy === 'none' ? 0 : config.notes === 'list' ? items.length : config.notes === 'count' ? Math.min(1, items.length) : stacksOf(items).length);
-  const rows = summaryRows(room - mediaHeight, cards, Math.min(fontScale || 1, CARD_TEXT_CAP), config.widgets.length);
-
-  const summary = (
-    <Region preview={preview} id="widgets" selected={selected} onRegion={onRegion} style={styles.summaryArea}>
-      {config.widgets.length === 0 ? (
-        preview ? <Text style={[styles.more, { paddingVertical: 10 }]}>Tap to add to the card</Text> : null
-      ) : (
-        <Summary ids={config.widgets.slice(0, rows)} ctx={ctx} dark={config.shade} />
-      )}
+  const widgetRow = <WidgetRow ids={config.widgets} ctx={ctx} dark={config.shade} edit={edit} />;
+  const widgets = edit ? (
+    config.widgets.length === 0 ? (
+      <Pressable accessibilityRole="button" accessibilityLabel="Add widgets" onPress={edit.onAddWidgets} style={[styles.editBox, styles.addBox]}>
+        <Ionicons name="add-circle-outline" size={22} color="#fff" />
+        <Text style={styles.countText}>Add widgets</Text>
+      </Pressable>
+    ) : (
+      <MovableWidgets place={config.widgetsAt} onMove={edit.onMoveWidgets}>
+        {widgetRow}
+      </MovableWidgets>
+    )
+  ) : (
+    <Region preview={preview} id="widgets" selected={selected} onRegion={onRegion} style={styles.widgetArea}>
+      {config.widgets.length > 0 ? (
+        widgetRow
+      ) : preview && onRegion ? (
+        <Text style={[styles.more, { paddingVertical: 10 }]}>Tap to add widgets</Text>
+      ) : null}
     </Region>
   );
+  // The most the size can usefully be: beyond it the digits are as tall as this screen lets them.
+  const tallest = Math.min(CLOCK_MAX, Math.ceil((height * 0.4) / 2.2));
 
   const glanceLine = status?.charging ? `⚡ Charging${status.battery != null ? ` · ${status.battery}%` : ''}` : '';
 
@@ -1051,7 +1192,7 @@ function LockPage({
       <Animated.View
         style={[
           styles.page,
-          { paddingTop: insets.top + 8, paddingBottom: Math.max(insets.bottom, 12) + BUTTONS_HEIGHT, opacity: fade, transform: [{ translateY: lift }] },
+          { paddingTop: insets.top + (edit ? 60 : 8), paddingBottom: Math.max(insets.bottom, 12) + BUTTONS_HEIGHT, opacity: fade, transform: [{ translateY: lift }] },
         ]}
       >
         <Pressable
@@ -1059,8 +1200,8 @@ function LockPage({
           delayLongPress={600}
           accessibilityHint="Touch and hold to customize the lock screen"
         >
-          <Padlock onPress={preview ? undefined : unlock} />
-          <Region preview={preview} id="clock" selected={selected} onRegion={onRegion} style={[styles.clockArea, { marginTop: clockTop }]}>
+          {!edit && <Padlock onPress={preview ? undefined : unlock} />}
+          <Region preview={preview} id="clock" selected={selected} onRegion={onRegion} style={[styles.clockArea, { marginTop: clockTop }, !!edit && styles.clockEdit]}>
             <Animated.View style={{ transform: [{ translateY: clockLift }] }}>
               {config.style === 'compact' ? (
                 <View style={styles.compact} accessible accessibilityRole="header">
@@ -1076,31 +1217,46 @@ function LockPage({
               )}
             </Animated.View>
           </Region>
+          {edit && config.style !== 'compact' && <ResizeHandle size={Math.min(config.clockSize, tallest)} max={tallest} onResize={edit.onResize} />}
         </Pressable>
         {glance && !!glanceLine && <Text style={styles.glance}>{glanceLine}</Text>}
-        <View style={styles.rest} onLayout={(e) => setRoom(e.nativeEvent.layout.height)}>
-          <View onLayout={(e) => setMediaHeight(e.nativeEvent.layout.height)}>
-            {config.media && <NowPlayingCard music={music} dark={config.shade} big={config.bigMedia} />}
-          </View>
+        {config.widgetsAt === 'top' && widgets}
+        <View style={styles.rest}>
+          {/* The editor's page keeps to what can be changed on it. */}
+          {!edit && config.media && <NowPlayingCard music={music} dark={config.shade} big={config.bigMedia} />}
+          {!edit && (
             <Region preview={preview} id="notes" selected={selected} onRegion={onRegion} style={styles.shrink}>
               {preview && (config.privacy === 'none' || items.length === 0) ? (
-                <Text style={[styles.more, { paddingVertical: 10 }]}>
-                  {config.privacy === 'none' ? 'Notifications: off' : 'Notifications show here'}
-                </Text>
+                onRegion && (
+                  <Text style={[styles.more, { paddingVertical: 10 }]}>
+                    {config.privacy === 'none' ? 'Notifications: off' : 'Notifications show here'}
+                  </Text>
+                )
               ) : (
                 <Notes items={items} config={config} now={now.getTime()} preview={preview} finger={finger} />
               )}
             </Region>
+          )}
           <View style={styles.rest} />
-          {summary}
+          {config.widgetsAt === 'bottom' && widgets}
         </View>
       </Animated.View>
 
       <View style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, 12) }]} pointerEvents="box-none">
         <Region preview={preview} id="buttons" selected={selected} onRegion={onRegion} style={styles.corners}>
           <View style={styles.cornersRow} pointerEvents="box-none">
-            <CornerButton kind={config.left} on={isOn(config.left)} onPress={() => press(config.left)} preview={preview} />
-            <CornerButton kind={config.right} on={isOn(config.right)} onPress={() => press(config.right)} preview={preview} />
+            {(['left', 'right'] as const).map((side) => (
+              <View key={side}>
+                {edit && config[side] === 'none' ? (
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Add ${side} button`} onPress={() => edit.onAddButton(side)} style={[styles.corner, styles.cornerAdd]}>
+                    <Ionicons name="add" size={24} color="#fff" />
+                  </Pressable>
+                ) : (
+                  <CornerButton kind={config[side]} on={isOn(config[side])} onPress={() => press(config[side])} preview={preview} />
+                )}
+                {edit && config[side] !== 'none' && <Minus label={`${side} button`} onPress={() => edit.onRemoveButton(side)} />}
+              </View>
+            ))}
           </View>
         </Region>
       </View>
@@ -1158,10 +1314,38 @@ const styles = StyleSheet.create({
   rest: { flex: 1 },
   clockArea: { marginTop: 6, paddingVertical: 2 },
   info: { color: 'rgba(255,255,255,0.95)', fontSize: 17, fontWeight: '600', textAlign: 'center', paddingHorizontal: 12 },
-  summaryArea: { marginTop: 10 },
-  summary: { paddingHorizontal: 14, paddingVertical: 12, gap: 10 },
-  summaryRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  summaryIcon: { width: 26, textAlign: 'center' },
+  widgetArea: { marginTop: 10 },
+  widgetRow: { flexDirection: 'row', justifyContent: 'center', gap: 8 },
+  tileSlot: { flex: 1, maxWidth: 76 },
+  tile: { height: 62, borderRadius: 20, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  tileValue: { color: '#fff', fontSize: 17, fontWeight: '700' },
+  tileLabel: { color: 'rgba(230,235,250,0.92)', fontSize: 10.5, marginTop: 1 },
+  addTile: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.7)' },
+  editBox: {
+    marginTop: 14,
+    padding: 10,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.65)',
+    backgroundColor: 'rgba(255,255,255,0.07)',
+  },
+  addBox: { height: 82, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  clockEdit: { borderRadius: 20, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.65)', backgroundColor: 'rgba(255,255,255,0.07)', paddingVertical: 8 },
+  cornerAdd: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.7)', backgroundColor: 'transparent' },
+  moveChip: { flexDirection: 'row', alignSelf: 'center', alignItems: 'center', gap: 5, paddingTop: 8 },
+  moveText: { color: '#fff', fontSize: 11.5 },
+  minus: {
+    position: 'absolute',
+    left: -6,
+    top: -6,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#E9E9EE',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  handle: { alignSelf: 'flex-end', width: 38, height: 38, borderRadius: 19, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', marginTop: -8 },
   wallpaper: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' },
   card: {
     borderRadius: 22,

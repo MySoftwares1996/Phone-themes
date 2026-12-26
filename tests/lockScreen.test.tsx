@@ -33,7 +33,7 @@ jest.mock('react-native-safe-area-context', () => ({
   SafeAreaProvider: ({ children }: { children: unknown }) => children,
 }));
 
-import { DEFAULT_LOCK, editorAsked, askForEditor, loadLock, lockScreenShown, normalizeLock, saveLock, STYLES, WIDGETS } from '../src/lockscreen/config';
+import { addScreen, chooseScreen, loadScreens, removeScreen, DEFAULT_LOCK, editorAsked, askForEditor, loadLock, lockScreenShown, normalizeLock, saveLock, STYLES, WIDGETS } from '../src/lockscreen/config';
 import { LockEditor } from '../src/lockscreen/LockEditor';
 import { LockScreen } from '../src/lockscreen/LockScreen';
 
@@ -88,7 +88,9 @@ test('Clear all clears on the phone, and the torch button lights the torch', asy
 test('the editor saves each choice at once', async () => {
   saveLock(DEFAULT_LOCK);
   const tree = await draw(createElement(LockEditor, { onClose: () => {} }));
-  // One row for each thing, each on its own page with a way back.
+  // The saved screens as cards, then the screen itself, then a list for the rest.
+  act(() => button(tree, 'Customise').props.onPress());
+  act(() => button(tree, 'More settings').props.onPress());
   act(() => button(tree, 'Clock').props.onPress());
   act(() => button(tree, 'Tall solid').props.onPress());
   expect(loadLock()).toMatchObject({ style: 'tall' });
@@ -121,4 +123,36 @@ test('an older save with no background of its own moves to the waves once; choos
 
 test('a clock style that is gone becomes Tall glass, keeping the colour', () => {
   expect(normalizeLock({ style: 'neon', color: 'rose', font: 'light', clockSize: 56 })).toMatchObject({ style: 'tallGlass', color: 'rose', font: 'stretch', clockSize: 150 });
+});
+
+test('editing on the screen: widgets and buttons are added, moved and taken off, and Cancel puts it back', async () => {
+  saveLock(DEFAULT_LOCK);
+  const tree = await draw(createElement(LockEditor, { onClose: () => {} }));
+  act(() => button(tree, 'Customise').props.onPress());
+  act(() => button(tree, 'Add widgets').props.onPress());
+  act(() => button(tree, 'Add Battery').props.onPress());
+  act(() => button(tree, 'Add World clock').props.onPress());
+  expect(loadLock().widgets).toEqual(['battery', 'world']);
+  act(() => button(tree, 'Close widgets').props.onPress());
+  act(() => button(tree, 'Move widgets under the clock').props.onPress());
+  expect(loadLock().widgetsAt).toBe('top');
+  act(() => button(tree, 'Remove Battery').props.onPress());
+  act(() => button(tree, 'Remove left button').props.onPress());
+  expect(loadLock()).toMatchObject({ widgets: ['world'], left: 'none' });
+  act(() => button(tree, 'Cancel').props.onPress());
+  expect(loadLock()).toEqual(DEFAULT_LOCK);
+});
+
+test('saved screens: each keeps its own settings, at most three, and one can be deleted', () => {
+  saveLock({ ...DEFAULT_LOCK, color: 'peach' });
+  addScreen();
+  saveLock({ ...loadLock(), color: 'mint' });
+  addScreen();
+  addScreen();
+  expect(loadScreens().screens.map((s) => s.color)).toEqual(['peach', 'mint', 'mint']);
+  chooseScreen(0);
+  expect(loadLock().color).toBe('peach');
+  removeScreen(0);
+  expect(loadScreens().screens.map((s) => s.color)).toEqual(['mint', 'mint']);
+  expect(loadLock().color).toBe('mint');
 });

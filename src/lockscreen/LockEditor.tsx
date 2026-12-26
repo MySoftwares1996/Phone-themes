@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import {
   Image,
   Modal,
@@ -25,6 +25,8 @@ import { noted } from '../support/errorLog';
 import { CITIES } from '../widgets/parts/clock';
 import {
   BUTTONS,
+  addScreen,
+  chooseScreen,
   CLOCK_MAX,
   CLOCK_MIN,
   clockText,
@@ -33,8 +35,12 @@ import {
   FONTS,
   INFO_LINES,
   loadLock,
+  loadScreens,
+  MAX_SCREENS,
   MAX_WIDGETS,
+  removeScreen,
   saveLock,
+  sharePhoto,
   SIZE_PICKS,
   STYLES,
   WALLPAPERS,
@@ -43,9 +49,10 @@ import {
   type ClockFont,
   type ClockWeight,
   type LockConfig,
+  type LockWidget,
 } from './config';
 import { LockClock } from './LockClock';
-import { LockScreen, wallpaperOf, type LockRegion } from './LockScreen';
+import { LockScreen, wallpaperOf, type LockEdit, type LockRegion } from './LockScreen';
 
 type Section = LockRegion | 'colour' | 'look';
 /** The first page: one large row for each thing that can change. */
@@ -356,6 +363,10 @@ function Options({ section, lock, set }: { section: Section; lock: LockConfig; s
               </View>
             ))}
           </Group>
+          <Group title="Place">
+            <Chip label="Under the clock" on={lock.widgetsAt === 'top'} onPress={() => set({ widgetsAt: 'top' })} />
+            <Chip label="At the bottom" on={lock.widgetsAt === 'bottom'} onPress={() => set({ widgetsAt: 'bottom' })} />
+          </Group>
           <Group title="Add">
             {WIDGETS.filter((w) => !lock.widgets.includes(w.id)).map((w) => (
               <Chip
@@ -449,7 +460,11 @@ function Options({ section, lock, set }: { section: Section; lock: LockConfig; s
             <Chip
               label="Choose a photo…"
               onPress={() => {
-                LauncherKit?.pickLockPhotoAsync?.().then((photo) => photo && set({ wallpaper: 'photo', photo }), noted('LockEditor'));
+                LauncherKit?.pickLockPhotoAsync?.().then((photo) => {
+                  if (!photo) return;
+                  sharePhoto(photo);
+                  set({ wallpaper: 'photo', photo });
+                }, noted('LockEditor'));
               }}
               wide
             />
@@ -479,19 +494,263 @@ function Options({ section, lock, set }: { section: Section; lock: LockConfig; s
   }
 }
 
-/** Customize the lock screen: a list of what can change, each on its own page. Saved as you go. */
+/** A small live picture of a saved screen. */
+function Mini({ lock, scale }: { lock: LockConfig; scale: number }) {
+  const { width, height } = useWindowDimensions();
+  return (
+    <View pointerEvents="none" style={[styles.miniBox, { width: width * scale, height: height * scale, borderRadius: 36 * scale }]}>
+      <View style={{ width, height, transformOrigin: 'top left', transform: [{ scale }] }}>
+        <LockScreen config={lock} preview />
+      </View>
+    </View>
+  );
+}
+
+/** The widgets to add, at the foot of the editor's page. */
+function Tray({ lock, onAdd, onClose }: { lock: LockConfig; onAdd: (id: LockWidget) => void; onClose: () => void }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.tray, { paddingBottom: insets.bottom + 16 }]}>
+      <View style={styles.trayHead}>
+        <Text accessibilityRole="header" style={styles.trayTitle}>
+          Add widgets
+        </Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Close widgets" onPress={onClose} hitSlop={12}>
+          <Ionicons name="close" size={22} color="#fff" />
+        </Pressable>
+      </View>
+      <View style={styles.grid}>
+        {WIDGETS.map((w) => {
+          const on = lock.widgets.includes(w.id);
+          const full = !on && lock.widgets.length >= MAX_WIDGETS;
+          return (
+            <Pressable
+              key={w.id}
+              accessibilityRole="button"
+              accessibilityLabel={on ? `${w.label}, added` : `Add ${w.label}`}
+              accessibilityState={{ disabled: on || full }}
+              onPress={() => {
+                if (on || full) return;
+                tap();
+                onAdd(w.id);
+              }}
+              style={[styles.trayTile, (on || full) && { opacity: 0.4 }]}
+            >
+              <Ionicons name={on ? 'checkmark-circle' : 'add-circle-outline'} size={20} color="#fff" />
+              <Text style={styles.trayName} numberOfLines={1}>
+                {w.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Text style={styles.note}>Tap to add. Up to {MAX_WIDGETS}.</Text>
+    </View>
+  );
+}
+
+/**
+ * Customize the lock screen, the way of the owner's video: the saved screens as cards, then the chosen one edited on
+ * the screen itself. "More settings" has the lists (colour, background and the rest). Saved as you go; Cancel puts
+ * the screen back as it was.
+ */
 export function LockEditor({ onClose }: { onClose: () => void }) {
   const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const [page, setPage] = useState<'cards' | 'edit' | 'more'>('cards');
   const [section, setSection] = useState<Section | null>(null);
+  const [tray, setTray] = useState(false);
+  const [saved, setSaved] = useState(loadScreens);
+  // The card in the middle; the one in use when the editor opens.
+  const [shown, setShown] = useState(saved.at);
   const [lock, setLock] = useState(loadLock);
+  const [before, setBefore] = useState(loadLock);
   // Applied to the newest settings, not the ones drawn: a chosen photo arrives after the chooser closes.
-  const set = (patch: Partial<LockConfig>) => {
+  const set = useCallback((patch: Partial<LockConfig>) => {
     const next = { ...loadLock(), ...patch };
     saveLock(next);
     setLock(next);
+  }, []);
+  /** Reads the screens again after one was chosen, added or removed. */
+  const reread = () => {
+    const next = loadScreens();
+    setSaved(next);
+    setShown(next.at);
+    setLock(loadLock());
   };
-  const { width, height } = useWindowDimensions();
-  // A live copy of the lock screen at the top of every page but Clock, whose cards are pictures already.
+  const customise = () => {
+    tap();
+    chooseScreen(shown);
+    reread();
+    setBefore(loadLock());
+    setPage('edit');
+  };
+  const leaveEdit = () => {
+    setTray(false);
+    reread();
+    setPage('cards');
+  };
+  const finish = () => {
+    chooseScreen(shown);
+    onClose();
+  };
+  const back = () => {
+    if (tray) return setTray(false);
+    if (section) return setSection(null);
+    if (page === 'more') return setPage('edit');
+    if (page === 'edit') return leaveEdit();
+    finish();
+  };
+  const onMoveWidgets = useCallback((widgetsAt: LockConfig['widgetsAt']) => {
+    tap();
+    set({ widgetsAt });
+  }, [set]);
+  const edit: LockEdit = {
+    onResize: (clockSize) => set({ clockSize }),
+    onAddWidgets: () => {
+      tap();
+      setTray(true);
+    },
+    onRemoveWidget: (id) => {
+      tap();
+      set({ widgets: loadLock().widgets.filter((w) => w !== id) });
+    },
+    onMoveWidgets,
+    onRemoveButton: (side) => {
+      tap();
+      set({ [side]: 'none' });
+    },
+    onAddButton: () => {
+      tap();
+      setPage('more');
+      setSection('buttons');
+    },
+  };
+
+  const cardScale = 0.6;
+  const step = width * cardScale + 16;
+  const count = saved.screens.length + (saved.screens.length < MAX_SCREENS ? 1 : 0);
+  const cards = (
+    <View style={[styles.fill, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16 }]}>
+      <View style={styles.top}>
+        <Text accessibilityRole="header" numberOfLines={1} style={styles.topTitle}>
+          Lock screen
+        </Text>
+        <Pressable accessibilityRole="button" onPress={finish} hitSlop={10} style={styles.done}>
+          <Text style={styles.doneText}>Done</Text>
+        </Pressable>
+      </View>
+      <View style={styles.middle}>
+        <ScrollView
+          {...SOFT_SCROLL}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          snapToInterval={step}
+          decelerationRate="fast"
+          contentOffset={{ x: shown * step, y: 0 }}
+          contentContainerStyle={{ paddingHorizontal: (width - width * cardScale) / 2, gap: 16, alignItems: 'center' }}
+          scrollEventThrottle={32}
+          onScroll={(e) => setShown(Math.min(saved.screens.length - 1, Math.max(0, Math.round(e.nativeEvent.contentOffset.x / step))))}
+        >
+          {saved.screens.map((screen, i) => (
+            <Pressable
+              key={i}
+              accessibilityRole="button"
+              accessibilityLabel={`Screen ${i + 1}`}
+              accessibilityState={{ selected: i === shown }}
+              onPress={() => {
+                tap();
+                setShown(i);
+              }}
+              style={[styles.miniFrame, i === shown && styles.cardOn]}
+            >
+              <Mini lock={i === saved.at ? lock : screen} scale={cardScale} />
+            </Pressable>
+          ))}
+          {count > saved.screens.length && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="New screen"
+              onPress={() => {
+                tap();
+                chooseScreen(shown);
+                addScreen();
+                reread();
+              }}
+              style={[styles.newCard, { width: width * cardScale, height: height * cardScale }]}
+            >
+              <Ionicons name="add" size={40} color="#fff" />
+              <Text style={styles.rowTitle}>New screen</Text>
+            </Pressable>
+          )}
+        </ScrollView>
+      </View>
+      <View style={styles.cardButtons}>
+        <Chip label="Customise" onPress={customise} wide />
+        {saved.screens.length > 1 && (
+          <Chip
+            label="Delete"
+            onPress={() =>
+              askToConfirm({
+                title: `Delete screen ${shown + 1}?`,
+                body: 'Its clock, widgets, colours and background choice go. Your other screens stay.',
+                action: 'Delete',
+                onYes: () => {
+                  removeScreen(shown);
+                  reread();
+                },
+              })
+            }
+          />
+        )}
+      </View>
+    </View>
+  );
+
+  const editing = (
+    <View style={styles.fill}>
+      <LockScreen config={lock} preview edit={edit} />
+      <View style={[styles.editBar, { top: insets.top + 8 }]} pointerEvents="box-none">
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            saveLock(before);
+            leaveEdit();
+          }}
+          hitSlop={8}
+          style={styles.cancel}
+        >
+          <Text style={styles.cancelText}>Cancel</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" onPress={leaveEdit} hitSlop={8} style={styles.done}>
+          <Text style={styles.doneText}>Done</Text>
+        </Pressable>
+      </View>
+      {!tray && (
+        <View style={[styles.moreBar, { bottom: Math.max(insets.bottom, 12) + 90 }]} pointerEvents="box-none">
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              tap();
+              setPage('more');
+            }}
+            style={styles.cancel}
+          >
+            <Text style={styles.cancelText}>More settings</Text>
+          </Pressable>
+        </View>
+      )}
+      {tray && (
+        <Tray
+          lock={lock}
+          onAdd={(id) => set({ widgets: [...loadLock().widgets, id] })}
+          onClose={() => setTray(false)}
+        />
+      )}
+    </View>
+  );
+
+  // A live copy of the lock screen at the top of every list but Clock, whose cards are pictures already.
   const scale = section ? 0.26 : 0.34;
   const preview = (
     <View style={[styles.previewBox, { width: width * scale, height: height * scale, borderRadius: 36 * scale }]}>
@@ -507,51 +766,49 @@ export function LockEditor({ onClose }: { onClose: () => void }) {
       </View>
     </View>
   );
+  const lists = (
+    <View style={[styles.fill, { paddingTop: insets.top + 8 }]}>
+      <View style={styles.top}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={back} hitSlop={10} style={styles.back}>
+          <Ionicons name="chevron-back" size={24} color="#fff" />
+        </Pressable>
+        <Text accessibilityRole="header" numberOfLines={1} style={styles.topTitle}>
+          {SECTIONS.find((s) => s.id === section)?.label ?? 'More settings'}
+        </Text>
+      </View>
+      {/* A new page starts at its top. */}
+      <ScrollView {...SOFT_SCROLL} key={section ?? 'list'} style={{ flex: 1 }} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 28 }]}>
+        {section !== 'clock' && preview}
+        {section ? (
+          <Options section={section} lock={lock} set={set} />
+        ) : (
+          SECTIONS.map((s) => (
+            <Pressable
+              key={s.id}
+              accessibilityRole="button"
+              accessibilityLabel={s.label}
+              onPress={() => {
+                tap();
+                setSection(s.id);
+              }}
+              style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}
+            >
+              <Ionicons name={s.icon} size={22} color="#fff" />
+              <Text style={styles.rowTitle}>{s.label}</Text>
+              <Text style={styles.rowValue} numberOfLines={1}>
+                {chosen(s.id, lock)}
+              </Text>
+              <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.55)" />
+            </Pressable>
+          ))
+        )}
+      </ScrollView>
+    </View>
+  );
 
   return (
-    <Modal visible animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={() => (section ? setSection(null) : onClose())}>
-      <View style={[styles.fill, { paddingTop: insets.top + 8 }]}>
-        <View style={styles.top}>
-          {section && (
-            <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => setSection(null)} hitSlop={10} style={styles.back}>
-              <Ionicons name="chevron-back" size={24} color="#fff" />
-            </Pressable>
-          )}
-          <Text accessibilityRole="header" numberOfLines={1} style={styles.topTitle}>
-            {SECTIONS.find((s) => s.id === section)?.label ?? 'Lock screen'}
-          </Text>
-          <Pressable accessibilityRole="button" onPress={onClose} hitSlop={10} style={styles.done}>
-            <Text style={styles.doneText}>Done</Text>
-          </Pressable>
-        </View>
-        {/* A new page starts at its top. */}
-        <ScrollView {...SOFT_SCROLL} key={section ?? 'list'} style={{ flex: 1 }} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 28 }]}>
-          {section !== 'clock' && preview}
-          {section ? (
-            <Options section={section} lock={lock} set={set} />
-          ) : (
-            SECTIONS.map((s) => (
-              <Pressable
-                key={s.id}
-                accessibilityRole="button"
-                accessibilityLabel={s.label}
-                onPress={() => {
-                  tap();
-                  setSection(s.id);
-                }}
-                style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}
-              >
-                <Ionicons name={s.icon} size={22} color="#fff" />
-                <Text style={styles.rowTitle}>{s.label}</Text>
-                <Text style={styles.rowValue} numberOfLines={1}>
-                  {chosen(s.id, lock)}
-                </Text>
-                <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.55)" />
-              </Pressable>
-            ))
-          )}
-        </ScrollView>
-      </View>
+    <Modal visible animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={back}>
+      {page === 'cards' ? cards : page === 'edit' ? editing : lists}
     </Modal>
   );
 }
@@ -590,4 +847,18 @@ const styles = StyleSheet.create({
   fontCard: { width: 62, height: 58, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   fontCardOn: { backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.5)' },
   fontSample: { color: '#fff', fontSize: 28 },
+  middle: { flex: 1, justifyContent: 'center' },
+  miniFrame: { borderWidth: 2, borderColor: 'transparent', borderRadius: 24, padding: 2 },
+  miniBox: { overflow: 'hidden' },
+  newCard: { borderRadius: 22, borderWidth: 2, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.45)', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  cardButtons: { flexDirection: 'row', justifyContent: 'center', gap: 12 },
+  editBar: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' },
+  cancel: { backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 20, paddingHorizontal: 18, paddingVertical: 10 },
+  cancelText: { color: '#fff', fontWeight: '700', fontSize: 14 },
+  moreBar: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  tray: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingTop: 14, gap: 12, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: 'rgba(28,26,34,0.97)' },
+  trayHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  trayTitle: { color: '#fff', fontSize: 18, fontWeight: '700' },
+  trayTile: { width: '30%', minHeight: 62, borderRadius: 16, alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: 'rgba(255,255,255,0.12)', paddingHorizontal: 4 },
+  trayName: { color: '#fff', fontSize: 12.5 },
 });
