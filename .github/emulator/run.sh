@@ -640,7 +640,8 @@ turn_pages_to() {
   local dots y i
   dots=$(find_node "^Page [0-9]+ of [0-9]+$") || return 2
   y=$((${dots#* } - H * 6 / 100))
-  for i in right right right left left left; do
+  # Twice over: a slow emulator now and then drops a swipe.
+  for i in right right right left left left right right right left left left; do
     if [ $i = right ]; then adb shell input swipe $((W / 5)) $y $((W * 4 / 5)) $y 300
     else adb shell input swipe $((W * 4 / 5)) $y $((W / 5)) $y 300; fi
     sleep 1; dump; find_node "$1" >/dev/null && return 0

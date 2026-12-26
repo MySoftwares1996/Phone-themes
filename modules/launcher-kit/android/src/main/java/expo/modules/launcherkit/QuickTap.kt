@@ -64,6 +64,7 @@ object QuickTap {
   private var raised = false
   /** Quick looks while the panel is still arriving, before the slower search of its pages begins. */
   private const val EARLY_LOOKS = 8
+  private const val DRAW_MS = 100L
   /** Kept bare between the two pieces, near the foot of the screen where Android's panel has nothing. */
   private const val GAP = 3
   /** By this look every page has been seen, and the first one is back: whatever goes by the name there is pressed. */
@@ -79,11 +80,14 @@ object QuickTap {
       raised = false
       show(service, shot)
       TopSwipe.allowSystem()
-      if (service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)) {
-        main.postDelayed({ look(service, id, names, 0, EARLY_LOOKS) }, 60)
-      } else {
-        uncover(service)
-      }
+      // Opened once the picture is on the screen: a busy phone takes a few frames to draw it.
+      main.postDelayed({
+        if (service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)) {
+          main.postDelayed({ look(service, id, names, 0, EARLY_LOOKS) }, 60)
+        } else {
+          uncover(service)
+        }
+      }, DRAW_MS)
     }
     return "ok"
   }
@@ -124,7 +128,8 @@ object QuickTap {
     // What is up now stays until the new one is drawn, so nothing shows between them.
     stale = stale + cover
     cover = emptyList()
-    main.postDelayed({ remove(service, stale); stale = emptyList() }, 100)
+    // Long enough for a busy phone to have drawn the new one; the two are the same picture.
+    main.postDelayed({ remove(service, stale); stale = emptyList() }, 500)
     runCatching {
       val cut = shot.height * 93 / 100
       for ((top, height) in listOf(0 to cut, cut + GAP to shot.height - cut - GAP)) {
