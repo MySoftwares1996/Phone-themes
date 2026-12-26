@@ -5,7 +5,11 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 
 ## Parked now
 
-Nothing. Direct Cast and VPN buttons and the Quick tap fix for ColorOS's panel went into the APK the owner asked for on
+- `clear-app-widgets.patch` (26 Dec): in Clear, another app's widget loses its card altogether. Today a widget with
+  dark words keeps it see-through, which shows as a darker panel unlike the other widgets (the owner asked to fix it).
+  Not compiled yet: check it in the APK build.
+
+Direct Cast and VPN buttons and the Quick tap fix for ColorOS's panel went into the APK the owner asked for on
 26 Dec.
 
 The owner's Dialer can send SMS ("Message", decline with a message) and record calls (microphone only). Code:
