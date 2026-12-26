@@ -340,9 +340,18 @@ test('one app\u2019s notifications can be cleared from its card', async () => {
   await act(async () => {
     r = create(<Now items={[n('one', 'Water'), n('two', 'Water'), n('three', 'Work')]} onOpened={() => {}} />);
   });
-  await press('Show details of one');
-  // Opened, each slides on its own, and "Clear all from Water" stays; there is no Clear button on each one.
-  expect(r.root.findAll((x) => x.props?.accessibilityLabel === 'Clear one')).toHaveLength(0);
+  // Closed, the stack shows the newest and says how many are under it.
+  expect(shows('1 more notification')).toBe(true);
+  expect(shows('two')).toBe(false);
+  await press('Show all 2 from Water');
+  expect(shows('two')).toBe(true);
+  // Show less fans it shut again.
+  jest.useFakeTimers();
+  await press('Show less from Water');
+  await act(async () => jest.advanceTimersByTime(1000));
+  jest.useRealTimers();
+  expect(shows('two')).toBe(false);
+  await press('Show all 2 from Water');
   await press('Clear Water');
   expect(gone).toEqual(['one', 'two']);
   expect(shows('three')).toBe(true);

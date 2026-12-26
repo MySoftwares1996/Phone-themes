@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { SoftPressable as Pressable } from '../design/SoftPressable';
@@ -8,6 +8,7 @@ import { Card } from '../components/help/ui';
 import { Text, TextInput } from '../design/systemFont';
 import { space } from '../design/tokens';
 import { AppBadge } from './Entry';
+import { Fan } from './Fan';
 import { crystal, readGlass } from './glass';
 import { HoldPopup, PopupLabel, PopupLink } from './HoldPopup';
 import { ago } from './logic';
@@ -82,7 +83,14 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
   const [now, setNow] = useState(() => Date.now());
   // Crystal glass, as see-through as the strength chosen in Control Center.
   const [pane] = useState(() => crystal(readGlass(readSaved('glass'))));
+  // The apps whose stack is open, the one closing, and the notifications opened by their arrow.
   const [expanded, setExpanded] = useState<string[]>([]);
+  const [closing, setClosing] = useState<string | null>(null);
+  const [detailed, setDetailed] = useState<string[]>([]);
+  const closed = useCallback(() => {
+    setExpanded((open) => open.filter((p) => p !== closing));
+    setClosing(null);
+  }, [closing]);
   // Cleared here: gone at once, without waiting for the phone to say so.
   const [cleared, setCleared] = useState<string[]>([]);
   useEffect(() => {
@@ -129,29 +137,32 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
     </View>
   );
 
-  /** One app's card. Touch and hold, or tap the stack under it, for its buttons and the rest. */
-  const card = (group: AppNotification[]) => {
-    const app = group[0];
-    const open = expanded.includes(app.packageName);
-    const name = app.appName ?? app.packageName;
-    const toggle = () => setExpanded(open ? expanded.filter((p) => p !== app.packageName) : [...expanded, app.packageName]);
-    // One card on show (closed, or the app's only one) slides as a whole; opened with several, each slides alone.
-    const solo = !open || group.length === 1;
-    const entry = (n: AppNotification) => (
+  /** One notification inside a card. `behind` is the rest of a closed stack: it is opened, not the message. */
+  const entry = (n: AppNotification, behind: AppNotification[] = []) => {
+    const name = n.appName ?? n.packageName;
+    const stack = behind.length > 0;
+    const open = !stack && detailed.includes(n.key);
+    const openStack = () => {
+      setClosing(null);
+      setExpanded((before) => [...before.filter((p) => p !== n.packageName), n.packageName]);
+    };
+    const toggle = () => (stack ? openStack() : setDetailed(open ? detailed.filter((k) => k !== n.key) : [...detailed, n.key]));
+    return (
       <View style={styles.item}>
         <View style={styles.row}>
           <Pressable
             accessibilityRole="button"
-            accessibilityHint="Touch and hold for more, swipe sideways to clear"
+            accessibilityHint={stack ? 'Opens the stack. Touch and hold for more, swipe sideways to clear' : 'Touch and hold for more, swipe sideways to clear'}
             accessibilityActions={[{ name: 'clear', label: 'Clear' }]}
-            onAccessibilityAction={(e) => e.nativeEvent.actionName === 'clear' && clear(solo ? group : [n])}
+            onAccessibilityAction={(e) => e.nativeEvent.actionName === 'clear' && clear([n, ...behind])}
             style={[styles.row, styles.press]}
             onPress={() => {
-              if (LauncherKit?.openNotification?.(n.key)) onOpened();
+              if (stack) openStack();
+              else if (LauncherKit?.openNotification?.(n.key)) onOpened();
             }}
             onLongPress={() => setHeld(n)}
           >
-            <AppBadge packageName={app.packageName} size={38} />
+            <AppBadge packageName={n.packageName} size={38} />
             <View style={styles.words}>
               <View style={styles.titleRow}>
                 <Text style={styles.title} numberOfLines={1}>{n.title || name}</Text>
@@ -159,48 +170,61 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
               </View>
               {/* Closed, the lines run on, so a short first one ("Hi,") does not use up the room. */}
               {n.text ? <Text style={styles.text} numberOfLines={open ? undefined : 2}>{open ? n.text : n.text.replace(/\s*\n\s*/g, ' ')}</Text> : null}
+              {stack && <Text style={styles.faint}>{`${behind.length} more notification${behind.length > 1 ? 's' : ''}`}</Text>}
             </View>
           </Pressable>
-          {/* The arrow opens the whole message and its buttons; tapping the words still opens the app. */}
-          <Soft accessibilityRole="button" accessibilityLabel={`${open ? 'Hide' : 'Show'} details of ${n.title || name}`} accessibilityState={{ expanded: open }} hitSlop={10} onPress={toggle} style={styles.arrow}>
+          {/* The arrow opens the stack, or the whole message and its buttons. */}
+          <Soft accessibilityRole="button" accessibilityLabel={stack ? `Show all ${behind.length + 1} from ${name}` : `${open ? 'Hide' : 'Show'} details of ${n.title || name}`} accessibilityState={{ expanded: open }} hitSlop={10} onPress={toggle} style={styles.arrow}>
             <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={DARK} />
           </Soft>
         </View>
         {open && <Actions n={n} onSnoozed={() => gone([n])} />}
       </View>
     );
-    const box = (
-      <View style={[styles.card, pane]}>
-        {solo
-          ? entry(app)
-          : group.map((n) => (
-              <SwipeAway key={id(n)} onClear={() => clear([n])}>
-                {entry(n)}
-              </SwipeAway>
-            ))}
-          {open && group.length > 1 && (
-            <Soft accessibilityRole="button" accessibilityLabel={`Clear ${name}`} onPress={() => clear(group)} style={styles.action}>
-              <Text style={styles.actionText}>{`Clear all from ${name}`}</Text>
-            </Soft>
-          )}
-      </View>
-    );
-    return (
-      <View key={app.packageName}>
-        {solo ? (
-          <SwipeAway key={id(app)} onClear={() => clear(group)}>
-            {box}
-          </SwipeAway>
-        ) : (
-          box
-        )}
-        {/* The edges of the ones underneath, as a stack of cards shows them. */}
-        {!open && group.length > 1 && (
-          <Pressable accessibilityRole="button" accessibilityLabel={`${name}, ${group.length}`} hitSlop={8} onPress={toggle}>
+  };
+
+  /** A card that slides off to clear `list`. */
+  const card = (n: AppNotification, list: AppNotification[], behind?: AppNotification[]) => (
+    <SwipeAway key={id(n)} onClear={() => clear(list)}>
+      <View style={[styles.card, pane]}>{entry(n, behind)}</View>
+    </SwipeAway>
+  );
+
+  /** One app's notifications: a single card, a stack of them as on an iPhone, or the stack fanned open. */
+  const stacked = (group: AppNotification[]) => {
+    const [top, ...rest] = group;
+    const name = top.appName ?? top.packageName;
+    if (rest.length === 0) return <View key={top.packageName}>{card(top, group)}</View>;
+    if (!expanded.includes(top.packageName)) {
+      return (
+        <View key={top.packageName}>
+          {card(top, group, rest)}
+          {/* The edges of the ones underneath. */}
+          <Pressable accessibilityRole="button" accessibilityLabel={`${name}, ${group.length}`} hitSlop={8} onPress={() => setExpanded([...expanded, top.packageName])}>
             <View style={[styles.under, pane, styles.underEdge]} />
             {group.length > 2 && <View style={[styles.under, pane, styles.underEdge, styles.underTwo]} />}
           </Pressable>
-        )}
+        </View>
+      );
+    }
+    const shut = closing === top.packageName;
+    return (
+      <View key={top.packageName} style={styles.fan}>
+        <View style={styles.bar}>
+          <Text accessibilityRole="header" numberOfLines={1} style={styles.appName}>{name}</Text>
+          <Soft accessibilityRole="button" accessibilityLabel={`Show less from ${name}`} hitSlop={8} onPress={() => setClosing(top.packageName)} style={[styles.clearAll, pane]}>
+            <Text style={styles.actionText}>Show less</Text>
+          </Soft>
+          <Soft accessibilityRole="button" accessibilityLabel={`Clear ${name}`} hitSlop={8} onPress={() => clear(group)} style={[styles.clearAll, pane]}>
+            <Text style={styles.actionText}>Clear</Text>
+          </Soft>
+        </View>
+        {group.map((n, i) => (
+          // The last one says when the stack is shut.
+          <Fan key={id(n)} index={i} shown={!shut} onHidden={i === group.length - 1 ? closed : undefined}>
+            {card(n, [n])}
+          </Fan>
+        ))}
       </View>
     );
   };
@@ -252,7 +276,7 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
     <View style={styles.page}>
       {heading}
       {shown.length === 0 && <Text style={styles.empty}>No notifications.</Text>}
-      {byApp(shown).map(card)}
+      {byApp(shown).map(stacked)}
       {/* Said only beside a "Clear all" that leaves something behind. */}
       {clearable.length > 0 && clearable.length < shown.length && <Text style={styles.empty}>Clear all keeps calls, alarms and the music that is playing.</Text>}
       {muted.length > 0 && (
@@ -282,8 +306,10 @@ const styles = StyleSheet.create({
   history: { color: MUTED, fontSize: 11, textAlign: 'center' },
   card: { padding: space.md, gap: space.sm, borderRadius: 28 },
   under: { height: 8, marginHorizontal: 16, borderBottomLeftRadius: 18, borderBottomRightRadius: 18 },
-  underEdge: { borderTopWidth: 0 },
-  underTwo: { marginHorizontal: 32 },
+  underEdge: { borderTopWidth: 0, boxShadow: '0px 5px 10px rgba(90,74,138,0.14)' },
+  underTwo: { marginHorizontal: 32, opacity: 0.7 },
+  fan: { gap: space.sm },
+  appName: { flex: 1, color: DARK, fontSize: 18, fontWeight: '700' },
   historyButton: { alignSelf: 'center', minHeight: 32, justifyContent: 'center', paddingHorizontal: space.lg, borderRadius: 16 },
   item: { gap: space.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
