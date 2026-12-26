@@ -12,7 +12,7 @@ import {useSpamFlags} from '../spamFlags';
 import {Icon, IconName} from '../components/Icon';
 import {Tap} from '../components/Tap';
 import {ActionSheet, Glass, Grad, RoundBtn, Sheet, useLoop} from '../components/ui';
-import {ON, INK, DIM, Caller, Capsule, capText, useSize, endCall} from './shared';
+import {ON, INK, DIM, Caller, Capsule, capText, useSize, endCall, simName} from './shared';
 
 const QUICK_REPLIES = ["Can't talk now. I'll call you back.", "I'm on my way.", "I'm in a meeting.", 'Call me later?'];
 
@@ -59,7 +59,7 @@ export function Ringing({ui}: {ui: CallUi}) {
         ringing
         line={
           <>
-            <Text style={{color: DIM, fontSize: 16}}>{ui.simLabel ? `Incoming call · ${ui.simLabel}` : 'Incoming call'}</Text>
+            <Text style={{color: DIM, fontSize: 16}}>{ui.simLabel ? `Incoming call · ${simName(ui.simLabel)}` : 'Incoming call'}</Text>
             {promo ? (
               <Capsule dot={DARK.orange}>
                 <Text style={capText}>Suspected spam</Text>

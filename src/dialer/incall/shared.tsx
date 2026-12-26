@@ -133,3 +133,10 @@ export function endCall() {
   Native.hangUp().catch(e => Native.log('ui', `hangUp failed: ${e instanceof Error ? e.message : e}`));
 }
 
+
+/** "SIM 1 · SIM1" says the same thing twice: a carrier name that is only the slot's number is left out. */
+export function simName(label: string) {
+  const [slot, ...rest] = label.split(' · ');
+  const plain = (t: string) => t.replace(/\s+/g, '').toLowerCase();
+  return rest.length && plain(rest.join(' · ')) === plain(slot) ? slot : label;
+}

@@ -36,7 +36,7 @@ export function DialerRoot(props: {dial?: string; tab?: number}) {
 export function CallRoot() {
   return (
     <SafeAreaProvider>
-      <Frame color="#FFFFFF">
+      <Frame color="#061A33">
         <ErrorBoundary>
           <InCallRoot />
         </ErrorBoundary>

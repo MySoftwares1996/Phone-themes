@@ -1,4 +1,5 @@
 import React, {memo, useEffect, useRef, useState} from 'react';
+import {CRYSTAL} from '../../design/crystal';
 import { ActivityIndicator, Animated, Easing, Image, StyleProp, StyleSheet, TextInputInstance, TextStyle, View, ViewStyle } from 'react-native';
 import { SoftPressable as Pressable } from '../../design/SoftPressable';
 import {Text, TextInput} from '../../design/systemFont';
@@ -291,7 +292,7 @@ export function IconBtn({
   );
 }
 
-type Tone = 'glass' | 'green' | 'red' | 'white' | 'dark' | 'blue' | 'soft';
+type Tone = 'glass' | 'green' | 'red' | 'white' | 'dark' | 'blue' | 'soft' | 'crystal';
 
 /** Round button with a caption underneath (contact actions, call controls). */
 export function RoundBtn({
@@ -311,6 +312,8 @@ export function RoundBtn({
         {glow && glowColor ? <Glow color={glowColor} size={size} /> : null}
         {solid === 'glass' ? (
           <Glass radius={size / 2} style={shape}><Icon name={icon} size={size * 0.42} color={fg} /></Glass>
+        ) : solid === 'crystal' ? (
+          <View style={[shape, CRYSTAL]}><Icon name={icon} size={size * 0.42} color={iconColor ?? '#fff'} /></View>
         ) : (
           <View style={[shape, {backgroundColor: solid === 'white' ? '#fff' : solid === 'dark' ? 'rgba(0,0,0,0.35)' : solid === 'blue' ? t.primary : solid === 'soft' ? (t.dark ? 'rgba(255,255,255,0.14)' : 'rgba(20,20,26,0.07)') : 'transparent'}]}>
             {solid === 'green' ? <Grad from="#4BE07A" to={t.greenDeep} /> : null}

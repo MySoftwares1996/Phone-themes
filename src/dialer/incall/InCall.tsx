@@ -12,10 +12,11 @@ import {initialsOf, nameAndPlace} from '../logic/contactForm';
 import {Icon, IconName} from '../components/Icon';
 import {Tap} from '../components/Tap';
 import {topInset} from '../components/insets';
-import {ActionSheet, Confirm, Glass, Grad, RoundBtn, Sheet} from '../components/ui';
+import {ActionSheet, Confirm, Grad, RoundBtn, Sheet} from '../components/ui';
+import {CRYSTAL} from '../../design/crystal';
 import {Appear} from '../../design/Appear';
 import {ContactUIProvider} from '../contacts/ContactUI';
-import {ON, INK, DIM, Elapsed, Caller, Capsule, Pulse, capText, useSize, endCall} from './shared';
+import {ON, INK, DIM, Elapsed, Caller, Capsule, Pulse, capText, useSize, endCall, simName} from './shared';
 import {Ringing} from './Ringing';
 import {Ended} from './Ended';
 import {Sky} from './Sky';
@@ -111,7 +112,7 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
   const hasExtraRoutes = (audioMask & (ROUTE.BLUETOOTH | ROUTE.WIRED)) !== 0;
   const line =
     ui.state === CALL_STATE.DIALING || ui.state === CALL_STATE.CONNECTING ? (
-      <Capsule dot={DARK.green}><Text style={capText}>{ui.simLabel ? `Calling… · ${ui.simLabel}` : 'Calling…'}</Text></Capsule>
+      <Capsule dot={DARK.green}><Text style={capText}>{ui.simLabel ? `Calling… · ${simName(ui.simLabel)}` : 'Calling…'}</Text></Capsule>
     ) : ui.state === CALL_STATE.HOLDING ? (
       <Capsule dot="#FFD54A"><Text style={capText}>On Hold</Text></Capsule>
     ) : ui.state === CALL_STATE.DISCONNECTING || ui.state === CALL_STATE.DISCONNECTED ? (
@@ -126,7 +127,7 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
             <Text style={[capText, {marginLeft: 6}]}>{routeName(audioRoute)}</Text>
           </Capsule>
         ) : null}
-        {ui.simLabel ? <Capsule><Text style={capText}>{ui.simLabel}</Text></Capsule> : null}
+        {ui.simLabel ? <Capsule><Text style={capText}>{simName(ui.simLabel)}</Text></Capsule> : null}
       </View>
     );
 
@@ -184,7 +185,7 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
 
   const btn = (icon: IconName, label: string, onPress: () => void, opts: {on?: boolean; disabled?: boolean} = {}) => (
     <View style={{width: size + 30, alignItems: 'center', marginVertical: 10}}>
-      <RoundBtn icon={icon} label={label} size={size} tone="soft" active={opts.on} activeTone="white" disabled={opts.disabled} captionColor={INK} onPress={onPress} />
+      <RoundBtn icon={icon} label={label} size={size} tone="crystal" active={opts.on} activeTone="white" disabled={opts.disabled} captionColor={INK} onPress={onPress} />
     </View>
   );
   const [noteOpen, setNoteOpen] = useState(false);
@@ -279,12 +280,14 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
   );
   // The long red bar at the foot of the panel.
   const endBar = (
-    <Tap accessibilityRole="button" accessibilityLabel="End" onPress={() => endCall()} scaleTo={0.96} style={{alignSelf: 'stretch', marginTop: 10, marginHorizontal: 10}}>
-      <View style={{height: 60, borderRadius: 30, overflow: 'hidden', alignItems: 'center', justifyContent: 'center'}}>
-        <Grad from="#FF7468" to="#E93A4E" />
-        <Text style={{color: ON, fontSize: 18, fontWeight: '700'}}>End call</Text>
-      </View>
-    </Tap>
+    <View style={{alignSelf: 'stretch', marginTop: 10, paddingHorizontal: 10}}>
+      <Tap accessibilityRole="button" accessibilityLabel="End" onPress={() => endCall()} scaleTo={0.96}>
+        <View style={{height: 60, borderRadius: 30, overflow: 'hidden', alignItems: 'center', justifyContent: 'center'}}>
+          <Grad from="#FF7468" to="#E93A4E" />
+          <Text style={{color: ON, fontSize: 18, fontWeight: '700'}}>End call</Text>
+        </View>
+      </Tap>
+    </View>
   );
   return (
     <View style={{flex: 1, flexDirection: landscape ? 'row' : 'column'}}>
@@ -307,11 +310,11 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
         </View>
       ) : (
         <View style={{flex: landscape ? 1 : undefined, justifyContent: 'center', paddingHorizontal: 12, paddingBottom: 16}}>
-          <Glass radius={44} style={{paddingVertical: 14, paddingHorizontal: 6, alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.08)'}}>
+          <View style={[CRYSTAL, {borderRadius: 44, paddingVertical: 14, paddingHorizontal: 6, alignItems: 'center'}]}>
             {active || recording ? recordPill : null}
             {controls}
             {endBar}
-          </Glass>
+          </View>
         </View>
       )}
 

@@ -10,7 +10,8 @@ import {formatNumber, isBlankNumber} from '../logic/dial';
 import {initialsOf} from '../logic/contactForm';
 import {Icon, IconName} from '../components/Icon';
 import {Tap} from '../components/Tap';
-import {Glass, RoundBtn} from '../components/ui';
+import {RoundBtn} from '../components/ui';
+import {CRYSTAL} from '../../design/crystal';
 import {useContactUI} from '../contacts/ContactUI';
 import {ON, INK, DIM} from './shared';
 
@@ -73,7 +74,7 @@ export function Ended({e, recorded}: {e: EndedCall; recorded: boolean}) {
     if (note.trim()) Native.setString(`note:${has ? e.number : 'private'}:${endedAt}`, note.trim().slice(0, 500)).catch(quiet);
   };
   const stat = (value: string, label: string) => (
-    <View style={{flex: 1, alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.10)', borderRadius: 16, paddingVertical: 12, marginHorizontal: 4}}>
+    <View style={[CRYSTAL, {flex: 1, alignItems: 'center', borderRadius: 16, paddingVertical: 12, marginHorizontal: 4}]}>
       <Text style={{color: INK, fontSize: 18, fontWeight: '800'}}>{value}</Text>
       <Text style={{color: DIM, fontSize: 12, marginTop: 2}}>{label}</Text>
     </View>
@@ -82,11 +83,11 @@ export function Ended({e, recorded}: {e: EndedCall; recorded: boolean}) {
   return (
     <Animated.View style={{flex: 1, opacity: fade}} onTouchStart={hold}>
       <ScrollView {...SOFT_SCROLL} contentContainerStyle={{flexGrow: 1, justifyContent: 'center', padding: 20}} keyboardShouldPersistTaps="handled">
-        <Glass radius={30} style={{padding: 18}}>
+        <View style={[CRYSTAL, {borderRadius: 30, padding: 18}]}>
           <View style={{alignItems: 'center'}}>
-            <Glass radius={32} style={{width: 64, height: 64, alignItems: 'center', justifyContent: 'center'}}>
+            <View style={[CRYSTAL, {borderRadius: 32, width: 64, height: 64, alignItems: 'center', justifyContent: 'center'}]}>
               {e.name ? <Text style={{color: INK, fontSize: 26, fontWeight: '700'}}>{initialsOf(e.name)}</Text> : <Icon name="person" size={30} color={INK} />}
-            </Glass>
+            </View>
             <Text style={{color: DIM, fontSize: 14, marginTop: 10}}>Call ended</Text>
             <Text style={{color: INK, fontSize: 28, fontWeight: '800', letterSpacing: -0.6, marginTop: 2, textAlign: 'center'}} numberOfLines={2}>{title}</Text>
           </View>
@@ -96,7 +97,7 @@ export function Ended({e, recorded}: {e: EndedCall; recorded: boolean}) {
           </View>
 
           {recorded ? (
-            <View style={{flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.10)', borderRadius: 18, padding: 10, marginTop: 12}}>
+            <View style={[CRYSTAL, {flexDirection: 'row', alignItems: 'center', borderRadius: 18, padding: 10, marginTop: 12}]}>
               <View style={{width: 38, height: 38, borderRadius: 19, backgroundColor: DARK.red, alignItems: 'center', justifyContent: 'center'}}>
                 <Icon name="record" size={18} color={ON} />
               </View>
@@ -112,7 +113,7 @@ export function Ended({e, recorded}: {e: EndedCall; recorded: boolean}) {
             </View>
           ) : null}
 
-          <View style={{flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.10)', borderRadius: 16, paddingHorizontal: 12, marginTop: 12}}>
+          <View style={[CRYSTAL, {flexDirection: 'row', alignItems: 'center', borderRadius: 16, paddingHorizontal: 12, marginTop: 12}]}>
             <Icon name="note" size={18} color={DIM} />
             <TextInput
               value={note}
@@ -130,10 +131,10 @@ export function Ended({e, recorded}: {e: EndedCall; recorded: boolean}) {
 
         <View style={{flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', marginTop: 34, columnGap: 14, rowGap: 22}}>
           {buttons.map(b => (
-            <RoundBtn key={b.label} icon={b.icon} label={b.label} tone={b.tone === 'dark' ? 'soft' : b.tone} glow={b.tone === 'green'} size={58} captionColor={INK} onPress={() => { hold(); b.onPress(); }} />
+            <RoundBtn key={b.label} icon={b.icon} label={b.label} tone={b.tone === 'dark' ? 'crystal' : b.tone} glow={b.tone === 'green'} size={58} captionColor={INK} onPress={() => { hold(); b.onPress(); }} />
           ))}
         </View>
-        </Glass>
+        </View>
         {!held ? <Text style={{color: DIM, fontSize: 13, textAlign: 'center', marginTop: 26}}>{`Closing in ${left}s · tap to keep open`}</Text> : null}
       </ScrollView>
     </Animated.View>

@@ -21,13 +21,13 @@ import { CallIsland } from '../src/components/CallIsland';
 
 test('the call pill shows only during a call, returns to it, and holds its buttons', () => {
   let tree!: ReturnType<typeof create>;
-  act(() => void (tree = create(<CallIsland top={10} />)));
+  act(() => void (tree = create(<CallIsland />)));
   expect(tree.toJSON()).toBeNull();
   mockCall.ui = { state: 2, name: 'Ravi Kumar', number: '+91 90000 00000', connectTimeMs: 0 };
-  act(() => tree.update(<CallIsland top={10} />));
+  act(() => tree.update(<CallIsland />));
   expect(tree.toJSON()).toBeNull();
   mockCall.ui = { ...mockCall.ui, state: 4, connectTimeMs: Date.now() - 9000 };
-  act(() => tree.update(<CallIsland top={11} />));
+  act(() => tree.update(<CallIsland />));
   const pill = () => tree.root.findAll((n) => /Return to the call/.test(n.props.accessibilityLabel ?? '') && !!n.props.onPress)[0];
   expect(pill().props.accessibilityLabel).toMatch(/0:(08|09)/);
   act(() => pill().props.onPress());

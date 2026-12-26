@@ -77,13 +77,13 @@ export function CallButtons({ call }: { call: Call }) {
  * The black pill at the top of the home screen while a call is going on: tap to go back to it, touch and hold for
  * its buttons. An app with the native pill (over every screen, this one too) says so, and then this one stays away.
  */
-export function CallIsland({ top }: { top: number }) {
+export function CallIsland() {
   const call = useOngoingCall();
   const [wide, setWide] = useState(false);
   if (!call || (LauncherKit as { callIslandShowing?(): boolean } | null)?.callIslandShowing?.()) return null;
   if (!wide) {
     return (
-      <View style={[styles.holder, { top }]} pointerEvents="box-none">
+      <View style={styles.holder}>
         <Plain accessibilityRole="button" accessibilityLabel={`Ongoing call with ${call.who}, ${call.time}. Return to the call`} accessibilityHint="Touch and hold for the call's buttons" onPress={open} onLongPress={() => setWide(true)} style={styles.pill}>
           <Ionicons name="call" size={14} color={GREEN} />
           <Text style={styles.time}>{call.time}</Text>
@@ -93,28 +93,28 @@ export function CallIsland({ top }: { top: number }) {
     );
   }
   return (
-    <>
-      <Plain style={StyleSheet.absoluteFill} accessibilityLabel="Close call buttons" onPress={() => setWide(false)} />
-      <View style={[styles.holder, { top }]} pointerEvents="box-none">
-        <View style={styles.island}>
-          <Plain accessibilityRole="button" accessibilityLabel="Return to the call" onPress={open} style={styles.head}>
-            <View style={styles.words}>
-              <Text style={styles.who} numberOfLines={1}>{call.who}</Text>
-              <Text style={styles.time}>{call.time}</Text>
-            </View>
-            <Wave />
+    <View style={styles.holder}>
+      <View style={styles.island}>
+        <View style={styles.head}>
+          <Plain accessibilityRole="button" accessibilityLabel="Return to the call" onPress={open} style={styles.words}>
+            <Text style={styles.who} numberOfLines={1}>{call.who}</Text>
+            <Text style={styles.time}>{call.time}</Text>
           </Plain>
-          <CallButtons call={call} />
+          <Wave />
+          <Pressable accessibilityRole="button" accessibilityLabel="Close call buttons" onPress={() => setWide(false)} hitSlop={10}>
+            <Ionicons name="chevron-up" size={20} color="#fff" />
+          </Pressable>
         </View>
+        <CallButtons call={call} />
       </View>
-    </>
+    </View>
   );
 }
 
 const GREEN = '#30D158';
 
 const styles = StyleSheet.create({
-  holder: { position: 'absolute', left: 8, right: 8, alignItems: 'center', zIndex: 20 },
+  holder: { paddingHorizontal: 8, marginTop: 4, marginBottom: 6, alignItems: 'center' },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 34, paddingHorizontal: 16, borderRadius: 17, backgroundColor: '#000' },
   time: { color: GREEN, fontSize: 13, fontWeight: '700' },
   wave: { flexDirection: 'row', alignItems: 'center', gap: 2 },

@@ -4,7 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, AppState, BackHandler, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './src/design/systemFont';
-import { useSafeAreaInsets, SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { LauncherKit } from './modules/launcher-kit';
 import { dockShortcuts } from './src/apps';
@@ -36,7 +36,6 @@ import { isWorkTime, useNow, useScenery } from './src/scenery';
 import { useTheme } from './src/theme/ThemeContext';
 
 function HomeScreen() {
-  const insets = useSafeAreaInsets();
   const theme = useTheme();
   const { settings, update } = useLauncherSettings();
   // After "Not allowed" the question is not asked again by itself; Settings, Phone check still offers it.
@@ -171,6 +170,7 @@ function HomeScreen() {
           // Behind Settings or the app drawer the home screen is covered: screen readers must not reach it.
           importantForAccessibility={helpOpen || searchOpen || panel || drawer.open ? 'no-hide-descendants' : 'auto'}
         >
+          <CallIsland />
           {!settings.homeCardDismissed && (
             <SetupCard status={status} onSetDefault={requestDefault} onDeny={() => update({ homeCardDismissed: true })} />
           )}
@@ -221,7 +221,6 @@ function HomeScreen() {
       )}
       {panel && <Panel kind={panel} onClose={closePanel} />}
       <AppMenu />
-      <CallIsland top={insets.top + 4} />
       <ConfirmDialog />
       <HelpSheet visible={helpOpen} updates={updates} />
     </View>
