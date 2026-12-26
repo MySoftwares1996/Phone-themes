@@ -207,8 +207,8 @@ function AppBadge({ packageName, size }: { packageName: string; size: number }) 
   );
 }
 
-function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  return <View style={[styles.card, style]}>{children}</View>;
+function Card({ children, style, dark }: { children: ReactNode; style?: StyleProp<ViewStyle>; dark?: boolean }) {
+  return <View style={[styles.card, style, dark && styles.cardDark]}>{children}</View>;
 }
 
 /** In the editor: a dashed outline around a part, tap to edit it. */
@@ -355,7 +355,7 @@ function tileFor(id: LockWidget, ctx: WidgetCtx): [string, string] {
 }
 
 /** The widgets in one row, a tile each. */
-function WidgetRow({ ids, ctx, edit }: { ids: LockWidget[]; ctx: WidgetCtx; edit?: LockEdit }) {
+function WidgetRow({ ids, ctx, dark, edit }: { ids: LockWidget[]; ctx: WidgetCtx; dark: boolean; edit?: LockEdit }) {
   return (
     <View style={styles.widgetRow}>
       {ids.map((id) => {
@@ -364,7 +364,7 @@ function WidgetRow({ ids, ctx, edit }: { ids: LockWidget[]; ctx: WidgetCtx; edit
         return (
           <View key={id} style={styles.tileSlot}>
             <View accessible accessibilityLabel={`${row.title}. ${row.detail}`}>
-              <Card style={styles.tile}>
+              <Card dark={dark} style={styles.tile}>
                 <Text style={styles.tileValue} numberOfLines={1} adjustsFontSizeToFit>
                   {value}
                 </Text>
@@ -436,7 +436,7 @@ type WidgetCtx = {
   names: boolean;
 };
 
-function NowPlayingCard({ music, big }: { music: ReturnType<typeof useNowPlaying>; big: boolean }) {
+function NowPlayingCard({ music, dark, big }: { music: ReturnType<typeof useNowPlaying>; dark: boolean; big: boolean }) {
   const p = music.playing;
   // A player with no song named and nothing playing is not worth a card.
   if (!p || !(p.playing || p.title)) return null;
@@ -476,7 +476,7 @@ function NowPlayingCard({ music, big }: { music: ReturnType<typeof useNowPlaying
         </Pressable>
   ));
   return (
-    <Card style={big ? styles.mediaBig : styles.media}>
+    <Card dark={dark} style={big ? styles.mediaBig : styles.media}>
       {big ? (
         <>
           <View style={styles.mediaAbout}>{about}</View>
@@ -1038,7 +1038,7 @@ function LockPage({
     note,
     names: config.names,
   };
-  const widgetRow = <WidgetRow ids={config.widgets} ctx={ctx} edit={edit} />;
+  const widgetRow = <WidgetRow ids={config.widgets} ctx={ctx} dark={config.shade} edit={edit} />;
   const widgets = edit ? (
     config.widgets.length === 0 ? (
       <Pressable accessibilityRole="button" accessibilityLabel="Add widgets" onPress={edit.onAddWidgets} style={[styles.editBox, styles.addBox]}>
@@ -1156,7 +1156,7 @@ function LockPage({
         {config.widgetsAt === 'top' && widgets}
         <View style={styles.rest}>
           {/* The editor's page keeps to what can be changed on it. */}
-          {!edit && config.media && <NowPlayingCard music={music} big={config.bigMedia} />}
+          {!edit && config.media && <NowPlayingCard music={music} dark={config.shade} big={config.bigMedia} />}
           {!edit && (
             <Region preview={preview} id="notes" selected={selected} onRegion={onRegion} style={styles.shrink}>
               {preview && (config.privacy === 'none' || items.length === 0) ? (
@@ -1278,6 +1278,8 @@ const styles = StyleSheet.create({
   moveText: { color: '#fff', fontSize: 11.5 },
   wallpaper: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' },
   card: { borderRadius: 24, ...CRYSTAL },
+  // The "Darker cards" switch: smoked glass, the same edge.
+  cardDark: { backgroundColor: 'rgba(12,12,20,0.45)' },
   region: { borderWidth: 2, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.55)', borderRadius: 18 },
   regionOn: { borderColor: '#0A84FF', backgroundColor: 'rgba(10,132,255,0.10)' },
   media: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, height: 76, marginBottom: 10, borderRadius: 26 },
