@@ -10,7 +10,7 @@ import { useLauncherSettings } from '../settings/LauncherSettings';
 import { widgetRadius } from './widgetLayout';
 import type { WidgetProps } from './widgets';
 
-type NativeProps = { widgetId: number; onHold?: () => void; style?: StyleProp<ViewStyle> };
+type NativeProps = { widgetId: number; clear?: boolean; onHold?: () => void; style?: StyleProp<ViewStyle> };
 
 /** The native widget view; null without the Android code (tests, Expo Go). */
 const Native: ComponentType<NativeProps> | null = (() => {
@@ -32,8 +32,8 @@ export function canHostWidgets() {
  */
 export function HostedWidget({ widget, width, height, editing, onLongPress }: WidgetProps) {
   const radius = widgetRadius(height);
-  // "Clear": nothing of ours behind the other app's widget. Its own card is never taken away (the Android code can):
-  // a widget designed for a white card has dark words, which vanished on the wallpaper.
+  // "Clear": nothing of ours behind the other app's widget, and its own card is taken away. The Android code keeps a
+  // card with dark words see-through instead, so that they can still be read on the wallpaper.
   const { widgetStyle } = useLauncherSettings().settings;
   const clear = widgetStyle === 'clear';
   if (!Native || widget.hostId == null) {
@@ -56,7 +56,7 @@ export function HostedWidget({ widget, width, height, editing, onLongPress }: Wi
       {widgetStyle === 'glass' && <Glass radius={radius} intensity={0.6} style={StyleSheet.absoluteFill} />}
       {widgetStyle === 'solid' && <View style={[StyleSheet.absoluteFill, styles.solid, { borderRadius: radius }]} />}
       <View style={{ width, height, borderRadius: radius, overflow: 'hidden' }}>
-        <Native widgetId={widget.hostId} onHold={onLongPress} style={{ width, height }} />
+        <Native widgetId={widget.hostId} clear={clear} onHold={onLongPress} style={{ width, height }} />
       </View>
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.rim, { borderRadius: radius }]} />
     </View>

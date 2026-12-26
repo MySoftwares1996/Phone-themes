@@ -524,7 +524,7 @@ function WidgetMenu({
             <View style={[styles.typeIcon, { backgroundColor: info.color }]}>
               <Ionicons name={info.icon as IconName} size={18} color={TEXT} />
             </View>
-            <Text style={ui.title}>{info.name}</Text>
+            <Text numberOfLines={1} style={[ui.title, styles.flex]}>{widget.label ?? info.name}</Text>
           </View>
           {/* A row of icons has one size. */}
           {widget.type !== 'shortcuts' && (
