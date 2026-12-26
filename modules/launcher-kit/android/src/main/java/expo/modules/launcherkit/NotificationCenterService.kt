@@ -50,13 +50,11 @@ class NotificationCenterService : NotificationListenerService() {
     sbn?.notification?.fullScreenIntent?.let { LockScreenActivity.current?.fullScreenAlert(it) }
     // The Control Center's history, when the user has turned it on.
     if (sbn != null) ControlCenterStore.posted(this, sbn)
-    if (sbn != null) CallIsland.posted(this, sbn)
     version++
     changed()
   }
 
   override fun onNotificationRemoved(sbn: StatusBarNotification?) {
-    if (sbn != null) CallIsland.removed(this, sbn)
     version++
     changed()
   }
