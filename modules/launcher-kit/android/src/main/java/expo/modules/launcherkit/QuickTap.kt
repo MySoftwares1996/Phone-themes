@@ -16,7 +16,6 @@ import android.view.PixelCopy
 import android.view.Window
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
-import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.ImageView
 import android.widget.Toast
 
@@ -27,9 +26,6 @@ import android.widget.Toast
  *
  * Android's panel is not meant to be seen: a still picture of the theme's own screen lies over it from before it
  * opens until after it has closed. Nothing here takes the picture away early.
- *
- * A phone may put a panel it opens later above the picture (seen on ColorOS), so the picture is laid again as soon as
- * the panel is there, and the press and the closing are done as fast as the panel allows.
  *
  * The picture is in two pieces with a hair's gap between them. A phone may hide a fully covered panel from the
  * accessibility service, which then cannot read the switches (seen on ColorOS).
@@ -50,21 +46,11 @@ object QuickTap {
     "darkMode" to listOf("dark mode", "dark theme"),
     "nfc" to listOf("nfc"),
     "nightLight" to listOf("night light", "eye comfort", "eye protection"),
-    "cast" to listOf("screen cast", "screencast", "cast", "smart view"),
-    "vpn" to listOf("vpn"),
     // The phone's own recorder, in place of asking to share the screen with this app.
     "record" to listOf("screen record", "screen recorder"),
   )
 
   private var cover: List<ImageView> = emptyList()
-  /** The picture laid before, still up for the moment it takes the new one to appear. */
-  private var stale: List<ImageView> = emptyList()
-  private var picture: Bitmap? = null
-  /** Laid again over Android's panel. */
-  private var raised = false
-  /** Quick looks while the panel is still arriving, before the slower search of its pages begins. */
-  private const val EARLY_LOOKS = 8
-  private const val DRAW_MS = 100L
   /** Kept bare between the two pieces, near the foot of the screen where Android's panel has nothing. */
   private const val GAP = 3
   /** By this look every page has been seen, and the first one is back: whatever goes by the name there is pressed. */
@@ -76,18 +62,13 @@ object QuickTap {
     // A cover from the press before has just lost its timer with the rest.
     uncover(service)
     picture(service, screen) { shot ->
-      picture = shot
-      raised = false
       show(service, shot)
       TopSwipe.allowSystem()
-      // Opened once the picture is on the screen: a busy phone takes a few frames to draw it.
-      main.postDelayed({
-        if (service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)) {
-          main.postDelayed({ look(service, id, names, 0, EARLY_LOOKS) }, 60)
-        } else {
-          uncover(service)
-        }
-      }, DRAW_MS)
+      if (service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)) {
+        main.postDelayed({ look(service, id, names, 0) }, 350)
+      } else {
+        uncover(service)
+      }
     }
     return "ok"
   }
@@ -125,11 +106,7 @@ object QuickTap {
    * pressed. It never stays longer than a few seconds, whatever happens.
    */
   private fun show(service: AccessibilityService, shot: Bitmap) {
-    // What is up now stays until the new one is drawn, so nothing shows between them.
-    stale = stale + cover
-    cover = emptyList()
-    // Long enough for a busy phone to have drawn the new one; the two are the same picture.
-    main.postDelayed({ remove(service, stale); stale = emptyList() }, 500)
+    uncover(service)
     runCatching {
       val cut = shot.height * 93 / 100
       for ((top, height) in listOf(0 to cut, cut + GAP to shot.height - cut - GAP)) {
@@ -160,42 +137,19 @@ object QuickTap {
   }
 
   private fun uncover(service: AccessibilityService) {
-    val views = stale + cover
-    stale = emptyList()
+    val views = cover
     cover = emptyList()
-    remove(service, views)
-  }
-
-  private fun remove(service: AccessibilityService, views: List<ImageView>) =
     views.forEach { view -> runCatching { service.getSystemService(WindowManager::class.java).removeView(view) } }
-
-  /** Lays the picture again, over a panel that came up above it, and notes for the problem report what is on top. */
-  private fun raise(service: AccessibilityService) {
-    val shot = picture ?: return
-    if (raised || cover.isEmpty()) return
-    raised = true
-    show(service, shot)
-    main.postDelayed({
-      // type:layer, the highest layer on top. Type 4 is this cover, 3 the system's. Nothing is asked of the windows
-      // themselves: that can take seconds, with the panel waiting.
-      val windows = service.windows.joinToString(" ") { "${it.type}:${it.layer}" }
-      Log.w(TAG, "Quick tap: windows $windows")
-    }, 150)
   }
 
-  private fun look(service: AccessibilityService, id: String, names: List<String>, tries: Int, early: Int = 0) {
+  private fun look(service: AccessibilityService, id: String, names: List<String>, tries: Int) {
     runCatching {
       TopSwipe.allowSystem()
-      if (!raised && roots(service).isNotEmpty()) raise(service)
       // In aeroplane mode the Internet tile says "Aeroplane mode" too, and only the real switch shows as on. It may be on
       // a further page, so one that shows as off is passed over until the pages have been looked through.
       val tile = find(service, names)?.takeUnless { id == "airplane" && tries < LAST_PAGE_TRY && airplaneOn(service) && !it.isChecked }
       if (tile != null && tile.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
-        // For the problem report: what was pressed, when a press brings up a page instead of switching.
-        Log.w(TAG, "Quick tap: pressed ${nameOf(tile, 0)?.take(24)} (${tile.className}, checkable ${tile.isCheckable})")
-        main.postDelayed({ finish(service) }, 150)
-      } else if (early > 0) {
-        main.postDelayed({ look(service, id, names, tries, early - 1) }, 50)
+        main.postDelayed({ finish(service) }, 500)
       } else if (tries > 2 && !open(service)) {
         // Closed by the person: nothing more is pressed or said.
         uncover(service)
@@ -246,8 +200,7 @@ object QuickTap {
    * the list of windows leaves out a covered one.
    */
   private fun roots(service: AccessibilityService): List<AccessibilityNodeInfo> =
-    // Not the cover's own windows: asking this app about itself only holds up the press.
-    (service.windows.filter { it.type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY }.mapNotNull { it.root } + listOfNotNull(service.rootInActiveWindow))
+    (service.windows.mapNotNull { it.root } + listOfNotNull(service.rootInActiveWindow))
       .filter { it.packageName?.contains("systemui") == true }
       .distinctBy { it.windowId }
 
