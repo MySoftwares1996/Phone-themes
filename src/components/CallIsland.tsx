@@ -80,7 +80,7 @@ export function CallButtons({ call }: { call: Call }) {
 export function CallIsland({ top }: { top: number }) {
   const call = useOngoingCall();
   const [wide, setWide] = useState(false);
-  if (!call || LauncherKit?.callIslandShowing?.()) return null;
+  if (!call || (LauncherKit as { callIslandShowing?(): boolean } | null)?.callIslandShowing?.()) return null;
   if (!wide) {
     return (
       <View style={[styles.holder, { top }]} pointerEvents="box-none">
