@@ -16,6 +16,7 @@ import android.view.PixelCopy
 import android.view.Window
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.ImageView
 import android.widget.Toast
 
@@ -170,8 +171,9 @@ object QuickTap {
     raised = true
     show(service, shot)
     main.postDelayed({
-      // type:layer:owner, the highest layer on top. Type 4 is this cover.
-      val windows = service.windows.joinToString(" ") { "${it.type}:${it.layer}:${it.root?.packageName?.toString()?.substringAfterLast('.') ?: "?"}" }
+      // type:layer, the highest layer on top. Type 4 is this cover, 3 the system's. Nothing is asked of the windows
+      // themselves: that can take seconds, with the panel waiting.
+      val windows = service.windows.joinToString(" ") { "${it.type}:${it.layer}" }
       Log.w(TAG, "Quick tap: windows $windows")
     }, 150)
   }
@@ -179,7 +181,7 @@ object QuickTap {
   private fun look(service: AccessibilityService, id: String, names: List<String>, tries: Int, early: Int = 0) {
     runCatching {
       TopSwipe.allowSystem()
-      if (roots(service).isNotEmpty()) raise(service)
+      if (!raised && roots(service).isNotEmpty()) raise(service)
       // In aeroplane mode the Internet tile says "Aeroplane mode" too, and only the real switch shows as on. It may be on
       // a further page, so one that shows as off is passed over until the pages have been looked through.
       val tile = find(service, names)?.takeUnless { id == "airplane" && tries < LAST_PAGE_TRY && airplaneOn(service) && !it.isChecked }
@@ -239,7 +241,8 @@ object QuickTap {
    * the list of windows leaves out a covered one.
    */
   private fun roots(service: AccessibilityService): List<AccessibilityNodeInfo> =
-    (service.windows.mapNotNull { it.root } + listOfNotNull(service.rootInActiveWindow))
+    // Not the cover's own windows: asking this app about itself only holds up the press.
+    (service.windows.filter { it.type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY }.mapNotNull { it.root } + listOfNotNull(service.rootInActiveWindow))
       .filter { it.packageName?.contains("systemui") == true }
       .distinctBy { it.windowId }
 

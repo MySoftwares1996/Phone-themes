@@ -756,7 +756,7 @@ else
 fi
 home; pull_right
 add_tile saver "Battery saver"
-scroll_to "^Battery saver$" && pass "A shortcut can be added from the search" || fail "The added shortcut is not shown"
+scroll_to "^Battery saver$" && pass "A shortcut can be added from the search" || { shot no-added-shortcut; fail "The added shortcut is not shown"; }
 scroll_up
 # A payment scanner is added like any shortcut; its app is not on the emulator, so the press must only not crash.
 add_tile phonepe "PhonePe scanner"
