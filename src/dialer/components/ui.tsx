@@ -312,7 +312,7 @@ export function RoundBtn({
         {solid === 'glass' ? (
           <Glass radius={size / 2} style={shape}><Icon name={icon} size={size * 0.42} color={fg} /></Glass>
         ) : (
-          <View style={[shape, {backgroundColor: solid === 'white' ? '#fff' : solid === 'dark' ? 'rgba(0,0,0,0.35)' : solid === 'blue' ? t.primary : solid === 'soft' ? 'rgba(20,20,26,0.07)' : 'transparent'}]}>
+          <View style={[shape, {backgroundColor: solid === 'white' ? '#fff' : solid === 'dark' ? 'rgba(0,0,0,0.35)' : solid === 'blue' ? t.primary : solid === 'soft' ? (t.dark ? 'rgba(255,255,255,0.14)' : 'rgba(20,20,26,0.07)') : 'transparent'}]}>
             {solid === 'green' ? <Grad from="#4BE07A" to={t.greenDeep} /> : null}
             {solid === 'red' ? <Grad from="#FF5A50" to={t.redDeep} /> : null}
             <Icon name={icon} size={size * 0.42} color={fg} />

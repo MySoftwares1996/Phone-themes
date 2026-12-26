@@ -9,10 +9,10 @@ import {initialsOf} from '../logic/contactForm';
 import {Icon} from '../components/Icon';
 import {Glass, useLoop} from '../components/ui';
 
-// The call screen is white: INK for text on it, ON for icons that sit on coloured buttons.
+// The call screen is a night sky with soft glows: INK for text on it, ON for icons that sit on coloured buttons.
 export const ON = '#FFFFFF';
-export const INK = '#14141A';
-export const DIM = 'rgba(20,20,26,0.62)';
+export const INK = '#FFFFFF';
+export const DIM = 'rgba(255,255,255,0.68)';
 /**
  * The call timer redraws only itself, not the whole call screen. `since` is the connect time in wall-clock ms;
  * each tick is scheduled for the next whole second of the call so the digits change evenly.
@@ -45,7 +45,7 @@ export function Pulse({size}: {size: number}) {
     <Animated.View
       pointerEvents="none"
       style={{
-        position: 'absolute', width: size, height: size, borderRadius: size / 2, borderWidth: 2, borderColor: 'rgba(20,20,26,0.25)',
+        position: 'absolute', width: size, height: size, borderRadius: size / 2, borderWidth: 2, borderColor: 'rgba(255,255,255,0.35)',
         opacity: v.interpolate({inputRange: [0, 1], outputRange: [0.7, 0]}),
         transform: [{scale: v.interpolate({inputRange: [0, 1], outputRange: [1, 1.9]})}],
       }}
@@ -110,10 +110,10 @@ export function Caller({ui, line, digits, ringing}: {ui: CallUi; line: React.Rea
   );
 }
 
-/** Translucent dark capsule (status, timer, route). */
+/** Translucent capsule (status, timer, route). */
 export function Capsule({children, dot}: {children: React.ReactNode; dot?: string}) {
   return (
-    <View style={{flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.06)', borderRadius: 15, height: 30, paddingHorizontal: 12, marginTop: 6}}>
+    <View style={{flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.10)', borderRadius: 15, height: 30, paddingHorizontal: 12, marginTop: 6}}>
       {dot ? <View style={{width: 8, height: 8, borderRadius: 4, backgroundColor: dot, marginRight: 7}} /> : null}
       {children}
     </View>

@@ -4,7 +4,7 @@ import {Text, TextInput} from '../../design/systemFont';
 import {CallUi, Native, quiet} from '../native';
 import {P, ask} from '../permissions';
 import {usePrefs} from '../prefs';
-import {LIGHT} from '../theme';
+import {DARK} from '../theme';
 import {toast} from '../toast';
 import {isBlankNumber} from '../logic/dial';
 import {describeNumber} from '../logic/number';
@@ -45,7 +45,7 @@ export function Ringing({ui}: {ui: CallUi}) {
 
   const small = (icon: IconName, label: string, onPress: () => void, red?: boolean) => (
     <Tap onPress={onPress} accessibilityRole="button" accessibilityLabel={label} scaleTo={0.92} style={{alignItems: 'center', width: 96}}>
-      <View style={{width: 50, height: 50, borderRadius: 25, backgroundColor: red ? 'rgba(255,59,48,0.9)' : 'rgba(0,0,0,0.07)', alignItems: 'center', justifyContent: 'center'}}>
+      <View style={{width: 50, height: 50, borderRadius: 25, backgroundColor: red ? 'rgba(255,59,48,0.9)' : 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center'}}>
         <Icon name={icon} size={22} color={red ? ON : INK} />
       </View>
       <Text style={{color: INK, fontSize: 13, fontWeight: '500', marginTop: 6}}>{label}</Text>
@@ -61,7 +61,7 @@ export function Ringing({ui}: {ui: CallUi}) {
           <>
             <Text style={{color: DIM, fontSize: 16}}>{ui.simLabel ? `Incoming call · ${ui.simLabel}` : 'Incoming call'}</Text>
             {promo ? (
-              <Capsule dot={LIGHT.orange}>
+              <Capsule dot={DARK.orange}>
                 <Text style={capText}>Suspected spam</Text>
               </Capsule>
             ) : null}
@@ -103,18 +103,18 @@ export function Ringing({ui}: {ui: CallUi}) {
         {QUICK_REPLIES.map(q => (
           <Tap key={q} onPress={() => { setReply(false); send(q); }} accessibilityRole="button" scaleTo={0.98} style={{marginBottom: 8}}>
             <Glass radius={18} style={{paddingHorizontal: 16, paddingVertical: 14}}>
-              <Text style={{color: LIGHT.text, fontSize: 16}}>{q}</Text>
+              <Text style={{color: DARK.text, fontSize: 16}}>{q}</Text>
             </Glass>
           </Tap>
         ))}
         <Glass radius={18} style={{flexDirection: 'row', alignItems: 'center', paddingLeft: 14}}>
-          <TextInput value={custom} onChangeText={setCustom} placeholder="Write your own…" placeholderTextColor={LIGHT.sub} style={{flex: 1, color: LIGHT.text, fontSize: 16, paddingVertical: 12}} />
+          <TextInput value={custom} onChangeText={setCustom} placeholder="Write your own…" placeholderTextColor={DARK.sub} style={{flex: 1, color: DARK.text, fontSize: 16, paddingVertical: 12}} />
           <Tap
             disabled={!custom.trim()}
             onPress={() => { const m = custom.trim(); setReply(false); send(m); }}
             accessibilityRole="button"
             accessibilityLabel="Send"
-            style={{width: 38, height: 38, borderRadius: 19, margin: 6, backgroundColor: LIGHT.primary, alignItems: 'center', justifyContent: 'center', opacity: custom.trim() ? 1 : 0.4}}>
+            style={{width: 38, height: 38, borderRadius: 19, margin: 6, backgroundColor: DARK.primary, alignItems: 'center', justifyContent: 'center', opacity: custom.trim() ? 1 : 0.4}}>
             <Icon name="chevronUp" size={20} color={ON} strokeWidth={2.6} />
           </Tap>
         </Glass>
@@ -155,7 +155,7 @@ export function SlideToAnswer({onDone}: {onDone: () => void}) {
     }),
   ).current;
   return (
-    <View style={{alignSelf: 'center', width: track, height: knob + 8, borderRadius: (knob + 8) / 2, backgroundColor: 'rgba(0,0,0,0.07)', borderWidth: 1, borderColor: 'rgba(0,0,0,0.10)', justifyContent: 'center'}}>
+    <View style={{alignSelf: 'center', width: track, height: knob + 8, borderRadius: (knob + 8) / 2, backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', justifyContent: 'center'}}>
       <Animated.Text
         style={{
           position: 'absolute', left: knob + 16, right: 16, textAlign: 'center', color: INK, fontSize: 18, fontWeight: '500',
@@ -174,7 +174,7 @@ export function SlideToAnswer({onDone}: {onDone: () => void}) {
           accessibilityHint="Slide right to answer, or double-tap"
           onAccessibilityTap={onDone}
           style={{width: knob, height: knob, borderRadius: knob / 2, marginLeft: 4, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', transform: [{translateX: x}]}}>
-          <Grad from="#4BE07A" to={LIGHT.greenDeep} />
+          <Grad from="#4BE07A" to={DARK.greenDeep} />
           <Icon name="phoneFill" size={28} color={ON} />
         </Animated.View>
     </View>

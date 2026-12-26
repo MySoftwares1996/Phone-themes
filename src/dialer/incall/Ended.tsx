@@ -3,7 +3,7 @@ import {Animated, Easing, ScrollView, View} from 'react-native';
 import { SOFT_SCROLL } from '../../design/softScroll';
 import {Text, TextInput} from '../../design/systemFont';
 import {EndedCall, Native, quiet} from '../native';
-import {LIGHT} from '../theme';
+import {DARK} from '../theme';
 import {toast} from '../toast';
 import {formatDuration} from '../logic/format';
 import {formatNumber, isBlankNumber} from '../logic/dial';
@@ -73,7 +73,7 @@ export function Ended({e, recorded}: {e: EndedCall; recorded: boolean}) {
     if (note.trim()) Native.setString(`note:${has ? e.number : 'private'}:${endedAt}`, note.trim().slice(0, 500)).catch(quiet);
   };
   const stat = (value: string, label: string) => (
-    <View style={{flex: 1, alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.06)', borderRadius: 16, paddingVertical: 12, marginHorizontal: 4}}>
+    <View style={{flex: 1, alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.10)', borderRadius: 16, paddingVertical: 12, marginHorizontal: 4}}>
       <Text style={{color: INK, fontSize: 18, fontWeight: '800'}}>{value}</Text>
       <Text style={{color: DIM, fontSize: 12, marginTop: 2}}>{label}</Text>
     </View>
@@ -96,8 +96,8 @@ export function Ended({e, recorded}: {e: EndedCall; recorded: boolean}) {
           </View>
 
           {recorded ? (
-            <View style={{flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.06)', borderRadius: 18, padding: 10, marginTop: 12}}>
-              <View style={{width: 38, height: 38, borderRadius: 19, backgroundColor: LIGHT.red, alignItems: 'center', justifyContent: 'center'}}>
+            <View style={{flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.10)', borderRadius: 18, padding: 10, marginTop: 12}}>
+              <View style={{width: 38, height: 38, borderRadius: 19, backgroundColor: DARK.red, alignItems: 'center', justifyContent: 'center'}}>
                 <Icon name="record" size={18} color={ON} />
               </View>
               <View style={{flex: 1, marginLeft: 12}}>
@@ -105,14 +105,14 @@ export function Ended({e, recorded}: {e: EndedCall; recorded: boolean}) {
                 <Text style={{color: DIM, fontSize: 12.5}}>Settings › Recordings</Text>
               </View>
               {file && !locked ? (
-                <Tap onPress={() => { hold(); Native.openRecording(file, false).catch(quiet); }} accessibilityRole="button" accessibilityLabel="Play recording" style={{width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(0,0,0,0.08)', alignItems: 'center', justifyContent: 'center'}}>
+                <Tap onPress={() => { hold(); Native.openRecording(file, false).catch(quiet); }} accessibilityRole="button" accessibilityLabel="Play recording" style={{width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center'}}>
                   <Icon name="play" size={17} color={INK} />
                 </Tap>
               ) : null}
             </View>
           ) : null}
 
-          <View style={{flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.06)', borderRadius: 16, paddingHorizontal: 12, marginTop: 12}}>
+          <View style={{flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.10)', borderRadius: 16, paddingHorizontal: 12, marginTop: 12}}>
             <Icon name="note" size={18} color={DIM} />
             <TextInput
               value={note}

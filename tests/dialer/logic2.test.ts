@@ -89,6 +89,7 @@ describe('contact form', () => {
   test('initials work for any script and skip numbers', () => {
     expect(initialsOf('Asha Test')).toBe('AT');
     expect(initialsOf('madonna')).toBe('M');
+    expect(initialsOf('Ravi Kumar (City Hospital)')).toBe('RK');
     expect(initialsOf('+91 80000 00072')).toBe('');
     expect(initialsOf('')).toBe('');
     expect(initialsOf('రామ్ రెడ్డి').length).toBeGreaterThan(0);

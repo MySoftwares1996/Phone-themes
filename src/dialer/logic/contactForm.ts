@@ -141,8 +141,17 @@ export function displayNameOf(n: NameFields | null | undefined): string {
 /** Any character that isn't an ASCII digit, space or punctuation counts as a letter (works for Telugu, Hindi…). */
 const letterish = (c: string) => c !== '' && !/[0-9!-/:-@[-`{-~\s]/.test(c);
 
+/** "Ravi Kumar (City Hospital)" as the name and, on a line of its own, what is in the brackets. */
+export function nameAndPlace(title: string): [string, string] {
+  const found = /^(.*\S)\s*\(([^()]+)\)\s*$/.exec(title);
+  return found ? [found[1], found[2].trim()] : [title, ''];
+}
+
 export function initialsOf(name: string): string {
-  const words = name.trim().split(/\s+/).filter(w => letterish(w.charAt(0)));
+  const inWords = (s: string) => s.trim().split(/\s+/).filter(w => letterish(w.charAt(0)));
+  // What is in brackets says where they are from, not who they are.
+  const plain = inWords(name.replace(/\([^)]*\)|\[[^\]]*\]/g, ' '));
+  const words = plain.length ? plain : inWords(name);
   if (words.length === 0) return '';
   const first = words[0].charAt(0);
   const last = words.length > 1 ? words[words.length - 1].charAt(0) : '';
