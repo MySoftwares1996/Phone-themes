@@ -5,28 +5,22 @@ import {useCallState} from '../calls';
 import {CALL_STATE, CallUi, Native, ROUTE, quiet, onBack} from '../native';
 import {P, ask} from '../permissions';
 import {getPref, loadPrefs, setPref} from '../prefs';
-import {Blob, DARK, ForcedTheme} from '../theme';
+import {DARK, ForcedTheme} from '../theme';
 import {toast} from '../toast';
 import {formatNumber, isBlankNumber} from '../logic/dial';
 import {initialsOf, nameAndPlace} from '../logic/contactForm';
 import {Icon, IconName} from '../components/Icon';
 import {Tap} from '../components/Tap';
 import {topInset} from '../components/insets';
-import {ActionSheet, Aurora, Confirm, Glass, Grad, RoundBtn, Sheet} from '../components/ui';
+import {ActionSheet, Confirm, Glass, Grad, RoundBtn, Sheet} from '../components/ui';
 import {Appear} from '../../design/Appear';
 import {ContactUIProvider} from '../contacts/ContactUI';
 import {ON, INK, DIM, Elapsed, Caller, Capsule, Pulse, capText, useSize, endCall} from './shared';
 import {Ringing} from './Ringing';
 import {Ended} from './Ended';
+import {Sky} from './Sky';
 
 const KEY_LETTERS: Record<string, string> = {'1': '', '2': 'ABC', '3': 'DEF', '4': 'GHI', '5': 'JKL', '6': 'MNO', '7': 'PQRS', '8': 'TUV', '9': 'WXYZ', '*': '', '0': '+', '#': ''};
-
-/** The soft glows of the night sky behind a call. */
-const SKY: Blob[] = [
-  [-90, 40, 320, '#5B5BFF', 0.8],
-  [180, 260, 300, '#C04BD8', 0.7],
-  [-60, 600, 320, '#16C5B0', 0.6],
-];
 
 /** When this recording began. Kept outside the screen, which Android may draw afresh during a call. */
 let recordingSince = 0;
@@ -66,9 +60,9 @@ function CallScreen() {
   }, [ui, ended]);
 
   return (
-    <View style={{flex: 1, backgroundColor: '#0D1030'}}>
+    <View style={{flex: 1, backgroundColor: '#061A33'}}>
       <StatusBar barStyle="light-content" />
-      <Aurora base="#0D1030" blobs={SKY} />
+      <Sky />
       <Appear style={{flex: 1, paddingTop: topInset()}}>
         {ui ? (
           ui.state === CALL_STATE.RINGING ? (
