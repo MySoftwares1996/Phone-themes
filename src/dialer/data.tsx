@@ -17,15 +17,18 @@ interface DataCtx {
 const Ctx = createContext<DataCtx>({recents: [], contacts: [], index: new ContactIndex([]), reload: () => {}, ready: false});
 export const useData = () => useContext(Ctx);
 
+// Kept while the app lives: opening the phone screen again shows the last lists at once, not a blank page.
+let last: {recents: CallEntry[]; contacts: ContactEntry[]; shown: {recents: string; contacts: string}} | null = null;
+
 /** Loads the call log + contacts, and reloads when the app resumes or either changes. */
 export function DataProvider({children}: {children: React.ReactNode}) {
-  const [recents, setRecents] = useState<CallEntry[]>([]);
-  const [contacts, setContacts] = useState<ContactEntry[]>([]);
-  const [ready, setReady] = useState(false);
+  const [recents, setRecents] = useState<CallEntry[]>(last?.recents ?? []);
+  const [contacts, setContacts] = useState<ContactEntry[]>(last?.contacts ?? []);
+  const [ready, setReady] = useState(last != null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // What is on screen now: the same answer again (most returns to the app) redraws and re-sorts nothing.
-  const shown = useRef({recents: '', contacts: ''});
+  const shown = useRef({...(last?.shown ?? {recents: '', contacts: ''})});
 
   const load = useCallback(async () => {
     // Each list on its own: a failure in one (e.g. a missing permission) must not blank the other.
@@ -39,6 +42,11 @@ export function DataProvider({children}: {children: React.ReactNode}) {
     if (r.status === 'fulfilled' && fresh('recents', r.value)) setRecents(r.value);
     if (c.status === 'fulfilled' && fresh('contacts', c.value)) setContacts(c.value);
     setReady(true);
+    last = {
+      recents: r.status === 'fulfilled' ? r.value : (last?.recents ?? []),
+      contacts: c.status === 'fulfilled' ? c.value : (last?.contacts ?? []),
+      shown: {...shown.current},
+    };
   }, []);
 
   // Debounce bursts of change notifications; after a call ends give the system a moment to log it.
