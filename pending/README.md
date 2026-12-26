@@ -5,7 +5,12 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 
 ## Parked now
 
-Nothing. Clear taking another app's widget card away altogether went into the APK the owner asked for on 26 Dec
+- `call-bubble-and-widget-words.patch` (owner: "Fix All", 26 Dec): the call pill steps aside for six seconds when a
+  banner arrives; "Text colour: Auto" turns only an app widget's dark words white, in the Android code, so photos and
+  light words keep their colours (dark icons now stay dark). Not tried on a phone; `WidgetHost.kt` and the module
+  file were not compiled.
+
+Before that: Clear taking another app's widget card away altogether went into the APK the owner asked for on 26 Dec
 (the second that day).
 
 Direct Cast and VPN buttons and the Quick tap fix for ColorOS's panel went into the APK the owner asked for on
