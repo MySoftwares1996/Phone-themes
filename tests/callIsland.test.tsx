@@ -37,5 +37,12 @@ test('the call pill shows only during a call, returns to it, and holds its butto
   press('Speaker');
   press('End call');
   expect(mockDid).toEqual(['open', 'mute true', 'route 8', 'end']);
+  // With the native pill over the screen, only its room is left.
+  const { LauncherKit } = require('../modules/launcher-kit');
+  LauncherKit.callIslandShowing = () => true;
+  act(() => tree.update(<CallIsland />));
+  expect(tree.root.findAll((n) => n.props.testID === 'pill-room').length).toBeGreaterThan(0);
+  expect(pill()).toBeUndefined();
+  delete LauncherKit.callIslandShowing;
   act(() => tree.unmount());
 });

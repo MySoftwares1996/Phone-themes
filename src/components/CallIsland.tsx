@@ -75,12 +75,14 @@ export function CallButtons({ call }: { call: Call }) {
 
 /**
  * The black pill at the top of the home screen while a call is going on: tap to go back to it, touch and hold for
- * its buttons. An app with the native pill (over every screen, this one too) says so, and then this one stays away.
+ * its buttons. An app with the native pill (over every screen, this one too) says so, and then this one is only its room.
  */
 export function CallIsland() {
   const call = useOngoingCall();
   const [wide, setWide] = useState(false);
-  if (!call || (LauncherKit as { callIslandShowing?(): boolean } | null)?.callIslandShowing?.()) return null;
+  if (!call) return null;
+  // The native pill lies over this screen: leave its room, so that it covers no widget.
+  if ((LauncherKit as { callIslandShowing?(): boolean } | null)?.callIslandShowing?.()) return <View testID="pill-room" style={styles.room} />;
   if (!wide) {
     return (
       <View style={styles.holder}>
@@ -115,6 +117,7 @@ const GREEN = '#30D158';
 
 const styles = StyleSheet.create({
   holder: { paddingHorizontal: 8, marginTop: 4, marginBottom: 6, alignItems: 'center' },
+  room: { height: 40 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 34, paddingHorizontal: 16, borderRadius: 17, backgroundColor: '#000' },
   time: { color: GREEN, fontSize: 13, fontWeight: '700' },
   wave: { flexDirection: 'row', alignItems: 'center', gap: 2 },
