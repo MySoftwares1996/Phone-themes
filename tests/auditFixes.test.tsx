@@ -111,7 +111,7 @@ afterEach(() => {
 });
 
 const hold = async (tree: Tree) => {
-  await act(async () => void tree.root.findAll((n) => !!n.props?.onLongPress)[0].props.onLongPress());
+  await act(async () => void tree.root.findAll((n) => !!n.props?.onLongPress && n.props.accessibilityLabel !== 'Open Settings')[0].props.onLongPress());
 };
 const notesPage = async (note: string) => {
   mockFake.store.set('homeWidgets', JSON.stringify([{ id: 'n1', type: 'notes', size: 'medium' }]));

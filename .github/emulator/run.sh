@@ -230,7 +230,7 @@ see() {
 expect() { if see "$1"; then pass "$2"; else fail "$2 (not on screen: $1)"; fi; }
 open_drawer() { home; adb shell input swipe $((W / 2)) $((H * 70 / 100)) $((W / 2)) $((H * 20 / 100)) 200; sleep 2; }
 # A tap on empty space under the widgets opens Settings.
-open_settings() { home; adb shell input tap $((W / 2)) $((H * 72 / 100)); sleep 2; see "Report a problem"; }
+open_settings() { home; adb shell input swipe $((W / 2)) $((H * 72 / 100)) $((W / 2)) $((H * 72 / 100)) 900; sleep 2; see "Report a problem"; }
 if want settings; then
 log "== Settings"
 home

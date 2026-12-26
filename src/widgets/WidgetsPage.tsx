@@ -730,7 +730,7 @@ export function WidgetsPage({
 }: {
   apps: InstalledApp[];
   active: boolean;
-  /** A tap on empty space. */
+  /** Touch and hold on empty space. A plain tap does nothing (the owner asked). */
   onOpenSettings: () => void;
   /** The home screen to show: Home goes to it, and a change of it turns to it (the work screen). */
   startPage?: number;
@@ -934,7 +934,8 @@ export function WidgetsPage({
           on empty space finishes. */}
       <Pressable
         style={StyleSheet.absoluteFill}
-        onPress={editing ? () => setEditing(false) : onOpenSettings}
+        onPress={editing ? () => setEditing(false) : undefined}
+        onLongPress={editing ? undefined : onOpenSettings}
         accessibilityLabel={editing ? 'Finish editing widgets' : 'Open Settings'}
       />
 

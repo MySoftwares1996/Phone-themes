@@ -80,21 +80,23 @@ test('the suggested apps fit side by side inside the outline and padding of thei
   act(() => tree.unmount());
 });
 
-test('empty space only opens Settings; holding a widget offers to move widgets', () => {
+test('holding empty space, not tapping it, opens Settings; holding a widget offers to move widgets', () => {
   const opened = jest.fn();
   let tree!: ReturnType<typeof create>;
   act(() => void (tree = create(<WidgetsPage apps={[]} active onOpenSettings={opened} />)));
   const empty = () => tree.root.findAll((n) => /Open Settings|Finish editing/.test(n.props.accessibilityLabel ?? '') && 'onPress' in n.props)[0];
-  expect(empty().props.onLongPress).toBeUndefined();
-  act(() => empty().props.onPress());
+  expect(empty().props.onPress).toBeUndefined();
+  act(() => empty().props.onLongPress());
   expect(opened).toHaveBeenCalledTimes(1);
   const page = tree.root.findAll((n) => typeof n.type === 'string' && typeof n.props.onLayout === 'function')[0];
   act(() => page.props.onLayout({ nativeEvent: { layout: { width: 400, height: 800 } } }));
-  const widget = tree.root.findAll((n) => typeof n.props.onLongPress === 'function')[0];
+  // (Empty space can be held too; a widget is the other thing that can.)
+  const widget = tree.root.findAll((n) => typeof n.props.onLongPress === 'function' && n.props.accessibilityLabel !== 'Open Settings')[0];
   act(() => widget.props.onLongPress());
   expect(empty().props.accessibilityLabel).toBe('Open Settings');
   act(() => tree.root.findAll((n) => n.props.accessibilityLabel === 'Move widgets' && !!n.props.onPress)[0].props.onPress());
   expect(empty().props.accessibilityLabel).toBe('Finish editing widgets');
+  expect(empty().props.onLongPress).toBeUndefined();
   act(() => empty().props.onPress());
   expect(empty().props.accessibilityLabel).toBe('Open Settings');
   expect(opened).toHaveBeenCalledTimes(1);
