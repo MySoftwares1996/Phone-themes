@@ -23,6 +23,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { useMutedApps } from '../controlcenter/muted';
 import { controlCenter } from '../controlcenter/native';
 import { LauncherKit, type AppNotification, type CalendarEvent, type InstalledApp } from '../../modules/launcher-kit';
+import { Grip, Minus } from '../components/editParts';
 import { openApp, useAppIcon } from '../components/InstalledAppIcon';
 import { reduceMotion } from '../design/motionPrefs';
 import { CARD_TEXT_CAP, Text, TextCap } from '../design/systemFont';
@@ -361,15 +362,6 @@ function tileFor(id: LockWidget, ctx: WidgetCtx): [string, string] {
   }
 }
 
-/** The "−" on something that can be taken off. */
-function Minus({ label, onPress }: { label: string; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${label}`} hitSlop={10} onPress={onPress} style={styles.minus}>
-      <Ionicons name="remove" size={18} color="#17181d" />
-    </Pressable>
-  );
-}
-
 /** The widgets in one row, a tile each. */
 function WidgetRow({ ids, ctx, dark, edit }: { ids: LockWidget[]; ctx: WidgetCtx; dark: boolean; edit?: LockEdit }) {
   return (
@@ -398,58 +390,6 @@ function WidgetRow({ ids, ctx, dark, edit }: { ids: LockWidget[]; ctx: WidgetCtx
           <Ionicons name="add" size={26} color="#fff" />
         </Pressable>
       )}
-    </View>
-  );
-}
-
-/** A finger dragging a part in the editor. Its answer is kept up to date without the responder being made again. */
-class Drag {
-  private from = 0;
-  private value = 0;
-  private done: (next: number) => void = () => {};
-  keep(value: number, done: (next: number) => void) {
-    this.value = value;
-    this.done = done;
-  }
-  start() {
-    this.from = this.value;
-  }
-  move(by: number) {
-    this.done(this.from + by);
-  }
-}
-
-/** The round grip at the clock's corner: down makes the digits taller. */
-function ResizeHandle({ size, max, onResize }: { size: number; max: number; onResize: (size: number) => void }) {
-  const [drag] = useState(() => new Drag());
-  useEffect(() => {
-    drag.keep(size, (next) => {
-      const made = Math.round(Math.min(max, Math.max(CLOCK_MIN, next)));
-      if (made !== size) onResize(made);
-    });
-  });
-  const pan = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onPanResponderGrant: () => drag.start(),
-        // The digits grow 2.2 for each step of size.
-        onPanResponderMove: (_e, g) => drag.move(g.dy / 2.2),
-        onPanResponderTerminationRequest: () => false,
-      }),
-    [drag],
-  );
-  return (
-    <View
-      {...pan.panHandlers}
-      style={styles.handle}
-      accessible
-      accessibilityRole="adjustable"
-      accessibilityLabel="Clock height"
-      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-      onAccessibilityAction={(e) => onResize(Math.min(max, Math.max(CLOCK_MIN, size + (e.nativeEvent.actionName === 'increment' ? 10 : -10))))}
-    >
-      <Ionicons name="resize" size={20} color="#17181d" />
     </View>
   );
 }
@@ -1217,7 +1157,7 @@ function LockPage({
               )}
             </Animated.View>
           </Region>
-          {edit && config.style !== 'compact' && <ResizeHandle size={Math.min(config.clockSize, tallest)} max={tallest} onResize={edit.onResize} />}
+          {edit && config.style !== 'compact' && <Grip label="Clock height" value={Math.min(config.clockSize, tallest)} min={CLOCK_MIN} max={tallest} per={2.2} onChange={edit.onResize} />}
         </Pressable>
         {glance && !!glanceLine && <Text style={styles.glance}>{glanceLine}</Text>}
         {config.widgetsAt === 'top' && widgets}
@@ -1334,18 +1274,6 @@ const styles = StyleSheet.create({
   cornerAdd: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.7)', backgroundColor: 'transparent' },
   moveChip: { flexDirection: 'row', alignSelf: 'center', alignItems: 'center', gap: 5, paddingTop: 8 },
   moveText: { color: '#fff', fontSize: 11.5 },
-  minus: {
-    position: 'absolute',
-    left: -6,
-    top: -6,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: '#E9E9EE',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  handle: { alignSelf: 'flex-end', width: 38, height: 38, borderRadius: 19, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', marginTop: -8 },
   wallpaper: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' },
   card: {
     borderRadius: 22,

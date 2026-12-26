@@ -143,6 +143,8 @@ export function Controls({ cc, onClose }: {
   const [ask, setAsk] = useState<Ask | null>(null);
   const [message, setMessage] = useState('');
   const [editing, setEditing] = useState(false);
+  // The shortcuts as they were when editing began, for Cancel.
+  const [tilesBefore, setTilesBefore] = useState<string[]>([]);
   const [more, setMore] = useState(false);
   const [held, setHeld] = useState<Held | null>(null);
   const [strength, setStrength] = useState(0);
@@ -359,7 +361,16 @@ export function Controls({ cc, onClose }: {
             />
           </View>
         </Card>
-        <TileEditor tiles={settings.tiles} onChange={save} onDone={() => setEditing(false)} />
+        <TileEditor
+          tiles={settings.tiles}
+          look={(id) => look(id, state, appName)}
+          onChange={save}
+          onCancel={() => {
+            save(tilesBefore);
+            setEditing(false);
+          }}
+          onDone={() => setEditing(false)}
+        />
       </View>
     );
   }
@@ -563,7 +574,10 @@ export function Controls({ cc, onClose }: {
   return (
     <View style={styles.page}>
       <View style={styles.top}>
-        <Soft accessibilityRole="button" accessibilityLabel="Edit tiles" onPress={() => setEditing(true)} style={styles.topButton}>
+        <Soft accessibilityRole="button" accessibilityLabel="Edit tiles" onPress={() => {
+          setTilesBefore(settings.tiles);
+          setEditing(true);
+        }} style={styles.topButton}>
           <Ionicons name="add" size={22} color="#FFFFFF" />
         </Soft>
       </View>

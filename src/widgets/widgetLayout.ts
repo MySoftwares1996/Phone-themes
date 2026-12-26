@@ -234,6 +234,15 @@ export function closeEmptyPages(list: PlacedWidget[]): PlacedWidget[] {
   return list.map((w) => ({ ...w, page: used.indexOf(pageOf(w)) }));
 }
 
+/** A whole home screen moved to another place among them. */
+export function movePage(list: PlacedWidget[], from: number, to: number): PlacedWidget[] {
+  const count = pageCount(list);
+  if (from === to || to < 0 || to >= count || from < 0 || from >= count) return list;
+  const order = Array.from({ length: count }, (_, i) => i);
+  order.splice(to, 0, ...order.splice(from, 1));
+  return order.flatMap((old, page) => onPage(list, old).map((w) => ({ ...w, page })));
+}
+
 /** Asked of the home screen from elsewhere (an app's menu). */
 export type WidgetRequest =
   | { kind: 'pin'; packageName: string }

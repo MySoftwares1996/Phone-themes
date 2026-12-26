@@ -41,6 +41,7 @@ import {
   rowFactor,
   lookOf,
   shapeFor,
+  movePage,
   useWidgetLayout,
   type HeightStep,
   type Look,
@@ -63,6 +64,7 @@ import { CityChoices } from './parts/clock';
 import { useBackLayer } from '../backStack';
 import { hapticLong } from '../haptics';
 import { setWidgetEditing } from './editState';
+import { EditBar, Pill } from '../components/editParts';
 import { reduceMotion } from '../design/motionPrefs';
 import { LauncherKit } from '../../modules/launcher-kit';
 import { useAskingWidgets } from './askRows';
@@ -741,6 +743,18 @@ export function WidgetsPage({
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [jiggle] = useState(() => new Jiggle());
+  const [pagesOpen, setPagesOpen] = useState(false);
+  // The layout as it was when editing began, for Cancel; and what was deleted for good since, which cannot come back.
+  const [before, setBefore] = useState<PlacedWidget[]>([]);
+  const [deleted, setDeleted] = useState<string[]>([]);
+  const [was, setWas] = useState(false);
+  if (was !== editing) {
+    setWas(editing);
+    if (editing) {
+      setBefore(layout.widgets);
+      setDeleted([]);
+    } else setPagesOpen(false);
+  }
   /** The widget being dragged. */
   const [lifted, setLifted] = useState<string | null>(null);
   const [shownPage, setPage] = useState(startPage);
@@ -885,6 +899,8 @@ export function WidgetsPage({
   /** Takes a widget off; one with something written in it asks first, as that goes with it. */
   const removeWidget = (w: PlacedWidget) => {
     const remove = () => {
+      // What was written in it, or another app's widget, is gone with it: Cancel cannot bring those back.
+      if (holdsWriting(w.id) || w.hostId != null) setDeleted((ids) => [...ids, w.id]);
       layout.remove(w.id);
       setMenuFor(null);
     };
@@ -896,6 +912,13 @@ export function WidgetsPage({
       action: 'Remove',
       onYes: remove,
     });
+  };
+
+  const cancelEditing = () => {
+    // Another app's widget added since gives its place back to Android.
+    for (const w of layout.widgets) if (w.hostId != null && !before.some((b) => b.id === w.id)) LauncherKit?.removeHostedWidget(w.hostId);
+    layout.change(() => before.filter((w) => !deleted.includes(w.id)));
+    setEditing(false);
   };
 
   const menuWidget = layout.widgets.find((w) => w.id === menuFor);
@@ -940,28 +963,10 @@ export function WidgetsPage({
       />
 
       {editing && (
-        <View style={[styles.editBar, { width: areaWidth }]}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Add widget"
-            onPress={() => setGalleryOpen(true)}
-            style={({ pressed }) => pressed && styles.pressed}
-          >
-            <Glass radius={20} style={styles.plus}>
-              <Ionicons name="add" size={24} color={TEXT} />
-            </Glass>
-          </Pressable>
-          <Text style={styles.editHint}>Drag to move, or to an edge · drag ⌟ to resize</Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setEditing(false)}
-            style={({ pressed }) => pressed && styles.pressed}
-          >
-            <View style={styles.donePill}>
-              <Text style={styles.doneText}>Done</Text>
-            </View>
-          </Pressable>
-        </View>
+        <EditBar style={[styles.editBar, { width: areaWidth }]} onCancel={cancelEditing} onDone={() => setEditing(false)}>
+          <Pill title="+ Add" label="Add widget" onPress={() => setGalleryOpen(true)} />
+          <Pill title="Screens" label="Home screens" onPress={() => setPagesOpen(true)} />
+        </EditBar>
       )}
 
       {box.width > 0 && (
@@ -1044,6 +1049,24 @@ export function WidgetsPage({
         </View>
       )}
 
+      {editing && pagesOpen && (
+        <View style={styles.sheet}>
+          {Array.from({ length: used }, (_, p) => (
+            <View key={p} style={styles.sheetRow}>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Show home screen ${p + 1}`} style={styles.sheetName} onPress={() => setPage(p)}>
+                <Text style={styles.sheetTitle}>{`Home screen ${p + 1}`}</Text>
+                <Text style={styles.sheetDetail} numberOfLines={1}>
+                  {onPage(layout.widgets, p).map((x) => x.label ?? WIDGET_INFO[x.type].name).join(', ') || 'Empty'}
+                </Text>
+              </Pressable>
+              {p > 0 && <Pill title="↑" label={`Move home screen ${p + 1} earlier`} onPress={() => layout.change((list) => movePage(list, p, p - 1))} />}
+              {p < used - 1 && <Pill title="↓" label={`Move home screen ${p + 1} later`} onPress={() => layout.change((list) => movePage(list, p, p + 1))} />}
+            </View>
+          ))}
+          <Pill title="Close" label="Close home screens" onPress={() => setPagesOpen(false)} />
+        </View>
+      )}
+
       {menuWidget && (
         <WidgetMenu
           widget={menuWidget}
@@ -1103,28 +1126,11 @@ const styles = StyleSheet.create({
     height: 44,
     zIndex: 2,
   },
-  editHint: {
-    flex: 1,
-    color: MUTED,
-    ...type.label,
-    textAlign: 'center',
-    marginHorizontal: 8,
-  },
-  plus: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  donePill: {
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  doneText: { color: '#000000', ...type.button },
+  sheet: { position: 'absolute', left: 16, right: 16, bottom: 16, zIndex: 3, gap: 10, padding: 14, borderRadius: 30, backgroundColor: 'rgba(24,26,40,0.96)' },
+  sheetRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  sheetName: { flex: 1, minHeight: 44, justifyContent: 'center' },
+  sheetTitle: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  sheetDetail: { color: 'rgba(255,255,255,0.65)', fontSize: 12 },
   ghost: {
     position: 'absolute',
     left: 0,

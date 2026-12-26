@@ -1,3 +1,4 @@
+import { dropIndex, moveTo } from '../src/controlcenter/EditGrid';
 // The Control Center in Settings: its logic, and its three tabs against a stand-in for the Android side.
 import { atEnd, isUp } from '../src/controlcenter/Panel';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
@@ -430,4 +431,21 @@ test('an upward drag closes a centre only when its list has nothing more to show
   expect(atEnd({ offset: 0, view: 800, content: 600 })).toBe(true);
   expect(atEnd({ offset: 0, view: 800, content: 2000 })).toBe(false);
   expect(atEnd({ offset: 1200, view: 800, content: 2000 })).toBe(true);
+});
+
+test('editing on the page: Cancel puts the shortcuts back, and a drag finds its place', async () => {
+  await open();
+  await press('Edit tiles');
+  await press('Remove Wi-Fi');
+  await press('Cancel');
+  await press('Edit tiles');
+  expect(shows('Drag to move')).toBe(true);
+  await press('Remove Wi-Fi');
+  await press('Done');
+  expect((store.get('settings') as { tiles: string[] }).tiles).not.toContain('wifi');
+  const cell = { width: 80, height: 90 };
+  expect(dropIndex(0, 170, 0, cell, 14)).toBe(2);
+  expect(dropIndex(1, 0, 95, cell, 14)).toBe(5);
+  expect(dropIndex(13, 400, 400, cell, 14)).toBe(13);
+  expect(moveTo(['a', 'b', 'c'], 0, 2)).toEqual(['b', 'c', 'a']);
 });

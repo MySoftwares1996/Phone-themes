@@ -3,15 +3,24 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { SoftPressable as Pressable } from '../design/SoftPressable';
-import { ACCENT, Card, Heading, INK } from '../components/help/ui';
+import { EditBar } from '../components/editParts';
+import { Card, Heading, INK } from '../components/help/ui';
 import { Text, TextInput } from '../design/systemFont';
 import { space } from '../design/tokens';
 import { useInstalledApps } from '../hooks/useInstalledApps';
-import { Button, local, Note } from './parts';
-import { CONTROLS, moveUp, searchControls } from './tiles';
+import { EditGrid } from './EditGrid';
+import { local, Note } from './parts';
+import type { TileLook } from './TileViews';
+import { CONTROLS, searchControls } from './tiles';
 
 /** Take shortcuts off, put others on (apps as well) and change their order. */
-export function TileEditor({ tiles, onChange, onDone }: { tiles: string[]; onChange: (next: string[]) => void; onDone: () => void }) {
+export function TileEditor({ tiles, look, onChange, onCancel, onDone }: {
+  tiles: string[];
+  look: (id: string) => TileLook;
+  onChange: (next: string[]) => void;
+  onCancel: () => void;
+  onDone: () => void;
+}) {
   const [query, setQuery] = useState('');
   const { apps } = useInstalledApps();
   const q = query.trim().toLowerCase();
@@ -22,39 +31,29 @@ export function TileEditor({ tiles, onChange, onDone }: { tiles: string[]; onCha
     ...apps.filter((a) => (q ? a.label.toLowerCase().includes(q) : false)).map((a) => `app:${a.packageName}`),
   ].filter((id) => !tiles.includes(id));
 
-  const row = (id: string, added: boolean) => (
+  const row = (id: string) => (
     <View key={id} style={styles.row}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${added ? 'Remove' : 'Add'} ${name(id)}`}
-        hitSlop={8}
-        onPress={() => onChange(added ? tiles.filter((t) => t !== id) : [...tiles, id])}
-      >
-        <Ionicons name={added ? 'remove-circle' : 'add-circle'} size={26} color={added ? '#D13438' : '#1E8E3E'} />
+      <Pressable accessibilityRole="button" accessibilityLabel={`Add ${name(id)}`} hitSlop={8} onPress={() => onChange([...tiles, id])}>
+        <Ionicons name="add-circle" size={26} color="#1E8E3E" />
       </Pressable>
       <Text style={styles.name}>{name(id)}</Text>
-      {added && !q && tiles.indexOf(id) > 0 && (
-        <Pressable accessibilityRole="button" accessibilityLabel={`Move ${name(id)} up`} hitSlop={8} onPress={() => onChange(moveUp(tiles, id))}>
-          <Ionicons name="arrow-up" size={22} color={ACCENT} />
-        </Pressable>
-      )}
     </View>
   );
 
   return (
     <>
-      <TextInput accessibilityLabel="Search tiles" placeholder="Search controls and apps" value={query} onChangeText={setQuery} style={local.field} />
-      <Button title="Done" onPress={onDone} />
+      <EditBar onCancel={onCancel} onDone={onDone} />
       {on.length > 0 && (
-        <>
-          <Heading>On your Control Center</Heading>
-          <Card>{on.map((id) => row(id, true))}</Card>
-        </>
+        <View style={styles.dark}>
+          <EditGrid tiles={on.map(look)} onChange={(next) => onChange(q ? tiles.filter((id) => !on.includes(id) || next.includes(id)) : next)} />
+          <Text style={styles.hint}>Drag to move. Tap − to remove.</Text>
+        </View>
       )}
+      <TextInput accessibilityLabel="Search tiles" placeholder="Add shortcuts: search controls and apps" value={query} onChangeText={setQuery} style={local.field} />
       {off.length > 0 && (
         <>
           <Heading>Add</Heading>
-          <Card>{off.map((id) => row(id, false))}</Card>
+          <Card>{off.map(row)}</Card>
         </>
       )}
       {on.length + off.length === 0 && <Note>Nothing by that name.</Note>}
@@ -65,4 +64,6 @@ export function TileEditor({ tiles, onChange, onDone }: { tiles: string[]; onCha
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 50 },
   name: { flex: 1, color: INK, fontSize: 15 },
+  dark: { borderRadius: 28, padding: 10, backgroundColor: '#13293C' },
+  hint: { color: 'rgba(255,255,255,0.7)', fontSize: 12, textAlign: 'center' },
 });

@@ -11,6 +11,7 @@ import { Text, TextInput } from '../design/systemFont';
 import { space } from '../design/tokens';
 import { AppBadge } from './Entry';
 import { Fan } from './Fan';
+import { ClockFace, loadNc, NcEdit, saveNc, type NcLook } from './NcEdit';
 import { crystal, readGlass } from './glass';
 import { HoldPopup, PopupLabel, PopupLink } from './HoldPopup';
 import { ago } from './logic';
@@ -104,6 +105,13 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
     return () => clearInterval(timer);
   }, []);
 
+  // The owner's own set-up of this page, and as it was when editing began.
+  const [nc, setNc] = useState(loadNc);
+  const [ncBefore, setNcBefore] = useState<NcLook | null>(null);
+  const changeNc = (next: NcLook) => {
+    saveNc(next);
+    setNc(next);
+  };
   const id = (n: AppNotification) => `${n.key} ${n.postTime}`;
   const muted = useMutedApps();
   const shown = items.filter((n) => !cleared.includes(id(n)) && !muted.some((m) => m.packageName === n.packageName));
@@ -147,7 +155,9 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
   const entry = (n: AppNotification, behind: AppNotification[] = []) => {
     const name = n.appName ?? n.packageName;
     const stack = behind.length > 0;
-    const open = !stack && detailed.includes(n.key);
+    // Words hidden for this app, until the notification is opened in the app itself.
+    const hidden = nc.hidden.includes(n.packageName);
+    const open = !stack && !hidden && detailed.includes(n.key);
     const openStack = () => {
       ease();
       setClosing(null);
@@ -176,11 +186,11 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
             <AppBadge packageName={n.packageName} size={38} />
             <View style={styles.words}>
               <View style={styles.titleRow}>
-                <Text style={styles.title} numberOfLines={1}>{n.title || name}</Text>
+                <Text style={styles.title} numberOfLines={1}>{hidden ? name : n.title || name}</Text>
                 <Text style={styles.faint}>{ago(n.postTime, now)}</Text>
               </View>
               {/* Closed, the lines run on, so a short first one ("Hi,") does not use up the room. */}
-              {n.text ? <Text style={styles.text} numberOfLines={open ? undefined : 2}>{open ? n.text : n.text.replace(/\s*\n\s*/g, ' ')}</Text> : null}
+              {n.text && !hidden ? <Text style={styles.text} numberOfLines={open ? undefined : 2}>{open ? n.text : n.text.replace(/\s*\n\s*/g, ' ')}</Text> : null}
               {stack && <Text style={styles.faint}>{`${behind.length} more notification${behind.length > 1 ? 's' : ''}`}</Text>}
             </View>
           </Pressable>
@@ -253,7 +263,7 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
         ))}
       </HoldPopup>
     ) : held ? (
-      <HoldPopup title={held.title || held.appName || 'Notification'} onClose={() => setHeld(null)}>
+      <HoldPopup title={(!nc.hidden.includes(held.packageName) && held.title) || held.appName || 'Notification'} onClose={() => setHeld(null)}>
         {held.clearable && !!controlCenter?.snoozeNotification && (
           <PopupLink
             title="Snooze 1 hour"
@@ -274,6 +284,28 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
       </HoldPopup>
     ) : null;
 
+  if (ncBefore) {
+    const present = byApp(shown).map((g) => ({ packageName: g[0].packageName, name: g[0].appName ?? g[0].packageName }));
+    const others = nc.hidden.filter((p) => !present.some((a) => a.packageName === p)).map((p) => ({ packageName: p, name: p }));
+    return (
+      <View style={styles.page}>
+        <NcEdit
+          look={nc}
+          now={now}
+          apps={[...present, ...others]}
+          muted={muted.length}
+          onChange={changeNc}
+          onBlocked={() => setHeld('blocked')}
+          onCancel={() => {
+            changeNc(ncBefore);
+            setNcBefore(null);
+          }}
+          onDone={() => setNcBefore(null)}
+        />
+        {popup}
+      </View>
+    );
+  }
   if (!access) {
     return (
       <View style={styles.page}>
@@ -289,9 +321,10 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
   }
   return (
     <View style={styles.page}>
+      {nc.clock > 0 && <ClockFace now={now} size={nc.clock} />}
       {heading}
       {shown.length === 0 && <Text style={styles.empty}>No notifications.</Text>}
-      {byApp(shown).map(stacked)}
+      {nc.stack ? byApp(shown).map(stacked) : shown.map((n) => <View key={id(n)}>{card(n, [n])}</View>)}
       {/* Said only beside a "Clear all" that leaves something behind. */}
       {clearable.length > 0 && clearable.length < shown.length && <Text style={styles.empty}>Clear all keeps calls, alarms and the music that is playing.</Text>}
       {muted.length > 0 && (
@@ -300,9 +333,14 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
         </Pressable>
       )}
       {popup}
-      <Pressable accessibilityRole="button" accessibilityLabel="Show history" hitSlop={10} onPress={onHistory} style={[styles.historyButton, pane]}>
-        <Text style={styles.actionText}>History</Text>
-      </Pressable>
+      <View style={styles.foot}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Show history" hitSlop={10} onPress={onHistory} style={[styles.historyButton, pane]}>
+          <Text style={styles.actionText}>History</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Customize notifications" hitSlop={10} onPress={() => setNcBefore(nc)} style={[styles.historyButton, pane]}>
+          <Text style={styles.actionText}>Customize</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -325,7 +363,8 @@ const styles = StyleSheet.create({
   underTwo: { marginHorizontal: 32, opacity: 0.7 },
   fan: { gap: space.sm },
   appName: { flex: 1, color: DARK, fontSize: 18, fontWeight: '700' },
-  historyButton: { alignSelf: 'center', minHeight: 32, justifyContent: 'center', paddingHorizontal: space.lg, borderRadius: 16 },
+  foot: { flexDirection: 'row', justifyContent: 'center', gap: 10 },
+  historyButton: { minHeight: 32, justifyContent: 'center', paddingHorizontal: space.lg, borderRadius: 16 },
   item: { gap: space.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   press: { flex: 1, minWidth: 0 },
