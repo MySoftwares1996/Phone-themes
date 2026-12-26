@@ -1150,7 +1150,8 @@ function LockPage({
                 </View>
               ) : (
                 <>
-                  {config.date === 'above' && infoLine}
+                  {/* Clear of the tall digits, which start at the very top of their own box. */}
+                  {config.date === 'above' && <View style={styles.dateAbove}>{infoLine}</View>}
                   {clock}
                   {config.date === 'below' && infoLine}
                 </>
@@ -1253,6 +1254,7 @@ const styles = StyleSheet.create({
   page: { flex: 1, paddingHorizontal: 14 },
   rest: { flex: 1 },
   clockArea: { marginTop: 6, paddingVertical: 2 },
+  dateAbove: { marginBottom: 10 },
   info: { color: 'rgba(255,255,255,0.95)', fontSize: 17, fontWeight: '600', textAlign: 'center', paddingHorizontal: 12 },
   widgetArea: { marginTop: 10 },
   widgetRow: { flexDirection: 'row', justifyContent: 'center', gap: 8 },
@@ -1318,7 +1320,7 @@ const styles = StyleSheet.create({
   clearChipText: { color: '#fff', fontSize: 12, fontWeight: '600' },
   hint: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   hintText: { color: 'rgba(255,255,255,0.92)', fontSize: 12, fontWeight: '600', textShadowColor: 'rgba(0,0,0,0.35)', textShadowRadius: 4 },
-  glance: { color: 'rgba(255,255,255,0.9)', fontSize: 13, textAlign: 'center', marginTop: 8 },
+  glance: { color: 'rgba(255,255,255,0.9)', fontSize: 13, textAlign: 'center', marginTop: 8, marginBottom: 12 },
   note: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 13, paddingVertical: 11 },
   // Clear glass, the owner's pick: the wallpaper shows through, so the words carry a soft shadow.
   noteGlass: { backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.32)' },
