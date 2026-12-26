@@ -10,6 +10,7 @@ import { Card } from '../components/help/ui';
 import { Text, TextInput } from '../design/systemFont';
 import { space } from '../design/tokens';
 import { AppBadge } from './Entry';
+import { CallCard } from './CallCard';
 import { Fan } from './Fan';
 import { ClockFace, loadNc, NcEdit, saveNc, type NcLook } from './NcEdit';
 import { crystal, readGlass } from './glass';
@@ -323,6 +324,7 @@ export function Now({ items, onOpened, onHistory }: { items: AppNotification[]; 
     <View style={styles.page}>
       {nc.clock > 0 && <ClockFace now={now} size={nc.clock} />}
       {heading}
+      <CallCard />
       {shown.length === 0 && <Text style={styles.empty}>No notifications.</Text>}
       {nc.stack ? byApp(shown).map(stacked) : shown.map((n) => <View key={id(n)}>{card(n, [n])}</View>)}
       {/* Said only beside a "Clear all" that leaves something behind. */}

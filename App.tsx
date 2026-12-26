@@ -4,7 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, AppState, BackHandler, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './src/design/systemFont';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets, SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { LauncherKit } from './modules/launcher-kit';
 import { dockShortcuts } from './src/apps';
@@ -23,6 +23,7 @@ import { useLauncherSetup } from './src/hooks/useLauncherSetup';
 import { useOtaUpdates } from './src/hooks/useOtaUpdates';
 import { WidgetsPage } from './src/widgets/WidgetsPage';
 import { AppMenu } from './src/components/AppMenu';
+import { CallIsland } from './src/components/CallIsland';
 import { ConfirmDialog } from './src/components/ConfirmDialog';
 import { closeConfirm } from './src/confirm';
 import { Panel, type PanelKind } from './src/controlcenter/Panel';
@@ -35,6 +36,7 @@ import { isWorkTime, useNow, useScenery } from './src/scenery';
 import { useTheme } from './src/theme/ThemeContext';
 
 function HomeScreen() {
+  const insets = useSafeAreaInsets();
   const theme = useTheme();
   const { settings, update } = useLauncherSettings();
   // After "Not allowed" the question is not asked again by itself; Settings, Phone check still offers it.
@@ -219,6 +221,7 @@ function HomeScreen() {
       )}
       {panel && <Panel kind={panel} onClose={closePanel} />}
       <AppMenu />
+      <CallIsland top={insets.top + 4} />
       <ConfirmDialog />
       <HelpSheet visible={helpOpen} updates={updates} />
     </View>
