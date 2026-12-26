@@ -46,7 +46,7 @@ export function SmallPages({ tiles, look, onPress, onHold }: Props) {
         ))}
       </ScrollView>
       {pages.length > 1 && (
-        <View accessibilityLabel={`Page ${at + 1} of ${pages.length}`} style={styles.dots}>
+        <View accessible accessibilityLabel={`Page ${at + 1} of ${pages.length}`} style={styles.dots}>
           {pages.map((_, i) => (
             <View key={i} style={[styles.dot, i === at && styles.dotOn]} />
           ))}
