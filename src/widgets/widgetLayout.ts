@@ -37,6 +37,8 @@ export type PlacedWidget = {
   hostId?: number;
   provider?: string;
   label?: string;
+  /** Another app's widget in the Clear style: false takes away the light panel behind it (for one with white words). */
+  backing?: boolean;
 };
 
 export const WIDGET_INFO: Record<
@@ -343,6 +345,7 @@ export function useWidgetLayout() {
       if (hosted != null) LauncherKit?.removeHostedWidget(hosted);
       save((prev) => prev.filter((w) => w.id !== id));
     },
+    setBacking: (id: string, backing: boolean) => save((prev) => prev.map((w) => (w.id === id ? { ...w, backing } : w))),
     resize: (id: string, size: WidgetSize, step?: HeightStep) =>
       save((prev) => prev.map((w) => (w.id === id ? { ...w, size, step } : w))),
     /** Put widget `id` at position `at` of home screen `page` (drag and drop). */

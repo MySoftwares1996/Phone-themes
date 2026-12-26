@@ -55,6 +55,8 @@ export function HostedWidget({ widget, width, height, editing, onLongPress }: Wi
       {/* The same rounded glass frame and shadow as the launcher's own widgets. */}
       {widgetStyle === 'glass' && <Glass radius={radius} intensity={0.6} style={StyleSheet.absoluteFill} />}
       {widgetStyle === 'solid' && <View style={[StyleSheet.absoluteFill, styles.solid, { borderRadius: radius }]} />}
+      {/* The app's card is gone, and most such widgets have dark words: a light panel keeps them readable. */}
+      {clear && widget.backing !== false && <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.light, { borderRadius: radius }]} />}
       <View style={{ width, height, borderRadius: radius, overflow: 'hidden' }}>
         <Native widgetId={widget.hostId} clear={clear} onHold={onLongPress} style={{ width, height }} />
       </View>
@@ -66,6 +68,7 @@ export function HostedWidget({ widget, width, height, editing, onLongPress }: Wi
 const styles = StyleSheet.create({
   frame: { boxShadow: '0px 8px 20px rgba(0,0,0,0.26)' },
   solid: { backgroundColor: '#1C2030' },
+  light: { backgroundColor: 'rgba(255,255,255,0.72)' },
   rim: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' },
   missing: { alignItems: 'center', justifyContent: 'center', gap: 6, padding: 12 },
   missingText: { color: '#FFFFFF', fontWeight: '600', textAlign: 'center' },

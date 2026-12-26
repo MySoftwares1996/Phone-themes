@@ -477,8 +477,10 @@ function WidgetMenu({
   onMove,
   onRemove,
   onArrange,
+  onBacking,
   onClose,
 }: {
+  onBacking: (backing: boolean) => void;
   /** Into edit mode, to drag widgets about; missing when already there. */
   onArrange?: () => void;
   widget: PlacedWidget;
@@ -562,6 +564,18 @@ function WidgetMenu({
               onChange={(widgetStyle) => update({ widgetStyle })}
             />
           </View>
+          {widget.type === 'android' && settings.widgetStyle === 'clear' && (
+            <View style={styles.menuBlock}>
+              <Text style={ui.label}>Behind this widget</Text>
+              <Segmented<'light' | 'none'>
+                options={['light', 'none']}
+                value={widget.backing === false ? 'none' : 'light'}
+                label={(v) => (v === 'light' ? 'Light panel' : 'Nothing')}
+                enabled={() => true}
+                onChange={(v) => onBacking(v === 'light')}
+              />
+            </View>
+          )}
           <View style={[ui.card, styles.menuList]}>
             {onArrange && action('move', 'Move widgets', onArrange)}
             {onArrange && <View style={[ui.divider, styles.hairline]} />}
@@ -1089,6 +1103,7 @@ export function WidgetsPage({
           onResize={(shape) => layout.resize(menuWidget.id, shape.size, shape.step)}
           onMove={(by) => layout.move(menuWidget.id, by)}
           onRemove={() => removeWidget(menuWidget)}
+          onBacking={(backing) => layout.setBacking(menuWidget.id, backing)}
           onArrange={
             editing
               ? undefined
