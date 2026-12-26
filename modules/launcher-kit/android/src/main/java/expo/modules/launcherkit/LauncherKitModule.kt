@@ -198,6 +198,10 @@ class LauncherKitModule : Module() {
     Function("openLockServiceSettings") {
       context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
+    // Banking apps refuse to run while any accessibility service is on: the owner can have it switched off from here.
+    // Only Android's Settings can switch it on again.
+    Function("turnOffLockService") { LockScreenService.instance?.disableSelf() != null }
+    Function("callIslandShowing") { CallIsland.showing }
     Function("unlockLockScreen") {
       val lock = LockScreenActivity.current ?: return@Function false
       lock.runOnUiThread { lock.unlock() }

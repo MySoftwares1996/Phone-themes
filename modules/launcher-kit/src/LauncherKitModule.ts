@@ -79,6 +79,10 @@ declare class LauncherKitModule extends NativeModule<{
   /** Whether the user turned on the lock screen's service under Accessibility. */
   isLockServiceOn(): boolean;
   openLockServiceSettings(): void;
+  /** Whether the native ongoing-call pill is over the screen. Absent from older apps. */
+  callIslandShowing?(): boolean;
+  /** Switches the accessibility service off (only Android's Settings switches it on). Absent from older apps. */
+  turnOffLockService?(): boolean;
   /** Android's own unlock (fingerprint, face or PIN), then the lock screen goes. */
   unlockLockScreen(): boolean;
   /** Returns whether the torch is now on. */
