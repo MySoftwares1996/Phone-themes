@@ -1,13 +1,26 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, View } from 'react-native';
 
 import { openShortcut, type Shortcut } from '../apps';
+import { CORNER } from '../settings/homeOptions';
+import { useLauncherSettings } from '../settings/LauncherSettings';
 import { Press } from './Press';
 
 const SYMBOLS = { phone: 'call', messages: 'chatbubble', browser: 'globe', camera: 'camera' } as const;
 
-/** A dock icon until the phone's own app for the job is known: a plain symbol. */
+/** A dock icon drawn here: the Phone's as on an iPhone, and a plain symbol for the others until their app is known. */
 export function AppIcon({ shortcut, tileSize: tile }: { shortcut: Shortcut; tileSize: number }) {
+  const corner = CORNER[useLauncherSettings().settings.iconShape];
+  if (shortcut.key === 'phone') {
+    return (
+      <Press accessibilityLabel={shortcut.label} onPress={() => openShortcut(shortcut)} style={styles.full}>
+        <LinearGradient colors={['#7BF47C', '#0DBB34']} style={[styles.glass, { width: tile, height: tile, borderRadius: tile * corner }]}>
+          <Ionicons name="call" size={tile * 0.62} color="#FFFFFF" />
+        </LinearGradient>
+      </Press>
+    );
+  }
   return (
     <Press accessibilityLabel={shortcut.label} onPress={() => openShortcut(shortcut)} style={styles.full}>
       <View style={[styles.tile, { width: tile, height: tile, borderRadius: tile / 2 }]}>
@@ -19,5 +32,7 @@ export function AppIcon({ shortcut, tileSize: tile }: { shortcut: Shortcut; tile
 
 const styles = StyleSheet.create({
   full: { width: '100%', alignItems: 'center' },
+  // Glass: light caught along the top edge.
+  glass: { alignItems: 'center', justifyContent: 'center', boxShadow: 'inset 0px 1.5px 1px rgba(255,255,255,0.65), inset 0px -1px 1px rgba(255,255,255,0.25)' },
   tile: { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)' },
 });
