@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { themed, useLightScheme } from '../pixel/md';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
-import { Animated, Image, PanResponder, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Image, PanResponder, ScrollView, StyleSheet, View, useWindowDimensions, Dimensions, Easing } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SOFT_SCROLL } from '../design/softScroll';
@@ -93,7 +93,7 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
   const leave = useCallback(() => {
     if (list.leave()) slide(lift, 0, onClose);
   }, [list, lift, onClose]);
-  // Sideways, what is on show follows the finger, and the other centre glides in after it.
+  // Sideways, what is on show follows the finger, glides out, and the other centre glides in after it.
   const [across] = useState(() => new Animated.Value(0));
   const [swipe] = useState(() => {
     let up = false;
@@ -114,16 +114,32 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
       onPanResponderTerminate: settle,
       onPanResponderRelease: (_, g) => {
         if (!up) {
-          setKind((now) => swipedTo(now, g.dx));
-          // Far enough to change: the new one comes in from the side the finger pulls it from.
-          if (Math.abs(g.dx) > 40) across.setValue(-Math.sign(g.dx) * 140);
-          settle();
+          const change = () => setKind((now) => swipedTo(now, g.dx));
+          if (Math.abs(g.dx) <= 40 || reduceMotion()) {
+            change();
+            settle();
+          } else {
+            // Out the way the finger went, then the new one comes in from the side it is pulled from.
+            const out = Math.sign(g.dx) * Dimensions.get('window').width * GLIDE;
+            Animated.timing(across, { toValue: out, duration: 110, easing: Easing.in(Easing.quad), useNativeDriver: true }).start(() => {
+              change();
+              across.setValue(-out);
+              settle();
+            });
+          }
         } else if (g.dy < -60 && list.leave()) slide(lift, 0, onClose);
       },
     });
   });
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { height, width } = useWindowDimensions();
+  // The two backgrounds melt into each other: how much of the Notification Center's is on top.
+  const [mix] = useState(() => new Animated.Value(opened === 'notifications' ? 1 : 0));
+  useEffect(() => {
+    const to = kind === 'notifications' ? 1 : 0;
+    if (reduceMotion()) return mix.setValue(to);
+    Animated.timing(mix, { toValue: to, duration: 280, easing: Easing.inOut(Easing.quad), useNativeDriver: true }).start();
+  }, [kind, mix]);
   const [anim] = useState(() => new Animated.Value(0));
   // Notifications: what is there now, or the history.
   const [history, setHistory] = useState(false);
@@ -156,7 +172,8 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
       {glass ? (
         <>
           <StatusBar style={dark ? 'light' : 'dark'} />
-          <Image source={BACKGROUNDS[dark ? 'controls' : kind]} resizeMode="cover" style={[StyleSheet.absoluteFill, styles.background]} />
+          <Image source={BACKGROUNDS.controls} resizeMode="cover" style={[StyleSheet.absoluteFill, styles.background]} />
+          {lightScheme && <Animated.Image source={BACKGROUNDS.notifications} resizeMode="cover" style={[StyleSheet.absoluteFill, styles.background, { opacity: mix }]} />}
         </>
       ) : (
         <>
@@ -173,7 +190,15 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
           </View>
         </>
       )}
-      <Animated.View style={[styles.fill, { transform: [{ translateX: across }] }]}>
+      <Animated.View
+        style={[
+          styles.fill,
+          {
+            opacity: across.interpolate({ inputRange: [-width * GLIDE, 0, width * GLIDE], outputRange: [0.1, 1, 0.1], extrapolate: 'clamp' }),
+            transform: [{ translateX: across }],
+          },
+        ]}
+      >
       <ScrollView {...SOFT_SCROLL}
         // Starts under the clock and battery: a list scrolled up is cut off there instead of running into them.
         style={[styles.fill, glass && { marginTop: insets.top }]}
@@ -190,8 +215,9 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
         }}
         showsVerticalScrollIndicator={false}
       >
-        {/* A new one each time what is on show changes, so that it arrives softly. */}
-        <Appear key={`${kind === 'controls' ? 'controls' : history ? 'history' : 'now'}-${lightScheme}`} style={styles.page}>
+        {/* A new one for History, so that it arrives softly. Between the centres the sideways glide does that: fading in
+            from nothing as well looked like a flash. */}
+        <Appear key={`${history && kind === 'notifications' ? 'history' : 'main'}-${lightScheme}`} style={styles.page}>
           {kind === 'controls' ? (
             <Controls cc={controlCenter} onClose={onClose} />
           ) : history ? (
@@ -205,6 +231,9 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
     </Animated.View>
   );
 }
+
+/** How far, as a share of the screen's width, a centre glides out and the next one in. */
+const GLIDE = 0.22;
 
 const styles = themed(() => ({
   fill: { flex: 1 },
