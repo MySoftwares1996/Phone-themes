@@ -505,7 +505,8 @@ export function Controls({ cc, onClose }: {
   const has = (id: string) => settings.tiles.includes(id);
   const connections = ['airplane', 'wifi', 'mobileData', 'bluetooth'].filter(has);
   const beside = ['rotation', 'dnd'].filter(has);
-  const rest = settings.tiles.filter((id) => id !== 'ringer' && !connections.includes(id) && !beside.includes(id));
+  // A button for something this phone says it does not have (NFC) is left off rather than shown faded.
+  const rest = settings.tiles.filter((id) => id !== 'ringer' && !connections.includes(id) && !beside.includes(id) && !(id === 'nfc' && state.nfc === null));
   const bars = [styles.bar, pane];
 
   // Further settings are a view of their own: under the tiles they opened out of sight.
