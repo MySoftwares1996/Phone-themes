@@ -623,6 +623,13 @@ unseen() {
   worst=$(worst_change "${frames[@]}")
   note "$2: at most $worst% of the screen changed over ${#frames[@]} frames"
   if [ "$worst" -le 12 ]; then pass "$2: Android's panel was never seen"; else fail "$2: the screen changed $worst% (Android's panel seen?)"; fi
+  # The picture that differed most, to see what it was.
+  if [ "$worst" -gt 12 ]; then
+    local f
+    for f in "${frames[@]}"; do
+      [ "$(worst_change "${frames[0]}" "$f")" = "$worst" ] && { cp "$f" "$OUT/worst-$1.png"; cp "${frames[0]}" "$OUT/before-$1.png"; break; }
+    done
+  fi
 }
 log "== Centre contents"
 pull_left
@@ -654,11 +661,20 @@ turn_pages_to() {
   local dots y i
   dots=$(find_node "^Page [0-9]+ of [0-9]+$") || return 2
   y=$((${dots#* } - H * 6 / 100))
-  # Twice over: a slow emulator now and then drops a swipe.
-  for i in right right right left left left right right right left left left; do
+  # To the later pages first: a swipe past the first page's edge could change centre instead. Twice over, as a
+  # slow emulator now and then drops a swipe; the page it is on is written down, to tell that from the app's fault.
+  for i in left left left right right right left left left; do
     if [ $i = right ]; then adb shell input swipe $((W / 5)) $y $((W * 4 / 5)) $y 300
     else adb shell input swipe $((W * 4 / 5)) $y $((W / 5)) $y 300; fi
-    sleep 1; dump; find_node "$1" >/dev/null && return 0
+    sleep 1; dump
+    log "NOTE  looking for $1: swiped $i, $(grep -o 'Page [0-9]* of [0-9]*' "$LAST_XML" | head -1 || true)"
+    find_node "$1" >/dev/null && return 0
+    # Gone to the other centre: straight back.
+    if ! find_node "^Page [0-9]+ of [0-9]+$" >/dev/null; then
+      if [ $i = right ]; then adb shell input swipe $((W * 4 / 5)) $((H * 11 / 100)) $((W / 5)) $((H * 11 / 100)) 250
+      else adb shell input swipe $((W / 5)) $((H * 11 / 100)) $((W * 4 / 5)) $((H * 11 / 100)) 250; fi
+      sleep 2
+    fi
   done
   return 1
 }
