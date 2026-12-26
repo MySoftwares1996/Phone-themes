@@ -16,6 +16,7 @@ const c = (id: string, name: string, icon: IconName, kind: Kind, color = BLUE, p
 export const CONTROLS: Control[] = [
   c('wifi', 'Wi-Fi', 'wifi', 'panel', BLUE, 'wifi'),
   c('bluetooth', 'Bluetooth', 'bluetooth', 'switch', BLUE, 'bluetooth'),
+  c('bankMode', 'Bank mode', 'business', 'action', '#1E8E3E', 'accessibility', 'Bank'),
   c('torch', 'Torch', 'flashlight', 'switch', '#D98300'),
   c('dnd', 'Do not disturb', 'moon', 'switch', '#5E5CE6', 'doNotDisturb', 'DND'),
   c('mobileData', 'Mobile data', 'cellular', 'panel', '#1E8E3E', 'mobileData', 'Data'),
@@ -73,7 +74,7 @@ export const CONTROLS: Control[] = [
  * sliders, with Auto rotate last.
  */
 export const DEFAULT_TILES = [
-  'airplane', 'mobileData', 'wifi', 'bluetooth', 'hotspot', 'scanQr', 'dnd', 'torch', 'record', 'camera', 'cast', 'darkMode',
+  'airplane', 'mobileData', 'wifi', 'bluetooth', 'bankMode', 'hotspot', 'scanQr', 'dnd', 'torch', 'record', 'camera', 'cast', 'darkMode',
   'calculator', 'rotation',
 ];
 

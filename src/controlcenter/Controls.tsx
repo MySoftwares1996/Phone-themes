@@ -53,14 +53,16 @@ const PAGE_SHORTCUTS = ['calendar', 'timer', 'cast', 'darkMode', 'note', 'clipbo
 function withMoreShortcuts() {
   const stored = readSaved('settings') as { tiles?: unknown } | null;
   const saved = readCcSettings(stored);
-  // true: the first set was added. 2: the second too.
+  // true: the first set was added. 2: the second too. 3: Bank mode too.
   const done = readSaved('moreShortcuts');
   // Never chosen: the standard set stays as it is.
-  if (!Array.isArray(stored?.tiles) || done === 2) return saved;
-  const more = [...(done ? [] : MORE_SHORTCUTS), ...PAGE_SHORTCUTS];
-  const next = { ...saved, tiles: [...saved.tiles, ...more.filter((id) => !saved.tiles.includes(id))] };
+  if (!Array.isArray(stored?.tiles) || done === 3) return saved;
+  const more = [...(done ? [] : MORE_SHORTCUTS), ...(done === 2 ? [] : PAGE_SHORTCUTS)];
+  const tiles = [...saved.tiles, ...more.filter((id) => !saved.tiles.includes(id))];
+  // In front, so that it is on the first page of small buttons.
+  const next = { ...saved, tiles: tiles.includes('bankMode') ? tiles : ['bankMode', ...tiles] };
   writeSaved('settings', next);
-  writeSaved('moreShortcuts', 2);
+  writeSaved('moreShortcuts', 3);
   return next;
 }
 
@@ -113,6 +115,9 @@ export function look(id: string, state: PhoneState, appName: (pkg: string) => st
       return { ...base, on: false, state: 'Tap to switch' };
     case 'vpn':
       return { ...base, on: !!state.vpn, state: `${state.vpn ? 'On' : 'Off'} ›` };
+    case 'bankMode':
+      // Lit while the Accessibility switch is off, which is what banking apps ask for.
+      return { ...base, on: !state.service, state: state.service ? 'Press for bank apps' : 'On · bank apps open' };
     case 'record':
       return state.canRecord === false ? { ...missing, state: 'Needs Android 10' } : { ...base, on: !!state.recording, state: state.recording ? 'Recording · tap to stop' : 'Press' };
   }
@@ -271,6 +276,12 @@ export function Controls({ cc, onClose }: {
         }
       case 'screenshot':
         return void act('screenshot', 0, onClose);
+      case 'bankMode': {
+        if (!state.service) return setMessage('Bank mode is on: close your bank app fully and open it. To end it, turn the switch back on under Accessibility.');
+        if (!LauncherKit?.turnOffLockService?.()) return setMessage('Bank mode needs the new app. For now, turn the switch off under Accessibility.');
+        setMessage('Bank mode on. Close your bank app fully and open it. Afterwards: Settings › Accessibility › Phone Themes swipe and lock screen › on.');
+        return read();
+      }
       case 'scanPhonePe':
       case 'scanGPay':
       case 'scanPaytm': {
