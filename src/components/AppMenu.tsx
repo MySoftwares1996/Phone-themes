@@ -113,6 +113,12 @@ function Menu({ app, pinnedIn, onDone }: { app: InstalledApp; pinnedIn?: string;
   const config = useGroupConfig();
   const { settings, update } = useLauncherSettings();
   const [view, setView] = useState<'actions' | 'groups' | 'new' | 'rest'>('actions');
+  // Where Back goes from the name box: the menu it was opened from.
+  const [newFrom, setNewFrom] = useState<'actions' | 'groups'>('actions');
+  const startNew = (from: 'actions' | 'groups') => {
+    setNewFrom(from);
+    setView('new');
+  };
   const resting = restOf(app.packageName);
   const automatic = groupName(app);
   const current = moves[app.packageName] ?? automatic;
@@ -134,9 +140,9 @@ function Menu({ app, pinnedIn, onDone }: { app: InstalledApp; pinnedIn?: string;
   };
   return (
     <Dialog
-      title={view === 'actions' ? app.label : view === 'rest' ? `Rest ${app.label}` : `Move ${app.label} to`}
+      title={view === 'actions' ? app.label : view === 'rest' ? `Rest ${app.label}` : view === 'new' ? `New group for ${app.label}` : `Move ${app.label} to`}
       onClose={onDone}
-      onBack={view === 'actions' ? undefined : () => setView(view === 'new' ? 'groups' : 'actions')}
+      onBack={view === 'actions' ? undefined : () => setView(view === 'new' ? newFrom : 'actions')}
     >
       {view === 'new' ? (
         <NameField initial="" action="Create and move" allowed={() => true} onSave={(name) => moveTo(addGroup(name, GROUP_NAMES))} />
@@ -154,7 +160,7 @@ function Menu({ app, pinnedIn, onDone }: { app: InstalledApp; pinnedIn?: string;
         ))
       ) : view === 'groups' ? (
         <ScrollView {...SOFT_SCROLL} style={styles.list}>
-          <Row icon="add-circle-outline" label="New group" onPress={() => setView('new')} />
+          <Row icon="add-circle-outline" label="New group" onPress={() => startNew('groups')} />
           {[...GROUP_NAMES, ...config.custom].map((id) => (
             <Row key={id} icon={id === current ? 'checkmark-circle' : 'ellipse-outline'} label={groupTitle(id, config)} onPress={() => moveTo(id)} />
           ))}
@@ -212,6 +218,7 @@ function Menu({ app, pinnedIn, onDone }: { app: InstalledApp; pinnedIn?: string;
             <Row icon="moon-outline" label="Rest this app" detail="Ask before opening it, for a while" onPress={() => setView('rest')} />
           )}
           <Row icon="folder-outline" label="Move to group" detail={`Now in ${groupTitle(current, config)}`} onPress={() => setView('groups')} />
+          <Row icon="add-circle-outline" label="Create new group" detail="And move this app into it" onPress={() => startNew('actions')} />
           <Row
             icon="eye-off-outline"
             label="Hide app"
