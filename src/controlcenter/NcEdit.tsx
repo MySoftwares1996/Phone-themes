@@ -1,5 +1,6 @@
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
+import { themed, ink } from '../pixel/md';
 import { LauncherKit } from '../../modules/launcher-kit';
 import { EditBar, Grip, Minus, Pill } from '../components/editParts';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
@@ -96,11 +97,11 @@ export function NcEdit({ look, now, apps, muted, onChange, onBlocked, onCancel, 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   page: { gap: 12 },
-  box: { borderRadius: 24, borderWidth: 1.5, borderColor: 'rgba(28,28,40,0.45)', paddingVertical: 8 },
-  clock: { color: '#1C1C28', fontWeight: '800', textAlign: 'center' },
-  card: { borderRadius: 24, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: 'rgba(255,255,255,0.6)', boxShadow: 'inset 0px 1px 0px rgba(255,255,255,0.9), 0px 6px 14px rgba(90,74,138,0.14)' },
-  title: { color: '#1C1C28', fontSize: 14, fontWeight: '700' },
-  detail: { color: 'rgba(28,28,40,0.65)', fontSize: 12, marginTop: 2 },
-});
+  box: { borderRadius: 24, borderWidth: 1.5, borderColor: ink.a(0.45), paddingVertical: 8 },
+  clock: { color: ink.pick('#1C1C28', '#FFFFFF'), fontWeight: '800', textAlign: 'center' },
+  card: { borderRadius: 24, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: ink.pick('rgba(255,255,255,0.6)', 'rgba(255,255,255,0.1)'), boxShadow: 'inset 0px 1px 0px rgba(255,255,255,0.9), 0px 6px 14px rgba(90,74,138,0.14)' },
+  title: { color: ink.pick('#1C1C28', '#FFFFFF'), fontSize: 14, fontWeight: '700' },
+  detail: { color: ink.pick('rgba(28,28,40,0.65)', 'rgba(255,255,255,0.68)'), fontSize: 12, marginTop: 2 },
+}));

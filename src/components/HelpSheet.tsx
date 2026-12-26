@@ -22,6 +22,8 @@ import { editorAsked, isLockOn } from '../lockscreen/config';
 import { ChargingRow } from './help/charging';
 import { readChecks, SetupCheck } from './help/setupCheck';
 import { ThemeSettings } from './help/themes';
+import { Appearance } from './help/appearance';
+import { useLightScheme } from '../pixel/scheme';
 import { savedWords, SaveRestore } from './help/saveRestore';
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import { THEMES } from '../settings/themes';
@@ -43,6 +45,7 @@ export function HelpSheet({
   const [mounted, setMounted] = useState(visible);
   const [page, setPage] = useState<keyof typeof TITLES | null>(null);
   const { settings } = useLauncherSettings();
+  const light = useLightScheme();
   const calls = useCallPermission(visible ? page : '');
   const needed = visible && !page ? readChecks(calls.allowed).filter((c) => !c.ok && !c.optional).length : 0;
   // Settings always opens on its first page.
@@ -64,8 +67,8 @@ export function HelpSheet({
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents={visible ? 'auto' : 'none'}>
-      {/* A white page: dark clock and battery while it is open. */}
-      {visible && <StatusBar style="dark" />}
+      {/* The clock and battery stand out from the page. */}
+      {visible && <StatusBar style={light ? 'dark' : 'light'} />}
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: anim, backgroundColor: PAGE }]} />
       <Animated.View
         style={[
@@ -92,7 +95,7 @@ export function HelpSheet({
           showsVerticalScrollIndicator={false}
         >
           {/* A new one for each page, so that it arrives softly. */}
-          <Appear key={page ?? 'first'} style={styles.grow}>
+          <Appear key={`${page ?? 'first'}-${light}`} style={styles.grow}>
             {page === 'themes' ? (
               <ThemeSettings />
             ) : page === 'check' ? (
@@ -109,6 +112,7 @@ export function HelpSheet({
               <ControlCenterPage />
             ) : (
               <View style={styles.grow}>
+                <Appearance />
                 <Card>
                   <Row title="Phone Themes" subtitle="Version and updates" icon="layers" tint={TINTS.violet} onPress={() => setPage('about')} chevron />
                 </Card>

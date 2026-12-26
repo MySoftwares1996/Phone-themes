@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { themed } from '../pixel/md';
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, PermissionsAndroid, StyleSheet, View } from 'react-native';
+import { AppState, PermissionsAndroid, View } from 'react-native';
 
 import { LauncherKit } from '../../modules/launcher-kit';
 import { Card, FILL, Heading, INK, PAGE, Row } from '../components/help/ui';
@@ -630,7 +631,7 @@ export function Controls({ cc, onClose }: {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   // No side padding of its own: the centre around it already has one, and two left a wide empty strip.
   page: { gap: 14 },
   top: { flexDirection: 'row', justifyContent: 'space-between' },
@@ -652,4 +653,4 @@ const styles = StyleSheet.create({
   dark: { paddingHorizontal: space.sm, borderRadius: 24, backgroundColor: '#13293C' },
   slider: { height: 44, borderRadius: 22 },
   sliderRow: { marginTop: space.sm },
-});
+}));

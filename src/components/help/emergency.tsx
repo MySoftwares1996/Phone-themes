@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { StyleSheet, View, type KeyboardTypeOptions } from 'react-native';
+import { themed } from '../../pixel/md';
+import { View, type KeyboardTypeOptions } from 'react-native';
 
 import { allowCalls, loadEmergency, saveEmergency, useCallPermission, type Emergency } from '../../emergency';
 import { TextInput } from '../../design/systemFont';
@@ -69,7 +70,7 @@ export function EmergencySettings() {
   );
 }
 
-const local = StyleSheet.create({
+const local = themed(() => ({
   fields: { gap: space.sm, paddingVertical: space.md },
   field: { minHeight: 44, borderRadius: 12, paddingHorizontal: space.md, backgroundColor: FILL, color: INK, fontSize: 16 },
-});
+}));

@@ -1,12 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { themed } from '../pixel/md';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Modal, ScrollView, Share, View } from 'react-native';
 import { SOFT_SCROLL } from '../design/softScroll';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { Text } from '../design/systemFont';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { DIM, INK, PAGE, styles as page } from '../components/help/ui';
+import { DIM, INK, PAGE, styles as page, CARD } from '../components/help/ui';
 import { radius, space } from '../design/tokens';
 import { buildReport, clearReport } from './report';
 import { noted } from './errorLog';
@@ -83,17 +84,17 @@ export function ReportSheet({ visible, onClose }: { visible: boolean; onClose: (
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
   sheet: { flex: 1, overflow: 'hidden', backgroundColor: PAGE, borderTopLeftRadius: radius.large, borderTopRightRadius: radius.large, padding: space.xl, gap: space.md },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { color: INK, fontSize: 22, fontWeight: '700' },
   links: { flexDirection: 'row', gap: space.sm },
   body: { color: DIM, fontSize: 13, lineHeight: 19 },
-  box: { flex: 1, borderRadius: radius.medium, backgroundColor: '#FFFFFF' },
+  box: { flex: 1, borderRadius: radius.medium, backgroundColor: CARD },
   boxInner: { padding: space.md },
   mono: { color: INK, fontSize: 12, fontFamily: 'monospace', lineHeight: 17 },
   button: { minHeight: 52, flexDirection: 'row', gap: space.sm, alignItems: 'center', justifyContent: 'center', borderRadius: 26, backgroundColor: '#1C1C1E' },
   buttonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
   pressed: { opacity: 0.5 },
-});
+}));

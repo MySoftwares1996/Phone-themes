@@ -1,7 +1,8 @@
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
+import { themed } from '../pixel/md';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
-import { ACCENT, DIM, FILL, INK, LIFT, styles as ui } from '../components/help/ui';
+import { ACCENT, DIM, FILL, INK, LIFT, styles as ui, CARD } from '../components/help/ui';
 import { Text } from '../design/systemFont';
 import { space } from '../design/tokens';
 
@@ -76,9 +77,9 @@ export function Stepper({ label, value, onChange, min, max, step = 1, show = Str
   );
 }
 
-export const local = StyleSheet.create({
+export const local = themed(() => ({
   button: { minHeight: 46, borderRadius: 23, paddingHorizontal: space.xl, alignItems: 'center', justifyContent: 'center', backgroundColor: ACCENT },
-  quiet: { backgroundColor: '#FFFFFF', boxShadow: LIFT },
+  quiet: { backgroundColor: CARD, boxShadow: LIFT },
   buttonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
   quietText: { color: INK },
   note: { color: DIM, fontSize: 12, lineHeight: 17, marginHorizontal: space.lg },
@@ -87,7 +88,7 @@ export const local = StyleSheet.create({
   stepperValue: { minWidth: 84, textAlign: 'center', color: INK, fontSize: 16 },
   round: { width: 40, height: 40, borderRadius: 20, backgroundColor: FILL, alignItems: 'center', justifyContent: 'center' },
   sign: { color: INK, fontSize: 20 },
-  field: { color: INK, fontSize: 16, backgroundColor: '#FFFFFF', borderRadius: 16, paddingHorizontal: space.lg, paddingVertical: space.md },
+  field: { color: INK, fontSize: 16, backgroundColor: CARD, borderRadius: 16, paddingHorizontal: space.lg, paddingVertical: space.md },
   block: { paddingVertical: space.md, gap: space.sm },
   text: { color: INK, fontSize: 15, lineHeight: 20 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
@@ -96,4 +97,4 @@ export const local = StyleSheet.create({
   pillOn: { backgroundColor: ACCENT },
   pillText: { color: INK, fontSize: 13, fontWeight: '600' },
   pillTextOn: { color: '#FFFFFF' },
-});
+}));

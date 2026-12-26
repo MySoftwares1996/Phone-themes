@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { themed } from '../pixel/md';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { EditBar } from '../components/editParts';
@@ -73,9 +74,9 @@ export function TileEditor({ tiles, look, onChange, onCancel, onDone }: {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 50 },
   name: { flex: 1, color: INK, fontSize: 15 },
   dark: { borderRadius: 28, padding: 10, backgroundColor: '#13293C' },
   hint: { color: 'rgba(255,255,255,0.7)', fontSize: 12, textAlign: 'center' },
-});
+}));

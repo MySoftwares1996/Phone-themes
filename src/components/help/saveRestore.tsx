@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { themed } from '../../pixel/md';
 import * as Updates from 'expo-updates';
 import { useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { askToConfirm } from '../../confirm';
 import { Text } from '../../design/systemFont';
@@ -132,9 +133,9 @@ export function SaveRestore() {
   );
 }
 
-const local = StyleSheet.create({
+const local = themed(() => ({
   list: { paddingVertical: space.sm },
   item: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: 6 },
   words: { flex: 1, color: INK, fontSize: 14.5 },
   note: { color: DIM, fontSize: 12.5, lineHeight: 18, paddingHorizontal: space.lg },
-});
+}));

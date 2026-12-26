@@ -4,20 +4,47 @@ import { AppState } from 'react-native';
 import { LauncherKit } from '../../modules/launcher-kit';
 import { onStatusChanged } from '../hooks/changeEvents';
 
-/** The colours follow the phone's own dark theme (Display › Dark theme), read from the system; dark until known. */
+/** Settings > Appearance: always light, always dark, or as the phone's own dark theme is (Display › Dark theme). */
+export const THEME_MODES = ['light', 'dark', 'auto'] as const;
+export type ThemeMode = (typeof THEME_MODES)[number];
+
+let mode: ThemeMode = 'auto';
+let systemDark: boolean | undefined;
 let light = false;
 const listeners = new Set<() => void>();
 
+try {
+  const saved = LauncherKit?.getSetting('themeMode');
+  if (saved === 'light' || saved === 'dark') mode = saved;
+} catch {
+  // as the phone is
+}
+
+function apply() {
+  const next = mode === 'light' || (mode === 'auto' && systemDark === false);
+  if (next === light) return;
+  light = next;
+  listeners.forEach((l) => l());
+}
+
 function readSystem() {
-  let dark: unknown;
   try {
-    dark = LauncherKit?.getPhoneStatus()?.darkTheme;
+    const dark: unknown = LauncherKit?.getPhoneStatus()?.darkTheme;
+    if (typeof dark === 'boolean') systemDark = dark;
   } catch {
     // keep the last reading
   }
-  if (typeof dark !== 'boolean' || dark === !light) return;
-  light = !dark;
-  listeners.forEach((l) => l());
+  apply();
+}
+
+export function themeMode() {
+  return mode;
+}
+
+export function setThemeMode(next: ThemeMode) {
+  mode = next;
+  LauncherKit?.setSetting('themeMode', next);
+  apply();
 }
 
 readSystem();
@@ -29,7 +56,8 @@ export function isLightScheme() {
   return light;
 }
 
-function subscribe(l: () => void) {
+/** Told of every change, in the order asked: colour tables register before the screens that draw with them. */
+export function subscribe(l: () => void) {
   listeners.add(l);
   return () => listeners.delete(l);
 }

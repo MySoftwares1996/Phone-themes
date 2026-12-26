@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { themed, useLightScheme } from '../pixel/md';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
 import { Animated, Image, PanResponder, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -132,6 +133,9 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
   const items = useNotifications(kind === 'notifications');
   useEffect(() => slide(anim, 1), [anim]);
   const glass = kind === 'controls' || !history;
+  // Control Center is always dark glass; the Notification Center is as chosen under Appearance.
+  const lightScheme = useLightScheme();
+  const dark = kind === 'controls' || !lightScheme;
   if (!controlCenter) return null;
   return (
     <Animated.View
@@ -139,7 +143,7 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
       style={[
         StyleSheet.absoluteFill,
         {
-          backgroundColor: !glass ? PAGE : kind === 'controls' ? '#141A30' : '#EAE7F8',
+          backgroundColor: !glass ? PAGE : dark ? '#141A30' : '#EAE7F8',
           opacity: anim,
           transform: [
             { translateY: lift.interpolate({ inputRange: [0, 1], outputRange: [-height, 0] }) },
@@ -151,12 +155,12 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
     >
       {glass ? (
         <>
-          <StatusBar style={kind === 'controls' ? 'light' : 'dark'} />
-          <Image source={BACKGROUNDS[kind]} resizeMode="cover" style={[StyleSheet.absoluteFill, styles.background]} />
+          <StatusBar style={dark ? 'light' : 'dark'} />
+          <Image source={BACKGROUNDS[dark ? 'controls' : kind]} resizeMode="cover" style={[StyleSheet.absoluteFill, styles.background]} />
         </>
       ) : (
         <>
-          <StatusBar style="dark" />
+          <StatusBar style={lightScheme ? 'dark' : 'light'} />
           <View style={[ui.header, styles.header, { paddingTop: insets.top + 10 }]}>
             <View style={styles.fill}>
               <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.title}>
@@ -186,7 +190,7 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
         showsVerticalScrollIndicator={false}
       >
         {/* A new one each time what is on show changes, so that it arrives softly. */}
-        <Appear key={kind === 'controls' ? 'controls' : history ? 'history' : 'now'} style={styles.page}>
+        <Appear key={`${kind === 'controls' ? 'controls' : history ? 'history' : 'now'}-${lightScheme}`} style={styles.page}>
           {kind === 'controls' ? (
             <Controls cc={controlCenter} onClose={onClose} />
           ) : history ? (
@@ -201,11 +205,11 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   fill: { flex: 1 },
   tall: { flexGrow: 1 },
   page: { flexGrow: 1, gap: space.md },
   header: { alignItems: 'flex-end', gap: space.sm },
   background: { width: '100%', height: '100%' },
   title: { color: INK, fontSize: 30, fontWeight: '800' },
-});
+}));

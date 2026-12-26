@@ -1,6 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
+import { themed } from '../../pixel/md';
 import { useState } from 'react';
-import { Platform, StyleSheet, ToastAndroid, View } from 'react-native';
+import { Platform, ToastAndroid, View } from 'react-native';
 
 import { SoftPressable as Pressable } from '../../design/SoftPressable';
 import { Text } from '../../design/systemFont';
@@ -11,7 +12,7 @@ import { applyTheme, THEME_IDS, themeBefore, THEMES, undoTheme } from '../../set
 import { canUsePhoto, pickWallpaper } from '../../photoWallpaper';
 import { noted } from '../../support/errorLog';
 import { Toggle } from '../Toggle';
-import { Card, DIM, Heading, INK, LIFT, Row } from './ui';
+import { Card, DIM, Heading, INK, LIFT, Row, CARD } from './ui';
 
 /** Settings → Themes: one tap changes the home screen, the lock screen and the icons together. */
 export function ThemeSettings() {
@@ -94,9 +95,9 @@ export function ThemeSettings() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
-  cell: { width: '48%', borderRadius: 20, padding: 10, borderWidth: 2, borderColor: 'transparent', backgroundColor: '#FFFFFF' },
+  cell: { width: '48%', borderRadius: 20, padding: 10, borderWidth: 2, borderColor: 'transparent', backgroundColor: CARD },
   on: { borderColor: INK },
   pair: { flexDirection: 'row', gap: 6 },
   phone: { flex: 1, height: 116, borderRadius: 12, alignItems: 'center', paddingTop: 22 },
@@ -105,5 +106,5 @@ const styles = StyleSheet.create({
   icon: { width: 14, height: 14, backgroundColor: 'rgba(255,255,255,0.85)' },
   name: { color: INK, fontSize: 14, fontWeight: '700', textAlign: 'center', marginTop: 8 },
   note: { color: DIM, fontSize: 12, marginTop: 14, marginHorizontal: 4 },
-  undo: { alignSelf: 'stretch', minHeight: 50, alignItems: 'center', justifyContent: 'center', paddingBottom: 8, marginTop: 12, borderRadius: 25, backgroundColor: '#FFFFFF', boxShadow: LIFT },
-});
+  undo: { alignSelf: 'stretch', minHeight: 50, alignItems: 'center', justifyContent: 'center', paddingBottom: 8, marginTop: 12, borderRadius: 25, backgroundColor: CARD, boxShadow: LIFT },
+}));

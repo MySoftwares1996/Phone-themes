@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState, type ReactNode } from 'react';
-import { Image, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, ScrollView, View } from 'react-native';
 import { SOFT_SCROLL } from '../../design/softScroll';
 import { SoftPressable as Pressable } from '../../design/SoftPressable';
 import { Text, TextInput } from '../../design/systemFont';
@@ -9,7 +9,7 @@ import { dockShortcuts } from '../../apps';
 import { hasDialer } from '../../dialer/native';
 import { ui } from '../../design/controls';
 import { useInstalledApps } from '../../hooks/useInstalledApps';
-import { ink } from '../../pixel/md';
+import { ink, themed } from '../../pixel/md';
 import { EditorModal } from '../../widgets/parts/shared';
 import { useAppIcon } from '../InstalledAppIcon';
 import { Slider } from '../Slider';
@@ -18,7 +18,7 @@ import { space } from '../../design/tokens';
 import { CORNER, DOCK_SLOTS, DRAWER_VIEWS, FONT_CHOICES, GRID_COLUMNS, GRID_ROWS, ICON_SHAPES, ICON_SIZES, WIDGET_STYLES, WORK_FROM, WORK_TO, type HomeOptions } from '../../settings/homeOptions';
 import { useLauncherSettings } from '../../settings/LauncherSettings';
 import { Toggle } from '../Toggle';
-import { ACCENT, Card, FILL, Heading, INK, Row, styles } from './ui';
+import { ACCENT, Card, FILL, Heading, INK, Row, styles, CARD } from './ui';
 
 const VIEW_NAMES: Record<HomeOptions['drawerView'], string> = { all: 'All apps', library: 'App Library' };
 const SHAPE_NAMES: Record<HomeOptions['iconShape'], string> = { system: 'System', circle: 'Circle', rounded: 'Rounded', squircle: 'Squircle', square: 'Square' };
@@ -388,12 +388,12 @@ export function HomeScreenSettings() {
   );
 }
 
-const local = StyleSheet.create({
+const local = themed(() => ({
   phone: { alignSelf: 'center', flexDirection: 'row', flexWrap: 'wrap', padding: 7, borderRadius: 14, backgroundColor: '#FFFFFF' },
   choices: { gap: space.sm, paddingBottom: space.lg },
   chips: { flexDirection: 'row', gap: 3, padding: 3, borderRadius: 25, backgroundColor: FILL },
   chip: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
-  chipOn: { backgroundColor: '#FFFFFF', boxShadow: '0px 1px 4px rgba(0,0,0,0.15)' },
+  chipOn: { backgroundColor: CARD, boxShadow: '0px 1px 4px rgba(0,0,0,0.15)' },
   chipText: { color: INK, fontSize: 13, fontWeight: '600' },
   chipTextOn: { fontWeight: '800' },
   shapes: { flexDirection: 'row', justifyContent: 'space-between' },
@@ -407,4 +407,4 @@ const local = StyleSheet.create({
   pick: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
   pickIcon: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   pickName: { flex: 1 },
-});
+}));
