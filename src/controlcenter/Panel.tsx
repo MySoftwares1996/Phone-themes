@@ -114,13 +114,15 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
       onPanResponderTerminate: settle,
       onPanResponderRelease: (_, g) => {
         if (!up) {
-          const change = () => setKind((now) => swipedTo(now, g.dx));
-          if (Math.abs(g.dx) <= 40 || reduceMotion()) {
+          // Kept now: React Native empties the gesture's numbers as soon as the finger is up, before the glide ends.
+          const { dx } = g;
+          const change = () => setKind((now) => swipedTo(now, dx));
+          if (Math.abs(dx) <= 40 || reduceMotion()) {
             change();
             settle();
           } else {
             // Out the way the finger went, then the new one comes in from the side it is pulled from.
-            const out = Math.sign(g.dx) * Dimensions.get('window').width * GLIDE;
+            const out = Math.sign(dx) * Dimensions.get('window').width * GLIDE;
             Animated.timing(across, { toValue: out, duration: 110, easing: Easing.in(Easing.quad), useNativeDriver: true }).start(() => {
               change();
               across.setValue(-out);

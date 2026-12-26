@@ -1,3 +1,4 @@
+import { PanResponder, type GestureResponderEvent, type PanResponderGestureState } from 'react-native';
 import { dropIndex, moveTo } from '../src/controlcenter/EditGrid';
 // The Control Center in Settings: its logic, and its three tabs against a stand-in for the Android side.
 import { atEnd, isUp } from '../src/controlcenter/Panel';
@@ -323,6 +324,22 @@ test('a swipe across, either way, moves to the other centre', () => {
   expect(swipedTo('controls', 30)).toBe('controls');
   expect(isAcross(80, 10)).toBe(true);
   expect(isAcross(30, 60)).toBe(false);
+});
+
+test('the swipe itself lands on the other centre, though the gesture is emptied when the finger lifts', async () => {
+  const create_ = jest.spyOn(PanResponder, 'create');
+  await act(async () => {
+    r = create(<Panel kind="notifications" onClose={() => {}} />);
+  });
+  const release = create_.mock.calls[0][0].onPanResponderRelease!;
+  const g = { dx: -120, dy: 0 } as PanResponderGestureState;
+  await act(async () => {
+    release({} as GestureResponderEvent, g);
+    g.dx = 0; // as React Native does straight after
+    jest.advanceTimersByTime(1000);
+  });
+  expect(shows('Torch')).toBe(true);
+  create_.mockRestore();
 });
 
 test('tiles: defaults, unknown ones dropped, order and the search', () => {
