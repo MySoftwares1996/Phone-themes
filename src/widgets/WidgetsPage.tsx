@@ -477,10 +477,10 @@ function WidgetMenu({
   onMove,
   onRemove,
   onArrange,
-  onBacking,
+  onWords,
   onClose,
 }: {
-  onBacking: (backing: boolean) => void;
+  onWords: (words: PlacedWidget['words']) => void;
   /** Into edit mode, to drag widgets about; missing when already there. */
   onArrange?: () => void;
   widget: PlacedWidget;
@@ -566,13 +566,13 @@ function WidgetMenu({
           </View>
           {widget.type === 'android' && settings.widgetStyle === 'clear' && (
             <View style={styles.menuBlock}>
-              <Text style={ui.label}>Behind this widget</Text>
-              <Segmented<'light' | 'none'>
-                options={['light', 'none']}
-                value={widget.backing === false ? 'none' : 'light'}
-                label={(v) => (v === 'light' ? 'Light panel' : 'Nothing')}
+              <Text style={ui.label}>Text colour</Text>
+              <Segmented<'auto' | 'panel' | 'app'>
+                options={['auto', 'panel', 'app']}
+                value={widget.words ?? 'auto'}
+                label={(v) => ({ auto: 'Auto', panel: 'Light panel', app: 'Original' })[v]}
                 enabled={() => true}
-                onChange={(v) => onBacking(v === 'light')}
+                onChange={(v) => onWords(v === 'auto' ? undefined : v)}
               />
             </View>
           )}
@@ -1103,7 +1103,7 @@ export function WidgetsPage({
           onResize={(shape) => layout.resize(menuWidget.id, shape.size, shape.step)}
           onMove={(by) => layout.move(menuWidget.id, by)}
           onRemove={() => removeWidget(menuWidget)}
-          onBacking={(backing) => layout.setBacking(menuWidget.id, backing)}
+          onWords={(words) => layout.setWords(menuWidget.id, words)}
           onArrange={
             editing
               ? undefined
