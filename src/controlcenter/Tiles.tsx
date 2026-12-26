@@ -31,10 +31,15 @@ export function TileEditor({ tiles, look, onChange, onCancel, onDone }: {
     ...apps.filter((a) => (q ? a.label.toLowerCase().includes(q) : false)).map((a) => `app:${a.packageName}`),
   ].filter((id) => !tiles.includes(id));
 
-  const row = (id: string) => (
+  const row = (id: string, added: boolean) => (
     <View key={id} style={styles.row}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Add ${name(id)}`} hitSlop={8} onPress={() => onChange([...tiles, id])}>
-        <Ionicons name="add-circle" size={26} color="#1E8E3E" />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${added ? 'Remove' : 'Add'} ${name(id)}`}
+        hitSlop={8}
+        onPress={() => onChange(added ? tiles.filter((t) => t !== id) : [...tiles, id])}
+      >
+        <Ionicons name={added ? 'remove-circle' : 'add-circle'} size={26} color={added ? '#D13438' : '#1E8E3E'} />
       </Pressable>
       <Text style={styles.name}>{name(id)}</Text>
     </View>
@@ -43,17 +48,24 @@ export function TileEditor({ tiles, look, onChange, onCancel, onDone }: {
   return (
     <>
       <EditBar onCancel={onCancel} onDone={onDone} />
-      {on.length > 0 && (
+      {/* Above the grid, so that what is found is not under the keyboard. */}
+      <TextInput accessibilityLabel="Search tiles" placeholder="Add shortcuts: search controls and apps" value={query} onChangeText={setQuery} style={local.field} />
+      {!q && on.length > 0 && (
         <View style={styles.dark}>
-          <EditGrid tiles={on.map(look)} onChange={(next) => onChange(q ? tiles.filter((id) => !on.includes(id) || next.includes(id)) : next)} />
+          <EditGrid tiles={on.map(look)} onChange={onChange} />
           <Text style={styles.hint}>Drag to move. Tap − to remove.</Text>
         </View>
       )}
-      <TextInput accessibilityLabel="Search tiles" placeholder="Add shortcuts: search controls and apps" value={query} onChangeText={setQuery} style={local.field} />
+      {!!q && on.length > 0 && (
+        <>
+          <Heading>On your Control Center</Heading>
+          <Card>{on.map((id) => row(id, true))}</Card>
+        </>
+      )}
       {off.length > 0 && (
         <>
           <Heading>Add</Heading>
-          <Card>{off.map(row)}</Card>
+          <Card>{off.map((id) => row(id, false))}</Card>
         </>
       )}
       {on.length + off.length === 0 && <Note>Nothing by that name.</Note>}

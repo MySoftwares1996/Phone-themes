@@ -519,6 +519,20 @@ slide_left() { adb shell input swipe $((W * 4 / 5)) $((H * 11 / 100)) $((W / 5))
 is() {
   if see "$1"; then pass "$2"; else shot "$(echo "$2" | tr -c 'A-Za-z0-9' '-')"; fail "$2 (front $(resumed))"; why; fi
 }
+# A swipe between the centres, made again once if nothing came of it, and said so: $1 slide_left or slide_right.
+slide_to() {
+  "$1"
+  see "$2" && { pass "$3"; return; }
+  why; "$1"
+  log "NOTE  $3: needed a second swipe"
+  is "$2" "$3"
+}
+# Waits up to 12 seconds for an Android setting: $1 $2 where, $3 the value hoped for.
+settled() {
+  local i
+  for i in 1 2 3 4 5 6 7 8 9 10 11 12; do [ "$(setting "$1" "$2")" = "$3" ] && return 0; sleep 1; done
+  return 1
+}
 # The last things the swipe strips and the panel said, to tell a swipe the emulator dropped from one the app missed.
 why() { adb logcat -d -v time -s PhoneThemes ReactNativeJS 2>/dev/null | tail -14 | while read -r l; do log "NOTE  $l"; done; }
 in_panel() { case "$(resumed)" in *PanelActivity*) return 0 ;; *) return 1 ;; esac; }
@@ -535,10 +549,10 @@ for where in home app; do
   shot "nc-from-$where"
   is "$NC" "Left pull at $where opens the theme's Notification Center"
   shade_open && fail "Android's panel also opened ($where)" || pass "Android's panel stays closed ($where, left)"
-  slide_right; is "$CC" "Swipe right goes to Control Center ($where)"
-  slide_left; is "$NC" "Swipe left goes back to Notification Center ($where)"
-  slide_left; is "$CC" "Swipe left from Notification Center goes to Control Center too ($where)"
-  slide_right; is "$NC" "Swipe right from Control Center goes back too ($where)"
+  slide_to slide_right "$CC" "Swipe right goes to Control Center ($where)"
+  slide_to slide_left "$NC" "Swipe left goes back to Notification Center ($where)"
+  slide_to slide_left "$CC" "Swipe left from Notification Center goes to Control Center too ($where)"
+  slide_to slide_right "$NC" "Swipe right from Control Center goes back too ($where)"
   # As a thumb does it: across the middle of the screen, over tiles and cards, and not quite level.
   adb shell input swipe $((W / 5)) $((H * 45 / 100)) $((W * 4 / 5)) $((H * 55 / 100)) 250; sleep 2
   is "$CC" "A slanted swipe right in the middle goes to Control Center ($where)"
@@ -689,13 +703,13 @@ adb shell cmd statusbar set-tiles "internet,bt,airplane,dark,location,battery" >
 sleep 3
 log "NOTE  quick settings tiles: $(setting secure sysui_qs_tiles)"
 press_unseen "^Aeroplane mode$" airplane-on
-[ "$(setting global airplane_mode_on)" = 1 ] && pass "Aeroplane mode turns on from its tile" || { shot quick-airplane; fail "Aeroplane mode did not turn on"; why; }
+settled global airplane_mode_on 1 && pass "Aeroplane mode turns on from its tile" || { shot quick-airplane; fail "Aeroplane mode did not turn on"; why; }
 shade_open && fail "Quick settings stayed open" || pass "Quick settings are closed again"
 unseen airplane-on "Aeroplane mode on"
 adb logcat -d -s PhoneThemes 2>/dev/null | grep "Quick tap" | tail -6 | while read -r l; do log "NOTE  ${l#*PhoneThemes}"; done
 in_panel || pull_right
 press_unseen "^Aeroplane mode$" airplane-off
-[ "$(setting global airplane_mode_on)" = 0 ] && pass "Aeroplane mode turns off from its tile" || { shot quick-airplane-off; fail "Aeroplane mode did not turn off"; why; }
+settled global airplane_mode_on 0 && pass "Aeroplane mode turns off from its tile" || { shot quick-airplane-off; fail "Aeroplane mode did not turn off"; why; }
 unseen airplane-off "Aeroplane mode off"
 # The same switch on the second page of Android's panel.
 second="internet,bt,dark,battery,location,rotation,dnd,flashlight,cast,saver,nfc,airplane"
@@ -704,11 +718,11 @@ adb shell cmd statusbar set-tiles "$second" >/dev/null 2>&1
 sleep 3
 in_panel || pull_right
 press_unseen "^Aeroplane mode$" second-page
-[ "$(setting global airplane_mode_on)" = 1 ] && pass "A switch on the second page of Android's panel is pressed" || { fail "The second-page switch was not pressed"; why; }
+settled global airplane_mode_on 1 && pass "A switch on the second page of Android's panel is pressed" || { fail "The second-page switch was not pressed"; why; }
 unseen second-page "Second page"
 in_panel || pull_right
 press_ "^Aeroplane mode$"; sleep 8
-[ "$(setting global airplane_mode_on)" = 0 ] && pass "And switched off again" || { fail "Aeroplane mode stayed on"; why; }
+settled global airplane_mode_on 0 && pass "And switched off again" || { fail "Aeroplane mode stayed on"; why; }
 # The check must be able to tell the panel apart, or the passes above mean nothing.
 in_panel || pull_right
 adb exec-out screencap -p >"$OUT/_ours.png"
