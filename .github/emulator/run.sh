@@ -528,6 +528,8 @@ sleep 3
 for where in home app; do
   if [ $where = app ]; then adb shell am start -a android.settings.SETTINGS >/dev/null 2>&1; sleep 3; else home; fi
   before=$(resumed)
+  # A slow emulator may not have the screen in front yet: nothing to come back to would fail the checks after.
+  [ -n "$before" ] || { sleep 5; before=$(resumed); }
   for try in 1 2 3; do pull_left; in_panel && break; sleep 5; done
   [ "$try" = 1 ] || log "NOTE  The left pull at $where needed $try tries"
   shot "nc-from-$where"
@@ -632,8 +634,24 @@ slide_right
 is "$CC" "Swipe works from the history list"
 home; pull_right
 # Scrolls down until a node is named $1.
+# Control Center keeps most shortcuts in small pages moved sideways, with dots under them. There, the pages are
+# turned (back to the first, then on): a swipe up would close the centre.
+turn_pages_to() {
+  local dots y i
+  dots=$(find_node "^Page [0-9]+ of [0-9]+$") || return 2
+  y=$((${dots#* } - H * 6 / 100))
+  for i in right right right left left left; do
+    if [ $i = right ]; then adb shell input swipe $((W / 5)) $y $((W * 4 / 5)) $y 300
+    else adb shell input swipe $((W * 4 / 5)) $y $((W / 5)) $y 300; fi
+    sleep 1; dump; find_node "$1" >/dev/null && return 0
+  done
+  return 1
+}
 scroll_to() {
-  local i
+  local i turned
+  dump; find_node "$1" >/dev/null && return 0
+  turn_pages_to "$1"; turned=$?
+  [ $turned = 2 ] || return $turned
   for i in 1 2 3 4 5 6 7 8 9; do
     dump; find_node "$1" >/dev/null && return 0
     adb shell input swipe $((W / 2)) $((H * 78 / 100)) $((W / 2)) $((H * 38 / 100)) 900; sleep 1
@@ -720,17 +738,21 @@ n=$(shots); press_ "^Screenshot$"; sleep 5
 [ "$(shots)" -gt "$n" ] && pass "Screenshot tile saves a screenshot" || fail "No screenshot was saved"
 in_panel && fail "The panel stayed open for the screenshot" || pass "The panel closes before the screenshot"
 home; pull_right
-if press_ "^Edit tiles$" && press_ "^More settings$"; then
-  press_ "^Make QR$" && sleep 1 && tap_node "^Make a QR code$" && sleep 1 && adb shell input text "hello" && sleep 2
+if press_ "^Make QR$"; then
+  sleep 1; tap_node "^Make a QR code$" && sleep 1 && adb shell input text "hello" && sleep 2
   shot make-qr
   is 'content-desc="QR code"' "A QR code is drawn for typed text"
-  back; sleep 1; in_panel || pull_right
-  tap_node "^Done$"; sleep 1; scroll_up
+  back; sleep 1
+else
+  shot no-make-qr; fail "No Make QR shortcut"
+fi
+home; pull_right
+if press_ "^Edit tiles$" && press_ "^More settings$"; then
   scroll_to "^Screen off after$|^SCREEN OFF AFTER$" && pass "More shows the other settings" || fail "More did not open"
   scroll_to "^This phone$|^THIS PHONE$" && pass "The phone's own details show" || fail "No This phone section"
   shot this-phone
 else
-  shot no-more; fail "No More tile"
+  shot no-more; fail "No More settings button"
 fi
 home; pull_right
 add_tile saver "Battery saver"
