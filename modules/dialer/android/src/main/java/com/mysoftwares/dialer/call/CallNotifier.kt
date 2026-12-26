@@ -59,11 +59,6 @@ object CallNotifier {
             .setOngoing(true)
             .setContentIntent(open)
             .setPriority(if (loud) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_LOW)
-        // For the launcher's call pill: it stays away while ringing and while the call screen is in front.
-        b.addExtras(android.os.Bundle().apply {
-            putBoolean("pt.ringing", ringing)
-            putBoolean("pt.screenShowing", screenShowing)
-        })
         if (ringing) {
             if (loud) b.setFullScreenIntent(open, true)
             b.addAction(0, ctx.getString(R.string.dialer_decline), action(ctx, ACTION_HANGUP, 1))
