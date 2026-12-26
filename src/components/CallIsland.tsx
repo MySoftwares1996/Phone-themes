@@ -15,8 +15,14 @@ export function useOngoingCall() {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!live) return;
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
+    const tick = () => setNow(Date.now());
+    // At once too: the clock read when this screen was drawn can be hours old.
+    const first = setTimeout(tick, 0);
+    const id = setInterval(tick, 1000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(id);
+    };
   }, [live]);
   if (!ui || !live) return null;
   const seconds = ui.connectTimeMs > 0 ? Math.max(0, Math.floor((now - ui.connectTimeMs) / 1000)) : 0;

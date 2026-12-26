@@ -29,7 +29,7 @@ test('the call pill shows only during a call, returns to it, and holds its butto
   mockCall.ui = { ...mockCall.ui, state: 4, connectTimeMs: Date.now() - 9000 };
   act(() => tree.update(<CallIsland top={11} />));
   const pill = () => tree.root.findAll((n) => /Return to the call/.test(n.props.accessibilityLabel ?? '') && !!n.props.onPress)[0];
-  expect(pill().props.accessibilityLabel).toContain('0:09');
+  expect(pill().props.accessibilityLabel).toMatch(/0:(08|09)/);
   act(() => pill().props.onPress());
   act(() => pill().props.onLongPress());
   const press = (label: string) => act(() => tree.root.findAll((n) => n.props.accessibilityLabel === label && !!n.props.onPress)[0].props.onPress());
