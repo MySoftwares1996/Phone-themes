@@ -1,0 +1,48 @@
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/QuickTap.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/QuickTap.kt
+index 1aebf6b..a077a32 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/QuickTap.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/QuickTap.kt
+@@ -46,6 +46,8 @@ object QuickTap {
+     "darkMode" to listOf("dark mode", "dark theme"),
+     "nfc" to listOf("nfc"),
+     "nightLight" to listOf("night light", "eye comfort", "eye protection"),
++    "cast" to listOf("screen cast", "screencast", "cast", "smart view"),
++    "vpn" to listOf("vpn"),
+     // The phone's own recorder, in place of asking to share the screen with this app.
+     "record" to listOf("screen record", "screen recorder"),
+   )
+@@ -149,6 +151,8 @@ object QuickTap {
+       // a further page, so one that shows as off is passed over until the pages have been looked through.
+       val tile = find(service, names)?.takeUnless { id == "airplane" && tries < LAST_PAGE_TRY && airplaneOn(service) && !it.isChecked }
+       if (tile != null && tile.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
++        // For the problem report: what was pressed, when a press brings up a page instead of switching.
++        Log.i(TAG, "Quick tap: pressed ${nameOf(tile, 0)?.take(24)} (${tile.className}, checkable ${tile.isCheckable})")
+         main.postDelayed({ finish(service) }, 500)
+       } else if (tries > 2 && !open(service)) {
+         // Closed by the person: nothing more is pressed or said.
+diff --git a/src/controlcenter/Controls.tsx b/src/controlcenter/Controls.tsx
+index 3a149cb..b8399cd 100644
+--- a/src/controlcenter/Controls.tsx
++++ b/src/controlcenter/Controls.tsx
+@@ -204,9 +204,10 @@ export function Controls({ cc, onClose }: {
+   /** For what Android lets no app switch: its quick settings are opened and the switch pressed there. */
+   const quick = (id: string) => {
+     const result = cc.quickTap?.(id);
+-    if (result === undefined) return open(CONTROLS.find((c) => c.id === id)?.page ?? id);
++    // An older app that has no button for this one opens its settings page instead.
++    if (result === undefined || result === 'unsupported') return open(CONTROLS.find((c) => c.id === id)?.page ?? id);
+     setAsk(result === 'needs_service' ? 'service' : null);
+-    if (result === 'failed' || result === 'unsupported') setMessage('The phone could not do that.');
++    if (result === 'failed') setMessage('The phone could not do that.');
+   };
+ 
+   const bluetooth = () => {
+@@ -250,6 +251,8 @@ export function Controls({ cc, onClose }: {
+       case 'darkMode':
+       case 'nfc':
+       case 'nightLight':
++      case 'cast':
++      case 'vpn':
+         return quick(id);
+       case 'record':
+         if (state.recording) return void act('recordStop');
