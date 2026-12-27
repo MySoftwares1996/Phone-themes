@@ -1,5 +1,6 @@
 import { themed } from '../pixel/md';
 import { LauncherKit } from '../../modules/launcher-kit';
+import { DEFAULT_LOCK, normalizeLock, type LockConfig } from '../lockscreen/config';
 import { Text } from '../design/systemFont';
 import { noted } from '../support/errorLog';
 
@@ -11,10 +12,20 @@ export type NcLook = {
   stack: boolean;
   /** Apps whose words are left out here. */
   hidden: string[];
+  /** The large clock's glass, font and colour, chosen like the lock screen's. 'compact' is the plain figures. */
+  face: NcFace;
 };
 
+export type NcFace = Pick<LockConfig, 'style' | 'font' | 'color' | 'finish' | 'clarity' | 'weight'>;
+
+/** A saved face made whole, by the lock screen's own rules; nothing saved is Glass. */
+function faceOf(saved: unknown): NcFace {
+  const { style, font, color, finish, clarity, weight } = normalizeLock({ ...DEFAULT_LOCK, ...(saved && typeof saved === 'object' ? saved : {}) });
+  return { style, font, color, finish, clarity, weight };
+}
+
 export const CLOCK = { min: 36, max: 110, usual: 64 };
-export const DEFAULT_NC: NcLook = { clock: 0, stack: true, hidden: [] };
+export const DEFAULT_NC: NcLook = { clock: 0, stack: true, hidden: [], face: faceOf(null) };
 
 export function loadNc(): NcLook {
   try {
@@ -23,6 +34,7 @@ export function loadNc(): NcLook {
       clock: typeof s.clock === 'number' && s.clock > 0 ? Math.min(CLOCK.max, Math.max(CLOCK.min, s.clock)) : 0,
       stack: s.stack !== false,
       hidden: Array.isArray(s.hidden) ? s.hidden.filter((p): p is string => typeof p === 'string') : [],
+      face: faceOf(s.face),
     };
   } catch (e) {
     noted('NotificationCenter')(e);

@@ -13,8 +13,9 @@ test('a whole home screen moves with all its widgets', () => {
 
 test('the Notification Center set-up is kept, and nonsense is put right', () => {
   expect(loadNc()).toEqual(DEFAULT_NC);
-  saveNc({ clock: 500, stack: false, hidden: ['p'] });
-  expect(loadNc()).toEqual({ clock: 110, stack: false, hidden: ['p'] });
+  saveNc({ clock: 500, stack: false, hidden: ['p'], face: { ...DEFAULT_NC.face, style: 'neon', color: 'rose' } });
+  expect(loadNc()).toEqual({ clock: 110, stack: false, hidden: ['p'], face: { ...DEFAULT_NC.face, style: 'neon', color: 'rose' } });
+  expect(DEFAULT_NC.face.style).toBe('tallGlass');
   mockFake.store.set('ncLook', 'not json');
   expect(loadNc()).toEqual(DEFAULT_NC);
 });

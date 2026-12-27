@@ -12,7 +12,8 @@ import { space } from '../design/tokens';
 import { AppBadge } from './Entry';
 import { CallCard } from './CallCard';
 import { Fan } from './Fan';
-import { ClockFace, loadNc } from './NcLook';
+import { NcClock } from './NcClock';
+import { loadNc, saveNc } from './NcLook';
 import { NcFoot } from './NcFoot';
 import { useStepBack } from './useStepBack';
 import { crystal, readGlass } from './glass';
@@ -112,7 +113,7 @@ export function Now({ items: all, onOpened }: { items: AppNotification[]; onOpen
   }, []);
 
   // The owner's own set-up of this page.
-  const [nc] = useState(loadNc);
+  const [nc, setNc] = useState(loadNc);
   const [items, swept] = useLeftovers(all);
   const id = (n: AppNotification) => `${n.key} ${n.postTime}`;
   const muted = useMutedApps();
@@ -158,7 +159,16 @@ export function Now({ items: all, onOpened }: { items: AppNotification[]; onOpen
   const clock = (
     <View>
       <Text style={styles.date}>{new Date(now).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}</Text>
-      <ClockFace now={now} size={nc.clock || 96} />
+      <NcClock
+        now={now}
+        size={nc.clock || 96}
+        face={nc.face}
+        onChange={(face) => {
+          const next = { ...nc, face };
+          saveNc(next);
+          setNc(next);
+        }}
+      />
     </View>
   );
 

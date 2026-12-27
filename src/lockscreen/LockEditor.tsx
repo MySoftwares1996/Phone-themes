@@ -224,7 +224,7 @@ const stretched = (lock: LockConfig) => lock.style === 'tall' || lock.style === 
 type Setting = { lock: LockConfig; set: (p: Partial<LockConfig>) => void };
 
 /** The font's "12" cards and the thickness. */
-function Lettering({ lock, set }: Setting) {
+export function Lettering({ lock, set }: Setting) {
   const weight = Math.max(0, WEIGHTS.findIndex((w) => w.id === lock.weight));
   return (
     <>
@@ -265,7 +265,7 @@ function Lettering({ lock, set }: Setting) {
 }
 
 /** How strong the glass is, or how solid digits look. */
-function Looks({ lock, set }: Setting) {
+export function Looks({ lock, set }: Setting) {
   if (lock.style === 'tallGlass') {
     return (
       <>
@@ -292,7 +292,7 @@ function Looks({ lock, set }: Setting) {
   );
 }
 
-function Swatches({ lock, set }: Setting) {
+export function Swatches({ lock, set }: Setting) {
   return (
     <>
       {COLORS.map((c) => (
