@@ -18,7 +18,7 @@ import { gigabytes, readCcSettings, TIMEOUTS, timeoutName } from './logic';
 import { controlCenter, readSaved, writeSaved, type PhoneState } from './native';
 import { MusicCard } from './MusicCard';
 import { Button, local, Note, Pills } from './parts';
-import { LinkTile, MusicPage, Rail, type Face } from './CcFaces';
+import { faceAt, faces, LinkTile, MusicPage, Rail, type Face } from './CcFaces';
 import { Soft } from './Soft';
 import { useStepBack } from './useStepBack';
 import { LIT, Picture, PillTile, RoundTile, type TileLook } from './TileViews';
@@ -170,6 +170,20 @@ export function Controls({ cc, onClose }: {
     setFace('main');
   }, [sheet]);
   useStepBack(editing || more || !!sheet || face !== 'main', back);
+  // A swipe up or down on the panel turns the page; not while something else is on show.
+  const paged = !editing && !more && !sheet && !held;
+  useEffect(() => {
+    if (!paged) return;
+    faces.turn = (way) => {
+      const to = faceAt(face, way);
+      if (to === face) return false;
+      turn(to);
+      return true;
+    };
+    return () => {
+      faces.turn = null;
+    };
+  });
   const [settings, setSettings] = useState(withMoreShortcuts);
   const [device] = useState(() => cc.getDevice?.());
   const [paired, setPaired] = useState<string[] | null>(() => cc.getBluetoothDevices?.() ?? null);

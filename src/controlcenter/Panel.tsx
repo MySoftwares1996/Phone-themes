@@ -11,6 +11,7 @@ import { reduceMotion } from '../design/motionPrefs';
 import { slide } from '../design/slide';
 import { space } from '../design/tokens';
 import { useNotifications } from '../hooks/useNotifications';
+import { faces } from './CcFaces';
 import { Controls } from './Controls';
 import { controlCenter } from './native';
 import { Now } from './Now';
@@ -142,6 +143,10 @@ export function Panel({ kind: opened, onClose, blurred }: { kind: PanelKind; onC
   // What is on show follows the finger, and the other one comes with it.
   const [swipe] = useState(() => {
     let up = false;
+    // Pulled down, for the page before in Control Center.
+    let down = false;
+    // A swipe up that begins low on the screen closes, whichever page is on show.
+    let low = false;
     const place = (dx: number) => {
       const side = Math.sign(dx) || 1;
       at[front.kind].setValue(dx);
@@ -155,13 +160,15 @@ export function Panel({ kind: opened, onClose, blurred }: { kind: PanelKind; onC
     };
     return PanResponder.create({
       onMoveShouldSetPanResponderCapture: (_, g) => {
-        up = !isAcross(g.dx, g.dy) && isUp(g.dx, g.dy) && atEnd(lists[front.kind]);
+        up = !faces.onRail && !isAcross(g.dx, g.dy) && isUp(g.dx, g.dy) && atEnd(lists[front.kind]);
+        down = !faces.onRail && front.kind === 'controls' && !!faces.turn && lists.controls.offset <= 0 && isUp(g.dx, -g.dy);
+        low = g.y0 > Dimensions.get('window').height * 0.75;
         // Sideways on a notification is for clearing it.
-        return up || (both && isAcross(g.dx, g.dy) && !onCard.now);
+        return up || down || (both && isAcross(g.dx, g.dy) && !onCard.now);
       },
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {
-        if (up || reduceMotion()) return;
+        if (up || down || reduceMotion()) return;
         const next = other(front.kind);
         at[front.kind].stopAnimation();
         at[next].stopAnimation();
@@ -170,12 +177,17 @@ export function Panel({ kind: opened, onClose, blurred }: { kind: PanelKind; onC
         setMoving(true);
       },
       onPanResponderMove: (_, g) => {
-        if (!up && !reduceMotion()) place(g.dx);
+        if (!up && !down && !reduceMotion()) place(g.dx);
       },
       onPanResponderTerminate: () => back(1),
       onPanResponderRelease: (_, g) => {
         if (up) {
-          if (g.dy < -60) leave();
+          // In Control Center a swipe up goes on to the next page first; on the last one, or from low down, it closes.
+          if (g.dy < -60 && !(front.kind === 'controls' && !low && faces.turn?.(1))) leave();
+          return;
+        }
+        if (down) {
+          if (g.dy > 60) faces.turn?.(-1);
           return;
         }
         // Kept now: React Native empties the gesture's numbers as soon as the finger is up.
@@ -232,7 +244,7 @@ export function Panel({ kind: opened, onClose, blurred }: { kind: PanelKind; onC
               onScroll={(e) => lists[page].scrolled(e.nativeEvent.contentOffset.y)}
               onScrollBeginDrag={() => lists[page].beganDrag()}
               onScrollEndDrag={(e) => {
-                if (lists[page].pulledPast(e.nativeEvent.contentOffset.y)) leave();
+                if (lists[page].pulledPast(e.nativeEvent.contentOffset.y) && !(page === 'controls' && faces.turn?.(1))) leave();
               }}
               showsVerticalScrollIndicator={false}
             >

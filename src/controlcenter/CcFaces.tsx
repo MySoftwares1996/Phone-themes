@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Image, StyleSheet, View, type ViewStyle } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Image, PanResponder, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { Slider } from '../components/Slider';
 import { Text } from '../design/systemFont';
@@ -18,10 +19,54 @@ const FACES: { id: Face; icon: IconName; name: string }[] = [
 /** The colour of a connection's circle while it is on. */
 const BLUE = '#2F95FF';
 
-/** The small signs down the right edge: which page is on show, and a tap goes to another. */
+/** How far apart the signs are. */
+const STEP = 40;
+
+/**
+ * What the panel needs to know of the pages: `turn` goes one on (1) or back (-1) and says whether there was one to go
+ * to; `onRail` while the finger is on the signs, which have a swipe of their own.
+ */
+export const faces: { onRail: boolean; turn: ((way: 1 | -1) => boolean) | null } = { onRail: false, turn: null };
+
+/** The page `by` places along from `face`, stopping at the first and last. */
+export const faceAt = (face: Face, by: number): Face => FACES[Math.max(0, Math.min(FACES.length - 1, FACES.findIndex((f) => f.id === face) + by))].id;
+
+/** The small signs down the right edge: which page is on show. Tap one, or slide a finger along them. */
 export function Rail({ face, onChange }: { face: Face; onChange: (face: Face) => void }) {
+  // The gesture is made once; it is told the page and what to call each time they change.
+  const [now] = useState(() => ({ face, onChange }));
+  useEffect(() => {
+    Object.assign(now, { face, onChange });
+  });
+  const [pan] = useState(() => {
+    let from: Face = 'main';
+    let at: Face = 'main';
+    return PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_, g) => Math.abs(g.dy) > 8 && Math.abs(g.dy) > Math.abs(g.dx),
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: () => {
+        from = at = now.face;
+      },
+      onPanResponderMove: (_, g) => {
+        const to = faceAt(from, Math.round(g.dy / STEP));
+        if (to !== at) now.onChange((at = to));
+      },
+    });
+  });
+  const lifted = () => {
+    faces.onRail = false;
+  };
   return (
-    <View style={styles.rail}>
+    <View
+      {...pan.panHandlers}
+      hitSlop={12}
+      onTouchStart={() => {
+        faces.onRail = true;
+      }}
+      onTouchEnd={lifted}
+      onTouchCancel={lifted}
+      style={styles.rail}
+    >
       {FACES.map((f) => (
         <Soft key={f.id} accessibilityRole="tab" accessibilityLabel={f.name} accessibilityState={{ selected: face === f.id }} hitSlop={10} onPress={() => onChange(f.id)} style={[styles.sign, face !== f.id && styles.faint]}>
           <Ionicons name={f.icon} size={16} color="#FFFFFF" />

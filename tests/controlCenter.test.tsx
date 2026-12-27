@@ -377,6 +377,32 @@ test('tiles: defaults, unknown ones dropped, order and the search', () => {
   expect(qrRows('hello')!.length).toBe(21);
 });
 
+test('a swipe up or down turns the Control Center page, and only the last one closes', async () => {
+  const create_ = jest.spyOn(PanResponder, 'create');
+  let closed = 0;
+  await act(async () => {
+    r = create(<Panel kind="controls" onClose={() => (closed += 1)} />);
+  });
+  const panel = create_.mock.calls.map((c) => c[0]).find((c) => c.onPanResponderRelease && c.onPanResponderTerminate)!;
+  const swipe = async (dy: number) => {
+    const g = { dx: 0, dy, y0: 300 } as PanResponderGestureState;
+    await act(async () => {
+      expect(panel.onMoveShouldSetPanResponderCapture!({} as GestureResponderEvent, g)).toBe(true);
+      panel.onPanResponderRelease!({} as GestureResponderEvent, g);
+    });
+  };
+  const on = (label: string) => r.root.findAll((n) => n.props?.accessibilityLabel === label).length > 0;
+  await swipe(-200);
+  expect(on('Music volume') || on('Sound output')).toBe(true);
+  await swipe(-200);
+  expect(on('Aeroplane mode')).toBe(true);
+  await swipe(200);
+  expect(on('Sound output')).toBe(true);
+  expect(closed).toBe(0);
+  create_.mockRestore();
+  await act(async () => r.unmount());
+});
+
 test('one app\u2019s notifications can be cleared from its card', async () => {
   const kit = jest.requireMock('../modules/launcher-kit').LauncherKit;
   const gone: string[] = [];
