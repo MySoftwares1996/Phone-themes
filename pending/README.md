@@ -5,13 +5,12 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 
 ## Parked now
 
-Nothing. The Bank mode and code audit fixes went into the APK the owner asked for on 27 Dec, with the Bank mode button
-working as a direct on and off. Not tried on a phone yet.
+- `remove-bank-setup.patch`: the owner chose the plain Bank mode button and asked for the unused code to go (27 Dec).
+  Removes the Android side of automatic Bank mode and its on-phone setup: two files, two permissions, three libraries.
+  The screens' side is already gone. Tests pass with it applied; not built.
 
-The on-phone setup for it (Settings, Phone check) went into the APK after. Automatic Bank mode went into the APK the owner asked for on 27 Dec (the second that day). Not tried on a phone
-yet. It needs, once, from a computer with USB debugging on:
-`adb shell pm grant com.phonethemes.launcher android.permission.WRITE_SECURE_SETTINGS`
-(on ColorOS also turn on "Disable permission monitoring" in Developer options; turn both off again afterwards).
+The last APK the owner asked for (27 Dec, the third that day) has the Bank mode button and the code audit fixes. Not
+tried on a phone yet.
 
 The fix that stops the call pill coming back over the call screen went into the APK the owner asked for on
 27 Dec. Not tried on a phone yet.

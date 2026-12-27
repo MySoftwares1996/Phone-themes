@@ -277,12 +277,8 @@ export function Controls({ cc, onClose }: {
       case 'screenshot':
         return void act('screenshot', 0, onClose);
       case 'bankMode': {
-        // A plain on and off button. The optional automatic setup only adds to it.
+        // A plain on and off button.
         if (!state.service) {
-          if (LauncherKit?.turnOnLockService?.()) {
-            setMessage('Bank mode off.');
-            return read();
-          }
           // Android lets no app switch this on by itself: its own page is opened, one tap from done.
           LauncherKit?.openLockServiceSettings();
           ToastAndroid.show('Turn on “Phone Themes swipe and lock screen” to end Bank mode.', ToastAndroid.LONG);
