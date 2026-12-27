@@ -219,11 +219,8 @@ export function Controls({ cc, onClose }: {
   };
 
   const bluetooth = () => {
-    // Pressed in quick settings both ways, so Android's own question never comes up. The question stays for a phone
-    // where the accessibility service is off, or an older app.
+    // Off: pressed in quick settings, as Android gives apps no other way. On: Android's own small "Allow" box.
     if (state.bluetooth) return quick('bluetooth');
-    const pressed = cc.quickTap?.('bluetooth');
-    if (pressed === 'ok') return setAsk(null);
     if (act('bluetoothOn') !== 'needs_bluetooth') return;
     PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT)
       .then((answer) => {
@@ -254,14 +251,16 @@ export function Controls({ cc, onClose }: {
         return set(id, state[id] ? 0 : 1);
       case 'bluetooth':
         return bluetooth();
+      // Android's own small pop-up over this screen, with the switch in it: no quick settings, no settings page.
       case 'wifi':
       case 'mobileData':
+      case 'nfc':
+        return open(id);
       case 'airplane':
       case 'hotspot':
       case 'location':
       case 'batterySaver':
       case 'darkMode':
-      case 'nfc':
       case 'nightLight':
       case 'cast':
       case 'vpn':

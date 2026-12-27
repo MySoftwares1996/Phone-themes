@@ -7,11 +7,9 @@ import type { AppGroup } from '../appGroups';
 import { showRename } from '../appMenu';
 import { radius, space, type } from '../design/tokens';
 import { Text } from '../design/systemFont';
-import { ICON_DP } from '../settings/homeOptions';
+import { GROUP_COLUMNS, ICON_DP } from '../settings/homeOptions';
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import { InstalledAppIcon } from './InstalledAppIcon';
-
-const COLUMNS = 3;
 
 /**
  * An opened App Library group, like an iPhone folder: its name and a box of its apps over the faded library. A tap
@@ -33,8 +31,9 @@ export function GroupPopup({
   inset?: { top: number; bottom: number };
 }) {
   const { width } = useWindowDimensions();
-  const { settings } = useLauncherSettings();
-  const tile = Math.min(ICON_DP[settings.iconSize], Math.floor((width - space.xl * 2) / COLUMNS) - space.lg);
+  const { settings, update } = useLauncherSettings();
+  const columns = settings.groupColumns;
+  const tile = Math.min(ICON_DP[settings.iconSize], Math.floor((width - space.xl * 2) / columns) - space.lg);
   return (
     <Appear style={[styles.fill, inset && { paddingTop: inset.top + space.lg, paddingBottom: inset.bottom + space.lg }]}>
       <Pressable
@@ -62,11 +61,26 @@ export function GroupPopup({
           onMomentumScrollEnd={(e) => onScrolled(e.nativeEvent.contentOffset.y)}
         >
           {group.apps.map((app) => (
-            <View key={app.packageName} style={styles.item}>
+            <View key={app.packageName} style={[styles.item, { width: `${100 / columns}%` }]}>
               <InstalledAppIcon app={app} width="100%" tileSize={tile} onOpened={onOpened} />
             </View>
           ))}
         </ScrollView>
+      </View>
+      {/* One choice for every group. */}
+      <View style={styles.choices}>
+        {GROUP_COLUMNS.map((n) => (
+          <Pressable
+            key={n}
+            accessibilityRole="button"
+            accessibilityLabel={`${n} apps in a row`}
+            accessibilityState={{ selected: n === columns }}
+            onPress={() => update({ groupColumns: n })}
+            style={[styles.choice, n === columns && styles.chosen]}
+          >
+            <Text style={[styles.choiceText, n === columns && styles.chosenText]}>{n} in a row</Text>
+          </Pressable>
+        ))}
       </View>
     </Appear>
   );
@@ -80,5 +94,10 @@ const styles = StyleSheet.create({
   // As tall as its apps need, up to the screen; only then does it scroll.
   box: { flexShrink: 1, borderRadius: radius.large, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.16)' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', paddingVertical: space.lg, paddingHorizontal: space.sm },
-  item: { width: `${100 / COLUMNS}%`, paddingVertical: space.sm },
+  item: { paddingVertical: space.sm },
+  choices: { flexDirection: 'row', justifyContent: 'center', gap: space.sm, marginTop: space.md },
+  choice: { minHeight: 36, justifyContent: 'center', paddingHorizontal: space.md, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.16)' },
+  chosen: { backgroundColor: '#FFFFFF' },
+  choiceText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
+  chosenText: { color: '#111111' },
 });

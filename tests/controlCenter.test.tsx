@@ -176,7 +176,9 @@ test('silent is skipped until it is allowed, and Wi-Fi is switched through quick
   expect(mockCalls).toContainEqual(['set', 'ringer', 1]);
   await press('Close more settings');
   await press('Wi-Fi');
-  expect(mockCalls).toContainEqual(['quick', 'wifi']);
+  // Android's own small pop-up, not quick settings.
+  expect(mockCalls).toContainEqual(['page', 'wifi']);
+  expect(mockCalls.some((c) => c[0] === 'quick')).toBe(false);
 });
 
 test('shortcuts can be removed and added', async () => {

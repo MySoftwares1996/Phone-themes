@@ -1,6 +1,8 @@
 /** The choices under Settings → Home screen, and what each one means on screen. */
 export const DRAWER_VIEWS = ['all', 'library'] as const;
 export const GRID_COLUMNS = [4, 5, 6] as const;
+/** Apps in each row of an opened App Library group. */
+export const GROUP_COLUMNS = [3, 4, 5] as const;
 export const GRID_ROWS = [4, 5, 6] as const;
 export const ICON_SHAPES = ['system', 'circle', 'rounded', 'squircle', 'square'] as const;
 export const ICON_SIZES = ['small', 'medium', 'large'] as const;
@@ -38,6 +40,7 @@ export type HomeOptions = {
   workScreen: boolean;
   workFrom: (typeof WORK_FROM)[number];
   workTo: (typeof WORK_TO)[number];
+  groupColumns: (typeof GROUP_COLUMNS)[number];
   workSaturday: boolean;
   /** The bottom row's apps chosen by hand, in order; '' keeps the phone's own app for that place. */
   dock: string[];
@@ -56,6 +59,7 @@ export type HomeOptions = {
 export const HOME_DEFAULTS: HomeOptions = {
   drawerView: 'library',
   columns: 5,
+  groupColumns: 3,
   rows: 6,
   themedIcons: false,
   searchBar: true,
@@ -92,6 +96,7 @@ export function readHomeOptions(saved: Record<string, unknown>): HomeOptions {
   return {
     drawerView: one(saved.drawerView, DRAWER_VIEWS, d.drawerView),
     columns: one(saved.columns, GRID_COLUMNS, d.columns),
+    groupColumns: one(saved.groupColumns, GROUP_COLUMNS, d.groupColumns),
     rows: one(saved.rows, GRID_ROWS, d.rows),
     themedIcons: flag(saved.themedIcons, d.themedIcons),
     searchBar: flag(saved.searchBar, d.searchBar),
