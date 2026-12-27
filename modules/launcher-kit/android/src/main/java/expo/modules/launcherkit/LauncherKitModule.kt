@@ -201,6 +201,9 @@ class LauncherKitModule : Module() {
     // Banking apps refuse to run while any accessibility service is on: the owner can have it switched off from here.
     // Only Android's Settings can switch it on again.
     Function("turnOffLockService") { LockScreenService.instance?.disableSelf() != null }
+    // Automatic Bank mode: whether it has its permission, and the one-time setup that gets it on the phone itself.
+    Function("isBankAuto") { BankPause.allowed(context) }
+    Function("startBankSetup") { BankSetup.start(context) }
     Function("callIslandShowing") { CallIsland.showing }
     Function("unlockLockScreen") {
       val lock = LockScreenActivity.current ?: return@Function false

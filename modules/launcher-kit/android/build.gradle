@@ -19,7 +19,15 @@ android {
   }
 }
 
+repositories {
+  maven { url 'https://www.jitpack.io' }
+}
+
 dependencies {
+  // Automatic Bank mode's one-time setup (BankSetup.kt): talks to the phone's own Wireless debugging.
+  implementation 'com.github.MuntashirAkon:libadb-android:3.1.1'
+  implementation 'com.github.MuntashirAkon:sun-security-android:1.1'
+  implementation 'org.conscrypt:conscrypt-android:2.5.3'
   // React Native views: the hosted widget view (WidgetHost.kt) is one.
   implementation 'com.facebook.react:react-android'
   // The Control Center's QR scanner: Google's own scanning screen, no camera permission.

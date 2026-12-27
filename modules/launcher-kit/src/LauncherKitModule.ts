@@ -83,6 +83,10 @@ declare class LauncherKitModule extends NativeModule<{
   callIslandShowing?(): boolean;
   /** Switches the accessibility service off (only Android's Settings switches it on). Absent from older apps. */
   turnOffLockService?(): boolean;
+  /** Whether Bank mode switches the service off and on by itself. Absent from older apps. */
+  isBankAuto?(): boolean;
+  /** The one-time setup for that, done on the phone. Absent from older apps. */
+  startBankSetup?(): 'done' | 'started' | 'developer' | 'notifications' | 'unsupported';
   /** Android's own unlock (fingerprint, face or PIN), then the lock screen goes. */
   unlockLockScreen(): boolean;
   /** Returns whether the torch is now on. */

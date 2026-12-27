@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+  <!-- Bank mode's setup: finding the phone's own Wireless debugging (Android 17 asks the user first). -->
+  <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
   <!-- Automatic Bank mode: given only from a computer (adb), and unused until then. -->
   <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
   <!-- Swipe down on the home screen: pull down Android's own notifications or quick settings (install-time). -->
@@ -89,6 +91,8 @@
       android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode" />
 
     <!-- The swipe from the top of any screen and the lock screen; the user turns it on under Accessibility. -->
+    <receiver android:name="expo.modules.launcherkit.BankSetupReceiver" android:exported="false" />
+
     <service
       android:name="expo.modules.launcherkit.LockScreenService"
       android:label="@string/launcherkit_lock_label"

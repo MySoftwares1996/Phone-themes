@@ -23,7 +23,7 @@ object BankPause {
 
   private fun prefs(context: Context) = context.getSharedPreferences("launcher_kit", Context.MODE_PRIVATE)
 
-  private fun allowed(context: Context) =
+  fun allowed(context: Context) =
     context.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") == PackageManager.PERMISSION_GRANTED
 
   private fun isBank(packageName: String): Boolean {
@@ -47,11 +47,19 @@ object BankPause {
     service.disableSelf()
   }
 
+  /** Off for the setup: back on once the permission has arrived. */
+  fun off(context: Context) {
+    val service = LockScreenService.instance ?: return
+    prefs(context).edit().putBoolean(PAUSED, true).apply()
+    service.disableSelf()
+  }
+
   /** Back on, when it was this that switched it off. */
   fun resume(context: Context) {
-    if (!prefs(context).getBoolean(PAUSED, false)) return
+    // Without the permission the mark is kept, for when the setup has finished.
+    if (!prefs(context).getBoolean(PAUSED, false) || !allowed(context)) return
     runCatching {
-      if (allowed(context)) {
+      run {
         val resolver = context.contentResolver
         val me = ComponentName(context, LockScreenService::class.java)
         val on = Settings.Secure.getString(resolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)

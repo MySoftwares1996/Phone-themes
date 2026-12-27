@@ -1,5 +1,5 @@
 import { useEffect, useReducer } from 'react';
-import { AppState } from 'react-native';
+import { AppState, PermissionsAndroid, Platform, ToastAndroid, type Permission } from 'react-native';
 
 import { LauncherKit } from '../../../modules/launcher-kit';
 import { allowCalls, dialOf, loadEmergency, useCallPermission } from '../../emergency';
@@ -10,6 +10,26 @@ import { Card, Row, TINTS } from './ui';
 
 /** `optional`: nothing is wrong without it, so it is offered and not counted as something to fix. */
 export type Check = { title: string; ok: boolean; optional?: boolean; good: string; bad: string; fix: () => void };
+
+/** What to tell about the Bank mode setup, by how it began. */
+const BANK_SETUP = {
+  done: '',
+  started: 'Turn on Wireless debugging, open the pairing code, then type it in the notification.',
+  developer: 'Tap “Build number” seven times, then press this again.',
+  notifications: 'Allow notifications for Phone Themes first.',
+  unsupported: 'This Android version cannot do it on the phone.',
+} as const;
+
+/** Asks for what the setup needs (notifications for the code; on Android 17 the local network), then begins it. */
+async function startBankSetup() {
+  const version = Number(Platform.Version);
+  if (version >= 33) await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
+  if (version >= 37 && (await PermissionsAndroid.request('android.permission.ACCESS_LOCAL_NETWORK' as Permission)) !== 'granted') {
+    return ToastAndroid.show('Allow “Nearby devices” for Phone Themes first. It is used only for this setup.', ToastAndroid.LONG);
+  }
+  const said = BANK_SETUP[LauncherKit?.startBankSetup?.() ?? 'done'];
+  if (said) ToastAndroid.show(said, ToastAndroid.LONG);
+}
 
 /** What the launcher needs from the phone, and whether it has it. */
 export function readChecks(callsAllowed = true, lookAgain: () => void = () => {}): Check[] {
@@ -39,6 +59,16 @@ export function readChecks(callsAllowed = true, lookAgain: () => void = () => {}
         fix: () => kit.openLockServiceSettings(),
       },
     );
+    if (kit.startBankSetup) {
+      checks.push({
+        title: 'Automatic Bank mode',
+        ok: !!kit.isBankAuto?.(),
+        optional: true,
+        good: 'The switch turns itself off for your bank app, and on again',
+        bad: 'Tap to set up once. Needs Wi-Fi.',
+        fix: () => void startBankSetup().then(lookAgain).catch(noted('SetupCheck')),
+      });
+    }
   }
   checks.push(
     {

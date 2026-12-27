@@ -5,7 +5,7 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 
 ## Parked now
 
-Nothing. Automatic Bank mode went into the APK the owner asked for on 27 Dec (the second that day). Not tried on a phone
+Nothing. The on-phone setup for it (Settings, Phone check) went into the APK after. Automatic Bank mode went into the APK the owner asked for on 27 Dec (the second that day). Not tried on a phone
 yet. It needs, once, from a computer with USB debugging on:
 `adb shell pm grant com.phonethemes.launcher android.permission.WRITE_SECURE_SETTINGS`
 (on ColorOS also turn on "Disable permission monitoring" in Developer options; turn both off again afterwards).

@@ -277,6 +277,7 @@ export function Controls({ cc, onClose }: {
       case 'screenshot':
         return void act('screenshot', 0, onClose);
       case 'bankMode': {
+        if (LauncherKit?.isBankAuto?.()) return setMessage('Bank mode is automatic now: just open your bank app from the home screen.');
         if (!state.service) return setMessage('Bank mode is on: close your bank app fully and open it. To end it, turn the switch back on under Accessibility.');
         if (!LauncherKit?.turnOffLockService?.()) return setMessage('Bank mode needs the new app. For now, turn the switch off under Accessibility.');
         setMessage('Bank mode on. Close your bank app fully and open it. Afterwards: Settings › Accessibility › Phone Themes swipe and lock screen › on.');
