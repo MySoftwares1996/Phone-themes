@@ -5,7 +5,13 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 
 ## Parked now
 
-Nothing. The fix that stops the call pill coming back over the call screen went into the APK the owner asked for on
+- `bank-auto.patch`: Bank mode by itself. The accessibility switch goes off as a banking app opens and comes back on the
+  home screen or at screen off. After installing that APK it needs, once, from a computer with USB debugging on:
+  `adb shell pm grant com.phonethemes.launcher android.permission.WRITE_SECURE_SETTINGS`
+  (on ColorOS also turn on "Disable permission monitoring" in Developer options; turn both off again afterwards).
+  Not compiled yet, not tried on a phone.
+
+The fix that stops the call pill coming back over the call screen went into the APK the owner asked for on
 27 Dec. Not tried on a phone yet.
 
 The call pill stepping aside for banners and the native "Text colour: Auto" went into the APK the owner asked for on
