@@ -1,13 +1,13 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
+import { Text } from '../../design/systemFont';
 
 import { LauncherKit } from '../../../modules/launcher-kit';
 import { editorAsked, editorOpened, isLockOn, setLockOn } from '../../lockscreen/config';
 import { LockEditor } from '../../lockscreen/LockEditor';
-import { Toggle } from '../Toggle';
 import { EmergencySettings } from './emergency';
-import { Card, Row, TINTS } from './ui';
+import { Card, Orb, Orbs, Row, styles } from './ui';
 
 const serviceOn = () => !!LauncherKit?.isLockServiceOn();
 
@@ -33,24 +33,24 @@ export function LockScreenSettings() {
 
   return (
     <>
-      <Card>
-        <Row
-          title="Lock screen"
-          subtitle="Shown when you wake the phone; your PIN or fingerprint stays"
+      <Orbs>
+        <Orb
+          toggle
+          label="Lock screen"
+          name={on ? 'On' : 'Off'}
           icon="lock-closed"
-          tint={TINTS.orange}
-          right={
-            <Toggle
-              label="Lock screen"
-              value={on}
-              onValueChange={(v) => {
-                setLockOn(v);
-                setOn(v);
-                if (v && !allowed) LauncherKit?.openLockServiceSettings();
-              }}
-            />
-          }
+          on={on}
+          onPress={() => {
+            setLockOn(!on);
+            setOn(!on);
+            if (!on && !allowed) LauncherKit?.openLockServiceSettings();
+          }}
         />
+        <Orb label="Customize" icon="color-palette" onPress={() => setEditing(true)} />
+      </Orbs>
+      <Text style={styles.rowSubtitle}>Shown when you wake the phone; your PIN or fingerprint stays. Customize has the clock, widgets, notifications, buttons and wallpaper.</Text>
+      {((on && !allowed) || !notes) && (
+      <Card>
         {on && !allowed && (
           <Row
             title="One more step"
@@ -68,9 +68,7 @@ export function LockScreenSettings() {
           />
         )}
       </Card>
-      <Card>
-        <Row title="Customize" subtitle="Clock style, widgets, notifications, buttons, wallpaper" icon="color-palette" tint={TINTS.blue} onPress={() => setEditing(true)} chevron />
-      </Card>
+      )}
       <EmergencySettings />
       {/* The editor is dark: light clock and battery over it. */}
       {editing && <StatusBar style="light" />}

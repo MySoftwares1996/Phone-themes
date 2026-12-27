@@ -26,7 +26,7 @@ export function Toggle({ value, onValueChange, label }: { value: boolean; onValu
 }
 
 const styles = StyleSheet.create({
-  track: { width: 64, height: 28, borderRadius: 14, padding: 2, backgroundColor: '#DCDCE0' },
+  track: { width: 64, height: 28, borderRadius: 14, padding: 2, backgroundColor: 'rgba(255,255,255,0.24)' },
   on: { backgroundColor: '#34C759' },
   thumb: { width: 39, height: 24, borderRadius: 12, backgroundColor: '#FFFFFF', boxShadow: '0px 2px 5px rgba(0,0,0,0.2)' },
 });

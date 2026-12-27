@@ -45,8 +45,11 @@ const open = async () => {
     );
   });
 };
-const row = (title: string) => r.root.findAllByType(Row).find((n) => n.props.title === title)!;
-const tap = (title: string) => act(async () => row(title).props.onPress());
+// A row on a page, or a round button or pill on the board, by its name.
+const press = (title: string) =>
+  r.root.findAllByType(Row).find((n) => n.props.title === title)?.props.onPress ??
+  r.root.findAll((n) => n.props?.accessibilityLabel === title && typeof n.props.onPress === 'function')[0]?.props.onPress;
+const tap = (title: string) => act(async () => press(title)());
 const back = () =>
   act(async () => r.root.findAll((n) => n.props?.accessibilityLabel === 'Back' && !!n.props.onPress)[0].props.onPress());
 const flip = (label: string) =>
@@ -67,14 +70,15 @@ test('each page opens from the first one and comes back', async () => {
 test('the home screen choices open and are saved', async () => {
   await open();
   await tap('Home screen');
-  for (const title of ['App drawer', 'Rows and columns', 'App icons', 'Icon shape', 'Icon size', 'Widget style', 'Font']) await tap(title);
-  await flip('Ask before calling');
-  await flip('Suggestions');
-  await flip('Work screen');
+  for (const title of ['App drawer', 'Rows on one screen', 'Icon shape', 'Widget style', 'Font']) await tap(title);
+  await tap('Ask before calling');
+  await tap('Suggestions');
+  await tap('Work screen');
   await flip('Saturday too');
-  await flip('Search bar');
+  await tap('Search bar');
+  await tap('Themed icons');
   const saved = JSON.parse(mockFake.store.get('launcherSettings')!);
-  expect(saved).toMatchObject({ askBeforeCalling: false, suggestions: true, workScreen: true, workSaturday: true, searchBar: false });
+  expect(saved).toMatchObject({ askBeforeCalling: false, suggestions: true, workScreen: true, workSaturday: true, searchBar: false, themedIcons: true });
 });
 
 test('Back clears a search before it closes Settings', async () => {
@@ -87,4 +91,10 @@ test('Back clears a search before it closes Settings', async () => {
   });
   expect(used).toBe(true);
   expect(box().props.value).toBe('');
+});
+
+test('the board chooses light or dark', async () => {
+  await open();
+  await tap('Dark colours');
+  expect(mockFake.store.get('themeMode')).toBe('dark');
 });
