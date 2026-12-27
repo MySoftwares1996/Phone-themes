@@ -120,6 +120,12 @@ function Thumb({ lock, width, clock }: { lock: LockConfig; width: number; clock?
   );
 }
 
+/** Earbud battery needs "Nearby devices" access (asked once, on builds that have the widget). */
+function askForBuds(id: LockWidget) {
+  if (id !== 'buds' || Platform.OS !== 'android' || Number(Platform.Version) < 31) return;
+  PermissionsAndroid.request('android.permission.BLUETOOTH_CONNECT' as Permission).catch(noted('LockEditor'));
+}
+
 /** A tap felt in the hand. */
 function tap() {
   try {
@@ -376,10 +382,7 @@ function Options({ section, lock, set }: { section: Section; lock: LockConfig; s
                 onPress={() => {
                   if (lock.widgets.length >= MAX_WIDGETS) return;
                   set({ widgets: [...lock.widgets, w.id] });
-                  // Earbud battery needs "Nearby devices" access (asked once, on builds that have the widget).
-                  if (w.id === 'buds' && Platform.OS === 'android' && Number(Platform.Version) >= 31) {
-                    PermissionsAndroid.request('android.permission.BLUETOOTH_CONNECT' as Permission).catch(noted('LockEditor'));
-                  }
+                  askForBuds(w.id);
                 }}
               />
             ))}
@@ -744,7 +747,10 @@ export function LockEditor({ onClose }: { onClose: () => void }) {
       {tray && (
         <Tray
           lock={lock}
-          onAdd={(id) => set({ widgets: [...loadLock().widgets, id] })}
+          onAdd={(id) => {
+            set({ widgets: [...loadLock().widgets, id] });
+            askForBuds(id);
+          }}
           onClose={() => setTray(false)}
         />
       )}

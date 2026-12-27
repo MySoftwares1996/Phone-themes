@@ -32,7 +32,7 @@ class SpamScreeningService : CallScreeningService() {
                 when {
                     !saved && AppPrefs.blockSpam(this) && SpamFilter.classify(this, number) != SpamFilter.Kind.NONE ->
                         answer.setDisallowCall(true).setRejectCall(true).setSkipNotification(true)
-                    !saved && AppPrefs.silenceUnknown(this) -> answer.setSilenceCall(true)
+                    !saved && canReadContacts() && AppPrefs.silenceUnknown(this) -> answer.setSilenceCall(true)
                     focusSilences(number, saved) -> answer.setSilenceCall(true)
                 }
             }
@@ -72,6 +72,9 @@ class SpamScreeningService : CallScreeningService() {
         contentResolver.query(Uri.withAppendedPath(PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number)), arrayOf(PhoneLookup.STARRED), null, null, null)
             ?.use { it.moveToFirst() && it.getInt(0) == 1 }
     }.getOrNull() == true
+
+    private fun canReadContacts() =
+        checkSelfPermission(android.Manifest.permission.READ_CONTACTS) == android.content.pm.PackageManager.PERMISSION_GRANTED
 
     private fun isSaved(number: String): Boolean = runCatching {
         contentResolver.query(Uri.withAppendedPath(PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number)), arrayOf(PhoneLookup._ID), null, null, null)

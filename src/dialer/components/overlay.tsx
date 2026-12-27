@@ -22,7 +22,8 @@ function useOverlay(visible: boolean) {
       setMounted(true);
       Animated.spring(a, {toValue: 1, useNativeDriver: true, speed: 15, bounciness: 3}).start();
     } else {
-      Animated.timing(a, {toValue: 0, duration: 170, easing: Easing.in(Easing.quad), useNativeDriver: true}).start(() => {
+      Animated.timing(a, {toValue: 0, duration: 170, easing: Easing.in(Easing.quad), useNativeDriver: true}).start(({finished}) => {
+        if (!finished) return; // opened again before it had closed
         setMounted(false);
         const run = after.current;
         after.current = null;

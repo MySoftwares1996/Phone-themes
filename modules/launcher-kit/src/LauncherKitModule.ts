@@ -83,6 +83,8 @@ declare class LauncherKitModule extends NativeModule<{
   callIslandShowing?(): boolean;
   /** Switches the accessibility service off (only Android's Settings switches it on). Absent from older apps. */
   turnOffLockService?(): boolean;
+  /** Bank mode off again without a visit to Settings: false unless the optional setup was done (or an older app). */
+  turnOnLockService?(): boolean;
   /** Whether Bank mode switches the service off and on by itself. Absent from older apps. */
   isBankAuto?(): boolean;
   /** The one-time setup for that, done on the phone. Absent from older apps. */

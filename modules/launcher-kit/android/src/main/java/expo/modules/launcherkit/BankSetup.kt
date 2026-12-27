@@ -9,8 +9,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import android.provider.Settings
 import android.sun.security.x509.AlgorithmId
 import android.sun.security.x509.CertificateAlgorithmId
@@ -57,9 +55,9 @@ object BankSetup {
       open(context, Settings.ACTION_DEVICE_INFO_SETTINGS)
       return "developer"
     }
-    // Off while this is done, so that a swipe from the top opens Android's own panel over its Settings, where the
-    // code is typed. It comes back by itself once the permission is there.
-    BankPause.off(context)
+    // The top swipe stands aside, so that a swipe down opens Android's own panel over its Settings, where the code is
+    // typed. The service stays on: a setup left unfinished must not leave the lock screen off.
+    TopSwipe.standAside(context, 10 * 60_000L)
     ask(context, "Turn on Wireless debugging, tap “Pair device with pairing code”, then type that code here.")
     open(context, Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
     return "started"
@@ -155,7 +153,7 @@ object BankSetup {
       }
       // Nothing more is needed from Wireless debugging.
       runCatching { Settings.Global.putInt(context.contentResolver, "adb_wifi_enabled", 0) }
-      Handler(Looper.getMainLooper()).post { BankPause.resume(context) }
+      TopSwipe.standAside(context, 0)
       say(context, "Done. Bank mode now works by itself. You can turn Developer options off.")
     } finally {
       runCatching { adb.close() }

@@ -6,7 +6,7 @@ import { closeEmptyPages, DEFAULT_LAYOUT, holdsWriting, pageCount, pageOf, type 
  * tied to this one install (widgets from other apps, chosen photos) stay out of it.
  */
 
-type Shape = 'object' | 'list' | 'word';
+type Shape = 'object' | 'list' | 'word' | 'mode';
 /** Every setting that is saved, and what its text must hold. */
 const KEYS: Record<string, Shape> = {
   homeWidgets: 'list',
@@ -24,6 +24,9 @@ const KEYS: Record<string, Shape> = {
   worldCities: 'list',
   appRests: 'object',
   emergencyCard: 'object',
+  themeMode: 'mode',
+  ncLook: 'object',
+  topSwipe: 'word',
 };
 const NOTE = /^note:[\w-]+$/;
 
@@ -47,6 +50,9 @@ const NAMES: Record<string, string> = {
   worldCities: 'world clock cities',
   appRests: 'resting apps',
   emergencyCard: 'emergency card',
+  themeMode: 'light or dark choice',
+  ncLook: 'notification look',
+  topSwipe: 'top swipe switch',
 };
 export const partNames = (keys: string[]) => [...new Set(keys.map((k) => NAMES[k] ?? 'a note'))].join(', ');
 
@@ -94,6 +100,7 @@ export function makeBackup(now: Date): Backup {
 
 function holds(shape: Shape, text: string) {
   if (shape === 'word') return text === 'on' || text === 'off';
+  if (shape === 'mode') return ['light', 'dark', 'auto'].includes(text);
   const value = json<unknown>(text, undefined);
   if (shape === 'list') return Array.isArray(value);
   return !!value && typeof value === 'object' && !Array.isArray(value);

@@ -3,6 +3,7 @@ import { Animated, PanResponder, StyleSheet, View } from 'react-native';
 
 import { Minus } from '../components/editParts';
 import { Text } from '../design/systemFont';
+import { useLatest } from '../hooks/useLatest';
 import { Picture, type TileLook } from './TileViews';
 
 const COLUMNS = 4;
@@ -24,6 +25,8 @@ export function moveTo(list: string[], from: number, to: number) {
 function Item({ tile, onRemove, onDrop, onMove }: { tile: TileLook; onRemove: () => void; onDrop: (dx: number, dy: number) => void; onMove: (by: number) => void }) {
   const [at] = useState(() => new Animated.ValueXY());
   const [lifted, setLifted] = useState(false);
+  // The page redraws each second.
+  const drop = useLatest(onDrop);
   const pan = useMemo(() => {
     const settle = () => {
       at.setValue({ x: 0, y: 0 });
@@ -35,12 +38,12 @@ function Item({ tile, onRemove, onDrop, onMove }: { tile: TileLook; onRemove: ()
       onPanResponderMove: (_e, g) => at.setValue({ x: g.dx, y: g.dy }),
       onPanResponderRelease: (_e, g) => {
         settle();
-        onDrop(g.dx, g.dy);
+        drop(g.dx, g.dy);
       },
       onPanResponderTerminate: settle,
       onPanResponderTerminationRequest: () => false,
     });
-  }, [at, onDrop]);
+  }, [at, drop]);
   return (
     <Animated.View {...pan.panHandlers} style={[styles.cell, lifted && styles.lifted, { transform: at.getTranslateTransform() }]}>
       <View>

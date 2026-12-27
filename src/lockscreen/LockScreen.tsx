@@ -33,6 +33,7 @@ import { openApp, useAppIcon } from '../components/InstalledAppIcon';
 import { reduceMotion } from '../design/motionPrefs';
 import { CARD_TEXT_CAP, Text, TextCap } from '../design/systemFont';
 import { onStatusChanged } from '../hooks/changeEvents';
+import { useLatest } from '../hooks/useLatest';
 import { useMinute } from '../hooks/useMinute';
 import { useNotifications } from '../hooks/useNotifications';
 import { launchIntent } from '../launch';
@@ -546,22 +547,22 @@ function SwipeAway({ children, onClear, enabled }: { children: ReactNode; onClea
   const { width } = useWindowDimensions();
   const [x] = useState(() => new Animated.Value(0));
   const back = useCallback(() => Animated.spring(x, { toValue: 0, useNativeDriver: true, bounciness: 6 }).start(), [x]);
-  const pan = useMemo(
-    () =>
-      PanResponder.create({
-        onMoveShouldSetPanResponder: (_e, g) => enabled && Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
-        onPanResponderTerminationRequest: () => false,
-        onPanResponderMove: (_e, g) => x.setValue(g.dx),
-        onPanResponderRelease: (_e, g) => {
-          if (Math.abs(g.dx) > width * 0.3 || Math.abs(g.vx) > 0.9) {
-            tap();
-            Animated.timing(x, { toValue: (g.dx < 0 ? -1 : 1) * width, duration: 150, useNativeDriver: true }).start(() => onClear());
-          } else back();
-        },
-        onPanResponderTerminate: back,
-      }),
-    [enabled, width, x, back, onClear],
-  );
+  // The lock screen redraws while a finger is down.
+  const cleared = useLatest(onClear);
+  const pan = useMemo(() => {
+    return PanResponder.create({
+      onMoveShouldSetPanResponder: (_e, g) => enabled && Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderMove: (_e, g) => x.setValue(g.dx),
+      onPanResponderRelease: (_e, g) => {
+        if (Math.abs(g.dx) > width * 0.3 || Math.abs(g.vx) > 0.9) {
+          tap();
+          Animated.timing(x, { toValue: (g.dx < 0 ? -1 : 1) * width, duration: 150, useNativeDriver: true }).start(() => cleared());
+        } else back();
+      },
+      onPanResponderTerminate: back,
+    });
+  }, [enabled, width, x, back, cleared]);
   const opacity = x.interpolate({ inputRange: [-width * 0.6, 0, width * 0.6], outputRange: [0.2, 1, 0.2], extrapolate: 'clamp' });
   return (
     <Animated.View style={{ opacity, transform: [{ translateX: x }] }} {...pan.panHandlers}>

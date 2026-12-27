@@ -73,6 +73,12 @@ export function Ended({e, recorded}: {e: EndedCall; recorded: boolean}) {
   const saveNote = () => {
     if (note.trim()) Native.setString(`note:${has ? e.number : 'private'}:${endedAt}`, note.trim().slice(0, 500)).catch(quiet);
   };
+  // Closing, Call Back or a new call can take the page away while the keyboard is still up.
+  const newest = useRef(saveNote);
+  useEffect(() => {
+    newest.current = saveNote;
+  });
+  useEffect(() => () => newest.current(), []);
   const stat = (value: string, label: string) => (
     <View style={[CRYSTAL, {flex: 1, alignItems: 'center', borderRadius: 16, paddingVertical: 12, marginHorizontal: 4}]}>
       <Text style={{color: INK, fontSize: 18, fontWeight: '800'}}>{value}</Text>

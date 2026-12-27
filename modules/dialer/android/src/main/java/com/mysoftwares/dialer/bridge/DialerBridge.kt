@@ -96,7 +96,18 @@ class DialerBridge(private val rc: Context, private val activity: () -> Activity
                 else scope.launch {
                     // A backup is a few KB; refuse anything big so a wrong file can't fill memory.
                     p?.resolve(withContext(Dispatchers.IO) {
-                        runCatching { rc.contentResolver.openInputStream(uri)?.use { String(it.readBytes().take(1_000_000).toByteArray()) } }.getOrNull()
+                        runCatching {
+                            rc.contentResolver.openInputStream(uri)?.use { input ->
+                                val out = java.io.ByteArrayOutputStream()
+                                val chunk = ByteArray(16_384)
+                                while (out.size() < 1_000_000) {
+                                    val n = input.read(chunk, 0, minOf(chunk.size, 1_000_000 - out.size()))
+                                    if (n < 0) break
+                                    out.write(chunk, 0, n)
+                                }
+                                String(out.toByteArray())
+                            }
+                        }.getOrNull()
                     })
                 }
             }

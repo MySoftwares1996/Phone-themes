@@ -8,5 +8,5 @@ test('Bank mode is offered, and lit while the Accessibility switch is off', () =
   expect(DEFAULT_TILES).toContain('bankMode');
   const tile = (service: boolean) => look('bankMode', { service } as PhoneState, () => '');
   expect(tile(true)).toMatchObject({ name: 'Bank mode', on: false });
-  expect(tile(false)).toMatchObject({ on: true });
+  expect(tile(false)).toMatchObject({ on: true, state: 'On · tap to end' });
 });

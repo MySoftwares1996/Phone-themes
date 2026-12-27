@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Animated, PanResponder, useWindowDimensions } from 'react-native';
 
 import { hapticLong } from '../haptics';
+import { useLatest } from '../hooks/useLatest';
 
 /** Whether the finger is on something with a sideways swipe of its own (a notification, the small shortcut pages). */
 export const onCard = { now: false };
@@ -23,6 +24,8 @@ export function SwipeAway({ children, onClear }: { children: ReactNode; onClear:
     const id = setTimeout(() => Animated.spring(x, { toValue: 0, useNativeDriver: true }).start(), 1500);
     return () => clearTimeout(id);
   }, [flung, x]);
+  // The lists redraw while a finger is down.
+  const cleared = useLatest(onClear);
   const pan = useMemo(() => {
     const back = () => Animated.spring(x, { toValue: 0, useNativeDriver: true, bounciness: 6 }).start();
     return PanResponder.create({
@@ -33,14 +36,14 @@ export function SwipeAway({ children, onClear }: { children: ReactNode; onClear:
         if (Math.abs(g.dx) > width * 0.3 || (Math.abs(g.vx) > 0.9 && Math.abs(g.dx) > 40)) {
           hapticLong();
           Animated.timing(x, { toValue: (g.dx < 0 ? -1 : 1) * width, duration: 150, useNativeDriver: true }).start(() => {
-            onClear();
+            cleared();
             setFlung((n) => n + 1);
           });
         } else back();
       },
       onPanResponderTerminate: back,
     });
-  }, [width, x, onClear]);
+  }, [width, x, cleared]);
   const opacity = x.interpolate({ inputRange: [-width * 0.6, 0, width * 0.6], outputRange: [0.2, 1, 0.2], extrapolate: 'clamp' });
   const lifted = () => {
     onCard.now = false;

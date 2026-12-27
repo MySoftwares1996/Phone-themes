@@ -1,4 +1,4 @@
-import {useRef, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {Animated, View, useWindowDimensions, PanResponder} from 'react-native';
 import {Text, TextInput} from '../../design/systemFont';
 import {CallUi, Native, quiet} from '../native';
@@ -131,6 +131,8 @@ export function SlideToAnswer({onDone}: {onDone: () => void}) {
   const max = track - knob - 8;
   const x = useRef(new Animated.Value(0)).current;
   const done = useRef(false);
+  const retry = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(retry.current), []);
   const shimmer = useLoop(2400);
   const live = useRef({max, onDone});
   live.current = {max, onDone};
@@ -143,7 +145,14 @@ export function SlideToAnswer({onDone}: {onDone: () => void}) {
       onPanResponderRelease: (_e, g) => {
         if (g.dx > live.current.max * 0.82 && !done.current) {
           done.current = true;
-          Animated.timing(x, {toValue: live.current.max, duration: 120, useNativeDriver: true}).start(() => live.current.onDone());
+          Animated.timing(x, {toValue: live.current.max, duration: 120, useNativeDriver: true}).start(() => {
+            live.current.onDone();
+            // Still ringing after a moment: the answer did not take, so the knob goes back to be slid again.
+            retry.current = setTimeout(() => {
+              done.current = false;
+              Animated.spring(x, {toValue: 0, useNativeDriver: true}).start();
+            }, 2500);
+          });
         } else {
           Animated.spring(x, {toValue: 0, useNativeDriver: true, bounciness: 8}).start();
         }

@@ -251,6 +251,58 @@ export function reminderTime(now: number, days: number, hour: number, minute: nu
 /** How many days after today a time falls (0 today, 1 tomorrow), across clock changes too. */
 export const daysFromToday = (at: number, now: number) => Math.round((startOfDay(at) - startOfDay(now)) / 86_400_000);
 
+/** A repeating reminder's first time after `now`, counted from its start as the Android code counts it. */
+export function nextRing(startAt: number, repeat: Reminder['repeat'], now: number): number {
+  if (repeat === 'none' || startAt > now) return startAt;
+  const start = new Date(startAt);
+  const at = (n: number) => {
+    const d = new Date(startAt);
+    if (repeat === 'monthly') {
+      // The 31st stays the 31st, or the month's last day where there is none.
+      d.setDate(1);
+      d.setMonth(start.getMonth() + n);
+      d.setDate(Math.min(start.getDate(), new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+    } else d.setDate(start.getDate() + n * (repeat === 'weekly' ? 7 : 1));
+    return d.getTime();
+  };
+  const longest = (repeat === 'daily' ? 1 : repeat === 'weekly' ? 7 : 31) * 86_400_000;
+  let n = Math.max(0, Math.floor((now - startAt) / longest) - 1);
+  while (at(n) <= now) n++;
+  return at(n);
+}
+
+export type ReminderWhen = { days: number; hour: number; minute: number };
+
+/** The day and time the editor opens with: when this one rings next, or an hour from now for a new one. */
+export function reminderShown(r: Reminder | null, now: number): ReminderWhen {
+  const next = !r
+    ? Math.ceil((now + 3_600_000) / 300_000) * 300_000
+    : r.dueAt !== null && r.dueAt > now
+      ? r.dueAt
+      : nextRing(r.startAt, r.repeat, now);
+  const d = new Date(next);
+  return { days: Math.max(0, daysFromToday(next, now)), hour: d.getHours(), minute: d.getMinutes() };
+}
+
+/**
+ * The start and next ring to save. With the day, time and repeat left as they were, a saved reminder keeps both, so
+ * that changing its words does not move it (a monthly one would have taken today's date as its own).
+ */
+export function reminderSave(r: Reminder | null, when: ReminderWhen, opened: ReminderWhen, repeat: Reminder['repeat'], now: number) {
+  const same = (a: ReminderWhen, b: ReminderWhen) => a.days === b.days && a.hour === b.hour && a.minute === b.minute;
+  // A one-time one that has rung has nothing to keep: the day and time on screen are what is saved.
+  if (r && repeat === r.repeat && same(when, opened) && (repeat !== 'none' || (r.dueAt !== null && r.dueAt > now))) {
+    const dueAt = r.dueAt ?? nextRing(r.startAt, repeat, now);
+    return { startAt: r.startAt, dueAt };
+  }
+  let startAt = reminderTime(now, when.days, when.hour, when.minute);
+  if (r && repeat === r.repeat && repeat !== 'none' && when.days === opened.days) {
+    // Only the time changed: the series keeps its own date.
+    startAt = new Date(r.startAt).setHours(when.hour, when.minute, 0, 0);
+  }
+  return { startAt, dueAt: nextRing(startAt, repeat, now) };
+}
+
 /** A one-time reminder needs a time still to come; a repeating one finds its own next time. */
 export const canSaveReminder = (title: string, at: number, repeat: Reminder['repeat'], now: number) =>
   title.trim().length > 0 && (repeat !== 'none' || at > now);

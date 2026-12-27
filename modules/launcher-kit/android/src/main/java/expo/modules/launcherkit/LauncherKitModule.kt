@@ -48,7 +48,9 @@ class LauncherKitModule : Module() {
   private var pendingWidgetId = -1
   private var pendingWidgetPromise: Promise? = null
   private var pendingPhotoPromise: Promise? = null
-  private var torchOn = false
+  @Volatile private var torchOn = false
+  @Volatile private var torchCameraId: String? = null
+  private var torchCallback: android.hardware.camera2.CameraManager.TorchCallback? = null
 
   private val context: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
@@ -93,16 +95,29 @@ class LauncherKitModule : Module() {
     promise.resolve(result)
   }
 
-  /** Copies the chosen picture into the app, no bigger than a screen needs; its file address, or null. */
-  private fun saveLockPhoto(uri: Uri): String? = try {
+  private fun lockPicture(uri: Uri): Bitmap? {
+    if (Build.VERSION.SDK_INT >= 28) {
+      // ImageDecoder turns a camera photo the right way up; BitmapFactory leaves it on its side.
+      val source = android.graphics.ImageDecoder.createSource(context.contentResolver, uri)
+      return android.graphics.ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+        var sample = 1
+        while (maxOf(info.size.width, info.size.height) / sample > 3200) sample *= 2
+        decoder.setTargetSampleSize(sample)
+        decoder.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+      }
+    }
     val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
     context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
     val options = android.graphics.BitmapFactory.Options().apply {
       inSampleSize = 1
       while (maxOf(bounds.outWidth, bounds.outHeight) / inSampleSize > 3200) inSampleSize *= 2
     }
-    val bitmap = context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, options) }
-    bitmap?.let { picture ->
+    return context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, options) }
+  }
+
+  /** Copies the chosen picture into the app, no bigger than a screen needs; its file address, or null. */
+  private fun saveLockPhoto(uri: Uri): String? = try {
+    lockPicture(uri)?.let { picture ->
       // A new name each time, so the old picture is not shown from memory.
       context.filesDir.listFiles()?.filter { it.name.startsWith("lock_photo") }?.forEach { it.delete() }
       val file = java.io.File(context.filesDir, "lock_photo_${System.currentTimeMillis()}.jpg")
@@ -201,6 +216,7 @@ class LauncherKitModule : Module() {
     // Banking apps refuse to run while any accessibility service is on: the owner can have it switched off from here.
     // Only Android's Settings can switch it on again.
     Function("turnOffLockService") { LockScreenService.instance?.disableSelf() != null }
+    Function("turnOnLockService") { BankPause.turnOn(context) }
     // Automatic Bank mode: whether it has its permission, and the one-time setup that gets it on the phone itself.
     Function("isBankAuto") { BankPause.allowed(context) }
     Function("startBankSetup") { BankSetup.start(context) }
@@ -254,6 +270,19 @@ class LauncherKitModule : Module() {
 
     OnCreate {
       appContext.reactContext?.let { CrashLog.install(it) }
+      runCatching {
+        val cameras = context.getSystemService(android.hardware.camera2.CameraManager::class.java) ?: return@runCatching
+        torchCameraId = cameras.cameraIdList.firstOrNull {
+          cameras.getCameraCharacteristics(it).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+        }
+        val callback = object : android.hardware.camera2.CameraManager.TorchCallback() {
+          override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
+            if (cameraId == torchCameraId) torchOn = enabled
+          }
+        }
+        torchCallback = callback
+        cameras.registerTorchCallback(callback, Handler(Looper.getMainLooper()))
+      }
       NotificationCenterService.listeners.add(notesListener)
       try {
         val filter = IntentFilter().apply {
@@ -277,6 +306,10 @@ class LauncherKitModule : Module() {
 
     OnDestroy {
       NotificationCenterService.listeners.remove(notesListener)
+      torchCallback?.let { callback ->
+        runCatching { context.getSystemService(android.hardware.camera2.CameraManager::class.java)?.unregisterTorchCallback(callback) }
+      }
+      torchCallback = null
       changes.removeCallbacksAndMessages(null)
       if (statusWatching) {
         try {
@@ -617,7 +650,7 @@ class LauncherKitModule : Module() {
         val promise = pendingPhotoPromise ?: return@OnActivityResult
         pendingPhotoPromise = null
         val uri = if (payload.resultCode == Activity.RESULT_OK) payload.data?.data else null
-        promise.resolve(uri?.let { saveLockPhoto(it) })
+        if (uri == null) promise.resolve(null) else Thread { promise.resolve(saveLockPhoto(uri)) }.start()
         return@OnActivityResult
       }
       if (payload.requestCode == REQUEST_WIDGET_BIND || payload.requestCode == REQUEST_WIDGET_CONFIGURE) {

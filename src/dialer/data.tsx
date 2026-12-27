@@ -30,9 +30,13 @@ export function DataProvider({children}: {children: React.ReactNode}) {
   // What is on screen now: the same answer again (most returns to the app) redraws and re-sorts nothing.
   const shown = useRef({...(last?.shown ?? {recents: '', contacts: ''})});
 
+  const reads = useRef(0);
+
   const load = useCallback(async () => {
+    const read = ++reads.current;
     // Each list on its own: a failure in one (e.g. a missing permission) must not blank the other.
     const [r, c] = await Promise.allSettled([Native.recents(), Native.contacts()]);
+    if (read !== reads.current) return; // a newer read is on its way
     const fresh = (key: keyof typeof shown.current, value: unknown) => {
       const text = JSON.stringify(value);
       if (text === shown.current[key]) return false;

@@ -29,7 +29,8 @@ object BankPause {
   private fun isBank(packageName: String): Boolean {
     val kind = ControlCenterClassifier.appKind(packageName)
     if (kind == "banking" || kind == "payments") return true
-    val name = packageName.lowercase()
+    // A power bank's app is no bank.
+    val name = packageName.lowercase().replace("powerbank", "").replace("power_bank", "")
     return listOf("bank", "yono", ".upi", "imobile").any { it in name }
   }
 
@@ -47,11 +48,13 @@ object BankPause {
     service.disableSelf()
   }
 
-  /** Off for the setup: back on once the permission has arrived. */
-  fun off(context: Context) {
-    val service = LockScreenService.instance ?: return
+  /** The Bank mode button's second tap. False without the permission: only Android's Settings can do it then. */
+  fun turnOn(context: Context): Boolean {
+    if (!allowed(context)) return false
     prefs(context).edit().putBoolean(PAUSED, true).apply()
-    service.disableSelf()
+    resume(context)
+    // resume() clears the mark only when the switch was really written.
+    return !prefs(context).getBoolean(PAUSED, false)
   }
 
   /** Back on, when it was this that switched it off. */

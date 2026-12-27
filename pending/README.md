@@ -5,11 +5,10 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 
 ## Parked now
 
-- `qa-bank-mode.patch` (from the QA round of 27 Dec): a power bank app is no longer taken for a bank; the Bank mode
-  setup leaves the service on and only stands the top swipe aside for ten minutes, so a setup left unfinished no longer
-  keeps the lock screen off. Compiles; not tried on a phone.
+Nothing. The Bank mode and code audit fixes went into the APK the owner asked for on 27 Dec, with the Bank mode button
+working as a direct on and off. Not tried on a phone yet.
 
-Nothing. The on-phone setup for it (Settings, Phone check) went into the APK after. Automatic Bank mode went into the APK the owner asked for on 27 Dec (the second that day). Not tried on a phone
+The on-phone setup for it (Settings, Phone check) went into the APK after. Automatic Bank mode went into the APK the owner asked for on 27 Dec (the second that day). Not tried on a phone
 yet. It needs, once, from a computer with USB debugging on:
 `adb shell pm grant com.phonethemes.launcher android.permission.WRITE_SECURE_SETTINGS`
 (on ColorOS also turn on "Disable permission monitoring" in Developer options; turn both off again afterwards).

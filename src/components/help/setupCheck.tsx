@@ -65,7 +65,7 @@ export function readChecks(callsAllowed = true, lookAgain: () => void = () => {}
         ok: !!kit.isBankAuto?.(),
         optional: true,
         good: 'The switch turns itself off for your bank app, and on again',
-        bad: 'Tap to set up once. Needs Wi-Fi.',
+        bad: 'Not needed: the Bank mode button works without it.',
         fix: () => void startBankSetup().then(lookAgain).catch(noted('SetupCheck')),
       });
     }

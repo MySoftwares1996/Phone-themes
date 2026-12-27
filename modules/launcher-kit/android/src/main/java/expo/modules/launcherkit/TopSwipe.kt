@@ -34,10 +34,13 @@ class TopSwipe(private val service: AccessibilityService) {
   /** When the phone was last seen locked: the lock screen sliding away looks like a pulled-down panel. */
   private var lockSeenAt = 0L
   private val changed = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-    if (key == "setting:$SETTING") main.post { restart() }
+    if (key == "setting:$SETTING" || key == ASIDE) main.post { restart() }
   }
 
-  private val on: Boolean get() = prefs.getString("setting:$SETTING", "on") != "off"
+  /** How long the swipe is still to stand aside, for Bank mode's setup. */
+  private val asideFor: Long get() = prefs.getLong(ASIDE, 0L) - System.currentTimeMillis()
+  private val on: Boolean get() = prefs.getString("setting:$SETTING", "on") != "off" && asideFor <= 0
+  private val back = Runnable { restart() }
   private fun locked() = service.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
 
   fun start() {
@@ -53,6 +56,8 @@ class TopSwipe(private val service: AccessibilityService) {
 
   fun restart() {
     remove()
+    main.removeCallbacks(back)
+    if (asideFor > 0) main.postDelayed(back, asideFor)
     if (!on) return
     val wm = service.getSystemService(WindowManager::class.java)
     val metrics = service.resources.displayMetrics
@@ -238,6 +243,13 @@ class TopSwipe(private val service: AccessibilityService) {
 
   companion object {
     const val SETTING = "topSwipe"
+    private const val ASIDE = "topSwipeAsideUntil"
+
+    /** Leaves Android's own panel alone for [millis]; 0 takes it over again at once. */
+    fun standAside(context: Context, millis: Long) {
+      context.getSharedPreferences("launcher_kit", Context.MODE_PRIVATE).edit()
+        .putLong(ASIDE, if (millis > 0) System.currentTimeMillis() + millis else 0L).apply()
+    }
     const val NOTIFICATIONS = "notifications"
     const val CONTROLS = "controls"
     private const val TAG = "PhoneThemes"

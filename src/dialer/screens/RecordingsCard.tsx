@@ -10,6 +10,7 @@ import {formatNumber} from '../logic/dial';
 import {formatBytes, formatDateTime} from '../logic/format';
 import {parseRecording} from '../logic/recordings';
 import {useTheme} from '../theme';
+import {toast} from '../toast';
 
 const RETENTION: [string, number][] = [['Forever', 0], ['30 days', 30], ['90 days', 90], ['1 year', 365]];
 
@@ -92,7 +93,7 @@ export function RecordingsCard() {
         destructive
         onCancel={() => setDel(null)}
         onConfirm={async () => {
-          if (del) await Native.deleteRecording(del.name);
+          if (del) await Native.deleteRecording(del.name).catch(() => toast("Couldn't delete that recording."));
           load();
         }}
       />

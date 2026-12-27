@@ -16,8 +16,12 @@ object CallRecorder {
     internal val _isRecording = MutableStateFlow(false)
     val isRecording: StateFlow<Boolean> = _isRecording.asStateFlow()
 
+    /** False once stopped: the service may only come up after the call has already ended. */
+    @Volatile internal var wanted = false
+
     fun start(ctx: Context, label: String) {
         if (_isRecording.value) return
+        wanted = true
         ContextCompat.startForegroundService(
             ctx,
             Intent(ctx, RecordingService::class.java).putExtra(RecordingService.EXTRA_LABEL, label),
@@ -26,6 +30,7 @@ object CallRecorder {
 
     /** Stops on the main thread: the service shows a Toast and must not be finished from two threads at once. */
     fun stop() {
+        wanted = false
         if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) RecordingService.instance?.finish()
         else android.os.Handler(android.os.Looper.getMainLooper()).post { RecordingService.instance?.finish() }
     }

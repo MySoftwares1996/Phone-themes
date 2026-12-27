@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useMemo, type ReactNode } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { AppState, Image, StyleSheet, View } from 'react-native';
 import { SoftPressable as Pressable } from '../../design/SoftPressable';
 import { Text } from '../../design/systemFont';
 import { InstalledAppIcon, openApp } from '../../components/InstalledAppIcon';
@@ -333,14 +333,22 @@ export function BatteryWidget({ widget, width, height, line, active, editing, on
 
 export function SuggestedWidget({ widget, width, height, apps, editing, onLongPress: onHold }: WidgetProps) {
   const count = widget.size === 'large' ? 8 : 4;
+  // Read again on the way back from an app: the list of installed apps stays the same then.
+  const [, setBack] = useState(0);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && setBack((n) => n + 1));
+    return () => sub.remove();
+  }, []);
+  const opened = getOpenedApps().join();
   const suggested = useMemo(() => {
     const byPackage = new Map(apps.map((a) => [a.packageName, a]));
-    const recent = getOpenedApps()
+    const recent = opened
+      .split(',')
       .map((p) => byPackage.get(p))
       .filter((a): a is InstalledApp => !!a);
     const rest = apps.filter((a) => !recent.includes(a));
     return [...recent, ...rest].slice(0, count);
-  }, [apps, count]);
+  }, [apps, count, opened]);
 
   const cols = widget.size === 'small' ? 2 : 4;
   const rows = Math.ceil(count / cols);

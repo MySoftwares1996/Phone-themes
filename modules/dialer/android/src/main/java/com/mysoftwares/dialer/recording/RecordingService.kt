@@ -48,7 +48,7 @@ class RecordingService : Service() {
 
         if (recorder != null) return START_NOT_STICKY // already recording: a second start must not leak the recorder
         val label = intent?.getStringExtra(EXTRA_LABEL).orEmpty().filter { it.isLetterOrDigit() || it == '+' }.take(24)
-        if (!startRecording(label)) finish()
+        if (!CallRecorder.wanted || !startRecording(label)) finish()
         return START_NOT_STICKY
     }
 

@@ -7,7 +7,7 @@ import { useBackLayer } from '../backStack';
 import { askToConfirm } from '../confirm';
 import { Text, TextInput } from '../design/systemFont';
 import { noted } from '../support/errorLog';
-import { canSaveReminder, daysFromToday, PRIORITIES, reminderTime, REPEATS, whenText, type Reminder } from './logic';
+import { canSaveReminder, PRIORITIES, reminderSave, reminderShown, reminderTime, REPEATS, whenText, type Reminder, type ReminderWhen } from './logic';
 import { controlCenter, getReminders } from './native';
 import { Button, local, Note, Stepper } from './parts';
 
@@ -16,14 +16,14 @@ type Cc = NonNullable<typeof controlCenter>;
 const REPEAT_NAMES = { none: 'Once', daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly' };
 const PRIORITY_NAMES = { low: 'Low', normal: 'Normal', high: 'High' };
 
-type Draft = { id: number; title: string; note: string; priority: Reminder['priority']; repeat: Reminder['repeat']; days: number; hour: number; minute: number };
+type Draft = { id: number; title: string; note: string; priority: Reminder['priority']; repeat: Reminder['repeat']; from: Reminder | null; opened: ReminderWhen } & ReminderWhen;
 
 /** A new reminder starts an hour from now, on the next five minutes. */
 function draftOf(r: Reminder | null, now: number): Draft {
-  const at = new Date(r ? r.startAt : Math.ceil((now + 3_600_000) / 300_000) * 300_000);
+  const opened = reminderShown(r, now);
   return {
     id: r?.id ?? 0, title: r?.title ?? '', note: r?.note ?? '', priority: r?.priority ?? 'normal', repeat: r?.repeat ?? 'none',
-    days: Math.max(0, daysFromToday(at.getTime(), now)), hour: at.getHours(), minute: at.getMinutes(),
+    from: r, opened, ...opened,
   };
 }
 
@@ -65,8 +65,8 @@ export function Reminders({ cc }: { cc: Cc }) {
 
   if (draft) {
     const set = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch });
-    const at = reminderTime(now, draft.days, draft.hour, draft.minute);
-    const ok = canSaveReminder(draft.title, at, draft.repeat, now);
+    const { startAt, dueAt } = reminderSave(draft.from, draft, draft.opened, draft.repeat, now);
+    const ok = canSaveReminder(draft.title, dueAt, draft.repeat, now);
     return (
       <>
         <TextInput accessibilityLabel="Reminder" value={draft.title} onChangeText={(title) => set({ title })} placeholder="Remind me to…" style={local.field} />
@@ -84,13 +84,12 @@ export function Reminders({ cc }: { cc: Cc }) {
             <Chips options={PRIORITIES} value={draft.priority} onChange={(priority) => set({ priority })} label={(v) => PRIORITY_NAMES[v]} />
           </View>
         </Card>
-        <Note>{ok ? `Rings ${whenText(at, now)}` : draft.title.trim() ? 'Choose a time still to come.' : 'Give it a name.'}</Note>
+        <Note>{ok ? `Rings ${whenText(dueAt, now)}` : draft.title.trim() ? 'Choose a time still to come.' : 'Give it a name.'}</Note>
         <Button
           title="Save"
           disabled={!ok}
           onPress={() => {
-            const reminder: Reminder = { id: draft.id, title: draft.title.trim(), note: draft.note.trim(), priority: draft.priority, repeat: draft.repeat, startAt: at, dueAt: at, done: false };
-            // A repeating one whose first time has passed finds its next time itself.
+            const reminder: Reminder = { id: draft.id, title: draft.title.trim(), note: draft.note.trim(), priority: draft.priority, repeat: draft.repeat, startAt, dueAt, done: false };
             if (saving.current) return;
             saving.current = true;
             setFailed(false);

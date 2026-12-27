@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { themed } from '../pixel/md';
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, PermissionsAndroid, View } from 'react-native';
+import { AppState, PermissionsAndroid, ToastAndroid, View } from 'react-native';
 
 import { LauncherKit } from '../../modules/launcher-kit';
 import { Card, FILL, Heading, INK, PAGE, Row } from '../components/help/ui';
@@ -117,7 +117,7 @@ export function look(id: string, state: PhoneState, appName: (pkg: string) => st
       return { ...base, on: !!state.vpn, state: `${state.vpn ? 'On' : 'Off'} ›` };
     case 'bankMode':
       // Lit while the Accessibility switch is off, which is what banking apps ask for.
-      return { ...base, on: !state.service, state: state.service ? 'Press for bank apps' : 'On · bank apps open' };
+      return { ...base, on: !state.service, state: state.service ? 'Tap for bank apps' : 'On · tap to end' };
     case 'record':
       return state.canRecord === false ? { ...missing, state: 'Needs Android 10' } : { ...base, on: !!state.recording, state: state.recording ? 'Recording · tap to stop' : 'Press' };
   }
@@ -277,10 +277,19 @@ export function Controls({ cc, onClose }: {
       case 'screenshot':
         return void act('screenshot', 0, onClose);
       case 'bankMode': {
-        if (LauncherKit?.isBankAuto?.()) return setMessage('Bank mode is automatic now: just open your bank app from the home screen.');
-        if (!state.service) return setMessage('Bank mode is on: close your bank app fully and open it. To end it, turn the switch back on under Accessibility.');
+        // A plain on and off button. The optional automatic setup only adds to it.
+        if (!state.service) {
+          if (LauncherKit?.turnOnLockService?.()) {
+            setMessage('Bank mode off.');
+            return read();
+          }
+          // Android lets no app switch this on by itself: its own page is opened, one tap from done.
+          LauncherKit?.openLockServiceSettings();
+          ToastAndroid.show('Turn on “Phone Themes swipe and lock screen” to end Bank mode.', ToastAndroid.LONG);
+          return onClose?.();
+        }
         if (!LauncherKit?.turnOffLockService?.()) return setMessage('Bank mode needs the new app. For now, turn the switch off under Accessibility.');
-        setMessage('Bank mode on. Close your bank app fully and open it. Afterwards: Settings › Accessibility › Phone Themes swipe and lock screen › on.');
+        setMessage('Bank mode on. Close your bank app fully and open it. Tap Bank mode again to end it.');
         return read();
       }
       case 'scanPhonePe':
