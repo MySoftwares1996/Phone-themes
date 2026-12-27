@@ -35,6 +35,8 @@ jest.mock('react-native-safe-area-context', () => ({
 
 import { addScreen, chooseScreen, loadScreens, removeScreen, DEFAULT_LOCK, editorAsked, askForEditor, loadLock, lockScreenShown, normalizeLock, saveLock, STYLES, WIDGETS } from '../src/lockscreen/config';
 import { LockEditor } from '../src/lockscreen/LockEditor';
+import { hasWaves } from '../src/lockscreen/config';
+import { wavePath } from '../src/lockscreen/Waves';
 import { LockScreen } from '../src/lockscreen/LockScreen';
 
 beforeEach(() => mockFake.store.clear());
@@ -122,7 +124,7 @@ test('an older save with no background of its own moves to the waves once; choos
 });
 
 test('a clock style that is gone becomes Tall glass, keeping the colour', () => {
-  expect(normalizeLock({ style: 'neon', color: 'rose', font: 'light', clockSize: 56 })).toMatchObject({ style: 'tallGlass', color: 'rose', font: 'stretch', clockSize: 150 });
+  expect(normalizeLock({ style: 'stacked', color: 'rose', font: 'light', clockSize: 56 })).toMatchObject({ style: 'tallGlass', color: 'rose', font: 'stretch', clockSize: 150 });
 });
 
 test('editing on the screen: widgets and buttons are added, moved and taken off, and Cancel puts it back', async () => {
@@ -141,6 +143,30 @@ test('editing on the screen: widgets and buttons are added, moved and taken off,
   expect(loadLock()).toMatchObject({ widgets: ['world'], left: 'none' });
   act(() => button(tree, 'Cancel').props.onPress());
   expect(loadLock()).toEqual(DEFAULT_LOCK);
+});
+
+test('tapping the clock while editing opens its font and colour, with depth and moving waves', async () => {
+  saveLock(DEFAULT_LOCK);
+  const tree = await draw(createElement(LockEditor, { onClose: () => {} }));
+  act(() => button(tree, 'Customise').props.onPress());
+  act(() => button(tree, 'Font and colour').props.onPress());
+  act(() => button(tree, 'Outline').props.onPress());
+  act(() => button(tree, 'Rose').props.onPress());
+  act(() => button(tree, 'Depth effect').props.onPress());
+  expect(loadLock()).toMatchObject({ style: 'outline', color: 'rose', depth: false, live: true });
+  act(() => button(tree, 'Close font and colour').props.onPress());
+  act(() => button(tree, 'Done').props.onPress());
+  act(() => button(tree, 'Add a screen').props.onPress());
+  expect(loadScreens().screens).toHaveLength(2);
+});
+
+test('each new wave is one seamless repeat, and a photo gets none', () => {
+  // The line at one width and at the next is the same height, so sliding one width shows no jump.
+  expect(wavePath(100, 200, 0.37, 0.555)).toContain('7 74');
+  expect(wavePath(100, 200, 0.37, 0.555)).toContain('147 74');
+  expect(hasWaves(DEFAULT_LOCK)).toBe(true);
+  expect(hasWaves({ ...DEFAULT_LOCK, wallpaper: 'photo' })).toBe(false);
+  expect(hasWaves({ ...DEFAULT_LOCK, depth: false, live: false })).toBe(false);
 });
 
 test('saved screens: each keeps its own settings, at most three, and one can be deleted', () => {

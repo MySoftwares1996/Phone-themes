@@ -10,7 +10,7 @@ export type LockWidget = 'weather' | 'battery' | 'buds' | 'event' | 'world' | 'u
 export type LockButton = 'torch' | 'camera' | 'timer' | 'calculator' | 'lens' | 'recorder' | 'none';
 export type NoteStyle = 'count' | 'stack' | 'list';
 export type NotePrivacy = 'hide' | 'show' | 'none';
-export type ClockStyle = 'tallGlass' | 'tall' | 'compact';
+export type ClockStyle = 'tallGlass' | 'tall' | 'compact' | 'rounded' | 'serif' | 'outline' | 'neon' | 'duo' | 'digital' | 'side';
 export type ClockWeight = 'thin' | 'light' | 'regular' | 'bold' | 'heavy';
 export type ClockPlace = 'top' | 'middle' | 'lower';
 export type DatePlace = 'above' | 'below' | 'hidden';
@@ -63,6 +63,10 @@ export type LockConfig = {
   wallpaper: string;
   /** The launcher's own copy of the chosen picture, or ''. */
   photo: string;
+  /** The front wave sits before the clock's foot. Not for a photo of one's own. */
+  depth: boolean;
+  /** The waves slide slowly; still on Battery saver. Not for a photo of one's own. */
+  live: boolean;
   /** Whether the summary card names the next event and the note's words; anyone holding the phone can read them. */
   names: boolean;
   /** 4 since the card at the foot is off unless added: a save that had it starts without it. */
@@ -110,6 +114,8 @@ export const DEFAULT_LOCK: LockConfig = {
   glance: true,
   wallpaper: 'waves',
   photo: '',
+  depth: true,
+  live: true,
   names: false,
   version: 4,
 };
@@ -161,6 +167,8 @@ export function normalizeLock(saved: unknown): LockConfig {
           ? s.wallpaper!
           : DEFAULT_LOCK.wallpaper,
     photo: typeof s.photo === 'string' ? s.photo : DEFAULT_LOCK.photo,
+    depth: bool(s.depth, DEFAULT_LOCK.depth),
+    live: bool(s.live, DEFAULT_LOCK.live),
     names: bool(s.names, DEFAULT_LOCK.names),
     version: 4,
   };
@@ -189,6 +197,27 @@ export const WALLPAPERS: { id: string; name: string; colors: readonly [string, s
   { id: 'black', name: 'Black', colors: ['#000000', '#050505', '#0C0C0C'] },
 ];
 
+export type WavePalette = { sky: readonly [string, string]; band: readonly [string, string]; deep: readonly [string, string] };
+
+/** The wave pictures' own colours, so the drawn waves look like the pictures. */
+const WAVE_PALETTES: Record<string, WavePalette> = {
+  waves: { sky: ['#1C3A55', '#447C9A'], band: ['#BCE0DF', '#66A2B8'], deep: ['#10233A', '#1D3A57'] },
+  'waves-dusk': { sky: ['#35245E', '#A25A76'], band: ['#EFA07C', '#CB7480'], deep: ['#22174A', '#38235E'] },
+  'waves-sand': { sky: ['#5B4638', '#AE9075'], band: ['#F0E0CB', '#D2B698'], deep: ['#3F3028', '#5C4738'] },
+  'waves-red': { sky: ['#14060A', '#4A1019'], band: ['#8C2430', '#651924'], deep: ['#1D080D', '#170609'] },
+};
+
+/** Waves for any background: its own for the wave pictures, else made of the background's colours. */
+export function wavePalette(id: string, colors: readonly string[]): WavePalette {
+  const last = colors[colors.length - 1];
+  return WAVE_PALETTES[id] ?? { sky: [colors[0], last], band: [last, colors[Math.floor(colors.length / 2)]], deep: [colors[0], colors[0]] };
+}
+
+/** Whether these settings draw waves (never over a photo of one's own). */
+export function hasWaves(config: Pick<LockConfig, 'wallpaper' | 'depth' | 'live'>): boolean {
+  return config.wallpaper !== 'photo' && (config.depth || config.live);
+}
+
 /** The styles, each with the fine-tuning it brings (colours, widgets, notifications and buttons stay). */
 export const STYLES: { id: ClockStyle; label: string; hint: string; icon: string; preset: Partial<LockConfig> }[] = [
   {
@@ -211,6 +240,55 @@ export const STYLES: { id: ClockStyle; label: string; hint: string; icon: string
     hint: 'The time beside the date, wallpaper clear',
     icon: 'contract',
     preset: { position: 'top', date: 'above', leadingZero: false },
+  },
+  {
+    id: 'rounded',
+    label: 'Rounded',
+    hint: 'Big round digits',
+    icon: 'ellipse-outline',
+    preset: { clockSize: 120, position: 'top', date: 'above', leadingZero: false },
+  },
+  {
+    id: 'serif',
+    label: 'Serif',
+    hint: 'Classic book digits',
+    icon: 'book-outline',
+    preset: { clockSize: 130, position: 'top', date: 'above', leadingZero: false },
+  },
+  {
+    id: 'outline',
+    label: 'Outline',
+    hint: 'Only the edges drawn',
+    icon: 'square-outline',
+    preset: { clockSize: 130, position: 'top', date: 'above', leadingZero: false },
+  },
+  {
+    id: 'neon',
+    label: 'Neon',
+    hint: 'A glowing sign',
+    icon: 'bulb-outline',
+    preset: { clockSize: 120, position: 'top', date: 'above', leadingZero: false },
+  },
+  {
+    id: 'duo',
+    label: 'Two colours',
+    hint: 'Hours white, minutes in your colour',
+    icon: 'contrast',
+    preset: { clockSize: 130, position: 'top', date: 'above', leadingZero: false },
+  },
+  {
+    id: 'digital',
+    label: 'Digital',
+    hint: 'Like a desk clock',
+    icon: 'hardware-chip-outline',
+    preset: { clockSize: 110, position: 'top', date: 'above', leadingZero: false },
+  },
+  {
+    id: 'side',
+    label: 'Side',
+    hint: 'Hour over minutes, on the left',
+    icon: 'reorder-two',
+    preset: { clockSize: 130, position: 'top', date: 'above', leadingZero: true },
   },
 ];
 const STYLE_IDS = STYLES.map((s) => s.id);

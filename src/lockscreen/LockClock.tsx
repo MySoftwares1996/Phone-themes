@@ -1,4 +1,5 @@
 import { StyleSheet, View, type TextStyle } from 'react-native';
+import Svg, { Text as SvgText } from 'react-native-svg';
 
 import { Text } from '../design/systemFont';
 import { GlassDigits, hasGlassDigits } from './GlassDigits';
@@ -146,6 +147,65 @@ function Tall({ text, style, look, maxWidth, height }: { text: string; style: Te
   );
 }
 
+/** The styles that are not stretched tall: their own letter shapes, the clock's size and colour. */
+function Styled({ text, look, maxWidth, height }: { text: string; look: ClockLook; maxWidth: number; height: number }) {
+  const colors = COLORS.find((c) => c.id === look.color)?.colors ?? ['#FFFFFF'];
+  const color = colors[0];
+  // Never taller than the room the clock is given.
+  const most = (lines: number) => Math.min(look.size, Math.floor(height / (lines * 1.15)));
+  const common: TextStyle = { textAlign: 'center', includeFontPadding: false };
+  if (look.style === 'side') {
+    const [hour, minute] = text.split(':');
+    const size = most(2);
+    const line: TextStyle = { ...common, textAlign: 'left', fontFamily: 'sans-serif-light', fontSize: size, lineHeight: Math.round(size * 1.05), color, paddingLeft: 8 };
+    return (
+      <View style={{ alignSelf: 'stretch' }}>
+        <Text style={line}>{hour.padStart(2, '0')}</Text>
+        <Text style={line}>{minute}</Text>
+      </View>
+    );
+  }
+  const family = look.style === 'serif' ? 'serif' : look.style === 'digital' ? 'mono' : 'bold';
+  const size = fitted(text, family, most(1), maxWidth * 0.95);
+  const base: TextStyle = { ...common, fontSize: size, lineHeight: Math.round(size * 1.15), color };
+  switch (look.style) {
+    case 'outline':
+      return (
+        <Svg width={maxWidth} height={Math.round(size * 1.15)}>
+          <SvgText x={maxWidth / 2} y={size * 0.93} textAnchor="middle" fontSize={size} fontWeight="bold" fill="none" stroke={color} strokeWidth={2.5}>
+            {text}
+          </SvgText>
+        </Svg>
+      );
+    case 'neon': {
+      // A white tube over its own glow; a chosen colour is the colour of the glow.
+      const glow = look.color === 'white' ? '#22CCFF' : color;
+      const tube: TextStyle = { ...base, fontFamily: 'sans-serif-light', color: '#FFFFFF', textShadowColor: glow };
+      return (
+        <View style={{ alignSelf: 'stretch' }}>
+          <Text style={[tube, { textShadowRadius: 25 }]}>{text}</Text>
+          <Text style={[tube, styles.over, { textShadowRadius: 8 }]}>{text}</Text>
+        </View>
+      );
+    }
+    case 'duo': {
+      const [hour, minute] = text.split(':');
+      return (
+        <Text style={[base, { fontFamily: 'sans-serif', fontWeight: '800', color: '#FFFFFF' }]}>
+          {`${hour}:`}
+          <Text style={{ color: look.color === 'white' ? '#FFD36B' : color }}>{minute}</Text>
+        </Text>
+      );
+    }
+    case 'serif':
+      return <Text style={[base, { fontFamily: 'serif' }]}>{text}</Text>;
+    case 'digital':
+      return <Text style={[base, { fontFamily: 'monospace', fontWeight: '700' }]}>{text}</Text>;
+    default:
+      return <Text style={[base, { fontFamily: 'sans-serif-black', fontWeight: '900', letterSpacing: -2 }]}>{text}</Text>;
+  }
+}
+
 /**
  * The big lock-screen clock (Tall glass or Tall solid) in the chosen font, weight, colour and height. A gradient is
  * drawn as thin horizontal slices of the same text (React Native has no gradient text without extra native code).
@@ -169,11 +229,16 @@ export function LockClock({
   const height = Math.round(Math.min(maxHeight, Math.max(120, look.size * 2.2)));
   return (
     <View style={{ alignSelf: 'stretch' }} accessible accessibilityRole="header" accessibilityLabel={text}>
-      <Tall text={text} style={fontFor(look.font, look.weight)} look={look} maxWidth={maxWidth} height={height} />
+      {look.style === 'tallGlass' || look.style === 'tall' ? (
+        <Tall text={text} style={fontFor(look.font, look.weight)} look={look} maxWidth={maxWidth} height={height} />
+      ) : (
+        <Styled text={text} look={look} maxWidth={maxWidth} height={Math.max(height, maxHeight)} />
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  over: { position: 'absolute', left: 0, right: 0, top: 0 },
   slice: { position: 'absolute', left: 0, right: 0, overflow: 'hidden' },
 });

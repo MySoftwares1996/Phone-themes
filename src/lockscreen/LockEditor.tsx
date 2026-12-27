@@ -33,6 +33,7 @@ import {
   COLORS,
   DEFAULT_LOCK,
   FONTS,
+  hasWaves,
   INFO_LINES,
   loadLock,
   loadScreens,
@@ -44,6 +45,7 @@ import {
   SIZE_PICKS,
   STYLES,
   WALLPAPERS,
+  wavePalette,
   WEIGHTS,
   WIDGETS,
   type ClockFont,
@@ -52,6 +54,7 @@ import {
   type LockWidget,
 } from './config';
 import { LockClock } from './LockClock';
+import { Waves } from './Waves';
 import { LockScreen, wallpaperOf, type LockEdit, type LockRegion } from './LockScreen';
 
 type Section = LockRegion | 'colour' | 'look';
@@ -91,15 +94,20 @@ function Thumb({ lock, width, clock }: { lock: LockConfig; width: number; clock?
   const screen = useWindowDimensions();
   const scale = width / screen.width;
   const background = wallpaperOf(lock);
+  const waves = hasWaves(lock);
+  const scene = <Waves wallpaper={background} width={screen.width} height={screen.height} moving={false} />;
   const now = new Date();
   return (
     <View pointerEvents="none" style={{ width, height: screen.height * scale, borderRadius: 12, overflow: 'hidden' }}>
       <View style={{ width: screen.width, height: screen.height, transformOrigin: 'top left', transform: [{ scale }] }}>
-        {background.photo || background.image ? (
+        {waves ? (
+          <LinearGradient colors={wavePalette(background.id, background.colors).sky} style={StyleSheet.absoluteFill} />
+        ) : background.photo || background.image ? (
           <Image source={background.photo ? { uri: background.photo } : background.image} style={styles.cover} resizeMode="cover" />
         ) : (
           <LinearGradient colors={background.colors} style={StyleSheet.absoluteFill} />
         )}
+        {waves && !lock.depth && scene}
         {clock && (
           <View style={{ paddingTop: 70, paddingHorizontal: 14 }}>
             {lock.style === 'compact' ? (
@@ -115,6 +123,7 @@ function Thumb({ lock, width, clock }: { lock: LockConfig; width: number; clock?
             )}
           </View>
         )}
+        {waves && lock.depth && scene}
       </View>
     </View>
   );
@@ -139,6 +148,7 @@ function Chip({ label, on, onPress, wide }: { label: string; on?: boolean; onPre
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label.replace('✓ ', '')}
       accessibilityState={{ selected: !!on }}
       onPress={() => {
         tap();
@@ -207,10 +217,155 @@ function SizeControl({ value, set }: { value: number; set: (size: number) => voi
   );
 }
 
+/** The two stretched styles, which alone take a font and a thickness. */
+const stretched = (lock: LockConfig) => lock.style === 'tall' || lock.style === 'tallGlass';
+
+type Setting = { lock: LockConfig; set: (p: Partial<LockConfig>) => void };
+
+/** The font's "12" cards and the thickness. */
+function Lettering({ lock, set }: Setting) {
+  const weight = Math.max(0, WEIGHTS.findIndex((w) => w.id === lock.weight));
+  return (
+    <>
+      <Text style={[styles.groupTitle, { marginTop: 18 }]}>Font</Text>
+      <ScrollView {...SOFT_SCROLL} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.fontRow}>
+        {FONTS.map((f) => (
+          <Pressable
+            key={f.id}
+            accessibilityRole="button"
+            accessibilityLabel={f.label}
+            accessibilityState={{ selected: lock.font === f.id }}
+            onPress={() => {
+              tap();
+              set({ font: f.id, ...(FONT_WEIGHT[f.id] ? { weight: FONT_WEIGHT[f.id] } : {}) });
+            }}
+            style={[styles.fontCard, lock.font === f.id && styles.fontCardOn]}
+          >
+            <Text style={[styles.fontSample, FONT_SAMPLE[f.id]]}>12</Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+      <Text style={[styles.groupTitle, { marginTop: 18 }]}>Thickness · {WEIGHTS[weight].label}</Text>
+      <Slider
+        value={weight / (WEIGHTS.length - 1)}
+        onChange={(v) => {
+          const next = WEIGHTS[Math.round(v * (WEIGHTS.length - 1))].id;
+          if (next !== lock.weight) set({ weight: next });
+        }}
+        icon={() => null}
+        accessibilityLabel="Clock thickness"
+        orientation="horizontal"
+        trackColor="rgba(255,255,255,0.12)"
+        fillColor="rgba(255,255,255,0.55)"
+        style={styles.sizeTrack}
+      />
+    </>
+  );
+}
+
+/** How strong the glass is, or how solid digits look. */
+function Looks({ lock, set }: Setting) {
+  if (lock.style === 'tallGlass') {
+    return (
+      <>
+        <Text style={[styles.groupTitle, { marginTop: 18 }]}>Glass strength</Text>
+        <Slider
+          value={lock.clarity}
+          onChange={(v) => set({ clarity: Math.round(v * 20) / 20 })}
+          icon={() => null}
+          accessibilityLabel="Glass strength"
+          orientation="horizontal"
+          trackColor="rgba(255,255,255,0.12)"
+          fillColor="rgba(255,255,255,0.55)"
+          style={styles.sizeTrack}
+        />
+      </>
+    );
+  }
+  if (lock.style !== 'tall') return null;
+  return (
+    <Group title="Clock look">
+      <Chip label="Texture" on={lock.finish === 'texture'} onPress={() => set({ finish: 'texture' })} />
+      <Chip label="Contrast" on={lock.finish === 'contrast'} onPress={() => set({ finish: 'contrast' })} />
+    </Group>
+  );
+}
+
+function Swatches({ lock, set }: Setting) {
+  return (
+    <>
+      {COLORS.map((c) => (
+        <Pressable
+          key={c.id}
+          accessibilityRole="button"
+          accessibilityLabel={c.label}
+          accessibilityState={{ selected: lock.color === c.id }}
+          onPress={() => {
+            tap();
+            set({ color: c.id });
+          }}
+          style={[styles.swatch, lock.color === c.id && styles.swatchOn]}
+        >
+          {c.colors.map((col, i) => (
+            <View key={i} style={{ flex: 1, backgroundColor: col }} />
+          ))}
+        </Pressable>
+      ))}
+    </>
+  );
+}
+
+/** The wave's two switches. They need a wallpaper of the app's own: a photo can't be cut apart here. */
+function Motion({ lock, set }: Setting) {
+  if (lock.wallpaper === 'photo') return <Text style={styles.note}>Depth and moving waves are for the app’s own wallpapers, not your photo.</Text>;
+  return (
+    <Group title="Waves" note="They stay still on Battery saver.">
+      <Toggle label="Depth effect" value={lock.depth} onChange={(depth) => set({ depth })} />
+      <Toggle label="Moving wallpaper" value={lock.live} onChange={(live) => set({ live })} />
+    </Group>
+  );
+}
+
+/** A tap on the clock while editing: its style, font and colour at the foot of the page, as on an iPhone. */
+function ClockSheet({ lock, set, onClose }: Setting & { onClose: () => void }) {
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  return (
+    <View style={[styles.tray, { paddingBottom: insets.bottom + 12, maxHeight: height * 0.56 }]}>
+      <View style={styles.trayHead}>
+        <Text accessibilityRole="header" style={styles.trayTitle}>
+          Font and colour
+        </Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Close font and colour" onPress={onClose} hitSlop={12}>
+          <Ionicons name="close" size={22} color="#fff" />
+        </Pressable>
+      </View>
+      <ScrollView {...SOFT_SCROLL}>
+        <ScrollView {...SOFT_SCROLL} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.styleRow}>
+          {STYLES.map((st) => (
+            <Chip key={st.id} label={st.label} on={lock.style === st.id} onPress={() => set({ ...st.preset, style: st.id })} />
+          ))}
+        </ScrollView>
+        {stretched(lock) && <Lettering lock={lock} set={set} />}
+        <ScrollView {...SOFT_SCROLL} horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 14 }} contentContainerStyle={styles.styleRow}>
+          <Swatches lock={lock} set={set} />
+        </ScrollView>
+        <Looks lock={lock} set={set} />
+        {stretched(lock) && (
+          <View style={styles.chips}>
+            <Chip label="Glass" on={lock.style === 'tallGlass'} onPress={() => set({ style: 'tallGlass' })} />
+            <Chip label="Solid" on={lock.style === 'tall'} onPress={() => set({ style: 'tall' })} />
+          </View>
+        )}
+        <Motion lock={lock} set={set} />
+      </ScrollView>
+    </View>
+  );
+}
+
 function Options({ section, lock, set }: { section: Section; lock: LockConfig; set: (p: Partial<LockConfig>) => void }) {
   switch (section) {
     case 'clock': {
-      const weight = Math.max(0, WEIGHTS.findIndex((w) => w.id === lock.weight));
       return (
         <>
           {STYLES.map((st) => {
@@ -241,38 +396,7 @@ function Options({ section, lock, set }: { section: Section; lock: LockConfig; s
           {lock.style !== 'compact' && (
             <>
               <SizeControl value={lock.clockSize} set={(clockSize) => set({ clockSize })} />
-              <Text style={[styles.groupTitle, { marginTop: 18 }]}>Font</Text>
-              <ScrollView {...SOFT_SCROLL} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.fontRow}>
-                {FONTS.map((f) => (
-                  <Pressable
-                    key={f.id}
-                    accessibilityRole="button"
-                    accessibilityLabel={f.label}
-                    accessibilityState={{ selected: lock.font === f.id }}
-                    onPress={() => {
-                      tap();
-                      set({ font: f.id, ...(FONT_WEIGHT[f.id] ? { weight: FONT_WEIGHT[f.id] } : {}) });
-                    }}
-                    style={[styles.fontCard, lock.font === f.id && styles.fontCardOn]}
-                  >
-                    <Text style={[styles.fontSample, FONT_SAMPLE[f.id]]}>12</Text>
-                  </Pressable>
-                ))}
-              </ScrollView>
-              <Text style={[styles.groupTitle, { marginTop: 18 }]}>Thickness · {WEIGHTS[weight].label}</Text>
-              <Slider
-                value={weight / (WEIGHTS.length - 1)}
-                onChange={(v) => {
-                  const next = WEIGHTS[Math.round(v * (WEIGHTS.length - 1))].id;
-                  if (next !== lock.weight) set({ weight: next });
-                }}
-                icon={() => null}
-                accessibilityLabel="Clock thickness"
-                orientation="horizontal"
-                trackColor="rgba(255,255,255,0.12)"
-                fillColor="rgba(255,255,255,0.55)"
-                style={styles.sizeTrack}
-              />
+              {stretched(lock) && <Lettering lock={lock} set={set} />}
               <Group title="Position">
                 <Chip label="Top" on={lock.position === 'top'} onPress={() => set({ position: 'top' })} />
                 <Chip label="Middle" on={lock.position === 'middle'} onPress={() => set({ position: 'middle' })} />
@@ -302,45 +426,9 @@ function Options({ section, lock, set }: { section: Section; lock: LockConfig; s
       return (
         <>
           <Group title="Clock colour">
-            {COLORS.map((c) => (
-              <Pressable
-                key={c.id}
-                accessibilityRole="button"
-                accessibilityLabel={c.label}
-                accessibilityState={{ selected: lock.color === c.id }}
-                onPress={() => {
-                  tap();
-                  set({ color: c.id });
-                }}
-                style={[styles.swatch, lock.color === c.id && styles.swatchOn]}
-              >
-                {c.colors.map((col, i) => (
-                  <View key={i} style={{ flex: 1, backgroundColor: col }} />
-                ))}
-              </Pressable>
-            ))}
+            <Swatches lock={lock} set={set} />
           </Group>
-          {lock.style === 'tallGlass' && (
-            <>
-              <Text style={[styles.groupTitle, { marginTop: 18 }]}>Glass strength</Text>
-              <Slider
-                value={lock.clarity}
-                onChange={(v) => set({ clarity: Math.round(v * 20) / 20 })}
-                icon={() => null}
-                accessibilityLabel="Glass strength"
-                orientation="horizontal"
-                trackColor="rgba(255,255,255,0.12)"
-                fillColor="rgba(255,255,255,0.55)"
-                style={styles.sizeTrack}
-              />
-            </>
-          )}
-          {lock.style === 'tall' && (
-            <Group title="Clock look">
-              <Chip label="Texture" on={lock.finish === 'texture'} onPress={() => set({ finish: 'texture' })} />
-              <Chip label="Contrast" on={lock.finish === 'contrast'} onPress={() => set({ finish: 'contrast' })} />
-            </Group>
-          )}
+          <Looks lock={lock} set={set} />
         </>
       );
     case 'widgets': {
@@ -460,6 +548,7 @@ function Options({ section, lock, set }: { section: Section; lock: LockConfig; s
               </Pressable>
             ))}
           </View>
+          <Motion lock={lock} set={set} />
           <Group title="Your own picture">
             <Chip
               label="Choose a photo…"
@@ -510,9 +599,13 @@ function Mini({ lock, scale }: { lock: LockConfig; scale: number }) {
   );
 }
 
+/** What a few widgets look like, to pick from at a glance (sample figures, not the phone's). */
+const SAMPLES: Partial<Record<LockWidget, string>> = { weather: '28°', battery: '82%', date: 'Mon 28', event: '10:30', world: '14:05', week: 'W 53', storage: '64 GB' };
+
 /** The widgets to add, at the foot of the editor's page. */
 function Tray({ lock, onAdd, onClose }: { lock: LockConfig; onAdd: (id: LockWidget) => void; onClose: () => void }) {
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   return (
     <View style={[styles.tray, { paddingBottom: insets.bottom + 16 }]}>
       <View style={styles.trayHead}>
@@ -523,7 +616,29 @@ function Tray({ lock, onAdd, onClose }: { lock: LockConfig; onAdd: (id: LockWidg
           <Ionicons name="close" size={22} color="#fff" />
         </Pressable>
       </View>
-      <View style={styles.grid}>
+      <View style={styles.samples}>
+        {WIDGETS.filter((w) => SAMPLES[w.id] && !lock.widgets.includes(w.id))
+          .slice(0, 3)
+          .map((w) => (
+            <Pressable
+              key={w.id}
+              accessibilityRole="button"
+              accessibilityLabel={`Suggested: ${w.label}`}
+              onPress={() => {
+                if (lock.widgets.length >= MAX_WIDGETS) return;
+                tap();
+                onAdd(w.id);
+              }}
+              style={styles.sample}
+            >
+              <Text style={styles.sampleValue}>{SAMPLES[w.id]}</Text>
+              <Text style={styles.trayName} numberOfLines={1}>
+                {w.label}
+              </Text>
+            </Pressable>
+          ))}
+      </View>
+      <ScrollView {...SOFT_SCROLL} style={{ maxHeight: height * 0.3 }}>
         {WIDGETS.map((w) => {
           const on = lock.widgets.includes(w.id);
           const full = !on && lock.widgets.length >= MAX_WIDGETS;
@@ -538,16 +653,14 @@ function Tray({ lock, onAdd, onClose }: { lock: LockConfig; onAdd: (id: LockWidg
                 tap();
                 onAdd(w.id);
               }}
-              style={[styles.trayTile, (on || full) && { opacity: 0.4 }]}
+              style={[styles.trayRow, (on || full) && { opacity: 0.4 }]}
             >
-              <Ionicons name={on ? 'checkmark-circle' : 'add-circle-outline'} size={20} color="#fff" />
-              <Text style={styles.trayName} numberOfLines={2}>
-                {w.label}
-              </Text>
+              <Text style={styles.trayRowName}>{w.label}</Text>
+              <Ionicons name={on ? 'checkmark-circle' : 'add-circle-outline'} size={22} color="#fff" />
             </Pressable>
           );
         })}
-      </View>
+      </ScrollView>
       <Text style={styles.note}>Tap to add. Up to {MAX_WIDGETS}.</Text>
     </View>
   );
@@ -564,6 +677,7 @@ export function LockEditor({ onClose }: { onClose: () => void }) {
   const [page, setPage] = useState<'cards' | 'edit' | 'more'>('cards');
   const [section, setSection] = useState<Section | null>(null);
   const [tray, setTray] = useState(false);
+  const [sheet, setSheet] = useState(false);
   const [saved, setSaved] = useState(loadScreens);
   // The card in the middle; the one in use when the editor opens.
   const [shown, setShown] = useState(saved.at);
@@ -589,8 +703,15 @@ export function LockEditor({ onClose }: { onClose: () => void }) {
     setBefore(loadLock());
     setPage('edit');
   };
+  const newScreen = () => {
+    tap();
+    chooseScreen(shown);
+    addScreen();
+    reread();
+  };
   const leaveEdit = () => {
     setTray(false);
+    setSheet(false);
     reread();
     setPage('cards');
   };
@@ -600,6 +721,7 @@ export function LockEditor({ onClose }: { onClose: () => void }) {
   };
   const back = () => {
     if (tray) return setTray(false);
+    if (sheet) return setSheet(false);
     if (section) return setSection(null);
     if (page === 'more') return setPage('edit');
     if (page === 'edit') return leaveEdit();
@@ -611,8 +733,14 @@ export function LockEditor({ onClose }: { onClose: () => void }) {
   }, [set]);
   const edit: LockEdit = {
     onResize: (clockSize) => set({ clockSize }),
+    onClock: () => {
+      tap();
+      setTray(false);
+      setSheet(true);
+    },
     onAddWidgets: () => {
       tap();
+      setSheet(false);
       setTray(true);
     },
     onRemoveWidget: (id) => {
@@ -675,12 +803,7 @@ export function LockEditor({ onClose }: { onClose: () => void }) {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="New screen"
-              onPress={() => {
-                tap();
-                chooseScreen(shown);
-                addScreen();
-                reread();
-              }}
+              onPress={newScreen}
               style={[styles.newCard, { width: width * cardScale, height: height * cardScale }]}
             >
               <Ionicons name="add" size={40} color="#fff" />
@@ -689,8 +812,19 @@ export function LockEditor({ onClose }: { onClose: () => void }) {
           )}
         </ScrollView>
       </View>
+      {/* One dot for each saved screen, the bright one in the middle. */}
+      <View style={styles.dots} pointerEvents="none">
+        {saved.screens.map((_, i) => (
+          <View key={i} style={[styles.dot, i === shown && styles.dotOn]} />
+        ))}
+      </View>
       <View style={styles.cardButtons}>
         <Chip label="Customise" onPress={customise} wide />
+        {saved.screens.length < MAX_SCREENS && (
+          <Pressable accessibilityRole="button" accessibilityLabel="Add a screen" onPress={newScreen} style={styles.plus}>
+            <Ionicons name="add" size={24} color="#000" />
+          </Pressable>
+        )}
         {saved.screens.length > 1 && (
           <Chip
             label="Delete"
@@ -730,7 +864,7 @@ export function LockEditor({ onClose }: { onClose: () => void }) {
           <Text style={styles.doneText}>Done</Text>
         </Pressable>
       </View>
-      {!tray && (
+      {!tray && !sheet && (
         <View style={[styles.moreBar, { bottom: Math.max(insets.bottom, 12) + 90 }]} pointerEvents="box-none">
           <Pressable
             accessibilityRole="button"
@@ -744,6 +878,7 @@ export function LockEditor({ onClose }: { onClose: () => void }) {
           </Pressable>
         </View>
       )}
+      {sheet && <ClockSheet lock={lock} set={set} onClose={() => setSheet(false)} />}
       {tray && (
         <Tray
           lock={lock}
@@ -858,7 +993,7 @@ const styles = StyleSheet.create({
   miniFrame: { borderWidth: 2, borderColor: 'transparent', borderRadius: 24, padding: 2 },
   miniBox: { overflow: 'hidden' },
   newCard: { borderRadius: 22, borderWidth: 2, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.45)', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  cardButtons: { flexDirection: 'row', justifyContent: 'center', gap: 12 },
+  cardButtons: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 12 },
   editBar: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' },
   cancel: { backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 20, paddingHorizontal: 18, paddingVertical: 10 },
   cancelText: { color: '#fff', fontWeight: '700', fontSize: 14 },
@@ -866,6 +1001,15 @@ const styles = StyleSheet.create({
   tray: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingTop: 14, gap: 12, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: '#1C1A22' },
   trayHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   trayTitle: { color: '#fff', fontSize: 18, fontWeight: '700' },
-  trayTile: { width: '22.5%', minHeight: 62, borderRadius: 16, alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: 'rgba(255,255,255,0.12)', paddingHorizontal: 4 },
+  samples: { flexDirection: 'row', gap: 10 },
+  sample: { flex: 1, minHeight: 72, borderRadius: 18, alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: 'rgba(255,255,255,0.12)', paddingHorizontal: 4 },
+  sampleValue: { color: '#fff', fontSize: 22, fontWeight: '700' },
+  trayRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, paddingHorizontal: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.18)' },
+  trayRowName: { color: '#fff', fontSize: 16 },
+  styleRow: { gap: 9, paddingTop: 2 },
+  dots: { flexDirection: 'row', justifyContent: 'center', gap: 7, marginBottom: 12 },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.3)' },
+  dotOn: { backgroundColor: '#FFFFFF' },
+  plus: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF' },
   trayName: { color: '#fff', fontSize: 11.5, textAlign: 'center' },
 });

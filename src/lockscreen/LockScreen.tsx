@@ -25,6 +25,8 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { usePowerSave } from '../hooks/powerSave';
+
 import { useMutedApps } from '../controlcenter/muted';
 import { controlCenter } from '../controlcenter/native';
 import { LauncherKit, type AppNotification, type CalendarEvent, type InstalledApp } from '../../modules/launcher-kit';
@@ -60,7 +62,10 @@ import {
   type LockConfig,
   type LockWidget,
   type WidgetPlace,
+  hasWaves,
+  wavePalette,
 } from './config';
+import { Waves } from './Waves';
 import { LockClock, type ClockLook } from './LockClock';
 import { front } from '../dialer/native';
 
@@ -80,6 +85,8 @@ export type LockEdit = {
   onMoveWidgets: (place: WidgetPlace) => void;
   onRemoveButton: (side: 'left' | 'right') => void;
   onAddButton: (side: 'left' | 'right') => void;
+  /** A tap on the clock: its font and colour. */
+  onClock: () => void;
 };
 
 function unlock() {
@@ -914,6 +921,7 @@ export function wallpaperOf(config: LockConfig, now = Date.now()) {
   }
   const chosen = config.wallpaper === 'shuffle' ? WALLPAPERS[Math.floor(now / 3_600_000) % WALLPAPERS.length] : WALLPAPERS.find((w) => w.id === config.wallpaper);
   return {
+    id: chosen?.id ?? config.wallpaper,
     image: chosen?.image,
     colors: chosen?.colors ?? home,
     photo: config.wallpaper === 'photo' ? config.photo : '',
@@ -975,6 +983,14 @@ function LockPage({
   const reduce = reduceMotion();
   const hintShown = useUnlockHint(!preview);
   const background = wallpaperOf(config);
+  const waves = hasWaves(config);
+  const depth = waves && config.depth;
+  const saver = usePowerSave();
+  // Still in the editor's pictures, on Battery saver and with "Remove animations".
+  const moving = waves && config.live && !preview && !saver && !reduce;
+  const scene = <Waves wallpaper={background} width={width} height={height} moving={moving} />;
+  // The date would be hidden under the front wave: it goes above the clock then.
+  const dateAt = depth && config.date === 'below' ? 'above' : config.date;
 
   // Swipe up: the page follows the finger, the wallpaper zooms in, then Android's unlock takes over.
   // Swipe left: the camera.
@@ -1061,7 +1077,8 @@ function LockPage({
       format={(d) => clockText(d, config)}
       look={look}
       maxWidth={width - 40}
-      maxHeight={height * (busy ? 0.2 : 0.4)}
+      // With depth the clock ends above the middle of the front wave, so the time stays readable.
+      maxHeight={height * (busy ? 0.2 : depth ? 0.34 : 0.4)}
     />
   );
   const ctx: WidgetCtx = {
@@ -1096,7 +1113,7 @@ function LockPage({
     config.widgets.length === 0 ? (
       <Pressable accessibilityRole="button" accessibilityLabel="Add widgets" onPress={edit.onAddWidgets} style={[styles.editBox, styles.addBox]}>
         <Ionicons name="add-circle-outline" size={22} color="#fff" />
-        <Text style={styles.countText}>Add widgets</Text>
+        <Text style={styles.countText}>ADD WIDGETS</Text>
       </Pressable>
     ) : (
       <MovableWidgets place={config.widgetsAt} onMove={edit.onMoveWidgets}>
@@ -1165,11 +1182,14 @@ function LockPage({
   return (
     <View style={StyleSheet.absoluteFill} {...(preview ? {} : pan.panHandlers)}>
       <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ scale: zoom }] }]}>
-        {background.photo || background.image ? (
+        {waves ? (
+          <LinearGradient colors={wavePalette(background.id, background.colors).sky} style={StyleSheet.absoluteFill} />
+        ) : background.photo || background.image ? (
           <Image source={background.photo ? { uri: background.photo } : background.image} style={styles.wallpaper} resizeMode="cover" />
         ) : (
           <LinearGradient colors={background.colors} style={StyleSheet.absoluteFill} />
         )}
+        {waves && !depth && scene}
       </Animated.View>
       <LinearGradient colors={['rgba(0,0,0,0.25)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.35)']} style={StyleSheet.absoluteFill} />
       {dim > 0 && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0,0,0,${Math.min(0.7, dim)})` }]} />}
@@ -1196,15 +1216,28 @@ function LockPage({
               ) : (
                 <>
                   {/* Clear of the tall digits, which start at the very top of their own box. */}
-                  {config.date === 'above' && <View style={styles.dateAbove}>{infoLine}</View>}
-                  {clock}
-                  {config.date === 'below' && infoLine}
+                  {dateAt === 'above' && <View style={styles.dateAbove}>{infoLine}</View>}
+                  {edit ? (
+                    <Pressable accessibilityRole="button" accessibilityLabel="Font and colour" onPress={edit.onClock}>
+                      {clock}
+                    </Pressable>
+                  ) : (
+                    clock
+                  )}
+                  {dateAt === 'below' && infoLine}
                 </>
               )}
             </Animated.View>
           </Region>
           {edit && config.style !== 'compact' && <Grip label="Clock height" value={Math.min(config.clockSize, tallest)} min={CLOCK_MIN} max={tallest} per={2.2} onChange={edit.onResize} />}
         </Pressable>
+        {depth && (
+          // The front wave, over the clock's foot: held still while the page swipes up, as part of the wallpaper.
+          <Animated.View pointerEvents="none" style={[styles.front, { width, height, transform: [{ translateY: Animated.multiply(lift, -1) }, { scale: zoom }] }]}>
+            {scene}
+            {dim > 0 && <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0,0,0,${Math.min(0.7, dim)})` }]} />}
+          </Animated.View>
+        )}
         {glance && !!glanceLine && <Text style={styles.glance}>{glanceLine}</Text>}
         {config.widgetsAt === 'top' && widgets}
         <View style={styles.rest}>
@@ -1300,6 +1333,7 @@ const styles = StyleSheet.create({
   page: { flex: 1, paddingHorizontal: 14 },
   rest: { flex: 1 },
   clockArea: { marginTop: 6, paddingVertical: 2 },
+  front: { position: 'absolute', left: 0, top: 0, overflow: 'hidden' },
   dateAbove: { marginBottom: 10 },
   info: { color: 'rgba(255,255,255,0.95)', fontSize: 17, fontWeight: '600', textAlign: 'center', paddingHorizontal: 12 },
   widgetArea: { marginTop: 10 },
