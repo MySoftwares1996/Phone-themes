@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useMemo, useState, type ComponentRef, type RefObject } from 'react';
@@ -9,6 +10,7 @@ import {
   View,
   type GestureResponderHandlers,
 } from 'react-native';
+import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { Text } from '../design/systemFont';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -141,8 +143,10 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
   const seamless = !light;
   const insets = useSafeAreaInsets();
   const hasSearch = available && settings.searchBar;
-  const topPad = seamless ? insets.top + space.md : space.lg;
-  const bottomPad = seamless ? insets.bottom + (hasSearch ? SEARCH_ROOM : space.lg) : space.xxl;
+  // The App Library's search sits at its top, as on an iPhone; the plain grid keeps the small button at the foot.
+  const searchOnTop = library && hasSearch;
+  const topPad = searchOnTop ? space.sm : seamless ? insets.top + space.md : space.lg;
+  const bottomPad = seamless ? insets.bottom + (hasSearch && !searchOnTop ? SEARCH_ROOM : space.lg) : space.xxl;
   /** The drawer's own colour at its top (0) or bottom (2), for the fades. */
   const edge = (i: 0 | 2, alpha: number) => over(library ? THEMES[settings.theme].glow[i] : SHEET_RGBA, SHEET_BASE, alpha);
 
@@ -230,10 +234,19 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
           style={[styles.sheet, !seamless && styles.rounded, { backgroundColor: glass ? (light ? 'rgba(255,255,255,0.4)' : SHEET_RGBA) : library ? '#1D2233' : md.surface }]}
         >
           {library && <LinearGradient pointerEvents="none" colors={THEMES[settings.theme].glow} style={StyleSheet.absoluteFill} />}
+          {library && <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.darker]} />}
           <SafeAreaView style={styles.fill} edges={seamless ? ['left', 'right'] : ['left', 'right', 'bottom']}>
             {!seamless && (
               <View style={styles.handleArea}>
                 <View style={[styles.handle, { backgroundColor: theme.colors.textMuted }]} />
+              </View>
+            )}
+            {searchOnTop && (
+              <View style={{ paddingTop: insets.top + space.sm, paddingHorizontal: space.lg }}>
+                <Pressable accessibilityRole="search" accessibilityLabel="Search apps and web" onPress={onSearch} style={styles.libraryPill}>
+                  <Ionicons name="search" size={18} color="rgba(255,255,255,0.7)" />
+                  <Text style={styles.libraryText}>App Library</Text>
+                </Pressable>
               </View>
             )}
             {available ? (
@@ -283,7 +296,7 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
                   pointerEvents="none"
                   colors={[edge(0, 0.97), edge(0, 0.85), edge(0, 0)]}
                   locations={[0, 0.55, 1]}
-                  style={[styles.fadeTop, { height: insets.top + space.xl }]}
+                  style={[styles.fadeTop, { height: searchOnTop ? insets.top : insets.top + space.xl }]}
                 />
                 {!popup && (
                   <LinearGradient pointerEvents="none" colors={[edge(2, 0), edge(2, 0.95), edge(2, 1)]} locations={[0, 0.4, 1]} style={[styles.fadeBottom, { height: bottomPad + space.sm }]} />
@@ -291,7 +304,7 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
               </>
             )}
             {/* The same small button as on the home screen, in the same place. It floats over the dark drawer. */}
-            {hasSearch && !(seamless && popup) && (
+            {hasSearch && !searchOnTop && !(seamless && popup) && (
               <View style={seamless ? [styles.floating, { bottom: insets.bottom + space.sm }] : styles.search} pointerEvents="box-none">
                 <SearchBar onPress={onSearch} />
               </View>
@@ -306,6 +319,9 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   behind: { opacity: 0.12 },
+  darker: { backgroundColor: 'rgba(0,0,0,0.35)' },
+  libraryPill: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, minHeight: 48, borderRadius: 24, backgroundColor: 'rgba(255,255,255,0.16)', marginBottom: space.sm },
+  libraryText: { color: 'rgba(255,255,255,0.75)', fontSize: 18 },
   sheet: { flex: 1, overflow: 'hidden' },
   rounded: { borderTopLeftRadius: radius.large, borderTopRightRadius: radius.large },
   fadeTop: { position: 'absolute', top: 0, left: 0, right: 0 },

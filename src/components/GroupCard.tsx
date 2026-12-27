@@ -77,7 +77,6 @@ export function GroupCard({ group, onOpenGroup, onOpened }: { group: AppGroup; o
       <Pressable accessibilityRole="button" onPress={onOpenGroup} style={styles.nameArea}>
         <Text numberOfLines={1} style={styles.name}>
           {group.title ?? group.name}
-          <Text style={styles.count}> · {count}</Text>
         </Text>
       </Pressable>
     </View>
@@ -86,7 +85,7 @@ export function GroupCard({ group, onOpenGroup, onOpened }: { group: AppGroup; o
 
 const styles = StyleSheet.create({
   cell: { width: '50%', alignItems: 'center', paddingHorizontal: space.sm, paddingBottom: space.sm },
-  card: { alignItems: 'center', justifyContent: 'center', borderRadius: radius.large, backgroundColor: 'rgba(255,255,255,0.18)' },
+  card: { alignItems: 'center', justifyContent: 'center', borderRadius: 30, backgroundColor: 'rgba(255,255,255,0.16)' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignContent: 'center', gap: GAP },
   corner: { position: 'absolute' },
   first: { left: 0, top: 0 },
@@ -96,5 +95,4 @@ const styles = StyleSheet.create({
   resting: { opacity: 0.4 },
   nameArea: { alignSelf: 'stretch', minHeight: 32, justifyContent: 'center' },
   name: { ...type.label, color: '#FFFFFF', textAlign: 'center' },
-  count: { color: 'rgba(255,255,255,0.6)' },
 });

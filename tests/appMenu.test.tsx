@@ -14,9 +14,10 @@ const app = { packageName: 'com.google.android.youtube', label: 'YouTube' };
 const groupsOf = (moves: Record<string, string>) => groupApps([app], moves).map((g) => g.name);
 
 test('an app moved by hand is in its new group, and moving it home forgets the move', () => {
-  expect(groupsOf({})).toEqual(['Media']);
-  expect(groupsOf({ [app.packageName]: 'Work' })).toEqual(['Work']);
-  expect(groupsOf({ [app.packageName]: 'No such group' })).toEqual(['Media']);
+  expect(groupsOf({})).toEqual(['Entertainment']);
+  // Saved under an older, finer name: shown in the box that took it in.
+  expect(groupsOf({ [app.packageName]: 'Work' })).toEqual(['Productivity & Finance']);
+  expect(groupsOf({ [app.packageName]: 'No such group' })).toEqual(['Entertainment']);
   moveApp(app.packageName, 'Work');
   expect(JSON.parse(mockFake.store.get('groupMoves')!)).toEqual({ [app.packageName]: 'Work' });
   moveApp(app.packageName, null);
@@ -58,7 +59,7 @@ test('a new group can be made straight from the menu, and the app goes into it',
 test('groups of one\'s own: add, rename and remove', () => {
   const id = addGroup('Office', GROUP_NAMES);
   expect(addGroup(' office ', GROUP_NAMES)).toBe(id);
-  expect(addGroup('media', GROUP_NAMES)).toBe('Media');
+  expect(addGroup('entertainment', GROUP_NAMES)).toBe('Entertainment');
   moveApp(app.packageName, id);
   expect(groupApps([app], { [app.packageName]: id }, [id]).map((g) => g.name)).toEqual(['Office']);
   renameGroup(id, 'Work things');

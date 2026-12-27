@@ -8,7 +8,7 @@ import { KeyboardAvoidingView, Modal, ScrollView, StyleSheet, View } from 'react
 import { LauncherKit, type InstalledApp, type WidgetProvider } from '../../modules/launcher-kit';
 import { ProviderCard } from '../widgets/AppWidgetPicker';
 import { canHostWidgets } from '../widgets/HostedWidget';
-import { GROUP_NAMES, groupName } from '../appGroups';
+import { GROUP_NAMES, groupName, SHOWN_AS } from '../appGroups';
 import {
   addGroup,
   closeAppMenu,
@@ -138,7 +138,8 @@ function Menu({ app, pinnedIn, onDone }: { app: InstalledApp; pinnedIn?: string;
   };
   const resting = restOf(app.packageName);
   const automatic = groupName(app);
-  const current = moves[app.packageName] ?? automatic;
+  const kept = moves[app.packageName];
+  const current = !kept ? automatic : config.custom.includes(kept) ? kept : (SHOWN_AS[kept] ?? kept);
   // A cloned or work app: the phone's page would be the original app's, so it is not offered here.
   const own = !app.packageName.includes('@');
   const appInfo = () => {

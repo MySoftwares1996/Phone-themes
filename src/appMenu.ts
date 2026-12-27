@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 import { LauncherKit, type InstalledApp } from '../modules/launcher-kit';
+import { SHOWN_AS } from './appGroups';
 
 /** Which app's menu is open, and which apps were moved to another group by hand. */
 const MOVES = 'groupMoves';
@@ -62,7 +63,8 @@ function saveConfig(next: GroupConfig) {
   changed();
 }
 
-export const groupTitle = (id: string, c: GroupConfig = getConfig()) => c.names[id] ?? id;
+export const groupTitle = (id: string, c: GroupConfig = getConfig()) =>
+  c.names[id] ?? Object.entries(c.names).find(([old]) => SHOWN_AS[old] === id && !c.custom.includes(old))?.[1] ?? id;
 
 /** The group already called `title` (whatever the letters' case), among `builtIn` and one's own. */
 export function groupCalled(title: string, builtIn: readonly string[]): string | undefined {

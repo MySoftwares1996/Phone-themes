@@ -7,7 +7,8 @@ const RULES = [
   ['Banking', 'bank banking wallet paytm phonepe bhim upi pay gpay money finance loan insurance lic invest investing trading demat stocks groww zerodha kite upstox angel yono sbi hdfc icici imobile axis kotak canara pnb bob idfc indusind union cred jupiter navi mobikwik fastag epf umang rbl mybank onescore cibil credit idbi indmoney slice freecharge bajaj finserv kreditbee moneyview'],
   ['Shopping', 'amazon flipkart myntra meesho ajio nykaa snapdeal shop shopping store mart bazaar olx blinkit zepto instamart bigbasket jiomart lenskart tatacliq croma decathlon ikea alibaba temu shein'],
   ['Food & Travel', 'swiggy zomato dominos pizza food eats restaurant kfc mcdonalds uber ola rapido irctc rail railway train flight indigo makemytrip goibibo redbus abhibus ixigo yatra cleartrip oyo airbnb booking travel trip maps metro bus cab'],
-  ['Media', 'youtube netflix hotstar jiohotstar jiocinema sonyliv zee5 aha sunnxt xstream prime spotify wynk gaana saavn jiosaavn music video videos player mxplayer vlc radio tv fm movies movie podcast kindle zee bookmyshow jiotv mxtakatak erosnow hungama audible pratilipi kuku'],
+  ['Information & Reading', 'news inshorts dailyhunt eenadu sakshi hindu kindle pratilipi wikipedia magazine'],
+  ['Media', 'youtube netflix hotstar jiohotstar jiocinema sonyliv zee5 aha sunnxt xstream prime spotify wynk gaana saavn jiosaavn music video videos player mxplayer vlc radio tv fm movies movie podcast zee bookmyshow jiotv mxtakatak erosnow hungama audible kuku'],
   ['Photos & Camera', 'camera photos photo gallery albums editor snapseed lightroom canva inshot capcut picsart'],
   ['Games', 'game games gaming ludo chess pubg bgmi freefire minecraft roblox candy crush puzzle racing cricket dream11 mpl carrom clash temple subway solitaire sudoku'],
   ['Work', 'office word excel powerpoint docs sheets slides drive onedrive dropbox teams slack notion adobe acrobat pdf reader scanner scan notes keep tasks todo keka darwinbox zoho tally attendance jira github workspace documents document wps polaris'],
@@ -18,6 +19,25 @@ const RULES = [
   ['Utilities', 'calculator clock alarm calendar weather compass recorder torch flashlight translate magic remote print printer authenticator qr tools toolbox'],
   ['Phone System', 'settings files manager security cleaner backup clone keyboard gboard theme themes wallpaper market services support update'],
 ] as const;
+
+/**
+ * The words above sort an app finely; the boxes are the fewer ones an iPhone shows. Choices saved under the finer
+ * names (an app moved, a box renamed) still count: they are read as the box that took them in.
+ */
+export const SHOWN_AS: Readonly<Record<string, string>> = {
+  Media: 'Entertainment',
+  AI: 'Productivity & Finance',
+  Banking: 'Productivity & Finance',
+  Work: 'Productivity & Finance',
+  'Photos & Camera': 'Creativity',
+  Shopping: 'Shopping & Travel',
+  'Food & Travel': 'Shopping & Travel',
+  Health: 'Health & Fitness',
+  Government: 'Information & Reading',
+  'Mobile & SIM': 'Utilities',
+  'Browsers & Search': 'Utilities',
+  'Phone System': 'Utilities',
+};
 
 /** Names where one word alone would mislead. Checked first. */
 const PHRASES: [string, string][] = [
@@ -46,6 +66,11 @@ const SYSTEM_PACKAGE = /^(com\.android\.|com\.google\.|com\.(oppo|coloros|oplus|
 const wordsOf = (text: string) => text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 
 export function groupName(app: InstalledApp): string {
+  const fine = fineName(app);
+  return SHOWN_AS[fine] ?? fine;
+}
+
+function fineName(app: InstalledApp): string {
   const label = app.label.toLowerCase();
   const phrase = PHRASES.find(([p]) => label.includes(p));
   if (phrase) return phrase[1];
@@ -61,15 +86,16 @@ export function groupName(app: InstalledApp): string {
 
 /** The groups that have apps, each with its apps in the order given. */
 /** Every group there is, in the order the App Library shows them. */
-export const GROUP_NAMES: string[] = [...RULES.map(([name]) => name), 'Other'];
+export const GROUP_NAMES: string[] = ['Entertainment', 'Utilities', 'Creativity', 'Social', 'Productivity & Finance', 'Information & Reading', 'Shopping & Travel', 'Games', 'Health & Fitness', 'Other'];
 
 /** The apps by group; `moves` holds the ones put somewhere else by hand (package name to group). */
 export function groupApps(apps: InstalledApp[], moves: Readonly<Record<string, string>> = {}, custom: readonly string[] = []): AppGroup[] {
-  const all = [...GROUP_NAMES, ...custom];
+  const all = [...new Set([...GROUP_NAMES, ...custom])];
   const byName = new Map<string, InstalledApp[]>();
   for (const app of apps) {
     const moved = moves[app.packageName];
-    const name = moved && all.includes(moved) ? moved : groupName(app);
+    const kept = moved && (custom.includes(moved) ? moved : (SHOWN_AS[moved] ?? moved));
+    const name = kept && all.includes(kept) ? kept : groupName(app);
     const list = byName.get(name);
     if (list) list.push(app);
     else byName.set(name, [app]);

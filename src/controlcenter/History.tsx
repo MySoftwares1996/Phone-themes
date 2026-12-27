@@ -72,7 +72,15 @@ export function History({ cc }: { cc: Cc }) {
     };
   }, [load]);
 
-  const change = (action: string, id = 0, on = false) => cc.changeHistoryAsync(action, id, on).then(load).catch(noted('history'));
+  // A change that did not go through is said, not only logged.
+  const [stuck, setStuck] = useState(false);
+  const change = (action: string, id = 0, on = false) => {
+    setStuck(false);
+    return cc.changeHistoryAsync(action, id, on).then(load).catch((e: unknown) => {
+      noted('history')(e);
+      setStuck(true);
+    });
+  };
 
   const correct = (id: number, patch: Override) => {
     const next = setOverride(readOverrides(readSaved('overrides')), id, patch);
@@ -200,6 +208,7 @@ export function History({ cc }: { cc: Cc }) {
       <Pills options={ANY_PRIORITY} value={filter.priority ?? ''} onChange={(priority) => setFilter({ ...filter, priority })} label={(p) => (p ? PRIORITY_LABELS[p] : 'Any')} />
       <Chips options={DAYS.map(String)} value={String(filter.today)} onChange={(t) => setFilter({ ...filter, today: t === 'true' })} label={(t) => (t === 'true' ? 'Today only' : 'Any day')} />
       <Chips options={ORDERS} value={order} onChange={setOrder} label={(o) => (o === 'app' ? 'By app' : 'Newest first')} />
+      {stuck && <Note>That did not work. Try again.</Note>}
       {shown.length === 0 ? (
         <Note>Nothing to show.</Note>
       ) : (

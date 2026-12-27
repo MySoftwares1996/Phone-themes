@@ -52,7 +52,15 @@ export function Reminders({ cc }: { cc: Cc }) {
     };
   }, [load]);
 
-  const change = (action: string, id: number) => cc.changeReminderAsync(action, id).then(load).catch(noted('reminders'));
+  // Done, Snooze or Delete that did not go through is said, not only logged.
+  const [stuck, setStuck] = useState(false);
+  const change = (action: string, id: number) => {
+    setStuck(false);
+    return cc.changeReminderAsync(action, id).then(load).catch((e: unknown) => {
+      noted('reminders')(e);
+      setStuck(true);
+    });
+  };
 
   const allow = async () => {
     if (Platform.OS === 'android' && Number(Platform.Version) >= 33) {
@@ -133,6 +141,7 @@ export function Reminders({ cc }: { cc: Cc }) {
         </Card>
       )}
       {!access.exact && <Note>This phone has not allowed exact alarms, so a reminder may ring a few minutes late.</Note>}
+      {stuck && <Note>That did not work. Try again.</Note>}
       <Button title="New reminder" onPress={() => setDraft(draftOf(null, Date.now()))} />
       {sorted.length === 0 && <Note>No reminders yet. On Oppo phones, allow auto-start and unrestricted battery for Phone Themes so they ring on time.</Note>}
       {sorted.map((r) => (

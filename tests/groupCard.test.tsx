@@ -15,13 +15,13 @@ test('the icons of an App Library box fill it', () => {
   expect(iconSide(2, inner)).toBeLessThan(inner);
 });
 
-test('a box shows its apps and how many there are', () => {
+test('a box shows its apps under its name', () => {
   for (const count of [1, 2, 3, 4, 7]) {
     const apps = Array.from({ length: count }, (_, i) => ({ packageName: `test.app${i}`, label: `App ${i}` }));
     let tree!: ReturnType<typeof create>;
     act(() => void (tree = create(<GroupCard group={{ name: 'Social', apps }} onOpenGroup={() => {}} onOpened={() => {}} />)));
     expect(tree.root.findAllByType(InstalledAppIcon)).toHaveLength(count > 4 ? 3 : count);
-    expect(JSON.stringify(tree.toJSON())).toContain(`" · ","${count}"`);
+    expect(JSON.stringify(tree.toJSON())).toContain('Social');
     act(() => tree.unmount());
   }
 });
