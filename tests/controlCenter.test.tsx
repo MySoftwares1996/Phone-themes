@@ -299,7 +299,7 @@ test('a swipe down opens the launcher’s own panels, each with its contents', a
     r = create(<Panel kind="notifications" onClose={() => {}} />);
   });
   // Only the heading and what is on the phone: no tabs, no card when empty, no buttons under the list.
-  expect(shows('Notifications')).toBe(true);
+  expect(shows('Notification Centre')).toBe(true);
   for (const gone of ['caught up', 'Customize', 'History', 'Controls']) expect(shows(gone)).toBe(false);
 });
 
@@ -386,10 +386,13 @@ test('one app\u2019s notifications can be cleared from its card', async () => {
     r = create(<Now items={[n('one', 'Water'), n('two', 'Water'), n('three', 'Work')]} onOpened={() => {}} />);
   });
   // Closed, the stack shows the newest and says how many are under it.
-  expect(shows('1 more notification')).toBe(true);
+  expect(r.root.findAll((x) => x.props?.accessibilityLabel === 'Water, 2').length).toBeGreaterThan(0);
+  expect(shows('three')).toBe(true);
   expect(shows('two')).toBe(false);
   await press('Show all 2 from Water');
   expect(shows('two')).toBe(true);
+  // The opened stack has the page to itself.
+  expect(shows('three')).toBe(false);
   // Show less fans it shut again.
   jest.useFakeTimers();
   await press('Show less from Water');

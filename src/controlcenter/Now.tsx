@@ -13,6 +13,8 @@ import { AppBadge } from './Entry';
 import { CallCard } from './CallCard';
 import { Fan } from './Fan';
 import { ClockFace, loadNc } from './NcLook';
+import { NcFoot } from './NcFoot';
+import { useStepBack } from './useStepBack';
 import { crystal, readGlass } from './glass';
 import { HoldPopup, PopupLabel, PopupLink } from './HoldPopup';
 import { useLeftovers } from './leftovers';
@@ -136,19 +138,27 @@ export function Now({ items: all, onOpened }: { items: AppNotification[]; onOpen
     return music?.playing ? music.packageName : undefined;
   };
 
-  const date = new Date(now);
+  // An opened stack has the page to itself, as on an iPhone; Back shuts it.
+  const open = nc.stack ? byApp(shown).find((g) => g.length > 1 && expanded.includes(g[0].packageName)) : undefined;
+  const openApp = open?.[0].packageName ?? null;
+  const shut = () => setClosing(openApp);
+  useStepBack(!!open, shut);
+
   const clearable = shown.filter((n) => !isLive(n, playing()));
   const heading = (
     <View style={styles.bar}>
-      <View style={styles.words}>
-        <Text style={styles.date}>{date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase()}</Text>
-        <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.heading}>Notifications</Text>
-      </View>
+      <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.heading}>Notification Centre</Text>
       {access && clearable.length > 0 && (
-        <Soft accessibilityRole="button" accessibilityLabel="Clear all" hitSlop={8} onPress={() => clear(clearable)} style={[styles.clearAll, pane]}>
-          <Text style={styles.actionText}>Clear all</Text>
+        <Soft accessibilityRole="button" accessibilityLabel="Clear all" hitSlop={8} onPress={() => clear(clearable)} style={[styles.close, pane]}>
+          <Ionicons name="close" size={20} color="#FFFFFF" />
         </Soft>
       )}
+    </View>
+  );
+  const clock = (
+    <View>
+      <Text style={styles.date}>{new Date(now).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}</Text>
+      <ClockFace now={now} size={nc.clock || 96} />
     </View>
   );
 
@@ -184,7 +194,14 @@ export function Now({ items: all, onOpened }: { items: AppNotification[]; onOpen
             }}
             onLongPress={() => setHeld(n)}
           >
-            <AppBadge packageName={n.packageName} size={38} />
+            <View>
+              <AppBadge packageName={n.packageName} size={42} />
+              {stack && (
+                <View style={styles.count}>
+                  <Text style={styles.countText}>{behind.length + 1}</Text>
+                </View>
+              )}
+            </View>
             <View style={styles.words}>
               <View style={styles.titleRow}>
                 <Text style={styles.title} numberOfLines={1}>{hidden ? name : n.title || name}</Text>
@@ -192,7 +209,6 @@ export function Now({ items: all, onOpened }: { items: AppNotification[]; onOpen
               </View>
               {/* Closed, the lines run on, so a short first one ("Hi,") does not use up the room. */}
               {n.text && !hidden ? <Text style={styles.text} numberOfLines={open ? undefined : 2}>{open ? n.text : n.text.replace(/\s*\n\s*/g, ' ')}</Text> : null}
-              {stack && <Text style={styles.faint}>{`${behind.length} more notification${behind.length > 1 ? 's' : ''}`}</Text>}
             </View>
           </Pressable>
           {/* The arrow opens the stack, or the whole message and its buttons. */}
@@ -242,8 +258,8 @@ export function Now({ items: all, onOpened }: { items: AppNotification[]; onOpen
           <Soft accessibilityRole="button" accessibilityLabel={`Show less from ${name}`} hitSlop={8} onPress={() => setClosing(top.packageName)} style={[styles.clearAll, pane]}>
             <Text style={styles.actionText}>Show less</Text>
           </Soft>
-          <Soft accessibilityRole="button" accessibilityLabel={`Clear ${name}`} hitSlop={8} onPress={() => clear(group)} style={[styles.clearAll, pane]}>
-            <Text style={styles.actionText}>Clear</Text>
+          <Soft accessibilityRole="button" accessibilityLabel={`Clear ${name}`} hitSlop={8} onPress={() => clear(group)} style={[styles.close, pane]}>
+            <Ionicons name="close" size={20} color="#FFFFFF" />
           </Soft>
         </View>
         {group.map((n, i) => (
@@ -301,18 +317,19 @@ export function Now({ items: all, onOpened }: { items: AppNotification[]; onOpen
   }
   return (
     <View style={styles.page}>
-      {nc.clock > 0 && <ClockFace now={now} size={nc.clock} />}
-      {heading}
-      <CallCard />
-      {nc.stack ? byApp(shown).map(stacked) : shown.map((n) => <View key={id(n)}>{card(n, [n])}</View>)}
-      {/* Said only beside a "Clear all" that leaves something behind. */}
-      {clearable.length > 0 && clearable.length < shown.length && <Text style={styles.empty}>Clear all keeps calls, alarms and the music that is playing.</Text>}
+      {!open && clock}
+      {!open && heading}
+      {!open && <CallCard />}
+      {open ? stacked(open) : nc.stack ? byApp(shown).map(stacked) : shown.map((n) => <View key={id(n)}>{card(n, [n])}</View>)}
+      {/* Said only where the cross at the top leaves something behind. */}
+      {!open && clearable.length > 0 && clearable.length < shown.length && <Text style={styles.empty}>The ✕ keeps calls, alarms and the music that is playing.</Text>}
       {muted.length > 0 && (
         <Pressable accessibilityRole="button" accessibilityLabel="Blocked apps" hitSlop={10} onPress={() => setHeld('blocked')}>
           <Text style={styles.history}>{`Blocked apps (${muted.length})`}</Text>
         </Pressable>
       )}
       {popup}
+      {!open && <NcFoot look={pane} onOpened={onOpened} />}
     </View>
   );
 }
@@ -321,9 +338,12 @@ export function Now({ items: all, onOpened }: { items: AppNotification[]; onOpen
 
 const styles = themed(() => ({
   page: { flexGrow: 1, gap: space.md },
-  date: { color: 'rgba(255,255,255,0.68)', fontSize: 13, fontWeight: '600' },
+  date: { color: '#FFFFFF', fontSize: 18, fontWeight: '600', textAlign: 'center', marginTop: space.sm },
+  close: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  count: { position: 'absolute', top: -7, right: -7, minWidth: 19, height: 19, paddingHorizontal: 4, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E8E8EE' },
+  countText: { color: '#222222', fontSize: 11, fontWeight: '700' },
   bar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.xs, paddingTop: space.sm },
-  heading: { color: '#FFFFFF', fontSize: 30, fontWeight: '800' },
+  heading: { flex: 1, color: '#FFFFFF', fontSize: 24, fontWeight: '800' },
   clearAll: { minHeight: 36, justifyContent: 'center', paddingHorizontal: space.md, borderRadius: 18 },
   main: { backgroundColor: '#0A6FE8' },
   mainText: { color: '#FFFFFF' },

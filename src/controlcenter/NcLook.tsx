@@ -42,5 +42,5 @@ export function ClockFace({ now, size }: { now: number; size: number }) {
 }
 
 const styles = themed(() => ({
-  clock: { color: '#FFFFFF', fontWeight: '800', textAlign: 'center' },
+  clock: { color: '#D9D6F5', fontWeight: '800', textAlign: 'center' },
 }));
