@@ -300,6 +300,8 @@ class LauncherKitModule : Module() {
     }
 
     OnActivityEntersForeground {
+      // Home again: what Bank mode switched off comes back.
+      appContext.reactContext?.let { BankPause.resume(it) }
       appContext.reactContext?.let { WidgetHost.startListening(it) }
       // Tell the phone this window may reach under the camera cut-out. Without it some phones (ColorOS) keep their
       // own status bar on top of the app, and leave a band of wallpaper colour above the home.

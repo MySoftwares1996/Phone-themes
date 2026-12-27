@@ -1,4 +1,6 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+  <!-- Automatic Bank mode: given only from a computer (adb), and unused until then. -->
+  <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
   <!-- Swipe down on the home screen: pull down Android's own notifications or quick settings (install-time). -->
   <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
 

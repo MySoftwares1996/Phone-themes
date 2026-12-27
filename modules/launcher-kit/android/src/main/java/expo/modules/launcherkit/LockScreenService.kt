@@ -53,6 +53,8 @@ class LockScreenService : AccessibilityService() {
     }.isSuccess
     if (topSwipe == null) topSwipe = TopSwipe(this).also { it.start() }
     if (reminder == null) reminder = ChargeReminder(this).also { runCatching { it.register() } }
+    // Switched back on by Bank mode as the screen went off: the lock screen is still wanted.
+    if (getSystemService(android.os.PowerManager::class.java)?.isInteractive == false) runCatching { LockScreenActivity.show(this) }
   }
 
   /** The screen turned or changed size: the strips are made again to fit. */
@@ -75,7 +77,11 @@ class LockScreenService : AccessibilityService() {
 
   /** Runs for every window change on the phone: a failure here must never take the launcher down. */
   override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-    runCatching { if (event != null) topSwipe?.onEvent(event) }
+    runCatching {
+      if (event == null) return
+      topSwipe?.onEvent(event)
+      if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) event.packageName?.let { BankPause.opened(this, it.toString()) }
+    }
   }
 
   override fun onInterrupt() {}

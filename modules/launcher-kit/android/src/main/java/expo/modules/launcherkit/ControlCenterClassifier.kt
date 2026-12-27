@@ -8,6 +8,9 @@ package expo.modules.launcherkit
 object ControlCenterClassifier {
   data class Result(val category: String, val kind: String, val title: String, val text: String)
 
+  /** The kind of a well-known app, by its package; null for one not listed. */
+  fun appKind(packageName: String): String? = apps[packageName]
+
   private val apps: Map<String, String> = buildMap {
     fun all(category: String, vararg packages: String) = packages.forEach { put(it, category) }
     all("banking", "com.sbi.lotusintouch", "com.sbi.SBIFreedomPlus", "com.csam.icici.bank.imobile", "com.snapwork.hdfc",
