@@ -12,8 +12,6 @@ export const FONT_CHOICES = ['phone', 'narrow', 'classic', 'typewriter', 'casual
 export const PANEL_CLEAR_MAX = 0.5;
 /** How much the home screen is blurred behind Control Center and Notifications. */
 export const PANEL_BLURS = ['light', 'medium', 'strong'] as const;
-/** The blur's radius in dp for each. */
-export const BLUR_DP: Record<(typeof PANEL_BLURS)[number], number> = { light: 8, medium: 18, strong: 36 };
 /** The icons in the bottom row. */
 export const DOCK_SLOTS = 4;
 export const WORK_FROM = [7, 8, 9, 10] as const;

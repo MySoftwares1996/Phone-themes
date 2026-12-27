@@ -78,6 +78,8 @@ declare class LauncherKitModule extends NativeModule<{
   supportsChargeReminder?(): boolean;
   /** Whether the user turned on the lock screen's service under Accessibility. */
   isLockServiceOn(): boolean;
+  /** Opens a centre in its own window; false where it can't be shown. */
+  openPanelWindow(panel: 'notifications' | 'controls'): boolean;
   openLockServiceSettings(): void;
   /** Whether the native ongoing-call pill is over the screen. Absent from older apps. */
   callIslandShowing?(): boolean;

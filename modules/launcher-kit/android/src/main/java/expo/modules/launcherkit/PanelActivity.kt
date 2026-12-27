@@ -4,12 +4,18 @@ import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.Build
 import android.os.SystemClock
+import android.view.WindowManager
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
 import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnabled
 import com.facebook.react.defaults.DefaultReactActivityDelegate
 import java.lang.ref.WeakReference
+import org.json.JSONObject
+
+/** Where the launcher's settings are kept (LauncherKitModule). */
+private const val PREFS = "launcher_kit"
 
 /**
  * The Notification Center or Control Center as a screen of its own, so it opens over any app and closing it goes
@@ -17,9 +23,18 @@ import java.lang.ref.WeakReference
  */
 class PanelActivity : ReactActivity() {
   private var openedAt = 0L
+  /** What is behind this window is blurred by the phone itself; the panel's tint can then be light. */
+  private var blurred = false
 
   override fun onCreate(savedInstanceState: Bundle?) {
+    // Worked out first: the JavaScript is told as it starts.
+    val radius = blurRadius()
+    blurred = radius > 0
     super.onCreate(null)
+    if (radius > 0 && Build.VERSION.SDK_INT >= 31) {
+      window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+      window.attributes = window.attributes.also { it.blurBehindRadius = radius }
+    }
     openedAt = SystemClock.uptimeMillis()
     stepsBack = false
     waiting = false
@@ -33,8 +48,30 @@ class PanelActivity : ReactActivity() {
   override fun createReactActivityDelegate(): ReactActivityDelegate =
     object : DefaultReactActivityDelegate(this, mainComponentName, fabricEnabled) {
       override fun getLaunchOptions(): Bundle =
-        Bundle().apply { putString("panel", wanted) }
+        Bundle().apply {
+          putString("panel", wanted)
+          putBoolean("blurred", blurred)
+        }
     }
+
+  /**
+   * How far the phone is asked to blur behind, in pixels, as chosen under Appearance. 0 where it can't: before
+   * Android 12, on a phone that has window blur switched off, and with Battery saver on.
+   */
+  private fun blurRadius(): Int {
+    if (Build.VERSION.SDK_INT < 31) return 0
+    if (getSystemService(WindowManager::class.java)?.isCrossWindowBlurEnabled != true) return 0
+    val level = runCatching {
+      val prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+      JSONObject(prefs.getString("setting:launcherSettings", null) ?: "{}").optString("panelBlur")
+    }.getOrDefault("")
+    val dp = when (level) {
+      "light" -> 20f
+      "strong" -> 50f
+      else -> 36f
+    }
+    return (dp * resources.displayMetrics.density).toInt()
+  }
 
   /** Pulled again while open: show the side that was pulled now. */
   override fun onNewIntent(intent: Intent) {

@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.os.Build
@@ -116,8 +117,18 @@ object QuickTap {
     if (Build.VERSION.SDK_INT < 26 || view == null || view.width <= 0 || view.height <= 0) return plain("no screen to copy")
     runCatching {
       val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-      PixelCopy.request(screen, bitmap, { result -> if (result == PixelCopy.SUCCESS) then(bitmap) else plain("copy refused $result") }, main)
+      PixelCopy.request(screen, bitmap, { result -> if (result == PixelCopy.SUCCESS) then(solid(bitmap)) else plain("copy refused $result") }, main)
     }.onFailure { plain(it.javaClass.simpleName) }
+  }
+
+  /** A see-through window's picture, laid on the panel's dark colour so that nothing under the cover shows. */
+  private fun solid(shot: Bitmap): Bitmap {
+    val out = Bitmap.createBitmap(shot.width, shot.height, Bitmap.Config.ARGB_8888)
+    Canvas(out).apply {
+      drawColor(0xFF10243A.toInt())
+      drawBitmap(shot, 0f, 0f, null)
+    }
+    return out
   }
 
   /**

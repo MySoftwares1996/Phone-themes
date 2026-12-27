@@ -1,5 +1,6 @@
 package expo.modules.launcherkit
 
+import android.app.KeyguardManager
 import android.app.Activity
 import android.app.role.RoleManager
 import android.content.Context
@@ -210,6 +211,12 @@ class LauncherKitModule : Module() {
     Function("supportsChargingAnimation") { true }
     Function("supportsChargeReminder") { true }
     Function("isLockServiceOn") { LockScreenService.isOn(context) }
+    // A centre in its own window, the same one a swipe from the top edge opens. False where it can't be shown.
+    Function("openPanelWindow") { panel: String ->
+      val locked = context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
+      if (!locked) PanelActivity.open(context, panel)
+      !locked
+    }
     Function("openLockServiceSettings") {
       context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }

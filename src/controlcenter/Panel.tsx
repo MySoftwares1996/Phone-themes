@@ -90,8 +90,8 @@ const spring = (value: Animated.Value, toValue: number) =>
 
 /**
  * The launcher's own Notification Center and Control Center, pulled down over the home screen.
- * Over the home screen (`blurred`: it is blurred behind them) they are frosted clear glass; over another app, which
- * cannot be blurred, a deeper tint.
+ * `blurred`: the phone is blurring what is behind the window, so they are frosted clear glass. Where it isn't, the
+ * background is hidden.
  */
 export function Panel({ kind: opened, onClose, blurred }: { kind: PanelKind; onClose: () => void; blurred?: boolean }) {
   // A swipe across moves between the two: right from notifications to controls, left from controls back.
@@ -242,7 +242,7 @@ export function Panel({ kind: opened, onClose, blurred }: { kind: PanelKind; onC
       {glass ? (
         <>
           <StatusBar style="light" />
-          <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(10,18,34,${((blurred ? 0.22 : 0.74) * (1 - clear)).toFixed(2)})` }]} />
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(10,18,34,${((blurred ? 0.4 : 0.97) * (1 - clear)).toFixed(2)})` }]} />
         </>
       ) : (
         <>
