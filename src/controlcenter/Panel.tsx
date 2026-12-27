@@ -1,8 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { BlurView } from 'expo-blur';
 import { themed, useLightScheme } from '../pixel/md';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useState } from 'react';
-import { Animated, Image, PanResponder, ScrollView, StyleSheet, View, useWindowDimensions, Dimensions, Easing } from 'react-native';
+import { useCallback, useEffect, useState, type ComponentRef, type RefObject } from 'react';
+import { Animated, PanResponder, ScrollView, StyleSheet, View, useWindowDimensions, Dimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SOFT_SCROLL } from '../design/softScroll';
@@ -14,6 +15,7 @@ import { slide } from '../design/slide';
 import { Text } from '../design/systemFont';
 import { space } from '../design/tokens';
 import { useNotifications } from '../hooks/useNotifications';
+import { usePowerSave } from '../hooks/powerSave';
 import { Controls } from './Controls';
 import { History } from './History';
 import { controlCenter } from './native';
@@ -22,12 +24,6 @@ import { onCard } from './SwipeAway';
 import { useStepBack } from './useStepBack';
 import { LauncherKit } from '../../modules/launcher-kit';
 import { readHomeOptions } from '../settings/homeOptions';
-
-// The colours of the pictures the owner chose: dark behind Control Center, light frost behind the Notification Center.
-const BACKGROUNDS = {
-  controls: require('../../assets/control-background-27.jpg') as number,
-  notifications: require('../../assets/notification-background-light.jpg') as number,
-};
 
 export type PanelKind = 'notifications' | 'controls';
 
@@ -80,8 +76,25 @@ export function swipedTo(now: PanelKind, dx: number): PanelKind {
 }
 
 
-/** The launcher's own Notification Center and Control Center, pulled down over the home screen. */
-export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () => void }) {
+const KINDS = ['notifications', 'controls'] as const;
+const other = (kind: PanelKind): PanelKind => (kind === 'notifications' ? 'controls' : 'notifications');
+
+/** The centre in front, kept outside rendering for the gesture, which is made once. */
+class Front {
+  constructor(public kind: PanelKind) {}
+  show(kind: PanelKind) {
+    this.kind = kind;
+  }
+}
+
+const spring = (value: Animated.Value, toValue: number) =>
+  Animated.spring(value, { toValue, stiffness: 170, damping: 26, mass: 1, useNativeDriver: true });
+
+/**
+ * The launcher's own Notification Center and Control Center, pulled down over the home screen.
+ * Over the home screen (`blurTarget`) they are frosted clear glass; over another app, which cannot be blurred, a deeper tint.
+ */
+export function Panel({ kind: opened, onClose, blurTarget }: { kind: PanelKind; onClose: () => void; blurTarget?: RefObject<ComponentRef<typeof View> | null> }) {
   // A swipe across moves between the two: right from notifications to controls, left from controls back.
   const [kind, setKind] = useState(opened);
   const [from, setFrom] = useState(opened);
@@ -89,84 +102,121 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
     setFrom(opened);
     setKind(opened);
   }
-  const [list] = useState(() => new ListState());
+  // The two are side by side only while one is giving way to the other.
+  const [moving, setMoving] = useState(false);
+  const [front] = useState(() => new Front(opened));
+  // Where each one is, sideways. The one not on show waits just off the screen.
+  const [at] = useState(() => {
+    const away = Dimensions.get('window').width;
+    return {
+      notifications: new Animated.Value(opened === 'notifications' ? 0 : away),
+      controls: new Animated.Value(opened === 'controls' ? 0 : away),
+    };
+  });
+  useEffect(() => {
+    front.show(opened);
+    at[opened].setValue(0);
+    at[other(opened)].setValue(Dimensions.get('window').width);
+  }, [opened, front, at]);
+  const [lists] = useState(() => ({ notifications: new ListState(), controls: new ListState() }));
+  // Closing happens once, whichever centre asked.
+  const [closing] = useState(() => new ListState());
   // Up and away, then closed.
   const [lift] = useState(() => new Animated.Value(1));
   const leave = useCallback(() => {
-    if (list.leave()) slide(lift, 0, onClose);
-  }, [list, lift, onClose]);
-  // Sideways, what is on show follows the finger, glides out, and the other centre glides in after it.
-  const [across] = useState(() => new Animated.Value(0));
+    if (closing.leave()) slide(lift, 0, onClose);
+  }, [closing, lift, onClose]);
+  // Notifications: what is there now, or the history.
+  const [history, setHistory] = useState(false);
+  const leaveHistory = useCallback(() => setHistory(false), []);
+
+  // Both slide together, like two pages: `way` is the side the one on show leaves by (-1 left, 1 right).
+  const [turn] = useState(() => (to: PanelKind, way: number) => {
+    const was = other(to);
+    front.show(to);
+    setKind(to);
+    if (reduceMotion()) {
+      at[to].setValue(0);
+      at[was].setValue(way * Dimensions.get('window').width);
+      setMoving(false);
+      if (to === 'controls') setHistory(false);
+      return;
+    }
+    setMoving(true);
+    Animated.parallel([spring(at[to], 0), spring(at[was], way * Dimensions.get('window').width)]).start(({ finished }) => {
+      if (!finished) return;
+      setMoving(false);
+      if (to === 'controls') setHistory(false);
+    });
+  });
+  // What is on show follows the finger, and the other one comes with it.
   const [swipe] = useState(() => {
     let up = false;
-    const settle = () => {
-      if (reduceMotion()) return across.setValue(0);
-      Animated.spring(across, { toValue: 0, stiffness: 180, damping: 24, mass: 1, useNativeDriver: true }).start();
+    const place = (dx: number) => {
+      const side = Math.sign(dx) || 1;
+      at[front.kind].setValue(dx);
+      at[other(front.kind)].setValue(dx - side * Dimensions.get('window').width);
+    };
+    const back = (dx: number) => {
+      const side = Math.sign(dx) || 1;
+      Animated.parallel([spring(at[front.kind], 0), spring(at[other(front.kind)], -side * Dimensions.get('window').width)]).start(
+        ({ finished }) => finished && setMoving(false),
+      );
     };
     return PanResponder.create({
       onMoveShouldSetPanResponderCapture: (_, g) => {
-        up = !isAcross(g.dx, g.dy) && isUp(g.dx, g.dy) && atEnd(list);
+        up = !isAcross(g.dx, g.dy) && isUp(g.dx, g.dy) && atEnd(lists[front.kind]);
         // Sideways on a notification is for clearing it.
         return up || (isAcross(g.dx, g.dy) && !onCard.now);
       },
       onPanResponderTerminationRequest: () => false,
-      onPanResponderMove: (_, g) => {
-        if (!up && !reduceMotion()) across.setValue(g.dx * 0.6);
+      onPanResponderGrant: () => {
+        if (up || reduceMotion()) return;
+        const next = other(front.kind);
+        at[front.kind].stopAnimation();
+        at[next].stopAnimation();
+        at[next].setValue(Dimensions.get('window').width);
+        lists[next].scrolled(0);
+        setMoving(true);
       },
-      onPanResponderTerminate: settle,
+      onPanResponderMove: (_, g) => {
+        if (!up && !reduceMotion()) place(g.dx);
+      },
+      onPanResponderTerminate: () => back(1),
       onPanResponderRelease: (_, g) => {
-        if (!up) {
-          // Kept now: React Native empties the gesture's numbers as soon as the finger is up, before the glide ends.
-          const { dx } = g;
-          const change = () => setKind((now) => swipedTo(now, dx));
-          if (Math.abs(dx) <= 40 || reduceMotion()) {
-            change();
-            settle();
-          } else {
-            // Out the way the finger went, then the new one comes in from the side it is pulled from.
-            const out = Math.sign(dx) * Dimensions.get('window').width * GLIDE;
-            Animated.timing(across, { toValue: out, duration: 110, easing: Easing.in(Easing.quad), useNativeDriver: true }).start(() => {
-              change();
-              across.setValue(-out);
-              settle();
-            });
-          }
-        } else if (g.dy < -60 && list.leave()) slide(lift, 0, onClose);
+        if (up) {
+          if (g.dy < -60) leave();
+          return;
+        }
+        // Kept now: React Native empties the gesture's numbers as soon as the finger is up.
+        const { dx } = g;
+        const to = swipedTo(front.kind, dx);
+        if (to === front.kind) return back(dx);
+        if (!reduceMotion()) place(dx);
+        turn(to, Math.sign(dx));
       },
     });
   });
-  // The tabs at the top move the same way as a swipe does.
+  // The tabs at the top move the same way as a swipe does: Notifications is on the left, Controls on the right.
   const show = (to: PanelKind) => {
     if (to === kind) return;
-    if (reduceMotion()) return setKind(to);
-    const out = (to === 'controls' ? 1 : -1) * Dimensions.get('window').width * GLIDE;
-    Animated.timing(across, { toValue: out, duration: 110, easing: Easing.in(Easing.quad), useNativeDriver: true }).start(() => {
-      setKind(to);
-      across.setValue(-out);
-      Animated.spring(across, { toValue: 0, stiffness: 180, damping: 24, mass: 1, useNativeDriver: true }).start();
-    });
+    const way = to === 'controls' ? -1 : 1;
+    lists[to].scrolled(0);
+    at[to].setValue(-way * Dimensions.get('window').width);
+    turn(to, way);
   };
   const insets = useSafeAreaInsets();
-  const { height, width } = useWindowDimensions();
-  // The two backgrounds melt into each other: how much of the Notification Center's is on top.
-  const [mix] = useState(() => new Animated.Value(opened === 'notifications' ? 1 : 0));
-  useEffect(() => {
-    const to = kind === 'notifications' ? 1 : 0;
-    if (reduceMotion()) return mix.setValue(to);
-    Animated.timing(mix, { toValue: to, duration: 280, easing: Easing.inOut(Easing.quad), useNativeDriver: true }).start();
-  }, [kind, mix]);
+  const { height } = useWindowDimensions();
   const [anim] = useState(() => new Animated.Value(0));
-  // Notifications: what is there now, or the history.
-  const [history, setHistory] = useState(false);
-  const leaveHistory = useCallback(() => setHistory(false), []);
   // Only while History is what is on show: a swipe to Control Center leaves it behind.
   useStepBack(history && kind === 'notifications', leaveHistory);
-  const items = useNotifications(kind === 'notifications');
+  const items = useNotifications(kind === 'notifications' || moving);
   useEffect(() => slide(anim, 1), [anim]);
   const glass = kind === 'controls' || !history;
-  // Control Center is always dark glass; the Notification Center is as chosen under Appearance.
   const lightScheme = useLightScheme();
-  const dark = kind === 'controls' || !lightScheme;
+  // Battery saver on, or a hot phone: no live blur, the deeper tint instead.
+  const saving = usePowerSave();
+  const frost = !!blurTarget && !saving;
   // Read as the panel opens: it may be over another app, outside the launcher's own settings.
   const [clear] = useState(() => {
     try {
@@ -175,14 +225,15 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
       return 0;
     }
   });
-  if (!controlCenter) return null;
+  const cc = controlCenter;
+  if (!cc) return null;
   return (
     <Animated.View
       {...swipe.panHandlers}
       style={[
         StyleSheet.absoluteFill,
         {
-          backgroundColor: !glass ? PAGE : clear ? 'transparent' : dark ? '#141A30' : '#EAE7F8',
+          backgroundColor: glass ? 'transparent' : PAGE,
           opacity: anim,
           transform: [
             { translateY: lift.interpolate({ inputRange: [0, 1], outputRange: [-height, 0] }) },
@@ -194,9 +245,9 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
     >
       {glass ? (
         <>
-          <StatusBar style={dark ? 'light' : 'dark'} />
-          <Image source={BACKGROUNDS.controls} resizeMode="cover" style={[StyleSheet.absoluteFill, styles.background, { opacity: 1 - clear }]} />
-          {lightScheme && <Animated.Image source={BACKGROUNDS.notifications} resizeMode="cover" style={[StyleSheet.absoluteFill, styles.background, { opacity: Animated.multiply(mix, 1 - clear) }]} />}
+          <StatusBar style="light" />
+          {frost && <BlurView blurTarget={blurTarget} blurMethod="dimezisBlurViewSdk31Plus" intensity={40} tint="dark" style={StyleSheet.absoluteFill} />}
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(10,18,34,${((frost ? 0.22 : 0.74) * (1 - clear)).toFixed(2)})` }]} />
         </>
       ) : (
         <>
@@ -217,60 +268,60 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
         <View style={[styles.tabs, { marginTop: insets.top + 6 }]}>
           {TABS.map(([to, name]) => (
             <Pressable key={to} accessibilityRole="tab" accessibilityState={{ selected: kind === to }} hitSlop={8} onPress={() => show(to)} style={[styles.tab, kind === to && styles.tabOn]}>
-              <Text style={[styles.tabText, { color: kind === to ? '#111111' : dark ? '#FFFFFF' : '#1C1C28' }]}>{name}</Text>
+              <Text style={[styles.tabText, { color: kind === to ? '#111111' : '#FFFFFF' }]}>{name}</Text>
             </Pressable>
           ))}
         </View>
       )}
-      <Animated.View
-        style={[
-          styles.fill,
-          {
-            opacity: across.interpolate({ inputRange: [-width * GLIDE, 0, width * GLIDE], outputRange: [0.1, 1, 0.1], extrapolate: 'clamp' }),
-            transform: [{ translateX: across }],
-          },
-        ]}
-      >
-      <ScrollView {...SOFT_SCROLL}
-        // Starts under the clock, battery and tabs: a list scrolled up is cut off there instead of running into them.
-        style={styles.fill}
-        contentContainerStyle={[ui.content, styles.tall, glass && { paddingTop: 10 }, { paddingBottom: insets.bottom + (kind === 'controls' ? 12 : 32) }]}
-        keyboardShouldPersistTaps="handled"
-        // A long list scrolls itself: pulled up again when it is already at its end, it closes the centre.
-        scrollEventThrottle={16}
-        onLayout={(e) => list.measured(e.nativeEvent.layout.height)}
-        onContentSizeChange={(_, h) => list.grew(h)}
-        onScroll={(e) => list.scrolled(e.nativeEvent.contentOffset.y)}
-        onScrollBeginDrag={() => list.beganDrag()}
-        onScrollEndDrag={(e) => {
-          if (list.pulledPast(e.nativeEvent.contentOffset.y)) leave();
-        }}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* A new one for History, so that it arrives softly. Between the centres the sideways glide does that: fading in
-            from nothing as well looked like a flash. */}
-        <Appear key={`${history && kind === 'notifications' ? 'history' : 'main'}-${lightScheme}`} style={styles.page}>
-          {kind === 'controls' ? (
-            <Controls cc={controlCenter} onClose={onClose} />
-          ) : history ? (
-            <History cc={controlCenter} />
-          ) : (
-            <Now items={items} onOpened={onClose} onHistory={() => setHistory(true)} />
-          )}
-        </Appear>
-      </ScrollView>
-      </Animated.View>
+      <View style={styles.pages}>
+        {KINDS.filter((page) => moving || page === kind).map((page) => (
+          <Animated.View
+            key={page}
+            style={[StyleSheet.absoluteFill, { transform: [{ translateX: at[page] }] }]}
+            pointerEvents={page === kind ? 'auto' : 'none'}
+            accessibilityElementsHidden={page !== kind}
+            importantForAccessibility={page === kind ? 'auto' : 'no-hide-descendants'}
+          >
+            <ScrollView {...SOFT_SCROLL}
+              // Starts under the clock, battery and tabs: a list scrolled up is cut off there instead of running into them.
+              style={styles.fill}
+              contentContainerStyle={[ui.content, styles.tall, glass && { paddingTop: 10 }, { paddingBottom: insets.bottom + (page === 'controls' ? 12 : 32) }]}
+              keyboardShouldPersistTaps="handled"
+              // A long list scrolls itself: pulled up again when it is already at its end, it closes the centre.
+              scrollEventThrottle={16}
+              onLayout={(e) => lists[page].measured(e.nativeEvent.layout.height)}
+              onContentSizeChange={(_, h) => lists[page].grew(h)}
+              onScroll={(e) => lists[page].scrolled(e.nativeEvent.contentOffset.y)}
+              onScrollBeginDrag={() => lists[page].beganDrag()}
+              onScrollEndDrag={(e) => {
+                if (lists[page].pulledPast(e.nativeEvent.contentOffset.y)) leave();
+              }}
+              showsVerticalScrollIndicator={false}
+            >
+              {/* A new one for History, so that it arrives softly. One sliding in is already there: fading it in from
+                  nothing as well looked like a gap. */}
+              <Appear key={history && page === 'notifications' ? 'history' : 'main'} still={moving} style={styles.page}>
+                {page === 'controls' ? (
+                  <Controls cc={cc} onClose={onClose} />
+                ) : history ? (
+                  <History cc={cc} />
+                ) : (
+                  <Now items={items} onOpened={onClose} onHistory={() => setHistory(true)} />
+                )}
+              </Appear>
+            </ScrollView>
+          </Animated.View>
+        ))}
+      </View>
     </Animated.View>
   );
 }
-
-/** How far, as a share of the screen's width, a centre glides out and the next one in. */
-const GLIDE = 0.22;
 
 const TABS = [['notifications', 'Notifications'], ['controls', 'Controls']] as const;
 
 const styles = themed(() => ({
   fill: { flex: 1 },
+  pages: { flex: 1, overflow: 'hidden' },
   tabs: { flexDirection: 'row', justifyContent: 'center', gap: 6 },
   tab: { paddingHorizontal: space.lg, paddingVertical: 7, borderRadius: 18, backgroundColor: 'rgba(128,128,150,0.24)' },
   tabOn: { backgroundColor: '#FFFFFF' },
@@ -278,6 +329,5 @@ const styles = themed(() => ({
   tall: { flexGrow: 1 },
   page: { flexGrow: 1, gap: space.md },
   header: { alignItems: 'flex-end', gap: space.sm },
-  background: { width: '100%', height: '100%' },
   title: { color: INK, fontSize: 30, fontWeight: '800' },
 }));

@@ -220,7 +220,7 @@ function HomeScreen() {
           }}
         />
       )}
-      {panel && <Panel kind={panel} onClose={closePanel} />}
+      {panel && <Panel kind={panel} onClose={closePanel} blurTarget={homeRef} />}
       <AppMenu />
       <ConfirmDialog />
       <HelpSheet

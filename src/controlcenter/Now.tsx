@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { themed, ink } from '../pixel/md';
+import { themed } from '../pixel/md';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 
@@ -203,7 +203,7 @@ export function Now({ items: all, onOpened, onHistory }: { items: AppNotificatio
           </Pressable>
           {/* The arrow opens the stack, or the whole message and its buttons. */}
           <Soft accessibilityRole="button" accessibilityLabel={stack ? `Show all ${behind.length + 1} from ${name}` : `${open ? 'Hide' : 'Show'} details of ${n.title || name}`} accessibilityState={{ expanded: open }} hitSlop={10} onPress={toggle} style={styles.arrow}>
-            <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={ink.pick('#1C1C28', '#FFFFFF')} />
+            <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={'#FFFFFF'} />
           </Soft>
         </View>
         {/* The app's buttons are there without opening anything; the arrow adds the whole message and snooze. */}
@@ -366,34 +366,34 @@ export function Now({ items: all, onOpened, onHistory }: { items: AppNotificatio
 
 const styles = themed(() => ({
   page: { flexGrow: 1, gap: space.md },
-  date: { color: ink.pick('rgba(28,28,40,0.65)', 'rgba(255,255,255,0.68)'), fontSize: 13, fontWeight: '600' },
+  date: { color: 'rgba(255,255,255,0.68)', fontSize: 13, fontWeight: '600' },
   bar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.xs, paddingTop: space.sm },
-  heading: { color: ink.pick('#1C1C28', '#FFFFFF'), fontSize: 30, fontWeight: '800' },
+  heading: { color: '#FFFFFF', fontSize: 30, fontWeight: '800' },
   clearAll: { minHeight: 36, justifyContent: 'center', paddingHorizontal: space.md, borderRadius: 18 },
   caughtUp: { alignItems: 'center', gap: 6, padding: space.lg, borderRadius: 26 },
   tick: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: '#30B866' },
-  caughtTitle: { color: ink.pick('#1C1C28', '#FFFFFF'), fontSize: 15, fontWeight: '700' },
+  caughtTitle: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
   main: { backgroundColor: '#0A6FE8' },
   mainText: { color: '#FFFFFF' },
-  empty: { color: ink.pick('#1C1C28', '#FFFFFF'), fontSize: 13, textAlign: 'center' },
-  history: { color: ink.pick('rgba(28,28,40,0.65)', 'rgba(255,255,255,0.68)'), fontSize: 11, textAlign: 'center' },
+  empty: { color: '#FFFFFF', fontSize: 13, textAlign: 'center' },
+  history: { color: 'rgba(255,255,255,0.68)', fontSize: 11, textAlign: 'center' },
   card: { padding: space.md, gap: space.sm, borderRadius: 28 },
   under: { height: 8, marginHorizontal: 16, borderBottomLeftRadius: 18, borderBottomRightRadius: 18 },
   underEdge: { borderTopWidth: 0, boxShadow: '0px 5px 10px rgba(90,74,138,0.14)' },
   underTwo: { marginHorizontal: 32, opacity: 0.7 },
   fan: { gap: space.sm },
-  appName: { flex: 1, color: ink.pick('#1C1C28', '#FFFFFF'), fontSize: 18, fontWeight: '700' },
+  appName: { flex: 1, color: '#FFFFFF', fontSize: 18, fontWeight: '700' },
   foot: { flexDirection: 'row', justifyContent: 'center', gap: 10 },
   historyButton: { minHeight: 32, justifyContent: 'center', paddingHorizontal: space.lg, borderRadius: 16 },
   item: { gap: space.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   press: { flex: 1, minWidth: 0 },
-  arrow: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: ink.pick('rgba(28,28,40,0.07)', 'rgba(255,255,255,0.14)') },
+  arrow: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
   words: { flex: 1, minWidth: 0 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  title: { flex: 1, color: ink.pick('#1C1C28', '#FFFFFF'), fontSize: 13, fontWeight: '700' },
-  faint: { color: ink.pick('rgba(28,28,40,0.65)', 'rgba(255,255,255,0.68)'), fontSize: 11 },
-  text: { color: ink.pick('#1C1C28', '#FFFFFF'), fontSize: 12, lineHeight: 16 },
-  action: { alignSelf: 'flex-start', minHeight: 30, maxWidth: '100%', justifyContent: 'center', paddingHorizontal: space.md, borderRadius: 15, backgroundColor: ink.pick('rgba(28,28,40,0.07)', 'rgba(255,255,255,0.14)') },
-  actionText: { color: ink.pick('#1C1C28', '#FFFFFF'), fontSize: 12, fontWeight: '600' },
+  title: { flex: 1, color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
+  faint: { color: 'rgba(255,255,255,0.68)', fontSize: 11 },
+  text: { color: '#FFFFFF', fontSize: 12, lineHeight: 16 },
+  action: { alignSelf: 'flex-start', minHeight: 30, maxWidth: '100%', justifyContent: 'center', paddingHorizontal: space.md, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.14)' },
+  actionText: { color: '#FFFFFF', fontSize: 12, fontWeight: '600' },
 }));

@@ -126,6 +126,12 @@ const press = async (label: string) => {
   await act(async () => hit[hit.length - 1].props.onPress());
   await settle();
 };
+const hold = async (label: string) => {
+  const hit = r.root.findAll((n) => n.props?.accessibilityLabel === label && typeof n.props.onLongPress === 'function');
+  if (!hit.length) throw new Error(`Nothing to hold called "${label}"`);
+  await act(async () => hit[hit.length - 1].props.onLongPress());
+  await settle();
+};
 const shows = (text: string) => JSON.stringify(r.toJSON()).includes(text);
 const type = (label: string, text: string) =>
   act(async () => r.root.findAll((n) => n.props?.accessibilityLabel === label && !!n.props.onChangeText)[0].props.onChangeText(text));
@@ -164,7 +170,7 @@ test('switches change the phone, and a missing permission is explained before An
 
 test('silent is skipped until it is allowed, and Wi-Fi is switched through quick settings', async () => {
   await open();
-  await press('Edit tiles');
+  await hold('Edit tiles');
   await press('More settings');
   await press('Ring');
   expect(mockCalls).toContainEqual(['set', 'ringer', 1]);
@@ -175,7 +181,7 @@ test('silent is skipped until it is allowed, and Wi-Fi is switched through quick
 
 test('shortcuts can be removed and added', async () => {
   await open();
-  await press('Edit tiles');
+  await hold('Edit tiles');
   await press('Remove Wi-Fi');
   await press('Add Screenshot');
   await press('Done');
@@ -198,17 +204,17 @@ test('the player shows only while music is on', async () => {
 
 test('actions run, a tile that needs Accessibility says so, and the tools open', async () => {
   await open();
-  await press('Edit tiles');
+  await hold('Edit tiles');
   await press('Add Timer 5 min');
   await press('Done');
   await press('Timer 5 min');
   expect(mockCalls).toContainEqual(['action', 'timer', 5]);
-  await press('Edit tiles');
+  await hold('Edit tiles');
   await press('Add Lock phone');
   await press('Done');
   await press('Lock phone');
   expect(shows('under Accessibility')).toBe(true);
-  await press('Edit tiles');
+  await hold('Edit tiles');
   await press('More settings');
   await press('Clipboard');
   expect(shows('copied words')).toBe(true);
@@ -484,10 +490,10 @@ test('an upward drag closes a centre only when its list has nothing more to show
 
 test('editing on the page: Cancel puts the shortcuts back, and a drag finds its place', async () => {
   await open();
-  await press('Edit tiles');
+  await hold('Edit tiles');
   await press('Remove Wi-Fi');
   await press('Cancel');
-  await press('Edit tiles');
+  await hold('Edit tiles');
   expect(shows('Drag to move')).toBe(true);
   await press('Remove Wi-Fi');
   await press('Done');

@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { themed } from '../pixel/md';
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, PermissionsAndroid, ToastAndroid, View } from 'react-native';
+import { AppState, PermissionsAndroid, Pressable, ToastAndroid, View } from 'react-native';
 
 import { LauncherKit } from '../../modules/launcher-kit';
 import { Card, FILL, Heading, INK, PAGE, Row } from '../components/help/ui';
@@ -332,6 +332,11 @@ export function Controls({ cc, onClose }: {
     </View>
   );
 
+  const beginEditing = () => {
+    setTilesBefore(settings.tiles);
+    setEditing(true);
+  };
+
   // Shown at the top, and again under More, where the top is out of sight.
   const notices = (onDark: boolean) => (
     <>
@@ -591,15 +596,8 @@ export function Controls({ cc, onClose }: {
   }
 
   return (
-    <View style={styles.page}>
-      <View style={styles.top}>
-        <Soft accessibilityRole="button" accessibilityLabel="Edit tiles" onPress={() => {
-          setTilesBefore(settings.tiles);
-          setEditing(true);
-        }} style={styles.topButton}>
-          <Ionicons name="add" size={22} color="#FFFFFF" />
-        </Soft>
-      </View>
+    // Press and hold any empty space to edit: there is no button for it.
+    <Pressable accessible={false} collapsable={false} onLongPress={beginEditing} style={styles.page}>
       {notices(true)}
       <View style={styles.row}>
         {connections.length > 0 && <View style={[styles.box, pane]}>{connections.map((id) => round(id, 62, true))}</View>}
@@ -644,16 +642,18 @@ export function Controls({ cc, onClose }: {
       </View>
       {rest.length > 0 && <SmallPages tiles={rest.map((id) => look(id, state, appName))} look={pane} onPress={press} onHold={hold} />}
       {popup}
-
-    </View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Edit tiles" accessibilityHint="Press and hold" onLongPress={beginEditing} style={styles.editHint}>
+        <Text style={styles.editHintText}>Press and hold empty space to edit</Text>
+      </Pressable>
+    </Pressable>
   );
 }
 
 const styles = themed(() => ({
   // No side padding of its own: the centre around it already has one, and two left a wide empty strip.
-  page: { gap: 14 },
-  top: { flexDirection: 'row', justifyContent: 'space-between' },
-  topButton: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
+  page: { flexGrow: 1, gap: 14 },
+  editHint: { alignSelf: 'center', minHeight: 40, justifyContent: 'center', paddingHorizontal: space.lg },
+  editHintText: { color: 'rgba(255,255,255,0.62)', fontSize: 12 },
   message: { color: '#FFFFFF', fontSize: 13, textAlign: 'center' },
   messageOnLight: { color: INK },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: 14 },
