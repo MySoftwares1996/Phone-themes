@@ -9,6 +9,7 @@ import { shared as mockFake } from './helpers';
 const mockCalls: unknown[][] = [];
 let mockSet = 'ok';
 let mockReminders: object[] = [];
+let mockSaveFails = false;
 let mockHistory: object[] = [];
 
 jest.mock('../modules/launcher-kit', () => ({
@@ -56,7 +57,10 @@ jest.mock('../src/controlcenter/native', () => {
     getHistoryAsync: async () => mockHistory,
     changeHistoryAsync: async (...a: unknown[]) => void mockCalls.push(['history', ...a]),
     reminderAccess: () => ({ notify: true, exact: true }),
-    saveReminderAsync: async (json: string) => void mockCalls.push(['save', JSON.parse(json)]),
+    saveReminderAsync: async (json: string) => {
+      mockCalls.push(['save', JSON.parse(json)]);
+      if (mockSaveFails) throw new Error('disk full');
+    },
     changeReminderAsync: async (...a: unknown[]) => void mockCalls.push(['reminder', ...a]),
   };
   return {
@@ -97,6 +101,7 @@ beforeEach(() => {
   mockCalls.length = 0;
   mockSet = 'ok';
   mockReminders = [];
+  mockSaveFails = false;
   mockHistory = [];
 });
 afterEach(() => {
@@ -247,6 +252,19 @@ test('a reminder is made for later and saved', async () => {
   const saved = mockCalls.find((c) => c[0] === 'save')![1] as { title: string; dueAt: number };
   expect(saved.title).toBe('Pay rent');
   expect(whenText(saved.dueAt, NOON)).toMatch(/^Tomorrow 1:0[05] pm$/);
+});
+
+test('a reminder that could not be saved is kept on screen and says so', async () => {
+  jest.setSystemTime(NOON);
+  mockSaveFails = true;
+  await open();
+  await press('Reminders');
+  await press('New reminder');
+  await type('Reminder', 'Pay rent');
+  await press('Day: more');
+  await press('Save');
+  expect(r.root.findAll((n) => n.props?.accessibilityLabel === 'Reminder' && typeof n.type !== 'string')[0].props.value).toBe('Pay rent');
+  expect(JSON.stringify(r.toJSON())).toContain('could not be saved');
 });
 
 test('a rung reminder can be snoozed, one still to come cannot', async () => {

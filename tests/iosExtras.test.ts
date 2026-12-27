@@ -22,3 +22,9 @@ test('shuffle is kept and changes each hour', () => {
   expect(wallpaperOf(config, 0).colors).not.toEqual(wallpaperOf(config, 4 * 3_600_000).colors);
   expect(wallpaperOf(config, 0).colors).toEqual(wallpaperOf(config, 3_599_999).colors);
 });
+
+test('search finds the charging animation, and offers no page the phone has not got', () => {
+  expect(findSettings('charging').map((e) => e.page)).toEqual([null]);
+  expect(findSettings('lock', { lock: false, control: true })).toEqual([]);
+  expect(findSettings('volume', { lock: true, control: false })).toEqual([]);
+});

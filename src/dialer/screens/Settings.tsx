@@ -313,7 +313,10 @@ function AboutPage({ver}: {ver: VersionInfo | null}) {
   };
   const backUp = async () => {
     const text = buildBackup(await Native.prefs());
-    const day = new Date().toISOString().slice(0, 10);
+    // The date here: toISOString gives London's, which in India is yesterday until 5:30 in the morning.
+    const now = new Date();
+    const two = (n: number) => String(n).padStart(2, '0');
+    const day = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
     if (await Native.saveBackupFile(`dialer-backup-${day}.json`, text).catch(() => false)) toast('Backup saved');
   };
   const apply = (text: string | null) => {

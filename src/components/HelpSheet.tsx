@@ -55,6 +55,8 @@ export function HelpSheet({
   // Settings always opens on its first page, with nothing searched.
   if (!visible && !mounted && page) setPage(null);
   if (!visible && !mounted && query) setQuery('');
+  // Back empties a search first, then closes Settings.
+  useBackLayer(visible && !page && !!query, () => setQuery(''));
   // Touch and hold on the lock screen: straight to its page, which opens the editor.
   if (visible && !page && editorAsked()) setPage('lock');
   useBackLayer(visible && !!page, () => setPage(null));

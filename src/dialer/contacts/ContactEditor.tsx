@@ -117,7 +117,18 @@ export function ContactEditor({
     return () => sub.remove();
   }, [cancel]);
 
+  // `busy` arrives only after the permission is answered: a second tap before then saved the contact twice.
+  const saving = useRef(false);
   const save = async () => {
+    if (saving.current) return;
+    saving.current = true;
+    try {
+      await saveOnce();
+    } finally {
+      saving.current = false;
+    }
+  };
+  const saveOnce = async () => {
     if (!form) return;
     const events = form.events.map(e => ({...e, value: e.value.trim() ? normalizeEventDate(e.value) ?? '\u0000' : ''}));
     const bad = events.findIndex(e => e.value === '\u0000');

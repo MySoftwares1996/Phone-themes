@@ -24,6 +24,7 @@ jest.mock('react-native-safe-area-context', () => {
   };
 });
 
+import { runBackLayer } from '../src/backStack';
 import { HelpSheet } from '../src/components/HelpSheet';
 import { Row } from '../src/components/help/ui';
 import { Toggle } from '../src/components/Toggle';
@@ -74,4 +75,16 @@ test('the home screen choices open and are saved', async () => {
   await flip('Search bar');
   const saved = JSON.parse(mockFake.store.get('launcherSettings')!);
   expect(saved).toMatchObject({ askBeforeCalling: false, suggestions: true, workScreen: true, workSaturday: true, searchBar: false });
+});
+
+test('Back clears a search before it closes Settings', async () => {
+  await open();
+  const box = () => r.root.findAll((n) => n.props?.accessibilityLabel === 'Search settings' && !!n.props.onChangeText)[0];
+  await act(async () => box().props.onChangeText('bank'));
+  let used = false;
+  await act(async () => {
+    used = runBackLayer();
+  });
+  expect(used).toBe(true);
+  expect(box().props.value).toBe('');
 });

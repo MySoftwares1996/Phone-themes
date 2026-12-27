@@ -2,6 +2,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { LauncherKit } from '../../../modules/launcher-kit';
+import { controlCenter } from '../../controlcenter/native';
 import { SoftPressable as Pressable } from '../../design/SoftPressable';
 import { TextInput } from '../../design/systemFont';
 import { themed } from '../../pixel/md';
@@ -16,6 +18,7 @@ const ENTRIES: Entry[] = [
   { title: 'Appearance', words: 'light dark automatic mode see-through glass clear transparent', page: null, icon: 'contrast' },
   { title: 'Themes', words: 'colours colors wallpaper photo background style', page: 'themes', icon: 'color-palette' },
   { title: 'Home screen', words: 'icons grid dock widgets search bar font hidden apps drawer library work', page: 'home', icon: 'home' },
+  { title: 'Charging animation', words: 'charging charge battery plug', page: null, icon: 'battery-charging' },
   { title: 'Lock screen', words: 'clock font colour color wallpaper shuffle notifications torch camera emergency', page: 'lock', icon: 'lock-closed' },
   { title: 'Control Center', words: 'switches notification history reminders rules volume', page: 'control', icon: 'options' },
   { title: 'Phone check', words: 'permissions bank mode battery default accessibility access fix', page: 'check', icon: 'checkmark' },
@@ -23,11 +26,21 @@ const ENTRIES: Entry[] = [
   { title: 'Version and updates', words: 'about update restart', page: 'about', icon: 'layers' },
 ];
 
+/** What this phone and build have; a page that is not there is not offered. */
+type Has = { lock: boolean; control: boolean; charging?: boolean };
+const ALL: Has = { lock: true, control: true, charging: true };
+
 /** The entries whose name or words hold every word typed. */
-export function findSettings(query: string): Entry[] {
+export function findSettings(query: string, has: Has = ALL): Entry[] {
   const typed = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!typed.length) return [];
-  return ENTRIES.filter((e) => typed.every((w) => `${e.title} ${e.words}`.toLowerCase().includes(w)));
+  return ENTRIES.filter(
+    (e) =>
+      (e.page !== 'lock' || has.lock) &&
+      (e.page !== 'control' || has.control) &&
+      (e.title !== 'Charging animation' || has.charging !== false) &&
+      typed.every((w) => `${e.title} ${e.words}`.toLowerCase().includes(w)),
+  );
 }
 
 export function SettingsSearch({ query, onChange }: { query: string; onChange: (query: string) => void }) {
@@ -54,7 +67,11 @@ export function SettingsSearch({ query, onChange }: { query: string; onChange: (
 }
 
 export function SettingsFound({ query, onOpen }: { query: string; onOpen: (page: SettingsPage | null) => void }) {
-  const found = findSettings(query);
+  const found = findSettings(query, {
+    lock: !!LauncherKit?.supportsLockScreen?.(),
+    control: !!controlCenter,
+    charging: !!LauncherKit?.supportsChargingAnimation?.(),
+  });
   return (
     <Card icons>
       {found.length ? (

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import { AppState, PermissionsAndroid, Platform, View } from 'react-native';
 
 import { Chips } from '../components/help/homeScreen';
@@ -33,6 +33,8 @@ export function Reminders({ cc }: { cc: Cc }) {
   const [now, setNow] = useState(() => Date.now());
   const [access, setAccess] = useState(() => cc.reminderAccess());
   useBackLayer(!!draft, () => setDraft(null));
+  const saving = useRef(false);
+  const [failed, setFailed] = useState(false);
 
   const load = useCallback(() => {
     setNow(Date.now());
@@ -89,11 +91,33 @@ export function Reminders({ cc }: { cc: Cc }) {
           onPress={() => {
             const reminder: Reminder = { id: draft.id, title: draft.title.trim(), note: draft.note.trim(), priority: draft.priority, repeat: draft.repeat, startAt: at, dueAt: at, done: false };
             // A repeating one whose first time has passed finds its next time itself.
-            cc.saveReminderAsync(JSON.stringify(reminder)).then(load).catch(noted('reminders'));
+            if (saving.current) return;
+            saving.current = true;
+            setFailed(false);
+            // Left open until it is saved: a failure used to lose the words without a sign.
+            cc.saveReminderAsync(JSON.stringify(reminder))
+              .then(() => {
+                setDraft(null);
+                load();
+              })
+              .catch((e: unknown) => {
+                noted('reminders')(e);
+                setFailed(true);
+              })
+              .finally(() => {
+                saving.current = false;
+              });
+          }}
+        />
+        {failed && <Note>The reminder could not be saved. Try again.</Note>}
+        <Button
+          title="Cancel"
+          quiet
+          onPress={() => {
+            setFailed(false);
             setDraft(null);
           }}
         />
-        <Button title="Cancel" quiet onPress={() => setDraft(null)} />
       </>
     );
   }
