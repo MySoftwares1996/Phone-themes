@@ -15,8 +15,7 @@ const groupsOf = (moves: Record<string, string>) => groupApps([app], moves).map(
 
 test('an app moved by hand is in its new group, and moving it home forgets the move', () => {
   expect(groupsOf({})).toEqual(['Entertainment']);
-  // Saved under an older, finer name: shown in the box that took it in.
-  expect(groupsOf({ [app.packageName]: 'Work' })).toEqual(['Productivity & Finance']);
+  expect(groupsOf({ [app.packageName]: 'Work' })).toEqual(['Work']);
   expect(groupsOf({ [app.packageName]: 'No such group' })).toEqual(['Entertainment']);
   moveApp(app.packageName, 'Work');
   expect(JSON.parse(mockFake.store.get('groupMoves')!)).toEqual({ [app.packageName]: 'Work' });

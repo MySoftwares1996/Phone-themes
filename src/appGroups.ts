@@ -21,22 +21,13 @@ const RULES = [
 ] as const;
 
 /**
- * The words above sort an app finely; the boxes are the fewer ones an iPhone shows. Choices saved under the finer
- * names (an app moved, a box renamed) still count: they are read as the box that took them in.
+ * The words above name the boxes, one kind of app each; only videos and music are shown as "Entertainment". Choices
+ * saved under a name a box used to have (an app moved, a box renamed) still count.
  */
 export const SHOWN_AS: Readonly<Record<string, string>> = {
   Media: 'Entertainment',
-  AI: 'Productivity & Finance',
-  Banking: 'Productivity & Finance',
-  Work: 'Productivity & Finance',
-  'Photos & Camera': 'Creativity',
-  Shopping: 'Shopping & Travel',
-  'Food & Travel': 'Shopping & Travel',
-  Health: 'Health & Fitness',
-  Government: 'Information & Reading',
-  'Mobile & SIM': 'Utilities',
-  'Browsers & Search': 'Utilities',
-  'Phone System': 'Utilities',
+  Creativity: 'Photos & Camera',
+  'Health & Fitness': 'Health',
 };
 
 /** Names where one word alone would mislead. Checked first. */
@@ -48,6 +39,9 @@ const PHRASES: [string, string][] = [
   ['amazon pay', 'Banking'],
   ['app market', 'Phone System'],
   ['app store', 'Phone System'],
+  // Names whose last word would send them elsewhere.
+  ['apollo', 'Health'],
+  ['district', 'Media'],
 ];
 
 export type AppGroup = {
@@ -86,7 +80,10 @@ function fineName(app: InstalledApp): string {
 
 /** The groups that have apps, each with its apps in the order given. */
 /** Every group there is, in the order the App Library shows them. */
-export const GROUP_NAMES: string[] = ['Entertainment', 'Utilities', 'Creativity', 'Social', 'Productivity & Finance', 'Information & Reading', 'Shopping & Travel', 'Games', 'Health & Fitness', 'Other'];
+export const GROUP_NAMES: string[] = [
+  'Entertainment', 'Social', 'Photos & Camera', 'Banking', 'Shopping', 'Food & Travel', 'AI', 'Work', 'Utilities',
+  'Phone System', 'Browsers & Search', 'Mobile & SIM', 'Health', 'Government', 'Information & Reading', 'Games', 'Other',
+];
 
 /** The apps by group; `moves` holds the ones put somewhere else by hand (package name to group). */
 export function groupApps(apps: InstalledApp[], moves: Readonly<Record<string, string>> = {}, custom: readonly string[] = []): AppGroup[] {
