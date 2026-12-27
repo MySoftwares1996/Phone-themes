@@ -71,7 +71,7 @@ export type LockConfig = {
   live: boolean;
   /** Whether the summary card names the next event and the note's words; anyone holding the phone can read them. */
   names: boolean;
-  /** 4 since the card at the foot is off unless added: a save that had it starts without it. */
+  /** 4 since the card at the foot is off unless added; 5 since the rounded glass clock is the one to begin with. */
   version: number;
 };
 
@@ -89,13 +89,13 @@ export const SIZE_PICKS: { label: string; size: number }[] = [
 ];
 
 export const DEFAULT_LOCK: LockConfig = {
-  style: 'tallGlass',
+  style: 'rounded',
   font: 'stretch',
-  color: 'white',
+  color: 'lilac',
   finish: 'contrast',
-  clarity: 0.55,
+  clarity: 0.3,
   bigMedia: true,
-  clockSize: 150,
+  clockSize: 120,
   weight: 'light',
   position: 'top',
   date: 'above',
@@ -120,7 +120,7 @@ export const DEFAULT_LOCK: LockConfig = {
   depth: true,
   live: true,
   names: false,
-  version: 4,
+  version: 5,
 };
 
 /** Saved settings from any version, made whole (new fields get their defaults, unknown values are dropped). */
@@ -174,8 +174,10 @@ export function normalizeLock(saved: unknown): LockConfig {
     depth: bool(s.depth, DEFAULT_LOCK.depth),
     live: bool(s.live, DEFAULT_LOCK.live),
     names: bool(s.names, DEFAULT_LOCK.names),
-    version: 4,
+    version: 5,
   };
+  // The rounded glass clock was asked for as the one to begin with: saves from before take it once.
+  if (saved && (s.version ?? 0) < 5) Object.assign(made, { style: 'rounded', color: 'lilac', clarity: DEFAULT_LOCK.clarity, clockSize: DEFAULT_LOCK.clockSize });
   if (!gone) return made;
   const { font, weight, clockSize, leadingZero } = DEFAULT_LOCK;
   return { ...made, font, weight, clockSize, leadingZero };
@@ -333,7 +335,7 @@ export const COLORS: { id: ClockColor; label: string; colors: string[] }[] = [
   { id: 'mint', label: 'Mint', colors: ['#B6F0C2'] },
   { id: 'rose', label: 'Rose', colors: ['#FFB3C7'] },
   { id: 'gold', label: 'Gold', colors: ['#FFE27A'] },
-  { id: 'lilac', label: 'Lilac', colors: ['#D7C2FF'] },
+  { id: 'lilac', label: 'Lilac', colors: ['#CFCAF7'] },
   { id: 'sunset', label: 'Sunset', colors: ['#FFB36B', '#FF6F91', '#C86BFF'] },
   { id: 'rainbow', label: 'Rainbow', colors: ['#FF6B6B', '#FFD36B', '#7BFF8E', '#6BD9FF', '#8F7BFF', '#FF7BE5'] },
 ];

@@ -3,6 +3,7 @@ import Svg, { Text as SvgText } from 'react-native-svg';
 
 import { Text } from '../design/systemFont';
 import { GlassDigits, hasGlassDigits } from './GlassDigits';
+import { RoundDigits } from './RoundDigits';
 import { mix } from './mix';
 import { COLORS, type ClockColor, type ClockFinish, type ClockFont, type ClockStyle, type ClockWeight } from './config';
 
@@ -202,7 +203,7 @@ function Styled({ text, look, maxWidth, height }: { text: string; look: ClockLoo
     case 'digital':
       return <Text style={[base, { fontFamily: 'monospace', fontWeight: '700' }]}>{text}</Text>;
     default:
-      return <Text style={[base, { fontFamily: 'sans-serif-black', fontWeight: '900', letterSpacing: -2 }]}>{text}</Text>;
+      return <RoundDigits text={text} height={most(1)} maxWidth={maxWidth * 0.9} color={color} clarity={look.clarity} />;
   }
 }
 

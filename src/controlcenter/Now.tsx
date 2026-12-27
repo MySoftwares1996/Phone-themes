@@ -158,7 +158,7 @@ export function Now({ items: all, onOpened }: { items: AppNotification[]; onOpen
   );
   const clock = (
     <View>
-      <Text style={styles.date}>{new Date(now).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}</Text>
+      <Text style={styles.date}>{new Date(now).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '')}</Text>
       <NcClock
         now={now}
         size={nc.clock || 96}
@@ -226,8 +226,8 @@ export function Now({ items: all, onOpened }: { items: AppNotification[]; onOpen
             <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={'#FFFFFF'} />
           </Soft>
         </View>
-        {/* The app's buttons are there without opening anything; the arrow adds the whole message and snooze. */}
-        {!hidden && <Actions n={n} onSnoozed={open ? () => gone([n]) : undefined} />}
+        {/* As on an iPhone, the buttons stay out of sight until the notification is opened by its arrow. */}
+        {open && <Actions n={n} onSnoozed={() => gone([n])} />}
       </View>
     );
   };
@@ -348,7 +348,7 @@ export function Now({ items: all, onOpened }: { items: AppNotification[]; onOpen
 
 const styles = themed(() => ({
   page: { flexGrow: 1, gap: space.md },
-  date: { color: '#FFFFFF', fontSize: 18, fontWeight: '600', textAlign: 'center', marginTop: space.sm },
+  date: { color: '#FFFFFF', fontSize: 18, fontWeight: '700', textAlign: 'center', marginTop: space.sm },
   close: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   count: { position: 'absolute', top: -7, right: -7, minWidth: 19, height: 19, paddingHorizontal: 4, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E8E8EE' },
   countText: { color: '#222222', fontSize: 11, fontWeight: '700' },

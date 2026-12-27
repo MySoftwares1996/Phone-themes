@@ -453,15 +453,15 @@ test('a sideways swipe on a notification clears it, and does not change centre',
 test('holding a notification can block its app here, and it can be shown again', async () => {
   const n = (key: string, packageName: string) => ({ key, packageName, appName: packageName, title: key, text: '', postTime: 1, secret: false, clearable: true });
   await act(async () => {
-    r = create(<Now items={[n('one', 'Water'), n('three', 'Work')]} onOpened={() => {}} />);
+    r = create(<Now items={[n('first-glass', 'Water'), n('three', 'Work')]} onOpened={() => {}} />);
   });
   await act(async () => r.root.findAll((x) => !!x.props?.onLongPress && typeof x.type !== 'string')[0].props.onLongPress());
   await press('Block Water here');
-  expect(shows('one')).toBe(false);
+  expect(shows('first-glass')).toBe(false);
   expect(shows('three')).toBe(true);
   await press('Blocked apps');
   await press('Show Water again');
-  expect(shows('one')).toBe(true);
+  expect(shows('first-glass')).toBe(true);
 });
 
 test('clear all removes what it can and snoozes what Android keeps', async () => {

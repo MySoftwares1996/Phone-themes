@@ -16,11 +16,14 @@ export type NcLook = {
   face: NcFace;
 };
 
+/** Saves from before this take the rounded glass clock once; a choice made afterwards stays. */
+const FACE_VERSION = 2;
+
 export type NcFace = Pick<LockConfig, 'style' | 'font' | 'color' | 'finish' | 'clarity' | 'weight'>;
 
-/** A saved face made whole, by the lock screen's own rules; nothing saved is Glass. */
+/** A saved face made whole, by the lock screen's own rules; nothing saved is the iPhone's rounded lilac figures. */
 function faceOf(saved: unknown): NcFace {
-  const { style, font, color, finish, clarity, weight } = normalizeLock({ ...DEFAULT_LOCK, ...(saved && typeof saved === 'object' ? saved : {}) });
+  const { style, font, color, finish, clarity, weight } = normalizeLock({ ...DEFAULT_LOCK, style: 'rounded', color: 'lilac', ...(saved && typeof saved === 'object' ? saved : {}) });
   return { style, font, color, finish, clarity, weight };
 }
 
@@ -34,7 +37,7 @@ export function loadNc(): NcLook {
       clock: typeof s.clock === 'number' && s.clock > 0 ? Math.min(CLOCK.max, Math.max(CLOCK.min, s.clock)) : 0,
       stack: s.stack !== false,
       hidden: Array.isArray(s.hidden) ? s.hidden.filter((p): p is string => typeof p === 'string') : [],
-      face: faceOf(s.face),
+      face: faceOf((s as { faceVersion?: number }).faceVersion === FACE_VERSION ? s.face : null),
     };
   } catch (e) {
     noted('NotificationCenter')(e);
@@ -42,7 +45,7 @@ export function loadNc(): NcLook {
   }
 }
 
-export const saveNc = (look: NcLook) => LauncherKit?.setSetting('ncLook', JSON.stringify(look));
+export const saveNc = (look: NcLook) => LauncherKit?.setSetting('ncLook', JSON.stringify({ ...look, faceVersion: FACE_VERSION }));
 
 export function ClockFace({ now, size }: { now: number; size: number }) {
   const time = new Date(now).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]\.?M\.?$/i, '');

@@ -266,7 +266,7 @@ export function Lettering({ lock, set }: Setting) {
 
 /** How strong the glass is, or how solid digits look. */
 export function Looks({ lock, set }: Setting) {
-  if (lock.style === 'tallGlass') {
+  if (lock.style === 'tallGlass' || lock.style === 'rounded') {
     return (
       <>
         <Text style={[styles.groupTitle, { marginTop: 18 }]}>Glass strength</Text>

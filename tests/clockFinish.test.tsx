@@ -11,7 +11,7 @@ test('the clock look is Contrast unless Texture was chosen', () => {
 });
 
 test('Texture draws the digits from see-through to nearly solid', async () => {
-  const look = { ...DEFAULT_LOCK, style: 'tall' as const, finish: 'texture' as const, size: 100 };
+  const look = { ...DEFAULT_LOCK, style: 'tall' as const, color: 'white' as const, finish: 'texture' as const, size: 100 };
   const element = createElement(LockClock, { now: new Date(2026, 0, 1, 6, 21), format: () => '6:21', look, maxWidth: 320 });
   let tree!: ReturnType<typeof create>;
   await act(async () => void (tree = create(element)));
@@ -25,7 +25,7 @@ test('Texture draws the digits from see-through to nearly solid', async () => {
 
 test('Tall glass is see-through and Tall solid is not, both stretched to the height asked for', async () => {
   for (const [style, glass] of [['tallGlass', true], ['tall', false]] as const) {
-    const look = { ...DEFAULT_LOCK, style, font: 'stretch' as const, size: 150 };
+    const look = { ...DEFAULT_LOCK, style, color: 'white' as const, font: 'stretch' as const, size: 150 };
     const element = createElement(LockClock, { now: new Date(2026, 0, 1, 9, 41), format: () => '9:41', look, maxWidth: 320, maxHeight: 300 });
     let tree!: ReturnType<typeof create>;
     await act(async () => void (tree = create(element)));

@@ -59,7 +59,7 @@ const button = (tree: Tree, label: string) =>
 
 test('saved settings are made whole, and dropped choices fall back', () => {
   expect(loadLock()).toEqual(DEFAULT_LOCK);
-  const got = normalizeLock({ style: 'compact', clockSize: 999, widgets: ['alarm', 'date', 'date'], left: 'dnd', wallpaper: 'nope' });
+  const got = normalizeLock({ version: 5, style: 'compact', clockSize: 999, widgets: ['alarm', 'date', 'date'], left: 'dnd', wallpaper: 'nope' });
   expect(got).toMatchObject({ style: 'compact', clockSize: 210, widgets: ['date'], left: DEFAULT_LOCK.left, wallpaper: 'waves' });
 });
 
@@ -123,8 +123,11 @@ test('an older save with no background of its own moves to the waves once; choos
   expect(normalizeLock(normalizeLock({ version: 2, wallpaper: 'same' })).wallpaper).toBe('same');
 });
 
-test('a clock style that is gone becomes Tall glass, keeping the colour', () => {
-  expect(normalizeLock({ style: 'stacked', color: 'rose', font: 'light', clockSize: 56 })).toMatchObject({ style: 'tallGlass', color: 'rose', font: 'stretch', clockSize: 150 });
+test('a clock style that is gone becomes the usual one, keeping the colour', () => {
+  expect(normalizeLock({ version: 5, style: 'stacked', color: 'rose', font: 'light', clockSize: 56 })).toMatchObject({ style: 'rounded', color: 'rose', font: 'stretch', clockSize: 120 });
+  // A save from before the rounded glass clock takes it once; what is chosen afterwards stays.
+  expect(normalizeLock({ version: 4, style: 'tall', color: 'rose' })).toMatchObject({ style: 'rounded', color: 'lilac' });
+  expect(normalizeLock({ version: 5, style: 'tall', color: 'rose' })).toMatchObject({ style: 'tall', color: 'rose' });
 });
 
 test('editing on the screen: widgets and buttons are added, moved and taken off, and Cancel puts it back', async () => {
