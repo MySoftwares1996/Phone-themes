@@ -45,6 +45,7 @@ jest.mock('react-native-safe-area-context', () => {
   };
 });
 
+import { Linking } from 'react-native';
 import { ConfirmDialog } from '../src/components/ConfirmDialog';
 import { EmergencySettings } from '../src/components/help/emergency';
 import { SaveRestore } from '../src/components/help/saveRestore';
@@ -281,6 +282,21 @@ test('what is said goes into the search field', async () => {
   mockSpeech.mockResolvedValue({ resultCode: 0 });
   await press(r, 'Speak to search');
   expect(field().props.value).toBe('camera');
+});
+
+test('search offers the Play Store only for an app that is not on the phone', async () => {
+  const opened = jest.spyOn(Linking, 'openURL').mockRejectedValueOnce(new Error('no store app')).mockResolvedValue(undefined);
+  const r = show(<SearchScreen apps={[{ packageName: 'a.maps', label: 'Maps' }] as never} onClose={() => {}} onOpened={() => {}} />);
+  const typed = (text: string) => act(() => r.root.findAll((n) => typeof n.props?.onChangeText === 'function')[0].props.onChangeText(text));
+  const offered = () => JSON.stringify(r.toJSON()).includes('Play Store');
+  typed('map');
+  expect(offered()).toBe(false);
+  typed('zomato');
+  expect(offered()).toBe(true);
+  await act(async () => r.root.findAll((n) => typeof n.props?.onPress === 'function' && n.findAll((c) => Array.isArray(c.props?.children) && c.props.children.includes('” from the Play Store')).length > 0).at(-1)!.props.onPress());
+  // No Play Store app: its web page instead.
+  expect(opened.mock.calls.map((c) => c[0])).toEqual(['market://search?q=zomato&c=apps', 'https://play.google.com/store/search?q=zomato&c=apps']);
+  opened.mockRestore();
 });
 
 test('large text grows only so far on a widget or the lock screen', () => {

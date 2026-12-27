@@ -97,6 +97,13 @@ export function SearchScreen({ apps, onClose, onOpened }: Props) {
   const searchWeb = () => {
     Linking.openURL(`https://www.google.com/search?q=${encodeURIComponent(q)}`).then(onOpened, noted('Search'));
   };
+  // The Play Store app where the phone has it, else its web page.
+  const searchStore = () => {
+    const words = encodeURIComponent(q);
+    Linking.openURL(`market://search?q=${words}&c=apps`)
+      .catch(() => Linking.openURL(`https://play.google.com/store/search?q=${words}&c=apps`))
+      .then(onOpened, noted('Search'));
+  };
   const submit = () => {
     if (!q) return;
     if (found[0]) {
@@ -138,6 +145,14 @@ export function SearchScreen({ apps, onClose, onOpened }: Props) {
                   </View>
                 )}
               </>
+            )}
+            {!!q && found.length === 0 && (
+              <Pressable accessibilityRole="button" onPress={searchStore} style={({ pressed }) => [styles.card, styles.line, pressed && styles.pressed]}>
+                <Ionicons name="logo-google-playstore" size={20} color="#FFFFFF" />
+                <Text numberOfLines={1} style={[styles.name, styles.flex]}>
+                  Get “{q}” from the Play Store
+                </Text>
+              </Pressable>
             )}
             {!!q && (
               <Pressable accessibilityRole="button" onPress={searchWeb} style={({ pressed }) => [styles.card, styles.line, pressed && styles.pressed]}>
