@@ -63,6 +63,8 @@ export type LockConfig = {
   wallpaper: string;
   /** The launcher's own copy of the chosen picture, or ''. */
   photo: string;
+  /** The photo's person or thing, cut out to sit before the clock, or ''. */
+  cutout: string;
   /** The front wave sits before the clock's foot. Not for a photo of one's own. */
   depth: boolean;
   /** The waves slide slowly; still on Battery saver. Not for a photo of one's own. */
@@ -114,6 +116,7 @@ export const DEFAULT_LOCK: LockConfig = {
   glance: true,
   wallpaper: 'waves',
   photo: '',
+  cutout: '',
   depth: true,
   live: true,
   names: false,
@@ -167,6 +170,7 @@ export function normalizeLock(saved: unknown): LockConfig {
           ? s.wallpaper!
           : DEFAULT_LOCK.wallpaper,
     photo: typeof s.photo === 'string' ? s.photo : DEFAULT_LOCK.photo,
+    cutout: typeof s.cutout === 'string' ? s.cutout : DEFAULT_LOCK.cutout,
     depth: bool(s.depth, DEFAULT_LOCK.depth),
     live: bool(s.live, DEFAULT_LOCK.live),
     names: bool(s.names, DEFAULT_LOCK.names),
@@ -433,7 +437,13 @@ export function removeScreen(index: number) {
 /** The phone keeps one lock screen photo: a newly chosen one replaces it on every saved screen that shows a photo. */
 export function sharePhoto(photo: string) {
   const { screens, at } = loadScreens();
-  saveScreens(screens.map((s) => (s.photo ? { ...s, photo } : s)), at);
+  saveScreens(screens.map((s) => (s.photo ? { ...s, photo, cutout: '' } : s)), at);
+}
+
+/** The one photo's cut-out, for every saved screen that shows it. */
+export function shareCutout(cutout: string) {
+  const { screens, at } = loadScreens();
+  saveScreens(screens.map((s) => (s.photo ? { ...s, cutout } : s)), at);
 }
 
 export const isLockOn = () => LauncherKit?.getSetting(ON_KEY) === 'on';

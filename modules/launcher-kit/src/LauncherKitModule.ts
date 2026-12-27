@@ -92,6 +92,8 @@ declare class LauncherKitModule extends NativeModule<{
   openCamera(): boolean;
   /** Android's picture chooser; the address of the launcher's own copy, or null when none was chosen. */
   pickLockPhotoAsync(): Promise<string | null>;
+  /** The lock photo's subject as its own picture: its address, '' when nothing fits, null when it could not be done now. */
+  cutOutLockPhotoAsync(): Promise<string | null>;
 
   // Widgets from other apps
   /** Every widget the installed apps offer. */

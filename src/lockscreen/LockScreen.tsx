@@ -984,7 +984,9 @@ function LockPage({
   const hintShown = useUnlockHint(!preview);
   const background = wallpaperOf(config);
   const waves = hasWaves(config);
-  const depth = waves && config.depth;
+  // Your own photo's person or thing, when it was cut out.
+  const cutout = config.wallpaper === 'photo' && config.depth ? config.cutout : '';
+  const depth = (waves && config.depth) || !!cutout;
   const saver = usePowerSave();
   // Still in the editor's pictures, on Battery saver and with "Remove animations".
   const moving = waves && config.live && !preview && !saver && !reduce;
@@ -1234,8 +1236,8 @@ function LockPage({
         {depth && (
           // The front wave, over the clock's foot: held still while the page swipes up, as part of the wallpaper.
           <Animated.View pointerEvents="none" style={[styles.front, { width, height, transform: [{ translateY: Animated.multiply(lift, -1) }, { scale: zoom }] }]}>
-            {scene}
-            {dim > 0 && <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0,0,0,${Math.min(0.7, dim)})` }]} />}
+            {cutout ? <Image source={{ uri: cutout }} style={styles.wallpaper} resizeMode="cover" /> : scene}
+            {dim > 0 && !cutout && <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0,0,0,${Math.min(0.7, dim)})` }]} />}
           </Animated.View>
         )}
         {glance && !!glanceLine && <Text style={styles.glance}>{glanceLine}</Text>}

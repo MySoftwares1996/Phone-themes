@@ -247,6 +247,11 @@ class LauncherKitModule : Module() {
       val action = if (locked) MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA_SECURE else MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA
       runCatching { context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
     }
+    AsyncFunction("cutOutLockPhotoAsync") { promise: Promise ->
+      val context = appContext.reactContext
+      if (context == null) promise.resolve(null) else Thread { SubjectCutOut.run(context, promise) }.start()
+    }
+
     AsyncFunction("pickLockPhotoAsync") { promise: Promise ->
       val activity = appContext.currentActivity
       if (activity == null) {

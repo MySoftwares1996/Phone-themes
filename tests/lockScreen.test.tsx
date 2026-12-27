@@ -169,6 +169,18 @@ test('each new wave is one seamless repeat, and a photo gets none', () => {
   expect(hasWaves({ ...DEFAULT_LOCK, depth: false, live: false })).toBe(false);
 });
 
+test('depth on your own photo: it is cut out on the phone, shared by the screens that show it', async () => {
+  const { LauncherKit } = jest.requireMock('../modules/launcher-kit');
+  LauncherKit.cutOutLockPhotoAsync = jest.fn(() => Promise.resolve('file:///front.png'));
+  saveLock({ ...DEFAULT_LOCK, wallpaper: 'photo', photo: 'file:///photo.jpg' });
+  const tree = await draw(createElement(LockEditor, { onClose: () => {} }));
+  act(() => button(tree, 'Customise').props.onPress());
+  act(() => button(tree, 'Font and colour').props.onPress());
+  await act(async () => button(tree, 'Depth effect').props.onPress());
+  expect(loadLock()).toMatchObject({ cutout: 'file:///front.png', depth: true });
+  delete LauncherKit.cutOutLockPhotoAsync;
+});
+
 test('saved screens: each keeps its own settings, at most three, and one can be deleted', () => {
   saveLock({ ...DEFAULT_LOCK, color: 'peach' });
   addScreen();

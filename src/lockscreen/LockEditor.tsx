@@ -41,6 +41,7 @@ import {
   MAX_WIDGETS,
   removeScreen,
   saveLock,
+  shareCutout,
   sharePhoto,
   SIZE_PICKS,
   STYLES,
@@ -317,7 +318,26 @@ function Swatches({ lock, set }: Setting) {
 
 /** The wave's two switches. They need a wallpaper of the app's own: a photo can't be cut apart here. */
 function Motion({ lock, set }: Setting) {
-  if (lock.wallpaper === 'photo') return <Text style={styles.note}>Depth and moving waves are for the app’s own wallpapers, not your photo.</Text>;
+  // Why the last try gave no cut-out.
+  const [why, setWhy] = useState('');
+  if (lock.wallpaper === 'photo') {
+    if (!LauncherKit?.cutOutLockPhotoAsync) return <Text style={styles.note}>Depth for your own photo comes with the next app install.</Text>;
+    const cut = () => {
+      setWhy('Working on it…');
+      LauncherKit?.cutOutLockPhotoAsync?.().then((cutout) => {
+        if (!cutout) return setWhy(cutout === '' ? 'Nothing in this photo can sit before the clock without hiding the time.' : 'Not ready yet. Try again in a minute, with internet on.');
+        setWhy('');
+        shareCutout(cutout);
+        set({ cutout, depth: true });
+      }, noted('LockEditor'));
+    };
+    const on = lock.depth && !!lock.cutout;
+    return (
+      <Group title="Your photo" note={why || 'The person or thing in front of the clock. Done on your phone.'}>
+        <Toggle label="Depth effect" value={on} onChange={() => (on ? set({ depth: false }) : lock.cutout ? set({ depth: true }) : cut())} />
+      </Group>
+    );
+  }
   return (
     <Group title="Waves" note="They stay still on Battery saver.">
       <Toggle label="Depth effect" value={lock.depth} onChange={(depth) => set({ depth })} />
@@ -556,7 +576,7 @@ function Options({ section, lock, set }: { section: Section; lock: LockConfig; s
                 LauncherKit?.pickLockPhotoAsync?.().then((photo) => {
                   if (!photo) return;
                   sharePhoto(photo);
-                  set({ wallpaper: 'photo', photo });
+                  set({ wallpaper: 'photo', photo, cutout: '' });
                 }, noted('LockEditor'));
               }}
               wide
@@ -577,7 +597,7 @@ function Options({ section, lock, set }: { section: Section; lock: LockConfig; s
                   title: 'Reset lock screen?',
                   body: 'Your clock, widgets and colours go back to how they came. Your photo stays.',
                   action: 'Reset',
-                  onYes: () => set({ ...DEFAULT_LOCK, photo: lock.photo }),
+                  onYes: () => set({ ...DEFAULT_LOCK, photo: lock.photo, cutout: lock.cutout }),
                 })
               }
               wide />
