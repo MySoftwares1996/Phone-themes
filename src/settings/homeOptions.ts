@@ -10,6 +10,10 @@ export const WIDGET_STYLES = ['glass', 'solid', 'clear'] as const;
 export const FONT_CHOICES = ['phone', 'narrow', 'classic', 'typewriter', 'casual'] as const;
 /** The most that may show through the panels, so their words stay readable. */
 export const PANEL_CLEAR_MAX = 0.5;
+/** How much the home screen is blurred behind Control Center and Notifications. */
+export const PANEL_BLURS = ['light', 'medium', 'strong'] as const;
+/** The blur's radius in dp for each. */
+export const BLUR_DP: Record<(typeof PANEL_BLURS)[number], number> = { light: 8, medium: 18, strong: 36 };
 /** The icons in the bottom row. */
 export const DOCK_SLOTS = 4;
 export const WORK_FROM = [7, 8, 9, 10] as const;
@@ -51,6 +55,7 @@ export type HomeOptions = {
   widgetShade: number;
   /** How much shows through Control Center and Notifications: 0 (as made) to PANEL_CLEAR_MAX. */
   panelClear: number;
+  panelBlur: (typeof PANEL_BLURS)[number];
   font: (typeof FONT_CHOICES)[number];
   /** A tap on a contact or a recent call asks first, so a brush of the screen calls nobody. */
   askBeforeCalling: boolean;
@@ -78,6 +83,7 @@ export const HOME_DEFAULTS: HomeOptions = {
   widgetStyle: 'glass',
   widgetShade: 0.46,
   panelClear: 0,
+  panelBlur: 'medium',
   font: 'phone',
   askBeforeCalling: true,
 };
@@ -115,6 +121,7 @@ export function readHomeOptions(saved: Record<string, unknown>): HomeOptions {
     widgetStyle: one(saved.widgetStyle, WIDGET_STYLES, d.widgetStyle),
     widgetShade: typeof saved.widgetShade === 'number' && saved.widgetShade >= 0 && saved.widgetShade <= 1 ? saved.widgetShade : d.widgetShade,
     panelClear: typeof saved.panelClear === 'number' && saved.panelClear >= 0 && saved.panelClear <= PANEL_CLEAR_MAX ? saved.panelClear : d.panelClear,
+    panelBlur: one(saved.panelBlur, PANEL_BLURS, d.panelBlur),
     font: one(saved.font, FONT_CHOICES, d.font),
     askBeforeCalling: flag(saved.askBeforeCalling, d.askBeforeCalling),
   };

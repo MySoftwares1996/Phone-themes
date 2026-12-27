@@ -10,6 +10,8 @@ import { LauncherKit } from './modules/launcher-kit';
 import { dockShortcuts } from './src/apps';
 import { editorAsked, editorPending } from './src/lockscreen/config';
 import { AppDrawer } from './src/components/AppDrawer';
+import { usePowerSave } from './src/hooks/powerSave';
+import { BLUR_DP } from './src/settings/homeOptions';
 import { Dock } from './src/components/Dock';
 import { HelpSheet } from './src/components/HelpSheet';
 import { requestWidgets } from './src/widgets/widgetLayout';
@@ -87,6 +89,9 @@ function HomeScreen() {
   const [panel, setPanel] = useState<PanelKind | null>(null);
   const openPanel = useCallback((quick: boolean) => setPanel(quick ? 'controls' : 'notifications'), []);
   const closePanel = useCallback(() => setPanel(null), []);
+  // Battery saver on, or a hot phone: no live blur, a deeper tint instead.
+  const saving = usePowerSave();
+  const blurred = !!panel && !saving;
   const { homeHandlers, drawer } = useHomeSheets({
     onPanel: openPanel,
     onDrawerOpened: settings.swipeHintSeen ? undefined : markSwipeHintSeen,
@@ -153,51 +158,56 @@ function HomeScreen() {
       {/* Always white: the light sheets put a dark strip behind the status bar (StatusBarBand). */}
       <StatusBar style="light" />
       <BlurTargetView ref={homeRef} style={styles.fill}>
-        <LinearGradient colors={scenery.colors} style={StyleSheet.absoluteFill} />
-        {!!settings.photo && (
-          <>
-            <Image source={{ uri: settings.photo }} resizeMode="cover" style={StyleSheet.absoluteFill} />
-            {/* Dimmed, so the white text on it can always be read. */}
-            <View style={[StyleSheet.absoluteFill, styles.dim]} />
-          </>
-        )}
-        {/* Touch and hold on the empty space around the Search button and the bottom icons opens Settings too. */}
-        {/* collapsable: without it Android drops this view (it draws nothing) and the taps with it. */}
-        {/* Hidden from screen readers, which have "Open Settings": to them this would be a button with no name. */}
-        <Pressable accessible={false} importantForAccessibility="no" collapsable={false} style={StyleSheet.absoluteFill} onLongPress={openHelp} />
-        <SafeAreaView
-          style={styles.fill}
-          pointerEvents="box-none"
-          // Behind Settings or the app drawer the home screen is covered: screen readers must not reach it.
-          importantForAccessibility={helpOpen || searchOpen || panel || drawer.open ? 'no-hide-descendants' : 'auto'}
-        >
-          <CallIsland />
-          {!settings.homeCardDismissed && (
-            <SetupCard status={status} onSetDefault={requestDefault} onDeny={() => update({ homeCardDismissed: true })} />
+        {/* Behind the blurred home screen, so that its soft edges fade into its own colours. */}
+        {blurred && <LinearGradient colors={scenery.colors} style={StyleSheet.absoluteFill} />}
+        {/* The home screen itself is blurred while a centre is open over it. */}
+        <View collapsable={false} style={[styles.fill, blurred && { filter: [{ blur: BLUR_DP[settings.panelBlur] }] }]}>
+          <LinearGradient colors={scenery.colors} style={StyleSheet.absoluteFill} />
+          {!!settings.photo && (
+            <>
+              <Image source={{ uri: settings.photo }} resizeMode="cover" style={StyleSheet.absoluteFill} />
+              {/* Dimmed, so the white text on it can always be read. */}
+              <View style={[StyleSheet.absoluteFill, styles.dim]} />
+            </>
           )}
-          {status === 'ready' && <SwipeOffCard />}
-          <View style={styles.fill}>
-            <WidgetsPage apps={shownApps} active={!drawer.open} onOpenSettings={openHelp} startPage={isWorkTime(settings, now) ? 1 : 0} />
-          </View>
-          {/* A View lets a tap on the hint through to Settings: Android ignores pointerEvents on text itself. */}
-          {!settings.swipeHintSeen && (
-            <View pointerEvents="none">
-              <Text style={[styles.swipeHint, { color: theme.colors.textMuted }]}>
-                Swipe up for apps{'\n'}Swipe down: left for notifications, right for quick settings
-              </Text>
+          {/* Touch and hold on the empty space around the Search button and the bottom icons opens Settings too. */}
+          {/* collapsable: without it Android drops this view (it draws nothing) and the taps with it. */}
+          {/* Hidden from screen readers, which have "Open Settings": to them this would be a button with no name. */}
+          <Pressable accessible={false} importantForAccessibility="no" collapsable={false} style={StyleSheet.absoluteFill} onLongPress={openHelp} />
+          <SafeAreaView
+            style={styles.fill}
+            pointerEvents="box-none"
+            // Behind Settings or the app drawer the home screen is covered: screen readers must not reach it.
+            importantForAccessibility={helpOpen || searchOpen || panel || drawer.open ? 'no-hide-descendants' : 'auto'}
+          >
+            <CallIsland />
+            {!settings.homeCardDismissed && (
+              <SetupCard status={status} onSetDefault={requestDefault} onDeny={() => update({ homeCardDismissed: true })} />
+            )}
+            {status === 'ready' && <SwipeOffCard />}
+            <View style={styles.fill}>
+              <WidgetsPage apps={shownApps} active={!drawer.open} onOpenSettings={openHelp} startPage={isWorkTime(settings, now) ? 1 : 0} />
             </View>
-          )}
-          {!!scenery.greeting && (
-            <View pointerEvents="none">
-              <Text style={[styles.greeting, { color: theme.colors.text }]}>{scenery.greeting}</Text>
-            </View>
-          )}
-          {updates.isUpdatePending && <UpdateCard publishedAt={updates.readyDate} onRestart={updates.apply} />}
-          {settings.searchBar && (
-            <SearchBar onPress={openSearch} />
-          )}
-          <Dock shortcuts={dockShortcuts} defaults={defaults} apps={apps} />
-        </SafeAreaView>
+            {/* A View lets a tap on the hint through to Settings: Android ignores pointerEvents on text itself. */}
+            {!settings.swipeHintSeen && (
+              <View pointerEvents="none">
+                <Text style={[styles.swipeHint, { color: theme.colors.textMuted }]}>
+                  Swipe up for apps{'\n'}Swipe down: left for notifications, right for quick settings
+                </Text>
+              </View>
+            )}
+            {!!scenery.greeting && (
+              <View pointerEvents="none">
+                <Text style={[styles.greeting, { color: theme.colors.text }]}>{scenery.greeting}</Text>
+              </View>
+            )}
+            {updates.isUpdatePending && <UpdateCard publishedAt={updates.readyDate} onRestart={updates.apply} />}
+            {settings.searchBar && (
+              <SearchBar onPress={openSearch} />
+            )}
+            <Dock shortcuts={dockShortcuts} defaults={defaults} apps={apps} />
+          </SafeAreaView>
+        </View>
       </BlurTargetView>
 
       <AppDrawer
@@ -220,7 +230,7 @@ function HomeScreen() {
           }}
         />
       )}
-      {panel && <Panel kind={panel} onClose={closePanel} blurTarget={homeRef} />}
+      {panel && <Panel kind={panel} onClose={closePanel} blurred={blurred} />}
       <AppMenu />
       <ConfirmDialog />
       <HelpSheet

@@ -12,6 +12,9 @@ test('settings search needs every typed word', () => {
 
 test('see-through stays within its limits', () => {
   expect(readHomeOptions({}).panelClear).toBe(0);
+  expect(readHomeOptions({}).panelBlur).toBe('medium');
+  expect(readHomeOptions({ panelBlur: 'strong' }).panelBlur).toBe('strong');
+  expect(readHomeOptions({ panelBlur: 'huge' }).panelBlur).toBe('medium');
   expect(readHomeOptions({ panelClear: PANEL_CLEAR_MAX }).panelClear).toBe(PANEL_CLEAR_MAX);
   expect(readHomeOptions({ panelClear: 1 }).panelClear).toBe(0);
 });

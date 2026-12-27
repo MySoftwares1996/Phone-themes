@@ -1,8 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { BlurView } from 'expo-blur';
 import { themed, useLightScheme } from '../pixel/md';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useState, type ComponentRef, type RefObject } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Animated, PanResponder, ScrollView, StyleSheet, View, useWindowDimensions, Dimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -15,7 +14,6 @@ import { slide } from '../design/slide';
 import { Text } from '../design/systemFont';
 import { space } from '../design/tokens';
 import { useNotifications } from '../hooks/useNotifications';
-import { usePowerSave } from '../hooks/powerSave';
 import { Controls } from './Controls';
 import { History } from './History';
 import { controlCenter } from './native';
@@ -92,9 +90,10 @@ const spring = (value: Animated.Value, toValue: number) =>
 
 /**
  * The launcher's own Notification Center and Control Center, pulled down over the home screen.
- * Over the home screen (`blurTarget`) they are frosted clear glass; over another app, which cannot be blurred, a deeper tint.
+ * Over the home screen (`blurred`: it is blurred behind them) they are frosted clear glass; over another app, which
+ * cannot be blurred, a deeper tint.
  */
-export function Panel({ kind: opened, onClose, blurTarget }: { kind: PanelKind; onClose: () => void; blurTarget?: RefObject<ComponentRef<typeof View> | null> }) {
+export function Panel({ kind: opened, onClose, blurred }: { kind: PanelKind; onClose: () => void; blurred?: boolean }) {
   // A swipe across moves between the two: right from notifications to controls, left from controls back.
   const [kind, setKind] = useState(opened);
   const [from, setFrom] = useState(opened);
@@ -214,9 +213,6 @@ export function Panel({ kind: opened, onClose, blurTarget }: { kind: PanelKind; 
   useEffect(() => slide(anim, 1), [anim]);
   const glass = kind === 'controls' || !history;
   const lightScheme = useLightScheme();
-  // Battery saver on, or a hot phone: no live blur, the deeper tint instead.
-  const saving = usePowerSave();
-  const frost = !!blurTarget && !saving;
   // Read as the panel opens: it may be over another app, outside the launcher's own settings.
   const [clear] = useState(() => {
     try {
@@ -246,8 +242,7 @@ export function Panel({ kind: opened, onClose, blurTarget }: { kind: PanelKind; 
       {glass ? (
         <>
           <StatusBar style="light" />
-          {frost && <BlurView blurTarget={blurTarget} blurMethod="dimezisBlurViewSdk31Plus" intensity={40} tint="dark" style={StyleSheet.absoluteFill} />}
-          <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(10,18,34,${((frost ? 0.22 : 0.74) * (1 - clear)).toFixed(2)})` }]} />
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(10,18,34,${((blurred ? 0.22 : 0.74) * (1 - clear)).toFixed(2)})` }]} />
         </>
       ) : (
         <>

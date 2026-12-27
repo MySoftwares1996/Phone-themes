@@ -5,13 +5,14 @@ import { View } from 'react-native';
 import { setThemeMode, THEME_MODES, themeMode, type ThemeMode } from '../../pixel/scheme';
 import { controlCenter } from '../../controlcenter/native';
 import { Text } from '../../design/systemFont';
-import { PANEL_CLEAR_MAX } from '../../settings/homeOptions';
+import { PANEL_BLURS, PANEL_CLEAR_MAX } from '../../settings/homeOptions';
 import { useLauncherSettings } from '../../settings/LauncherSettings';
 import { Segmented } from '../Segmented';
 import { Slider } from '../Slider';
 import { ACCENT, Card, DIM, FILL, Heading } from './ui';
 
 const NAMES: Record<ThemeMode, string> = { light: 'Light', dark: 'Dark', auto: 'Automatic' };
+const BLUR_NAMES = { light: 'Light', medium: 'Medium', strong: 'Strong' } as const;
 
 /** Light, dark, or as the phone's own dark theme is. */
 export function Appearance() {
@@ -34,6 +35,8 @@ export function Appearance() {
         </View>
         {controlCenter && (
           <View style={{ paddingVertical: 10, gap: 8 }}>
+            <Text style={{ color: DIM, fontSize: 13 }}>Blur behind Control Center and Notifications</Text>
+            <Segmented options={PANEL_BLURS} value={settings.panelBlur} label={(b) => BLUR_NAMES[b]} onChange={(panelBlur) => update({ panelBlur })} />
             <Text style={{ color: DIM, fontSize: 13 }}>See-through Control Center and Notifications</Text>
             <Slider
               accessibilityLabel="See-through panels"
