@@ -6,7 +6,7 @@ import { useNowPlaying } from '../widgets/useWidgetData';
 import { Soft } from './Soft';
 
 /** What is playing, with its buttons. With nothing to control they are dimmed and cannot be pressed. */
-export function MusicCard({ look, onOpen }: { look: ViewStyle; onOpen: () => void }) {
+export function MusicCard({ look, height, onOpen }: { look: ViewStyle; height: number; onOpen: () => void }) {
   const { playing, access, control, requestAccess } = useNowPlaying(true);
   const buttons = [
     ['previous', 'play-back', 'Previous'] as const,
@@ -15,7 +15,7 @@ export function MusicCard({ look, onOpen }: { look: ViewStyle; onOpen: () => voi
   ];
   return (
     // Touch and hold, or the cover, opens the large player.
-    <Pressable accessible={false} onPress={onOpen} onLongPress={onOpen} style={[styles.card, look]}>
+    <Pressable accessible={false} onPress={onOpen} onLongPress={onOpen} style={[styles.card, { height }, look]}>
       {playing?.art ? (
         <Image source={{ uri: playing.art }} style={styles.art} />
       ) : (
@@ -43,12 +43,12 @@ export function MusicCard({ look, onOpen }: { look: ViewStyle; onOpen: () => voi
 }
 
 const styles = StyleSheet.create({
-  card: { flex: 1, height: 158, borderRadius: 34, alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 10 },
+  card: { flex: 1, minWidth: 0, borderRadius: 34, alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 10 },
   art: { width: 44, height: 44, borderRadius: 12 },
   noArt: { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
   title: { color: '#FFFFFF', fontSize: 13, fontWeight: '600', maxWidth: 130 },
   quiet: { fontWeight: '400', opacity: 0.75 },
   artist: { color: '#FFFFFF', opacity: 0.7, fontSize: 11 },
-  buttons: { flexDirection: 'row', alignItems: 'center', gap: 22 },
+  buttons: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   off: { opacity: 0.4 },
 });

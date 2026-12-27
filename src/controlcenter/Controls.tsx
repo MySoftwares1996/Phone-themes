@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { themed } from '../pixel/md';
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, PermissionsAndroid, Pressable, ToastAndroid, View } from 'react-native';
+import { AppState, PermissionsAndroid, Pressable, ToastAndroid, useWindowDimensions, View } from 'react-native';
 
 import { LauncherKit } from '../../modules/launcher-kit';
 import { Card, FILL, Heading, INK, PAGE, Row } from '../components/help/ui';
@@ -156,6 +156,9 @@ export function Controls({ cc, onClose }: {
   const [held, setHeld] = useState<Held | null>(null);
   const [strength, setStrength] = useState(0);
   const [sheet, setSheet] = useState<Sheet | null>(null);
+  // The width the page has: with a large display size there are fewer points across, and everything shrinks to fit.
+  const window = useWindowDimensions();
+  const [laid, setLaid] = useState(0);
   // Which of the three pages is on show.
   const [face, setFace] = useState<Face>('main');
   const turn = (to: Face) => {
@@ -540,7 +543,17 @@ export function Controls({ cc, onClose }: {
   const beside = ['rotation', 'dnd'].filter(has);
   // A button for something this phone says it does not have (NFC) is left off rather than shown faded.
   const rest = settings.tiles.filter((id) => id !== 'ringer' && !connections.includes(id) && !small.includes(id) && !beside.includes(id) && !(id === 'nfc' && state.nfc === null));
-  const bars = [styles.bar, pane];
+  const wide = laid || window.width - 60;
+  const half = (wide - 14) / 2;
+  // The height of the two boxes and the two bars, and the size of a button in each place.
+  const tall = Math.round(Math.min(158, Math.max(128, half)));
+  const sizes = {
+    box: Math.min(62, Math.floor(half / 2) - 12),
+    pair: Math.min(70, Math.floor(half / 2) - 10),
+    grid: Math.min(70, Math.floor(wide / 4) - 8),
+    bar: Math.min(70, Math.floor(half / 2) - 10),
+  };
+  const bars = [styles.bar, { width: sizes.bar, height: tall, borderRadius: sizes.bar / 2 }, pane];
 
   // Further settings are a view of their own: under the tiles they opened out of sight.
   if (more) {
@@ -635,7 +648,7 @@ export function Controls({ cc, onClose }: {
   return (
     <View style={styles.frame}>
       {/* Press and hold any empty space to edit, as well as the + at the top. */}
-      <Pressable testID="controls-page" accessible={false} collapsable={false} onLongPress={beginEditing} style={[styles.page, styles.front]}>
+      <Pressable testID="controls-page" accessible={false} collapsable={false} onLongPress={beginEditing} onLayout={(e) => setLaid(e.nativeEvent.layout.width)} style={[styles.page, styles.front]}>
         <View style={styles.top}>
           {corner('Edit controls', 'add', beginEditing)}
           {corner('Power menu', 'power', () => press('powerMenu'))}
@@ -644,27 +657,27 @@ export function Controls({ cc, onClose }: {
         {face === 'main' && (
           <>
             <View style={styles.row}>
-              <View style={[styles.box, pane]}>
-                {connections.map((id) => round(id, 62, true))}
-                <Soft accessibilityRole="button" accessibilityLabel="More connections" onPress={() => turn('links')} onLongPress={() => turn('links')} style={styles.cluster}>
+              <View style={[styles.box, { height: tall }, pane]}>
+                {connections.map((id) => round(id, sizes.box, true))}
+                <Soft accessibilityRole="button" accessibilityLabel="More connections" onPress={() => turn('links')} onLongPress={() => turn('links')} style={[styles.cluster, { width: sizes.box, height: sizes.box }]}>
                   {small.map((id) => {
                     const t = look(id, state, appName);
                     return (
-                      <View key={id} style={[styles.dot, t.on && styles.dotOn]}>
-                        <Picture tile={t} size={13} color="#FFFFFF" />
+                      <View key={id} style={[styles.dot, { width: sizes.box / 2 - 5, height: sizes.box / 2 - 5 }, t.on && styles.dotOn]}>
+                        <Picture tile={t} size={Math.round(sizes.box / 5)} color="#FFFFFF" />
                       </View>
                     );
                   })}
                 </Soft>
               </View>
-              <MusicCard look={pane} onOpen={() => turn('music')} />
+              <MusicCard look={pane} height={tall} onOpen={() => turn('music')} />
             </View>
             <View style={styles.row}>
               <View style={styles.column}>
                 <View style={styles.pair}>
-                  {beside.filter((id) => id === 'rotation').map((id) => round(id))}
+                  {beside.filter((id) => id === 'rotation').map((id) => round(id, sizes.pair))}
                   {/* The bell is always there, as on an iPhone. */}
-                  {round('ringer')}
+                  {round('ringer', sizes.pair)}
                 </View>
                 {beside.includes('dnd') && <View style={styles.ring}>{tile('dnd', pane, '#5E5CE6')}</View>}
               </View>
@@ -699,7 +712,7 @@ export function Controls({ cc, onClose }: {
             </View>
             <View style={styles.grid}>
               {rest.map((id) => (
-                <View key={id} style={styles.spot}>{round(id)}</View>
+                <View key={id} style={styles.spot}>{round(id, sizes.grid)}</View>
               ))}
             </View>
           </>
@@ -739,8 +752,8 @@ const styles = themed(() => ({
   front: { flex: 1 },
   top: { flexDirection: 'row', justifyContent: 'space-between' },
   corner: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  cluster: { width: 62, height: 62, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'space-between', justifyContent: 'space-between', padding: 3 },
-  dot: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)' },
+  cluster: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'space-between', justifyContent: 'space-between', padding: 3 },
+  dot: { borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)' },
   dotOn: { backgroundColor: '#2F95FF' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 16 },
   spot: { width: '25%', alignItems: 'center' },

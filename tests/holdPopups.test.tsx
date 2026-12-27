@@ -75,6 +75,22 @@ test('connections sit in their box, the rest all on the one page', async () => {
   expect(find('Torch').length).toBeGreaterThan(0);
 });
 
+test('with a large display size every button still fits its place', async () => {
+  mockStore.clear();
+  await draw();
+  const page = tree.root.findAll((n) => n.props?.testID === 'controls-page' && !!n.props.onLayout)[0];
+  // As narrow as the page gets with Display size turned right up.
+  await act(async () => page.props.onLayout({ nativeEvent: { layout: { width: 260 } } }));
+  const width = (label: string) => {
+    const styles = find(label).flatMap((n) => [n.props.style].flat(3)).filter((s) => typeof s?.width === 'number');
+    return styles[0].width as number;
+  };
+  // Four to a row underneath; two side by side in each half.
+  expect(width('Torch') * 4).toBeLessThan(260);
+  expect(width('Ring') * 2).toBeLessThan((260 - 14) / 2);
+  expect(width('Wi-Fi') * 2).toBeLessThan((260 - 14) / 2);
+});
+
 test('with nothing playing the music buttons cannot be pressed', async () => {
   mockStore.clear();
   await draw();
