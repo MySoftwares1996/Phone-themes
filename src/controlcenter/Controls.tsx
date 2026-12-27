@@ -649,7 +649,8 @@ export function Controls({ cc, onClose }: {
               <View style={styles.column}>
                 <View style={styles.pair}>
                   {beside.filter((id) => id === 'rotation').map((id) => round(id))}
-                  {has('ringer') && round('ringer')}
+                  {/* The bell is always there, as on an iPhone. */}
+                  {round('ringer')}
                 </View>
                 {beside.includes('dnd') && <View style={styles.ring}>{tile('dnd', pane, '#5E5CE6')}</View>}
               </View>

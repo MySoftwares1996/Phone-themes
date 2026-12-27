@@ -210,7 +210,7 @@ export function Panel({ kind: opened, onClose, blurred }: { kind: PanelKind; onC
       ]}
     >
       <StatusBar style="light" />
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(10,18,34,${((blurred ? 0.4 : 0.97) * (1 - options.panelClear)).toFixed(2)})` }]} />
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(10,18,34,${((blurred ? 0.65 : 0.97) * (1 - options.panelClear)).toFixed(2)})` }]} />
       {/* Clear of the clock and battery: a list scrolled up is cut off there. */}
       <View style={[styles.pages, { marginTop: insets.top }]}>
         {KINDS.filter((page) => moving || page === kind).map((page) => (
