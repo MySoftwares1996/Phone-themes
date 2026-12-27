@@ -13,6 +13,7 @@ import { space } from '../design/tokens';
 import { useNotifications } from '../hooks/useNotifications';
 import { faces } from './CcFaces';
 import { Controls } from './Controls';
+import { holding } from './HoldPopup';
 import { controlCenter } from './native';
 import { Now } from './Now';
 import { onCard } from './SwipeAway';
@@ -160,6 +161,7 @@ export function Panel({ kind: opened, onClose, blurred }: { kind: PanelKind; onC
     };
     return PanResponder.create({
       onMoveShouldSetPanResponderCapture: (_, g) => {
+        if (holding.now) return false;
         up = !faces.onRail && !isAcross(g.dx, g.dy) && isUp(g.dx, g.dy) && atEnd(lists[front.kind]);
         down = !faces.onRail && front.kind === 'controls' && !!faces.turn && lists.controls.offset <= 0 && isUp(g.dx, -g.dy);
         low = g.y0 > Dimensions.get('window').height * 0.75;

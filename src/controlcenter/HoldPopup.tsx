@@ -1,15 +1,28 @@
 import { SOFT_SCROLL } from '../design/softScroll';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { PopIn } from '../design/PopIn';
-import { type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Toggle } from '../components/Toggle';
 import { Text } from '../design/systemFont';
 import { space } from '../design/tokens';
 
+/** True while something pressed and held is open: the panel behind it takes no swipes. */
+export const holding = { now: false };
+
+export function useHolding() {
+  useEffect(() => {
+    holding.now = true;
+    return () => {
+      holding.now = false;
+    };
+  }, []);
+}
+
 /** The dark glass pop-up that opens when something is pressed and held. */
 export function HoldPopup({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  useHolding();
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
       <Pressable accessibilityLabel="Close" style={styles.scrim} onPress={onClose} />

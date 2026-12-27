@@ -34,13 +34,24 @@ beforeEach(() => {
 });
 afterEach(() => act(() => tree.unmount()));
 
-test('holding the brightness bar opens a pop-up with Automatic brightness', async () => {
+test('holding the brightness bar opens a pop-up with Auto brightness', async () => {
   await draw();
-  expect(find('Automatic brightness')).toHaveLength(0);
+  expect(find('Auto brightness')).toHaveLength(0);
   const bar = tree.root.findAll((n) => n.props?.accessibilityLabel === 'Brightness' && !!n.props.onLongPress)[0];
   await act(async () => bar.props.onLongPress());
-  await act(async () => find('Automatic brightness').find((n) => n.props.onPress)!.props.onPress());
+  await act(async () => find('Auto brightness').find((n) => n.props.onPress)!.props.onPress());
   expect(mockSet).toHaveBeenCalledWith('autoBrightness', 1);
+});
+
+test('holding the torch opens its card, with a line for each strength', async () => {
+  mockStore.clear();
+  mockStore.set('moreShortcuts', '3');
+  mockStore.set('settings', JSON.stringify({ tiles: ['torch'] }));
+  await draw();
+  const torch = tree.root.findAll((n) => n.props?.accessibilityLabel === 'Torch' && !!n.props.onLongPress)[0];
+  await act(async () => torch.props.onLongPress());
+  await act(async () => find('Medium').find((n) => n.props.onPress)!.props.onPress({}));
+  expect(mockSet).toHaveBeenCalledWith('torchLevel', 2);
 });
 
 test('more shortcuts are added once, and stay off once removed', async () => {

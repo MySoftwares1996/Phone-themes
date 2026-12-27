@@ -13,7 +13,8 @@ import { space } from '../design/tokens';
 import { useInstalledApps } from '../hooks/useInstalledApps';
 import { noted } from '../support/errorLog';
 import { glass, readGlass } from './glass';
-import { HoldPopup, PopupChoices, PopupLabel, PopupLink, PopupSwitch } from './HoldPopup';
+import { HoldPopup, PopupLink, PopupSwitch } from './HoldPopup';
+import { HoldStage, StageBar, TorchStage } from './HoldStage';
 import { gigabytes, readCcSettings, TIMEOUTS, timeoutName } from './logic';
 import { controlCenter, readSaved, writeSaved, type PhoneState } from './native';
 import { MusicCard } from './MusicCard';
@@ -447,92 +448,92 @@ export function Controls({ cc, onClose }: {
     </View>
   );
   const media = state.volumes.find((v) => v.name === 'media');
+  const volumeOf = (v: NonNullable<typeof media>) => (v.max > v.min ? (v.level - v.min) / (v.max - v.min) : 0);
+  const setMedia = (p: number) => {
+    if (!media) return;
+    const level = Math.round(media.min + p * (media.max - media.min));
+    if (level !== media.level) drag('media', level);
+  };
+
 
   /** A change made in the pop-up; one the phone refuses or must first allow closes it, so the reason shows. */
   const change = (name: string, value: number) => {
     if (set(name, value) !== 'ok') setHeld(null);
   };
-  const bar = (label: string, value: number, onChange: (v: number) => void) => (
-    <View key={label}>
-      <PopupLabel>{label}</PopupLabel>
-      <Slider accessibilityLabel={`${label} level`} value={value} onChange={onChange} onEnd={read} icon={() => null} trackColor="#1C3649" fillColor={LIT} style={styles.slider} />
-    </View>
-  );
   const levels = state.torchLevels ?? 1;
   const strengths = [...new Set([1, Math.ceil(levels / 2), levels])];
-  const popup = held && (
-    <HoldPopup title={HELD_TITLES[held]} onClose={() => setHeld(null)}>
-      {held === 'brightness' && (
-        <>
-          {bar('Brightness', state.brightness, (v) => drag('brightness', v))}
-          <PopupSwitch label="Automatic brightness" value={state.autoBrightness} onChange={(v) => change('autoBrightness', v ? 1 : 0)} />
-          <PopupSwitch
-            label="Dark mode"
-            value={!!state.darkMode}
-            onChange={() => {
-              setHeld(null);
-              press('darkMode');
-            }}
-          />
-          <PopupLabel>Screen off after</PopupLabel>
-          <PopupChoices options={TIMEOUTS} value={state.timeout} label={timeoutName} onChange={(v) => change('timeout', v)} />
-        </>
-      )}
-      {held === 'volume' && (
-        <>
-          {state.volumes.map((v) =>
-            bar(VOLUME_NAMES[v.name], v.max > v.min ? (v.level - v.min) / (v.max - v.min) : 0, (p) => {
-              const level = Math.round(v.min + p * (v.max - v.min));
-              if (level !== v.level) drag(v.name, level);
-            }),
-          )}
-          <PopupChoices options={[0, 1, 2]} value={state.ringer} label={(v) => RINGER[v]} onChange={(v) => change('ringer', v)} />
-          <PopupSwitch label="Do Not Disturb" value={!!state.dnd} onChange={(v) => change('dnd', v ? 1 : 0)} />
-        </>
-      )}
-      {held === 'torch' &&
-        (state.hasTorch ? (
-          <>
-            <PopupSwitch label="Torch" value={state.torch} onChange={(v) => change('torch', v ? 1 : 0)} />
-            {levels > 1 && (
-              <>
-                <PopupLabel>Strength</PopupLabel>
-                <PopupChoices
-                  options={strengths}
-                  value={state.torch ? strength : 0}
-                  label={(v) => (v === 1 ? 'Low' : v === levels ? 'High' : 'Medium')}
-                  onChange={(v) => {
-                    setStrength(v);
-                    change('torchLevel', v);
-                  }}
-                />
-              </>
-            )}
-          </>
-        ) : (
-          <PopupLabel>This phone has no torch.</PopupLabel>
-        ))}
-      {(held === 'wifi' || held === 'bluetooth' || held === 'mobileData') && (
-        <>
-          <PopupSwitch
-            label={HELD_TITLES[held]}
-            value={!!state[held]}
-            onChange={() => {
-              setHeld(null);
-              press(held);
-            }}
-          />
-          <PopupLink
-            title={`Open ${HELD_TITLES[held]} settings`}
-            onPress={() => {
-              setHeld(null);
-              open(CONTROLS.find((c) => c.id === held)?.page ?? held);
-            }}
-          />
-        </>
-      )}
-    </HoldPopup>
-  );
+  const strengthNames = strengths.length === 3 ? ['Low', 'Medium', 'High'] : strengths.length === 2 ? ['Low', 'High'] : ['On'];
+  // Off, or which of the strengths is shining; switched on elsewhere, the full one.
+  const torchAt = !state.torch ? 0 : strengths.indexOf(strength) + 1 || strengths.length;
+  const setTorch = (step: number) => {
+    if (step === 0) return change('torch', 0);
+    setStrength(strengths[step - 1]);
+    if (strengths.length > 1) change('torchLevel', strengths[step - 1]);
+    else change('torch', 1);
+  };
+  /** A button under a tall bar that leaves this screen to do its job. */
+  const leaving = (id: string) => () => {
+    setHeld(null);
+    press(id);
+  };
+  const stageButton = (id: string, onPress: () => void, label?: string) => {
+    const t = look(id, state, appName);
+    return { label: label ?? t.name, icon: t.icon!, state: t.state, on: t.on, onPress };
+  };
+  const popup =
+    held === 'brightness' ? (
+      <HoldStage onClose={() => setHeld(null)}>
+        <StageBar
+          label="Brightness level"
+          icon="sunny"
+          value={state.brightness}
+          onChange={(v) => drag('brightness', v)}
+          onEnd={read}
+          buttons={[
+            stageButton('darkMode', leaving('darkMode')),
+            { ...stageButton('nightLight', leaving('nightLight')), icon: 'moon' },
+            stageButton('autoBrightness', () => change('autoBrightness', state.autoBrightness ? 0 : 1)),
+          ]}
+        />
+      </HoldStage>
+    ) : held === 'volume' && media ? (
+      <HoldStage onClose={() => setHeld(null)}>
+        <StageBar
+          label="Media level"
+          icon="volume-high"
+          value={volumeOf(media)}
+          onChange={setMedia}
+          onEnd={read}
+          buttons={[
+            stageButton('ringer', () => press('ringer')),
+            stageButton('dnd', () => change('dnd', state.dnd ? 0 : 1)),
+            { ...stageButton('output', leaving('output'), 'Output'), state: 'Speaker or headset' },
+          ]}
+        />
+      </HoldStage>
+    ) : held === 'torch' ? (
+      <HoldStage onClose={() => setHeld(null)}>
+        {state.hasTorch ? <TorchStage at={torchAt} steps={strengthNames} onChange={setTorch} /> : <Text style={styles.message}>This phone has no torch.</Text>}
+      </HoldStage>
+    ) : held === 'wifi' || held === 'bluetooth' || held === 'mobileData' ? (
+      <HoldPopup title={HELD_TITLES[held]} onClose={() => setHeld(null)}>
+        <PopupSwitch
+          label={HELD_TITLES[held]}
+          value={!!state[held]}
+          onChange={() => {
+            setHeld(null);
+            press(held);
+          }}
+        />
+        <PopupLink
+          title={`Open ${HELD_TITLES[held]} settings`}
+          onPress={() => {
+            setHeld(null);
+            open(CONTROLS.find((c) => c.id === held)?.page ?? held);
+          }}
+        />
+      </HoldPopup>
+    ) : null;
 
   const others = CONTROLS.filter((c) => !settings.tiles.includes(c.id));
   // As on an iPhone: the connections in one box, rotation, Do not disturb and the ringer beside the bars, and all
@@ -638,13 +639,6 @@ export function Controls({ cc, onClose }: {
       <Ionicons name={icon} size={20} color="#FFFFFF" />
     </Soft>
   );
-  const volumeOf = (v: NonNullable<typeof media>) => (v.max > v.min ? (v.level - v.min) / (v.max - v.min) : 0);
-  const setMedia = (p: number) => {
-    if (!media) return;
-    const level = Math.round(media.min + p * (media.max - media.min));
-    if (level !== media.level) drag('media', level);
-  };
-
   return (
     <View style={styles.frame}>
       {/* Press and hold any empty space to edit, as well as the + at the top. */}
