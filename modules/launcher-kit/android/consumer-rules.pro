@@ -7,3 +7,6 @@
 -keep class android.sun.** { *; }
 -keep class org.conscrypt.** { *; }
 -keep class io.github.muntashirakon.** { *; }
+# Conscrypt names classes that only much older phones have; without these lines the shrinker stops the build.
+-dontwarn com.android.org.conscrypt.SSLParametersImpl
+-dontwarn org.apache.harmony.xnet.provider.jsse.SSLParametersImpl
