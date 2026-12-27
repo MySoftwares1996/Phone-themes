@@ -3,7 +3,6 @@ import { themed } from '../pixel/md';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 
-import { Appear } from '../design/Appear';
 import { ease } from '../design/ease';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { LauncherKit, type AppNotification } from '../../modules/launcher-kit';
@@ -13,7 +12,7 @@ import { space } from '../design/tokens';
 import { AppBadge } from './Entry';
 import { CallCard } from './CallCard';
 import { Fan } from './Fan';
-import { ClockFace, loadNc, NcEdit, saveNc, type NcLook } from './NcEdit';
+import { ClockFace, loadNc } from './NcLook';
 import { crystal, readGlass } from './glass';
 import { HoldPopup, PopupLabel, PopupLink } from './HoldPopup';
 import { useLeftovers } from './leftovers';
@@ -86,7 +85,7 @@ export function isLive(n: AppNotification, playing: string | undefined): boolean
   return n.packageName === playing || CALL_OR_ALARM.test(n.packageName) || !!n.actions?.some((a) => CALL.test(a.title.trim()));
 }
 
-export function Now({ items: all, onOpened, onHistory }: { items: AppNotification[]; onOpened: () => void; onHistory?: () => void }) {
+export function Now({ items: all, onOpened }: { items: AppNotification[]; onOpened: () => void }) {
   const [access, setAccess] = useState(() => !!LauncherKit?.hasNotificationAccess());
   const [now, setNow] = useState(() => Date.now());
   // Crystal glass, as see-through as the strength chosen in Control Center.
@@ -110,13 +109,8 @@ export function Now({ items: all, onOpened, onHistory }: { items: AppNotificatio
     return () => clearInterval(timer);
   }, []);
 
-  // The owner's own set-up of this page, and as it was when editing began.
-  const [nc, setNc] = useState(loadNc);
-  const [ncBefore, setNcBefore] = useState<NcLook | null>(null);
-  const changeNc = (next: NcLook) => {
-    saveNc(next);
-    setNc(next);
-  };
+  // The owner's own set-up of this page.
+  const [nc] = useState(loadNc);
   const [items, swept] = useLeftovers(all);
   const id = (n: AppNotification) => `${n.key} ${n.postTime}`;
   const muted = useMutedApps();
@@ -292,28 +286,6 @@ export function Now({ items: all, onOpened, onHistory }: { items: AppNotificatio
       </HoldPopup>
     ) : null;
 
-  if (ncBefore) {
-    const present = byApp(shown).map((g) => ({ packageName: g[0].packageName, name: g[0].appName ?? g[0].packageName }));
-    const others = nc.hidden.filter((p) => !present.some((a) => a.packageName === p)).map((p) => ({ packageName: p, name: p }));
-    return (
-      <View style={styles.page}>
-        <NcEdit
-          look={nc}
-          now={now}
-          apps={[...present, ...others]}
-          muted={muted.length}
-          onChange={changeNc}
-          onBlocked={() => setHeld('blocked')}
-          onCancel={() => {
-            changeNc(ncBefore);
-            setNcBefore(null);
-          }}
-          onDone={() => setNcBefore(null)}
-        />
-        {popup}
-      </View>
-    );
-  }
   if (!access) {
     return (
       <View style={styles.page}>
@@ -332,15 +304,6 @@ export function Now({ items: all, onOpened, onHistory }: { items: AppNotificatio
       {nc.clock > 0 && <ClockFace now={now} size={nc.clock} />}
       {heading}
       <CallCard />
-      {shown.length === 0 && (
-        <View style={[styles.caughtUp, pane]}>
-          <View style={styles.tick}>
-            <Ionicons name="checkmark" size={26} color="#FFFFFF" />
-          </View>
-          <Text style={styles.caughtTitle}>You’re all caught up</Text>
-          <Text style={styles.date}>New ones appear here</Text>
-        </View>
-      )}
       {nc.stack ? byApp(shown).map(stacked) : shown.map((n) => <View key={id(n)}>{card(n, [n])}</View>)}
       {/* Said only beside a "Clear all" that leaves something behind. */}
       {clearable.length > 0 && clearable.length < shown.length && <Text style={styles.empty}>Clear all keeps calls, alarms and the music that is playing.</Text>}
@@ -350,14 +313,6 @@ export function Now({ items: all, onOpened, onHistory }: { items: AppNotificatio
         </Pressable>
       )}
       {popup}
-      <View style={styles.foot}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Show history" hitSlop={10} onPress={onHistory} style={[styles.historyButton, pane]}>
-          <Text style={styles.actionText}>History</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Customize notifications" hitSlop={10} onPress={() => setNcBefore(nc)} style={[styles.historyButton, pane]}>
-          <Text style={styles.actionText}>Customize</Text>
-        </Pressable>
-      </View>
     </View>
   );
 }
@@ -370,9 +325,6 @@ const styles = themed(() => ({
   bar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.xs, paddingTop: space.sm },
   heading: { color: '#FFFFFF', fontSize: 30, fontWeight: '800' },
   clearAll: { minHeight: 36, justifyContent: 'center', paddingHorizontal: space.md, borderRadius: 18 },
-  caughtUp: { alignItems: 'center', gap: 6, padding: space.lg, borderRadius: 26 },
-  tick: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: '#30B866' },
-  caughtTitle: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
   main: { backgroundColor: '#0A6FE8' },
   mainText: { color: '#FFFFFF' },
   empty: { color: '#FFFFFF', fontSize: 13, textAlign: 'center' },
@@ -383,8 +335,6 @@ const styles = themed(() => ({
   underTwo: { marginHorizontal: 32, opacity: 0.7 },
   fan: { gap: space.sm },
   appName: { flex: 1, color: '#FFFFFF', fontSize: 18, fontWeight: '700' },
-  foot: { flexDirection: 'row', justifyContent: 'center', gap: 10 },
-  historyButton: { minHeight: 32, justifyContent: 'center', paddingHorizontal: space.lg, borderRadius: 16 },
   item: { gap: space.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   press: { flex: 1, minWidth: 0 },

@@ -29,7 +29,7 @@ test('damaged saved data never throws', () => {
         rest: () => require('../src/rest').restOf('a.b'),
         emergency: () => require('../src/emergency').showsEmergency(require('../src/emergency').loadEmergency()),
         errors: () => [require('../src/support/errorLog').noted('t')('why'), require('../src/support/errorLog').quietErrorLines()],
-        nc: () => require('../src/controlcenter/NcEdit').loadNc(),
+        nc: () => require('../src/controlcenter/NcLook').loadNc(),
         theme: () => require('../src/settings/themes').undoTheme(() => {}),
         recent: () => require('../src/recentlyAdded').recentlyAdded(APPS),
         lock: () => require('../src/lockscreen/config').loadScreens(),

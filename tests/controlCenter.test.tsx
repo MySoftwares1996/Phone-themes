@@ -126,9 +126,10 @@ const press = async (label: string) => {
   await act(async () => hit[hit.length - 1].props.onPress());
   await settle();
 };
-const hold = async (label: string) => {
-  const hit = r.root.findAll((n) => n.props?.accessibilityLabel === label && typeof n.props.onLongPress === 'function');
-  if (!hit.length) throw new Error(`Nothing to hold called "${label}"`);
+// Press and hold the empty space of the controls.
+const hold = async () => {
+  const hit = r.root.findAll((n) => n.props?.testID === 'controls-page' && typeof n.props.onLongPress === 'function');
+  if (!hit.length) throw new Error('No empty space to hold');
   await act(async () => hit[hit.length - 1].props.onLongPress());
   await settle();
 };
@@ -170,7 +171,7 @@ test('switches change the phone, and a missing permission is explained before An
 
 test('silent is skipped until it is allowed, and Wi-Fi is switched through quick settings', async () => {
   await open();
-  await hold('Edit tiles');
+  await hold();
   await press('More settings');
   await press('Ring');
   expect(mockCalls).toContainEqual(['set', 'ringer', 1]);
@@ -183,7 +184,7 @@ test('silent is skipped until it is allowed, and Wi-Fi is switched through quick
 
 test('shortcuts can be removed and added', async () => {
   await open();
-  await hold('Edit tiles');
+  await hold();
   await press('Remove Wi-Fi');
   await press('Add Screenshot');
   await press('Done');
@@ -206,17 +207,17 @@ test('the player shows only while music is on', async () => {
 
 test('actions run, a tile that needs Accessibility says so, and the tools open', async () => {
   await open();
-  await hold('Edit tiles');
+  await hold();
   await press('Add Timer 5 min');
   await press('Done');
   await press('Timer 5 min');
   expect(mockCalls).toContainEqual(['action', 'timer', 5]);
-  await hold('Edit tiles');
+  await hold();
   await press('Add Lock phone');
   await press('Done');
   await press('Lock phone');
   expect(shows('under Accessibility')).toBe(true);
-  await hold('Edit tiles');
+  await hold();
   await press('More settings');
   await press('Clipboard');
   expect(shows('copied words')).toBe(true);
@@ -284,20 +285,6 @@ test('a rung reminder can be snoozed, one still to come cannot', async () => {
   expect(r.root.findAll((n) => n.props?.title === 'Snooze 10 min' && typeof n.type !== 'string')).toHaveLength(1);
 });
 
-test('the tabs at the top move between the two centres', async () => {
-  jest.useFakeTimers();
-  await act(async () => {
-    r = create(<Panel kind="notifications" onClose={() => {}} />);
-  });
-  const chosen = () => r.root.findAll((n) => n.props?.accessibilityRole === 'tab' && n.props.accessibilityState?.selected && typeof n.type === 'string');
-  expect(shows('You’re all caught up')).toBe(true);
-  await press('Controls');
-  await act(async () => void jest.advanceTimersByTime(1000));
-  expect(shows('Torch')).toBe(true);
-  expect(shows('You’re all caught up')).toBe(false);
-  expect(chosen()).toHaveLength(1);
-});
-
 test('a swipe down opens the launcher’s own panels, each with its contents', async () => {
   const opened: boolean[] = [];
   pullDown(false, (quick) => opened.push(quick));
@@ -311,9 +298,9 @@ test('a swipe down opens the launcher’s own panels, each with its contents', a
   await act(async () => {
     r = create(<Panel kind="notifications" onClose={() => {}} />);
   });
-  expect(shows('You’re all caught up')).toBe(true);
-  await press('Show history');
-  expect(shows('Keep a history')).toBe(true);
+  // Only the heading and what is on the phone: no tabs, no card when empty, no buttons under the list.
+  expect(shows('Notifications')).toBe(true);
+  for (const gone of ['caught up', 'Customize', 'History', 'Controls']) expect(shows(gone)).toBe(false);
 });
 
 test('finer kinds and priorities are worked out, and a correction wins', () => {
@@ -492,10 +479,10 @@ test('an upward drag closes a centre only when its list has nothing more to show
 
 test('editing on the page: Cancel puts the shortcuts back, and a drag finds its place', async () => {
   await open();
-  await hold('Edit tiles');
+  await hold();
   await press('Remove Wi-Fi');
   await press('Cancel');
-  await hold('Edit tiles');
+  await hold();
   expect(shows('Drag to move')).toBe(true);
   await press('Remove Wi-Fi');
   await press('Done');

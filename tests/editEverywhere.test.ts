@@ -1,4 +1,4 @@
-import { loadNc, DEFAULT_NC, saveNc } from '../src/controlcenter/NcEdit';
+import { loadNc, DEFAULT_NC, saveNc } from '../src/controlcenter/NcLook';
 import { movePage, type PlacedWidget } from '../src/widgets/widgetLayout';
 import { shared as mockFake } from './helpers';
 
