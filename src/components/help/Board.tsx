@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import { View } from 'react-native';
 
 import { LauncherKit } from '../../../modules/launcher-kit';
@@ -8,11 +8,14 @@ import { SoftPressable as Pressable } from '../../design/SoftPressable';
 import { Text } from '../../design/systemFont';
 import { space } from '../../design/tokens';
 import type { useOtaUpdates } from '../../hooks/useOtaUpdates';
-import { isLockOn } from '../../lockscreen/config';
+import { hasDialer } from '../../dialer/native';
+import { launchIntent } from '../../launch';
+import { isLockOn, setLockOn } from '../../lockscreen/config';
 import { themed } from '../../pixel/md';
 import { setThemeMode, THEME_MODES, themeMode, type ThemeMode } from '../../pixel/scheme';
 import { PANEL_BLURS, PANEL_CLEAR_MAX } from '../../settings/homeOptions';
 import { useLauncherSettings } from '../../settings/LauncherSettings';
+import { noted } from '../../support/errorLog';
 import { ReportSheet } from '../../support/ReportSheet';
 import { Slider } from '../Slider';
 import { useSwitches } from './charging';
@@ -107,6 +110,8 @@ export function Board({
   onAddWidgets: () => void;
 }) {
   const switches = useSwitches();
+  const { settings, update } = useLauncherSettings();
+  const [lockOn, setLock] = useState(isLockOn);
   const [report, setReport] = useState(false);
   const lock = !!LauncherKit?.supportsLockScreen?.();
   // In Bank mode the service is off on purpose, so that is said instead.
@@ -120,14 +125,42 @@ export function Board({
   const group = (title: string) => (
     <Text accessibilityRole="header" style={styles.group}>{title.toUpperCase()}</Text>
   );
+  // A whole part of the app, on or off.
+  const part = (label: string, name: string, icon: ComponentProps<typeof Orb>['icon'], on: boolean, press: () => void) => (
+    <Orb toggle label={label} name={name} icon={icon} on={on} onPress={press} />
+  );
+  // With one centre off, its side of the top swipe opens Android's; with both off there is nothing to catch.
+  const centre = (key: 'notificationCenter' | 'controlCenter') => () => {
+    const next = { ...settings, [key]: !settings[key] };
+    update({ [key]: next[key] });
+    LauncherKit?.setSetting('topSwipe', next.notificationCenter || next.controlCenter ? 'on' : 'off');
+  };
   return (
     <View style={styles.board}>
       <Looks />
+      {group('On or off')}
+      <Orbs>
+        {controlCenter && part('Notification Center on or off', 'Notices', 'notifications', settings.notificationCenter, centre('notificationCenter'))}
+        {controlCenter && part('Control Center on or off', 'Controls', 'options', settings.controlCenter, centre('controlCenter'))}
+        {lock && part('Lock screen on or off', 'Lock screen', 'lock-closed', lockOn, () => {
+          setLockOn(!lockOn);
+          setLock(!lockOn);
+          if (!lockOn && switches.bank.on) LauncherKit?.openLockServiceSettings();
+        })}
+        {part('App drawer on or off', 'App drawer', 'apps', settings.appDrawer, () => update({ appDrawer: !settings.appDrawer }))}
+        {hasDialer && part('Dialer on or off', 'Dialer', 'call', settings.dialer, () => update({ dialer: !settings.dialer }))}
+      </Orbs>
+      {!settings.appDrawer && <Text style={styles.note}>Swipe up does nothing now. Open apps with the Search button, which stays on the home screen.</Text>}
+      {hasDialer && !settings.dialer && (
+        <Pressable accessibilityRole="button" accessibilityLabel="Choose the default phone app" onPress={() => void launchIntent('android.settings.MANAGE_DEFAULT_APPS_SETTINGS').catch(noted('default apps'))}>
+          <Text style={styles.note}>The phone button opens your phone’s own dialer. If calls still show this app’s screen, tap here and choose another phone app.</Text>
+        </Pressable>
+      )}
       {group('Screens')}
       <Orbs>
         <Orb label="Themes" icon="color-palette" onPress={() => onOpen('themes')} />
         <Orb label="Home screen" name="Home" icon="home" onPress={() => onOpen('home')} />
-        {lock && <Orb label="Lock screen" name="Lock" icon="lock-closed" on={isLockOn()} onPress={() => onOpen('lock')} />}
+        {lock && <Orb label="Lock screen" name="Lock" icon="lock-closed" onPress={() => onOpen('lock')} />}
         <Orb label="Add widgets" name="Widgets" icon="add" onPress={onAddWidgets} />
       </Orbs>
       {controlCenter && (

@@ -108,6 +108,8 @@ class HomeGestures {
   private width = 400;
   /** Opens the launcher's own panel. */
   openOwn: (quickSettings: boolean) => void = () => {};
+  /** The app drawer can be switched off in Settings. */
+  private drawerOn = true;
 
   constructor(drawer: SheetController) {
     this.handlers = PanResponder.create({
@@ -118,6 +120,7 @@ class HomeGestures {
         // g.x0 is only filled in at grant (it is 0 here), so the start point
         // is worked out from where the finger is now minus how far it moved.
         const startX = g.moveX - g.dx;
+        if (g.dy < 0 && !this.drawerOn) return false;
         this.mode = g.dy < 0 ? 'drawer' : startX < this.width / 2 ? 'notifications' : 'controls';
         return true;
       },
@@ -144,13 +147,21 @@ class HomeGestures {
     this.width = width;
   }
 
+  setDrawer(on: boolean) {
+    this.drawerOn = on;
+  }
+
   setOnPanel(open: (quickSettings: boolean) => void) {
     this.openOwn = open;
   }
 }
 
 /** The home screen's swipes: the app drawer (up) and a panel (down). */
-export function useHomeSheets({ onDrawerOpened, onPanel }: { onDrawerOpened?: () => void; onPanel?: (quickSettings: boolean) => void } = {}) {
+export function useHomeSheets({
+  onDrawerOpened,
+  onPanel,
+  drawerOn = true,
+}: { onDrawerOpened?: () => void; onPanel?: (quickSettings: boolean) => void; drawerOn?: boolean } = {}) {
   const { height, width } = useWindowDimensions();
   const [{ controller, home }] = useState(() => {
     const drawer = new SheetController(height);
@@ -160,6 +171,7 @@ export function useHomeSheets({ onDrawerOpened, onPanel }: { onDrawerOpened?: ()
   useEffect(() => {
     if (onPanel) home.setOnPanel(onPanel);
   }, [home, onPanel]);
+  useEffect(() => home.setDrawer(drawerOn), [home, drawerOn]);
   useEffect(() => controller.setHeight(height), [controller, height]);
   const [open, setOpen] = useState(false);
   useEffect(() => {

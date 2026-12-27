@@ -15,8 +15,7 @@ import { Controls } from './Controls';
 import { controlCenter } from './native';
 import { Now } from './Now';
 import { onCard } from './SwipeAway';
-import { LauncherKit } from '../../modules/launcher-kit';
-import { readHomeOptions } from '../settings/homeOptions';
+import { storedOptions } from '../settings/stored';
 
 export type PanelKind = 'notifications' | 'controls';
 
@@ -99,6 +98,10 @@ export function Panel({ kind: opened, onClose, blurred }: { kind: PanelKind; onC
   // The two are side by side only while one is giving way to the other.
   const [moving, setMoving] = useState(false);
   const [front] = useState(() => new Front(opened));
+  // Read as the panel opens: it may be over another app, outside the launcher's own settings.
+  const [options] = useState(storedOptions);
+  // With one of the two switched off, there is nothing to swipe across to.
+  const both = options.notificationCenter && options.controlCenter;
   // Where each one is, sideways. The one not on show waits just off the screen.
   const [at] = useState(() => {
     const away = Dimensions.get('window').width;
@@ -154,7 +157,7 @@ export function Panel({ kind: opened, onClose, blurred }: { kind: PanelKind; onC
       onMoveShouldSetPanResponderCapture: (_, g) => {
         up = !isAcross(g.dx, g.dy) && isUp(g.dx, g.dy) && atEnd(lists[front.kind]);
         // Sideways on a notification is for clearing it.
-        return up || (isAcross(g.dx, g.dy) && !onCard.now);
+        return up || (both && isAcross(g.dx, g.dy) && !onCard.now);
       },
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {
@@ -189,14 +192,6 @@ export function Panel({ kind: opened, onClose, blurred }: { kind: PanelKind; onC
   const [anim] = useState(() => new Animated.Value(0));
   const items = useNotifications(kind === 'notifications' || moving);
   useEffect(() => slide(anim, 1), [anim]);
-  // Read as the panel opens: it may be over another app, outside the launcher's own settings.
-  const [clear] = useState(() => {
-    try {
-      return readHomeOptions(JSON.parse(LauncherKit?.getSetting('launcherSettings') || '{}')).panelClear;
-    } catch {
-      return 0;
-    }
-  });
   const cc = controlCenter;
   if (!cc) return null;
   return (
@@ -215,7 +210,7 @@ export function Panel({ kind: opened, onClose, blurred }: { kind: PanelKind; onC
       ]}
     >
       <StatusBar style="light" />
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(10,18,34,${((blurred ? 0.4 : 0.97) * (1 - clear)).toFixed(2)})` }]} />
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(10,18,34,${((blurred ? 0.4 : 0.97) * (1 - options.panelClear)).toFixed(2)})` }]} />
       {/* Clear of the clock and battery: a list scrolled up is cut off there. */}
       <View style={[styles.pages, { marginTop: insets.top }]}>
         {KINDS.filter((page) => moving || page === kind).map((page) => (

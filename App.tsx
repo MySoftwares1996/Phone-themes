@@ -1,3 +1,4 @@
+import { openAndroidPanel } from './src/systemPanels';
 import { BlurTargetView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
@@ -88,11 +89,14 @@ function HomeScreen() {
   // The same window as a swipe from the top edge, so that the phone blurs behind both; drawn here where it can't open.
   const openPanel = useCallback((quick: boolean) => {
     const kind = quick ? 'controls' : 'notifications';
-    if (!LauncherKit?.openPanelWindow?.(kind)) setPanel(kind);
-  }, []);
+    // Switched off in Settings: Android's own comes down instead.
+    if (!(quick ? settings.controlCenter : settings.notificationCenter)) openAndroidPanel(quick);
+    else if (!LauncherKit?.openPanelWindow?.(kind)) setPanel(kind);
+  }, [settings.controlCenter, settings.notificationCenter]);
   const closePanel = useCallback(() => setPanel(null), []);
   const { homeHandlers, drawer } = useHomeSheets({
     onPanel: openPanel,
+    drawerOn: settings.appDrawer,
     onDrawerOpened: settings.swipeHintSeen ? undefined : markSwipeHintSeen,
   });
   const { controller: drawerController, hide: hideDrawer } = drawer;
@@ -197,7 +201,8 @@ function HomeScreen() {
             </View>
           )}
           {updates.isUpdatePending && <UpdateCard publishedAt={updates.readyDate} onRestart={updates.apply} />}
-          {settings.searchBar && (
+          {/* With the app drawer off, Search is the way to every app: it stays. */}
+          {(settings.searchBar || !settings.appDrawer) && (
             <SearchBar onPress={openSearch} />
           )}
           <Dock shortcuts={dockShortcuts} defaults={defaults} apps={apps} />

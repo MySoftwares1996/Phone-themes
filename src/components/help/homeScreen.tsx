@@ -73,7 +73,7 @@ function BottomIcons() {
             <Row
               key={s.key}
               title={`${PLACES[i]} icon`}
-              value={chosen?.label ?? (s.key === 'phone' && hasDialer ? 'Built-in Dialer' : find(defaults[s.key])?.label ?? s.label)}
+              value={chosen?.label ?? (s.key === 'phone' && hasDialer && settings.dialer ? 'Built-in Dialer' : find(defaults[s.key])?.label ?? s.label)}
               chevron
               onPress={() => {
                 setQuery('');
@@ -98,7 +98,7 @@ function BottomIcons() {
               <View style={local.pickIcon}>
                 <Ionicons name="refresh" size={22} color={ink.text} />
               </View>
-              <Text style={[ui.item, local.pickName]}>{slot === null ? '' : dockShortcuts[slot].key === 'phone' && hasDialer ? 'Built-in Dialer' : `Phone's ${dockShortcuts[slot].label.toLowerCase()} app`}</Text>
+              <Text style={[ui.item, local.pickName]}>{slot === null ? '' : dockShortcuts[slot].key === 'phone' && hasDialer && settings.dialer ? 'Built-in Dialer' : `Phone's ${dockShortcuts[slot].label.toLowerCase()} app`}</Text>
             </Pressable>
           )}
           {apps

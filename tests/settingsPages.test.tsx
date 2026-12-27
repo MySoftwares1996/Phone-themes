@@ -109,3 +109,10 @@ test('the notification options are back, as round buttons', async () => {
   await tap('Stack by app');
   expect(loadNc()).toMatchObject({ clock: 64, stack: false });
 });
+
+test('whole parts of the app are switched off from the board', async () => {
+  await open();
+  await tap('App drawer on or off');
+  await tap('Lock screen on or off');
+  expect(JSON.parse(mockFake.store.get('launcherSettings')!).appDrawer).toBe(false);
+});

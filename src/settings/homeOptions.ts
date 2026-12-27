@@ -28,6 +28,11 @@ export type HomeOptions = {
   themedIcons: boolean;
   /** The search bar above the dock. */
   searchBar: boolean;
+  /** Parts of the app that can be switched off altogether. The lock screen has a switch of its own. */
+  notificationCenter: boolean;
+  controlCenter: boolean;
+  appDrawer: boolean;
+  dialer: boolean;
   iconShape: (typeof ICON_SHAPES)[number];
   /** Suggested apps: a box in the app drawer and a row in search. */
   suggestions: boolean;
@@ -66,6 +71,10 @@ export const HOME_DEFAULTS: HomeOptions = {
   rows: 6,
   themedIcons: false,
   searchBar: true,
+  notificationCenter: true,
+  controlCenter: true,
+  appDrawer: true,
+  dialer: true,
   iconShape: 'system',
   suggestions: false,
   iconSize: 'medium',
@@ -104,6 +113,10 @@ export function readHomeOptions(saved: Record<string, unknown>): HomeOptions {
     rows: one(saved.rows, GRID_ROWS, d.rows),
     themedIcons: flag(saved.themedIcons, d.themedIcons),
     searchBar: flag(saved.searchBar, d.searchBar),
+    notificationCenter: flag(saved.notificationCenter, d.notificationCenter),
+    controlCenter: flag(saved.controlCenter, d.controlCenter),
+    appDrawer: flag(saved.appDrawer, d.appDrawer),
+    dialer: flag(saved.dialer, d.dialer),
     iconShape: one(saved.iconShape, ICON_SHAPES, d.iconShape),
     suggestions: flag(saved.suggestions, d.suggestions),
     iconSize: one(saved.iconSize, ICON_SIZES, d.iconSize),

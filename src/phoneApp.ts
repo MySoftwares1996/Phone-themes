@@ -2,6 +2,7 @@ import { openApp } from './components/InstalledAppIcon';
 import { LauncherKit } from '../modules/launcher-kit';
 import { openDialer } from './dialer/native';
 import { launchIntent } from './launch';
+import { storedOptions } from './settings/stored';
 import { noted } from './support/errorLog';
 
 /**
@@ -9,7 +10,8 @@ import { noted } from './support/errorLog';
  */
 export async function openPhoneApp(): Promise<void> {
   try {
-    if (openDialer()) return;
+    // Switched off in Settings: the phone's own app is opened.
+    if (storedOptions().dialer && openDialer()) return;
     const defaults = await LauncherKit?.getDefaultAppsAsync();
     if (defaults?.phone) {
       openApp(defaults.phone);

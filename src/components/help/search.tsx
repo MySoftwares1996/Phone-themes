@@ -26,6 +26,7 @@ const ENTRIES: Entry[] = [
   { title: 'Reminders', words: 'remind reminder alarm', page: 'reminders', icon: 'alarm' },
   { title: 'Bank mode', words: 'banking bank accessibility security', page: null, icon: 'business' },
   { title: 'Swipe from the top', words: 'swipe top gesture anywhere', page: null, icon: 'arrow-down' },
+  { title: 'Switch parts on or off', words: 'disable enable notification control center app drawer dialer', page: null, icon: 'power' },
   { title: 'Phone check', words: 'permissions battery default accessibility access fix', page: 'check', icon: 'checkmark' },
   { title: 'Save and restore', words: 'backup copy export import', page: 'save', icon: 'save' },
   { title: 'Version and updates', words: 'about update restart', page: 'about', icon: 'layers' },

@@ -39,7 +39,7 @@ export function Dock({ shortcuts, defaults, apps }: Props) {
         const find = (pkg?: string | null) => (pkg ? apps.find((a) => a.packageName === pkg) : undefined);
         // The app chosen for this place; uninstalled since, the phone's own comes back.
         // The Phone place belongs to the built-in Dialer, unless another app was chosen for it.
-        const own = s.key === 'phone' && hasDialer;
+        const own = s.key === 'phone' && hasDialer && settings.dialer;
         const app = find(settings.dock[i]) ?? (own ? undefined : find(defaults[s.key as keyof DefaultApps]));
         return (
           <View key={s.key} style={styles.cell} pointerEvents="box-none">
