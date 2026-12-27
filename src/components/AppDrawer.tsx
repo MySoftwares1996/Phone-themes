@@ -286,7 +286,7 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
                   style={[styles.fadeTop, { height: insets.top + space.xl }]}
                 />
                 {!popup && (
-                  <LinearGradient pointerEvents="none" colors={[edge(2, 0), edge(2, 0.9), edge(2, 0.97)]} locations={[0, 0.6, 1]} style={[styles.fadeBottom, { height: bottomPad + space.lg }]} />
+                  <LinearGradient pointerEvents="none" colors={[edge(2, 0), edge(2, 0.95), edge(2, 1)]} locations={[0, 0.4, 1]} style={[styles.fadeBottom, { height: bottomPad + space.sm }]} />
                 )}
               </>
             )}
