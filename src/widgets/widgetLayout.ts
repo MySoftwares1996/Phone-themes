@@ -313,7 +313,7 @@ function load(): PlacedWidget[] {
     if (!raw) return DEFAULT_LAYOUT;
     const list = JSON.parse(raw) as PlacedWidget[];
     return list
-      .filter((w) => WIDGET_INFO[w.type]?.sizes.includes(w.size))
+      .filter((w) => WIDGET_INFO[w?.type]?.sizes.includes(w.size))
       .map((w) => (w.step && !stepsFor(w.type).includes(w.step) ? { ...w, step: undefined } : w));
   } catch {
     return DEFAULT_LAYOUT;

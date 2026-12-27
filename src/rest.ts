@@ -13,7 +13,9 @@ const listeners = new Set<() => void>();
 function load(): Record<string, Rest> {
   try {
     const raw = LauncherKit?.getSetting(KEY);
-    return raw ? (JSON.parse(raw) as Record<string, Rest>) : {};
+    const saved: unknown = raw ? JSON.parse(raw) : {};
+    if (!saved || typeof saved !== 'object') return {};
+    return Object.fromEntries(Object.entries(saved as Record<string, Rest>).filter(([, r]) => typeof r?.until === 'number'));
   } catch {
     return {};
   }

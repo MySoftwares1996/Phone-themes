@@ -19,7 +19,8 @@ const subscribe = (l: () => void) => {
 function loadMoves(): Moves {
   try {
     const raw = LauncherKit?.getSetting(MOVES);
-    return raw ? (JSON.parse(raw) as Moves) : {};
+    const saved: unknown = raw ? JSON.parse(raw) : {};
+    return saved && typeof saved === 'object' ? (saved as Moves) : {};
   } catch {
     return {};
   }
@@ -46,7 +47,10 @@ let renaming: string | null = null;
 function loadConfig(): GroupConfig {
   try {
     const saved = JSON.parse(LauncherKit?.getSetting(GROUPS) || '{}') as Partial<GroupConfig>;
-    return { custom: saved.custom ?? [], names: saved.names ?? {} };
+    return {
+      custom: Array.isArray(saved.custom) ? saved.custom : [],
+      names: saved.names && typeof saved.names === 'object' ? saved.names : {},
+    };
   } catch {
     return { custom: [], names: {} };
   }

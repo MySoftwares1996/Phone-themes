@@ -1,0 +1,17 @@
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/CallIsland.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/CallIsland.kt
+index 6778899..0ebc112 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/CallIsland.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/CallIsland.kt
+@@ -56,7 +56,11 @@ object CallIsland {
+     main.post {
+       // Not while it rings, nor while the call screen itself is in front.
+       val extras = sbn.notification.extras
+-      if (extras.getBoolean("pt.ringing") || extras.getBoolean("pt.screenShowing")) hide() else show(sbn.notification)
++      // The kept one goes too, or a pill that had stepped aside came back over the ringing or call screen.
++      if (extras.getBoolean("pt.ringing") || extras.getBoolean("pt.screenShowing")) {
++        last = null
++        hide()
++      } else show(sbn.notification)
+     }
+   }
+ 

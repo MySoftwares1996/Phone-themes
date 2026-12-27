@@ -9,7 +9,8 @@ const COUNTS = 'openCounts';
 export function getOpenedApps(): string[] {
   try {
     const raw = LauncherKit?.getSetting(KEY);
-    return raw ? (JSON.parse(raw) as string[]) : [];
+    const saved: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(saved) ? saved.filter((v): v is string => typeof v === 'string') : [];
   } catch {
     return [];
   }
@@ -19,7 +20,8 @@ export function getOpenedApps(): string[] {
 function getOpenCounts(): Record<string, number> {
   try {
     const raw = LauncherKit?.getSetting(COUNTS);
-    return raw ? (JSON.parse(raw) as Record<string, number>) : {};
+    const saved: unknown = raw ? JSON.parse(raw) : {};
+    return saved && typeof saved === 'object' ? (saved as Record<string, number>) : {};
   } catch {
     return {};
   }
