@@ -1,5 +1,6 @@
 import React, {createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState} from 'react';
-import { Animated, Easing, Keyboard, LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, View } from 'react-native';
+import { Animated, Easing, Keyboard, NativeScrollEvent, NativeSyntheticEvent, View } from 'react-native';
+import { reduceMotion } from '../../design/motionPrefs';
 import { SoftPressable as Pressable } from '../../design/SoftPressable';
 import {Text} from '../../design/systemFont';
 import {Palette, useTheme} from '../theme';
@@ -146,47 +147,51 @@ export function useGlassBar(tabs: BarTab[], current: number, onSelect: (id: numb
   return {bar, scope};
 }
 
-/** The full bar: every tab with its name, and a glass bubble that slides to the selected one. */
+/** The full bar: icons, and the chosen tab grown into a pill with its name. */
 const FullBar = memo(function FullBar({t, tabs, current, onSelect}: {t: Palette; tabs: BarTab[]; current: number; onSelect: (id: number) => void}) {
-  const [w, setW] = useState(0);
-  const index = Math.max(0, tabs.findIndex(x => x.id === current));
-  const x = useRef(new Animated.Value(index)).current;
-  useEffect(() => {
-    Animated.timing(x, {toValue: index, duration: 260, easing: Easing.out(Easing.back(1.1)), useNativeDriver: true}).start();
-  }, [index, x]);
-  const cell = w / tabs.length;
   return (
-    <Glass
-      blur
-      radius={FULL_H / 2}
-      onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width - 12)} // minus 2×6 padding
-      style={{height: FULL_H, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6}}>
-      {w > 0 ? (
-        <Animated.View
-          pointerEvents="none"
-          style={{
-            position: 'absolute', left: 6, top: 5, bottom: 5, width: cell, borderRadius: (FULL_H - 10) / 2,
-            backgroundColor: t.dark ? 'rgba(255,255,255,0.12)' : 'rgba(10,124,255,0.10)',
-            borderWidth: 1, borderColor: t.dark ? 'rgba(255,255,255,0.10)' : 'rgba(10,124,255,0.18)',
-            transform: [{translateX: x.interpolate({inputRange: [0, Math.max(1, tabs.length - 1)], outputRange: [0, cell * Math.max(1, tabs.length - 1)]})}],
-          }}
-        />
-      ) : null}
-      {tabs.map(tab => {
-        const on = tab.id === current;
-        return (
-          <Pressable
-            key={tab.id}
-            accessibilityRole="tab"
-            accessibilityLabel={tab.label}
-            accessibilityState={{selected: on}}
-            onPress={() => onSelect(tab.id)}
-            style={{flex: 1, height: FULL_H - 10, alignItems: 'center', justifyContent: 'center'}}>
-            <Icon name={on ? tab.activeIcon ?? tab.icon : tab.icon} size={24} color={on ? t.primary : t.text} />
-            <Text style={{fontSize: 11.5, marginTop: 3, color: on ? t.primary : t.text, opacity: on ? 1 : 0.75, fontWeight: on ? '700' : '500'}}>{tab.label}</Text>
-          </Pressable>
-        );
-      })}
+    <Glass blur radius={FULL_H / 2} style={{height: FULL_H, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6}}>
+      {tabs.map(tab => (
+        <PillTab key={tab.id} t={t} tab={tab} on={tab.id === current} onSelect={onSelect} />
+      ))}
     </Glass>
   );
 });
+
+/** How much wider the chosen tab is than each of the others. */
+const GROWN = 2.4;
+
+function PillTab({t, tab, on, onSelect}: {t: Palette; tab: BarTab; on: boolean; onSelect: (id: number) => void}) {
+  const [v] = useState(() => new Animated.Value(on ? 1 : 0));
+  useEffect(() => {
+    // Width cannot move on the native driver; four small views are light work for the other one.
+    if (reduceMotion()) return v.setValue(on ? 1 : 0);
+    Animated.timing(v, {toValue: on ? 1 : 0, duration: 280, easing: Easing.out(Easing.cubic), useNativeDriver: false}).start();
+  }, [on, v]);
+  return (
+    <Animated.View style={{flexGrow: v.interpolate({inputRange: [0, 1], outputRange: [1, GROWN]}), flexBasis: 0}}>
+      <Pressable
+        accessibilityRole="tab"
+        accessibilityLabel={tab.label}
+        accessibilityState={{selected: on}}
+        onPress={() => onSelect(tab.id)}
+        style={{height: FULL_H - 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6}}>
+        <Animated.View
+          pointerEvents="none"
+          style={{
+            position: 'absolute', left: 2, right: 2, top: 0, bottom: 0, borderRadius: (FULL_H - 14) / 2, opacity: v,
+            backgroundColor: t.dark ? 'rgba(255,255,255,0.16)' : 'rgba(10,124,255,0.14)',
+          }}
+        />
+        <Icon name={on ? tab.activeIcon ?? tab.icon : tab.icon} size={24} color={on ? t.primary : t.text} />
+        {on ? (
+          <Animated.View style={{opacity: v, flexShrink: 1, marginLeft: 6}}>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={{fontSize: 14, fontWeight: '700', color: t.primary}}>
+              {tab.label}
+            </Text>
+          </Animated.View>
+        ) : null}
+      </Pressable>
+    </Animated.View>
+  );
+}
