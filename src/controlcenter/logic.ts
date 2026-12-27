@@ -106,8 +106,9 @@ export function groupByApp(items: HistoryItem[]): { packageName: string; appName
     g.items.push(n);
     groups.set(n.packageName, g);
   }
-  const newest = (g: { items: HistoryItem[] }) => Math.max(...g.items.map((n) => n.postedAt));
-  return [...groups.values()].sort((a, b) => newest(b) - newest(a));
+  // Worked out once each, and one at a time: handing a very long list to Math.max overflows.
+  const newest = new Map([...groups.values()].map((g) => [g, g.items.reduce((at, n) => Math.max(at, n.postedAt), 0)]));
+  return [...groups.values()].sort((a, b) => newest.get(b)! - newest.get(a)!);
 }
 
 /** Counts from what is saved: today, the last 7 and 30 days, by app, by kind, and each of the last 7 days. */

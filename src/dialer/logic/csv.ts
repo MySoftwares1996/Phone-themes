@@ -1,8 +1,9 @@
 import {CallEntry, typeLabel} from './recents';
 
-function field(s: string): string {
-  // Neutralise spreadsheet formula injection ("=", "@") for text columns, then quote when needed.
-  const safe = s.length > 0 && '=@\t\r'.includes(s[0]) ? `'${s}` : s;
+function field(s: string, words = false): string {
+  // Neutralise spreadsheet formula injection, then quote when needed. A name can also start a formula with + or -;
+  // a number column keeps its "+91".
+  const safe = s.length > 0 && (words ? '=@+-\t\r' : '=@\t\r').includes(s[0]) ? `'${s}` : s;
   return /[,"\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
@@ -17,7 +18,7 @@ function stamp(ms: number): string {
 export function toCsv(calls: CallEntry[], nameOf: (c: CallEntry) => string | null): string {
   const lines = ['Number,Name,Type,Date,Duration (seconds)'];
   for (const c of calls) {
-    lines.push([field(c.number), field(nameOf(c) ?? ''), typeLabel(c.type), stamp(c.date), String(c.durationSec)].join(','));
+    lines.push([field(c.number), field(nameOf(c) ?? '', true), typeLabel(c.type), stamp(c.date), String(c.durationSec)].join(','));
   }
   return lines.join('\n') + '\n';
 }

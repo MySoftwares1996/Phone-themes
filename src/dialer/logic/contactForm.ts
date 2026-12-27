@@ -213,11 +213,12 @@ export function formatEventDate(s: string): string {
 export function normalizeEventDate(input: string): string | null {
   const s = input.trim();
   const two = (n: number) => (n < 10 ? `0${n}` : `${n}`);
-  const valid = (d: number, m: number) => m >= 1 && m <= 12 && d >= 1 && d <= 31;
+  // The month's own length; without a year, 29 February is allowed.
+  const valid = (d: number, m: number, y = 2000) => m >= 1 && m <= 12 && d >= 1 && d <= new Date(y, m, 0).getDate();
   let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);
-  if (m && valid(Number(m[3]), Number(m[2]))) return `${m[1]}-${two(Number(m[2]))}-${two(Number(m[3]))}`;
+  if (m && valid(Number(m[3]), Number(m[2]), Number(m[1]))) return `${m[1]}-${two(Number(m[2]))}-${two(Number(m[3]))}`;
   m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(s);
-  if (m && valid(Number(m[1]), Number(m[2]))) return `${m[3]}-${two(Number(m[2]))}-${two(Number(m[1]))}`;
+  if (m && valid(Number(m[1]), Number(m[2]), Number(m[3]))) return `${m[3]}-${two(Number(m[2]))}-${two(Number(m[1]))}`;
   m = /^(\d{1,2})[/.-](\d{1,2})$/.exec(s);
   if (m && valid(Number(m[1]), Number(m[2]))) return `--${two(Number(m[2]))}-${two(Number(m[1]))}`;
   m = /^--(\d{2})-(\d{2})$/.exec(s);

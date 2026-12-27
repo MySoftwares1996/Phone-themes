@@ -70,7 +70,9 @@ export function groupApps(apps: InstalledApp[], moves: Readonly<Record<string, s
   for (const app of apps) {
     const moved = moves[app.packageName];
     const name = moved && all.includes(moved) ? moved : groupName(app);
-    byName.set(name, [...(byName.get(name) ?? []), app]);
+    const list = byName.get(name);
+    if (list) list.push(app);
+    else byName.set(name, [app]);
   }
   return all.flatMap((name) => {
     const found = byName.get(name);
