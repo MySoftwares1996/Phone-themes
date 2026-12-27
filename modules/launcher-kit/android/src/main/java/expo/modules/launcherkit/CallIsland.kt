@@ -56,7 +56,11 @@ object CallIsland {
     main.post {
       // Not while it rings, nor while the call screen itself is in front.
       val extras = sbn.notification.extras
-      if (extras.getBoolean("pt.ringing") || extras.getBoolean("pt.screenShowing")) hide() else show(sbn.notification)
+      // The kept one goes too, or a pill that had stepped aside came back over the ringing or call screen.
+      if (extras.getBoolean("pt.ringing") || extras.getBoolean("pt.screenShowing")) {
+        last = null
+        hide()
+      } else show(sbn.notification)
     }
   }
 

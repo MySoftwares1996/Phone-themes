@@ -5,8 +5,8 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 
 ## Parked now
 
-- `call-bubble-return.patch`: the call pill, having stepped aside for a banner, could come back over the ringing or
-  call screen. Not tried on a phone.
+Nothing. The fix that stops the call pill coming back over the call screen went into the APK the owner asked for on
+27 Dec. Not tried on a phone yet.
 
 The call pill stepping aside for banners and the native "Text colour: Auto" went into the APK the owner asked for on
 26 Dec (the third that day). Not tried on a phone yet.
