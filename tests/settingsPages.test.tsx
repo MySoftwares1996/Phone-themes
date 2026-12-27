@@ -27,6 +27,7 @@ jest.mock('react-native-safe-area-context', () => {
 import { runBackLayer } from '../src/backStack';
 import { HelpSheet } from '../src/components/HelpSheet';
 import { Row } from '../src/components/help/ui';
+import { Segmented } from '../src/components/Segmented';
 import { Toggle } from '../src/components/Toggle';
 import { LauncherSettingsProvider } from '../src/settings/LauncherSettings';
 
@@ -60,9 +61,9 @@ const flip = (label: string) =>
 
 test('each page opens from the first one and comes back', async () => {
   await open();
-  for (const title of ['Themes', 'Home screen', 'Lock screen', 'Phone check', 'Save and restore']) {
+  for (const [title, header] of [['Themes', 'Themes'], ['Home screen', 'Home screen'], ['Customize lock screen', 'Lock screen'], ['Phone check', 'Phone check'], ['Save and restore', 'Save and restore']]) {
     await tap(title);
-    expect(r.root.findAll((n) => n.props?.accessibilityRole === 'header' && n.props.children === title).length).toBeGreaterThan(0);
+    expect(r.root.findAll((n) => n.props?.accessibilityRole === 'header' && n.props.children === header).length).toBeGreaterThan(0);
     await back();
   }
 });
@@ -70,15 +71,14 @@ test('each page opens from the first one and comes back', async () => {
 test('the home screen choices open and are saved', async () => {
   await open();
   await tap('Home screen');
-  for (const title of ['App drawer', 'Rows on one screen', 'Icon shape', 'Widget style', 'Font']) await tap(title);
-  await tap('Ask before calling');
-  await tap('Suggestions');
-  await tap('Work screen');
+  for (const title of ['App drawer', 'Rows and columns', 'App icons', 'Icon shape', 'Icon size', 'Widget style', 'Font']) await tap(title);
+  await flip('Ask before calling');
+  await flip('Suggestions');
+  await flip('Work screen');
   await flip('Saturday too');
-  await tap('Search bar');
-  await tap('Themed icons');
+  await flip('Search bar');
   const saved = JSON.parse(mockFake.store.get('launcherSettings')!);
-  expect(saved).toMatchObject({ askBeforeCalling: false, suggestions: true, workScreen: true, workSaturday: true, searchBar: false, themedIcons: true });
+  expect(saved).toMatchObject({ askBeforeCalling: false, suggestions: true, workScreen: true, workSaturday: true, searchBar: false });
 });
 
 test('Back clears a search before it closes Settings', async () => {
@@ -95,24 +95,24 @@ test('Back clears a search before it closes Settings', async () => {
 
 test('the board chooses light or dark', async () => {
   await open();
-  await tap('Dark colours');
+  await act(async () => r.root.findAllByType(Segmented)[0].props.onChange('dark'));
   expect(mockFake.store.get('themeMode')).toBe('dark');
 });
 
-test('the notification options are back, as round buttons', async () => {
+test('the notification options are saved', async () => {
   const { loadNc } = require('../src/controlcenter/NcLook');
   const { NotificationOptions } = require('../src/components/help/alerts');
   await act(async () => {
     r = create(<NotificationOptions />);
   });
-  await tap('Large clock');
-  await tap('Stack by app');
+  await flip('Large clock');
+  await flip('Stack by app');
   expect(loadNc()).toMatchObject({ clock: 64, stack: false });
 });
 
 test('whole parts of the app are switched off from the board', async () => {
   await open();
-  await tap('App drawer on or off');
-  await tap('Lock screen on or off');
+  await flip('App drawer');
+  await flip('Lock screen');
   expect(JSON.parse(mockFake.store.get('launcherSettings')!).appDrawer).toBe(false);
 });

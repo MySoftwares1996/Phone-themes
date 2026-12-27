@@ -6,22 +6,30 @@ import { SoftPressable as Pressable } from '../../design/SoftPressable';
 import { Text } from '../../design/systemFont';
 import { space } from '../../design/tokens';
 import { themed } from '../../pixel/md';
+import { isLightScheme, subscribe } from '../../pixel/scheme';
 
 /**
- * The look of every Settings page: the Control Center's glass. Frosted cards and round buttons with white words on a
- * deep background, the same in light and dark (that choice is for the home screen, its menus and the App Library).
+ * The look of every Settings page: soft rounded lists on a page, in the manner of iOS 27's settings, light or dark as
+ * chosen under Appearance. These change with it (the importers read them as they draw).
  */
-export const PAGE = '#131F36';
-export const INK = '#FFFFFF';
-export const DIM = 'rgba(255,255,255,0.68)';
-export const LINE = 'rgba(255,255,255,0.14)';
-export const FILL = 'rgba(255,255,255,0.14)';
-/** A glass card, or a round button on the page. */
-export const CARD = 'rgba(255,255,255,0.11)';
-/** The lit edge of a pane of glass. */
-export const EDGE = 'rgba(255,255,255,0.2)';
-/** The page's own colours, top to bottom. */
-export const BACKDROP = ['#3A2D66', '#17405A', '#132238'] as const;
+export let PAGE = '';
+export let INK = '';
+export let DIM = '';
+export let LINE = '';
+export let FILL = '';
+/** A card, or a round button lifted off the page. */
+export let CARD = '';
+function paint() {
+  const light = isLightScheme();
+  PAGE = light ? '#F2F2F7' : '#000000';
+  INK = light ? '#000000' : '#FFFFFF';
+  DIM = light ? '#6C6C70' : '#98989F';
+  LINE = light ? '#DCDCE0' : '#38383A';
+  FILL = light ? '#E9E9EE' : '#2C2C2E';
+  CARD = light ? '#FFFFFF' : '#1C1C1E';
+}
+paint();
+subscribe(paint);
 export const ACCENT = '#0A6FE8';
 export const TINTS = { violet: '#5E5CE6', orange: '#FF453A', green: '#30B352', blue: '#0A84FF', grey: '#8E8E93' } as const;
 /** A white round or capsule button lifted off the page. */
@@ -31,54 +39,18 @@ export function Divider({ inset }: { inset?: boolean }) {
   return <View style={[styles.divider, inset && styles.dividerInset]} />;
 }
 
-/** A round glass button with its name under it, as in the Control Center. Lit when `on`. */
-export function Orb({
-  label,
-  name = label,
-  icon,
-  onPress,
-  on,
-  tint = TINTS.green,
-  toggle,
-}: {
-  /** What is read out, and the name under it unless `name` says it shorter. */
-  label: string;
-  name?: string;
-  icon: ComponentProps<typeof Ionicons>['name'];
-  onPress: () => void;
-  on?: boolean;
-  tint?: string;
-  /** It switches something on and off, rather than opening it. */
-  toggle?: boolean;
-}) {
-  return (
-    <Pressable
-      accessibilityRole={toggle ? 'switch' : 'button'}
-      accessibilityState={toggle ? { checked: !!on } : undefined}
-      accessibilityLabel={label}
-      onPress={onPress}
-      style={styles.orb}
-    >
-      <View style={[styles.orbRound, on && { backgroundColor: tint, borderColor: tint }]}>
-        <Ionicons name={icon} size={24} color={INK} />
-      </View>
-      <Text numberOfLines={2} style={styles.orbName}>{name}</Text>
-    </Pressable>
-  );
-}
-
-/** Round buttons, four to a row. */
-export function Orbs({ children }: { children: ReactNode }) {
-  return <View style={styles.orbs}>{children}</View>;
-}
-
 /** A small heading over a card. */
 export function Heading({ children }: { children: string }) {
   return (
     <Text accessibilityRole="header" style={styles.heading}>
-      {children.toUpperCase()}
+      {children}
     </Text>
   );
+}
+
+/** A line of explanation under a card. */
+export function Footer({ children }: { children: string }) {
+  return <Text style={styles.footer}>{children}</Text>;
 }
 
 /** One white card; several rows inside are parted by thin lines, which start after the icons when there are any. */
@@ -139,7 +111,7 @@ export function Row({
       </View>
       {value ? <Text style={styles.value}>{value}</Text> : null}
       {right}
-      {chevron ? <Ionicons name="chevron-forward" size={18} color={DIM} /> : null}
+      {chevron ? <Ionicons name="chevron-forward" size={18} color="#B0B0B5" /> : null}
     </Pressable>
   );
 }
@@ -147,38 +119,35 @@ export function Row({
 export const styles = themed(() => ({
   fill: { flex: 1 },
   grow: { flexGrow: 1, gap: space.md },
-  peek: { minHeight: 56, justifyContent: 'center', paddingHorizontal: space.xl },
-  peekText: { color: 'rgba(255,255,255,0.45)', fontSize: 20, fontWeight: '800' },
-  sheet: { flex: 1, paddingTop: space.md, borderTopLeftRadius: 32, borderTopRightRadius: 32, borderWidth: 1, borderBottomWidth: 0, borderColor: EDGE, backgroundColor: CARD },
-  sheetTitle: { flex: 1, color: INK, fontSize: 24, fontWeight: '800' },
+  barTitle: { flex: 1, color: INK, fontSize: 18, fontWeight: '700', textAlign: 'center' },
+  barSpace: { width: 44 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.md,
-    paddingHorizontal: space.lg,
+    justifyContent: 'space-between',
+    gap: space.sm,
+    paddingHorizontal: space.xl,
     paddingBottom: space.sm,
   },
-  title: { color: INK, fontSize: 32, fontWeight: '800', paddingHorizontal: space.xs },
-  back: { width: 44, height: 44, borderRadius: 22, backgroundColor: CARD, alignItems: 'center', justifyContent: 'center' },
+  title: { flex: 1, color: INK, fontSize: 32, fontWeight: '800' },
+  back: { width: 44, height: 44, borderRadius: 22, boxShadow: LIFT, backgroundColor: CARD, alignItems: 'center', justifyContent: 'center' },
   doneButton: { minHeight: 44, minWidth: 44, boxShadow: LIFT, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.md, borderRadius: 22, backgroundColor: CARD },
   doneText: { color: INK, fontSize: 14, fontWeight: '700' },
   content: { paddingHorizontal: space.lg, paddingTop: space.sm, flexGrow: 1, gap: space.md },
 
-  card: { borderRadius: 26, borderWidth: 1, borderColor: EDGE, backgroundColor: CARD, paddingHorizontal: space.lg },
-  orbs: { flexDirection: 'row', flexWrap: 'wrap', rowGap: space.md },
-  orb: { width: '25%', alignItems: 'center', gap: 6 },
-  orbRound: { width: 60, height: 60, borderRadius: 30, borderWidth: 1, borderColor: EDGE, backgroundColor: FILL, alignItems: 'center', justifyContent: 'center' },
-  orbName: { color: INK, fontSize: 12, textAlign: 'center' },
-  heading: { color: DIM, fontSize: 12, letterSpacing: 0.5, marginLeft: space.lg, marginBottom: -space.xs },
+  card: { borderRadius: 28, backgroundColor: CARD, paddingHorizontal: space.lg, overflow: 'hidden' },
+  heading: { color: DIM, fontSize: 15, fontWeight: '700', marginLeft: space.lg, marginTop: space.sm, marginBottom: -space.xs },
+  footer: { color: DIM, fontSize: 12, lineHeight: 17, marginHorizontal: space.lg, marginTop: -space.xs },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: LINE, marginRight: -space.lg },
-  dividerInset: { marginLeft: 30 + space.md },
+  dividerInset: { marginLeft: 32 + space.md },
 
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 54, paddingVertical: space.sm },
-  rowPressed: { opacity: 0.5 },
+  // As wide as the card, so that a finger on it lights the whole line.
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 58, paddingVertical: space.sm, marginHorizontal: -space.lg, paddingHorizontal: space.lg },
+  rowPressed: { backgroundColor: FILL },
   rowText: { flex: 1, minWidth: 0 },
-  iconBox: { width: 30, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  iconBox: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   rowTitle: { color: INK, fontSize: 16, fontWeight: '500' },
   rowSubtitle: { color: DIM, fontSize: 12, marginTop: 2 },
   value: { color: DIM, fontSize: 15 },
-  valueWarn: { color: '#FFB95C', fontSize: 14, fontWeight: '700' },
+  valueWarn: { color: '#C93400', fontSize: 14, fontWeight: '700' },
 }));

@@ -1,12 +1,11 @@
 import { useState } from 'react';
-import { View } from 'react-native';
 
 import { CLOCK, loadNc, saveNc, type NcLook } from '../../controlcenter/NcLook';
 import { unmuteApp, useMutedApps } from '../../controlcenter/muted';
-import { Text } from '../../design/systemFont';
+import { ease } from '../../design/ease';
 import { useInstalledApps } from '../../hooks/useInstalledApps';
 import { Toggle } from '../Toggle';
-import { Card, Heading, Orb, Orbs, Row, styles, TINTS } from './ui';
+import { Card, Footer, Heading, Row, TINTS } from './ui';
 
 /** Settings → Notification options: how the Notification Center shows what is on the phone. */
 export function NotificationOptions() {
@@ -20,14 +19,14 @@ export function NotificationOptions() {
   const [picking, setPicking] = useState(false);
   return (
     <>
-      <Orbs>
-        <Orb toggle label="Large clock" icon="time" on={look.clock > 0} tint={TINTS.blue} onPress={() => change({ ...look, clock: look.clock ? 0 : CLOCK.usual })} />
-        <Orb toggle label="Stack by app" icon="layers" on={look.stack} tint={TINTS.blue} onPress={() => change({ ...look, stack: !look.stack })} />
-        <Orb label="Hide message words" name="Hide words" icon="eye-off" on={picking} tint={TINTS.blue} onPress={() => setPicking(!picking)} />
-      </Orbs>
+      <Card icons>
+        <Row title="Large clock" icon="time" tint={TINTS.blue} right={<Toggle label="Large clock" value={look.clock > 0} onValueChange={(on) => change({ ...look, clock: on ? CLOCK.usual : 0 })} />} />
+        <Row title="Stack by app" icon="layers" tint={TINTS.violet} right={<Toggle label="Stack by app" value={look.stack} onValueChange={(stack) => change({ ...look, stack })} />} />
+        <Row title="Hide message words" icon="eye-off" tint={TINTS.grey} value={look.hidden.length ? String(look.hidden.length) : 'None'} onPress={() => { ease(); setPicking(!picking); }} chevron />
+      </Card>
       {picking && (
-        <View>
-          <Text style={styles.rowSubtitle}>Switched on: this app’s message words are not shown in the Notification Center.</Text>
+        <>
+          <Footer>Switched on: that app’s message words are not shown in the Notification Center.</Footer>
           <Card>
             {apps.map((a) => {
               const off = look.hidden.includes(a.packageName);
@@ -46,7 +45,7 @@ export function NotificationOptions() {
               );
             })}
           </Card>
-        </View>
+        </>
       )}
       <Heading>Blocked apps</Heading>
       <Card>

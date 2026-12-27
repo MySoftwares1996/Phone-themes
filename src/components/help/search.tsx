@@ -90,6 +90,6 @@ export function SettingsFound({ query, onOpen }: { query: string; onOpen: (page:
 }
 
 const styles = themed(() => StyleSheet.create({
-  box: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: CARD, borderRadius: 16, paddingHorizontal: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
+  box: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: CARD, borderRadius: 24, paddingHorizontal: 16 },
   input: { flex: 1, color: INK, fontSize: 16, paddingVertical: 11 },
 }));

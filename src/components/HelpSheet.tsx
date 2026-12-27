@@ -1,5 +1,4 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Animated, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -27,7 +26,9 @@ import { readChecks, SetupCheck } from './help/setupCheck';
 import { ThemeSettings } from './help/themes';
 import { savedWords, SaveRestore } from './help/saveRestore';
 import { SettingsFound, SettingsSearch } from './help/search';
-import { BACKDROP, INK, styles } from './help/ui';
+import { useLightScheme } from '../pixel/scheme';
+import { Push } from './help/Push';
+import { INK, PAGE, styles } from './help/ui';
 
 const TITLES = { home: 'Home screen', lock: 'Lock screen', themes: 'Themes', check: 'Phone check', about: 'About', save: 'Save and restore', control: 'Control Center', alerts: 'Notification options', history: 'Notification history', reminders: 'Reminders' } as const;
 
@@ -49,6 +50,7 @@ export function HelpSheet({
   const calls = useCallPermission(visible ? page : '');
   const needed = visible && !page ? readChecks(calls.allowed).filter((c) => !c.ok && !c.optional).length : 0;
   const [query, setQuery] = useState('');
+  const light = useLightScheme();
   // Settings always opens on its first page, with nothing searched.
   if (!visible && !mounted && page) setPage(null);
   if (!visible && !mounted && query) setQuery('');
@@ -72,10 +74,8 @@ export function HelpSheet({
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents={visible ? 'auto' : 'none'}>
       {/* The clock and battery stand out from the page. */}
-      {visible && <StatusBar style="light" />}
-      <Animated.View style={[StyleSheet.absoluteFill, { opacity: anim }]}>
-        <LinearGradient colors={BACKDROP} style={StyleSheet.absoluteFill} />
-      </Animated.View>
+      {visible && <StatusBar style={light ? 'dark' : 'light'} />}
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: anim, backgroundColor: PAGE }]} />
       <Animated.View
         style={[
           styles.fill,
@@ -87,20 +87,16 @@ export function HelpSheet({
         ]}
       >
         {page ? (
-          <>
-            {/* What is left of the board above the sheet: a tap goes back to it. */}
-            <Pressable accessibilityRole="button" accessibilityLabel="Close this page" onPress={() => setPage(null)} style={styles.peek}>
-              <Text style={styles.peekText}>Settings</Text>
-            </Pressable>
-            {/* A new one for each page, so that it slides up softly. */}
-            <Appear key={page} style={styles.sheet}>
-              <View style={styles.header}>
+          // A new one for each page, so that it slides in.
+          <Push key={page}>
+              <View style={[styles.header, { paddingTop: 10 }]}>
                 <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => setPage(null)} style={styles.back}>
                   <Ionicons name="chevron-back" size={24} color={INK} />
                 </Pressable>
-                <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.sheetTitle}>
+                <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.barTitle}>
                   {TITLES[page]}
                 </Text>
+                <View style={styles.barSpace} />
               </View>
               <ScrollView {...SOFT_SCROLL}
                 style={styles.fill}
@@ -130,8 +126,7 @@ export function HelpSheet({
                   <ControlCenterPage />
                 )}
               </ScrollView>
-            </Appear>
-          </>
+          </Push>
         ) : (
           <ScrollView {...SOFT_SCROLL}
             style={styles.fill}
@@ -140,6 +135,7 @@ export function HelpSheet({
             keyboardShouldPersistTaps="handled"
           >
             <Text accessibilityRole="header" style={styles.title}>Settings</Text>
+            <SettingsSearch query={query} onChange={setQuery} />
             {query.trim() ? (
               <SettingsFound
                 query={query}
@@ -149,12 +145,11 @@ export function HelpSheet({
                 }}
               />
             ) : (
-              <Appear style={styles.grow}>
+              <Appear key={String(light)} style={styles.grow}>
                 <Board updates={updates} needed={needed} saved={savedWords()} onOpen={setPage} onAddWidgets={onAddWidgets} />
                 <CrashCard />
               </Appear>
             )}
-            <SettingsSearch query={query} onChange={setQuery} />
           </ScrollView>
         )}
       </Animated.View>
