@@ -738,6 +738,9 @@ function WidgetGallery({
  * − removes, tap one to resize or move it, + opens the widget gallery. Drag a widget to a side edge to take it to
  * the next home screen; swipe sideways to change screens.
  */
+/** How long a removed widget can be brought back. */
+const UNDO_MS = 6000;
+
 export function WidgetsPage({
   apps,
   active,
@@ -910,11 +913,26 @@ export function WidgetsPage({
   };
   const onMoving = useCallback((x: number) => pages.dragAt(x), [pages]);
 
+  // The widget just removed, for as long as Undo is offered. It is let go of when the offer ends.
+  const [removed, setRemoved] = useState<{ w: PlacedWidget; at: number } | null>(null);
+  const undone = useRef<string | null>(null);
+  const { forget } = layout;
+  useEffect(() => {
+    if (!removed) return;
+    const timer = setTimeout(() => setRemoved(null), UNDO_MS);
+    return () => {
+      clearTimeout(timer);
+      if (undone.current !== removed.w.id) forget(removed.w);
+    };
+  }, [removed, forget]);
+
   /** Takes a widget off; one with something written in it asks first, as that goes with it. */
   const removeWidget = (w: PlacedWidget) => {
     const remove = () => {
       // What was written in it, or another app's widget, is gone with it: Cancel cannot bring those back.
       if (holdsWriting(w.id) || w.hostId != null) setDeleted((ids) => [...ids, w.id]);
+      undone.current = null;
+      setRemoved({ w, at: layout.widgets.indexOf(w) });
       layout.remove(w.id);
       setMenuFor(null);
     };
@@ -928,7 +946,17 @@ export function WidgetsPage({
     });
   };
 
+  const undo = () => {
+    if (!removed) return;
+    undone.current = removed.w.id;
+    layout.restore(removed.w, removed.at);
+    setDeleted((ids) => ids.filter((id) => id !== removed.w.id));
+    setRemoved(null);
+  };
+
   const cancelEditing = () => {
+    // Cancel has its own say about what comes back.
+    setRemoved(null);
     // Another app's widget added since gives its place back to Android.
     for (const w of layout.widgets) if (w.hostId != null && !before.some((b) => b.id === w.id)) LauncherKit?.removeHostedWidget(w.hostId);
     layout.change(() => before.filter((w) => !deleted.includes(w.id)));
@@ -1084,6 +1112,15 @@ export function WidgetsPage({
         </View>
       )}
 
+      {removed && (
+        <View style={styles.undo} accessibilityLiveRegion="polite">
+          <Text style={styles.undoText} numberOfLines={1}>{`${removed.w.label ?? WIDGET_INFO[removed.w.type].name} removed`}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Undo remove" hitSlop={14} onPress={undo}>
+            <Text style={styles.undoButton}>Undo</Text>
+          </Pressable>
+        </View>
+      )}
+
       {editing && pagesOpen && (
         <View style={styles.sheet}>
           {Array.from({ length: used }, (_, p) => (
@@ -1156,6 +1193,9 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   rows: { alignItems: 'center' },
   strip: { flexDirection: 'row', alignSelf: 'flex-start' },
+  undo: { position: 'absolute', left: 16, right: 16, bottom: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 18, paddingVertical: 13, borderRadius: 24, backgroundColor: '#FFFFFF', elevation: 6 },
+  undoText: { flex: 1, color: '#111111', fontSize: 15 },
+  undoButton: { color: '#0A6FE8', fontSize: 15, fontWeight: '700' },
   dots: { position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 7, paddingVertical: 4 },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.4)' },
   dotOn: { backgroundColor: '#FFFFFF' },

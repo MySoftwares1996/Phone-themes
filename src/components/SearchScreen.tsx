@@ -18,6 +18,8 @@ import { useLauncherSettings } from '../settings/LauncherSettings';
 import { noted } from '../support/errorLog';
 import { useResting } from '../rest';
 import { IconImage, InstalledAppIcon, openApp, useAppIcon } from './InstalledAppIcon';
+import { controlCenter } from '../controlcenter/native';
+import { answer } from '../sums';
 
 type Props = {
   apps: InstalledApp[];
@@ -72,6 +74,12 @@ export function SearchScreen({ apps, onClose, onOpened }: Props) {
   const ranked = useMemo(() => byUse(apps), [apps]);
   const q = query.trim();
   const found = searchApps(ranked, q);
+  const sum = answer(q);
+  const copy = () => {
+    if (sum === null) return;
+    controlCenter?.copyText(String(sum));
+    ToastAndroid.show('Copied', ToastAndroid.SHORT);
+  };
 
   // The phone's own "speak now" box; what it heard goes into the search field.
   const listening = useRef(false);
@@ -146,7 +154,13 @@ export function SearchScreen({ apps, onClose, onOpened }: Props) {
                 )}
               </>
             )}
-            {!!q && found.length === 0 && (
+            {sum !== null && (
+              <Pressable accessibilityRole="button" accessibilityLabel={`Answer ${sum}. Tap to copy`} onPress={copy} style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
+                <Text style={styles.heading}>Answer · tap to copy</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit style={styles.sum}>{sum.toLocaleString('en-IN', { maximumFractionDigits: 8 })}</Text>
+              </Pressable>
+            )}
+            {!!q && found.length === 0 && sum === null && (
               <Pressable accessibilityRole="button" onPress={searchStore} style={({ pressed }) => [styles.card, styles.line, pressed && styles.pressed]}>
                 <Ionicons name="logo-google-playstore" size={20} color="#FFFFFF" />
                 <Text numberOfLines={1} style={[styles.name, styles.flex]}>
@@ -193,6 +207,7 @@ export function SearchScreen({ apps, onClose, onOpened }: Props) {
 }
 
 const styles = StyleSheet.create({
+  sum: { color: '#FFFFFF', fontSize: 34, fontWeight: '700' },
   screen: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(20,22,36,0.98)' },
   flex: { flex: 1 },
   results: { padding: space.lg, gap: space.md },

@@ -136,8 +136,21 @@ test('PT-01: removing a widget with a note asks first, and Cancel keeps it', asy
   await hold(tree);
   await press(tree, 'Remove widget');
   await press(tree, 'Remove');
-  expect(mockFake.store.get('note:n1')).toBe('');
   expect(mockFake.store.get('homeWidgets')).toBe('[]');
+  // Kept while Undo is offered, then gone.
+  expect(mockFake.store.get('note:n1')).toBe('"milk"');
+  await act(async () => void jest.advanceTimersByTime(6000));
+  expect(mockFake.store.get('note:n1')).toBe('');
+});
+
+test('Undo brings a removed widget and its note back', async () => {
+  const tree = await notesPage('milk');
+  await press(tree, 'Remove widget');
+  await press(tree, 'Remove');
+  await press(tree, 'Undo remove');
+  await act(async () => void jest.advanceTimersByTime(6000));
+  expect(JSON.parse(mockFake.store.get('homeWidgets')!)).toMatchObject([{ id: 'n1', type: 'notes' }]);
+  expect(mockFake.store.get('note:n1')).toBe('"milk"');
 });
 
 test('PT-01: an empty widget goes at once', async () => {

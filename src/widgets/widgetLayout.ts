@@ -331,20 +331,25 @@ export function useWidgetLayout() {
     });
   }, []);
 
+  /** For good: what was written in it goes, and another app's widget gives its id back to Android. */
+  const forget = useCallback((w: PlacedWidget) => {
+    LauncherKit?.setSetting(`note:${w.id}`, '');
+    if (w.hostId != null) LauncherKit?.removeHostedWidget(w.hostId);
+  }, []);
+
   return {
     widgets,
+    forget,
+    /** Puts a widget just removed back where it was. */
+    restore: (w: PlacedWidget, at: number) =>
+      save((prev) => (prev.some((x) => x.id === w.id) ? prev : [...prev.slice(0, at), { ...w, page: Math.min(pageOf(w), pageCount(prev)) }, ...prev.slice(at)])),
     add: (type: WidgetType, size: WidgetSize, app?: string, page = 0) =>
       save((prev) => [...prev, { id: `w${Date.now().toString(36)}`, type, size, page, ...(app ? { app } : {}) }]),
     /** A widget from another app that Android has allowed (its id from addHostedWidgetAsync). */
     addHosted: (hostId: number, provider: string, label: string, size: WidgetSize, page = 0) =>
       save((prev) => [...prev, { id: `w${Date.now().toString(36)}`, type: 'android', size, page, hostId, provider, label }]),
-    remove: (id: string) => {
-      LauncherKit?.setSetting(`note:${id}`, '');
-      // A widget from another app also gives its id back to Android.
-      const hosted = widgets.find((w) => w.id === id)?.hostId;
-      if (hosted != null) LauncherKit?.removeHostedWidget(hosted);
-      save((prev) => prev.filter((w) => w.id !== id));
-    },
+    /** Off the screen only: `forget` it once it can no longer be undone. */
+    remove: (id: string) => save((prev) => prev.filter((w) => w.id !== id)),
     setWords: (id: string, words: PlacedWidget['words']) => save((prev) => prev.map((w) => (w.id === id ? { ...w, words } : w))),
     resize: (id: string, size: WidgetSize, step?: HeightStep) =>
       save((prev) => prev.map((w) => (w.id === id ? { ...w, size, step } : w))),
