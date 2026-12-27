@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
 
+import { Text } from '../design/systemFont';
 import { onCard } from './SwipeAway';
 import { RoundTile, type TileLook } from './TileViews';
 
@@ -40,6 +41,8 @@ export function SmallPages({ tiles, look, onPress, onHold }: Props) {
             {list.map((tile) => (
               <View key={tile.id} style={styles.cell}>
                 <RoundTile tile={tile} look={look} onPress={() => onPress(tile.id)} onLongPress={() => onHold(tile.id)} />
+                {/* The button already says its name to a screen reader. */}
+                <Text numberOfLines={1} importantForAccessibility="no" style={styles.name}>{tile.name}</Text>
               </View>
             ))}
           </View>
@@ -59,7 +62,8 @@ export function SmallPages({ tiles, look, onPress, onHold }: Props) {
 const styles = StyleSheet.create({
   box: { gap: 10 },
   page: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'flex-start', rowGap: 14 },
-  cell: { width: '25%', alignItems: 'center' },
+  cell: { width: '25%', alignItems: 'center', gap: 4 },
+  name: { maxWidth: '100%', paddingHorizontal: 2, color: '#FFFFFF', fontSize: 11 },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 6 },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.3)' },
   dotOn: { backgroundColor: '#FFFFFF' },

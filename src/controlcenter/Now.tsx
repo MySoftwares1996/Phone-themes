@@ -47,15 +47,16 @@ export function Actions({ n, onSnoozed }: { n: AppNotification; onSnoozed?: () =
       setText('');
     }
   };
-  const chip = (key: string | number, title: string, onPress: () => void) => (
-    <Pressable key={key} accessibilityRole="button" hitSlop={6} onPress={onPress} style={styles.action}>
-      <Text numberOfLines={1} style={styles.actionText}>{title}</Text>
+  // The app's first button is the one most often wanted: it is filled in.
+  const chip = (key: string | number, title: string, onPress: () => void, main = false) => (
+    <Pressable key={key} accessibilityRole="button" hitSlop={6} onPress={onPress} style={[styles.action, main && styles.main]}>
+      <Text numberOfLines={1} style={[styles.actionText, main && styles.mainText]}>{title}</Text>
     </Pressable>
   );
   return (
     <>
       <View style={local.actions}>
-        {(n.actions ?? []).map((a) => chip(a.index, a.title, () => (a.reply ? setReplying(a.index) : press(a.index, ''))))}
+        {(n.actions ?? []).map((a, i) => chip(a.index, a.title, () => (a.reply ? setReplying(a.index) : press(a.index, '')), i === 0))}
         {snooze && chip('snooze', 'Snooze 1 hour', () => cc.snoozeNotification(n.key, 60) && onSnoozed?.())}
       </View>
       {replying !== null && (
@@ -331,7 +332,15 @@ export function Now({ items: all, onOpened, onHistory }: { items: AppNotificatio
       {nc.clock > 0 && <ClockFace now={now} size={nc.clock} />}
       {heading}
       <CallCard />
-      {shown.length === 0 && <Text style={styles.empty}>No notifications.</Text>}
+      {shown.length === 0 && (
+        <View style={[styles.caughtUp, pane]}>
+          <View style={styles.tick}>
+            <Ionicons name="checkmark" size={26} color="#FFFFFF" />
+          </View>
+          <Text style={styles.caughtTitle}>You’re all caught up</Text>
+          <Text style={styles.date}>New ones appear here</Text>
+        </View>
+      )}
       {nc.stack ? byApp(shown).map(stacked) : shown.map((n) => <View key={id(n)}>{card(n, [n])}</View>)}
       {/* Said only beside a "Clear all" that leaves something behind. */}
       {clearable.length > 0 && clearable.length < shown.length && <Text style={styles.empty}>Clear all keeps calls, alarms and the music that is playing.</Text>}
@@ -361,6 +370,11 @@ const styles = themed(() => ({
   bar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.xs, paddingTop: space.sm },
   heading: { color: ink.pick('#1C1C28', '#FFFFFF'), fontSize: 30, fontWeight: '800' },
   clearAll: { minHeight: 36, justifyContent: 'center', paddingHorizontal: space.md, borderRadius: 18 },
+  caughtUp: { alignItems: 'center', gap: 6, padding: space.lg, borderRadius: 26 },
+  tick: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: '#30B866' },
+  caughtTitle: { color: ink.pick('#1C1C28', '#FFFFFF'), fontSize: 15, fontWeight: '700' },
+  main: { backgroundColor: '#0A6FE8' },
+  mainText: { color: '#FFFFFF' },
   empty: { color: ink.pick('#1C1C28', '#FFFFFF'), fontSize: 13, textAlign: 'center' },
   history: { color: ink.pick('rgba(28,28,40,0.65)', 'rgba(255,255,255,0.68)'), fontSize: 11, textAlign: 'center' },
   card: { padding: space.md, gap: space.sm, borderRadius: 28 },

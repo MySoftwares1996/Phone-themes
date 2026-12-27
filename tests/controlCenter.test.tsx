@@ -258,6 +258,20 @@ test('a rung reminder can be snoozed, one still to come cannot', async () => {
   expect(r.root.findAll((n) => n.props?.title === 'Snooze 10 min' && typeof n.type !== 'string')).toHaveLength(1);
 });
 
+test('the tabs at the top move between the two centres', async () => {
+  jest.useFakeTimers();
+  await act(async () => {
+    r = create(<Panel kind="notifications" onClose={() => {}} />);
+  });
+  const chosen = () => r.root.findAll((n) => n.props?.accessibilityRole === 'tab' && n.props.accessibilityState?.selected && typeof n.type === 'string');
+  expect(shows('You’re all caught up')).toBe(true);
+  await press('Controls');
+  await act(async () => void jest.advanceTimersByTime(1000));
+  expect(shows('Torch')).toBe(true);
+  expect(shows('You’re all caught up')).toBe(false);
+  expect(chosen()).toHaveLength(1);
+});
+
 test('a swipe down opens the launcher’s own panels, each with its contents', async () => {
   const opened: boolean[] = [];
   pullDown(false, (quick) => opened.push(quick));
@@ -271,7 +285,7 @@ test('a swipe down opens the launcher’s own panels, each with its contents', a
   await act(async () => {
     r = create(<Panel kind="notifications" onClose={() => {}} />);
   });
-  expect(shows('No notifications.')).toBe(true);
+  expect(shows('You’re all caught up')).toBe(true);
   await press('Show history');
   expect(shows('Keep a history')).toBe(true);
 });

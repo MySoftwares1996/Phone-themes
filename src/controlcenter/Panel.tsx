@@ -133,6 +133,17 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
       },
     });
   });
+  // The tabs at the top move the same way as a swipe does.
+  const show = (to: PanelKind) => {
+    if (to === kind) return;
+    if (reduceMotion()) return setKind(to);
+    const out = (to === 'controls' ? 1 : -1) * Dimensions.get('window').width * GLIDE;
+    Animated.timing(across, { toValue: out, duration: 110, easing: Easing.in(Easing.quad), useNativeDriver: true }).start(() => {
+      setKind(to);
+      across.setValue(-out);
+      Animated.spring(across, { toValue: 0, stiffness: 180, damping: 24, mass: 1, useNativeDriver: true }).start();
+    });
+  };
   const insets = useSafeAreaInsets();
   const { height, width } = useWindowDimensions();
   // The two backgrounds melt into each other: how much of the Notification Center's is on top.
@@ -192,6 +203,15 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
           </View>
         </>
       )}
+      {glass && (
+        <View style={[styles.tabs, { marginTop: insets.top + 6 }]}>
+          {TABS.map(([to, name]) => (
+            <Pressable key={to} accessibilityRole="tab" accessibilityState={{ selected: kind === to }} hitSlop={8} onPress={() => show(to)} style={[styles.tab, kind === to && styles.tabOn]}>
+              <Text style={[styles.tabText, { color: kind === to ? '#111111' : dark ? '#FFFFFF' : '#1C1C28' }]}>{name}</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
       <Animated.View
         style={[
           styles.fill,
@@ -202,8 +222,8 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
         ]}
       >
       <ScrollView {...SOFT_SCROLL}
-        // Starts under the clock and battery: a list scrolled up is cut off there instead of running into them.
-        style={[styles.fill, glass && { marginTop: insets.top }]}
+        // Starts under the clock, battery and tabs: a list scrolled up is cut off there instead of running into them.
+        style={styles.fill}
         contentContainerStyle={[ui.content, styles.tall, glass && { paddingTop: 10 }, { paddingBottom: insets.bottom + (kind === 'controls' ? 12 : 32) }]}
         keyboardShouldPersistTaps="handled"
         // A long list scrolls itself: pulled up again when it is already at its end, it closes the centre.
@@ -237,8 +257,14 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
 /** How far, as a share of the screen's width, a centre glides out and the next one in. */
 const GLIDE = 0.22;
 
+const TABS = [['notifications', 'Notifications'], ['controls', 'Controls']] as const;
+
 const styles = themed(() => ({
   fill: { flex: 1 },
+  tabs: { flexDirection: 'row', justifyContent: 'center', gap: 6 },
+  tab: { paddingHorizontal: space.lg, paddingVertical: 7, borderRadius: 18, backgroundColor: 'rgba(128,128,150,0.24)' },
+  tabOn: { backgroundColor: '#FFFFFF' },
+  tabText: { fontSize: 13, fontWeight: '600' },
   tall: { flexGrow: 1 },
   page: { flexGrow: 1, gap: space.md },
   header: { alignItems: 'flex-end', gap: space.sm },
