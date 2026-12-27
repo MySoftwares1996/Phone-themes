@@ -4,7 +4,7 @@ import { wallpaperOf } from '../src/lockscreen/LockScreen';
 import { PANEL_CLEAR_MAX, readHomeOptions } from '../src/settings/homeOptions';
 
 test('settings search needs every typed word', () => {
-  expect(findSettings('bank').map((e) => e.page)).toEqual(['check']);
+  expect(findSettings('bank').map((e) => e.page)).toEqual([null]);
   expect(findSettings('lock clock').map((e) => e.page)).toEqual(['lock']);
   expect(findSettings('   ')).toEqual([]);
   expect(findSettings('zzz')).toEqual([]);

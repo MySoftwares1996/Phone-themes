@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Image, ScrollView, View } from 'react-native';
 import { SOFT_SCROLL } from '../../design/softScroll';
 import { SoftPressable as Pressable } from '../../design/SoftPressable';
@@ -30,7 +30,7 @@ const FONT_NAMES: Record<HomeOptions['font'], string> = { phone: 'Phone', narrow
 const FONT_FAMILIES: Record<HomeOptions['font'], string> = { phone: 'sans-serif', narrow: 'sans-serif-condensed', classic: 'serif', typewriter: 'monospace', casual: 'casual' };
 const PLACES = ['First', 'Second', 'Third', 'Fourth'];
 
-type Item = 'drawer' | 'grid' | 'icons' | 'shape' | 'size' | 'style' | 'font';
+type Item = 'drawer' | 'grid' | 'shape' | 'style' | 'font';
 
 function PickRow({ app, onPick, ticked }: { app: InstalledApp; onPick: () => void; ticked?: boolean }) {
   const icon = useAppIcon(app.packageName, CORNER.rounded);
@@ -207,14 +207,6 @@ function Grid({ columns, rows, shape, size }: Pick<HomeOptions, 'columns' | 'row
 export function HomeScreenSettings() {
   const { settings, update } = useLauncherSettings();
   const [open, setOpen] = useState<Item | null>(null);
-
-  const item = (id: Item, title: string, value: string, choices: ReactNode) => (
-    <View>
-      <Row title={title} onPress={() => setOpen(open === id ? null : id)} value={value} chevron />
-      {open === id && <View style={local.choices}>{choices}</View>}
-    </View>
-  );
-
   return (
     <>
       <Grid columns={settings.columns} rows={settings.rows} shape={settings.iconShape} size={settings.iconSize} />
@@ -233,30 +225,37 @@ export function HomeScreenSettings() {
         <Orb toggle label="Work screen" icon="briefcase" on={settings.workScreen} tint={TINTS.blue} onPress={() => update({ workScreen: !settings.workScreen })} />
         <Orb toggle label="Ask before calling" icon="call" on={settings.askBeforeCalling} tint={TINTS.blue} onPress={() => update({ askBeforeCalling: !settings.askBeforeCalling })} />
       </Orbs>
-      <Heading>Apps</Heading>
-      <Card>
-        {item(
-          'drawer',
-          'App drawer',
-          VIEW_NAMES[settings.drawerView],
-          <Chips options={DRAWER_VIEWS} value={settings.drawerView} onChange={(drawerView) => update({ drawerView })} label={(v) => VIEW_NAMES[v]} />,
-        )}
-        {item(
-          'grid',
-          'Rows on one screen',
-          // The App Library has its own layout of groups: say which view these change.
-          settings.drawerView === 'library' ? 'All apps view only' : String(settings.rows),
+      <Heading>Choices</Heading>
+      <Orbs>
+        {([
+          ['drawer', 'App drawer', VIEW_NAMES[settings.drawerView], 'apps'],
+          ['grid', 'Rows on one screen', `${settings.rows} rows`, 'grid'],
+          ['shape', 'Icon shape', SHAPE_NAMES[settings.iconShape], 'shapes'],
+          ['style', 'Widget style', STYLE_NAMES[settings.widgetStyle], 'browsers'],
+          ['font', 'Font', FONT_NAMES[settings.font], 'text'],
+        ] as const).map(([id, label, value, icon]) => (
+          <Orb key={id} label={label} name={value} icon={icon} on={open === id} tint={TINTS.blue} onPress={() => setOpen(open === id ? null : id)} />
+        ))}
+      </Orbs>
+      {open === 'drawer' && (
+        <Card>
+          <View style={local.quick}>
+          <Chips options={DRAWER_VIEWS} value={settings.drawerView} onChange={(drawerView) => update({ drawerView })} label={(v) => VIEW_NAMES[v]} />
+          </View>
+        </Card>
+      )}
+      {open === 'grid' && (
+        <Card>
+          <View style={local.quick}>
           <>
             <Chips options={GRID_ROWS} value={settings.rows} onChange={(rows) => update({ rows })} />
-          </>,
-        )}
-      </Card>
-      <Heading>Icons</Heading>
-      <Card>
-        {item(
-          'shape',
-          'Icon shape',
-          SHAPE_NAMES[settings.iconShape],
+          </>
+          </View>
+        </Card>
+      )}
+      {open === 'shape' && (
+        <Card>
+          <View style={local.quick}>
           <View style={local.shapes}>
             {ICON_SHAPES.map((shape) => (
               <Pressable
@@ -276,19 +275,13 @@ export function HomeScreenSettings() {
                 )}
               </Pressable>
             ))}
-          </View>,
-        )}
-      </Card>
-      <Heading>Hidden apps</Heading>
-      <HiddenApps />
-      <Heading>Bottom icons</Heading>
-      <BottomIcons />
-      <Heading>Look</Heading>
-      <Card>
-        {item(
-          'style',
-          'Widget style',
-          STYLE_NAMES[settings.widgetStyle],
+          </View>
+          </View>
+        </Card>
+      )}
+      {open === 'style' && (
+        <Card>
+          <View style={local.quick}>
           <>
             <Chips options={WIDGET_STYLES} value={settings.widgetStyle} onChange={(widgetStyle) => update({ widgetStyle })} label={(v) => STYLE_NAMES[v]} />
             {settings.widgetStyle === 'glass' && (
@@ -305,12 +298,13 @@ export function HomeScreenSettings() {
                 />
               </>
             )}
-          </>,
-        )}
-        {item(
-          'font',
-          'Font',
-          FONT_NAMES[settings.font],
+          </>
+          </View>
+        </Card>
+      )}
+      {open === 'font' && (
+        <Card>
+          <View style={local.quick}>
           <View>
             {FONT_CHOICES.map((font) => (
               <Pressable
@@ -325,9 +319,14 @@ export function HomeScreenSettings() {
                 {settings.font === font && <Ionicons name="checkmark" size={20} color={ACCENT} />}
               </Pressable>
             ))}
-          </View>,
-        )}
-      </Card>
+          </View>
+          </View>
+        </Card>
+      )}
+      <Heading>Hidden apps</Heading>
+      <HiddenApps />
+      <Heading>Bottom icons</Heading>
+      <BottomIcons />
       {settings.workScreen && (
         <>
           <Heading>Work screen hours</Heading>
@@ -351,7 +350,6 @@ export function HomeScreenSettings() {
 
 const local = themed(() => ({
   phone: { alignSelf: 'center', flexDirection: 'row', flexWrap: 'wrap', padding: 7, borderRadius: 14, backgroundColor: '#FFFFFF' },
-  choices: { gap: space.sm, paddingBottom: space.lg },
   quick: { gap: space.sm, paddingVertical: space.md },
   hours: { gap: space.sm, paddingVertical: space.md },
   chips: { flexDirection: 'row', gap: 3, padding: 3, borderRadius: 25, backgroundColor: FILL },

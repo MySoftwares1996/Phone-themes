@@ -15,7 +15,7 @@ import { PANEL_BLURS, PANEL_CLEAR_MAX } from '../../settings/homeOptions';
 import { useLauncherSettings } from '../../settings/LauncherSettings';
 import { ReportSheet } from '../../support/ReportSheet';
 import { Slider } from '../Slider';
-import { useCharging } from './charging';
+import { useSwitches } from './charging';
 import type { SettingsPage } from './search';
 import { CARD, DIM, EDGE, FILL, INK, Orb, Orbs, TINTS } from './ui';
 
@@ -106,34 +106,55 @@ export function Board({
   onOpen: (page: SettingsPage) => void;
   onAddWidgets: () => void;
 }) {
-  const charging = useCharging();
+  const switches = useSwitches();
   const [report, setReport] = useState(false);
   const lock = !!LauncherKit?.supportsLockScreen?.();
-  const needs = charging.animation?.needs || charging.reminder?.needs;
+  // In Bank mode the service is off on purpose, so that is said instead.
+  const needs = !switches.bank.on && (switches.swipe.needs || switches.animation?.needs || switches.reminder?.needs);
   const checked = updates.manual && updates.manual !== 'idle' ? CHECKED[updates.manual] : '';
   const pill = (label: string, name: string, onPress: () => void, lit = false) => (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={[styles.pill, lit && styles.pillLit]}>
       <Text numberOfLines={1} adjustsFontSizeToFit style={styles.pillText}>{name}</Text>
     </Pressable>
   );
+  const group = (title: string) => (
+    <Text accessibilityRole="header" style={styles.group}>{title.toUpperCase()}</Text>
+  );
   return (
     <View style={styles.board}>
       <Looks />
+      {group('Screens')}
       <Orbs>
         <Orb label="Themes" icon="color-palette" onPress={() => onOpen('themes')} />
         <Orb label="Home screen" name="Home" icon="home" onPress={() => onOpen('home')} />
         {lock && <Orb label="Lock screen" name="Lock" icon="lock-closed" on={isLockOn()} onPress={() => onOpen('lock')} />}
-        {controlCenter && <Orb label="Control Center" name="Controls" icon="options" onPress={() => onOpen('control')} />}
-        {charging.animation && (
-          <Orb toggle label="Charging animation" name="Charging" icon="flash" on={charging.animation.on} tint={charging.animation.needs ? '#FF9F0A' : TINTS.green} onPress={charging.animation.press} />
-        )}
-        {charging.reminder && (
-          <Orb toggle label="Remind me at 80%" name="80% note" icon="battery-half" on={charging.reminder.on} tint={charging.reminder.needs ? '#FF9F0A' : TINTS.green} onPress={charging.reminder.press} />
-        )}
         <Orb label="Add widgets" name="Widgets" icon="add" onPress={onAddWidgets} />
+      </Orbs>
+      {controlCenter && (
+        <>
+          {group('Panels')}
+          <Orbs>
+            <Orb label="Control Center" name="Controls" icon="options" onPress={() => onOpen('control')} />
+            <Orb label="Notification options" name="Notices" icon="notifications" onPress={() => onOpen('alerts')} />
+            <Orb label="Notification history" name="History" icon="time" onPress={() => onOpen('history')} />
+            <Orb label="Reminders" icon="alarm" onPress={() => onOpen('reminders')} />
+            <Orb toggle label="Swipe down from the top, anywhere" name="Top swipe" icon="arrow-down" on={switches.swipe.on} tint={switches.swipe.needs ? '#FF9F0A' : TINTS.green} onPress={switches.swipe.press} />
+          </Orbs>
+        </>
+      )}
+      {group('Phone')}
+      <Orbs>
+        {controlCenter && <Orb toggle label="Bank mode" icon="business" on={switches.bank.on} onPress={switches.bank.press} />}
+        {switches.animation && (
+          <Orb toggle label="Charging animation" name="Charging" icon="flash" on={switches.animation.on} tint={switches.animation.needs ? '#FF9F0A' : TINTS.green} onPress={switches.animation.press} />
+        )}
+        {switches.reminder && (
+          <Orb toggle label="Remind me at 80%" name="80% note" icon="battery-half" on={switches.reminder.on} tint={switches.reminder.needs ? '#FF9F0A' : TINTS.green} onPress={switches.reminder.press} />
+        )}
         <Orb label="Phone check" name={needed ? `${needed} to fix` : 'All good'} icon={needed ? 'alert' : 'checkmark'} on={!!needed} tint={TINTS.orange} onPress={() => onOpen('check')} />
       </Orbs>
       {needs && <Text style={styles.note}>Orange needs one more step: tap it, then turn on “Phone Themes swipe and lock screen” under Accessibility.</Text>}
+      {controlCenter && switches.bank.on && <Text style={styles.note}>Bank mode is on: the top swipe and lock screen are paused. Tap Bank mode to end it.</Text>}
       <View style={styles.strip}>
         {pill('Save and restore', 'Save', () => onOpen('save'))}
         {updates.supported &&
@@ -150,7 +171,8 @@ export function Board({
 }
 
 const styles = themed(() => ({
-  board: { gap: space.lg },
+  board: { gap: space.md },
+  group: { color: DIM, fontSize: 12, letterSpacing: 0.5, marginLeft: space.sm },
   looks: { flexDirection: 'row', gap: 10, height: 140, padding: 10, borderRadius: 30, borderWidth: 1, borderColor: EDGE, backgroundColor: CARD },
   modes: { flexGrow: 1, minWidth: 148, alignItems: 'center', justifyContent: 'center', gap: space.md, borderRadius: 22, backgroundColor: CARD },
   modeRow: { flexDirection: 'row', gap: 6 },

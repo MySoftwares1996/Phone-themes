@@ -9,7 +9,7 @@ import { TextInput } from '../../design/systemFont';
 import { themed } from '../../pixel/md';
 import { Card, CARD, DIM, INK, Row, TINTS } from './ui';
 
-export type SettingsPage = 'home' | 'lock' | 'themes' | 'check' | 'about' | 'save' | 'control';
+export type SettingsPage = 'home' | 'lock' | 'themes' | 'check' | 'about' | 'save' | 'control' | 'alerts' | 'history' | 'reminders';
 
 type Entry = { title: string; words: string; page: SettingsPage | null; icon: ComponentProps<typeof Ionicons>['name'] };
 
@@ -20,8 +20,13 @@ const ENTRIES: Entry[] = [
   { title: 'Home screen', words: 'icons grid dock widgets search bar font hidden apps drawer library work', page: 'home', icon: 'home' },
   { title: 'Charging animation', words: 'charging charge battery plug', page: null, icon: 'battery-charging' },
   { title: 'Lock screen', words: 'clock font colour color wallpaper shuffle notifications torch camera emergency', page: 'lock', icon: 'lock-closed' },
-  { title: 'Control Center', words: 'switches notification history reminders rules volume', page: 'control', icon: 'options' },
-  { title: 'Phone check', words: 'permissions bank mode battery default accessibility access fix', page: 'check', icon: 'checkmark' },
+  { title: 'Control Center', words: 'switches rules volume', page: 'control', icon: 'options' },
+  { title: 'Notification options', words: 'large time stack hide message words muted apps', page: 'alerts', icon: 'notifications' },
+  { title: 'Notification history', words: 'past old notifications', page: 'history', icon: 'time' },
+  { title: 'Reminders', words: 'remind reminder alarm', page: 'reminders', icon: 'alarm' },
+  { title: 'Bank mode', words: 'banking bank accessibility security', page: null, icon: 'business' },
+  { title: 'Swipe from the top', words: 'swipe top gesture anywhere', page: null, icon: 'arrow-down' },
+  { title: 'Phone check', words: 'permissions battery default accessibility access fix', page: 'check', icon: 'checkmark' },
   { title: 'Save and restore', words: 'backup copy export import', page: 'save', icon: 'save' },
   { title: 'Version and updates', words: 'about update restart', page: 'about', icon: 'layers' },
 ];
@@ -37,7 +42,7 @@ export function findSettings(query: string, has: Has = ALL): Entry[] {
   return ENTRIES.filter(
     (e) =>
       (e.page !== 'lock' || has.lock) &&
-      (e.page !== 'control' || has.control) &&
+      (has.control || !['control', 'alerts', 'history', 'reminders'].includes(e.page ?? '')) &&
       (e.title !== 'Charging animation' || has.charging !== false) &&
       typed.every((w) => `${e.title} ${e.words}`.toLowerCase().includes(w)),
   );

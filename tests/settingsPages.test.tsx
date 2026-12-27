@@ -98,3 +98,14 @@ test('the board chooses light or dark', async () => {
   await tap('Dark colours');
   expect(mockFake.store.get('themeMode')).toBe('dark');
 });
+
+test('the notification options are back, as round buttons', async () => {
+  const { loadNc } = require('../src/controlcenter/NcLook');
+  const { NotificationOptions } = require('../src/components/help/alerts');
+  await act(async () => {
+    r = create(<NotificationOptions />);
+  });
+  await tap('Large clock');
+  await tap('Stack by app');
+  expect(loadNc()).toMatchObject({ clock: 64, stack: false });
+});

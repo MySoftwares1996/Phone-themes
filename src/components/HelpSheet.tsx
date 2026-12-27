@@ -10,6 +10,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useBackLayer } from '../backStack';
 import { ControlCenterPage } from '../controlcenter/ControlCenterPage';
+import { History } from '../controlcenter/History';
+import { Reminders } from '../controlcenter/Reminders';
+import { NotificationOptions } from './help/alerts';
 import { controlCenter } from '../controlcenter/native';
 import { useCallPermission } from '../emergency';
 import { slide } from '../design/slide';
@@ -26,7 +29,7 @@ import { savedWords, SaveRestore } from './help/saveRestore';
 import { SettingsFound, SettingsSearch } from './help/search';
 import { BACKDROP, INK, styles } from './help/ui';
 
-const TITLES = { home: 'Home screen', lock: 'Lock screen', themes: 'Themes', check: 'Phone check', about: 'About', save: 'Save and restore', control: 'Control Center' } as const;
+const TITLES = { home: 'Home screen', lock: 'Lock screen', themes: 'Themes', check: 'Phone check', about: 'About', save: 'Save and restore', control: 'Control Center', alerts: 'Notification options', history: 'Notification history', reminders: 'Reminders' } as const;
 
 /** Settings: the running version, updates and the problem report, on one page over the home screen. */
 export function HelpSheet({
@@ -117,6 +120,12 @@ export function HelpSheet({
                   <VersionCard updates={updates} />
                 ) : page === 'save' ? (
                   <SaveRestore />
+                ) : page === 'alerts' ? (
+                  <NotificationOptions />
+                ) : page === 'history' ? (
+                  controlCenter && <History cc={controlCenter} />
+                ) : page === 'reminders' ? (
+                  controlCenter && <Reminders cc={controlCenter} />
                 ) : (
                   <ControlCenterPage />
                 )}
