@@ -75,6 +75,7 @@ function chosen(id: Section, lock: LockConfig): string {
     case 'colour':
       return name(COLORS, lock.color);
     case 'look':
+      if (lock.wallpaper === 'shuffle') return 'Shuffle';
       return lock.wallpaper === 'photo' ? 'My photo' : (WALLPAPERS.find((w) => w.id === lock.wallpaper)?.name ?? 'Same as home');
     case 'widgets':
       return String(lock.widgets.length);
@@ -437,7 +438,7 @@ function Options({ section, lock, set }: { section: Section; lock: LockConfig; s
       return (
         <>
           <View style={styles.grid}>
-            {[{ id: 'same', name: 'Same as home' }, ...WALLPAPERS, ...(lock.photo ? [{ id: 'photo', name: 'My photo' }] : [])].map((w) => (
+            {[{ id: 'same', name: 'Same as home' }, { id: 'shuffle', name: 'Shuffle hourly' }, ...WALLPAPERS, ...(lock.photo ? [{ id: 'photo', name: 'My photo' }] : [])].map((w) => (
               <Pressable
                 key={w.id}
                 accessibilityRole="button"

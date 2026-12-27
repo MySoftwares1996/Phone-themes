@@ -20,6 +20,8 @@ import { controlCenter } from './native';
 import { Now } from './Now';
 import { onCard } from './SwipeAway';
 import { useStepBack } from './useStepBack';
+import { LauncherKit } from '../../modules/launcher-kit';
+import { readHomeOptions } from '../settings/homeOptions';
 
 // The colours of the pictures the owner chose: dark behind Control Center, light frost behind the Notification Center.
 const BACKGROUNDS = {
@@ -165,6 +167,14 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
   // Control Center is always dark glass; the Notification Center is as chosen under Appearance.
   const lightScheme = useLightScheme();
   const dark = kind === 'controls' || !lightScheme;
+  // Read as the panel opens: it may be over another app, outside the launcher's own settings.
+  const [clear] = useState(() => {
+    try {
+      return readHomeOptions(JSON.parse(LauncherKit?.getSetting('launcherSettings') || '{}')).panelClear;
+    } catch {
+      return 0;
+    }
+  });
   if (!controlCenter) return null;
   return (
     <Animated.View
@@ -172,7 +182,7 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
       style={[
         StyleSheet.absoluteFill,
         {
-          backgroundColor: !glass ? PAGE : dark ? '#141A30' : '#EAE7F8',
+          backgroundColor: !glass ? PAGE : clear ? 'transparent' : dark ? '#141A30' : '#EAE7F8',
           opacity: anim,
           transform: [
             { translateY: lift.interpolate({ inputRange: [0, 1], outputRange: [-height, 0] }) },
@@ -185,8 +195,8 @@ export function Panel({ kind: opened, onClose }: { kind: PanelKind; onClose: () 
       {glass ? (
         <>
           <StatusBar style={dark ? 'light' : 'dark'} />
-          <Image source={BACKGROUNDS.controls} resizeMode="cover" style={[StyleSheet.absoluteFill, styles.background]} />
-          {lightScheme && <Animated.Image source={BACKGROUNDS.notifications} resizeMode="cover" style={[StyleSheet.absoluteFill, styles.background, { opacity: mix }]} />}
+          <Image source={BACKGROUNDS.controls} resizeMode="cover" style={[StyleSheet.absoluteFill, styles.background, { opacity: 1 - clear }]} />
+          {lightScheme && <Animated.Image source={BACKGROUNDS.notifications} resizeMode="cover" style={[StyleSheet.absoluteFill, styles.background, { opacity: Animated.multiply(mix, 1 - clear) }]} />}
         </>
       ) : (
         <>

@@ -25,6 +25,7 @@ import { ThemeSettings } from './help/themes';
 import { Appearance } from './help/appearance';
 import { useLightScheme } from '../pixel/scheme';
 import { savedWords, SaveRestore } from './help/saveRestore';
+import { SettingsFound, SettingsSearch } from './help/search';
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import { THEMES } from '../settings/themes';
 import { Card, INK, PAGE, Row, styles, TINTS } from './help/ui';
@@ -50,8 +51,10 @@ export function HelpSheet({
   const light = useLightScheme();
   const calls = useCallPermission(visible ? page : '');
   const needed = visible && !page ? readChecks(calls.allowed).filter((c) => !c.ok && !c.optional).length : 0;
-  // Settings always opens on its first page.
+  const [query, setQuery] = useState('');
+  // Settings always opens on its first page, with nothing searched.
   if (!visible && !mounted && page) setPage(null);
+  if (!visible && !mounted && query) setQuery('');
   // Touch and hold on the lock screen: straight to its page, which opens the editor.
   if (visible && !page && editorAsked()) setPage('lock');
   useBackLayer(visible && !!page, () => setPage(null));
@@ -95,7 +98,9 @@ export function HelpSheet({
           style={styles.fill}
           contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
         >
+          {!page && <SettingsSearch query={query} onChange={setQuery} />}
           {/* A new one for each page, so that it arrives softly. */}
           <Appear key={`${page ?? 'first'}-${light}`} style={styles.grow}>
             {page === 'themes' ? (
@@ -112,6 +117,14 @@ export function HelpSheet({
               <SaveRestore />
             ) : page === 'control' ? (
               <ControlCenterPage />
+            ) : query.trim() ? (
+              <SettingsFound
+                query={query}
+                onOpen={(to) => {
+                  setQuery('');
+                  setPage(to);
+                }}
+              />
             ) : (
               <View style={styles.grow}>
                 <Appearance />

@@ -6,6 +6,8 @@ export const ICON_SHAPES = ['system', 'circle', 'rounded', 'squircle', 'square']
 export const ICON_SIZES = ['small', 'medium', 'large'] as const;
 export const WIDGET_STYLES = ['glass', 'solid', 'clear'] as const;
 export const FONT_CHOICES = ['phone', 'narrow', 'classic', 'typewriter', 'casual'] as const;
+/** The most that may show through the panels, so their words stay readable. */
+export const PANEL_CLEAR_MAX = 0.5;
 /** The icons in the bottom row. */
 export const DOCK_SLOTS = 4;
 export const WORK_FROM = [7, 8, 9, 10] as const;
@@ -44,6 +46,8 @@ export type HomeOptions = {
   widgetStyle: (typeof WIDGET_STYLES)[number];
   /** How dark a glass widget is: 0 clear to 1 solid. */
   widgetShade: number;
+  /** How much shows through Control Center and Notifications: 0 (as made) to PANEL_CLEAR_MAX. */
+  panelClear: number;
   font: (typeof FONT_CHOICES)[number];
   /** A tap on a contact or a recent call asks first, so a brush of the screen calls nobody. */
   askBeforeCalling: boolean;
@@ -69,6 +73,7 @@ export const HOME_DEFAULTS: HomeOptions = {
   hidden: [],
   widgetStyle: 'glass',
   widgetShade: 0.46,
+  panelClear: 0,
   font: 'phone',
   askBeforeCalling: true,
 };
@@ -104,6 +109,7 @@ export function readHomeOptions(saved: Record<string, unknown>): HomeOptions {
     hidden: Array.isArray(saved.hidden) ? saved.hidden.filter((p): p is string => typeof p === 'string') : d.hidden,
     widgetStyle: one(saved.widgetStyle, WIDGET_STYLES, d.widgetStyle),
     widgetShade: typeof saved.widgetShade === 'number' && saved.widgetShade >= 0 && saved.widgetShade <= 1 ? saved.widgetShade : d.widgetShade,
+    panelClear: typeof saved.panelClear === 'number' && saved.panelClear >= 0 && saved.panelClear <= PANEL_CLEAR_MAX ? saved.panelClear : d.panelClear,
     font: one(saved.font, FONT_CHOICES, d.font),
     askBeforeCalling: flag(saved.askBeforeCalling, d.askBeforeCalling),
   };

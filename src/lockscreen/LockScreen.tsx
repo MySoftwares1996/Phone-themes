@@ -904,14 +904,14 @@ function camera() {
 }
 
 /** The background: the chosen picture, a chosen set of colours, or the home screen's own. */
-export function wallpaperOf(config: LockConfig) {
+export function wallpaperOf(config: LockConfig, now = Date.now()) {
   let home = THEMES.original.home;
   try {
     home = THEMES[readThemeId(JSON.parse(LauncherKit?.getSetting('launcherSettings') || '{}').theme)].home;
   } catch (e) {
     noted('LockScreen')(e);
   }
-  const chosen = WALLPAPERS.find((w) => w.id === config.wallpaper);
+  const chosen = config.wallpaper === 'shuffle' ? WALLPAPERS[Math.floor(now / 3_600_000) % WALLPAPERS.length] : WALLPAPERS.find((w) => w.id === config.wallpaper);
   return {
     image: chosen?.image,
     colors: chosen?.colors ?? home,

@@ -59,7 +59,7 @@ export type LockConfig = {
   nightDim: boolean;
   /** After 8 pm and on the charger: a smaller, darker clock with the charge under it. */
   glance: boolean;
-  /** 'same' (the home screen's colours), one of WALLPAPERS, or 'photo' (the chosen picture). */
+  /** 'same' (the home screen's colours), 'shuffle' (another one each hour), one of WALLPAPERS, or 'photo' (the chosen picture). */
   wallpaper: string;
   /** The launcher's own copy of the chosen picture, or ''. */
   photo: string;
@@ -157,7 +157,7 @@ export function normalizeLock(saved: unknown): LockConfig {
       // "Same as home" was the only default before the wave wallpaper; chosen again afterwards, it stays.
       s.wallpaper === 'same' && (s.version ?? 0) >= 2
         ? 'same'
-        : s.wallpaper === 'photo' || WALLPAPERS.some((w) => w.id === s.wallpaper)
+        : s.wallpaper === 'photo' || s.wallpaper === 'shuffle' || WALLPAPERS.some((w) => w.id === s.wallpaper)
           ? s.wallpaper!
           : DEFAULT_LOCK.wallpaper,
     photo: typeof s.photo === 'string' ? s.photo : DEFAULT_LOCK.photo,
