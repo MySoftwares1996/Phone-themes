@@ -7,6 +7,7 @@ import { LauncherKit } from '../../modules/launcher-kit';
 import { Card, FILL, Heading, INK, PAGE, Row } from '../components/help/ui';
 import { openApp } from '../components/InstalledAppIcon';
 import { Slider } from '../components/Slider';
+import { ease } from '../design/ease';
 import { Text } from '../design/systemFont';
 import { space } from '../design/tokens';
 import { useInstalledApps } from '../hooks/useInstalledApps';
@@ -17,10 +18,10 @@ import { gigabytes, readCcSettings, TIMEOUTS, timeoutName } from './logic';
 import { controlCenter, readSaved, writeSaved, type PhoneState } from './native';
 import { MusicCard } from './MusicCard';
 import { Button, local, Note, Pills } from './parts';
-import { SmallPages } from './SmallPages';
+import { LinkTile, MusicPage, Rail, type Face } from './CcFaces';
 import { Soft } from './Soft';
 import { useStepBack } from './useStepBack';
-import { LIT, PillTile, RoundTile, type TileLook } from './TileViews';
+import { LIT, Picture, PillTile, RoundTile, type TileLook } from './TileViews';
 import { CONTROLS, PAY_SCANNERS } from './tiles';
 import { TileEditor } from './Tiles';
 import { ToolSheet, type Sheet } from './ToolSheet';
@@ -155,13 +156,20 @@ export function Controls({ cc, onClose }: {
   const [held, setHeld] = useState<Held | null>(null);
   const [strength, setStrength] = useState(0);
   const [sheet, setSheet] = useState<Sheet | null>(null);
+  // Which of the three pages is on show.
+  const [face, setFace] = useState<Face>('main');
+  const turn = (to: Face) => {
+    ease();
+    setFace(to);
+  };
   // Back goes a step, the nearest first: a tool's sheet, then the editor or the further settings.
   const back = useCallback(() => {
     if (sheet) return setSheet(null);
     setEditing(false);
     setMore(false);
+    setFace('main');
   }, [sheet]);
-  useStepBack(editing || more || !!sheet, back);
+  useStepBack(editing || more || !!sheet || face !== 'main', back);
   const [settings, setSettings] = useState(withMoreShortcuts);
   const [device] = useState(() => cc.getDevice?.());
   const [paired, setPaired] = useState<string[] | null>(() => cc.getBluetoothDevices?.() ?? null);
@@ -513,10 +521,11 @@ export function Controls({ cc, onClose }: {
   // As on an iPhone: the connections in one box, rotation, Do not disturb and the ringer beside the bars, and all
   // the rest round, in pages underneath. What was removed with + is left out.
   const has = (id: string) => settings.tiles.includes(id);
-  const connections = ['airplane', 'wifi', 'mobileData', 'bluetooth'].filter(has);
+  const connections = ['airplane', 'hotspot', 'wifi'].filter(has);
+  const small = ['mobileData', 'bluetooth', 'vpn', 'location'].filter((id) => has(id) || id === 'vpn' || id === 'location');
   const beside = ['rotation', 'dnd'].filter(has);
   // A button for something this phone says it does not have (NFC) is left off rather than shown faded.
-  const rest = settings.tiles.filter((id) => id !== 'ringer' && !connections.includes(id) && !beside.includes(id) && !(id === 'nfc' && state.nfc === null));
+  const rest = settings.tiles.filter((id) => id !== 'ringer' && !connections.includes(id) && !small.includes(id) && !beside.includes(id) && !(id === 'nfc' && state.nfc === null));
   const bars = [styles.bar, pane];
 
   // Further settings are a view of their own: under the tiles they opened out of sight.
@@ -594,54 +603,108 @@ export function Controls({ cc, onClose }: {
     );
   }
 
+  const link = (id: string, big?: boolean) => (
+    <LinkTile key={id} tile={look(id, state, appName)} look={pane} big={big} onPress={() => press(id)} onLongPress={() => hold(id)} />
+  );
+  const corner = (label: string, icon: 'add' | 'power', onPress: () => void) => (
+    <Soft accessibilityRole="button" accessibilityLabel={label} hitSlop={10} onPress={onPress} style={[styles.corner, pane]}>
+      <Ionicons name={icon} size={20} color="#FFFFFF" />
+    </Soft>
+  );
+  const volumeOf = (v: NonNullable<typeof media>) => (v.max > v.min ? (v.level - v.min) / (v.max - v.min) : 0);
+  const setMedia = (p: number) => {
+    if (!media) return;
+    const level = Math.round(media.min + p * (media.max - media.min));
+    if (level !== media.level) drag('media', level);
+  };
+
   return (
-    // Press and hold any empty space to edit: there is no button for it.
-    <Pressable testID="controls-page" accessible={false} collapsable={false} onLongPress={beginEditing} style={styles.page}>
-      {notices(true)}
-      <View style={styles.row}>
-        {connections.length > 0 && <View style={[styles.box, pane]}>{connections.map((id) => round(id, 62, true))}</View>}
-        <MusicCard look={pane} />
-      </View>
-      <View style={styles.row}>
-        <View style={styles.column}>
-          <View style={styles.pair}>{beside.map((id) => round(id))}</View>
-          {has('ringer') && <View style={styles.ring}>{tile('ringer', pane, '#FF453A')}</View>}
+    <View style={styles.frame}>
+      {/* Press and hold any empty space to edit, as well as the + at the top. */}
+      <Pressable testID="controls-page" accessible={false} collapsable={false} onLongPress={beginEditing} style={[styles.page, styles.front]}>
+        <View style={styles.top}>
+          {corner('Edit controls', 'add', beginEditing)}
+          {corner('Power menu', 'power', () => press('powerMenu'))}
         </View>
-        <View style={styles.bars}>
-          <Slider
-            accessibilityLabel="Brightness"
-            orientation="vertical"
-            value={state.brightness}
-            onChange={(v) => drag('brightness', v)}
-            onEnd={read}
-            onLongPress={() => setHeld('brightness')}
-            icon={() => <Ionicons name="sunny" size={28} color="#E6A400" />}
-            trackColor={pane.backgroundColor}
-            fillColor={LIT}
-            style={bars}
-          />
-          {media && (
-            <Slider
-              accessibilityLabel="Media volume"
-              orientation="vertical"
-              value={media.max > media.min ? (media.level - media.min) / (media.max - media.min) : 0}
-              onChange={(p) => {
-                const level = Math.round(media.min + p * (media.max - media.min));
-                if (level !== media.level) drag('media', level);
-              }}
-              onEnd={read}
-              onLongPress={() => setHeld('volume')}
-              icon={() => <Ionicons name="volume-high" size={28} color="#0A84FF" />}
-              trackColor={pane.backgroundColor}
-              fillColor={LIT}
-              style={bars}
-            />
-          )}
-        </View>
-      </View>
-      {rest.length > 0 && <SmallPages tiles={rest.map((id) => look(id, state, appName))} look={pane} onPress={press} onHold={hold} />}
-      {popup}
-    </Pressable>
+        {notices(true)}
+        {face === 'main' && (
+          <>
+            <View style={styles.row}>
+              <View style={[styles.box, pane]}>
+                {connections.map((id) => round(id, 62, true))}
+                <Soft accessibilityRole="button" accessibilityLabel="More connections" onPress={() => turn('links')} onLongPress={() => turn('links')} style={styles.cluster}>
+                  {small.map((id) => {
+                    const t = look(id, state, appName);
+                    return (
+                      <View key={id} style={[styles.dot, t.on && styles.dotOn]}>
+                        <Picture tile={t} size={13} color="#FFFFFF" />
+                      </View>
+                    );
+                  })}
+                </Soft>
+              </View>
+              <MusicCard look={pane} onOpen={() => turn('music')} />
+            </View>
+            <View style={styles.row}>
+              <View style={styles.column}>
+                <View style={styles.pair}>
+                  {beside.filter((id) => id === 'rotation').map((id) => round(id))}
+                  {has('ringer') && round('ringer')}
+                </View>
+                {beside.includes('dnd') && <View style={styles.ring}>{tile('dnd', pane, '#5E5CE6')}</View>}
+              </View>
+              <View style={styles.bars}>
+                <Slider
+                  accessibilityLabel="Brightness"
+                  orientation="vertical"
+                  value={state.brightness}
+                  onChange={(v) => drag('brightness', v)}
+                  onEnd={read}
+                  onLongPress={() => setHeld('brightness')}
+                  icon={() => <Ionicons name="sunny" size={28} color="#E6A400" />}
+                  trackColor={pane.backgroundColor}
+                  fillColor={LIT}
+                  style={bars}
+                />
+                {media && (
+                  <Slider
+                    accessibilityLabel="Media volume"
+                    orientation="vertical"
+                    value={volumeOf(media)}
+                    onChange={setMedia}
+                    onEnd={read}
+                    onLongPress={() => setHeld('volume')}
+                    icon={() => <Ionicons name={media.level > media.min ? 'volume-high' : 'volume-mute'} size={28} color="#0A84FF" />}
+                    trackColor={pane.backgroundColor}
+                    fillColor={LIT}
+                    style={bars}
+                  />
+                )}
+              </View>
+            </View>
+            <View style={styles.grid}>
+              {rest.map((id) => (
+                <View key={id} style={styles.spot}>{round(id)}</View>
+              ))}
+            </View>
+          </>
+        )}
+        {face === 'music' && (
+          <MusicPage look={pane} level={media ? volumeOf(media) : null} onLevel={setMedia} onLevelEnd={read} onOutput={() => press('output')} />
+        )}
+        {face === 'links' && (
+          <View style={styles.links}>
+            {link('airplane')}
+            <View style={styles.squares}>{['wifi', 'hotspot', 'mobileData', 'bluetooth'].map((id) => link(id, true))}</View>
+            {link('location')}
+            {link('vpn')}
+            {state.nfc !== null && link('nfc')}
+          </View>
+        )}
+        {popup}
+      </Pressable>
+      <Rail face={face} onChange={turn} />
+    </View>
   );
 }
 
@@ -656,6 +719,18 @@ const styles = themed(() => ({
   column: { flex: 1, gap: 14, justifyContent: 'space-between' },
   pair: { flexDirection: 'row', justifyContent: 'space-evenly' },
   ring: { height: 72, justifyContent: 'center' },
+  // The pages, and the small signs for them down the right edge.
+  frame: { flexGrow: 1, flexDirection: 'row', gap: 6 },
+  front: { flex: 1 },
+  top: { flexDirection: 'row', justifyContent: 'space-between' },
+  corner: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  cluster: { width: 62, height: 62, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'space-between', justifyContent: 'space-between', padding: 3 },
+  dot: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)' },
+  dotOn: { backgroundColor: '#2F95FF' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 16 },
+  spot: { width: '25%', alignItems: 'center' },
+  links: { gap: 14 },
+  squares: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 14 },
   bars: { flex: 1, flexDirection: 'row', justifyContent: 'space-evenly' },
   bar: { width: 70, height: 158, borderRadius: 35 },
   more: { alignSelf: 'center', minHeight: 40, justifyContent: 'center', paddingHorizontal: space.xl, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.14)' },

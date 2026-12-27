@@ -1,12 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Image, StyleSheet, View, type ViewStyle } from 'react-native';
+import { Image, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { Text } from '../design/systemFont';
 import { useNowPlaying } from '../widgets/useWidgetData';
 import { Soft } from './Soft';
 
 /** What is playing, with its buttons. With nothing to control they are dimmed and cannot be pressed. */
-export function MusicCard({ look }: { look: ViewStyle }) {
+export function MusicCard({ look, onOpen }: { look: ViewStyle; onOpen: () => void }) {
   const { playing, access, control, requestAccess } = useNowPlaying(true);
   const buttons = [
     ['previous', 'play-back', 'Previous'] as const,
@@ -14,7 +14,8 @@ export function MusicCard({ look }: { look: ViewStyle }) {
     ['next', 'play-forward', 'Next'] as const,
   ];
   return (
-    <View style={[styles.card, look]}>
+    // Touch and hold, or the cover, opens the large player.
+    <Pressable accessible={false} onPress={onOpen} onLongPress={onOpen} style={[styles.card, look]}>
       {playing?.art ? (
         <Image source={{ uri: playing.art }} style={styles.art} />
       ) : (
@@ -37,7 +38,7 @@ export function MusicCard({ look }: { look: ViewStyle }) {
           </Soft>
         ))}
       </View>
-    </View>
+    </Pressable>
   );
 }
 
