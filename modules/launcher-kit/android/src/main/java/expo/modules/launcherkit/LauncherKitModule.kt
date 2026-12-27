@@ -40,7 +40,7 @@ private const val REQUEST_WIDGET_CONFIGURE = 4715
 private const val REQUEST_LOCK_PHOTO = 4716
 private const val PREFS = "launcher_kit"
 private const val SETTINGS_PREFIX = "setting:"
-private const val ICON_SIZE = 144
+private const val ICON_SIZE = 288
 
 class LauncherKitModule : Module() {
   private var pendingRolePromise: Promise? = null
@@ -216,10 +216,6 @@ class LauncherKitModule : Module() {
     // Banking apps refuse to run while any accessibility service is on: the owner can have it switched off from here.
     // Only Android's Settings can switch it on again.
     Function("turnOffLockService") { LockScreenService.instance?.disableSelf() != null }
-    Function("turnOnLockService") { BankPause.turnOn(context) }
-    // Automatic Bank mode: whether it has its permission, and the one-time setup that gets it on the phone itself.
-    Function("isBankAuto") { BankPause.allowed(context) }
-    Function("startBankSetup") { BankSetup.start(context) }
     Function("callIslandShowing") { CallIsland.showing }
     Function("unlockLockScreen") {
       val lock = LockScreenActivity.current ?: return@Function false
@@ -336,8 +332,6 @@ class LauncherKitModule : Module() {
     }
 
     OnActivityEntersForeground {
-      // Home again: what Bank mode switched off comes back.
-      appContext.reactContext?.let { BankPause.resume(it) }
       appContext.reactContext?.let { WidgetHost.startListening(it) }
       // Tell the phone this window may reach under the camera cut-out. Without it some phones (ColorOS) keep their
       // own status bar on top of the app, and leave a band of wallpaper colour above the home.

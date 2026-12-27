@@ -5,12 +5,8 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 
 ## Parked now
 
-- `remove-bank-setup.patch`: the owner chose the plain Bank mode button and asked for the unused code to go (27 Dec).
-  Removes the Android side of automatic Bank mode and its on-phone setup: two files, two permissions, three libraries.
-  The screens' side is already gone. Tests pass with it applied; not built.
-
-- `sharper-icons.patch`: app pictures are read at 288 pixels instead of 144, so the large icons of the App Library
-  boxes (27 Dec) are not soft.
+Nothing. The removal of automatic Bank mode's Android side and the sharper app icons went into the APK the owner asked
+for on 27 Dec (the fourth that day). Not tried on a phone yet.
 
 The last APK the owner asked for (27 Dec, the third that day) has the Bank mode button and the code audit fixes. Not
 tried on a phone yet.
