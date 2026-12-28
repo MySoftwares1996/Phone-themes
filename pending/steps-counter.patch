@@ -1,0 +1,86 @@
+diff --git a/app.json b/app.json
+index 70faba3..b5896fa 100644
+--- a/app.json
++++ b/app.json
+@@ -28,7 +28,7 @@
+         "monochromeImage": "./assets/android-icon-monochrome.png"
+       },
+       "predictiveBackGestureEnabled": false,
+-      "permissions": ["android.permission.REQUEST_DELETE_PACKAGES"],
++      "permissions": ["android.permission.REQUEST_DELETE_PACKAGES", "android.permission.ACTIVITY_RECOGNITION"],
+       "blockedPermissions": [
+         "android.permission.SYSTEM_ALERT_WINDOW",
+         "android.permission.READ_EXTERNAL_STORAGE",
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
+index 3e8384a..d40a40e 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
+@@ -596,6 +596,11 @@ class LauncherKitModule : Module() {
+       phoneStatus()
+     }
+ 
++    /** Steps taken today from the phone's step counter, or -1 when it has none or "Physical activity" is not allowed. */
++    Function("getStepsToday") {
++      stepsToday()
++    }
++
+     /** Pulls down the system notification shade (quick = true: the full quick settings). */
+     Function("expandSystemShade") { quick: Boolean ->
+       TopSwipe.allowSystem()
+@@ -896,6 +901,43 @@ class LauncherKitModule : Module() {
+ 
+   private fun prefs() = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+ 
++  @Volatile private var stepTotal = -1f
++  private var stepListener: android.hardware.SensorEventListener? = null
++
++  /**
++   * Today's steps: the step counter counts since the phone started, so the first reading of each day is kept as the
++   * day's start (steps taken before the launcher first read it that day are not counted).
++   */
++  private fun stepsToday(): Int {
++    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
++      context.checkSelfPermission(android.Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED
++    ) return -1
++    val sensors = context.getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager ?: return -1
++    val counter = sensors.getDefaultSensor(android.hardware.Sensor.TYPE_STEP_COUNTER) ?: return -1
++    if (stepListener == null) {
++      val listener = object : android.hardware.SensorEventListener {
++        override fun onSensorChanged(event: android.hardware.SensorEvent) {
++          stepTotal = event.values[0]
++        }
++        override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) {}
++      }
++      stepListener = listener
++      sensors.registerListener(listener, counter, android.hardware.SensorManager.SENSOR_DELAY_NORMAL)
++    }
++    val total = stepTotal
++    if (total < 0) return -1 // the first reading is still on its way
++    val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
++    val saved = prefs()
++    val sameDay = saved.getString("stepsDay", null) == today
++    var base = saved.getFloat("stepsBase", -1f)
++    if (!sameDay || base < 0f || total < base) {
++      // A new day starts here; a count below the start means the phone restarted, so it counts from 0 again.
++      base = if (sameDay) 0f else total
++      saved.edit().putString("stepsDay", today).putFloat("stepsBase", base).apply()
++    }
++    return (total - base).toInt()
++  }
++
+   private fun isDefaultLauncher(): Boolean {
+     val ctx = appContext.reactContext ?: return false
+     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+diff --git a/modules/launcher-kit/src/LauncherKitModule.ts b/modules/launcher-kit/src/LauncherKitModule.ts
+index d5a2507..844e107 100644
+--- a/modules/launcher-kit/src/LauncherKitModule.ts
++++ b/modules/launcher-kit/src/LauncherKitModule.ts
+@@ -47,6 +47,8 @@ declare class LauncherKitModule extends NativeModule<{
+   haptic(): boolean;
+   /** The battery of connected Bluetooth earbuds or headphones (0..100), or -1 when none report it. */
+   getBudsBattery(): number;
++  /** Steps taken today from the phone's step counter; -1 when it has none or may not be read yet. */
++  getStepsToday(): number;
+ 
+   // Notifications and music (need Android's "Notification access")
+   hasNotificationAccess(): boolean;

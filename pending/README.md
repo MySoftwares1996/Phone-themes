@@ -5,7 +5,15 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 
 ## Parked now
 
-Nothing. The removal of automatic Bank mode's Android side and the sharper app icons went into the APK the owner asked
+**`steps-counter.patch`: the phone's step counter for the Steps widget** (home screen and lock screen). Needs a new APK
+because it adds a native function (`getStepsToday`, reads the step counter sensor) and the Android permission
+`ACTIVITY_RECOGNITION` ("Physical activity") in `app.json`, which change the runtime fingerprint. The widget itself is
+already in the app: until the APK, it says "Needs the next app update". Apply with
+`git apply pending/steps-counter.patch`, then delete the file. After the APK: tap the widget once to allow "Physical
+activity". The count is today's steps since the launcher first read the counter that day, so steps before that are
+missing (a day's first reading is its start). Not tried on a phone.
+
+Before that: nothing else parked. The removal of automatic Bank mode's Android side and the sharper app icons went into the APK the owner asked
 for on 27 Dec (the fourth that day). Not tried on a phone yet.
 
 The last APK the owner asked for (27 Dec, the third that day) has the Bank mode button and the code audit fixes. Not
