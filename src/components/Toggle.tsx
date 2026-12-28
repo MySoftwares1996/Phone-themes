@@ -20,13 +20,13 @@ export function Toggle({ value, onValueChange, label }: { value: boolean; onValu
       onPress={() => onValueChange(!value)}
       style={[styles.track, value && styles.on]}
     >
-      <Animated.View style={[styles.thumb, { transform: [{ translateX: at.interpolate({ inputRange: [0, 1], outputRange: [0, 21] }) }] }]} />
+      <Animated.View style={[styles.thumb, { transform: [{ translateX: at.interpolate({ inputRange: [0, 1], outputRange: [0, 20] }) }] }]} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  track: { width: 64, height: 28, borderRadius: 14, padding: 2, backgroundColor: 'rgba(255,255,255,0.24)' },
+  track: { width: 51, height: 31, borderRadius: 16, padding: 2, backgroundColor: 'rgba(120,120,128,0.32)' },
   on: { backgroundColor: '#34C759' },
-  thumb: { width: 39, height: 24, borderRadius: 12, backgroundColor: '#FFFFFF', boxShadow: '0px 2px 5px rgba(0,0,0,0.2)' },
+  thumb: { width: 27, height: 27, borderRadius: 14, backgroundColor: '#FFFFFF', boxShadow: '0px 2px 4px rgba(0,0,0,0.2)' },
 });
