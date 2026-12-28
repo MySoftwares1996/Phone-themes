@@ -1,3 +1,5 @@
+import { memo } from 'react';
+
 import { ErrorBoundary, widgetFallback } from '../support/ErrorBoundary';
 import { HostedWidget } from './HostedWidget';
 import { type WidgetProps } from './parts/shared';
@@ -10,14 +12,15 @@ import { StepsWidget } from './parts/steps';
 import { CountdownWidget } from './parts/countdown';
 import { ShortcutsWidget } from './parts/shortcuts';
 
-export function WidgetView(props: WidgetProps) {
+/** Drawn again only when something about it changes, not with each step of the page round it. */
+export const WidgetView = memo(function WidgetView(props: WidgetProps) {
   // One widget that fails draws a small card instead of taking the whole home screen down with it.
   return (
     <ErrorBoundary where={`Widget ${props.widget.type}`} fallback={widgetFallback} resetKey={props.widget}>
       <Widget {...props} />
     </ErrorBoundary>
   );
-}
+});
 
 function Widget(props: WidgetProps) {
   switch (props.widget.type) {

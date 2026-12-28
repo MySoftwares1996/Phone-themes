@@ -14,7 +14,7 @@ export function Soft({ style, children, onPress, onLongPress, ...props }: Props)
   return (
     <AnimatedPressable
       {...props}
-      onPressIn={onPressIn}
+      onPressIn={() => onPressIn()}
       onPressOut={onPressOut}
       onPress={
         onPress &&

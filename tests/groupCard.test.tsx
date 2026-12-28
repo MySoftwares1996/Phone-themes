@@ -1,7 +1,7 @@
 import { act, create } from 'react-test-renderer';
 
 import { GroupCard, iconSide } from '../src/components/GroupCard';
-import { InstalledAppIcon } from '../src/components/InstalledAppIcon';
+import { Press } from '../src/components/Press';
 
 jest.mock('../modules/launcher-kit', () => ({ LauncherKit: { ...require('./helpers').shared.kit, getAppIconAsync: () => Promise.resolve('') } }));
 
@@ -20,7 +20,7 @@ test('a box shows its apps under its name', () => {
     const apps = Array.from({ length: count }, (_, i) => ({ packageName: `test.app${i}`, label: `App ${i}` }));
     let tree!: ReturnType<typeof create>;
     act(() => void (tree = create(<GroupCard group={{ name: 'Social', apps }} onOpenGroup={() => {}} onOpened={() => {}} />)));
-    expect(tree.root.findAllByType(InstalledAppIcon)).toHaveLength(count > 4 ? 3 : count);
+    expect(tree.root.findAllByType(Press)).toHaveLength(count > 4 ? 3 : count);
     expect(JSON.stringify(tree.toJSON())).toContain('Social');
     act(() => tree.unmount());
   }

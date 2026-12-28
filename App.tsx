@@ -2,7 +2,7 @@ import { openAndroidPanel } from './src/systemPanels';
 import { BlurTargetView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
-import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type ComponentRef, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, AppState, BackHandler, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './src/design/systemFont';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -96,6 +96,7 @@ function HomeScreen() {
     else if (!LauncherKit?.openPanelWindow?.(kind)) setPanel(kind);
   }, [settings.controlCenter, settings.notificationCenter]);
   const closePanel = useCallback(() => setPanel(null), []);
+  const dismissHomeCard = useCallback(() => update({ homeCardDismissed: true }), [update]);
   const recentsOpen = useRecentsOpen();
   const recentsAsked = useRecentsAsked();
   useEffect(() => {
@@ -112,7 +113,13 @@ function HomeScreen() {
     onDrawerOpened: settings.swipeHintSeen ? undefined : markSwipeHintSeen,
   });
   const { controller: drawerController, hide: hideDrawer } = drawer;
+  // Covered widgets stop their timers. A moment later than the app drawer opens: it comes first.
+  const widgetsShown = useDeferredValue(!drawer.open);
 
+  const openedFromSearch = useCallback(() => {
+    closeSearch();
+    hideDrawer();
+  }, [closeSearch, hideDrawer]);
   const closeSheets = useCallback(() => {
     setHelpOpen(false);
     setSearchOpen(false);
@@ -205,11 +212,11 @@ function HomeScreen() {
         >
           <CallIsland />
           {!settings.homeCardDismissed && (
-            <SetupCard status={status} onSetDefault={requestDefault} onDeny={() => update({ homeCardDismissed: true })} />
+            <SetupCard status={status} onSetDefault={requestDefault} onDeny={dismissHomeCard} />
           )}
           {status === 'ready' && <SwipeOffCard />}
           <View style={styles.fill}>
-            <WidgetsPage apps={shownApps} active={!drawer.open} onOpenSettings={openHelp} startPage={isWorkTime(settings, now) ? 1 : 0} />
+            <WidgetsPage apps={shownApps} active={widgetsShown} onOpenSettings={openHelp} startPage={isWorkTime(settings, now) ? 1 : 0} />
           </View>
           {/* A View lets a tap on the hint through to Settings: Android ignores pointerEvents on text itself. */}
           {!settings.swipeHintSeen && (
@@ -247,10 +254,7 @@ function HomeScreen() {
         <SearchScreen
           apps={shownApps}
           onClose={closeSearch}
-          onOpened={() => {
-            closeSearch();
-            hideDrawer();
-          }}
+          onOpened={openedFromSearch}
         />
       )}
       {panel && <Panel kind={panel} onClose={closePanel} />}

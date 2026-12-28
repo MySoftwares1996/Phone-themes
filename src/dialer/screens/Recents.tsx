@@ -1,5 +1,6 @@
-import {memo, useDeferredValue, useEffect, useMemo, useRef, useState} from 'react';
-import {FlatList, LayoutAnimation, ScrollView, StyleSheet, TextInputInstance, View} from 'react-native';
+import {memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState} from 'react';
+import {FlatList, ScrollView, StyleSheet, TextInputInstance, View} from 'react-native';
+import {ease} from '../../design/ease';
 import { SOFT_SCROLL } from '../../design/softScroll';
 import {Text} from '../../design/systemFont';
 import {Avatar, Chip, Confirm, ContextMenu, Empty, Glass, IconBtn, Row, SearchField, SheetAction} from '../components/ui';
@@ -20,7 +21,7 @@ import {ContactIndex} from '../logic/contacts';
 import {formatNumber, digitsOnly, isBlankNumber, sameNumber} from '../logic/dial';
 import {formatDuration, listTime, relativeTime} from '../logic/format';
 import {describeNumber} from '../logic/number';
-import {recordingMatches} from '../logic/recordings';
+import {recordedCalls} from '../logic/recordings';
 import {useSpamFlags} from '../spamFlags';
 import {spamReportUrl} from '../logic/spam';
 import {CallEntry, CallGroup, bucketOf, groupCalls, isMissed, toRows, typeLabel} from '../logic/recents';
@@ -41,7 +42,6 @@ function resolve(c: CallEntry, index: ContactIndex): Who {
 
 const HEADERS = {today: 'Today', yesterday: 'Yesterday', earlier: 'Earlier'};
 const FILTERS = ['All', 'Missed', 'Unknown', 'Recorded'] as const;
-const smooth = () => LayoutAnimation.configureNext(LayoutAnimation.create(180, 'easeInEaseOut', 'opacity'));
 
 type Item = {kind: 'header'; bucket: keyof typeof HEADERS} | {kind: 'group'; group: CallGroup; first: boolean; last: boolean};
 
@@ -67,21 +67,23 @@ export function RecentsScreen() {
   useEffect(() => onFront(screen => screen === 'dialer' && setDay(new Date().toDateString())), []);
 
   const groups = useMemo(() => {
+    const recorded = filter === 3 ? recordedCalls(recs) : null;
     const base = groupCalls(
       filter === 1
         ? recents.filter(r => isMissed(r.type))
         : filter === 2
           ? recents.filter(r => !isBlankNumber(r.number) && !index.find(r.number))
-          : filter === 3
-            ? recents.filter(r => !isBlankNumber(r.number) && recs.some(f => recordingMatches(f, r.number, r.name ?? index.find(r.number)?.name)))
+          : recorded
+            ? recents.filter(r => !isBlankNumber(r.number) && recorded(r.number, r.name ?? index.find(r.number)?.name))
             : recents,
     );
     const q = deferred.trim();
     if (!q) return base;
     const digits = digitsOnly(q).replace(/\D/g, '');
+    const words = q.toLowerCase();
     return base.filter(g => {
       const who = resolve(g.latest, index);
-      return who.name?.toLowerCase().includes(q.toLowerCase()) === true || (digits.length > 0 && digitsOnly(g.latest.number).includes(digits));
+      return who.name?.toLowerCase().includes(words) === true || (digits.length > 0 && digitsOnly(g.latest.number).includes(digits));
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a new day draws every row again
   }, [recents, filter, deferred, index, recs, day]);
@@ -134,17 +136,21 @@ export function RecentsScreen() {
   }, [items, index]);
   const isSpam = useSpamFlags(unknownNumbers);
 
-  const info = (g: CallGroup) => {
-    const who = resolve(g.latest, index);
-    if (who.contactId != null) contactUI.openContact(who.contactId);
-    else contactUI.openNumber(g.latest.number, g.latest.name);
-  };
+  // The same from one drawing to the next, so that rows already on screen are left alone.
+  const info = useCallback(
+    (g: CallGroup) => {
+      const who = resolve(g.latest, index);
+      if (who.contactId != null) contactUI.openContact(who.contactId);
+      else contactUI.openNumber(g.latest.number, g.latest.name);
+    },
+    [index, contactUI],
+  );
 
   const doDelete = async (g: CallGroup) => {
     const ok = await Native.deleteCallLog(g.ids);
     toast(ok ? 'Deleted from Recents' : 'Allow call-log access in app settings to delete calls.');
     if (ok) {
-      smooth();
+      ease();
       reload();
     }
   };
@@ -165,7 +171,7 @@ export function RecentsScreen() {
             count={i === 1 && missedCount > 0 ? missedCount : undefined}
             selected={filter === i}
             onPress={() => {
-              smooth();
+              ease();
               setFilter(i);
             }}
           />

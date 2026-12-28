@@ -16,6 +16,8 @@ import {useTheme} from '../theme';
 import {toast} from '../toast';
 
 const DISMISSED = 'dup_dismissed';
+/** Pairs drawn at a time. */
+const MORE = 20;
 
 function readDismissed(): Set<string> {
   try {
@@ -38,6 +40,7 @@ export function CleanerScreen() {
   const [confirm, setConfirm] = useState<DuplicateGroup | null>(null);
   const [busy, setBusy] = useState(false);
   const groups = useMemo(() => findDuplicates(people, dismissed), [people, dismissed]);
+  const [rows, setRows] = useState(MORE);
   const nameless = useMemo(() => unnamed(people), [people]);
 
   const merge = async (g: DuplicateGroup) => {
@@ -70,7 +73,7 @@ export function CleanerScreen() {
           {`${groups.length} possible ${groups.length === 1 ? 'duplicate' : 'duplicates'}. Merging links the contacts into one person. Nothing is deleted, and you can unlink them later in the Contacts app.`}
         </Text>
       ) : null}
-      {groups.map((g, i) => (
+      {groups.slice(0, rows).map((g, i) => (
         <React.Fragment key={g.key}>
         {g.likely !== (groups[i - 1]?.likely ?? !g.likely) || i === 0 ? (
           <Text style={{color: t.text, fontSize: 18, fontWeight: '800', marginHorizontal: 22, marginTop: 20}}>{g.likely ? 'Likely duplicates' : 'Maybe the same person'}</Text>
@@ -93,6 +96,7 @@ export function CleanerScreen() {
         </Glass>
         </React.Fragment>
       ))}
+      {groups.length > rows ? <Button label="Show more" kind="gray" onPress={() => setRows(n => n + MORE)} style={{marginHorizontal: 16, marginTop: 14}} /> : null}
       {nameless.length > 0 ? (
         <Group header="Saved without a name" footer="These are saved with only a number. Open one to add a name.">
           {nameless.slice(0, 25).map(p => (

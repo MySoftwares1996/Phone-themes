@@ -1,5 +1,5 @@
 import * as IntentLauncher from 'expo-intent-launcher';
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { AppState, Image, Platform, StyleSheet, ToastAndroid, View } from 'react-native';
 import { Text } from '../design/systemFont';
 
@@ -142,8 +142,8 @@ export function IconImage({ uri, size, corner }: { uri: string; size: number; co
   );
 }
 
-/** An installed app: its own icon and its name. Tap opens it. */
-export function InstalledAppIcon({
+/** An installed app: its own icon and its name. Tap opens it. Drawn again only when something about it changes. */
+export const InstalledAppIcon = memo(function InstalledAppIcon({
   app,
   showLabel = true,
   width = 72,
@@ -192,7 +192,7 @@ export function InstalledAppIcon({
       )}
     </Press>
   );
-}
+});
 
 const styles = StyleSheet.create({
   tile: { alignItems: 'center', justifyContent: 'center' },

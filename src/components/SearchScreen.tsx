@@ -1,7 +1,7 @@
 import { Appear } from '../design/Appear';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as IntentLauncher from 'expo-intent-launcher';
-import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { memo, useDeferredValue, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Keyboard, KeyboardAvoidingView, Linking, ScrollView, StyleSheet, ToastAndroid, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -30,6 +30,8 @@ type Props = {
 
 const SUGGESTED = 4;
 const COLUMNS = 4;
+/** One letter can fit nearly every app: these many are drawn, and one more letter finds the rest. */
+const MOST = 32;
 
 function TopHit({ app, onOpened }: { app: InstalledApp; onOpened: () => void }) {
   const corner = CORNER[useLauncherSettings().settings.iconShape];
@@ -53,6 +55,18 @@ function TopHit({ app, onOpened }: { app: InstalledApp; onOpened: () => void }) 
   );
 }
 
+const Grid = memo(function Grid({ apps, onOpened }: { apps: InstalledApp[]; onOpened: () => void }) {
+  return (
+    <View style={styles.grid}>
+      {apps.map((a) => (
+        <View key={a.packageName} style={styles.cell}>
+          <InstalledAppIcon app={a} width="100%" tileSize={52} onOpened={onOpened} />
+        </View>
+      ))}
+    </View>
+  );
+});
+
 /** Search as on an iPhone: suggestions first, results as you type, the box just above the keyboard. */
 export function SearchScreen({ apps, onClose, onOpened }: Props) {
   const { settings } = useLauncherSettings();
@@ -68,12 +82,16 @@ export function SearchScreen({ apps, onClose, onOpened }: Props) {
   }, []);
 
   const suggested = useMemo(() => {
-    const opened = getOpenedApps().flatMap((p) => apps.find((a) => a.packageName === p) ?? []);
+    const byPackage = new Map(apps.map((a) => [a.packageName, a]));
+    const opened = getOpenedApps().flatMap((p) => byPackage.get(p) ?? []);
     return [...opened, ...apps.filter((a) => !opened.includes(a))].slice(0, SUGGESTED);
   }, [apps]);
   const ranked = useMemo(() => byUse(apps), [apps]);
   const q = query.trim();
-  const found = searchApps(ranked, q);
+  // The letters appear at once; the icons follow, and a letter typed meanwhile is not kept waiting for them.
+  const wanted = useDeferredValue(q);
+  const found = useMemo(() => searchApps(ranked, wanted), [ranked, wanted]);
+  const others = useMemo(() => found.slice(1, MOST + 1), [found]);
   const sum = answer(q);
   const copy = () => {
     if (sum === null) return;
@@ -114,20 +132,11 @@ export function SearchScreen({ apps, onClose, onOpened }: Props) {
   };
   const submit = () => {
     if (!q) return;
-    if (found[0]) {
-      openApp(found[0].packageName, { onOpened });
-    } else searchWeb();
+    // What is typed now, which the icons on screen may not have caught up with.
+    const [top] = searchApps(ranked, q);
+    if (top) openApp(top.packageName, { onOpened });
+    else searchWeb();
   };
-
-  const grid = (list: InstalledApp[]) => (
-    <View style={styles.grid}>
-      {list.map((a) => (
-        <View key={a.packageName} style={styles.cell}>
-          <InstalledAppIcon app={a} width="100%" tileSize={52} onOpened={onOpened} />
-        </View>
-      ))}
-    </View>
-  );
 
   return (
     <Appear style={styles.screen}>
@@ -137,7 +146,7 @@ export function SearchScreen({ apps, onClose, onOpened }: Props) {
             {!q && settings.suggestions && suggested.length > 0 && (
               <View style={styles.card}>
                 <Text style={styles.heading}>Suggestions</Text>
-                {grid(suggested)}
+                <Grid apps={suggested} onOpened={onOpened} />
               </View>
             )}
             {!!q && found.length > 0 && (
@@ -149,7 +158,8 @@ export function SearchScreen({ apps, onClose, onOpened }: Props) {
                 {found.length > 1 && (
                   <View style={styles.card}>
                     <Text style={styles.heading}>Apps</Text>
-                    {grid(found.slice(1))}
+                    <Grid apps={others} onOpened={onOpened} />
+                    {found.length > MOST + 1 && <Text style={styles.heading}>{`${found.length - MOST - 1} more. Type another letter.`}</Text>}
                   </View>
                 )}
               </>
@@ -160,7 +170,7 @@ export function SearchScreen({ apps, onClose, onOpened }: Props) {
                 <Text numberOfLines={1} adjustsFontSizeToFit style={styles.sum}>{sum.toLocaleString('en-IN', { maximumFractionDigits: 8 })}</Text>
               </Pressable>
             )}
-            {!!q && found.length === 0 && sum === null && (
+            {!!q && q === wanted && found.length === 0 && sum === null && (
               <Pressable accessibilityRole="button" onPress={searchStore} style={({ pressed }) => [styles.card, styles.line, pressed && styles.pressed]}>
                 <Ionicons name="logo-google-playstore" size={20} color="#FFFFFF" />
                 <Text numberOfLines={1} style={[styles.name, styles.flex]}>

@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useReducer, useState } from 'react';
-import { AppState, Image, ScrollView, View } from 'react-native';
+import { AppState, FlatList, Image, View } from 'react-native';
 import { ease } from '../../design/ease';
 import { SOFT_SCROLL } from '../../design/softScroll';
 import { SoftPressable as Pressable } from '../../design/SoftPressable';
@@ -32,6 +32,9 @@ const STYLE_NAMES: Record<HomeOptions['widgetStyle'], string> = { glass: 'Glass'
 const FONT_NAMES: Record<HomeOptions['font'], string> = { phone: 'Phone', narrow: 'Narrow', classic: 'Classic', typewriter: 'Typewriter', casual: 'Casual' };
 const FONT_FAMILIES: Record<HomeOptions['font'], string> = { phone: 'sans-serif', narrow: 'sans-serif-condensed', classic: 'serif', typewriter: 'monospace', casual: 'casual' };
 const PLACES = ['First', 'Second', 'Third', 'Fourth'];
+
+/** Every app on the phone: only the rows in view are drawn, with their icons. */
+const PICKS = { keyExtractor: (a: InstalledApp) => a.packageName, initialNumToRender: 10, windowSize: 5, keyboardShouldPersistTaps: 'handled' } as const;
 
 function PickRow({ app, onPick, ticked }: { app: InstalledApp; onPick: () => void; ticked?: boolean }) {
   const icon = useAppIcon(app.packageName, CORNER.rounded);
@@ -93,8 +96,11 @@ function BottomIcons() {
           placeholderTextColor={ink.muted}
           style={ui.field}
         />
-        <ScrollView {...SOFT_SCROLL} style={local.picks} keyboardShouldPersistTaps="handled">
-          {!wanted && (
+        <FlatList
+          {...SOFT_SCROLL}
+          {...PICKS}
+          style={local.picks}
+          ListHeaderComponent={wanted ? undefined : (
             <Pressable accessibilityRole="button" onPress={() => choose('')} style={local.pick}>
               <View style={local.pickIcon}>
                 <Ionicons name="refresh" size={22} color={ink.text} />
@@ -102,12 +108,9 @@ function BottomIcons() {
               <Text style={[ui.item, local.pickName]}>{slot === null ? '' : dockShortcuts[slot].key === 'phone' && hasDialer && settings.dialer ? 'Built-in Dialer' : `Phone's ${dockShortcuts[slot].label.toLowerCase()} app`}</Text>
             </Pressable>
           )}
-          {apps
-            .filter((a) => a.label.toLowerCase().includes(wanted))
-            .map((a) => (
-              <PickRow key={a.packageName} app={a} onPick={() => choose(a.packageName)} />
-            ))}
-        </ScrollView>
+          data={apps.filter((a) => a.label.toLowerCase().includes(wanted))}
+          renderItem={({ item }) => <PickRow app={item} onPick={() => choose(item.packageName)} />}
+        />
       </EditorModal>
     </>
   );
@@ -146,13 +149,14 @@ function HiddenApps() {
           placeholderTextColor={ink.muted}
           style={ui.field}
         />
-        <ScrollView {...SOFT_SCROLL} style={local.picks} keyboardShouldPersistTaps="handled">
-          {apps
-            .filter((a) => a.label.toLowerCase().includes(wanted))
-            .map((a) => (
-              <PickRow key={a.packageName} app={a} ticked={settings.hidden.includes(a.packageName)} onPick={() => flip(a.packageName)} />
-            ))}
-        </ScrollView>
+        <FlatList
+          {...SOFT_SCROLL}
+          {...PICKS}
+          style={local.picks}
+          data={apps.filter((a) => a.label.toLowerCase().includes(wanted))}
+          extraData={settings.hidden}
+          renderItem={({ item }) => <PickRow app={item} ticked={settings.hidden.includes(item.packageName)} onPick={() => flip(item.packageName)} />}
+        />
       </EditorModal>
     </>
   );

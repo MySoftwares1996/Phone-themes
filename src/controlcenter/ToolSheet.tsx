@@ -1,6 +1,7 @@
 import generateQr from 'qrcode-generator';
-import { useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 
 import { Card, Heading } from '../components/help/ui';
 import { Text, TextInput } from '../design/systemFont';
@@ -27,19 +28,35 @@ export function qrRows(text: string): boolean[][] | null {
   }
 }
 
+/** The dark squares as one drawing: a view for each made long text thousands of them, and typing stopped. */
+export function qrPath(rows: boolean[][]): string {
+  let path = '';
+  rows.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      if (!row[x]) continue;
+      let end = x;
+      while (row[end + 1]) end++;
+      const width = end - x + 1;
+      path += `M${x} ${y}h${width}v1h-${width}z`;
+      x = end;
+    }
+  });
+  return path;
+}
+
+const SIDE = 260;
+
 function Qr({ text }: { text: string }) {
-  const rows = qrRows(text);
-  if (!rows) return <Note>That is too long for a QR code.</Note>;
-  const cell = Math.floor(260 / rows.length);
+  // Typing goes first; the code follows.
+  const wanted = useDeferredValue(text);
+  const rows = useMemo(() => qrRows(wanted), [wanted]);
+  const path = useMemo(() => rows && qrPath(rows), [rows]);
+  if (!rows || !path) return <Note>That is too long for a QR code.</Note>;
   return (
     <View accessible accessibilityLabel="QR code" style={styles.qr}>
-      {rows.map((row, y) => (
-        <View key={y} style={styles.line}>
-          {row.map((dark, x) => (
-            <View key={x} style={{ width: cell, height: cell, backgroundColor: dark ? '#000000' : '#FFFFFF' }} />
-          ))}
-        </View>
-      ))}
+      <Svg width={SIDE} height={SIDE} viewBox={`0 0 ${rows.length} ${rows.length}`}>
+        <Path d={path} fill="#000000" />
+      </Svg>
     </View>
   );
 }
@@ -90,5 +107,4 @@ export function ToolSheet({ sheet, cc, onClose }: { sheet: Sheet; cc: NonNullabl
 const styles = StyleSheet.create({
   box: { minHeight: 90, textAlignVertical: 'top', paddingVertical: space.sm },
   qr: { alignSelf: 'center', padding: space.lg, backgroundColor: '#FFFFFF' },
-  line: { flexDirection: 'row' },
 });

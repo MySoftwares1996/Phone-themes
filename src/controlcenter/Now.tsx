@@ -29,7 +29,11 @@ import { SwipeAway } from './SwipeAway';
 /** Apps in the order of their newest notification. */
 export function byApp(items: AppNotification[]): AppNotification[][] {
   const groups = new Map<string, AppNotification[]>();
-  for (const n of items) groups.set(n.packageName, [...(groups.get(n.packageName) ?? []), n]);
+  for (const n of items) {
+    const group = groups.get(n.packageName);
+    if (group) group.push(n);
+    else groups.set(n.packageName, [n]);
+  }
   return [...groups.values()];
 }
 
@@ -106,7 +110,8 @@ export function Now({ items: all, onOpened }: { items: AppNotification[]; onOpen
   const [cleared, setCleared] = useState<string[]>([]);
   useEffect(() => {
     const timer = setInterval(() => {
-      setNow(Date.now());
+      // The page says nothing finer than minutes: between them it is left as it is.
+      setNow((was) => (Math.floor(was / 60_000) === Math.floor(Date.now() / 60_000) ? was : Date.now()));
       setAccess(!!LauncherKit?.hasNotificationAccess());
     }, 2000);
     return () => clearInterval(timer);
@@ -133,11 +138,6 @@ export function Now({ items: all, onOpened }: { items: AppNotification[]; onOpen
     list.filter((n) => !n.clearable).forEach((n) => controlCenter?.snoozeNotification?.(n.key, PUT_AWAY_MINUTES));
   };
 
-  // The app whose music is playing this moment.
-  const playing = () => {
-    const music = LauncherKit?.getNowPlaying?.();
-    return music?.playing ? music.packageName : undefined;
-  };
 
   // An opened stack has the page to itself, as on an iPhone; Back shuts it.
   const open = nc.stack ? byApp(shown).find((g) => g.length > 1 && expanded.includes(g[0].packageName)) : undefined;
@@ -145,7 +145,10 @@ export function Now({ items: all, onOpened }: { items: AppNotification[]; onOpen
   const shut = () => setClosing(openApp);
   useStepBack(!!open, shut);
 
-  const clearable = shown.filter((n) => !isLive(n, playing()));
+  // The app whose music is playing this moment. The phone is asked once, and only when something here can be that.
+  const music = shown.some((n) => !n.clearable) ? LauncherKit?.getNowPlaying?.() : null;
+  const playing = music?.playing ? music.packageName : undefined;
+  const clearable = shown.filter((n) => !isLive(n, playing));
   const heading = (
     <View style={styles.bar}>
       <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.heading}>Notification Center</Text>

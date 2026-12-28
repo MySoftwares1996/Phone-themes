@@ -12,6 +12,7 @@ import {digitsOnly, formatNumber} from '../logic/dial';
 import {ContactEditor} from './ContactEditor';
 import {ContactPage} from './ContactPage';
 import {glide} from '../../design/glide';
+import {lasting} from '../../design/motionPrefs';
 import {motion} from '../../design/tokens';
 
 export {useContactUI} from './context';
@@ -134,10 +135,10 @@ function PageFrame({children, closing, hidden, onGone}: {children: React.ReactNo
   const {width} = useWindowDimensions();
   const x = useRef(new Animated.Value(width)).current;
   useEffect(() => {
-    Animated.timing(x, {toValue: 0, duration: motion.enter, easing: glide, useNativeDriver: true}).start();
+    Animated.timing(x, {toValue: 0, duration: lasting(motion.enter), easing: glide, useNativeDriver: true}).start();
   }, [x]);
   useEffect(() => {
-    if (closing) Animated.timing(x, {toValue: width, duration: 200, easing: Easing.in(Easing.cubic), useNativeDriver: true}).start(() => onGone());
+    if (closing) Animated.timing(x, {toValue: width, duration: lasting(200), easing: Easing.in(Easing.cubic), useNativeDriver: true}).start(() => onGone());
     // onGone is stable per page
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [closing]);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
 import { LauncherKit, type DefaultApps, type InstalledApp } from '../../modules/launcher-kit';
@@ -29,57 +29,70 @@ function writeCache(key: string, value: unknown) {
 /** At most one reload of the app list in this time (the rest wait for its end). */
 const RELOAD_GAP_MS = 8000;
 
-/** Installed apps and the phone's default dock apps; reloads when the launcher comes back to the front. */
-export function useInstalledApps() {
-  // Start from what was shown last time (instant), then check the phone in the background.
-  const [apps, setApps] = useState<InstalledApp[]>(() => readCache<InstalledApp[]>(CACHE_KEY, []));
-  const [defaults, setDefaults] = useState<DefaultApps>(() => readCache(DEFAULTS_KEY, NO_DEFAULTS));
+type Known = { apps: InstalledApp[]; defaults: DefaultApps };
 
-  const reload = useCallback(() => {
-    if (!LauncherKit) return;
-    LauncherKit.getInstalledAppsAsync()
-      .then((fresh) => {
-        // Unchanged lists keep their identity: no re-render, no icon reloading.
-        setApps((prev) => {
-          if (JSON.stringify(prev) === JSON.stringify(fresh)) return prev;
-          writeCache(CACHE_KEY, fresh);
-          return fresh;
-        });
-      })
-      .catch(noted('useInstalledApps'));
-    LauncherKit.getDefaultAppsAsync()
-      .then((fresh) => {
-        setDefaults((prev) => {
-          if (JSON.stringify(prev) === JSON.stringify(fresh)) return prev;
-          writeCache(DEFAULTS_KEY, fresh);
-          return fresh;
-        });
-      })
-      .catch(noted('useInstalledApps'));
-  }, []);
+// One list for the home screen, Settings and Control Center: each kept its own, and read every app from the phone again
+// whenever it opened.
+let known: Known | null = null;
+let last = 0;
+let pending: ReturnType<typeof setTimeout> | undefined;
+const listeners = new Set<() => void>();
 
-  useEffect(() => {
+/** Starts from what was shown last time (instant); the phone is then asked in the background. */
+const get = () => (known ??= { apps: readCache<InstalledApp[]>(CACHE_KEY, []), defaults: readCache(DEFAULTS_KEY, NO_DEFAULTS) });
+
+/** Unchanged lists keep their identity: no re-render, no icon reloading. */
+function keep<K extends keyof Known>(what: K, key: string, fresh: Known[K]) {
+  if (listeners.size === 0 || JSON.stringify(get()[what]) === JSON.stringify(fresh)) return;
+  known = { ...get(), [what]: fresh };
+  writeCache(key, fresh);
+  listeners.forEach((l) => l());
+}
+
+function reload() {
+  clearTimeout(pending);
+  pending = undefined;
+  if (!LauncherKit) return;
+  last = Date.now();
+  LauncherKit.getInstalledAppsAsync()
+    .then((fresh) => keep('apps', CACHE_KEY, fresh))
+    .catch(noted('useInstalledApps'));
+  LauncherKit.getDefaultAppsAsync()
+    .then((fresh) => keep('defaults', DEFAULTS_KEY, fresh))
+    .catch(noted('useInstalledApps'));
+}
+
+/**
+ * Picks up installs and uninstalls on the way back home. Reading every app's name is real work, so quick
+ * back-and-forth (open an app, Home, another app, Home...) reads once, and a change shows within seconds.
+ */
+function reloadSoon() {
+  if (pending) return;
+  const wait = RELOAD_GAP_MS - (Date.now() - last);
+  if (wait <= 0) reload();
+  else pending = setTimeout(reload, wait);
+}
+
+let watching: { remove: () => void } | undefined;
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  if (listeners.size === 1) {
+    watching = AppState.addEventListener('change', (state) => state === 'active' && reloadSoon());
     reload();
-    // Picks up installs and uninstalls on the way back home. Reading every app's name is real work, so quick
-    // back-and-forth (open an app, Home, another app, Home...) reads once, and a change shows within seconds.
-    let last = Date.now();
-    let pending: ReturnType<typeof setTimeout> | undefined;
-    const run = () => {
-      pending = undefined;
-      last = Date.now();
-      reload();
-    };
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state !== 'active' || pending) return;
-      const wait = RELOAD_GAP_MS - (Date.now() - last);
-      if (wait <= 0) run();
-      else pending = setTimeout(run, wait);
-    });
-    return () => {
-      sub.remove();
-      clearTimeout(pending);
-    };
-  }, [reload]);
+  }
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size > 0) return;
+    watching?.remove();
+    clearTimeout(pending);
+    pending = undefined;
+    known = null;
+  };
+}
 
+/** Installed apps and the phone's default dock apps; read again when the launcher comes back to the front. */
+export function useInstalledApps() {
+  const { apps, defaults } = useSyncExternalStore(subscribe, get);
   return { apps, defaults, available: !!LauncherKit };
 }

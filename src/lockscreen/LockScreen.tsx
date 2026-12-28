@@ -1241,6 +1241,8 @@ function LockPage({
         <Pressable
           onLongPress={preview ? undefined : customize}
           delayLongPress={600}
+          // In the editor's picture it does nothing: to a screen reader it was a button with no name.
+          accessible={!preview}
           accessibilityHint="Touch and hold to customize the lock screen"
         >
           {!edit && <Padlock onPress={preview ? undefined : unlock} />}

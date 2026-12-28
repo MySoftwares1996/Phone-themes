@@ -25,6 +25,7 @@ import {Welcome} from './screens/Welcome';
 import {formatNumber, isBlankNumber} from './logic/dial';
 import {elapsedSec, formatElapsed} from './logic/format';
 import {glide} from '../design/glide';
+import {lasting} from '../design/motionPrefs';
 import {motion} from '../design/tokens';
 
 // Memoised so the tab bar shrinking/growing (which re-renders this component) never re-renders the lists.
@@ -97,18 +98,18 @@ function Main({dial, tab}: LaunchProps) {
     setVisited(v => (v.has(id) ? v : new Set(v).add(id)));
     setCurrent(id);
     fade.setValue(0.4);
-    Animated.timing(fade, {toValue: 1, duration: 170, easing: Easing.out(Easing.quad), useNativeDriver: true}).start();
+    Animated.timing(fade, {toValue: 1, duration: lasting(170), easing: Easing.out(Easing.quad), useNativeDriver: true}).start();
   };
   const openSettings = (page: SettingsPage | 'root') => {
     const wasClosed = settings === null;
     setSettings(page);
     if (wasClosed) {
       slide.setValue(1);
-      Animated.timing(slide, {toValue: 0, duration: motion.enter, easing: glide, useNativeDriver: true}).start();
+      Animated.timing(slide, {toValue: 0, duration: lasting(motion.enter), easing: glide, useNativeDriver: true}).start();
     }
   };
   const closeSettings = () => {
-    Animated.timing(slide, {toValue: 1, duration: 200, easing: Easing.in(Easing.cubic), useNativeDriver: true}).start(() => setSettings(null));
+    Animated.timing(slide, {toValue: 1, duration: lasting(200), easing: Easing.in(Easing.cubic), useNativeDriver: true}).start(() => setSettings(null));
   };
   const back = () => {
     if (settings && settings !== 'root') setSettings('root');

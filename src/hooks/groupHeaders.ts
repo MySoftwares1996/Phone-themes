@@ -15,9 +15,17 @@ const wordless = (n: AppNotification) => n.text === NO_WORDS && n.title === (n.a
  * open". It is left out while the app's real ones are listed; a sale drawn with a layout of its own stays.
  */
 export function withoutHeaders(items: AppNotification[]): AppNotification[] {
+  if (!items.some(wordless)) return items;
+  // When each app's real ones were posted.
+  const real = new Map<string, number[]>();
+  for (const n of items) {
+    if (wordless(n)) continue;
+    const times = real.get(n.packageName);
+    if (times) times.push(n.postTime);
+    else real.set(n.packageName, [n.postTime]);
+  }
   return items.filter((n) => {
-    if (!wordless(n)) return true;
-    const real = items.filter((o) => o.packageName === n.packageName && !wordless(o));
-    return !real.some((o) => n.key.includes(HEADER_NUMBER) || Math.abs(o.postTime - n.postTime) <= TOGETHER_MS);
+    const times = wordless(n) && real.get(n.packageName);
+    return !times || !(n.key.includes(HEADER_NUMBER) || times.some((at) => Math.abs(at - n.postTime) <= TOGETHER_MS));
   });
 }

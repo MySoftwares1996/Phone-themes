@@ -39,9 +39,9 @@ export function findDuplicates(people: ContactPerson[], dismissed: ReadonlySet<s
   const byName = new Map<string, number[]>();
   const add = (m: Map<string, number[]>, k: string, id: number) => {
     const list = m.get(k);
-    if (list) {
-      if (!list.includes(id)) list.push(id);
-    } else m.set(k, [id]);
+    if (!list) m.set(k, [id]);
+    // One person's rows come together, so only the last one can be the same person.
+    else if (list[list.length - 1] !== id) list.push(id);
   };
   for (const p of people) {
     for (const n of p.numbers) {

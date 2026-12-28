@@ -18,6 +18,20 @@ export interface ContactPerson {
   starred: boolean;
 }
 
+// Plain letters, digits and spaces stand in the same order by their codes as by the phone's language rules, which are
+// asked of Android one pair at a time: with a full address book that took seconds.
+const PLAIN = /^[a-z0-9 ]*$/;
+
+function byName<T extends {name: string}>(list: T[]): T[] {
+  return list
+    .map(item => {
+      const key = item.name.toLowerCase();
+      return {item, key, plain: PLAIN.test(key)};
+    })
+    .sort((a, b) => (a.key === b.key ? 0 : a.plain && b.plain ? (a.key < b.key ? -1 : 1) : a.key.localeCompare(b.key)))
+    .map(x => x.item);
+}
+
 // Several screens ask for the same list: merged and sorted once (name sorting is slow on a phone).
 const merged = new WeakMap<ContactEntry[], ContactPerson[]>();
 
@@ -49,9 +63,9 @@ export function toPeople(entries: ContactEntry[]): ContactPerson[] {
       starred: rows.some(r => r.starred),
     });
   });
-  people.sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
-  merged.set(entries, people);
-  return people;
+  const sorted = byName(people);
+  merged.set(entries, sorted);
+  return sorted;
 }
 
 /** Fast number -> contact lookup (bucketed by the last digits, confirmed with a fuzzy compare). */

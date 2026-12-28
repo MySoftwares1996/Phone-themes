@@ -41,17 +41,25 @@ export function ContactsScreen() {
   const {items, offsets, letters} = useMemo(() => {
     const q = deferred.trim();
     const digits = digitsOnly(q).replace(/\D/g, '');
-    const list = q ? people.filter(p => p.name.toLowerCase().includes(q.toLowerCase()) || (digits.length > 0 && p.numbers.some(n => digitsOnly(n).includes(digits)))) : people;
+    const words = q.toLowerCase();
+    const list = q ? people.filter(p => p.name.toLowerCase().includes(words) || (digits.length > 0 && p.numbers.some(n => digitsOnly(n).includes(digits)))) : people;
     // "#" (names that don't start with A–Z) goes last, like iOS.
-    const sorted = q ? list : [...list.filter(p => letterOf(p.name) !== '#'), ...list.filter(p => letterOf(p.name) === '#')];
+    let sorted = list;
+    if (!q) {
+      const named: ContactPerson[] = [];
+      const others: ContactPerson[] = [];
+      for (const p of list) (letterOf(p.name) === '#' ? others : named).push(p);
+      sorted = named.concat(others);
+    }
+    const first = sorted.map(p => letterOf(p.name));
     const out: Item[] = [];
     const offs: number[] = [];
     const index: {letter: string; at: number}[] = [];
     let y = 0;
     sorted.forEach((p, i) => {
-      const L = letterOf(p.name);
-      const prev = i > 0 ? letterOf(sorted[i - 1].name) : null;
-      const next = i < sorted.length - 1 ? letterOf(sorted[i + 1].name) : null;
+      const L = first[i];
+      const prev = first[i - 1] ?? null;
+      const next = first[i + 1] ?? null;
       if (!q && L !== prev) {
         index.push({letter: L, at: out.length});
         out.push({kind: 'letter', letter: L});

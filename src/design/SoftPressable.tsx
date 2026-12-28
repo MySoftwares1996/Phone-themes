@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 
 import { useGive } from './useGive';
@@ -12,27 +12,29 @@ const WIDE = 200;
 
 /** Pressable, giving softly under the finger. */
 export function SoftPressable({ style, onPressIn, onPressOut, onLayout, ...props }: PressableProps) {
-  const [size, setSize] = useState({ width: 0, height: 0 });
+  // Looked at only when a finger comes down, so being measured does not draw the button (and all in it) again.
+  const size = useRef({ width: 0, height: 0 });
+  // Only a style that asks about it is worked out again while pressed.
+  const asks = typeof style === 'function';
   const [pressed, setPressed] = useState(false);
-  const still = !(props.onPress || props.onLongPress) || props.disabled || size.height > BUTTON_MAX_HEIGHT;
-  const give = useGive(size.width > WIDE ? 0.965 : 0.93);
-  const own = (typeof style === 'function' ? style({ pressed }) : style) as StyleProp<ViewStyle>;
+  const give = useGive();
+  const own = (asks ? style({ pressed }) : style) as StyleProp<ViewStyle>;
   const transform = StyleSheet.flatten(own)?.transform;
   return (
     <AnimatedPressable
       {...props}
       onLayout={(e) => {
-        const { width, height } = e.nativeEvent.layout;
-        setSize({ width, height });
+        size.current = e.nativeEvent.layout;
         onLayout?.(e);
       }}
       onPressIn={(e) => {
-        setPressed(true);
-        if (!still) give.onPressIn();
+        if (asks) setPressed(true);
+        const { width, height } = size.current;
+        if ((props.onPress || props.onLongPress) && !props.disabled && height <= BUTTON_MAX_HEIGHT) give.onPressIn(width > WIDE ? 0.965 : 0.93);
         onPressIn?.(e);
       }}
       onPressOut={(e) => {
-        setPressed(false);
+        if (asks) setPressed(false);
         give.onPressOut();
         onPressOut?.(e);
       }}

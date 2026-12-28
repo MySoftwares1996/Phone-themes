@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
   Image,
   Modal,
@@ -89,8 +89,20 @@ function chosen(id: Section, lock: LockConfig): string {
   }
 }
 
-/** A small picture of the wallpaper with the clock on it, as this style would look. */
-function Thumb({ lock, width, clock }: { lock: LockConfig; width: number; clock?: boolean }) {
+type Picture = { lock: LockConfig; width: number; clock?: boolean };
+
+/** Whether two pictures would look the same. Without the clock, only the wallpaper shows. */
+function samePicture(a: Picture, b: Picture) {
+  if (a.width !== b.width || a.clock !== b.clock) return false;
+  if (a.clock) return JSON.stringify(a.lock) === JSON.stringify(b.lock);
+  return a.lock.wallpaper === b.lock.wallpaper && a.lock.photo === b.lock.photo && a.lock.depth === b.lock.depth && a.lock.live === b.lock.live;
+}
+
+/**
+ * A small picture of the wallpaper with the clock on it, as this style would look. Each is a drawn scene: with a slider
+ * moving, only the ones that change are drawn again.
+ */
+const Thumb = memo(function Thumb({ lock, width, clock }: Picture) {
   const screen = useWindowDimensions();
   const scale = width / screen.width;
   const background = wallpaperOf(lock);
@@ -127,7 +139,7 @@ function Thumb({ lock, width, clock }: { lock: LockConfig; width: number; clock?
       </View>
     </View>
   );
-}
+}, samePicture);
 
 /** Earbud battery needs "Nearby devices" access (asked once, on builds that have the widget). */
 function askForBuds(id: LockWidget) {
@@ -662,8 +674,8 @@ function Options({ section, lock, set }: { section: Section; lock: LockConfig; s
   }
 }
 
-/** A small live picture of a saved screen. */
-export function Mini({ lock, scale }: { lock: LockConfig; scale: number }) {
+/** A small live picture of a saved screen. Swiping from one to the next leaves them all as they are. */
+export const Mini = memo(function Mini({ lock, scale }: { lock: LockConfig; scale: number }) {
   const { width, height } = useWindowDimensions();
   return (
     <View pointerEvents="none" style={[styles.miniBox, { width: width * scale, height: height * scale, borderRadius: 36 * scale }]}>
@@ -672,7 +684,7 @@ export function Mini({ lock, scale }: { lock: LockConfig; scale: number }) {
       </View>
     </View>
   );
-}
+});
 
 /** What a few widgets look like, to pick from at a glance (sample figures, not the phone's). */
 const SAMPLES: Partial<Record<LockWidget, string>> = { weather: '28°', battery: '82%', date: 'Mon 28', event: '10:30', world: '14:05', week: 'W 53', storage: '64 GB' };

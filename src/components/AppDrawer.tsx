@@ -1,9 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect, useMemo, useState, type ComponentRef, type RefObject } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState, type ComponentRef, type RefObject } from 'react';
 import {
   Animated,
+  AppState,
   FlatList,
   PanResponder,
   StyleSheet,
@@ -19,6 +20,7 @@ import { groupApps, type AppGroup } from '../appGroups';
 import { groupTitle, useGroupConfig, useGroupMoves } from '../appMenu';
 import { useBackLayer } from '../backStack';
 import { over } from '../design/blend';
+import { SOFT_SCROLL } from '../design/softScroll';
 import { appGrid, radius, space, type } from '../design/tokens';
 import { usePowerSave } from '../hooks/powerSave';
 import { byUse, getOpenedApps } from '../openedApps';
@@ -116,14 +118,19 @@ const SHEET_BASE = [18, 18, 26] as const;
 const SEARCH_ROOM = 64;
 
 /** Packages as the installed apps they are, in the same order; those gone meanwhile are left out. */
-const appsOf = (packages: string[], apps: InstalledApp[]) =>
-  packages.flatMap((p) => apps.find((a) => a.packageName === p) ?? []);
+const appsOf = (packages: string[], apps: InstalledApp[]) => {
+  if (packages.length === 0) return [];
+  const byPackage = new Map(apps.map((a) => [a.packageName, a]));
+  return packages.flatMap((p) => byPackage.get(p) ?? []);
+};
+/** How long after it is let go the sheet has slid away. */
+const GONE_MS = 400;
 
 /** A row of the list: one app, or one App Library group. */
 type Entry = InstalledApp | AppGroup;
 
 /** Every app on the phone, as one A to Z grid or in App Library groups, with a way to search when that is on. */
-export function AppDrawer({ open, controller, blurTarget, apps, available, onClose, onSearch, covered }: Props) {
+export const AppDrawer = memo(function AppDrawer({ open, controller, blurTarget, apps, available, onClose, onSearch, covered }: Props) {
   const { settings } = useLauncherSettings();
   const [groupName, setGroupName] = useState<string | null>(null);
   const [listHeight, setListHeight] = useState(0);
@@ -173,7 +180,23 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
   }, [open, topGesture]);
   const moves = useGroupMoves();
   const groupConfig = useGroupConfig();
-  // Made again each time the drawer opens or closes, so the boxes don't move while a finger is on them.
+  // Made again out of sight: once the drawer has slid away, and on the way back from an app. So nothing is left to do
+  // as it opens, and the boxes don't move while a finger is on them.
+  const [round, setRound] = useState(0);
+  useEffect(() => {
+    if (open || !library) return;
+    let id: ReturnType<typeof setTimeout> | undefined;
+    const again = () => {
+      clearTimeout(id);
+      id = setTimeout(() => setRound((n) => n + 1), GONE_MS);
+    };
+    again();
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && again());
+    return () => {
+      clearTimeout(id);
+      sub.remove();
+    };
+  }, [open, library]);
   const groups = useMemo(() => {
     if (!library) return [];
     const special = [
@@ -183,7 +206,7 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
     // In every box the most opened app comes first.
     return [...special, ...groupApps(apps, moves, groupConfig.custom).map((g) => ({ ...g, title: groupTitle(g.name, groupConfig) }))].filter((g) => g.apps.length > 0).map((g) => ({ ...g, apps: byUse(g.apps) }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [library, apps, open, settings.suggestions, moves, groupConfig]);
+  }, [library, apps, round, settings.suggestions, moves, groupConfig]);
   const group = groups.find((g) => g.name === groupName);
   // An open group is a box over the groups, which stay where they were.
   const showGroups = library;
@@ -200,11 +223,27 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
   const [width, setWidth] = useState(0);
   const tile = width ? Math.min(ICON_DP[settings.iconSize], Math.floor((width - appGrid.pad * 2) / settings.columns) - 6) : ICON_DP[settings.iconSize];
 
-  const goTo = (name: string | null) => {
-    setGroupName(name);
-    // A group's box starts at its top; the groups behind it are where they were left.
-    setAtTop(name !== null || topGesture.restsAtTop);
-  };
+  const goTo = useCallback(
+    (name: string | null) => {
+      setGroupName(name);
+      // A group's box starts at its top; the groups behind it are where they were left.
+      setAtTop(name !== null || topGesture.restsAtTop);
+    },
+    [topGesture],
+  );
+  const cell = settings.columns;
+  const renderItem = useCallback(
+    ({ item }: { item: Entry }) =>
+      'packageName' in item ? (
+        <View style={{ width: `${100 / cell}%`, height: rowHeight }}>
+          {/* Opening an app hides the drawer, so Home returns to the home screen. */}
+          <InstalledAppIcon app={item} width="100%" tileSize={tile} onOpened={onClose} />
+        </View>
+      ) : (
+        <GroupCard group={item} onOpenGroup={goTo} onOpened={onClose} />
+      ),
+    [cell, rowHeight, tile, onClose, goTo],
+  );
   useBackLayer(open && !!group, () => goTo(null));
   useEffect(() => topGesture.setOnLeftTop(() => setAtTop(false)), [topGesture]);
   const onScrollSettled = (y: number) => setAtTop(y <= 0);
@@ -261,6 +300,7 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
                 {...topGesture.handlers}
               >
                 <FlatList<Entry>
+                  {...SOFT_SCROLL}
                   // A new list for each view: a FlatList cannot change its number of columns.
                   key={columns}
                   ref={(list) => topGesture.setList(list as FlatList<unknown> | null)}
@@ -270,16 +310,7 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
                   keyExtractor={(a) => ('packageName' in a ? a.packageName : a.name)}
                   onScrollEndDrag={(e) => onListSettled(e.nativeEvent.contentOffset.y)}
                   onMomentumScrollEnd={(e) => onListSettled(e.nativeEvent.contentOffset.y)}
-                  renderItem={({ item }) =>
-                    'packageName' in item ? (
-                      <View style={{ width: `${100 / settings.columns}%`, height: rowHeight }}>
-                        {/* Opening an app hides the drawer, so Home returns to the home screen. */}
-                        <InstalledAppIcon app={item} width="100%" tileSize={tile} onOpened={onClose} />
-                      </View>
-                    ) : (
-                      <GroupCard group={item} onOpenGroup={() => goTo(item.name)} onOpened={onClose} />
-                    )
-                  }
+                  renderItem={renderItem}
                   contentContainerStyle={[styles.list, { paddingTop: topPad, paddingBottom: bottomPad }]}
                 />
               </View>
@@ -314,7 +345,7 @@ export function AppDrawer({ open, controller, blurTarget, apps, available, onClo
       </Animated.View>
     </ThemeProvider>
   );
-}
+});
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },

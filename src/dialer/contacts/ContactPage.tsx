@@ -25,6 +25,10 @@ import {ContactRoute, useContactUI} from './context';
 
 type PageRoute = Extract<ContactRoute, {kind: 'contact'} | {kind: 'number'}>;
 
+/** Calls shown at first, and how many each tap adds: hundreds drawn at once froze the page. */
+const FEW = 6;
+const MORE = 50;
+
 const KIND_ICON: IconName[] = ['messageFill', 'phoneFill', 'video'];
 
 /** A contact (or an unknown number) as a full-colour poster page, with everything about them below it. */
@@ -39,7 +43,7 @@ export function ContactPage({route, onBack}: {route: PageRoute; onBack: () => vo
   const [form, setForm] = useState<ContactForm | null>(null);
   const [apps, setApps] = useState<ContactApp[]>([]);
   const [recs, setRecs] = useState<RecordingFile[]>([]);
-  const [allHistory, setAllHistory] = useState(false);
+  const [rows, setRows] = useState(FEW);
   const [numberMenu, setNumberMenu] = useState<string | null>(null);
   const [chooseCall, setChooseCall] = useState<'call' | 'sms' | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -244,7 +248,7 @@ export function ContactPage({route, onBack}: {route: PageRoute; onBack: () => vo
               <Waveform seed={f.name} />
             </Line>
           ))}
-          {(allHistory ? history : history.slice(0, 6)).map(h => (
+          {history.slice(0, rows).map(h => (
             <Line key={h.id} index={1}>
               <CallTypeIcon type={h.type} size={18} />
               <View style={{flex: 1, marginLeft: 12}}>
@@ -254,9 +258,9 @@ export function ContactPage({route, onBack}: {route: PageRoute; onBack: () => vo
               <Text style={{color: t.sub, fontSize: 14, fontVariant: ['tabular-nums']}}>{h.durationSec > 0 ? formatDuration(h.durationSec) : '—'}</Text>
             </Line>
           ))}
-          {history.length > 6 ? (
-            <Line index={1} onPress={() => setAllHistory(a => !a)}>
-              <Text style={{color: t.primary, fontSize: 16}}>{allHistory ? 'Show less' : `Show all ${history.length} calls`}</Text>
+          {history.length > FEW ? (
+            <Line index={1} onPress={() => setRows(n => (n >= history.length ? FEW : n + MORE))}>
+              <Text style={{color: t.primary, fontSize: 16}}>{rows >= history.length ? 'Show less' : history.length - rows > MORE ? `Show ${MORE} more of ${history.length} calls` : `Show all ${history.length} calls`}</Text>
             </Line>
           ) : null}
         </Card>

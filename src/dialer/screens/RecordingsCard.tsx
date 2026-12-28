@@ -14,6 +14,9 @@ import {toast} from '../toast';
 
 const RETENTION: [string, number][] = [['Forever', 0], ['30 days', 30], ['90 days', 90], ['1 year', 365]];
 
+/** Rows drawn at a time. */
+const MORE = 50;
+
 /** Who a recording is with: the contact's name when the file is named after a number we know. */
 function useTitle() {
   const {index} = useData();
@@ -35,6 +38,13 @@ export function RecordingsCard() {
   useEffect(() => {
     load();
   }, [load]);
+  // Shortening the time deletes the older ones at once: asked first, when there are any.
+  const [shorter, setShorter] = useState<{days: number; old: number} | null>(null);
+  const keepFor = (days: number) => {
+    set('retention_days', days);
+    Native.purgeRecordings().then(load).catch(quiet);
+  };
+  const [rows, setRows] = useState(MORE);
   const total = files.reduce((a, f) => a + f.size, 0);
   const keep = Math.max(0, RETENTION.findIndex(([, d]) => d === get('retention_days')));
 
@@ -46,14 +56,16 @@ export function RecordingsCard() {
             options={RETENTION.map(([l]) => l)}
             selected={keep}
             onSelect={i => {
-              set('retention_days', RETENTION[i][1]);
-              Native.purgeRecordings().then(load).catch(quiet);
+              const days = RETENTION[i][1];
+              const old = days ? files.filter(f => Date.now() - f.modified > days * 86_400_000).length : 0;
+              if (old) setShorter({days, old});
+              else keepFor(days);
             }}
           />
         </View>
       </Group>
       <Group header={`${files.length} recording${files.length === 1 ? '' : 's'} · ${formatBytes(total)}`} footer={files.length === 0 ? 'Recordings you make during calls appear here.' : 'Tap to play. Press and hold to share or delete.'}>
-        {files.map(f => {
+        {files.slice(0, rows).map(f => {
           const {date} = parseRecording(f.name);
           return (
             <Cell
@@ -70,7 +82,17 @@ export function RecordingsCard() {
             />
           );
         })}
+        {files.length > rows ? <Cell title={`Show ${Math.min(MORE, files.length - rows)} more`} titleColor={t.primary} onPress={() => setRows(n => n + MORE)} /> : null}
       </Group>
+      <Confirm
+        visible={shorter !== null}
+        title={shorter ? `Delete ${shorter.old} older ${shorter.old === 1 ? 'recording' : 'recordings'} now?` : ''}
+        message="They are past the time you chose. This cannot be undone."
+        confirm="Delete"
+        destructive
+        onCancel={() => setShorter(null)}
+        onConfirm={() => shorter && keepFor(shorter.days)}
+      />
       <ActionSheet
         visible={menu !== null}
         onClose={() => setMenu(null)}

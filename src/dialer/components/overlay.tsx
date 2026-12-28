@@ -8,6 +8,7 @@ import {useTheme} from '../theme';
 import {Icon, IconName} from './Icon';
 import {Blur, Glass} from './glass';
 import {glide} from '../../design/glide';
+import {lasting} from '../../design/motionPrefs';
 import {motion} from '../../design/tokens';
 
 /**
@@ -22,9 +23,9 @@ function useOverlay(visible: boolean) {
   useEffect(() => {
     if (visible) {
       setMounted(true);
-      Animated.timing(a, {toValue: 1, duration: motion.enter, easing: glide, useNativeDriver: true}).start();
+      Animated.timing(a, {toValue: 1, duration: lasting(motion.enter), easing: glide, useNativeDriver: true}).start();
     } else {
-      Animated.timing(a, {toValue: 0, duration: 170, easing: Easing.in(Easing.quad), useNativeDriver: true}).start(({finished}) => {
+      Animated.timing(a, {toValue: 0, duration: lasting(170), easing: Easing.in(Easing.quad), useNativeDriver: true}).start(({finished}) => {
         if (!finished) return; // opened again before it had closed
         setMounted(false);
         const run = after.current;

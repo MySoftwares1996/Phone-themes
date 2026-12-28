@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 
 import { Chips } from '../components/help/homeScreen';
@@ -95,7 +95,11 @@ export function History({ cc }: { cc: Cc }) {
       .then(() => setReminded(`Reminder set for ${whenText(at, Date.now())}`))
       .catch(noted('history'));
   };
-  const all = decorate(items, overrides);
+  const all = useMemo(() => decorate(items, overrides), [items, overrides]);
+  // Typing stays quick: the list follows a moment later.
+  const wanted = useDeferredValue(filter);
+  const shown = useMemo(() => filterHistory(all, wanted, now), [all, wanted, now]);
+  const stats = useMemo(() => historyStats(all, now), [all, now]);
 
   if (page === 'rules') return <Rules apps={items} onClose={() => setPage('list')} />;
   if (page === 'stats') return <Statistics items={all} now={now} onClose={() => setPage('list')} />;
@@ -131,8 +135,6 @@ export function History({ cc }: { cc: Cc }) {
     );
   }
 
-  const shown = filterHistory(all, filter, now);
-  const stats = historyStats(all, now);
   const visible = shown.slice(0, PAGE_SIZE);
   const groups = order === 'app' ? groupByApp(visible) : [{ packageName: '', appName: '', items: visible }];
 

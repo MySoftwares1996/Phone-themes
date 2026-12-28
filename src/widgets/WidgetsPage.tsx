@@ -4,7 +4,7 @@ import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { PopIn } from '../design/PopIn';
 import { WIDGET_STYLES } from '../settings/homeOptions';
 import { useLauncherSettings } from '../settings/LauncherSettings';
-import { type ComponentProps, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type ComponentProps, memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -343,7 +343,7 @@ function EditableWidget({
   fits: (shape: Shape) => boolean;
   onEdit: () => void;
   onRemove: () => void;
-  onHold: () => void;
+  onHold: (id: string) => void;
   /** Dropped after moving by dx, dy. */
   onDrop: (dx: number, dy: number) => void;
   onResize: (shape: Shape) => void;
@@ -358,6 +358,8 @@ function EditableWidget({
     : widget.type === 'shortcuts'
       ? { width: unit * 2 + GAP, height: ICON_ROW }
       : frameOf(widget.size, unit, factor);
+  const { id } = widget;
+  const hold = useCallback(() => onHold(id), [onHold, id]);
   const [drag] = useState(() => new WidgetDrag());
   const [dragging, setDragging] = useState(false);
   /** Size shown by the outline while the corner is dragged. */
@@ -415,7 +417,7 @@ function EditableWidget({
           active={active}
           apps={apps}
           editing={editing}
-          onLongPress={onHold}
+          onLongPress={hold}
         />
         {editing && (
           <>
@@ -746,7 +748,7 @@ function WidgetGallery({
 /** How long a removed widget can be brought back. */
 const UNDO_MS = 6000;
 
-export function WidgetsPage({
+export const WidgetsPage = memo(function WidgetsPage({
   apps,
   active,
   onOpenSettings,
@@ -917,6 +919,10 @@ export function WidgetsPage({
     layout.place(id, page, best);
   };
   const onMoving = useCallback((x: number) => pages.dragAt(x), [pages]);
+  const onHold = useCallback((id: string) => {
+    hapticLong();
+    setMenuFor(id);
+  }, []);
 
   // The widget just removed, for as long as Undo is offered. It is let go of when the offer ends.
   const [removed, setRemoved] = useState<{ w: PlacedWidget; at: number } | null>(null);
@@ -1073,10 +1079,7 @@ export function WidgetsPage({
                           apps={apps}
                           onEdit={() => setMenuFor(w.id)}
                           onRemove={() => removeWidget(w)}
-                          onHold={() => {
-                            hapticLong();
-                            setMenuFor(w.id);
-                          }}
+                          onHold={onHold}
                           fits={(shape) => fitsList(withShape(w.id, shape))}
                           onDrop={(dx, dy) => dropAt(w.id, dx, dy)}
                           onResize={(shape) => layout.resize(w.id, shape.size, shape.step)}
@@ -1184,7 +1187,7 @@ export function WidgetsPage({
       />
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   appPick: { gap: 8, paddingVertical: 6 },

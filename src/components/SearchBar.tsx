@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { memo } from 'react';
 import { StyleSheet } from 'react-native';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { Text } from '../design/systemFont';
@@ -6,7 +7,7 @@ import { Text } from '../design/systemFont';
 import { hitSlopFor, radius, space, type } from '../design/tokens';
 
 /** The small Search button above the dock, as on an iPhone: opens the search screen. */
-export function SearchBar({ onPress }: { onPress: () => void }) {
+export const SearchBar = memo(function SearchBar({ onPress }: { onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="search"
@@ -19,7 +20,7 @@ export function SearchBar({ onPress }: { onPress: () => void }) {
       <Text style={styles.text}>Search</Text>
     </Pressable>
   );
-}
+});
 
 const styles = StyleSheet.create({
   pill: {

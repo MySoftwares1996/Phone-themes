@@ -1,6 +1,6 @@
 import React, {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState} from 'react';
 import {AppState} from 'react-native';
-import {Native, onNativeRaw, quiet} from './native';
+import {Native, front, onFront, onNativeRaw, quiet} from './native';
 import type {CallEntry} from './logic/recents';
 import type {ContactEntry} from './logic/contacts';
 import {ContactIndex} from './logic/contacts';
@@ -18,7 +18,12 @@ const Ctx = createContext<DataCtx>({recents: [], contacts: [], index: new Contac
 export const useData = () => useContext(Ctx);
 
 // Kept while the app lives: opening the phone screen again shows the last lists at once, not a blank page.
-let last: {recents: CallEntry[]; contacts: ContactEntry[]; shown: {recents: string; contacts: string}} | null = null;
+let last: {recents: CallEntry[]; contacts: ContactEntry[]} | null = null;
+
+/** The same rows with the same values, whatever the length: two lists are the same far sooner than two long texts. */
+function sameRows<T extends object>(a: T[], b: T[]): boolean {
+  return a.length === b.length && a.every((row, i) => (Object.keys(row) as (keyof T)[]).every(k => row[k] === b[i][k]));
+}
 
 /** Loads the call log + contacts, and reloads when the app resumes or either changes. */
 export function DataProvider({children}: {children: React.ReactNode}) {
@@ -28,7 +33,7 @@ export function DataProvider({children}: {children: React.ReactNode}) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // What is on screen now: the same answer again (most returns to the app) redraws and re-sorts nothing.
-  const shown = useRef({...(last?.shown ?? {recents: '', contacts: ''})});
+  const shown = useRef({recents, contacts});
 
   const reads = useRef(0);
 
@@ -37,20 +42,11 @@ export function DataProvider({children}: {children: React.ReactNode}) {
     // Each list on its own: a failure in one (e.g. a missing permission) must not blank the other.
     const [r, c] = await Promise.allSettled([Native.recents(), Native.contacts()]);
     if (read !== reads.current) return; // a newer read is on its way
-    const fresh = (key: keyof typeof shown.current, value: unknown) => {
-      const text = JSON.stringify(value);
-      if (text === shown.current[key]) return false;
-      shown.current[key] = text;
-      return true;
-    };
-    if (r.status === 'fulfilled' && fresh('recents', r.value)) setRecents(r.value);
-    if (c.status === 'fulfilled' && fresh('contacts', c.value)) setContacts(c.value);
+    const now = shown.current;
+    if (r.status === 'fulfilled' && !sameRows(now.recents, r.value)) setRecents((now.recents = r.value));
+    if (c.status === 'fulfilled' && !sameRows(now.contacts, c.value)) setContacts((now.contacts = c.value));
     setReady(true);
-    last = {
-      recents: r.status === 'fulfilled' ? r.value : (last?.recents ?? []),
-      contacts: c.status === 'fulfilled' ? c.value : (last?.contacts ?? []),
-      shown: {...shown.current},
-    };
+    last = {...now};
   }, []);
 
   // Debounce bursts of change notifications; after a call ends give the system a moment to log it.
@@ -63,10 +59,14 @@ export function DataProvider({children}: {children: React.ReactNode}) {
     load();
     Native.watchData().catch(quiet);
     const off = onNativeRaw('dataChanged', reload);
-    const sub = AppState.addEventListener('change', s => s === 'active' && reload());
+    // Coming back to the phone app, perhaps from Android's Settings with a permission given. The home screen shares
+    // this JavaScript: every Home press read the whole address book again, just as the home screen came up.
+    const sub = AppState.addEventListener('change', s => s === 'active' && front() && reload());
+    const shownAgain = onFront(screen => screen && reload());
     return () => {
       off();
       sub.remove();
+      shownAgain();
       if (timer.current) clearTimeout(timer.current);
     };
   }, [load, reload]);

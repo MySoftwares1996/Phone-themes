@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { SoftPressable as Pressable } from '../design/SoftPressable';
@@ -37,11 +37,23 @@ function MiniIcon({ packageName, size }: { packageName: string; size: number }) 
   );
 }
 
+type Props = { group: AppGroup; onOpenGroup: (name: string) => void; onOpened: () => void };
+
+/** The same box with the same apps: the groups are made again each time the App Library is left. */
+const same = (a: Props, b: Props) =>
+  a.onOpenGroup === b.onOpenGroup &&
+  a.onOpened === b.onOpened &&
+  a.group.name === b.group.name &&
+  a.group.title === b.group.title &&
+  a.group.apps.length === b.group.apps.length &&
+  a.group.apps.every((app, i) => app === b.group.apps[i]);
+
 /**
  * One App Library box, iPhone style: up to four big icons that open their app, filling the box. With more apps than
  * that, three big ones and a cluster of small ones that opens the whole group; so does the group's name.
  */
-export function GroupCard({ group, onOpenGroup, onOpened }: { group: AppGroup; onOpenGroup: () => void; onOpened: () => void }) {
+export const GroupCard = memo(function GroupCard({ group, onOpenGroup, onOpened }: Props) {
+  const open = () => onOpenGroup(group.name);
   const window = useWindowDimensions();
   // Half the list's width, less the cell's own padding; measured once it is laid out.
   const [cell, setCell] = useState((window.width - appGrid.pad * 2) / 2);
@@ -66,7 +78,7 @@ export function GroupCard({ group, onOpenGroup, onOpened }: { group: AppGroup; o
             </View>
           ))}
           {more && (
-            <Pressable accessibilityRole="button" accessibilityLabel={`All of ${group.title ?? group.name}`} onPress={onOpenGroup} style={[styles.cluster, { width: mini * 2 + MINI_GAP, height: mini * 2 + MINI_GAP }]}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`All of ${group.title ?? group.name}`} onPress={open} style={[styles.cluster, { width: mini * 2 + MINI_GAP, height: mini * 2 + MINI_GAP }]}>
               {group.apps.slice(3, 7).map((app) => (
                 <MiniIcon key={app.packageName} packageName={app.packageName} size={mini} />
               ))}
@@ -74,14 +86,14 @@ export function GroupCard({ group, onOpenGroup, onOpened }: { group: AppGroup; o
           )}
         </View>
       </View>
-      <Pressable accessibilityRole="button" onPress={onOpenGroup} style={styles.nameArea}>
+      <Pressable accessibilityRole="button" onPress={open} style={styles.nameArea}>
         <Text numberOfLines={1} style={styles.name}>
           {group.title ?? group.name}
         </Text>
       </Pressable>
     </View>
   );
-}
+}, same);
 
 const styles = StyleSheet.create({
   cell: { width: '50%', alignItems: 'center', paddingHorizontal: space.sm, paddingBottom: space.sm },

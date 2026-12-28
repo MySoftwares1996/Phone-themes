@@ -64,15 +64,28 @@ export function isWorkTime(o: Pick<HomeOptions, 'workScreen' | 'workFrom' | 'wor
   return o.workScreen && workDay && now.getHours() >= o.workFrom && now.getHours() < o.workTo;
 }
 
-/** The time, checked each minute and whenever the launcher comes back to the front. */
+const sameHour = (a: Date, b: Date) => a.getHours() === b.getHours() && a.toDateString() === b.toDateString();
+
+/**
+ * The date and hour: checked each minute and whenever the launcher comes back to the front, and handed on only when
+ * the hour is another one. The background, the work screen and a countdown go by nothing finer, and the whole home
+ * screen was drawn again each minute.
+ */
 export function useNow() {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const tick = () => setNow(new Date());
-    const id = setInterval(tick, 60_000);
-    const sub = AppState.addEventListener('change', (s) => s === 'active' && tick());
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tick = () => {
+      clearTimeout(timer);
+      const d = new Date();
+      setNow((was) => (sameHour(was, d) ? was : d));
+      // Right on the minute, and not at all while another app is in front.
+      if (AppState.currentState === 'active') timer = setTimeout(tick, 60_000 - (d.getTime() % 60_000) + 50);
+    };
+    tick();
+    const sub = AppState.addEventListener('change', (s) => (s === 'active' ? tick() : clearTimeout(timer)));
     return () => {
-      clearInterval(id);
+      clearTimeout(timer);
       sub.remove();
     };
   }, []);

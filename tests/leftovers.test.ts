@@ -1,6 +1,6 @@
 import { isLeftover } from '../src/controlcenter/leftovers';
 
-const sweep = [{ at: 1000, packages: ['a'], seen: ['a1', 'a2'] }];
+const sweep = [{ at: 1000, packages: new Set(['a']), seen: new Set(['a1', 'a2']) }];
 const note = (key: string, packageName: string, postTime: number, clearable = true) => ({ key, packageName, postTime, clearable });
 
 test('only what was hidden behind the cleared notifications counts as left over', () => {

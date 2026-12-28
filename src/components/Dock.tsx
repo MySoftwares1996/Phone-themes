@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { DefaultApps, InstalledApp } from '../../modules/launcher-kit';
@@ -28,7 +29,7 @@ export function dockTile(windowWidth: number, count: number, size: number = appG
  * The row of icons at the bottom of the home screen, straight on the background: the phone's own default apps (generic shortcuts until they are
  * known).
  */
-export function Dock({ shortcuts, defaults, apps }: Props) {
+export const Dock = memo(function Dock({ shortcuts, defaults, apps }: Props) {
   const { width } = useWindowDimensions();
   const { settings } = useLauncherSettings();
   const tile = dockTile(width, shortcuts.length, ICON_DP[settings.iconSize]);
@@ -53,7 +54,7 @@ export function Dock({ shortcuts, defaults, apps }: Props) {
       })}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   dock: {

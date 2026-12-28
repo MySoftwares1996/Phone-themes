@@ -28,3 +28,6 @@ export function reduceMotion(): boolean {
   start();
   return reduced;
 }
+
+/** How long a movement takes: no time at all with "Remove animations". */
+export const lasting = (ms: number) => (reduceMotion() ? 0 : ms);

@@ -14,10 +14,11 @@ export function isPromoNumber(number: string | null | undefined): boolean {
   return n.startsWith('140');
 }
 
-/** Key that makes every way of writing a number compare equal (no +91, no leading 0, no spaces). */
+/** Key that makes every way of writing a number compare equal (no +91 or 0091, no leading 0, no spaces). */
 export function numberKey(number: string): string {
   const d = number.replace(/\D/g, '');
   if (d.length === 12 && d.startsWith('91')) return d.slice(2);
+  if (d.length === 14 && d.startsWith('0091')) return d.slice(4);
   if (d.length === 11 && d.startsWith('0')) return d.slice(1);
   return d;
 }
