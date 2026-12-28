@@ -335,9 +335,18 @@ def crawl_library():
     check_screen('App Library', ['@drawer'], long_press=True, limit=24)
 
 
+def animations(scale):
+    for name in ('window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'):
+        adb('shell', 'settings', 'put', 'global', name, str(scale))
+
+
 def crawl_widgets():
+    # Jiggling widgets never let the screen be read: "Remove animations" holds them still.
+    animations(0)
     check_screen('Widget picker', ['@edit', r'Add widget'])
-    check_screen('Home edit mode', ['@edit'])
+    # Without "Remove ...": taken away one by one, there is no widget left to hold for the next control.
+    check_screen('Home edit mode', ['@edit'], skip=r'^Remove .* widget$')
+    animations(1)
     check_screen('Home with every widget', [], long_press=True)
 
 
