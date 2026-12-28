@@ -783,7 +783,11 @@ class LauncherKitModule : Module() {
           context.getSystemService(LauncherApps::class.java).getActivityList(pkg, user).firstOrNull()
             ?.getIcon(0)?.mutate() ?: return@AsyncFunction ""
         } else {
-          context.packageManager.getApplicationIcon(pkg).mutate()
+          if (pkg == RecentsOverride.DIALER) {
+            context.packageManager.getActivityIcon(android.content.ComponentName(context.packageName, RecentsOverride.DIALER_ACTIVITY)).mutate()
+          } else {
+            context.packageManager.getApplicationIcon(pkg).mutate()
+          }
         }
       } catch (e: PackageManager.NameNotFoundException) {
         return@AsyncFunction ""

@@ -71,3 +71,15 @@ test('the Home press that comes with closing the phone screen does not close our
   act(() => hideRecents());
   jest.useRealTimers();
 });
+
+test('the built-in Dialer is listed with the apps used anywhere', async () => {
+  const kit = LauncherKit as unknown as { hasUsageAccess?: () => boolean; getUsedApps?: () => { packageName: string; at: number }[] };
+  kit.hasUsageAccess = () => true;
+  kit.getUsedApps = () => [{ packageName: 'launcherkit.dialer', at: 1000 }];
+  let screen!: ReturnType<typeof create>;
+  await act(async () => void (screen = create(<Recents apps={[]} colors={['#000', '#111']} />)));
+  expect(screen.root.findAll((n) => n.props.accessibilityLabel === 'Open Dialer').length).toBeGreaterThan(0);
+  act(() => screen.unmount());
+  delete kit.hasUsageAccess;
+  delete kit.getUsedApps;
+});

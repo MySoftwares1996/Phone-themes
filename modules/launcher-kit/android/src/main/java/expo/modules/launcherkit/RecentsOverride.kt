@@ -21,6 +21,10 @@ object RecentsOverride {
   const val EXTRA = "phonethemes.recents"
   private var last = 0L
 
+  /** The built-in Dialer is an app of its own to the person, but part of this package: listed under this name. */
+  const val DIALER = "launcherkit.dialer"
+  const val DIALER_ACTIVITY = "com.mysoftwares.dialer.DialerActivity"
+
   private fun prefs(context: Context) = context.getSharedPreferences("launcherkit_recents", Context.MODE_PRIVATE)
   fun set(context: Context, on: Boolean) = prefs(context).edit().putBoolean("on", on).apply()
   private fun isOn(context: Context) = prefs(context).getBoolean("on", false)
@@ -46,7 +50,13 @@ object RecentsOverride {
     val event = UsageEvents.Event()
     while (events.getNextEvent(event)) {
       // 1 is "came to the front" on every Android version.
-      if (event.eventType == 1 && event.packageName != context.packageName) seen[event.packageName] = event.timeStamp
+      if (event.eventType != 1) continue
+      val name = when {
+        event.packageName != context.packageName -> event.packageName
+        event.className == DIALER_ACTIVITY -> DIALER
+        else -> continue
+      }
+      seen[name] = event.timeStamp
     }
     return seen.entries.sortedByDescending { it.value }.take(20)
       .map { mapOf("packageName" to it.key, "at" to it.value.toDouble()) }
@@ -58,9 +68,8 @@ object RecentsOverride {
     if (from == context.packageName) return
     val window = event.className?.toString() ?: return
     // Phones name this window differently: the problem report shows what was seen, if it is not caught.
-    if (from.contains("launcher") || from.contains("recents") || from == "com.android.systemui") {
-      Log.w("LauncherRecents", "window $from $window")
-    }
+    // Under the launcher's own tag, which the report keeps apart from the phone's noise.
+    if (from.contains("launcher") || from.contains("recents")) Log.w("PhoneThemes", "recents: window $from $window")
     if (!window.contains("recents", ignoreCase = true)) return
     if (context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true) return
     if (!hasUsageAccess(context)) return
@@ -69,7 +78,7 @@ object RecentsOverride {
     last = now
     context.startActivity(
       Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(context.packageName)
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(EXTRA, true)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION).putExtra(EXTRA, true)
     )
   }
 }

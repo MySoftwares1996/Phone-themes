@@ -8,6 +8,8 @@ import { noted } from './support/errorLog';
  * The launcher's own recent apps screen. Android shows a home app neither other apps' screens nor the phone's own
  * recents, so this is the list of apps opened from the launcher, newest first.
  */
+/** The built-in Dialer's place in the list (the same name as on the Android side). */
+export const DIALER_ID = 'launcherkit.dialer';
 const CLOSED = 'recentsClosed';
 const LOCKED = 'recentsLocked';
 const CLOSED_AT = 'recentsClosedAt';

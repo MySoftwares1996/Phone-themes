@@ -6,12 +6,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { InstalledApp } from '../../modules/launcher-kit';
 import { useBackLayer } from '../backStack';
+import { openDialer } from '../dialer/native';
 import { PopIn } from '../design/PopIn';
 import { SOFT_SCROLL } from '../design/softScroll';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { Text } from '../design/systemFont';
 import { launchIntent } from '../launch';
-import { closeAllRecents, closeRecent, hideRecents, lockedRecents, recentPackages, toggleLocked } from '../recents';
+import { closeAllRecents, closeRecent, DIALER_ID, hideRecents, lockedRecents, recentPackages, toggleLocked } from '../recents';
 import { CORNER } from '../settings/homeOptions';
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import { noted } from '../support/errorLog';
@@ -42,13 +43,18 @@ export function Recents({ apps, colors, photo }: { apps: InstalledApp[]; colors:
   const [menu, setMenu] = useState(false);
   useBackLayer(true, () => (menu ? setMenu(false) : hideRecents()));
 
-  const shown = listed.flatMap((p) => apps.find((a) => a.packageName === p) ?? []);
+  const known = [...apps, { packageName: DIALER_ID, label: 'Dialer' }];
+  const shown = listed.flatMap((p) => known.find((a) => a.packageName === p) ?? []);
   const index = Math.min(at, Math.max(0, shown.length - 1));
   const current = shown[index];
   const cardWidth = width * 0.62;
   const cardHeight = height * 0.55;
   const step = cardWidth + 16;
-  const open = (app: InstalledApp) => openApp(app.packageName, { onOpened: hideRecents });
+  const open = (app: InstalledApp) => {
+    if (app.packageName !== DIALER_ID) return openApp(app.packageName, { onOpened: hideRecents });
+    hideRecents();
+    openDialer();
+  };
   const choose = (action: () => void) => () => {
     setMenu(false);
     action();
@@ -135,7 +141,7 @@ export function Recents({ apps, colors, photo }: { apps: InstalledApp[]; colors:
                     })}
                   />
                   {/* A cloned or work app has no page Android will open for us. */}
-                  {!current.packageName.includes('@') && (
+                  {!current.packageName.includes('@') && current.packageName !== DIALER_ID && (
                     <Choice icon="information-circle-outline" label="App info" onPress={choose(() => settingsScreen('android.settings.APPLICATION_DETAILS_SETTINGS', `package:${current.packageName}`))} />
                   )}
                   <Choice icon="list-outline" label="Manage" onPress={choose(() => settingsScreen('android.settings.APPLICATION_SETTINGS'))} />
