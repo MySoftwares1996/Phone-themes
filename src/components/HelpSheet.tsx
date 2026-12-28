@@ -23,7 +23,7 @@ import { CrashCard, VersionCard } from './help/sections';
 import { Board } from './help/Board';
 import { editorAsked } from '../lockscreen/config';
 import { readChecks, SetupCheck } from './help/setupCheck';
-import { ThemeSettings } from './help/themes';
+import { HomePhoto, ThemeSettings } from './help/themes';
 import { savedWords, SaveRestore } from './help/saveRestore';
 import { SettingsFound, SettingsSearch } from './help/search';
 import { useLightScheme } from '../pixel/scheme';
@@ -146,6 +146,7 @@ export function HelpSheet({
               />
             ) : (
               <Appear key={String(light)} style={styles.grow}>
+                <HomePhoto />
                 <Board updates={updates} needed={needed} saved={savedWords()} onOpen={setPage} onAddWidgets={onAddWidgets} />
                 <CrashCard />
               </Appear>

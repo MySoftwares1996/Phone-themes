@@ -24,6 +24,8 @@ import {PAGE_TITLES, SettingsPage, SettingsScreen} from './screens/Settings';
 import {Welcome} from './screens/Welcome';
 import {formatNumber, isBlankNumber} from './logic/dial';
 import {elapsedSec, formatElapsed} from './logic/format';
+import {glide} from '../design/glide';
+import {motion} from '../design/tokens';
 
 // Memoised so the tab bar shrinking/growing (which re-renders this component) never re-renders the lists.
 const FavouritesScreen = memo(FavouritesBase);
@@ -102,7 +104,7 @@ function Main({dial, tab}: LaunchProps) {
     setSettings(page);
     if (wasClosed) {
       slide.setValue(1);
-      Animated.timing(slide, {toValue: 0, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true}).start();
+      Animated.timing(slide, {toValue: 0, duration: motion.enter, easing: glide, useNativeDriver: true}).start();
     }
   };
   const closeSettings = () => {

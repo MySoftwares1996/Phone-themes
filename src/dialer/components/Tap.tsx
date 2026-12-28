@@ -9,7 +9,7 @@ import { SoftPressable as Pressable } from '../../design/SoftPressable';
  */
 export function Tap({style, children, scaleTo = 0.94, ...rest}: PressableProps & {style?: StyleProp<ViewStyle>; scaleTo?: number; children: React.ReactNode}) {
   const scale = useRef(new Animated.Value(1)).current;
-  const to = (v: number) => Animated.spring(scale, {toValue: v, useNativeDriver: true, speed: 40, bounciness: v === 1 ? 6 : 0}).start();
+  const to = (v: number) => Animated.spring(scale, {toValue: v, useNativeDriver: true, speed: 30, bounciness: 0}).start();
   return (
     <Pressable
       hitSlop={6}

@@ -2,14 +2,16 @@ import { useEffect, useState } from 'react';
 import { Animated, StyleSheet } from 'react-native';
 
 import { SoftPressable as Pressable } from '../design/SoftPressable';
+import { glide } from '../design/glide';
 import { reduceMotion } from '../design/motionPrefs';
+import { motion } from '../design/tokens';
 
 /** The wide iPhone switch: green when on, with a long white thumb. */
 export function Toggle({ value, onValueChange, label }: { value: boolean; onValueChange: (v: boolean) => void; label: string }) {
   const [at] = useState(() => new Animated.Value(value ? 1 : 0));
   useEffect(() => {
     if (reduceMotion()) at.setValue(value ? 1 : 0);
-    else Animated.spring(at, { toValue: value ? 1 : 0, useNativeDriver: true, bounciness: 6 }).start();
+    else Animated.timing(at, { toValue: value ? 1 : 0, duration: motion.press, easing: glide, useNativeDriver: true }).start();
   }, [at, value]);
   return (
     <Pressable

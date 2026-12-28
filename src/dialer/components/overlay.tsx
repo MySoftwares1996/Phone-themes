@@ -7,6 +7,8 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useTheme} from '../theme';
 import {Icon, IconName} from './Icon';
 import {Blur, Glass} from './glass';
+import {glide} from '../../design/glide';
+import {motion} from '../../design/tokens';
 
 /**
  * Overlays open in their own window. The blur behind them reads the app's screen, so the panel itself
@@ -20,7 +22,7 @@ function useOverlay(visible: boolean) {
   useEffect(() => {
     if (visible) {
       setMounted(true);
-      Animated.spring(a, {toValue: 1, useNativeDriver: true, speed: 15, bounciness: 3}).start();
+      Animated.timing(a, {toValue: 1, duration: motion.enter, easing: glide, useNativeDriver: true}).start();
     } else {
       Animated.timing(a, {toValue: 0, duration: 170, easing: Easing.in(Easing.quad), useNativeDriver: true}).start(({finished}) => {
         if (!finished) return; // opened again before it had closed
