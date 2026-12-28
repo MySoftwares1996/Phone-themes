@@ -74,7 +74,6 @@ import { AppWidgetPicker } from './AppWidgetPicker';
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
 const TEXT = '#FFFFFF';
-const MUTED = 'rgba(255,255,255,0.7)';
 /** Edit mode: the bar at the top (add, a hint, Done), and where the widgets start under it. */
 const EDIT_TOP = 64;
 const SIZE_LABEL: Record<WidgetSize, string> = { small: 'Small', medium: 'Medium', large: 'Large' };

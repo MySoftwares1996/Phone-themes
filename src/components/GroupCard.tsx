@@ -3,7 +3,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import type { AppGroup } from '../appGroups';
-import { appGrid, radius, space, type } from '../design/tokens';
+import { appGrid, space, type } from '../design/tokens';
 import { Text } from '../design/systemFont';
 import { CORNER } from '../settings/homeOptions';
 import { useLauncherSettings } from '../settings/LauncherSettings';

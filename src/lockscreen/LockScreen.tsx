@@ -952,7 +952,7 @@ function LockPage({
   edit,
 }: Props) {
   const insets = useSafeAreaInsets();
-  const { width, height, fontScale } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const minute = useMinute();
   const now = minute;
   const items = useWaiting(config.privacy !== 'none' || config.widgets.includes('unread'));

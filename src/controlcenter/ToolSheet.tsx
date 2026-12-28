@@ -1,4 +1,4 @@
-import qrcode from 'qrcode-generator';
+import generateQr from 'qrcode-generator';
 import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
@@ -16,7 +16,7 @@ const TITLES = { makeQr: 'Make a QR code', clipboard: 'Clipboard', note: 'Quick 
 /** The dark and light squares of a QR code, or null where the text is too long for one. */
 export function qrRows(text: string): boolean[][] | null {
   try {
-    const qr = qrcode(0, 'M');
+    const qr = generateQr(0, 'M');
     // The library takes one byte per character: other scripts are sent as UTF-8 bytes.
     qr.addData(unescape(encodeURIComponent(text)), 'Byte');
     qr.make();
