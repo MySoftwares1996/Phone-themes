@@ -92,7 +92,7 @@ test('the editor saves each choice at once', async () => {
   const tree = await draw(createElement(LockEditor, { onClose: () => {} }));
   // The saved screens as cards, then the screen itself, then a list for the rest.
   act(() => button(tree, 'Customise').props.onPress());
-  act(() => button(tree, 'More settings').props.onPress());
+  act(() => button(tree, 'More').props.onPress());
   act(() => button(tree, 'Clock').props.onPress());
   act(() => button(tree, 'Tall solid').props.onPress());
   expect(loadLock()).toMatchObject({ style: 'tall' });
@@ -154,19 +154,21 @@ test('tapping the clock while editing opens its font and colour; style and motio
   act(() => button(tree, 'Customise').props.onPress());
   act(() => button(tree, 'Font and colour').props.onPress());
   act(() => button(tree, 'Rose').props.onPress());
-  expect(loadLock()).toMatchObject({ color: 'rose' });
-  // The style and the wallpaper's motion are in their own sections, not on this sheet.
   act(() => button(tree, 'Close font and colour').props.onPress());
-  act(() => button(tree, 'More settings').props.onPress());
+  // The style is under More, not on this panel.
+  act(() => button(tree, 'More').props.onPress());
   act(() => button(tree, 'Clock').props.onPress());
   act(() => button(tree, 'Outline').props.onPress());
-  expect(loadLock()).toMatchObject({ style: 'outline' });
   act(() => button(tree, 'Back').props.onPress());
-  act(() => button(tree, 'Background').props.onPress());
+  act(() => button(tree, 'Back').props.onPress());
+  act(() => button(tree, 'Wallpaper').props.onPress());
   act(() => button(tree, 'Depth effect').props.onPress());
-  expect(loadLock()).toMatchObject({ depth: false, live: true });
-  act(() => button(tree, 'Back').props.onPress());
-  act(() => button(tree, 'Back').props.onPress());
+  expect(loadLock()).toMatchObject({ style: 'outline', color: 'rose', depth: false, live: true });
+  act(() => button(tree, 'Close wallpaper').props.onPress());
+  act(() => button(tree, 'Edit date').props.onPress());
+  act(() => button(tree, 'Hidden').props.onPress());
+  expect(loadLock().date).toBe('hidden');
+  act(() => button(tree, 'Close date').props.onPress());
   act(() => button(tree, 'Done').props.onPress());
   act(() => button(tree, 'Add a screen').props.onPress());
   expect(loadScreens().screens).toHaveLength(2);
@@ -187,8 +189,7 @@ test('depth on your own photo: it is cut out on the phone, shared by the screens
   saveLock({ ...DEFAULT_LOCK, wallpaper: 'photo', photo: 'file:///photo.jpg' });
   const tree = await draw(createElement(LockEditor, { onClose: () => {} }));
   act(() => button(tree, 'Customise').props.onPress());
-  act(() => button(tree, 'More settings').props.onPress());
-  act(() => button(tree, 'Background').props.onPress());
+  act(() => button(tree, 'Wallpaper').props.onPress());
   await act(async () => button(tree, 'Depth effect').props.onPress());
   expect(loadLock()).toMatchObject({ cutout: 'file:///front.png', depth: true });
   delete LauncherKit.cutOutLockPhotoAsync;

@@ -1,9 +1,8 @@
 const { withAndroidStyles } = require('expo/config-plugins');
 
 /**
- * A home screen must never open on a white splash, nor show the phone's wallpaper before the theme. The window behind
- * the app is the home screen's own dark colour, so there is a home screen from the first frame, before the
- * JavaScript has drawn anything.
+ * A home screen must never open on a white splash, and must never show the phone's own wallpaper for a moment before
+ * it has drawn (seen on ColorOS on the way back from an app). The window behind the app is a plain dark colour.
  */
 module.exports = function withLauncherWindow(config) {
   return withAndroidStyles(config, (cfg) => {
@@ -14,9 +13,7 @@ module.exports = function withLauncherWindow(config) {
     };
     for (const style of styles) {
       if (style.$.name === 'Theme.App.SplashScreen' || style.$.name === 'AppTheme') {
-        // The launcher's own colour behind the app, not the phone's wallpaper: coming back to the home screen
-        // shows the theme's colour at once, never the wallpaper first.
-        set(style, 'android:windowBackground', '#1E2A3A'); // HOME_BACKGROUND's first colour, the theme the home screen starts with
+        set(style, 'android:windowBackground', '#FF22304A');
         set(style, 'android:windowShowWallpaper', 'false');
         // The window reaches under the camera cut-out. Without this, some phones (ColorOS) leave a flat band of
         // wallpaper colour above the app.

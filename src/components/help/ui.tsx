@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Children, Fragment, type ComponentProps, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { Appear } from '../../design/Appear';
 import { SoftPressable as Pressable } from '../../design/SoftPressable';
 import { Text } from '../../design/systemFont';
 import { space } from '../../design/tokens';
@@ -60,7 +61,8 @@ export function Card({ children, icons }: { children: ReactNode; icons?: boolean
       {Children.toArray(children).map((child, i) => (
         <Fragment key={i}>
           {i > 0 && <Divider inset={icons} />}
-          {child}
+          {/* The rows arrive one after another. */}
+          <Appear delay={Math.min(i, 8) * 35}>{child}</Appear>
         </Fragment>
       ))}
     </View>

@@ -475,7 +475,7 @@ export function loadScreens(): { screens: LockConfig[]; at: number } {
   return { screens: [...others.slice(0, at), loadLock(), ...others.slice(at)], at };
 }
 
-function saveScreens(screens: LockConfig[], at: number) {
+export function saveScreens(screens: LockConfig[], at: number) {
   saveLock(screens[at]);
   LauncherKit?.setSetting(SLOTS_KEY, JSON.stringify({ at, others: screens.filter((_, i) => i !== at) }));
 }

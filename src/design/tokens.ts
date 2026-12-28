@@ -34,10 +34,16 @@ export const appGrid = { columns: 5, icon: 56, pad: 12, gap: 18 } as const;
 /** Smallest touch target (dp). */
 export const touch = { min: 48 } as const;
 
-/** Motion: one duration (ms) and one spring for sheets (no bounce). */
+/**
+ * Motion, "Glide": a quick start and a long soft stop, as on an iPhone. `enter` for what arrives, `base` for what leaves
+ * or moves over, `press` for buttons and switches, and one spring for sheets let go by the finger (no bounce).
+ */
 export const motion = {
-  base: 340,
-  sheet: { stiffness: 150, damping: 23, mass: 1 },
+  enter: 550,
+  base: 420,
+  press: 320,
+  curve: [0.16, 1, 0.3, 1],
+  sheet: { stiffness: 140, damping: 25, mass: 1 },
 } as const;
 
 /** Hit slop that lifts a smaller control to the minimum touch target on every side. */

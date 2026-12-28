@@ -58,11 +58,10 @@ import { LockClock } from './LockClock';
 import { Waves } from './Waves';
 import { LockScreen, wallpaperOf, type LockEdit, type LockRegion } from './LockScreen';
 
-type Section = LockRegion | 'colour' | 'look';
+type Section = LockRegion | 'look';
 /** The first page: one large row for each thing that can change. */
 const SECTIONS: { id: Section; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
   { id: 'clock', label: 'Clock', icon: 'time' },
-  { id: 'colour', label: 'Colour', icon: 'color-palette' },
   { id: 'look', label: 'Background', icon: 'image' },
   { id: 'widgets', label: 'Widgets', icon: 'apps' },
   { id: 'notes', label: 'Notifications', icon: 'notifications' },
@@ -76,8 +75,6 @@ function chosen(id: Section, lock: LockConfig): string {
   switch (id) {
     case 'clock':
       return name(STYLES, lock.style);
-    case 'colour':
-      return name(COLORS, lock.color);
     case 'look':
       if (lock.wallpaper === 'shuffle') return 'Shuffle';
       return lock.wallpaper === 'photo' ? 'My photo' : (WALLPAPERS.find((w) => w.id === lock.wallpaper)?.name ?? 'Same as home');
@@ -346,25 +343,33 @@ function Motion({ lock, set }: Setting) {
   );
 }
 
-/**
- * A tap on the clock while editing: Font and colour, as sections down the sheet. The styles, the wallpaper's
- * motion and the rest stay in their own sections of the editor; this is the quick way to the look of the clock.
- */
-function ClockSheet({ lock, set, onClose }: Setting & { onClose: () => void }) {
+/** A small panel at the foot of the screen being edited: its name, "Done", and a few big choices. */
+function Sheet({ title, close, onClose, children }: { title: string; close: string; onClose: () => void; children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
-  const solid = lock.style === 'tall';
   return (
     <View style={[styles.tray, { paddingBottom: insets.bottom + 12, maxHeight: height * 0.62 }]}>
       <View style={styles.trayHead}>
         <Text accessibilityRole="header" style={styles.trayTitle}>
-          Font and colour
+          {title}
         </Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Close font and colour" onPress={onClose} hitSlop={12}>
-          <Ionicons name="close" size={22} color="#fff" />
+        <Pressable accessibilityRole="button" accessibilityLabel={close} onPress={onClose} hitSlop={12}>
+          <Text style={styles.sheetDone}>Done</Text>
         </Pressable>
       </View>
-      <ScrollView {...SOFT_SCROLL}>
+      <ScrollView {...SOFT_SCROLL}>{children}</ScrollView>
+    </View>
+  );
+}
+
+/**
+ * A tap on the clock while editing: Font and colour, as sections down the panel. The styles, the wallpaper's
+ * motion and the rest stay in their own places; this is the quick way to the look of the clock.
+ */
+function ClockSheet({ lock, set, onClose }: Setting & { onClose: () => void }) {
+  const solid = lock.style === 'tall';
+  return (
+    <Sheet title="Font and colour" close="Close font and colour" onClose={onClose}>
         {stretched(lock) && <Lettering lock={lock} set={set} />}
         <Text style={[styles.groupTitle, { marginTop: 18 }]}>Colour</Text>
         <ScrollView {...SOFT_SCROLL} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.styleRow}>
@@ -382,8 +387,98 @@ function ClockSheet({ lock, set, onClose }: Setting & { onClose: () => void }) {
             </Pressable>
           </View>
         )}
+    </Sheet>
+  );
+}
+
+/** A tap on the date while editing: where it goes, what stands beside it, and how the time is written. */
+function DateSheet({ lock, set, onClose }: Setting & { onClose: () => void }) {
+  return (
+    <Sheet title="Date and time" close="Close date" onClose={onClose}>
+      <DateChoices lock={lock} set={set} />
+    </Sheet>
+  );
+}
+
+function DateChoices({ lock, set }: Setting) {
+  return (
+    <>
+      <Group title="Date">
+        <Chip label="Above" on={lock.date === 'above'} onPress={() => set({ date: 'above' })} />
+        <Chip label="Below" on={lock.date === 'below'} onPress={() => set({ date: 'below' })} />
+        <Chip label="Hidden" on={lock.date === 'hidden'} onPress={() => set({ date: 'hidden' })} />
+      </Group>
+      <Group title="Time">
+        <Chip label="12-hour" on={!lock.hour24} onPress={() => set({ hour24: false })} />
+        <Chip label="24-hour" on={lock.hour24} onPress={() => set({ hour24: true })} />
+        <Toggle label="Leading zero" value={lock.leadingZero} onChange={(leadingZero) => set({ leadingZero })} />
+      </Group>
+      <Group title="Line with the date">
+        {INFO_LINES.map((i) => (
+          <Chip key={i.id} label={i.label} on={lock.info === i.id} onPress={() => set({ info: i.id })} />
+        ))}
+      </Group>
+    </>
+  );
+}
+
+/** "Choose from gallery": the photo goes to every saved screen that shows one. */
+function GalleryButton({ set }: { set: Setting['set'] }) {
+  if (!LauncherKit?.pickLockPhotoAsync) return null;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Choose from gallery"
+      onPress={() => {
+        tap();
+        LauncherKit?.pickLockPhotoAsync?.().then((photo) => {
+          if (!photo) return;
+          sharePhoto(photo);
+          set({ wallpaper: 'photo', photo, cutout: '' });
+        }, noted('LockEditor'));
+      }}
+      style={styles.gallery}
+    >
+      <Ionicons name="images" size={20} color="#fff" />
+      <Text style={styles.galleryText}>Choose from gallery</Text>
+    </Pressable>
+  );
+}
+
+const wallpaperChoices = (lock: LockConfig) => [{ id: 'same', name: 'Same as home' }, { id: 'shuffle', name: 'Shuffle hourly' }, ...(lock.photo ? [{ id: 'photo', name: 'My photo' }] : []), ...WALLPAPERS];
+
+function WallpaperTile({ lock, set, id, name, width }: Setting & { id: string; name: string; width: number }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={name}
+      accessibilityState={{ selected: lock.wallpaper === id }}
+      onPress={() => {
+        tap();
+        set({ wallpaper: id });
+      }}
+      style={[styles.tile, lock.wallpaper === id && styles.cardOn]}
+    >
+      <Thumb lock={{ ...lock, wallpaper: id }} width={width} />
+      <Text style={styles.tileName} numberOfLines={1}>
+        {name}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** The wallpaper panel: one's own photo, the ready ones in a row, and depth. */
+function WallSheet({ lock, set, onClose }: Setting & { onClose: () => void }) {
+  return (
+    <Sheet title="Wallpaper" close="Close wallpaper" onClose={onClose}>
+      <GalleryButton set={set} />
+      <ScrollView {...SOFT_SCROLL} horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 12 }} contentContainerStyle={styles.styleRow}>
+        {wallpaperChoices(lock).map((w) => (
+          <WallpaperTile key={w.id} lock={lock} set={set} id={w.id} name={w.name} width={64} />
+        ))}
       </ScrollView>
-    </View>
+      <Motion lock={lock} set={set} />
+    </Sheet>
   );
 }
 
@@ -428,33 +523,10 @@ function Options({ section, lock, set }: { section: Section; lock: LockConfig; s
               </Group>
             </>
           )}
-          <Group title="Date">
-            <Chip label="Above" on={lock.date === 'above'} onPress={() => set({ date: 'above' })} />
-            <Chip label="Below" on={lock.date === 'below'} onPress={() => set({ date: 'below' })} />
-            <Chip label="Hidden" on={lock.date === 'hidden'} onPress={() => set({ date: 'hidden' })} />
-          </Group>
-          <Group title="Line with the date">
-            {INFO_LINES.map((i) => (
-              <Chip key={i.id} label={i.label} on={lock.info === i.id} onPress={() => set({ info: i.id })} />
-            ))}
-          </Group>
-          <Group title="Time">
-            <Chip label="12-hour" on={!lock.hour24} onPress={() => set({ hour24: false })} />
-            <Chip label="24-hour" on={lock.hour24} onPress={() => set({ hour24: true })} />
-            <Toggle label="Leading zero" value={lock.leadingZero} onChange={(leadingZero) => set({ leadingZero })} />
-          </Group>
+          <DateChoices lock={lock} set={set} />
         </>
       );
     }
-    case 'colour':
-      return (
-        <>
-          <Group title="Clock colour">
-            <Swatches lock={lock} set={set} />
-          </Group>
-          <Looks lock={lock} set={set} />
-        </>
-      );
     case 'widgets': {
       const move = (i: number, by: number) => {
         const next = [...lock.widgets];
@@ -552,40 +624,13 @@ function Options({ section, lock, set }: { section: Section; lock: LockConfig; s
     default:
       return (
         <>
-          <View style={styles.grid}>
-            {[{ id: 'same', name: 'Same as home' }, { id: 'shuffle', name: 'Shuffle hourly' }, ...WALLPAPERS, ...(lock.photo ? [{ id: 'photo', name: 'My photo' }] : [])].map((w) => (
-              <Pressable
-                key={w.id}
-                accessibilityRole="button"
-                accessibilityLabel={w.name}
-                accessibilityState={{ selected: lock.wallpaper === w.id }}
-                onPress={() => {
-                  tap();
-                  set({ wallpaper: w.id });
-                }}
-                style={[styles.tile, lock.wallpaper === w.id && styles.cardOn]}
-              >
-                <Thumb lock={{ ...lock, wallpaper: w.id }} width={88} />
-                <Text style={styles.tileName} numberOfLines={1}>
-                  {w.name}
-                </Text>
-              </Pressable>
+          <GalleryButton set={set} />
+          <View style={[styles.grid, { marginTop: 12 }]}>
+            {wallpaperChoices(lock).map((w) => (
+              <WallpaperTile key={w.id} lock={lock} set={set} id={w.id} name={w.name} width={88} />
             ))}
           </View>
           <Motion lock={lock} set={set} />
-          <Group title="Your own picture">
-            <Chip
-              label="Choose a photo…"
-              onPress={() => {
-                LauncherKit?.pickLockPhotoAsync?.().then((photo) => {
-                  if (!photo) return;
-                  sharePhoto(photo);
-                  set({ wallpaper: 'photo', photo, cutout: '' });
-                }, noted('LockEditor'));
-              }}
-              wide
-            />
-          </Group>
           <Group title="Dim">
             {[0, 0.15, 0.3, 0.45].map((d) => (
               <Chip key={d} label={d === 0 ? 'Off' : `${Math.round(d * 100)}%`} on={lock.dim === d} onPress={() => set({ dim: d })} />
@@ -637,7 +682,7 @@ function Tray({ lock, onAdd, onClose }: { lock: LockConfig; onAdd: (id: LockWidg
           Add widgets
         </Text>
         <Pressable accessibilityRole="button" accessibilityLabel="Close widgets" onPress={onClose} hitSlop={12}>
-          <Ionicons name="close" size={22} color="#fff" />
+          <Text style={styles.sheetDone}>Done</Text>
         </Pressable>
       </View>
       <View style={styles.samples}>
@@ -701,7 +746,7 @@ export function LockEditor({ onClose }: { onClose: () => void }) {
   const [page, setPage] = useState<'cards' | 'edit' | 'more'>('cards');
   const [section, setSection] = useState<Section | null>(null);
   const [tray, setTray] = useState(false);
-  const [sheet, setSheet] = useState(false);
+  const [sheet, setSheet] = useState<'clock' | 'wall' | 'date' | null>(null);
   const [saved, setSaved] = useState(loadScreens);
   // The card in the middle; the one in use when the editor opens.
   const [shown, setShown] = useState(saved.at);
@@ -735,7 +780,7 @@ export function LockEditor({ onClose }: { onClose: () => void }) {
   };
   const leaveEdit = () => {
     setTray(false);
-    setSheet(false);
+    setSheet(null);
     reread();
     setPage('cards');
   };
@@ -745,7 +790,7 @@ export function LockEditor({ onClose }: { onClose: () => void }) {
   };
   const back = () => {
     if (tray) return setTray(false);
-    if (sheet) return setSheet(false);
+    if (sheet) return setSheet(null);
     if (section) return setSection(null);
     if (page === 'more') return setPage('edit');
     if (page === 'edit') return leaveEdit();
@@ -755,16 +800,18 @@ export function LockEditor({ onClose }: { onClose: () => void }) {
     tap();
     set({ widgetsAt });
   }, [set]);
+  const open = (which: 'clock' | 'wall' | 'date') => {
+    tap();
+    setTray(false);
+    setSheet(which);
+  };
   const edit: LockEdit = {
+    onDate: () => open('date'),
     onResize: (clockSize) => set({ clockSize }),
-    onClock: () => {
-      tap();
-      setTray(false);
-      setSheet(true);
-    },
+    onClock: () => open('clock'),
     onAddWidgets: () => {
       tap();
-      setSheet(false);
+      setSheet(null);
       setTray(true);
     },
     onRemoveWidget: (id) => {
@@ -874,37 +921,47 @@ export function LockEditor({ onClose }: { onClose: () => void }) {
   const editing = (
     <View style={styles.fill}>
       <LockScreen config={lock} preview edit={edit} />
-      <View style={[styles.editBar, { top: insets.top + 8 }]} pointerEvents="box-none">
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => {
-            saveLock(before);
-            leaveEdit();
-          }}
-          hitSlop={8}
-          style={styles.cancel}
-        >
-          <Text style={styles.cancelText}>Cancel</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" onPress={leaveEdit} hitSlop={8} style={styles.done}>
-          <Text style={styles.doneText}>Done</Text>
-        </Pressable>
-      </View>
       {!tray && !sheet && (
-        <View style={[styles.moreBar, { bottom: Math.max(insets.bottom, 12) + 90 }]} pointerEvents="box-none">
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              tap();
-              setPage('more');
-            }}
-            style={styles.cancel}
-          >
-            <Text style={styles.cancelText}>More settings</Text>
-          </Pressable>
-        </View>
+        <>
+          <View style={[styles.editBar, { top: insets.top + 8 }]} pointerEvents="box-none">
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                saveLock(before);
+                leaveEdit();
+              }}
+              hitSlop={8}
+              style={styles.cancel}
+            >
+              <Text style={styles.cancelText}>Cancel</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" onPress={leaveEdit} hitSlop={8} style={styles.done}>
+              <Text style={styles.doneText}>Done</Text>
+            </Pressable>
+          </View>
+          <View style={[styles.moreBar, { bottom: Math.max(insets.bottom, 12) + 90 }]} pointerEvents="box-none">
+            <Pressable accessibilityRole="button" accessibilityLabel="Wallpaper" onPress={() => open('wall')} style={styles.barButton}>
+              <Ionicons name="image" size={18} color="#fff" />
+              <Text style={styles.cancelText}>Wallpaper</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="More"
+              onPress={() => {
+                tap();
+                setPage('more');
+              }}
+              style={styles.barButton}
+            >
+              <Ionicons name="settings-sharp" size={18} color="#fff" />
+              <Text style={styles.cancelText}>More</Text>
+            </Pressable>
+          </View>
+        </>
       )}
-      {sheet && <ClockSheet lock={lock} set={set} onClose={() => setSheet(false)} />}
+      {sheet === 'clock' && <ClockSheet lock={lock} set={set} onClose={() => setSheet(null)} />}
+      {sheet === 'date' && <DateSheet lock={lock} set={set} onClose={() => setSheet(null)} />}
+      {sheet === 'wall' && <WallSheet lock={lock} set={set} onClose={() => setSheet(null)} />}
       {tray && (
         <Tray
           lock={lock}
@@ -941,7 +998,7 @@ export function LockEditor({ onClose }: { onClose: () => void }) {
           <Ionicons name="chevron-back" size={24} color="#fff" />
         </Pressable>
         <Text accessibilityRole="header" numberOfLines={1} style={styles.topTitle}>
-          {SECTIONS.find((s) => s.id === section)?.label ?? 'More settings'}
+          {SECTIONS.find((s) => s.id === section)?.label ?? 'More'}
         </Text>
       </View>
       {/* A new page starts at its top. */}
@@ -1023,7 +1080,11 @@ const styles = StyleSheet.create({
   editBar: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' },
   cancel: { backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 20, paddingHorizontal: 18, paddingVertical: 10 },
   cancelText: { color: '#fff', fontWeight: '700', fontSize: 14 },
-  moreBar: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  moreBar: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', gap: 10 },
+  barButton: { flex: 1, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', minHeight: 48, borderRadius: 24, backgroundColor: 'rgba(0,0,0,0.5)' },
+  gallery: { flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center', minHeight: 52, borderRadius: 26, backgroundColor: '#0A84FF' },
+  galleryText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  sheetDone: { color: '#0A84FF', fontSize: 16, fontWeight: '800' },
   tray: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingTop: 14, gap: 12, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: '#1C1A22' },
   trayHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   trayTitle: { color: '#fff', fontSize: 18, fontWeight: '700' },

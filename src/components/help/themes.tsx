@@ -14,10 +14,10 @@ import { noted } from '../../support/errorLog';
 import { Toggle } from '../Toggle';
 import { Card, DIM, Heading, INK, LIFT, Row, CARD } from './ui';
 
-/** Settings → Themes: one tap changes the home screen, the lock screen and the icons together. */
-export function ThemeSettings() {
+/** One's own photo behind the home screen: choose it, change it, take it away. */
+export function HomePhoto() {
   const { settings, update } = useLauncherSettings();
-  const [canUndo, setCanUndo] = useState(() => !!themeBefore());
+  if (!canUsePhoto() && !settings.photo) return null;
   const choosePhoto = () => {
     pickWallpaper(settings.photo)
       .then((photo) => photo && update({ photo }))
@@ -27,7 +27,20 @@ export function ThemeSettings() {
       });
   };
   return (
+    <Card>
+      {canUsePhoto() && <Row title="Home screen photo" subtitle={settings.photo ? 'Tap to choose another photo' : 'Choose from your gallery'} onPress={choosePhoto} chevron />}
+      {!!settings.photo && <Row title="Remove photo" onPress={() => update({ photo: '' })} />}
+    </Card>
+  );
+}
+
+/** Settings → Themes: one tap changes the home screen, the lock screen and the icons together. */
+export function ThemeSettings() {
+  const { settings, update } = useLauncherSettings();
+  const [canUndo, setCanUndo] = useState(() => !!themeBefore());
+  return (
     <>
+      <HomePhoto />
       <Heading>Background</Heading>
       <Card>
         <Row
@@ -40,8 +53,6 @@ export function ThemeSettings() {
           subtitle="Special colours and a greeting on festival days"
           right={<Toggle label="Festival looks" value={settings.festivals} onValueChange={(festivals) => update({ festivals })} />}
         />
-        {canUsePhoto() && <Row title="Photo wallpaper" subtitle={settings.photo ? 'Tap to choose another photo' : 'Choose from your photos'} onPress={choosePhoto} chevron />}
-        {!!settings.photo && <Row title="Remove photo" onPress={() => update({ photo: '' })} />}
       </Card>
       <Heading>Themes</Heading>
       <View style={styles.grid}>

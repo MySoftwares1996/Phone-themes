@@ -79,6 +79,7 @@ import { front } from '../dialer/native';
 export type LockRegion = 'clock' | 'widgets' | 'notes' | 'buttons';
 
 export type LockEdit = {
+  onDate: () => void;
   onResize: (clockSize: number) => void;
   onAddWidgets: () => void;
   onRemoveWidget: (id: LockWidget) => void;
@@ -253,6 +254,15 @@ function Region({
         {children}
       </View>
     </Pressable>
+  );
+}
+
+/** The little blue name on a part that can be tapped in the editor. */
+function Tag({ children }: { children: string }) {
+  return (
+    <View pointerEvents="none" style={styles.tag}>
+      <Text style={styles.tagText}>{children}</Text>
+    </View>
   );
 }
 
@@ -1124,6 +1134,15 @@ function LockPage({
     names: config.names,
     phone: config.widgets.some((w) => w === 'storage' || w === 'sound' || w === 'network') ? readPhone() : null,
   };
+  // In the editor the date is a part of its own to tap, and is there to tap even while hidden.
+  const dateLine = edit ? (
+    <Pressable accessibilityRole="button" accessibilityLabel="Edit date" onPress={edit.onDate} style={styles.dateEdit}>
+      <Tag>Date</Tag>
+      {config.date === 'hidden' ? <Text style={styles.countText}>DATE HIDDEN</Text> : infoLine}
+    </Pressable>
+  ) : (
+    infoLine
+  );
   const widgetRow = <WidgetRow ids={config.widgets} ctx={ctx} dark={config.shade} edit={edit} />;
   const widgets = edit ? (
     config.widgets.length === 0 ? (
@@ -1132,9 +1151,12 @@ function LockPage({
         <Text style={styles.countText}>ADD WIDGETS</Text>
       </Pressable>
     ) : (
-      <MovableWidgets place={config.widgetsAt} onMove={edit.onMoveWidgets}>
-        {widgetRow}
-      </MovableWidgets>
+      <View>
+        <Tag>Widgets</Tag>
+        <MovableWidgets place={config.widgetsAt} onMove={edit.onMoveWidgets}>
+          {widgetRow}
+        </MovableWidgets>
+      </View>
     )
   ) : (
     <Region preview={preview} id="widgets" selected={selected} onRegion={onRegion} style={styles.widgetArea}>
@@ -1222,25 +1244,33 @@ function LockPage({
           accessibilityHint="Touch and hold to customize the lock screen"
         >
           {!edit && <Padlock onPress={preview ? undefined : unlock} />}
-          <Region preview={preview} id="clock" selected={selected} onRegion={onRegion} style={[styles.clockArea, { marginTop: clockTop }, !!edit && styles.clockEdit]}>
+          <Region preview={preview} id="clock" selected={selected} onRegion={onRegion} style={[styles.clockArea, { marginTop: clockTop }]}>
             <Animated.View style={{ transform: [{ translateY: clockLift }] }}>
               {config.style === 'compact' ? (
-                <View style={styles.compact} accessible accessibilityRole="header">
-                  <Text style={styles.compactTime}>{clockText(now, config)}</Text>
-                  {config.date !== 'hidden' && infoLine}
+                <View style={styles.compact} accessible={!edit} accessibilityRole="header">
+                  {edit ? (
+                    <Pressable accessibilityRole="button" accessibilityLabel="Font and colour" onPress={edit.onClock} style={styles.clockEdit}>
+                      <Tag>Clock</Tag>
+                      <Text style={styles.compactTime}>{clockText(now, config)}</Text>
+                    </Pressable>
+                  ) : (
+                    <Text style={styles.compactTime}>{clockText(now, config)}</Text>
+                  )}
+                  {(config.date !== 'hidden' || !!edit) && dateLine}
                 </View>
               ) : (
                 <>
                   {/* Clear of the tall digits, which start at the very top of their own box. */}
-                  {dateAt === 'above' && <View style={styles.dateAbove}>{infoLine}</View>}
+                  {dateAt === 'above' && <View style={styles.dateAbove}>{dateLine}</View>}
                   {edit ? (
-                    <Pressable accessibilityRole="button" accessibilityLabel="Font and colour" onPress={edit.onClock}>
+                    <Pressable accessibilityRole="button" accessibilityLabel="Font and colour" onPress={edit.onClock} style={styles.clockEdit}>
+                      <Tag>Clock</Tag>
                       {clock}
                     </Pressable>
                   ) : (
                     clock
                   )}
-                  {dateAt === 'below' && infoLine}
+                  {(dateAt === 'below' || (!!edit && config.date === 'hidden')) && dateLine}
                 </>
               )}
             </Animated.View>
@@ -1368,7 +1398,10 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.07)',
   },
   addBox: { height: 82, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  clockEdit: { borderRadius: 20, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.65)', backgroundColor: 'rgba(255,255,255,0.07)', paddingVertical: 8 },
+  dateEdit: { alignSelf: 'center', minWidth: 200, alignItems: 'center', marginVertical: 6, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 18, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.65)' },
+  tag: { position: 'absolute', top: -10, right: 10, zIndex: 1, backgroundColor: '#0A84FF', borderRadius: 9, paddingHorizontal: 8, paddingVertical: 2 },
+  tagText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
+  clockEdit: { alignSelf: 'stretch', alignItems: 'center', borderRadius: 20, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.65)', backgroundColor: 'rgba(255,255,255,0.07)', paddingVertical: 8 },
   cornerAdd: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.7)', backgroundColor: 'transparent' },
   moveChip: { flexDirection: 'row', alignSelf: 'center', alignItems: 'center', gap: 5, paddingTop: 8 },
   moveText: { color: '#fff', fontSize: 11.5 },

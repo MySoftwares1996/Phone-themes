@@ -11,6 +11,8 @@ import {ContactEntry, ContactPerson, toPeople} from '../logic/contacts';
 import {digitsOnly, formatNumber} from '../logic/dial';
 import {ContactEditor} from './ContactEditor';
 import {ContactPage} from './ContactPage';
+import {glide} from '../../design/glide';
+import {motion} from '../../design/tokens';
 
 export {useContactUI} from './context';
 export type {ContactRoute} from './context';
@@ -131,7 +133,7 @@ function PageFrame({children, closing, onGone}: {children: React.ReactNode; clos
   const {width} = useWindowDimensions();
   const x = useRef(new Animated.Value(width)).current;
   useEffect(() => {
-    Animated.timing(x, {toValue: 0, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true}).start();
+    Animated.timing(x, {toValue: 0, duration: motion.enter, easing: glide, useNativeDriver: true}).start();
   }, [x]);
   useEffect(() => {
     if (closing) Animated.timing(x, {toValue: width, duration: 200, easing: Easing.in(Easing.cubic), useNativeDriver: true}).start(() => onGone());
