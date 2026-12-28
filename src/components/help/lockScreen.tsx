@@ -1,12 +1,13 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, View } from 'react-native';
 
 import { LauncherKit } from '../../../modules/launcher-kit';
-import { editorAsked, editorOpened, isLockOn, setLockOn } from '../../lockscreen/config';
-import { LockEditor } from '../../lockscreen/LockEditor';
+import { editorAsked, editorOpened, isLockOn, loadLock, setLockOn } from '../../lockscreen/config';
+import { LockEditor, Mini } from '../../lockscreen/LockEditor';
 import { Toggle } from '../Toggle';
 import { EmergencySettings } from './emergency';
+import { Tile, TileGrid } from './tiles';
 import { Card, Row, TINTS } from './ui';
 
 const serviceOn = () => !!LauncherKit?.isLockServiceOn();
@@ -18,6 +19,11 @@ export function LockScreenSettings() {
   const [notes, setNotes] = useState(() => !!LauncherKit?.hasNotificationAccess());
   // Asked for by touch and hold on the lock screen: the editor is open at once.
   const [editing, setEditing] = useState(editorAsked);
+  const [start, setStart] = useState<'clock' | 'wall' | 'widgets' | 'buttons'>();
+  const edit = (part?: typeof start) => {
+    setStart(part);
+    setEditing(true);
+  };
   useEffect(() => {
     if (editing) editorOpened();
   }, [editing]);
@@ -33,6 +39,9 @@ export function LockScreenSettings() {
 
   return (
     <>
+      <View style={{ alignItems: 'center' }}>
+        <Mini lock={loadLock()} scale={0.4} />
+      </View>
       <Card>
         <Row
           title="Lock screen"
@@ -69,12 +78,18 @@ export function LockScreenSettings() {
         )}
       </Card>
       <Card>
-        <Row title="Customize" subtitle="Clock style, widgets, notifications, buttons, wallpaper" icon="color-palette" tint={TINTS.blue} onPress={() => setEditing(true)} chevron />
+        <Row title="Customize" subtitle="Your saved screens, and everything on them" icon="color-palette" tint={TINTS.blue} onPress={() => edit()} chevron />
       </Card>
+      <TileGrid>
+        <Tile title="Clock" subtitle="Style, font, colour" icon="time" tint={TINTS.violet} onPress={() => edit('clock')} />
+        <Tile title="Wallpaper" subtitle="Photo, scenes, depth" icon="image" tint={TINTS.blue} onPress={() => edit('wall')} />
+        <Tile title="Widgets" subtitle="Add to the lock screen" icon="apps" tint="#17753A" onPress={() => edit('widgets')} />
+        <Tile title="Buttons" subtitle="Left and right" icon="flashlight" tint="#B4520A" onPress={() => edit('buttons')} />
+      </TileGrid>
       <EmergencySettings />
       {/* The editor is dark: light clock and battery over it. */}
       {editing && <StatusBar style="light" />}
-      {editing && <LockEditor onClose={() => setEditing(false)} />}
+      {editing && <LockEditor start={start} onClose={() => setEditing(false)} />}
     </>
   );
 }

@@ -40,20 +40,6 @@ export function ThemeSettings() {
   const [canUndo, setCanUndo] = useState(() => !!themeBefore());
   return (
     <>
-      <HomePhoto />
-      <Heading>Background</Heading>
-      <Card>
-        <Row
-          title="Day and night"
-          subtitle="The colours change through the day"
-          right={<Toggle label="Day and night" value={settings.dayNight} onValueChange={(dayNight) => update({ dayNight })} />}
-        />
-        <Row
-          title="Festival looks"
-          subtitle="Special colours and a greeting on festival days"
-          right={<Toggle label="Festival looks" value={settings.festivals} onValueChange={(festivals) => update({ festivals })} />}
-        />
-      </Card>
       <Heading>Themes</Heading>
       <View style={styles.grid}>
         {THEME_IDS.map((id) => {
@@ -102,6 +88,20 @@ export function ThemeSettings() {
           <Text style={styles.name}>Undo theme</Text>
         </Pressable>
       )}
+      <Heading>Background</Heading>
+      <HomePhoto />
+      <Card>
+        <Row
+          title="Day and night"
+          subtitle="The colours change through the day"
+          right={<Toggle label="Day and night" value={settings.dayNight} onValueChange={(dayNight) => update({ dayNight })} />}
+        />
+        <Row
+          title="Festival looks"
+          subtitle="Special colours and a greeting on festival days"
+          right={<Toggle label="Festival looks" value={settings.festivals} onValueChange={(festivals) => update({ festivals })} />}
+        />
+      </Card>
     </>
   );
 }

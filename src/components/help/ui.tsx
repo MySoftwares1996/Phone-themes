@@ -22,7 +22,7 @@ export let FILL = '';
 export let CARD = '';
 function paint() {
   const light = isLightScheme();
-  PAGE = light ? '#F2F2F7' : '#000000';
+  PAGE = light ? '#F3F4F8' : '#000000';
   INK = light ? '#000000' : '#FFFFFF';
   DIM = light ? '#6C6C70' : '#98989F';
   LINE = light ? '#DCDCE0' : '#38383A';
@@ -121,8 +121,7 @@ export function Row({
 export const styles = themed(() => ({
   fill: { flex: 1 },
   grow: { flexGrow: 1, gap: space.md },
-  barTitle: { flex: 1, color: INK, fontSize: 18, fontWeight: '700', textAlign: 'center' },
-  barSpace: { width: 44 },
+  barTitle: { flex: 1, color: INK, fontSize: 22, fontWeight: '700' },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -137,18 +136,18 @@ export const styles = themed(() => ({
   doneText: { color: INK, fontSize: 14, fontWeight: '700' },
   content: { paddingHorizontal: space.lg, paddingTop: space.sm, flexGrow: 1, gap: space.md },
 
-  card: { borderRadius: 22, backgroundColor: CARD, paddingHorizontal: space.lg, overflow: 'hidden', boxShadow: '0px 1px 2px rgba(0,0,0,0.04)' },
-  heading: { color: DIM, fontSize: 13, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.4, marginLeft: space.lg, marginTop: space.sm, marginBottom: -space.xs },
+  card: { borderRadius: 24, backgroundColor: CARD, paddingHorizontal: space.lg, overflow: 'hidden', boxShadow: '0px 1px 2px rgba(0,0,0,0.04)' },
+  heading: { color: INK, fontSize: 15, fontWeight: '700', marginLeft: space.xs, marginTop: space.sm, marginBottom: -space.xs },
   footer: { color: DIM, fontSize: 12, lineHeight: 17, marginHorizontal: space.lg, marginTop: -space.xs },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: LINE, marginRight: -space.lg },
-  dividerInset: { marginLeft: 30 + space.md },
+  dividerInset: { marginLeft: 40 + space.md },
 
   // As wide as the card, so that a finger on it lights the whole line.
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 54, paddingVertical: space.sm, marginHorizontal: -space.lg, paddingHorizontal: space.lg },
   rowPressed: { backgroundColor: FILL },
   rowText: { flex: 1, minWidth: 0 },
-  iconBox: { width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  rowTitle: { color: INK, fontSize: 16, fontWeight: '400' },
+  iconBox: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  rowTitle: { color: INK, fontSize: 16, fontWeight: '600' },
   rowSubtitle: { color: DIM, fontSize: 12, marginTop: 2 },
   value: { color: DIM, fontSize: 15 },
   valueWarn: { color: '#C93400', fontSize: 14, fontWeight: '700' },

@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useState, type ReactNode } from 'react';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useState } from 'react';
 import { Image, ScrollView, View } from 'react-native';
 import { ease } from '../../design/ease';
 import { SOFT_SCROLL } from '../../design/softScroll';
@@ -18,6 +19,7 @@ import { Slider } from '../Slider';
 import { space } from '../../design/tokens';
 import { CORNER, DOCK_SLOTS, DRAWER_VIEWS, FONT_CHOICES, GRID_COLUMNS, GRID_ROWS, ICON_SHAPES, ICON_SIZES, WIDGET_STYLES, WORK_FROM, WORK_TO, type HomeOptions } from '../../settings/homeOptions';
 import { useLauncherSettings } from '../../settings/LauncherSettings';
+import { THEMES } from '../../settings/themes';
 import { Toggle } from '../Toggle';
 import { ACCENT, Card, FILL, Heading, INK, Row, styles, CARD } from './ui';
 
@@ -30,8 +32,6 @@ const STYLE_NAMES: Record<HomeOptions['widgetStyle'], string> = { glass: 'Glass'
 const FONT_NAMES: Record<HomeOptions['font'], string> = { phone: 'Phone', narrow: 'Narrow', classic: 'Classic', typewriter: 'Typewriter', casual: 'Casual' };
 const FONT_FAMILIES: Record<HomeOptions['font'], string> = { phone: 'sans-serif', narrow: 'sans-serif-condensed', classic: 'serif', typewriter: 'monospace', casual: 'casual' };
 const PLACES = ['First', 'Second', 'Third', 'Fourth'];
-
-type Item = 'drawer' | 'grid' | 'icons' | 'shape' | 'size' | 'style' | 'font';
 
 function PickRow({ app, onPick, ticked }: { app: InstalledApp; onPick: () => void; ticked?: boolean }) {
   const icon = useAppIcon(app.packageName, CORNER.rounded);
@@ -176,6 +176,7 @@ export function Chips<T extends string | number>({
         <Pressable
           key={String(o)}
           accessibilityRole="button"
+          accessibilityLabel={label(o)}
           accessibilityState={{ selected: o === value }}
           onPress={() => onChange(o)}
           style={[local.chip, o === value && local.chipOn]}
@@ -189,139 +190,134 @@ export function Chips<T extends string | number>({
   );
 }
 
-/** A small picture of the app grid with the chosen rows, columns, shape and size. */
-function Grid({ columns, rows, shape, size }: Pick<HomeOptions, 'columns' | 'rows'> & { shape: HomeOptions['iconShape']; size: HomeOptions['iconSize'] }) {
-  const cell = 18;
+/** The home screen as it will look: the theme's colours, the chosen grid, shape and size, and the bottom icons. */
+function Preview({ settings }: { settings: ReturnType<typeof useLauncherSettings>['settings'] }) {
+  const cell = 20;
+  const { columns, rows, iconShape: shape, iconSize: size } = settings;
   const dot = cell * DOT[size];
+  const icons = (count: number) =>
+    Array.from({ length: count }, (_, i) => (
+      <View key={i} style={{ width: cell, height: cell, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: dot, height: dot, borderRadius: dot * CORNER[shape], backgroundColor: 'rgba(255,255,255,0.88)' }} />
+      </View>
+    ));
   return (
-    <View accessibilityLabel={`Preview: ${columns} by ${rows}`} style={[local.phone, { width: columns * cell + 16 }]}>
-      {Array.from({ length: columns * rows }, (_, i) => (
-        <View key={i} style={{ width: cell, height: cell, alignItems: 'center', justifyContent: 'center' }}>
-          <View style={{ width: dot, height: dot, borderRadius: dot * CORNER[shape], backgroundColor: '#8E8E93' }} />
-        </View>
-      ))}
-    </View>
+    <LinearGradient accessibilityLabel={`Preview: ${columns} by ${rows}`} colors={THEMES[settings.theme].home} style={[local.phone, { width: Math.max(columns, DOCK_SLOTS) * cell + 24 }]}>
+      <View style={local.phoneRow}>{icons(columns * rows)}</View>
+      <View style={[local.phoneRow, local.dock]}>{icons(DOCK_SLOTS)}</View>
+    </LinearGradient>
   );
 }
 
-/** Settings → Home screen: grouped cards; tapping a row shows its choices under it. */
+const TABS = ['Layout', 'Icons', 'Apps', 'Look'] as const;
+
+/** Settings → Home screen: what it looks like at the top, then its choices in four parts. */
 export function HomeScreenSettings() {
   const { settings, update } = useLauncherSettings();
-  const [open, setOpen] = useState<Item | null>(null);
-
-  const item = (id: Item, title: string, value: string, choices: ReactNode) => (
-    <View>
-      <Row
-        title={title}
-        onPress={() => {
-          ease();
-          setOpen(open === id ? null : id);
-        }}
-        value={value}
-        chevron
-      />
-      {open === id && <View style={local.choices}>{choices}</View>}
-    </View>
+  const [tab, setTab] = useState<(typeof TABS)[number]>('Layout');
+  const toggle = (title: string, key: 'suggestions' | 'recentApps' | 'searchBar' | 'askBeforeCalling' | 'workScreen' | 'workSaturday', subtitle?: string) => (
+    <Row title={title} subtitle={subtitle} right={<Toggle label={title} value={settings[key]} onValueChange={(v) => update({ [key]: v })} />} />
   );
+  const label = (text: string) => <Text style={styles.rowSubtitle}>{text}</Text>;
 
   return (
     <>
-      <Grid columns={settings.columns} rows={settings.rows} shape={settings.iconShape} size={settings.iconSize} />
-      <Heading>Apps</Heading>
-      <Card>
-        {item(
-          'drawer',
-          'App drawer',
-          VIEW_NAMES[settings.drawerView],
-          <Chips options={DRAWER_VIEWS} value={settings.drawerView} onChange={(drawerView) => update({ drawerView })} label={(v) => VIEW_NAMES[v]} />,
-        )}
-        {item(
-          'grid',
-          'Rows and columns',
-          // The App Library has its own layout of groups: say which view these change.
-          settings.drawerView === 'library' ? 'All apps view only' : `${settings.columns} × ${settings.rows}`,
-          <>
-            {settings.drawerView === 'library' && (
-              <Text style={styles.rowSubtitle}>The App Library keeps two groups in a row. These change the “All apps” view.</Text>
+      <Preview settings={settings} />
+      <Chips
+        options={TABS}
+        value={tab}
+        onChange={(t) => {
+          ease();
+          setTab(t);
+        }}
+      />
+      {tab === 'Layout' && (
+        <>
+          <Card>
+            <View style={local.choices}>
+              {label('App drawer')}
+              <Chips options={DRAWER_VIEWS} value={settings.drawerView} onChange={(drawerView) => update({ drawerView })} label={(v) => VIEW_NAMES[v]} />
+              {/* The App Library has its own layout of groups: say which view these change. */}
+              {settings.drawerView === 'library' && label('The App Library keeps two groups in a row. Rows and columns change the “All apps” view.')}
+              {label('Apps in each row')}
+              <Chips options={GRID_COLUMNS} value={settings.columns} onChange={(columns) => update({ columns })} />
+              {label('Rows on one screen')}
+              <Chips options={GRID_ROWS} value={settings.rows} onChange={(rows) => update({ rows })} />
+            </View>
+          </Card>
+        </>
+      )}
+      {tab === 'Icons' && (
+        <Card>
+          <View style={local.choices}>
+            {label('Shape')}
+            <View style={local.shapes}>
+              {ICON_SHAPES.map((shape) => (
+                <Pressable
+                  key={shape}
+                  accessibilityRole="button"
+                  accessibilityLabel={SHAPE_NAMES[shape]}
+                  accessibilityState={{ selected: settings.iconShape === shape }}
+                  onPress={() => update({ iconShape: shape })}
+                  style={[local.shapeBox, settings.iconShape === shape && { borderColor: INK }]}
+                >
+                  {shape === 'system' ? (
+                    <View style={[local.shape, local.system]}>
+                      <Ionicons name="phone-portrait-outline" size={22} color="#FFFFFF" />
+                    </View>
+                  ) : (
+                    <View style={[local.shape, { borderRadius: CORNER[shape] * 40 }]} />
+                  )}
+                </Pressable>
+              ))}
+            </View>
+            {label('Size')}
+            <Chips options={ICON_SIZES} value={settings.iconSize} onChange={(iconSize) => update({ iconSize })} label={(v) => SIZE_NAMES[v]} />
+            {label('Colour')}
+            <Chips
+              options={['Original', 'Themed colour'] as const}
+              value={settings.themedIcons ? 'Themed colour' : 'Original'}
+              onChange={(v) => update({ themedIcons: v === 'Themed colour' })}
+            />
+          </View>
+        </Card>
+      )}
+      {tab === 'Apps' && (
+        <>
+          <Card>
+            {toggle('Suggestions', 'suggestions', 'Your recent apps, in the app drawer and search')}
+            {toggle('Recent apps', 'recentApps', 'Swipe up and hold on the home screen')}
+            {toggle('Search bar', 'searchBar', 'A Search button above the bottom icons, and in the app drawer')}
+          </Card>
+          <Heading>Hidden apps</Heading>
+          <HiddenApps />
+          <Heading>Bottom icons</Heading>
+          <BottomIcons />
+          <Heading>Work screen</Heading>
+          <Card>
+            {toggle('Work screen', 'workScreen', 'Shows your second home screen in work hours')}
+            {settings.workScreen && (
+              <View style={local.choices}>
+                {label('From')}
+                <Chips options={WORK_FROM} value={settings.workFrom} onChange={(workFrom) => update({ workFrom })} label={(h) => `${h} AM`} />
+                {label('To')}
+                <Chips options={WORK_TO} value={settings.workTo} onChange={(workTo) => update({ workTo })} label={(h) => `${h - 12} PM`} />
+              </View>
             )}
-            <Text style={styles.rowSubtitle}>Apps in each row</Text>
-            <Chips options={GRID_COLUMNS} value={settings.columns} onChange={(columns) => update({ columns })} />
-            <Text style={styles.rowSubtitle}>Rows on one screen</Text>
-            <Chips options={GRID_ROWS} value={settings.rows} onChange={(rows) => update({ rows })} />
-          </>,
-        )}
-        <Row
-          title="Suggestions"
-          subtitle="Your recent apps, in the app drawer and search"
-          right={
-            <Toggle label="Suggestions" value={settings.suggestions} onValueChange={(suggestions) => update({ suggestions })} />
-          }
-        />
-        <Row
-          title="Recent apps"
-          subtitle="Swipe up and hold on the home screen"
-          right={<Toggle label="Recent apps" value={settings.recentApps} onValueChange={(recentApps) => update({ recentApps })} />}
-        />
-      </Card>
-      <Heading>Icons</Heading>
-      <Card>
-        {item(
-          'icons',
-          'App icons',
-          settings.themedIcons ? 'Themed colour' : 'Original',
-          <Chips
-            options={['Original', 'Themed colour'] as const}
-            value={settings.themedIcons ? 'Themed colour' : 'Original'}
-            onChange={(v) => update({ themedIcons: v === 'Themed colour' })}
-          />,
-        )}
-        {item(
-          'shape',
-          'Icon shape',
-          SHAPE_NAMES[settings.iconShape],
-          <View style={local.shapes}>
-            {ICON_SHAPES.map((shape) => (
-              <Pressable
-                key={shape}
-                accessibilityRole="button"
-                accessibilityLabel={SHAPE_NAMES[shape]}
-                accessibilityState={{ selected: settings.iconShape === shape }}
-                onPress={() => update({ iconShape: shape })}
-                style={[local.shapeBox, settings.iconShape === shape && { borderColor: INK }]}
-              >
-                {shape === 'system' ? (
-                  <View style={[local.shape, local.system]}>
-                    <Ionicons name="phone-portrait-outline" size={22} color="#FFFFFF" />
-                  </View>
-                ) : (
-                  <View style={[local.shape, { borderRadius: CORNER[shape] * 40 }]} />
-                )}
-              </Pressable>
-            ))}
-          </View>,
-        )}
-        {item(
-          'size',
-          'Icon size',
-          SIZE_NAMES[settings.iconSize],
-          <Chips options={ICON_SIZES} value={settings.iconSize} onChange={(iconSize) => update({ iconSize })} label={(v) => SIZE_NAMES[v]} />,
-        )}
-      </Card>
-      <Heading>Hidden apps</Heading>
-      <HiddenApps />
-      <Heading>Bottom icons</Heading>
-      <BottomIcons />
-      <Heading>Look</Heading>
-      <Card>
-        {item(
-          'style',
-          'Widget style',
-          STYLE_NAMES[settings.widgetStyle],
-          <>
+            {settings.workScreen && toggle('Saturday too', 'workSaturday')}
+          </Card>
+          <Heading>Calls</Heading>
+          <Card>{toggle('Ask before calling', 'askBeforeCalling', 'For a tap on a favourite or a recent call')}</Card>
+        </>
+      )}
+      {tab === 'Look' && (
+        <Card>
+          <View style={local.choices}>
+            {label('Widget style')}
             <Chips options={WIDGET_STYLES} value={settings.widgetStyle} onChange={(widgetStyle) => update({ widgetStyle })} label={(v) => STYLE_NAMES[v]} />
             {settings.widgetStyle === 'glass' && (
               <>
-                <Text style={styles.rowSubtitle}>How dark the glass is</Text>
+                {label('How dark the glass is')}
                 <Slider
                   accessibilityLabel="How dark the glass is"
                   value={settings.widgetShade}
@@ -333,12 +329,7 @@ export function HomeScreenSettings() {
                 />
               </>
             )}
-          </>,
-        )}
-        {item(
-          'font',
-          'Font',
-          FONT_NAMES[settings.font],
+          </View>
           <View>
             {FONT_CHOICES.map((font) => (
               <Pressable
@@ -353,58 +344,18 @@ export function HomeScreenSettings() {
                 {settings.font === font && <Ionicons name="checkmark" size={20} color={ACCENT} />}
               </Pressable>
             ))}
-          </View>,
-        )}
-      </Card>
-      <Heading>Work screen</Heading>
-      <Card>
-        <Row
-          title="Work screen"
-          subtitle="Shows your second home screen in work hours"
-          right={<Toggle label="Work screen" value={settings.workScreen} onValueChange={(workScreen) => update({ workScreen })} />}
-        />
-        {settings.workScreen && (
-          <View style={local.choices}>
-            <Text style={styles.rowSubtitle}>From</Text>
-            <Chips options={WORK_FROM} value={settings.workFrom} onChange={(workFrom) => update({ workFrom })} label={(h) => `${h} AM`} />
-            <Text style={styles.rowSubtitle}>To</Text>
-            <Chips options={WORK_TO} value={settings.workTo} onChange={(workTo) => update({ workTo })} label={(h) => `${h - 12} PM`} />
           </View>
-        )}
-        {settings.workScreen && (
-          <Row
-            title="Saturday too"
-            right={<Toggle label="Saturday too" value={settings.workSaturday} onValueChange={(workSaturday) => update({ workSaturday })} />}
-          />
-        )}
-      </Card>
-      <Heading>Calls</Heading>
-      <Card>
-        <Row
-          title="Ask before calling"
-          subtitle="For a tap on a favourite or a recent call"
-          right={
-            <Toggle label="Ask before calling" value={settings.askBeforeCalling} onValueChange={(askBeforeCalling) => update({ askBeforeCalling })} />
-          }
-        />
-      </Card>
-      <Heading>Search</Heading>
-      <Card>
-        <Row
-          title="Search bar"
-          subtitle="A Search button above the bottom icons, and in the app drawer"
-          right={
-            <Toggle label="Search bar" value={settings.searchBar} onValueChange={(searchBar) => update({ searchBar })} />
-          }
-        />
-      </Card>
+        </Card>
+      )}
     </>
   );
 }
 
 const local = themed(() => ({
-  phone: { alignSelf: 'center', flexDirection: 'row', flexWrap: 'wrap', padding: 7, borderRadius: 14, backgroundColor: '#FFFFFF' },
-  choices: { gap: space.sm, paddingBottom: space.lg },
+  phone: { alignSelf: 'center', alignItems: 'center', paddingVertical: 14, paddingHorizontal: 12, gap: 14, borderRadius: 22 },
+  phoneRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
+  dock: { alignSelf: 'stretch' },
+  choices: { gap: space.sm, paddingVertical: space.md },
   chips: { flexDirection: 'row', gap: 3, padding: 3, borderRadius: 25, backgroundColor: FILL },
   chip: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
   chipOn: { backgroundColor: CARD, boxShadow: '0px 1px 4px rgba(0,0,0,0.15)' },

@@ -21,6 +21,7 @@ import {
 } from '../../support/backup';
 import { noted } from '../../support/errorLog';
 import { pickTextFile, saveTextFile } from '../../support/files';
+import { Tile, TileGrid } from './tiles';
 import { Card, DIM, Heading, INK, Row, styles, TINTS } from './ui';
 
 const dayOf = (iso: string) => new Date(iso).toLocaleDateString([], { day: 'numeric', month: 'short' });
@@ -120,10 +121,10 @@ export function SaveRestore() {
           <Row title={said.title} subtitle={said.detail} icon={said.ok ? 'checkmark' : 'alert'} tint={said.ok ? TINTS.green : TINTS.orange} />
         </Card>
       )}
-      <Card icons>
-        <Row title="Save my things" subtitle="You choose the folder" icon="download" tint={TINTS.blue} onPress={save} chevron />
-        <Row title="Restore" subtitle="You pick a saved file" icon="arrow-undo" tint={TINTS.green} onPress={restore} chevron />
-      </Card>
+      <TileGrid>
+        <Tile title="Save my things" subtitle="You choose the folder" icon="download" tint={TINTS.blue} onPress={save} />
+        <Tile title="Restore" label="Restore from a file" subtitle="You pick a saved file" icon="arrow-undo" tint={TINTS.green} onPress={restore} />
+      </TileGrid>
       <Heading>In the saved file</Heading>
       <List items={IN_IT} icon="checkmark" color={TINTS.green} />
       <Heading>Not in it</Heading>

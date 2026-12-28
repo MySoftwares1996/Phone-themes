@@ -657,7 +657,7 @@ function Options({ section, lock, set }: { section: Section; lock: LockConfig; s
 }
 
 /** A small live picture of a saved screen. */
-function Mini({ lock, scale }: { lock: LockConfig; scale: number }) {
+export function Mini({ lock, scale }: { lock: LockConfig; scale: number }) {
   const { width, height } = useWindowDimensions();
   return (
     <View pointerEvents="none" style={[styles.miniBox, { width: width * scale, height: height * scale, borderRadius: 36 * scale }]}>
@@ -740,13 +740,13 @@ function Tray({ lock, onAdd, onClose }: { lock: LockConfig; onAdd: (id: LockWidg
  * the screen itself. "More settings" has the lists (colour, background and the rest). Saved as you go; Cancel puts
  * the screen back as it was.
  */
-export function LockEditor({ onClose }: { onClose: () => void }) {
+export function LockEditor({ onClose, start }: { onClose: () => void; start?: 'clock' | 'wall' | 'widgets' | 'buttons' }) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const [page, setPage] = useState<'cards' | 'edit' | 'more'>('cards');
-  const [section, setSection] = useState<Section | null>(null);
-  const [tray, setTray] = useState(false);
-  const [sheet, setSheet] = useState<'clock' | 'wall' | 'date' | null>(null);
+  const [page, setPage] = useState<'cards' | 'edit' | 'more'>(start === 'buttons' ? 'more' : start ? 'edit' : 'cards');
+  const [section, setSection] = useState<Section | null>(start === 'buttons' ? 'buttons' : null);
+  const [tray, setTray] = useState(start === 'widgets');
+  const [sheet, setSheet] = useState<'clock' | 'wall' | 'date' | null>(start === 'clock' || start === 'wall' ? start : null);
   const [saved, setSaved] = useState(loadScreens);
   // The card in the middle; the one in use when the editor opens.
   const [shown, setShown] = useState(saved.at);

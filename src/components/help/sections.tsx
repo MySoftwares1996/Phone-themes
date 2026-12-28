@@ -1,5 +1,6 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
 import { Text } from '../../design/systemFont';
 
 import { LauncherKit } from '../../../modules/launcher-kit';
@@ -85,20 +86,29 @@ export function UpdatesRow({ updates }: { updates: ReturnType<typeof useOtaUpdat
   );
 }
 
-/** The app and the running version, at the top of the page: information only. */
+/** The app and the running version, with the check for updates and the problem report. */
 export function VersionCard({ updates }: { updates: ReturnType<typeof useOtaUpdates> }) {
   return (
-    <Card>
-      <Row
-        title="Phone Themes"
-        subtitle={
-          updates.supported
-            ? `Version ${versionOf(updates)}\n${updates.channel ?? '–'} · ${(updates.runtimeVersion ?? '–').slice(0, 8)}`
-            : 'Updates work in release builds of the app.'
-        }
-        icon="layers"
-        tint={TINTS.violet}
-      />
-    </Card>
+    <>
+      <Card>
+        <View style={local.about}>
+          <View style={[styles.iconBox, { backgroundColor: TINTS.violet }]}>
+            <Ionicons name="layers" size={22} color="#FFFFFF" />
+          </View>
+          <Text style={styles.rowTitle}>Phone Themes</Text>
+          <Text style={[styles.rowSubtitle, local.centre]}>
+            {updates.supported
+              ? `Version ${versionOf(updates)}\n${updates.channel ?? '–'} · ${(updates.runtimeVersion ?? '–').slice(0, 8)}`
+              : 'Updates work in release builds of the app.'}
+          </Text>
+        </View>
+      </Card>
+      <Card icons>
+        {updates.supported && <UpdatesRow updates={updates} />}
+        <ReportRow />
+      </Card>
+    </>
   );
 }
+
+const local = StyleSheet.create({ about: { alignItems: 'center', gap: 6, paddingVertical: 20 }, centre: { textAlign: 'center' } });

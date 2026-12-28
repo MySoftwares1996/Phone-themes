@@ -6,7 +6,7 @@ import { allowCalls, dialOf, loadEmergency, useCallPermission } from '../../emer
 import { isLockOn, setLockOn } from '../../lockscreen/config';
 import { launchIntent } from '../../launch';
 import { noted } from '../../support/errorLog';
-import { Card, Row, TINTS } from './ui';
+import { Card, Heading, Row, TINTS } from './ui';
 
 /** `optional`: nothing is wrong without it, so it is offered and not counted as something to fix. */
 export type Check = { title: string; ok: boolean; optional?: boolean; good: string; bad: string; fix: () => void };
@@ -79,26 +79,37 @@ export function SetupCheck() {
     return () => sub.remove();
   }, []);
   const checks = readChecks(calls.allowed, calls.look);
+  const list = (title: string, shown: Check[]) =>
+    shown.length > 0 && (
+      <>
+        <Heading>{title}</Heading>
+        <Card icons>
+          {shown.map((c) => (
+            <Row
+              key={c.title}
+              title={c.title}
+              subtitle={c.ok ? c.good : c.bad}
+              icon={c.ok ? 'checkmark' : c.optional ? 'remove' : 'alert'}
+              tint={c.ok ? TINTS.green : c.optional ? TINTS.grey : TINTS.orange}
+              onPress={
+                c.ok
+                  ? undefined
+                  : () => {
+                      c.fix();
+                      look();
+                    }
+              }
+              chevron={!c.ok}
+            />
+          ))}
+        </Card>
+      </>
+    );
   return (
-    <Card icons>
-      {checks.map((c) => (
-        <Row
-          key={c.title}
-          title={c.title}
-          subtitle={c.ok ? c.good : c.bad}
-          icon={c.ok ? 'checkmark' : c.optional ? 'remove' : 'alert'}
-          tint={c.ok ? TINTS.green : c.optional ? TINTS.grey : TINTS.orange}
-          onPress={
-            c.ok
-              ? undefined
-              : () => {
-                  c.fix();
-                  look();
-                }
-          }
-          chevron={!c.ok}
-        />
-      ))}
-    </Card>
+    <>
+      {list('To fix', checks.filter((c) => !c.ok && !c.optional))}
+      {list('All good', checks.filter((c) => c.ok))}
+      {list('Optional', checks.filter((c) => !c.ok && c.optional))}
+    </>
   );
 }

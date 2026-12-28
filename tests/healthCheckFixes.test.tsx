@@ -71,7 +71,7 @@ const press = async (r: ReactTestRenderer, label: string) => {
   await act(async () => found[0].props.onPress());
 };
 const pressRow = (r: ReactTestRenderer, title: string) =>
-  act(async () => r.root.findAllByType(Row).find((n) => n.props.title === title)!.props.onPress());
+  act(async () => (r.root.findAllByType(Row).find((n) => n.props.title === title) ?? r.root.findAllByType(require('../src/components/help/tiles').Tile).find((n) => n.props.title === title)!).props.onPress());
 const words = (r: ReactTestRenderer) => JSON.stringify(r.toJSON());
 
 const os = Platform.OS;

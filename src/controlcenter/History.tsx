@@ -39,6 +39,7 @@ export function History({ cc }: { cc: Cc }) {
   const [order, setOrder] = useState<(typeof ORDERS)[number]>('newest');
   const [overrides, setOverrides] = useState(() => readOverrides(readSaved('overrides')));
   const [reminded, setReminded] = useState('');
+  const [filters, setFilters] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [access, setAccess] = useState(() => !!LauncherKit?.hasNotificationAccess());
   useBackLayer(page !== 'list', () => setPage('list'));
@@ -199,15 +200,30 @@ export function History({ cc }: { cc: Cc }) {
           </View>
         </Card>
       )}
-      <Note>{`Today ${stats.today} · Unread ${stats.unread} · Important ${stats.important}`}</Note>
+      <View style={styles.figures}>
+        {([['Today', stats.today], ['Unread', stats.unread], ['Important', stats.important]] as const).map(([name, count]) => (
+          <View key={name} accessible accessibilityLabel={`${name}: ${count}`} style={styles.figure}>
+            <Card>
+              <Row title={String(count)} subtitle={name} />
+            </Card>
+          </View>
+        ))}
+      </View>
       <TextInput accessibilityLabel="Search history" value={filter.query} onChangeText={(query) => setFilter({ ...filter, query })} placeholder="Search" style={local.field} />
       <Pills options={VIEWS} value={filter.view} onChange={(view) => setFilter({ ...filter, view })} label={(v) => VIEW_NAMES[v]} />
-      <Heading>Kind</Heading>
-      <Pills options={ANY} value={filter.category} onChange={(category) => setFilter({ ...filter, category })} label={(c) => (c ? CATEGORY_NAMES[c] : 'Any kind')} />
-      <Heading>Priority</Heading>
-      <Pills options={ANY_PRIORITY} value={filter.priority ?? ''} onChange={(priority) => setFilter({ ...filter, priority })} label={(p) => (p ? PRIORITY_LABELS[p] : 'Any')} />
-      <Chips options={DAYS.map(String)} value={String(filter.today)} onChange={(t) => setFilter({ ...filter, today: t === 'true' })} label={(t) => (t === 'true' ? 'Today only' : 'Any day')} />
-      <Chips options={ORDERS} value={order} onChange={setOrder} label={(o) => (o === 'app' ? 'By app' : 'Newest first')} />
+      <Card>
+        <Row title="Filters" subtitle="Kind, priority, today, by app" onPress={() => setFilters(!filters)} chevron />
+      </Card>
+      {filters && (
+        <>
+          <Heading>Kind</Heading>
+          <Pills options={ANY} value={filter.category} onChange={(category) => setFilter({ ...filter, category })} label={(c) => (c ? CATEGORY_NAMES[c] : 'Any kind')} />
+          <Heading>Priority</Heading>
+          <Pills options={ANY_PRIORITY} value={filter.priority ?? ''} onChange={(priority) => setFilter({ ...filter, priority })} label={(p) => (p ? PRIORITY_LABELS[p] : 'Any')} />
+          <Chips options={DAYS.map(String)} value={String(filter.today)} onChange={(t) => setFilter({ ...filter, today: t === 'true' })} label={(t) => (t === 'true' ? 'Today only' : 'Any day')} />
+          <Chips options={ORDERS} value={order} onChange={setOrder} label={(o) => (o === 'app' ? 'By app' : 'Newest first')} />
+        </>
+      )}
       {stuck && <Note>That did not work. Try again.</Note>}
       {shown.length === 0 ? (
         <Note>Nothing to show.</Note>
@@ -230,4 +246,4 @@ export function History({ cc }: { cc: Cc }) {
   );
 }
 
-const styles = StyleSheet.create({ group: { gap: space.md } });
+const styles = StyleSheet.create({ group: { gap: space.md }, figures: { flexDirection: 'row', gap: space.sm }, figure: { flex: 1 } });

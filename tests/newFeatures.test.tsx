@@ -79,7 +79,8 @@ const words = (r: ReactTestRenderer) => JSON.stringify(r.toJSON());
 const pressRow = async (r: ReactTestRenderer, title: string) => {
   const { Row } = require('../src/components/help/ui');
   await act(async () => {
-    r.root.findAllByType(Row).find((n) => n.props?.title === title)!.props.onPress();
+    // Some are tiles, named by their label.
+    (r.root.findAllByType(Row).find((n) => n.props?.title === title) ?? r.root.findAllByType(require('../src/components/help/tiles').Tile).find((n) => n.props.title === title)!).props.onPress();
   });
 };
 

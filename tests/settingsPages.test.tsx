@@ -63,8 +63,10 @@ const back = () =>
   act(async () => r.root.findAll((n) => n.props?.accessibilityLabel === 'Back' && !!n.props.onPress)[0].props.onPress());
 const flip = (label: string) =>
   act(async () => {
-    const toggle = r.root.findAllByType(Toggle).find((n) => n.props.label === label)!;
-    toggle.props.onValueChange(!toggle.props.value);
+    const toggle = r.root.findAllByType(Toggle).find((n) => n.props.label === label);
+    // On the first page the switches are tiles.
+    if (toggle) toggle.props.onValueChange(!toggle.props.value);
+    else press(label)();
   });
 
 test('each page opens from the first one and comes back', async () => {
@@ -79,7 +81,7 @@ test('each page opens from the first one and comes back', async () => {
 test('the home screen choices open and are saved', async () => {
   await open();
   await tap('Home screen');
-  for (const title of ['App drawer', 'Rows and columns', 'App icons', 'Icon shape', 'Icon size', 'Widget style', 'Font']) await tap(title);
+  for (const title of ['Icons', 'Circle', 'Look', 'Classic font', 'Apps']) await tap(title);
   await flip('Ask before calling');
   await flip('Suggestions');
   await flip('Work screen');
@@ -121,6 +123,7 @@ test('the notification options are saved', async () => {
 test('whole parts of the app are switched off from the board', async () => {
   await open();
   await flip('App drawer');
+  await tap('Customize lock screen');
   await flip('Lock screen');
   expect(JSON.parse(mockFake.store.get('launcherSettings')!).appDrawer).toBe(false);
 });

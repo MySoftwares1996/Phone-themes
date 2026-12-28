@@ -23,7 +23,7 @@ import { CrashCard, VersionCard } from './help/sections';
 import { Board } from './help/Board';
 import { editorAsked } from '../lockscreen/config';
 import { readChecks, SetupCheck } from './help/setupCheck';
-import { HomePhoto, ThemeSettings } from './help/themes';
+import { ThemeSettings } from './help/themes';
 import { savedWords, SaveRestore } from './help/saveRestore';
 import { SettingsFound, SettingsSearch } from './help/search';
 import { useLightScheme } from '../pixel/scheme';
@@ -106,7 +106,6 @@ export function HelpSheet({
                 <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.barTitle}>
                   {TITLES[page]}
                 </Text>
-                <View style={styles.barSpace} />
               </View>
               <ScrollView {...SOFT_SCROLL}
                 style={styles.fill}
@@ -156,7 +155,6 @@ export function HelpSheet({
               />
             ) : (
               <Appear key={String(light)} style={styles.grow}>
-                <HomePhoto />
                 <Board updates={updates} needed={needed} saved={savedWords()} onOpen={setPage} onAddWidgets={onAddWidgets} />
                 <CrashCard />
               </Appear>
