@@ -260,7 +260,7 @@ test('the saved screens side by side: a tap on another puts it in use, on the on
 
 test('the wallpaper hangs behind the clock, and with depth its front once more before it', async () => {
   // Whatever the hour is as this runs: at night the front has a dark copy of itself on it.
-  const day = { ...DEFAULT_LOCK, nightDim: false };
+  const day = { ...DEFAULT_LOCK, nightDim: false, glance: false };
   const deep = await draw(createElement(LockScreen, { config: day }));
   expect(layers(deep, 'glass-burgundy')).toEqual({ back: true, front: 2 });
   const dimmed = await draw(createElement(LockScreen, { config: { ...day, dim: 0.3 } }));
