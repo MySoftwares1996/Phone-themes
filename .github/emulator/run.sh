@@ -116,7 +116,7 @@ W=$(sh_ wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | cut -dx -f1)
 H=$(sh_ wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | cut -dx -f2)
 note "Screen ${W}x${H}, Android $(sh_ getprop ro.build.version.release) (API $(sh_ getprop ro.build.version.sdk))"
 # Which parts run: all of them, or only those named in the commit message, e.g. [emulator-test: panels].
-# Parts: panels centres settings lockscreen themes newapk crawlhome, crawllibrary, crawlwidgets, crawlsettings, crawlpickers, crawleditor, crawleditormore (setup always runs).
+# Parts: panels centres settings lockscreen themes newapk crawlhome, crawllibrary, crawlwidgets, crawlsettings, crawlpickers, crawleditor, crawleditormore, recents (only when named) (setup always runs).
 ONLY=${ONLY:-}
 want() { [ -z "$ONLY" ] || [[ " $ONLY " == *" $1 "* ]]; }
 [ -n "$ONLY" ] && note "Only these parts: $ONLY"
@@ -1314,6 +1314,61 @@ else
   shot no-gallery; fail "The widget list did not open"
 fi
 animations_ 1
+home
+fi
+
+########## The launcher's recent apps in place of Android's own ##########
+# Only when named: it turns a setting on that would change what the other parts see.
+if [[ " $ONLY " == *" recents "* ]]; then
+log "== Recent apps in place of the phone's own"
+adb shell settings put secure enabled_accessibility_services $PKG/$KIT.LockScreenService
+adb shell settings put secure accessibility_enabled 1
+adb shell appops set $PKG GET_USAGE_STATS allow
+home
+# The switch, as a person turns it on: hold empty home screen, Home screen, Apps.
+adb shell input swipe $((W / 2)) $((H * 72 / 100)) $((W / 2)) $((H * 72 / 100)) 900; sleep 3
+tap_node "^Home screen" && sleep 2
+tap_node "^Apps$" && sleep 2
+tap_node "^Replace phone.s recent apps$" && sleep 2
+shot recents-switch
+screen_has "Usage access and Accessibility are allowed" && pass "The switch is on, with both permissions" || fail "The switch is not on with both permissions"
+home
+# Reading the screen pauses accessibility services: give it time to come back before each try.
+to_recents() { sleep 6; adb logcat -c 2>/dev/null; adb shell input keyevent KEYCODE_APP_SWITCH; sleep 6; }
+ours() {
+  case "$(resumed)" in *$PKG/*) ;; *) fail "$1: the front is $(resumed)"; why; return 1 ;; esac
+  return 0
+}
+open_apps() { adb shell am start -a android.settings.SETTINGS >/dev/null 2>&1; sleep 3; adb shell am start -a android.intent.action.SHOW_ALARMS >/dev/null 2>&1; sleep 4; }
+
+open_apps; to_recents; shot recents-over-app
+ours "Over an app" && { screen_has "Close all" && screen_has "Tap to open" && pass "Over an app: the themed screen shows" || fail "Over an app: the themed screen is not on screen"; }
+screen_has "No recent apps" && fail "Used apps are listed as none" || pass "Used apps are listed"
+sleep 4; shot recents-stays
+screen_has "Close all" && pass "It stays open" || fail "It closed by itself"
+
+tap_node "^App options$" && sleep 2; shot recents-menu
+screen_has "App info" && screen_has "\"Close\"" && pass "The menu has App info and Close" || fail "The menu is missing entries"
+tap_node "^Close$" && sleep 3; shot recents-closed-one
+screen_has "Tap to open|Search" && pass "Close takes one app off" || fail "Close left a broken screen"
+
+home; open_apps; to_recents; shot recents-again
+tap_node "^Close all$" && sleep 3; shot recents-close-all
+screen_has "Search" && ! screen_has "Close all" && pass "Close all returns to the home screen" || fail "Close all did not return home"
+
+to_recents; shot recents-empty
+screen_has "No recent apps" && pass "Nothing left: it says so" || note "Something is listed after Close all"
+adb shell input tap $((W / 2)) $((H * 75 / 100)); sleep 3; shot recents-empty-tapped
+screen_has "No recent apps" && fail "A tap does not leave the empty screen" || pass "A tap leaves the empty screen"
+
+open_apps; to_recents; ours "Third time" && pass "Opens again after being closed"
+home; shot recents-home
+screen_has "Close all" && fail "Home does not close it" || pass "Home closes it"
+
+open_apps; to_recents
+adb shell input tap $((W / 2)) $((H * 93 / 100)); sleep 3; shot recents-tap-outside
+screen_has "Close all" && fail "A tap below the card does not go back" || pass "A tap below the card goes back"
+adb logcat -d -v brief -s PhoneThemes 2>/dev/null | grep "recents:" | sort | uniq -c | head -10 | while read -r l; do note "$l"; done
 home
 fi
 
