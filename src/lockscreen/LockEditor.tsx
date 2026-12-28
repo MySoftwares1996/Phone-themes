@@ -346,12 +346,16 @@ function Motion({ lock, set }: Setting) {
   );
 }
 
-/** A tap on the clock while editing: its style, font and colour at the foot of the page, as on an iPhone. */
+/**
+ * A tap on the clock while editing: Font and colour, as sections down the sheet. The styles, the wallpaper's
+ * motion and the rest stay in their own sections of the editor; this is the quick way to the look of the clock.
+ */
 function ClockSheet({ lock, set, onClose }: Setting & { onClose: () => void }) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
+  const solid = lock.style === 'tall';
   return (
-    <View style={[styles.tray, { paddingBottom: insets.bottom + 12, maxHeight: height * 0.56 }]}>
+    <View style={[styles.tray, { paddingBottom: insets.bottom + 12, maxHeight: height * 0.62 }]}>
       <View style={styles.trayHead}>
         <Text accessibilityRole="header" style={styles.trayTitle}>
           Font and colour
@@ -361,23 +365,23 @@ function ClockSheet({ lock, set, onClose }: Setting & { onClose: () => void }) {
         </Pressable>
       </View>
       <ScrollView {...SOFT_SCROLL}>
-        <ScrollView {...SOFT_SCROLL} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.styleRow}>
-          {STYLES.map((st) => (
-            <Chip key={st.id} label={st.label} on={lock.style === st.id} onPress={() => set({ ...st.preset, style: st.id })} />
-          ))}
-        </ScrollView>
         {stretched(lock) && <Lettering lock={lock} set={set} />}
-        <ScrollView {...SOFT_SCROLL} horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 14 }} contentContainerStyle={styles.styleRow}>
+        <Text style={[styles.groupTitle, { marginTop: 18 }]}>Colour</Text>
+        <ScrollView {...SOFT_SCROLL} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.styleRow}>
           <Swatches lock={lock} set={set} />
         </ScrollView>
         <Looks lock={lock} set={set} />
+        <SizeControl value={lock.clockSize} set={(clockSize) => set({ clockSize })} />
         {stretched(lock) && (
-          <View style={styles.chips}>
-            <Chip label="Glass" on={lock.style === 'tallGlass'} onPress={() => set({ style: 'tallGlass' })} />
-            <Chip label="Solid" on={lock.style === 'tall'} onPress={() => set({ style: 'tall' })} />
+          <View style={styles.glassPair}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Glass" accessibilityState={{ selected: !solid }} onPress={() => set({ style: 'tallGlass' })} style={[styles.glassPick, !solid && styles.glassPickOn]}>
+              <Text style={[styles.glassPickText, !solid && styles.glassPickTextOn]}>Glass</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Solid" accessibilityState={{ selected: solid }} onPress={() => set({ style: 'tall' })} style={[styles.glassPick, solid && styles.glassPickOn]}>
+              <Text style={[styles.glassPickText, solid && styles.glassPickTextOn]}>Solid</Text>
+            </Pressable>
           </View>
         )}
-        <Motion lock={lock} set={set} />
       </ScrollView>
     </View>
   );
@@ -1037,5 +1041,10 @@ const styles = StyleSheet.create({
   collectionsTitle: { flex: 1, color: '#fff', fontSize: 13, fontWeight: '600', letterSpacing: 1.6, textAlign: 'center' },
   customise: { width: 262, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
   customiseText: { color: '#fff', fontSize: 17, fontWeight: '600' },
+  glassPair: { flexDirection: 'row', gap: 8, marginTop: 18 },
+  glassPick: { flex: 1, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.06)' },
+  glassPickOn: { backgroundColor: 'rgba(255,255,255,0.22)' },
+  glassPickText: { color: 'rgba(255,255,255,0.8)', fontSize: 15 },
+  glassPickTextOn: { color: '#fff', fontWeight: '600' },
   trayName: { color: '#fff', fontSize: 11.5, textAlign: 'center' },
 });
