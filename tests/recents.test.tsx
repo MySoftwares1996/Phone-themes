@@ -83,3 +83,22 @@ test('the built-in Dialer is listed with the apps used anywhere', async () => {
   delete kit.hasUsageAccess;
   delete kit.getUsedApps;
 });
+
+test('Close all goes back to the home screen, and an empty screen lets a tap through', async () => {
+  const apps = [{ packageName: 'one', label: 'One' }];
+  recordAppOpened('one');
+  let open = false;
+  const Probe = () => {
+    open = useRecentsOpen();
+    return null;
+  };
+  let tree!: ReturnType<typeof create>;
+  act(() => void create(<Probe />));
+  await act(async () => void (tree = create(<Recents apps={apps} colors={['#000', '#111']} />)));
+  act(() => showRecentsForPhone());
+  const closeAll = tree.root.findAll((n) => n.props.accessibilityLabel === 'Close all' && typeof n.props.onPress === 'function')[0];
+  await act(async () => closeAll.props.onPress());
+  expect(open).toBe(false);
+  expect(tree.root.findAll((n) => n.props.pointerEvents === 'none').length).toBeGreaterThan(0);
+  act(() => tree.unmount());
+});

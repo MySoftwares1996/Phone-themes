@@ -55,6 +55,12 @@ export function Recents({ apps, colors, photo }: { apps: InstalledApp[]; colors:
     hideRecents();
     openDialer();
   };
+  // Nothing left to show: back to the home screen, as the phone's own screen does.
+  const stayOrLeave = () => {
+    const left = recentPackages();
+    setListed(left);
+    if (!left.some((p) => known.some((a) => a.packageName === p))) hideRecents();
+  };
   const choose = (action: () => void) => () => {
     setMenu(false);
     action();
@@ -77,7 +83,7 @@ export function Recents({ apps, colors, photo }: { apps: InstalledApp[]; colors:
               accessibilityLabel="Close all"
               onPress={() => {
                 closeAllRecents();
-                setListed(recentPackages());
+                stayOrLeave();
                 setAt(0);
               }}
               style={styles.pill}
@@ -87,10 +93,13 @@ export function Recents({ apps, colors, photo }: { apps: InstalledApp[]; colors:
           )}
         </View>
         {!current ? (
-          <Text style={styles.empty}>No recent apps. Apps you open from this launcher show up here.</Text>
+          // Lets touches through, so that a tap anywhere goes back.
+          <View style={styles.empty} pointerEvents="none">
+            <Text style={styles.emptyText}>No recent apps{'\n'}Tap anywhere to go back</Text>
+          </View>
         ) : (
           <>
-            <View style={styles.middle}>
+            <View style={styles.middle} pointerEvents="box-none">
             <View style={[styles.head, { width: cardWidth }]}>
               <AppPicture app={current} size={40} />
               <Text numberOfLines={1} style={styles.name}>
@@ -152,7 +161,7 @@ export function Recents({ apps, colors, photo }: { apps: InstalledApp[]; colors:
                     label="Close"
                     onPress={choose(() => {
                       closeRecent(current.packageName);
-                      setListed(recentPackages());
+                      stayOrLeave();
                     })}
                   />
                 </PopIn>
@@ -175,7 +184,8 @@ const styles = StyleSheet.create({
   pill: { minHeight: 40, paddingHorizontal: 20, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.22)' },
   middle: { alignItems: 'center', alignSelf: 'stretch', gap: 16 },
   pillText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  empty: { flex: 1, color: '#fff', fontSize: 16, textAlign: 'center', textAlignVertical: 'center', paddingHorizontal: 40 },
+  empty: { flex: 1, justifyContent: 'center', paddingHorizontal: 40 },
+  emptyText: { color: '#fff', fontSize: 16, lineHeight: 28, textAlign: 'center' },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   name: { flex: 1, color: '#fff', fontSize: 17, fontWeight: '600' },
   card: { borderRadius: 28, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: '#F4F2F7' },
