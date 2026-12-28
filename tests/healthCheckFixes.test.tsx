@@ -146,7 +146,7 @@ test('HC-03: the lock screen photo stays chosen after a restore, also from an ea
   // A phone without that photo gets the usual background, not an empty one.
   store.clear();
   applyBackup(file);
-  expect(loadLock()).toMatchObject({ wallpaper: 'waves', photo: '' });
+  expect(loadLock()).toMatchObject({ wallpaper: 'ripples', photo: '' });
 });
 
 test('HC-04: widgets of other apps move to home screens of their own', () => {

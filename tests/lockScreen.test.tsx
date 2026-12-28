@@ -60,7 +60,7 @@ const button = (tree: Tree, label: string) =>
 test('saved settings are made whole, and dropped choices fall back', () => {
   expect(loadLock()).toEqual(DEFAULT_LOCK);
   const got = normalizeLock({ version: 5, style: 'compact', clockSize: 999, widgets: ['alarm', 'date', 'date'], left: 'dnd', wallpaper: 'nope' });
-  expect(got).toMatchObject({ style: 'compact', clockSize: 210, widgets: ['date'], left: DEFAULT_LOCK.left, wallpaper: 'waves' });
+  expect(got).toMatchObject({ style: 'compact', clockSize: 210, widgets: ['date'], left: DEFAULT_LOCK.left, wallpaper: 'ripples' });
 });
 
 test.each(STYLES.map((s) => s.id))('the %s clock style draws with its widgets', async (style) => {
@@ -98,8 +98,8 @@ test('the editor saves each choice at once', async () => {
   expect(loadLock()).toMatchObject({ style: 'tall' });
   act(() => button(tree, 'Back').props.onPress());
   act(() => button(tree, 'Background').props.onPress());
-  act(() => button(tree, 'Dusk waves').props.onPress());
-  expect(loadLock().wallpaper).toBe('waves-dusk');
+  act(() => button(tree, 'Dusk peaks').props.onPress());
+  expect(loadLock().wallpaper).toBe('peaks-dusk');
   act(() => button(tree, 'Back').props.onPress());
   act(() => button(tree, 'Widgets').props.onPress());
   act(() => button(tree, '＋ World clock').props.onPress());
@@ -118,8 +118,8 @@ test('the request for the editor runs out', () => {
 });
 
 test('an older save with no background of its own moves to the waves once; choosing “Same as home” afterwards stays', () => {
-  expect(normalizeLock({ wallpaper: 'same' }).wallpaper).toBe('waves');
-  expect(normalizeLock({ wallpaper: 'sunset' }).wallpaper).toBe('sunset');
+  expect(normalizeLock({ wallpaper: 'same' }).wallpaper).toBe('ripples');
+  expect(normalizeLock({ wallpaper: 'dunes' }).wallpaper).toBe('dunes');
   expect(normalizeLock(normalizeLock({ version: 2, wallpaper: 'same' })).wallpaper).toBe('same');
 });
 

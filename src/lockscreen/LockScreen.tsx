@@ -63,7 +63,7 @@ import {
   type LockWidget,
   type WidgetPlace,
   hasWaves,
-  wavePalette,
+  scenePalette,
 } from './config';
 import { Waves } from './Waves';
 import { LockClock, type ClockLook } from './LockClock';
@@ -932,7 +932,6 @@ export function wallpaperOf(config: LockConfig, now = Date.now()) {
   const chosen = config.wallpaper === 'shuffle' ? WALLPAPERS[Math.floor(now / 3_600_000) % WALLPAPERS.length] : WALLPAPERS.find((w) => w.id === config.wallpaper);
   return {
     id: chosen?.id ?? config.wallpaper,
-    image: chosen?.image,
     colors: chosen?.colors ?? home,
     photo: config.wallpaper === 'photo' ? config.photo : '',
   };
@@ -1001,7 +1000,7 @@ function LockPage({
   const saver = usePowerSave();
   // Still in the editor's pictures, on Battery saver and with "Remove animations".
   const moving = waves && config.live && !preview && !saver && !reduce;
-  const scene = <Waves wallpaper={background} width={width} height={height} moving={moving} />;
+  const scene = (layer: 'back' | 'front' | 'all') => <Waves wallpaper={background} width={width} height={height} moving={moving} layer={layer} />;
   // The date would be hidden under the front wave: it goes above the clock then.
   const dateAt = depth && config.date === 'below' ? 'above' : config.date;
 
@@ -1197,13 +1196,13 @@ function LockPage({
     <View style={StyleSheet.absoluteFill} {...(preview ? {} : pan.panHandlers)}>
       <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ scale: zoom }] }]}>
         {waves ? (
-          <LinearGradient colors={wavePalette(background.id, background.colors).sky} style={StyleSheet.absoluteFill} />
-        ) : background.photo || background.image ? (
-          <Image source={background.photo ? { uri: background.photo } : background.image} style={styles.wallpaper} resizeMode="cover" />
+          <LinearGradient colors={scenePalette(background.id, background.colors).sky} style={StyleSheet.absoluteFill} />
+        ) : background.photo ? (
+          <Image source={{ uri: background.photo }} style={styles.wallpaper} resizeMode="cover" />
         ) : (
           <LinearGradient colors={background.colors} style={StyleSheet.absoluteFill} />
         )}
-        {waves && !depth && scene}
+        {waves && scene(depth ? 'back' : 'all')}
       </Animated.View>
       <LinearGradient colors={['rgba(0,0,0,0.25)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.35)']} style={StyleSheet.absoluteFill} />
       {dim > 0 && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0,0,0,${Math.min(0.7, dim)})` }]} />}
@@ -1248,7 +1247,7 @@ function LockPage({
         {depth && (
           // The front wave, over the clock's foot: held still while the page swipes up, as part of the wallpaper.
           <Animated.View pointerEvents="none" style={[styles.front, { width, height, transform: [{ translateY: Animated.multiply(lift, -1) }, { scale: zoom }] }]}>
-            {cutout ? <Image source={{ uri: cutout }} style={styles.wallpaper} resizeMode="cover" /> : scene}
+            {cutout ? <Image source={{ uri: cutout }} style={styles.wallpaper} resizeMode="cover" />   : scene('front')}
             {dim > 0 && !cutout && <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0,0,0,${Math.min(0.7, dim)})` }]} />}
           </Animated.View>
         )}

@@ -13,7 +13,7 @@ test('a theme changes the lock screen and icons, and Undo brings back what was t
   const update = jest.fn();
   applyTheme('sunset', { theme: 'original', iconShape: 'square' }, update);
   expect(update).toHaveBeenLastCalledWith({ theme: 'sunset', iconShape: THEMES.sunset.iconShape, dayNight: false, photo: '' });
-  expect(loadLock()).toMatchObject({ style: 'tallGlass', color: 'peach', wallpaper: 'sunset', widgets: ['date'], photo: own.photo });
+  expect(loadLock()).toMatchObject({ style: 'tallGlass', color: 'peach', wallpaper: 'peaks-dusk', widgets: ['date'], photo: own.photo });
   undoTheme(update);
   expect(update).toHaveBeenLastCalledWith({ theme: 'original', iconShape: 'square', dayNight: false, photo: '' });
   expect(loadLock()).toEqual(own);

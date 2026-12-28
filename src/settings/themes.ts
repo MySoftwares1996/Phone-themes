@@ -25,7 +25,7 @@ export const THEMES: Record<ThemeId, Pack> = {
     glow: ['rgba(107,91,149,0.75)', 'rgba(29,34,51,0.72)', 'rgba(47,143,157,0.6)'],
     iconShape: 'system',
     style: 'tallGlass',
-    lock: { color: 'white', wallpaper: 'waves' },
+    lock: { color: 'white', wallpaper: 'ripples' },
   },
   aurora: {
     name: 'Aurora',
@@ -33,7 +33,7 @@ export const THEMES: Record<ThemeId, Pack> = {
     glow: ['rgba(91,69,201,0.75)', 'rgba(35,42,85,0.72)', 'rgba(27,143,134,0.6)'],
     iconShape: 'system',
     style: 'tall',
-    lock: { color: 'white', wallpaper: 'aurora' },
+    lock: { color: 'white', wallpaper: 'aurora-violet' },
   },
   sunset: {
     name: 'Sunset',
@@ -41,7 +41,7 @@ export const THEMES: Record<ThemeId, Pack> = {
     glow: ['rgba(194,87,122,0.75)', 'rgba(58,42,106,0.72)', 'rgba(185,115,58,0.55)'],
     iconShape: 'system',
     style: 'tallGlass',
-    lock: { color: 'peach', wallpaper: 'sunset' },
+    lock: { color: 'peach', wallpaper: 'peaks-dusk' },
   },
   forest: {
     name: 'Forest',
@@ -49,7 +49,7 @@ export const THEMES: Record<ThemeId, Pack> = {
     glow: ['rgba(49,112,90,0.75)', 'rgba(16,35,28,0.75)', 'rgba(139,224,164,0.35)'],
     iconShape: 'system',
     style: 'tall',
-    lock: { color: 'mint', wallpaper: 'forest' },
+    lock: { color: 'mint', wallpaper: 'aurora' },
   },
   midnight: {
     name: 'Midnight',
@@ -57,7 +57,7 @@ export const THEMES: Record<ThemeId, Pack> = {
     glow: ['rgba(30,36,64,0.8)', 'rgba(8,10,18,0.8)', 'rgba(60,90,140,0.4)'],
     iconShape: 'system',
     style: 'compact',
-    lock: { color: 'sky', wallpaper: 'midnight' },
+    lock: { color: 'sky', wallpaper: 'horizon' },
   },
 };
 

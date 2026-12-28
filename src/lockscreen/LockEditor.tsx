@@ -46,7 +46,7 @@ import {
   SIZE_PICKS,
   STYLES,
   WALLPAPERS,
-  wavePalette,
+  scenePalette,
   WEIGHTS,
   WIDGETS,
   type ClockFont,
@@ -96,19 +96,19 @@ function Thumb({ lock, width, clock }: { lock: LockConfig; width: number; clock?
   const scale = width / screen.width;
   const background = wallpaperOf(lock);
   const waves = hasWaves(lock);
-  const scene = <Waves wallpaper={background} width={screen.width} height={screen.height} moving={false} />;
+  const scene = (layer: 'back' | 'front' | 'all') => <Waves wallpaper={background} width={screen.width} height={screen.height} moving={false} layer={layer} />;
   const now = new Date();
   return (
     <View pointerEvents="none" style={{ width, height: screen.height * scale, borderRadius: 12, overflow: 'hidden' }}>
       <View style={{ width: screen.width, height: screen.height, transformOrigin: 'top left', transform: [{ scale }] }}>
         {waves ? (
-          <LinearGradient colors={wavePalette(background.id, background.colors).sky} style={StyleSheet.absoluteFill} />
-        ) : background.photo || background.image ? (
-          <Image source={background.photo ? { uri: background.photo } : background.image} style={styles.cover} resizeMode="cover" />
+          <LinearGradient colors={scenePalette(background.id, background.colors).sky} style={StyleSheet.absoluteFill} />
+        ) : background.photo ? (
+          <Image source={{ uri: background.photo }} style={styles.cover} resizeMode="cover" />
         ) : (
           <LinearGradient colors={background.colors} style={StyleSheet.absoluteFill} />
         )}
-        {waves && !lock.depth && scene}
+        {waves && scene(lock.depth ? 'back' : 'all')}
         {clock && (
           <View style={{ paddingTop: 70, paddingHorizontal: 14 }}>
             {lock.style === 'compact' ? (
@@ -124,7 +124,7 @@ function Thumb({ lock, width, clock }: { lock: LockConfig; width: number; clock?
             )}
           </View>
         )}
-        {waves && lock.depth && scene}
+        {waves && lock.depth && scene('front')}
       </View>
     </View>
   );
@@ -339,7 +339,7 @@ function Motion({ lock, set }: Setting) {
     );
   }
   return (
-    <Group title="Waves" note="They stay still on Battery saver.">
+    <Group title="Live wallpaper" note="It stays still on Battery saver.">
       <Toggle label="Depth effect" value={lock.depth} onChange={(depth) => set({ depth })} />
       <Toggle label="Moving wallpaper" value={lock.live} onChange={(live) => set({ live })} />
     </Group>

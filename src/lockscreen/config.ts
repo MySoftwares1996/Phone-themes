@@ -114,7 +114,7 @@ export const DEFAULT_LOCK: LockConfig = {
   dim: 0,
   nightDim: true,
   glance: true,
-  wallpaper: 'waves',
+  wallpaper: 'ripples',
   photo: '',
   cutout: '',
   depth: true,
@@ -183,40 +183,102 @@ export function normalizeLock(saved: unknown): LockConfig {
   return { ...made, font, weight, clockSize, leadingZero };
 }
 
-/** The backgrounds besides "Same as home" and a picture of one's own. */
-export const WALLPAPERS: { id: string; name: string; colors: readonly [string, string, ...string[]]; image?: number }[] = [
-  { id: 'waves', name: 'Waves', colors: ['#1C3A55', '#4D8FAE', '#0D2236'], image: require('../../assets/lock/waves.jpg') },
-  { id: 'waves-dusk', name: 'Dusk waves', colors: ['#35245E', '#C46A7E', '#1F1640'], image: require('../../assets/lock/waves-dusk.jpg') },
-  { id: 'waves-sand', name: 'Sand waves', colors: ['#5B4638', '#C9AB8B', '#3A2C24'], image: require('../../assets/lock/waves-sand.jpg') },
-  { id: 'waves-red', name: 'Red waves', colors: ['#14060A', '#5A1420', '#2C0A10'], image: require('../../assets/lock/waves-red.jpg') },
-  { id: 'default', name: 'Slate', colors: ['#1E2A3A', '#2E4057', '#4F6D7A'] },
-  { id: 'midnight', name: 'Midnight', colors: ['#050816', '#10163A', '#2A2F6B'] },
-  { id: 'ocean', name: 'Ocean', colors: ['#0B2A3A', '#14506B', '#2A8FA3'] },
-  { id: 'aurora', name: 'Aurora', colors: ['#0A1F1C', '#14625A', '#5AC8A8'] },
-  { id: 'sunset', name: 'Sunset', colors: ['#2B1040', '#8E3A6B', '#F08A5D'] },
-  { id: 'dusk', name: 'Dusk', colors: ['#1B1033', '#4A3A8C', '#9B8CE6'] },
-  { id: 'forest', name: 'Forest', colors: ['#0B1F14', '#1F4D2E', '#5E9E5A'] },
-  { id: 'rose', name: 'Rose', colors: ['#2A0F1E', '#8C2F55', '#F28CA8'] },
-  { id: 'sky', name: 'Sky', colors: ['#16324F', '#3F7CB5', '#9CCBF0'] },
-  { id: 'sand', name: 'Sand', colors: ['#3B2F26', '#8A6F57', '#D9BE9B'] },
-  { id: 'graphite', name: 'Graphite', colors: ['#0E0F12', '#23262D', '#3A3F4A'] },
-  { id: 'black', name: 'Black', colors: ['#000000', '#050505', '#0C0C0C'] },
-];
-
-export type WavePalette = { sky: readonly [string, string]; band: readonly [string, string]; deep: readonly [string, string] };
-
-/** The wave pictures' own colours, so the drawn waves look like the pictures. */
-const WAVE_PALETTES: Record<string, WavePalette> = {
-  waves: { sky: ['#1C3A55', '#447C9A'], band: ['#BCE0DF', '#66A2B8'], deep: ['#10233A', '#1D3A57'] },
-  'waves-dusk': { sky: ['#35245E', '#A25A76'], band: ['#EFA07C', '#CB7480'], deep: ['#22174A', '#38235E'] },
-  'waves-sand': { sky: ['#5B4638', '#AE9075'], band: ['#F0E0CB', '#D2B698'], deep: ['#3F3028', '#5C4738'] },
-  'waves-red': { sky: ['#14060A', '#4A1019'], band: ['#8C2430', '#651924'], deep: ['#1D080D', '#170609'] },
+export type SceneKind = 'aurora' | 'bloom' | 'horizon' | 'peaks' | 'ripples' | 'dunes';
+/** A scene's colours: the sky, the soft lights, the far and near ground, and a rim of light. */
+export type ScenePalette = {
+  sky: readonly [string, string];
+  glow: readonly [string, string, string];
+  far: readonly [string, string];
+  near: readonly [string, string];
+  rim: string;
 };
 
-/** Waves for any background: its own for the wave pictures, else made of the background's colours. */
-export function wavePalette(id: string, colors: readonly string[]): WavePalette {
+/** The backgrounds besides "Same as home" and a picture of one's own: scenes drawn by the app, each with a front layer that
+ * passes over the clock for the depth effect. */
+export const WALLPAPERS: { id: string; name: string; colors: readonly [string, string, ...string[]]; scene: SceneKind; palette: ScenePalette }[] = [
+  {
+    id: 'ripples',
+    name: 'Ripples',
+    colors: ['#16324F', '#3F7CB5', '#0B1B2E'],
+    scene: 'ripples',
+    palette: { sky: ['#0E2740', '#3F7CB5'], glow: ['#9CD6F5', '#4F9BD6', '#1E5C9A'], far: ['#7FC3E8', '#3E7FB4'], near: ['#102A46', '#0A1B30'], rim: '#CFEFFF' },
+  },
+  {
+    id: 'aurora',
+    name: 'Aurora',
+    colors: ['#08201C', '#14625A', '#5AC8A8'],
+    scene: 'aurora',
+    palette: { sky: ['#061A1D', '#0F4F52'], glow: ['#5CF2B8', '#2FBFA0', '#3A86D8'], far: ['#0B3A38', '#082A2B'], near: ['#04140F', '#020A08'], rim: '#8FFFD6' },
+  },
+  {
+    id: 'aurora-violet',
+    name: 'Northern violet',
+    colors: ['#1B1033', '#4A3A8C', '#9B8CE6'],
+    scene: 'aurora',
+    palette: { sky: ['#120B2B', '#3B2F7A'], glow: ['#B79CFF', '#6F7BFF', '#FF8BD0'], far: ['#27194F', '#1A1038'], near: ['#0B0620', '#05030F'], rim: '#D9CCFF' },
+  },
+  {
+    id: 'bloom',
+    name: 'Bloom',
+    colors: ['#35245E', '#C46A7E', '#1F1640'],
+    scene: 'bloom',
+    palette: { sky: ['#2A1B52', '#A25A8E'], glow: ['#FF8FB1', '#8F7BFF', '#FFB36B'], far: ['#FFFFFF', '#FFFFFF'], near: ['#FFFFFF', '#FFFFFF'], rim: '#FFFFFF' },
+  },
+  {
+    id: 'bloom-citrus',
+    name: 'Citrus bloom',
+    colors: ['#3B2410', '#E08A3C', '#5A2A14'],
+    scene: 'bloom',
+    palette: { sky: ['#4A1D12', '#D9783A'], glow: ['#FFD36B', '#FF6F4D', '#FF4F8B'], far: ['#FFFFFF', '#FFFFFF'], near: ['#FFFFFF', '#FFFFFF'], rim: '#FFFFFF' },
+  },
+  {
+    id: 'horizon',
+    name: 'Horizon',
+    colors: ['#050816', '#10163A', '#2A6FB0'],
+    scene: 'horizon',
+    palette: { sky: ['#03050F', '#0F2349'], glow: ['#6FB8FF', '#3A7BD5', '#A5E1FF'], far: ['#16407A', '#0A2347'], near: ['#05080F', '#020409'], rim: '#9FD8FF' },
+  },
+  {
+    id: 'horizon-nova',
+    name: 'Nova',
+    colors: ['#14061F', '#4A1A5E', '#E0508C'],
+    scene: 'horizon',
+    palette: { sky: ['#0E0418', '#3B1550'], glow: ['#FF6FB5', '#B05CFF', '#FFA06B'], far: ['#7A2A8A', '#3B1450'], near: ['#08030F', '#040208'], rim: '#FFB3DA' },
+  },
+  {
+    id: 'peaks-dusk',
+    name: 'Dusk peaks',
+    colors: ['#2B1040', '#8E3A6B', '#F08A5D'],
+    scene: 'peaks',
+    palette: { sky: ['#2B1548', '#E0805C'], glow: ['#FFC48A', '#FF8F6B', '#C75D9A'], far: ['#8A4A8E', '#5A2E73'], near: ['#2A1646', '#14092A'], rim: '#FFE3C2' },
+  },
+  {
+    id: 'peaks-alpine',
+    name: 'Alpine',
+    colors: ['#16324F', '#3F7CB5', '#9CCBF0'],
+    scene: 'peaks',
+    palette: { sky: ['#17314F', '#8FC1E8'], glow: ['#FFFFFF', '#CDE8FF', '#7FB5E6'], far: ['#6C9CC8', '#3D6C9B'], near: ['#1B3A5C', '#0E2138'], rim: '#FFFFFF' },
+  },
+  {
+    id: 'dunes',
+    name: 'Dunes',
+    colors: ['#5B4638', '#C9AB8B', '#3A2C24'],
+    scene: 'dunes',
+    palette: { sky: ['#4A3426', '#D9AE86'], glow: ['#FFE6C2', '#F2B98A', '#C9805A'], far: ['#E8C7A2', '#BE8F68'], near: ['#6B472F', '#3D281A'], rim: '#FFF0DC' },
+  },
+];
+
+/** The scene of the picture-less "Same as home" background: ripples in the colours of the home screen. */
+export function scenePalette(id: string, colors: readonly string[]): ScenePalette {
+  const found = WALLPAPERS.find((w) => w.id === id);
+  if (found) return found.palette;
   const last = colors[colors.length - 1];
-  return WAVE_PALETTES[id] ?? { sky: [colors[0], last], band: [last, colors[Math.floor(colors.length / 2)]], deep: [colors[0], colors[0]] };
+  const mid = colors[Math.floor(colors.length / 2)];
+  return { sky: [colors[0], mid], glow: [last, mid, colors[0]], far: [last, mid], near: [colors[0], colors[0]], rim: last };
+}
+
+export function sceneKind(id: string): SceneKind {
+  return WALLPAPERS.find((w) => w.id === id)?.scene ?? 'ripples';
 }
 
 /** Whether these settings draw waves (never over a photo of one's own). */
