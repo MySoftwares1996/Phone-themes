@@ -5,7 +5,10 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 
 ## Parked now
 
-Nothing. Replacing the phone's recent apps screen went into the APK the owner asked for on 28 Dec (fingerprint
+`no-logo-on-start.patch`: no app logo while the launcher or its lock screen starts (Android's own start-up screen).
+Needs a new APK; apply with `git apply pending/no-logo-on-start.patch`. Resources compile; not tried on a phone.
+
+Replacing the phone's recent apps screen went into the APK the owner asked for on 28 Dec (fingerprint
 `86b816df`): OTA updates from this code reach only that APK. Not tried on a phone yet; whether ColorOS's recents window
 is caught is unknown (the problem report lists the windows seen, under `LauncherRecents`).
 

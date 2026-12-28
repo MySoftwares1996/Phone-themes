@@ -1,0 +1,28 @@
+diff --git a/modules/launcher-kit/android/src/main/res/values/launcherkit_lock.xml b/modules/launcher-kit/android/src/main/res/values/launcherkit_lock.xml
+index 0c51a4b..9aa9167 100644
+--- a/modules/launcher-kit/android/src/main/res/values/launcherkit_lock.xml
++++ b/modules/launcher-kit/android/src/main/res/values/launcherkit_lock.xml
+@@ -6,6 +6,9 @@
+   <!-- Dark until the page draws, edge to edge, no open or close animation. -->
+   <style name="LauncherKit.LockScreen" parent="Theme.AppCompat.NoActionBar">
+     <item name="android:windowBackground">@android:color/black</item>
++    <!-- No app logo while it starts (Android 12 and later show one by themselves). -->
++    <item name="android:windowSplashScreenBackground">@android:color/black</item>
++    <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+     <item name="android:windowNoTitle">true</item>
+     <item name="android:windowAnimationStyle">@null</item>
+     <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+diff --git a/plugins/with-launcher-window.js b/plugins/with-launcher-window.js
+index 4cd78ca..9d56e32 100644
+--- a/plugins/with-launcher-window.js
++++ b/plugins/with-launcher-window.js
+@@ -15,6 +15,9 @@ module.exports = function withLauncherWindow(config) {
+       if (style.$.name === 'Theme.App.SplashScreen' || style.$.name === 'AppTheme') {
+         set(style, 'android:windowBackground', '#FF22304A');
+         set(style, 'android:windowShowWallpaper', 'false');
++        // No app logo while the launcher starts (Android 12 and later show one by themselves).
++        set(style, 'android:windowSplashScreenBackground', '#FF22304A');
++        set(style, 'android:windowSplashScreenAnimatedIcon', '@android:color/transparent');
+         // The window reaches under the camera cut-out. Without this, some phones (ColorOS) leave a flat band of
+         // wallpaper colour above the app.
+         set(style, 'android:windowLayoutInDisplayCutoutMode', 'shortEdges');
