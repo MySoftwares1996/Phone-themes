@@ -785,8 +785,8 @@ export function LockEditor({ onClose }: { onClose: () => void }) {
   const cards = (
     <View style={[styles.fill, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16 }]}>
       <View style={styles.top}>
-        <Text accessibilityRole="header" numberOfLines={1} style={styles.topTitle}>
-          Lock screen
+        <Text accessibilityRole="header" numberOfLines={1} style={styles.collectionsTitle}>
+          COLLECTIONS
         </Text>
         <Pressable accessibilityRole="button" onPress={finish} hitSlop={10} style={styles.done}>
           <Text style={styles.doneText}>Done</Text>
@@ -839,10 +839,12 @@ export function LockEditor({ onClose }: { onClose: () => void }) {
         ))}
       </View>
       <View style={styles.cardButtons}>
-        <Chip label="Customise" onPress={customise} wide />
+        <Pressable accessibilityRole="button" accessibilityLabel="Customise" onPress={customise} style={({ pressed }) => [styles.customise, pressed && { opacity: 0.7 }]}>
+          <Text style={styles.customiseText}>Customise</Text>
+        </Pressable>
         {saved.screens.length < MAX_SCREENS && (
           <Pressable accessibilityRole="button" accessibilityLabel="Add a screen" onPress={newScreen} style={styles.plus}>
-            <Ionicons name="add" size={24} color="#000" />
+            <Ionicons name="add" size={26} color="#fff" />
           </Pressable>
         )}
         {saved.screens.length > 1 && (
@@ -1010,9 +1012,9 @@ const styles = StyleSheet.create({
   fontCardOn: { backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.5)' },
   fontSample: { color: '#fff', fontSize: 28 },
   middle: { flex: 1, justifyContent: 'center' },
-  miniFrame: { borderWidth: 2, borderColor: 'transparent', borderRadius: 24, padding: 2 },
+  miniFrame: { borderWidth: 2, borderColor: 'transparent', borderRadius: 36, padding: 2 },
   miniBox: { overflow: 'hidden' },
-  newCard: { borderRadius: 22, borderWidth: 2, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.45)', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  newCard: { borderRadius: 36, borderWidth: 2, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.45)', alignItems: 'center', justifyContent: 'center', gap: 8 },
   cardButtons: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 12 },
   editBar: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' },
   cancel: { backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 20, paddingHorizontal: 18, paddingVertical: 10 },
@@ -1030,6 +1032,10 @@ const styles = StyleSheet.create({
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 7, marginBottom: 12 },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.3)' },
   dotOn: { backgroundColor: '#FFFFFF' },
-  plus: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF' },
+  plus: { width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
+  // The Collections page: small capitals at the top, glass buttons at the foot, as on the iOS wallpaper page.
+  collectionsTitle: { flex: 1, color: '#fff', fontSize: 13, fontWeight: '600', letterSpacing: 1.6, textAlign: 'center' },
+  customise: { width: 262, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
+  customiseText: { color: '#fff', fontSize: 17, fontWeight: '600' },
   trayName: { color: '#fff', fontSize: 11.5, textAlign: 'center' },
 });
