@@ -9,6 +9,8 @@ import {
 
 import { reduceMotion } from '../design/motionPrefs';
 import { motion } from '../design/tokens';
+import { hapticLong } from '../haptics';
+import { showRecents } from '../recents';
 import { pullDown } from '../systemPanels';
 import { isWidgetEditing } from '../widgets/editState';
 
@@ -25,6 +27,12 @@ function isVertical(g: PanResponderGestureState) {
 
 /** How far down (dp) a swipe on the home screen goes before a panel opens. */
 const PANEL_PULL = 36;
+
+/** A swipe up this far (dp), then held still this long (ms), opens recent apps instead of the app drawer. */
+const HOLD_PULL = 60;
+const HOLD_MS = 400;
+/** A finger this close (dp) to where it paused counts as still. */
+const HOLD_STILL = 8;
 
 /**
  * A full-screen sheet from the bottom that follows the finger (the app drawer: swipe up to open, down to close),
@@ -99,7 +107,7 @@ export class SheetController {
 }
 
 /**
- * Routes a vertical swipe on the home screen: up opens the app drawer; down opens a panel (the left half
+ * Routes a vertical swipe on the home screen: up opens the app drawer (or, held, recent apps); down opens a panel (the left half
  * notifications, the right half controls), since the home screen has nothing of its own to scroll there.
  */
 class HomeGestures {
@@ -110,6 +118,27 @@ class HomeGestures {
   openOwn: (quickSettings: boolean) => void = () => {};
   /** The app drawer can be switched off in Settings. */
   private drawerOn = true;
+  private hold: ReturnType<typeof setTimeout> | undefined;
+  private pausedAt = 0;
+
+  private stopHold() {
+    clearTimeout(this.hold);
+    this.hold = undefined;
+  }
+
+  /** Starts the wait again whenever the finger moves on; a finger that stays put lets it run out. */
+  private watchHold(dy: number, drawer: SheetController) {
+    if (dy > -HOLD_PULL) return this.stopHold();
+    if (this.hold && Math.abs(dy - this.pausedAt) < HOLD_STILL) return;
+    this.stopHold();
+    this.pausedAt = dy;
+    this.hold = setTimeout(() => {
+      this.mode = null;
+      drawer.settle(false);
+      hapticLong();
+      showRecents();
+    }, HOLD_MS);
+  }
 
   constructor(drawer: SheetController) {
     this.handlers = PanResponder.create({
@@ -120,23 +149,26 @@ class HomeGestures {
         // g.x0 is only filled in at grant (it is 0 here), so the start point
         // is worked out from where the finger is now minus how far it moved.
         const startX = g.moveX - g.dx;
-        if (g.dy < 0 && !this.drawerOn) return false;
         this.mode = g.dy < 0 ? 'drawer' : startX < this.width / 2 ? 'notifications' : 'controls';
         return true;
       },
       onPanResponderTerminationRequest: () => false,
       onPanResponderMove: (_, g) => {
-        if (this.mode === 'drawer') drawer.trackFromHome(g.dy);
-        else if (this.mode && g.dy > PANEL_PULL) {
+        if (this.mode === 'drawer') {
+          if (this.drawerOn) drawer.trackFromHome(g.dy);
+          this.watchHold(g.dy, drawer);
+        } else if (this.mode && g.dy > PANEL_PULL) {
           pullDown(this.mode === 'controls', this.openOwn);
           this.mode = null;
         }
       },
       onPanResponderRelease: (_, g) => {
-        if (this.mode === 'drawer') drawer.releaseFromHome(g.dy, g.vy);
+        this.stopHold();
+        if (this.mode === 'drawer' && this.drawerOn) drawer.releaseFromHome(g.dy, g.vy);
         this.mode = null;
       },
       onPanResponderTerminate: () => {
+        this.stopHold();
         if (this.mode === 'drawer') drawer.settle(false);
         this.mode = null;
       },

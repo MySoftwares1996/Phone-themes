@@ -30,6 +30,8 @@ import { ConfirmDialog } from './src/components/ConfirmDialog';
 import { closeConfirm } from './src/confirm';
 import { Panel, type PanelKind } from './src/controlcenter/Panel';
 import { closeAppMenu } from './src/appMenu';
+import { Recents } from './src/components/Recents';
+import { hideRecents, useRecentsOpen } from './src/recents';
 import { runBackLayer } from './src/backStack';
 import { front } from './src/dialer/native';
 import { LauncherSettingsProvider, useLauncherSettings } from './src/settings/LauncherSettings';
@@ -94,6 +96,7 @@ function HomeScreen() {
     else if (!LauncherKit?.openPanelWindow?.(kind)) setPanel(kind);
   }, [settings.controlCenter, settings.notificationCenter]);
   const closePanel = useCallback(() => setPanel(null), []);
+  const recentsOpen = useRecentsOpen();
   const { homeHandlers, drawer } = useHomeSheets({
     onPanel: openPanel,
     drawerOn: settings.appDrawer,
@@ -109,6 +112,7 @@ function HomeScreen() {
       setPanel(null);
       closeAppMenu();
       closeConfirm();
+      hideRecents();
       hideDrawer();
     });
     return () => sub?.remove();
@@ -157,7 +161,7 @@ function HomeScreen() {
     // Swipe up anywhere on the home screen: All apps. Swipe down: Android's own panel.
     // The gesture lives on the outermost view, outside the blur target, so the
     // blur layer can't get between it and the touches.
-    <View style={styles.fill} {...(helpOpen || searchOpen || panel ? undefined : homeHandlers)}>
+    <View style={styles.fill} {...(helpOpen || searchOpen || panel || recentsOpen ? undefined : homeHandlers)}>
       {/* Always white: the light sheets put a dark strip behind the status bar (StatusBarBand). */}
       <StatusBar style="light" />
       <BlurTargetView ref={homeRef} style={styles.fill}>
@@ -177,7 +181,7 @@ function HomeScreen() {
           style={styles.fill}
           pointerEvents="box-none"
           // Behind Settings or the app drawer the home screen is covered: screen readers must not reach it.
-          importantForAccessibility={helpOpen || searchOpen || panel || drawer.open ? 'no-hide-descendants' : 'auto'}
+          importantForAccessibility={helpOpen || searchOpen || panel || recentsOpen || drawer.open ? 'no-hide-descendants' : 'auto'}
         >
           <CallIsland />
           {!settings.homeCardDismissed && (
@@ -191,7 +195,7 @@ function HomeScreen() {
           {!settings.swipeHintSeen && (
             <View pointerEvents="none">
               <Text style={[styles.swipeHint, { color: theme.colors.textMuted }]}>
-                Swipe up for apps{'\n'}Swipe down: left for notifications, right for quick settings
+                Swipe up for apps, or swipe up and hold for recent apps{'\n'}Swipe down: left for notifications, right for quick settings
               </Text>
             </View>
           )}
@@ -230,6 +234,7 @@ function HomeScreen() {
         />
       )}
       {panel && <Panel kind={panel} onClose={closePanel} />}
+      {recentsOpen && <Recents apps={shownApps} colors={scenery.colors} photo={settings.photo} />}
       <AppMenu />
       <ConfirmDialog />
       <HelpSheet

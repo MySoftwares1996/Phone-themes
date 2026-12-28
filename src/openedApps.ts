@@ -1,4 +1,5 @@
 import { LauncherKit } from '../modules/launcher-kit';
+import { reopenRecent } from './recents';
 
 /** Saved under this name since the first version; keep it, or everyone's suggestions start again from nothing. */
 const KEY = 'recentApps';
@@ -40,6 +41,7 @@ export function byUse<T extends { packageName: string }>(apps: T[]): T[] {
 }
 
 export function recordAppOpened(packageName: string) {
+  reopenRecent(packageName);
   const counts = getOpenCounts();
   counts[packageName] = (counts[packageName] ?? 0) + 1;
   LauncherKit?.setSetting(COUNTS, JSON.stringify(counts));

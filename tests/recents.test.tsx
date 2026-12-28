@@ -1,0 +1,40 @@
+import { act, create } from 'react-test-renderer';
+import { shared as mockFake } from './helpers';
+
+jest.mock('../modules/launcher-kit', () => ({ LauncherKit: require('./helpers').shared.kit }));
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
+
+import { Recents } from '../src/components/Recents';
+import { getOpenedApps, recordAppOpened } from '../src/openedApps';
+import { closeAllRecents, recentPackages, toggleLocked } from '../src/recents';
+
+Object.assign(mockFake.kit, { getAppIconAsync: () => Promise.resolve('') });
+beforeEach(() => mockFake.store.clear());
+
+test('closing takes an app off the list only, locked ones stay, and opening brings it back', () => {
+  for (const p of ['a', 'b', 'c']) recordAppOpened(p);
+  toggleLocked('b');
+  closeAllRecents();
+  expect(recentPackages()).toEqual(['b']);
+  // The app suggestions still know the closed ones.
+  expect(getOpenedApps()).toEqual(['c', 'b', 'a']);
+  recordAppOpened('a');
+  expect(recentPackages()).toEqual(['a', 'b']);
+});
+
+test('the screen lists recent apps newest first and Close removes the one in front', async () => {
+  const apps = [
+    { packageName: 'one', label: 'One' },
+    { packageName: 'two', label: 'Two' },
+  ];
+  for (const a of apps) recordAppOpened(a.packageName);
+  let tree!: ReturnType<typeof create>;
+  await act(async () => void (tree = create(<Recents apps={apps} colors={['#000', '#111']} />)));
+  const named = (label: string) => tree.root.findAll((n) => n.props.accessibilityLabel === label && typeof n.props.onPress === 'function')[0];
+  act(() => named('App options').props.onPress());
+  for (const label of ['Lock', 'App info', 'Manage']) expect(named(label)).toBeTruthy();
+  await act(async () => named('Close').props.onPress());
+  expect(recentPackages()).toEqual(['one']);
+  expect(named('Open Two')).toBeUndefined();
+  act(() => tree.unmount());
+});
