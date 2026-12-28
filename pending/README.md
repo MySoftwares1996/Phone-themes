@@ -5,9 +5,8 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 
 ## Parked now
 
-`no-phone-wallpaper.patch`: the phone's own wallpaper no longer shows on the way back to the home screen (the window
-behind the app becomes a plain dark colour). Not tried on a phone; ColorOS may still show its wallpaper in its own
-animation.
+Nothing. The fix that keeps the phone's own wallpaper from showing on the way home went into the APK the owner asked
+for on 28 Dec. Not tried on a phone yet.
 
 Before that: the removal of automatic Bank mode's Android side and the sharper app icons went into the APK the owner asked
 for on 27 Dec (the fourth that day). Not tried on a phone yet.
