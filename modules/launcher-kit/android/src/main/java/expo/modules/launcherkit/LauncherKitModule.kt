@@ -596,6 +596,11 @@ class LauncherKitModule : Module() {
       phoneStatus()
     }
 
+    /** Steps taken today from the phone's step counter, or -1 when it has none or "Physical activity" is not allowed. */
+    Function("getStepsToday") {
+      stepsToday()
+    }
+
     /** Pulls down the system notification shade (quick = true: the full quick settings). */
     Function("expandSystemShade") { quick: Boolean ->
       TopSwipe.allowSystem()
@@ -895,6 +900,43 @@ class LauncherKitModule : Module() {
   }
 
   private fun prefs() = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+  @Volatile private var stepTotal = -1f
+  private var stepListener: android.hardware.SensorEventListener? = null
+
+  /**
+   * Today's steps: the step counter counts since the phone started, so the first reading of each day is kept as the
+   * day's start (steps taken before the launcher first read it that day are not counted).
+   */
+  private fun stepsToday(): Int {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+      context.checkSelfPermission(android.Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED
+    ) return -1
+    val sensors = context.getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager ?: return -1
+    val counter = sensors.getDefaultSensor(android.hardware.Sensor.TYPE_STEP_COUNTER) ?: return -1
+    if (stepListener == null) {
+      val listener = object : android.hardware.SensorEventListener {
+        override fun onSensorChanged(event: android.hardware.SensorEvent) {
+          stepTotal = event.values[0]
+        }
+        override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) {}
+      }
+      stepListener = listener
+      sensors.registerListener(listener, counter, android.hardware.SensorManager.SENSOR_DELAY_NORMAL)
+    }
+    val total = stepTotal
+    if (total < 0) return -1 // the first reading is still on its way
+    val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+    val saved = prefs()
+    val sameDay = saved.getString("stepsDay", null) == today
+    var base = saved.getFloat("stepsBase", -1f)
+    if (!sameDay || base < 0f || total < base) {
+      // A new day starts here; a count below the start means the phone restarted, so it counts from 0 again.
+      base = if (sameDay) 0f else total
+      saved.edit().putString("stepsDay", today).putFloat("stepsBase", base).apply()
+    }
+    return (total - base).toInt()
+  }
 
   private fun isDefaultLauncher(): Boolean {
     val ctx = appContext.reactContext ?: return false

@@ -47,6 +47,8 @@ declare class LauncherKitModule extends NativeModule<{
   haptic(): boolean;
   /** The battery of connected Bluetooth earbuds or headphones (0..100), or -1 when none report it. */
   getBudsBattery(): number;
+  /** Steps taken today from the phone's step counter; -1 when it has none or may not be read yet. */
+  getStepsToday(): number;
 
   // Notifications and music (need Android's "Notification access")
   hasNotificationAccess(): boolean;
