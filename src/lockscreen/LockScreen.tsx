@@ -1235,7 +1235,7 @@ function LockPage({
       <Animated.View
         style={[
           styles.page,
-          { paddingTop: insets.top + (edit ? 60 : 8), paddingBottom: Math.max(insets.bottom, 12) + BUTTONS_HEIGHT, opacity: fade, transform: [{ translateY: lift }] },
+          { paddingTop: insets.top + (edit ? 60 : 8), paddingBottom: Math.max(insets.bottom, 12) + BUTTONS_HEIGHT + (edit ? EDIT_BAR_HEIGHT : 0), opacity: fade, transform: [{ translateY: lift }] },
         ]}
       >
         <Pressable
@@ -1370,6 +1370,8 @@ export const lockFallback = () => (
 
 /** The corner buttons with the space round them, which the page stays clear of. */
 const BUTTONS_HEIGHT = 80;
+/** The editor's Wallpaper and More, over the round buttons: the widgets' box at the foot was hidden under them. */
+const EDIT_BAR_HEIGHT = 66;
 
 /** The lit edge of a glass button. */
 // So that white words stay readable on a bright wallpaper.
