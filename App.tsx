@@ -249,7 +249,7 @@ function HomeScreen() {
           onOpened={openedFromSearch}
         />
       )}
-      {panel && <Panel kind={panel} onClose={closePanel} />}
+      {panel && <Panel key={panel} kind={panel} onClose={closePanel} />}
       {recentsOpen && <Recents key={recentsAsked} apps={shownApps} backdrop={{ picture, photo }} />}
       <AppMenu />
       <ConfirmDialog />

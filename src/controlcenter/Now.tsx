@@ -23,8 +23,8 @@ import { ago } from './logic';
 import { muteApp, unmuteApp, useMutedApps } from './muted';
 import { controlCenter, readSaved } from './native';
 import { Button, local } from './parts';
+import { turning } from './row';
 import { Soft } from './Soft';
-import { SwipeAway } from './SwipeAway';
 
 /** Apps in the order of their newest notification. */
 export function byApp(items: AppNotification[]): AppNotification[][] {
@@ -37,16 +37,14 @@ export function byApp(items: AppNotification[]): AppNotification[][] {
   return [...groups.values()];
 }
 
-/** The sending app's own buttons and an answer typed here where it allows one; with `onSnoozed`, snooze as well. */
-export function Actions({ n, onSnoozed }: { n: AppNotification; onSnoozed?: () => void }) {
+/** The sending app's own buttons and an answer typed here where it allows one, snooze, and clear. */
+export function Actions({ n, onSnoozed, onClear }: { n: AppNotification; onSnoozed: () => void; onClear: () => void }) {
   const [replying, setReplying] = useState<number | null>(null);
   const [text, setText] = useState('');
   const [result, setResult] = useState('');
   const cc = controlCenter;
-  const snooze = !!onSnoozed && n.clearable;
-  if (!cc?.notificationAction || (!n.actions?.length && !snooze)) return null;
   const press = (index: number, reply: string) => {
-    const done = cc.notificationAction(n.key, index, reply);
+    const done = !!cc?.notificationAction?.(n.key, index, reply);
     setResult(done ? (reply ? 'Sent' : '') : 'The app did not accept that.');
     if (done) {
       setReplying(null);
@@ -62,8 +60,9 @@ export function Actions({ n, onSnoozed }: { n: AppNotification; onSnoozed?: () =
   return (
     <>
       <View style={local.actions}>
-        {(n.actions ?? []).map((a, i) => chip(a.index, a.title, () => (a.reply ? setReplying(a.index) : press(a.index, '')), i === 0))}
-        {snooze && chip('snooze', 'Snooze 1 hour', () => cc.snoozeNotification(n.key, 60) && onSnoozed?.())}
+        {!!cc?.notificationAction && (n.actions ?? []).map((a, i) => chip(a.index, a.title, () => (a.reply ? setReplying(a.index) : press(a.index, '')), i === 0))}
+        {n.clearable && !!cc?.snoozeNotification && chip('snooze', 'Snooze 1 hour', () => cc.snoozeNotification(n.key, 60) && onSnoozed())}
+        {chip('clear', 'Clear', onClear)}
       </View>
       {replying !== null && (
         <>
@@ -76,7 +75,6 @@ export function Actions({ n, onSnoozed }: { n: AppNotification; onSnoozed?: () =
   );
 }
 
-/** What is on the phone at this moment, by app: tap to open, swipe to the side to clear. */
 /**
  * Android ignores a request to remove a running service or a pinned reminder, but it does let a notification reader
  * snooze it, which takes it off the phone's panel too. A day, after which it comes back if it is still true.
@@ -86,13 +84,17 @@ const PUT_AWAY_MINUTES = 24 * 60;
 const CALL = /^(hang ?up|end( call)?|answer|decline)$/i;
 const CALL_OR_ALARM = /(incallui|dialer|telecom|deskclock|alarmclock)/i;
 
-/** A call, an alarm or the music that is playing: "Clear all" leaves these; only a swipe of their own takes them off. */
+/** A call, an alarm or the music that is playing: "Clear all" leaves these; only their own "Clear" takes them off. */
 export function isLive(n: AppNotification, playing: string | undefined): boolean {
   if (n.clearable) return false;
   return n.packageName === playing || CALL_OR_ALARM.test(n.packageName) || !!n.actions?.some((a) => CALL.test(a.title.trim()));
 }
 
-export function Now({ items: all, onOpened }: { items: AppNotification[]; onOpened: () => void }) {
+/**
+ * What is on the phone at this moment, by app: tap to open, touch and hold for more. A swipe across it belongs to the
+ * page, which goes on to Control Center. `shown`: false while that one is on show.
+ */
+export function Now({ items: all, onOpened, shown: onShow = true }: { items: AppNotification[]; onOpened: () => void; shown?: boolean }) {
   const [access, setAccess] = useState(() => !!LauncherKit?.hasNotificationAccess());
   const [now, setNow] = useState(() => Date.now());
   // Crystal glass, as see-through as the strength chosen in Control Center.
@@ -110,6 +112,7 @@ export function Now({ items: all, onOpened }: { items: AppNotification[]; onOpen
   const [cleared, setCleared] = useState<string[]>([]);
   useEffect(() => {
     const timer = setInterval(() => {
+      if (turning.now) return;
       // The page says nothing finer than minutes: between them it is left as it is.
       setNow((was) => (Math.floor(was / 60_000) === Math.floor(Date.now() / 60_000) ? was : Date.now()));
       setAccess(!!LauncherKit?.hasNotificationAccess());
@@ -123,8 +126,8 @@ export function Now({ items: all, onOpened }: { items: AppNotification[]; onOpen
   const id = (n: AppNotification) => `${n.key} ${n.postTime}`;
   const muted = useMutedApps();
   const shown = items.filter((n) => !cleared.includes(id(n)) && !muted.some((m) => m.packageName === n.packageName));
-  // The notification being held, or 'blocked' for the list of blocked apps.
-  const [held, setHeld] = useState<AppNotification | 'blocked' | null>(null);
+  // The notification being held, with those its card stands for, or 'blocked' for the list of blocked apps.
+  const [held, setHeld] = useState<{ n: AppNotification; list: AppNotification[] } | 'blocked' | null>(null);
   const gone = (list: AppNotification[]) => {
     ease();
     setCleared((before) => [...before, ...list.map(id)]);
@@ -143,7 +146,7 @@ export function Now({ items: all, onOpened }: { items: AppNotification[]; onOpen
   const open = nc.stack ? byApp(shown).find((g) => g.length > 1 && expanded.includes(g[0].packageName)) : undefined;
   const openApp = open?.[0].packageName ?? null;
   const shut = () => setClosing(openApp);
-  useStepBack(!!open, shut);
+  useStepBack(onShow && !!open, shut);
 
   // The app whose music is playing this moment. The phone is asked once, and only when something here can be that.
   const music = shown.some((n) => !n.clearable) ? LauncherKit?.getNowPlaying?.() : null;
@@ -197,7 +200,7 @@ export function Now({ items: all, onOpened }: { items: AppNotification[]; onOpen
         <View style={styles.row}>
           <Pressable
             accessibilityRole="button"
-            accessibilityHint={stack ? 'Opens the stack. Touch and hold for more, swipe sideways to clear' : 'Touch and hold for more, swipe sideways to clear'}
+            accessibilityHint={stack ? 'Opens the stack. Touch and hold for more' : 'Touch and hold for more'}
             accessibilityActions={[{ name: 'clear', label: 'Clear' }]}
             onAccessibilityAction={(e) => e.nativeEvent.actionName === 'clear' && clear([n, ...behind])}
             style={[styles.row, styles.press]}
@@ -205,7 +208,7 @@ export function Now({ items: all, onOpened }: { items: AppNotification[]; onOpen
               if (stack) openStack();
               else if (LauncherKit?.openNotification?.(n.key)) onOpened();
             }}
-            onLongPress={() => setHeld(n)}
+            onLongPress={() => setHeld({ n, list: [n, ...behind] })}
           >
             <View>
               <AppBadge packageName={n.packageName} size={42} />
@@ -230,27 +233,22 @@ export function Now({ items: all, onOpened }: { items: AppNotification[]; onOpen
           </Soft>
         </View>
         {/* As on an iPhone, the buttons stay out of sight until the notification is opened by its arrow. */}
-        {open && <Actions n={n} onSnoozed={() => gone([n])} />}
+        {open && <Actions n={n} onSnoozed={() => gone([n])} onClear={() => clear([n])} />}
       </View>
     );
   };
 
-  /** A card that slides off to clear `list`. */
-  const card = (n: AppNotification, list: AppNotification[], behind?: AppNotification[]) => (
-    <SwipeAway key={id(n)} onClear={() => clear(list)}>
-      <View style={[styles.card, pane]}>{entry(n, behind)}</View>
-    </SwipeAway>
-  );
+  const card = (n: AppNotification, behind?: AppNotification[]) => <View style={[styles.card, pane]}>{entry(n, behind)}</View>;
 
   /** One app's notifications: a single card, a stack of them as on an iPhone, or the stack fanned open. */
   const stacked = (group: AppNotification[]) => {
     const [top, ...rest] = group;
     const name = top.appName ?? top.packageName;
-    if (rest.length === 0) return <View key={top.packageName}>{card(top, group)}</View>;
+    if (rest.length === 0) return <View key={top.packageName}>{card(top)}</View>;
     if (!expanded.includes(top.packageName)) {
       return (
         <View key={top.packageName}>
-          {card(top, group, rest)}
+          {card(top, rest)}
           {/* The edges of the ones underneath. */}
           <Pressable accessibilityRole="button" accessibilityLabel={`${name}, ${group.length}`} hitSlop={8} onPress={() => {
             ease();
@@ -278,7 +276,7 @@ export function Now({ items: all, onOpened }: { items: AppNotification[]; onOpen
         {group.map((n, i) => (
           // The last one says when the stack is shut.
           <Fan key={id(n)} index={i} shown={!shut} onHidden={i === group.length - 1 ? closed : undefined}>
-            {card(n, [n])}
+            {card(n)}
           </Fan>
         ))}
       </View>
@@ -294,20 +292,27 @@ export function Now({ items: all, onOpened }: { items: AppNotification[]; onOpen
         ))}
       </HoldPopup>
     ) : held ? (
-      <HoldPopup title={(!nc.hidden.includes(held.packageName) && held.title) || held.appName || 'Notification'} onClose={() => setHeld(null)}>
-        {held.clearable && !!controlCenter?.snoozeNotification && (
+      <HoldPopup title={(!nc.hidden.includes(held.n.packageName) && held.n.title) || held.n.appName || 'Notification'} onClose={() => setHeld(null)}>
+        <PopupLink
+          title={held.list.length > 1 ? `Clear all ${held.list.length}` : 'Clear'}
+          onPress={() => {
+            clear(held.list);
+            setHeld(null);
+          }}
+        />
+        {held.n.clearable && !!controlCenter?.snoozeNotification && (
           <PopupLink
             title="Snooze 1 hour"
             onPress={() => {
-              if (controlCenter?.snoozeNotification?.(held.key, 60)) gone([held]);
+              if (controlCenter?.snoozeNotification?.(held.n.key, 60)) gone([held.n]);
               setHeld(null);
             }}
           />
         )}
         <PopupLink
-          title={`Block ${held.appName || 'this app'} here`}
+          title={`Block ${held.n.appName || 'this app'} here`}
           onPress={() => {
-            muteApp(held.packageName, held.appName || held.packageName);
+            muteApp(held.n.packageName, held.n.appName || held.n.packageName);
             setHeld(null);
           }}
         />
@@ -333,7 +338,7 @@ export function Now({ items: all, onOpened }: { items: AppNotification[]; onOpen
       {!open && clock}
       {!open && heading}
       {!open && <CallCard />}
-      {open ? stacked(open) : nc.stack ? byApp(shown).map(stacked) : shown.map((n) => <View key={id(n)}>{card(n, [n])}</View>)}
+      {open ? stacked(open) : nc.stack ? byApp(shown).map(stacked) : shown.map((n) => <View key={id(n)}>{card(n)}</View>)}
       {/* Said only where the cross at the top leaves something behind. */}
       {!open && clearable.length > 0 && clearable.length < shown.length && <Text style={styles.empty}>The ✕ keeps calls, alarms and the music that is playing.</Text>}
       {muted.length > 0 && (

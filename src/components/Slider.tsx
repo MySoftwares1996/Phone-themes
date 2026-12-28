@@ -43,6 +43,8 @@ class SliderGesture {
   private callbacks: Callbacks = { onChange: () => {}, onEnd: () => {} };
   private moved = false;
   private held = false;
+  /** The finger has not lain still: this is neither a tap nor a hold. */
+  private strayed = false;
   /** The slim one stands on pages that scroll: only a sideways drag moves it, from where it is, and a tap does nothing. */
   private slim = false;
   private now = 0;
@@ -53,8 +55,10 @@ class SliderGesture {
     this.handlers = PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
-      // Keep the drag even if it wanders (don't let the sheet take it).
-      onPanResponderTerminationRequest: () => this.slim && !this.moved,
+      // Keep the drag even if it wanders (don't let the sheet take it). An upright bar that has not been moved yet lets
+      // a swipe across it go on to the page.
+      onPanResponderTerminationRequest: () =>
+        !this.moved && (this.slim || (this.orientation === 'vertical' && !!this.callbacks.onLongPress && !this.held)),
       onShouldBlockNativeResponder: () => !this.slim,
       onPanResponderGrant: (e) => {
         if (this.slim) {
@@ -69,11 +73,12 @@ class SliderGesture {
         );
         this.moved = false;
         this.held = false;
+        this.strayed = false;
         clearTimeout(this.timer);
         if (this.callbacks.onLongPress) {
           // Wait to see whether this is a hold (opens the options) or a drag (changes the value).
           this.timer = setTimeout(() => {
-            if (this.moved) return;
+            if (this.moved || this.strayed) return;
             this.held = true;
             this.callbacks.onLongPress?.();
           }, HOLD_MS);
@@ -94,8 +99,11 @@ class SliderGesture {
         }
         if (this.callbacks.onLongPress && !this.moved) {
           if (Math.abs(g.dx) < STILL_PX && Math.abs(g.dy) < STILL_PX) return;
-          this.moved = true;
+          this.strayed = true;
           clearTimeout(this.timer);
+          // Only a drag along the bar moves it.
+          if (Math.abs(this.orientation === 'horizontal' ? g.dx : g.dy) < STILL_PX) return;
+          this.moved = true;
         }
         this.callbacks.onChange(
           clamp(
@@ -111,7 +119,7 @@ class SliderGesture {
   private finish(released: boolean) {
     clearTimeout(this.timer);
     // A quick tap: set the value where it was touched.
-    if (released && this.callbacks.onLongPress && !this.moved && !this.held) this.callbacks.onChange(this.start);
+    if (released && this.callbacks.onLongPress && !this.moved && !this.held && !this.strayed) this.callbacks.onChange(this.start);
     this.callbacks.onEnd();
   }
 

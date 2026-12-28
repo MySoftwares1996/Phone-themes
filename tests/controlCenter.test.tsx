@@ -1,4 +1,4 @@
-import { PanResponder, type GestureResponderEvent, type PanResponderGestureState } from 'react-native';
+import { Dimensions, PanResponder, type GestureResponderEvent, type PanResponderGestureState } from 'react-native';
 import { dropIndex, moveTo } from '../src/controlcenter/EditGrid';
 // Both centres and their pages in Settings: the logic, and the screens against a stand-in for the Android side.
 import { atEnd, beganLow, isUp } from '../src/controlcenter/Panel';
@@ -82,13 +82,12 @@ jest.mock('../src/controlcenter/native', () => {
 });
 
 import { ToastAndroid } from 'react-native';
-import { isAcross, swipedTo } from '../src/controlcenter/Panel';
 import { Controls } from '../src/controlcenter/Controls';
 import { controlCenter } from '../src/controlcenter/native';
 import { Panel } from '../src/controlcenter/Panel';
 import { pullDown } from '../src/systemPanels';
 import { byApp, isLive, Now } from '../src/controlcenter/Now';
-import { onCard } from '../src/controlcenter/SwipeAway';
+import { along, isAcross, pageAfter, Row } from '../src/controlcenter/row';
 import { DEFAULT_TILES, moveUp, searchControls } from '../src/controlcenter/tiles';
 import { qrRows } from '../src/controlcenter/ToolSheet';
 import {
@@ -396,32 +395,6 @@ test('all of the history is deleted only after a question', async () => {
   expect(mockCalls).toEqual([['history', 'clear', 0, false]]);
 });
 
-test('a swipe across, either way, moves to the other centre', () => {
-  expect(swipedTo('notifications', 100)).toBe('controls');
-  expect(swipedTo('notifications', -100)).toBe('controls');
-  expect(swipedTo('controls', -100)).toBe('notifications');
-  expect(swipedTo('controls', 100)).toBe('notifications');
-  expect(swipedTo('controls', 30)).toBe('controls');
-  expect(isAcross(80, 10)).toBe(true);
-  expect(isAcross(30, 60)).toBe(false);
-});
-
-test('the swipe itself lands on the other centre, though the gesture is emptied when the finger lifts', async () => {
-  const create_ = jest.spyOn(PanResponder, 'create');
-  await act(async () => {
-    r = create(<Panel kind="notifications" onClose={() => {}} />);
-  });
-  const release = create_.mock.calls[0][0].onPanResponderRelease!;
-  const g = { dx: -120, dy: 0 } as PanResponderGestureState;
-  await act(async () => {
-    release({} as GestureResponderEvent, g);
-    g.dx = 0; // as React Native does straight after
-    jest.advanceTimersByTime(1000);
-  });
-  expect(shows('Torch')).toBe(true);
-  create_.mockRestore();
-});
-
 test('tiles: defaults, unknown ones dropped, order and the search', () => {
   expect(readCcSettings(null).tiles).toEqual(DEFAULT_TILES);
   expect(readCcSettings({ tiles: ['wifi', 'nonsense', 'app:a.b', 'wifi'] }).tiles).toEqual(['wifi', 'app:a.b']);
@@ -430,63 +403,288 @@ test('tiles: defaults, unknown ones dropped, order and the search', () => {
   expect(qrRows('hello')!.length).toBe(21);
 });
 
-test('a swipe up or down turns the Control Center page, and only the last one closes', async () => {
-  const create_ = jest.spyOn(PanResponder, 'create');
-  let closed = 0;
+/** A finger on the open panel: goes there in `steps`, then lifts. Says whether the panel took it. */
+async function onPanel(kind: 'notifications' | 'controls', onClose: () => void = () => {}) {
+  const made = jest.spyOn(PanResponder, 'create');
   await act(async () => {
-    r = create(<Panel kind="controls" onClose={() => (closed += 1)} />);
+    r = create(<Panel kind={kind} onClose={onClose} />);
   });
-  const panel = create_.mock.calls.map((c) => c[0]).find((c) => c.onPanResponderRelease && c.onPanResponderTerminate)!;
-  const swipe = async (dy: number) => {
-    const g = { dx: 0, dy, y0: 300 } as PanResponderGestureState;
+  const pan = made.mock.calls[0][0];
+  made.mockRestore();
+  const { height } = Dimensions.get('window');
+  /** `from`: how far down the screen it begins, 0 to 1. `vx`, `vy`: how fast it goes as it lifts, in dp a millisecond. */
+  type Way = { dx?: number; dy?: number; vx?: number; vy?: number; from?: number; steps?: number };
+  return async ({ dx = 0, dy = 0, vx = 0, vy = 0, from = 0.5, steps = 10 }: Way, ms = 1500) => {
+    const top = height * from;
+    const began = Date.now();
+    const e = (x: number, y: number) => ({ nativeEvent: { pageX: 180 + x, pageY: top + y, timestamp: Date.now() - began } }) as GestureResponderEvent;
+    // As React Native counts it: from where the panel took the finger.
+    let taken: { dx: number; dy: number } | null = null;
+    const g = (x: number, y: number, speed = {}) =>
+      ({ dx: x - (taken?.dx ?? 0), dy: y - (taken?.dy ?? 0), vx: 0, vy: 0, moveY: top + y, y0: 0, ...speed }) as PanResponderGestureState;
     await act(async () => {
-      expect(panel.onMoveShouldSetPanResponderCapture!({} as GestureResponderEvent, g)).toBe(true);
-      panel.onPanResponderRelease!({} as GestureResponderEvent, g);
+      expect(pan.onStartShouldSetPanResponderCapture!(e(0, 0), g(0, 0))).toBe(false);
+      for (let i = 1; i <= steps; i++) {
+        jest.advanceTimersByTime(8);
+        const [x, y] = [(dx * i) / steps, (dy * i) / steps];
+        if (taken) pan.onPanResponderMove!(e(x, y), g(x, y));
+        else if (pan.onMoveShouldSetPanResponderCapture!(e(x, y), g(x, y))) {
+          taken = { dx: x, dy: y };
+          pan.onPanResponderGrant!(e(x, y), g(x, y));
+        }
+      }
+      const last = g(dx, dy, { vx, vy });
+      if (taken) pan.onPanResponderRelease!(e(dx, dy), last);
+      // As React Native does straight after.
+      Object.assign(last, { dx: 0, dy: 0, vx: 0, vy: 0 });
     });
+    await settle(ms);
+    return !!taken;
   };
-  const on = (label: string) => r!.root.findAll((n) => n.props?.accessibilityLabel === label).length > 0;
-  await swipe(-200);
-  expect(on('Music volume') || on('Sound output')).toBe(true);
-  await swipe(-200);
-  expect(on('Aeroplane mode')).toBe(true);
-  await swipe(200);
-  expect(on('Sound output')).toBe(true);
-  expect(closed).toBe(0);
-  create_.mockRestore();
-  await act(async () => r!.unmount());
-});
-
-test('a swipe up from low down closes the Control Center, whichever page is on show', async () => {
-  const create_ = jest.spyOn(PanResponder, 'create');
-  let closed = 0;
-  await act(async () => {
-    r = create(<Panel kind="controls" onClose={() => (closed += 1)} />);
+}
+/** Whether something with this label is there and not on a page out of sight. */
+const onShow = (label: string) =>
+  r!.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityLabel === label).some((n) => {
+    for (let up: typeof n | null = n; up; up = up.parent) if (up.props.accessibilityElementsHidden) return false;
+    return true;
   });
-  const panel = create_.mock.calls.map((c) => c[0]).find((c) => c.onPanResponderRelease && c.onPanResponderTerminate)!;
-  // React Native leaves y0 at 0 until the gesture is taken: where it began is worked out from where the finger is now.
-  const { height } = require('react-native').Dimensions.get('window');
-  const g = { dx: 0, dy: -200, y0: 0, moveY: height * 0.95 - 200 } as PanResponderGestureState;
-  expect(beganLow(g, height)).toBe(true);
-  await act(async () => {
-    expect(panel.onMoveShouldSetPanResponderCapture!({} as GestureResponderEvent, g)).toBe(true);
-    panel.onPanResponderRelease!({} as GestureResponderEvent, g);
-  });
-  await settle(2000);
-  expect(closed).toBe(1);
-  create_.mockRestore();
-});
-
-test('with one page of shortcuts, a sideways swipe over them is left to the panel', async () => {
-  const strip = () => r!.root.findAll((n) => typeof n.type === 'string' && /^Shortcuts, page/.test(n.props?.accessibilityLabel ?? ''))[0];
+const page = () => r!.root.findAll((n) => typeof n.type === 'string' && /^Shortcuts, page/.test(n.props.accessibilityLabel ?? ''))[0]?.props.accessibilityLabel;
+const inNotifications = () => onShow('Clock style') && !onShow('Edit controls');
+const inControls = () => onShow('Edit controls') && !onShow('Clock style');
+const manyTiles = () => {
   store.set('moreShortcuts', 3);
-  store.set('settings', { tiles: ['calculator', 'alarms', 'camera'] });
-  await open();
-  expect(strip().props.accessibilityLabel).toBe('Shortcuts, page 1 of 1');
-  expect(strip().props.scrollEnabled).toBe(false);
-  await act(async () => r!.unmount());
   store.set('settings', { tiles: [...DEFAULT_TILES, ...searchControls('').map((c) => c.id)] });
+};
+
+test('Notification Center: right to left leads to Control Center, left to right leads nowhere', async () => {
+  const swipe = await onPanel('notifications');
+  expect(inNotifications()).toBe(true);
+  await swipe({ dx: 200 });
+  expect(inNotifications()).toBe(true);
+  await swipe({ dx: -200 });
+  expect(inControls()).toBe(true);
+});
+
+test('Control Center: left to right leads back, right to left on to the further shortcuts, and each end stops', async () => {
+  manyTiles();
+  const swipe = await onPanel('controls');
+  expect(inControls()).toBe(true);
+  const last = Number(page()!.split(' of ')[1]);
+  expect(last).toBeGreaterThan(1);
+  // Ten one way: a page each, and it stays on the last one. It never comes round to the notifications.
+  for (let i = 1; i <= 10; i++) {
+    await swipe({ dx: -60, vx: -1.5 });
+    expect(inControls()).toBe(true);
+    expect(page()).toBe(`Shortcuts, page ${Math.min(last, i + 1)} of ${last}`);
+  }
+  // Ten back: the pages again, then the notifications, and there it stays.
+  for (let i = 1; i <= 10; i++) {
+    await swipe({ dx: 60, vx: 1.5 });
+    if (i < last) expect(page()).toBe(`Shortcuts, page ${last - i} of ${last}`);
+    else expect(inNotifications()).toBe(true);
+  }
+});
+
+test('a quick flick a busy phone tells of in a single step still turns the page, a slow touch does not', async () => {
+  const swipe = await onPanel('notifications');
+  // 40 dp in 8 ms, and lifted: there is no further movement after the one that took it.
+  await swipe({ dx: -40, steps: 1 });
+  expect(inControls()).toBe(true);
+  await swipe({ dx: 40, steps: 1 });
+  expect(inNotifications()).toBe(true);
+  await swipe({ dx: -12, steps: 1 });
+  expect(inNotifications()).toBe(true);
+});
+
+test('a small drag, one taken back and one that is mostly up or down turn nothing', async () => {
+  const swipe = await onPanel('controls');
+  for (const drag of [{ dx: 40 }, { dx: 150, vx: -1 }, { dx: 30, dy: 100 }, { dx: 30, dy: -100 }, { dy: 200 }, { dy: -200 }, { dy: 300, from: 0.1 }]) {
+    await swipe(drag);
+    expect(inControls()).toBe(true);
+    // The music and the connections open by a tap only.
+    expect(onShow('Aeroplane mode') && onShow('Brightness')).toBe(true);
+  }
+});
+
+test('while the editor or a tool is open, no swipe leads away from it or closes it', async () => {
+  let closed = 0;
+  const swipe = await onPanel('controls', () => (closed += 1));
+  await hold();
+  expect(shows('Drag to move')).toBe(true);
+  expect(await swipe({ dx: 250, vx: 2 })).toBe(false);
+  expect(await swipe({ dy: -250, vy: -2, from: 0.95 })).toBe(false);
+  expect(shows('Drag to move')).toBe(true);
+  expect(closed).toBe(0);
+  await press('Done');
+  await swipe({ dx: 250 });
+  expect(inNotifications()).toBe(true);
+});
+
+test('with one centre switched off there is nothing to go to', async () => {
+  const kit = jest.requireMock('../modules/launcher-kit').LauncherKit;
+  const { getSetting } = kit;
+  kit.getSetting = (key: string) => (key === 'launcherSettings' ? JSON.stringify({ version: 13, notificationCenter: false }) : null);
+  const swipe = await onPanel('controls');
+  kit.getSetting = getSetting;
+  await swipe({ dx: 300, vx: 2 });
+  expect(inControls()).toBe(true);
+  expect(r!.root.findAll((n) => n.props.accessibilityLabel === 'Clock style')).toHaveLength(0);
+});
+
+test('a drag up from low down closes a centre, once; from anywhere else it does nothing', async () => {
+  for (const kind of ['notifications', 'controls'] as const) {
+    let closed = 0;
+    const swipe = await onPanel(kind, () => (closed += 1));
+    expect(await swipe({ dy: -300, vy: -2, from: 0.6 })).toBe(false);
+    expect(await swipe({ dy: -40, from: 0.95 })).toBe(true);
+    expect(closed).toBe(0);
+    await swipe({ dy: -200, from: 0.95 });
+    await swipe({ dy: -200, from: 0.95 });
+    expect(closed).toBe(1);
+    await act(async () => r!.unmount());
+  }
+});
+
+test('a long list pulled on from its end closes the centre only when the pull begins low, and never from the editor', async () => {
+  const { height } = Dimensions.get('window');
+  let closed = 0;
+  const pull = async (from: number, offset = 400) => {
+    const list = r!.root.findAll((n) => typeof n.props.onScrollEndDrag === 'function' && typeof n.props.onContentSizeChange === 'function')[0].props;
+    const at = { nativeEvent: { contentOffset: { x: 0, y: offset } } };
+    await act(async () => {
+      list.onLayout({ nativeEvent: { layout: { width: 360, height: 600 } } });
+      list.onContentSizeChange(360, 1000);
+      list.onTouchStart({ nativeEvent: { pageY: height * from } });
+      list.onScroll(at);
+      list.onScrollBeginDrag(at);
+      list.onScrollEndDrag(at);
+    });
+    await settle(1500);
+    return closed;
+  };
+  await onPanel('controls', () => (closed += 1));
+  // From the middle, or before the end: scrolling, nothing else.
+  expect(await pull(0.5)).toBe(0);
+  expect(await pull(0.95, 200)).toBe(0);
+  await hold();
+  expect(await pull(0.95)).toBe(0);
+  await press('Done');
+  expect(await pull(0.95)).toBe(1);
+  expect(await pull(0.95)).toBe(1);
+});
+
+test('the row: one page a swipe at most, never past an end, whatever is done to it and whenever', () => {
+  let seed = 7;
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  for (const [both, last] of [[true, 1], [true, 2], [true, 4], [false, 3]] as const) {
+    const row = new Row(1, both);
+    row.across(360);
+    row.reach(last, true);
+    for (let i = 0; i < 3000; i++) {
+      const was = row.page;
+      const dx = Math.round((random() - 0.5) * 700);
+      const vx = (random() - 0.5) * 4;
+      row.take();
+      for (let k = 1; k <= 3; k++) {
+        row.follow((dx * k) / 3);
+        jest.advanceTimersByTime(random() * 20);
+      }
+      row.release(dx, vx);
+      expect(Math.abs(row.page - was)).toBeLessThanOrEqual(1);
+      if (row.page !== was) expect(Math.sign(row.page - was)).toBe(-Math.sign(dx));
+      expect(row.page).toBeGreaterThanOrEqual(both ? 0 : 1);
+      expect(row.page).toBeLessThanOrEqual(last);
+      // Caught again in the middle of the turn as often as not.
+      jest.advanceTimersByTime(random() * 900);
+    }
+    jest.advanceTimersByTime(2000);
+    expect(row.resting()).toBe(row.page);
+    expect((row.at as unknown as { __getValue: () => number }).__getValue()).toBe(row.page);
+  }
+});
+
+test('the row: the two centres lie side by side, wherever it stands', () => {
+  const row = new Row(0, true);
+  const x = (part: ReturnType<typeof along>) => (part as unknown as { __getValue: () => number }).__getValue();
+  const notes = along(row.at, { from: 0, to: 1, wide: 360, before: true });
+  const controls = along(row.at, { from: 0, to: 1, wide: 360, start: 360 });
+  const grid = along(row.at, { from: 1, to: 3, wide: 300, after: true });
+  for (let at = -1; at <= 4; at += 0.05) {
+    row.at.setValue(at);
+    // On the screen at the same time they are always a whole screen apart.
+    if (at >= 0 && at <= 1) expect(x(controls) - x(notes)).toBeCloseTo(360);
+    if (at >= 1) expect([x(notes), x(controls)]).toEqual([-360, 0]);
+    if (at <= 0) expect(x(controls)).toBe(360);
+    // Pulled past an end, a page gives a little and no more.
+    expect(x(notes)).toBeLessThanOrEqual(360 * 0.26);
+    expect(x(grid)).toBeGreaterThanOrEqual(-600 - 300 * 0.26 - 0.001);
+  }
+  row.at.setValue(2);
+  expect(x(grid)).toBe(-300);
+});
+
+test('how far or how fast a swipe must go', () => {
+  // Far enough, or a short flick; a slow short one, or one flicked back at its end, stays.
+  expect(pageAfter(0, -100, 0, 360, 0, 2)).toBe(1);
+  expect(pageAfter(0, -30, -0.8, 360, 0, 2)).toBe(1);
+  expect(pageAfter(0, -60, 0, 360, 0, 2)).toBe(0);
+  expect(pageAfter(1, -200, 0.8, 360, 0, 2)).toBe(1);
+  expect(pageAfter(1, 200, 0.2, 360, 0, 2)).toBe(0);
+  expect(pageAfter(0, 300, 2, 360, 0, 2)).toBe(0);
+  expect(pageAfter(2, -300, -2, 360, 0, 2)).toBe(2);
+  expect(isAcross(80, 10)).toBe(true);
+  expect(isAcross(-12, 9)).toBe(true);
+  expect(isAcross(7, 0)).toBe(false);
+  expect(isAcross(30, 60)).toBe(false);
+});
+
+test('the bars let a swipe across them pass, and keep the finger once they are moved', async () => {
+  const made = jest.spyOn(PanResponder, 'create');
   await open();
-  expect(strip().props.scrollEnabled).toBe(true);
+  const bars = made.mock.calls.map((c) => c[0]).filter((c) => !!c.onPanResponderTerminationRequest && !!c.onStartShouldSetPanResponder);
+  made.mockRestore();
+  expect(bars.length).toBeGreaterThanOrEqual(2);
+  const brightness = r!.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityLabel === 'Brightness')[0];
+  await act(async () => brightness.props.onLayout({ nativeEvent: { layout: { width: 70, height: 160 } } }));
+  const e = { nativeEvent: { locationX: 30, locationY: 80 } } as GestureResponderEvent;
+  const g = (dx: number, dy: number) => ({ dx, dy }) as PanResponderGestureState;
+  const [bar] = bars;
+  await act(async () => {
+    bar.onPanResponderGrant!(e, g(0, 0));
+    bar.onPanResponderMove!(e, g(-20, 3));
+    expect(bar.onPanResponderTerminationRequest!(e, g(-20, 3))).toBe(true);
+    bar.onPanResponderTerminate!(e, g(-20, 3));
+  });
+  // Neither the swipe nor the finger that strayed sideways has set the brightness.
+  expect(mockCalls.filter((c) => c[0] === 'set')).toEqual([]);
+  await act(async () => {
+    bar.onPanResponderGrant!(e, g(0, 0));
+    bar.onPanResponderMove!(e, g(2, -40));
+    expect(bar.onPanResponderTerminationRequest!(e, g(2, -40))).toBe(false);
+    bar.onPanResponderRelease!(e, g(2, -40));
+  });
+  expect(mockCalls).toContainEqual(['set', 'brightness', 0.75]);
+});
+
+test('a switch pressed in one centre is right in the other at once', async () => {
+  const cc = controlCenter! as unknown as { getState: () => object; set: (name: string, v: number) => string };
+  const { getState, set } = cc;
+  let torch = false;
+  cc.getState = () => ({ ...getState(), torch });
+  cc.set = (name, v) => {
+    if (name === 'torch') torch = v === 1;
+    return 'ok';
+  };
+  const swipe = await onPanel('notifications');
+  await settle(1000);
+  const lit = () => r!.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityLabel === 'Torch').map((n) => n.props.accessibilityState.selected);
+  expect(lit()).toEqual([false, false]);
+  const [foot] = r!.root.findAll((n) => n.props.accessibilityLabel === 'Torch' && typeof n.props.onPress === 'function');
+  await act(async () => foot.props.onPress());
+  expect(lit()).toEqual([true, true]);
+  await swipe({ dx: -200 });
+  expect(inControls()).toBe(true);
+  Object.assign(cc, { getState, set });
 });
 
 test('one app\u2019s notifications can be cleared from its card', async () => {
@@ -517,23 +715,27 @@ test('one app\u2019s notifications can be cleared from its card', async () => {
   expect(shows('three')).toBe(true);
 });
 
-test('a sideways swipe on a notification clears it, and does not change centre', async () => {
+test('one notification is cleared by touch and hold or by its arrow, a closed stack all at once', async () => {
   const kit = jest.requireMock('../modules/launcher-kit').LauncherKit;
   const gone: string[] = [];
-  const n = (key: string) => ({ key, packageName: key, appName: key, title: key, text: '', postTime: 1, secret: false, clearable: true });
+  const n = (key: string, packageName = key) => ({ key, packageName, appName: packageName, title: key, text: '', postTime: 1, secret: false, clearable: true });
   kit.dismissNotification = (k: string) => gone.push(k);
   await act(async () => {
-    r = create(<Now items={[n('one'), n('two')]} onOpened={() => {}} />);
+    r = create(<Now items={[n('one'), n('two'), n('three'), n('a1', 'Chat'), n('a2', 'Chat'), n('a3', 'Chat')]} onOpened={() => {}} />);
   });
-  const card = r!.root.findAll((x) => !!x.props?.onTouchStart && typeof x.type === 'string')[0];
-  act(() => card.props.onTouchStart());
-  expect(onCard.now).toBe(true);
-  act(() => card.props.onTouchEnd());
-  expect(onCard.now).toBe(false);
-  const first = r!.root.findAll((x) => !!x.props?.onAccessibilityAction && typeof x.type !== 'string')[0];
-  await act(async () => first.props.onAccessibilityAction({ nativeEvent: { actionName: 'clear' } }));
+  const cards = () => r!.root.findAll((x) => !!x.props?.onLongPress && !!x.props.onAccessibilityAction && typeof x.type !== 'string', { deep: false });
+  await act(async () => cards()[0].props.onLongPress());
+  await press('Clear');
   expect(gone).toEqual(['one']);
-  expect(shows('two')).toBe(true);
+  await press('Show details of two');
+  await press('Clear');
+  expect(gone).toEqual(['one', 'two']);
+  // A screen reader has it as an action of the card.
+  await act(async () => cards()[0].props.onAccessibilityAction({ nativeEvent: { actionName: 'clear' } }));
+  expect(gone).toEqual(['one', 'two', 'three']);
+  await act(async () => cards()[0].props.onLongPress());
+  await press('Clear all 3');
+  expect(gone).toEqual(['one', 'two', 'three', 'a1', 'a2', 'a3']);
 });
 
 test('holding a notification can block its app here, and it can be shown again', async () => {
@@ -587,6 +789,8 @@ test('an upward drag closes a centre only when its list has nothing more to show
   expect(isUp(5, -80)).toBe(true);
   expect(isUp(60, -80)).toBe(false);
   expect(isUp(0, 80)).toBe(false);
+  expect(beganLow({ moveY: 500, dy: -200 }, 800)).toBe(true);
+  expect(beganLow({ moveY: 400, dy: -200 }, 800)).toBe(false);
   expect(atEnd({ offset: 0, view: 800, content: 600 })).toBe(true);
   expect(atEnd({ offset: 0, view: 800, content: 2000 })).toBe(false);
   expect(atEnd({ offset: 1200, view: 800, content: 2000 })).toBe(true);

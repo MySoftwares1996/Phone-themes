@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { themed } from '../pixel/md';
-import { useCallback, useEffect, useState } from 'react';
-import { AppState, PermissionsAndroid, Pressable, ScrollView, ToastAndroid, useWindowDimensions, View } from 'react-native';
+import { useCallback, useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
+import { PermissionsAndroid, Pressable, ToastAndroid, useWindowDimensions, View } from 'react-native';
 
 import { LauncherKit } from '../../modules/launcher-kit';
 import { Card, FILL, Heading, INK, PAGE, Row } from '../components/help/ui';
@@ -20,7 +20,10 @@ import { gigabytes, readCcSettings, TIMEOUTS, timeoutName } from './logic';
 import { controlCenter, readSaved, writeSaved, type PhoneState } from './native';
 import { MusicCard } from './MusicCard';
 import { Button, local, Note, Pills } from './parts';
-import { faceAt, faces, LinkTile, MusicPage, Rail, type Face } from './CcFaces';
+import { LinkTile, MusicPage, Rail, type Face } from './CcFaces';
+import { readPhone as read, usePhoneState } from './phoneState';
+import { Row as SwipeRow } from './row';
+import { Shortcuts } from './Shortcuts';
 import { Soft } from './Soft';
 import { useStepBack } from './useStepBack';
 import { LIT, Picture, PillTile, RoundTile, type TileLook } from './TileViews';
@@ -142,27 +145,17 @@ export function look(id: string, state: PhoneState, appName: (pkg: string) => st
   return { ...base, on: false, state: control.kind === 'page' ? 'Settings ›' : 'Open' };
 }
 
-/** The phone's state, read again every second while the page is open and the app is in front. */
-function usePhoneState(cc: Cc) {
-  const [state, setState] = useState<PhoneState>(() => cc.getState());
-  // The same readings keep the same object, so that the page is not drawn again every second.
-  const read = useCallback(() => {
-    const next = cc.getState();
-    setState((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
-  }, [cc]);
-  useEffect(() => {
-    const timer = setInterval(() => AppState.currentState !== 'background' && read(), 1000);
-    return () => clearInterval(timer);
-  }, [read]);
-  return [state, read] as const;
-}
-
-export function Controls({ cc, onClose }: {
+export function Controls({ cc, onClose, row: given, shown = true }: {
   cc: Cc;
   /** Closes the panel, so that a screenshot is of the screen behind it. */
   onClose?: () => void;
+  /** The row of pages this centre is one of; its further pages of shortcuts go on in it. */
+  row?: SwipeRow;
+  /** False while the other centre is on show. */
+  shown?: boolean;
 }) {
-  const [state, read] = usePhoneState(cc);
+  const state = usePhoneState()!;
+  const [row] = useState(() => given ?? new SwipeRow(1, false));
   const [ask, setAsk] = useState<Ask | null>(null);
   const [message, setMessage] = useState('');
   const [editing, setEditing] = useState(false);
@@ -178,7 +171,7 @@ export function Controls({ cc, onClose }: {
   // Which of the three pages is on show.
   const [face, setFace] = useState<Face>('main');
   // Which page of shortcuts is on show, when there are more than fit on one.
-  const [restPage, setRestPage] = useState(0);
+  const at = useSyncExternalStore(row.subscribe, row.resting);
   const turn = (to: Face) => {
     ease();
     setFace(to);
@@ -190,24 +183,22 @@ export function Controls({ cc, onClose }: {
     setMore(false);
     setFace('main');
   }, [sheet]);
-  useStepBack(editing || more || !!sheet || face !== 'main', back);
-  // A swipe up or down on the panel turns the page; not while something else is on show.
-  const paged = !editing && !more && !sheet && !held;
+  useStepBack(shown && (editing || more || !!sheet || face !== 'main'), back);
+  // These have the page to themselves: no swipe leads away from them.
+  const alone = editing || more || !!sheet;
   useEffect(() => {
-    if (!paged) return;
-    faces.turn = (way) => {
-      const to = faceAt(face, way);
-      if (to === face) return false;
-      turn(to);
-      return true;
-    };
-    return () => {
-      faces.turn = null;
-    };
-  });
+    row.hold(alone);
+    return () => row.hold(false);
+  }, [row, alone]);
   const [settings, setSettings] = useState(withMoreShortcuts);
-  const [device] = useState(() => cc.getDevice?.());
-  const [paired, setPaired] = useState<string[] | null>(() => cc.getBluetoothDevices?.() ?? null);
+  // Only for the further settings, and not quick to read: they are asked for as those open.
+  const [device, setDevice] = useState<ReturnType<Cc['getDevice']> | null>(null);
+  const [paired, setPaired] = useState<string[] | null>(null);
+  const showMore = () => {
+    setDevice(cc.getDevice?.() ?? null);
+    setPaired(cc.getBluetoothDevices?.() ?? null);
+    setMore(true);
+  };
   const { apps } = useInstalledApps();
   const appName = (pkg: string) => apps.find((a) => a.packageName === pkg)?.label ?? 'App';
   const [strengthOfGlass, setGlass] = useState(() => readGlass(readSaved('glass')));
@@ -225,7 +216,7 @@ export function Controls({ cc, onClose }: {
       read();
       return result;
     },
-    [cc, read],
+    [cc],
   );
   /** While a slider is dragged: only the change itself. The phone is read once the finger lifts. */
   const drag = (name: string, value: number) => {
@@ -400,11 +391,27 @@ export function Controls({ cc, onClose }: {
     </>
   );
 
+  // As on an iPhone: the connections in one box, rotation, Do not disturb and the ringer beside the bars, and all
+  // the rest round, in pages underneath. What was removed with + is left out.
+  const has = (id: string) => settings.tiles.includes(id);
+  const connections = ['airplane', 'hotspot', 'wifi'].filter(has);
+  const small = ['mobileData', 'bluetooth', 'vpn', 'location'].filter((id) => has(id) || id === 'vpn' || id === 'location');
+  const beside = ['rotation', 'dnd'].filter(has);
+  // A button for something this phone says it does not have (NFC) is left off rather than shown faded.
+  const rest = settings.tiles.filter((id) => id !== 'ringer' && !connections.includes(id) && !small.includes(id) && !beside.includes(id) && !(id === 'nfc' && state.nfc === null));
+  const restPages = Array.from({ length: Math.max(1, Math.ceil(rest.length / PER_PAGE)) }, (_, i) => rest.slice(i * PER_PAGE, (i + 1) * PER_PAGE));
+  const wide = laid || window.width - 60;
+  // The music and the connections have one page each; only under the controls are there more to swipe to.
+  const pages = face === 'main' ? restPages.length : 1;
+  useLayoutEffect(() => {
+    row.reach(pages, face === 'main' && !alone);
+  }, [row, pages, face, alone]);
+
   if (editing) {
     return (
       <View style={styles.sheet}>
         {/* Above the long list: pressed from under it, the further settings opened scrolled to their end. */}
-        <Button title="More settings" quiet onPress={() => { setEditing(false); setMore(true); }} />
+        <Button title="More settings" quiet onPress={() => { setEditing(false); showMore(); }} />
         <Card>
           <View style={local.block}>
             <Text style={local.text}>Glass strength: left is clear, right is frosted.</Text>
@@ -549,15 +556,6 @@ export function Controls({ cc, onClose }: {
     ) : null;
 
   const others = CONTROLS.filter((c) => !settings.tiles.includes(c.id));
-  // As on an iPhone: the connections in one box, rotation, Do not disturb and the ringer beside the bars, and all
-  // the rest round, in pages underneath. What was removed with + is left out.
-  const has = (id: string) => settings.tiles.includes(id);
-  const connections = ['airplane', 'hotspot', 'wifi'].filter(has);
-  const small = ['mobileData', 'bluetooth', 'vpn', 'location'].filter((id) => has(id) || id === 'vpn' || id === 'location');
-  const beside = ['rotation', 'dnd'].filter(has);
-  // A button for something this phone says it does not have (NFC) is left off rather than shown faded.
-  const rest = settings.tiles.filter((id) => id !== 'ringer' && !connections.includes(id) && !small.includes(id) && !beside.includes(id) && !(id === 'nfc' && state.nfc === null));
-  const wide = laid || window.width - 60;
   const half = (wide - 14) / 2;
   // The height of the two boxes and the two bars, and the size of a button in each place.
   const tall = Math.round(Math.min(158, Math.max(128, half)));
@@ -568,8 +566,6 @@ export function Controls({ cc, onClose }: {
     bar: Math.min(70, Math.floor(half / 2) - 10),
   };
   const bars = [styles.bar, { width: sizes.bar, height: tall, borderRadius: sizes.bar / 2 }, pane];
-  const restPages = Array.from({ length: Math.max(1, Math.ceil(rest.length / PER_PAGE)) }, (_, i) => rest.slice(i * PER_PAGE, (i + 1) * PER_PAGE));
-  const onRestPage = Math.min(restPage, restPages.length - 1);
 
   // Further settings are a view of their own: under the tiles they opened out of sight.
   if (more) {
@@ -679,7 +675,7 @@ export function Controls({ cc, onClose }: {
                   })}
                 </Soft>
               </View>
-              <MusicCard look={pane} height={tall} onOpen={() => turn('music')} />
+              <MusicCard look={pane} height={tall} shown={shown} onOpen={() => turn('music')} />
             </View>
             <View style={styles.row}>
               <View style={styles.column}>
@@ -719,38 +715,7 @@ export function Controls({ cc, onClose }: {
                 )}
               </View>
             </View>
-            {/* Swipe sideways for the next page of shortcuts; the dots show which page is on show. With one page there is
-                nothing to swipe to, and Android's list would still keep the finger from the panel, which goes to the other
-                centre. So would its empty part below the shortcuts: it is only as tall as they are. */}
-            <View style={styles.rest}>
-              <ScrollView
-                horizontal
-                pagingEnabled
-                nestedScrollEnabled
-                scrollEnabled={restPages.length > 1}
-                showsHorizontalScrollIndicator={false}
-                style={[styles.shortcuts, { width: wide }]}
-                // Back from another page of the panel: where it was left, as the dots say.
-                contentOffset={{ x: onRestPage * wide, y: 0 }}
-                onMomentumScrollEnd={(e) => setRestPage(Math.round(e.nativeEvent.contentOffset.x / wide))}
-                accessibilityLabel={`Shortcuts, page ${onRestPage + 1} of ${restPages.length}`}
-              >
-                {restPages.map((page, p) => (
-                  <View key={p} style={[styles.grid, { width: wide }]}>
-                    {page.map((id) => (
-                      <View key={id} style={styles.spot}>{round(id, sizes.grid)}</View>
-                    ))}
-                  </View>
-                ))}
-              </ScrollView>
-            </View>
-            {restPages.length > 1 && (
-              <View style={styles.pageDots}>
-                {restPages.map((_, p) => (
-                  <View key={p} style={[styles.pageDot, p === onRestPage && styles.pageDotOn]} />
-                ))}
-              </View>
-            )}
+            <Shortcuts row={row} pages={restPages} wide={wide} apart={window.width} page={Math.max(1, Math.min(restPages.length, at))} spot={(id) => round(id, sizes.grid)} />
           </>
         )}
         {face === 'music' && (
@@ -791,13 +756,6 @@ const styles = themed(() => ({
   cluster: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'space-between', justifyContent: 'space-between', padding: 3 },
   dot: { borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)' },
   dotOn: { backgroundColor: '#2F95FF' },
-  rest: { flexGrow: 1 },
-  shortcuts: { flexGrow: 0 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 16 },
-  pageDots: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 4 },
-  pageDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.35)' },
-  pageDotOn: { backgroundColor: '#FFFFFF' },
-  spot: { width: '25%', alignItems: 'center' },
   links: { gap: 14 },
   squares: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 14 },
   bars: { flex: 1, flexDirection: 'row', justifyContent: 'space-evenly' },

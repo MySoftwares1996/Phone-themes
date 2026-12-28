@@ -1,22 +1,17 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useEffect, useState } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { Text } from '../design/systemFont';
 import { controlCenter } from './native';
+import { readPhone as read, usePhoneState } from './phoneState';
 import { Soft } from './Soft';
 import type { IconName } from './tiles';
 
 /** At the foot of the Notification Center, as on an iPhone: the torch, Do not disturb and the camera. */
 export function NcFoot({ look, onOpened }: { look: ViewStyle; onOpened: () => void }) {
   const cc = controlCenter;
-  const [state, setState] = useState(() => cc?.getState());
-  useEffect(() => {
-    const timer = setInterval(() => setState(cc?.getState()), 2000);
-    return () => clearInterval(timer);
-  }, [cc]);
+  const state = usePhoneState();
   if (!cc || !state) return null;
-  const read = () => setState(cc.getState());
   const round = (label: string, icon: IconName, on: boolean, onPress: () => void) => (
     <Soft accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: on }} hitSlop={8} onPress={onPress} style={[styles.round, look, on && styles.lit]}>
       <Ionicons name={icon} size={22} color={on ? '#0D2440' : '#FFFFFF'} />

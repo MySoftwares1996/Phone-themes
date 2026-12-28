@@ -89,7 +89,7 @@ describe('the lock screen', () => {
 
 test('the music box asks for no more room than the box beside it', () => {
   let tree!: ReturnType<typeof create>;
-  act(() => void (tree = create(<MusicCard look={{}} height={150} onOpen={() => {}} />)));
+  act(() => void (tree = create(<MusicCard look={{}} height={150} shown onOpen={() => {}} />)));
   const style = StyleSheet.flatten((tree.toJSON() as unknown as { props: { style: object } }).props.style) as Record<string, unknown>;
   expect(style.flex).toBe(1);
   expect(style.paddingHorizontal ?? style.padding ?? 0).toBe(0);

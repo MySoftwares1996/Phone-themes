@@ -1,7 +1,3 @@
-import { PanResponder, Text } from 'react-native';
-import { act, create } from 'react-test-renderer';
-
-import { SwipeAway } from '../src/controlcenter/SwipeAway';
 import { nextRing, reminderSave, reminderShown, type Reminder } from '../src/controlcenter/logic';
 
 const at = (y: number, mo: number, d: number, h = 9) => new Date(y, mo - 1, d, h, 0, 0, 0).getTime();
@@ -50,19 +46,5 @@ describe('editing a reminder does not move it', () => {
     expect(nextRing(at(2026, 1, 31), 'monthly', at(2026, 2, 1))).toBe(at(2026, 2, 28));
     expect(nextRing(at(2026, 1, 31), 'monthly', at(2026, 3, 1))).toBe(at(2026, 3, 31));
     expect(nextRing(at(2026, 3, 1), 'daily', at(2026, 3, 17, 12))).toBe(at(2026, 3, 18));
-  });
-});
-
-describe('a swipe survives the list redrawing', () => {
-  it('keeps one gesture and calls the newest handler', () => {
-    const made = jest.spyOn(PanResponder, 'create');
-    let tree!: ReturnType<typeof create>;
-    act(() => void (tree = create(<SwipeAway onClear={() => {}}><Text>a</Text></SwipeAway>)));
-    const before = made.mock.calls.length;
-    act(() => tree.update(<SwipeAway onClear={() => {}}><Text>a</Text></SwipeAway>));
-    expect(before).toBeGreaterThan(0);
-    expect(made.mock.calls.length).toBe(before);
-    act(() => tree.unmount());
-    made.mockRestore();
   });
 });

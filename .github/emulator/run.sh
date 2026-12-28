@@ -508,9 +508,9 @@ service_on() {
   adb shell settings put secure accessibility_enabled 1
   sleep 6
 }
-# Each centre is known by something only it has: its heading, and the torch tile.
+# Each centre is known by something only it has: its heading, and the + at the top.
 NC='text="Notification Center"'
-CC='content-desc="Torch"'
+CC='content-desc="Edit controls"'
 shade_open() { sh_ dumpsys window | grep -E "mCurrentFocus" | grep -q "NotificationShade"; }
 # Reading the screen pauses accessibility services: a moment for the strips to come back before a pull.
 pull() { sleep 4; adb shell input swipe "$1" 5 "$1" $((H * 40 / 100)) 300; sleep 4; }
@@ -523,6 +523,10 @@ slide_left() { adb shell input swipe $((W * 4 / 5)) $((H * 11 / 100)) $((W / 5))
 # $1 which title, $2 what is being checked
 is() {
   if see "$1"; then pass "$2"; else shot "$(echo "$2" | tr -c 'A-Za-z0-9' '-')"; fail "$2 (front $(resumed))"; why; fi
+}
+# $1 is on show and $2, the other one, is not: neither looped round to it nor lying over it. $3 what is being checked.
+only() {
+  if see "$1" && ! screen_has "$2"; then pass "$3"; else shot "$(echo "$3" | tr -c 'A-Za-z0-9' '-')"; fail "$3 (front $(resumed))"; why; fi
 }
 # A swipe between the centres, made again once if nothing came of it, and said so: $1 slide_left or slide_right.
 slide_to() {
@@ -554,15 +558,21 @@ for where in home app; do
   shot "nc-from-$where"
   is "$NC" "Left pull at $where opens the theme's Notification Center"
   shade_open && fail "Android's panel also opened ($where)" || pass "Android's panel stays closed ($where, left)"
-  slide_to slide_right "$CC" "Swipe right goes to Control Center ($where)"
-  slide_to slide_left "$NC" "Swipe left goes back to Notification Center ($where)"
-  slide_to slide_left "$CC" "Swipe left from Notification Center goes to Control Center too ($where)"
-  slide_to slide_right "$NC" "Swipe right from Control Center goes back too ($where)"
-  # As a thumb does it: across the middle of the screen, over tiles and cards, and not quite level.
-  adb shell input swipe $((W / 5)) $((H * 45 / 100)) $((W * 4 / 5)) $((H * 55 / 100)) 250; sleep 2
-  is "$CC" "A slanted swipe right in the middle goes to Control Center ($where)"
-  adb shell input swipe $((W * 4 / 5)) $((H * 75 / 100)) $((W / 5)) $((H * 68 / 100)) 250; sleep 2
-  is "$NC" "A slanted swipe left goes back ($where)"
+  # One row with an end on both sides: Notification Center, Control Center, its further shortcuts.
+  slide_right; only "$NC" "$CC" "Swipe right on Notification Center leads nowhere ($where)"
+  slide_to slide_left "$CC" "Swipe left goes to Control Center ($where)"
+  slide_to slide_right "$NC" "Swipe right goes back to Notification Center ($where)"
+  # As a thumb does it: across the middle of the screen, over cards and tiles, and not quite level.
+  adb shell input swipe $((W * 4 / 5)) $((H * 55 / 100)) $((W / 5)) $((H * 47 / 100)) 250; sleep 2
+  only "$CC" "$NC" "A slanted swipe left in the middle goes to Control Center ($where)"
+  adb shell input swipe $((W / 5)) $((H * 66 / 100)) $((W * 4 / 5)) $((H * 74 / 100)) 250; sleep 2
+  only "$NC" "$CC" "A slanted swipe right goes back ($where)"
+  slide_left; slide_left; slide_left; slide_left
+  only "$CC" "$NC" "Swiping left again and again stays in Control Center ($where)"
+  adb shell input swipe $((W / 2)) $((H * 62 / 100)) $((W / 2)) $((H * 30 / 100)) 250; sleep 2
+  only "$CC" "$NC" "A swipe up from the middle leaves Control Center as it is ($where)"
+  slide_right; slide_right; slide_right; slide_right
+  only "$NC" "$CC" "Swiping right again and again ends at Notification Center ($where)"
   back; sleep 2
   [ "$(resumed)" = "$before" ] && pass "Back returns to where it was ($where)" || fail "Back left the front at $(resumed), was $before ($where)"
   for try in 1 2 3; do pull_right; in_panel && break; sleep 5; done
@@ -665,7 +675,7 @@ turn_pages_to() {
   local dots y i
   dots=$(find_node "^Shortcuts, page [0-9]+ of [0-9]+$") || return 2
   y=${dots#* }
-  # To the later pages first: a swipe past the first page's edge could change centre instead. Twice over, as a
+  # To the later pages first: a swipe past the first page changes centre. Twice over, as a
   # slow emulator now and then drops a swipe; the page it is on is written down, to tell that from the app's fault.
   for i in left left left right right right left left left; do
     if [ $i = right ]; then adb shell input swipe $((W / 5)) $y $((W * 4 / 5)) $y 300
@@ -673,12 +683,8 @@ turn_pages_to() {
     sleep 1; dump
     log "NOTE  looking for $1: swiped $i, $(grep -o 'page [0-9]* of [0-9]*' "$LAST_XML" | head -1 || true)"
     find_node "$1" >/dev/null && return 0
-    # Gone to the other centre: straight back.
-    if ! find_node "^Shortcuts, page [0-9]+ of [0-9]+$" >/dev/null; then
-      if [ $i = right ]; then adb shell input swipe $((W * 4 / 5)) $((H * 11 / 100)) $((W / 5)) $((H * 11 / 100)) 250
-      else adb shell input swipe $((W / 5)) $((H * 11 / 100)) $((W * 4 / 5)) $((H * 11 / 100)) 250; fi
-      sleep 2
-    fi
+    # Before the first page comes the other centre: straight back.
+    find_node "^Shortcuts, page [0-9]+ of [0-9]+$" >/dev/null || slide_left
   done
   return 1
 }
@@ -834,7 +840,7 @@ home
 log "== Centres from the home screen itself"
 adb shell input swipe $((W / 4)) $((H * 45 / 100)) $((W / 4)) $((H * 75 / 100)) 250; sleep 3
 is "$NC" "A swipe down on the left of the home screen opens Notification Center"
-slide_right; is "$CC" "Swipe right from there goes to Control Center"
+slide_left; is "$CC" "Swipe left from there goes to Control Center"
 back; sleep 1
 adb shell input swipe $((W * 3 / 4)) $((H * 45 / 100)) $((W * 3 / 4)) $((H * 75 / 100)) 250; sleep 3
 is "$CC" "A swipe down on the right of the home screen opens Control Center"

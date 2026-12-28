@@ -6,8 +6,8 @@ import { useNowPlaying } from '../widgets/useWidgetData';
 import { Soft } from './Soft';
 
 /** What is playing, with its buttons. With nothing to control they are dimmed and cannot be pressed. */
-export function MusicCard({ look, height, onOpen }: { look: ViewStyle; height: number; onOpen: () => void }) {
-  const { playing, access, control, requestAccess } = useNowPlaying(true);
+export function MusicCard({ look, height, shown, onOpen }: { look: ViewStyle; height: number; shown: boolean; onOpen: () => void }) {
+  const { playing, access, control, requestAccess } = useNowPlaying(shown, true);
   const buttons = [
     ['previous', 'play-back', 'Previous'] as const,
     playing?.playing ? (['pause', 'pause', 'Pause'] as const) : (['play', 'play', 'Play'] as const),

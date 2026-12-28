@@ -320,7 +320,8 @@ export function lastMusic(): LastMusic | null {
   }
 }
 
-export function useNowPlaying(active: boolean) {
+/** `ahead`: read once before it is `active` too, for a page that is made ready out of sight. */
+export function useNowPlaying(active: boolean, ahead = false) {
   const [state, setState] = useState<{ access: boolean | null; playing: NowPlaying | null }>({
     access: null,
     playing: null,
@@ -341,6 +342,12 @@ export function useNowPlaying(active: boolean) {
     }
   }, []);
   usePoll(active, 2000, load);
+  const early = ahead && !active;
+  useEffect(() => {
+    if (!early) return;
+    const first = setTimeout(load, 0);
+    return () => clearTimeout(first);
+  }, [early, load]);
 
   const control = (action: 'play' | 'pause' | 'next' | 'previous') => {
     LauncherKit?.mediaControl(action);
