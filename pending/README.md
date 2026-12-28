@@ -5,12 +5,7 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 
 ## Parked now
 
-**`launcher-window-background.patch`: the wallpaper showing before the theme's home screen.** Changes the launcher window
-in `plugins/with-launcher-window.js`. The window is transparent and shows the phone's wallpaper, so when the launcher
-comes back to the front (after an app is closed with Home) the system wallpaper shows first, and the theme's home screen
-appears after. The patch gives the window the theme's dark colour (`#1E2A3A`) and turns off the wallpaper, so the theme
-shows from the first frame. Needs a new APK (a config plugin change to native window settings). Apply with
-`git apply pending/launcher-window-background.patch`, then delete the file. Not tried on a phone yet.
+Nothing. The launcher window background fix (`plugins/with-launcher-window.js`: the theme's dark colour instead of the wallpaper) was applied for the next APK, as the owner asked. Its fingerprint differs from the installed APK, so the new APK must be installed before OTA updates reach the phone again. Not tried on a phone yet.
 
 Nothing. The lock screen return fix (`LockScreenActivity.kt`: clears the give-up count when the screen shows, a second look at 1.8 s, and ColorOS/OnePlus lock screens covered) was applied for the APK built on the owner's request to include all pending items. Its fingerprint differs from the earlier APK, so the new APK must be installed before OTA updates reach the phone again. Not tried on a phone yet.
 
