@@ -209,8 +209,8 @@ function parts(kind: ReturnType<typeof sceneKind>, { w, h, p, t }: Sized): { bac
             <Light t={t} x={w * 0.8} y={h * 0.5} size={w * 1.3} color={g2} opacity={0.6} dx={-w * 0.3} dy={-h * 0.06} />
             <Light t={t} x={w * 0.45} y={h * 0.78} size={w * 1.2} color={g3} opacity={0.55} dx={w * 0.2} dy={-h * 0.08} />
             <Svg width={w} height={h} style={styles.at}>
-              <Circle cx={w * 0.5} cy={h * 1.02} r={w * 0.7} fill="none" stroke={p.rim} strokeOpacity={0.2} strokeWidth={2} />
-              <Circle cx={w * 0.5} cy={h * 1.02} r={w * 0.95} fill="none" stroke={p.rim} strokeOpacity={0.12} strokeWidth={2} />
+              <Circle cx={w * 0.5} cy={h * 1.02} r={w * 0.7} fill="none" stroke={p.rim} strokeOpacity={0.07} strokeWidth={2} />
+              <Circle cx={w * 0.5} cy={h * 1.02} r={w * 0.95} fill="none" stroke={p.rim} strokeOpacity={0.05} strokeWidth={2} />
             </Svg>
           </>
         ),
