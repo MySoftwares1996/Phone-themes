@@ -304,7 +304,10 @@ class NotificationCenterService : NotificationListenerService() {
 
     private fun toDataUri(bitmap: Bitmap): String {
       val size = 160
-      val scaled = if (bitmap.width > size || bitmap.height > size) Bitmap.createScaledBitmap(bitmap, size, size, true) else bitmap
+      // The middle square: a wide video picture was squashed into one.
+      val side = minOf(bitmap.width, bitmap.height)
+      val square = Bitmap.createBitmap(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side)
+      val scaled = if (side > size) Bitmap.createScaledBitmap(square, size, size, true) else square
       val out = ByteArrayOutputStream()
       scaled.compress(Bitmap.CompressFormat.JPEG, 85, out)
       return "data:image/jpeg;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)

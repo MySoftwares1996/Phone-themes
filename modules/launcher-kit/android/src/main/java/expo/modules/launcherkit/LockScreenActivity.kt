@@ -125,6 +125,15 @@ class LockScreenActivity : ReactActivity() {
         then()
         leave()
       }
+
+      // Not unlocked after all: this screen guards the phone again.
+      override fun onDismissCancelled() {
+        unlocking = false
+      }
+
+      override fun onDismissError() {
+        unlocking = false
+      }
     })
   }
 

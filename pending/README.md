@@ -5,12 +5,12 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 
 ## Parked now
 
-`audit-fixes.patch` (28 Dec, from the full audit; not compiled or tried yet):
-- Turn over to silence: a phone already lying face down when a call comes rings, instead of being silenced at once.
-- Lock screen: after Android's PIN pad is closed without unlocking, the lock screen comes back when pushed aside.
-- Music covers that are not square (videos) are cut to a square instead of squashed.
+Nothing. Three native fixes from the full audit went into the APK the owner asked for on 28 Dec
+(fingerprint `45117d5d`; OTA updates from this code reach only that APK; not tried on a phone yet):
+a phone already lying face down rings instead of being silenced at once by "turn over to silence", the lock screen comes
+back when pushed aside after the PIN pad was closed, and wide music covers are cut to a square instead of squashed.
 
-The cover that hides the flash before the launcher's recent apps went into the APK the owner asked for on 28 Dec
+Before that: the cover that hides the flash before the launcher's recent apps went into the APK the owner asked for on 28 Dec
 (fingerprint `dfade9b8`): OTA updates from this code reach only that APK. Not tried on a phone yet.
 
 Before that: replacing the phone's recent apps screen, no logo while starting and the launcher's own notifications in its

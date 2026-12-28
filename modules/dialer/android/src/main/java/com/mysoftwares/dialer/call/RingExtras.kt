@@ -65,10 +65,13 @@ object RingExtras {
         val sm = ctx.getSystemService(SensorManager::class.java) ?: return
         val accel = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return
         silenced = false
+        // A phone already lying face down when the call comes was not turned over: it must ring.
+        var turnedUp = false
         val l = object : SensorEventListener {
             override fun onSensorChanged(e: SensorEvent) {
+                if (e.values[2] > -2.0f) turnedUp = true
                 // z close to -g means the screen faces the table.
-                if (!silenced && e.values[2] < -8.0f) {
+                if (turnedUp && !silenced && e.values[2] < -8.0f) {
                     silenced = true
                     runCatching { ctx.getSystemService(TelecomManager::class.java).silenceRinger() }
                 }
