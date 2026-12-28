@@ -6,6 +6,9 @@
   <!-- Dark until the page draws, edge to edge, no open or close animation. -->
   <style name="LauncherKit.LockScreen" parent="Theme.AppCompat.NoActionBar">
     <item name="android:windowBackground">@android:color/black</item>
+    <!-- No app logo while it starts (Android 12 and later show one by themselves). -->
+    <item name="android:windowSplashScreenBackground">@android:color/black</item>
+    <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
     <item name="android:windowNoTitle">true</item>
     <item name="android:windowAnimationStyle">@null</item>
     <item name="android:windowDrawsSystemBarBackgrounds">true</item>

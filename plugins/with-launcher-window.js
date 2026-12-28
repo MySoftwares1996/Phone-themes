@@ -15,6 +15,9 @@ module.exports = function withLauncherWindow(config) {
       if (style.$.name === 'Theme.App.SplashScreen' || style.$.name === 'AppTheme') {
         set(style, 'android:windowBackground', '#FF22304A');
         set(style, 'android:windowShowWallpaper', 'false');
+        // No app logo while the launcher starts (Android 12 and later show one by themselves).
+        set(style, 'android:windowSplashScreenBackground', '#FF22304A');
+        set(style, 'android:windowSplashScreenAnimatedIcon', '@android:color/transparent');
         // The window reaches under the camera cut-out. Without this, some phones (ColorOS) leave a flat band of
         // wallpaper colour above the app.
         set(style, 'android:windowLayoutInDisplayCutoutMode', 'shortEdges');

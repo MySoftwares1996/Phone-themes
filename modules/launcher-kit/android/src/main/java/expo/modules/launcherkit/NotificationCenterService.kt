@@ -132,7 +132,9 @@ class NotificationCenterService : NotificationListenerService() {
           val n = sbn.notification
           val summaryShown = n.flags and Notification.FLAG_GROUP_SUMMARY != 0 &&
             (sbn.packageName + "|" + n.group) in groupsWithChildren
-          !summaryShown && sbn.packageName != service.packageName
+          // The launcher's own too (reminders, missed calls), or its icon sits in the status bar with nothing to show
+          // for it. Not the ongoing ones, such as a call or a screen recording.
+          !summaryShown && (sbn.packageName != service.packageName || !sbn.isOngoing)
         }
         .mapNotNull { sbn ->
           val extras = sbn.notification.extras

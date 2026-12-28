@@ -5,13 +5,10 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 
 ## Parked now
 
-`no-logo.patch`: no app logo while the launcher or its lock screen starts, and the launcher's own notifications show in
-its Notification Centre (their status bar icon is the app logo).
-Needs a new APK; apply with `git apply pending/no-logo.patch`. It compiles; not tried on a phone.
-
-Replacing the phone's recent apps screen went into the APK the owner asked for on 28 Dec (fingerprint
-`86b816df`): OTA updates from this code reach only that APK. Not tried on a phone yet; whether ColorOS's recents window
-is caught is unknown (the problem report lists the windows seen, under `LauncherRecents`).
+Nothing. Replacing the phone's recent apps screen, no logo while starting and the launcher's own notifications in its
+Notification Centre went into the APK the owner asked for on 28 Dec (fingerprint `37049588`): OTA updates from this code
+reach only that APK. Not tried on a phone yet; whether ColorOS's recents window is caught is unknown (the problem report
+lists the windows seen, under `LauncherRecents`).
 
 The step counter, lock screen return fix and plain dark window went into the APK built on 28 Dec (`bb4f0af2`).
 
