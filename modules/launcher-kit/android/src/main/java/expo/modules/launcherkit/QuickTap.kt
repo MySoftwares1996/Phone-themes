@@ -12,6 +12,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.util.Log
+import android.view.Display
 import android.view.Gravity
 import android.view.PixelCopy
 import android.view.Window
@@ -61,6 +62,8 @@ object QuickTap {
   /** The picture laid before, still up for the moment it takes the new one to appear. */
   private var stale: List<ImageView> = emptyList()
   private var picture: Bitmap? = null
+  /** The picture is of the theme's window alone, without the status bar over it. */
+  private var bare = false
   /** Laid again over Android's panel. */
   private var raised = false
   /** Quick looks while the panel is still arriving, before the slower search of its pages begins. */
@@ -105,8 +108,34 @@ object QuickTap {
     if (!service.dispatchGesture(gesture, null, null)) Log.w(TAG, "Quick tap: the page could not be swiped")
   }
 
-  /** The theme's screen as it looks now, or a plain dark sheet where Android can't give it. */
+  /**
+   * The screen as it looks now, with the phone's own blur behind the theme's panel. A copy of the panel's window leaves
+   * that blur out: the picture was darker than the screen it was laid on, which was seen as a flash.
+   */
   private fun picture(service: AccessibilityService, screen: Window?, then: (Bitmap) -> Unit) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return copy(service, screen, then)
+    runCatching {
+      service.takeScreenshot(Display.DEFAULT_DISPLAY, service.mainExecutor, object : AccessibilityService.TakeScreenshotCallback {
+        override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
+          val shot = runCatching {
+            result.hardwareBuffer.use { Bitmap.wrapHardwareBuffer(it, result.colorSpace)?.copy(Bitmap.Config.ARGB_8888, false) }
+          }.getOrNull()
+          bare = false
+          if (shot != null) then(shot) else copy(service, screen, then)
+        }
+
+        // Asked for twice within a moment, or not allowed: the window's own picture.
+        override fun onFailure(error: Int) {
+          Log.i(TAG, "Quick tap: no picture of the screen ($error)")
+          copy(service, screen, then)
+        }
+      })
+    }.onFailure { copy(service, screen, then) }
+  }
+
+  /** The theme's window as it looks now, or a plain dark sheet where Android can't give it. */
+  private fun copy(service: AccessibilityService, screen: Window?, then: (Bitmap) -> Unit) {
+    bare = true
     fun plain(why: String) {
       Log.w(TAG, "Quick tap: a plain cover, $why")
       val size = service.resources.displayMetrics
@@ -166,6 +195,7 @@ object QuickTap {
         cover = cover + view
       }
       Log.i(TAG, "Quick tap: covered, ${shot.width}x${shot.height}")
+      runCatching { OwnScreens.strip?.freeze(true, bare) }
       main.postDelayed({ uncover(service) }, 8000)
     }.onFailure { Log.w(TAG, "Quick tap: no cover: ${it.javaClass.simpleName}") }
   }
@@ -175,6 +205,7 @@ object QuickTap {
     stale = emptyList()
     cover = emptyList()
     remove(service, views)
+    if (views.isNotEmpty()) runCatching { OwnScreens.strip?.freeze(false) }
   }
 
   private fun remove(service: AccessibilityService, views: List<ImageView>) =

@@ -8,27 +8,31 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
 import android.provider.Settings
+import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 
 /**
  * The one service the user turns on under Accessibility. It opens the lock screen as the screen goes off (Android
- * only allows that from such a service), shows the charging animation, and runs the swipe from the top of any screen
- * ([TopSwipe]). It looks at which system windows are open; it reads no typing.
+ * only allows that from such a service), shows the charging animation, draws the status bar ([StatusStrip]) and runs the
+ * swipe from the top of any screen ([TopSwipe]). It looks at which system windows are open; it reads no typing.
  */
 class LockScreenService : AccessibilityService() {
   private var watching = false
   private val charging by lazy { ChargingOverlay(this) }
   private var topSwipe: TopSwipe? = null
+  private var strip: StatusStrip? = null
   private var reminder: ChargeReminder? = null
   private val screen = object : BroadcastReceiver() {
     override fun onReceive(context: Context?, intent: Intent?) {
       when (intent?.action) {
         Intent.ACTION_SCREEN_OFF -> {
           charging.remove()
+          runCatching { strip?.screen(awake = false) }
           topSwipe?.sync(off = true)
           LockScreenActivity.show(this@LockScreenService)
         }
         Intent.ACTION_SCREEN_ON -> {
+          runCatching { strip?.screen(awake = true) }
           topSwipe?.sync()
           // Woken to the phone's own lock screen, the launcher's having been closed meanwhile.
           LockScreenActivity.comeBack(this@LockScreenService)
@@ -52,6 +56,9 @@ class LockScreenService : AccessibilityService() {
       registerReceiver(screen, filter)
     }.isSuccess
     if (topSwipe == null) topSwipe = TopSwipe(this).also { it.start() }
+    if (strip == null) strip = StatusStrip(this).also { made ->
+      runCatching { made.start() }.onFailure { Log.w("PhoneThemes", "Status bar couldn't start: ${it.javaClass.simpleName}") }
+    }
     if (reminder == null) reminder = ChargeReminder(this).also { runCatching { it.register() } }
   }
 
@@ -59,12 +66,15 @@ class LockScreenService : AccessibilityService() {
   override fun onConfigurationChanged(newConfig: Configuration) {
     super.onConfigurationChanged(newConfig)
     topSwipe?.restart()
+    runCatching { strip?.configured() }
   }
 
   override fun onDestroy() {
     if (instance === this) instance = null
     topSwipe?.stop()
     topSwipe = null
+    runCatching { strip?.stop() }
+    strip = null
     charging.remove()
     reminder?.let { runCatching { unregisterReceiver(it) } }
     reminder = null
@@ -75,11 +85,12 @@ class LockScreenService : AccessibilityService() {
 
   /** Runs for every window change on the phone: a failure here must never take the launcher down. */
   override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-    runCatching {
-      if (event == null) return
-      topSwipe?.onEvent(event)
-    }
-    runCatching { event?.let { RecentsOverride.onEvent(this, it) } }
+    if (event == null) return
+    runCatching { strip?.onEvent(event) }
+    // Taps and scrolling only tell the status bar that the page behind it may have changed.
+    if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED || event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) return
+    runCatching { topSwipe?.onEvent(event) }
+    runCatching { RecentsOverride.onEvent(this, event) }
   }
 
   override fun onInterrupt() {}

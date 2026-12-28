@@ -54,6 +54,7 @@ class ChargingOverlay(private val service: AccessibilityService) {
     runCatching {
       windows().addView(view, params)
       shown = view
+      OwnScreens.strip?.over()
       handler.postDelayed(hide, SHOW_MS)
     }.onFailure { android.util.Log.w("PhoneThemes", "Charging animation couldn't show: ${it.javaClass.simpleName}") }
   }
@@ -63,6 +64,7 @@ class ChargingOverlay(private val service: AccessibilityService) {
     val view = shown ?: return
     shown = null
     runCatching { windows().removeView(view) }
+    runCatching { OwnScreens.strip?.shade(Color.TRANSPARENT) }
   }
 
   private fun windows() = service.getSystemService(Context.WINDOW_SERVICE) as WindowManager
@@ -100,7 +102,10 @@ class ChargingOverlay(private val service: AccessibilityService) {
       val eased = (t / 1600f).coerceIn(0f, 1f).let { 1f - (1f - it) * (1f - it) }
       // Plugged in: rises from empty to the level. Unplugged: drains from the level to empty.
       val fill = percent / 100f * (if (still) 1f else if (plugged) eased else 1f - eased)
-      canvas.drawColor(Color.argb((235 * fade).toInt(), 16, 18, 34))
+      val sheet = Color.argb((235 * fade).toInt(), 16, 18, 34)
+      canvas.drawColor(sheet)
+      // The status bar lies above this, dimmed as much as the rest of the screen.
+      OwnScreens.strip?.shade(sheet)
       val cx = width / 2f
       val cy = height * 0.42f
       val r = min(width, height) * 0.3f

@@ -75,6 +75,7 @@ object RecentsOverride {
       val windows = service.getSystemService(WindowManager::class.java) ?: return
       windows.addView(view, params)
       cover = windows to view
+      OwnScreens.strip?.curtain(true)
       main.postDelayed(lift, 1200)
     }
   }
@@ -86,7 +87,10 @@ object RecentsOverride {
 
   private fun remove() {
     main.removeCallbacks(lift)
-    cover?.let { (windows, view) -> runCatching { windows.removeViewImmediate(view) } }
+    cover?.let { (windows, view) ->
+      runCatching { windows.removeViewImmediate(view) }
+      runCatching { OwnScreens.strip?.curtain(false) }
+    }
     cover = null
   }
 
@@ -119,7 +123,8 @@ object RecentsOverride {
       }
       seen[name] = event.timeStamp
     }
-    return seen.entries.sortedByDescending { it.value }.take(20)
+    // More than are shown: the phone's own screens and uninstalled apps among them are left out later.
+    return seen.entries.sortedByDescending { it.value }.take(80)
       .map { mapOf("packageName" to it.key, "at" to it.value.toDouble()) }
   }
 

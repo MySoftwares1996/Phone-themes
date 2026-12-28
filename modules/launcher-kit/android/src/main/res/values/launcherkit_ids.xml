@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Marks a window whose Android status bar the launcher has put away (OwnScreens.kt). -->
+  <item name="launcherkit_bar_hidden" type="id" />
+  <item name="launcherkit_bar_followed" type="id" />
+</resources>

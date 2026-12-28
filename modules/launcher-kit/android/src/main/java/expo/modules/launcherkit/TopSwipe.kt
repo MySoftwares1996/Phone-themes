@@ -102,6 +102,7 @@ class TopSwipe(private val service: AccessibilityService) {
           startY = e.rawY
           fired = false
           Log.i(TAG, "Touch on the $panel strip")
+          runCatching { OwnScreens.strip?.touched() }
         }
         MotionEvent.ACTION_MOVE -> {
           val dy = e.rawY - startY

@@ -210,6 +210,8 @@ class LauncherKitModule : Module() {
     Function("supportsLockScreen") { true }
     Function("supportsChargingAnimation") { true }
     Function("supportsChargeReminder") { true }
+    // How tall the status bar is, in dp. Pages keep this much room when the launcher draws it and Android's is away.
+    Function("statusBarHeight") { StatusStrip.heightOf(context) / context.resources.displayMetrics.density.toDouble() }
     Function("isLockServiceOn") { LockScreenService.isOn(context) }
     // A centre in its own window, the same one a swipe from the top edge opens. False where it can't be shown.
     Function("openPanelWindow") { panel: String ->
@@ -279,6 +281,9 @@ class LauncherKitModule : Module() {
 
     OnCreate {
       appContext.reactContext?.let { CrashLog.install(it) }
+      // Which of the launcher's own screens is in front, for its status bar.
+      val here = appContext.currentActivity
+      Handler(Looper.getMainLooper()).post { runCatching { OwnScreens.install(context, here) } }
       runCatching {
         val cameras = context.getSystemService(android.hardware.camera2.CameraManager::class.java) ?: return@runCatching
         torchCameraId = cameras.cameraIdList.firstOrNull {
