@@ -102,7 +102,7 @@ print_results() {
   for f in "$OUT"/*.png; do
     [ -f "$f" ] || continue
     j="${f%.png}.jpg"
-    python3 -c "import sys; from PIL import Image; im=Image.open(sys.argv[1]).convert('RGB'); im.thumbnail((360,800)); im.save(sys.argv[2], quality=60)" "$f" "$j" 2>/dev/null
+    python3 -c "import sys; from PIL import Image; im=Image.open(sys.argv[1]).convert('RGB'); im.thumbnail((2200,2200) if 'sheet' in sys.argv[1] else (360,800)); im.save(sys.argv[2], quality=60)" "$f" "$j" 2>/dev/null
     [ -f "$j" ] && { echo "@@IMG $(basename "$j")@@"; base64 -w0 "$j"; echo; echo "@@IMG-END@@"; }
   done
   echo "@@LOG-BEGIN@@"
@@ -116,7 +116,7 @@ W=$(sh_ wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | cut -dx -f1)
 H=$(sh_ wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | cut -dx -f2)
 note "Screen ${W}x${H}, Android $(sh_ getprop ro.build.version.release) (API $(sh_ getprop ro.build.version.sdk))"
 # Which parts run: all of them, or only those named in the commit message, e.g. [emulator-test: panels].
-# Parts: panels centres settings lockscreen themes newapk crawlhome, crawllibrary, crawlwidgets, crawlsettings, crawlpickers, crawleditor, crawleditormore, debug and recents (only when named) (setup always runs).
+# Parts: panels centres settings lockscreen themes newapk crawlhome, crawllibrary, crawlwidgets, crawlsettings, crawlpickers, crawleditor, crawleditormore, owner, debug and recents (only when named) (setup always runs).
 ONLY=${ONLY:-}
 want() { [ -z "$ONLY" ] || [[ " $ONLY " == *" $1 "* ]]; }
 [ -n "$ONLY" ] && note "Only these parts: $ONLY"
@@ -233,6 +233,10 @@ scroll_up() { local i; for i in 1 2 3 4 5 6; do adb shell input swipe $((W / 2))
 reach() { local i; for i in 1 2 3 4 5 6 7 8; do tap_node "$1" && return 0; scroll_on; done; return 1; }
 find_down() { local i; for i in 1 2 3 4 5 6 7 8; do dump; screen_has "$1" && return 0; scroll_on; done; return 1; }
 expect() { if see "$1"; then pass "$2"; else fail "$2 (not on screen: $1)"; fi; }
+# Jiggling widgets never let the screen be read: "Remove animations" holds them still.
+animations() { local s; for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s "$1"; done; }
+# Whether a node is named exactly $1.
+there() { dump; find_node "$1" >/dev/null; }
 open_drawer() { home; adb shell input swipe $((W / 2)) $((H * 70 / 100)) $((W / 2)) $((H * 20 / 100)) 200; sleep 2; }
 # Holding empty space under the widgets opens Settings, whose first page has Phone check at the top.
 open_settings() { home; adb shell input swipe $((W / 2)) $((H * 72 / 100)) $((W / 2)) $((H * 72 / 100)) 900; sleep 2; see "Phone check"; }
@@ -264,8 +268,6 @@ else
   fail "Holding empty space did not show Settings"
 fi
 log "== Widget editing"
-# Jiggling widgets never let the screen be read: "Remove animations" holds them still.
-animations() { local s; for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s "$1"; done; }
 animations 0
 # Holding a widget opens its menu; "Move widgets" there starts editing.
 hold_at() { adb shell input swipe "$1" "$2" "$1" "$2" 900; sleep 2; tap_node "^Move widgets$"; sleep 2; }
@@ -398,8 +400,6 @@ drag_to_edge 8; tap_node "^Done$" || fail "No Done button after moving the calen
 sleep 2
 animations 1
 log "== Hold an app"
-# Whether a node is named exactly $1.
-there() { dump; find_node "$1" >/dev/null; }
 social() { open_drawer; tap_node "^Social$" && sleep 2; }
 if social && hold_node "^Gmail$"; then
   sleep 2; shot app-menu
@@ -1397,6 +1397,9 @@ done
 
 ########## Speed, memory and random touches on a full phone (see debug.sh) ##########
 if [[ " $ONLY " == *" debug "* ]]; then . "$(dirname "$0")/debug.sh"; fi
+
+########## The steps the owner found not working on the phone (see owner.sh) ##########
+if want owner; then . "$(dirname "$0")/owner.sh"; fi
 
 ########## Crashes and errors ##########
 log "== Crashes"
