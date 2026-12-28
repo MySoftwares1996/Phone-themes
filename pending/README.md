@@ -5,15 +5,19 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 
 ## Parked now
 
-`cover-with-blur.patch` (found by the emulator test on 28 Dec, fixed and waiting for the owner's OK for an APK):
-- Pressing a switch Android keeps to itself (Aeroplane mode, Wi-Fi, ...) laid a picture of the panel's window over the
-  screen, without the phone's own blur behind it, so the screen turned darker for a moment. The picture is now of the
-  screen itself (`takeScreenshot`, which the accessibility service must say it can do).
-- Recent apps asked Android for 20 names and then left some out; now it asks for enough.
+`status-bar-pill.patch` (the owner approved the look on 29 Dec; an air update cannot carry it, so it waits for the OK
+for an APK):
+- The black pill round the camera was 38 dp tall on the owner's phone, not 29 dp as in the preview: it was made taller
+  for the camera, but the hole a phone reports has a wide margin of its own (32 dp there). The whole status bar now has
+  the preview's sizes.
 
 To try the parked patches on the emulator without an APK for the phone: run "Emulator test" with `pending` = true.
 
 ## Before that
+
+The status bar on every screen, the picture of the whole screen while a switch is pressed and the longer list of recent
+apps went into the APK the owner asked for on 29 Dec (fingerprint `c9d9c737`): OTA updates from this code reach only that
+APK. On the owner's phone since the same day.
 
 Three native fixes from the full audit went into the APK the owner asked for on 28 Dec
 (fingerprint `45117d5d`; OTA updates from this code reach only that APK; not tried on a phone yet):

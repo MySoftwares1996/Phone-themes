@@ -259,11 +259,15 @@ test('the saved screens side by side: a tap on another puts it in use, on the on
 });
 
 test('the wallpaper hangs behind the clock, and with depth its front once more before it', async () => {
-  const deep = await draw(createElement(LockScreen, { config: DEFAULT_LOCK }));
+  // Whatever the hour is as this runs: at night the front has a dark copy of itself on it.
+  const day = { ...DEFAULT_LOCK, nightDim: false };
+  const deep = await draw(createElement(LockScreen, { config: day }));
   expect(layers(deep, 'glass-burgundy')).toEqual({ back: true, front: 2 });
-  const flat = await draw(createElement(LockScreen, { config: { ...DEFAULT_LOCK, depth: false } }));
+  const dimmed = await draw(createElement(LockScreen, { config: { ...day, dim: 0.3 } }));
+  expect(layers(dimmed, 'glass-burgundy')).toEqual({ back: true, front: 3 });
+  const flat = await draw(createElement(LockScreen, { config: { ...day, depth: false } }));
   expect(layers(flat, 'glass-burgundy')).toEqual({ back: true, front: 1 });
-  const photo = await draw(createElement(LockScreen, { config: { ...DEFAULT_LOCK, wallpaper: 'photo', photo: 'file:///mine.jpg', cutout: 'file:///front.png' } }));
+  const photo = await draw(createElement(LockScreen, { config: { ...day, wallpaper: 'photo', photo: 'file:///mine.jpg', cutout: 'file:///front.png' } }));
   expect(layers(photo, 'glass-burgundy')).toEqual({ back: false, front: 0 });
   expect(text(photo)).toContain('file:///mine.jpg');
   expect(text(photo)).toContain('file:///front.png');
