@@ -116,7 +116,7 @@ W=$(sh_ wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | cut -dx -f1)
 H=$(sh_ wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | cut -dx -f2)
 note "Screen ${W}x${H}, Android $(sh_ getprop ro.build.version.release) (API $(sh_ getprop ro.build.version.sdk))"
 # Which parts run: all of them, or only those named in the commit message, e.g. [emulator-test: panels].
-# Parts: panels centres settings lockscreen themes newapk crawlhome, crawllibrary, crawlwidgets, crawlsettings, crawlpickers, crawleditor, crawleditormore, recents (only when named) (setup always runs).
+# Parts: panels centres settings lockscreen themes newapk crawlhome, crawllibrary, crawlwidgets, crawlsettings, crawlpickers, crawleditor, crawleditormore, debug and recents (only when named) (setup always runs).
 ONLY=${ONLY:-}
 want() { [ -z "$ONLY" ] || [[ " $ONLY " == *" $1 "* ]]; }
 [ -n "$ONLY" ] && note "Only these parts: $ONLY"
@@ -508,8 +508,8 @@ service_on() {
   adb shell settings put secure accessibility_enabled 1
   sleep 6
 }
-# Each centre is known by something only it has: the history button, and the torch tile.
-NC='content-desc="Show (history|current)"'
+# Each centre is known by something only it has: its heading, and the torch tile.
+NC='text="Notification Center"'
 CC='content-desc="Torch"'
 shade_open() { sh_ dumpsys window | grep -E "mCurrentFocus" | grep -q "NotificationShade"; }
 # Reading the screen pauses accessibility services: a moment for the strips to come back before a pull.
@@ -644,38 +644,37 @@ if hold_node "Centre test message" && sleep 2 && tap_node "^Snooze 1 hour$"; the
 else
   shot no-snooze; fail "No Snooze button"
 fi
-tap_node "^Show history$"; sleep 2
-if tap_node "^Start saving$"; then
+# The history has a page of its own in Settings.
+if open_settings && reach "^Notification history$" && sleep 2 && tap_node "^Start saving$"; then
   sleep 2
   adb shell "cmd notification post -S bigtext -t 'Bank sender' bank-test 'Rs 250 debited from your account'" >/dev/null
   sleep 5
-  is "Bank sender" "History saves a new notification once turned on"
+  find_down "Bank sender" && pass "History saves a new notification once turned on" || { shot no-history; fail "The new notification is not in the history"; }
   shot history
-  tap_node "Bank sender"; sleep 2; shot history-open
-  is "Remind me" "An entry opens with reminder, kind and priority"
+  tap_node "Bank sender"; sleep 2
+  find_down "Remind me" && pass "An entry opens with reminder, kind and priority" || fail "The history entry did not open"
+  shot history-open
 else
   shot no-start-saving; fail "No Start saving button"
 fi
-slide_right
-is "$CC" "Swipe works from the history list"
 home; pull_right
 # Scrolls down until a node is named $1.
 # Control Center keeps most shortcuts in small pages moved sideways, with dots under them. There, the pages are
 # turned (back to the first, then on): a swipe up would close the centre.
 turn_pages_to() {
   local dots y i
-  dots=$(find_node "^Page [0-9]+ of [0-9]+$") || return 2
-  y=$((${dots#* } - H * 6 / 100))
+  dots=$(find_node "^Shortcuts, page [0-9]+ of [0-9]+$") || return 2
+  y=${dots#* }
   # To the later pages first: a swipe past the first page's edge could change centre instead. Twice over, as a
   # slow emulator now and then drops a swipe; the page it is on is written down, to tell that from the app's fault.
   for i in left left left right right right left left left; do
     if [ $i = right ]; then adb shell input swipe $((W / 5)) $y $((W * 4 / 5)) $y 300
     else adb shell input swipe $((W * 4 / 5)) $y $((W / 5)) $y 300; fi
     sleep 1; dump
-    log "NOTE  looking for $1: swiped $i, $(grep -o 'Page [0-9]* of [0-9]*' "$LAST_XML" | head -1 || true)"
+    log "NOTE  looking for $1: swiped $i, $(grep -o 'page [0-9]* of [0-9]*' "$LAST_XML" | head -1 || true)"
     find_node "$1" >/dev/null && return 0
     # Gone to the other centre: straight back.
-    if ! find_node "^Page [0-9]+ of [0-9]+$" >/dev/null; then
+    if ! find_node "^Shortcuts, page [0-9]+ of [0-9]+$" >/dev/null; then
       if [ $i = right ]; then adb shell input swipe $((W * 4 / 5)) $((H * 11 / 100)) $((W / 5)) $((H * 11 / 100)) 250
       else adb shell input swipe $((W / 5)) $((H * 11 / 100)) $((W * 4 / 5)) $((H * 11 / 100)) 250; fi
       sleep 2
@@ -711,11 +710,11 @@ press_ "^Do not disturb$"; [ "$(setting global zen_mode)" = 0 ] && pass "Do not 
 shot controls
 # Puts a shortcut on the Control Center: $1 what to type, $2 its name.
 add_tile() {
-  press_ "^Edit tiles$" && tap_node "^Search tiles$" && sleep 1 && adb shell input text "$1" && sleep 2 && tap_node "^Add $2$" && sleep 1
+  press_ "^Edit controls$" && sleep 1 && reach "^Search tiles$" && sleep 1 && adb shell input text "$1" && sleep 2 && reach "^Add $2$" && sleep 1
   shot tile-editor
   adb shell input keyevent KEYCODE_ESCAPE; sleep 1
   in_panel || pull_right
-  press_ "^Done$"; sleep 1; scroll_up
+  scroll_up; press_ "^Done$"; sleep 1
 }
 # The switches Android keeps to itself: pressed for us in quick settings.
 adb shell settings put secure sysui_qs_tiles "internet,bt,airplane,dark,location,battery"
@@ -763,8 +762,8 @@ home; pull_right
 bright=$(setting system screen_brightness)
 xy=$(dump; find_node "^Brightness$") && { x=${xy% *}; y=${xy#* }; sleep 4; adb shell input swipe $x $((y - H / 25)) $x $((y + H / 25)) 400; sleep 2; }
 [ "$(setting system screen_brightness)" != "$bright" ] && pass "The upright brightness slider changes the phone" || fail "Brightness did not change"
-press_ "^Edit tiles$" && sleep 1 && back && sleep 2
-in_panel && dump && screen_has 'content-desc="Edit tiles"' && pass "Back leaves the tile editor, not the panel" || { fail "Back in the tile editor did not return to the controls"; why; }
+press_ "^Edit controls$" && sleep 1 && back && sleep 2
+in_panel && dump && screen_has 'content-desc="Edit controls"' && pass "Back leaves the tile editor, not the panel" || { fail "Back in the tile editor did not return to the controls"; why; }
 in_panel || pull_right
 add_tile screensh Screenshot
 add_tile lock "Lock phone"
@@ -782,7 +781,7 @@ else
   shot no-make-qr; fail "No Make QR shortcut"
 fi
 home; pull_right
-if press_ "^Edit tiles$" && press_ "^More settings$"; then
+if press_ "^Edit controls$" && press_ "^More settings$"; then
   scroll_to "^Screen off after$|^SCREEN OFF AFTER$" && pass "More shows the other settings" || fail "More did not open"
   scroll_to "^This phone$|^THIS PHONE$" && pass "The phone's own details show" || fail "No This phone section"
   shot this-phone
@@ -797,9 +796,9 @@ scroll_up
 add_tile phonepe "PhonePe scanner"
 if press_ "^PhonePe scanner$"; then sleep 3; alive && pass "A payment scanner shortcut can be added and pressed" || fail "The app stopped at the scanner shortcut"; else fail "No PhonePe scanner shortcut"; fi
 home; pull_right
-press_ "^Edit tiles$" && tap_node "^Remove Airplane|^Remove Aeroplane mode$" && sleep 1
-press_ "^Done$"; sleep 1; scroll_up; dump
-screen_has 'content-desc="Aeroplane mode"' && fail "The removed shortcut is still shown" || pass "A shortcut can be removed"
+press_ "^Edit controls$" && reach "^Remove Calculator$" && sleep 1
+scroll_up; press_ "^Done$"; sleep 1; dump
+screen_has 'content-desc="Calculator"' && fail "The removed shortcut is still shown" || pass "A shortcut can be removed"
 home; pull_right
 # Screen recording: Android's own question, then a video in Movies.
 videos() { sh_ "ls /sdcard/Movies/PhoneThemes 2>/dev/null" | grep -c '\.mp4' ; }
@@ -1270,9 +1269,14 @@ if open_settings && tap_node "^Customize lock screen$"; then
     else
       fail "No Emergency button on the lock screen"
     fi
-    adb shell input keyevent KEYCODE_WAKEUP; sleep 2
-    adb shell input swipe $((W / 2)) $((H * 80 / 100)) $((W / 2)) $((H * 25 / 100)) 250; sleep 3
-    adb shell input text $PIN; adb shell input keyevent KEYCODE_ENTER; sleep 4
+    # The phone may still be hanging up: the PIN is typed again until it is taken.
+    for i in 1 2 3 4; do
+      adb shell input keyevent KEYCODE_WAKEUP; sleep 2
+      locked || break
+      adb shell wm dismiss-keyguard; sleep 3
+      adb shell input text $PIN; adb shell input keyevent KEYCODE_ENTER; sleep 4
+    done
+    locked && note "The phone stayed locked after the emergency call"
     adb shell locksettings clear --old $PIN >/dev/null 2>&1
   else
     fail "No Emergency card switch"
@@ -1385,8 +1389,15 @@ for part in crawlhome crawllibrary crawlwidgets crawlsettings crawlpickers crawl
   fi
 done
 
+########## Speed, memory and random touches on a full phone (see debug.sh) ##########
+if [[ " $ONLY " == *" debug "* ]]; then . "$(dirname "$0")/debug.sh"; fi
+
 ########## Crashes and errors ##########
 log "== Crashes"
+# After everything this part did: the memory in use, and whether Android ever found the app hanging.
+sh_ dumpsys meminfo $PKG | grep -E "TOTAL PSS|Views:" | tr -s ' ' | while read -r l; do note "In use at the end: ${l:0:120}"; done
+hung=$(adb logcat -d -v brief ActivityManager:E '*:S' 2>/dev/null | grep -c "ANR in $PKG")
+[ "$hung" = 0 ] && pass "Never found hanging" || fail "Android found the app hanging $hung time(s)"
 c=$(crash_count)
 [ "$c" = 0 ] && pass "No crashes" || fail "$c crash(es): see crash.txt"
 adb logcat -b crash -d >"$OUT/crash.txt" 2>&1

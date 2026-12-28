@@ -1,0 +1,71 @@
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/QuickTap.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/QuickTap.kt
+index c56acf4..594c35a 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/QuickTap.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/QuickTap.kt
+@@ -12,6 +12,7 @@ import android.os.Handler
+ import android.os.Looper
+ import android.provider.Settings
+ import android.util.Log
++import android.view.Display
+ import android.view.Gravity
+ import android.view.PixelCopy
+ import android.view.Window
+@@ -105,8 +106,32 @@ object QuickTap {
+     if (!service.dispatchGesture(gesture, null, null)) Log.w(TAG, "Quick tap: the page could not be swiped")
+   }
+ 
+-  /** The theme's screen as it looks now, or a plain dark sheet where Android can't give it. */
++  /**
++   * The screen as it looks now, with the phone's own blur behind the theme's panel. A copy of the panel's window leaves
++   * that blur out: the picture was darker than the screen it was laid on, which was seen as a flash.
++   */
+   private fun picture(service: AccessibilityService, screen: Window?, then: (Bitmap) -> Unit) {
++    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return copy(service, screen, then)
++    runCatching {
++      service.takeScreenshot(Display.DEFAULT_DISPLAY, service.mainExecutor, object : AccessibilityService.TakeScreenshotCallback {
++        override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
++          val shot = runCatching {
++            result.hardwareBuffer.use { Bitmap.wrapHardwareBuffer(it, result.colorSpace)?.copy(Bitmap.Config.ARGB_8888, false) }
++          }.getOrNull()
++          if (shot != null) then(shot) else copy(service, screen, then)
++        }
++
++        // Asked for twice within a moment, or not allowed: the window's own picture.
++        override fun onFailure(error: Int) {
++          Log.i(TAG, "Quick tap: no picture of the screen ($error)")
++          copy(service, screen, then)
++        }
++      })
++    }.onFailure { copy(service, screen, then) }
++  }
++
++  /** The theme's window as it looks now, or a plain dark sheet where Android can't give it. */
++  private fun copy(service: AccessibilityService, screen: Window?, then: (Bitmap) -> Unit) {
+     fun plain(why: String) {
+       Log.w(TAG, "Quick tap: a plain cover, $why")
+       val size = service.resources.displayMetrics
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentsOverride.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentsOverride.kt
+index 26dbc22..e6e9694 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentsOverride.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentsOverride.kt
+@@ -119,7 +119,8 @@ object RecentsOverride {
+       }
+       seen[name] = event.timeStamp
+     }
+-    return seen.entries.sortedByDescending { it.value }.take(20)
++    // More than are shown: the phone's own screens and uninstalled apps among them are left out later.
++    return seen.entries.sortedByDescending { it.value }.take(80)
+       .map { mapOf("packageName" to it.key, "at" to it.value.toDouble()) }
+   }
+ 
+diff --git a/modules/launcher-kit/android/src/main/res/xml/lock_screen_service.xml b/modules/launcher-kit/android/src/main/res/xml/lock_screen_service.xml
+index c883ce8..4a50f29 100644
+--- a/modules/launcher-kit/android/src/main/res/xml/lock_screen_service.xml
++++ b/modules/launcher-kit/android/src/main/res/xml/lock_screen_service.xml
+@@ -5,5 +5,6 @@
+   android:accessibilityFlags="flagRetrieveInteractiveWindows"
+   android:canRetrieveWindowContent="true"
+   android:canPerformGestures="true"
++  android:canTakeScreenshot="true"
+   android:notificationTimeout="0"
+   android:description="@string/launcherkit_lock_description" />

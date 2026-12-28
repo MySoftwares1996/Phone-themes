@@ -33,6 +33,9 @@ function Choice({ icon, label, onPress }: { icon: ComponentProps<typeof Ionicons
   );
 }
 
+/** As many as a phone's own list keeps. */
+const MOST = 20;
+
 /** Recent apps as cards to swipe through, over the home screen's own background. */
 export function Recents({ apps, colors, photo }: { apps: InstalledApp[]; colors: readonly [string, string, ...string[]]; photo?: string }) {
   const insets = useSafeAreaInsets();
@@ -44,7 +47,7 @@ export function Recents({ apps, colors, photo }: { apps: InstalledApp[]; colors:
   useBackLayer(true, () => (menu ? setMenu(false) : hideRecents()));
 
   const known = [...apps, { packageName: DIALER_ID, label: 'Dialer' }];
-  const shown = listed.flatMap((p) => known.find((a) => a.packageName === p) ?? []);
+  const shown = listed.flatMap((p) => known.find((a) => a.packageName === p) ?? []).slice(0, MOST);
   const index = Math.min(at, Math.max(0, shown.length - 1));
   const current = shown[index];
   const cardWidth = width * 0.62;

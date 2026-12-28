@@ -67,6 +67,23 @@ test('more shortcuts are added once, and stay off once removed', async () => {
   expect(tiles()).toEqual(['torch']);
 });
 
+test('on a new phone, the first shortcut taken off stays off', async () => {
+  const { DEFAULT_TILES } = require('../src/controlcenter/tiles');
+  // Saving notifications writes the standard set along with itself: that is not a choice of shortcuts either.
+  for (const saved of [null, { record: true, tiles: DEFAULT_TILES }]) {
+    mockStore.clear();
+    if (saved) mockStore.set('settings', JSON.stringify(saved));
+    await draw();
+    expect(mockStore.get('settings') ?? 'null').toBe(JSON.stringify(saved));
+    act(() => tree.unmount());
+    const left = (DEFAULT_TILES as string[]).filter((t) => t !== 'calculator');
+    mockStore.set('settings', JSON.stringify({ tiles: left }));
+    await draw();
+    expect(JSON.parse(mockStore.get('settings')!).tiles).toEqual(left);
+    if (saved === null) act(() => tree.unmount());
+  }
+});
+
 test('connections sit in their box, the rest all on the one page', async () => {
   mockStore.clear();
   mockStore.set('moreShortcuts', '2');

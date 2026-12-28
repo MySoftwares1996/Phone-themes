@@ -24,6 +24,10 @@ on:
       apk_run:
         description: For "newkey", the APK build run whose (public key) APK is updated
         default: ''
+      pending:
+        description: With the native changes parked in pending/ (tests them before any APK for the phone has them)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -60,7 +64,7 @@ jobs:
           import json, sys
           named = sys.argv[1].split()
           # Every part, grouped so the emulators take about as long as each other.
-          default = ["panels", "centres", "settings", "lockscreen", "themes", "newapk", "crawlhome", "crawllibrary", "crawlwidgets", "crawlsettings", "crawlpickers", "crawleditor", "crawleditormore"]
+          default = ["panels", "centres", "settings", "lockscreen", "themes", "newapk", "crawlhome", "crawllibrary", "crawlwidgets", "crawlsettings", "crawlpickers", "crawleditor", "crawleditormore", "debug"]
           print("parts=" + json.dumps(named or default))
           PY
           cat "$GITHUB_OUTPUT"
@@ -69,6 +73,11 @@ jobs:
         with:
           node-version: 22
           cache: npm
+
+      - name: The parked native changes
+        if: inputs.pending
+        run: |
+          for p in pending/*.patch; do [ -f "$p" ] && git apply -v "$p"; done
 
       - name: Install dependencies
         run: npm ci

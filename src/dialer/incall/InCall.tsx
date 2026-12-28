@@ -186,8 +186,12 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
   const noteKey = useRef(`note:${isBlankNumber(ui.number) ? 'private' : ui.number}:${Date.now()}`).current;
   const noteRef = useRef('');
   noteRef.current = noteText;
+  const noted = useRef(false);
   const saveNote = () => {
-    if (noteRef.current.trim()) Native.setString(noteKey, noteRef.current.trim().slice(0, 500)).catch(quiet);
+    const words = noteRef.current.trim();
+    // Emptied after it was saved: the old words go too.
+    if (words || noted.current) Native.setString(noteKey, words.slice(0, 500)).catch(quiet);
+    noted.current = !!words;
   };
   useEffect(() => saveNote, []); // eslint-disable-line react-hooks/exhaustive-deps -- saves what was typed if the call ends first
   const controls = (

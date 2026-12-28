@@ -70,8 +70,12 @@ export function Ended({e, recorded}: {e: EndedCall; recorded: boolean}) {
 
   const [note, setNote] = useState('');
   const endedAt = useRef(Date.now()).current;
+  const noted = useRef(false);
   const saveNote = () => {
-    if (note.trim()) Native.setString(`note:${has ? e.number : 'private'}:${endedAt}`, note.trim().slice(0, 500)).catch(quiet);
+    const words = note.trim();
+    // Emptied after it was saved: the old words go too.
+    if (words || noted.current) Native.setString(`note:${has ? e.number : 'private'}:${endedAt}`, words.slice(0, 500)).catch(quiet);
+    noted.current = !!words;
   };
   // Closing, Call Back or a new call can take the page away while the keyboard is still up.
   const newest = useRef(saveNote);

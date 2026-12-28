@@ -23,7 +23,7 @@ import { faceAt, faces, LinkTile, MusicPage, Rail, type Face } from './CcFaces';
 import { Soft } from './Soft';
 import { useStepBack } from './useStepBack';
 import { LIT, Picture, PillTile, RoundTile, type TileLook } from './TileViews';
-import { CONTROLS, PAY_SCANNERS } from './tiles';
+import { CONTROLS, DEFAULT_TILES, PAY_SCANNERS } from './tiles';
 import { TileEditor } from './Tiles';
 import { ToolSheet, type Sheet } from './ToolSheet';
 
@@ -59,8 +59,13 @@ function withMoreShortcuts() {
   const saved = readCcSettings(stored);
   // true: the first set was added. 2: the second too. 3: Bank mode too.
   const done = readSaved('moreShortcuts');
-  // Never chosen: the standard set stays as it is.
-  if (!Array.isArray(stored?.tiles) || done === 3) return saved;
+  if (done === 3) return saved;
+  // Never chosen (another setting saves the standard set along with itself): it stays as it is, for good. Added at the
+  // next opening instead, the first shortcut a person took off came back, with twenty others.
+  if (!Array.isArray(stored?.tiles) || saved.tiles.join() === DEFAULT_TILES.join()) {
+    writeSaved('moreShortcuts', 3);
+    return saved;
+  }
   const more = [...(done ? [] : MORE_SHORTCUTS), ...(done === 2 ? [] : PAGE_SHORTCUTS)];
   const tiles = [...saved.tiles, ...more.filter((id) => !saved.tiles.includes(id))];
   // In front, so that it is on the first page of small buttons.
