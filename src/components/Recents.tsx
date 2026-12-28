@@ -46,6 +46,7 @@ export function Recents({ apps, colors, photo }: { apps: InstalledApp[]; colors:
   const index = Math.min(at, Math.max(0, shown.length - 1));
   const current = shown[index];
   const cardWidth = width * 0.62;
+  const cardHeight = height * 0.55;
   const step = cardWidth + 16;
   const open = (app: InstalledApp) => openApp(app.packageName, { onOpened: hideRecents });
   const choose = (action: () => void) => () => {
@@ -93,8 +94,10 @@ export function Recents({ apps, colors, photo }: { apps: InstalledApp[]; colors:
                 <Ionicons name="ellipsis-vertical" size={22} color="#fff" />
               </Pressable>
             </View>
-            <View>
+            {/* A sideways list stretches to all the height going, which pushed Close off the screen: fix its height. */}
+            <View style={{ height: cardHeight }}>
               <ScrollView
+                style={{ flexGrow: 0, height: cardHeight }}
                 {...SOFT_SCROLL}
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -113,7 +116,7 @@ export function Recents({ apps, colors, photo }: { apps: InstalledApp[]; colors:
                     accessibilityRole="button"
                     accessibilityLabel={`Open ${app.label}`}
                     onPress={() => open(app)}
-                    style={[styles.card, { width: cardWidth, height: height * 0.55 }]}
+                    style={[styles.card, { width: cardWidth, height: cardHeight }]}
                   >
                     <AppPicture app={app} size={96} />
                     <Text style={styles.cardName}>{app.label}</Text>
