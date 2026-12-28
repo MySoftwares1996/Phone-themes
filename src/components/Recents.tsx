@@ -90,6 +90,7 @@ export function Recents({ apps, colors, photo }: { apps: InstalledApp[]; colors:
           <Text style={styles.empty}>No recent apps. Apps you open from this launcher show up here.</Text>
         ) : (
           <>
+            <View style={styles.middle}>
             <View style={[styles.head, { width: cardWidth }]}>
               <AppPicture app={current} size={40} />
               <Text numberOfLines={1} style={styles.name}>
@@ -145,23 +146,21 @@ export function Recents({ apps, colors, photo }: { apps: InstalledApp[]; colors:
                     <Choice icon="information-circle-outline" label="App info" onPress={choose(() => settingsScreen('android.settings.APPLICATION_DETAILS_SETTINGS', `package:${current.packageName}`))} />
                   )}
                   <Choice icon="list-outline" label="Manage" onPress={choose(() => settingsScreen('android.settings.APPLICATION_SETTINGS'))} />
+                  {/* Takes this app off the list. It may keep running. */}
+                  <Choice
+                    icon="close-outline"
+                    label="Close"
+                    onPress={choose(() => {
+                      closeRecent(current.packageName);
+                      setListed(recentPackages());
+                    })}
+                  />
                 </PopIn>
               )}
             </View>
-            <AppPicture app={current} size={56} />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Close"
-              accessibilityHint="Takes this app off the list. It may keep running."
-              onPress={() => {
-                setMenu(false);
-                closeRecent(current.packageName);
-                setListed(recentPackages());
-              }}
-              style={[styles.pill, styles.close]}
-            >
-              <Text style={styles.pillText}>Close</Text>
-            </Pressable>
+            </View>
+            {/* Holds the card in the middle of the screen. */}
+            <View />
           </>
         )}
       </View>
@@ -174,7 +173,7 @@ const styles = StyleSheet.create({
   page: { flex: 1, alignItems: 'center', justifyContent: 'space-between' },
   top: { alignSelf: 'stretch', alignItems: 'flex-end', paddingHorizontal: 16, minHeight: 40 },
   pill: { minHeight: 40, paddingHorizontal: 20, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.22)' },
-  close: { minWidth: 160, minHeight: 48 },
+  middle: { alignItems: 'center', alignSelf: 'stretch', gap: 16 },
   pillText: { color: '#fff', fontSize: 16, fontWeight: '600' },
   empty: { flex: 1, color: '#fff', fontSize: 16, textAlign: 'center', textAlignVertical: 'center', paddingHorizontal: 40 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
