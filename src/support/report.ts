@@ -109,6 +109,9 @@ export async function buildReport(): Promise<string> {
   add(`Default home app: ${yesNo(safe(() => LauncherKit?.isDefaultLauncher(), null))}`);
   add(`Notification access: ${yesNo(safe(() => LauncherKit?.hasNotificationAccess(), null))}`);
   add(`No battery limits: ${yesNo(safe(() => LauncherKit?.isIgnoringBatteryOptimizations(), null))}`);
+  add(`Accessibility service: ${yesNo(safe(() => LauncherKit?.isLockServiceOn(), null))}`);
+  add(`Usage access: ${yesNo(safe(() => LauncherKit?.hasUsageAccess?.(), null))}`);
+  add(`Replace phone's recent apps: ${yesNo(safe(() => (JSON.parse(LauncherKit?.getSetting('launcherSettings') || '{}') as { replaceRecents?: boolean }).replaceRecents === true, null))}`);
   add();
   add('[Last crash]');
   const crash = safe(() => LauncherKit?.getLastProblem(), null);

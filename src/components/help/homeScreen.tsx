@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useState } from 'react';
-import { Image, ScrollView, View } from 'react-native';
+import { useEffect, useReducer, useState } from 'react';
+import { AppState, Image, ScrollView, View } from 'react-native';
 import { ease } from '../../design/ease';
 import { SOFT_SCROLL } from '../../design/softScroll';
 import { SoftPressable as Pressable } from '../../design/SoftPressable';
@@ -215,6 +215,16 @@ const TABS = ['Layout', 'Icons', 'Apps', 'Look'] as const;
 export function HomeScreenSettings() {
   const { settings, update } = useLauncherSettings();
   const [tab, setTab] = useState<(typeof TABS)[number]>('Layout');
+  // Read afresh each time it is drawn; `look` draws it again on the way back from Android's settings.
+  const [, look] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && look());
+    return () => sub.remove();
+  }, []);
+  const recentsNeeds = () => {
+    const missing = [!LauncherKit?.hasUsageAccess?.() && 'Usage access', !LauncherKit?.isLockServiceOn() && 'Accessibility'].filter(Boolean);
+    return missing.length ? `Not working yet: allow ${missing.join(' and ')}` : 'On: Usage access and Accessibility are allowed';
+  };
   const toggle = (title: string, key: 'suggestions' | 'recentApps' | 'replaceRecents' | 'searchBar' | 'askBeforeCalling' | 'workScreen' | 'workSaturday', subtitle?: string) => (
     <Row title={title} subtitle={subtitle} right={<Toggle label={title} value={settings[key]} onValueChange={(v) => update({ [key]: v })} />} />
   );
@@ -290,7 +300,7 @@ export function HomeScreenSettings() {
             {!!LauncherKit?.setRecentsOverride && (
               <Row
                 title="Replace phone's recent apps"
-                subtitle="Needs Usage access and the launcher's Accessibility service"
+                subtitle={settings.replaceRecents ? recentsNeeds() : "Needs Usage access and the launcher's Accessibility service"}
                 right={
                   <Toggle
                     label="Replace phone's recent apps"
