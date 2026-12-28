@@ -147,11 +147,17 @@ def goto(path):
                 swipe(W // 2, H * 70 // 100, W // 2, H * 20 // 100, 200)
                 time.sleep(2)
             elif step == '@settings':
-                adb('shell', 'input', 'tap', str(W // 2), str(H * 72 // 100))
+                # Holding empty space opens Settings.
+                swipe(W // 2, H * 72 // 100, W // 2, H * 72 // 100, 900)
                 time.sleep(2)
             elif step == '@edit':
                 swipe(W // 4, H * 19 // 100, W // 4, H * 19 // 100, 900)
                 time.sleep(2)
+                n = find(r'Move widgets', 0)
+                if not n:
+                    ok = False
+                    break
+                tap(n)
             else:
                 n = find(step)
                 if not n:
@@ -272,19 +278,24 @@ def check_screen(title, path, long_press=False, skip=None, limit=45):
                     save(what, after)
 
 
-PICKERS = [('App drawer', 'App drawer'), ('Rows and columns', 'Rows and columns'), ('App icons', 'App icons'), ('Icon shape', 'Icon shape'), ('Icon size', 'Icon size')]
+# The tabs of the Home screen page.
+PICKERS = ['Layout', 'Icons', 'Apps', 'Look']
 
 
 def row(name):
     return name + r'(,.*)?'
 
 
+LOCK_TILE = 'Customize lock screen'
+
+
 def crawl_settings():
     s = ['@settings']
-    check_screen('Settings', s)
-    check_screen('About', s + [row('Phone Themes')])
+    # Bank mode would switch the launcher's Accessibility service off for the rest of the run.
+    check_screen('Settings', s, skip=r'^Bank mode')
+    check_screen('About', s + [row('About and updates')])
     check_screen('Themes', s + [row('Themes')])
-    check_screen('Lock screen page', s + [row('Lock screen')], skip=r'^Customize')
+    check_screen('Lock screen page', s + [LOCK_TILE], skip=r'^Customize')
     check_screen('Phone check', s + [row('Phone check')])
     check_screen('Save and restore', s + [row('Save and restore')])
     check_screen('Report a problem', s + [row('Report a problem')])
@@ -293,31 +304,25 @@ def crawl_settings():
 def crawl_pickers():
     s = ['@settings', row('Home screen')]
     check_screen('Home screen settings', s)
-    for name, step in PICKERS:
-        check_screen(f'Home screen > {name}', s + [row(step)], limit=14)
+    for name in PICKERS:
+        check_screen(f'Home screen > {name}', s + [row(name)], limit=30)
 
 
-def editor_path():
-    base = ['@settings', row('Lock screen')]
-    go_home()
-    if goto(base) and not find(r'Customize.*', 1):
-        n = find(row('Lock screen'), 1)
-        if n:
-            tap(n)
-    return base + [r'Customize.*']
+# The saved screens as cards, the chosen one edited on itself, and "More" with a list for each part.
+EDITOR = ['@settings', LOCK_TILE, r'Customize(,.*)?', r'Customise']
 
 
 def crawl_editor():
-    editor = editor_path()
-    check_screen('Lock editor list', editor)
-    for name in ('Clock', 'Colour', 'Widgets'):
-        check_screen(f'Lock editor > {name}', editor + [row(name)])
+    check_screen('Lock editor cards', EDITOR[:-1])
+    check_screen('Lock editor', EDITOR)
+    check_screen('Lock editor > More', EDITOR + ['More'])
+    for name in ('Clock', 'Widgets'):
+        check_screen(f'Lock editor > {name}', EDITOR + ['More', row(name)])
 
 
 def crawl_editor_more():
-    editor = editor_path()
     for name in ('Background', 'Notifications', 'Buttons'):
-        check_screen(f'Lock editor > {name}', editor + [row(name)])
+        check_screen(f'Lock editor > {name}', EDITOR + ['More', row(name)])
 
 
 def crawl_home():

@@ -227,52 +227,53 @@ see() {
   for i in 1 2 3 4 5; do dump; screen_has "$1" && return 0; sleep 2; done
   return 1
 }
+scroll_on() { adb shell input swipe $((W / 2)) $((H * 72 / 100)) $((W / 2)) $((H * 38 / 100)) 500; sleep 1; }
+scroll_up() { local i; for i in 1 2 3 4 5 6; do adb shell input swipe $((W / 2)) $((H * 30 / 100)) $((W / 2)) $((H * 85 / 100)) 150; done; sleep 1; }
+# Taps / looks for $1, scrolling down until it is there.
+reach() { local i; for i in 1 2 3 4 5 6 7 8; do tap_node "$1" && return 0; scroll_on; done; return 1; }
+find_down() { local i; for i in 1 2 3 4 5 6 7 8; do dump; screen_has "$1" && return 0; scroll_on; done; return 1; }
 expect() { if see "$1"; then pass "$2"; else fail "$2 (not on screen: $1)"; fi; }
 open_drawer() { home; adb shell input swipe $((W / 2)) $((H * 70 / 100)) $((W / 2)) $((H * 20 / 100)) 200; sleep 2; }
-# A tap on empty space under the widgets opens Settings.
-open_settings() { home; adb shell input swipe $((W / 2)) $((H * 72 / 100)) $((W / 2)) $((H * 72 / 100)) 900; sleep 2; see "Report a problem"; }
+# Holding empty space under the widgets opens Settings, whose first page has Phone check at the top.
+open_settings() { home; adb shell input swipe $((W / 2)) $((H * 72 / 100)) $((W / 2)) $((H * 72 / 100)) 900; sleep 2; see "Phone check"; }
 if want settings; then
 log "== Settings"
-home
-if see "Swipe up for apps"; then
-  # Tap from the dump that found it: the hint goes after a while, so a second look can miss it.
-  xy=$(find_node "Swipe up for apps") && adb shell input tap $xy; sleep 2
-  note "Swipe hint tapped at $xy"
-  if see "Report a problem"; then pass "A tap on the swipe hint opens Settings"; else shot hint-tap-failed; fail "A tap on the swipe hint did not show Settings"; fi
-fi
 home; dump
 if xy=$(find_node "^Search apps and web$"); then
-  adb shell input tap $((W / 10)) "${xy#* }"; sleep 2; expect "Report a problem" "A tap beside the Search button opens Settings"
+  y=${xy#* }
+  adb shell input swipe $((W / 10)) "$y" $((W / 10)) "$y" 900; sleep 2; expect "Phone check" "Holding beside the Search button opens Settings"
 fi
 if open_settings; then
   shot settings
   expect "Home screen" "Settings opens with Home screen"
   expect "Lock screen" "Settings has Lock screen"
-  expect "Report a problem" "Settings has Report a problem"
+  expect "Themes" "Settings has Themes"
   tap_node "^Home screen$"; sleep 2; shot home-screen-settings
-  expect "Icon size" "Home screen settings open"
+  expect "Rows on one screen" "Home screen settings open"
   # The arrow at the top left (not Android's Back).
   tap_node "^Back$"; sleep 3; shot after-back-arrow
-  expect "Report a problem" "The Back arrow returns to the first settings page"
-  see "Report a problem" || back
+  expect "Phone check" "The Back arrow returns to the first settings page"
+  see "Phone check" || back
   tap_node "^Home screen$"; sleep 2
   # Android's Back: from a settings page to the first page, then out of Settings.
-  back; sleep 1; expect "Report a problem" "Back returns to the first settings page"
+  back; sleep 1; expect "Phone check" "Back returns to the first settings page"
   back; sleep 2; shot back-to-home
-  dump; screen_has "Report a problem" && fail "Back did not close Settings" || pass "Back closes Settings"
+  dump; screen_has "Phone check" && fail "Back did not close Settings" || pass "Back closes Settings"
 else
   shot settings-not-open
-  fail "A tap on empty space did not show Settings"
+  fail "Holding empty space did not show Settings"
 fi
 log "== Widget editing"
 # Jiggling widgets never let the screen be read: "Remove animations" holds them still.
 animations() { local s; for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s "$1"; done; }
 animations 0
-hold_widget() { adb shell input swipe $((W / 4)) $((H * 19 / 100)) $((W / 4)) $((H * 19 / 100)) 900; sleep 2; }
+# Holding a widget opens its menu; "Move widgets" there starts editing.
+hold_at() { adb shell input swipe "$1" "$2" "$1" "$2" 900; sleep 2; tap_node "^Move widgets$"; sleep 2; }
+hold_widget() { hold_at $((W / 4)) $((H * 19 / 100)); }
 home; adb shell input swipe $((W / 2)) $((H * 72 / 100)) $((W / 2)) $((H * 72 / 100)) 900; sleep 2
-expect "Report a problem" "Holding empty space opens Settings, not widget editing"
+expect "Phone check" "Holding empty space opens Settings, not widget editing"
 home; hold_widget; shot widget-editing
-expect "Add widget" "Holding a widget opens widget editing and it stays open"
+expect "Add widget" "Move widgets in a widget's menu opens widget editing and it stays open"
 if tap_node "^Add widget$"; then sleep 2; shot widget-picker; pass "The widget list opens"; back; else fail "No Add widget button"; fi
 tap_node "^Done$" || fail "No Done button while editing"
 sleep 2; expect "Open Settings" "Done ends widget editing"
@@ -350,7 +351,7 @@ log "== Softer swipe"
 # The calendar (top right) goes to a second screen; a tap on it there shows that touches land where it is drawn.
 Y=$((H * 19 / 100))
 animations 0
-home; adb shell input swipe $((W * 3 / 4)) $Y $((W * 3 / 4)) $Y 900; sleep 2
+home; hold_at $((W * 3 / 4)) $Y
 drag_to_edge $((W - 8)) $((W * 3 / 4)); tap_node "^Done$" || fail "No Done button after moving the calendar"
 sleep 2; expect "Home screen 2 of 2" "The calendar is on a second screen"
 animations 1
@@ -372,7 +373,7 @@ if [ "$day" -le 5 ] && [ "$hour" -ge 9 ] && [ "$hour" -lt 18 ]; then want_page=2
 note "Phone time: day $day, hour $hour, so the work screen should be screen $want_page"
 work_switch() {
   open_settings && tap_node "^Home screen$" || return 1
-  sleep 2
+  sleep 2; tap_node "^Apps$"; sleep 2
   adb shell input swipe $((W / 2)) $((H * 80 / 100)) $((W / 2)) $((H * 25 / 100)) 300; sleep 2
   tap_node "^Work screen$" && sleep 2
 }
@@ -389,7 +390,7 @@ fi
 # The calendar goes back.
 animations 0
 home; adb shell input swipe $((W * 62 / 100)) $((H * 55 / 100)) $((W * 30 / 100)) $((H * 55 / 100)) 200; sleep 2
-adb shell input swipe $((W / 4)) $Y $((W / 4)) $Y 900; sleep 2
+hold_at $((W / 4)) $Y
 drag_to_edge 8; tap_node "^Done$" || fail "No Done button after moving the calendar back"
 sleep 2
 animations 1
@@ -689,7 +690,6 @@ scroll_to() {
   done
   return 1
 }
-scroll_up() { local i; for i in 1 2 3 4 5 6; do adb shell input swipe $((W / 2)) $((H * 30 / 100)) $((W / 2)) $((H * 85 / 100)) 150; done; sleep 1; }
 # Taps it a moment after finding it, when the accessibility service is connected again.
 press_() {
   scroll_to "$1" || return 1
@@ -850,8 +850,8 @@ home; sleep 3
 pull_left
 is "$NC" "After unlocking the pull works again"
 back; sleep 1
-if open_settings && tap_node "^Control Center$"; then
-  sleep 2; tap_node "^Swipe down from the top, anywhere$"; sleep 1; shot swipe-switch-off
+if open_settings && tap_node "^Swipe from the top$"; then
+  sleep 1; shot swipe-switch-off
   # The emulator sometimes drops a status bar pull: up to six tries, none of which may open a centre.
   for try in 1 2 3 4 5 6; do
     home; pull_left
@@ -862,11 +862,11 @@ if open_settings && tap_node "^Control Center$"; then
   [ "$try" = 1 ] || log "NOTE  Android's panel needed $try pulls"
   if shade_open && ! in_panel; then pass "Switched off, Android's own panel is back"; else fail "Switched off, the pull still gave $(resumed)"; why; fi
   back; sleep 2; home
-  open_settings && tap_node "^Control Center$" && sleep 2 && tap_node "^Swipe down from the top, anywhere$"
+  open_settings && tap_node "^Swipe from the top$"
   home; pull_left
   is "$NC" "Switched on again, the theme's centre opens"
 else
-  shot no-control-settings; fail "Could not open Settings, Control Center"
+  shot no-control-settings; fail "No Swipe from the top switch in Settings"
 fi
 home
 fi
@@ -879,36 +879,40 @@ adb shell settings put secure immersive_mode_confirmations confirmed
 SERVICE=$PKG/$KIT.LockScreenService
 adb shell settings put secure enabled_accessibility_services $SERVICE
 adb shell settings put secure accessibility_enabled 1
-if open_settings && tap_node "^Lock screen$"; then
+if open_settings && tap_node "^Customize lock screen$"; then
   sleep 2
   # The switch carries the page's name (the row title is not a button): turns the lock screen on.
   tap_node "^Lock screen$" >/dev/null 2>&1
   sleep 2; shot lock-settings
   expect "Customize" "Lock screen page has Customize"
-  if tap_node "^Customize$"; then
-    sleep 3; shot editor-style
-    expect "Notifications" "The editor opens"
-    tap_node "^Clock$"; sleep 2
-    for style in "Small on top" "Tall solid" "Tall glass"; do
-      if tap_node "^$style$"; then sleep 2; shot "editor-$(echo "$style" | tr ' A-Z' '-a-z')"; else fail "No $style style"; fi
-    done
-    back; sleep 1
-    tap_node "^Colour$"; sleep 2; shot editor-colour
-    expect "Glass strength" "Tall glass has a glass strength slider"
-    back; sleep 1
-    tap_node "^Background$"; sleep 2; shot editor-background
-    expect "Waves" "The background pictures are listed"
-    back; sleep 1
-    tap_node "^Widgets$"; sleep 2
-    # The card starts empty: add a row, then take it away.
-    tap_node "^＋ Next event$"; sleep 2
-    tap_node "^Remove$"; sleep 2; shot editor-widgets
-    expect "＋ Next event" "A widget can be removed"
-    back; sleep 1
-    tap_node "^Notifications$"; sleep 2; shot editor-notifications
-    expect "Big music card" "The music card has its own switch"
-    back; sleep 1
-    tap_node "^Done$"; sleep 2
+  if tap_node "^Customize(,|$)"; then
+    sleep 3; shot editor-cards
+    expect "COLLECTIONS" "The saved screens show as cards"
+    tap_node "^Customise$"; sleep 3; shot editor
+    if tap_node "^More$"; then
+      sleep 2; shot editor-more
+      expect "Notifications" "The editor's lists open"
+      tap_node "^Clock$"; sleep 2
+      for style in "Small on top" "Tall solid" "Tall glass"; do
+        if reach "^$style$"; then sleep 2; shot "editor-$(echo "$style" | tr ' A-Z' '-a-z')"; else fail "No $style style"; fi
+      done
+      back; sleep 1
+      tap_node "^Background$"; sleep 2; shot editor-background
+      expect "Same as home" "The background pictures are listed"
+      back; sleep 1
+      tap_node "^Widgets$"; sleep 2
+      # The card starts empty: add a row, then take it away.
+      reach "^＋ Next event$"; sleep 2; scroll_up
+      tap_node "^Remove$"; sleep 2; shot editor-widgets
+      find_down "＋ Next event" && pass "A widget can be removed" || fail "The removed widget is not offered again"
+      back; sleep 1
+      tap_node "^Notifications$"; sleep 2; shot editor-notifications
+      find_down "Big music card" && pass "The music card has its own switch" || fail "No Big music card switch"
+      back; sleep 1; back; sleep 2
+    else
+      fail "No More button in the editor"
+    fi
+    tap_node "^Done$"; sleep 2; tap_node "^Done$"; sleep 2
     expect "Customize" "Done returns to the lock screen page"
   else
     fail "No Customize row"
@@ -988,9 +992,8 @@ else
 fi
 log "== A long list of notifications scrolls"
 home
-if open_settings && tap_node "^Lock screen(,|$)" && sleep 2 && tap_node "^Customize(,|$)" && sleep 3 && tap_node "^Notifications" && sleep 2; then
-  tap_node "^List$"; sleep 1; tap_node "^Show text$"; sleep 1
-  back; sleep 1; tap_node "^Done$"; sleep 2
+if open_settings && tap_node "^Customize lock screen$" && sleep 2 && tap_node "^Customize(,|$)" && sleep 3 && tap_node "^Customise$" && sleep 3 && tap_node "^More$" && sleep 2 && tap_node "^Notifications$" && sleep 2; then
+  reach "^List$"; sleep 1; reach "^Show text$"; sleep 1
   adb shell locksettings set-pin $PIN >/dev/null 2>&1
   home
   for i in 1 2 3 4 5 6 7 8 9; do adb shell "cmd notification post -t 'Listed $i' list-$i 'message $i'" >/dev/null; sleep 1; done
@@ -1098,10 +1101,6 @@ fi
 ########## 6. The new APK's native changes, and the newest features ##########
 if want newapk; then
 log "== New in this APK"
-scroll_on() { adb shell input swipe $((W / 2)) $((H * 72 / 100)) $((W / 2)) $((H * 38 / 100)) 500; sleep 1; }
-# Taps / looks for $1, scrolling down until it is there.
-reach() { local i; for i in 1 2 3 4 5 6 7 8; do tap_node "$1" && return 0; scroll_on; done; return 1; }
-find_down() { local i; for i in 1 2 3 4 5 6 7 8; do dump; screen_has "$1" && return 0; scroll_on; done; return 1; }
 keyboard_away() { sh_ dumpsys input_method | grep -q "mInputShown=true" && back; }
 front_is() { local i; for i in 1 2 3 4 5 6 7 8; do resumed | grep -qiE "$1" && return 0; sleep 1; done; return 1; }
 search_for() { home; tap_node "^Search apps and web$" || return 1; sleep 2; adb shell input text "$1"; sleep 2; }
@@ -1241,7 +1240,7 @@ log "-- Emergency card"
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell settings put secure enabled_accessibility_services $PKG/$KIT.LockScreenService
 adb shell settings put secure accessibility_enabled 1
-if open_settings && tap_node "^Lock screen(,|$)"; then
+if open_settings && tap_node "^Customize lock screen$"; then
   sleep 2; tap_node "^Lock screen$" >/dev/null 2>&1; sleep 2
   if reach "^Emergency card$"; then
     sleep 2; scroll_on
@@ -1279,7 +1278,7 @@ fi
 log "-- Another app's widget, with the Clear style"
 animations_() { local s; for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s "$1"; done; }
 animations_ 0
-home; adb shell input swipe $((W / 4)) $((H * 19 / 100)) $((W / 4)) $((H * 19 / 100)) 900; sleep 2
+home; adb shell input swipe $((W / 4)) $((H * 19 / 100)) $((W / 4)) $((H * 19 / 100)) 900; sleep 2; tap_node "^Move widgets$"; sleep 2
 tap_node "^Remove .* widget$" && sleep 2
 tap_node "^Remove .* widget$" && sleep 2
 far_down() { local i; for i in $(seq 1 30); do dump; screen_has "$1" && return 0; adb shell input swipe $((W / 2)) $((H * 85 / 100)) $((W / 2)) $((H * 20 / 100)) 250; sleep 1; done; return 1; }
@@ -1299,9 +1298,9 @@ if tap_node "^Add widget$" && sleep 2 && far_down "Widgets from your apps|[0-9] 
     else
       fail "Another app's screen was left open after adding its widget: $(resumed)"
     fi
-    # A tap beside the Search button.
-    settings_beside() { home; dump; local xy; xy=$(find_node "^Search apps and web$") && adb shell input tap $((W / 10)) "${xy#* }"; sleep 2; see "Report a problem"; }
-    if settings_beside && tap_node "^Home screen$" && sleep 2 && reach "^Widget style" && sleep 1 && reach "^Clear$"; then
+    # Holding beside the Search button.
+    settings_beside() { home; dump; local xy; xy=$(find_node "^Search apps and web$") && adb shell input swipe $((W / 10)) "${xy#* }" $((W / 10)) "${xy#* }" 900; sleep 2; see "Phone check"; }
+    if settings_beside && tap_node "^Home screen$" && sleep 2 && tap_node "^Look$" && sleep 1 && reach "^Clear$"; then
       sleep 2; home; sleep 4; shot hosted-widget-clear
       alive && pass "Another app's widget works with the Clear style" || fail "The app stopped with the Clear style"
     else
