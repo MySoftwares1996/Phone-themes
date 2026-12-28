@@ -118,6 +118,8 @@ class HomeGestures {
   openOwn: (quickSettings: boolean) => void = () => {};
   /** The app drawer can be switched off in Settings. */
   private drawerOn = true;
+  /** Recent apps can be switched off too. */
+  private recentsOn = true;
   private hold: ReturnType<typeof setTimeout> | undefined;
   private pausedAt = 0;
 
@@ -128,7 +130,7 @@ class HomeGestures {
 
   /** Starts the wait again whenever the finger moves on; a finger that stays put lets it run out. */
   private watchHold(dy: number, drawer: SheetController) {
-    if (dy > -HOLD_PULL) return this.stopHold();
+    if (!this.recentsOn || dy > -HOLD_PULL) return this.stopHold();
     if (this.hold && Math.abs(dy - this.pausedAt) < HOLD_STILL) return;
     this.stopHold();
     this.pausedAt = dy;
@@ -183,6 +185,10 @@ class HomeGestures {
     this.drawerOn = on;
   }
 
+  setRecents(on: boolean) {
+    this.recentsOn = on;
+  }
+
   setOnPanel(open: (quickSettings: boolean) => void) {
     this.openOwn = open;
   }
@@ -193,7 +199,8 @@ export function useHomeSheets({
   onDrawerOpened,
   onPanel,
   drawerOn = true,
-}: { onDrawerOpened?: () => void; onPanel?: (quickSettings: boolean) => void; drawerOn?: boolean } = {}) {
+  recentsOn = true,
+}: { onDrawerOpened?: () => void; onPanel?: (quickSettings: boolean) => void; drawerOn?: boolean; recentsOn?: boolean } = {}) {
   const { height, width } = useWindowDimensions();
   const [{ controller, home }] = useState(() => {
     const drawer = new SheetController(height);
@@ -204,6 +211,7 @@ export function useHomeSheets({
     if (onPanel) home.setOnPanel(onPanel);
   }, [home, onPanel]);
   useEffect(() => home.setDrawer(drawerOn), [home, drawerOn]);
+  useEffect(() => home.setRecents(recentsOn), [home, recentsOn]);
   useEffect(() => controller.setHeight(height), [controller, height]);
   const [open, setOpen] = useState(false);
   useEffect(() => {

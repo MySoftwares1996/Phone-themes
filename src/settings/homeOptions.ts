@@ -36,6 +36,8 @@ export type HomeOptions = {
   iconShape: (typeof ICON_SHAPES)[number];
   /** Suggested apps: a box in the app drawer and a row in search. */
   suggestions: boolean;
+  /** Swipe up and hold opens the recent apps screen. */
+  recentApps: boolean;
   iconSize: (typeof ICON_SIZES)[number];
   /** The home background follows the time of day. */
   dayNight: boolean;
@@ -77,6 +79,7 @@ export const HOME_DEFAULTS: HomeOptions = {
   dialer: true,
   iconShape: 'system',
   suggestions: false,
+  recentApps: true,
   iconSize: 'medium',
   dayNight: true,
   festivals: true,
@@ -119,6 +122,7 @@ export function readHomeOptions(saved: Record<string, unknown>): HomeOptions {
     dialer: flag(saved.dialer, d.dialer),
     iconShape: one(saved.iconShape, ICON_SHAPES, d.iconShape),
     suggestions: flag(saved.suggestions, d.suggestions),
+    recentApps: flag(saved.recentApps, d.recentApps),
     iconSize: one(saved.iconSize, ICON_SIZES, d.iconSize),
     dayNight: flag(saved.dayNight, d.dayNight),
     festivals: flag(saved.festivals, d.festivals),

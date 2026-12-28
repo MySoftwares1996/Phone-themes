@@ -257,6 +257,11 @@ export function HomeScreenSettings() {
             <Toggle label="Suggestions" value={settings.suggestions} onValueChange={(suggestions) => update({ suggestions })} />
           }
         />
+        <Row
+          title="Recent apps"
+          subtitle="Swipe up and hold on the home screen"
+          right={<Toggle label="Recent apps" value={settings.recentApps} onValueChange={(recentApps) => update({ recentApps })} />}
+        />
       </Card>
       <Heading>Icons</Heading>
       <Card>

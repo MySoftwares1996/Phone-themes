@@ -100,6 +100,7 @@ function HomeScreen() {
   const { homeHandlers, drawer } = useHomeSheets({
     onPanel: openPanel,
     drawerOn: settings.appDrawer,
+    recentsOn: settings.recentApps,
     onDrawerOpened: settings.swipeHintSeen ? undefined : markSwipeHintSeen,
   });
   const { controller: drawerController, hide: hideDrawer } = drawer;
@@ -195,7 +196,7 @@ function HomeScreen() {
           {!settings.swipeHintSeen && (
             <View pointerEvents="none">
               <Text style={[styles.swipeHint, { color: theme.colors.textMuted }]}>
-                Swipe up for apps, or swipe up and hold for recent apps{'\n'}Swipe down: left for notifications, right for quick settings
+                Swipe up for apps{settings.recentApps ? ', or swipe up and hold for recent apps' : ''}{'\n'}Swipe down: left for notifications, right for quick settings
               </Text>
             </View>
           )}
