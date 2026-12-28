@@ -6,6 +6,7 @@ import { WeatherWidget } from './parts/weather';
 import { CalendarWidget } from './parts/calendar';
 import { MusicWidget, BatteryWidget, SuggestedWidget, AppWidget, FavouritesWidget, CallsWidget } from './parts/device';
 import { NotesWidget, WeightWidget } from './parts/notes';
+import { StepsWidget } from './parts/steps';
 import { CountdownWidget } from './parts/countdown';
 import { ShortcutsWidget } from './parts/shortcuts';
 
@@ -46,6 +47,8 @@ function Widget(props: WidgetProps) {
       return <CallsWidget {...props} />;
     case 'countdown':
       return <CountdownWidget {...props} />;
+    case 'steps':
+      return <StepsWidget {...props} />;
     case 'shortcuts':
       return <ShortcutsWidget {...props} />;
     case 'android':

@@ -197,7 +197,7 @@ export function MusicWidget({ widget, width, height, line, active, apps, editing
  * A progress ring without SVG: each half of the circle shows a half-ring (a circle bordered on two sides),
  * rotated and clipped to that half.
  */
-function Ring({ size, stroke, pct, color, children }: { size: number; stroke: number; pct: number; color: string; children?: ReactNode }) {
+export function Ring({ size, stroke, pct, color, children }: { size: number; stroke: number; pct: number; color: string; children?: ReactNode }) {
   const p = Math.max(0, Math.min(1, pct));
   const half = (side: 'right' | 'left', rotation: number) => (
     <View style={[styles.ringClip, { width: size / 2, height: size, left: side === 'right' ? size / 2 : 0 }]}>

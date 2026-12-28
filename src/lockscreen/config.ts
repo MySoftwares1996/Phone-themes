@@ -6,7 +6,7 @@ import { noted } from '../support/errorLog';
 export type ClockFont = 'bold' | 'thin' | 'light' | 'stretch' | 'mono' | 'serif' | 'glass';
 export type ClockColor = 'white' | 'peach' | 'sky' | 'mint' | 'rose' | 'gold' | 'lilac' | 'sunset' | 'rainbow';
 export type InfoLine = 'weather' | 'event' | 'date';
-export type LockWidget = 'weather' | 'battery' | 'buds' | 'event' | 'world' | 'unread' | 'date' | 'note' | 'highlow' | 'week' | 'year' | 'storage' | 'sound' | 'network';
+export type LockWidget = 'weather' | 'battery' | 'buds' | 'event' | 'world' | 'unread' | 'date' | 'note' | 'highlow' | 'week' | 'year' | 'storage' | 'sound' | 'network' | 'steps';
 export type LockButton = 'torch' | 'camera' | 'timer' | 'calculator' | 'lens' | 'recorder' | 'none';
 export type NoteStyle = 'count' | 'stack' | 'list';
 export type NotePrivacy = 'hide' | 'show' | 'none';
@@ -356,6 +356,7 @@ export const WIDGETS: { id: LockWidget; label: string }[] = [
   { id: 'storage', label: 'Free space' },
   { id: 'sound', label: 'Sound mode' },
   { id: 'network', label: 'Network' },
+  { id: 'steps', label: 'Steps' },
 ];
 const WIDGET_IDS = WIDGETS.map((w) => w.id);
 

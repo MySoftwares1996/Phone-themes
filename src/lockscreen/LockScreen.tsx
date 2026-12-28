@@ -44,7 +44,7 @@ import { noted } from '../support/errorLog';
 import { CITIES } from '../widgets/parts/clock';
 import { parseNote } from '../widgets/parts/notes';
 import { noteKey } from '../widgets/personalData';
-import { describeWeather, useNextEvent, useNowPlaying, useWeather, weatherAge } from '../widgets/useWidgetData';
+import { describeWeather, useNextEvent, useNowPlaying, useSteps, useWeather, weatherAge } from '../widgets/useWidgetData';
 import { EmergencyCard } from './EmergencyCard';
 import { eventWhen } from './eventWhen';
 import {
@@ -343,6 +343,12 @@ function rowFor(id: LockWidget, ctx: WidgetCtx): SummaryRow {
         title: ctx.phone ? `${gigabytes(ctx.phone.storageFree)} free` : 'Free space',
         detail: ctx.phone ? `Of ${gigabytes(ctx.phone.storageTotal)}` : 'Not known',
       };
+    case 'steps':
+      return {
+        icon: 'footsteps-outline',
+        title: ctx.steps == null ? 'Steps' : `${ctx.steps.toLocaleString()} steps`,
+        detail: ctx.steps == null ? 'Not counted yet' : 'Today',
+      };
     case 'sound':
       return { icon: 'volume-high-outline', title: (ctx.phone && SOUND[ctx.phone.ringer]) || 'Sound', detail: 'Sound mode' };
     case 'network':
@@ -390,6 +396,8 @@ function tileFor(id: LockWidget, ctx: WidgetCtx): [string, string] {
       return [String(daysLeftInYear(ctx.now)), 'Days left'];
     case 'storage':
       return [ctx.phone ? gigabytes(ctx.phone.storageFree) : '–', 'Free'];
+    case 'steps':
+      return [ctx.steps == null ? '–' : ctx.steps.toLocaleString(), 'Steps'];
     case 'sound':
       return [(ctx.phone && SOUND[ctx.phone.ringer]) || '–', 'Sound'];
     case 'network':
@@ -475,6 +483,8 @@ type WidgetCtx = {
   event: Pick<CalendarEvent, 'title' | 'begin' | 'allDay'> | null;
   worldZone: string;
   unread: number;
+  /** Today's steps, null while unknown. */
+  steps: number | null;
   /** What the event row says when there is no event to show. */
   eventNote: { title: string; detail: string };
   note: string[];
@@ -955,6 +965,7 @@ function LockPage({
   const { width, height } = useWindowDimensions();
   const minute = useMinute();
   const now = minute;
+  const steps = useSteps(config.widgets.includes('steps'));
   const items = useWaiting(config.privacy !== 'none' || config.widgets.includes('unread'));
   const status = useLockStatus();
   // The phone's own answer, so the button is right however the torch was last switched.
@@ -1102,6 +1113,7 @@ function LockPage({
     event,
     worldZone: config.worldZone,
     unread: items.length,
+    steps: steps.count,
     eventNote:
       next.state.kind === 'ready'
         ? { title: 'No events', detail: 'Nothing in the next 7 days' }

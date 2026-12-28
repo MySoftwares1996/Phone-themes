@@ -418,3 +418,46 @@ export function useBattery(active: boolean) {
   usePoll(active, 30000, load);
   return status;
 }
+
+// ---- Steps (the phone's step counter; needs the native part that is parked until the next APK) ----
+
+export type Steps = {
+  /** Today's steps, null while unknown. */
+  count: number | null;
+  /** Whether this build can count steps at all. */
+  supported: boolean;
+  /** Whether Android's "Physical activity" permission is still to be given. */
+  needsPermission: boolean;
+  requestAccess: () => void;
+};
+
+/** Steps today from the phone's step counter, -1 when it can't say. Only builds with the step counter's native part have it. */
+const stepCounter = () => (LauncherKit as unknown as { getStepsToday?: () => number } | null)?.getStepsToday;
+
+export function useSteps(active: boolean): Steps {
+  const supported = typeof stepCounter() === 'function';
+  const [count, setCount] = useState<number | null>(null);
+  const [needsPermission, setNeedsPermission] = useState(false);
+  const load = useCallback(async () => {
+    try {
+      const read = stepCounter();
+      if (!read) return;
+      if (Platform.OS === 'android' && Platform.Version >= 29) {
+        const ok = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.ACTIVITY_RECOGNITION);
+        setNeedsPermission(!ok);
+        if (!ok) return;
+      }
+      const n = read.call(LauncherKit);
+      setCount(typeof n === 'number' && n >= 0 ? n : null);
+    } catch (e) {
+      noted('Widgets')(e);
+    }
+  }, []);
+  usePoll(active && supported, 15000, load);
+  const requestAccess = useCallback(() => {
+    PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.ACTIVITY_RECOGNITION)
+      .then(() => load())
+      .catch(noted('Widgets'));
+  }, [load]);
+  return { count, supported, needsPermission, requestAccess };
+}
