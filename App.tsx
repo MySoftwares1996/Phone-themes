@@ -1,154 +1,244 @@
+import { openAndroidPanel } from './src/systemPanels';
 import { BlurTargetView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { BackHandler, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Image, AppState, BackHandler, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './src/design/systemFont';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
-import { dockShortcuts, homeShortcuts } from './src/apps';
+import { LauncherKit } from './modules/launcher-kit';
+import { dockShortcuts } from './src/apps';
+import { editorAsked, editorPending } from './src/lockscreen/config';
 import { AppDrawer } from './src/components/AppDrawer';
-import { AppGrid } from './src/components/AppGrid';
-import { ControlCenter } from './src/components/ControlCenter';
-import { Clock } from './src/components/Clock';
 import { Dock } from './src/components/Dock';
-import { HomePages } from './src/components/HomePages';
-import { SettingsSheet } from './src/components/SettingsSheet';
-import { NotificationCenter } from './src/components/NotificationCenter';
-import { OverlayPermissionCard, SetupCard } from './src/components/SetupCard';
+import { HelpSheet } from './src/components/HelpSheet';
+import { requestWidgets } from './src/widgets/widgetLayout';
+import { SearchBar } from './src/components/SearchBar';
+import { SearchScreen } from './src/components/SearchScreen';
+import { SetupCard, SwipeOffCard } from './src/components/SetupCard';
+import { UpdateCard } from './src/components/UpdateCard';
 import { useHomeSheets } from './src/hooks/useHomeSheets';
 import { useInstalledApps } from './src/hooks/useInstalledApps';
-import { useEdgeTrigger } from './src/hooks/useEdgeTrigger';
+import { useIconPreload } from './src/components/InstalledAppIcon';
 import { useLauncherSetup } from './src/hooks/useLauncherSetup';
 import { useOtaUpdates } from './src/hooks/useOtaUpdates';
 import { WidgetsPage } from './src/widgets/WidgetsPage';
-import { HomeMenu, openHomeMenu } from './src/components/HomeMenu';
+import { AppMenu } from './src/components/AppMenu';
+import { CallIsland } from './src/components/CallIsland';
+import { ConfirmDialog } from './src/components/ConfirmDialog';
+import { closeConfirm } from './src/confirm';
+import { Panel, type PanelKind } from './src/controlcenter/Panel';
+import { closeAppMenu } from './src/appMenu';
+import { runBackLayer } from './src/backStack';
+import { front } from './src/dialer/native';
 import { LauncherSettingsProvider, useLauncherSettings } from './src/settings/LauncherSettings';
-import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
-import { defaultTheme } from './src/theme/themes';
+import { THEMES } from './src/settings/themes';
+import { isWorkTime, useNow, useScenery } from './src/scenery';
+import { useTheme } from './src/theme/ThemeContext';
 
 function HomeScreen() {
   const theme = useTheme();
   const { settings, update } = useLauncherSettings();
-  const { status, requestDefault, applyTheme } = useLauncherSetup(theme);
+  // After "Not allowed" the question is not asked again by itself; Settings, Phone check still offers it.
+  const { status, requestDefault } = useLauncherSetup(!settings.homeCardDismissed);
   const { apps, defaults, available } = useInstalledApps();
+  useIconPreload(apps);
+  // Hidden apps are left out of the app drawer, search and the widgets; the bottom icons keep what was chosen for them.
+  const shownApps = useMemo(() => apps.filter((a) => !settings.hidden.includes(a.packageName)), [apps, settings.hidden]);
   const updates = useOtaUpdates();
-  const edge = useEdgeTrigger();
-  const [overlayCardDismissed, setOverlayCardDismissed] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  /** The home screen, blurred behind the control centre and app drawer. */
+  const [helpOpen, setHelpOpen] = useState(false);
+  const openHelp = useCallback(() => setHelpOpen(true), []);
+  // Touch and hold on the lock screen asks for its editor: open Settings once the phone is unlocked. A moment
+  // later than the Home press that comes with it, which closes everything.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const check = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (editorAsked()) setHelpOpen(true);
+        else if (editorPending()) check(); // still locked: look again shortly
+      }, 500);
+    };
+    check();
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && check());
+    const home = LauncherKit?.addListener('onHomePress', check);
+    return () => {
+      clearTimeout(timer);
+      sub.remove();
+      home?.remove();
+    };
+  }, []);
+  /** The home screen, blurred behind the app drawer. */
   const homeRef = useRef<ComponentRef<typeof View>>(null);
+
+  const [searchOpen, setSearchOpen] = useState(false);
+  const openSearch = useCallback(() => setSearchOpen(true), []);
+  const closeSearch = useCallback(() => setSearchOpen(false), []);
+  const now = useNow();
+  const scenery = useScenery(settings, THEMES[settings.theme].home, now);
   const markSwipeHintSeen = useCallback(() => update({ swipeHintSeen: true }), [update]);
-  const { homeHandlers, drawer, controls, notifications } = useHomeSheets({
+  // The hint teaches once: gone after the first swipe up, or after a while on the home screen (a person who has
+  // not swiped up by then has read it).
+  useEffect(() => {
+    if (settings.swipeHintSeen) return;
+    const id = setTimeout(markSwipeHintSeen, 20000);
+    return () => clearTimeout(id);
+  }, [settings.swipeHintSeen, markSwipeHintSeen]);
+  const [panel, setPanel] = useState<PanelKind | null>(null);
+  // The same window as a swipe from the top edge, so that the phone blurs behind both; drawn here where it can't open.
+  const openPanel = useCallback((quick: boolean) => {
+    const kind = quick ? 'controls' : 'notifications';
+    // Switched off in Settings: Android's own comes down instead.
+    if (!(quick ? settings.controlCenter : settings.notificationCenter)) openAndroidPanel(quick);
+    else if (!LauncherKit?.openPanelWindow?.(kind)) setPanel(kind);
+  }, [settings.controlCenter, settings.notificationCenter]);
+  const closePanel = useCallback(() => setPanel(null), []);
+  const { homeHandlers, drawer } = useHomeSheets({
+    onPanel: openPanel,
+    drawerOn: settings.appDrawer,
     onDrawerOpened: settings.swipeHintSeen ? undefined : markSwipeHintSeen,
   });
   const { controller: drawerController, hide: hideDrawer } = drawer;
-  const { controller: controlsController, hide: hideControls } = controls;
-  const { controller: notificationsController, hide: hideNotifications } = notifications;
 
-  // A launcher is the home screen: Back closes an open sheet, but never the launcher.
+  // Home pressed (button or gesture bar): close everything.
+  useEffect(() => {
+    const sub = LauncherKit?.addListener('onHomePress', () => {
+      setHelpOpen(false);
+      setSearchOpen(false);
+      setPanel(null);
+      closeAppMenu();
+      closeConfirm();
+      hideDrawer();
+    });
+    return () => sub?.remove();
+  }, [hideDrawer]);
+
+  // A launcher is the home screen: Back closes the top layer (Updates & help, the app screen, widget edit mode),
+  // but never the launcher.
+  // Android gives Back to the handler added last. So the handler is added again whenever a sheet opens or this screen comes back to the front: it is then on top.
+  const [backEpoch, setBackEpoch] = useState(0);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && setBackEpoch((n) => n + 1));
+    return () => sub.remove();
+  }, []);
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (settingsOpen) setSettingsOpen(false);
-      else if (controlsController.isOpen) hideControls();
-      else if (notificationsController.isOpen) hideNotifications();
-      else if (drawerController.isOpen) hideDrawer();
+      // One JavaScript serves every screen: the phone app's Back is its own.
+      if (front()) return false;
+      if (panel) {
+        // Inside the history's rules or settings, Back returns to the list first.
+        if (!runBackLayer()) setPanel(null);
+      }
+      else if (searchOpen) setSearchOpen(false);
+      else if (helpOpen) {
+        if (!runBackLayer()) setHelpOpen(false);
+      }
+      else if (drawerController.isOpen) {
+        // Inside an App Library group, Back returns to the groups first.
+        if (!runBackLayer()) hideDrawer();
+      }
+      else runBackLayer();
       return true;
     });
     return () => sub.remove();
   }, [
-    settingsOpen,
+    helpOpen,
+    searchOpen,
+    panel,
+    drawer.open,
+    backEpoch,
     drawerController,
     hideDrawer,
-    controlsController,
-    hideControls,
-    notificationsController,
-    hideNotifications,
   ]);
 
-  // Apps already in the dock are not repeated on the home pages.
-  const dockPackages = new Set(Object.values(defaults).filter(Boolean));
-  const pageApps = apps.filter((a) => !dockPackages.has(a.packageName));
-  const isStandard = settings.layout === 'standard';
-
   return (
-    // Swipe up anywhere on the home screen: All apps. Swipe down: control centre.
+    // Swipe up anywhere on the home screen: All apps. Swipe down: Android's own panel.
     // The gesture lives on the outermost view, outside the blur target, so the
     // blur layer can't get between it and the touches.
-    <View style={styles.fill} {...(settingsOpen ? undefined : homeHandlers)}>
-      <StatusBar style={theme.statusBar} />
+    <View style={styles.fill} {...(helpOpen || searchOpen || panel ? undefined : homeHandlers)}>
+      {/* Always white: the light sheets put a dark strip behind the status bar (StatusBarBand). */}
+      <StatusBar style="light" />
       <BlurTargetView ref={homeRef} style={styles.fill}>
-        <LinearGradient colors={theme.wallpaper} style={styles.fill}>
+        <LinearGradient colors={scenery.colors} style={StyleSheet.absoluteFill} />
+        {!!settings.photo && (
+          <>
+            <Image source={{ uri: settings.photo }} resizeMode="cover" style={StyleSheet.absoluteFill} />
+            {/* Dimmed, so the white text on it can always be read. */}
+            <View style={[StyleSheet.absoluteFill, styles.dim]} />
+          </>
+        )}
+        {/* Touch and hold on the empty space around the Search button and the bottom icons opens Settings too. */}
+        {/* collapsable: without it Android drops this view (it draws nothing) and the taps with it. */}
+        {/* Hidden from screen readers, which have "Open Settings": to them this would be a button with no name. */}
+        <Pressable accessible={false} importantForAccessibility="no" collapsable={false} style={StyleSheet.absoluteFill} onLongPress={openHelp} />
+        <SafeAreaView
+          style={styles.fill}
+          pointerEvents="box-none"
+          // Behind Settings or the app drawer the home screen is covered: screen readers must not reach it.
+          importantForAccessibility={helpOpen || searchOpen || panel || drawer.open ? 'no-hide-descendants' : 'auto'}
+        >
+          <CallIsland />
+          {!settings.homeCardDismissed && (
+            <SetupCard status={status} onSetDefault={requestDefault} onDeny={() => update({ homeCardDismissed: true })} />
+          )}
+          {status === 'ready' && <SwipeOffCard />}
           <View style={styles.fill}>
-            {/* Touch and hold empty wallpaper for the home screen menu (settings). */}
-            <Pressable
-              style={StyleSheet.absoluteFill}
-              onLongPress={(e) => openHomeMenu(e)}
-              delayLongPress={450}
-              accessibilityLabel="Home screen"
-            />
-            <SafeAreaView style={styles.fill} pointerEvents="box-none">
-              <SetupCard status={status} onSetDefault={requestDefault} onRetry={applyTheme} />
-              {status === 'ready' && edge.supported && edge.enabled && !edge.permitted && !overlayCardDismissed && (
-                <OverlayPermissionCard
-                  onAllow={edge.requestPermission}
-                  onDismiss={() => setOverlayCardDismissed(true)}
-                />
-              )}
-              <View pointerEvents="none">
-                <Clock compact />
-              </View>
-
-              {isStandard ? (
-                available ? (
-                  <HomePages apps={pageApps} allApps={apps} />
-                ) : (
-                  <View style={styles.fill} pointerEvents="box-none">
-                    <View style={styles.fill} pointerEvents="none" />
-                    <AppGrid shortcuts={homeShortcuts} />
-                  </View>
-                )
-              ) : (
-                <View style={styles.fill}>
-                  <WidgetsPage apps={apps} active={!drawer.open && !controls.open && !notifications.open} />
-                </View>
-              )}
-
-              {!settings.swipeHintSeen && (
-                <Text pointerEvents="none" style={[styles.swipeHint, { color: theme.colors.textMuted }]}>
-                  Swipe up for apps · Swipe down: left for notifications, right for controls
-                </Text>
-              )}
-              <Dock shortcuts={dockShortcuts} defaults={defaults} apps={apps} />
-            </SafeAreaView>
+            <WidgetsPage apps={shownApps} active={!drawer.open} onOpenSettings={openHelp} startPage={isWorkTime(settings, now) ? 1 : 0} />
           </View>
-        </LinearGradient>
+          {/* A View lets a tap on the hint through to Settings: Android ignores pointerEvents on text itself. */}
+          {!settings.swipeHintSeen && (
+            <View pointerEvents="none">
+              <Text style={[styles.swipeHint, { color: theme.colors.textMuted }]}>
+                Swipe up for apps{'\n'}Swipe down: left for notifications, right for quick settings
+              </Text>
+            </View>
+          )}
+          {!!scenery.greeting && (
+            <View pointerEvents="none">
+              <Text style={[styles.greeting, { color: theme.colors.text }]}>{scenery.greeting}</Text>
+            </View>
+          )}
+          {updates.isUpdatePending && <UpdateCard publishedAt={updates.readyDate} onRestart={updates.apply} />}
+          {/* With the app drawer off, Search is the way to every app: it stays. */}
+          {(settings.searchBar || !settings.appDrawer) && (
+            <SearchBar onPress={openSearch} />
+          )}
+          <Dock shortcuts={dockShortcuts} defaults={defaults} apps={apps} />
+        </SafeAreaView>
       </BlurTargetView>
 
       <AppDrawer
         open={drawer.open}
         controller={drawerController}
         blurTarget={homeRef}
-        focusSearch={drawer.focusSearch}
-        apps={apps}
+        apps={shownApps}
         available={available}
         onClose={drawer.hide}
+        onSearch={openSearch}
+        covered={searchOpen}
       />
-      <NotificationCenter
-        controller={notificationsController}
-        open={notifications.open}
-        onClose={hideNotifications}
-        blurTarget={homeRef}
-      />
-      <ControlCenter controller={controlsController} open={controls.open} onClose={hideControls} blurTarget={homeRef} />
-      <HomeMenu onOpenSettings={() => setSettingsOpen(true)} />
-      <SettingsSheet
-        visible={settingsOpen}
+      {searchOpen && (
+        <SearchScreen
+          apps={shownApps}
+          onClose={closeSearch}
+          onOpened={() => {
+            closeSearch();
+            hideDrawer();
+          }}
+        />
+      )}
+      {panel && <Panel kind={panel} onClose={closePanel} />}
+      <AppMenu />
+      <ConfirmDialog />
+      <HelpSheet
+        visible={helpOpen}
         updates={updates}
-        edge={edge}
-        apps={apps}
-        blurTarget={homeRef}
-        onClose={() => setSettingsOpen(false)}
+        onAddWidgets={() => {
+          setHelpOpen(false);
+          requestWidgets({ kind: 'gallery' });
+        }}
       />
     </View>
   );
@@ -157,17 +247,16 @@ function HomeScreen() {
 export default function App() {
   return (
     <SafeAreaProvider>
-      <ThemeProvider theme={defaultTheme}>
-        <LauncherSettingsProvider>
-          <HomeScreen />
-        </LauncherSettingsProvider>
-      </ThemeProvider>
+      <LauncherSettingsProvider>
+        <HomeScreen />
+      </LauncherSettingsProvider>
     </SafeAreaProvider>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  pressed: { opacity: 0.7 },
+  dim: { backgroundColor: 'rgba(0,0,0,0.3)' },
+  greeting: { textAlign: 'center', fontSize: 20, marginBottom: 8 },
   swipeHint: { textAlign: 'center', fontSize: 12, marginBottom: 8 },
 });

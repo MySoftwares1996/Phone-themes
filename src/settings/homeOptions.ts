@@ -1,0 +1,139 @@
+/** The choices under Settings → Home screen, and what each one means on screen. */
+export const DRAWER_VIEWS = ['all', 'library'] as const;
+export const GRID_COLUMNS = [4, 5, 6] as const;
+/** Apps in each row of an opened App Library group. */
+export const GROUP_COLUMNS = [3, 4, 5] as const;
+export const GRID_ROWS = [4, 5, 6] as const;
+export const ICON_SHAPES = ['system', 'circle', 'rounded', 'squircle', 'square'] as const;
+export const ICON_SIZES = ['small', 'medium', 'large'] as const;
+export const WIDGET_STYLES = ['glass', 'solid', 'clear'] as const;
+export const FONT_CHOICES = ['phone', 'narrow', 'classic', 'typewriter', 'casual'] as const;
+/** The most that may show through the panels, so their words stay readable. */
+export const PANEL_CLEAR_MAX = 0.5;
+/** How much the home screen is blurred behind Control Center and Notifications. */
+export const PANEL_BLURS = ['light', 'medium', 'strong'] as const;
+/** The icons in the bottom row. */
+export const DOCK_SLOTS = 4;
+export const WORK_FROM = [7, 8, 9, 10] as const;
+export const WORK_TO = [17, 18, 19, 20] as const;
+
+export type HomeOptions = {
+  /** What a swipe up shows: one A to Z list, or apps in groups. */
+  drawerView: (typeof DRAWER_VIEWS)[number];
+  /** Apps in each row of the list. */
+  columns: (typeof GRID_COLUMNS)[number];
+  /** Rows that fit on one screen of the list. */
+  rows: (typeof GRID_ROWS)[number];
+  /** All icons tinted with the phone's theme colour instead of their own colours. */
+  themedIcons: boolean;
+  /** The search bar above the dock. */
+  searchBar: boolean;
+  /** Parts of the app that can be switched off altogether. The lock screen has a switch of its own. */
+  notificationCenter: boolean;
+  controlCenter: boolean;
+  appDrawer: boolean;
+  dialer: boolean;
+  iconShape: (typeof ICON_SHAPES)[number];
+  /** Suggested apps: a box in the app drawer and a row in search. */
+  suggestions: boolean;
+  iconSize: (typeof ICON_SIZES)[number];
+  /** The home background follows the time of day. */
+  dayNight: boolean;
+  /** A special background and greeting on festival days. */
+  festivals: boolean;
+  /** A photo of one's own behind the home screen ('' for none): its file on the phone. */
+  photo: string;
+  /** The second home screen shows by itself in work hours. */
+  workScreen: boolean;
+  workFrom: (typeof WORK_FROM)[number];
+  workTo: (typeof WORK_TO)[number];
+  groupColumns: (typeof GROUP_COLUMNS)[number];
+  workSaturday: boolean;
+  /** The bottom row's apps chosen by hand, in order; '' keeps the phone's own app for that place. */
+  dock: string[];
+  /** Apps kept out of the app drawer, search and suggestions. They stay installed. */
+  hidden: string[];
+  widgetStyle: (typeof WIDGET_STYLES)[number];
+  /** How dark a glass widget is: 0 clear to 1 solid. */
+  widgetShade: number;
+  /** How much shows through Control Center and Notifications: 0 (as made) to PANEL_CLEAR_MAX. */
+  panelClear: number;
+  panelBlur: (typeof PANEL_BLURS)[number];
+  font: (typeof FONT_CHOICES)[number];
+  /** A tap on a contact or a recent call asks first, so a brush of the screen calls nobody. */
+  askBeforeCalling: boolean;
+};
+
+export const HOME_DEFAULTS: HomeOptions = {
+  drawerView: 'library',
+  columns: 5,
+  groupColumns: 3,
+  rows: 6,
+  themedIcons: false,
+  searchBar: true,
+  notificationCenter: true,
+  controlCenter: true,
+  appDrawer: true,
+  dialer: true,
+  iconShape: 'system',
+  suggestions: false,
+  iconSize: 'medium',
+  dayNight: true,
+  festivals: true,
+  photo: '',
+  workScreen: false,
+  workFrom: 9,
+  workTo: 18,
+  workSaturday: false,
+  dock: [],
+  hidden: [],
+  widgetStyle: 'glass',
+  widgetShade: 0.46,
+  panelClear: 0,
+  panelBlur: 'medium',
+  font: 'phone',
+  askBeforeCalling: true,
+};
+
+/** How round each shape's corners are, as a share of the icon's size (0.5 is a circle).
+ * "system" leaves every icon as the phone draws it; its number only shapes old square icons and tiles. */
+export const CORNER: Record<HomeOptions['iconShape'], number> = { system: 0.22, circle: 0.5, rounded: 0.32, squircle: 0.22, square: 0.06 };
+/** Icon sizes in dp. */
+export const ICON_DP: Record<HomeOptions['iconSize'], number> = { small: 48, medium: 56, large: 64 };
+
+/** The saved choices, each one replaced by its default when it is missing or not one of the choices. */
+export function readHomeOptions(saved: Record<string, unknown>): HomeOptions {
+  const one = <T,>(value: unknown, options: readonly T[], fallback: T) => (options.includes(value as T) ? (value as T) : fallback);
+  const flag = (value: unknown, fallback: boolean) => (typeof value === 'boolean' ? value : fallback);
+  const d = HOME_DEFAULTS;
+  return {
+    drawerView: one(saved.drawerView, DRAWER_VIEWS, d.drawerView),
+    columns: one(saved.columns, GRID_COLUMNS, d.columns),
+    groupColumns: one(saved.groupColumns, GROUP_COLUMNS, d.groupColumns),
+    rows: one(saved.rows, GRID_ROWS, d.rows),
+    themedIcons: flag(saved.themedIcons, d.themedIcons),
+    searchBar: flag(saved.searchBar, d.searchBar),
+    notificationCenter: flag(saved.notificationCenter, d.notificationCenter),
+    controlCenter: flag(saved.controlCenter, d.controlCenter),
+    appDrawer: flag(saved.appDrawer, d.appDrawer),
+    dialer: flag(saved.dialer, d.dialer),
+    iconShape: one(saved.iconShape, ICON_SHAPES, d.iconShape),
+    suggestions: flag(saved.suggestions, d.suggestions),
+    iconSize: one(saved.iconSize, ICON_SIZES, d.iconSize),
+    dayNight: flag(saved.dayNight, d.dayNight),
+    festivals: flag(saved.festivals, d.festivals),
+    photo: typeof saved.photo === 'string' ? saved.photo : d.photo,
+    workScreen: flag(saved.workScreen, d.workScreen),
+    workFrom: one(saved.workFrom, WORK_FROM, d.workFrom),
+    workTo: one(saved.workTo, WORK_TO, d.workTo),
+    workSaturday: flag(saved.workSaturday, d.workSaturday),
+    dock: Array.isArray(saved.dock) ? saved.dock.slice(0, DOCK_SLOTS).map((p) => (typeof p === 'string' ? p : '')) : d.dock,
+    hidden: Array.isArray(saved.hidden) ? saved.hidden.filter((p): p is string => typeof p === 'string') : d.hidden,
+    widgetStyle: one(saved.widgetStyle, WIDGET_STYLES, d.widgetStyle),
+    widgetShade: typeof saved.widgetShade === 'number' && saved.widgetShade >= 0 && saved.widgetShade <= 1 ? saved.widgetShade : d.widgetShade,
+    panelClear: typeof saved.panelClear === 'number' && saved.panelClear >= 0 && saved.panelClear <= PANEL_CLEAR_MAX ? saved.panelClear : d.panelClear,
+    panelBlur: one(saved.panelBlur, PANEL_BLURS, d.panelBlur),
+    font: one(saved.font, FONT_CHOICES, d.font),
+    askBeforeCalling: flag(saved.askBeforeCalling, d.askBeforeCalling),
+  };
+}

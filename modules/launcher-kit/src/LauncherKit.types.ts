@@ -2,8 +2,6 @@ export type InstalledApp = {
   /** The package, or "<package>@<profile serial>" for a cloned or work app. */
   packageName: string;
   label: string;
-  /** A cloned ("Dual apps") or work-profile copy of an app. */
-  clone?: boolean;
 };
 
 export type DefaultApps = {
@@ -13,55 +11,33 @@ export type DefaultApps = {
   camera: string | null;
 };
 
-export type IconStyle = 'glass' | 'colorful' | 'tinted' | 'original';
-
-export type RingerMode = 'normal' | 'vibrate' | 'silent';
-
-export type SystemPanel =
-  | 'wifi'
-  | 'internet'
-  | 'bluetooth'
-  | 'location'
-  | 'airplane'
-  | 'display'
-  | 'sound'
-  | 'battery'
-  | 'alarms'
-  | 'settings';
-
-/** Everything the control centre shows; values are read from the system. */
-export type ControlStatus = {
-  wifi: boolean;
-  /** null when it can't be read. */
-  bluetooth: boolean | null;
-  torch: boolean;
-  hasTorch: boolean;
-  ringerMode: RingerMode;
-  doNotDisturb: boolean;
-  autoRotate: boolean;
-  location: boolean;
-  airplane: boolean;
-  /** 0..1 */
-  brightness: number;
-  autoBrightness: boolean;
-  /** 0..1 */
-  mediaVolume: number;
+/** What the launcher reads from the phone itself. */
+export type PhoneStatus = {
   batteryLevel: number | null;
   charging: boolean;
-  canWriteSettings: boolean;
-  hasDndAccess: boolean;
+  /** Battery saver is on. */
+  powerSave: boolean;
+  /** How hot the phone runs: 0 none, 1 light, 2 moderate, 3 severe and up. */
+  thermal: number;
+  darkTheme: boolean;
 };
 
-/** A notification shown in the launcher's notification centre. */
+/** A notification of any app, for the App widget. */
 export type AppNotification = {
   key: string;
   packageName: string;
-  appLabel: string;
   title: string;
   text: string;
   /** ms since epoch */
   postTime: number;
-  clearable: boolean;
+  /** The app asked for it never to show on a lock screen. Older APKs do not send it. */
+  secret?: boolean;
+  /** False for one Android will not let be swiped away, such as a music player's. Older APKs do not send it. */
+  clearable?: boolean;
+  /** The sending app's own buttons; missing in an older installed app. */
+  actions?: { index: number; title: string; reply: boolean }[];
+  /** The app's name as Android has it, for apps with no home screen icon. Older APKs do not send it. */
+  appName?: string | null;
 };
 
 export type NowPlaying = {
@@ -69,10 +45,6 @@ export type NowPlaying = {
   title: string;
   artist: string;
   playing: boolean;
-  /** ms */
-  position: number;
-  /** ms, 0 when unknown */
-  duration: number;
   /** data: URI of the cover art, if any */
   art: string | null;
 };
@@ -85,7 +57,6 @@ export type CalendarEvent = {
   begin: number;
   end: number;
   allDay: boolean;
-  location: string;
 };
 
 export type RoughLocation = {
@@ -95,33 +66,32 @@ export type RoughLocation = {
   place: string | null;
 };
 
-/** A call this app is handling as the default phone app. */
-export type CallInfo = {
-  id: string;
-  number: string;
-  name: string | null;
-  state: 'dialing' | 'ringing' | 'active' | 'holding' | 'ended' | 'selectSim';
-  /** When the call connected (ms since epoch), null before. */
-  connectedAt: number | null;
-  canHold: boolean;
-  outgoing: boolean;
+/** A widget an installed app offers (Android home screen widgets). Sizes in dp. */
+export type WidgetProvider = {
+  /** Identifies the widget ("package/class"). */
+  provider: string;
+  packageName: string;
+  appLabel: string;
+  label: string;
+  minWidth: number;
+  minHeight: number;
+  /** The app shows its own settings screen for the widget when it is added. */
+  configurable: boolean;
 };
-
-export type CallAudio = { muted: boolean; speaker: boolean; bluetooth: boolean };
 
 export type RecentCall = {
   id: string;
   number: string;
   name: string | null;
   type: 'incoming' | 'outgoing' | 'missed' | 'declined';
+  /** ms since epoch */
   date: number;
-  /** Seconds. */
-  duration: number;
 };
 
 export type Contact = {
   id: string;
   name: string;
   starred: boolean;
-  numbers: { number: string; label: string }[];
+  /** The contact's first number. */
+  number: string;
 };

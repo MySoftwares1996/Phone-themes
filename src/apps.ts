@@ -1,42 +1,47 @@
 import * as IntentLauncher from 'expo-intent-launcher';
 import { Linking, Platform } from 'react-native';
 
+import { launchIntent } from './launch';
+import { openPhoneApp } from './phoneApp';
+
 export type Shortcut = {
-  key: string;
+  key: 'phone' | 'messages' | 'browser' | 'camera';
   label: string;
-  /** Short glyph shown inside the icon tile. */
-  glyph: string;
   /** Android package to open, when known. */
   androidPackage?: string;
+  /** Android request that opens whichever app the phone has for this (when the package above isn't installed). */
+  intent?: string;
   /** URL used as a fallback (and on iOS / web). */
   url?: string;
 };
 
 export const dockShortcuts: Shortcut[] = [
-  { key: 'phone', label: 'Phone', glyph: '📞', url: 'tel:' },
-  { key: 'messages', label: 'Messages', glyph: '💬', url: 'sms:' },
-  { key: 'browser', label: 'Browser', glyph: '🌐', url: 'https://www.google.com' },
-  { key: 'camera', label: 'Camera', glyph: '📷', androidPackage: 'com.android.camera' },
+  { key: 'phone', label: 'Phone', url: 'tel:' },
+  { key: 'messages', label: 'Messages', url: 'sms:' },
+  { key: 'browser', label: 'Browser', url: 'https://www.google.com' },
+  { key: 'camera', label: 'Camera', androidPackage: 'com.android.camera', intent: 'android.media.action.STILL_IMAGE_CAMERA' },
 ];
 
-export const homeShortcuts: Shortcut[] = [
-  { key: 'settings', label: 'Settings', glyph: '⚙️', androidPackage: 'com.android.settings' },
-  { key: 'mail', label: 'Mail', glyph: '✉️', url: 'mailto:' },
-  { key: 'maps', label: 'Maps', glyph: '🗺️', url: 'geo:0,0?q=' },
-  { key: 'play', label: 'Play Store', glyph: '▶️', androidPackage: 'com.android.vending' },
-  { key: 'youtube', label: 'YouTube', glyph: '📺', androidPackage: 'com.google.android.youtube' },
-  { key: 'calendar', label: 'Calendar', glyph: '📅', androidPackage: 'com.google.android.calendar' },
-  { key: 'photos', label: 'Photos', glyph: '🖼️', androidPackage: 'com.google.android.apps.photos' },
-  { key: 'clock', label: 'Clock', glyph: '⏰', androidPackage: 'com.google.android.deskclock' },
-];
-
+/**
+ * Opens a generic shortcut. The package named is the stock Android or Google app, which many phones (an OPPO
+ * among them) don't have: then whichever app the phone has for the job opens instead.
+ */
 export async function openShortcut(shortcut: Shortcut): Promise<void> {
   if (Platform.OS === 'android' && shortcut.androidPackage) {
     try {
       IntentLauncher.openApplication(shortcut.androidPackage);
       return;
     } catch {
-      // App not installed — fall through to the URL fallback.
+      // App not installed — fall through to the phone's own app for the job.
+    }
+  }
+  if (Platform.OS === 'android' && shortcut.key === 'phone') return openPhoneApp();
+  if (Platform.OS === 'android' && shortcut.intent) {
+    try {
+      await launchIntent(shortcut.intent);
+      return;
+    } catch {
+      // Nothing answers it; try the URL.
     }
   }
   if (shortcut.url) {

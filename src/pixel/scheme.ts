@@ -1,0 +1,68 @@
+import { useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
+
+import { LauncherKit } from '../../modules/launcher-kit';
+import { onStatusChanged } from '../hooks/changeEvents';
+
+/** Settings > Appearance: always light, always dark, or as the phone's own dark theme is (Display › Dark theme). */
+export const THEME_MODES = ['light', 'dark', 'auto'] as const;
+export type ThemeMode = (typeof THEME_MODES)[number];
+
+let mode: ThemeMode = 'auto';
+let systemDark: boolean | undefined;
+let light = false;
+const listeners = new Set<() => void>();
+
+try {
+  const saved = LauncherKit?.getSetting('themeMode');
+  if (saved === 'light' || saved === 'dark') mode = saved;
+} catch {
+  // as the phone is
+}
+
+function apply() {
+  const next = mode === 'light' || (mode === 'auto' && systemDark === false);
+  if (next === light) return;
+  light = next;
+  listeners.forEach((l) => l());
+}
+
+function readSystem() {
+  try {
+    const dark: unknown = LauncherKit?.getPhoneStatus()?.darkTheme;
+    if (typeof dark === 'boolean') systemDark = dark;
+  } catch {
+    // keep the last reading
+  }
+  apply();
+}
+
+export function themeMode() {
+  return mode;
+}
+
+export function setThemeMode(next: ThemeMode) {
+  mode = next;
+  LauncherKit?.setSetting('themeMode', next);
+  apply();
+}
+
+readSystem();
+AppState.addEventListener('change', (s) => s === 'active' && readSystem());
+onStatusChanged(readSystem);
+
+/** True while the Pixel colours are the light ones. */
+export function isLightScheme() {
+  return light;
+}
+
+/** Told of every change, in the order asked: colour tables register before the screens that draw with them. */
+export function subscribe(l: () => void) {
+  listeners.add(l);
+  return () => listeners.delete(l);
+}
+
+/** The same, and a redraw when it changes (the phone's dark theme switched). */
+export function useLightScheme() {
+  return useSyncExternalStore(subscribe, isLightScheme, isLightScheme);
+}

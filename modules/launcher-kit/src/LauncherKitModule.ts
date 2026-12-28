@@ -2,96 +2,118 @@ import { NativeModule, requireOptionalNativeModule } from 'expo';
 
 import type {
   AppNotification,
-  CallAudio,
-  CallInfo,
-  Contact,
-  RecentCall,
   CalendarEvent,
-  ControlStatus,
+  Contact,
   DefaultApps,
-  IconStyle,
   InstalledApp,
   MediaAction,
   NowPlaying,
-  RingerMode,
+  PhoneStatus,
+  RecentCall,
   RoughLocation,
-  SystemPanel,
+  WidgetProvider,
 } from './LauncherKit.types';
 
-declare class LauncherKitModule extends NativeModule<{}> {
+declare class LauncherKitModule extends NativeModule<{
+  onHomePress(): void;
+  onNotificationsChanged(): void;
+  /** The battery level, charging or Battery saver changed. */
+  onStatusChanged(): void;
+}> {
+  // The home app
   isDefaultLauncher(): boolean;
   requestDefaultLauncherAsync(): Promise<boolean>;
   openHomeSettings(): void;
-  applySystemThemeAsync(themeId: string, colors: string[]): Promise<boolean>;
-  getAppliedThemeId(): string | null;
+
+  // Apps
   getInstalledAppsAsync(): Promise<InstalledApp[]>;
-  getAppIconAsync(packageName: string, style: IconStyle, tintColor: string, cornerRatio: number): Promise<string>;
+  /** The app's own icon (data URI), '' when it can't be read. `cornerRatio` rounds old square icons. */
+  getAppIconAsync(packageName: string, cornerRatio: number): Promise<string>;
   getDefaultAppsAsync(): Promise<DefaultApps>;
+  /** Opens a cloned or work app. */
+  launchProfileApp(id: string): boolean;
+  /** Starts an app's own shortcut whose name has this word; false when it has none. */
+  openShortcut?(packageName: string, word: string): boolean;
+
+  // Saved on the phone
   getSetting(key: string): string | null;
   setSetting(key: string, value: string): void;
 
-  // Control centre in every app (edge swipe zone)
-  canDrawOverlays(): boolean;
-  requestOverlayPermission(): boolean;
-  isEdgeTriggerEnabled(): boolean;
-  setEdgeTriggerEnabled(enabled: boolean): boolean;
-  syncEdgeTrigger(): boolean;
-  getEdgeTriggerStatus(): {
-    showing: boolean;
-    error: string | null;
-    /** The swipe from the very top edge is taken over (accessibility service running). */
-    topEdge: boolean;
-    /** The user switched that service on in accessibility settings. */
-    topEdgeEnabled: boolean;
-  };
-  openAccessibilitySettings(): boolean;
-  launchProfileApp(id: string): boolean;
+  // The phone
+  getPhoneStatus(): PhoneStatus;
+  /** Pulls down Android's own panel: its notifications, or (quick) its quick settings. */
+  expandSystemShade(quick: boolean): boolean;
+  /** A short tap felt in the hand; follows the phone's own touch-feedback setting. */
+  haptic(): boolean;
+  /** The battery of connected Bluetooth earbuds or headphones (0..100), or -1 when none report it. */
+  getBudsBattery(): number;
 
-  // Phone app
-  isDefaultDialer(): boolean;
-  requestDefaultDialer(): boolean;
-  placeCall(number: string): boolean;
-  getCallsVersion(): number;
-  getCalls(): CallInfo[];
-  getCallAudio(): CallAudio;
-  answerCall(id: string): void;
-  endCall(id: string): void;
-  holdCall(id: string, on: boolean): void;
-  sendDtmf(id: string, digit: string): void;
-  setCallMuted(on: boolean): void;
-  setCallSpeaker(on: boolean): void;
-  finishDialer(): void;
-  openDialer(): void;
-  getRecentCallsAsync(limit: number): Promise<RecentCall[]>;
-  getContactsAsync(): Promise<Contact[]>;
-  openAppSettings(): boolean;
-  finishControlCenter(): void;
-
-  // Notification centre
+  // Notifications and music (need Android's "Notification access")
   hasNotificationAccess(): boolean;
   requestNotificationAccess(): boolean;
   getNotificationsVersion(): number;
   getNotifications(): AppNotification[];
-  openNotification(key: string): boolean;
-  dismissNotification(key: string): boolean;
-  dismissAllNotifications(): boolean;
-
-  // Widgets
+  // Missing in builds without them, so call supportsNotificationActions with `?.` first.
+  supportsNotificationActions?(): boolean;
+  dismissNotification?(key: string): boolean;
+  openNotification?(key: string): boolean;
   getNowPlaying(): NowPlaying | null;
   mediaControl(action: MediaAction): boolean;
+
+  // Calendar, weather, contacts and calls (each needs its own permission; empty or null without it)
   getNextEventAsync(): Promise<CalendarEvent | null>;
   getLocationAsync(): Promise<RoughLocation | null>;
+  getContactsAsync(): Promise<Contact[]>;
+  getRecentCallsAsync(limit: number): Promise<RecentCall[]>;
+  /** Starts a call; without the permission it opens the phone's dial pad with the number and returns false. */
+  placeCall(number: string): boolean;
 
-  // Control centre
-  getControlStatus(): ControlStatus;
-  setTorch(on: boolean): boolean;
-  setRingerMode(mode: RingerMode): boolean;
-  setDoNotDisturb(on: boolean): boolean;
-  setBrightness(value: number): boolean;
-  setAutoRotate(on: boolean): boolean;
-  setMediaVolume(value: number): boolean;
-  openSystemPanel(kind: SystemPanel): boolean;
-  expandSystemShade(quick: boolean): boolean;
+  /** Opens another app's screen without waiting for it. Missing in older builds. */
+  startScreen?(action: string, data: string | null, category: string | null, flags: number): void;
+  // Lock screen. Missing in builds without it, so call supportsLockScreen with `?.` first.
+  supportsLockScreen?(): boolean;
+  /** Missing in builds without the charging animation. */
+  supportsChargingAnimation?(): boolean;
+  /** Missing in builds without the reminder at 80%. */
+  supportsChargeReminder?(): boolean;
+  /** Whether the user turned on the lock screen's service under Accessibility. */
+  isLockServiceOn(): boolean;
+  /** Opens a centre in its own window; false where it can't be shown. */
+  openPanelWindow(panel: 'notifications' | 'controls'): boolean;
+  openLockServiceSettings(): void;
+  /** Whether the native ongoing-call pill is over the screen. Absent from older apps. */
+  callIslandShowing?(): boolean;
+  /** Switches the accessibility service off (only Android's Settings switches it on). Absent from older apps. */
+  turnOffLockService?(): boolean;
+  /** Android's own unlock (fingerprint, face or PIN), then the lock screen goes. */
+  unlockLockScreen(): boolean;
+  /** Returns whether the torch is now on. */
+  toggleTorch(): boolean;
+  openCamera(): boolean;
+  /** Android's picture chooser; the address of the launcher's own copy, or null when none was chosen. */
+  pickLockPhotoAsync(): Promise<string | null>;
+  /** The lock photo's subject as its own picture: its address, '' when nothing fits, null when it could not be done now. */
+  cutOutLockPhotoAsync(): Promise<string | null>;
+
+  // Widgets from other apps
+  /** Every widget the installed apps offer. */
+  getWidgetProviders(): WidgetProvider[];
+  /** A widget's picture for the gallery (data URI), null when it has none. */
+  getWidgetPreviewAsync(provider: string): Promise<string | null>;
+  /** Asks Android to allow the widget (and opens its settings screen); the widget's id, or -1 when not added. */
+  addHostedWidgetAsync(provider: string): Promise<number>;
+  removeHostedWidget(id: number): boolean;
+
+  // The problem report
+  /** Why the launcher's process ended the last few times (Android 11+), newest first. */
+  getExitReasons(count: number): string[];
+  /** The app's own recent warnings and errors from Android's log (up to `lines`). */
+  getRecentLogAsync(lines: number): Promise<string | null>;
+  /** The launcher's last crash (time in ms, what failed), or null. */
+  getLastProblem(): { time: number; text: string } | null;
+  clearLastProblem(): boolean;
+  /** Whether Android lets the launcher run without battery limits. */
+  isIgnoringBatteryOptimizations(): boolean;
 }
 
 // Optional: the module only exists in Android builds (not in Expo Go, iOS or web).

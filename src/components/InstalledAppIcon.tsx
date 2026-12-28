@@ -1,122 +1,201 @@
 import * as IntentLauncher from 'expo-intent-launcher';
 import { useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Image, Platform, StyleSheet, ToastAndroid, View } from 'react-native';
+import { Text } from '../design/systemFont';
 
-import { LauncherKit, type IconStyle, type InstalledApp } from '../../modules/launcher-kit';
-import { PhoneGlyph } from '../dialer/PhoneGlyph';
-import { PHONE_APP_ID } from '../dialer/phoneApp';
-import { recordAppOpened } from '../recentApps';
-import { ICON_SIZES, useLauncherSettings } from '../settings/LauncherSettings';
+import { LauncherKit, type InstalledApp } from '../../modules/launcher-kit';
+import { md, useLightScheme } from '../pixel/md';
+import { CORNER, ICON_DP } from '../settings/homeOptions';
+import { useLauncherSettings } from '../settings/LauncherSettings';
+import { recordAppOpened } from '../openedApps';
+import { showAppMenu } from '../appMenu';
+import { askToConfirm } from '../confirm';
+import { restOf, untilWords, useResting } from '../rest';
 import { useTheme } from '../theme/ThemeContext';
-import { Glass } from './Glass';
+import { Press } from './Press';
+import { noted } from '../support/errorLog';
 
 const iconCache = new Map<string, string>();
 
-export function openApp(packageName: string) {
+/**
+ * Opens an app. One that was set aside for a while is asked about first; `anyway` skips the question. `onOpened`
+ * runs once it was opened (or tried), so that whatever it was tapped in stays put if the answer is Cancel.
+ */
+export function openApp(packageName: string, { anyway = false, onOpened }: { anyway?: boolean; onOpened?: () => void } = {}) {
+  const rest = anyway ? undefined : restOf(packageName);
+  if (rest) {
+    askToConfirm({
+      title: `${rest.label} is resting`,
+      body: `You set it aside until ${untilWords(rest.until, new Date())}.`,
+      action: 'Open anyway',
+      onYes: () => openApp(packageName, { anyway: true, onOpened }),
+    });
+    return;
+  }
   try {
-    if (packageName === PHONE_APP_ID) {
-      LauncherKit?.openDialer();
-      recordAppOpened(packageName);
-      return;
-    }
     // A cloned or work app ("<package>@<profile>") opens in its own profile.
     if (packageName.includes('@')) LauncherKit?.launchProfileApp(packageName);
     else IntentLauncher.openApplication(packageName);
     recordAppOpened(packageName);
-  } catch {
-    // Uninstalled since the list was loaded.
+  } catch (e) {
+    // Uninstalled since the list was loaded, or a work app that is paused.
+    noted('openApp')(e);
+    if (Platform.OS === 'android') ToastAndroid.show('Could not open this app', ToastAndroid.SHORT);
   }
+  onOpened?.();
 }
 
-/** An app's icon drawn natively in the given style (data URI), '' until loaded. */
-export function useAppIcon(packageName: string, iconStyle: IconStyle, tint: string, cornerRatio: number) {
-  const cacheKey = `${packageName}|${iconStyle}|${tint}|${cornerRatio}`;
+/** Icons are remembered by app and corner shape (only old square icons are cut to it). */
+const cacheKeyOf = (packageName: string, corner: number) => `${packageName}|${corner}`;
+
+/** Reads the app's own icon from the phone. */
+const readIcon = (kit: NonNullable<typeof LauncherKit>, packageName: string, corner: number) =>
+  kit.getAppIconAsync(packageName, corner);
+
+function remember(key: string, uri: string) {
+  // Forget the oldest icons past a limit.
+  if (iconCache.size >= 800) iconCache.delete(iconCache.keys().next().value as string);
+  iconCache.set(key, uri);
+}
+
+/** An app's own icon (data URI), '' until loaded. */
+export function useAppIcon(packageName: string, corner: number) {
+  const cacheKey = cacheKeyOf(packageName, corner);
   const [loaded, setLoaded] = useState<{ key: string; uri: string } | null>(null);
   const icon = iconCache.get(cacheKey) ?? (loaded?.key === cacheKey ? loaded.uri : '');
 
   useEffect(() => {
-    if (iconCache.has(cacheKey) || !LauncherKit || packageName === PHONE_APP_ID) return;
+    if (iconCache.has(cacheKey) || !LauncherKit) return;
     let cancelled = false;
-    LauncherKit.getAppIconAsync(packageName, iconStyle, tint, cornerRatio)
+    readIcon(LauncherKit, packageName, corner)
       .then((uri) => {
-        iconCache.set(cacheKey, uri);
+        remember(cacheKey, uri);
         if (!cancelled) setLoaded({ key: cacheKey, uri });
       })
-      .catch(() => {});
+      .catch(noted('InstalledAppIcon'));
     return () => {
       cancelled = true;
     };
-  }, [cacheKey, packageName, iconStyle, tint, cornerRatio]);
+  }, [cacheKey, packageName, corner]);
 
   return icon;
 }
 
-/** An installed app's icon, redrawn in the theme's style when themed icons are on. */
+/**
+ * Reads every app's icon quietly in the background a little after the home screen is up, so the first swipe
+ * into the app drawer finds them ready instead of blank tiles filling in. Two at a time, only while the
+ * launcher is in front, and only icons not read yet.
+ */
+export function useIconPreload(apps: InstalledApp[]) {
+  const iconCorner = CORNER[useLauncherSettings().settings.iconShape];
+  useEffect(() => {
+    const kit = LauncherKit;
+    if (!kit || apps.length === 0) return;
+    let stopped = false;
+    const queue = apps.map((a) => a.packageName);
+    const worker = async () => {
+      while (!stopped && queue.length > 0) {
+        if (AppState.currentState !== 'active') {
+          await new Promise((r) => setTimeout(r, 1500));
+          continue;
+        }
+        const pkg = queue.shift()!;
+        const key = cacheKeyOf(pkg, iconCorner);
+        if (iconCache.has(key)) continue;
+        try {
+          const uri = await readIcon(kit, pkg, iconCorner);
+          if (stopped) return;
+          remember(key, uri);
+        } catch {
+          // Uninstalled meanwhile: skip it.
+        }
+      }
+    };
+    // After the home screen has settled, so it never competes with the first frames.
+    const start = setTimeout(() => {
+      void worker();
+      void worker();
+    }, 2500);
+    return () => {
+      stopped = true;
+      clearTimeout(start);
+    };
+  }, [apps, iconCorner]);
+}
+
+/** An app's icon as the chosen shape and colour. */
+export function IconImage({ uri, size, corner }: { uri: string; size: number; corner: number }) {
+  const { settings } = useLauncherSettings();
+  useLightScheme(); // themed icons follow the phone's colours
+  // "System" shows the icon exactly as the phone draws it: nothing is cut off.
+  const shape = { width: size, height: size, borderRadius: settings.iconShape === 'system' ? 0 : size * corner };
+  if (!settings.themedIcons) return <Image source={{ uri }} style={shape} />;
+  // Grey first, then the theme colour over the icon's own pixels only.
+  return (
+    <View>
+      <Image source={{ uri }} style={[shape, styles.grey]} />
+      <Image source={{ uri }} style={[shape, styles.tint, { tintColor: md.primary }]} />
+    </View>
+  );
+}
+
+/** An installed app: its own icon and its name. Tap opens it. */
 export function InstalledAppIcon({
   app,
   showLabel = true,
   width = 72,
   tileSize,
   onOpened,
+  onLongPress,
 }: {
   app: InstalledApp;
   showLabel?: boolean;
   width?: number | `${number}%`;
-  /** Override the icon size from settings (e.g. inside a widget). */
+  /** The icon's size where it is not the chosen one (the dock, a widget). */
   tileSize?: number;
   /** Called after the app is launched (e.g. to close the drawer). */
   onOpened?: () => void;
+  /** What holding it does instead of showing the app's menu (in a widget: edit the widgets). */
+  onLongPress?: () => void;
 }) {
   const theme = useTheme();
   const { settings } = useLauncherSettings();
-  const { iconStyle } = settings;
-  const tint = theme.colors.iconForeground;
-  // The theme's corner radius is defined for a 56dp tile; keep its proportion at any size.
-  const cornerRatio = theme.radius.icon / 56;
-  const tile = tileSize ?? ICON_SIZES[settings.iconSize];
-  // Tinted and glass icons draw the app's symbol on a tile; the others are the whole icon.
-  const glyphScale = iconStyle === 'tinted' ? 0.7 : iconStyle === 'glass' ? 0.86 : 1;
-  const icon = useAppIcon(app.packageName, iconStyle, tint, cornerRatio);
+  const tile = tileSize ?? ICON_DP[settings.iconSize];
+  const corner = CORNER[settings.iconShape];
+  const icon = useAppIcon(app.packageName, corner);
+  const resting = useResting(app.packageName);
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={app.label}
+    <Press
+      accessibilityLabel={resting ? `${app.label}, resting` : app.label}
       onPress={() => {
-        openApp(app.packageName);
-        onOpened?.();
+        openApp(app.packageName, { onOpened });
       }}
-      style={({ pressed }) => [styles.cell, { width }, pressed && styles.pressed]}
+      onLongPress={onLongPress ?? (() => showAppMenu(app))}
+      style={{ width }}
     >
-      <View
-        style={[
-          styles.tile,
-          { width: tile, height: tile },
-          iconStyle === 'tinted' && {
-            backgroundColor: theme.colors.iconBackground,
-            borderRadius: tile * cornerRatio,
-          },
-        ]}
-      >
-        {iconStyle === 'glass' && <Glass radius={tile * cornerRatio} intensity={1.1} style={StyleSheet.absoluteFill} />}
-        {app.packageName === PHONE_APP_ID ? (
-          <PhoneGlyph size={tile} iconStyle={iconStyle} radius={tile * cornerRatio} tint={tint} />
-        ) : icon ? (
-          <Image source={{ uri: icon }} style={{ width: tile * glyphScale, height: tile * glyphScale }} />
-        ) : null}
+      <View style={[styles.tile, { width: tile, height: tile }, resting && styles.resting]}>
+        {icon ? (
+          <IconImage uri={icon} size={tile} corner={corner} />
+        ) : (
+          // While the icon is read: a soft tile, so the grid never looks empty.
+          <View style={[styles.waiting, { width: tile * 0.86, height: tile * 0.86, borderRadius: tile * corner }]} />
+        )}
       </View>
       {showLabel && (
         <Text numberOfLines={1} style={[styles.label, { color: theme.colors.text, maxWidth: tile + 20 }]}>
           {app.label}
         </Text>
       )}
-    </Pressable>
+    </Press>
   );
 }
 
 const styles = StyleSheet.create({
-  cell: { alignItems: 'center' },
-  pressed: { opacity: 0.6, transform: [{ scale: 0.95 }] },
   tile: { alignItems: 'center', justifyContent: 'center' },
+  resting: { opacity: 0.4 },
+  grey: { filter: [{ grayscale: 1 }] },
+  tint: { position: 'absolute', top: 0, left: 0, opacity: 0.55 },
+  waiting: { backgroundColor: 'rgba(255,255,255,0.10)' },
   label: { fontSize: 12, marginTop: 6, textAlign: 'center' },
 });

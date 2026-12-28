@@ -1,24 +1,23 @@
 import * as Updates from 'expo-updates';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import { noted } from '../support/errorLog';
 
-/** A launcher is rarely restarted, so also check when it returns to the front, at most this often. */
-const RESUME_CHECK_INTERVAL_MS = 30 * 60 * 1000;
+/** A launcher is rarely restarted, so also check when it returns to the front, at most this often (a check is one small request). */
+const RESUME_CHECK_INTERVAL_MS = 60 * 1000;
 
 /** True in release builds that are wired to EAS Update (not in dev or Expo Go). */
-export const otaSupported = Updates.isEnabled && !__DEV__;
+const otaSupported = Updates.isEnabled && !__DEV__;
 
-export type ManualCheckResult = 'idle' | 'checking' | 'up-to-date' | 'downloaded' | 'error';
+type ManualCheckResult = 'idle' | 'checking' | 'up-to-date' | 'downloaded' | 'error';
 
 /**
- * Over-the-air updates through EAS Update, fully automatic: checks on launch
- * and on resume, downloads in the background, and applies a downloaded update
- * without asking. To avoid restarting under the user's finger, it applies the
- * update when the launcher goes to the background (an app was opened), or,
- * if that didn't happen, as soon as the launcher comes back to the front.
+ * Over-the-air updates through EAS Update: checks on launch and on resume and downloads in the background. The app
+ * never restarts by itself; a card on the home screen says an update is ready, and it starts with Restart there (or
+ * the next time Android starts the app afresh).
  */
 export function useOtaUpdates() {
-  const { currentlyRunning, isUpdatePending, isChecking, isDownloading } = Updates.useUpdates();
+  const { currentlyRunning, downloadedUpdate, isUpdatePending, isChecking, isDownloading } = Updates.useUpdates();
   const [manual, setManual] = useState<ManualCheckResult>('idle');
   const lastCheck = useRef(0);
 
@@ -33,7 +32,7 @@ export function useOtaUpdates() {
 
   useEffect(() => {
     if (!otaSupported) return;
-    const background = () => checkAndFetch().catch(() => {}); // offline: try again later
+    const background = () => checkAndFetch().catch(noted('useOtaUpdates')); // offline: try again later
     const first = setTimeout(background, 0);
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active' && Date.now() - lastCheck.current > RESUME_CHECK_INTERVAL_MS) background();
@@ -54,18 +53,8 @@ export function useOtaUpdates() {
   }, [checkAndFetch]);
 
   const apply = useCallback(() => {
-    Updates.reloadAsync().catch(() => {});
+    Updates.reloadAsync().catch(noted('useOtaUpdates'));
   }, []);
-
-  useEffect(() => {
-    if (!otaSupported || !isUpdatePending) return;
-    // Already in the background when the download finished: apply now.
-    if (AppState.currentState !== 'active') apply();
-    const sub = AppState.addEventListener('change', () => {
-      apply(); // leaving the home screen, or back to it with an update still pending
-    });
-    return () => sub.remove();
-  }, [isUpdatePending, apply]);
 
   return {
     supported: otaSupported,
@@ -74,6 +63,8 @@ export function useOtaUpdates() {
     /** When the running update was published; null when running the code built into the APK. */
     runningUpdateDate: currentlyRunning.isEmbeddedLaunch ? null : (currentlyRunning.createdAt ?? null),
     isUpdatePending,
+    /** When the waiting update was published, or null. */
+    readyDate: downloadedUpdate?.createdAt ?? null,
     busy: isChecking || isDownloading || manual === 'checking',
     manual,
     checkNow,

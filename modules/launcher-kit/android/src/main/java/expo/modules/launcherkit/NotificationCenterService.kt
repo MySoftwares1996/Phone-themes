@@ -1,15 +1,15 @@
 package expo.modules.launcherkit
 
-import android.app.ActivityOptions
 import android.app.Notification
+import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
-import android.os.Build
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -17,17 +17,28 @@ import android.util.Base64
 import java.io.ByteArrayOutputStream
 
 /**
- * Reads the phone's notifications for the launcher's glass notification centre,
- * and gives access to what is playing (media sessions need a notification
- * listener). Enabled by the user in "Notification access".
+ * Reads the phone's notifications for the App widget (an app's latest one) and gives the Music widget access to what
+ * is playing (Android gives media sessions to notification listeners only). Enabled by the user in "Notification
+ * access"; the class keeps its old name, because Android remembers that choice by it.
  */
 class NotificationCenterService : NotificationListenerService() {
   override fun onListenerConnected() {
+    CrashLog.install(this)
     instance = this
+    // What is already showing; anything saved before is skipped.
+    runCatching { activeNotifications }.getOrNull()?.forEach { ControlCenterStore.posted(this, it) }
+    version++ // the list was empty while we were disconnected: have callers read it again
+    changed()
   }
 
   override fun onListenerDisconnected() {
     if (instance === this) instance = null
+    version++
+    // Some phones unbind listeners of apps in the background: ask to be bound again.
+    try {
+      NotificationListenerService.requestRebind(ComponentName(this, NotificationCenterService::class.java))
+    } catch (e: Exception) {
+    }
   }
 
   override fun onDestroy() {
@@ -36,11 +47,33 @@ class NotificationCenterService : NotificationListenerService() {
   }
 
   override fun onNotificationPosted(sbn: StatusBarNotification?) {
+    // An alarm or call while the lock screen is up: open its full screen, not just a banner.
+    sbn?.notification?.fullScreenIntent?.let { LockScreenActivity.current?.fullScreenAlert(it) }
+    // The Control Center's history, when the user has turned it on.
+    if (sbn != null) ControlCenterStore.posted(this, sbn)
+    if (sbn != null) CallIsland.posted(this, sbn)
+    if (sbn != null && sbn.packageName != packageName && !sbn.isOngoing) {
+      // Important enough to drop a banner from the top.
+      val rank = Ranking()
+      if (currentRanking.getRanking(sbn.key, rank) && rank.importance >= NotificationManager.IMPORTANCE_HIGH) CallIsland.tuck()
+    }
     version++
+    changed()
   }
 
   override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+    if (sbn != null) CallIsland.removed(this, sbn)
     version++
+    changed()
+  }
+
+  private fun changed() {
+    for (l in listeners) {
+      try {
+        l()
+      } catch (e: Exception) {
+      }
+    }
   }
 
   companion object {
@@ -53,91 +86,164 @@ class NotificationCenterService : NotificationListenerService() {
     var version = 0
       private set
 
+    /** Told at once when a notification arrives or goes (the app's screens then read instead of checking on a timer). */
+    val listeners = java.util.concurrent.CopyOnWriteArraySet<() -> Unit>()
+
     fun hasAccess(context: Context): Boolean {
       val enabled = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners") ?: return false
       val me = ComponentName(context, NotificationCenterService::class.java)
       return enabled.split(':').any { ComponentName.unflattenFromString(it) == me }
     }
 
+    /** Asks Android to bind the listener again when access is on but it isn't connected. */
+    fun rebindIfNeeded(context: Context) {
+      if (instance != null || !hasAccess(context)) return
+      try {
+        NotificationListenerService.requestRebind(ComponentName(context, NotificationCenterService::class.java))
+      } catch (e: Exception) {
+      }
+    }
+
+    private fun lastLine(extras: android.os.Bundle): String? {
+      val lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
+      val inbox = lines?.lastOrNull { !it.isNullOrBlank() }?.toString()
+      if (inbox != null) return inbox
+      @Suppress("DEPRECATION")
+      val messages = extras.getParcelableArray(Notification.EXTRA_MESSAGES)
+      val last = messages?.lastOrNull() as? android.os.Bundle ?: return null
+      return last.getCharSequence("text")?.toString()
+    }
+
+    /** The notifications on the phone, newest first: app, title, text and time. Empty while not connected. */
     fun list(context: Context): List<Map<String, Any?>> {
-      val service = instance ?: return emptyList()
-      val pm = context.packageManager
-      val labels = HashMap<String, String>()
+      val service = instance
+      if (service == null) {
+        rebindIfNeeded(context)
+        return emptyList()
+      }
       val active = try { service.activeNotifications } catch (e: Exception) { null } ?: return emptyList()
+      // A "group summary" is hidden only when its own notifications are shown instead.
+      val groupsWithChildren = active
+        .filter { it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
+        .map { it.packageName + "|" + it.notification.group }
+        .toSet()
       return active
         .filter { sbn ->
           val n = sbn.notification
-          sbn.packageName != context.packageName &&
-            n.flags and Notification.FLAG_GROUP_SUMMARY == 0 &&
-            n.flags and Notification.FLAG_FOREGROUND_SERVICE == 0 &&
-            (sbn.isClearable || n.flags and Notification.FLAG_ONGOING_EVENT == 0)
+          val summaryShown = n.flags and Notification.FLAG_GROUP_SUMMARY != 0 &&
+            (sbn.packageName + "|" + n.group) in groupsWithChildren
+          !summaryShown && sbn.packageName != service.packageName
         }
         .mapNotNull { sbn ->
           val extras = sbn.notification.extras
-          val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
-          val text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString()
-          if (title.isNullOrBlank() && text.isNullOrBlank()) return@mapNotNull null
-          val label = labels.getOrPut(sbn.packageName) {
-            try {
-              pm.getApplicationLabel(pm.getApplicationInfo(sbn.packageName, 0)).toString()
-            } catch (e: Exception) {
-              sbn.packageName
-            }
-          }
-          mapOf(
+          val title = (extras.getCharSequence(Notification.EXTRA_TITLE_BIG) ?: extras.getCharSequence(Notification.EXTRA_TITLE))?.toString()
+          val text = (
+            extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
+              ?: extras.getCharSequence(Notification.EXTRA_TEXT)
+              ?: lastLine(extras)
+              ?: extras.getCharSequence(Notification.EXTRA_SUB_TEXT)
+              ?: extras.getCharSequence(Notification.EXTRA_SUMMARY_TEXT)
+              ?: sbn.notification.tickerText
+          )?.toString()
+          // Sale and promo apps often draw their notification with a custom layout and leave the plain
+          // title and text empty. Show those too (app name + "Tap to open") instead of dropping them.
+          val blank = title.isNullOrBlank() && text.isNullOrBlank()
+          if (blank && sbn.notification.contentIntent == null && sbn.notification.contentView == null &&
+            sbn.notification.bigContentView == null
+          ) return@mapNotNull null
+          mapOf<String, Any?>(
             "key" to sbn.key,
             "packageName" to sbn.packageName,
-            "appLabel" to label,
-            "title" to (title ?: ""),
-            "text" to (text ?: ""),
+            // For apps with no home screen icon (Android's own), which the launcher's app list does not name.
+            "appName" to appLabel(context, sbn.packageName).takeIf { it != sbn.packageName },
+            "title" to (if (blank) appLabel(context, sbn.packageName) else (title ?: "")),
+            "text" to (if (blank) "Tap to open" else (text ?: "")),
             "postTime" to sbn.postTime.toDouble(),
+            "secret" to isSecret(service, sbn),
             "clearable" to sbn.isClearable,
+            // The sending app's own buttons; "reply" marks one that takes typed text.
+            "actions" to (sbn.notification.actions?.mapIndexedNotNull { i, a ->
+              val label = a.title?.toString()
+              if (label.isNullOrBlank()) null
+              else mapOf("index" to i, "title" to label, "reply" to (a.remoteInputs?.any { it.allowFreeFormInput } == true))
+            } ?: emptyList<Map<String, Any>>()),
           )
         }
         .sortedByDescending { it["postTime"] as Double }
     }
 
-    /** Opens what the notification points to; removes it when the app asked for that. */
-    fun open(context: Context, key: String): Boolean {
-      val service = instance ?: return false
-      val sbn = service.activeNotifications?.firstOrNull { it.key == key } ?: return false
-      val n = sbn.notification
-      val intent = n.contentIntent
-      val sent = try {
-        if (intent == null) {
-          false
-        } else if (Build.VERSION.SDK_INT >= 34) {
-          val options = ActivityOptions.makeBasic()
-            .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
-          intent.send(context, 0, null, null, null, null, options.toBundle())
-          true
-        } else {
-          intent.send()
-          true
-        }
-      } catch (e: Exception) {
-        false
-      }
-      if (!sent) {
-        context.packageManager.getLaunchIntentForPackage(sbn.packageName)?.let {
-          it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-          context.startActivity(it)
-        }
-      }
-      if (n.flags and Notification.FLAG_AUTO_CANCEL != 0) service.cancelNotification(key)
-      return true
-    }
-
+    /** Clears it from the phone, as swiping it away in Android's own panel does. */
     fun dismiss(key: String): Boolean {
       val service = instance ?: return false
-      service.cancelNotification(key)
-      return true
+      return runCatching { service.cancelNotification(key) }.isSuccess
     }
 
-    fun dismissAll(): Boolean {
+    /** Presses one of the notification's own buttons; [reply] is the typed answer for one that takes text. */
+    fun act(context: Context, key: String, index: Int, reply: String): Boolean {
       val service = instance ?: return false
-      service.cancelAllNotifications()
-      return true
+      val sbn = runCatching { service.activeNotifications.firstOrNull { it.key == key } }.getOrNull() ?: return false
+      val action = sbn.notification.actions?.getOrNull(index) ?: return false
+      val inputs = action.remoteInputs
+      val input = inputs?.firstOrNull { it.allowFreeFormInput }
+      if (input != null && reply.isBlank()) return false
+      return runCatching {
+        val fill = Intent()
+        if (input != null) {
+          val results = android.os.Bundle().apply { putCharSequence(input.resultKey, reply) }
+          android.app.RemoteInput.addResultsToIntent(inputs, fill, results)
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 34) {
+          action.actionIntent.send(context, 0, fill, null, null, null, mayOpenScreen())
+        } else {
+          action.actionIntent.send(context, 0, fill)
+        }
+      }.isSuccess
+    }
+
+    /** Takes it off the phone's list for a while; Android puts it back. */
+    fun snooze(key: String, minutes: Int): Boolean {
+      val service = instance ?: return false
+      if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) return false
+      return runCatching { service.snoozeNotification(key, minutes * 60_000L) }.isSuccess
+    }
+
+    /** What tapping it would do, or its app when it has no tap of its own; null when there is neither. */
+    fun opener(context: Context, key: String): ((Context) -> Unit)? {
+      val service = instance ?: return null
+      val sbn = runCatching { service.activeNotifications.firstOrNull { it.key == key } }.getOrNull() ?: return null
+      val tap = sbn.notification.contentIntent
+      val app = context.packageManager.getLaunchIntentForPackage(sbn.packageName)
+      if (tap == null && app == null) return null
+      return { from ->
+        runCatching {
+          if (tap == null) {
+            from.startActivity(app!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+          } else if (android.os.Build.VERSION.SDK_INT >= 34) {
+            tap.send(from, 0, null, null, null, null, mayOpenScreen())
+          } else {
+            tap.send()
+          }
+          if (sbn.notification.flags and Notification.FLAG_AUTO_CANCEL != 0) dismiss(key)
+        }.onFailure { android.util.Log.w("PhoneThemes", "Notification couldn't open: ${it.javaClass.simpleName}") }
+      }
+    }
+
+    /** The app, or the person for that kind of notification, asked for it never to show on a lock screen. */
+    private fun isSecret(service: NotificationListenerService, sbn: StatusBarNotification): Boolean {
+      if (sbn.notification.visibility == Notification.VISIBILITY_SECRET) return true
+      if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) return false
+      return runCatching {
+        val ranking = NotificationListenerService.Ranking()
+        service.currentRanking.getRanking(sbn.key, ranking) &&
+          ranking.channel?.lockscreenVisibility == Notification.VISIBILITY_SECRET
+      }.getOrDefault(false)
+    }
+
+    private fun appLabel(context: Context, packageName: String): String = try {
+      val pm = context.packageManager
+      pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0)).toString()
+    } catch (e: Exception) {
+      packageName
     }
 
     // ---- What's playing ----
@@ -161,15 +267,12 @@ class NotificationCenterService : NotificationListenerService() {
       val artist = meta.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: meta.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
       val art = meta.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: meta.getBitmap(MediaMetadata.METADATA_KEY_ART)
       val state = c.playbackState
-      val duration = meta.getLong(MediaMetadata.METADATA_KEY_DURATION)
       return mapOf(
         "packageName" to c.packageName,
         "title" to (title ?: ""),
         "artist" to (artist ?: ""),
         "playing" to (state?.state == PlaybackState.STATE_PLAYING),
-        "position" to (state?.position?.toDouble() ?: 0.0),
-        "duration" to duration.toDouble(),
-        "art" to art?.let { toDataUri(it) },
+        "art" to art?.let { coverFor("${c.packageName}|$title|$artist|${it.width}x${it.height}", it) },
       )
     }
 
@@ -183,6 +286,18 @@ class NotificationCenterService : NotificationListenerService() {
         else -> return false
       }
       return true
+    }
+
+    /** The cover last encoded. It is asked for every two seconds, and only a new song needs encoding. */
+    private var coverOf: String? = null
+    private var cover: String = ""
+
+    private fun coverFor(song: String, bitmap: Bitmap): String {
+      if (song != coverOf) {
+        cover = toDataUri(bitmap)
+        coverOf = song
+      }
+      return cover
     }
 
     private fun toDataUri(bitmap: Bitmap): String {

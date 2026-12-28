@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, PermissionsAndroid, Platform } from 'react-native';
 
-import { LauncherKit, type CalendarEvent, type ControlStatus, type NowPlaying } from '../../modules/launcher-kit';
+import { LauncherKit, type CalendarEvent, type Contact, type NowPlaying, type PhoneStatus, type RecentCall } from '../../modules/launcher-kit';
+import { noted } from '../support/errorLog';
 
 /** Re-run `load` every `ms` while `active`, and when the launcher comes back to the front. */
 function usePoll(active: boolean, ms: number, load: () => void) {
   useEffect(() => {
     if (!active) return;
     const first = setTimeout(load, 0);
-    const id = setInterval(load, ms);
+    // Nothing is on screen while the launcher is in the background: skip those ticks.
+    const id = setInterval(() => AppState.currentState === 'active' && load(), ms);
     const sub = AppState.addEventListener('change', (s) => s === 'active' && load());
     return () => {
       clearTimeout(first);
@@ -18,21 +20,66 @@ function usePoll(active: boolean, ms: number, load: () => void) {
   }, [active, ms, load]);
 }
 
-async function ensure(kind: 'location' | 'calendar', ask: boolean) {
+const PERMISSION = {
+  location: PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION,
+  calendar: PermissionsAndroid.PERMISSIONS.READ_CALENDAR,
+  contacts: PermissionsAndroid.PERMISSIONS.READ_CONTACTS,
+  calls: PermissionsAndroid.PERMISSIONS.READ_CALL_LOG,
+};
+
+/** Whether the widget may read this; with `ask`, Android's own question is shown first when it may not yet. */
+async function ensure(kind: keyof typeof PERMISSION, ask: boolean) {
   if (Platform.OS !== 'android' || !LauncherKit) return false;
-  const permission =
-    kind === 'location'
-      ? PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION
-      : PermissionsAndroid.PERMISSIONS.READ_CALENDAR;
+  const permission = PERMISSION[kind];
   if (await PermissionsAndroid.check(permission)) return true;
   if (!ask) return false;
-  return (await PermissionsAndroid.request(permission)) === PermissionsAndroid.RESULTS.GRANTED;
+  if (kind === 'location' || kind === 'calendar') {
+    return (await PermissionsAndroid.request(permission)) === PermissionsAndroid.RESULTS.GRANTED;
+  }
+  // These two also call with one tap. Refused, a tap opens the phone's dial pad with the number instead.
+  const answers = await PermissionsAndroid.requestMultiple([permission, PermissionsAndroid.PERMISSIONS.CALL_PHONE]);
+  return answers[permission] === PermissionsAndroid.RESULTS.GRANTED;
 }
 
 // ---- Weather (Open-Meteo, no account needed) ----
 
-export type Weather = { place: string | null; temp: number; high: number; low: number; code: number; at: number };
-export type WeatherState =
+/** How old a saved reading is, in words, once it is an hour old or more; null while it is fresh. */
+export function weatherAge(at: number, now: number): string | null {
+  const hours = Math.floor((now - at) / 3600_000);
+  if (!(hours >= 1)) return null;
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.floor(hours / 24);
+  return days === 1 ? '1 day ago' : `${days} days ago`;
+}
+
+/** The few places that use °F; everywhere else °C. */
+const FAHRENHEIT_REGIONS = new Set(['US', 'LR', 'MM', 'BS', 'BZ', 'KY', 'PW']);
+function usesFahrenheit() {
+  try {
+    const region = new Intl.Locale(Intl.DateTimeFormat().resolvedOptions().locale).maximize().region;
+    return !!region && FAHRENHEIT_REGIONS.has(region);
+  } catch {
+    return false;
+  }
+}
+
+/** One hour of the forecast: the hour of day (0–23) there, its temperature and weather. */
+export type WeatherHour = { hour: number; temp: number; code: number; day: boolean };
+export type Weather = {
+  place: string | null;
+  temp: number;
+  high: number;
+  low: number;
+  code: number;
+  at: number;
+  /** Daylight now. Missing in readings saved by older versions. */
+  day?: boolean;
+  /** Now and the next 4 hours. Missing in readings saved by older versions. */
+  hours?: WeatherHour[];
+  /** Tomorrow's high. Missing in readings saved by older versions. */
+  tomorrow?: number;
+};
+type WeatherState =
   | { kind: 'unavailable' }
   | { kind: 'needs-permission' }
   | { kind: 'loading' }
@@ -40,12 +87,14 @@ export type WeatherState =
   | { kind: 'error' }
   | { kind: 'ready'; weather: Weather };
 
-const WEATHER_KEY = 'weatherCache';
+/** Per unit, so a cached °C reading is never shown as °F. */
+const weatherKey = () => `weatherCache:${usesFahrenheit() ? 'f' : 'c'}`;
 const WEATHER_MAX_AGE = 30 * 60 * 1000;
 
+/** The last weather reading saved on the phone (no network, no location), or null. */
 function cachedWeather(): Weather | null {
   try {
-    const raw = LauncherKit?.getSetting(WEATHER_KEY);
+    const raw = LauncherKit?.getSetting(weatherKey());
     return raw ? (JSON.parse(raw) as Weather) : null;
   } catch {
     return null;
@@ -59,7 +108,7 @@ export function useWeather(active: boolean) {
     return cached ? { kind: 'ready', weather: cached } : { kind: 'loading' };
   });
 
-  const load = useCallback(async (ask = false) => {
+  const loadWeather = useCallback(async (ask: boolean) => {
     if (!LauncherKit) return;
     const cached = cachedWeather();
     if (!ask && cached && Date.now() - cached.at < WEATHER_MAX_AGE) {
@@ -70,7 +119,7 @@ export function useWeather(active: boolean) {
       setState(cached ? { kind: 'ready', weather: cached } : { kind: 'needs-permission' });
       return;
     }
-    const loc = await LauncherKit.getLocationAsync();
+    const loc = await LauncherKit.getLocationAsync().catch(() => null);
     if (!loc) {
       setState(cached ? { kind: 'ready', weather: cached } : { kind: 'no-location' });
       return;
@@ -78,9 +127,20 @@ export function useWeather(active: boolean) {
     try {
       const url =
         `https://api.open-meteo.com/v1/forecast?latitude=${loc.latitude.toFixed(3)}&longitude=${loc.longitude.toFixed(3)}` +
-        '&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto';
-      const res = await fetch(url);
-      const json = await res.json();
+        '&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day' +
+        '&daily=temperature_2m_max,temperature_2m_min&forecast_days=2&timezone=auto' +
+        `&temperature_unit=${usesFahrenheit() ? 'fahrenheit' : 'celsius'}`;
+      // A stalled connection must not leave the widget on "loading" for ever.
+      const abort = new AbortController();
+      const timer = setTimeout(() => abort.abort(), 12000);
+      let json;
+      try {
+        const res = await fetch(url, { signal: abort.signal });
+        if (!res.ok) throw new Error(`weather ${res.status}`);
+        json = await res.json();
+      } finally {
+        clearTimeout(timer);
+      }
       const weather: Weather = {
         place: loc.place,
         temp: Math.round(json.current.temperature_2m),
@@ -88,13 +148,28 @@ export function useWeather(active: boolean) {
         high: Math.round(json.daily.temperature_2m_max[0]),
         low: Math.round(json.daily.temperature_2m_min[0]),
         at: Date.now(),
+        day: json.current.is_day !== 0,
+        hours: nextHours(json),
+        tomorrow: json.daily.temperature_2m_max[1] == null ? undefined : Math.round(json.daily.temperature_2m_max[1]),
       };
-      LauncherKit.setSetting(WEATHER_KEY, JSON.stringify(weather));
+      LauncherKit.setSetting(weatherKey(), JSON.stringify(weather));
       setState({ kind: 'ready', weather });
     } catch {
       setState(cached ? { kind: 'ready', weather: cached } : { kind: 'error' });
     }
   }, []);
+
+  const busy = useRef(false);
+  const load = useCallback(async (ask = false) => {
+    // A tap that asks for permission is never dropped because a quiet refresh is still running.
+    if (!LauncherKit || (busy.current && !ask)) return;
+    busy.current = true;
+    try {
+      await loadWeather(ask);
+    } finally {
+      busy.current = false;
+    }
+  }, [loadWeather]);
 
   const poll = useCallback(() => void load(false), [load]);
   usePoll(active, 10 * 60 * 1000, poll);
@@ -102,10 +177,34 @@ export function useWeather(active: boolean) {
   return { state, request: () => void load(true) };
 }
 
-/** WMO weather code → icon and words. */
-export function describeWeather(code: number): { icon: string; label: string } {
-  if (code === 0) return { icon: 'sunny', label: 'Clear' };
-  if (code <= 2) return { icon: 'partly-sunny', label: 'Partly cloudy' };
+type HourlyJson = {
+  current?: { time?: string };
+  hourly?: { time?: string[]; temperature_2m?: number[]; weather_code?: number[]; is_day?: number[] };
+};
+
+/** This hour and the next 4, from Open-Meteo's hourly lists (times are local to the place, like current.time). */
+function nextHours(json: HourlyJson): WeatherHour[] {
+  const h = json.hourly;
+  const now = json.current?.time?.slice(0, 13);
+  if (!h?.time || !h.temperature_2m || !h.weather_code || !now) return [];
+  const start = h.time.findIndex((t) => t.slice(0, 13) === now);
+  if (start < 0) return [];
+  const out: WeatherHour[] = [];
+  for (let i = start; i < Math.min(start + 5, h.time.length); i++) {
+    out.push({
+      hour: Number(h.time[i].slice(11, 13)),
+      temp: Math.round(h.temperature_2m[i]),
+      code: h.weather_code[i],
+      day: (h.is_day?.[i] ?? 1) !== 0,
+    });
+  }
+  return out;
+}
+
+/** WMO weather code → icon and words. At night clear skies get the moon. */
+export function describeWeather(code: number, day = true): { icon: string; label: string } {
+  if (code === 0) return { icon: day ? 'sunny' : 'moon', label: 'Clear' };
+  if (code <= 2) return { icon: day ? 'partly-sunny' : 'cloudy-night', label: 'Partly cloudy' };
   if (code === 3) return { icon: 'cloudy', label: 'Cloudy' };
   if (code <= 48) return { icon: 'cloudy', label: 'Fog' };
   if (code <= 57) return { icon: 'rainy', label: 'Drizzle' };
@@ -118,9 +217,20 @@ export function describeWeather(code: number): { icon: string; label: string } {
 
 // ---- Calendar ----
 
-export type CalendarState =
+type CalendarState =
   | { kind: 'unavailable' | 'needs-permission' | 'loading' }
   | { kind: 'ready'; event: CalendarEvent | null };
+
+/**
+ * An all-day event is stored from midnight to midnight UTC, so east of London it still "runs" for some hours into
+ * the next day (until 5:30 am in India). True when its last day is already past here.
+ */
+export function isOverAllDay(event: CalendarEvent, now: Date) {
+  if (!event.allDay) return false;
+  const two = (n: number) => String(n).padStart(2, '0');
+  const today = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+  return new Date(event.end - 1).toISOString().slice(0, 10) < today;
+}
 
 export function useNextEvent(active: boolean) {
   const [state, setState] = useState<CalendarState>(() => ({ kind: LauncherKit ? 'loading' : 'unavailable' }));
@@ -131,7 +241,12 @@ export function useNextEvent(active: boolean) {
       setState({ kind: 'needs-permission' });
       return;
     }
-    setState({ kind: 'ready', event: await LauncherKit.getNextEventAsync() });
+    try {
+      const event = await LauncherKit.getNextEventAsync();
+      setState({ kind: 'ready', event: event && !isOverAllDay(event, new Date()) ? event : null });
+    } catch {
+      setState({ kind: 'ready', event: null });
+    }
   }, []);
 
   const poll = useCallback(() => void load(false), [load]);
@@ -140,7 +255,70 @@ export function useNextEvent(active: boolean) {
   return { state, request: () => void load(true) };
 }
 
+// ---- Contacts and calls ----
+
+/** A list read when the widget comes into view: undefined until known, null while it is not allowed. */
+function useAllowed<T>(active: boolean, kind: 'contacts' | 'calls', get: () => Promise<T[]> | undefined) {
+  const [items, setItems] = useState<T[] | null>();
+  const load = useCallback(
+    async (ask = false) => {
+      try {
+        setItems((await ensure(kind, ask)) ? ((await get()) ?? []) : null);
+      } catch (e) {
+        noted('Widgets')(e);
+        setItems((shown) => shown ?? []);
+      }
+    },
+    [kind, get],
+  );
+  const poll = useCallback(() => void load(false), [load]);
+  usePoll(active, 5 * 60 * 1000, poll);
+  return { items, request: () => void load(true) };
+}
+
+const readContacts = () => LauncherKit?.getContactsAsync();
+const readCalls = () => LauncherKit?.getRecentCallsAsync(8);
+
+/** The starred contacts, or the first ones by name when none is starred. */
+export function useFavourites(active: boolean) {
+  const { items, request } = useAllowed<Contact>(active, 'contacts', readContacts);
+  const starred = items?.filter((c) => c.starred);
+  return { people: starred?.length ? starred.slice(0, 4) : items && items.slice(0, 4), request };
+}
+
+/** The latest calls, newest first. */
+export function useRecentCalls(active: boolean) {
+  const { items, request } = useAllowed<RecentCall>(active, 'calls', readCalls);
+  return { calls: items, request };
+}
+
 // ---- Now playing ----
+
+type LastMusic = { packageName: string; title: string };
+const LAST_MUSIC_KEY = 'lastMusic';
+let lastMusicMemo: string | null = null;
+
+/** Saved only when it changes, so the 2-second poll doesn't write to storage each time. */
+function rememberMusic(p: NowPlaying) {
+  const value = JSON.stringify({ packageName: p.packageName, title: p.title ?? '' });
+  if (value === lastMusicMemo) return;
+  lastMusicMemo = value;
+  try {
+    LauncherKit?.setSetting(LAST_MUSIC_KEY, value);
+  } catch (e) {
+    noted('Widgets')(e);
+  }
+}
+
+/** The app and song that played last, for the "Resume" card when nothing is playing. */
+export function lastMusic(): LastMusic | null {
+  try {
+    const raw = lastMusicMemo ?? LauncherKit?.getSetting(LAST_MUSIC_KEY);
+    return raw ? (JSON.parse(raw) as LastMusic) : null;
+  } catch {
+    return null;
+  }
+}
 
 export function useNowPlaying(active: boolean) {
   const [state, setState] = useState<{ access: boolean | null; playing: NowPlaying | null }>({
@@ -150,8 +328,15 @@ export function useNowPlaying(active: boolean) {
 
   const load = useCallback(() => {
     if (!LauncherKit) return;
-    const access = LauncherKit.hasNotificationAccess();
-    setState({ access, playing: access ? LauncherKit.getNowPlaying() : null });
+    try {
+      const access = LauncherKit.hasNotificationAccess();
+      const playing = access ? LauncherKit.getNowPlaying() : null;
+      if (playing?.packageName) rememberMusic(playing);
+      // The same song in the same state: keep what is there, so nothing redraws every two seconds.
+      setState((was) => (was.access === access && JSON.stringify(was.playing) === JSON.stringify(playing) ? was : { access, playing }));
+    } catch {
+      // The notification listener is reconnecting: keep what is shown.
+    }
   }, []);
   usePoll(active, 2000, load);
 
@@ -165,14 +350,69 @@ export function useNowPlaying(active: boolean) {
 
 // ---- Battery ----
 
+/** Where this discharge started (level and time), saved so the estimate survives the launcher restarting. */
+type DrainStart = { level: number; at: number };
+const DRAIN_KEY = 'batteryDrain';
+
+function readDrain(): DrainStart | null {
+  try {
+    const raw = LauncherKit?.getSetting(DRAIN_KEY);
+    return raw ? (JSON.parse(raw) as DrainStart) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Rough hours left from how fast the battery has dropped since it was last unplugged: null until it has
+ * dropped at least 3% over 20 minutes or more, or while charging. Readings older than 12 hours start over.
+ */
+function hoursLeft(level: number | null, charging: boolean | undefined, now: number): number | null {
+  if (level == null) return null;
+  let start = readDrain();
+  if (charging || !start || level > start.level || now - start.at > 12 * 3600_000) {
+    start = { level, at: now };
+    try {
+      LauncherKit?.setSetting(DRAIN_KEY, JSON.stringify(start));
+    } catch (e) {
+      noted('Widgets')(e);
+    }
+    return null;
+  }
+  const dropped = start.level - level;
+  const hours = (now - start.at) / 3600_000;
+  if (charging || dropped < 3 || hours < 1 / 3) return null;
+  return Math.max(0, Math.round(level / (dropped / hours)));
+}
+
+type BatteryStatus = Pick<PhoneStatus, 'batteryLevel' | 'charging'> & {
+  /** Earbuds' level (0–100), or null with none connected. */
+  buds: number | null;
+  /** Rough hours left, or null when it can't be told yet. */
+  hoursLeft: number | null;
+};
+
 export function useBattery(active: boolean) {
-  const [status, setStatus] = useState<Pick<ControlStatus, 'batteryLevel' | 'charging'> | null>(null);
+  const [status, setStatus] = useState<BatteryStatus | null>(null);
   const load = useCallback(() => {
     try {
-      const s = LauncherKit?.getControlStatus();
-      if (s) setStatus({ batteryLevel: s.batteryLevel, charging: s.charging });
-    } catch {
-      // ignore
+      const s = LauncherKit?.getPhoneStatus();
+      if (!s) return;
+      let buds: number | null = null;
+      try {
+        const b = LauncherKit?.getBudsBattery();
+        buds = typeof b === 'number' && b >= 0 && b <= 100 ? b : null;
+      } catch {
+        buds = null;
+      }
+      setStatus({
+        batteryLevel: s.batteryLevel,
+        charging: s.charging,
+        buds,
+        hoursLeft: hoursLeft(s.batteryLevel, s.charging, Date.now()),
+      });
+    } catch (e) {
+      noted('Widgets')(e);
     }
   }, []);
   usePoll(active, 30000, load);

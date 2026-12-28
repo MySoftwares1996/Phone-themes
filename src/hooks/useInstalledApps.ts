@@ -2,45 +2,83 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { LauncherKit, type DefaultApps, type InstalledApp } from '../../modules/launcher-kit';
-import { PHONE_APP_ID } from '../dialer/phoneApp';
+import { noted } from '../support/errorLog';
 
 const NO_DEFAULTS: DefaultApps = { phone: null, messages: null, browser: null, camera: null };
+const CACHE_KEY = 'installedAppsCache';
+const DEFAULTS_KEY = 'defaultAppsCache';
+
+function readCache<T>(key: string, fallback: T): T {
+  try {
+    const raw = LauncherKit?.getSetting(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+/** Keeps the last answer, so the next start shows the home screen at once. */
+function writeCache(key: string, value: unknown) {
+  try {
+    LauncherKit?.setSetting(key, JSON.stringify(value));
+  } catch {
+    // not critical
+  }
+}
+
+/** At most one reload of the app list in this time (the rest wait for its end). */
+const RELOAD_GAP_MS = 8000;
 
 /** Installed apps and the phone's default dock apps; reloads when the launcher comes back to the front. */
 export function useInstalledApps() {
-  const [apps, setApps] = useState<InstalledApp[]>([]);
-  const [defaults, setDefaults] = useState<DefaultApps>(NO_DEFAULTS);
+  // Start from what was shown last time (instant), then check the phone in the background.
+  const [apps, setApps] = useState<InstalledApp[]>(() => readCache<InstalledApp[]>(CACHE_KEY, []));
+  const [defaults, setDefaults] = useState<DefaultApps>(() => readCache(DEFAULTS_KEY, NO_DEFAULTS));
 
   const reload = useCallback(() => {
     if (!LauncherKit) return;
     LauncherKit.getInstalledAppsAsync()
-      .then((list) =>
-        // Add the built-in Phone app (part of this launcher, so not in the list).
-        setApps(
-          [...list, { packageName: PHONE_APP_ID, label: 'Phone' }].sort((a, b) =>
-            a.label.toLowerCase().localeCompare(b.label.toLowerCase()),
-          ),
-        ),
-      )
-      .catch(() => {});
-    LauncherKit.getDefaultAppsAsync()
-      .then((d) => {
-        // When it is the default phone app, the dock shows it in place of the generic phone shortcut.
-        let ours = false;
-        try {
-          ours = LauncherKit?.isDefaultDialer() ?? false;
-        } catch {}
-        setDefaults(ours || !d.phone ? { ...d, phone: PHONE_APP_ID } : d);
+      .then((fresh) => {
+        // Unchanged lists keep their identity: no re-render, no icon reloading.
+        setApps((prev) => {
+          if (JSON.stringify(prev) === JSON.stringify(fresh)) return prev;
+          writeCache(CACHE_KEY, fresh);
+          return fresh;
+        });
       })
-      .catch(() => {});
+      .catch(noted('useInstalledApps'));
+    LauncherKit.getDefaultAppsAsync()
+      .then((fresh) => {
+        setDefaults((prev) => {
+          if (JSON.stringify(prev) === JSON.stringify(fresh)) return prev;
+          writeCache(DEFAULTS_KEY, fresh);
+          return fresh;
+        });
+      })
+      .catch(noted('useInstalledApps'));
   }, []);
 
   useEffect(() => {
     reload();
+    // Picks up installs and uninstalls on the way back home. Reading every app's name is real work, so quick
+    // back-and-forth (open an app, Home, another app, Home...) reads once, and a change shows within seconds.
+    let last = Date.now();
+    let pending: ReturnType<typeof setTimeout> | undefined;
+    const run = () => {
+      pending = undefined;
+      last = Date.now();
+      reload();
+    };
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') reload(); // picks up installs and uninstalls
+      if (state !== 'active' || pending) return;
+      const wait = RELOAD_GAP_MS - (Date.now() - last);
+      if (wait <= 0) run();
+      else pending = setTimeout(run, wait);
     });
-    return () => sub.remove();
+    return () => {
+      sub.remove();
+      clearTimeout(pending);
+    };
   }, [reload]);
 
   return { apps, defaults, available: !!LauncherKit };

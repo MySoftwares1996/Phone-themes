@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older: what stays out of the Google backup. -->
+<full-backup-content>
+    <exclude domain="file" path="CallRecordings/" />
+    <exclude domain="file" path="logs/" />
+    <exclude domain="sharedpref" path="dialer_settings.xml" />
+    <exclude domain="sharedpref" path="dialer_focus_calls.xml" />
+</full-backup-content>

@@ -1,0 +1,40 @@
+<resources>
+    <string name="dialer_app_name">Dialer</string>
+    <string name="dialer_recording_call">Recording call</string>
+    <string name="dialer_call_recording_channel">Call recording</string>
+    <string name="dialer_incoming_call">Incoming call</string>
+    <string name="dialer_ongoing_call">Ongoing call</string>
+    <string name="dialer_decline">Decline</string>
+    <string name="dialer_answer">Answer</string>
+    <string name="dialer_hang_up">Hang up</string>
+    <string name="dialer_speaker">Speaker</string>
+    <string name="dialer_mute">Mute</string>
+    <string name="dialer_missed_call">Missed call</string>
+    <string name="dialer_missed_calls_channel">Missed calls</string>
+    <string name="dialer_call_back">Call back</string>
+    <string name="dialer_message">Message</string>
+    <string name="dialer_remind_15">In 15 min</string>
+    <string name="dialer_digest_channel">Missed call summary</string>
+    <plurals name="dialer_digest_title">
+        <item quantity="one">%d missed call to return</item>
+        <item quantity="other">%d missed calls to return</item>
+    </plurals>
+    <string name="dialer_private_number">Private number</string>
+    <string name="dialer_sim_label">SIM %1$d · %2$s</string>
+    <string name="dialer_sms_failed">Couldn\'t send the message.</string>
+    <string name="dialer_incoming_channel">Incoming calls</string>
+    <string name="dialer_ongoing_channel">Ongoing calls</string>
+    <string name="dialer_reminders_channel">Call reminders</string>
+    <string name="dialer_reminder_title_fmt">Call back %1$s</string>
+    <string name="dialer_reminder_text">You asked to be reminded about this call.</string>
+    <string name="dialer_recording_failed">Couldn\'t start recording</string>
+    <string name="dialer_recording_saved">Recording saved (Settings › Recordings)</string>
+    <string name="dialer_call_permission_needed">Phone permission is required to place calls</string>
+    <string name="dialer_call_failed">Unable to place call</string>
+    <string name="dialer_conference_call">Conference call</string>
+    <string name="dialer_sim">SIM</string>
+    <string name="dialer_device_storage">Phone</string>
+    <string name="dialer_action_message">Message</string>
+    <string name="dialer_action_voice">Voice call</string>
+    <string name="dialer_action_video">Video call</string>
+</resources>

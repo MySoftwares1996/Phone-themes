@@ -1,26 +1,40 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
-import { useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useEffect, useMemo, useState, type ComponentRef, type RefObject } from 'react';
 import {
   Animated,
   FlatList,
   PanResponder,
-  type GestureResponderHandlers,
-  Linking,
-  Pressable,
   StyleSheet,
-  Text,
-  TextInput,
   View,
-  type TextInputInstance,
+  type GestureResponderHandlers,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SoftPressable as Pressable } from '../design/SoftPressable';
+import { Text } from '../design/systemFont';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { InstalledApp } from '../../modules/launcher-kit';
+import { groupApps, type AppGroup } from '../appGroups';
+import { groupTitle, useGroupConfig, useGroupMoves } from '../appMenu';
+import { useBackLayer } from '../backStack';
+import { over } from '../design/blend';
+import { appGrid, radius, space, type } from '../design/tokens';
+import { usePowerSave } from '../hooks/powerSave';
+import { byUse, getOpenedApps } from '../openedApps';
+import { recentlyAdded } from '../recentlyAdded';
 import type { SheetController } from '../hooks/useHomeSheets';
-import { ICON_SPACING, useLauncherSettings } from '../settings/LauncherSettings';
-import { useTheme } from '../theme/ThemeContext';
-import { Glass } from './Glass';
-import { InstalledAppIcon, openApp } from './InstalledAppIcon';
+import { md, ink } from '../pixel/md';
+import { useLightScheme } from '../pixel/scheme';
+import { ICON_DP } from '../settings/homeOptions';
+import { useLauncherSettings } from '../settings/LauncherSettings';
+import { THEMES } from '../settings/themes';
+import { ThemeProvider, useTheme } from '../theme/ThemeContext';
+import { GroupCard } from './GroupCard';
+import { GroupPopup } from './GroupPopup';
+import { InstalledAppIcon } from './InstalledAppIcon';
+import { SearchBar } from './SearchBar';
+import { StatusBarBand } from './StatusBarBand';
 
 type Props = {
   /** Whether the drawer is (or is settling) open. */
@@ -31,9 +45,11 @@ type Props = {
   blurTarget: RefObject<ComponentRef<typeof View> | null>;
   apps: InstalledApp[];
   available: boolean;
-  /** Open with the keyboard up, ready to search. */
-  focusSearch?: boolean;
   onClose: () => void;
+  /** Opens the search screen. */
+  onSearch: () => void;
+  /** The search screen lies over the drawer. */
+  covered: boolean;
 };
 
 /**
@@ -46,8 +62,10 @@ type Props = {
 class TopOfListGesture {
   readonly handlers: GestureResponderHandlers;
   private atTop = true;
-  private list: FlatList<InstalledApp> | null = null;
+  private list: FlatList<unknown> | null = null;
   private onLeftTop: () => void = () => {};
+  /** Whether the list itself (not an open group's box) rests at its top. */
+  private rests = true;
 
   constructor() {
     this.handlers = PanResponder.create({
@@ -57,7 +75,10 @@ class TopOfListGesture {
       onPanResponderRelease: (_, g) => {
         const offset = Math.max(0, -g.dy - g.vy * 350); // carry on a little, like a flick
         this.list?.scrollToOffset({ offset, animated: true });
-        if (offset > 0) this.onLeftTop();
+        if (offset > 0) {
+          this.rests = false;
+          this.onLeftTop();
+        }
       },
     }).panHandlers;
   }
@@ -66,8 +87,21 @@ class TopOfListGesture {
     this.atTop = atTop;
   }
 
-  setList(list: FlatList<InstalledApp> | null) {
+  setList(list: FlatList<unknown> | null) {
     this.list = list;
+  }
+
+  get restsAtTop() {
+    return this.rests;
+  }
+
+  setRestsAtTop(rests: boolean) {
+    this.rests = rests;
+  }
+
+  toTop() {
+    this.rests = true;
+    this.list?.scrollToOffset({ offset: 0, animated: false });
   }
 
   setOnLeftTop(fn: () => void) {
@@ -75,37 +109,46 @@ class TopOfListGesture {
   }
 }
 
-/** Matches the start of any word first, then anywhere in the name. */
-function filterApps(apps: InstalledApp[], query: string): InstalledApp[] {
-  const q = query.trim().toLowerCase();
-  if (!q) return apps;
-  const wordStart: InstalledApp[] = [];
-  const anywhere: InstalledApp[] = [];
-  for (const app of apps) {
-    const label = app.label.toLowerCase();
-    if (label.startsWith(q) || label.split(/\s+/).some((w) => w.startsWith(q))) wordStart.push(app);
-    else if (label.includes(q) || app.packageName.toLowerCase().includes(q)) anywhere.push(app);
-  }
-  return [...wordStart, ...anywhere];
-}
+/** The dark sheet's tint, and the solid colour it sits on. */
+const SHEET_RGBA = 'rgba(18,18,26,0.55)';
+const SHEET_BASE = [18, 18, 26] as const;
+/** The room the floating Search button takes at the foot of the list. */
+const SEARCH_ROOM = 64;
 
-export function AppDrawer({
-  open,
-  controller,
-  blurTarget,
-  apps,
-  available,
-  focusSearch = false,
-  onClose,
-}: Props) {
-  const theme = useTheme();
+/** Packages as the installed apps they are, in the same order; those gone meanwhile are left out. */
+const appsOf = (packages: string[], apps: InstalledApp[]) =>
+  packages.flatMap((p) => apps.find((a) => a.packageName === p) ?? []);
+
+/** A row of the list: one app, or one App Library group. */
+type Entry = InstalledApp | AppGroup;
+
+/** Every app on the phone, as one A to Z grid or in App Library groups, with a way to search when that is on. */
+export function AppDrawer({ open, controller, blurTarget, apps, available, onClose, onSearch, covered }: Props) {
   const { settings } = useLauncherSettings();
-  const [query, setQuery] = useState('');
-  const inputRef = useRef<TextInputInstance>(null);
-  const cellWidth = `${100 / settings.columns}%` as const;
-  const spacing = ICON_SPACING[settings.iconSpacing];
-
-  const results = useMemo(() => filterApps(apps, query), [apps, query]);
+  const [groupName, setGroupName] = useState<string | null>(null);
+  const [listHeight, setListHeight] = useState(0);
+  const baseTheme = useTheme();
+  // The App Library is dark glass whatever the phone's theme.
+  const library = settings.drawerView === 'library';
+  const light = useLightScheme() && !library;
+  // In the light scheme: a light sheet, so app names are dark (the icons draw them in the theme's text colour).
+  const theme = useMemo(
+    () => (light ? { ...baseTheme, colors: { ...baseTheme.colors, text: ink.text, textMuted: ink.muted } } : baseTheme),
+    [baseTheme, light],
+  );
+  const saving = usePowerSave();
+  const glass = !!blurTarget && !saving;
+  // The dark drawer fills the whole screen: the boxes pass under the clock and the Search button, fading out.
+  // The light one keeps its strip behind the clock, whose figures are always white.
+  const seamless = !light;
+  const insets = useSafeAreaInsets();
+  const hasSearch = available && settings.searchBar;
+  // The App Library's search sits at its top, as on an iPhone; the plain grid keeps the small button at the foot.
+  const searchOnTop = library && hasSearch;
+  const topPad = searchOnTop ? space.sm : seamless ? insets.top + space.md : space.lg;
+  const bottomPad = seamless ? insets.bottom + (hasSearch && !searchOnTop ? SEARCH_ROOM : space.lg) : space.xxl;
+  /** The drawer's own colour at its top (0) or bottom (2), for the fades. */
+  const edge = (i: 0 | 2, alpha: number) => over(library ? THEMES[settings.theme].glow[i] : SHEET_RGBA, SHEET_BASE, alpha);
 
   const [atTop, setAtTop] = useState(true);
   const [topGesture] = useState(() => new TopOfListGesture());
@@ -113,154 +156,180 @@ export function AppDrawer({
     topGesture.setAtTop(atTop);
     controller.setAtScrollStart(atTop);
   }, [atTop, topGesture, controller]);
-  useEffect(() => topGesture.setOnLeftTop(() => setAtTop(false)), [topGesture]);
-  const onScrollSettled = (y: number) => setAtTop(y <= 0);
-  const trimmed = query.trim();
-
-  const close = () => {
-    setQuery('');
-    onClose();
-  };
-
-  // Clear the search when the drawer has been swiped away.
+  // Closed: next time it opens at the first screen again.
   const [wasOpen, setWasOpen] = useState(open);
   if (wasOpen !== open) {
     setWasOpen(open);
-    if (!open) setQuery('');
-  }
-
-  useEffect(() => {
-    if (!open || !focusSearch) return;
-    const t = setTimeout(() => inputRef.current?.focus(), 150);
-    return () => clearTimeout(t);
-  }, [open, focusSearch]);
-
-  const searchWeb = () => {
-    if (!trimmed) return;
-    close();
-    Linking.openURL(`https://www.google.com/search?q=${encodeURIComponent(trimmed)}`).catch(() => {});
-  };
-
-  // Enter opens the top match, or searches the web when nothing matches.
-  const submit = () => {
-    if (trimmed && results.length > 0) {
-      openApp(results[0].packageName);
-      close();
-    } else {
-      searchWeb();
+    if (!open) {
+      setGroupName(null);
+      setAtTop(true);
     }
+  }
+  useEffect(() => {
+    if (open) return;
+    // Once the sheet has slid away, so the jump is not seen.
+    const id = setTimeout(() => topGesture.toTop(), 300);
+    return () => clearTimeout(id);
+  }, [open, topGesture]);
+  const moves = useGroupMoves();
+  const groupConfig = useGroupConfig();
+  // Made again each time the drawer opens or closes, so the boxes don't move while a finger is on them.
+  const groups = useMemo(() => {
+    if (!library) return [];
+    const special = [
+      { name: 'Suggestions', apps: settings.suggestions ? appsOf(getOpenedApps(), apps).slice(0, 7) : [] },
+      { name: 'Recently Added', apps: appsOf(recentlyAdded(apps), apps) },
+    ];
+    // In every box the most opened app comes first.
+    return [...special, ...groupApps(apps, moves, groupConfig.custom).map((g) => ({ ...g, title: groupTitle(g.name, groupConfig) }))].filter((g) => g.apps.length > 0).map((g) => ({ ...g, apps: byUse(g.apps) }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [library, apps, open, settings.suggestions, moves, groupConfig]);
+  const group = groups.find((g) => g.name === groupName);
+  // An open group is a box over the groups, which stay where they were.
+  const showGroups = library;
+  const popup = showGroups ? group : undefined;
+  // The last app of the open group was moved away: back to the groups.
+  if (groupName !== null && groups.length > 0 && !group) {
+    setGroupName(null);
+    setAtTop(false);
+  }
+  const data: Entry[] = showGroups ? groups : apps;
+  const columns = showGroups ? 2 : settings.columns;
+  // As many rows on one screen as chosen, but never so low that an icon and its name do not fit.
+  const rowHeight = Math.max(ICON_DP[settings.iconSize] + 30, Math.floor((listHeight - (seamless ? topPad + bottomPad : space.lg)) / settings.rows));
+  const [width, setWidth] = useState(0);
+  const tile = width ? Math.min(ICON_DP[settings.iconSize], Math.floor((width - appGrid.pad * 2) / settings.columns) - 6) : ICON_DP[settings.iconSize];
+
+  const goTo = (name: string | null) => {
+    setGroupName(name);
+    // A group's box starts at its top; the groups behind it are where they were left.
+    setAtTop(name !== null || topGesture.restsAtTop);
+  };
+  useBackLayer(open && !!group, () => goTo(null));
+  useEffect(() => topGesture.setOnLeftTop(() => setAtTop(false)), [topGesture]);
+  const onScrollSettled = (y: number) => setAtTop(y <= 0);
+  const onListSettled = (y: number) => {
+    topGesture.setRestsAtTop(y <= 0);
+    onScrollSettled(y);
   };
 
   return (
-    <Animated.View
-      style={[StyleSheet.absoluteFill, { transform: [{ translateY: controller.translateY }] }]}
-      pointerEvents={open ? 'auto' : 'none'}
-      accessibilityElementsHidden={!open}
-      importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
-      {...controller.sheetHandlers}
-    >
-      <BlurView
-        blurTarget={blurTarget}
-        blurMethod="dimezisBlurViewSdk31Plus"
-        intensity={90}
-        tint="dark"
-        style={styles.fill}
+    <ThemeProvider value={theme}>
+      <Animated.View
+        style={[StyleSheet.absoluteFill, { transform: [{ translateY: controller.translateY }] }]}
+        pointerEvents={open ? 'auto' : 'none'}
+        accessibilityElementsHidden={!open || covered}
+        importantForAccessibility={open && !covered ? 'auto' : 'no-hide-descendants'}
+        {...controller.sheetHandlers}
       >
-        <SafeAreaView style={styles.fill}>
-          <View style={styles.handleArea}>
-            <View style={[styles.handle, { backgroundColor: theme.colors.textMuted }]} />
-          </View>
-          <View style={styles.header}>
-            <Glass radius={23} style={styles.search}>
-              <Text style={styles.searchIcon}>🔍</Text>
-              <TextInput
-                ref={inputRef}
-                value={query}
-                onChangeText={setQuery}
-                onSubmitEditing={submit}
-                placeholder="Search apps"
-                placeholderTextColor={theme.colors.textMuted}
-                returnKeyType="search"
-                autoCorrect={false}
-                autoCapitalize="none"
-                style={[styles.input, { color: theme.colors.text }]}
-              />
-              {query ? (
-                <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setQuery('')} hitSlop={10}>
-                  <Text style={[styles.clear, { color: theme.colors.textMuted }]}>✕</Text>
+        {/* Behind the sheet's rounded corners too, so the strip and the sheet read as one. */}
+        {!seamless && <StatusBarBand />}
+        {/* The home screen, blurred, under a milky tint. Hot or on Battery saver: no live blur, a plain sheet instead,
+            which is real work saved for the phone. */}
+        <BlurView
+          blurTarget={blurTarget}
+          blurMethod={glass ? 'dimezisBlurViewSdk31Plus' : 'none'}
+          intensity={80}
+          tint={light ? 'light' : 'dark'}
+          style={[styles.sheet, !seamless && styles.rounded, { backgroundColor: glass ? (light ? 'rgba(255,255,255,0.4)' : SHEET_RGBA) : library ? '#1D2233' : md.surface }]}
+        >
+          {library && <LinearGradient pointerEvents="none" colors={THEMES[settings.theme].glow} style={StyleSheet.absoluteFill} />}
+          {library && <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.darker]} />}
+          <SafeAreaView style={styles.fill} edges={seamless ? ['left', 'right'] : ['left', 'right', 'bottom']}>
+            {!seamless && (
+              <View style={styles.handleArea}>
+                <View style={[styles.handle, { backgroundColor: theme.colors.textMuted }]} />
+              </View>
+            )}
+            {searchOnTop && (
+              <View style={{ paddingTop: insets.top + space.sm, paddingHorizontal: space.lg }}>
+                <Pressable accessibilityRole="search" accessibilityLabel="Search apps and web" onPress={onSearch} style={styles.libraryPill}>
+                  <Ionicons name="search" size={18} color="rgba(255,255,255,0.7)" />
+                  <Text style={styles.libraryText}>App Library</Text>
                 </Pressable>
-              ) : null}
-            </Glass>
-            <Pressable accessibilityRole="button" onPress={close} hitSlop={12}>
-              <Text style={[styles.close, { color: theme.colors.accent }]}>Done</Text>
-            </Pressable>
-          </View>
-
-          {available ? (
-            <View style={styles.fill} {...topGesture.handlers}>
-              <FlatList
-                ref={(list) => topGesture.setList(list)}
-                key={settings.columns /* numColumns can't change on the fly */}
-                scrollEnabled={!atTop}
-                data={results}
-                numColumns={settings.columns}
-                keyExtractor={(a) => a.packageName}
-                keyboardShouldPersistTaps="handled"
-                keyboardDismissMode="on-drag"
-                onScrollEndDrag={(e) => onScrollSettled(e.nativeEvent.contentOffset.y)}
-                onMomentumScrollEnd={(e) => onScrollSettled(e.nativeEvent.contentOffset.y)}
-                renderItem={({ item }) => (
-                  <View style={{ width: cellWidth, marginBottom: spacing.gap }}>
-                    {/* Opening an app hides the drawer, so Home returns to the home screen. */}
-                    <InstalledAppIcon app={item} width="100%" onOpened={close} />
-                  </View>
+              </View>
+            )}
+            {available ? (
+              <View style={styles.fill}>
+              <View
+                style={[styles.fill, popup && styles.behind]}
+                importantForAccessibility={popup ? 'no-hide-descendants' : 'auto'}
+                onLayout={(e) => {
+                  setListHeight(e.nativeEvent.layout.height);
+                  setWidth(e.nativeEvent.layout.width);
+                }}
+                {...topGesture.handlers}
+              >
+                <FlatList<Entry>
+                  // A new list for each view: a FlatList cannot change its number of columns.
+                  key={columns}
+                  ref={(list) => topGesture.setList(list as FlatList<unknown> | null)}
+                  scrollEnabled={!atTop}
+                  data={data}
+                  numColumns={columns}
+                  keyExtractor={(a) => ('packageName' in a ? a.packageName : a.name)}
+                  onScrollEndDrag={(e) => onListSettled(e.nativeEvent.contentOffset.y)}
+                  onMomentumScrollEnd={(e) => onListSettled(e.nativeEvent.contentOffset.y)}
+                  renderItem={({ item }) =>
+                    'packageName' in item ? (
+                      <View style={{ width: `${100 / settings.columns}%`, height: rowHeight }}>
+                        {/* Opening an app hides the drawer, so Home returns to the home screen. */}
+                        <InstalledAppIcon app={item} width="100%" tileSize={tile} onOpened={onClose} />
+                      </View>
+                    ) : (
+                      <GroupCard group={item} onOpenGroup={() => goTo(item.name)} onOpened={onClose} />
+                    )
+                  }
+                  contentContainerStyle={[styles.list, { paddingTop: topPad, paddingBottom: bottomPad }]}
+                />
+              </View>
+                {popup && <GroupPopup inset={seamless ? insets : undefined} group={popup} onClose={() => goTo(null)} onOpened={onClose} onScrolled={onScrollSettled} />}
+              </View>
+            ) : (
+              <Text style={[styles.empty, { color: theme.colors.textMuted }]}>
+                The app list is available in the Android build of the launcher.
+              </Text>
+            )}
+            {seamless && (
+              <>
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={[edge(0, 0.97), edge(0, 0.85), edge(0, 0)]}
+                  locations={[0, 0.55, 1]}
+                  style={[styles.fadeTop, { height: searchOnTop ? insets.top : insets.top + space.xl }]}
+                />
+                {!popup && (
+                  <LinearGradient pointerEvents="none" colors={[edge(2, 0), edge(2, 0.95), edge(2, 1)]} locations={[0, 0.4, 1]} style={[styles.fadeBottom, { height: bottomPad + space.sm }]} />
                 )}
-                ListEmptyComponent={
-                  trimmed ? (
-                    <Text style={[styles.empty, { color: theme.colors.textMuted }]}>
-                      No apps match “{trimmed}”
-                    </Text>
-                  ) : undefined
-                }
-                ListFooterComponent={
-                  trimmed ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={searchWeb}
-                      style={[styles.webSearch, { backgroundColor: theme.colors.searchBackground }]}
-                    >
-                      <Text style={[styles.webSearchText, { color: theme.colors.text }]} numberOfLines={1}>
-                        🌐  Search the web for “{trimmed}”
-                      </Text>
-                    </Pressable>
-                  ) : undefined
-                }
-                contentContainerStyle={[styles.list, { paddingHorizontal: spacing.pad }]}
-              />
-            </View>
-          ) : (
-            <Text style={[styles.empty, { color: theme.colors.textMuted }]}>
-              The app list is available in the Android build of the launcher.
-            </Text>
-          )}
-        </SafeAreaView>
-      </BlurView>
-    </Animated.View>
+              </>
+            )}
+            {/* The same small button as on the home screen, in the same place. It floats over the dark drawer. */}
+            {hasSearch && !searchOnTop && !(seamless && popup) && (
+              <View style={seamless ? [styles.floating, { bottom: insets.bottom + space.sm }] : styles.search} pointerEvents="box-none">
+                <SearchBar onPress={onSearch} />
+              </View>
+            )}
+          </SafeAreaView>
+        </BlurView>
+      </Animated.View>
+    </ThemeProvider>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  handleArea: { alignItems: 'center', paddingTop: 8 },
+  behind: { opacity: 0.12 },
+  darker: { backgroundColor: 'rgba(0,0,0,0.35)' },
+  libraryPill: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, minHeight: 48, borderRadius: 24, backgroundColor: 'rgba(255,255,255,0.16)', marginBottom: space.sm },
+  libraryText: { color: 'rgba(255,255,255,0.75)', fontSize: 18 },
+  sheet: { flex: 1, overflow: 'hidden' },
+  rounded: { borderTopLeftRadius: radius.large, borderTopRightRadius: radius.large },
+  fadeTop: { position: 'absolute', top: 0, left: 0, right: 0 },
+  fadeBottom: { position: 'absolute', bottom: 0, left: 0, right: 0 },
+  floating: { position: 'absolute', left: 0, right: 0 },
+  handleArea: { alignItems: 'center', paddingTop: space.sm },
   handle: { width: 40, height: 4, borderRadius: 2, opacity: 0.6 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 14 },
-  search: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, height: 46 },
-  searchIcon: { fontSize: 15, marginRight: 8 },
-  input: { flex: 1, fontSize: 16, paddingVertical: 0 },
-  clear: { fontSize: 16, paddingLeft: 8 },
-  close: { fontSize: 16, fontWeight: '600' },
-  list: { paddingBottom: 24 },
-  empty: { textAlign: 'center', marginTop: 32, paddingHorizontal: 32, fontSize: 15 },
-  webSearch: { marginHorizontal: 12, marginTop: 8, paddingVertical: 14, paddingHorizontal: 18, borderRadius: 16 },
-  webSearchText: { fontSize: 15, fontWeight: '600' },
+  list: { flexGrow: 1, paddingHorizontal: appGrid.pad },
+  search: { paddingVertical: space.sm },
+  empty: { textAlign: 'center', marginTop: space.huge, paddingHorizontal: space.huge, ...type.body },
 });

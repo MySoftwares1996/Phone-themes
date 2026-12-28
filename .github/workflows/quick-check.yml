@@ -1,0 +1,31 @@
+name: Quick check
+
+# About a minute, no emulator and no APK build: TypeScript, lint, logic and render tests, and the Android bundle.
+# Runs on every push to a work branch and by hand. It publishes nothing (over-the-air updates have their own workflow).
+# Same as running `bash scripts/check.sh` on a computer. Native behaviour still needs the emulator test or the phone.
+
+on:
+  push:
+    branches: ['claude/**']
+  workflow_dispatch:
+
+concurrency:
+  group: quick-check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Quick check
+        run: bash scripts/check.sh

@@ -1,0 +1,1421 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useLeftovers } from '../controlcenter/leftovers';
+import type { PhoneState } from '../controlcenter/native';
+import { gigabytes } from '../controlcenter/logic';
+import { daysLeftInYear, SOUND, weekNumber } from './widgetValues';
+import { CRYSTAL } from '../design/crystal';
+import { SOFT_SCROLL } from '../design/softScroll';
+import { SoftPressable as Pressable } from '../design/SoftPressable';
+import { Press } from '../components/Press';
+import { LinearGradient } from 'expo-linear-gradient';
+import { StatusBar } from 'expo-status-bar';
+import { Children, isValidElement, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import {
+  Animated,
+  AppState,
+  BackHandler,
+  Image,
+  PanResponder,
+  ScrollView,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { usePowerSave } from '../hooks/powerSave';
+
+import { useMutedApps } from '../controlcenter/muted';
+import { controlCenter } from '../controlcenter/native';
+import { LauncherKit, type AppNotification, type CalendarEvent, type InstalledApp } from '../../modules/launcher-kit';
+import { Grip, Minus } from '../components/editParts';
+import { openApp, useAppIcon } from '../components/InstalledAppIcon';
+import { reduceMotion } from '../design/motionPrefs';
+import { CARD_TEXT_CAP, Text, TextCap } from '../design/systemFont';
+import { onStatusChanged } from '../hooks/changeEvents';
+import { useLatest } from '../hooks/useLatest';
+import { useMinute } from '../hooks/useMinute';
+import { useNotifications } from '../hooks/useNotifications';
+import { launchIntent } from '../launch';
+import { readThemeId, THEMES } from '../settings/themes';
+import { noted } from '../support/errorLog';
+import { CITIES } from '../widgets/parts/clock';
+import { parseNote } from '../widgets/parts/notes';
+import { noteKey } from '../widgets/personalData';
+import { describeWeather, useNextEvent, useNowPlaying, useWeather, weatherAge } from '../widgets/useWidgetData';
+import { EmergencyCard } from './EmergencyCard';
+import { eventWhen } from './eventWhen';
+import {
+  askForEditor,
+  BUTTONS,
+  clockText,
+  loadLock,
+  lockScreenShown,
+  CLOCK_MAX,
+  CLOCK_MIN,
+  MAX_WIDGETS,
+  WALLPAPERS,
+  WIDGETS,
+  type LockButton,
+  type LockConfig,
+  type LockWidget,
+  type WidgetPlace,
+  hasWaves,
+  wavePalette,
+} from './config';
+import { Waves } from './Waves';
+import { LockClock, type ClockLook } from './LockClock';
+import { front } from '../dialer/native';
+
+/**
+ * The theme's lock screen. Anyone holding the phone can see it, so by default notifications show only their app and
+ * how many there are. Swiping up hands over to Android's own unlock (fingerprint, face or PIN).
+ *
+ * `preview`: drawn inside the Customize editor (no swipes, no unlock); tapping a part calls `onRegion`.
+ * `edit`: the editor's full-screen page, where the clock is resized and widgets and buttons are added and removed.
+ */
+export type LockRegion = 'clock' | 'widgets' | 'notes' | 'buttons';
+
+export type LockEdit = {
+  onResize: (clockSize: number) => void;
+  onAddWidgets: () => void;
+  onRemoveWidget: (id: LockWidget) => void;
+  onMoveWidgets: (place: WidgetPlace) => void;
+  onRemoveButton: (side: 'left' | 'right') => void;
+  onAddButton: (side: 'left' | 'right') => void;
+  /** A tap on the clock: its font and colour. */
+  onClock: () => void;
+};
+
+function unlock() {
+  try {
+    LauncherKit?.unlockLockScreen?.();
+  } catch (e) {
+    noted('LockScreen')(e); // keep the page; the next swipe tries again
+  }
+}
+
+/** Opens the Customize editor on the home screen once the phone is unlocked. */
+function customize() {
+  try {
+    askForEditor();
+    LauncherKit?.haptic();
+  } catch (e) {
+    noted('LockScreen')(e);
+  }
+  // The home screen comes up behind Android's unlock and opens the editor when it is shown.
+  launchIntent('android.intent.action.MAIN', { category: 'android.intent.category.HOME', flags: 0x10000000 }).catch(noted('LockScreen'));
+  unlock();
+}
+
+/** A tap felt in the hand. */
+function tap() {
+  try {
+    LauncherKit?.haptic();
+  } catch {
+    // no window to tap from
+  }
+}
+
+function readTorch() {
+  try {
+    return !!controlCenter?.getState().torch;
+  } catch {
+    return false;
+  }
+}
+
+/** Battery and charging, read when the phone says they changed. */
+function useLockStatus() {
+  const read = () => {
+    try {
+      const s = LauncherKit?.getPhoneStatus?.();
+      return s ? { battery: s.batteryLevel, charging: s.charging } : null;
+    } catch {
+      return null;
+    }
+  };
+  const [status, setStatus] = useState(read);
+  useEffect(() => {
+    const refresh = () => AppState.currentState === 'active' && setStatus(read());
+    const id = setInterval(refresh, 30000);
+    const off = onStatusChanged(refresh);
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && setStatus(read()));
+    return () => {
+      clearInterval(id);
+      off();
+      sub.remove();
+    };
+  }, []);
+  return status;
+}
+
+/** The earbuds' battery (0 to 100), read each minute; null when nothing reports one. */
+function useBuds(now: Date): number | null {
+  return useMemo(() => {
+    try {
+      const level = LauncherKit?.getBudsBattery?.();
+      return typeof level === 'number' && level >= 0 ? level : null;
+    } catch {
+      return null;
+    }
+    // Read again on the minute.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [now]);
+}
+
+type Waiting = AppNotification & { appLabel: string };
+
+/**
+ * Waiting notifications, newest first: not the ones that can't be swiped away (a music player's, a running
+ * download's), and not the ones their app keeps off lock screens.
+ */
+function useWaiting(enabled: boolean): Waiting[] {
+  const all = useNotifications(enabled);
+  const muted = useMutedApps();
+  const [apps, setApps] = useState<InstalledApp[]>([]);
+  useEffect(() => {
+    LauncherKit?.getInstalledAppsAsync?.().then(setApps, noted('LockScreen'));
+  }, []);
+  return useMemo(
+    () =>
+      all
+        .filter((n) => !n.secret && n.clearable !== false && !muted.some((m) => m.packageName === n.packageName))
+        .map((n) => ({ ...n, appLabel: apps.find((a) => a.packageName === n.packageName)?.label ?? (n.appName || 'App') }))
+        .sort((a, b) => b.postTime - a.postTime),
+    [all, apps, muted],
+  );
+}
+
+type Stack = { packageName: string; appLabel: string; count: number; latest: number };
+
+function stacksOf(items: Waiting[]): Stack[] {
+  const byApp = new Map<string, Stack>();
+  for (const n of items) {
+    const s = byApp.get(n.packageName);
+    if (s) {
+      s.count += 1;
+      s.latest = Math.max(s.latest, n.postTime);
+    } else byApp.set(n.packageName, { packageName: n.packageName, appLabel: n.appLabel, count: 1, latest: n.postTime });
+  }
+  return Array.from(byApp.values()).sort((a, b) => b.latest - a.latest);
+}
+
+function ago(at: number, now: number): string {
+  const mins = Math.floor((now - at) / 60000);
+  if (mins < 1) return 'now';
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  return hours < 24 ? `${hours}h ago` : `${Math.floor(hours / 24)}d ago`;
+}
+
+function AppBadge({ packageName, size }: { packageName: string; size: number }) {
+  const uri = useAppIcon(packageName, 0.24);
+  return uri ? (
+    <Image source={{ uri }} style={{ width: size, height: size, borderRadius: size * 0.24 }} />
+  ) : (
+    <View style={{ width: size, height: size, borderRadius: size * 0.24, backgroundColor: 'rgba(255,255,255,0.2)' }} />
+  );
+}
+
+function Card({ children, style, dark }: { children: ReactNode; style?: StyleProp<ViewStyle>; dark?: boolean }) {
+  return <View style={[styles.card, style, dark && styles.cardDark]}>{children}</View>;
+}
+
+/** In the editor: a dashed outline around a part, tap to edit it. */
+function Region({
+  preview,
+  id,
+  selected,
+  onRegion,
+  children,
+  style,
+}: {
+  preview: boolean;
+  id: LockRegion;
+  selected?: LockRegion | null;
+  onRegion?: (r: LockRegion) => void;
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
+  // A plain picture of the screen (the editor's cards) has no outlines.
+  if (!preview || !onRegion) return <View style={style}>{children}</View>;
+  return (
+    <Pressable
+      onPress={() => onRegion(id)}
+      accessibilityRole="button"
+      accessibilityLabel={`Edit ${id}`}
+      style={[style, styles.region, selected === id && styles.regionOn]}
+    >
+      <View pointerEvents="none" style={styles.shrink}>
+        {children}
+      </View>
+    </Pressable>
+  );
+}
+
+/** The time in another city, written the phone's own way. */
+function cityTime(now: Date, zone: string): string {
+  try {
+    return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZone: zone }).format(now);
+  } catch {
+    return '–';
+  }
+}
+
+/** What is still to do in the first note on the home screen: unticked boxes, or else its lines. */
+function noteLines(): string[] {
+  try {
+    const layout = JSON.parse(LauncherKit?.getSetting('homeWidgets') || '[]') as { id: string; type: string }[];
+    for (const w of layout) {
+      if (w.type !== 'notes') continue;
+      const note: unknown = JSON.parse(LauncherKit?.getSetting(noteKey(w.id)) || '""');
+      if (typeof note !== 'string') continue;
+      const lines = parseNote(note).filter((l) => l.text.trim() && l.check !== true);
+      const boxes = lines.filter((l) => l.check === false);
+      const open = (boxes.length ? boxes : lines).map((l) => l.text.trim());
+      if (open.length) return open;
+    }
+  } catch (e) {
+    noted('LockScreen')(e);
+  }
+  return [];
+}
+
+type SummaryRow = { icon: keyof typeof Ionicons.glyphMap; title: string; detail: string };
+
+function rowFor(id: LockWidget, ctx: WidgetCtx): SummaryRow {
+  switch (id) {
+    case 'weather': {
+      const w = ctx.weather;
+      if (!w) return { icon: 'partly-sunny-outline', title: 'Weather', detail: ctx.weatherNote };
+      const tomorrow = w.tomorrow == null ? '' : ` · Tomorrow ${w.tomorrow}°`;
+      return {
+        icon: 'partly-sunny-outline',
+        title: `${w.temp}° ${describeWeather(w.code).label}`,
+        detail: weatherAge(w.at, ctx.now.getTime()) ?? `H ${w.high}° · L ${w.low}°${tomorrow}`,
+      };
+    }
+    case 'event': {
+      const icon = 'calendar-outline';
+      if (!ctx.event) return { icon, title: ctx.eventNote.title, detail: ctx.eventNote.detail };
+      const when = eventWhen(ctx.event, ctx.now);
+      return {
+        icon,
+        title: (ctx.names && ctx.event.title) || 'Next event',
+        detail: when.time ? `${when.day || 'Today'} ${when.time}` : when.line,
+      };
+    }
+    case 'note': {
+      const icon = 'document-text-outline';
+      const n = ctx.note.length;
+      if (!n) return { icon, title: 'Nothing in your note', detail: 'Write it in the Notes widget on the home screen' };
+      if (!ctx.names) return { icon, title: 'Your note', detail: `${n} ${n === 1 ? 'item' : 'items'} · unlock to read` };
+      return { icon, title: ctx.note[0], detail: n === 1 ? 'Your note' : `${n - 1} more in your note` };
+    }
+    case 'buds':
+      return ctx.buds == null
+        ? { icon: 'headset-outline', title: 'Buds not connected', detail: 'Their battery shows here when they are' }
+        : { icon: 'headset-outline', title: `Buds ${ctx.buds}%`, detail: 'Connected' };
+    case 'battery':
+      return {
+        icon: ctx.charging ? 'battery-charging-outline' : 'battery-half-outline',
+        title: `Battery ${ctx.battery == null ? '–' : `${ctx.battery}%`}`,
+        detail: ctx.charging ? 'Charging' : 'On battery',
+      };
+    case 'world': {
+      const city = CITIES.find((c) => c.zone === ctx.worldZone) ?? CITIES[1];
+      return { icon: 'earth-outline', title: `${cityTime(ctx.now, city.zone)} ${city.name}`, detail: 'World clock' };
+    }
+    case 'unread':
+      return { icon: 'notifications-outline', title: `${ctx.unread} unread`, detail: ctx.unread ? 'Notifications waiting' : 'Nothing waiting' };
+    case 'highlow':
+      return { icon: 'thermometer-outline', title: ctx.weather ? `High ${ctx.weather.high}° · Low ${ctx.weather.low}°` : 'High and low', detail: ctx.weather ? 'Today' : ctx.weatherNote };
+    case 'week':
+      return { icon: 'calendar-number-outline', title: `Week ${weekNumber(ctx.now)}`, detail: 'Of this year' };
+    case 'year':
+      return { icon: 'hourglass-outline', title: `${daysLeftInYear(ctx.now)} days left`, detail: 'In this year' };
+    case 'storage':
+      return {
+        icon: 'server-outline',
+        title: ctx.phone ? `${gigabytes(ctx.phone.storageFree)} free` : 'Free space',
+        detail: ctx.phone ? `Of ${gigabytes(ctx.phone.storageTotal)}` : 'Not known',
+      };
+    case 'sound':
+      return { icon: 'volume-high-outline', title: (ctx.phone && SOUND[ctx.phone.ringer]) || 'Sound', detail: 'Sound mode' };
+    case 'network':
+      return {
+        icon: 'cellular-outline',
+        title: ctx.phone?.operator || 'Network',
+        detail: ctx.phone?.signal == null ? 'Signal not known' : `${ctx.phone.signal} of 4 bars`,
+      };
+    default:
+      return {
+        icon: 'today-outline',
+        title: ctx.now.toLocaleDateString([], { weekday: 'long' }),
+        detail: ctx.now.toLocaleDateString([], { day: 'numeric', month: 'long' }),
+      };
+  }
+}
+
+/** A widget's few characters and what they are, for its tile. */
+function tileFor(id: LockWidget, ctx: WidgetCtx): [string, string] {
+  switch (id) {
+    case 'weather':
+      return ctx.weather ? [`${ctx.weather.temp}°`, describeWeather(ctx.weather.code).label] : ['–', 'Weather'];
+    case 'event': {
+      if (!ctx.event) return ['–', 'No event'];
+      const when = eventWhen(ctx.event, ctx.now);
+      return [[when.day, when.time].filter(Boolean).join(' ') || 'Today', (ctx.names && ctx.event.title) || 'Event'];
+    }
+    case 'note':
+      return [String(ctx.note.length), (ctx.names && ctx.note[0]) || 'Note'];
+    case 'buds':
+      return [ctx.buds == null ? '–' : `${ctx.buds}%`, 'Buds'];
+    case 'battery':
+      return [ctx.battery == null ? '–' : `${ctx.battery}%`, ctx.charging ? 'Charging' : 'Battery'];
+    case 'world': {
+      const city = CITIES.find((c) => c.zone === ctx.worldZone) ?? CITIES[1];
+      return [cityTime(ctx.now, city.zone), city.name];
+    }
+    case 'unread':
+      return [String(ctx.unread), 'Unread'];
+    case 'highlow':
+      return [ctx.weather ? `${ctx.weather.high}°/${ctx.weather.low}°` : '–', 'High · Low'];
+    case 'week':
+      return [String(weekNumber(ctx.now)), 'Week'];
+    case 'year':
+      return [String(daysLeftInYear(ctx.now)), 'Days left'];
+    case 'storage':
+      return [ctx.phone ? gigabytes(ctx.phone.storageFree) : '–', 'Free'];
+    case 'sound':
+      return [(ctx.phone && SOUND[ctx.phone.ringer]) || '–', 'Sound'];
+    case 'network':
+      return [ctx.phone?.signal == null ? '–' : `${ctx.phone.signal}/4`, ctx.phone?.operator || 'Signal'];
+    default:
+      return [String(ctx.now.getDate()), ctx.now.toLocaleDateString([], { weekday: 'short' })];
+  }
+}
+
+/** The widgets in one row, a tile each. */
+function WidgetRow({ ids, ctx, dark, edit }: { ids: LockWidget[]; ctx: WidgetCtx; dark: boolean; edit?: LockEdit }) {
+  return (
+    <View style={styles.widgetRow}>
+      {ids.map((id) => {
+        const row = rowFor(id, ctx);
+        const [value, label] = tileFor(id, ctx);
+        return (
+          <View key={id} style={styles.tileSlot}>
+            <View accessible accessibilityLabel={`${row.title}. ${row.detail}`}>
+              <Card dark={dark} style={styles.tile}>
+                <Text style={styles.tileValue} numberOfLines={1} adjustsFontSizeToFit>
+                  {value}
+                </Text>
+                <Text style={styles.tileLabel} numberOfLines={1}>
+                  {label}
+                </Text>
+              </Card>
+            </View>
+            {edit && <Minus label={WIDGETS.find((w) => w.id === id)?.label ?? id} onPress={() => edit.onRemoveWidget(id)} />}
+          </View>
+        );
+      })}
+      {edit && ids.length > 0 && ids.length < MAX_WIDGETS && (
+        <Pressable accessibilityRole="button" accessibilityLabel="Add widgets" onPress={edit.onAddWidgets} style={[styles.tileSlot, styles.tile, styles.addTile]}>
+          <Ionicons name="add" size={26} color="#fff" />
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+/** The widget row in the editor: drag it, or tap the arrows, to move it under the clock or to the foot. */
+function MovableWidgets({ place, onMove, children }: { place: WidgetPlace; onMove: (place: WidgetPlace) => void; children: ReactNode }) {
+  const [y] = useState(() => new Animated.Value(0));
+  const pan = useMemo(() => {
+    const back = () => Animated.spring(y, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
+    return PanResponder.create({
+      onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dy) > 8 && Math.abs(g.dy) > Math.abs(g.dx),
+      onPanResponderMove: (_e, g) => y.setValue(g.dy),
+      onPanResponderRelease: (_e, g) => {
+        if (Math.abs(g.dy) < 60) return back();
+        y.setValue(0);
+        onMove(g.dy < 0 ? 'top' : 'bottom');
+      },
+      onPanResponderTerminate: back,
+    });
+  }, [y, onMove]);
+  return (
+    <Animated.View {...pan.panHandlers} style={[styles.editBox, { transform: [{ translateY: y }] }]}>
+      {children}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={place === 'top' ? 'Move widgets to the bottom' : 'Move widgets under the clock'}
+        onPress={() => onMove(place === 'top' ? 'bottom' : 'top')}
+        hitSlop={8}
+        style={styles.moveChip}
+      >
+        <Ionicons name="swap-vertical" size={14} color="#fff" />
+        <Text style={styles.moveText}>Drag to move</Text>
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+type WidgetCtx = {
+  now: Date;
+  weather: { temp: number; code: number; high: number; low: number; at: number; tomorrow?: number } | null;
+  /** Why there is no weather yet, in two words. */
+  weatherNote: string;
+  battery: number | null;
+  charging: boolean;
+  buds: number | null;
+  event: Pick<CalendarEvent, 'title' | 'begin' | 'allDay'> | null;
+  worldZone: string;
+  unread: number;
+  /** What the event row says when there is no event to show. */
+  eventNote: { title: string; detail: string };
+  note: string[];
+  names: boolean;
+  /** Read only when one of its widgets is shown; null where the phone does not say. */
+  phone: Pick<PhoneState, 'storageFree' | 'storageTotal' | 'ringer' | 'signal' | 'operator'> | null;
+};
+
+/** The phone's own numbers for the widgets that show them. */
+function readPhone(): WidgetCtx['phone'] {
+  try {
+    return controlCenter?.getState() ?? null;
+  } catch (e) {
+    noted('LockScreen')(e);
+    return null;
+  }
+}
+
+function NowPlayingCard({ music, dark, big }: { music: ReturnType<typeof useNowPlaying>; dark: boolean; big: boolean }) {
+  const p = music.playing;
+  // A player with no song named and nothing playing is not worth a card.
+  if (!p || !(p.playing || p.title)) return null;
+  const art = big ? styles.artBig : styles.art;
+  const about = (
+    <>
+      {p.art ? (
+        <Image source={{ uri: p.art }} style={art} />
+      ) : (
+        <View style={[art, styles.artEmpty]}>
+          <Ionicons name="musical-notes" size={22} color="#fff" />
+        </View>
+      )}
+      <View style={{ flex: 1 }}>
+        <Text style={styles.liveTitle} numberOfLines={1}>{p.title || 'Playing'}</Text>
+        {!!p.artist && <Text style={styles.liveSub} numberOfLines={1}>{p.artist}</Text>}
+      </View>
+    </>
+  );
+  const controls = (['previous', p.playing ? 'pause' : 'play', 'next'] as const).map((a) => (
+        <Pressable
+          key={a}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={a}
+          onPress={() => {
+            tap();
+            music.control(a);
+          }}
+          style={{ paddingHorizontal: big ? 18 : 6 }}
+        >
+          <Ionicons
+            name={a === 'previous' ? 'play-skip-back' : a === 'next' ? 'play-skip-forward' : a === 'pause' ? 'pause' : 'play'}
+            size={(a === 'pause' || a === 'play' ? 26 : 20) * (big ? 1.4 : 1)}
+            color="#fff"
+          />
+        </Pressable>
+  ));
+  return (
+    <Card dark={dark} style={big ? styles.mediaBig : styles.media}>
+      {big ? (
+        <>
+          <View style={styles.mediaAbout}>{about}</View>
+          <View style={styles.mediaControls}>{controls}</View>
+        </>
+      ) : (
+        <>
+          {about}
+          {controls}
+        </>
+      )}
+    </Card>
+  );
+}
+
+/** A card the person can swipe sideways to clear it (the card slides out, then onClear is called). */
+function SwipeAway({ children, onClear, enabled }: { children: ReactNode; onClear: () => void; enabled: boolean }) {
+  const { width } = useWindowDimensions();
+  const [x] = useState(() => new Animated.Value(0));
+  const back = useCallback(() => Animated.spring(x, { toValue: 0, useNativeDriver: true, bounciness: 6 }).start(), [x]);
+  // The lock screen redraws while a finger is down.
+  const cleared = useLatest(onClear);
+  const pan = useMemo(() => {
+    return PanResponder.create({
+      onMoveShouldSetPanResponder: (_e, g) => enabled && Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderMove: (_e, g) => x.setValue(g.dx),
+      onPanResponderRelease: (_e, g) => {
+        if (Math.abs(g.dx) > width * 0.3 || Math.abs(g.vx) > 0.9) {
+          tap();
+          Animated.timing(x, { toValue: (g.dx < 0 ? -1 : 1) * width, duration: 150, useNativeDriver: true }).start(() => cleared());
+        } else back();
+      },
+      onPanResponderTerminate: back,
+    });
+  }, [enabled, width, x, back, cleared]);
+  const opacity = x.interpolate({ inputRange: [-width * 0.6, 0, width * 0.6], outputRange: [0.2, 1, 0.2], extrapolate: 'clamp' });
+  return (
+    <Animated.View style={{ opacity, transform: [{ translateX: x }] }} {...pan.panHandlers}>
+      {children}
+    </Animated.View>
+  );
+}
+
+/** Whether a finger is on a card list that has more than fits: a swipe up there moves the list, and must not unlock. */
+export class ListTouch {
+  private scrolls = false;
+  private inside = false;
+  setScrolls(value: boolean) {
+    this.scrolls = value;
+  }
+  setInside(value: boolean) {
+    this.inside = value;
+  }
+  holds() {
+    return this.inside && this.scrolls;
+  }
+}
+
+/** The notification cards, all of them: moved with the finger when there are more than there is room for. */
+function CardList({ children, finger }: { children: ReactNode; finger: ListTouch }) {
+  const [view, setView] = useState(0);
+  const [content, setContent] = useState(0);
+  const scrolls = view > 0 && content > view + 1;
+  // Where each card is, so that one the edge would cut in half is left out until it is scrolled to.
+  const [boxes, setBoxes] = useState<Record<string, { y: number; height: number }>>({});
+  const [offset, setOffset] = useState(0);
+  const cards = Children.toArray(children).map((child, i) => ({ key: isValidElement(child) && child.key ? child.key : String(i), child }));
+  const whole = (box?: { y: number; height: number }) =>
+    !scrolls || !box || box.height > view || (box.y >= offset - 2 && box.y + box.height <= offset + view + 2);
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  useEffect(() => {
+    finger.setScrolls(scrolls);
+    return () => finger.setScrolls(false);
+  }, [finger, scrolls]);
+  // The phone woken again shows the newest.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && scroller.current?.scrollTo({ y: 0, animated: false }));
+    return () => sub.remove();
+  }, []);
+  return (
+    <ScrollView {...SOFT_SCROLL}
+      ref={scroller}
+      style={styles.cardScroll}
+      contentContainerStyle={styles.cards}
+      // A list that all fits lets the swipe up through, to unlock as before.
+      scrollEnabled={scrolls}
+      // The bar stays in sight, to say there is more.
+      persistentScrollbar
+      // A scroll comes to rest with a card at the top.
+      snapToOffsets={scrolls ? cards.flatMap((c) => (boxes[c.key] ? [boxes[c.key].y] : [])) : undefined}
+      onScroll={(e) => setOffset(e.nativeEvent.contentOffset.y)}
+      scrollEventThrottle={32}
+      onLayout={(e) => setView(e.nativeEvent.layout.height)}
+      onContentSizeChange={(_w, h) => setContent(h)}
+      onTouchStart={() => finger.setInside(true)}
+      onTouchEnd={() => finger.setInside(false)}
+      onTouchCancel={() => finger.setInside(false)}
+    >
+      {cards.map(({ key, child }) => (
+        <View
+          key={key}
+          style={{ opacity: whole(boxes[key]) ? 1 : 0 }}
+          // Not on show, so not there to be tapped or swiped away either.
+          pointerEvents={whole(boxes[key]) ? 'auto' : 'none'}
+          onLayout={(e) => {
+            const { y, height } = e.nativeEvent.layout;
+            setBoxes((was) => (was[key]?.y === y && was[key]?.height === height ? was : { ...was, [key]: { y, height } }));
+          }}
+        >
+          {child}
+        </View>
+      ))}
+    </ScrollView>
+  );
+}
+
+function Notes({
+  items: listed,
+  config,
+  now,
+  preview,
+  finger,
+}: {
+  items: Waiting[];
+  config: LockConfig;
+  now: number;
+  preview: boolean;
+  finger: ListTouch;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  // Cleared here: gone at once, while Android removes them (the list is read again when it does).
+  const [cleared, setCleared] = useState<ReadonlySet<string>>(() => new Set());
+  // Remembered by key and post time: the same chat posting a new message again comes back as a new card.
+  const stamp = (n: Waiting) => `${n.key}|${n.postTime}`;
+  const [all, swept] = useLeftovers(listed);
+  const items = useMemo(() => all.filter((n) => !cleared.has(stamp(n))), [all, cleared]);
+  const clearKeys = useCallback((list: Waiting[]) => {
+    setCleared((prev) => new Set([...prev, ...list.map(stamp)]));
+    swept(list);
+    for (const n of list) {
+      try {
+        LauncherKit?.dismissNotification?.(n.key);
+      } catch {
+        // the listener is reconnecting; the card stays hidden until the list is read again
+      }
+    }
+  }, [swept]);
+  if (config.privacy === 'none' || items.length === 0) return null;
+  const clears = !preview && !!LauncherKit?.supportsNotificationActions?.();
+  // Unlocks, then opens that notification. Android's side asks for the unlock itself.
+  const open = (n?: Waiting) => {
+    if (preview) return;
+    tap();
+    let opened = false;
+    try {
+      opened = !!(n && LauncherKit?.openNotification?.(n.key));
+    } catch (e) {
+      noted('LockScreen')(e);
+    }
+    if (!opened) unlock();
+  };
+  const hidden = config.privacy === 'hide';
+  const stacks = stacksOf(items);
+  const header = clears && (
+    <View style={styles.noteHead}>
+      <Text style={styles.noteHeadText}>
+        Notifications · {items.length}
+      </Text>
+      <Pressable
+        onPress={() => {
+          tap();
+          clearKeys(items);
+        }}
+        hitSlop={12}
+        accessibilityRole="button"
+        accessibilityLabel="Clear all notifications"
+      >
+        <View style={styles.clearChip}>
+          <Text style={styles.clearChipText}>Clear all</Text>
+          <Ionicons name="close" size={14} color="#fff" />
+        </View>
+      </Pressable>
+    </View>
+  );
+
+  if (config.notes === 'count' && !expanded) {
+    return (
+      <Pressable
+        onPress={() => {
+          tap();
+          setExpanded(true);
+        }}
+        style={{ alignSelf: 'center' }}
+        accessibilityRole="button"
+        accessibilityLabel={`${items.length} notifications. Tap to show`}
+      >
+        <Card style={styles.countPill}>
+          <Ionicons name="notifications" size={15} color="#fff" />
+          <Text style={styles.countText}>
+            {items.length} {items.length === 1 ? 'notification' : 'notifications'}
+          </Text>
+        </Card>
+      </Pressable>
+    );
+  }
+
+  if (config.notes === 'list') {
+    return (
+      <View style={styles.notes}>
+        {header}
+        <CardList finger={finger}>
+          {items.map((n) => (
+            <SwipeAway key={n.key} enabled={clears} onClear={() => clearKeys([n])}>
+              <Press onPress={() => open(n)} style={styles.softCard} accessibilityLabel={hidden ? `${n.appLabel} notification` : `${n.appLabel}: ${n.title}`}>
+                <Card style={styles.note}>
+                  <AppBadge packageName={n.packageName} size={34} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.noteTitle} numberOfLines={1}>
+                      {hidden ? n.appLabel : n.title || n.appLabel}
+                    </Text>
+                    <Text style={styles.noteSub} numberOfLines={hidden ? 1 : 2}>
+                      {hidden ? 'Notification' : n.text || n.appLabel}
+                    </Text>
+                  </View>
+                  <Text style={styles.noteWhen}>{ago(n.postTime, now)}</Text>
+                </Card>
+              </Press>
+            </SwipeAway>
+          ))}
+        </CardList>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.notes}>
+      {header}
+      <CardList finger={finger}>
+        {stacks.map((s) => {
+          const newest = items.find((n) => n.packageName === s.packageName);
+          return (
+            <SwipeAway
+              key={s.packageName}
+              enabled={clears}
+              onClear={() => clearKeys(items.filter((n) => n.packageName === s.packageName))}
+            >
+              <Press onPress={() => open(newest)} style={styles.softCard} accessibilityLabel={`${s.appLabel}, ${s.count} notifications`}>
+                <Card style={styles.note}>
+                  <AppBadge packageName={s.packageName} size={36} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.noteTitle} numberOfLines={1}>
+                      {s.appLabel} · {s.count} {s.count === 1 ? 'notification' : 'notifications'}
+                    </Text>
+                    <Text style={styles.noteSub} numberOfLines={1}>
+                      {hidden ? 'Unlock to see them' : newest?.title || newest?.text || 'Unlock to see them'}
+                    </Text>
+                  </View>
+                  <Text style={styles.noteWhen}>{ago(s.latest, now)}</Text>
+                </Card>
+                {s.count > 1 && <View style={styles.peek} />}
+              </Press>
+            </SwipeAway>
+          );
+        })}
+        {config.notes === 'count' && (
+          <Pressable onPress={() => setExpanded(false)} accessibilityRole="button" accessibilityLabel="Show fewer notifications" hitSlop={10} style={{ alignSelf: 'center' }}>
+            <Text style={styles.more}>Show less</Text>
+          </Pressable>
+        )}
+      </CardList>
+    </View>
+  );
+}
+
+function CornerButton({
+  kind,
+  on,
+  onPress,
+  preview,
+}: {
+  kind: LockButton;
+  on?: boolean;
+  onPress: () => void;
+  preview: boolean;
+}) {
+  if (kind === 'none') return <View style={{ width: 56 }} />;
+  const def = BUTTONS.find((b) => b.id === kind)!;
+  return (
+    <Pressable
+      disabled={preview}
+      onPress={() => {
+        tap();
+        onPress();
+      }}
+      accessibilityLabel={def.label}
+      style={({ pressed }) => [
+        styles.corner,
+        on && styles.cornerOn,
+        pressed && { transform: [{ scale: 0.9 }] },
+      ]}
+    >
+      <Ionicons name={def.icon as keyof typeof Ionicons.glyphMap} size={22} color={on ? '#000000' : '#FFFFFF'} />
+    </Pressable>
+  );
+}
+
+/** The padlock. Tap it to unlock. */
+function Padlock({ onPress }: { onPress?: () => void }) {
+  const lock = <Ionicons name="lock-closed" size={15} color="rgba(255,255,255,0.9)" />;
+  // In the editor's preview it is only a picture: there is nothing to unlock.
+  if (!onPress) return <View style={{ alignSelf: 'center' }}>{lock}</View>;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Locked. Tap to unlock with your face, fingerprint or PIN"
+      hitSlop={14}
+      onPress={onPress}
+      style={{ alignSelf: 'center' }}
+    >
+      {lock}
+    </Pressable>
+  );
+}
+
+/**
+ * The "Swipe up to unlock" hint, for the first few times the lock screen is shown (a count kept in the settings),
+ * then never again.
+ */
+const HINT_TIMES = 8;
+function useUnlockHint(enabled: boolean): boolean {
+  const [count, setCount] = useState(() => {
+    try {
+      return Number(LauncherKit?.getSetting('lockHintCount') ?? 0) || 0;
+    } catch {
+      return HINT_TIMES;
+    }
+  });
+  useEffect(() => {
+    if (!enabled) return;
+    const bump = () => {
+      try {
+        const n = (Number(LauncherKit?.getSetting('lockHintCount') ?? 0) || 0) + 1;
+        LauncherKit?.setSetting('lockHintCount', String(n));
+        setCount(n);
+      } catch {
+        // older build: no hint
+      }
+    };
+    bump();
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && bump());
+    return () => sub.remove();
+  }, [enabled]);
+  return enabled && count <= HINT_TIMES;
+}
+
+/** Whether the finger has just gone past the unlock point (one haptic tap each time it does). */
+class Crossing {
+  private over = false;
+  cross(over: boolean): boolean {
+    const now = over && !this.over;
+    this.over = over;
+    return now;
+  }
+  reset() {
+    this.over = false;
+  }
+}
+
+function camera() {
+  try {
+    LauncherKit?.openCamera();
+  } catch (e) {
+    noted('LockScreen')(e);
+  }
+}
+
+/** The background: the chosen picture, a chosen set of colours, or the home screen's own. */
+export function wallpaperOf(config: LockConfig, now = Date.now()) {
+  let home = THEMES.original.home;
+  try {
+    home = THEMES[readThemeId(JSON.parse(LauncherKit?.getSetting('launcherSettings') || '{}').theme)].home;
+  } catch (e) {
+    noted('LockScreen')(e);
+  }
+  const chosen = config.wallpaper === 'shuffle' ? WALLPAPERS[Math.floor(now / 3_600_000) % WALLPAPERS.length] : WALLPAPERS.find((w) => w.id === config.wallpaper);
+  return {
+    id: chosen?.id ?? config.wallpaper,
+    image: chosen?.image,
+    colors: chosen?.colors ?? home,
+    photo: config.wallpaper === 'photo' ? config.photo : '',
+  };
+}
+
+type Props = {
+  config: LockConfig;
+  preview?: boolean;
+  selected?: LockRegion | null;
+  onRegion?: (r: LockRegion) => void; edit?: LockEdit };
+
+/** The lock screen, and its picture in the editor. The phone's large-text setting may grow the words only so far:
+ * the page has no room to scroll. */
+export function LockScreen(props: Props) {
+  return (
+    <TextCap.Provider value={CARD_TEXT_CAP}>
+      <LockPage {...props} />
+    </TextCap.Provider>
+  );
+}
+
+function LockPage({
+  config,
+  preview = false,
+  selected,
+  onRegion,
+  edit,
+}: Props) {
+  const insets = useSafeAreaInsets();
+  const { width, height, fontScale } = useWindowDimensions();
+  const minute = useMinute();
+  const now = minute;
+  const items = useWaiting(config.privacy !== 'none' || config.widgets.includes('unread'));
+  const status = useLockStatus();
+  // The phone's own answer, so the button is right however the torch was last switched.
+  const [torch, setTorch] = useState(readTorch);
+  useEffect(() => {
+    // Android sends the app no word when the torch changes (from Control Center, say): look each second, as Control Center does.
+    const id = setInterval(() => AppState.currentState !== 'background' && setTorch(readTorch()), 1000);
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && setTorch(readTorch()));
+    return () => {
+      clearInterval(id);
+      sub.remove();
+    };
+  }, []);
+  const weatherState = useWeather(config.info === 'weather' || config.widgets.includes('weather')).state;
+  const weather = weatherState.kind === 'ready' ? weatherState.weather : null;
+  const next = useNextEvent(config.info === 'event' || config.widgets.includes('event'));
+  const event = next.state.kind === 'ready' ? next.state.event : null;
+  const buds = useBuds(minute);
+  // Read again on the minute: the note may have been changed on the home screen.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const note = useMemo(() => noteLines(), [minute]);
+
+  const music = useNowPlaying(config.media);
+  // Music or notifications waiting: the Tall clock makes room for them, as there is not space for both.
+  const busy = !preview && ((config.media && !!(music.playing?.playing || music.playing?.title)) || (config.privacy !== 'none' && items.length > 0));
+  const reduce = reduceMotion();
+  const hintShown = useUnlockHint(!preview);
+  const background = wallpaperOf(config);
+  const waves = hasWaves(config);
+  // Your own photo's person or thing, when it was cut out.
+  const cutout = config.wallpaper === 'photo' && config.depth ? config.cutout : '';
+  const depth = (waves && config.depth) || !!cutout;
+  const saver = usePowerSave();
+  // Still in the editor's pictures, on Battery saver and with "Remove animations".
+  const moving = waves && config.live && !preview && !saver && !reduce;
+  const scene = <Waves wallpaper={background} width={width} height={height} moving={moving} />;
+  // The date would be hidden under the front wave: it goes above the clock then.
+  const dateAt = depth && config.date === 'below' ? 'above' : config.date;
+
+  // Swipe up: the page follows the finger, the wallpaper zooms in, then Android's unlock takes over.
+  // Swipe left: the camera.
+  const [lift] = useState(() => new Animated.Value(0));
+  const [gesture] = useState(() => new Crossing());
+  const [finger] = useState(() => new ListTouch());
+  const settleBack = useCallback(() => {
+    gesture.reset();
+    Animated.spring(lift, { toValue: 0, useNativeDriver: true, bounciness: 6 }).start();
+  }, [lift, gesture]);
+  const threshold = height * 0.18;
+  const pan = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_e, g) =>
+          !preview && ((g.dy < -8 && Math.abs(g.dy) > Math.abs(g.dx) && !finger.holds()) || (g.dx < -14 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5)),
+        onPanResponderMove: (_e, g) => {
+          if (Math.abs(g.dx) > Math.abs(g.dy)) return;
+          lift.setValue(Math.min(0, g.dy));
+          if (gesture.cross(g.dy < -threshold)) tap();
+        },
+        onPanResponderRelease: (_e, g) => {
+          if (Math.abs(g.dx) > Math.abs(g.dy) && g.dx < -width * 0.25) {
+            tap();
+            settleBack();
+            camera();
+            return;
+          }
+          if (g.dy < -threshold || g.vy < -0.6) {
+            Animated.timing(lift, { toValue: -height * 0.35, duration: 160, useNativeDriver: true }).start();
+            unlock();
+            // Back down if the fingerprint, face or PIN prompt was cancelled (the page stays then).
+            setTimeout(settleBack, 900);
+          } else {
+            settleBack();
+          }
+        },
+        onPanResponderTerminate: settleBack,
+      }),
+    [height, width, lift, settleBack, threshold, preview, gesture, finger],
+  );
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && lift.setValue(0));
+    return () => sub.remove();
+  }, [lift]);
+
+  const fade = lift.interpolate({ inputRange: [-height * 0.35, 0], outputRange: [0, 1], extrapolate: 'clamp' });
+  // "Remove animations" in Android's settings: no zoom of the wallpaper while swiping up.
+  const zoom = lift.interpolate({ inputRange: [-height * 0.35, 0], outputRange: [reduce ? 1 : 1.12, 1], extrapolate: 'clamp' });
+  const hour = now.getHours();
+  const night = hour >= 20 || hour < 6;
+  // Night or on the charger: a smaller, darker clock with the charge and the next alarm under it.
+  const glance = config.glance && !preview && (night || !!status?.charging);
+  const dim = config.dim + (config.nightDim && night ? 0.28 : 0) + (glance ? 0.1 : 0);
+  const date = now.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  const stale = weather && weatherAge(weather.at, now.getTime());
+  const extra =
+    config.info === 'weather' && weather && !config.widgets.includes('weather')
+      ? `  ·  ${describeWeather(weather.code).label} ${weather.temp}°${stale ? ` (${stale})` : ''}`
+      : config.info === 'event' && event && !config.widgets.includes('event')
+        ? `  ·  ${eventWhen(event, now).line}`
+        : '';
+  const look: ClockLook = {
+    style: config.style,
+    font: config.font,
+    color: config.color,
+    finish: config.finish,
+    clarity: config.clarity,
+    weight: config.weight,
+    size: glance ? Math.min(config.clockSize, 110) : config.clockSize,
+  };
+  const clockTop = config.position === 'middle' ? height * 0.12 : config.position === 'lower' ? height * 0.24 : 6;
+  // The clock rises a little faster than the page on the swipe up, for depth.
+  const clockLift = lift.interpolate({ inputRange: [-height, 0], outputRange: [reduce ? 0 : -height * 0.15, 0], extrapolate: 'clamp' });
+  const infoLine = (
+    <Text style={styles.info} numberOfLines={1}>
+      {date}
+      {extra}
+    </Text>
+  );
+  const clock = (
+    <LockClock
+      now={now}
+      format={(d) => clockText(d, config)}
+      look={look}
+      maxWidth={width - 40}
+      // With depth the clock ends above the middle of the front wave, so the time stays readable.
+      maxHeight={height * (busy ? 0.2 : depth ? 0.34 : 0.4)}
+    />
+  );
+  const ctx: WidgetCtx = {
+    now,
+    weather,
+    // The lock screen can't ask for location: say where to set it up instead of a bare "Weather".
+    weatherNote:
+      {
+        'needs-permission': 'Allow on home',
+        loading: 'Loading…',
+        'no-location': 'No location',
+        error: 'Offline',
+        unavailable: 'Weather',
+        ready: 'Weather',
+      }[weatherState.kind] ?? 'Weather',
+    battery: status?.battery ?? null,
+    charging: !!status?.charging,
+    buds,
+    event,
+    worldZone: config.worldZone,
+    unread: items.length,
+    eventNote:
+      next.state.kind === 'ready'
+        ? { title: 'No events', detail: 'Nothing in the next 7 days' }
+        : { title: 'Calendar', detail: next.state.kind === 'needs-permission' ? 'Allow it on the home screen' : 'Loading…' },
+    note,
+    names: config.names,
+    phone: config.widgets.some((w) => w === 'storage' || w === 'sound' || w === 'network') ? readPhone() : null,
+  };
+  const widgetRow = <WidgetRow ids={config.widgets} ctx={ctx} dark={config.shade} edit={edit} />;
+  const widgets = edit ? (
+    config.widgets.length === 0 ? (
+      <Pressable accessibilityRole="button" accessibilityLabel="Add widgets" onPress={edit.onAddWidgets} style={[styles.editBox, styles.addBox]}>
+        <Ionicons name="add-circle-outline" size={22} color="#fff" />
+        <Text style={styles.countText}>ADD WIDGETS</Text>
+      </Pressable>
+    ) : (
+      <MovableWidgets place={config.widgetsAt} onMove={edit.onMoveWidgets}>
+        {widgetRow}
+      </MovableWidgets>
+    )
+  ) : (
+    <Region preview={preview} id="widgets" selected={selected} onRegion={onRegion} style={styles.widgetArea}>
+      {config.widgets.length > 0 ? (
+        widgetRow
+      ) : preview && onRegion ? (
+        <Text style={[styles.more, { paddingVertical: 10 }]}>Tap to add widgets</Text>
+      ) : null}
+    </Region>
+  );
+  // The most the size can usefully be: beyond it the digits are as tall as this screen lets them.
+  const tallest = Math.min(CLOCK_MAX, Math.ceil((height * 0.4) / 2.2));
+
+  const glanceLine = status?.charging ? `⚡ Charging${status.battery != null ? ` · ${status.battery}%` : ''}` : '';
+
+  // Another app opens behind Android's lock: ask to unlock, so that it can be seen.
+  const open = (app: Promise<unknown>) => {
+    app.catch(noted('LockScreen'));
+    unlock();
+  };
+  const press = (kind: LockButton) => {
+    switch (kind) {
+      case 'torch':
+        try {
+          if (controlCenter) {
+            const next = !controlCenter.getState().torch;
+            if (controlCenter.set('torch', next ? 1 : 0) === 'ok') setTorch(next);
+          } else {
+            setTorch(!!LauncherKit?.toggleTorch());
+          }
+        } catch {
+          // no torch
+        }
+        break;
+      case 'camera':
+        camera();
+        break;
+      case 'timer':
+        open(launchIntent('android.intent.action.SHOW_TIMERS'));
+        break;
+      case 'calculator':
+        open(launchIntent('android.intent.action.MAIN', { category: 'android.intent.category.APP_CALCULATOR', flags: 0x10000000 }));
+        break;
+      case 'lens':
+        // Google Lens when this phone has it; otherwise the camera, which reads QR codes on most phones.
+        (LauncherKit?.getInstalledAppsAsync() ?? Promise.resolve([]))
+          .then((list) => {
+            if (!list.some((a) => a.packageName === 'com.google.ar.lens')) return camera();
+            openApp('com.google.ar.lens', { anyway: true });
+            unlock();
+          })
+          .catch(noted('LockScreen'));
+        break;
+      case 'recorder':
+        open(launchIntent('android.provider.MediaStore.RECORD_SOUND'));
+        break;
+    }
+  };
+  const isOn = (kind: LockButton) => kind === 'torch' && torch;
+
+  return (
+    <View style={StyleSheet.absoluteFill} {...(preview ? {} : pan.panHandlers)}>
+      <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ scale: zoom }] }]}>
+        {waves ? (
+          <LinearGradient colors={wavePalette(background.id, background.colors).sky} style={StyleSheet.absoluteFill} />
+        ) : background.photo || background.image ? (
+          <Image source={background.photo ? { uri: background.photo } : background.image} style={styles.wallpaper} resizeMode="cover" />
+        ) : (
+          <LinearGradient colors={background.colors} style={StyleSheet.absoluteFill} />
+        )}
+        {waves && !depth && scene}
+      </Animated.View>
+      <LinearGradient colors={['rgba(0,0,0,0.25)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.35)']} style={StyleSheet.absoluteFill} />
+      {dim > 0 && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0,0,0,${Math.min(0.7, dim)})` }]} />}
+
+      <Animated.View
+        style={[
+          styles.page,
+          { paddingTop: insets.top + (edit ? 60 : 8), paddingBottom: Math.max(insets.bottom, 12) + BUTTONS_HEIGHT, opacity: fade, transform: [{ translateY: lift }] },
+        ]}
+      >
+        <Pressable
+          onLongPress={preview ? undefined : customize}
+          delayLongPress={600}
+          accessibilityHint="Touch and hold to customize the lock screen"
+        >
+          {!edit && <Padlock onPress={preview ? undefined : unlock} />}
+          <Region preview={preview} id="clock" selected={selected} onRegion={onRegion} style={[styles.clockArea, { marginTop: clockTop }, !!edit && styles.clockEdit]}>
+            <Animated.View style={{ transform: [{ translateY: clockLift }] }}>
+              {config.style === 'compact' ? (
+                <View style={styles.compact} accessible accessibilityRole="header">
+                  <Text style={styles.compactTime}>{clockText(now, config)}</Text>
+                  {config.date !== 'hidden' && infoLine}
+                </View>
+              ) : (
+                <>
+                  {/* Clear of the tall digits, which start at the very top of their own box. */}
+                  {dateAt === 'above' && <View style={styles.dateAbove}>{infoLine}</View>}
+                  {edit ? (
+                    <Pressable accessibilityRole="button" accessibilityLabel="Font and colour" onPress={edit.onClock}>
+                      {clock}
+                    </Pressable>
+                  ) : (
+                    clock
+                  )}
+                  {dateAt === 'below' && infoLine}
+                </>
+              )}
+            </Animated.View>
+          </Region>
+          {edit && config.style !== 'compact' && <Grip label="Clock height" value={Math.min(config.clockSize, tallest)} min={CLOCK_MIN} max={tallest} per={2.2} onChange={edit.onResize} />}
+        </Pressable>
+        {depth && (
+          // The front wave, over the clock's foot: held still while the page swipes up, as part of the wallpaper.
+          <Animated.View pointerEvents="none" style={[styles.front, { width, height, transform: [{ translateY: Animated.multiply(lift, -1) }, { scale: zoom }] }]}>
+            {cutout ? <Image source={{ uri: cutout }} style={styles.wallpaper} resizeMode="cover" /> : scene}
+            {dim > 0 && !cutout && <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0,0,0,${Math.min(0.7, dim)})` }]} />}
+          </Animated.View>
+        )}
+        {glance && !!glanceLine && <Text style={styles.glance}>{glanceLine}</Text>}
+        {config.widgetsAt === 'top' && widgets}
+        <View style={styles.rest}>
+          {/* The editor's page keeps to what can be changed on it. */}
+          {!edit && config.media && <NowPlayingCard music={music} dark={config.shade} big={config.bigMedia} />}
+          {!edit && (
+            <Region preview={preview} id="notes" selected={selected} onRegion={onRegion} style={styles.shrink}>
+              {preview && (config.privacy === 'none' || items.length === 0) ? (
+                onRegion && (
+                  <Text style={[styles.more, { paddingVertical: 10 }]}>
+                    {config.privacy === 'none' ? 'Notifications: off' : 'Notifications show here'}
+                  </Text>
+                )
+              ) : (
+                <Notes items={items} config={config} now={now.getTime()} preview={preview} finger={finger} />
+              )}
+            </Region>
+          )}
+          <View style={styles.rest} />
+          {config.widgetsAt === 'bottom' && widgets}
+        </View>
+      </Animated.View>
+
+      <View style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, 12) }]} pointerEvents="box-none">
+        <Region preview={preview} id="buttons" selected={selected} onRegion={onRegion} style={styles.corners}>
+          <View style={styles.cornersRow} pointerEvents="box-none">
+            {(['left', 'right'] as const).map((side) => (
+              <View key={side}>
+                {edit && config[side] === 'none' ? (
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Add ${side} button`} onPress={() => edit.onAddButton(side)} style={[styles.corner, styles.cornerAdd]}>
+                    <Ionicons name="add" size={24} color="#fff" />
+                  </Pressable>
+                ) : (
+                  <CornerButton kind={config[side]} on={isOn(config[side])} onPress={() => press(config[side])} preview={preview} />
+                )}
+                {edit && config[side] !== 'none' && <Minus label={`${side} button`} onPress={() => edit.onRemoveButton(side)} />}
+              </View>
+            ))}
+          </View>
+        </Region>
+      </View>
+      {hintShown && (
+        <View pointerEvents="none" style={[styles.hint, { bottom: Math.max(insets.bottom, 12) + 20 }]}>
+          <Ionicons name="chevron-up" size={16} color="rgba(255,255,255,0.92)" />
+          <Text style={styles.hintText}>Swipe up to unlock</Text>
+        </View>
+      )}
+      {!preview && <EmergencyCard top={insets.top + 2} onDialPad={unlock} />}
+    </View>
+  );
+}
+
+/** The screen Android shows when the phone is woken (native LockScreenActivity, component "lockscreen"). */
+export default function LockScreenRoot() {
+  const [config, setConfig] = useState(loadLock);
+  useEffect(lockScreenShown, []);
+  // A screen left behind by Home comes back as it was: read the settings again, in case they were changed.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && setConfig(loadLock()));
+    return () => sub.remove();
+  }, []);
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => !front());
+    return () => sub.remove();
+  }, []);
+  return (
+    <SafeAreaProvider>
+      <StatusBar style="light" />
+      <View style={styles.fill}>
+        <LockScreen config={config} />
+      </View>
+    </SafeAreaProvider>
+  );
+}
+
+/** If the design cannot be drawn, never stand in the way: a plain screen that opens the phone. */
+export const lockFallback = () => (
+  <Pressable accessibilityRole="button" onPress={unlock} style={[styles.fill, styles.broken]}>
+    <Text style={styles.hintText}>Tap to open</Text>
+  </Pressable>
+);
+
+/** The corner buttons with the space round them, which the page stays clear of. */
+const BUTTONS_HEIGHT = 80;
+
+/** The lit edge of a glass button. */
+// So that white words stay readable on a bright wallpaper.
+const LIFT = { textShadowColor: 'rgba(0,0,0,0.45)', textShadowRadius: 4 };
+
+const styles = StyleSheet.create({
+  fill: { flex: 1, backgroundColor: '#000000' },
+  broken: { alignItems: 'center', justifyContent: 'center' },
+  page: { flex: 1, paddingHorizontal: 14 },
+  rest: { flex: 1 },
+  clockArea: { marginTop: 6, paddingVertical: 2 },
+  front: { position: 'absolute', left: 0, top: 0, overflow: 'hidden' },
+  dateAbove: { marginBottom: 10 },
+  info: { color: 'rgba(255,255,255,0.95)', fontSize: 17, fontWeight: '600', textAlign: 'center', paddingHorizontal: 12 },
+  widgetArea: { marginTop: 10 },
+  widgetRow: { flexDirection: 'row', justifyContent: 'center', gap: 8 },
+  tileSlot: { flex: 1, maxWidth: 76 },
+  tile: { height: 62, borderRadius: 20, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  tileValue: { color: '#fff', fontSize: 17, fontWeight: '700', ...LIFT },
+  tileLabel: { color: 'rgba(230,235,250,0.92)', fontSize: 10.5, marginTop: 1, ...LIFT },
+  addTile: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.7)' },
+  editBox: {
+    marginTop: 14,
+    padding: 10,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.65)',
+    backgroundColor: 'rgba(255,255,255,0.07)',
+  },
+  addBox: { height: 82, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  clockEdit: { borderRadius: 20, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.65)', backgroundColor: 'rgba(255,255,255,0.07)', paddingVertical: 8 },
+  cornerAdd: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.7)', backgroundColor: 'transparent' },
+  moveChip: { flexDirection: 'row', alignSelf: 'center', alignItems: 'center', gap: 5, paddingTop: 8 },
+  moveText: { color: '#fff', fontSize: 11.5 },
+  wallpaper: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' },
+  card: { borderRadius: 24, ...CRYSTAL },
+  // The "Darker cards" switch: smoked glass, the same edge.
+  cardDark: { backgroundColor: 'rgba(12,12,20,0.45)' },
+  region: { borderWidth: 2, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.55)', borderRadius: 18 },
+  regionOn: { borderColor: '#0A84FF', backgroundColor: 'rgba(10,132,255,0.10)' },
+  media: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, height: 76, marginBottom: 10, borderRadius: 26 },
+  art: { width: 50, height: 50, borderRadius: 10 },
+  artBig: { width: 60, height: 60, borderRadius: 14 },
+  mediaBig: { padding: 14, gap: 10, marginBottom: 10, borderRadius: 30 },
+  mediaAbout: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  mediaControls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  compact: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+    marginHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 20,
+    ...CRYSTAL,
+  },
+  compactTime: { color: '#fff', fontSize: 17, fontWeight: '800' },
+  artEmpty: { backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
+  liveTitle: { color: '#fff', fontSize: 14, fontWeight: '600', ...LIFT },
+  liveSub: { color: 'rgba(200,210,235,0.9)', fontSize: 12, marginTop: 1, ...LIFT },
+  liveValue: { color: '#fff', fontSize: 20, fontWeight: '700' },
+  notes: { gap: 8, flexShrink: 1 },
+  shrink: { flexShrink: 1 },
+  // Out to the screen's edges, so that a card swiped away is not cut off short of them.
+  cardScroll: { flexGrow: 0, marginHorizontal: -14 },
+  cards: { gap: 8, paddingHorizontal: 14 },
+  softCard: { alignItems: 'stretch' },
+  noteHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 6, marginBottom: 2 },
+  noteHeadText: { color: '#fff', fontSize: 12.5, fontWeight: '700' },
+  clearChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 13, paddingVertical: 7, borderRadius: 16, ...CRYSTAL },
+  clearChipText: { color: '#fff', fontSize: 12, fontWeight: '600' },
+  hint: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  hintText: { color: 'rgba(255,255,255,0.92)', fontSize: 12, fontWeight: '600', textShadowColor: 'rgba(0,0,0,0.35)', textShadowRadius: 4 },
+  glance: { color: 'rgba(255,255,255,0.9)', fontSize: 13, textAlign: 'center', marginTop: 8, marginBottom: 12 },
+  note: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 13, paddingVertical: 11 },
+  noteTitle: { color: '#fff', fontSize: 14, fontWeight: '600', textShadowColor: 'rgba(0,0,0,0.4)', textShadowRadius: 4 },
+  noteSub: { color: 'rgba(220,228,245,0.92)', fontSize: 12.5, marginTop: 1 },
+  noteWhen: { color: 'rgba(205,214,235,0.9)', fontSize: 11, alignSelf: 'flex-start' },
+  peek: { height: 9, marginHorizontal: 12, borderBottomLeftRadius: 16, borderBottomRightRadius: 16, backgroundColor: 'rgba(255,255,255,0.1)' },
+  more: { color: 'rgba(255,255,255,0.75)', fontSize: 12, textAlign: 'center' },
+  countPill: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 16, paddingVertical: 9, borderRadius: 20 },
+  countText: { color: '#fff', fontSize: 14, fontWeight: '600' },
+  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center' },
+  corners: { alignSelf: 'stretch', marginHorizontal: 26, marginBottom: 10 },
+  cornersRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 2 },
+  corner: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    ...CRYSTAL,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cornerOn: { backgroundColor: '#FFFFFF', experimental_backgroundImage: undefined },
+});

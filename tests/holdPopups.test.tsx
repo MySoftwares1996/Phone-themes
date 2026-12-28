@@ -1,0 +1,109 @@
+import { createElement } from 'react';
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+
+import { Controls } from '../src/controlcenter/Controls';
+import { controlCenter } from '../src/controlcenter/native';
+import { shared as mockFake } from './helpers';
+
+jest.mock('../src/hooks/useInstalledApps', () => ({ useInstalledApps: () => ({ apps: [], defaults: {}, available: true }) }));
+jest.mock('../modules/launcher-kit', () => ({
+  get LauncherKit() {
+    return require('./helpers').shared.kit;
+  },
+}));
+
+const mockSet = jest.fn((_name: string, _value: number) => 'ok');
+const mockStore = new Map<string, string>();
+jest.mock('../src/controlcenter/native', () => ({
+  readSaved: (key: string) => JSON.parse(mockStore.get(key) ?? 'null'),
+  writeSaved: (key: string, value: unknown) => mockStore.set(key, JSON.stringify(value)),
+  controlCenter: {
+    getState: () => ({ brightness: 0.5, autoBrightness: false, darkMode: false, timeout: 30000, volumes: [{ name: 'media', level: 3, min: 0, max: 10 }], ringer: 0, dnd: false, torch: false, hasTorch: true, torchLevels: 4, health: null, temperature: null, storageFree: 1, storageTotal: 2, network: 'wifi' }),
+    set: (name: string, value: number) => mockSet(name, value),
+    getDevice: () => undefined,
+    getBluetoothDevices: () => null,
+  },
+}));
+
+let tree: ReactTestRenderer;
+const find = (label: string) => tree.root.findAll((n) => n.props?.accessibilityLabel === label);
+const draw = () => act(async () => void (tree = create(createElement(Controls, { cc: controlCenter! }))));
+beforeEach(() => {
+  mockFake.store.clear();
+  (mockFake.kit as unknown as { getAppIconAsync: () => Promise<null> }).getAppIconAsync = async () => null;
+});
+afterEach(() => act(() => tree.unmount()));
+
+test('holding the brightness bar opens a pop-up with Auto brightness', async () => {
+  await draw();
+  expect(find('Auto brightness')).toHaveLength(0);
+  const bar = tree.root.findAll((n) => n.props?.accessibilityLabel === 'Brightness' && !!n.props.onLongPress)[0];
+  await act(async () => bar.props.onLongPress());
+  await act(async () => find('Auto brightness').find((n) => n.props.onPress)!.props.onPress());
+  expect(mockSet).toHaveBeenCalledWith('autoBrightness', 1);
+});
+
+test('holding the torch opens its card, with a line for each strength', async () => {
+  mockStore.clear();
+  mockStore.set('moreShortcuts', '3');
+  mockStore.set('settings', JSON.stringify({ tiles: ['torch'] }));
+  await draw();
+  const torch = tree.root.findAll((n) => n.props?.accessibilityLabel === 'Torch' && !!n.props.onLongPress)[0];
+  await act(async () => torch.props.onLongPress());
+  await act(async () => find('Medium').find((n) => n.props.onPress)!.props.onPress({}));
+  expect(mockSet).toHaveBeenCalledWith('torchLevel', 2);
+});
+
+test('more shortcuts are added once, and stay off once removed', async () => {
+  mockStore.clear();
+  mockStore.set('settings', JSON.stringify({ tiles: ['torch', 'camera'] }));
+  await draw();
+  const tiles = () => JSON.parse(mockStore.get('settings')!).tiles as string[];
+  expect(tiles()).toEqual(expect.arrayContaining(['torch', 'camera', 'ringer', 'calendar', 'storage']));
+  expect(tiles().filter((t) => t === 'camera')).toHaveLength(1);
+  act(() => tree.unmount());
+  mockStore.set('settings', JSON.stringify({ tiles: ['torch'] }));
+  await draw();
+  expect(tiles()).toEqual(['torch']);
+});
+
+test('connections sit in their box, the rest all on the one page', async () => {
+  mockStore.clear();
+  mockStore.set('moreShortcuts', '2');
+  const ids = ['airplane', 'mobileData', 'wifi', 'bluetooth', 'hotspot', 'scanQr', 'torch', 'record', 'camera', 'batterySaver', 'rotation', 'ringer', 'calculator', 'alarms', 'screenshot', 'lockNow', 'location', 'dnd', 'calendar', 'timer', 'cast'];
+  mockStore.set('settings', JSON.stringify({ tiles: ids }));
+  await draw();
+  // Every shortcut that is not placed above has its own button, however many there are.
+  for (const name of ['Torch', 'Camera', 'Calculator', 'Alarms', 'Screenshot', 'Lock phone', 'Calendar', 'Cast']) expect(find(name).length).toBeGreaterThan(0);
+  // The other two pages are behind the signs at the side.
+  const sign = (label: string) => act(async () => find(label).find((n) => n.props.onPress)!.props.onPress());
+  await sign('Connections page');
+  expect(find('Mobile data').length).toBeGreaterThan(0);
+  expect(find('Torch')).toHaveLength(0);
+  await sign('Music page');
+  expect(find('Sound output').length).toBeGreaterThan(0);
+  await sign('Controls page');
+  expect(find('Torch').length).toBeGreaterThan(0);
+});
+
+test('with a large display size every button still fits its place', async () => {
+  mockStore.clear();
+  await draw();
+  const page = tree.root.findAll((n) => n.props?.testID === 'controls-page' && !!n.props.onLayout)[0];
+  // As narrow as the page gets with Display size turned right up.
+  await act(async () => page.props.onLayout({ nativeEvent: { layout: { width: 260 } } }));
+  const width = (label: string) => {
+    const styles = find(label).flatMap((n) => [n.props.style].flat(3)).filter((s) => typeof s?.width === 'number');
+    return styles[0].width as number;
+  };
+  // Four to a row underneath; two side by side in each half.
+  expect(width('Torch') * 4).toBeLessThan(260);
+  expect(width('Ring') * 2).toBeLessThan((260 - 14) / 2);
+  expect(width('Wi-Fi') * 2).toBeLessThan((260 - 14) / 2);
+});
+
+test('with nothing playing the music buttons cannot be pressed', async () => {
+  mockStore.clear();
+  await draw();
+  expect(find('Play')[0].props.disabled).toBe(true);
+});

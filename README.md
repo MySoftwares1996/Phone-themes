@@ -5,69 +5,24 @@ over-the-air (OTA) updates through EAS Update.
 
 ## What's here
 
-- **Simple theme** (`src/theme/themes.ts`): gradient wallpaper, clock and date,
-  an app shortcut grid, a search bar and a dock.
+- **One look, nothing to set up**: widgets and a dock on a slate background (`src/theme/themes.ts`), Material You colours
+  that follow the phone's light or dark theme (`src/pixel/md.ts`), five icons per row (`appGrid` in
+  `src/design/tokens.ts`) and every app's own icon. The theme, wallpaper, layout, clock, badge, icon style, animation
+  and widget look choices were removed; the phone's wallpapers are left to Android.
 - **Launcher registration**: `app.json` adds a `MAIN` + `HOME` + `DEFAULT`
   intent filter, so Android offers the app as the home screen.
-- **Whole-phone theming** (`modules/launcher-kit`, a local Android module):
-  - On first launch a card asks to make the app the default home screen and
-    opens Android's "Default home app" dialog (Settings on older phones).
-  - As soon as the app is the default, it applies the theme to the phone: it
-    sets the home and lock screen wallpaper from the theme's colors. On
-    Android 12+, the system takes its Material You colors (quick settings,
-    notification shade, keyboard, apps with dynamic color) from the
-    wallpaper, so they follow the theme too. This runs once per theme.
-- **App icons** in three styles (home screen settings):
-  - **Colorful** (default): each app's own colors, cut to the theme's rounded
-    shape so all icons match. Old square icons sit on a white tile.
-  - **Tinted**: every icon in the theme's color (the app's Android 13
-    monochrome icon when it has one).
-  - **Original**: icons exactly as each app ships them.
-- **Search**: swipe up, or tap the home search bar, to open All apps with the keyboard up. It
-  filters as you type, Enter opens the top match, and a "Search the web"
-  row covers everything else.
-- **Two home layouts** (tap ⋮ at the top right, or long-press the wallpaper):
-  - **Standard**: all apps arranged on swipeable home pages.
-  - **Drawer**: a clean home screen with just the clock, search and dock.
-  - In both layouts, **swipe up** on the home screen to pull up All apps; it
-    follows your finger. Swipe down (from the top of the list) or press Back to
-    close it.
-  - **Icons per row** (3–6) and **rows per screen** (4–7) are adjustable.
-  - **Icon size** (Small, Medium, Large) and **icon spacing** (Compact,
-    Normal, Wide) apply to the home pages, the drawer and the dock.
-- **Control centre** (iOS 26 "liquid glass" style): swipe down on the home
-  screen. The live home screen blurs behind it (Android 12+) and clear glass
-  modules with a light rim and sheen drop in with your finger; active
-  controls turn into colored glass. Swipe up, tap empty space or press Back
-  to close.
-  - Connectivity block (airplane, mobile data, Wi-Fi, Bluetooth), Focus (Do
-    Not Disturb), sound mode (Ring / Vibrate / Silent), rotation lock,
-    location, battery, tall brightness and volume sliders, and round buttons
-    for flashlight, alarms, camera and settings.
-  - Direct controls: flashlight, sound mode, Do Not Disturb, rotation lock,
-    brightness and media volume. Airplane, mobile data, Wi-Fi, Bluetooth and
-    location show their state and open Android's own panel: Android doesn't
-    let regular apps switch these directly.
-  - Brightness and rotation lock need "Modify system settings"; silent mode
-    and Do Not Disturb need "Do Not Disturb access". The first touch opens the
-    page to allow each, once.
-  - **From any app**: swipe down from the top-right corner of the screen in
-    any app and the same control centre opens over it (the app behind blurs on
-    Android 12+). Needs "Display over other apps" (the home screen asks once)
-    and runs a small background service with a silent notification. Turn it
-    off in Settings → Control centre. Some phones' battery savers stop
-    background services: allow the launcher to run in the background there.
-- **Notification centre** (iOS 26 glass): swipe down on the left half of the
-  home screen (the right half opens the control centre), or from the
-  small handle just under the status bar at the top-left, in any app. Notifications on glass cards, stacked per app
-  (tap a stack to expand), "Earlier" for older ones; tap to open, swipe
-  sideways to dismiss, ✕ then "Clear all". Needs "Notification access"
-  (asked once; also powers the music widget).
-- **Widgets page**: swipe right from the first home page (in the Drawer
-  layout it is the home screen). Weather (Open-Meteo, from your rough
+  On first launch a card asks to make it the default and opens Android's "Default home app" dialog (Settings on older
+  phones).
+- **App list**: **swipe up** on the home screen for every app, A to Z; it follows your finger. Swipe down (from the top
+  of the list) or press Back to close it. The groups, search and touch-and-hold menu were removed.
+- **Notifications, quick settings and status bar** are Android's own. Swiping down on the home screen pulls down
+  Android's panel (left half: notifications, right half: quick settings).
+- **Widgets** are the home screen. Weather (Open-Meteo, from your rough
   location; asks once), calendar with your next event (asks once), music
-  now playing with controls, phone battery, and suggested apps from what you
-  open most recently.
+  now playing with controls, phone battery, suggested apps from what you
+  open most recently, Notes (tap to write; saved on the phone) and a Weight
+  tracker (tap to log today's weight; kg or lb by region; recent entries
+  shown, delete any entry).
 - **Edit widgets like iOS 26**: touch and hold a widget (or empty space on
   the widgets page). Widgets jiggle; drag a widget to move it, drag its
   ⌟ corner to resize it (an outline shows the size it will snap to); − removes
@@ -77,21 +32,10 @@ over-the-air (OTA) updates through EAS Update.
   Weather, Calendar, Music, Battery, Suggested apps). Done or tapping empty
   space finishes. Widgets flow like iOS: small ones two to a row, medium and
   large take the full width, all sized to fit without scrolling.
-- **Settings** (⋯ or touch and hold the wallpaper): an iOS 26 glass page with
-  a live icon preview, grouped glass cards, iOS switches, notification access
-  and default-home status, and app updates.
-- **Glass clock card** at the top of the home screen.
-- **Glass icons** (default): every app's icon redrawn as clear iOS 26 style
-  glass — the app's symbol in white on a glass tile. Colorful, Tinted and
-  Original are still in Settings → Icon style.
-- **Glass finish**: the dock, search bar and All apps (which blurs the home
-  screen behind it) use the same glass panes.
+- **Settings** (the gear button at the top of the home screen): the running version, updates and the problem report.
 - **Dock**: the phone's own default phone, messages, browser and camera apps.
-  - Android does not let a normal app restyle other apps or the Settings
-    screens directly; the wallpaper-driven colors are as far as it goes.
 - **OTA updates**: `expo-updates` checks for a new bundle on launch and on
-  resume, downloads it, and switches to it on its own the next time you leave
-  or return to the home screen.
+  resume and downloads it; a card on the home screen then offers **Restart**.
 
 ## Run it
 
@@ -108,12 +52,11 @@ build; it is not available in Expo Go.
 
 ## APK from GitHub Actions
 
-`.github/workflows/android-apk.yml` builds a release APK on every push and
-pull request (also runnable by hand from the Actions tab):
+`.github/workflows/android-apk.yml` builds a release APK when it is started by
+hand from the Actions tab:
 
 - Download it from the run's **Artifacts** section (`phone-themes-launcher-apk-<runtime>`).
-- Pushes that only change JavaScript skip the build (their runtime already
-  has an APK) and reach phones as over-the-air updates instead.
+- JavaScript changes need no APK: they reach phones as over-the-air updates.
 - Push a tag such as `v1.0.0` to also attach the APK to a GitHub release.
 
 The APK is signed with Expo's default debug keystore, which is fine for
@@ -127,10 +70,10 @@ channel `production`):
 
 - Every APK asks for updates on the `production` channel. It checks when the
   launcher starts and whenever it comes back to the front (at most every 30
-  minutes) and downloads in the background. Updates install automatically,
-  without asking: the launcher restarts into the new version when it goes to
-  the background (you opened an app), or else when you return to the home
-  screen. Home screen settings (⋮) → **App updates** shows the running
+  minutes) and downloads in the background. The launcher does not restart by
+  itself: an "Update ready" card on the home screen has a **Restart** button
+  (an update also starts the next time Android starts the app afresh).
+  **Settings** (the gear button) shows the running
   version and has a **Check for updates** button.
 - `runtimeVersion` uses the `fingerprint` policy: a phone only receives
   updates built for the same native code. JavaScript and theme changes go out
@@ -152,17 +95,22 @@ Without the secret the workflow skips publishing with a warning.
 
 From a computer instead: `npx eas-cli@latest update --channel production --platform android --message "..."`.
 
-## Adding a theme
+## Native code
 
-Add a `LauncherTheme` object to `src/theme/themes.ts`, register it in
-`themes`, and pass it to `ThemeProvider` in `App.tsx`.
+Everything native is one small Expo module, `modules/launcher-kit/android` (Kotlin). It lists and opens the apps and
+their icons, hosts other apps' widgets, reads what the widgets show (battery, calendar, rough location, contacts, recent
+calls, notifications and music) and pulls down Android's own panel. It draws nothing over other apps.
 
-### Swipe from the very top (optional)
+The lock screen (Settings → Lock screen: Glass Glance, Big clock, Stacked, Corner, Analog, each edited on its own on a full-size preview, with 12 clock styles in a Contrast or Texture finish) is shown over
+Android's own lock as the screen goes off; the PIN or fingerprint stays Android's. It needs the accessibility service
+"Phone Themes lock screen", which only notices the screen turning off and reads nothing on it. It lists every notification by app and sender; the message stays hidden. Swipe one left to clear it, or right to open it after unlocking. Notifications can be grouped by app, and the lock screen can show your own note, a "day ring" clock and a background that follows the time and weather. Settings has one-tap Themes and a Phone check. There is a Clear all button, a tap opens a notification, the screen dims from 10 pm to 6 am and fades in on waking. The same service shows the charging animation (a ring with liquid inside) on every screen when the charger goes in or out; Settings has its switch.
 
-Android's status bar sits above every normal app window, so by default a swipe from the very top opens Android's own panel. To use the glass centres there instead, turn on **Settings → Control & notification centre → Swipe from the very top**, which opens Android's accessibility settings: choose **Phone Themes top swipe** and switch it on. It places an invisible touch strip over the status bar (left half: notifications, right half: controls) and reads nothing on the screen. Android's own panel stays one tap away at the bottom of each centre.
+Permissions, each asked for only when its widget is tapped: calendar, rough location, contacts, call history, phone
+(calling with one tap). Music and an app's latest notification need Android's "Notification access".
+`tests/nativeModule.test.ts` compares the app's and the Android code's lists of functions and pins the permissions.
 
-On Android 13 and later, a sideloaded app's accessibility switch can be greyed out ("Restricted setting"). Open the app's info page in Android settings, tap ⋮ → **Allow restricted settings**, then switch it on.
-
-### Phone app (dialer)
-
-The launcher includes a glass Phone app: Favourites, Recents, Contacts, Keypad and an iOS-style call screen (mute, keypad, speaker, hold, end; Accept/Decline for incoming calls, also as a full-screen notification over the lock screen). Make it the default in **Settings → Default apps → Phone**; Android then hands it every call, and the dock's phone icon and any `tel:` link open it. Android itself still connects the calls and plays the ringtone.
+Settings → Control Center (`src/controlcenter/`, a second module class in the same library) switches the torch, sound,
+Do not disturb, rotation, brightness, screen timeout and volumes; what Android keeps to itself (Wi-Fi, Bluetooth,
+mobile data and the like) opens the phone's own page. It can keep a notification history (off until turned on, codes and
+passwords hidden, not backed up), apply rules to it and ring reminders. "Modify system settings" and "Do Not Disturb
+access" are explained and asked for only when a switch needs them.

@@ -1,18 +1,12 @@
 export { default as LauncherKit } from './src/LauncherKitModule';
 export type {
   AppNotification,
-  CallAudio,
-  CallInfo,
-  Contact,
-  RecentCall,
   CalendarEvent,
-  ControlStatus,
+  Contact,
   DefaultApps,
-  IconStyle,
   InstalledApp,
-  MediaAction,
   NowPlaying,
-  RingerMode,
-  RoughLocation,
-  SystemPanel,
+  PhoneStatus,
+  RecentCall,
+  WidgetProvider,
 } from './src/LauncherKit.types';

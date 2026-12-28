@@ -1,0 +1,25 @@
+import { canUsePhoto, pickWallpaper } from '../src/photoWallpaper';
+
+const mockPick = jest.fn<Promise<{ uri: string }>, []>();
+const mockCopy = jest.fn(async (_: { from: string; to: string }) => {});
+const mockDelete = jest.fn(async (_uri: string) => {});
+jest.mock('expo', () => ({
+  requireOptionalNativeModule: (name: string) =>
+    name === 'FileSystem' ? { pickFileAsync: mockPick } : { documentDirectory: 'file:///app/', copyAsync: mockCopy, deleteAsync: mockDelete },
+}));
+
+test('the chosen photo is copied into the app and the one before is removed', async () => {
+  expect(canUsePhoto()).toBe(true);
+  mockPick.mockResolvedValueOnce({ uri: 'content://photos/1' });
+  const to = await pickWallpaper('file:///app/wallpaper-old');
+  expect(to).toMatch(/^file:\/\/\/app\/wallpaper-\d+$/);
+  expect(mockCopy).toHaveBeenCalledWith({ from: 'content://photos/1', to });
+  expect(mockDelete).toHaveBeenCalledWith('file:///app/wallpaper-old', { idempotent: true });
+});
+
+test('closing the picker changes nothing, and a real failure is reported', async () => {
+  mockPick.mockRejectedValueOnce(new Error('The file picker was cancelled by the user'));
+  expect(await pickWallpaper('')).toBeNull();
+  mockPick.mockRejectedValueOnce(new Error('No activity found'));
+  await expect(pickWallpaper('')).rejects.toThrow('No activity found');
+});

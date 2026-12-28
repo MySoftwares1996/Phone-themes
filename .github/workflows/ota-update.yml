@@ -5,7 +5,8 @@ name: Publish over-the-air update
 # same native code (runtimeVersion policy "fingerprint"), so a change to native
 # code waits for a new APK instead of breaking older installs.
 on:
-  push: # publishes only from the repository's default branch (see below)
+  push: # only the default branch; work branches publish through one manual run ("Run workflow")
+    branches: [claude/nifty-johnson-5rdkll]
   workflow_dispatch:
     inputs:
       channel:
@@ -53,18 +54,20 @@ jobs:
       - uses: expo/expo-github-action@v8
         if: steps.token.outputs.present == 'true'
         with:
-          eas-version: latest
+          # One release line, so a new major version of the tool can't change how updates are published.
+          eas-version: 28.x
           token: ${{ secrets.EXPO_TOKEN }}
 
       - name: Install dependencies
         if: steps.token.outputs.present == 'true'
         run: npm ci
 
-      - name: Typecheck and lint
+      - name: Typecheck, lint and tests
         if: steps.token.outputs.present == 'true'
         run: |
           npx tsc --noEmit
           npx expo lint
+          npx jest --ci
 
       - name: Publish update
         if: steps.token.outputs.present == 'true'

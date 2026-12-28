@@ -1,162 +1,512 @@
 package expo.modules.launcherkit
 
+import android.app.KeyguardManager
 import android.app.Activity
-import android.app.WallpaperManager
-import android.app.NotificationManager
 import android.app.role.RoleManager
-import android.bluetooth.BluetoothManager
-import android.content.IntentFilter
-import android.hardware.camera2.CameraCharacteristics
-import android.hardware.camera2.CameraManager
-import android.location.LocationManager
-import android.media.AudioManager
-import android.net.wifi.WifiManager
-import android.os.BatteryManager
-import android.os.Handler
-import android.os.Looper
-import android.provider.AlarmClock
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.ColorMatrix
-import android.graphics.ColorMatrixColorFilter
-import android.graphics.drawable.AdaptiveIconDrawable
-import android.graphics.drawable.Drawable
-import android.net.Uri
-import android.provider.MediaStore
-import android.util.Base64
-import java.io.ByteArrayOutputStream
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
-import android.graphics.Shader
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.net.Uri
+import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
 import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
-import android.content.pm.LauncherApps
+import android.provider.MediaStore
 import android.provider.Settings
+import android.util.Base64
+import android.view.HapticFeedbackConstants
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import java.io.ByteArrayOutputStream
 
 private const val REQUEST_HOME_ROLE = 4711
-private const val REQUEST_DIALER_ROLE = 4712
+private const val REQUEST_WIDGET_BIND = 4714
+private const val REQUEST_WIDGET_CONFIGURE = 4715
+private const val REQUEST_LOCK_PHOTO = 4716
 private const val PREFS = "launcher_kit"
-private const val KEY_APPLIED_THEME = "applied_theme_id"
 private const val SETTINGS_PREFIX = "setting:"
-private const val KEY_EDGE_TRIGGER = "edge_trigger_enabled"
-private const val ICON_SIZE = 144
+private const val ICON_SIZE = 288
 
 class LauncherKitModule : Module() {
   private var pendingRolePromise: Promise? = null
-
-  // Flashlight state, kept current by the system's torch callback.
-  private var torchCameraId: String? = null
-  private var torchOn = false
-  private val torchCallback = object : CameraManager.TorchCallback() {
-    override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
-      if (cameraId == torchCameraId) torchOn = enabled
-    }
-  }
+  /** A widget being added: its id and the promise that gets the id (or -1 when the user said no). */
+  private var pendingWidgetId = -1
+  private var pendingWidgetPromise: Promise? = null
+  private var pendingPhotoPromise: Promise? = null
+  @Volatile private var torchOn = false
+  @Volatile private var torchCameraId: String? = null
+  private var torchCallback: android.hardware.camera2.CameraManager.TorchCallback? = null
 
   private val context: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
 
+  /** After the widget is allowed: its own settings screen when it needs one, else it is ready. */
+  private fun configureOrFinish(activity: Activity, id: Int) {
+    val info = try {
+      WidgetHost.manager(context).getAppWidgetInfo(id)
+    } catch (e: Exception) {
+      null
+    }
+    if (info == null) {
+      finishWidget(-1)
+      return
+    }
+    if (!WidgetHost.needsConfigure(info)) {
+      finishWidget(id)
+      return
+    }
+    activity.runOnUiThread {
+      try {
+        WidgetHost.host(context).startAppWidgetConfigureActivityForResult(activity, id, 0, REQUEST_WIDGET_CONFIGURE, null)
+      } catch (e: Exception) {
+        // The app's settings screen can't be opened from here: place the widget as it is.
+        finishWidget(id)
+      }
+    }
+  }
+
+  /** Ends an add: hands the id to the page, or gives it back to Android when it is -1. */
+  private fun finishWidget(result: Int) {
+    val promise = pendingWidgetPromise ?: return
+    val id = pendingWidgetId
+    pendingWidgetPromise = null
+    pendingWidgetId = -1
+    if (result < 0 && id >= 0) {
+      try {
+        WidgetHost.delete(context, id)
+      } catch (e: Exception) {
+      }
+    }
+    promise.resolve(result)
+  }
+
+  private fun lockPicture(uri: Uri): Bitmap? {
+    if (Build.VERSION.SDK_INT >= 28) {
+      // ImageDecoder turns a camera photo the right way up; BitmapFactory leaves it on its side.
+      val source = android.graphics.ImageDecoder.createSource(context.contentResolver, uri)
+      return android.graphics.ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+        var sample = 1
+        while (maxOf(info.size.width, info.size.height) / sample > 3200) sample *= 2
+        decoder.setTargetSampleSize(sample)
+        decoder.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+      }
+    }
+    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
+    val options = android.graphics.BitmapFactory.Options().apply {
+      inSampleSize = 1
+      while (maxOf(bounds.outWidth, bounds.outHeight) / inSampleSize > 3200) inSampleSize *= 2
+    }
+    return context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, options) }
+  }
+
+  /** Copies the chosen picture into the app, no bigger than a screen needs; its file address, or null. */
+  private fun saveLockPhoto(uri: Uri): String? = try {
+    lockPicture(uri)?.let { picture ->
+      // A new name each time, so the old picture is not shown from memory.
+      context.filesDir.listFiles()?.filter { it.name.startsWith("lock_photo") }?.forEach { it.delete() }
+      val file = java.io.File(context.filesDir, "lock_photo_${System.currentTimeMillis()}.jpg")
+      file.outputStream().use { picture.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+      Uri.fromFile(file).toString()
+    }
+  } catch (e: Exception) {
+    android.util.Log.w("PhoneThemes", "Lock photo not saved: ${e.javaClass.simpleName}")
+    null
+  }
+
+  // ---- Change events: the app reads when something changed instead of checking every second or two ----
+
+  private val changes = Handler(Looper.getMainLooper())
+  private val sendNotes = Runnable { runCatching { sendEvent("onNotificationsChanged") } }
+  private val sendStatus = Runnable { runCatching { sendEvent("onStatusChanged") } }
+  private var lastBattery = -1
+  private var statusWatching = false
+
+  /** A burst of changes (an app posting several notifications) is sent as one event. */
+  private val notesListener: () -> Unit = {
+    changes.removeCallbacks(sendNotes)
+    changes.postDelayed(sendNotes, 150)
+  }
+
+  private val statusReceiver = object : android.content.BroadcastReceiver() {
+    override fun onReceive(c: Context?, intent: Intent?) {
+      if (intent?.action == Intent.ACTION_BATTERY_CHANGED) {
+        // Sent for every small voltage or temperature change: only a new percentage counts.
+        val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        if (level == lastBattery) return
+        lastBattery = level
+      }
+      changes.removeCallbacks(sendStatus)
+      changes.postDelayed(sendStatus, 200)
+    }
+  }
+
   override fun definition() = ModuleDefinition {
     Name("LauncherKit")
 
-    OnCreate {
+    Events("onHomePress", "onNotificationsChanged", "onStatusChanged")
+
+    /** The battery (0..100) of a connected Bluetooth headset or earbuds that report it, or -1. */
+    Function("getBudsBattery") {
       try {
-        val cm = context.getSystemService(CameraManager::class.java) ?: return@OnCreate
-        torchCameraId = cm.cameraIdList.firstOrNull { id ->
-          cm.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+          context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+        ) return@Function -1
+        val adapter = context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter ?: return@Function -1
+        // Android reports a headset's battery through a method it keeps for itself; read it where it is there.
+        val level = android.bluetooth.BluetoothDevice::class.java.getMethod("getBatteryLevel")
+        var best = -1
+        for (device in adapter.bondedDevices ?: emptySet()) {
+          val connected = try {
+            android.bluetooth.BluetoothDevice::class.java.getMethod("isConnected").invoke(device) as? Boolean == true
+          } catch (e: Exception) {
+            false
+          }
+          if (!connected) continue
+          val v = (level.invoke(device) as? Int) ?: -1
+          if (v in 0..100) best = maxOf(best, v)
         }
-        cm.registerTorchCallback(torchCallback, Handler(Looper.getMainLooper()))
+        best
       } catch (e: Exception) {
-        torchCameraId = null
+        -1
+      }
+    }
+
+    /** A short tap felt in the hand when something is held; follows the phone's own setting. */
+    Function("haptic") {
+      val view = appContext.currentActivity?.window?.decorView ?: return@Function false
+      view.post { view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
+      true
+    }
+
+    // Opens another app's screen without waiting for it to report back. A launch that waits for a result can be
+    // left waiting, and every later one is then refused ("App info" doing nothing until the app restarts).
+    Function("startScreen") { action: String, data: String?, category: String?, flags: Int ->
+      val intent = Intent(action).addFlags(flags or Intent.FLAG_ACTIVITY_NEW_TASK)
+      if (data != null) intent.data = Uri.parse(data)
+      if (category != null) intent.addCategory(category)
+      // Throws when nothing answers, so the caller can try something else.
+      (appContext.currentActivity ?: context).startActivity(intent)
+    }
+
+    // ---- Lock screen ----
+
+    Function("supportsLockScreen") { true }
+    Function("supportsChargingAnimation") { true }
+    Function("supportsChargeReminder") { true }
+    Function("isLockServiceOn") { LockScreenService.isOn(context) }
+    // A centre in its own window, the same one a swipe from the top edge opens. False where it can't be shown.
+    Function("openPanelWindow") { panel: String ->
+      val locked = context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
+      if (!locked) PanelActivity.open(context, panel)
+      !locked
+    }
+    Function("openLockServiceSettings") {
+      context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+    // Banking apps refuse to run while any accessibility service is on: the owner can have it switched off from here.
+    // Only Android's Settings can switch it on again.
+    Function("turnOffLockService") { LockScreenService.instance?.disableSelf() != null }
+    Function("callIslandShowing") { CallIsland.showing }
+    Function("unlockLockScreen") {
+      val lock = LockScreenActivity.current ?: return@Function false
+      lock.runOnUiThread { lock.unlock() }
+      true
+    }
+    Function("toggleTorch") {
+      try {
+        val cameras = context.getSystemService(android.hardware.camera2.CameraManager::class.java) ?: return@Function false
+        val id = cameras.cameraIdList.firstOrNull {
+          cameras.getCameraCharacteristics(it).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+        } ?: return@Function false
+        cameras.setTorchMode(id, !torchOn)
+        torchOn = !torchOn
+        torchOn
+      } catch (e: Exception) {
+        false
+      }
+    }
+    Function("openCamera") {
+      val locked = context.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true
+      val action = if (locked) MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA_SECURE else MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA
+      runCatching { context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+    }
+    AsyncFunction("cutOutLockPhotoAsync") { promise: Promise ->
+      val context = appContext.reactContext
+      if (context == null) promise.resolve(null) else Thread { SubjectCutOut.run(context, promise) }.start()
+    }
+
+    AsyncFunction("pickLockPhotoAsync") { promise: Promise ->
+      val activity = appContext.currentActivity
+      if (activity == null) {
+        promise.resolve(null)
+      } else {
+        pendingPhotoPromise?.resolve(null)
+        pendingPhotoPromise = promise
+        try {
+          activity.startActivityForResult(
+            Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),
+            REQUEST_LOCK_PHOTO
+          )
+        } catch (e: Exception) {
+          pendingPhotoPromise = null
+          promise.resolve(null)
+        }
+      }
+    }
+
+    // Home button / gesture bar pressed: the home screen goes back to its first page.
+    OnNewIntent { intent ->
+      if (intent.hasCategory(Intent.CATEGORY_HOME)) sendEvent("onHomePress")
+    }
+
+    OnCreate {
+      appContext.reactContext?.let { CrashLog.install(it) }
+      runCatching {
+        val cameras = context.getSystemService(android.hardware.camera2.CameraManager::class.java) ?: return@runCatching
+        torchCameraId = cameras.cameraIdList.firstOrNull {
+          cameras.getCameraCharacteristics(it).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+        }
+        val callback = object : android.hardware.camera2.CameraManager.TorchCallback() {
+          override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
+            if (cameraId == torchCameraId) torchOn = enabled
+          }
+        }
+        torchCallback = callback
+        cameras.registerTorchCallback(callback, Handler(Looper.getMainLooper()))
+      }
+      NotificationCenterService.listeners.add(notesListener)
+      try {
+        val filter = IntentFilter().apply {
+          addAction(Intent.ACTION_BATTERY_CHANGED)
+          addAction(Intent.ACTION_POWER_CONNECTED)
+          addAction(Intent.ACTION_POWER_DISCONNECTED)
+          addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+          // Only system broadcasts are wanted: other apps may not send these to the launcher.
+          context.registerReceiver(statusReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+          context.registerReceiver(statusReceiver, filter)
+        }
+        statusWatching = true
+      } catch (e: Exception) {
+        // Left unreported, the battery widget went stale with no trace.
+        android.util.Log.w("PhoneThemes", "Status receiver not registered: ${e.message}")
       }
     }
 
     OnDestroy {
-      try {
-        appContext.reactContext?.getSystemService(CameraManager::class.java)?.unregisterTorchCallback(torchCallback)
-      } catch (e: Exception) {
+      NotificationCenterService.listeners.remove(notesListener)
+      torchCallback?.let { callback ->
+        runCatching { context.getSystemService(android.hardware.camera2.CameraManager::class.java)?.unregisterTorchCallback(callback) }
+      }
+      torchCallback = null
+      changes.removeCallbacksAndMessages(null)
+      if (statusWatching) {
+        try {
+          context.unregisterReceiver(statusReceiver)
+        } catch (e: Exception) {
+        }
+        statusWatching = false
       }
     }
 
-    // ---- Control centre in every app ----
+    // ---- Widgets from other apps ----
 
-    /** Whether the user allowed "Display over other apps" (needed for the edge swipe zone). */
-    Function("canDrawOverlays") {
-      Settings.canDrawOverlays(context)
+    View(HostedWidgetView::class) {
+      Events("onHold")
+      Prop("clear") { view: HostedWidgetView, clear: Boolean ->
+        view.setClear(clear)
+      }
+      Prop("lightWords") { view: HostedWidgetView, light: Boolean ->
+        view.setLightWords(light)
+      }
+      Prop("widgetId") { view: HostedWidgetView, id: Int ->
+        view.setWidgetId(id)
+      }
     }
 
-    /** Opens the "Display over other apps" page for this app. */
-    Function("requestOverlayPermission") {
-      openSettings(
-        Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName))
-      )
+    OnActivityEntersForeground {
+      appContext.reactContext?.let { WidgetHost.startListening(it) }
+      // Tell the phone this window may reach under the camera cut-out. Without it some phones (ColorOS) keep their
+      // own status bar on top of the app, and leave a band of wallpaper colour above the home.
+      // On Android's main thread: a window may only be changed there.
+      appContext.currentActivity?.let { a ->
+        a.runOnUiThread {
+          try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+              val lp = a.window.attributes
+              if (lp.layoutInDisplayCutoutMode != android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES) {
+                lp.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                a.window.attributes = lp
+              }
+            }
+          } catch (e: Exception) {
+            android.util.Log.w("PhoneThemes", "cut-out mode: ${e.message}")
+          }
+        }
+      }
     }
 
-    /** Whether the edge swipe zone is switched on (default: on). */
-    Function("isEdgeTriggerEnabled") {
-      prefs().getBoolean(KEY_EDGE_TRIGGER, true)
+    OnActivityEntersBackground {
+      appContext.reactContext?.let { WidgetHost.stopListening(it) }
     }
 
     /**
-     * Switches the edge swipe zone on or off and starts or stops its service.
-     * Returns whether it is now running (false when the overlay permission is missing).
+     * Why the launcher's process ended the last few times (Android 11+): killed by the system or the phone maker's
+     * battery manager, low memory, not responding, a crash, or closed by the user. For the problem report.
      */
-    Function("setEdgeTriggerEnabled") { enabled: Boolean ->
-      prefs().edit().putBoolean(KEY_EDGE_TRIGGER, enabled).apply()
-      syncEdgeTrigger()
-    }
-
-    /** Starts the edge swipe zone if it is on and allowed; call when the launcher starts. */
-    Function("syncEdgeTrigger") {
-      syncEdgeTrigger()
-    }
-
-    /** Whether the handles are on screen, and why not when they aren't. */
-    Function("getEdgeTriggerStatus") {
-      mapOf(
-        "showing" to (EdgeTriggerService.shownZones > 0 || TopEdgeAccessibilityService.isRunning()),
-        "error" to EdgeTriggerService.lastError,
-        "topEdge" to TopEdgeAccessibilityService.isRunning(),
-        "topEdgeEnabled" to TopEdgeAccessibilityService.isEnabled(context)
-      )
-    }
-
-    // ---- Phone (dialer) ----
-
-    /** Whether this app is the default phone app (it then handles every call). */
-    Function("isDefaultDialer") {
-      isDefaultDialer()
-    }
-
-    /** Asks to become the default phone app (Android's own dialog). */
-    Function("requestDefaultDialer") {
-      val activity = appContext.currentActivity ?: return@Function false
-      if (isDefaultDialer()) return@Function true
-      val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-        activity.getSystemService(RoleManager::class.java)?.createRequestRoleIntent(RoleManager.ROLE_DIALER)
-      } else {
-        Intent(android.telecom.TelecomManager.ACTION_CHANGE_DEFAULT_DIALER)
-          .putExtra(android.telecom.TelecomManager.EXTRA_CHANGE_DEFAULT_DIALER_PACKAGE_NAME, context.packageName)
+    Function("getExitReasons") { count: Int ->
+      if (Build.VERSION.SDK_INT < 30) return@Function emptyList<String>()
+      try {
+        val am = context.getSystemService(android.app.ActivityManager::class.java)
+        am.getHistoricalProcessExitReasons(context.packageName, 0, count.coerceIn(1, 20)).map { info ->
+          val reason = when (info.reason) {
+            android.app.ApplicationExitInfo.REASON_ANR -> "not responding (ANR)"
+            android.app.ApplicationExitInfo.REASON_CRASH -> "crash"
+            android.app.ApplicationExitInfo.REASON_CRASH_NATIVE -> "native crash"
+            android.app.ApplicationExitInfo.REASON_DEPENDENCY_DIED -> "a service it needs died"
+            android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "too much battery or CPU"
+            android.app.ApplicationExitInfo.REASON_EXIT_SELF -> "closed itself"
+            android.app.ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "failed to start"
+            android.app.ApplicationExitInfo.REASON_LOW_MEMORY -> "low memory"
+            android.app.ApplicationExitInfo.REASON_OTHER -> "killed by the system (other)"
+            android.app.ApplicationExitInfo.REASON_PERMISSION_CHANGE -> "a permission changed"
+            android.app.ApplicationExitInfo.REASON_SIGNALED -> "killed (signal ${info.status})"
+            android.app.ApplicationExitInfo.REASON_USER_REQUESTED -> "closed by the user or the phone's cleaner"
+            android.app.ApplicationExitInfo.REASON_USER_STOPPED -> "force-stopped"
+            else -> "reason ${info.reason}"
+          }
+          val time = java.text.DateFormat.getDateTimeInstance().format(java.util.Date(info.timestamp))
+          val detail = info.description?.takeIf { it.isNotBlank() }?.let { " - $it" } ?: ""
+          "$time: $reason (importance ${info.importance}, ${info.pss / 1024} MB)$detail"
+        }
+      } catch (e: Exception) {
+        emptyList<String>()
       }
-      if (intent == null) return@Function false
-      activity.runOnUiThread { activity.startActivityForResult(intent, REQUEST_DIALER_ROLE) }
+    }
+
+    /** This app's own recent warnings and errors from Android's log, for the problem report. */
+    AsyncFunction("getRecentLogAsync") { lines: Int ->
+      try {
+        val process = ProcessBuilder(
+          "logcat", "-d", "-t", lines.coerceIn(20, 1000).toString(), "--pid=${android.os.Process.myPid()}", "*:W"
+        ).redirectErrorStream(true).start()
+        val out = process.inputStream.bufferedReader().use { it.readText() }
+        process.waitFor()
+        // The launcher's own notes first: the phone's screen-animation noise
+        // otherwise pushes them out of the last few seconds kept below.
+        val own = try {
+          val p = ProcessBuilder("logcat", "-d", "-t", "400", "--pid=${android.os.Process.myPid()}", "-s", "PhoneThemes:W")
+            .redirectErrorStream(true).start()
+          val text = p.inputStream.bufferedReader().use { it.readText() }
+          p.waitFor()
+          text.lines().filter { it.contains("PhoneThemes") }.takeLast(40).joinToString("\n")
+        } catch (e: Exception) {
+          ""
+        }
+        val tail = out.takeLast(if (own.isBlank()) 20_000 else 14_000)
+        (if (own.isBlank()) tail else "Launcher notes:\n$own\n\nEverything recent:\n$tail").ifBlank { null }
+      } catch (e: Exception) {
+        null
+      }
+    }
+
+    /** The launcher's last crash (time and what failed), or null. */
+    Function("getLastProblem") {
+      CrashLog.read(context)
+    }
+
+    Function("clearLastProblem") {
+      CrashLog.clear(context)
       true
     }
 
-    /** Starts a call. Needs the phone permission (granted with the default phone app role). */
+    /** Whether Android lets the launcher keep running in the background without battery limits. */
+    Function("isIgnoringBatteryOptimizations") {
+      context.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(context.packageName) == true
+    }
+
+    /** Every widget the installed apps offer. */
+    Function("getWidgetProviders") {
+      WidgetHost.providers(context)
+    }
+
+    /** A widget's picture for the gallery, as a data URI (null when it has none). */
+    AsyncFunction("getWidgetPreviewAsync") { provider: String ->
+      WidgetHost.preview(context, provider)
+    }
+
+    /**
+     * Puts a widget from another app on the home screen: asks Android once for permission to show that app's
+     * widgets, then opens the widget's own settings screen when it has one. Resolves the widget's id, or -1 when
+     * the user said no (or the widget is gone).
+     */
+    AsyncFunction("addHostedWidgetAsync") { provider: String, promise: Promise ->
+      val activity = appContext.currentActivity
+      val info = WidgetHost.providerInfo(context, provider)
+      if (activity == null || info == null) {
+        promise.resolve(-1)
+        return@AsyncFunction
+      }
+      // One at a time: an earlier unfinished request gives up its id.
+      if (pendingWidgetPromise != null) finishWidget(-1)
+      val id = try {
+        WidgetHost.host(context).allocateAppWidgetId()
+      } catch (e: Exception) {
+        promise.resolve(-1)
+        return@AsyncFunction
+      }
+      pendingWidgetId = id
+      pendingWidgetPromise = promise
+      val bound = try {
+        WidgetHost.manager(context).bindAppWidgetIdIfAllowed(id, info.profile, info.provider, null)
+      } catch (e: Exception) {
+        false
+      }
+      if (bound) {
+        configureOrFinish(activity, id)
+      } else {
+        val intent = Intent(android.appwidget.AppWidgetManager.ACTION_APPWIDGET_BIND)
+          .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+          .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, info.provider)
+          .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE, info.profile)
+        activity.runOnUiThread {
+          try {
+            activity.startActivityForResult(intent, REQUEST_WIDGET_BIND)
+          } catch (e: Exception) {
+            finishWidget(-1)
+          }
+        }
+      }
+    }
+
+    /** Takes a widget off the home screen and gives its id back to Android. */
+    Function("removeHostedWidget") { id: Int ->
+      WidgetHost.delete(context, id)
+      true
+    }
+
+    // ---- Calls and contacts (Favourites and Recent calls widgets) ----
+
+    /** Starts a call; without the phone permission it opens the phone's dial pad with the number filled in. */
     Function("placeCall") { number: String ->
       val uri = Uri.fromParts("tel", number, null)
       try {
@@ -169,29 +519,9 @@ class LauncherKitModule : Module() {
       }
     }
 
-    Function("getCallsVersion") { CallManager.version }
-    Function("getCalls") { CallManager.snapshot(context) }
-    Function("getCallAudio") { CallManager.audio() }
-    Function("answerCall") { id: String -> CallManager.answer(id); DialerCallService.cancelIncoming(context) }
-    Function("endCall") { id: String -> CallManager.hangup(id) }
-    Function("holdCall") { id: String, on: Boolean -> CallManager.hold(id, on) }
-    Function("sendDtmf") { id: String, digit: String -> digit.firstOrNull()?.let { CallManager.dtmf(id, it) } }
-    Function("setCallMuted") { on: Boolean -> CallManager.setMuted(on) }
-    Function("setCallSpeaker") { on: Boolean -> CallManager.setSpeaker(on) }
-
-    /** Closes the Phone screen (after a call that opened it ends). */
-    Function("finishDialer") {
-      (appContext.currentActivity as? DialerActivity)?.finish()
-    }
-
-    /** Opens the Phone screen, e.g. from the dock. */
-    Function("openDialer") {
-      context.startActivity(Intent(context, DialerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    }
-
     AsyncFunction("getRecentCallsAsync") { limit: Int ->
       try {
-        DialerData.recents(context, limit)
+        PhoneData.recents(context, limit)
       } catch (e: SecurityException) {
         emptyList<Map<String, Any?>>()
       }
@@ -199,28 +529,13 @@ class LauncherKitModule : Module() {
 
     AsyncFunction("getContactsAsync") {
       try {
-        DialerData.contacts(context)
+        PhoneData.contacts(context)
       } catch (e: SecurityException) {
         emptyList<Map<String, Any?>>()
       }
     }
 
-    /** Opens Android's accessibility settings, where the top-edge swipe is switched on. */
-    Function("openAccessibilitySettings") {
-      openSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-    }
-
-    /** Opens this app's page in the system settings (battery, autostart, permissions). */
-    Function("openAppSettings") {
-      openSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName)))
-    }
-
-    /** Closes the control centre screen (when it was opened over another app). */
-    Function("finishControlCenter") {
-      (appContext.currentActivity as? ControlCenterActivity)?.finish()
-    }
-
-    // ---- Notification centre ----
+    // ---- Notifications (App and Music widgets) ----
 
     /** Whether the user turned on "Notification access" for the launcher. */
     Function("hasNotificationAccess") {
@@ -240,16 +555,16 @@ class LauncherKitModule : Module() {
       NotificationCenterService.list(context)
     }
 
+    Function("supportsNotificationActions") { true }
+    Function("dismissNotification") { key: String -> NotificationCenterService.dismiss(key) }
+    /** From the lock screen, Android's unlock comes first. */
     Function("openNotification") { key: String ->
-      NotificationCenterService.open(context, key)
-    }
-
-    Function("dismissNotification") { key: String ->
-      NotificationCenterService.dismiss(key)
-    }
-
-    Function("dismissAllNotifications") {
-      NotificationCenterService.dismissAll()
+      val open = NotificationCenterService.opener(context, key)
+      val lock = LockScreenActivity.current
+      if (open != null) {
+        if (lock != null) lock.runOnUiThread { lock.unlock { open(lock) } } else open(context)
+      }
+      open != null
     }
 
     // ---- Widgets ----
@@ -274,110 +589,16 @@ class LauncherKitModule : Module() {
       HomeData.location(context)
     }
 
-    // ---- Control centre ----
+    // ---- The phone ----
 
-    /** Current state of everything the control centre shows. */
-    Function("getControlStatus") {
-      controlStatus()
-    }
-
-    /** Turns the flashlight on or off. Returns false if the phone has none. */
-    Function("setTorch") { on: Boolean ->
-      val id = torchCameraId ?: return@Function false
-      try {
-        context.getSystemService(CameraManager::class.java)?.setTorchMode(id, on)
-        torchOn = on
-        true
-      } catch (e: Exception) {
-        false
-      }
-    }
-
-    /**
-     * "normal", "vibrate" or "silent". Silent needs Do Not Disturb access:
-     * without it, opens that settings page and returns false.
-     */
-    Function("setRingerMode") { mode: String ->
-      val am = context.getSystemService(AudioManager::class.java) ?: return@Function false
-      val target = when (mode) {
-        "silent" -> AudioManager.RINGER_MODE_SILENT
-        "vibrate" -> AudioManager.RINGER_MODE_VIBRATE
-        else -> AudioManager.RINGER_MODE_NORMAL
-      }
-      try {
-        am.ringerMode = target
-        true
-      } catch (e: SecurityException) {
-        openSettings(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
-        false
-      }
-    }
-
-    /** Do Not Disturb on/off. Needs Do Not Disturb access; without it opens that page and returns false. */
-    Function("setDoNotDisturb") { on: Boolean ->
-      val nm = context.getSystemService(NotificationManager::class.java) ?: return@Function false
-      if (!nm.isNotificationPolicyAccessGranted) {
-        openSettings(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
-        return@Function false
-      }
-      nm.setInterruptionFilter(
-        if (on) NotificationManager.INTERRUPTION_FILTER_PRIORITY else NotificationManager.INTERRUPTION_FILTER_ALL
-      )
-      true
-    }
-
-    /**
-     * Screen brightness, 0..1 (switches off auto-brightness). Needs "Modify system
-     * settings"; without it opens that page and returns false.
-     */
-    Function("setBrightness") { value: Double ->
-      if (!canWriteSettings()) return@Function false
-      val resolver = context.contentResolver
-      Settings.System.putInt(resolver, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
-      Settings.System.putInt(resolver, Settings.System.SCREEN_BRIGHTNESS, (value.coerceIn(0.0, 1.0) * 254 + 1).toInt())
-      true
-    }
-
-    /** Auto-rotate on/off. Needs "Modify system settings"; without it opens that page and returns false. */
-    Function("setAutoRotate") { on: Boolean ->
-      if (!canWriteSettings()) return@Function false
-      Settings.System.putInt(context.contentResolver, Settings.System.ACCELEROMETER_ROTATION, if (on) 1 else 0)
-      true
-    }
-
-    /** Media volume, 0..1. */
-    Function("setMediaVolume") { value: Double ->
-      val am = context.getSystemService(AudioManager::class.java) ?: return@Function false
-      val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-      am.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(value.coerceIn(0.0, 1.0) * max).toInt(), 0)
-      true
-    }
-
-    /**
-     * Opens a system panel or settings page for things apps can't switch directly:
-     * wifi, internet, bluetooth, location, airplane, display, sound, battery, alarms, settings.
-     * Android 10+ shows Wi-Fi and Internet as a pop-up panel over the launcher.
-     */
-    Function("openSystemPanel") { kind: String ->
-      val q = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
-      val intent = when (kind) {
-        "wifi" -> Intent(if (q) Settings.Panel.ACTION_WIFI else Settings.ACTION_WIFI_SETTINGS)
-        "internet" -> Intent(if (q) Settings.Panel.ACTION_INTERNET_CONNECTIVITY else Settings.ACTION_DATA_ROAMING_SETTINGS)
-        "bluetooth" -> Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
-        "location" -> Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
-        "airplane" -> Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS)
-        "display" -> Intent(Settings.ACTION_DISPLAY_SETTINGS)
-        "sound" -> Intent(if (q) Settings.Panel.ACTION_VOLUME else Settings.ACTION_SOUND_SETTINGS)
-        "battery" -> Intent(Intent.ACTION_POWER_USAGE_SUMMARY)
-        "alarms" -> Intent(AlarmClock.ACTION_SHOW_ALARMS)
-        else -> Intent(Settings.ACTION_SETTINGS)
-      }
-      openSettings(intent)
+    /** Battery level, charging, Battery saver, heat level and Dark theme. */
+    Function("getPhoneStatus") {
+      phoneStatus()
     }
 
     /** Pulls down the system notification shade (quick = true: the full quick settings). */
     Function("expandSystemShade") { quick: Boolean ->
-      TopEdgeAccessibilityService.instance?.let { return@Function it.openSystemPanel(quick) }
+      TopSwipe.allowSystem()
       try {
         @Suppress("WrongConstant")
         val service = context.getSystemService("statusbar")
@@ -431,6 +652,25 @@ class LauncherKitModule : Module() {
     }
 
     OnActivityResult { activity, payload ->
+      if (payload.requestCode == REQUEST_LOCK_PHOTO) {
+        val promise = pendingPhotoPromise ?: return@OnActivityResult
+        pendingPhotoPromise = null
+        val uri = if (payload.resultCode == Activity.RESULT_OK) payload.data?.data else null
+        if (uri == null) promise.resolve(null) else Thread { promise.resolve(saveLockPhoto(uri)) }.start()
+        return@OnActivityResult
+      }
+      if (payload.requestCode == REQUEST_WIDGET_BIND || payload.requestCode == REQUEST_WIDGET_CONFIGURE) {
+        val id = pendingWidgetId
+        if (id < 0 || pendingWidgetPromise == null) return@OnActivityResult
+        if (payload.resultCode != Activity.RESULT_OK) {
+          finishWidget(-1)
+        } else if (payload.requestCode == REQUEST_WIDGET_BIND) {
+          configureOrFinish(activity, id)
+        } else {
+          finishWidget(id)
+        }
+        return@OnActivityResult
+      }
       if (payload.requestCode != REQUEST_HOME_ROLE) return@OnActivityResult
       val promise = pendingRolePromise ?: return@OnActivityResult
       pendingRolePromise = null
@@ -440,41 +680,6 @@ class LauncherKitModule : Module() {
         openHomeSettings(activity)
       }
       promise.resolve(isDefault)
-    }
-
-    /**
-     * Sets the phone's home and lock screen wallpaper to a vertical gradient.
-     * On Android 12+, the system derives its Material You colors (quick settings,
-     * notification shade, keyboard, dynamic-color apps) from the wallpaper, so this
-     * spreads the theme across the phone.
-     */
-    AsyncFunction("applySystemThemeAsync") { themeId: String, colors: List<String> ->
-      val parsed = colors.map { android.graphics.Color.parseColor(it) }.toIntArray()
-      require(parsed.size >= 2) { "Need at least two wallpaper colors" }
-
-      val metrics = context.resources.displayMetrics
-      val width = maxOf(metrics.widthPixels, 1)
-      val height = maxOf(metrics.heightPixels, 1)
-      val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-      val paint = Paint().apply {
-        shader = LinearGradient(0f, 0f, 0f, height.toFloat(), parsed, null, Shader.TileMode.CLAMP)
-      }
-      Canvas(bitmap).drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
-
-      val wallpaperManager = WallpaperManager.getInstance(context)
-      wallpaperManager.setBitmap(
-        bitmap, null, true,
-        WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK
-      )
-      bitmap.recycle()
-
-      prefs().edit().putString(KEY_APPLIED_THEME, themeId).apply()
-      true
-    }
-
-    /** The id of the theme last applied with applySystemThemeAsync, or null. */
-    Function("getAppliedThemeId") {
-      prefs().getString(KEY_APPLIED_THEME, null)
     }
 
     /**
@@ -501,12 +706,11 @@ class LauncherKitModule : Module() {
             val pkg = it.componentName.packageName
             mapOf(
               "packageName" to if (other) "$pkg@$serial" else pkg,
-              "label" to it.label.toString(),
-              "clone" to other
+              "label" to it.label.toString()
             )
           }
           .distinctBy { it["packageName"] }
-      }.sortedWith(compareBy({ (it["label"] as String).lowercase() }, { it["clone"] as Boolean }))
+      }.sortedWith(compareBy({ (it["label"] as String).lowercase() }, { "@" in (it["packageName"] as String) }))
     }
 
     /** Opens a cloned or work app ("<package>@<profile serial>") in its own profile. */
@@ -520,15 +724,36 @@ class LauncherKitModule : Module() {
     }
 
     /**
-     * Renders an app's icon as a transparent PNG data URI, in one of three styles:
-     * - "colorful": the app's own colors, cut to the theme's rounded-square shape
-     *   so every icon matches. Old square icons are placed on a white tile.
-     * - "tinted": one color (the theme's), using the app's monochrome layer
-     *   (Android 13 themed icons) when it has one.
-     * - "original": the icon exactly as the app ships it.
-     * cornerRatio is the shape's corner radius as a fraction of the icon size.
+     * Starts one of an app's own shortcuts (those shown on a long press of its icon), found by a word in its name,
+     * such as a payment app's "Scan". False when this is not the home app or the app offers no such shortcut.
      */
-    AsyncFunction("getAppIconAsync") { packageName: String, style: String, tintColor: String, cornerRatio: Double ->
+    Function("openShortcut") { pkg: String, word: String ->
+      if (Build.VERSION.SDK_INT < 25) return@Function false
+      runCatching {
+        val launcherApps = context.getSystemService(LauncherApps::class.java)
+        if (!launcherApps.hasShortcutHostPermission()) return@runCatching false
+        val query = LauncherApps.ShortcutQuery().setPackage(pkg).setQueryFlags(
+          LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or
+            LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED,
+        )
+        val shortcuts = launcherApps.getShortcuts(query, Process.myUserHandle()).orEmpty().filter { it.isEnabled }
+        val names = shortcuts.map { "${it.id} ${it.shortLabel} ${it.longLabel ?: ""}".lowercase() }
+        val at = names.indexOfFirst { word in it }
+        if (at < 0) {
+          android.util.Log.w("PhoneThemes", "No '$word' shortcut in $pkg among: ${names.joinToString(" | ")}")
+          false
+        } else {
+          launcherApps.startShortcut(shortcuts[at], null, null)
+          true
+        }
+      }.getOrDefault(false)
+    }
+
+    /**
+     * An app's own icon as a transparent PNG data URI, '' when it can't be read. Old square icons get rounded
+     * corners: cornerRatio is their radius as a fraction of the icon size.
+     */
+    AsyncFunction("getAppIconAsync") { packageName: String, cornerRatio: Double ->
       val (pkg, user) = splitAppId(packageName)
       val icon = try {
         if (user != null) {
@@ -545,17 +770,10 @@ class LauncherKitModule : Module() {
       }
       val bitmap = Bitmap.createBitmap(ICON_SIZE, ICON_SIZE, Bitmap.Config.ARGB_8888)
       val canvas = Canvas(bitmap)
-      when (style) {
-        "tinted" -> drawThemedIcon(canvas, icon, android.graphics.Color.parseColor(tintColor))
-        "glass" -> drawGlassGlyph(canvas, icon)
-        "colorful" -> drawColorfulIcon(canvas, icon, cornerRatio.toFloat())
-        else -> {
-          icon.setBounds(0, 0, ICON_SIZE, ICON_SIZE)
-          icon.draw(canvas)
-          // Android shapes adaptive icons itself; old square icons get the same rounded corners.
-          if (icon !is AdaptiveIconDrawable) clearOutsideRoundRect(canvas, cornerRatio.toFloat())
-        }
-      }
+      icon.setBounds(0, 0, ICON_SIZE, ICON_SIZE)
+      icon.draw(canvas)
+      // Android shapes adaptive icons itself; old square icons get the same rounded corners.
+      if (icon !is AdaptiveIconDrawable) clearOutsideRoundRect(canvas, cornerRatio.toFloat())
       if (user != null) drawCloneBadge(canvas)
       val out = ByteArrayOutputStream()
       bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
@@ -594,59 +812,6 @@ class LauncherKitModule : Module() {
     return if (pkg == "android" || pkg == context.packageName) null else pkg
   }
 
-  /**
-   * The glyph for an iOS 26 "clear" glass icon: the app's symbol in light,
-   * frosted tones on a transparent background (the JS side puts it on a glass
-   * tile). Uses the monochrome layer (pure white) when the app has one,
-   * otherwise the foreground layer (or whole icon) as light grays.
-   */
-  private fun drawGlassGlyph(canvas: Canvas, icon: Drawable) {
-    val size = ICON_SIZE
-    val inset = (size * 0.25f).toInt()
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && icon is AdaptiveIconDrawable) {
-      icon.monochrome?.mutate()?.let { mono ->
-        mono.setBounds(-inset, -inset, size + inset, size + inset)
-        mono.setTint(android.graphics.Color.WHITE)
-        mono.draw(canvas)
-        return
-      }
-    }
-    // Light frosted grays: luminance kept for detail, lifted toward white.
-    val light = ColorMatrix().apply { setSaturation(0f) }
-    light.postConcat(
-      ColorMatrix(
-        floatArrayOf(
-          0.55f, 0f, 0f, 0f, 115f,
-          0f, 0.55f, 0f, 0f, 115f,
-          0f, 0f, 0.55f, 0f, 115f,
-          0f, 0f, 0f, 0.95f, 0f
-        )
-      )
-    )
-    val filter = ColorMatrixColorFilter(light)
-    if (icon is AdaptiveIconDrawable && icon.foreground != null) {
-      val fg = icon.foreground.mutate()
-      fg.setBounds(-inset, -inset, size + inset, size + inset)
-      fg.colorFilter = filter
-      fg.draw(canvas)
-      fg.colorFilter = null
-    } else {
-      // Legacy icon: shrink it and round its corners so it sits inside the glass tile.
-      val pad = (size * 0.14f).toInt()
-      val layer = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-      val c = Canvas(layer)
-      icon.setBounds(pad, pad, size - pad, size - pad)
-      icon.colorFilter = filter
-      icon.draw(c)
-      icon.colorFilter = null
-      val mask = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }
-      val r = (size - 2 * pad) * 0.22f
-      c.drawRoundRect(pad.toFloat(), pad.toFloat(), (size - pad).toFloat(), (size - pad).toFloat(), r, r, mask)
-      canvas.drawBitmap(layer, 0f, 0f, null)
-      layer.recycle()
-    }
-  }
-
   /** "<package>@<serial>" → the package and its profile; a plain package → (package, null). */
   private fun splitAppId(id: String): Pair<String, UserHandle?> {
     val at = id.lastIndexOf('@')
@@ -674,62 +839,6 @@ class LauncherKitModule : Module() {
     canvas.drawText("2", cx, cy - (paint.descent() + paint.ascent()) / 2, paint)
   }
 
-  private fun isDefaultDialer(): Boolean {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-      val roleManager = context.getSystemService(RoleManager::class.java)
-      if (roleManager != null && roleManager.isRoleAvailable(RoleManager.ROLE_DIALER)) {
-        return roleManager.isRoleHeld(RoleManager.ROLE_DIALER)
-      }
-    }
-    return context.getSystemService(android.telecom.TelecomManager::class.java)?.defaultDialerPackage == context.packageName
-  }
-
-  private fun syncEdgeTrigger(): Boolean {
-    val ctx = context
-    val wanted = prefs().getBoolean(KEY_EDGE_TRIGGER, true)
-    if (TopEdgeAccessibilityService.isRunning()) {
-      // The top edge itself opens the centres; the handles below it aren't needed.
-      EdgeTriggerService.stop(ctx)
-      return true
-    }
-    return if (wanted && Settings.canDrawOverlays(ctx)) {
-      try {
-        EdgeTriggerService.start(ctx)
-        true
-      } catch (e: Exception) {
-        // e.g. started while the app was in the background
-        EdgeTriggerService.lastError = "Android didn't let it start: ${e.javaClass.simpleName}"
-        false
-      }
-    } else {
-      EdgeTriggerService.stop(ctx)
-      false
-    }
-  }
-
-  private fun drawColorfulIcon(canvas: Canvas, icon: Drawable, cornerRatio: Float) {
-    val size = ICON_SIZE.toFloat()
-    if (icon is AdaptiveIconDrawable) {
-      // Layers are 108dp with the visible area in the middle 72dp.
-      val inset = (ICON_SIZE * 0.25f).toInt()
-      icon.background?.let {
-        it.setBounds(-inset, -inset, ICON_SIZE + inset, ICON_SIZE + inset)
-        it.draw(canvas)
-      }
-      icon.foreground?.let {
-        it.setBounds(-inset, -inset, ICON_SIZE + inset, ICON_SIZE + inset)
-        it.draw(canvas)
-      }
-    } else {
-      // Legacy icon: shrink it onto a white tile so it gets the same shape.
-      canvas.drawColor(android.graphics.Color.WHITE)
-      val pad = (ICON_SIZE * 0.16f).toInt()
-      icon.setBounds(pad, pad, ICON_SIZE - pad, ICON_SIZE - pad)
-      icon.draw(canvas)
-    }
-    clearOutsideRoundRect(canvas, cornerRatio)
-  }
-
   /**
    * Erases everything outside the theme's rounded square (anti-aliased edge).
    * Drawing the shape itself with DST_IN would leave the corners untouched,
@@ -745,46 +854,6 @@ class LauncherKitModule : Module() {
     }
     val clear = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) }
     canvas.drawPath(outside, clear)
-  }
-
-  private fun drawThemedIcon(canvas: Canvas, icon: Drawable, tint: Int) {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && icon is AdaptiveIconDrawable) {
-      val mono = icon.monochrome?.mutate()
-      if (mono != null) {
-        // Adaptive layers are 108dp with the visible area in the middle 72dp.
-        val inset = (ICON_SIZE * 0.25f).toInt()
-        mono.setBounds(-inset, -inset, ICON_SIZE + inset, ICON_SIZE + inset)
-        mono.setTint(tint)
-        mono.draw(canvas)
-        return
-      }
-    }
-    // No monochrome layer: draw the whole icon in shades of the tint color.
-    val r = android.graphics.Color.red(tint) / 255f
-    val g = android.graphics.Color.green(tint) / 255f
-    val b = android.graphics.Color.blue(tint) / 255f
-    val gray = ColorMatrix().apply { setSaturation(0f) }
-    val toTint = ColorMatrix(
-      floatArrayOf(
-        r, 0f, 0f, 0f, 0f,
-        0f, g, 0f, 0f, 0f,
-        0f, 0f, b, 0f, 0f,
-        0f, 0f, 0f, 1f, 0f
-      )
-    )
-    gray.postConcat(toTint)
-    icon.setBounds(0, 0, ICON_SIZE, ICON_SIZE)
-    icon.colorFilter = ColorMatrixColorFilter(gray)
-    icon.draw(canvas)
-    icon.colorFilter = null
-  }
-
-  private fun canWriteSettings(): Boolean {
-    if (Settings.System.canWrite(context)) return true
-    openSettings(
-      Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + context.packageName))
-    )
-    return false
   }
 
   private fun openSettings(intent: Intent): Boolean {
@@ -805,58 +874,23 @@ class LauncherKitModule : Module() {
     }
   }
 
-  private fun controlStatus(): Map<String, Any?> {
+  private fun phoneStatus(): Map<String, Any?> {
     val ctx = context
-    val resolver = ctx.contentResolver
-    val am = ctx.getSystemService(AudioManager::class.java)
-    val nm = ctx.getSystemService(NotificationManager::class.java)
-
+    val power = ctx.getSystemService(PowerManager::class.java)
     val battery = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
     val level = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
     val scale = battery?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
-    val plugged = (battery?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
-
-    val location = ctx.getSystemService(LocationManager::class.java)
-    val locationOn = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-      location?.isLocationEnabled == true
-    } else {
-      @Suppress("DEPRECATION")
-      Settings.Secure.getInt(resolver, Settings.Secure.LOCATION_MODE, 0) != 0
-    }
-
-    val bluetooth = try {
-      ctx.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled
-    } catch (e: SecurityException) {
-      null
-    }
-
-    val ringer = when (am?.ringerMode) {
-      AudioManager.RINGER_MODE_SILENT -> "silent"
-      AudioManager.RINGER_MODE_VIBRATE -> "vibrate"
-      else -> "normal"
-    }
-    val filter = nm?.currentInterruptionFilter ?: NotificationManager.INTERRUPTION_FILTER_ALL
-    val maxVolume = am?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) ?: 1
-
     return mapOf(
-      "wifi" to (ctx.applicationContext.getSystemService(WifiManager::class.java)?.isWifiEnabled == true),
-      "bluetooth" to bluetooth,
-      "torch" to torchOn,
-      "hasTorch" to (torchCameraId != null),
-      "ringerMode" to ringer,
-      "doNotDisturb" to (filter != NotificationManager.INTERRUPTION_FILTER_ALL &&
-        filter != NotificationManager.INTERRUPTION_FILTER_UNKNOWN),
-      "autoRotate" to (Settings.System.getInt(resolver, Settings.System.ACCELEROMETER_ROTATION, 0) == 1),
-      "location" to locationOn,
-      "airplane" to (Settings.Global.getInt(resolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1),
-      "brightness" to (Settings.System.getInt(resolver, Settings.System.SCREEN_BRIGHTNESS, 128) / 255.0),
-      "autoBrightness" to (Settings.System.getInt(resolver, Settings.System.SCREEN_BRIGHTNESS_MODE, 0) ==
-        Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC),
-      "mediaVolume" to ((am?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0).toDouble() / maxVolume.coerceAtLeast(1)),
       "batteryLevel" to (if (level >= 0) Math.round(level * 100f / scale) else null),
-      "charging" to plugged,
-      "canWriteSettings" to Settings.System.canWrite(ctx),
-      "hasDndAccess" to (nm?.isNotificationPolicyAccessGranted == true)
+      "charging" to ((battery?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0),
+      "powerSave" to (power?.isPowerSaveMode == true),
+      // How hot the phone runs: 0 none, 1 light, 2 moderate, 3 severe and up (Android 10+). The launcher eases off
+      // from moderate on, as an iPhone does when it heats up.
+      "thermal" to (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        try { power?.currentThermalStatus ?: 0 } catch (e: Exception) { 0 }
+      } else 0),
+      "darkTheme" to ((ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+        android.content.res.Configuration.UI_MODE_NIGHT_YES)
     )
   }
 

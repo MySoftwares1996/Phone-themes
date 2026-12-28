@@ -1,0 +1,137 @@
+import React from 'react';
+import { PermissionsAndroid } from 'react-native';
+import renderer, { act } from 'react-test-renderer';
+
+import { CallRoot, DialerRoot } from '../../src/dialer/root';
+
+// Draws the phone app's screens against a stand-in for the phone side, with made-up calls and contacts.
+
+const mockState: { call: object | null; prefs: Record<string, unknown> } = { call: null, prefs: {} };
+
+jest.mock('react-native-safe-area-context', () => ({
+  SafeAreaProvider: ({ children }: { children: unknown }) => children,
+  useSafeAreaInsets: () => ({ top: 24, bottom: 16, left: 0, right: 0 }),
+}));
+
+jest.mock('expo', () => {
+  const answers: Record<string, () => unknown> = {
+    getRecents: () =>
+      JSON.stringify([
+        { id: 1, number: '+919000000001', name: 'Asha Test', type: 3, date: Date.now() - 60_000, durationSec: 0 },
+        { id: 2, number: '+919000000002', name: null, type: 2, date: Date.now() - 3_600_000, durationSec: 65 },
+      ]),
+    getContacts: () =>
+      JSON.stringify([
+        { id: 1, name: 'Asha Test', number: '+919000000001', starred: true, contactId: 1, photoUri: null },
+        { id: 2, name: 'Bala Test', number: '+919000000003', starred: false, contactId: 2, photoUri: null },
+      ]),
+    getPrefs: () => JSON.stringify(mockState.prefs),
+    getCallState: () => (mockState.call ? JSON.stringify(mockState.call) : null),
+    getSims: () => '[]',
+    getBlocked: () => '[]',
+    getRecordings: () => '[]',
+    spamNumbers: () => '[]',
+    getVersionInfo: () => JSON.stringify({ name: '1.7.2', sdk: 36 }),
+    getLastCrash: () => null,
+    getAppLog: () => '',
+    getCallAudio: () => null,
+    getEnded: () => null,
+    readClipboard: () => null,
+  };
+  const calls = new Map<string, jest.Mock>();
+  const native = new Proxy(
+    {},
+    {
+      get: (_t, name: string) => {
+        if (name === 'addListener') return () => ({ remove: () => {} });
+        if (name === 'front') return () => 'dialer';
+        if (!calls.has(name)) calls.set(name, jest.fn(() => (name === 'open' ? undefined : Promise.resolve(name in answers ? answers[name]() : true))));
+        return calls.get(name);
+      },
+    },
+  );
+  return { requireOptionalNativeModule: () => native };
+});
+
+let errors: jest.SpyInstance;
+beforeEach(() => {
+  jest.useFakeTimers();
+  mockState.call = null;
+  mockState.prefs = { onboarded: true };
+  errors = jest.spyOn(console, 'error').mockImplementation(() => {});
+  jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(true);
+});
+afterEach(() => {
+  errors.mockRestore();
+  jest.useRealTimers();
+});
+
+const settle = () =>
+  act(async () => {
+    for (let i = 0; i < 5; i++) {
+      await Promise.resolve();
+      jest.advanceTimersByTime(200);
+    }
+  });
+
+async function draw(element: React.ReactElement) {
+  let tree!: renderer.ReactTestRenderer;
+  await act(async () => {
+    tree = renderer.create(element);
+  });
+  await settle();
+  return tree;
+}
+
+// Every word on the screen.
+const textOf = (tree: renderer.ReactTestRenderer) =>
+  tree.root
+    .findAll((n) => typeof n.type === 'string')
+    .flatMap((n) => n.children.filter((c): c is string => typeof c === 'string'))
+    .join(' | ');
+const press = async (tree: renderer.ReactTestRenderer, label: string) => {
+  const hits = tree.root.findAll((n) => typeof n.props.onPress === 'function' && (n.props.accessibilityLabel === label || n.props.label === label || n.props.title === label));
+  expect([label, hits.length > 0]).toEqual([label, true]);
+  await act(async () => hits[0].props.onPress({ nativeEvent: {} }));
+  await settle();
+};
+const crashed = (tree: renderer.ReactTestRenderer) => textOf(tree).includes('Something went wrong');
+
+test('the four tabs and the settings pages draw', async () => {
+  const tree = await draw(<DialerRoot />);
+  expect(crashed(tree)).toBe(false);
+  expect(textOf(tree)).toContain('Asha Test');
+  for (const tab of ['Contacts', 'Keypad', 'Favourites', 'Recents']) {
+    await press(tree, tab);
+    expect([tab, crashed(tree)]).toEqual([tab, false]);
+  }
+  await press(tree, 'Settings');
+  expect(textOf(tree)).toContain('Recordings');
+  expect(textOf(tree)).not.toContain('Software Update');
+  for (const page of ['Calls', 'Voice Clarity', 'Recordings', 'Blocked Numbers', 'Clean Up Contacts', 'Display & Sounds', 'About']) {
+    await press(tree, page);
+    expect([page, crashed(tree)]).toEqual([page, false]);
+    await press(tree, 'Back');
+  }
+  act(() => tree.unmount());
+});
+
+test('the welcome screen draws before setup', async () => {
+  mockState.prefs = {};
+  const tree = await draw(<DialerRoot />);
+  expect(crashed(tree)).toBe(false);
+  act(() => tree.unmount());
+});
+
+const call = { state: 2, number: '+919000000001', name: 'Asha Test', connectTimeMs: 0, callCount: 1, canMerge: false, isConference: false, canHold: true, heldLabel: null, simLabel: null, participants: [] };
+
+test.each([
+  ['ringing', 2],
+  ['active', 4],
+])('the %s call screen draws', async (_name, state) => {
+  mockState.call = { ...call, state, connectTimeMs: state === 4 ? Date.now() - 5000 : 0 };
+  const tree = await draw(<CallRoot />);
+  expect(crashed(tree)).toBe(false);
+  expect(textOf(tree)).toContain('Asha Test');
+  act(() => tree.unmount());
+});

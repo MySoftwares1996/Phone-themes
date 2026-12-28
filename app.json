@@ -4,6 +4,7 @@
     "slug": "themes",
     "version": "1.0.0",
     "orientation": "portrait",
+    "platforms": ["android"],
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "runtimeVersion": {
@@ -18,19 +19,21 @@
         "expo-channel-name": "production"
       }
     },
-    "ios": {
-      "supportsTablet": true,
-      "bundleIdentifier": "com.phonethemes.launcher"
-    },
     "android": {
       "package": "com.phonethemes.launcher",
       "adaptiveIcon": {
-        "backgroundColor": "#2E4057",
+        "backgroundColor": "#092F2D",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
+      "permissions": ["android.permission.REQUEST_DELETE_PACKAGES"],
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ],
       "intentFilters": [
         {
           "action": "MAIN",
@@ -41,11 +44,11 @@
         }
       ]
     },
-    "web": {
-      "favicon": "./assets/favicon.png"
-    },
     "plugins": [
-      "expo-updates"
+      "expo-updates",
+      "./plugins/with-launcher-window",
+      "./plugins/with-safe-pause",
+      "./plugins/with-target-sdk"
     ],
     "extra": {
       "eas": {
