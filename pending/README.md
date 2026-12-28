@@ -5,17 +5,10 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 
 ## Parked now
 
-**`lock-screen-return.patch`: the launcher's lock screen sometimes giving way to Android's own.** Needs a new APK
-(Kotlin, `LockScreenActivity.kt`). Three causes it removes: (1) the "three returns in ten seconds, then let the phone's
-screen through" limit also counted returns that worked, so waking the phone a few times quickly gave up for good: now a
-shown lock screen clears the count and the limit is four failed returns; (2) the put-back looked once, 0.5 s after the
-screen came on, so a slow start missed it: it now looks again at 1.8 s; (3) it skipped any window that was not
-SystemUI or a keyguard, so ColorOS/OnePlus lock or always-on screens (`com.oplus.*`, `com.coloros.*`) were left in
-front: those are now covered, except a call, camera or alarm. A guess from the code, not from a log: not tried on a
-phone. Apply with `git apply pending/lock-screen-return.patch`, then delete the file.
+Nothing. The lock screen return fix (`LockScreenActivity.kt`: clears the give-up count when the screen shows, a second look at 1.8 s, and ColorOS/OnePlus lock screens covered) was applied for the APK built on the owner's request to include all pending items. Its fingerprint differs from the earlier APK, so the new APK must be installed before OTA updates reach the phone again. Not tried on a phone yet.
 
 Nothing. The step counter for the Steps widget (native `getStepsToday` and the "Physical activity" permission) went into
-the APK the owner asked for on 28 Dec. After installing it, tap the Steps widget once to allow "Physical activity". The
+the APK built on 28 Dec. After installing it, tap the Steps widget once to allow "Physical activity". The
 count is today's steps since the launcher first read the counter that day. Not tried on a phone yet.
 
 Before that: nothing else parked. The removal of automatic Bank mode's Android side and the sharper app icons went into the APK the owner asked
