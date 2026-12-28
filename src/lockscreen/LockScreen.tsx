@@ -503,10 +503,13 @@ function readPhone(): WidgetCtx['phone'] {
   }
 }
 
+/** Whether a player is worth a card: one playing, or a paused song with an artist. A paused one with only a title is
+ * usually an ad or a game's leftover ("Get More Coins"). */
+const worthACard = (p: ReturnType<typeof useNowPlaying>['playing']) => !!p && (p.playing || (!!p.title && !!p.artist));
+
 function NowPlayingCard({ music, dark, big }: { music: ReturnType<typeof useNowPlaying>; dark: boolean; big: boolean }) {
   const p = music.playing;
-  // A player with no song named and nothing playing is not worth a card.
-  if (!p || !(p.playing || p.title)) return null;
+  if (!p || !worthACard(p)) return null;
   const art = big ? styles.artBig : styles.art;
   const about = (
     <>
@@ -989,7 +992,7 @@ function LockPage({
 
   const music = useNowPlaying(config.media);
   // Music or notifications waiting: the Tall clock makes room for them, as there is not space for both.
-  const busy = !preview && ((config.media && !!(music.playing?.playing || music.playing?.title)) || (config.privacy !== 'none' && items.length > 0));
+  const busy = !preview && ((config.media && worthACard(music.playing)) || (config.privacy !== 'none' && items.length > 0));
   const reduce = reduceMotion();
   const hintShown = useUnlockHint(!preview);
   const background = wallpaperOf(config);

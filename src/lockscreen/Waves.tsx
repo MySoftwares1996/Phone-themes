@@ -208,13 +208,16 @@ function parts(kind: ReturnType<typeof sceneKind>, { w, h, p, t }: Sized): { bac
             <Light t={t} x={w * 0.25} y={h * 0.3} size={w * 1.2} color={g1} opacity={0.7} dx={w * 0.3} dy={h * 0.08} />
             <Light t={t} x={w * 0.8} y={h * 0.5} size={w * 1.3} color={g2} opacity={0.6} dx={-w * 0.3} dy={-h * 0.06} />
             <Light t={t} x={w * 0.45} y={h * 0.78} size={w * 1.2} color={g3} opacity={0.55} dx={w * 0.2} dy={-h * 0.08} />
+            <Svg width={w} height={h} style={styles.at}>
+              <Circle cx={w * 0.5} cy={h * 1.02} r={w * 0.7} fill="none" stroke={p.rim} strokeOpacity={0.2} strokeWidth={2} />
+              <Circle cx={w * 0.5} cy={h * 1.02} r={w * 0.95} fill="none" stroke={p.rim} strokeOpacity={0.12} strokeWidth={2} />
+            </Svg>
           </>
         ),
         front: (
+          // Only a soft dome at the foot: lines across the middle would run over the notifications.
           <Svg width={w} height={h} style={styles.at}>
-            <Circle cx={w * 0.5} cy={h * 1.02} r={w * 0.7} fill="none" stroke={p.rim} strokeOpacity={0.22} strokeWidth={2} />
-            <Circle cx={w * 0.5} cy={h * 1.02} r={w * 0.95} fill="none" stroke={p.rim} strokeOpacity={0.14} strokeWidth={2} />
-            <Circle cx={w * 0.5} cy={h * 1.02} r={w * 0.45} fill={p.rim} fillOpacity={0.08} />
+            <Circle cx={w * 0.5} cy={h * 1.12} r={w * 0.62} fill={p.rim} fillOpacity={0.09} />
           </Svg>
         ),
       };
