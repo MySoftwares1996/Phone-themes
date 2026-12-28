@@ -100,6 +100,10 @@ function HomeScreen() {
   useEffect(() => {
     LauncherKit?.setRecentsOverride?.(settings.replaceRecents);
   }, [settings.replaceRecents]);
+  const coverColors = scenery.colors.join(',');
+  useEffect(() => {
+    LauncherKit?.setRecentsColors?.(coverColors.split(','));
+  }, [coverColors]);
   useEffect(() => {
     const sub = LauncherKit?.addListener('onShowRecents', showRecentsForPhone);
     return () => sub?.remove();

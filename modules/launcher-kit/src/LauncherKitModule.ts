@@ -54,6 +54,9 @@ declare class LauncherKitModule extends NativeModule<{
 
   // Notifications and music (need Android's "Notification access")
   setRecentsOverride?(on: boolean): void;
+  setRecentsColors?(colors: string[]): void;
+  /** The launcher's recent apps are drawn: lifts the cover that hid the change. */
+  recentsShown?(): void;
   hasUsageAccess?(): boolean;
   requestUsageAccess?(): void;
   getUsedApps?(): { packageName: string; at: number }[];

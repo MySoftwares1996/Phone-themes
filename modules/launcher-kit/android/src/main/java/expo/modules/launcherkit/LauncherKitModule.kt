@@ -543,6 +543,14 @@ class LauncherKitModule : Module() {
       RecentsOverride.set(context, on)
     }
 
+    Function("setRecentsColors") { colors: List<String> ->
+      RecentsOverride.setColors(context, colors)
+    }
+
+    Function("recentsShown") {
+      RecentsOverride.uncover()
+    }
+
     Function("hasUsageAccess") {
       RecentsOverride.hasUsageAccess(context)
     }

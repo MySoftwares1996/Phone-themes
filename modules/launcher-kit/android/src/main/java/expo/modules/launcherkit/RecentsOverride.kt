@@ -6,10 +6,17 @@ import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
 import android.util.Log
+import android.view.View
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 
 /**
@@ -20,6 +27,9 @@ import android.view.accessibility.AccessibilityEvent
 object RecentsOverride {
   const val EXTRA = "phonethemes.recents"
   private var last = 0L
+  private var cover: Pair<WindowManager, View>? = null
+  private val main = Handler(Looper.getMainLooper())
+  private val lift = Runnable { uncover() }
 
   /** The built-in Dialer is an app of its own to the person, but part of this package: listed under this name. */
   const val DIALER = "launcherkit.dialer"
@@ -28,6 +38,57 @@ object RecentsOverride {
   private fun prefs(context: Context) = context.getSharedPreferences("launcherkit_recents", Context.MODE_PRIVATE)
   fun set(context: Context, on: Boolean) = prefs(context).edit().putBoolean("on", on).apply()
   private fun isOn(context: Context) = prefs(context).getBoolean("on", false)
+
+  /** The wallpaper colours, top to bottom, so that the cover looks like the screen that follows it. */
+  fun setColors(context: Context, colors: List<String>) =
+    prefs(context).edit().putString("colors", colors.joinToString(",")).apply()
+
+  /**
+   * Hides the phone's screen, and the home screen on the way, until the launcher's own recent apps are drawn. It
+   * takes no touches, and goes by itself after a moment in case the launcher never says so.
+   */
+  private fun cover(service: Context) {
+    remove()
+    runCatching {
+      val colors = prefs(service).getString("colors", null)?.split(",")
+        ?.mapNotNull { runCatching { Color.parseColor(it) }.getOrNull() }.orEmpty()
+      val view = View(service)
+      view.background = GradientDrawable(
+        GradientDrawable.Orientation.TOP_BOTTOM,
+        when (colors.size) {
+          0 -> intArrayOf(Color.BLACK, Color.BLACK)
+          1 -> intArrayOf(colors[0], colors[0])
+          else -> colors.toIntArray()
+        }
+      )
+      val params = WindowManager.LayoutParams(
+        WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
+        WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+          WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+        PixelFormat.OPAQUE
+      )
+      params.windowAnimations = 0
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+      }
+      val windows = service.getSystemService(WindowManager::class.java) ?: return
+      windows.addView(view, params)
+      cover = windows to view
+      main.postDelayed(lift, 1200)
+    }
+  }
+
+  /** Safe to call from any thread. */
+  fun uncover() {
+    main.post { remove() }
+  }
+
+  private fun remove() {
+    main.removeCallbacks(lift)
+    cover?.let { (windows, view) -> runCatching { windows.removeViewImmediate(view) } }
+    cover = null
+  }
 
   fun hasUsageAccess(context: Context): Boolean {
     val ops = context.getSystemService(AppOpsManager::class.java) ?: return false
@@ -76,6 +137,7 @@ object RecentsOverride {
     val now = SystemClock.elapsedRealtime()
     if (now - last < 1000) return
     last = now
+    cover(context)
     context.startActivity(
       Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(context.packageName)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION).putExtra(EXTRA, true)

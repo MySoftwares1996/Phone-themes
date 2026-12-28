@@ -88,6 +88,8 @@ export function showRecentsForPhone() {
   // Kept in the problem report: without it there is no telling whether the phone's screen was noticed.
   noted('Recents')(new Error('asked to show in place of the phone screen'));
   setOpen(true);
+  // Two frames on, ours is on screen.
+  requestAnimationFrame(() => requestAnimationFrame(() => LauncherKit?.recentsShown?.()));
 }
 /** Home pressed. Closing the phone's screen sends one of its own just after: that one must not close ours. */
 export function hideRecentsForHome() {

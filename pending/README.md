@@ -5,8 +5,8 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 
 ## Parked now
 
-- `recents-cover.patch`: a cover in the wallpaper's colours hides the phone's recent apps screen and the home screen until the
-  launcher's own recent apps are drawn (owner: "Screen flashes first", 28 Dec). Kotlin compiles; not tried on a phone.
+Nothing. The cover that hides the flash before the launcher's recent apps went into the APK the owner asked for on 28 Dec
+(fingerprint `dfade9b8`): OTA updates from this code reach only that APK. Not tried on a phone yet.
 
 Before that: replacing the phone's recent apps screen, no logo while starting and the launcher's own notifications in its
 Notification Centre went into the APK the owner asked for on 28 Dec (fingerprint `7b371753`, rebuilt the same day with the Dialer listed and a shorter flash): OTA updates from this code
