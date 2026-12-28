@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 
 import { LauncherKit } from '../modules/launcher-kit';
 import { getOpenedApps } from './openedApps';
+import { noted } from './support/errorLog';
 
 /**
  * The launcher's own recent apps screen. Android shows a home app neither other apps' screens nor the phone's own
@@ -77,6 +78,20 @@ function setOpen(next: boolean) {
 }
 export const showRecents = () => setOpen(true);
 export const hideRecents = () => setOpen(false);
+
+let askedByPhone = 0;
+/** The phone's own recents screen was opened: ours goes in its place. */
+export function showRecentsForPhone() {
+  askedByPhone = Date.now();
+  // Kept in the problem report: without it there is no telling whether the phone's screen was noticed.
+  noted('Recents')(new Error('asked to show in place of the phone screen'));
+  setOpen(true);
+}
+/** Home pressed. Closing the phone's screen sends one of its own just after: that one must not close ours. */
+export function hideRecentsForHome() {
+  if (Date.now() - askedByPhone < 1500) return noted('Recents')(new Error('kept open through a Home press'));
+  setOpen(false);
+}
 export const useRecentsOpen = () =>
   useSyncExternalStore(
     (l) => {

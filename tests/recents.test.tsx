@@ -7,7 +7,7 @@ jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({
 import { Recents } from '../src/components/Recents';
 import { getOpenedApps, recordAppOpened } from '../src/openedApps';
 import { LauncherKit } from '../modules/launcher-kit';
-import { closeAllRecents, closeRecent, recentPackages, toggleLocked } from '../src/recents';
+import { closeAllRecents, closeRecent, hideRecents, hideRecentsForHome, recentPackages, showRecentsForPhone, toggleLocked, useRecentsOpen } from '../src/recents';
 
 Object.assign(mockFake.kit, { getAppIconAsync: () => Promise.resolve('') });
 beforeEach(() => mockFake.store.clear());
@@ -52,4 +52,22 @@ test('with Usage access, apps used anywhere are listed, and a closed one returns
   expect(recentPackages()).toEqual(['com.seen.elsewhere']);
   delete kit.hasUsageAccess;
   delete kit.getUsedApps;
+});
+
+test('the Home press that comes with closing the phone screen does not close ours', () => {
+  jest.useFakeTimers();
+  let open = false;
+  const Probe = () => {
+    open = useRecentsOpen();
+    return null;
+  };
+  act(() => void create(<Probe />));
+  act(() => showRecentsForPhone());
+  act(() => hideRecentsForHome());
+  expect(open).toBe(true);
+  jest.advanceTimersByTime(2000);
+  act(() => hideRecentsForHome());
+  expect(open).toBe(false);
+  act(() => hideRecents());
+  jest.useRealTimers();
 });
