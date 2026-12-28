@@ -49,7 +49,8 @@ export function Board({
   };
   /** A line with a switch at its end. */
   const line = (title: string, icon: Parameters<typeof Row>[0]['icon'], tint: string, value: boolean, change: (on: boolean) => void) => (
-    <Row title={title} icon={icon} tint={tint} right={<Toggle label={title} value={value} onValueChange={change} />} />
+    // The whole line flips the switch, as on an iPhone; the switch itself is still there to see.
+    <Row title={title} icon={icon} tint={tint} onPress={() => change(!value)} right={<Toggle label={title} value={value} onValueChange={change} />} />
   );
   return (
     <>

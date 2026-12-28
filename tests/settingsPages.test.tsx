@@ -3,6 +3,14 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { shared as mockFake } from './helpers';
 
+// Animations do not run to their end under the test renderer, so a slide finishes at once here.
+jest.mock('../src/design/slide', () => ({
+  slide: (value: { setValue: (v: number) => void }, to: number, done?: () => void) => {
+    value.setValue(to);
+    done?.();
+  },
+}));
+
 jest.mock('../modules/launcher-kit', () => {
   const { shared } = require('./helpers');
   const base: Record<string, unknown> = {

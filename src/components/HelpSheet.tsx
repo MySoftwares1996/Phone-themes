@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Animated, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SOFT_SCROLL } from '../design/softScroll';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
@@ -47,18 +47,28 @@ export function HelpSheet({
   const [anim] = useState(() => new Animated.Value(0));
   const [mounted, setMounted] = useState(visible);
   const [page, setPage] = useState<keyof typeof TITLES | null>(null);
+  // Back slides the page out before it goes; the page is cleared once it has left.
+  const [leaving, setLeaving] = useState(false);
+  const leave = useCallback(() => setLeaving(true), []);
+  const gone = useCallback(() => {
+    setPage(null);
+    setLeaving(false);
+  }, []);
   const calls = useCallPermission(visible ? page : '');
   const needed = visible && !page ? readChecks(calls.allowed).filter((c) => !c.ok && !c.optional).length : 0;
   const [query, setQuery] = useState('');
   const light = useLightScheme();
   // Settings always opens on its first page, with nothing searched.
-  if (!visible && !mounted && page) setPage(null);
+  if (!visible && !mounted && page) {
+    setPage(null);
+    setLeaving(false);
+  }
   if (!visible && !mounted && query) setQuery('');
   // Back empties a search first, then closes Settings.
   useBackLayer(visible && !page && !!query, () => setQuery(''));
   // Touch and hold on the lock screen: straight to its page, which opens the editor.
   if (visible && !page && editorAsked()) setPage('lock');
-  useBackLayer(visible && !!page, () => setPage(null));
+  useBackLayer(visible && !!page && !leaving, leave);
 
   useEffect(() => {
     if (visible) {
@@ -88,9 +98,9 @@ export function HelpSheet({
       >
         {page ? (
           // A new one for each page, so that it slides in.
-          <Push key={page}>
+          <Push key={page} leaving={leaving} onGone={gone}>
               <View style={[styles.header, { paddingTop: 10 }]}>
-                <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => setPage(null)} style={styles.back}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={leave} style={styles.back}>
                   <Ionicons name="chevron-back" size={24} color={INK} />
                 </Pressable>
                 <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.barTitle}>
