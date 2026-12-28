@@ -1,12 +1,11 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
-import { AppState, StyleSheet, View } from 'react-native';
-import { Text } from '../../design/systemFont';
+import { AppState } from 'react-native';
 
 import { LauncherKit } from '../../../modules/launcher-kit';
+import { Text } from '../../design/systemFont';
 import type { useOtaUpdates } from '../../hooks/useOtaUpdates';
 import { ReportSheet } from '../../support/ReportSheet';
-import { Card, Row, styles, TINTS } from './ui';
+import { Card, Hero, Row, styles, TINTS } from './ui';
 
 const MANUAL_TEXT = {
   idle: '',
@@ -40,8 +39,8 @@ export function CrashCard() {
   return (
     <Card>
       <Row
-        title={`Last crash: ${new Date(problem.time).toLocaleString()}`}
-        subtitle={problem.text.split('\n').slice(0, 6).join('\n')}
+        title="Last crash"
+        subtitle={`${new Date(problem.time).toLocaleString()}\n${problem.text.split('\n').slice(0, 6).join('\n')}`}
         onPress={() => {
           LauncherKit?.clearLastProblem();
           setProblem(null);
@@ -86,29 +85,25 @@ export function UpdatesRow({ updates }: { updates: ReturnType<typeof useOtaUpdat
   );
 }
 
-/** The app and the running version, with the check for updates and the problem report. */
-export function VersionCard({ updates }: { updates: ReturnType<typeof useOtaUpdates> }) {
+/** Settings → About and updates. */
+export function About({ updates }: { updates: ReturnType<typeof useOtaUpdates> }) {
   return (
     <>
-      <Card>
-        <View style={local.about}>
-          <View style={[styles.iconBox, { backgroundColor: TINTS.violet }]}>
-            <Ionicons name="layers" size={22} color="#FFFFFF" />
-          </View>
-          <Text style={styles.rowTitle}>Phone Themes</Text>
-          <Text style={[styles.rowSubtitle, local.centre]}>
-            {updates.supported
-              ? `Version ${versionOf(updates)}\n${updates.channel ?? '–'} · ${(updates.runtimeVersion ?? '–').slice(0, 8)}`
-              : 'Updates work in release builds of the app.'}
-          </Text>
-        </View>
-      </Card>
+      <Hero
+        icon="layers"
+        tint={TINTS.violet}
+        title="Phone Themes"
+        note={
+          updates.supported
+            ? `Version ${versionOf(updates)}\n${updates.channel ?? '–'} · ${(updates.runtimeVersion ?? '–').slice(0, 8)}`
+            : 'Updates work in release builds of the app.'
+        }
+      />
       <Card icons>
         {updates.supported && <UpdatesRow updates={updates} />}
         <ReportRow />
       </Card>
+      <CrashCard />
     </>
   );
 }
-
-const local = StyleSheet.create({ about: { alignItems: 'center', gap: 6, paddingVertical: 20 }, centre: { textAlign: 'center' } });

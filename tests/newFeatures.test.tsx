@@ -78,10 +78,7 @@ const words = (r: ReactTestRenderer) => JSON.stringify(r.toJSON());
 /** A Settings row has no label of its own: press the one holding this title. */
 const pressRow = async (r: ReactTestRenderer, title: string) => {
   const { Row } = require('../src/components/help/ui');
-  await act(async () => {
-    // Some are tiles, named by their label.
-    (r.root.findAllByType(Row).find((n) => n.props?.title === title) ?? r.root.findAllByType(require('../src/components/help/tiles').Tile).find((n) => n.props.title === title)!).props.onPress();
-  });
+  await act(async () => r.root.findAllByType(Row).find((n) => n.props?.title === title)!.props.onPress());
 };
 
 beforeEach(() => {
@@ -251,8 +248,7 @@ test('the emergency card shows only when turned on, and calls its contact', asyn
   expect(off.toJSON()).toBeNull();
 
   const settings = show(<EmergencySettings />);
-  const { Toggle } = require('../src/components/Toggle');
-  act(() => settings.root.findByType(Toggle).props.onValueChange(true));
+  await press(settings, 'Emergency card');
   const type = (label: string, v: string) =>
     act(() => settings.root.findAll((n) => n.props?.accessibilityLabel === label && !!n.props.onChangeText)[0].props.onChangeText(v));
   type('Who to call', 'Asha');

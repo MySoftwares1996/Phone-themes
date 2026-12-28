@@ -55,13 +55,6 @@ async function keepLockFiles(fs: Files) {
   );
 }
 
-/** A new photo for the lock screen; null when none was chosen. The one before stays, for Cancel. */
-export async function pickLockPhoto(): Promise<string | null> {
-  const fs = files();
-  if (fs) await keepLockFiles(fs);
-  return (await LauncherKit?.pickLockPhotoAsync?.()) ?? null;
-}
-
 /** Kept files no saved screen shows any more. Only while nothing can be cancelled back to them. */
 export async function clearKeptFiles() {
   const fs = files();
@@ -111,18 +104,28 @@ async function choose(fs: Files): Promise<string | null> {
   }
 }
 
+export type Where = 'both' | 'lock' | 'home';
+
 /**
- * Lets the person pick a photo and keeps a copy of it for the home screen. Resolves with the copy's address, or null
- * when nothing was picked. `old` (the copy used until now) is removed.
+ * Lets the person pick a photo for the home screen, the lock screen or both; null when nothing was picked. Each keeps
+ * a file of its own. `old` (the home screen's until now) is removed when it gets another.
  */
-export async function pickWallpaper(old: string): Promise<string | null> {
+export async function pickPhoto(where: Where, old: string): Promise<{ home?: string; lock?: string } | null> {
   const fs = files();
   if (!fs || !canUsePhoto()) return null;
   const picked = await choose(fs);
   if (!picked) return null;
   // A new name each time, so the old picture is not shown from memory.
-  const to = `${folderOf(fs)}wallpaper-${Date.now()}`;
-  await fs.copyAsync({ from: picked, to });
-  if (old) await fs.deleteAsync(old, { idempotent: true });
-  return to;
+  const copy = async (name: string) => {
+    const to = folderOf(fs) + name;
+    await fs.copyAsync({ from: picked, to });
+    return to;
+  };
+  const got: { home?: string; lock?: string } = {};
+  if (where !== 'home') got.lock = picked.includes('/lock_photo') ? picked : await copy(`kept_${Date.now()}.jpg`);
+  if (where !== 'lock') {
+    got.home = await copy(`wallpaper-${Date.now()}`);
+    if (old) await fs.deleteAsync(old, { idempotent: true });
+  }
+  return got;
 }

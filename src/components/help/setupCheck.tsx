@@ -5,8 +5,10 @@ import { LauncherKit } from '../../../modules/launcher-kit';
 import { allowCalls, dialOf, loadEmergency, useCallPermission } from '../../emergency';
 import { isLockOn, setLockOn } from '../../lockscreen/config';
 import { launchIntent } from '../../launch';
+import { readKept } from '../../settings/kept';
 import { noted } from '../../support/errorLog';
-import { Card, Heading, Row, TINTS } from './ui';
+import { SERVICE } from './service';
+import { Card, Heading, Hero, Row, TINTS } from './ui';
 
 /** `optional`: nothing is wrong without it, so it is offered and not counted as something to fix. */
 export type Check = { title: string; ok: boolean; optional?: boolean; good: string; bad: string; fix: () => void };
@@ -25,34 +27,37 @@ export function readChecks(callsAllowed = true, lookAgain: () => void = () => {}
     },
   ];
   if (kit.supportsLockScreen?.()) {
-    const lockOn = isLockOn();
-    // The same permission also draws the charging animation, which has its own switch.
-    const charging = !!kit.supportsChargingAnimation?.() && kit.getSetting('chargingAnimationOn') !== 'off';
-    checks.push(
-      { title: 'Lock screen', ok: lockOn, optional: true, good: 'On', bad: 'Off (your choice). Tap to turn on.', fix: () => setLockOn(true) },
-      {
-        title: 'Lock screen permission',
-        ok: kit.isLockServiceOn(),
-        optional: !lockOn && !charging,
-        good: 'Allowed, for the lock screen and charging animation',
-        bad: 'Tap, then turn on “Phone Themes swipe and lock screen” under Accessibility',
-        fix: () => kit.openLockServiceSettings(),
-      },
-    );
+    const wanted = [
+      isLockOn(),
+      readKept('topSwipe') !== 'off',
+      readKept('statusBar') !== 'off',
+      !!kit.supportsChargingAnimation?.() && readKept('chargingAnimationOn') !== 'off',
+    ].some(Boolean);
+    // In Bank mode it is off on purpose.
+    const bank = readKept('bankMode') === 'on';
+    checks.push({
+      title: 'Accessibility',
+      ok: kit.isLockServiceOn(),
+      optional: !wanted || bank,
+      good: 'Allowed',
+      bad: bank ? 'Off, as Bank mode is on. Tap to end it.' : `The top swipe, status bar and lock screen need it. Tap, then turn on ${SERVICE}.`,
+      fix: () => kit.openLockServiceSettings(),
+    });
+    checks.push({ title: 'Lock screen', ok: isLockOn(), optional: true, good: 'On', bad: 'Off. Tap to turn it on.', fix: () => setLockOn(true) });
   }
   checks.push(
     {
       title: 'Notification access',
       ok: kit.hasNotificationAccess(),
-      good: 'Allowed, for notifications and music',
-      bad: 'Needed for notifications and music. Tap to allow.',
+      good: 'Allowed',
+      bad: 'Notifications and music need it. Tap to allow.',
       fix: () => void kit.requestNotificationAccess(),
     },
     {
       title: 'Battery saving',
       ok: kit.isIgnoringBatteryOptimizations(),
-      good: 'The phone lets the launcher keep running',
-      bad: 'The phone may stop the lock screen. Tap, find Phone Themes and choose “Don’t optimise”.',
+      good: 'The launcher may keep running',
+      bad: 'Your phone may stop the lock screen. Tap, find Phone Themes and choose “Don’t optimise”.',
       fix: () => void launchIntent('android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS').catch(noted('SetupCheck')),
     },
   );
@@ -105,11 +110,21 @@ export function SetupCheck() {
         </Card>
       </>
     );
+  const missing = checks.filter((c) => !c.ok && !c.optional);
   return (
     <>
-      {list('To fix', checks.filter((c) => !c.ok && !c.optional))}
-      {list('All good', checks.filter((c) => c.ok))}
-      {list('Optional', checks.filter((c) => !c.ok && c.optional))}
+      {checks.length > 0 &&
+        (missing.length ? (
+          <Hero icon="construct" tint={TINTS.orange} title={missing.length === 1 ? '1 thing to do' : `${missing.length} things to do`} note="Tap each one below." />
+        ) : (
+          <Hero icon="checkmark" tint={TINTS.green} title="All good" note="Everything works." />
+        ))}
+      {list('To do', missing)}
+      {list('Working', checks.filter((c) => c.ok))}
+      {list('Only if you want it', checks.filter((c) => !c.ok && c.optional))}
     </>
   );
 }
+
+/** How many steps are left before everything works. */
+export const stepsLeft = (callsAllowed: boolean) => readChecks(callsAllowed).filter((c) => !c.ok && !c.optional).length;

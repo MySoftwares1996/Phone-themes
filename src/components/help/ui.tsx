@@ -1,17 +1,18 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Children, Fragment, type ComponentProps, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Children, Fragment, useMemo, useState, type ComponentProps, type ReactNode } from 'react';
+import { Animated, Pressable, StyleSheet, View } from 'react-native';
 
-import { Appear } from '../../design/Appear';
-import { SoftPressable as Pressable } from '../../design/SoftPressable';
+import { LauncherKit } from '../../../modules/launcher-kit';
+import { lasting } from '../../design/motionPrefs';
 import { Text } from '../../design/systemFont';
 import { space } from '../../design/tokens';
 import { themed } from '../../pixel/md';
 import { isLightScheme, subscribe } from '../../pixel/scheme';
+import { ToggleFace } from '../Toggle';
 
 /**
- * The look of every Settings page: soft rounded lists on a page, in the manner of iOS 27's settings, light or dark as
- * chosen under Appearance. These change with it (the importers read them as they draw).
+ * The look of every Settings page: calm lists of large rows on a pale page, as in an iPhone's settings, light or dark
+ * as chosen. These change with it (the importers read them as they draw).
  */
 export let PAGE = '';
 export let INK = '';
@@ -20,21 +21,28 @@ export let LINE = '';
 export let FILL = '';
 /** A card, or a round button lifted off the page. */
 export let CARD = '';
+export let ACCENT = '';
 function paint() {
   const light = isLightScheme();
-  PAGE = light ? '#F3F4F8' : '#000000';
-  INK = light ? '#000000' : '#FFFFFF';
-  DIM = light ? '#6C6C70' : '#98989F';
-  LINE = light ? '#DCDCE0' : '#38383A';
-  FILL = light ? '#E9E9EE' : '#2C2C2E';
+  PAGE = light ? '#F2F2F7' : '#000000';
+  INK = light ? '#101013' : '#FFFFFF';
+  DIM = light ? '#6C6C70' : '#9A9AA1';
+  LINE = light ? '#E6E6EB' : '#2F2F33';
+  FILL = light ? '#EBEBF0' : '#2C2C2E';
   CARD = light ? '#FFFFFF' : '#1C1C1E';
+  ACCENT = light ? '#0A6FE8' : '#0A84FF';
 }
 paint();
 subscribe(paint);
-export const ACCENT = '#0A6FE8';
-export const TINTS = { violet: '#5E5CE6', orange: '#FF453A', green: '#30B352', blue: '#0A84FF', grey: '#8E8E93' } as const;
+/** The colours of the small icons before the rows. */
+export const TINTS = {
+  blue: '#0A84FF', cyan: '#1B9ED6', teal: '#0C8A8A', green: '#30B352', yellow: '#E8A200', orange: '#F07A13', red: '#FF453A',
+  purple: '#AF52DE', violet: '#5E5CE6', grey: '#8E8E93', dark: '#48484A',
+} as const;
 /** A white round or capsule button lifted off the page. */
-export const LIFT = '0px 2px 8px rgba(0,0,0,0.08)';
+export const LIFT = '0px 2px 10px rgba(0,0,0,0.07)';
+
+export type IconName = ComponentProps<typeof Ionicons>['name'];
 
 export function Divider({ inset }: { inset?: boolean }) {
   return <View style={[styles.divider, inset && styles.dividerInset]} />;
@@ -54,101 +62,164 @@ export function Footer({ children }: { children: string }) {
   return <Text style={styles.footer}>{children}</Text>;
 }
 
-/** One white card; several rows inside are parted by thin lines, which start after the icons when there are any. */
+/** The head of a page that tells how things stand, or that there is nothing yet: a large sign, a word and one line. */
+export function Hero({ icon, tint, title, note }: { icon: IconName; tint: string; title: string; note?: string }) {
+  return (
+    <View style={styles.hero}>
+      <View style={[styles.heroIcon, { backgroundColor: tint }]}>
+        <Ionicons name={icon} size={36} color="#FFFFFF" />
+      </View>
+      <Text style={styles.heroTitle}>{title}</Text>
+      {note ? <Text style={styles.heroNote}>{note}</Text> : null}
+    </View>
+  );
+}
+
+/** One card; several rows inside are parted by thin lines, which start after the icons when there are any. */
 export function Card({ children, icons }: { children: ReactNode; icons?: boolean }) {
   return (
     <View style={styles.card}>
       {Children.toArray(children).map((child, i) => (
         <Fragment key={i}>
           {i > 0 && <Divider inset={icons} />}
-          {/* The rows arrive one after another. */}
-          <Appear delay={Math.min(i, 8) * 35}>{child}</Appear>
+          {child}
         </Fragment>
       ))}
     </View>
   );
 }
 
-/** A row: a coloured icon, the name with one line under it, and something on the right (value, chevron). */
-export function Row({
-  title,
-  subtitle,
-  value,
-  icon,
-  tint = TINTS.violet,
-  left,
-  right,
-  onPress,
-  chevron,
-}: {
+/** A row lights up softly under the finger and fades back, without being drawn again. */
+function useLit() {
+  const [lit] = useState(() => new Animated.Value(0));
+  return useMemo(() => {
+    const to = (toValue: number, duration: number) =>
+      Animated.timing(lit, { toValue, duration: lasting(duration), useNativeDriver: true }).start();
+    return { lit, onPressIn: () => to(1, 80), onPressOut: () => to(0, 420) };
+  }, [lit]);
+}
+
+type RowLook = {
   title: string;
   subtitle?: string;
-  /** A short word on the right, such as the choice in use. */
-  value?: string;
-  icon?: ComponentProps<typeof Ionicons>['name'];
+  icon?: IconName;
   tint?: string;
   /** Something of its own in the icon's place. */
   left?: ReactNode;
+};
+export type RowProps = RowLook & {
+  /** A short word on the right, such as the choice in use. */
+  value?: string;
   right?: ReactNode;
   onPress?: () => void;
   chevron?: boolean;
-}) {
+  /** Takes something away: its name is red. */
+  danger?: boolean;
+  /** Read out in place of the words, where they alone say too little. */
+  label?: string;
+};
+
+const Before = ({ icon, tint = TINTS.blue, left }: RowLook) =>
+  icon ? (
+    <View style={[styles.iconBox, { backgroundColor: tint }]}>
+      <Ionicons name={icon} size={19} color="#FFFFFF" />
+    </View>
+  ) : (
+    left
+  );
+
+/** A row: a coloured icon, the name with one line under it, and something on the right (value, chevron). */
+export function Row({ title, subtitle, value, icon, tint, left, right, onPress, chevron, danger, label }: RowProps) {
+  const { lit, ...press } = useLit();
+  const inside = (
+    <>
+      <Before title={title} icon={icon} tint={tint} left={left} />
+      <View style={styles.rowText}>
+        <Text style={[styles.rowTitle, danger && styles.danger]}>{title}</Text>
+        {subtitle ? <Text style={styles.rowSubtitle}>{subtitle}</Text> : null}
+      </View>
+      {value ? <Text numberOfLines={1} style={styles.value}>{value}</Text> : null}
+      {right}
+      {chevron ? <Ionicons name="chevron-forward" size={17} color={styles.chevron.color} /> : null}
+    </>
+  );
+  if (!onPress) return <View style={styles.row}>{inside}</View>;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} unstable_pressDelay={50} {...press} style={styles.row}>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.rowLit, { opacity: lit }]} />
+      {inside}
+    </Pressable>
+  );
+}
+
+export type SwitchRowProps = RowLook & {
+  value: boolean;
+  onValueChange: (on: boolean) => void;
+  /** Read out in place of the name, where the name alone says too little. */
+  label?: string;
+};
+
+/** An on or off choice. The whole row is the switch, so it is easy to hit. */
+export function SwitchRow({ title, subtitle, icon, tint, left, value, onValueChange, label = title }: SwitchRowProps) {
+  const { lit, ...press } = useLit();
   return (
     <Pressable
-      accessibilityRole={onPress ? 'button' : undefined}
-      disabled={!onPress}
-      onPress={onPress}
-      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityState={{ checked: value }}
+      accessibilityHint={subtitle}
+      onPress={() => {
+        LauncherKit?.haptic?.();
+        onValueChange(!value);
+      }}
+      unstable_pressDelay={50}
+      {...press}
+      style={styles.row}
     >
-      {icon ? (
-        <View style={[styles.iconBox, { backgroundColor: tint }]}>
-          <Ionicons name={icon} size={18} color="#FFFFFF" />
-        </View>
-      ) : (
-        left
-      )}
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.rowLit, { opacity: lit }]} />
+      <Before title={title} icon={icon} tint={tint} left={left} />
       <View style={styles.rowText}>
         <Text style={styles.rowTitle}>{title}</Text>
         {subtitle ? <Text style={styles.rowSubtitle}>{subtitle}</Text> : null}
       </View>
-      {value ? <Text style={styles.value}>{value}</Text> : null}
-      {right}
-      {chevron ? <Ionicons name="chevron-forward" size={18} color="#B0B0B5" /> : null}
+      <ToggleFace value={value} />
     </Pressable>
   );
 }
 
 export const styles = themed(() => ({
   fill: { flex: 1 },
-  grow: { flexGrow: 1, gap: space.md },
-  barTitle: { flex: 1, color: INK, fontSize: 22, fontWeight: '700' },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: space.sm,
-    paddingHorizontal: space.xl,
-    paddingBottom: space.sm,
-  },
-  title: { flex: 1, color: INK, fontSize: 34, fontWeight: '700', letterSpacing: -0.5 },
+  grow: { flexGrow: 1, gap: space.lg },
+  header: { height: 56, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg },
+  // In the middle, clear of the button at the side.
+  barTitle: { flex: 1, marginRight: 44, textAlign: 'center', color: INK, fontSize: 18, fontWeight: '700' },
+  title: { color: INK, fontSize: 34, lineHeight: 42, fontWeight: '700', letterSpacing: -0.6, marginLeft: space.xs },
   back: { width: 44, height: 44, borderRadius: 22, boxShadow: LIFT, backgroundColor: CARD, alignItems: 'center', justifyContent: 'center' },
-  doneButton: { minHeight: 44, minWidth: 44, boxShadow: LIFT, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.md, borderRadius: 22, backgroundColor: CARD },
-  doneText: { color: INK, fontSize: 14, fontWeight: '700' },
-  content: { paddingHorizontal: space.lg, paddingTop: space.sm, flexGrow: 1, gap: space.md },
+  doneButton: { minHeight: 44, minWidth: 44, boxShadow: LIFT, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg, borderRadius: 22, backgroundColor: CARD },
+  doneText: { color: INK, fontSize: 15, fontWeight: '600' },
+  content: { paddingHorizontal: space.lg, paddingTop: space.sm, flexGrow: 1, gap: space.lg },
 
-  card: { borderRadius: 24, backgroundColor: CARD, paddingHorizontal: space.lg, overflow: 'hidden', boxShadow: '0px 1px 2px rgba(0,0,0,0.04)' },
-  heading: { color: INK, fontSize: 15, fontWeight: '700', marginLeft: space.xs, marginTop: space.sm, marginBottom: -space.xs },
-  footer: { color: DIM, fontSize: 12, lineHeight: 17, marginHorizontal: space.lg, marginTop: -space.xs },
+  hero: { alignItems: 'center', gap: 4, paddingVertical: space.md, paddingHorizontal: space.xl },
+  heroIcon: { width: 72, height: 72, borderRadius: 20, alignItems: 'center', justifyContent: 'center', marginBottom: space.sm },
+  heroTitle: { color: INK, fontSize: 22, fontWeight: '700', textAlign: 'center' },
+  heroNote: { color: DIM, fontSize: 15, lineHeight: 21, textAlign: 'center' },
+
+  card: { borderRadius: 26, backgroundColor: CARD, paddingHorizontal: space.lg, overflow: 'hidden' },
+  heading: { color: DIM, fontSize: 14, fontWeight: '600', marginLeft: space.lg, marginTop: space.sm, marginBottom: -space.sm },
+  footer: { color: DIM, fontSize: 13.5, lineHeight: 19, marginHorizontal: space.lg, marginTop: -space.sm },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: LINE, marginRight: -space.lg },
-  dividerInset: { marginLeft: 40 + space.md },
+  dividerInset: { marginLeft: 32 + 14 },
 
   // As wide as the card, so that a finger on it lights the whole line.
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 54, paddingVertical: space.sm, marginHorizontal: -space.lg, paddingHorizontal: space.lg },
-  rowPressed: { backgroundColor: FILL },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 56, paddingVertical: 10, marginHorizontal: -space.lg, paddingHorizontal: space.lg },
+  rowLit: { backgroundColor: FILL },
+  rowPressed: { opacity: 0.55 },
   rowText: { flex: 1, minWidth: 0 },
-  iconBox: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
-  rowTitle: { color: INK, fontSize: 16, fontWeight: '600' },
-  rowSubtitle: { color: DIM, fontSize: 12, marginTop: 2 },
-  value: { color: DIM, fontSize: 15 },
-  valueWarn: { color: '#C93400', fontSize: 14, fontWeight: '700' },
+  iconBox: { width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  rowTitle: { color: INK, fontSize: 17, fontWeight: '500' },
+  rowSubtitle: { color: DIM, fontSize: 13.5, lineHeight: 18, marginTop: 2 },
+  value: { color: DIM, fontSize: 16, maxWidth: '55%', flexShrink: 0 },
+  chevron: { color: isLightScheme() ? '#C2C2C8' : '#5C5C61' },
+  danger: { color: isLightScheme() ? '#D92D20' : '#FF6961' },
+  valueWarn: { color: isLightScheme() ? '#C93400' : '#FF9F6B', fontSize: 15, fontWeight: '600' },
 }));

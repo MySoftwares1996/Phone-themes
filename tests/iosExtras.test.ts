@@ -1,13 +1,21 @@
 import { findSettings } from '../src/components/help/search';
 import { normalizeLock } from '../src/lockscreen/config';
-import { wallpaperOf } from '../src/lockscreen/LockScreen';
+import { wallpaperOf } from '../src/lockscreen/LockWallpaper';
 import { PANEL_CLEAR_MAX, readHomeOptions } from '../src/settings/homeOptions';
 
+const found = (query: string, has?: Parameters<typeof findSettings>[1]) => findSettings(query, has).map((e) => e.title);
+
 test('settings search needs every typed word', () => {
-  expect(findSettings('bank').map((e) => e.page)).toEqual([null]);
-  expect(findSettings('lock clock').map((e) => e.page)).toEqual(['lock']);
-  expect(findSettings('   ')).toEqual([]);
-  expect(findSettings('zzz')).toEqual([]);
+  expect(found('bank')).toEqual(['Bank mode']);
+  expect(found('lock torch')).toEqual(['Lock screen']);
+  expect(found('   ')).toEqual([]);
+  expect(found('zzz')).toEqual([]);
+});
+
+test('settings search puts what is called that before what only has to do with it', () => {
+  expect(found('notification')).toEqual(['Lock screen notifications', 'Notification Center', 'Notification history']);
+  expect(found('wallpaper')).toEqual(['Wallpaper', 'Lock screen']);
+  expect(found('battery')).toEqual(['iPhone status bar', 'Charging', 'Phone check']);
 });
 
 test('see-through stays within its limits', () => {
@@ -22,12 +30,15 @@ test('see-through stays within its limits', () => {
 test('shuffle is kept and changes each hour', () => {
   const config = normalizeLock({ wallpaper: 'shuffle', version: 4 });
   expect(config.wallpaper).toBe('shuffle');
-  expect(wallpaperOf(config, 0).colors).not.toEqual(wallpaperOf(config, 4 * 3_600_000).colors);
-  expect(wallpaperOf(config, 0).colors).toEqual(wallpaperOf(config, 3_599_999).colors);
+  const at = (ms: number) => wallpaperOf(config, new Date(ms)).picture!.id;
+  expect(new Set(Array.from({ length: 10 }, (_, hour) => at(hour * 3_600_000))).size).toBe(10);
+  expect(at(0)).toBe(at(3_599_999));
 });
 
 test('search finds the charging animation, and offers no page the phone has not got', () => {
-  expect(findSettings('charging').map((e) => e.page)).toEqual([null]);
-  expect(findSettings('lock', { lock: false, control: true })).toEqual([]);
-  expect(findSettings('volume', { lock: true, control: false })).toEqual([]);
+  expect(found('charging')).toEqual(['Charging']);
+  expect(found('charging', { charging: false })).toEqual([]);
+  expect(found('lock screen', { lock: false })).toEqual([]);
+  expect(found('control center')).toEqual(['Control Center', 'Control Center buttons']);
+  expect(found('control center', { control: false })).toEqual([]);
 });

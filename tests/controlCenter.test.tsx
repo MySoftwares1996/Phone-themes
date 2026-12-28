@@ -1,10 +1,11 @@
 import { PanResponder, type GestureResponderEvent, type PanResponderGestureState } from 'react-native';
 import { dropIndex, moveTo } from '../src/controlcenter/EditGrid';
-// The Control Center in Settings: its logic, and its three tabs against a stand-in for the Android side.
-import { atEnd, isUp } from '../src/controlcenter/Panel';
+// Both centres and their pages in Settings: the logic, and the screens against a stand-in for the Android side.
+import { atEnd, beganLow, isUp } from '../src/controlcenter/Panel';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { shared as mockFake } from './helpers';
+import { openSettings, type Tree } from './settingsTree';
 
 const mockCalls: unknown[][] = [];
 let mockSet = 'ok';
@@ -12,8 +13,8 @@ let mockReminders: object[] = [];
 let mockSaveFails = false;
 let mockHistory: object[] = [];
 
-jest.mock('../modules/launcher-kit', () => ({
-  LauncherKit: {
+jest.mock('../modules/launcher-kit', () => {
+  const kit: Record<string, unknown> = {
     ...require('./helpers').shared.kit,
     hasNotificationAccess: () => true,
     getNotificationsVersion: () => 1,
@@ -28,9 +29,17 @@ jest.mock('../modules/launcher-kit', () => ({
     getAppIconAsync: async () => '',
     getInstalledAppsAsync: async () => [],
     getDefaultAppsAsync: async () => ({}),
-  },
-}));
-jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
+    getPhoneStatus: () => ({ batteryLevel: 50, charging: false, darkTheme: false }),
+  };
+  return { LauncherKit: new Proxy(kit, { get: (t, n: string) => (n in t ? t[n] : () => null) }) };
+});
+jest.mock('react-native-safe-area-context', () => {
+  const { View } = require('react-native');
+  return {
+    useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+    SafeAreaView: (p: object) => <View {...p} />,
+  };
+});
 jest.mock('../src/controlcenter/native', () => {
   const store = new Map<string, unknown>();
   const cc = {
@@ -72,9 +81,10 @@ jest.mock('../src/controlcenter/native', () => {
   };
 });
 
-import { Toggle } from '../src/components/Toggle';
+import { ToastAndroid } from 'react-native';
 import { isAcross, swipedTo } from '../src/controlcenter/Panel';
-import { ControlCenterPage } from '../src/controlcenter/ControlCenterPage';
+import { Controls } from '../src/controlcenter/Controls';
+import { controlCenter } from '../src/controlcenter/native';
 import { Panel } from '../src/controlcenter/Panel';
 import { pullDown } from '../src/systemPanels';
 import { byApp, isLive, Now } from '../src/controlcenter/Now';
@@ -93,7 +103,9 @@ const item = (over: Partial<HistoryItem>): HistoryItem => ({
   viewed: false, pinned: false, important: false, archived: false, ...over,
 });
 
-let r: ReactTestRenderer;
+let r: ReactTestRenderer | undefined;
+/** Settings, for the tests that begin there. */
+let s: Tree | undefined;
 beforeEach(() => {
   jest.useFakeTimers();
   mockFake.store.clear();
@@ -106,17 +118,28 @@ beforeEach(() => {
 });
 afterEach(() => {
   act(() => r?.unmount());
+  s?.unmount();
+  r = s = undefined;
   jest.useRealTimers();
 });
 
 const open = async () => {
   await act(async () => {
-    r = create(<ControlCenterPage />);
+    r = create(<Controls cc={controlCenter!} />);
   });
 };
-const settle = () => act(async () => void jest.advanceTimersByTime(1));
+const settle = (ms = 1) => act(async () => void jest.advanceTimersByTime(ms));
+/** Opens Settings at a page, by the rows that lead to it. */
+const settingsAt = async (...way: string[]) => {
+  s = await openSettings();
+  for (const row of way) {
+    await s.tap(row);
+    await settle();
+  }
+  return s;
+};
 const press = async (label: string) => {
-  const hit = r.root.findAll((n) => {
+  const hit = r!.root.findAll((n) => {
     if (typeof n.props?.onPress !== 'function') return false;
     if (n.props.accessibilityLabel === label || n.props.title === label) return true;
     return n.findAll((c) => c.props?.children === label).length > 0;
@@ -128,14 +151,12 @@ const press = async (label: string) => {
 };
 // Press and hold the empty space of the controls.
 const hold = async () => {
-  const hit = r.root.findAll((n) => n.props?.testID === 'controls-page' && typeof n.props.onLongPress === 'function');
+  const hit = r!.root.findAll((n) => n.props?.testID === 'controls-page' && typeof n.props.onLongPress === 'function');
   if (!hit.length) throw new Error('No empty space to hold');
   await act(async () => hit[hit.length - 1].props.onLongPress());
   await settle();
 };
-const shows = (text: string) => JSON.stringify(r.toJSON()).includes(text);
-const type = (label: string, text: string) =>
-  act(async () => r.root.findAll((n) => n.props?.accessibilityLabel === label && !!n.props.onChangeText)[0].props.onChangeText(text));
+const shows = (text: string) => JSON.stringify(r!.toJSON()).includes(text);
 
 test('history is off until asked for, and saved settings are read safely', () => {
   expect(readCcSettings(null).record).toBe(false);
@@ -197,7 +218,7 @@ test('the player shows only while music is on', async () => {
   const kit = jest.requireMock('../modules/launcher-kit').LauncherKit;
   await open();
   expect(shows('Sample Song')).toBe(false);
-  await act(async () => r.unmount());
+  await act(async () => r!.unmount());
   kit.getNowPlaying = () => ({ packageName: 'm', title: 'Sample Song', artist: 'Sample Artist', playing: true, art: null });
   await open();
   await act(async () => void jest.advanceTimersByTime(2100));
@@ -225,64 +246,78 @@ test('actions run, a tile that needs Accessibility says so, and the tools open',
 
 test('saving history starts only when asked, and an entry can be pinned', async () => {
   mockHistory = [item({ title: 'Lunch?' })];
-  await open();
-  await press('Notifications');
-  expect(shows('Keep a history')).toBe(true);
+  const page = await settingsAt('Notification Center', 'Notification history');
+  expect(page.isOn('Save history')).toBe(false);
   expect(store.get('settings')).toBeUndefined();
-  await press('Start saving');
+  await page.tap('Save history');
   expect(store.get('settings')).toMatchObject({ record: true });
-  await press('Lunch?');
-  await press('Pin');
+  await settle();
+  await page.go('Lunch?', 'Pinned');
+  expect(mockCalls).toContainEqual(['history', 'read', 1, false]);
   expect(mockCalls).toContainEqual(['history', 'pin', 1, true]);
 });
 
 test('a rule needs a condition and an action before it can be saved', async () => {
-  await open();
-  await press('Notifications');
-  await press('Rules');
-  await press('New rule');
-  const save = () => r.root.findAll((n) => n.props?.title === 'Save' && typeof n.props.onPress === 'function')[0];
-  expect(save().props.disabled).toBe(true);
-  await type('Words', 'salary');
-  await act(async () => r.root.findAllByType(Toggle).find((t) => t.props.label === 'Alert me')!.props.onValueChange(true));
-  expect(save().props.disabled).toBe(false);
-  await press('Save');
+  const page = await settingsAt('Notification Center', 'Notification history', 'Rules', 'New rule');
+  expect(page.named('Save')!.props.disabled).toBe(true);
+  await page.type('Words', 'salary');
+  expect(page.named('Save')!.props.disabled).toBe(true);
+  await page.tap('Alert me');
+  expect(page.named('Save')!.props.disabled).toBe(false);
+  await page.tap('Save');
   expect(store.get('rules')).toEqual([expect.objectContaining({ id: 1, keyword: 'salary', alert: true, name: 'salary' })]);
+  // Saved, the page goes by itself, and the rule is in the list under it.
+  await settle(1000);
+  expect(page.title()).toBe('Rules');
+  await page.go('salary', 'Use this rule', 'Save');
+  expect(store.get('rules')).toEqual([expect.objectContaining({ id: 1, on: false })]);
 });
+
+/** Turns one of the wheels a step on, as a screen reader does. */
+const turnWheel = (page: Tree, label: string) =>
+  act(async () => page.root.findAll((n) => n.props?.accessibilityLabel === label && !!n.props.onAccessibilityAction)[0].props.onAccessibilityAction({ nativeEvent: { actionName: 'increment' } }));
 
 test('a reminder is made for later and saved', async () => {
   jest.setSystemTime(NOON);
-  await open();
-  await press('Reminders');
-  await press('New reminder');
-  await type('Reminder', 'Pay rent');
-  await press('Day: more');
-  await press('Save');
-  const saved = mockCalls.find((c) => c[0] === 'save')![1] as { title: string; dueAt: number };
-  expect(saved.title).toBe('Pay rent');
+  const page = await settingsAt('Notification Center', 'Reminders', 'New reminder');
+  expect(page.named('Save')!.props.disabled).toBe(true);
+  await page.type('Reminder', 'Pay rent');
+  await turnWheel(page, 'Day');
+  await page.go('Repeat', 'Every month', 'Save');
+  const saved = mockCalls.find((c) => c[0] === 'save')![1] as { title: string; dueAt: number; repeat: string };
+  expect(saved).toMatchObject({ title: 'Pay rent', repeat: 'monthly' });
   expect(whenText(saved.dueAt, NOON)).toMatch(/^Tomorrow 1:0[05] pm$/);
+  await settle(1000);
+  expect(page.title()).toBe('Reminders');
 });
 
 test('a reminder that could not be saved is kept on screen and says so', async () => {
   jest.setSystemTime(NOON);
   mockSaveFails = true;
-  await open();
-  await press('Reminders');
-  await press('New reminder');
-  await type('Reminder', 'Pay rent');
-  await press('Day: more');
-  await press('Save');
-  expect(r.root.findAll((n) => n.props?.accessibilityLabel === 'Reminder' && typeof n.type !== 'string')[0].props.value).toBe('Pay rent');
-  expect(JSON.stringify(r.toJSON())).toContain('could not be saved');
+  const page = await settingsAt('Notification Center', 'Reminders', 'New reminder');
+  await page.type('Reminder', 'Pay rent');
+  await page.tap('Save');
+  await settle(1000);
+  expect(page.title()).toBe('New reminder');
+  expect(page.field('Reminder').props.value).toBe('Pay rent');
+  expect(page.shows('could not be saved')).toBe(true);
 });
 
 test('a rung reminder can be snoozed, one still to come cannot', async () => {
   const base = { note: '', priority: 'normal', repeat: 'none', done: false, startAt: NOON };
   mockReminders = [{ ...base, id: 1, title: 'Rung', dueAt: null }, { ...base, id: 2, title: 'Later', dueAt: NOON + 1e9 }];
   jest.setSystemTime(NOON);
-  await open();
-  await press('Reminders');
-  expect(r.root.findAll((n) => n.props?.title === 'Snooze 10 min' && typeof n.type !== 'string')).toHaveLength(1);
+  const page = await settingsAt('Notification Center', 'Reminders');
+  await page.tap('Later');
+  expect(page.named('Snooze 10 min')).toBeUndefined();
+  await page.tap('Back');
+  await settle(1000);
+  await page.go('Rung', 'Snooze 10 min');
+  expect(mockCalls).toContainEqual(['reminder', 'snooze', 1]);
+  // The circle in the list marks it done without opening it.
+  await settle(1000);
+  await page.tap('Done: Later');
+  expect(mockCalls).toContainEqual(['reminder', 'done', 2]);
 });
 
 test('a swipe down opens the launcher’s own panels, each with its contents', async () => {
@@ -294,7 +329,7 @@ test('a swipe down opens the launcher’s own panels, each with its contents', a
     r = create(<Panel kind="controls" onClose={() => {}} />);
   });
   expect(shows('Torch')).toBe(true);
-  await act(async () => r.unmount());
+  await act(async () => r!.unmount());
   await act(async () => {
     r = create(<Panel kind="notifications" onClose={() => {}} />);
   });
@@ -331,16 +366,34 @@ test('grouping by app and the counts', () => {
 test('from a saved notification: a reminder, a corrected kind, and the statistics page', async () => {
   jest.setSystemTime(NOON);
   mockHistory = [item({ title: 'Pay the milk' })];
-  await open();
-  await press('Notifications');
-  await press('Pay the milk');
-  await press('In 1 hour');
-  expect(mockCalls.find((c) => c[0] === 'save')![1]).toMatchObject({ title: 'Pay the milk', dueAt: expect.any(Number) });
-  // The last "Office" on the page is the correction under the open entry.
-  await press('Office');
-  expect(store.get('overrides')).toBeDefined();
-  await press('Statistics');
-  expect(shows('Last 30 days')).toBe(true);
+  store.set('settings', { record: true });
+  const said = jest.spyOn(ToastAndroid, 'show').mockImplementation(() => {});
+  const page = await settingsAt('Notification Center', 'Notification history');
+  await page.go('Pay the milk', 'Remind me', 'In 1 hour');
+  const made = mockCalls.find((c) => c[0] === 'save')![1] as { title: string; dueAt: number };
+  expect(made.title).toBe('Pay the milk');
+  expect(Math.round((made.dueAt - NOON) / 60_000)).toBe(60);
+  expect(said).toHaveBeenCalledWith(expect.stringContaining('Reminder set for'), expect.anything());
+  said.mockRestore();
+  await settle(1000);
+  await page.go('Kind', 'Office');
+  expect(store.get('overrides')).toMatchObject({ 1: { category: 'office' } });
+  await settle(1000);
+  await page.go('Back', 'Statistics');
+  expect(page.shows('Last 30 days')).toBe(true);
+});
+
+test('all of the history is deleted only after a question', async () => {
+  const { ConfirmDialog } = require('../src/components/ConfirmDialog');
+  await act(async () => {
+    r = create(<ConfirmDialog />);
+  });
+  const page = await settingsAt('Notification Center', 'Notification history', 'History settings');
+  await page.tap('Delete all history');
+  expect(mockCalls).toEqual([]);
+  expect(shows('Delete all history?')).toBe(true);
+  await press('Delete');
+  expect(mockCalls).toEqual([['history', 'clear', 0, false]]);
 });
 
 test('a swipe across, either way, moves to the other centre', () => {
@@ -391,7 +444,7 @@ test('a swipe up or down turns the Control Center page, and only the last one cl
       panel.onPanResponderRelease!({} as GestureResponderEvent, g);
     });
   };
-  const on = (label: string) => r.root.findAll((n) => n.props?.accessibilityLabel === label).length > 0;
+  const on = (label: string) => r!.root.findAll((n) => n.props?.accessibilityLabel === label).length > 0;
   await swipe(-200);
   expect(on('Music volume') || on('Sound output')).toBe(true);
   await swipe(-200);
@@ -400,7 +453,40 @@ test('a swipe up or down turns the Control Center page, and only the last one cl
   expect(on('Sound output')).toBe(true);
   expect(closed).toBe(0);
   create_.mockRestore();
-  await act(async () => r.unmount());
+  await act(async () => r!.unmount());
+});
+
+test('a swipe up from low down closes the Control Center, whichever page is on show', async () => {
+  const create_ = jest.spyOn(PanResponder, 'create');
+  let closed = 0;
+  await act(async () => {
+    r = create(<Panel kind="controls" onClose={() => (closed += 1)} />);
+  });
+  const panel = create_.mock.calls.map((c) => c[0]).find((c) => c.onPanResponderRelease && c.onPanResponderTerminate)!;
+  // React Native leaves y0 at 0 until the gesture is taken: where it began is worked out from where the finger is now.
+  const { height } = require('react-native').Dimensions.get('window');
+  const g = { dx: 0, dy: -200, y0: 0, moveY: height * 0.95 - 200 } as PanResponderGestureState;
+  expect(beganLow(g, height)).toBe(true);
+  await act(async () => {
+    expect(panel.onMoveShouldSetPanResponderCapture!({} as GestureResponderEvent, g)).toBe(true);
+    panel.onPanResponderRelease!({} as GestureResponderEvent, g);
+  });
+  await settle(2000);
+  expect(closed).toBe(1);
+  create_.mockRestore();
+});
+
+test('with one page of shortcuts, a sideways swipe over them is left to the panel', async () => {
+  const strip = () => r!.root.findAll((n) => typeof n.type === 'string' && /^Shortcuts, page/.test(n.props?.accessibilityLabel ?? ''))[0];
+  store.set('moreShortcuts', 3);
+  store.set('settings', { tiles: ['calculator', 'alarms', 'camera'] });
+  await open();
+  expect(strip().props.accessibilityLabel).toBe('Shortcuts, page 1 of 1');
+  expect(strip().props.scrollEnabled).toBe(false);
+  await act(async () => r!.unmount());
+  store.set('settings', { tiles: [...DEFAULT_TILES, ...searchControls('').map((c) => c.id)] });
+  await open();
+  expect(strip().props.scrollEnabled).toBe(true);
 });
 
 test('one app\u2019s notifications can be cleared from its card', async () => {
@@ -412,7 +498,7 @@ test('one app\u2019s notifications can be cleared from its card', async () => {
     r = create(<Now items={[n('one', 'Water'), n('two', 'Water'), n('three', 'Work')]} onOpened={() => {}} />);
   });
   // Closed, the stack shows the newest and says how many are under it.
-  expect(r.root.findAll((x) => x.props?.accessibilityLabel === 'Water, 2').length).toBeGreaterThan(0);
+  expect(r!.root.findAll((x) => x.props?.accessibilityLabel === 'Water, 2').length).toBeGreaterThan(0);
   expect(shows('three')).toBe(true);
   expect(shows('two')).toBe(false);
   await press('Show all 2 from Water');
@@ -439,12 +525,12 @@ test('a sideways swipe on a notification clears it, and does not change centre',
   await act(async () => {
     r = create(<Now items={[n('one'), n('two')]} onOpened={() => {}} />);
   });
-  const card = r.root.findAll((x) => !!x.props?.onTouchStart && typeof x.type === 'string')[0];
+  const card = r!.root.findAll((x) => !!x.props?.onTouchStart && typeof x.type === 'string')[0];
   act(() => card.props.onTouchStart());
   expect(onCard.now).toBe(true);
   act(() => card.props.onTouchEnd());
   expect(onCard.now).toBe(false);
-  const first = r.root.findAll((x) => !!x.props?.onAccessibilityAction && typeof x.type !== 'string')[0];
+  const first = r!.root.findAll((x) => !!x.props?.onAccessibilityAction && typeof x.type !== 'string')[0];
   await act(async () => first.props.onAccessibilityAction({ nativeEvent: { actionName: 'clear' } }));
   expect(gone).toEqual(['one']);
   expect(shows('two')).toBe(true);
@@ -455,7 +541,7 @@ test('holding a notification can block its app here, and it can be shown again',
   await act(async () => {
     r = create(<Now items={[n('first-glass', 'Water'), n('three', 'Work')]} onOpened={() => {}} />);
   });
-  await act(async () => r.root.findAll((x) => !!x.props?.onLongPress && typeof x.type !== 'string')[0].props.onLongPress());
+  await act(async () => r!.root.findAll((x) => !!x.props?.onLongPress && typeof x.type !== 'string')[0].props.onLongPress());
   await press('Block Water here');
   expect(shows('first-glass')).toBe(false);
   expect(shows('three')).toBe(true);

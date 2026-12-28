@@ -20,6 +20,7 @@ import {
   StyleSheet,
   View,
   useWindowDimensions,
+  type LayoutChangeEvent,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -39,7 +40,6 @@ import { useLatest } from '../hooks/useLatest';
 import { useMinute } from '../hooks/useMinute';
 import { useNotifications } from '../hooks/useNotifications';
 import { launchIntent } from '../launch';
-import { readThemeId, THEMES } from '../settings/themes';
 import { noted } from '../support/errorLog';
 import { CITIES } from '../widgets/parts/clock';
 import { parseNote } from '../widgets/parts/notes';
@@ -56,16 +56,13 @@ import {
   CLOCK_MAX,
   CLOCK_MIN,
   MAX_WIDGETS,
-  WALLPAPERS,
   WIDGETS,
   type LockButton,
   type LockConfig,
   type LockWidget,
   type WidgetPlace,
-  hasWaves,
-  scenePalette,
 } from './config';
-import { Waves } from './Waves';
+import { HungLayer, LockBackdrop, useHang, wallpaperOf } from './LockWallpaper';
 import { LockClock, type ClockLook } from './LockClock';
 import { front } from '../dialer/native';
 
@@ -233,6 +230,7 @@ function Region({
   onRegion,
   children,
   style,
+  onPlace,
 }: {
   preview: boolean;
   id: LockRegion;
@@ -240,11 +238,15 @@ function Region({
   onRegion?: (r: LockRegion) => void;
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
+  /** Called with how far down in its parent it is. */
+  onPlace?: (y: number) => void;
 }) {
+  const onLayout = onPlace && ((e: LayoutChangeEvent) => onPlace(e.nativeEvent.layout.y));
   // A plain picture of the screen (the editor's cards) has no outlines.
-  if (!preview || !onRegion) return <View style={style}>{children}</View>;
+  if (!preview || !onRegion) return <View style={style} onLayout={onLayout}>{children}</View>;
   return (
     <Pressable
+      onLayout={onLayout}
       onPress={() => onRegion(id)}
       accessibilityRole="button"
       accessibilityLabel={`Edit ${id}`}
@@ -934,22 +936,6 @@ function camera() {
   }
 }
 
-/** The background: the chosen picture, a chosen set of colours, or the home screen's own. */
-export function wallpaperOf(config: LockConfig, now = Date.now()) {
-  let home = THEMES.original.home;
-  try {
-    home = THEMES[readThemeId(JSON.parse(LauncherKit?.getSetting('launcherSettings') || '{}').theme)].home;
-  } catch (e) {
-    noted('LockScreen')(e);
-  }
-  const chosen = config.wallpaper === 'shuffle' ? WALLPAPERS[Math.floor(now / 3_600_000) % WALLPAPERS.length] : WALLPAPERS.find((w) => w.id === config.wallpaper);
-  return {
-    id: chosen?.id ?? config.wallpaper,
-    colors: chosen?.colors ?? home,
-    photo: config.wallpaper === 'photo' ? config.photo : '',
-  };
-}
-
 type Props = {
   config: LockConfig;
   preview?: boolean;
@@ -1005,16 +991,15 @@ function LockPage({
   const busy = !preview && ((config.media && worthACard(music.playing)) || (config.privacy !== 'none' && items.length > 0));
   const reduce = reduceMotion();
   const hintShown = useUnlockHint(!preview);
-  const background = wallpaperOf(config);
-  const waves = hasWaves(config);
+  const background = wallpaperOf(config, now);
+  const { picture } = background;
   // Your own photo's person or thing, when it was cut out.
-  const cutout = config.wallpaper === 'photo' && config.depth ? config.cutout : '';
-  const depth = (waves && config.depth) || !!cutout;
+  const cutout = background.photo && config.wallpaper === 'photo' && config.depth ? config.cutout : '';
+  const depth = picture ? config.depth : !!cutout;
   const saver = usePowerSave();
   // Still in the editor's pictures, on Battery saver and with "Remove animations".
-  const moving = waves && config.live && !preview && !saver && !reduce;
-  const scene = (layer: 'back' | 'front' | 'all', darker = 0) => <Waves wallpaper={background} width={width} height={height} moving={moving} layer={layer} dim={darker} />;
-  // The date would be hidden under the front wave: it goes above the clock then.
+  const moving = !!picture && config.live && !preview && !saver && !reduce;
+  // The date would be hidden under the wallpaper's front: it goes above the clock then.
   const dateAt = depth && config.date === 'below' ? 'above' : config.date;
 
   // Swipe up: the page follows the finger, the wallpaper zooms in, then Android's unlock takes over.
@@ -1088,6 +1073,21 @@ function LockPage({
     size: glance ? Math.min(config.clockSize, 110) : config.clockSize,
   };
   const clockTop = config.position === 'middle' ? height * 0.12 : config.position === 'lower' ? height * 0.24 : 6;
+  // With depth the clock ends above the wallpaper's middle, so the time stays readable.
+  const clockMost = height * (busy ? 0.2 : depth ? 0.34 : 0.4);
+  // Where the clock is: about there until it is laid out, then to the point.
+  const parts = useRef({ page: NaN, area: NaN, box: NaN, tall: NaN });
+  const [seen, setSeen] = useState<{ top: number; foot: number } | null>(null);
+  const measure = (part: Partial<typeof parts.current>) => {
+    const p = Object.assign(parts.current, part);
+    const top = p.page + p.area + p.box;
+    if (Number.isNaN(top + p.tall)) return;
+    setSeen((was) => (was && Math.abs(was.top - top) < 1 && Math.abs(was.foot - top - p.tall) < 1 ? was : { top, foot: top + p.tall }));
+  };
+  const about = insets.top + (edit ? 60 : 8) + 17 + clockTop + (dateAt === 'above' ? 35 : 4);
+  const stretchedClock = look.style === 'tallGlass' || look.style === 'tall';
+  const clockAt = seen ?? { top: about, foot: about + Math.min(clockMost, stretchedClock ? Math.max(120, look.size * 2.2) : look.size * 1.05) };
+  const hang = useHang(picture, { width, height }, depth && config.style !== 'compact' ? clockAt : null, { moving, still: preview });
   // The clock rises a little faster than the page on the swipe up, for depth.
   const clockLift = lift.interpolate({ inputRange: [-height, 0], outputRange: [reduce ? 0 : -height * 0.15, 0], extrapolate: 'clamp' });
   const infoLine = (
@@ -1102,8 +1102,7 @@ function LockPage({
       format={(d) => clockText(d, config)}
       look={look}
       maxWidth={width - 40}
-      // With depth the clock ends above the middle of the front wave, so the time stays readable.
-      maxHeight={height * (busy ? 0.2 : depth ? 0.34 : 0.4)}
+      maxHeight={clockMost}
     />
   );
   const ctx: WidgetCtx = {
@@ -1220,16 +1219,10 @@ function LockPage({
   return (
     <View style={StyleSheet.absoluteFill} {...(preview ? {} : pan.panHandlers)}>
       <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ scale: zoom }] }]}>
-        {waves ? (
-          <LinearGradient colors={scenePalette(background.id, background.colors).sky} style={StyleSheet.absoluteFill} />
-        ) : background.photo ? (
-          <Image source={{ uri: background.photo }} style={styles.wallpaper} resizeMode="cover" />
-        ) : (
-          <LinearGradient colors={background.colors} style={StyleSheet.absoluteFill} />
-        )}
-        {waves && scene(depth ? 'back' : 'all')}
+        <LockBackdrop {...background} hang={hang} />
       </Animated.View>
-      <LinearGradient colors={['rgba(0,0,0,0.25)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.35)']} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={['rgba(0,0,0,0.25)', 'rgba(0,0,0,0)']} style={styles.shadeTop} pointerEvents="none" />
+      {!depth && <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.35)']} style={styles.shadeFoot} pointerEvents="none" />}
       {dim > 0 && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0,0,0,${Math.min(0.7, dim)})` }]} />}
 
       <Animated.View
@@ -1239,6 +1232,7 @@ function LockPage({
         ]}
       >
         <Pressable
+          onLayout={(e) => measure({ page: e.nativeEvent.layout.y })}
           onLongPress={preview ? undefined : customize}
           delayLongPress={600}
           // In the editor's picture it does nothing: to a screen reader it was a button with no name.
@@ -1246,7 +1240,7 @@ function LockPage({
           accessibilityHint="Touch and hold to customize the lock screen"
         >
           {!edit && <Padlock onPress={preview ? undefined : unlock} />}
-          <Region preview={preview} id="clock" selected={selected} onRegion={onRegion} style={[styles.clockArea, { marginTop: clockTop }]}>
+          <Region preview={preview} id="clock" selected={selected} onRegion={onRegion} style={[styles.clockArea, { marginTop: clockTop }]} onPlace={(area) => measure({ area })}>
             <Animated.View style={{ transform: [{ translateY: clockLift }] }}>
               {config.style === 'compact' ? (
                 <View style={styles.compact} accessible={!edit} accessibilityRole="header">
@@ -1264,14 +1258,16 @@ function LockPage({
                 <>
                   {/* Clear of the tall digits, which start at the very top of their own box. */}
                   {dateAt === 'above' && <View style={styles.dateAbove}>{dateLine}</View>}
-                  {edit ? (
-                    <Pressable accessibilityRole="button" accessibilityLabel="Font and colour" onPress={edit.onClock} style={styles.clockEdit}>
-                      <Tag>Clock</Tag>
-                      {clock}
-                    </Pressable>
-                  ) : (
-                    clock
-                  )}
+                  <View onLayout={(e) => measure({ box: e.nativeEvent.layout.y, tall: e.nativeEvent.layout.height })}>
+                    {edit ? (
+                      <Pressable accessibilityRole="button" accessibilityLabel="Font and colour" onPress={edit.onClock} style={styles.clockEdit}>
+                        <Tag>Clock</Tag>
+                        {clock}
+                      </Pressable>
+                    ) : (
+                      clock
+                    )}
+                  </View>
                   {(dateAt === 'below' || (!!edit && config.date === 'hidden')) && dateLine}
                 </>
               )}
@@ -1280,10 +1276,11 @@ function LockPage({
           {edit && config.style !== 'compact' && <Grip label="Clock height" value={Math.min(config.clockSize, tallest)} min={CLOCK_MIN} max={tallest} per={2.2} onChange={edit.onResize} />}
         </Pressable>
         {depth && (
-          // The front wave, over the clock's foot: held still while the page swipes up, as part of the wallpaper.
-          // It is dimmed in its own colours: a dark sheet here would lie over the clock and the date too.
+          // The wallpaper's front, over the clock's foot: held still while the page swipes up, as part of the wallpaper.
+          // It is dimmed in its own shape: a dark sheet here would lie over the clock and the date too.
           <Animated.View pointerEvents="none" style={[styles.front, { width, height, transform: [{ translateY: Animated.multiply(lift, -1) }, { scale: zoom }] }]}>
-            {cutout ? <Image source={{ uri: cutout }} style={styles.wallpaper} resizeMode="cover" /> : scene('front', Math.min(0.7, dim))}
+            {cutout ? <Image source={{ uri: cutout }} fadeDuration={0} style={styles.wallpaper} resizeMode="cover" /> : !!picture && !!hang && <HungLayer of={picture} hang={hang} layer="front" dim={Math.min(0.7, dim)} />}
+            <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.35)']} style={styles.shadeFoot} />
           </Animated.View>
         )}
         {glance && !!glanceLine && <Text style={styles.glance}>{glanceLine}</Text>}
@@ -1370,8 +1367,8 @@ export const lockFallback = () => (
 
 /** The corner buttons with the space round them, which the page stays clear of. */
 const BUTTONS_HEIGHT = 80;
-/** The editor's Wallpaper and More, over the round buttons: the widgets' box at the foot was hidden under them. */
-const EDIT_BAR_HEIGHT = 66;
+/** The editor’s four buttons, over the round ones: the widgets at the foot stay clear of them. */
+const EDIT_BAR_HEIGHT = 84;
 
 /** The lit edge of a glass button. */
 // So that white words stay readable on a bright wallpaper.
@@ -1386,6 +1383,8 @@ const styles = StyleSheet.create({
   below: { paddingTop: 10 },
   clockArea: { marginTop: 6, paddingVertical: 2 },
   front: { position: 'absolute', left: 0, top: 0, overflow: 'hidden' },
+  shadeTop: { position: 'absolute', left: 0, right: 0, top: 0, height: '40%' },
+  shadeFoot: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '45%' },
   dateAbove: { marginBottom: 10 },
   info: { color: 'rgba(255,255,255,0.95)', fontSize: 17, fontWeight: '600', textAlign: 'center', paddingHorizontal: 12 },
   widgetArea: { marginTop: 10 },

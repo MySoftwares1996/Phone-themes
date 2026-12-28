@@ -1,0 +1,168 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Animated, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { LauncherKit } from '../../../modules/launcher-kit';
+import { useBackLayer } from '../../backStack';
+import { slide } from '../../design/slide';
+import { SOFT_SCROLL } from '../../design/softScroll';
+import { Text } from '../../design/systemFont';
+import { space } from '../../design/tokens';
+import { themed } from '../../pixel/md';
+import { ACCENT, CARD, DIM, FILL, INK, Row, type IconName } from './ui';
+
+type Option = {
+  name: string;
+  /** Drawn before the name: the shape, the colour. */
+  picture?: ReactNode;
+  /** The name in its own font. */
+  font?: string;
+};
+/** One question on screen: a few answers, the one in use ticked. `at` is its place, -1 for none. */
+type Question = { title: string; note?: string; options: Option[]; at: number; onPick: (index: number) => void };
+
+let asked: (Question & { id: number }) | null = null;
+let count = 0;
+const listeners = new Set<() => void>();
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => void listeners.delete(l);
+};
+function put(next: typeof asked) {
+  asked = next;
+  listeners.forEach((l) => l());
+}
+export const askChoice = (question: Question) => put({ ...question, id: ++count });
+const closeChoice = () => put(null);
+
+/** The tick is seen moving to the new choice before the sheet goes. */
+const SEEN_MS = 170;
+
+function Sheet({ question: q }: { question: Question }) {
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const [at] = useState(() => new Animated.Value(0));
+  const [picked, setPicked] = useState(q.at);
+  const leaving = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const close = useCallback(() => {
+    if (leaving.current) return;
+    leaving.current = true;
+    slide(at, 0, closeChoice);
+  }, [at]);
+  useEffect(() => {
+    slide(at, 1);
+    return () => clearTimeout(timer.current);
+  }, [at]);
+  useBackLayer(true, close);
+  const pick = (i: number) => {
+    if (leaving.current) return;
+    LauncherKit?.haptic?.();
+    setPicked(i);
+    if (i !== picked) q.onPick(i);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(close, SEEN_MS);
+  };
+  return (
+    <View style={StyleSheet.absoluteFill}>
+      <Animated.View style={[StyleSheet.absoluteFill, styles.scrim, { opacity: at }]} />
+      <Pressable accessibilityRole="button" accessibilityLabel="Close" style={styles.fill} onPress={close} />
+      <Animated.View
+        style={[
+          styles.sheet,
+          { marginBottom: insets.bottom + 10, maxHeight: height * 0.7 },
+          { opacity: at.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1] }), transform: [{ translateY: at.interpolate({ inputRange: [0, 1], outputRange: [height * 0.4, 0] }) }] },
+        ]}
+      >
+        <Text accessibilityRole="header" style={styles.title}>{q.title}</Text>
+        {!!q.note && <Text style={styles.note}>{q.note}</Text>}
+        <ScrollView {...SOFT_SCROLL} showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}>
+          {q.options.map((o, i) => (
+            <Pressable
+              key={o.name}
+              accessibilityRole="radio"
+              accessibilityLabel={o.name}
+              accessibilityState={{ checked: i === picked, selected: i === picked }}
+              onPress={() => pick(i)}
+              style={({ pressed }) => [styles.option, (pressed || i === picked) && styles.on]}
+            >
+              {o.picture}
+              <Text style={[styles.name, i === picked && styles.nameOn, !!o.font && { fontFamily: o.font }]}>{o.name}</Text>
+              <View style={styles.tick}>{i === picked && <Ionicons name="checkmark" size={22} color={ACCENT} />}</View>
+            </Pressable>
+          ))}
+        </ScrollView>
+      </Animated.View>
+    </View>
+  );
+}
+
+/** Where the question asked is drawn: over every page of Settings. */
+export function ChoiceSheet() {
+  const question = useSyncExternalStore(subscribe, () => asked);
+  // Settings left with a question open: it is not there the next time.
+  useEffect(() => closeChoice, []);
+  return question ? <Sheet key={question.id} question={question} /> : null;
+}
+
+/** A row that shows the choice in use; a tap brings up the others on a sheet. */
+export function Choice<T extends string | number>({
+  title,
+  subtitle,
+  note,
+  icon,
+  tint,
+  options,
+  value,
+  name = (v: T) => String(v),
+  picture,
+  font,
+  onChange,
+}: {
+  title: string;
+  subtitle?: string;
+  note?: string;
+  icon?: IconName;
+  tint?: string;
+  options: readonly T[];
+  value: T;
+  name?: (v: T) => string;
+  picture?: (v: T) => ReactNode;
+  font?: (v: T) => string;
+  onChange: (v: T) => void;
+}) {
+  return (
+    <Row
+      title={title}
+      subtitle={subtitle}
+      icon={icon}
+      tint={tint}
+      value={options.includes(value) ? name(value) : undefined}
+      chevron
+      onPress={() =>
+        askChoice({
+          title,
+          note,
+          options: options.map((o) => ({ name: name(o), picture: picture?.(o), font: font?.(o) })),
+          at: options.indexOf(value),
+          onPick: (i) => onChange(options[i]),
+        })
+      }
+    />
+  );
+}
+
+const styles = themed(() => ({
+  fill: { flex: 1 },
+  scrim: { backgroundColor: 'rgba(0,0,0,0.32)' },
+  sheet: { marginHorizontal: 10, paddingTop: space.xl, borderRadius: 34, overflow: 'hidden', backgroundColor: CARD, boxShadow: '0px 10px 40px rgba(0,0,0,0.22)' },
+  title: { color: INK, fontSize: 18, fontWeight: '700', textAlign: 'center' },
+  note: { color: DIM, fontSize: 14, lineHeight: 19, textAlign: 'center', marginTop: 4, marginHorizontal: space.xxl },
+  list: { padding: space.md, gap: 2 },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 54, paddingVertical: 6, paddingHorizontal: space.lg, borderRadius: 20 },
+  on: { backgroundColor: FILL },
+  name: { flex: 1, color: INK, fontSize: 17, fontWeight: '500' },
+  nameOn: { fontWeight: '700' },
+  tick: { width: 24, alignItems: 'center' },
+}));

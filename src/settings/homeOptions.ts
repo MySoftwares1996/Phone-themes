@@ -1,3 +1,5 @@
+import { readChoice } from '../wallpaper/wallpapers';
+
 /** The choices under Settings → Home screen, and what each one means on screen. */
 export const DRAWER_VIEWS = ['all', 'library'] as const;
 export const GRID_COLUMNS = [4, 5, 6] as const;
@@ -41,11 +43,11 @@ export type HomeOptions = {
   /** Show the launcher's recent apps in place of the phone's own screen. */
   replaceRecents: boolean;
   iconSize: (typeof ICON_SIZES)[number];
-  /** The home background follows the time of day. */
-  dayNight: boolean;
-  /** A special background and greeting on festival days. */
+  /** Behind the home screen: a choice from `wallpaper/wallpapers`, 'photo' for the photo below, or '' for the theme's own. */
+  wallpaper: string;
+  /** Another wallpaper and a greeting on festival days. */
   festivals: boolean;
-  /** A photo of one's own behind the home screen ('' for none): its file on the phone. */
+  /** The photo last chosen for the home screen ('' for none): its file on the phone. It stays when another wallpaper is up. */
   photo: string;
   /** The second home screen shows by itself in work hours. */
   workScreen: boolean;
@@ -84,7 +86,7 @@ export const HOME_DEFAULTS: HomeOptions = {
   recentApps: true,
   replaceRecents: false,
   iconSize: 'medium',
-  dayNight: true,
+  wallpaper: '',
   festivals: true,
   photo: '',
   workScreen: false,
@@ -128,7 +130,8 @@ export function readHomeOptions(saved: Record<string, unknown>): HomeOptions {
     recentApps: flag(saved.recentApps, d.recentApps),
     replaceRecents: flag(saved.replaceRecents, d.replaceRecents),
     iconSize: one(saved.iconSize, ICON_SIZES, d.iconSize),
-    dayNight: flag(saved.dayNight, d.dayNight),
+    // Saved before there were wallpapers: a photo, when there was one, was what showed.
+    wallpaper: typeof saved.photo === 'string' && saved.photo && (saved.wallpaper === 'photo' || saved.wallpaper === undefined) ? 'photo' : (readChoice(saved.wallpaper) ?? d.wallpaper),
     festivals: flag(saved.festivals, d.festivals),
     photo: typeof saved.photo === 'string' ? saved.photo : d.photo,
     workScreen: flag(saved.workScreen, d.workScreen),

@@ -1,0 +1,226 @@
+/**
+ * The app's own wallpapers, for the home screen and the lock screen: drawn for it, in the manner of an iPhone's.
+ * Each is two pictures that fit together. The clock sits on the back one, and the front one passes over the clock's foot.
+ */
+export type Wallpaper = {
+  id: string;
+  name: string;
+  family: 'glass' | 'petals';
+  /** Its colours from the top down: there before the picture is, and where a picture will not do. */
+  colors: readonly [string, string, string];
+  back: number;
+  front: number;
+  /** Both together, small, for lists. */
+  small: number;
+  /** Where the front picture begins (it is cut to its own top), in picture widths. */
+  cut: number;
+  /** The front's highest point behind the clock, in picture widths. */
+  crest: number;
+  /** How much of the clock's height it may cover there: a slender tip may cover more than a wide edge. */
+  over: number;
+  /** How much the home screen darkens it, so that white names stay readable on it. */
+  shade: number;
+};
+
+/** Every picture is this many times as tall as it is wide: taller than the phone, so that it can slide to meet the clock. */
+export const PICTURE_TALL = 2.6;
+
+export const WALLPAPERS: Wallpaper[] = [
+  {
+    id: 'glass-burgundy',
+    name: 'Burgundy',
+    family: 'glass',
+    colors: ['#3C0811', '#97282E', '#7D1524'],
+    back: require('../../assets/wallpapers/burgundy-back.webp'),
+    front: require('../../assets/wallpapers/burgundy-front.webp'),
+    small: require('../../assets/wallpapers/burgundy-small.webp'),
+    cut: 0.3963,
+    crest: 0.8278,
+    over: 0.36,
+    shade: 0.04,
+  },
+  {
+    id: 'glass-glacier',
+    name: 'Glacier',
+    family: 'glass',
+    colors: ['#0A273F', '#3C7AA4', '#377CAA'],
+    back: require('../../assets/wallpapers/glacier-back.webp'),
+    front: require('../../assets/wallpapers/glacier-front.webp'),
+    small: require('../../assets/wallpapers/glacier-small.webp'),
+    cut: 0.4037,
+    crest: 0.8398,
+    over: 0.36,
+    shade: 0.08,
+  },
+  {
+    id: 'glass-silver',
+    name: 'Silver',
+    family: 'glass',
+    colors: ['#303338', '#7C8189', '#646971'],
+    back: require('../../assets/wallpapers/silver-back.webp'),
+    front: require('../../assets/wallpapers/silver-front.webp'),
+    small: require('../../assets/wallpapers/silver-small.webp'),
+    cut: 0.3963,
+    crest: 0.8278,
+    over: 0.36,
+    shade: 0.12,
+  },
+  {
+    id: 'glass-black',
+    name: 'Black',
+    family: 'glass',
+    colors: ['#090B10', '#404652', '#4E5563'],
+    back: require('../../assets/wallpapers/black-back.webp'),
+    front: require('../../assets/wallpapers/black-front.webp'),
+    small: require('../../assets/wallpapers/black-small.webp'),
+    cut: 0.5463,
+    crest: 0.8806,
+    over: 0.15,
+    shade: 0,
+  },
+  {
+    id: 'petals-coral',
+    name: 'Coral',
+    family: 'petals',
+    colors: ['#2D0917', '#AB5D4D', '#D05159'],
+    back: require('../../assets/wallpapers/coral-back.webp'),
+    front: require('../../assets/wallpapers/coral-front.webp'),
+    small: require('../../assets/wallpapers/coral-small.webp'),
+    cut: 0.1296,
+    crest: 0.8611,
+    over: 0.32,
+    shade: 0.1,
+  },
+  {
+    id: 'petals-violet',
+    name: 'Violet',
+    family: 'petals',
+    colors: ['#23193D', '#8F6BBE', '#6840BF'],
+    back: require('../../assets/wallpapers/violet-back.webp'),
+    front: require('../../assets/wallpapers/violet-front.webp'),
+    small: require('../../assets/wallpapers/violet-small.webp'),
+    cut: 0.0944,
+    crest: 0.8407,
+    over: 0.32,
+    shade: 0.1,
+  },
+  {
+    id: 'petals-ocean',
+    name: 'Ocean',
+    family: 'petals',
+    colors: ['#04112C', '#477EAA', '#3479CF'],
+    back: require('../../assets/wallpapers/ocean-back.webp'),
+    front: require('../../assets/wallpapers/ocean-front.webp'),
+    small: require('../../assets/wallpapers/ocean-small.webp'),
+    cut: 0.1296,
+    crest: 0.8611,
+    over: 0.32,
+    shade: 0.1,
+  },
+  {
+    id: 'petals-fern',
+    name: 'Fern',
+    family: 'petals',
+    colors: ['#284233', '#629C7A', '#3D9E73'],
+    back: require('../../assets/wallpapers/fern-back.webp'),
+    front: require('../../assets/wallpapers/fern-front.webp'),
+    small: require('../../assets/wallpapers/fern-small.webp'),
+    cut: 0.0833,
+    crest: 0.8204,
+    over: 0.32,
+    shade: 0.12,
+  },
+  {
+    id: 'petals-dawn',
+    name: 'Dawn',
+    family: 'petals',
+    colors: ['#66465A', '#C09B7A', '#CA826E'],
+    back: require('../../assets/wallpapers/dawn-back.webp'),
+    front: require('../../assets/wallpapers/dawn-front.webp'),
+    small: require('../../assets/wallpapers/dawn-small.webp'),
+    cut: 0.0944,
+    crest: 0.8407,
+    over: 0.32,
+    shade: 0.16,
+  },
+  {
+    id: 'petals-night',
+    name: 'Night',
+    family: 'petals',
+    colors: ['#25292F', '#606876', '#454E5E'],
+    back: require('../../assets/wallpapers/night-back.webp'),
+    front: require('../../assets/wallpapers/night-front.webp'),
+    small: require('../../assets/wallpapers/night-small.webp'),
+    cut: 0.0833,
+    crest: 0.8204,
+    over: 0.32,
+    shade: 0.08,
+  },
+];
+
+export const wallpaperById = (id: string): Wallpaper | undefined => WALLPAPERS.find((w) => w.id === id);
+
+/** Choices that are not one picture: another one each hour, or one for each part of the day. */
+export const CHANGING = [
+  { id: 'day', name: 'Day and night', icon: 'partly-sunny' },
+  { id: 'shuffle', name: 'New every hour', icon: 'shuffle' },
+] as const;
+
+/** The scenes that came before this set, and the picture nearest to each. */
+const BEFORE: Record<string, string> = {
+  ripples: 'glass-burgundy',
+  aurora: 'petals-fern',
+  'aurora-violet': 'petals-violet',
+  bloom: 'petals-coral',
+  'bloom-citrus': 'petals-dawn',
+  horizon: 'glass-black',
+  'horizon-nova': 'petals-violet',
+  'peaks-dusk': 'petals-coral',
+  'peaks-alpine': 'glass-glacier',
+  dunes: 'glass-silver',
+};
+
+/** A saved choice, made good: a picture of today's set, a changing one, or null for anything else. */
+export function readChoice(saved: unknown): string | null {
+  if (typeof saved !== 'string') return null;
+  const id = Object.prototype.hasOwnProperty.call(BEFORE, saved) ? BEFORE[saved] : saved;
+  return wallpaperById(id) || CHANGING.some((c) => c.id === id) ? id : null;
+}
+
+export type DayPart = 'morning' | 'day' | 'evening' | 'night';
+export function dayPart(now: Date): DayPart {
+  const h = now.getHours();
+  return h >= 5 && h < 11 ? 'morning' : h >= 11 && h < 17 ? 'day' : h >= 17 && h < 20 ? 'evening' : 'night';
+}
+const THROUGH_THE_DAY: Record<DayPart, string> = { morning: 'petals-dawn', day: 'petals-ocean', evening: 'petals-coral', night: 'glass-black' };
+
+/** The picture a choice stands for now. */
+export function pictureOf(choice: string, now: Date = new Date()): Wallpaper {
+  if (choice === 'shuffle') return WALLPAPERS[Math.floor(now.getTime() / 3_600_000) % WALLPAPERS.length];
+  return wallpaperById(choice === 'day' ? THROUGH_THE_DAY[dayPart(now)] : choice) ?? WALLPAPERS[0];
+}
+
+/** A little more than the screen, so that the edges stay out of sight while the picture drifts. */
+const SPARE = 6;
+const WIDER = 1.04;
+
+/**
+ * Where a picture lies on a screen: wide enough to cover it, and slid up or down so that the front's highest point
+ * meets the clock's foot. With no clock it hangs in the middle.
+ */
+export function placeOf(w: Pick<Wallpaper, 'crest' | 'over'>, width: number, height: number, clock?: { top: number; foot: number } | null) {
+  const wide = Math.max(width * WIDER, (height + SPARE * 2) / PICTURE_TALL);
+  const tall = wide * PICTURE_TALL;
+  const want = clock ? clock.foot - (clock.foot - clock.top) * w.over - w.crest * wide : (height - tall) / 2;
+  return { width: wide, height: tall, left: (width - wide) / 2, top: Math.min(-SPARE, Math.max(height - tall + SPARE, want)) };
+}
+
+const deep = (hex: string, alpha: number) => {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${[n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(v * 0.66)).join(',')},${alpha})`;
+};
+export type Glow = readonly [string, string, string];
+/** The App Library's own colours over the blurred home screen, taken from the wallpaper so that the two belong together. */
+export const glowOf = (w: Pick<Wallpaper, 'colors'>): Glow => [deep(w.colors[1], 0.6), deep(w.colors[0], 0.68), deep(w.colors[2], 0.55)];
+/** Over a photo of one's own: smoky glass, which lets the photo's colours through. */
+export const PHOTO_GLOW: Glow = ['rgba(54,60,78,0.5)', 'rgba(20,24,36,0.62)', 'rgba(46,52,72,0.46)'];

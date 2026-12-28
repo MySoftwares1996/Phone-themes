@@ -1,12 +1,7 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { themed } from '../../pixel/md';
 import * as Updates from 'expo-updates';
 import { useRef, useState } from 'react';
-import { View } from 'react-native';
 
 import { askToConfirm } from '../../confirm';
-import { Text } from '../../design/systemFont';
-import { space } from '../../design/tokens';
 import { allowCalls, dialOf, loadEmergency } from '../../emergency';
 import {
   applyBackup,
@@ -21,29 +16,12 @@ import {
 } from '../../support/backup';
 import { noted } from '../../support/errorLog';
 import { pickTextFile, saveTextFile } from '../../support/files';
-import { Tile, TileGrid } from './tiles';
-import { Card, DIM, Heading, INK, Row, styles, TINTS } from './ui';
+import { Card, Footer, Row, TINTS } from './ui';
 
 const dayOf = (iso: string) => new Date(iso).toLocaleDateString([], { day: 'numeric', month: 'short' });
 
 /** The short word on the Settings row. */
-export const savedWords = () => (lastSaved() ? dayOf(lastSaved()) : 'Not saved');
-
-const IN_IT = ['Notes, weight log, countdowns', 'Widgets and app icons', 'Your app groups', 'Theme, home and lock screen settings'];
-const NOT_IN_IT = ['Widgets from other apps', 'Your wallpaper photo'];
-
-function List({ items, icon, color }: { items: string[]; icon: 'checkmark' | 'close'; color: string }) {
-  return (
-    <View style={[styles.card, local.list]}>
-      {items.map((item) => (
-        <View key={item} style={local.item}>
-          <Ionicons name={icon} size={16} color={color} />
-          <Text style={local.words}>{item}</Text>
-        </View>
-      ))}
-    </View>
-  );
-}
+export const savedWords = () => (lastSaved() ? dayOf(lastSaved()) : 'Not saved yet');
 
 /** Settings → Save and restore: one file with everything a person typed or set, and the way back from it. */
 export function SaveRestore() {
@@ -117,26 +95,16 @@ export function SaveRestore() {
   return (
     <>
       {said && (
-        <Card>
+        <Card icons>
           <Row title={said.title} subtitle={said.detail} icon={said.ok ? 'checkmark' : 'alert'} tint={said.ok ? TINTS.green : TINTS.orange} />
         </Card>
       )}
-      <TileGrid>
-        <Tile title="Save my things" subtitle="You choose the folder" icon="download" tint={TINTS.blue} onPress={save} />
-        <Tile title="Restore" label="Restore from a file" subtitle="You pick a saved file" icon="arrow-undo" tint={TINTS.green} onPress={restore} />
-      </TileGrid>
-      <Heading>In the saved file</Heading>
-      <List items={IN_IT} icon="checkmark" color={TINTS.green} />
-      <Heading>Not in it</Heading>
-      <List items={NOT_IN_IT} icon="close" color={TINTS.grey} />
-      <Text style={local.note}>The file holds your private notes, weight and emergency card. Keep it where only you can open it.</Text>
+      <Card icons>
+        <Row title="Save my things" subtitle="Into one file, in a folder you choose" icon="download" tint={TINTS.blue} onPress={save} chevron />
+        <Row title="Restore" subtitle="From a file you saved before" icon="arrow-undo" tint={TINTS.green} onPress={restore} chevron />
+      </Card>
+      <Footer>The file has your notes, widgets, app groups and all settings. Widgets from other apps and your photos are not in it.</Footer>
+      <Footer>Keep it where only you can open it: your notes, weight and emergency card are in it.</Footer>
     </>
   );
 }
-
-const local = themed(() => ({
-  list: { paddingVertical: space.sm },
-  item: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: 6 },
-  words: { flex: 1, color: INK, fontSize: 14.5 },
-  note: { color: DIM, fontSize: 12.5, lineHeight: 18, paddingHorizontal: space.lg },
-}));

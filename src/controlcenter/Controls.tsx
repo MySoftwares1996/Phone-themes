@@ -11,6 +11,7 @@ import { ease } from '../design/ease';
 import { Text } from '../design/systemFont';
 import { space } from '../design/tokens';
 import { useInstalledApps } from '../hooks/useInstalledApps';
+import { setKept } from '../settings/kept';
 import { noted } from '../support/errorLog';
 import { glass, readGlass } from './glass';
 import { HoldPopup, PopupLink, PopupSwitch } from './HoldPopup';
@@ -54,7 +55,7 @@ const PER_PAGE = 16;
 const MORE_SHORTCUTS = ['ringer', 'camera', 'calculator', 'alarms', 'screenshot', 'lockNow', 'location', 'dnd'];
 /** Those on the small icon pages as they were shown to the owner. */
 const PAGE_SHORTCUTS = ['calendar', 'timer', 'cast', 'darkMode', 'note', 'clipboard', 'makeQr', 'nfc', 'emergency', 'dataUsage', 'wallpaper', 'storage'];
-function withMoreShortcuts() {
+export function withMoreShortcuts() {
   const stored = readSaved('settings') as { tiles?: unknown } | null;
   const saved = readCcSettings(stored);
   // true: the first set was added. 2: the second too. 3: Bank mode too.
@@ -72,6 +73,13 @@ function withMoreShortcuts() {
   const next = { ...saved, tiles: tiles.includes('bankMode') ? tiles : ['bankMode', ...tiles] };
   writeSaved('settings', next);
   writeSaved('moreShortcuts', 3);
+  return next;
+}
+
+/** Read again first: the history's settings are kept in the same place. */
+export function saveTiles(tiles: string[]) {
+  const next = { ...readCcSettings(readSaved('settings')), tiles };
+  writeSaved('settings', next);
   return next;
 }
 
@@ -203,12 +211,7 @@ export function Controls({ cc, onClose }: {
   const { apps } = useInstalledApps();
   const appName = (pkg: string) => apps.find((a) => a.packageName === pkg)?.label ?? 'App';
   const [strengthOfGlass, setGlass] = useState(() => readGlass(readSaved('glass')));
-  const save = (tiles: string[]) => {
-    // Read again first: the Notifications tab changes the same settings.
-    const next = { ...readCcSettings(readSaved('settings')), tiles };
-    writeSaved('settings', next);
-    setSettings(next);
-  };
+  const save = (tiles: string[]) => setSettings(saveTiles(tiles));
 
   const set = useCallback(
     (name: string, value: number) => {
@@ -319,6 +322,7 @@ export function Controls({ cc, onClose }: {
           return onClose?.();
         }
         if (!LauncherKit?.turnOffLockService?.()) return setMessage('Bank mode needs the new app. For now, turn the switch off under Accessibility.');
+        setKept('bankMode', 'on');
         setMessage('Bank mode on. Close your bank app fully and open it. Tap Bank mode again to end it.');
         return read();
       }
@@ -715,26 +719,31 @@ export function Controls({ cc, onClose }: {
                 )}
               </View>
             </View>
-            {/* Swipe sideways for the next page of shortcuts; the dots show which page is on show. */}
-            <ScrollView
-              horizontal
-              pagingEnabled
-              nestedScrollEnabled
-              showsHorizontalScrollIndicator={false}
-              style={{ width: wide }}
-              // Back from another page of the panel: where it was left, as the dots say.
-              contentOffset={{ x: onRestPage * wide, y: 0 }}
-              onMomentumScrollEnd={(e) => setRestPage(Math.round(e.nativeEvent.contentOffset.x / wide))}
-              accessibilityLabel={`Shortcuts, page ${onRestPage + 1} of ${restPages.length}`}
-            >
-              {restPages.map((page, p) => (
-                <View key={p} style={[styles.grid, { width: wide }]}>
-                  {page.map((id) => (
-                    <View key={id} style={styles.spot}>{round(id, sizes.grid)}</View>
-                  ))}
-                </View>
-              ))}
-            </ScrollView>
+            {/* Swipe sideways for the next page of shortcuts; the dots show which page is on show. With one page there is
+                nothing to swipe to, and Android's list would still keep the finger from the panel, which goes to the other
+                centre. So would its empty part below the shortcuts: it is only as tall as they are. */}
+            <View style={styles.rest}>
+              <ScrollView
+                horizontal
+                pagingEnabled
+                nestedScrollEnabled
+                scrollEnabled={restPages.length > 1}
+                showsHorizontalScrollIndicator={false}
+                style={[styles.shortcuts, { width: wide }]}
+                // Back from another page of the panel: where it was left, as the dots say.
+                contentOffset={{ x: onRestPage * wide, y: 0 }}
+                onMomentumScrollEnd={(e) => setRestPage(Math.round(e.nativeEvent.contentOffset.x / wide))}
+                accessibilityLabel={`Shortcuts, page ${onRestPage + 1} of ${restPages.length}`}
+              >
+                {restPages.map((page, p) => (
+                  <View key={p} style={[styles.grid, { width: wide }]}>
+                    {page.map((id) => (
+                      <View key={id} style={styles.spot}>{round(id, sizes.grid)}</View>
+                    ))}
+                  </View>
+                ))}
+              </ScrollView>
+            </View>
             {restPages.length > 1 && (
               <View style={styles.pageDots}>
                 {restPages.map((_, p) => (
@@ -782,6 +791,8 @@ const styles = themed(() => ({
   cluster: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'space-between', justifyContent: 'space-between', padding: 3 },
   dot: { borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)' },
   dotOn: { backgroundColor: '#2F95FF' },
+  rest: { flexGrow: 1 },
+  shortcuts: { flexGrow: 0 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 16 },
   pageDots: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 4 },
   pageDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.35)' },

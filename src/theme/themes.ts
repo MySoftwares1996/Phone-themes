@@ -12,6 +12,3 @@ export const theme: LauncherTheme = {
     textMuted: 'rgba(255,255,255,0.7)',
   },
 };
-
-/** The home screen's background, top to bottom. */
-export const HOME_BACKGROUND = ['#1E2A3A', '#2E4057', '#4F6D7A'] as const;

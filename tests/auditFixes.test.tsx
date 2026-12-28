@@ -215,16 +215,18 @@ test('PT-06: a notification that can no longer be opened still unlocks', async (
 
 test('PT-08: after two themes in a row, Undo brings back the photo', () => {
   saveLock(DEFAULT_LOCK);
-  let state = { theme: 'original' as const, iconShape: 'system' as const, dayNight: false, photo: 'file://mine' };
+  let state = { theme: 'original' as const, iconShape: 'system' as const, wallpaper: 'photo', photo: 'file://mine' };
   const update = (patch: object) => void (state = { ...state, ...patch });
   applyTheme('forest', state, update);
+  // The theme's own wallpaper is up; the photo is kept for later.
+  expect(state).toMatchObject({ theme: 'forest', wallpaper: '', photo: 'file://mine' });
   applyTheme('sunset', state, update);
   undoTheme(update);
-  expect(state).toMatchObject({ theme: 'original', photo: 'file://mine' });
+  expect(state).toMatchObject({ theme: 'original', wallpaper: 'photo', photo: 'file://mine' });
 });
 
 test('PT-08: a change made between two themes is what Undo returns to', () => {
-  let state = { theme: 'original' as const, iconShape: 'system' as const, dayNight: false, photo: '' };
+  let state = { theme: 'original' as const, iconShape: 'system' as const, wallpaper: '', photo: '' };
   const update = (patch: object) => void (state = { ...state, ...patch });
   applyTheme('forest', state, update);
   saveLock({ ...loadLock(), clockSize: 100 });
@@ -249,11 +251,11 @@ test('PT-10: an app that cannot open says so', () => {
 });
 
 test('PT-11: a lock screen switched off is not counted as a fault', () => {
-  mockFake.store.set('chargingAnimationOn', 'off');
   const faults = () => readChecks().filter((c) => !c.ok && !c.optional).map((c) => c.title);
+  for (const off of ['topSwipe', 'statusBar', 'chargingAnimationOn']) mockFake.store.set(off, 'off');
   expect(faults()).toEqual(['Home app']);
   mockFake.store.set('chargingAnimationOn', 'on');
-  expect(faults()).toEqual(['Home app', 'Lock screen permission']);
+  expect(faults()).toEqual(['Home app', 'Accessibility']);
 });
 
 test('PT-13: a weight entry is deleted only after "Delete"', async () => {

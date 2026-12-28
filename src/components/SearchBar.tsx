@@ -31,9 +31,10 @@ const styles = StyleSheet.create({
     minHeight: 30,
     paddingHorizontal: space.md,
     borderRadius: radius.pill,
-    backgroundColor: 'rgba(255,255,255,0.18)',
+    // Smoked glass: the white word on it is read as well over a pale petal as over a dark one.
+    backgroundColor: 'rgba(16,20,32,0.3)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.25)',
+    borderColor: 'rgba(255,255,255,0.26)',
   },
   pressed: { opacity: 0.6 },
   text: { ...type.button, fontSize: 13, color: '#FFFFFF' },

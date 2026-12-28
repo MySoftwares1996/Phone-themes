@@ -1,4 +1,5 @@
-import { dayPart, festivalOn, isWorkTime } from '../src/scenery';
+import { festivalOn, isWorkTime } from '../src/scenery';
+import { dayPart } from '../src/wallpaper/wallpapers';
 
 jest.mock('../modules/launcher-kit', () => ({ LauncherKit: null }));
 

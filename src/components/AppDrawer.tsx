@@ -30,8 +30,8 @@ import { md, ink } from '../pixel/md';
 import { useLightScheme } from '../pixel/scheme';
 import { ICON_DP } from '../settings/homeOptions';
 import { useLauncherSettings } from '../settings/LauncherSettings';
-import { THEMES } from '../settings/themes';
 import { ThemeProvider, useTheme } from '../theme/ThemeContext';
+import type { Glow } from '../wallpaper/wallpapers';
 import { GroupCard } from './GroupCard';
 import { GroupPopup } from './GroupPopup';
 import { InstalledAppIcon } from './InstalledAppIcon';
@@ -45,6 +45,8 @@ type Props = {
   controller: SheetController;
   /** The home screen view to blur behind the drawer (Android). */
   blurTarget: RefObject<ComponentRef<typeof View> | null>;
+  /** The App Library's colours over that, from the top down. */
+  glow: Glow;
   apps: InstalledApp[];
   available: boolean;
   onClose: () => void;
@@ -130,7 +132,7 @@ const GONE_MS = 400;
 type Entry = InstalledApp | AppGroup;
 
 /** Every app on the phone, as one A to Z grid or in App Library groups, with a way to search when that is on. */
-export const AppDrawer = memo(function AppDrawer({ open, controller, blurTarget, apps, available, onClose, onSearch, covered }: Props) {
+export const AppDrawer = memo(function AppDrawer({ open, controller, blurTarget, glow, apps, available, onClose, onSearch, covered }: Props) {
   const { settings } = useLauncherSettings();
   const [groupName, setGroupName] = useState<string | null>(null);
   const [listHeight, setListHeight] = useState(0);
@@ -155,7 +157,7 @@ export const AppDrawer = memo(function AppDrawer({ open, controller, blurTarget,
   const topPad = searchOnTop ? space.sm : seamless ? insets.top + space.md : space.lg;
   const bottomPad = seamless ? insets.bottom + (hasSearch && !searchOnTop ? SEARCH_ROOM : space.lg) : space.xxl;
   /** The drawer's own colour at its top (0) or bottom (2), for the fades. */
-  const edge = (i: 0 | 2, alpha: number) => over(library ? THEMES[settings.theme].glow[i] : SHEET_RGBA, SHEET_BASE, alpha);
+  const edge = (i: 0 | 2, alpha: number) => over(library ? glow[i] : SHEET_RGBA, SHEET_BASE, alpha);
 
   const [atTop, setAtTop] = useState(true);
   const [topGesture] = useState(() => new TopOfListGesture());
@@ -272,7 +274,7 @@ export const AppDrawer = memo(function AppDrawer({ open, controller, blurTarget,
           tint={light ? 'light' : 'dark'}
           style={[styles.sheet, !seamless && styles.rounded, { backgroundColor: glass ? (light ? 'rgba(255,255,255,0.4)' : SHEET_RGBA) : library ? '#1D2233' : md.surface }]}
         >
-          {library && <LinearGradient pointerEvents="none" colors={THEMES[settings.theme].glow} style={StyleSheet.absoluteFill} />}
+          {library && <LinearGradient pointerEvents="none" colors={glow} style={StyleSheet.absoluteFill} />}
           {library && <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.darker]} />}
           <SafeAreaView style={styles.fill} edges={seamless ? ['left', 'right'] : ['left', 'right', 'bottom']}>
             {!seamless && (

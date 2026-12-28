@@ -23,9 +23,13 @@ type Callbacks = {
   onLongPress?: () => void;
 };
 
+/** How wide the slim one's knob is. */
+const KNOB = 28;
 const HOLD_MS = 420;
 /** How far a finger may drift and still count as holding still. */
 const STILL_PX = 8;
+/** How far to the side counts as moving the slim one, before the page could take the finger for scrolling. */
+const SIDEWAYS = 5;
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 
@@ -39,6 +43,10 @@ class SliderGesture {
   private callbacks: Callbacks = { onChange: () => {}, onEnd: () => {} };
   private moved = false;
   private held = false;
+  /** The slim one stands on pages that scroll: only a sideways drag moves it, from where it is, and a tap does nothing. */
+  private slim = false;
+  private now = 0;
+  private from = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
@@ -46,8 +54,15 @@ class SliderGesture {
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
       // Keep the drag even if it wanders (don't let the sheet take it).
-      onPanResponderTerminationRequest: () => false,
+      onPanResponderTerminationRequest: () => this.slim && !this.moved,
+      onShouldBlockNativeResponder: () => !this.slim,
       onPanResponderGrant: (e) => {
+        if (this.slim) {
+          this.start = this.now;
+          this.moved = false;
+          this.held = false;
+          return;
+        }
         const { locationX, locationY } = e.nativeEvent;
         this.start = clamp(
           this.orientation === 'horizontal' ? locationX / this.width : 1 - locationY / this.height,
@@ -68,6 +83,15 @@ class SliderGesture {
       },
       onPanResponderMove: (_, g) => {
         if (this.held) return;
+        if (this.slim) {
+          if (!this.moved) {
+            if (Math.abs(g.dx) < SIDEWAYS || Math.abs(g.dx) < Math.abs(g.dy)) return;
+            this.moved = true;
+            this.from = g.dx;
+          }
+          this.callbacks.onChange(clamp(this.start + (g.dx - this.from) / Math.max(1, this.width - KNOB)));
+          return;
+        }
         if (this.callbacks.onLongPress && !this.moved) {
           if (Math.abs(g.dx) < STILL_PX && Math.abs(g.dy) < STILL_PX) return;
           this.moved = true;
@@ -100,6 +124,11 @@ class SliderGesture {
   setCallbacks(callbacks: Callbacks) {
     this.callbacks = callbacks;
   }
+
+  setSlim(slim: boolean, now: number) {
+    this.slim = slim;
+    this.now = now;
+  }
 }
 
 /**
@@ -121,19 +150,22 @@ export function Slider({
   showValue,
   valueColor = '#FFFFFF',
   gloss,
+  slim,
 }: {
   value: number;
   onChange: (value: number) => void;
   onEnd?: () => void;
   /** Touch and hold without moving (optional). */
   onLongPress?: () => void;
-  icon: (shown: number) => ReactNode;
+  icon?: (shown: number) => ReactNode;
   /** While dragging, the value as a percentage at the far end of the track. */
   showValue?: boolean;
   /** The percentage's colour on the empty track. */
   valueColor?: ColorValue;
   /** Glass track with a lit edge and a glossy fill (the control centre). */
   gloss?: boolean;
+  /** A thin line with a round knob on it, as in an iPhone's settings; the space around it takes the touch too. */
+  slim?: boolean;
   accessibilityLabel: string;
   orientation?: Orientation;
   trackColor: ColorValue;
@@ -165,6 +197,7 @@ export function Slider({
 
   const shown = dragValue ?? clamp(value);
   const vertical = orientation === 'vertical';
+  useEffect(() => gesture.setSlim(!!slim, shown), [gesture, slim, shown]);
 
   return (
     <View
@@ -182,13 +215,21 @@ export function Slider({
         const { width, height } = e.nativeEvent.layout;
         gesture.setLayout(width, height, orientation);
       }}
-      style={[styles.track, { backgroundColor: trackColor }, style]}
+      style={slim ? [styles.slim, style] : [styles.track, { backgroundColor: trackColor }, style]}
       {...gesture.handlers}
     >
+      {slim && (
+        <View pointerEvents="none" style={styles.way}>
+          <View style={[styles.line, { backgroundColor: trackColor }]}>
+            <View style={[styles.lineFill, { width: `${shown * 100}%`, backgroundColor: fillColor }]} />
+          </View>
+          <View style={[styles.knob, { left: `${shown * 100}%` }]} />
+        </View>
+      )}
       {gloss && (
         <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0.14)', 'rgba(255,255,255,0.03)']} style={StyleSheet.absoluteFill} />
       )}
-      <View
+      {!slim && <View
         pointerEvents="none"
         style={[
           vertical ? styles.fillVertical : styles.fillHorizontal,
@@ -198,11 +239,13 @@ export function Slider({
         ]}
       >
         {gloss && <LinearGradient colors={['#FFFFFF', '#E6EAF1']} style={StyleSheet.absoluteFill} />}
-      </View>
+      </View>}
       {gloss && <View pointerEvents="none" style={styles.edge} />}
-      <View pointerEvents="none" style={vertical ? styles.iconVertical : styles.iconHorizontal}>
-        {icon(shown)}
-      </View>
+      {icon && (
+        <View pointerEvents="none" style={vertical ? styles.iconVertical : styles.iconHorizontal}>
+          {icon(shown)}
+        </View>
+      )}
       {showValue && dragValue != null && (
         <View pointerEvents="none" style={vertical ? styles.valueVertical : styles.valueHorizontal}>
           <Text style={[styles.value, { color: shown > (vertical ? 0.85 : 0.8) ? '#FFFFFF' : valueColor }]}>{Math.round(shown * 100)}%</Text>
@@ -214,6 +257,12 @@ export function Slider({
 
 const styles = StyleSheet.create({
   track: { overflow: 'hidden' },
+  slim: { height: 48, justifyContent: 'center' },
+  // Half a knob in from each side, so that it stays on the line's ends.
+  way: { marginHorizontal: KNOB / 2, height: KNOB, justifyContent: 'center' },
+  line: { height: 6, borderRadius: 3, marginHorizontal: -KNOB / 2, overflow: 'hidden' },
+  lineFill: { height: 6 },
+  knob: { position: 'absolute', width: KNOB, height: KNOB, borderRadius: KNOB / 2, marginLeft: -KNOB / 2, backgroundColor: '#FFFFFF', boxShadow: '0px 2px 8px rgba(0,0,0,0.22), 0px 0px 1px rgba(0,0,0,0.2)' },
   fillHorizontal: { position: 'absolute', left: 0, top: 0, bottom: 0 },
   fillVertical: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   iconHorizontal: { position: 'absolute', left: 16, top: 0, bottom: 0, justifyContent: 'center' },

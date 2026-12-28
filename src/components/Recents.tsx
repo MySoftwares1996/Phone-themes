@@ -1,7 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useState, type ComponentProps } from 'react';
-import { Image, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { InstalledApp } from '../../modules/launcher-kit';
@@ -15,7 +14,9 @@ import { launchIntent } from '../launch';
 import { closeAllRecents, closeRecent, DIALER_ID, hideRecents, lockedRecents, recentPackages, toggleLocked } from '../recents';
 import { CORNER } from '../settings/homeOptions';
 import { useLauncherSettings } from '../settings/LauncherSettings';
+import type { Backdrop } from '../scenery';
 import { noted } from '../support/errorLog';
+import { HomeBackdrop } from './HomeBackdrop';
 import { IconImage, openApp, useAppIcon } from './InstalledAppIcon';
 
 function AppPicture({ app, size }: { app: InstalledApp; size: number }) {
@@ -37,7 +38,7 @@ function Choice({ icon, label, onPress }: { icon: ComponentProps<typeof Ionicons
 const MOST = 20;
 
 /** Recent apps as cards to swipe through, over the home screen's own background. */
-export function Recents({ apps, colors, photo }: { apps: InstalledApp[]; colors: readonly [string, string, ...string[]]; photo?: string }) {
+export function Recents({ apps, backdrop }: { apps: InstalledApp[]; backdrop: Backdrop }) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [listed, setListed] = useState(recentPackages);
@@ -75,8 +76,7 @@ export function Recents({ apps, colors, photo }: { apps: InstalledApp[]; colors:
 
   return (
     <View style={StyleSheet.absoluteFill}>
-      <LinearGradient colors={colors} style={StyleSheet.absoluteFill} />
-      {!!photo && <Image source={{ uri: photo }} resizeMode="cover" style={StyleSheet.absoluteFill} />}
+      <HomeBackdrop {...backdrop} />
       <Pressable accessibilityRole="button" accessibilityLabel="Back to home screen" onPress={hideRecents} style={[StyleSheet.absoluteFill, styles.dim]} />
       <View style={[styles.page, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16 }]} pointerEvents="box-none">
         <View style={styles.top} pointerEvents="box-none">

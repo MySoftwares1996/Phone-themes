@@ -71,7 +71,7 @@ const press = async (r: ReactTestRenderer, label: string) => {
   await act(async () => found[0].props.onPress());
 };
 const pressRow = (r: ReactTestRenderer, title: string) =>
-  act(async () => (r.root.findAllByType(Row).find((n) => n.props.title === title) ?? r.root.findAllByType(require('../src/components/help/tiles').Tile).find((n) => n.props.title === title)!).props.onPress());
+  act(async () => r.root.findAllByType(Row).find((n) => n.props.title === title)!.props.onPress());
 const words = (r: ReactTestRenderer) => JSON.stringify(r.toJSON());
 
 const os = Platform.OS;
@@ -107,10 +107,10 @@ test('HC-02: a card that is on without the phone permission says so, and asks fo
   const check = () => readChecks(granted).find((c) => c.title === 'Emergency calls')!;
   expect(check().ok).toBe(false);
   const r = await show(<EmergencySettings />);
-  expect(words(r)).toContain('Allow phone calls');
-  await pressRow(r, 'Allow phone calls');
+  expect(words(r)).toContain('Tap to allow phone calls');
+  await pressRow(r, 'One more step');
   expect(request).toHaveBeenCalled();
-  expect(words(r)).not.toContain('Allow phone calls');
+  expect(words(r)).not.toContain('Tap to allow phone calls');
   expect(check().ok).toBe(true);
 });
 
@@ -146,7 +146,7 @@ test('HC-03: the lock screen photo stays chosen after a restore, also from an ea
   // A phone without that photo gets the usual background, not an empty one.
   store.clear();
   applyBackup(file);
-  expect(loadLock()).toMatchObject({ wallpaper: 'ripples', photo: '' });
+  expect(loadLock()).toMatchObject({ wallpaper: 'glass-burgundy', photo: '' });
 });
 
 test('HC-04: widgets of other apps move to home screens of their own', () => {

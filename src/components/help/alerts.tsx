@@ -1,87 +1,109 @@
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-
 import { CLOCK, loadNc, saveNc, type NcLook } from '../../controlcenter/NcLook';
 import { unmuteApp, useMutedApps } from '../../controlcenter/muted';
-import { ease } from '../../design/ease';
-import { Text } from '../../design/systemFont';
-import type { InstalledApp } from '../../../modules/launcher-kit';
-import { useGrowing } from '../../hooks/useGrowing';
-import { useInstalledApps } from '../../hooks/useInstalledApps';
-import { Toggle } from '../Toggle';
-import { Card, Footer, Heading, Row, TINTS } from './ui';
+import { useSaved } from '../../controlcenter/useSaved';
+import { useLauncherSettings } from '../../settings/LauncherSettings';
+import { setKept, useKept } from '../../settings/kept';
+import { AppList, SmallIcon } from './AppList';
+import { Go } from './Go';
+import { KeptSwitch, OneMoreStep, useService } from './service';
+import { Card, Footer, Hero, Row, SwitchRow, TINTS } from './ui';
 
-/** One switch for each app on the phone. */
-function WordsOf({ apps, hidden, onChange }: { apps: InstalledApp[]; hidden: string[]; onChange: (hidden: string[]) => void }) {
-  const count = useGrowing(apps.length);
+/** How the Notification Center looks, the same on this page and the ones under it. */
+const useLook = () => useSaved<NcLook>('ncLook', loadNc, saveNc);
+
+/** One of the two centres, on or off. With one off, its side of the top swipe opens Android's own. */
+export function CentreSwitch({ which }: { which: 'notificationCenter' | 'controlCenter' }) {
+  const { settings, update } = useLauncherSettings();
+  const mine = which === 'notificationCenter';
   return (
-    <Card>
-      {apps.slice(0, count).map((a) => {
-        const off = hidden.includes(a.packageName);
-        return (
-          <Row
-            key={a.packageName}
-            title={a.label}
-            right={
-              <Toggle
-                label={`Hide words from ${a.label}`}
-                value={off}
-                onValueChange={() => onChange(off ? hidden.filter((p) => p !== a.packageName) : [...hidden, a.packageName])}
-              />
-            }
-          />
-        );
-      })}
-    </Card>
+    <SwitchRow
+      title={mine ? 'Notification Center' : 'Control Center'}
+      subtitle={`Swipe down on the ${mine ? 'left' : 'right'}`}
+      icon={mine ? 'notifications' : 'options'}
+      tint={mine ? TINTS.red : TINTS.grey}
+      value={settings[which]}
+      onValueChange={(on) => {
+        const next = { ...settings, [which]: on };
+        update({ [which]: on });
+        // Only the last one off, or the first one on, changes the swipe: switched off by hand, it stays off.
+        const was = settings.notificationCenter || settings.controlCenter;
+        const is = next.notificationCenter || next.controlCenter;
+        if (was !== is) setKept('topSwipe', is ? 'on' : 'off');
+      }}
+    />
   );
 }
 
-/** Settings → Notification options: how the Notification Center shows what is on the phone. */
-export function NotificationOptions() {
-  const [look, setLook] = useState(loadNc);
-  const change = (next: NcLook) => {
-    saveNc(next);
-    setLook(next);
-  };
-  const muted = useMutedApps();
-  const { apps } = useInstalledApps();
-  const [picking, setPicking] = useState(false);
+/** The swipe from the top edge over every app, for both centres. */
+export function AnywhereSwitch() {
+  const [allowed] = useService();
+  const on = useKept('topSwipe') !== 'off';
   return (
     <>
-      <View accessibilityLabel="Preview" style={local.preview}>
-        {look.clock > 0 && <Text style={local.time}>8:30</Text>}
-        {(look.stack ? ['Messages · 2 new'] : ['Messages', 'Messages']).map((text, i) => (
-          <View key={i} style={local.note}>
-            <Text style={local.words}>{text}</Text>
-          </View>
-        ))}
-      </View>
+      <KeptSwitch name="topSwipe" service title="In every app" subtitle="Swipe down from the top edge" icon="arrow-down" tint={TINTS.blue} />
+      {on && !allowed && <OneMoreStep />}
+    </>
+  );
+}
+
+/** Settings → Notification Center. */
+export function NotificationSettings() {
+  const { settings } = useLauncherSettings();
+  const [look, change] = useLook();
+  const muted = useMutedApps();
+  return (
+    <>
       <Card icons>
-        <Row title="Large clock" icon="time" tint={TINTS.blue} right={<Toggle label="Large clock" value={look.clock > 0} onValueChange={(on) => change({ ...look, clock: on ? CLOCK.usual : 0 })} />} />
-        <Row title="Stack by app" icon="layers" tint={TINTS.violet} right={<Toggle label="Stack by app" value={look.stack} onValueChange={(stack) => change({ ...look, stack })} />} />
-        <Row title="Hide message words" icon="eye-off" tint={TINTS.grey} value={look.hidden.length ? String(look.hidden.length) : 'None'} onPress={() => { ease(); setPicking(!picking); }} chevron />
+        <CentreSwitch which="notificationCenter" />
+        <AnywhereSwitch />
       </Card>
-      {picking && (
-        <>
-          <Footer>Switched on: that app’s message words are not shown in the Notification Center.</Footer>
-          <WordsOf apps={apps} hidden={look.hidden} onChange={(hidden) => change({ ...look, hidden })} />
-        </>
-      )}
-      <Heading>Blocked apps</Heading>
-      <Card>
-        {muted.length === 0 ? (
-          <Row title="None" subtitle="Touch and hold a notification to block its app" />
-        ) : (
-          muted.map((m) => <Row key={m.packageName} title={m.name} value="Show again" onPress={() => unmuteApp(m.packageName)} />)
-        )}
+      {!settings.notificationCenter && <Footer>Your phone’s own notifications open instead.</Footer>}
+      <Card icons>
+        <SwitchRow title="Large clock" icon="time" tint={TINTS.violet} value={look.clock > 0} onValueChange={(on) => change({ ...look, clock: on ? CLOCK.usual : 0 })} />
+        <SwitchRow title="Group by app" icon="layers" tint={TINTS.orange} value={look.stack} onValueChange={(stack) => change({ ...look, stack })} />
+      </Card>
+      <Card icons>
+        <Go page="words" title="Hide message words" value={look.hidden.length ? String(look.hidden.length) : 'None'} icon="eye-off" tint={TINTS.dark} />
+        <Go page="blocked" title="Blocked apps" value={muted.length ? String(muted.length) : 'None'} icon="remove-circle" tint={TINTS.red} />
+      </Card>
+      <Card icons>
+        <Go page="history" title="Notification history" icon="time" tint={TINTS.violet} />
+        <Go page="reminders" title="Reminders" icon="alarm" tint={TINTS.blue} />
       </Card>
     </>
   );
 }
 
-const local = StyleSheet.create({
-  preview: { alignItems: 'center', gap: 8, padding: 18, borderRadius: 28, backgroundColor: '#1E2A3A' },
-  time: { color: '#FFFFFF', fontSize: 40, fontWeight: '700' },
-  note: { alignSelf: 'stretch', padding: 12, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.16)' },
-  words: { color: '#FFFFFF', fontSize: 13 },
-});
+/** The apps whose words are left out in the Notification Center. */
+export function HiddenWords() {
+  const [look, change] = useLook();
+  return (
+    <AppList
+      ticks
+      note="Ticked apps show only that something came, not what it says."
+      chosen={look.hidden}
+      onPress={(pkg) => change({ ...look, hidden: look.hidden.includes(pkg) ? look.hidden.filter((p) => p !== pkg) : [...look.hidden, pkg] })}
+    />
+  );
+}
+
+/** Apps blocked from the Notification Center and the lock screen; a switch brings one back. */
+export function BlockedApps() {
+  const muted = useMutedApps();
+  return (
+    <>
+      {muted.length > 0 ? (
+        <>
+          <Card icons>
+            {muted.map((m) => (
+              <Row key={m.packageName} title={m.name} value="Show again" left={<SmallIcon packageName={m.packageName} />} onPress={() => unmuteApp(m.packageName)} />
+            ))}
+          </Card>
+          <Footer>Tap an app to see its notifications again.</Footer>
+        </>
+      ) : (
+        <Hero icon="remove-circle" tint={TINTS.red} title="No blocked apps" note="To block an app, touch and hold one of its notifications." />
+      )}
+    </>
+  );
+}

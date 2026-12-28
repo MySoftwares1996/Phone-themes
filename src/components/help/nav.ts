@@ -1,0 +1,22 @@
+import { createContext, useContext } from 'react';
+
+/** Every page of Settings under the first one. */
+export type SettingsPage =
+  | 'wallpaper' | 'themes'
+  | 'home' | 'dock' | 'dockApp' | 'drawer' | 'hidden' | 'recents' | 'work'
+  | 'widgets'
+  | 'lock' | 'lockNotes' | 'emergency'
+  | 'alerts' | 'words' | 'blocked' | 'history' | 'entry' | 'stats' | 'rules' | 'rule' | 'historyOptions' | 'reminders' | 'reminder'
+  | 'control' | 'buttons'
+  | 'calls' | 'charging'
+  | 'check' | 'save' | 'about';
+
+type Pages = {
+  /** Opens a page over the one in front; `at` says which one of its kind (a place in the dock, a reminder). */
+  open: (page: SettingsPage, at?: number) => void;
+  /** Back to the page before. */
+  close: () => void;
+};
+export const PagesContext = createContext<Pages>({ open: () => {}, close: () => {} });
+export const useOpenPage = () => useContext(PagesContext).open;
+export const useClosePage = () => useContext(PagesContext).close;

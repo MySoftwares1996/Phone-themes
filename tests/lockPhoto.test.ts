@@ -2,7 +2,7 @@
 // of names, with the picker clearing away `lock_photo…` files as the Android code does.
 import { LauncherKit } from '../modules/launcher-kit';
 import { DEFAULT_LOCK, loadLock, loadScreens, saveLock, saveScreens, sharePhoto } from '../src/lockscreen/config';
-import { clearKeptFiles, cutOutLockPhoto, pickLockPhoto, pickWallpaper, whereNow } from '../src/photoWallpaper';
+import { clearKeptFiles, cutOutLockPhoto, pickPhoto, whereNow } from '../src/photoWallpaper';
 import { applyTheme, undoTheme } from '../src/settings/themes';
 
 const mockFolder = new Map<string, string>();
@@ -44,6 +44,7 @@ const pick = (picture: string | null) =>
     },
   });
 const seen = (uri: string) => mockFolder.get(mockName(uri));
+const pickForLock = async () => (await pickPhoto('lock', ''))!.lock!;
 
 beforeEach(() => {
   (LauncherKit as unknown as { store: Map<string, string> }).store.clear();
@@ -58,7 +59,7 @@ test('Cancel after choosing another photo brings the old photo and its cut-out b
   const before = loadScreens();
   for (const picture of ['hills', 'river']) {
     pick(picture);
-    const photo = (await pickLockPhoto())!;
+    const photo = await pickForLock();
     sharePhoto(photo);
     expect(seen(loadLock().photo)).toBe(picture);
   }
@@ -72,24 +73,39 @@ test('Cancel after choosing another photo brings the old photo and its cut-out b
 
 test('a home screen photo leaves the lock screen’s photo, cut-out and depth alone', async () => {
   pick('city');
-  await pickWallpaper('');
+  await pickPhoto('home', '');
   expect(seen(loadLock().photo)).toBe('beach');
   expect(seen(loadLock().cutout)).toBe('beach person');
   await cutOutLockPhoto(loadLock().photo);
   expect(mockCut).toHaveBeenCalledWith('beach');
 });
 
+test('one photo for both screens: each keeps a file of its own', async () => {
+  pick('city');
+  const got = (await pickPhoto('both', ''))!;
+  expect(got.home).not.toBe(got.lock);
+  expect(seen(got.home!)).toBe('city');
+  expect(seen(got.lock!)).toBe('city');
+  // The next one for the home screen takes the old file away, and leaves the lock screen's alone.
+  sharePhoto(got.lock!);
+  pick('river');
+  const next = (await pickPhoto('home', got.home!))!;
+  expect(next.lock).toBeUndefined();
+  expect(seen(got.home!)).toBeUndefined();
+  expect(seen(loadLock().photo)).toBe('city');
+});
+
 test('a photo whose file is gone does not stop a new one from being chosen', async () => {
   mockFolder.clear();
   pick('hills');
-  expect(seen((await pickLockPhoto())!)).toBe('hills');
+  expect(seen(await pickForLock())).toBe('hills');
 });
 
 test('Undo theme after a new photo shows the new photo, not a missing file', async () => {
   const update = jest.fn();
   applyTheme('midnight', { theme: 'original', iconShape: 'system' }, update);
   pick('hills');
-  sharePhoto((await pickLockPhoto())!);
+  sharePhoto(await pickForLock());
   undoTheme(update);
   expect(loadLock().wallpaper).toBe('photo');
   expect(seen(loadLock().photo)).toBe('hills');

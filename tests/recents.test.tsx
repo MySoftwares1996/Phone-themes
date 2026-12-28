@@ -7,6 +7,7 @@ jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({
 import { Recents } from '../src/components/Recents';
 import { getOpenedApps, recordAppOpened } from '../src/openedApps';
 import { LauncherKit } from '../modules/launcher-kit';
+import { WALLPAPERS } from '../src/wallpaper/wallpapers';
 import { closeAllRecents, closeRecent, hideRecents, hideRecentsForHome, recentPackages, showRecentsForPhone, toggleLocked, useRecentsOpen } from '../src/recents';
 
 Object.assign(mockFake.kit, { getAppIconAsync: () => Promise.resolve('') });
@@ -30,7 +31,7 @@ test('the screen lists recent apps newest first and Close removes the one in fro
   ];
   for (const a of apps) recordAppOpened(a.packageName);
   let tree!: ReturnType<typeof create>;
-  await act(async () => void (tree = create(<Recents apps={apps} colors={['#000', '#111']} />)));
+  await act(async () => void (tree = create(<Recents apps={apps} backdrop={{ picture: WALLPAPERS[0], photo: '' }} />)));
   const named = (label: string) => tree.root.findAll((n) => n.props.accessibilityLabel === label && typeof n.props.onPress === 'function')[0];
   act(() => named('App options').props.onPress());
   for (const label of ['Lock', 'App info', 'Manage']) expect(named(label)).toBeTruthy();
@@ -77,7 +78,7 @@ test('the built-in Dialer is listed with the apps used anywhere', async () => {
   kit.hasUsageAccess = () => true;
   kit.getUsedApps = () => [{ packageName: 'launcherkit.dialer', at: 1000 }];
   let screen!: ReturnType<typeof create>;
-  await act(async () => void (screen = create(<Recents apps={[]} colors={['#000', '#111']} />)));
+  await act(async () => void (screen = create(<Recents apps={[]} backdrop={{ picture: WALLPAPERS[0], photo: '' }} />)));
   expect(screen.root.findAll((n) => n.props.accessibilityLabel === 'Open Dialer').length).toBeGreaterThan(0);
   act(() => screen.unmount());
   delete kit.hasUsageAccess;
@@ -94,7 +95,7 @@ test('Close all goes back to the home screen, and an empty screen lets a tap thr
   };
   let tree!: ReturnType<typeof create>;
   act(() => void create(<Probe />));
-  await act(async () => void (tree = create(<Recents apps={apps} colors={['#000', '#111']} />)));
+  await act(async () => void (tree = create(<Recents apps={apps} backdrop={{ picture: WALLPAPERS[0], photo: '' }} />)));
   act(() => showRecentsForPhone());
   const closeAll = tree.root.findAll((n) => n.props.accessibilityLabel === 'Close all' && typeof n.props.onPress === 'function')[0];
   await act(async () => closeAll.props.onPress());

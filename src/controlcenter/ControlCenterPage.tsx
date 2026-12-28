@@ -1,42 +1,62 @@
 import { useState } from 'react';
-import { ImageBackground, StyleSheet } from 'react-native';
 
-import { Chips } from '../components/help/homeScreen';
-import { Heading } from '../components/help/ui';
-import { Controls } from './Controls';
-import { History } from './History';
-import { controlCenter } from './native';
-import { Reminders } from './Reminders';
-import { TopSwipeCard } from './TopSwipeCard';
+import { AnywhereSwitch, CentreSwitch } from '../components/help/alerts';
+import { Choice } from '../components/help/choice';
+import { Go } from '../components/help/Go';
+import { SlideRow } from '../components/help/SlideRow';
+import { Card, Footer, TINTS } from '../components/help/ui';
+import { useInstalledApps } from '../hooks/useInstalledApps';
+import { PANEL_BLURS, PANEL_CLEAR_MAX } from '../settings/homeOptions';
+import { useLauncherSettings } from '../settings/LauncherSettings';
+import { look, saveTiles, withMoreShortcuts } from './Controls';
+import { readGlass } from './glass';
+import { controlCenter, readSaved, writeSaved } from './native';
+import { TileEditor } from './Tiles';
 
-const TABS = ['controls', 'history', 'reminders'] as const;
-const TAB_NAMES = { controls: 'Buttons', history: 'Notifications', reminders: 'Reminders' };
-const BACKGROUND = require('../../assets/control-background-27.jpg') as number;
+const BLURS = { light: 'Light', medium: 'Medium', strong: 'Strong' } as const;
 
 /** Settings → Control Center. */
 export function ControlCenterPage() {
-  const [tab, setTab] = useState<(typeof TABS)[number]>('controls');
-  if (!controlCenter) return null;
+  const { settings, update } = useLauncherSettings();
+  const [clear, setClear] = useState<number | null>(null);
+  const [frost, setFrost] = useState(() => readGlass(readSaved('glass')));
   return (
     <>
-      <Chips options={TABS} value={tab} onChange={setTab} label={(t) => TAB_NAMES[t]} />
-      {tab === 'controls' && <TopSwipeCard />}
-      {tab === 'controls' && <Heading>Buttons</Heading>}
-      {tab === 'controls' ? (
-        // The glass needs its dark picture behind it: on the white page its white words could not be read.
-        <ImageBackground source={BACKGROUND} resizeMode="cover" style={styles.glass} imageStyle={styles.picture}>
-          <Controls cc={controlCenter} />
-        </ImageBackground>
-      ) : tab === 'history' ? (
-        <History cc={controlCenter} />
-      ) : (
-        <Reminders cc={controlCenter} />
-      )}
+      <Card icons>
+        <CentreSwitch which="controlCenter" />
+        <AnywhereSwitch />
+      </Card>
+      {!settings.controlCenter && <Footer>Your phone’s own quick settings open instead.</Footer>}
+      <Card icons>
+        <Go page="buttons" title="Buttons" subtitle="Add, move or remove" icon="grid" tint={TINTS.blue} />
+      </Card>
+      <Card>
+        <SlideRow title="Frosted glass" value={frost} onChange={setFrost} onEnd={() => writeSaved('glass', frost)} />
+      </Card>
+      <Footer>How milky the buttons are.</Footer>
+      <Card>
+        <Choice title="Blur behind it" options={PANEL_BLURS} value={settings.panelBlur} name={(b) => BLURS[b]} onChange={(panelBlur) => update({ panelBlur })} />
+        <SlideRow
+          title="See-through"
+          value={(clear ?? settings.panelClear) / PANEL_CLEAR_MAX}
+          onChange={(v) => setClear(Math.round(v * PANEL_CLEAR_MAX * 100) / 100)}
+          onEnd={() => {
+            if (clear !== null) update({ panelClear: clear });
+            setClear(null);
+          }}
+        />
+      </Card>
+      <Footer>Both are for the Notification Center too.</Footer>
     </>
   );
 }
 
-const styles = StyleSheet.create({
-  glass: { paddingVertical: 16, borderRadius: 28, overflow: 'hidden', backgroundColor: '#13293C' },
-  picture: { borderRadius: 28 },
-});
+/** Settings → Control Center → Buttons: which there are, and in what order. */
+export function ButtonsPage() {
+  const cc = controlCenter!;
+  const [state] = useState(() => cc.getState());
+  const [tiles, setTiles] = useState(() => withMoreShortcuts().tiles);
+  const { apps } = useInstalledApps();
+  const appName = (pkg: string) => apps.find((a) => a.packageName === pkg)?.label ?? 'App';
+  return <TileEditor tiles={tiles} look={(id) => look(id, state, appName)} onChange={(next) => setTiles(saveTiles(next).tiles)} />;
+}

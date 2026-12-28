@@ -43,6 +43,8 @@ declare class LauncherKitModule extends NativeModule<{
 
   // The phone
   getPhoneStatus(): PhoneStatus;
+  /** The height of the launcher's own status bar in dp, 0 while it is off. Absent from older apps. */
+  statusBarHeight?(): number;
   /** Pulls down Android's own panel: its notifications, or (quick) its quick settings. */
   expandSystemShade(quick: boolean): boolean;
   /** A short tap felt in the hand; follows the phone's own touch-feedback setting. */

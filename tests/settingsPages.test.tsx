@@ -1,7 +1,6 @@
-// Every page of Settings opens, and its choices are saved.
-import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-
+// Every page of Settings opens from the first one, says what it is, comes back, and saves what is chosen on it.
 import { shared as mockFake } from './helpers';
+import { openSettings, type Tree } from './settingsTree';
 
 // Animations do not run to their end under the test renderer, so a slide finishes at once here.
 jest.mock('../src/design/slide', () => ({
@@ -10,18 +9,58 @@ jest.mock('../src/design/slide', () => ({
     done?.();
   },
 }));
-
+const mockCalls: string[] = [];
+let mockService = true;
 jest.mock('../modules/launcher-kit', () => {
   const { shared } = require('./helpers');
   const base: Record<string, unknown> = {
     ...shared.kit,
     getPhoneStatus: () => ({ batteryLevel: 50, charging: false, darkTheme: false }),
-    getInstalledAppsAsync: async () => [{ packageName: 'p', label: 'Chat' }],
+    getInstalledAppsAsync: async () => [{ packageName: 'p', label: 'Chat' }, { packageName: 'q', label: 'Notes' }],
     getDefaultAppsAsync: async () => ({ phone: null, messages: null, browser: null, camera: null }),
     getAppIconAsync: async () => '',
+    getAppIcon: () => null,
     supportsLockScreen: () => true,
+    supportsChargingAnimation: () => true,
+    supportsChargeReminder: () => true,
+    statusBarHeight: () => 54,
+    setRecentsOverride: () => {},
+    isDefaultLauncher: () => true,
+    isLockServiceOn: () => mockService,
+    openLockServiceSettings: () => void mockCalls.push('service'),
+    turnOffLockService: () => {
+      mockCalls.push('off');
+      mockService = false;
+      return true;
+    },
+    hasNotificationAccess: () => true,
+    isIgnoringBatteryOptimizations: () => true,
+    getNotifications: () => [],
+    getNotificationsVersion: () => 1,
+    getBudsBattery: () => -1,
+    getNextEventAsync: async () => null,
+    getLocationAsync: async () => null,
   };
   return { LauncherKit: new Proxy(base, { get: (t, n: string) => (n in t ? t[n] : () => null) }) };
+});
+jest.mock('../src/controlcenter/native', () => {
+  const saved = new Map<string, unknown>();
+  return {
+    controlCenter: {
+      getState: () => ({
+        battery: 80, charging: false, health: null, temperature: null, network: 'wifi', internet: true, wifi: true, bluetooth: false, airplane: false,
+        location: true, nfc: null, batterySaver: false, hasTorch: true, torch: false, ringer: 0, dnd: false, canDnd: true, canWrite: true, rotation: false,
+        brightness: 0.5, autoBrightness: false, timeout: 30000, volumes: [], storageFree: 1, storageTotal: 2, service: true,
+      }),
+      getHistoryAsync: async () => [],
+      changeHistoryAsync: async () => {},
+      reminderAccess: () => ({ notify: true, exact: true }),
+    },
+    saved,
+    readSaved: (k: string) => saved.get(k) ?? null,
+    writeSaved: (k: string, v: unknown) => void saved.set(k, v),
+    getReminders: async () => [],
+  };
 });
 jest.mock('react-native-safe-area-context', () => {
   const { View } = require('react-native');
@@ -32,98 +71,171 @@ jest.mock('react-native-safe-area-context', () => {
   };
 });
 
+import { act } from 'react-test-renderer';
+import { ToastAndroid } from 'react-native';
+
 import { runBackLayer } from '../src/backStack';
-import { HelpSheet } from '../src/components/HelpSheet';
-import { Row } from '../src/components/help/ui';
-import { Segmented } from '../src/components/Segmented';
-import { Toggle } from '../src/components/Toggle';
-import { LauncherSettingsProvider } from '../src/settings/LauncherSettings';
+import { loadNc } from '../src/controlcenter/NcLook';
+import { loadScreens } from '../src/lockscreen/config';
 
-const updates = { isUpdatePending: false, readyDate: null, apply: () => {}, check: async () => {}, status: 'idle' } as never;
-let r: ReactTestRenderer;
+const saved = (jest.requireMock('../src/controlcenter/native') as { saved: Map<string, unknown> }).saved;
+let s: Tree;
+beforeEach(async () => {
+  mockFake.store.clear();
+  saved.clear();
+  mockCalls.length = 0;
+  mockService = true;
+  s = await openSettings();
+});
+afterEach(() => s.unmount());
+/** The answers of the question on screen. */
+const answers = () => s.root.findAll((n) => n.props?.accessibilityRole === 'radio' && typeof n.type === 'string').map((n) => n.props.accessibilityLabel);
+const settings = () => JSON.parse(mockFake.store.get('launcherSettings') ?? '{}');
 
-beforeEach(() => mockFake.store.clear());
-afterEach(() => act(() => r.unmount()));
+/** Every page there is, by the rows that lead to it, and the name at its top. */
+const PAGES: [string[], string][] = [
+  [['Wallpaper'], 'Wallpaper'],
+  [['Themes'], 'Themes'],
+  [['Home screen'], 'Home screen'],
+  [['Home screen', 'Bottom icons'], 'Bottom icons'],
+  [['Home screen', 'Bottom icons', 'Second icon'], 'Second icon'],
+  [['Home screen', 'App drawer'], 'App drawer'],
+  [['Home screen', 'App drawer', 'Hidden apps'], 'Hidden apps'],
+  [['Home screen', 'Recent apps'], 'Recent apps'],
+  [['Home screen', 'Work screen'], 'Work screen'],
+  [['Widgets'], 'Widgets'],
+  [['Lock screen'], 'Lock screen'],
+  [['Lock screen', 'Notifications'], 'Notifications'],
+  [['Lock screen', 'Emergency card'], 'Emergency card'],
+  [['Notification Center'], 'Notification Center'],
+  [['Notification Center', 'Hide message words'], 'Hide message words'],
+  [['Notification Center', 'Blocked apps'], 'Blocked apps'],
+  [['Notification Center', 'Notification history'], 'Notification history'],
+  [['Notification Center', 'Notification history', 'Statistics'], 'Statistics'],
+  [['Notification Center', 'Notification history', 'Rules'], 'Rules'],
+  [['Notification Center', 'Notification history', 'Rules', 'New rule'], 'New rule'],
+  [['Notification Center', 'Notification history', 'History settings'], 'History settings'],
+  [['Notification Center', 'Reminders'], 'Reminders'],
+  [['Notification Center', 'Reminders', 'New reminder'], 'New reminder'],
+  [['Control Center'], 'Control Center'],
+  [['Control Center', 'Buttons'], 'Buttons'],
+  [['Phone calls'], 'Phone calls'],
+  [['Charging'], 'Charging'],
+  [['Phone check'], 'Phone check'],
+  [['Save and restore'], 'Save and restore'],
+  [['About and updates'], 'About and updates'],
+];
 
-const open = async () => {
-  await act(async () => {
-    r = create(
-      <LauncherSettingsProvider>
-        <HelpSheet visible updates={updates} onAddWidgets={() => {}} />
-      </LauncherSettingsProvider>,
-    );
-  });
-};
-// A row on a page, or a round button or pill on the board, by its name.
-const press = (title: string) =>
-  r.root.findAllByType(Row).find((n) => n.props.title === title)?.props.onPress ??
-  r.root.findAll((n) => n.props?.accessibilityLabel === title && typeof n.props.onPress === 'function')[0]?.props.onPress;
-const tap = (title: string) => act(async () => press(title)());
-const back = () =>
-  act(async () => r.root.findAll((n) => n.props?.accessibilityLabel === 'Back' && !!n.props.onPress)[0].props.onPress());
-const flip = (label: string) =>
-  act(async () => {
-    const toggle = r.root.findAllByType(Toggle).find((n) => n.props.label === label);
-    // On the first page the switches are tiles.
-    if (toggle) toggle.props.onValueChange(!toggle.props.value);
-    else press(label)();
-  });
-
-test('each page opens from the first one and comes back', async () => {
-  await open();
-  for (const [title, header] of [['Themes', 'Themes'], ['Home screen', 'Home screen'], ['Customize lock screen', 'Lock screen'], ['Phone check', 'Phone check'], ['Save and restore', 'Save and restore']]) {
-    await tap(title);
-    expect(r.root.findAll((n) => n.props?.accessibilityRole === 'header' && n.props.children === header).length).toBeGreaterThan(0);
-    await back();
-  }
+test.each(PAGES)('%j opens, and Back leads out the way it came', async (way, title) => {
+  await s.go(...way);
+  expect(s.title()).toBe(title);
+  for (let left = way.length; left > 0; left--) await s.tap('Back');
+  expect(s.title()).toBeUndefined();
 });
 
-test('the home screen choices open and are saved', async () => {
-  await open();
-  await tap('Home screen');
-  for (const title of ['Icons', 'Circle', 'Look', 'Classic font', 'Apps']) await tap(title);
-  await flip('Ask before calling');
-  await flip('Suggestions');
-  await flip('Work screen');
-  await flip('Saturday too');
-  await flip('Search bar');
-  const saved = JSON.parse(mockFake.store.get('launcherSettings')!);
-  expect(saved).toMatchObject({ askBeforeCalling: false, suggestions: true, workScreen: true, workSaturday: true, searchBar: false });
+test('the home screen choices are saved', async () => {
+  await s.go('Home screen', 'Icon shape', 'Circle', 'Icon size', 'Large', 'Icon colour', 'One colour', 'Font', 'Classic', 'Search bar');
+  await s.go('Work screen', 'Work screen', 'Saturday too', 'From', '8 AM', 'Back');
+  await s.go('App drawer', 'Suggested apps', 'Layout', 'All apps', 'Rows on one screen', '5', 'Hidden apps', 'Notes', 'Back', 'Back', 'Back');
+  await s.go('Phone calls', 'Ask before calling');
+  expect(settings()).toMatchObject({
+    iconShape: 'circle', iconSize: 'large', themedIcons: true, font: 'classic', searchBar: false, workScreen: true, workSaturday: true, workFrom: 8,
+    suggestions: true, drawerView: 'all', rows: 5, hidden: ['q'], askBeforeCalling: false,
+  });
 });
 
-test('Back clears a search before it closes Settings', async () => {
-  await open();
-  const box = () => r.root.findAll((n) => n.props?.accessibilityLabel === 'Search settings' && !!n.props.onChangeText)[0];
-  await act(async () => box().props.onChangeText('bank'));
+test('a bottom icon takes another app, and the phone’s own again', async () => {
+  await s.go('Home screen', 'Bottom icons', 'Third icon', 'Notes');
+  // Chosen: the page closes by itself.
+  expect(s.title()).toBe('Bottom icons');
+  expect(settings().dock).toEqual(['', '', 'q', '']);
+  // The row over the list: the one the phone would open by itself.
+  await s.go('Third icon', 'Browser');
+  expect(settings().dock).toEqual(['', '', '', '']);
+});
+
+test('Back clears a search before it closes Settings, and a page before that', async () => {
+  await s.type('Search settings', 'bank');
+  expect(s.named('Bank mode')).toBeTruthy();
+  expect(s.named('Wallpaper')).toBeUndefined();
   let used = false;
-  await act(async () => {
-    used = runBackLayer();
-  });
+  await act(async () => void (used = runBackLayer()));
   expect(used).toBe(true);
-  expect(box().props.value).toBe('');
+  expect(s.field('Search settings').props.value).toBe('');
+  await s.type('Search settings', 'dock');
+  await s.tap('Bottom icons');
+  expect(s.title()).toBe('Bottom icons');
+  await act(async () => void runBackLayer());
+  expect(s.title()).toBeUndefined();
+  expect(s.field('Search settings').props.value).toBe('dock');
 });
 
-test('the board chooses light or dark', async () => {
-  await open();
-  await act(async () => r.root.findAllByType(Segmented)[0].props.onChange('dark'));
+test('a question is closed by Back without an answer, and a tap on the answer in use changes nothing', async () => {
+  await s.go('Light or dark');
+  expect(answers()).toEqual(['Light', 'Dark', 'Automatic']);
+  await act(async () => void runBackLayer());
+  expect(answers()).toEqual([]);
+  expect(mockFake.store.get('themeMode')).toBeUndefined();
+  await s.go('Light or dark', 'Dark');
   expect(mockFake.store.get('themeMode')).toBe('dark');
+  await s.go('Light or dark', 'Light');
 });
 
-test('the notification options are saved', async () => {
-  const { loadNc } = require('../src/controlcenter/NcLook');
-  const { NotificationOptions } = require('../src/components/help/alerts');
-  await act(async () => {
-    r = create(<NotificationOptions />);
-  });
-  await flip('Large clock');
-  await flip('Stack by app');
-  expect(loadNc()).toMatchObject({ clock: 64, stack: false });
+test('the Notification Center’s choices are saved, and words of an app are hidden', async () => {
+  await s.go('Notification Center', 'Large clock', 'Group by app', 'Hide message words', 'Chat');
+  expect(loadNc()).toMatchObject({ clock: 64, stack: false, hidden: ['p'] });
 });
 
-test('whole parts of the app are switched off from the board', async () => {
-  await open();
-  await flip('App drawer');
-  await tap('Customize lock screen');
-  await flip('Lock screen');
-  expect(JSON.parse(mockFake.store.get('launcherSettings')!).appDrawer).toBe(false);
+test('one centre switched off leaves the swipe to the other; both off give it back to Android', async () => {
+  const swipe = () => mockFake.store.get('topSwipe');
+  await s.go('Notification Center', 'Notification Center');
+  expect(settings()).toMatchObject({ notificationCenter: false, controlCenter: true });
+  expect(swipe()).toBeUndefined();
+  await s.go('Back', 'Control Center', 'Control Center');
+  expect(settings().controlCenter).toBe(false);
+  expect(swipe()).toBe('off');
+  await s.tap('Control Center');
+  expect(swipe()).toBe('on');
+});
+
+test('the switches of the first page: the status bar, and Bank mode', async () => {
+  expect(s.isOn('iPhone status bar')).toBe(true);
+  await s.tap('iPhone status bar');
+  expect(mockFake.store.get('statusBar')).toBe('off');
+  expect(mockCalls).toEqual([]);
+  const said = jest.spyOn(ToastAndroid, 'show').mockImplementation(() => {});
+  await s.tap('Bank mode');
+  expect(said).toHaveBeenCalledWith(expect.stringContaining('Bank mode on'), expect.anything());
+  said.mockRestore();
+  expect(mockCalls).toEqual(['off']);
+  expect(s.isOn('Bank mode')).toBe(true);
+  expect(mockFake.store.get('bankMode')).toBe('on');
+  // Off on purpose: nothing for the first page to complain about.
+  expect(s.named('Finish setup')).toBeUndefined();
+  // Turning something on that needs the service leads to Android's page for it.
+  await s.tap('iPhone status bar');
+  expect(mockCalls).toEqual(['off', 'service']);
+});
+
+test('the lock screen: what is chosen here counts for every saved one', async () => {
+  await s.go('Lock screen', 'New lock screen', 'Darker at night', 'Notifications', 'Before unlocking', 'Show everything', 'Show them', 'One by one');
+  expect(loadScreens().screens.map((l) => [l.nightDim, l.privacy, l.notes])).toEqual([[false, 'show', 'list'], [false, 'show', 'list']]);
+  await s.go('Back', 'Lock screen');
+  expect(mockFake.store.get('lockScreenOn')).toBe('on');
+});
+
+test('the glass of the Control Center and the clock on charge are kept', async () => {
+  await s.go('Control Center', 'Blur behind it', 'Strong');
+  expect(settings().panelBlur).toBe('strong');
+  await s.go('Back', 'Charging', 'Charging animation', 'Remind me at 80%');
+  expect(mockFake.store.get('chargingAnimationOn')).toBe('off');
+  expect(mockFake.store.get('chargeReminder')).toBe('on');
+});
+
+test('Control Center buttons are taken off and put on at once', async () => {
+  await s.go('Control Center', 'Buttons', 'Remove Torch');
+  expect((saved.get('settings') as { tiles: string[] }).tiles).not.toContain('torch');
+  await s.type('Find a control or an app', 'torch');
+  await s.tap('Add Torch');
+  expect((saved.get('settings') as { tiles: string[] }).tiles.at(-1)).toBe('torch');
 });

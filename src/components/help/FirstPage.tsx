@@ -1,0 +1,91 @@
+import { useState } from 'react';
+
+import { LauncherKit } from '../../../modules/launcher-kit';
+import { controlCenter } from '../../controlcenter/native';
+import { useCallPermission } from '../../emergency';
+import type { useOtaUpdates } from '../../hooks/useOtaUpdates';
+import { setThemeMode, THEME_MODES, themeMode, type ThemeMode } from '../../pixel/scheme';
+import { useKept } from '../../settings/kept';
+import { useLauncherSettings } from '../../settings/LauncherSettings';
+import { THEMES } from '../../settings/themes';
+import { Choice } from './choice';
+import { Go } from './Go';
+import { savedWords } from './saveRestore';
+import { UpdatesRow } from './sections';
+import { BankSwitch, OneMoreStep, StatusBarSwitch, useService } from './service';
+import { stepsLeft } from './setupCheck';
+import { useOpenPage } from './nav';
+import { Card, TINTS } from './ui';
+
+const MODES: Record<ThemeMode, string> = { light: 'Light', dark: 'Dark', auto: 'Automatic' };
+const onOff = (on: boolean) => (on ? 'On' : 'Off');
+
+/** Light, dark, or as the phone's own dark theme is. */
+export function LightOrDark() {
+  const [mode, setMode] = useState(themeMode);
+  return (
+    <Choice
+      title="Light or dark"
+      note="Automatic follows your phone’s dark mode."
+      icon="contrast"
+      tint={TINTS.dark}
+      options={THEME_MODES}
+      value={mode}
+      name={(m) => MODES[m]}
+      onChange={(next) => {
+        setThemeMode(next);
+        setMode(next);
+      }}
+    />
+  );
+}
+
+/** Settings' first page: what there is, group by group. Everything else is one tap further. */
+export function FirstPage({ updates }: { updates: ReturnType<typeof useOtaUpdates> }) {
+  const open = useOpenPage();
+  const { settings } = useLauncherSettings();
+  // Drawn again on the way back from Android's settings, where a step may just have been taken.
+  useService();
+  const calls = useCallPermission();
+  const steps = stepsLeft(calls.allowed);
+  const lock = !!LauncherKit?.supportsLockScreen?.();
+  const lockOn = useKept('lockScreenOn') === 'on';
+  useKept('lastSaved');
+  return (
+    <>
+      {(steps > 0 || (updates.supported && updates.isUpdatePending)) && (
+        <Card icons>
+          {steps > 0 && <OneMoreStep title="Finish setup" subtitle={steps === 1 ? '1 step left' : `${steps} steps left`} onPress={() => open('check')} />}
+          {updates.supported && updates.isUpdatePending && <UpdatesRow updates={updates} />}
+        </Card>
+      )}
+      <Card icons>
+        <Go page="wallpaper" title="Wallpaper" icon="image" tint={TINTS.cyan} />
+        <Go page="themes" title="Themes" value={THEMES[settings.theme].name} icon="color-palette" tint={TINTS.purple} />
+        <LightOrDark />
+      </Card>
+      <Card icons>
+        <Go page="home" title="Home screen" icon="home" tint={TINTS.blue} />
+        <Go page="widgets" title="Widgets" icon="grid" tint={TINTS.orange} />
+        {lock && <Go page="lock" title="Lock screen" value={onOff(lockOn)} icon="lock-closed" tint={TINTS.violet} />}
+        {!!LauncherKit?.statusBarHeight && <StatusBarSwitch />}
+      </Card>
+      {controlCenter && (
+        <Card icons>
+          <Go page="alerts" title="Notification Center" value={onOff(settings.notificationCenter)} icon="notifications" tint={TINTS.red} />
+          <Go page="control" title="Control Center" value={onOff(settings.controlCenter)} icon="options" tint={TINTS.grey} />
+        </Card>
+      )}
+      <Card icons>
+        <Go page="calls" title="Phone calls" icon="call" tint={TINTS.green} />
+        {lock && <Go page="charging" title="Charging" icon="flash" tint={TINTS.yellow} />}
+        {lock && <BankSwitch />}
+      </Card>
+      <Card icons>
+        <Go page="check" title="Phone check" value={steps ? `${steps} to do` : 'All good'} icon="checkmark-circle" tint={TINTS.green} />
+        <Go page="save" title="Save and restore" value={savedWords()} icon="save" tint={TINTS.blue} />
+        <Go page="about" title="About and updates" icon="information-circle" tint={TINTS.grey} />
+      </Card>
+    </>
+  );
+}

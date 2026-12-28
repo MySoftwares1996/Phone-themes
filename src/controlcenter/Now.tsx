@@ -9,7 +9,7 @@ import { LauncherKit, type AppNotification } from '../../modules/launcher-kit';
 import { Card } from '../components/help/ui';
 import { Text, TextInput } from '../design/systemFont';
 import { space } from '../design/tokens';
-import { AppBadge } from './Entry';
+import { AppBadge } from './AppBadge';
 import { CallCard } from './CallCard';
 import { Fan } from './Fan';
 import { NcClock } from './NcClock';

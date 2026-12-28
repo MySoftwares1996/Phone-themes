@@ -3,26 +3,14 @@ import { AppState } from 'react-native';
 
 import { LauncherKit, type CalendarEvent } from '../modules/launcher-kit';
 import type { HomeOptions } from './settings/homeOptions';
+import { THEMES, type ThemeId } from './settings/themes';
 import { noted } from './support/errorLog';
-
-type Colors = readonly [string, string, string];
-
-/** The home background through the day, all dark enough for white text. */
-export const DAY_PARTS: Record<'morning' | 'day' | 'evening' | 'night', Colors> = {
-  morning: ['#27335C', '#5A5A8C', '#B57A5C'],
-  day: ['#173C5E', '#2C628C', '#4F86A8'],
-  evening: ['#2B2350', '#6E3A66', '#A85A48'],
-  night: ['#05070F', '#101830', '#223055'],
-};
-
-export const dayPart = (now: Date): keyof typeof DAY_PARTS => {
-  const h = now.getHours();
-  return h >= 5 && h < 11 ? 'morning' : h >= 11 && h < 17 ? 'day' : h >= 17 && h < 20 ? 'evening' : 'night';
-};
+import { pictureOf, wallpaperById, type Wallpaper } from './wallpaper/wallpapers';
 
 type Festival = {
   greeting: string;
-  colors: Colors;
+  /** The day's wallpaper. */
+  picture: string;
   /** Month and day, for festivals that keep their date every year. */
   date?: [number, number];
   /** For festivals that move: the name of the day's event in the phone's calendar. */
@@ -30,17 +18,17 @@ type Festival = {
 };
 
 const FESTIVALS: Festival[] = [
-  { greeting: 'Happy New Year', colors: ['#14103A', '#4B2A7B', '#B0477E'], date: [1, 1] },
-  { greeting: 'Happy Republic Day', colors: ['#8A4A12', '#2A3A5C', '#14603A'], date: [1, 26] },
-  { greeting: 'Happy Independence Day', colors: ['#8A4A12', '#2A3A5C', '#14603A'], date: [8, 15] },
-  { greeting: 'Merry Christmas', colors: ['#0E3B2A', '#1F5A3C', '#7A1F2B'], date: [12, 25] },
-  { greeting: 'Happy Sankranti', colors: ['#3A2A6B', '#A0522D', '#B8860B'], title: /sankranti|pongal/i },
-  { greeting: 'Happy Holi', colors: ['#5B2A86', '#B8336A', '#1E7F8C'], title: /\bholi\b/i },
-  { greeting: 'Happy Ugadi', colors: ['#14532D', '#4D7C0F', '#A16207'], title: /ugadi|gudi padwa/i },
-  { greeting: 'Eid Mubarak', colors: ['#062F2F', '#0F5E55', '#2F8F6B'], title: /\beid\b|\bid-ul|ramzan/i },
-  { greeting: 'Happy Ganesh Chaturthi', colors: ['#5C1A1A', '#9A3412', '#B45309'], title: /ganesh|vinayaka/i },
-  { greeting: 'Happy Dussehra', colors: ['#4A0E2E', '#8B1E3F', '#B45309'], title: /dussehra|dasara|vijaya ?dashami/i },
-  { greeting: 'Happy Diwali', colors: ['#1B0F33', '#5B2A12', '#B7791F'], title: /diwali|deepavali/i },
+  { greeting: 'Happy New Year', picture: 'petals-violet', date: [1, 1] },
+  { greeting: 'Happy Republic Day', picture: 'petals-dawn', date: [1, 26] },
+  { greeting: 'Happy Independence Day', picture: 'petals-dawn', date: [8, 15] },
+  { greeting: 'Merry Christmas', picture: 'petals-fern', date: [12, 25] },
+  { greeting: 'Happy Sankranti', picture: 'petals-coral', title: /sankranti|pongal/i },
+  { greeting: 'Happy Holi', picture: 'petals-violet', title: /\bholi\b/i },
+  { greeting: 'Happy Ugadi', picture: 'petals-fern', title: /ugadi|gudi padwa/i },
+  { greeting: 'Eid Mubarak', picture: 'petals-fern', title: /\beid\b|\bid-ul|ramzan/i },
+  { greeting: 'Happy Ganesh Chaturthi', picture: 'petals-coral', title: /ganesh|vinayaka/i },
+  { greeting: 'Happy Dussehra', picture: 'glass-burgundy', title: /dussehra|dasara|vijaya ?dashami/i },
+  { greeting: 'Happy Diwali', picture: 'petals-coral', title: /diwali|deepavali/i },
 ];
 
 /** Whether an all-day calendar event is the one for `now`'s date (they are stored as midnight UTC). */
@@ -92,18 +80,26 @@ export function useNow() {
   return now;
 }
 
-/** What the home screen's background is now: the colours, and on a festival its greeting. */
-export function useScenery(options: Pick<HomeOptions, 'dayNight' | 'festivals'>, theme: Colors, now: Date): { colors: Colors; greeting?: string } {
+/** What hangs behind the home screen: a wallpaper, and over it a photo of one's own ('' for none). */
+export type Backdrop = { picture: Wallpaper; photo: string };
+
+export function backdropOf(s: { theme: ThemeId; wallpaper: string; photo: string }, now: Date): Backdrop {
+  const photo = s.wallpaper === 'photo' ? s.photo : '';
+  return { picture: pictureOf((s.wallpaper !== 'photo' && s.wallpaper) || THEMES[s.theme].wallpaper, now), photo };
+}
+
+/** The home screen's backdrop now, and on a festival its greeting. */
+export function useScenery(settings: Pick<HomeOptions, 'wallpaper' | 'photo' | 'festivals'> & { theme: ThemeId }, now: Date): Backdrop & { greeting?: string } {
   const [event, setEvent] = useState<CalendarEvent | null>(null);
   const hour = now.getHours();
   const date = now.toDateString();
   useEffect(() => {
-    if (!options.festivals) return;
+    if (!settings.festivals) return;
     LauncherKit?.getNextEventAsync?.()
       ?.then(setEvent)
       .catch(noted('scenery'));
-  }, [options.festivals, date, hour]);
-  const festival = options.festivals ? festivalOn(now, event) : undefined;
-  if (festival) return { colors: festival.colors, greeting: festival.greeting };
-  return { colors: options.dayNight ? DAY_PARTS[dayPart(now)] : theme };
+  }, [settings.festivals, date, hour]);
+  const festival = settings.festivals ? festivalOn(now, event) : undefined;
+  const { picture, photo } = backdropOf(settings, now);
+  return { picture: (festival && wallpaperById(festival.picture)) || picture, photo, greeting: festival?.greeting };
 }

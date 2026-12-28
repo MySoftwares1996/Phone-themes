@@ -1,9 +1,8 @@
 import { openAndroidPanel } from './src/systemPanels';
 import { BlurTargetView } from 'expo-blur';
-import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { type ComponentRef, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { Image, AppState, BackHandler, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { AppState, BackHandler, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './src/design/systemFont';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
@@ -13,6 +12,7 @@ import { editorAsked, editorPending } from './src/lockscreen/config';
 import { AppDrawer } from './src/components/AppDrawer';
 import { Dock } from './src/components/Dock';
 import { HelpSheet } from './src/components/HelpSheet';
+import { HomeBackdrop } from './src/components/HomeBackdrop';
 import { requestWidgets } from './src/widgets/widgetLayout';
 import { SearchBar } from './src/components/SearchBar';
 import { SearchScreen } from './src/components/SearchScreen';
@@ -35,12 +35,10 @@ import { hideRecentsForHome, showRecentsForPhone, useRecentsAsked, useRecentsOpe
 import { runBackLayer } from './src/backStack';
 import { front } from './src/dialer/native';
 import { LauncherSettingsProvider, useLauncherSettings } from './src/settings/LauncherSettings';
-import { THEMES } from './src/settings/themes';
 import { isWorkTime, useNow, useScenery } from './src/scenery';
-import { useTheme } from './src/theme/ThemeContext';
+import { glowOf, PHOTO_GLOW } from './src/wallpaper/wallpapers';
 
 function HomeScreen() {
-  const theme = useTheme();
   const { settings, update } = useLauncherSettings();
   // After "Not allowed" the question is not asked again by itself; Settings, Phone check still offers it.
   const { status, requestDefault } = useLauncherSetup(!settings.homeCardDismissed);
@@ -78,7 +76,8 @@ function HomeScreen() {
   const openSearch = useCallback(() => setSearchOpen(true), []);
   const closeSearch = useCallback(() => setSearchOpen(false), []);
   const now = useNow();
-  const scenery = useScenery(settings, THEMES[settings.theme].home, now);
+  const { picture, photo, greeting } = useScenery(settings, now);
+  const glow = useMemo(() => (photo ? PHOTO_GLOW : glowOf(picture)), [photo, picture]);
   const markSwipeHintSeen = useCallback(() => update({ swipeHintSeen: true }), [update]);
   // The hint teaches once: gone after the first swipe up, or after a while on the home screen (a person who has
   // not swiped up by then has read it).
@@ -102,10 +101,9 @@ function HomeScreen() {
   useEffect(() => {
     LauncherKit?.setRecentsOverride?.(settings.replaceRecents);
   }, [settings.replaceRecents]);
-  const coverColors = scenery.colors.join(',');
   useEffect(() => {
-    LauncherKit?.setRecentsColors?.(coverColors.split(','));
-  }, [coverColors]);
+    LauncherKit?.setRecentsColors?.([...picture.colors]);
+  }, [picture]);
   const { homeHandlers, drawer } = useHomeSheets({
     onPanel: openPanel,
     drawerOn: settings.appDrawer,
@@ -192,14 +190,7 @@ function HomeScreen() {
       {/* Always white: the light sheets put a dark strip behind the status bar (StatusBarBand). */}
       <StatusBar style="light" />
       <BlurTargetView ref={homeRef} style={styles.fill}>
-        <LinearGradient colors={scenery.colors} style={StyleSheet.absoluteFill} />
-        {!!settings.photo && (
-          <>
-            <Image source={{ uri: settings.photo }} resizeMode="cover" style={StyleSheet.absoluteFill} />
-            {/* Dimmed, so the white text on it can always be read. */}
-            <View style={[StyleSheet.absoluteFill, styles.dim]} />
-          </>
-        )}
+        <HomeBackdrop picture={picture} photo={photo} />
         {/* Touch and hold on the empty space around the Search button and the bottom icons opens Settings too. */}
         {/* collapsable: without it Android drops this view (it draws nothing) and the taps with it. */}
         {/* Hidden from screen readers, which have "Open Settings": to them this would be a button with no name. */}
@@ -221,14 +212,14 @@ function HomeScreen() {
           {/* A View lets a tap on the hint through to Settings: Android ignores pointerEvents on text itself. */}
           {!settings.swipeHintSeen && (
             <View pointerEvents="none">
-              <Text style={[styles.swipeHint, { color: theme.colors.textMuted }]}>
+              <Text style={[styles.lifted, styles.swipeHint]}>
                 Swipe up for apps{settings.recentApps ? ', or swipe up and hold for recent apps' : ''}{'\n'}Swipe down: left for notifications, right for quick settings
               </Text>
             </View>
           )}
-          {!!scenery.greeting && (
+          {!!greeting && (
             <View pointerEvents="none">
-              <Text style={[styles.greeting, { color: theme.colors.text }]}>{scenery.greeting}</Text>
+              <Text style={[styles.lifted, styles.greeting]}>{greeting}</Text>
             </View>
           )}
           {updates.isUpdatePending && <UpdateCard publishedAt={updates.readyDate} onRestart={updates.apply} />}
@@ -244,6 +235,7 @@ function HomeScreen() {
         open={drawer.open}
         controller={drawerController}
         blurTarget={homeRef}
+        glow={glow}
         apps={shownApps}
         available={available}
         onClose={drawer.hide}
@@ -258,7 +250,7 @@ function HomeScreen() {
         />
       )}
       {panel && <Panel kind={panel} onClose={closePanel} />}
-      {recentsOpen && <Recents key={recentsAsked} apps={shownApps} colors={scenery.colors} photo={settings.photo} />}
+      {recentsOpen && <Recents key={recentsAsked} apps={shownApps} backdrop={{ picture, photo }} />}
       <AppMenu />
       <ConfirmDialog />
       <HelpSheet
@@ -285,7 +277,8 @@ export default function App() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  dim: { backgroundColor: 'rgba(0,0,0,0.3)' },
-  greeting: { textAlign: 'center', fontSize: 20, marginBottom: 8 },
-  swipeHint: { textAlign: 'center', fontSize: 12, marginBottom: 8 },
+  // Straight on the wallpaper, which may be pale just there.
+  lifted: { color: '#FFFFFF', textAlign: 'center', marginBottom: 10, textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 6 },
+  greeting: { fontSize: 22, fontWeight: '700' },
+  swipeHint: { fontSize: 13, lineHeight: 19 },
 });

@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { themed } from '../../pixel/md';
 import { View, type KeyboardTypeOptions } from 'react-native';
 
-import { allowCalls, loadEmergency, saveEmergency, useCallPermission, type Emergency } from '../../emergency';
-import { TextInput } from '../../design/systemFont';
-import { space } from '../../design/tokens';
-import { Toggle } from '../Toggle';
-import { Card, DIM, FILL, INK, Row, TINTS } from './ui';
+import { Text, TextInput } from '../../design/systemFont';
+import { allowCalls, loadEmergency, useCallPermission, type Emergency } from '../../emergency';
+import { themed } from '../../pixel/md';
+import { setKept } from '../../settings/kept';
+import { OneMoreStep } from './service';
+import { Card, DIM, Footer, INK, SwitchRow, TINTS } from './ui';
 
 const FIELDS: { key: 'name' | 'blood' | 'contact' | 'phone'; label: string; keyboard?: KeyboardTypeOptions; max: number }[] = [
   { key: 'name', label: 'Your name', max: 40 },
@@ -20,57 +20,53 @@ export function EmergencySettings() {
   const [card, setCard] = useState(loadEmergency);
   const change = (patch: Partial<Emergency>) => {
     const next = { ...card, ...patch };
-    saveEmergency(next);
+    setKept('emergencyCard', JSON.stringify(next));
     setCard(next);
   };
   const { allowed, look } = useCallPermission();
-  const turn = (on: boolean) => {
-    change({ on });
-    // Allowed now, while the phone is unlocked: a helper cannot be asked for it on the lock screen.
-    if (on) allowCalls().then(look);
-  };
-
   return (
-    <Card>
-      <Row
-        title="Emergency card"
-        subtitle="On the lock screen. Anyone holding the phone can read it and call that number."
-        icon="medkit"
-        tint={TINTS.orange}
-        right={<Toggle label="Emergency card" value={card.on} onValueChange={turn} />}
-      />
-      {card.on && !allowed && (
-        <Row
-          title="Allow phone calls"
-          subtitle="Without it, nobody can call your contact from the lock screen"
-          icon="alert"
-          tint={TINTS.orange}
-          onPress={() => allowCalls({ orSettings: true }).then(look)}
-          chevron
+    <>
+      <Card icons>
+        <SwitchRow
+          title="Emergency card"
+          subtitle="Shown on the lock screen"
+          icon="medkit"
+          tint={TINTS.red}
+          value={card.on}
+          onValueChange={(on) => {
+            change({ on });
+            // Allowed now, while the phone is unlocked: a helper cannot be asked for it on the lock screen.
+            if (on) allowCalls().then(look);
+          }}
         />
-      )}
+        {card.on && !allowed && <OneMoreStep subtitle="Tap to allow phone calls, or nobody can call your contact" onPress={() => allowCalls({ orSettings: true }).then(look)} />}
+      </Card>
       {card.on && (
-        <View style={local.fields}>
+        <Card>
           {FIELDS.map((f) => (
-            <TextInput
-              key={f.key}
-              accessibilityLabel={f.label}
-              placeholder={f.label}
-              placeholderTextColor={DIM}
-              value={card[f.key]}
-              onChangeText={(v) => change({ [f.key]: v })}
-              keyboardType={f.keyboard}
-              maxLength={f.max}
-              style={local.field}
-            />
+            <View key={f.key} style={local.row}>
+              <Text style={local.label}>{f.label}</Text>
+              <TextInput
+                accessibilityLabel={f.label}
+                placeholder="Tap to type"
+                placeholderTextColor={DIM}
+                value={card[f.key]}
+                onChangeText={(v) => change({ [f.key]: v })}
+                keyboardType={f.keyboard}
+                maxLength={f.max}
+                style={local.field}
+              />
+            </View>
           ))}
-        </View>
+        </Card>
       )}
-    </Card>
+      <Footer>Anyone holding your phone can read it and call that number.</Footer>
+    </>
   );
 }
 
 const local = themed(() => ({
-  fields: { gap: space.sm, paddingVertical: space.md },
-  field: { minHeight: 44, borderRadius: 12, paddingHorizontal: space.md, backgroundColor: FILL, color: INK, fontSize: 16 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 },
+  label: { width: 118, color: DIM, fontSize: 16 },
+  field: { flex: 1, color: INK, fontSize: 17, paddingVertical: 14 },
 }));

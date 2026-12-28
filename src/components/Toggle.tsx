@@ -1,34 +1,48 @@
 import { useEffect, useState } from 'react';
-import { Animated, StyleSheet } from 'react-native';
+import { Animated, Pressable, StyleSheet } from 'react-native';
 
-import { SoftPressable as Pressable } from '../design/SoftPressable';
-import { glide } from '../design/glide';
+import { LauncherKit } from '../../modules/launcher-kit';
 import { reduceMotion } from '../design/motionPrefs';
-import { motion } from '../design/tokens';
 
-/** The wide iPhone switch: green when on, with a long white thumb. */
-export function Toggle({ value, onValueChange, label }: { value: boolean; onValueChange: (v: boolean) => void; label: string }) {
+const WIDTH = 62;
+const HEIGHT = 28;
+const THUMB = 38;
+
+/** The iPhone's wide switch as a picture: the green comes up softly as its long white thumb springs across. */
+export function ToggleFace({ value }: { value: boolean }) {
   const [at] = useState(() => new Animated.Value(value ? 1 : 0));
   useEffect(() => {
     if (reduceMotion()) at.setValue(value ? 1 : 0);
-    else Animated.timing(at, { toValue: value ? 1 : 0, duration: motion.press, easing: glide, useNativeDriver: true }).start();
+    else Animated.spring(at, { toValue: value ? 1 : 0, stiffness: 260, damping: 24, mass: 1, useNativeDriver: true }).start();
   }, [at, value]);
+  return (
+    <Animated.View pointerEvents="none" style={styles.track}>
+      <Animated.View style={[StyleSheet.absoluteFill, styles.on, { opacity: at.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' }) }]} />
+      <Animated.View style={[styles.thumb, { transform: [{ translateX: at.interpolate({ inputRange: [0, 1], outputRange: [0, WIDTH - THUMB - 4] }) }] }]} />
+    </Animated.View>
+  );
+}
+
+/** The switch by itself. In a list the whole row is one: see SwitchRow. */
+export function Toggle({ value, onValueChange, label }: { value: boolean; onValueChange: (v: boolean) => void; label: string }) {
   return (
     <Pressable
       accessibilityRole="switch"
       accessibilityLabel={label}
       accessibilityState={{ checked: value }}
-      hitSlop={10}
-      onPress={() => onValueChange(!value)}
-      style={[styles.track, value && styles.on]}
+      hitSlop={12}
+      onPress={() => {
+        LauncherKit?.haptic?.();
+        onValueChange(!value);
+      }}
     >
-      <Animated.View style={[styles.thumb, { transform: [{ translateX: at.interpolate({ inputRange: [0, 1], outputRange: [0, 20] }) }] }]} />
+      <ToggleFace value={value} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  track: { width: 51, height: 31, borderRadius: 16, padding: 2, backgroundColor: 'rgba(120,120,128,0.32)' },
-  on: { backgroundColor: '#34C759' },
-  thumb: { width: 27, height: 27, borderRadius: 14, backgroundColor: '#FFFFFF', boxShadow: '0px 2px 4px rgba(0,0,0,0.2)' },
+  track: { width: WIDTH, height: HEIGHT, borderRadius: HEIGHT / 2, padding: 2, backgroundColor: 'rgba(120,120,128,0.28)' },
+  on: { borderRadius: HEIGHT / 2, backgroundColor: '#34C759' },
+  thumb: { width: THUMB, height: HEIGHT - 4, borderRadius: (HEIGHT - 4) / 2, backgroundColor: '#FFFFFF', boxShadow: '0px 1px 5px rgba(0,0,0,0.16)' },
 });

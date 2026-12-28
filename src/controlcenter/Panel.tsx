@@ -27,6 +27,9 @@ export const isAcross = (dx: number, dy: number) => Math.abs(dx) > 16 && Math.ab
 /** A clearly upward drag, which closes a centre once its list has nothing more to scroll to. */
 export const isUp = (dx: number, dy: number) => dy < -24 && -dy > Math.abs(dx) * 2;
 
+/** Whether a drag began in the lowest quarter of the screen. */
+export const beganLow = (g: { moveY: number; dy: number }, height: number) => g.moveY - g.dy > height * 0.75;
+
 /** Where the list is: its scroll offset, how tall the window on it is, and how tall it is. */
 export type ListPlace = { offset: number; view: number; content: number };
 export const atEnd = (at: ListPlace) => at.offset + at.view >= at.content - 4;
@@ -164,7 +167,8 @@ export function Panel({ kind: opened, onClose, blurred }: { kind: PanelKind; onC
         if (holding.now) return false;
         up = !faces.onRail && !isAcross(g.dx, g.dy) && isUp(g.dx, g.dy) && atEnd(lists[front.kind]);
         down = !faces.onRail && front.kind === 'controls' && !!faces.turn && lists.controls.offset <= 0 && isUp(g.dx, -g.dy);
-        low = g.y0 > Dimensions.get('window').height * 0.75;
+        // g.y0 is only filled in once the gesture is taken (it is 0 here): where the finger is now, less how far it came.
+        low = beganLow(g, Dimensions.get('window').height);
         // Sideways on a notification is for clearing it.
         return up || down || (both && isAcross(g.dx, g.dy) && !onCard.now);
       },

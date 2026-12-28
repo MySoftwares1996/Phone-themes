@@ -1,95 +1,90 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import type { ComponentProps } from 'react';
-import { StyleSheet, View } from 'react-native';
+import type { ReactNode } from 'react';
 
 import { LauncherKit } from '../../../modules/launcher-kit';
 import { controlCenter } from '../../controlcenter/native';
-import { SoftPressable as Pressable } from '../../design/SoftPressable';
-import { TextInput } from '../../design/systemFont';
-import { themed } from '../../pixel/md';
-import { Card, CARD, DIM, INK, Row, TINTS } from './ui';
+import { LightOrDark } from './FirstPage';
+import { useOpenPage, type SettingsPage } from './nav';
+import { BankSwitch, StatusBarSwitch } from './service';
+import { Card, Footer, Row, TINTS, type IconName } from './ui';
 
-export type SettingsPage = 'home' | 'lock' | 'themes' | 'check' | 'about' | 'save' | 'control' | 'alerts' | 'history' | 'reminders';
+type Needs = 'lock' | 'control' | 'charging' | 'statusBar';
+type Entry = {
+  title: string;
+  /** Other words a person might type for it. */
+  words: string;
+  page: SettingsPage;
+  icon: IconName;
+  tint: string;
+  /** Where it is, when its name alone does not say. */
+  where?: string;
+  needs?: Needs;
+};
+/** A choice made on the first page itself: found, it is shown as it is there. */
+type Here = { title: string; words: string; here: () => ReactNode; needs?: Needs };
 
-type Entry = { title: string; words: string; page: SettingsPage | null; icon: ComponentProps<typeof Ionicons>['name'] };
+const HOME = 'Home screen';
+const LOCK = 'Lock screen';
+const NOTES = 'Notification Center';
+const CONTROL = 'Control Center';
 
-/** What Settings holds and the words a person might type for it. `null` is the first page. */
-const ENTRIES: Entry[] = [
-  { title: 'Appearance', words: 'light dark automatic mode see-through glass clear transparent', page: null, icon: 'contrast' },
-  { title: 'Themes', words: 'colours colors wallpaper photo background style', page: 'themes', icon: 'color-palette' },
-  { title: 'Home screen', words: 'icons grid dock widgets search bar font hidden apps drawer library work', page: 'home', icon: 'home' },
-  { title: 'Charging animation', words: 'charging charge battery plug', page: null, icon: 'battery-charging' },
-  { title: 'Lock screen', words: 'clock font colour color wallpaper shuffle notifications torch camera emergency', page: 'lock', icon: 'lock-closed' },
-  { title: 'Control Center', words: 'switches rules volume', page: 'control', icon: 'options' },
-  { title: 'Notification options', words: 'large time stack hide message words muted apps', page: 'alerts', icon: 'notifications' },
-  { title: 'Notification history', words: 'past old notifications', page: 'history', icon: 'time' },
-  { title: 'Reminders', words: 'remind reminder alarm', page: 'reminders', icon: 'alarm' },
-  { title: 'Bank mode', words: 'banking bank accessibility security', page: null, icon: 'business' },
-  { title: 'Swipe from the top', words: 'swipe top gesture anywhere', page: null, icon: 'arrow-down' },
-  { title: 'Switch parts on or off', words: 'disable enable notification control center app drawer dialer', page: null, icon: 'power' },
-  { title: 'Phone check', words: 'permissions battery default accessibility access fix', page: 'check', icon: 'checkmark' },
-  { title: 'Save and restore', words: 'backup copy export import', page: 'save', icon: 'save' },
-  { title: 'Version and updates', words: 'about update restart', page: 'about', icon: 'layers' },
+/** What Settings holds and the words a person might type for it. */
+const ENTRIES: (Entry | Here)[] = [
+  { title: 'Wallpaper', words: 'background photo picture day night festival', page: 'wallpaper', icon: 'image', tint: TINTS.cyan },
+  { title: 'Themes', words: 'colours colors style look', page: 'themes', icon: 'color-palette', tint: TINTS.purple },
+  { title: 'Light or dark', words: 'appearance mode automatic', here: () => <LightOrDark /> },
+  { title: 'Home screen', words: 'icons shape size colour color font', page: 'home', icon: 'home', tint: TINTS.blue },
+  { title: 'Bottom icons', words: 'dock apps', page: 'dock', icon: 'ellipsis-horizontal', tint: TINTS.green, where: HOME },
+  { title: 'Search bar', words: 'button', page: 'home', icon: 'search', tint: TINTS.grey, where: HOME },
+  { title: 'App drawer', words: 'library all apps grid rows columns suggested suggestions', page: 'drawer', icon: 'apps', tint: TINTS.cyan, where: HOME },
+  { title: 'Hidden apps', words: 'hide secret', page: 'hidden', icon: 'eye-off', tint: TINTS.dark, where: 'App drawer' },
+  { title: 'Recent apps', words: 'recents switcher', page: 'recents', icon: 'copy', tint: TINTS.violet, where: HOME },
+  { title: 'Work screen', words: 'office hours saturday', page: 'work', icon: 'briefcase', tint: TINTS.teal, where: HOME },
+  { title: 'Widgets', words: 'add glass style dark', page: 'widgets', icon: 'grid', tint: TINTS.orange },
+  { title: 'Lock screen', words: 'clock font colour color wallpaper shuffle torch camera customize', page: 'lock', icon: 'lock-closed', tint: TINTS.violet, needs: 'lock' },
+  { title: 'Lock screen notifications', words: 'privacy hide words music player', page: 'lockNotes', icon: 'notifications', tint: TINTS.red, where: LOCK, needs: 'lock' },
+  { title: 'Emergency card', words: 'sos blood contact', page: 'emergency', icon: 'medkit', tint: TINTS.red, where: LOCK, needs: 'lock' },
+  { title: 'iPhone status bar', words: 'time battery signal wifi top', here: () => <StatusBarSwitch />, needs: 'statusBar' },
+  { title: 'Notification Center', words: 'large clock stack group swipe top down', page: 'alerts', icon: 'notifications', tint: TINTS.red, needs: 'control' },
+  { title: 'Hide message words', words: 'private privacy', page: 'words', icon: 'eye-off', tint: TINTS.dark, where: NOTES, needs: 'control' },
+  { title: 'Blocked apps', words: 'muted mute block', page: 'blocked', icon: 'remove-circle', tint: TINTS.red, where: NOTES, needs: 'control' },
+  { title: 'Notification history', words: 'past old notifications', page: 'history', icon: 'time', tint: TINTS.violet, where: NOTES, needs: 'control' },
+  { title: 'Reminders', words: 'remind reminder alarm', page: 'reminders', icon: 'alarm', tint: TINTS.blue, where: NOTES, needs: 'control' },
+  { title: 'Control Center', words: 'quick settings swipe top blur glass see-through transparent', page: 'control', icon: 'options', tint: TINTS.grey, needs: 'control' },
+  { title: 'Control Center buttons', words: 'switches tiles shortcuts', page: 'buttons', icon: 'grid', tint: TINTS.blue, where: CONTROL, needs: 'control' },
+  { title: 'Phone calls', words: 'dialer call ask before calling', page: 'calls', icon: 'call', tint: TINTS.green },
+  { title: 'Charging', words: 'charge animation battery plug 80% remind', page: 'charging', icon: 'flash', tint: TINTS.yellow, needs: 'charging' },
+  { title: 'Bank mode', words: 'banking accessibility security', here: () => <BankSwitch />, needs: 'lock' },
+  { title: 'Phone check', words: 'permissions battery default accessibility access setup fix', page: 'check', icon: 'checkmark-circle', tint: TINTS.green },
+  { title: 'Save and restore', words: 'backup copy export import', page: 'save', icon: 'save', tint: TINTS.blue },
+  { title: 'About and updates', words: 'version update restart report problem crash', page: 'about', icon: 'information-circle', tint: TINTS.grey },
 ];
 
-/** What this phone and build have; a page that is not there is not offered. */
-type Has = { lock: boolean; control: boolean; charging?: boolean };
-const ALL: Has = { lock: true, control: true, charging: true };
+/** What this phone and build have; what is not there is not offered. */
+type Has = Partial<Record<Needs, boolean>>;
 
-/** The entries whose name or words hold every word typed. */
-export function findSettings(query: string, has: Has = ALL): Entry[] {
+/** The entries whose name or words hold every word typed: by their name first. */
+export function findSettings(query: string, has: Has = {}) {
   const typed = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!typed.length) return [];
-  return ENTRIES.filter(
-    (e) =>
-      (e.page !== 'lock' || has.lock) &&
-      (has.control || !['control', 'alerts', 'history', 'reminders'].includes(e.page ?? '')) &&
-      (e.title !== 'Charging animation' || has.charging !== false) &&
-      typed.every((w) => `${e.title} ${e.words}`.toLowerCase().includes(w)),
-  );
+  const holds = (text: string) => typed.every((w) => text.toLowerCase().includes(w));
+  const found = ENTRIES.filter((e) => (!e.needs || has[e.needs] !== false) && holds(`${e.title} ${e.words}`));
+  return [...found.filter((e) => holds(e.title)), ...found.filter((e) => !holds(e.title))];
 }
 
-export function SettingsSearch({ query, onChange }: { query: string; onChange: (query: string) => void }) {
-  return (
-    <View style={styles.box}>
-      <Ionicons name="search" size={18} color={DIM} />
-      <TextInput
-        accessibilityLabel="Search settings"
-        placeholder="Search settings"
-        placeholderTextColor={DIM}
-        value={query}
-        onChangeText={onChange}
-        autoCorrect={false}
-        returnKeyType="search"
-        style={styles.input}
-      />
-      {!!query && (
-        <Pressable accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={10} onPress={() => onChange('')}>
-          <Ionicons name="close-circle" size={18} color={DIM} />
-        </Pressable>
-      )}
-    </View>
-  );
-}
-
-export function SettingsFound({ query, onOpen }: { query: string; onOpen: (page: SettingsPage | null) => void }) {
+export function SettingsFound({ query }: { query: string }) {
+  const open = useOpenPage();
   const found = findSettings(query, {
     lock: !!LauncherKit?.supportsLockScreen?.(),
     control: !!controlCenter,
     charging: !!LauncherKit?.supportsChargingAnimation?.(),
+    statusBar: !!LauncherKit?.statusBarHeight,
   });
+  if (!found.length) return <Footer>Nothing found. Try another word.</Footer>;
   return (
     <Card icons>
-      {found.length ? (
-        found.map((e) => <Row key={e.title} title={e.title} icon={e.icon} tint={TINTS.blue} onPress={() => onOpen(e.page)} chevron />)
-      ) : (
-        <Row title="Nothing found" />
-      )}
+      {found.map((e) => ('here' in e ? <Found key={e.title}>{e.here()}</Found> : <Row key={e.title} title={e.title} subtitle={e.where} icon={e.icon} tint={e.tint} onPress={() => open(e.page)} chevron />))}
     </Card>
   );
 }
 
-const styles = themed(() => StyleSheet.create({
-  box: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: CARD, borderRadius: 24, paddingHorizontal: 16 },
-  input: { flex: 1, color: INK, fontSize: 16, paddingVertical: 11 },
-}));
+const Found = ({ children }: { children: ReactNode }) => children;

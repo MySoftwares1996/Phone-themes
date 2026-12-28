@@ -1,4 +1,5 @@
 import { LauncherKit } from '../../modules/launcher-kit';
+import { setKept } from '../settings/kept';
 import { closeEmptyPages, DEFAULT_LAYOUT, holdsWriting, pageCount, pageOf, type PlacedWidget } from '../widgets/widgetLayout';
 
 /**
@@ -15,6 +16,7 @@ const KEYS: Record<string, Shape> = {
   lockSlots: 'object',
   lockScreenOn: 'word',
   chargingAnimationOn: 'word',
+  statusBar: 'word',
   groupMoves: 'object',
   groupConfig: 'object',
   mutedApps: 'list',
@@ -43,6 +45,7 @@ const NAMES: Record<string, string> = {
   lockSlots: 'saved lock screens',
   lockScreenOn: 'lock screen switch',
   chargingAnimationOn: 'charging animation switch',
+  statusBar: 'status bar switch',
   groupMoves: 'app groups',
   groupConfig: 'app groups',
   mutedApps: 'blocked notification apps',
@@ -189,4 +192,4 @@ export function applyBackup({ data, left = [] }: Backup) {
 
 const LAST = 'lastSaved';
 export const lastSaved = () => read(LAST);
-export const markSaved = (savedAt: string) => write(LAST, savedAt);
+export const markSaved = (savedAt: string) => setKept(LAST, savedAt);

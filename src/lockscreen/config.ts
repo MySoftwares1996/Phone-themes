@@ -1,5 +1,7 @@
 import { LauncherKit } from '../../modules/launcher-kit';
+import { setKept } from '../settings/kept';
 import { noted } from '../support/errorLog';
+import { readChoice } from '../wallpaper/wallpapers';
 
 /** Everything about the theme's lock screen the user can change (Settings › Lock screen › Customize). */
 
@@ -59,15 +61,15 @@ export type LockConfig = {
   nightDim: boolean;
   /** After 8 pm and on the charger: a smaller, darker clock with the charge under it. */
   glance: boolean;
-  /** 'same' (the home screen's colours), 'shuffle' (another one each hour), one of WALLPAPERS, or 'photo' (the chosen picture). */
+  /** 'same' (what the home screen shows), 'photo' (the chosen picture), or a choice from `wallpaper/wallpapers`. */
   wallpaper: string;
   /** The launcher's own copy of the chosen picture, or ''. */
   photo: string;
   /** The photo's person or thing, cut out to sit before the clock, or ''. */
   cutout: string;
-  /** The front wave sits before the clock's foot. Not for a photo of one's own. */
+  /** The wallpaper's front layer, or a photo's cut-out, passes over the clock's foot. */
   depth: boolean;
-  /** The waves slide slowly; still on Battery saver. Not for a photo of one's own. */
+  /** The wallpaper drifts slowly; still on Battery saver. Not for a photo of one's own. */
   live: boolean;
   /** Whether the summary card names the next event and the note's words; anyone holding the phone can read them. */
   names: boolean;
@@ -78,15 +80,6 @@ export type LockConfig = {
 export const MAX_WIDGETS = 5;
 export const CLOCK_MIN = 40;
 export const CLOCK_MAX = 210;
-
-/** The size slider's quick picks. */
-export const SIZE_PICKS: { label: string; size: number }[] = [
-  { label: 'S', size: 56 },
-  { label: 'M', size: 80 },
-  { label: 'L', size: 104 },
-  { label: 'XL', size: 136 },
-  { label: 'Fill', size: CLOCK_MAX },
-];
 
 export const DEFAULT_LOCK: LockConfig = {
   style: 'rounded',
@@ -114,7 +107,7 @@ export const DEFAULT_LOCK: LockConfig = {
   dim: 0,
   nightDim: true,
   glance: true,
-  wallpaper: 'ripples',
+  wallpaper: 'glass-burgundy',
   photo: '',
   cutout: '',
   depth: true,
@@ -163,12 +156,8 @@ export function normalizeLock(saved: unknown): LockConfig {
     nightDim: typeof s.nightDim === 'boolean' ? s.nightDim : DEFAULT_LOCK.nightDim,
     glance: typeof s.glance === 'boolean' ? s.glance : DEFAULT_LOCK.glance,
     wallpaper:
-      // "Same as home" was the only default before the wave wallpaper; chosen again afterwards, it stays.
-      s.wallpaper === 'same' && (s.version ?? 0) >= 2
-        ? 'same'
-        : s.wallpaper === 'photo' || s.wallpaper === 'shuffle' || WALLPAPERS.some((w) => w.id === s.wallpaper)
-          ? s.wallpaper!
-          : DEFAULT_LOCK.wallpaper,
+      // "Same as home" was the only default before the lock screen had pictures of its own; chosen again afterwards, it stays.
+      (s.wallpaper === 'same' && (s.version ?? 0) >= 2) || s.wallpaper === 'photo' ? s.wallpaper : (readChoice(s.wallpaper) ?? DEFAULT_LOCK.wallpaper),
     photo: typeof s.photo === 'string' ? s.photo : DEFAULT_LOCK.photo,
     cutout: typeof s.cutout === 'string' ? s.cutout : DEFAULT_LOCK.cutout,
     depth: bool(s.depth, DEFAULT_LOCK.depth),
@@ -183,179 +172,56 @@ export function normalizeLock(saved: unknown): LockConfig {
   return { ...made, font, weight, clockSize, leadingZero };
 }
 
-export type SceneKind = 'aurora' | 'bloom' | 'horizon' | 'peaks' | 'ripples' | 'dunes';
-/** A scene's colours: the sky, the soft lights, the far and near ground, and a rim of light. */
-export type ScenePalette = {
-  sky: readonly [string, string];
-  glow: readonly [string, string, string];
-  far: readonly [string, string];
-  near: readonly [string, string];
-  rim: string;
-};
-
-/** The backgrounds besides "Same as home" and a picture of one's own: scenes drawn by the app, each with a front layer that
- * passes over the clock for the depth effect. */
-export const WALLPAPERS: { id: string; name: string; colors: readonly [string, string, ...string[]]; scene: SceneKind; palette: ScenePalette }[] = [
-  {
-    id: 'ripples',
-    name: 'Ripples',
-    colors: ['#16324F', '#3F7CB5', '#0B1B2E'],
-    scene: 'ripples',
-    palette: { sky: ['#0E2740', '#3F7CB5'], glow: ['#9CD6F5', '#4F9BD6', '#1E5C9A'], far: ['#7FC3E8', '#3E7FB4'], near: ['#102A46', '#0A1B30'], rim: '#CFEFFF' },
-  },
-  {
-    id: 'aurora',
-    name: 'Aurora',
-    colors: ['#08201C', '#14625A', '#5AC8A8'],
-    scene: 'aurora',
-    palette: { sky: ['#061A1D', '#0F4F52'], glow: ['#5CF2B8', '#2FBFA0', '#3A86D8'], far: ['#0B3A38', '#082A2B'], near: ['#04140F', '#020A08'], rim: '#8FFFD6' },
-  },
-  {
-    id: 'aurora-violet',
-    name: 'Northern violet',
-    colors: ['#1B1033', '#4A3A8C', '#9B8CE6'],
-    scene: 'aurora',
-    palette: { sky: ['#120B2B', '#3B2F7A'], glow: ['#B79CFF', '#6F7BFF', '#FF8BD0'], far: ['#27194F', '#1A1038'], near: ['#0B0620', '#05030F'], rim: '#D9CCFF' },
-  },
-  {
-    id: 'bloom',
-    name: 'Bloom',
-    colors: ['#35245E', '#C46A7E', '#1F1640'],
-    scene: 'bloom',
-    palette: { sky: ['#2A1B52', '#A25A8E'], glow: ['#FF8FB1', '#8F7BFF', '#FFB36B'], far: ['#FFFFFF', '#FFFFFF'], near: ['#FFFFFF', '#FFFFFF'], rim: '#FFFFFF' },
-  },
-  {
-    id: 'bloom-citrus',
-    name: 'Citrus bloom',
-    colors: ['#3B2410', '#E08A3C', '#5A2A14'],
-    scene: 'bloom',
-    palette: { sky: ['#4A1D12', '#D9783A'], glow: ['#FFD36B', '#FF6F4D', '#FF4F8B'], far: ['#FFFFFF', '#FFFFFF'], near: ['#FFFFFF', '#FFFFFF'], rim: '#FFFFFF' },
-  },
-  {
-    id: 'horizon',
-    name: 'Horizon',
-    colors: ['#050816', '#10163A', '#2A6FB0'],
-    scene: 'horizon',
-    palette: { sky: ['#03050F', '#0F2349'], glow: ['#6FB8FF', '#3A7BD5', '#A5E1FF'], far: ['#16407A', '#0A2347'], near: ['#05080F', '#020409'], rim: '#9FD8FF' },
-  },
-  {
-    id: 'horizon-nova',
-    name: 'Nova',
-    colors: ['#14061F', '#4A1A5E', '#E0508C'],
-    scene: 'horizon',
-    palette: { sky: ['#0E0418', '#3B1550'], glow: ['#FF6FB5', '#B05CFF', '#FFA06B'], far: ['#7A2A8A', '#3B1450'], near: ['#08030F', '#040208'], rim: '#FFB3DA' },
-  },
-  {
-    id: 'peaks-dusk',
-    name: 'Dusk peaks',
-    colors: ['#2B1040', '#8E3A6B', '#F08A5D'],
-    scene: 'peaks',
-    palette: { sky: ['#2B1548', '#E0805C'], glow: ['#FFC48A', '#FF8F6B', '#C75D9A'], far: ['#8A4A8E', '#5A2E73'], near: ['#2A1646', '#14092A'], rim: '#FFE3C2' },
-  },
-  {
-    id: 'peaks-alpine',
-    name: 'Alpine',
-    colors: ['#16324F', '#3F7CB5', '#9CCBF0'],
-    scene: 'peaks',
-    palette: { sky: ['#17314F', '#8FC1E8'], glow: ['#FFFFFF', '#CDE8FF', '#7FB5E6'], far: ['#6C9CC8', '#3D6C9B'], near: ['#1B3A5C', '#0E2138'], rim: '#FFFFFF' },
-  },
-  {
-    id: 'dunes',
-    name: 'Dunes',
-    colors: ['#5B4638', '#C9AB8B', '#3A2C24'],
-    scene: 'dunes',
-    palette: { sky: ['#4A3426', '#D9AE86'], glow: ['#FFE6C2', '#F2B98A', '#C9805A'], far: ['#E8C7A2', '#BE8F68'], near: ['#6B472F', '#3D281A'], rim: '#FFF0DC' },
-  },
-];
-
-/** The scene of the picture-less "Same as home" background: ripples in the colours of the home screen. */
-export function scenePalette(id: string, colors: readonly string[]): ScenePalette {
-  const found = WALLPAPERS.find((w) => w.id === id);
-  if (found) return found.palette;
-  const last = colors[colors.length - 1];
-  const mid = colors[Math.floor(colors.length / 2)];
-  return { sky: [colors[0], mid], glow: [last, mid, colors[0]], far: [last, mid], near: [colors[0], colors[0]], rim: last };
-}
-
-export function sceneKind(id: string): SceneKind {
-  return WALLPAPERS.find((w) => w.id === id)?.scene ?? 'ripples';
-}
-
-/** Whether these settings draw waves (never over a photo of one's own). */
-export function hasWaves(config: Pick<LockConfig, 'wallpaper' | 'depth' | 'live'>): boolean {
-  return config.wallpaper !== 'photo' && (config.depth || config.live);
-}
-
 /** The styles, each with the fine-tuning it brings (colours, widgets, notifications and buttons stay). */
-export const STYLES: { id: ClockStyle; label: string; hint: string; icon: string; preset: Partial<LockConfig> }[] = [
+export const STYLES: { id: ClockStyle; label: string; preset: Partial<LockConfig> }[] = [
   {
     id: 'tallGlass',
     label: 'Tall glass',
-    hint: 'Very tall see-through digits',
-    icon: 'water-outline',
     preset: { font: 'stretch', weight: 'light', clockSize: 150, position: 'top', date: 'above', leadingZero: false },
   },
   {
     id: 'tall',
     label: 'Tall solid',
-    hint: 'Very tall digits',
-    icon: 'resize',
     preset: { font: 'stretch', weight: 'light', clockSize: 150, position: 'top', date: 'above', leadingZero: false },
   },
   {
     id: 'compact',
     label: 'Small on top',
-    hint: 'The time beside the date, wallpaper clear',
-    icon: 'contract',
     preset: { position: 'top', date: 'above', leadingZero: false },
   },
   {
     id: 'rounded',
     label: 'Rounded',
-    hint: 'Big round digits',
-    icon: 'ellipse-outline',
     preset: { clockSize: 120, position: 'top', date: 'above', leadingZero: false },
   },
   {
     id: 'serif',
     label: 'Serif',
-    hint: 'Classic book digits',
-    icon: 'book-outline',
     preset: { clockSize: 130, position: 'top', date: 'above', leadingZero: false },
   },
   {
     id: 'outline',
     label: 'Outline',
-    hint: 'Only the edges drawn',
-    icon: 'square-outline',
     preset: { clockSize: 130, position: 'top', date: 'above', leadingZero: false },
   },
   {
     id: 'neon',
     label: 'Neon',
-    hint: 'A glowing sign',
-    icon: 'bulb-outline',
     preset: { clockSize: 120, position: 'top', date: 'above', leadingZero: false },
   },
   {
     id: 'duo',
     label: 'Two colours',
-    hint: 'Hours white, minutes in your colour',
-    icon: 'contrast',
     preset: { clockSize: 130, position: 'top', date: 'above', leadingZero: false },
   },
   {
     id: 'digital',
     label: 'Digital',
-    hint: 'Like a desk clock',
-    icon: 'hardware-chip-outline',
     preset: { clockSize: 110, position: 'top', date: 'above', leadingZero: false },
   },
   {
     id: 'side',
     label: 'Side',
-    hint: 'Hour over minutes, on the left',
-    icon: 'reorder-two',
     preset: { clockSize: 130, position: 'top', date: 'above', leadingZero: true },
   },
 ];
@@ -422,12 +288,6 @@ export const WIDGETS: { id: LockWidget; label: string }[] = [
 ];
 const WIDGET_IDS = WIDGETS.map((w) => w.id);
 
-export const INFO_LINES: { id: InfoLine; label: string }[] = [
-  { id: 'weather', label: 'Date + weather' },
-  { id: 'event', label: 'Date + next event' },
-  { id: 'date', label: 'Date only' },
-];
-
 export const BUTTONS: { id: LockButton; label: string; icon: string }[] = [
   { id: 'torch', label: 'Torch', icon: 'flashlight' },
   { id: 'camera', label: 'Camera', icon: 'camera' },
@@ -480,6 +340,12 @@ export function saveScreens(screens: LockConfig[], at: number) {
   LauncherKit?.setSetting(SLOTS_KEY, JSON.stringify({ at, others: screens.filter((_, i) => i !== at) }));
 }
 
+/** The same choice on every saved screen: how notifications show, the darker night. */
+export function saveForAll(patch: Partial<LockConfig>) {
+  const { screens, at } = loadScreens();
+  saveScreens(screens.map((s) => ({ ...s, ...patch })), at);
+}
+
 /** Puts the screen at this place in use. */
 export function chooseScreen(index: number) {
   const { screens, at } = loadScreens();
@@ -512,7 +378,7 @@ export function shareCutout(cutout: string) {
 }
 
 export const isLockOn = () => LauncherKit?.getSetting(ON_KEY) === 'on';
-export const setLockOn = (on: boolean) => LauncherKit?.setSetting(ON_KEY, on ? 'on' : 'off');
+export const setLockOn = (on: boolean) => setKept(ON_KEY, on ? 'on' : 'off');
 
 /** Touch and hold on the lock screen asks the home screen to open the editor once the phone is unlocked. */
 const REQUEST_KEY = 'openLockEditor';

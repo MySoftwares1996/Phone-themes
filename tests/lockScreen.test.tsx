@@ -33,6 +33,13 @@ jest.mock('../modules/launcher-kit', () => ({
     unlockLockScreen: jest.fn(),
   },
 }));
+// Panels come and go at once here.
+jest.mock('../src/design/slide', () => ({
+  slide: (value: { setValue: (v: number) => void }, to: number, done?: () => void) => {
+    value.setValue(to);
+    done?.();
+  },
+}));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
   SafeAreaProvider: ({ children }: { children: unknown }) => children,
@@ -40,9 +47,9 @@ jest.mock('react-native-safe-area-context', () => ({
 
 import { addScreen, chooseScreen, loadScreens, removeScreen, DEFAULT_LOCK, editorAsked, askForEditor, loadLock, lockScreenShown, normalizeLock, saveLock, STYLES, WIDGETS } from '../src/lockscreen/config';
 import { LockEditor } from '../src/lockscreen/LockEditor';
-import { hasWaves } from '../src/lockscreen/config';
-import { wavePath } from '../src/lockscreen/Waves';
 import { LockScreen } from '../src/lockscreen/LockScreen';
+import { SavedScreens } from '../src/lockscreen/SavedScreens';
+import { WALLPAPERS } from '../src/wallpaper/wallpapers';
 
 beforeEach(() => mockFake.store.clear());
 
@@ -57,15 +64,27 @@ async function draw(element: ReturnType<typeof createElement>) {
   return tree;
 }
 const text = (tree: Tree) => JSON.stringify(tree.toJSON());
-const button = (tree: Tree, label: string) =>
-  tree.root.findAll(
-    (n) => !!n.props.onPress && (n.props.accessibilityLabel === label || n.findAll((c) => c.props.children === label).length > 0),
-  )[0];
+/** By its spoken name, or else by the words on it. An open panel is drawn last, so of several the last is meant. */
+const button = (tree: Tree, label: string) => {
+  const all = tree.root.findAll((n) => !!n.props.onPress && n.props.accessibilityLabel === label);
+  return all.length ? all[all.length - 1] : tree.root.findAll((n) => !!n.props.onPress && n.findAll((c) => c.props.children === label).length > 0)[0];
+};
+const tap = async (tree: Tree, label: string) => {
+  const hit = button(tree, label);
+  if (!hit) throw new Error(`no button "${label}"`);
+  await act(async () => hit.props.onPress());
+};
+/** Whether the lock screen has pictures of a wallpaper up, and which layers. */
+const layers = (tree: Tree, id: string) => {
+  const w = WALLPAPERS.find((x) => x.id === id)!;
+  const shown = tree.root.findAll((n) => typeof n.type === 'string' && n.props.source !== undefined).map((n) => n.props.source);
+  return { back: shown.includes(w.back), front: shown.filter((s) => s === w.front).length };
+};
 
 test('saved settings are made whole, and dropped choices fall back', () => {
   expect(loadLock()).toEqual(DEFAULT_LOCK);
   const got = normalizeLock({ version: 5, style: 'compact', clockSize: 999, widgets: ['alarm', 'date', 'date'], left: 'dnd', wallpaper: 'nope' });
-  expect(got).toMatchObject({ style: 'compact', clockSize: 210, widgets: ['date'], left: DEFAULT_LOCK.left, wallpaper: 'ripples' });
+  expect(got).toMatchObject({ style: 'compact', clockSize: 210, widgets: ['date'], left: DEFAULT_LOCK.left, wallpaper: 'glass-burgundy' });
 });
 
 test.each(STYLES.map((s) => s.id))('the %s clock style draws with its widgets', async (style) => {
@@ -95,20 +114,42 @@ test('Clear all clears on the phone, and the torch button lights the torch', asy
 test('the editor saves each choice at once', async () => {
   saveLock(DEFAULT_LOCK);
   const tree = await draw(createElement(LockEditor, { onClose: () => {} }));
-  // The saved screens as cards, then the screen itself, then a list for the rest.
-  act(() => button(tree, 'Customize').props.onPress());
-  act(() => button(tree, 'More').props.onPress());
-  act(() => button(tree, 'Clock').props.onPress());
-  act(() => button(tree, 'Tall solid').props.onPress());
-  expect(loadLock()).toMatchObject({ style: 'tall' });
-  act(() => button(tree, 'Back').props.onPress());
-  act(() => button(tree, 'Background').props.onPress());
-  act(() => button(tree, 'Dusk peaks').props.onPress());
-  expect(loadLock().wallpaper).toBe('peaks-dusk');
-  act(() => button(tree, 'Back').props.onPress());
-  act(() => button(tree, 'Widgets').props.onPress());
-  act(() => button(tree, '＋ World clock').props.onPress());
-  expect(loadLock().widgets).toContain('world');
+  // Four things to change, by name at the foot; each opens one small panel.
+  await tap(tree, 'Clock');
+  await tap(tree, 'Tall solid');
+  expect(loadLock()).toMatchObject({ style: 'tall', clockSize: 150 });
+  await tap(tree, 'Done');
+  await tap(tree, 'Wallpaper');
+  await tap(tree, 'Coral');
+  expect(loadLock().wallpaper).toBe('petals-coral');
+  await tap(tree, 'Done');
+  await tap(tree, 'Widgets');
+  await tap(tree, 'Add World clock');
+  expect(loadLock().widgets).toEqual(['world']);
+  // The city is on the widget's own row.
+  await tap(tree, 'World clock city: London');
+  await tap(tree, 'India');
+  expect(loadLock().worldZone).toBe('Asia/Kolkata');
+  await tap(tree, 'At the foot');
+  await tap(tree, 'Under the clock');
+  expect(loadLock().widgetsAt).toBe('top');
+  await tap(tree, 'Done');
+  await tap(tree, 'Buttons');
+  await tap(tree, 'Timer');
+  await tap(tree, 'Right');
+  await tap(tree, 'Calculator');
+  expect(loadLock()).toMatchObject({ left: 'timer', right: 'calculator' });
+});
+
+test('no more than five widgets: the others wait until one is taken off', async () => {
+  saveLock({ ...DEFAULT_LOCK, widgets: WIDGETS.slice(0, 5).map((w) => w.id) });
+  const tree = await draw(createElement(LockEditor, { onClose: () => {} }));
+  await tap(tree, 'Widgets');
+  expect(button(tree, 'Add Steps').props.disabled).toBe(true);
+  await tap(tree, 'Remove Weather');
+  expect(button(tree, 'Add Steps').props.disabled).toBe(false);
+  await tap(tree, 'Add Steps');
+  expect(loadLock().widgets).toEqual(['battery', 'buds', 'event', 'world', 'steps']);
 });
 
 test('the request for the editor runs out', () => {
@@ -122,10 +163,13 @@ test('the request for the editor runs out', () => {
   expect(editorAsked()).toBe(true);
 });
 
-test('an older save with no background of its own moves to the waves once; choosing “Same as home” afterwards stays', () => {
-  expect(normalizeLock({ wallpaper: 'same' }).wallpaper).toBe('ripples');
-  expect(normalizeLock({ wallpaper: 'dunes' }).wallpaper).toBe('dunes');
+test('an older save gets the picture nearest to its scene; “Same as home” and a photo stay', () => {
+  expect(normalizeLock({ wallpaper: 'same' }).wallpaper).toBe('glass-burgundy');
+  expect(normalizeLock({ wallpaper: 'dunes' }).wallpaper).toBe('glass-silver');
+  expect(normalizeLock({ wallpaper: 'toString' }).wallpaper).toBe('glass-burgundy');
   expect(normalizeLock(normalizeLock({ version: 2, wallpaper: 'same' })).wallpaper).toBe('same');
+  expect(normalizeLock({ wallpaper: 'photo', photo: 'file:///mine.jpg' })).toMatchObject({ wallpaper: 'photo', photo: 'file:///mine.jpg' });
+  for (const w of WALLPAPERS) expect(normalizeLock({ wallpaper: w.id }).wallpaper).toBe(w.id);
 });
 
 test('a clock style that is gone becomes the usual one, keeping the colour', () => {
@@ -137,55 +181,102 @@ test('a clock style that is gone becomes the usual one, keeping the colour', () 
 
 test('editing on the screen: widgets and buttons are added, moved and taken off, and Cancel puts it back', async () => {
   saveLock(DEFAULT_LOCK);
-  const tree = await draw(createElement(LockEditor, { onClose: () => {} }));
-  act(() => button(tree, 'Customize').props.onPress());
-  act(() => button(tree, 'Add widgets').props.onPress());
-  act(() => button(tree, 'Add Battery').props.onPress());
-  act(() => button(tree, 'Add World clock').props.onPress());
+  const onClose = jest.fn();
+  const tree = await draw(createElement(LockEditor, { onClose }));
+  await tap(tree, 'Add widgets');
+  await tap(tree, 'Add Battery');
+  await tap(tree, 'Add World clock');
   expect(loadLock().widgets).toEqual(['battery', 'world']);
-  act(() => button(tree, 'Close widgets').props.onPress());
-  act(() => button(tree, 'Move widgets under the clock').props.onPress());
+  // A tap on the lock screen above the panel shuts it too.
+  await tap(tree, 'Close Widgets  2 of 5');
+  await tap(tree, 'Move widgets under the clock');
   expect(loadLock().widgetsAt).toBe('top');
-  act(() => button(tree, 'Remove Battery').props.onPress());
-  act(() => button(tree, 'Remove left button').props.onPress());
+  await tap(tree, 'Remove Battery');
+  await tap(tree, 'Remove left button');
   expect(loadLock()).toMatchObject({ widgets: ['world'], left: 'none' });
-  act(() => button(tree, 'Cancel').props.onPress());
+  // An empty corner opens the buttons at its own side.
+  await tap(tree, 'Remove right button');
+  await tap(tree, 'Add right button');
+  await tap(tree, 'Recorder');
+  expect(loadLock()).toMatchObject({ left: 'none', right: 'recorder' });
+  await tap(tree, 'Done');
+  expect(onClose).not.toHaveBeenCalled();
+  await tap(tree, 'Cancel');
+  expect(onClose).toHaveBeenCalledTimes(1);
   expect(loadLock()).toEqual(DEFAULT_LOCK);
 });
 
-test('tapping the clock while editing opens its font and colour; style and motion stay in their sections', async () => {
+test('a tap on the clock or the date opens the panel for it', async () => {
   saveLock(DEFAULT_LOCK);
-  const tree = await draw(createElement(LockEditor, { onClose: () => {} }));
-  act(() => button(tree, 'Customize').props.onPress());
-  act(() => button(tree, 'Font and colour').props.onPress());
-  act(() => button(tree, 'Rose').props.onPress());
-  act(() => button(tree, 'Close font and colour').props.onPress());
-  // The style is under More, not on this panel.
-  act(() => button(tree, 'More').props.onPress());
-  act(() => button(tree, 'Clock').props.onPress());
-  act(() => button(tree, 'Outline').props.onPress());
-  act(() => button(tree, 'Back').props.onPress());
-  act(() => button(tree, 'Back').props.onPress());
-  act(() => button(tree, 'Wallpaper').props.onPress());
-  act(() => button(tree, 'Depth effect').props.onPress());
-  expect(loadLock()).toMatchObject({ style: 'outline', color: 'rose', depth: false, live: true });
-  act(() => button(tree, 'Close wallpaper').props.onPress());
-  act(() => button(tree, 'Edit date').props.onPress());
-  act(() => button(tree, 'Hidden').props.onPress());
+  const onClose = jest.fn();
+  const tree = await draw(createElement(LockEditor, { onClose }));
+  await tap(tree, 'Font and colour');
+  await tap(tree, 'Outline');
+  // One panel for the whole clock, in four short parts.
+  await tap(tree, 'Colour');
+  await tap(tree, 'Rose');
+  await tap(tree, 'Size');
+  await tap(tree, 'Place: Middle');
+  await tap(tree, 'Done');
+  await tap(tree, 'Wallpaper');
+  await tap(tree, 'Depth');
+  await tap(tree, 'Slow movement');
+  expect(loadLock()).toMatchObject({ style: 'outline', color: 'rose', position: 'middle', depth: false, live: false });
+  await tap(tree, 'Done');
+  await tap(tree, 'Edit date');
+  await tap(tree, 'Date: Hidden');
   expect(loadLock().date).toBe('hidden');
-  act(() => button(tree, 'Close date').props.onPress());
-  act(() => button(tree, 'Done').props.onPress());
-  act(() => button(tree, 'Add a screen').props.onPress());
-  expect(loadScreens().screens).toHaveLength(2);
+  await tap(tree, '24-hour clock');
+  expect(loadLock().hour24).toBe(true);
+  await tap(tree, 'Done');
+  await tap(tree, 'Done');
+  expect(onClose).toHaveBeenCalledTimes(1);
 });
 
-test('each new wave is one seamless repeat, and a photo gets none', () => {
-  // The line at one width and at the next is the same height, so sliding one width shows no jump.
-  expect(wavePath(100, 200, 0.37, 0.555)).toContain('7 74');
-  expect(wavePath(100, 200, 0.37, 0.555)).toContain('147 74');
-  expect(hasWaves(DEFAULT_LOCK)).toBe(true);
-  expect(hasWaves({ ...DEFAULT_LOCK, wallpaper: 'photo' })).toBe(false);
-  expect(hasWaves({ ...DEFAULT_LOCK, depth: false, live: false })).toBe(false);
+test('the small clock has no size to change, and says so', async () => {
+  saveLock({ ...DEFAULT_LOCK, style: 'compact' });
+  const tree = await draw(createElement(LockEditor, { onClose: () => {} }));
+  await tap(tree, 'Clock');
+  await tap(tree, 'Size');
+  expect(text(tree)).toContain('This clock is always small');
+});
+
+test('the saved screens side by side: a tap on another puts it in use, on the one in use opens the editor', async () => {
+  saveLock({ ...DEFAULT_LOCK, color: 'peach' });
+  const onEdit = jest.fn();
+  const tree = await draw(createElement(SavedScreens, { onEdit }));
+  await tap(tree, 'New lock screen');
+  expect(loadScreens()).toMatchObject({ at: 1, screens: [{ color: 'peach' }, { color: 'peach' }] });
+  await tap(tree, 'Lock screen 1');
+  expect(loadScreens().at).toBe(0);
+  expect(onEdit).not.toHaveBeenCalled();
+  await tap(tree, 'Lock screen 1');
+  expect(onEdit).toHaveBeenCalledTimes(1);
+  await tap(tree, 'New lock screen');
+  expect(loadScreens().screens).toHaveLength(3);
+  // Three is the most.
+  expect(button(tree, 'New lock screen')).toBeUndefined();
+});
+
+test('the wallpaper hangs behind the clock, and with depth its front once more before it', async () => {
+  const deep = await draw(createElement(LockScreen, { config: DEFAULT_LOCK }));
+  expect(layers(deep, 'glass-burgundy')).toEqual({ back: true, front: 2 });
+  const flat = await draw(createElement(LockScreen, { config: { ...DEFAULT_LOCK, depth: false } }));
+  expect(layers(flat, 'glass-burgundy')).toEqual({ back: true, front: 1 });
+  const photo = await draw(createElement(LockScreen, { config: { ...DEFAULT_LOCK, wallpaper: 'photo', photo: 'file:///mine.jpg', cutout: 'file:///front.png' } }));
+  expect(layers(photo, 'glass-burgundy')).toEqual({ back: false, front: 0 });
+  expect(text(photo)).toContain('file:///mine.jpg');
+  expect(text(photo)).toContain('file:///front.png');
+});
+
+test('“Same as home” shows what the home screen shows, a photo of one’s own included', async () => {
+  const same = { ...DEFAULT_LOCK, wallpaper: 'same' };
+  mockFake.store.set('launcherSettings', JSON.stringify({ wallpaper: 'petals-fern' }));
+  expect(layers(await draw(createElement(LockScreen, { config: same })), 'petals-fern').back).toBe(true);
+  mockFake.store.set('launcherSettings', JSON.stringify({ theme: 'midnight' }));
+  expect(layers(await draw(createElement(LockScreen, { config: same })), 'glass-black').back).toBe(true);
+  mockFake.store.set('launcherSettings', JSON.stringify({ wallpaper: 'photo', photo: 'file:///beach.jpg' }));
+  expect(text(await draw(createElement(LockScreen, { config: same })))).toContain('file:///beach.jpg');
 });
 
 test('depth on your own photo: it is cut out on the phone, shared by the screens that show it', async () => {
@@ -193,13 +284,27 @@ test('depth on your own photo: it is cut out on the phone, shared by the screens
   LauncherKit.cutOutLockPhotoAsync = jest.fn(() => Promise.resolve('file:///front.png'));
   saveLock({ ...DEFAULT_LOCK, wallpaper: 'photo', photo: 'file:///photo.jpg' });
   const tree = await draw(createElement(LockEditor, { onClose: () => {} }));
-  act(() => button(tree, 'Customize').props.onPress());
-  act(() => button(tree, 'Wallpaper').props.onPress());
+  await tap(tree, 'Wallpaper');
+  const depth = () =>
+    act(async () => {
+      button(tree, 'Depth').props.onPress();
+      for (let i = 0; i < 5; i++) await Promise.resolve();
+    });
+  // It is on from the start, with nothing cut out yet: off, and on again looks for it.
+  await depth();
+  expect(loadLock()).toMatchObject({ cutout: '', depth: false });
+  await depth();
+  expect(loadLock()).toMatchObject({ cutout: 'file:///front.png', depth: true });
+  // A photo with nothing in it to cut out says so.
+  LauncherKit.cutOutLockPhotoAsync = jest.fn(() => Promise.resolve(''));
+  saveLock({ ...loadLock(), cutout: '', depth: false });
+  const again = await draw(createElement(LockEditor, { onClose: () => {} }));
+  await tap(again, 'Wallpaper');
   await act(async () => {
-    button(tree, 'Depth effect').props.onPress();
+    button(again, 'Depth').props.onPress();
     for (let i = 0; i < 5; i++) await Promise.resolve();
   });
-  expect(loadLock()).toMatchObject({ cutout: 'file:///front.png', depth: true });
+  expect(text(again)).toContain('Nothing in this photo can stand before the clock.');
   delete LauncherKit.cutOutLockPhotoAsync;
 });
 

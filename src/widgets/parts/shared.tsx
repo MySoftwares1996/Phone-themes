@@ -236,7 +236,8 @@ export const styles = StyleSheet.create({
   glass: { overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: OUTLINE, borderColor: 'rgba(255,255,255,0.18)' },
   glassSoft: { backgroundColor: 'rgba(18,22,34,0.46)', borderColor: 'rgba(255,255,255,0.28)' },
   glassSolid: { backgroundColor: '#1B2234' },
-  glassClear: { backgroundColor: 'transparent' },
+  // A breath of shade, so that white words stay readable over a pale wallpaper.
+  glassClear: { backgroundColor: 'rgba(18,22,34,0.16)' },
   capRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   cap: { fontWeight: '600', flexShrink: 1 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 0, borderRadius: radius.medium },

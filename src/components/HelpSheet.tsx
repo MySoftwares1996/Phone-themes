@@ -1,74 +1,169 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Animated, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { SOFT_SCROLL } from '../design/softScroll';
-import { SoftPressable as Pressable } from '../design/SoftPressable';
-import { Text } from '../design/systemFont';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useBackLayer } from '../backStack';
-import { ControlCenterPage } from '../controlcenter/ControlCenterPage';
-import { History } from '../controlcenter/History';
-import { Reminders } from '../controlcenter/Reminders';
-import { NotificationOptions } from './help/alerts';
-import { controlCenter } from '../controlcenter/native';
-import { useCallPermission } from '../emergency';
+import { ButtonsPage, ControlCenterPage } from '../controlcenter/ControlCenterPage';
+import { History, HistoryEntry, HistoryOptions, Statistics } from '../controlcenter/History';
+import { ReminderPage, Reminders } from '../controlcenter/Reminders';
+import { RulePage, Rules } from '../controlcenter/Rules';
 import { slide } from '../design/slide';
-import { Appear } from '../design/Appear';
+import { SOFT_SCROLL } from '../design/softScroll';
+import { SoftPressable as Pressable } from '../design/SoftPressable';
+import { Text } from '../design/systemFont';
 import type { useOtaUpdates } from '../hooks/useOtaUpdates';
-import { HomeScreenSettings } from './help/homeScreen';
-import { LockScreenSettings } from './help/lockScreen';
-import { CrashCard, VersionCard } from './help/sections';
-import { Board } from './help/Board';
 import { editorAsked } from '../lockscreen/config';
-import { readChecks, SetupCheck } from './help/setupCheck';
-import { ThemeSettings } from './help/themes';
-import { savedWords, SaveRestore } from './help/saveRestore';
-import { SettingsFound, SettingsSearch } from './help/search';
 import { useLightScheme } from '../pixel/scheme';
-import { Push } from './help/Push';
+import { BlockedApps, HiddenWords, NotificationSettings } from './help/alerts';
+import { SearchBox } from './help/AppList';
+import { CallSettings } from './help/calls';
+import { ChargingSettings } from './help/charging';
+import { ChoiceSheet } from './help/choice';
+import { EmergencySettings } from './help/emergency';
+import { FirstPage } from './help/FirstPage';
+import { DockApp, DockSettings, dockTitle, DrawerSettings, HiddenApps, HomeSettings, RecentsSettings, WidgetSettings, WorkSettings } from './help/homeScreen';
+import { Level } from './help/Level';
+import { LockNotes, LockScreenSettings } from './help/lockScreen';
+import { PagesContext, type SettingsPage } from './help/nav';
+import { SaveRestore } from './help/saveRestore';
+import { SettingsFound } from './help/search';
+import { About } from './help/sections';
+import { SetupCheck } from './help/setupCheck';
+import { ThemeSettings } from './help/themes';
 import { INK, PAGE, styles } from './help/ui';
+import { WallpaperSettings } from './help/wallpaper';
 
-const TITLES = { home: 'Home screen', lock: 'Lock screen', themes: 'Themes', check: 'Phone check', about: 'About', save: 'Save and restore', control: 'Control Center', alerts: 'Notification options', history: 'Notification history', reminders: 'Reminders' } as const;
+type Updates = ReturnType<typeof useOtaUpdates>;
+type Shared = { updates: Updates; onAddWidgets: () => void };
 
-/** Settings: the running version, updates and the problem report, on one page over the home screen. */
-export function HelpSheet({
-  visible,
-  updates,
-  onAddWidgets,
-}: {
-  onAddWidgets: () => void;
-  visible: boolean;
-  updates: ReturnType<typeof useOtaUpdates>;
-}) {
+type Page = {
+  title: string | ((at: number) => string);
+  draw: (at: number, shared: Shared) => ReactNode;
+  /** A long list that scrolls by itself. */
+  list?: boolean;
+};
+
+/** Every page: its name and what is on it. */
+const PAGES: Record<SettingsPage, Page> = {
+  wallpaper: { title: 'Wallpaper', draw: () => <WallpaperSettings /> },
+  themes: { title: 'Themes', draw: () => <ThemeSettings /> },
+  home: { title: 'Home screen', draw: () => <HomeSettings /> },
+  dock: { title: 'Bottom icons', draw: () => <DockSettings /> },
+  dockApp: { title: dockTitle, draw: (at) => <DockApp at={at} />, list: true },
+  drawer: { title: 'App drawer', draw: () => <DrawerSettings /> },
+  hidden: { title: 'Hidden apps', draw: () => <HiddenApps />, list: true },
+  recents: { title: 'Recent apps', draw: () => <RecentsSettings /> },
+  work: { title: 'Work screen', draw: () => <WorkSettings /> },
+  widgets: { title: 'Widgets', draw: (_, { onAddWidgets }) => <WidgetSettings onAdd={onAddWidgets} /> },
+  lock: { title: 'Lock screen', draw: () => <LockScreenSettings /> },
+  lockNotes: { title: 'Notifications', draw: () => <LockNotes /> },
+  emergency: { title: 'Emergency card', draw: () => <EmergencySettings /> },
+  alerts: { title: 'Notification Center', draw: () => <NotificationSettings /> },
+  words: { title: 'Hide message words', draw: () => <HiddenWords />, list: true },
+  blocked: { title: 'Blocked apps', draw: () => <BlockedApps /> },
+  history: { title: 'Notification history', draw: () => <History /> },
+  entry: { title: 'Notification', draw: (at) => <HistoryEntry at={at} /> },
+  stats: { title: 'Statistics', draw: () => <Statistics /> },
+  rules: { title: 'Rules', draw: () => <Rules /> },
+  rule: { title: (at) => (at ? 'Rule' : 'New rule'), draw: (at) => <RulePage at={at} /> },
+  historyOptions: { title: 'History settings', draw: () => <HistoryOptions /> },
+  reminders: { title: 'Reminders', draw: () => <Reminders /> },
+  reminder: { title: (at) => (at ? 'Reminder' : 'New reminder'), draw: (at) => <ReminderPage at={at} /> },
+  control: { title: 'Control Center', draw: () => <ControlCenterPage /> },
+  buttons: { title: 'Buttons', draw: () => <ButtonsPage /> },
+  calls: { title: 'Phone calls', draw: () => <CallSettings /> },
+  charging: { title: 'Charging', draw: () => <ChargingSettings /> },
+  check: { title: 'Phone check', draw: () => <SetupCheck /> },
+  save: { title: 'Save and restore', draw: () => <SaveRestore /> },
+  about: { title: 'About and updates', draw: (_, { updates }) => <About updates={updates} /> },
+};
+
+function Scroll({ children }: { children: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <ScrollView
+      {...SOFT_SCROLL}
+      style={styles.fill}
+      contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}
+      showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+    >
+      {children}
+    </ScrollView>
+  );
+}
+
+/** One page: Back and its name at the top. Not drawn again when another one opens over it. */
+const PageOf = memo(function PageOf({ page, at, onBack, light, ...shared }: Shared & { page: SettingsPage; at: number; onBack: () => void; light: boolean }) {
+  const { title, draw, list } = PAGES[page];
+  const inside = draw(at, shared);
+  return (
+    <View key={String(light)} style={styles.fill}>
+      <View style={styles.header}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} hitSlop={8} style={styles.back}>
+          <Ionicons name="chevron-back" size={24} color={INK} />
+        </Pressable>
+        <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.barTitle}>
+          {typeof title === 'string' ? title : title(at)}
+        </Text>
+      </View>
+      {list ? inside : <Scroll>{inside}</Scroll>}
+    </View>
+  );
+});
+
+/** The first page: the search box, then every group; while something is searched for, what was found. */
+const First = memo(function First({ query, onQuery, updates, light }: { query: string; onQuery: (q: string) => void; updates: Updates; light: boolean }) {
+  return (
+    <Scroll key={String(light)}>
+      <Text accessibilityRole="header" style={styles.title}>Settings</Text>
+      <SearchBox value={query} onChange={onQuery} label="Search settings" />
+      {query.trim() ? <SettingsFound query={query} /> : <FirstPage updates={updates} />}
+    </Scroll>
+  );
+});
+
+type Open = { key: string; page: SettingsPage; at: number; leaving?: boolean };
+let opened = 0;
+
+/** Settings, over the home screen: a first page, and the others sliding in over it one by one. */
+export function HelpSheet({ visible, updates, onAddWidgets }: { visible: boolean } & Shared) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const [anim] = useState(() => new Animated.Value(0));
   const [mounted, setMounted] = useState(visible);
-  const [page, setPage] = useState<keyof typeof TITLES | null>(null);
-  // Back slides the page out before it goes; the page is cleared once it has left.
-  const [leaving, setLeaving] = useState(false);
-  const leave = useCallback(() => setLeaving(true), []);
-  const gone = useCallback(() => {
-    setPage(null);
-    setLeaving(false);
-  }, []);
-  const calls = useCallPermission(visible ? page : '');
-  const needed = visible && !page ? readChecks(calls.allowed).filter((c) => !c.ok && !c.optional).length : 0;
+  const [pages, setPages] = useState<Open[]>([]);
   const [query, setQuery] = useState('');
   const light = useLightScheme();
+  const front = pages.findLast((p) => !p.leaving);
+
+  const open = useCallback((page: SettingsPage, at = 0) => {
+    setPages((now) => {
+      const stay = now.filter((p) => !p.leaving);
+      const top = stay.at(-1);
+      // The second of two quick taps on one row.
+      if (top?.page === page && top.at === at) return now;
+      return [...stay, { key: `${page}-${++opened}`, page, at }];
+    });
+  }, []);
+  // The page slides out before it goes: it is taken off once it has left.
+  const close = useCallback(() => setPages((now) => {
+    const top = now.findLast((p) => !p.leaving);
+    return now.map((p) => (p === top ? { ...p, leaving: true } : p));
+  }), []);
+  const gone = useCallback((key: string) => setPages((now) => now.filter((p) => p.key !== key)), []);
+  const context = useMemo(() => ({ open, close }), [open, close]);
+
   // Settings always opens on its first page, with nothing searched.
-  if (!visible && !mounted && page) {
-    setPage(null);
-    setLeaving(false);
-  }
+  if (!visible && !mounted && pages.length) setPages([]);
   if (!visible && !mounted && query) setQuery('');
-  // Back empties a search first, then closes Settings.
-  useBackLayer(visible && !page && !!query, () => setQuery(''));
   // Touch and hold on the lock screen: straight to its page, which opens the editor.
-  if (visible && !page && editorAsked()) setPage('lock');
-  useBackLayer(visible && !!page && !leaving, leave);
+  if (visible && !pages.length && editorAsked()) setPages([{ key: 'asked', page: 'lock', at: 0 }]);
+  // Back empties a search first, then closes Settings.
+  useBackLayer(visible && !front && !!query, () => setQuery(''));
+  useBackLayer(visible && !!front, close);
 
   useEffect(() => {
     if (visible) {
@@ -85,82 +180,27 @@ export function HelpSheet({
     <View style={StyleSheet.absoluteFill} pointerEvents={visible ? 'auto' : 'none'}>
       {/* The clock and battery stand out from the page. */}
       {visible && <StatusBar style={light ? 'dark' : 'light'} />}
-      <Animated.View style={[StyleSheet.absoluteFill, { opacity: anim, backgroundColor: PAGE }]} />
       <Animated.View
         style={[
           styles.fill,
           {
-            paddingTop: insets.top,
-            opacity: anim.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 0.7, 1] }),
-            transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [height * 0.12, 0] }) }],
+            backgroundColor: PAGE,
+            opacity: anim.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1] }),
+            transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [height * 0.1, 0] }) }],
           },
         ]}
       >
-        {page ? (
-          // A new one for each page, so that it slides in.
-          <Push key={page} leaving={leaving} onGone={gone}>
-              <View style={[styles.header, { paddingTop: 10 }]}>
-                <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={leave} style={styles.back}>
-                  <Ionicons name="chevron-back" size={24} color={INK} />
-                </Pressable>
-                <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.barTitle}>
-                  {TITLES[page]}
-                </Text>
-              </View>
-              <ScrollView {...SOFT_SCROLL}
-                style={styles.fill}
-                contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}
-                showsVerticalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
-              >
-                {page === 'themes' ? (
-                  <ThemeSettings />
-                ) : page === 'check' ? (
-                  <SetupCheck />
-                ) : page === 'home' ? (
-                  <HomeScreenSettings />
-                ) : page === 'lock' ? (
-                  <LockScreenSettings />
-                ) : page === 'about' ? (
-                  <VersionCard updates={updates} />
-                ) : page === 'save' ? (
-                  <SaveRestore />
-                ) : page === 'alerts' ? (
-                  <NotificationOptions />
-                ) : page === 'history' ? (
-                  controlCenter && <History cc={controlCenter} />
-                ) : page === 'reminders' ? (
-                  controlCenter && <Reminders cc={controlCenter} />
-                ) : (
-                  <ControlCenterPage />
-                )}
-              </ScrollView>
-          </Push>
-        ) : (
-          <ScrollView {...SOFT_SCROLL}
-            style={styles.fill}
-            contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-          >
-            <Text accessibilityRole="header" style={styles.title}>Settings</Text>
-            <SettingsSearch query={query} onChange={setQuery} />
-            {query.trim() ? (
-              <SettingsFound
-                query={query}
-                onOpen={(to) => {
-                  setQuery('');
-                  setPage(to);
-                }}
-              />
-            ) : (
-              <Appear key={String(light)} style={styles.grow}>
-                <Board updates={updates} needed={needed} saved={savedWords()} onOpen={setPage} onAddWidgets={onAddWidgets} />
-                <CrashCard />
-              </Appear>
-            )}
-          </ScrollView>
-        )}
+        <PagesContext.Provider value={context}>
+          <Level top={insets.top} covered={!!front}>
+            <First query={query} onQuery={setQuery} updates={updates} light={light} />
+          </Level>
+          {pages.map((p) => (
+            <Level key={p.key} id={p.key} top={insets.top} covered={!p.leaving && p !== front} leaving={p.leaving} onGone={gone}>
+              <PageOf page={p.page} at={p.at} onBack={close} updates={updates} onAddWidgets={onAddWidgets} light={light} />
+            </Level>
+          ))}
+        </PagesContext.Provider>
+        <ChoiceSheet />
       </Animated.View>
     </View>
   );

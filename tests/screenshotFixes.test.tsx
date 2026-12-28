@@ -33,9 +33,8 @@ jest.mock('react-native-safe-area-context', () => ({
 import type { AppNotification } from '../modules/launcher-kit';
 import { MusicCard } from '../src/controlcenter/MusicCard';
 import { withoutHeaders } from '../src/hooks/groupHeaders';
-import { DEFAULT_LOCK, scenePalette, type LockConfig } from '../src/lockscreen/config';
+import { DEFAULT_LOCK, type LockConfig } from '../src/lockscreen/config';
 import { LockScreen } from '../src/lockscreen/LockScreen';
-import { dimmed } from '../src/lockscreen/Waves';
 
 const at = 1_000_000;
 const note = (key: string, more: Partial<AppNotification> = {}): AppNotification => ({ key, packageName: 'shop', appName: 'Shop', title: 'Sale', text: 'Rs. 356', postTime: at, ...more });
@@ -60,12 +59,6 @@ describe('an empty group header', () => {
   });
 });
 
-test('dimming darkens every colour of the scene in front of the clock, as black over it would', () => {
-  const p = scenePalette('none', ['#1E2A3A', '#2E4057', '#506E7C']);
-  expect(dimmed(p, 0)).toBe(p);
-  expect(dimmed(p, 0.5).far[0]).toBe('rgba(40,55,62,1)');
-});
-
 describe('the lock screen', () => {
   beforeEach(() => {
     jest.useFakeTimers({ now: new Date(2026, 11, 28, 21, 17) });
@@ -82,8 +75,10 @@ describe('the lock screen', () => {
   };
 
   it('at night lays one dark sheet behind the clock, and none over it', async () => {
-    const out = await draw({ wallpaper: 'home', depth: true, nightDim: true, dim: 0.1, glance: false });
+    const out = await draw({ wallpaper: 'petals-coral', depth: true, nightDim: true, dim: 0.1, glance: false });
     expect(out.match(/rgba\(0,0,0,0\.38\)/g)).toHaveLength(1);
+    // The part before the clock is darkened as much, in its own shape.
+    expect(out.match(/"tintColor":"#000000","opacity":0\.38/g)).toHaveLength(1);
   });
   it('counts one notification as one', async () => {
     const out = await draw({ privacy: 'hide', notes: 'stack' });
