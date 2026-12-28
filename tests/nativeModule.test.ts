@@ -50,6 +50,7 @@ test('the app asks for no more than its widgets, the swipe down and the Control 
     'EXPAND_STATUS_BAR',
     'FOREGROUND_SERVICE',
     'FOREGROUND_SERVICE_MEDIA_PROJECTION',
+    'PACKAGE_USAGE_STATS',
     'POST_NOTIFICATIONS',
     'READ_CALENDAR',
     'READ_CALL_LOG',

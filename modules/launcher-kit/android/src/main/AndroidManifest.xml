@@ -33,6 +33,9 @@
   <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+  <!-- Replace the phone's recent apps: which apps were used lately (the user allows it under "Usage access"). -->
+  <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
+
   <!-- Android 11+ package visibility: lets the launcher see apps that have a launcher icon. -->
   <queries>
     <intent>

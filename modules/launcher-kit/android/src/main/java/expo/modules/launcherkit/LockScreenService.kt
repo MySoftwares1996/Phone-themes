@@ -79,6 +79,7 @@ class LockScreenService : AccessibilityService() {
       if (event == null) return
       topSwipe?.onEvent(event)
     }
+    runCatching { event?.let { RecentsOverride.onEvent(this, it) } }
   }
 
   override fun onInterrupt() {}

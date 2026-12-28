@@ -160,7 +160,7 @@ class LauncherKitModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("LauncherKit")
 
-    Events("onHomePress", "onNotificationsChanged", "onStatusChanged")
+    Events("onHomePress", "onShowRecents", "onNotificationsChanged", "onStatusChanged")
 
     /** The battery (0..100) of a connected Bluetooth headset or earbuds that report it, or -1. */
     Function("getBudsBattery") {
@@ -273,7 +273,8 @@ class LauncherKitModule : Module() {
 
     // Home button / gesture bar pressed: the home screen goes back to its first page.
     OnNewIntent { intent ->
-      if (intent.hasCategory(Intent.CATEGORY_HOME)) sendEvent("onHomePress")
+      if (intent.getBooleanExtra(RecentsOverride.EXTRA, false)) sendEvent("onShowRecents")
+      else if (intent.hasCategory(Intent.CATEGORY_HOME)) sendEvent("onHomePress")
     }
 
     OnCreate {
@@ -538,6 +539,22 @@ class LauncherKitModule : Module() {
     // ---- Notifications (App and Music widgets) ----
 
     /** Whether the user turned on "Notification access" for the launcher. */
+    Function("setRecentsOverride") { on: Boolean ->
+      RecentsOverride.set(context, on)
+    }
+
+    Function("hasUsageAccess") {
+      RecentsOverride.hasUsageAccess(context)
+    }
+
+    Function("requestUsageAccess") {
+      openSettings(Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS))
+    }
+
+    Function("getUsedApps") {
+      RecentsOverride.usedApps(context)
+    }
+
     Function("hasNotificationAccess") {
       NotificationCenterService.hasAccess(context)
     }

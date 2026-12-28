@@ -16,6 +16,8 @@ import type {
 
 declare class LauncherKitModule extends NativeModule<{
   onHomePress(): void;
+  /** The phone's recent apps screen was opened and replaced (not on APKs before this was added). */
+  onShowRecents(): void;
   onNotificationsChanged(): void;
   /** The battery level, charging or Battery saver changed. */
   onStatusChanged(): void;
@@ -51,6 +53,10 @@ declare class LauncherKitModule extends NativeModule<{
   getStepsToday(): number;
 
   // Notifications and music (need Android's "Notification access")
+  setRecentsOverride?(on: boolean): void;
+  hasUsageAccess?(): boolean;
+  requestUsageAccess?(): void;
+  getUsedApps?(): { packageName: string; at: number }[];
   hasNotificationAccess(): boolean;
   requestNotificationAccess(): boolean;
   getNotificationsVersion(): number;

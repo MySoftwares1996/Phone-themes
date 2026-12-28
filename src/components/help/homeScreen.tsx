@@ -6,7 +6,7 @@ import { ease } from '../../design/ease';
 import { SOFT_SCROLL } from '../../design/softScroll';
 import { SoftPressable as Pressable } from '../../design/SoftPressable';
 import { Text, TextInput } from '../../design/systemFont';
-import type { InstalledApp } from '../../../modules/launcher-kit';
+import { LauncherKit, type InstalledApp } from '../../../modules/launcher-kit';
 import { dockShortcuts } from '../../apps';
 import { hasDialer } from '../../dialer/native';
 import { ui } from '../../design/controls';
@@ -215,7 +215,7 @@ const TABS = ['Layout', 'Icons', 'Apps', 'Look'] as const;
 export function HomeScreenSettings() {
   const { settings, update } = useLauncherSettings();
   const [tab, setTab] = useState<(typeof TABS)[number]>('Layout');
-  const toggle = (title: string, key: 'suggestions' | 'recentApps' | 'searchBar' | 'askBeforeCalling' | 'workScreen' | 'workSaturday', subtitle?: string) => (
+  const toggle = (title: string, key: 'suggestions' | 'recentApps' | 'replaceRecents' | 'searchBar' | 'askBeforeCalling' | 'workScreen' | 'workSaturday', subtitle?: string) => (
     <Row title={title} subtitle={subtitle} right={<Toggle label={title} value={settings[key]} onValueChange={(v) => update({ [key]: v })} />} />
   );
   const label = (text: string) => <Text style={styles.rowSubtitle}>{text}</Text>;
@@ -287,6 +287,25 @@ export function HomeScreenSettings() {
           <Card>
             {toggle('Suggestions', 'suggestions', 'Your recent apps, in the app drawer and search')}
             {toggle('Recent apps', 'recentApps', 'Swipe up and hold on the home screen')}
+            {!!LauncherKit?.setRecentsOverride && (
+              <Row
+                title="Replace phone's recent apps"
+                subtitle="Needs Usage access and the launcher's Accessibility service"
+                right={
+                  <Toggle
+                    label="Replace phone's recent apps"
+                    value={settings.replaceRecents}
+                    onValueChange={(on) => {
+                      update({ replaceRecents: on });
+                      // One permission screen at a time: turn the switch off and on again for the second.
+                      if (!on) return;
+                      if (!LauncherKit?.hasUsageAccess?.()) LauncherKit?.requestUsageAccess?.();
+                      else if (!LauncherKit.isLockServiceOn()) LauncherKit.openLockServiceSettings();
+                    }}
+                  />
+                }
+              />
+            )}
             {toggle('Search bar', 'searchBar', 'A Search button above the bottom icons, and in the app drawer')}
           </Card>
           <Heading>Hidden apps</Heading>

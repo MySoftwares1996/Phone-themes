@@ -6,7 +6,8 @@ jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({
 
 import { Recents } from '../src/components/Recents';
 import { getOpenedApps, recordAppOpened } from '../src/openedApps';
-import { closeAllRecents, recentPackages, toggleLocked } from '../src/recents';
+import { LauncherKit } from '../modules/launcher-kit';
+import { closeAllRecents, closeRecent, recentPackages, toggleLocked } from '../src/recents';
 
 Object.assign(mockFake.kit, { getAppIconAsync: () => Promise.resolve('') });
 beforeEach(() => mockFake.store.clear());
@@ -37,4 +38,18 @@ test('the screen lists recent apps newest first and Close removes the one in fro
   expect(recentPackages()).toEqual(['one']);
   expect(named('Open Two')).toBeUndefined();
   act(() => tree.unmount());
+});
+
+test('with Usage access, apps used anywhere are listed, and a closed one returns when used again', () => {
+  const kit = LauncherKit as unknown as { hasUsageAccess?: () => boolean; getUsedApps?: () => { packageName: string; at: number }[] };
+  let at = 1000;
+  kit.hasUsageAccess = () => true;
+  kit.getUsedApps = () => [{ packageName: 'com.seen.elsewhere', at }];
+  expect(recentPackages()).toEqual(['com.seen.elsewhere']);
+  closeRecent('com.seen.elsewhere');
+  expect(recentPackages()).toEqual([]);
+  at = Date.now() + 1000;
+  expect(recentPackages()).toEqual(['com.seen.elsewhere']);
+  delete kit.hasUsageAccess;
+  delete kit.getUsedApps;
 });

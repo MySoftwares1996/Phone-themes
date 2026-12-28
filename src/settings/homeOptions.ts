@@ -38,6 +38,8 @@ export type HomeOptions = {
   suggestions: boolean;
   /** Swipe up and hold opens the recent apps screen. */
   recentApps: boolean;
+  /** Show the launcher's recent apps in place of the phone's own screen. */
+  replaceRecents: boolean;
   iconSize: (typeof ICON_SIZES)[number];
   /** The home background follows the time of day. */
   dayNight: boolean;
@@ -80,6 +82,7 @@ export const HOME_DEFAULTS: HomeOptions = {
   iconShape: 'system',
   suggestions: false,
   recentApps: true,
+  replaceRecents: false,
   iconSize: 'medium',
   dayNight: true,
   festivals: true,
@@ -123,6 +126,7 @@ export function readHomeOptions(saved: Record<string, unknown>): HomeOptions {
     iconShape: one(saved.iconShape, ICON_SHAPES, d.iconShape),
     suggestions: flag(saved.suggestions, d.suggestions),
     recentApps: flag(saved.recentApps, d.recentApps),
+    replaceRecents: flag(saved.replaceRecents, d.replaceRecents),
     iconSize: one(saved.iconSize, ICON_SIZES, d.iconSize),
     dayNight: flag(saved.dayNight, d.dayNight),
     festivals: flag(saved.festivals, d.festivals),

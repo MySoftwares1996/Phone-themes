@@ -31,7 +31,7 @@ import { closeConfirm } from './src/confirm';
 import { Panel, type PanelKind } from './src/controlcenter/Panel';
 import { closeAppMenu } from './src/appMenu';
 import { Recents } from './src/components/Recents';
-import { hideRecents, useRecentsOpen } from './src/recents';
+import { hideRecents, showRecents, useRecentsOpen } from './src/recents';
 import { runBackLayer } from './src/backStack';
 import { front } from './src/dialer/native';
 import { LauncherSettingsProvider, useLauncherSettings } from './src/settings/LauncherSettings';
@@ -97,6 +97,13 @@ function HomeScreen() {
   }, [settings.controlCenter, settings.notificationCenter]);
   const closePanel = useCallback(() => setPanel(null), []);
   const recentsOpen = useRecentsOpen();
+  useEffect(() => {
+    LauncherKit?.setRecentsOverride?.(settings.replaceRecents);
+  }, [settings.replaceRecents]);
+  useEffect(() => {
+    const sub = LauncherKit?.addListener('onShowRecents', showRecents);
+    return () => sub?.remove();
+  }, []);
   const { homeHandlers, drawer } = useHomeSheets({
     onPanel: openPanel,
     drawerOn: settings.appDrawer,

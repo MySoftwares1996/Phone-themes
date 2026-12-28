@@ -5,10 +5,9 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 
 ## Parked now
 
-`replace-recents.patch`: a switch (Settings > Home screen > Apps, off by default) that shows the launcher's recent apps
-when the phone's own recents screen opens. Needs Usage access, the Accessibility service and a new APK. Apply with
-`git apply pending/replace-recents.patch`. The module compiles; not tried on a phone, so whether ColorOS's recents
-window is caught is unknown (the problem report lists the windows seen, under `LauncherRecents`).
+Nothing. Replacing the phone's recent apps screen went into the APK the owner asked for on 28 Dec (fingerprint
+`86b816df`): OTA updates from this code reach only that APK. Not tried on a phone yet; whether ColorOS's recents window
+is caught is unknown (the problem report lists the windows seen, under `LauncherRecents`).
 
 The step counter, lock screen return fix and plain dark window went into the APK built on 28 Dec (`bb4f0af2`).
 
