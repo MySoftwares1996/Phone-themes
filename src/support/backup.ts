@@ -27,6 +27,8 @@ const KEYS: Record<string, Shape> = {
   themeMode: 'mode',
   ncLook: 'object',
   topSwipe: 'word',
+  chargeReminder: 'word',
+  recentsLocked: 'list',
 };
 const NOTE = /^note:[\w-]+$/;
 
@@ -53,6 +55,8 @@ const NAMES: Record<string, string> = {
   themeMode: 'light or dark choice',
   ncLook: 'notification look',
   topSwipe: 'top swipe switch',
+  chargeReminder: 'charge reminder switch',
+  recentsLocked: 'recent apps',
 };
 export const partNames = (keys: string[]) => [...new Set(keys.map((k) => NAMES[k] ?? 'a note'))].join(', ');
 

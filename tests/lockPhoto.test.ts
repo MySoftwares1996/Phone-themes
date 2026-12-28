@@ -1,0 +1,96 @@
+// The lock screen's photo through choosing, Cancel, depth and Undo theme. The phone's own part is played by a folder
+// of names, with the picker clearing away `lock_photo…` files as the Android code does.
+import { LauncherKit } from '../modules/launcher-kit';
+import { DEFAULT_LOCK, loadLock, loadScreens, saveLock, saveScreens, sharePhoto } from '../src/lockscreen/config';
+import { clearKeptFiles, cutOutLockPhoto, pickLockPhoto, pickWallpaper, whereNow } from '../src/photoWallpaper';
+import { applyTheme, undoTheme } from '../src/settings/themes';
+
+const mockFolder = new Map<string, string>();
+const mockName = (uri: string) => uri.replace('file:///app/', '');
+const mockCut = jest.fn();
+jest.mock('../modules/launcher-kit', () => {
+  const store = new Map<string, string>();
+  return {
+    LauncherKit: { store, getSetting: (k: string) => store.get(k) ?? null, setSetting: (k: string, v: string) => void store.set(k, v) },
+  };
+});
+jest.mock('expo', () => ({
+  requireOptionalNativeModule: () => ({
+    documentDirectory: 'file:///app/',
+    copyAsync: async ({ from, to }: { from: string; to: string }) => {
+      if (!mockFolder.has(mockName(from))) throw new Error('no such file');
+      mockFolder.set(mockName(to), mockFolder.get(mockName(from))!);
+    },
+    deleteAsync: async (uri: string) => void mockFolder.delete(mockName(uri)),
+    readDirectoryAsync: async () => [...mockFolder.keys()],
+  }),
+}));
+
+let clock = 1000;
+const pick = (picture: string | null) =>
+  Object.assign(LauncherKit as object, {
+    pickLockPhotoAsync: async () => {
+      if (!picture) return null;
+      [...mockFolder.keys()].filter((n) => n.startsWith('lock_photo')).forEach((n) => mockFolder.delete(n));
+      const name = `lock_photo_${clock++}.jpg`;
+      mockFolder.set(name, picture);
+      return `file:///app/${name}`;
+    },
+    // As the Android side does: the first such file there is.
+    cutOutLockPhotoAsync: async () => {
+      const name = [...mockFolder.keys()].find((n) => n.startsWith('lock_photo_') && n.endsWith('.jpg'));
+      mockCut(name && mockFolder.get(name));
+      return 'file:///app/lock_photo_front_1.png';
+    },
+  });
+const seen = (uri: string) => mockFolder.get(mockName(uri));
+
+beforeEach(() => {
+  (LauncherKit as unknown as { store: Map<string, string> }).store.clear();
+  mockFolder.clear();
+  mockCut.mockClear();
+  mockFolder.set('lock_photo_1.jpg', 'beach');
+  mockFolder.set('lock_photo_front_1.png', 'beach person');
+  saveLock({ ...DEFAULT_LOCK, wallpaper: 'photo', depth: true, photo: 'file:///app/lock_photo_1.jpg', cutout: 'file:///app/lock_photo_front_1.png' });
+});
+
+test('Cancel after choosing another photo brings the old photo and its cut-out back', async () => {
+  const before = loadScreens();
+  for (const picture of ['hills', 'river']) {
+    pick(picture);
+    const photo = (await pickLockPhoto())!;
+    sharePhoto(photo);
+    expect(seen(loadLock().photo)).toBe(picture);
+  }
+  saveScreens(before.screens.map((s) => ({ ...s, photo: whereNow(s.photo), cutout: whereNow(s.cutout) })), before.at);
+  expect(seen(loadLock().photo)).toBe('beach');
+  expect(seen(loadLock().cutout)).toBe('beach person');
+  // The one never shown again goes the next time the editor opens; those in use stay.
+  await clearKeptFiles();
+  expect([...mockFolder.values()].sort()).toEqual(['beach', 'beach person', 'river']);
+});
+
+test('a home screen photo leaves the lock screen’s photo, cut-out and depth alone', async () => {
+  pick('city');
+  await pickWallpaper('');
+  expect(seen(loadLock().photo)).toBe('beach');
+  expect(seen(loadLock().cutout)).toBe('beach person');
+  await cutOutLockPhoto(loadLock().photo);
+  expect(mockCut).toHaveBeenCalledWith('beach');
+});
+
+test('a photo whose file is gone does not stop a new one from being chosen', async () => {
+  mockFolder.clear();
+  pick('hills');
+  expect(seen((await pickLockPhoto())!)).toBe('hills');
+});
+
+test('Undo theme after a new photo shows the new photo, not a missing file', async () => {
+  const update = jest.fn();
+  applyTheme('midnight', { theme: 'original', iconShape: 'system' }, update);
+  pick('hills');
+  sharePhoto((await pickLockPhoto())!);
+  undoTheme(update);
+  expect(loadLock().wallpaper).toBe('photo');
+  expect(seen(loadLock().photo)).toBe('hills');
+});

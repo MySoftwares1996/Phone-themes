@@ -4,6 +4,11 @@ import { createElement } from 'react';
 import { shared as mockFake } from './helpers';
 
 const mockTorch = jest.fn(() => true);
+// Jest's own stand-in for the phone's files answers nothing; the photo's files are tested in lockPhoto.test.ts.
+jest.mock('expo', () => {
+  const expo = jest.requireActual('expo');
+  return { ...expo, requireOptionalNativeModule: (name: string) => (name === 'ExponentFileSystem' ? null : expo.requireOptionalNativeModule(name)) };
+});
 jest.mock('../modules/launcher-kit', () => ({
   LauncherKit: {
     ...require('./helpers').shared.kit,
@@ -190,7 +195,10 @@ test('depth on your own photo: it is cut out on the phone, shared by the screens
   const tree = await draw(createElement(LockEditor, { onClose: () => {} }));
   act(() => button(tree, 'Customise').props.onPress());
   act(() => button(tree, 'Wallpaper').props.onPress());
-  await act(async () => button(tree, 'Depth effect').props.onPress());
+  await act(async () => {
+    button(tree, 'Depth effect').props.onPress();
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+  });
   expect(loadLock()).toMatchObject({ cutout: 'file:///front.png', depth: true });
   delete LauncherKit.cutOutLockPhotoAsync;
 });

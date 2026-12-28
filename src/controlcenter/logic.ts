@@ -61,8 +61,9 @@ const SECURITY = /new (sign[- ]?in|log[- ]?in|device)|password (was |has been )?
 
 export function categoryOf(n: HistoryItem): Category {
   const words = `${n.title}\n${n.text}`;
-  if (SECURITY.test(words)) return 'security';
+  // Before security: a bank's code message often warns of fraud too, and is still a code to type in.
   if (n.kind === 'otp') return 'otp';
+  if (SECURITY.test(words)) return 'security';
   if (n.kind === 'bill') return 'bills';
   if (UPI_APPS.includes(n.packageName) || /\bUPI\b/.test(words)) return 'upi';
   if (PLAY_APPS.includes(n.packageName)) return 'entertainment';

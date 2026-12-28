@@ -101,4 +101,6 @@ test('Close all goes back to the home screen, and an empty screen lets a tap thr
   expect(open).toBe(false);
   expect(tree.root.findAll((n) => n.props.pointerEvents === 'none').length).toBeGreaterThan(0);
   act(() => tree.unmount());
+  // The two frames showRecentsForPhone waits for.
+  await new Promise((done) => setTimeout(done, 50));
 });

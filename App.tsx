@@ -31,7 +31,7 @@ import { closeConfirm } from './src/confirm';
 import { Panel, type PanelKind } from './src/controlcenter/Panel';
 import { closeAppMenu } from './src/appMenu';
 import { Recents } from './src/components/Recents';
-import { hideRecentsForHome, showRecentsForPhone, useRecentsOpen } from './src/recents';
+import { hideRecentsForHome, showRecentsForPhone, useRecentsAsked, useRecentsOpen } from './src/recents';
 import { runBackLayer } from './src/backStack';
 import { front } from './src/dialer/native';
 import { LauncherSettingsProvider, useLauncherSettings } from './src/settings/LauncherSettings';
@@ -97,6 +97,7 @@ function HomeScreen() {
   }, [settings.controlCenter, settings.notificationCenter]);
   const closePanel = useCallback(() => setPanel(null), []);
   const recentsOpen = useRecentsOpen();
+  const recentsAsked = useRecentsAsked();
   useEffect(() => {
     LauncherKit?.setRecentsOverride?.(settings.replaceRecents);
   }, [settings.replaceRecents]);
@@ -104,10 +105,6 @@ function HomeScreen() {
   useEffect(() => {
     LauncherKit?.setRecentsColors?.(coverColors.split(','));
   }, [coverColors]);
-  useEffect(() => {
-    const sub = LauncherKit?.addListener('onShowRecents', showRecentsForPhone);
-    return () => sub?.remove();
-  }, []);
   const { homeHandlers, drawer } = useHomeSheets({
     onPanel: openPanel,
     drawerOn: settings.appDrawer,
@@ -116,19 +113,30 @@ function HomeScreen() {
   });
   const { controller: drawerController, hide: hideDrawer } = drawer;
 
-  // Home pressed (button or gesture bar): close everything.
-  useEffect(() => {
-    const sub = LauncherKit?.addListener('onHomePress', () => {
-      setHelpOpen(false);
-      setSearchOpen(false);
-      setPanel(null);
-      closeAppMenu();
-      closeConfirm();
-      hideRecentsForHome();
-      hideDrawer();
-    });
-    return () => sub?.remove();
+  const closeSheets = useCallback(() => {
+    setHelpOpen(false);
+    setSearchOpen(false);
+    setPanel(null);
+    closeAppMenu();
+    closeConfirm();
+    hideDrawer();
   }, [hideDrawer]);
+  // Home pressed (button or gesture bar): close everything. Recent apps asked for: the same, or they would open
+  // behind Settings.
+  useEffect(() => {
+    const home = LauncherKit?.addListener('onHomePress', () => {
+      closeSheets();
+      hideRecentsForHome();
+    });
+    const recents = LauncherKit?.addListener('onShowRecents', () => {
+      closeSheets();
+      showRecentsForPhone();
+    });
+    return () => {
+      home?.remove();
+      recents?.remove();
+    };
+  }, [closeSheets]);
 
   // A launcher is the home screen: Back closes the top layer (Updates & help, the app screen, widget edit mode),
   // but never the launcher.
@@ -246,7 +254,7 @@ function HomeScreen() {
         />
       )}
       {panel && <Panel kind={panel} onClose={closePanel} />}
-      {recentsOpen && <Recents apps={shownApps} colors={scenery.colors} photo={settings.photo} />}
+      {recentsOpen && <Recents key={recentsAsked} apps={shownApps} colors={scenery.colors} photo={settings.photo} />}
       <AppMenu />
       <ConfirmDialog />
       <HelpSheet

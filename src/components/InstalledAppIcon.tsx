@@ -34,8 +34,9 @@ export function openApp(packageName: string, { anyway = false, onOpened }: { any
   }
   try {
     // A cloned or work app ("<package>@<profile>") opens in its own profile.
-    if (packageName.includes('@')) LauncherKit?.launchProfileApp(packageName);
-    else IntentLauncher.openApplication(packageName);
+    if (packageName.includes('@')) {
+      if (LauncherKit?.launchProfileApp(packageName) === false) throw new Error('the profile has no such app now');
+    } else IntentLauncher.openApplication(packageName);
     recordAppOpened(packageName);
   } catch (e) {
     // Uninstalled since the list was loaded, or a work app that is paused.
@@ -53,6 +54,8 @@ const readIcon = (kit: NonNullable<typeof LauncherKit>, packageName: string, cor
   kit.getAppIconAsync(packageName, corner);
 
 function remember(key: string, uri: string) {
+  // Not read this time (the app was just being updated): asked for again the next time it is shown.
+  if (!uri) return;
   // Forget the oldest icons past a limit.
   if (iconCache.size >= 800) iconCache.delete(iconCache.keys().next().value as string);
   iconCache.set(key, uri);

@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
   Image,
   Modal,
@@ -20,6 +20,7 @@ import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { LauncherKit } from '../../modules/launcher-kit';
 import { askToConfirm } from '../confirm';
 import { Slider } from '../components/Slider';
+import { clearKeptFiles, cutOutLockPhoto, pickLockPhoto, whereNow } from '../photoWallpaper';
 import { Text } from '../design/systemFont';
 import { noted } from '../support/errorLog';
 import { CITIES } from '../widgets/parts/clock';
@@ -41,6 +42,7 @@ import {
   MAX_WIDGETS,
   removeScreen,
   saveLock,
+  saveScreens,
   shareCutout,
   sharePhoto,
   SIZE_PICKS,
@@ -321,12 +323,15 @@ function Motion({ lock, set }: Setting) {
     if (!LauncherKit?.cutOutLockPhotoAsync) return <Text style={styles.note}>Depth for your own photo comes with the next app install.</Text>;
     const cut = () => {
       setWhy('Working on it…');
-      LauncherKit?.cutOutLockPhotoAsync?.().then((cutout) => {
+      cutOutLockPhoto(lock.photo).then((cutout) => {
         if (!cutout) return setWhy(cutout === '' ? 'Nothing in this photo can sit before the clock without hiding the time.' : 'Not ready yet. Try again in a minute, with internet on.');
         setWhy('');
         shareCutout(cutout);
         set({ cutout, depth: true });
-      }, noted('LockEditor'));
+      }).catch((e) => {
+        noted('LockEditor')(e);
+        setWhy('Could not read this photo. Choose it from your gallery again.');
+      });
     };
     const on = lock.depth && !!lock.cutout;
     return (
@@ -431,8 +436,9 @@ function GalleryButton({ set }: { set: Setting['set'] }) {
       accessibilityLabel="Choose from gallery"
       onPress={() => {
         tap();
-        LauncherKit?.pickLockPhotoAsync?.().then((photo) => {
-          if (!photo) return;
+        pickLockPhoto().then((photo) => {
+          // Closed without a choice: only read again, as the photo's file may have another name now.
+          if (!photo) return set({});
           sharePhoto(photo);
           set({ wallpaper: 'photo', photo, cutout: '' });
         }, noted('LockEditor'));
@@ -751,7 +757,11 @@ export function LockEditor({ onClose, start }: { onClose: () => void; start?: 'c
   // The card in the middle; the one in use when the editor opens.
   const [shown, setShown] = useState(saved.at);
   const [lock, setLock] = useState(loadLock);
-  const [before, setBefore] = useState(loadLock);
+  // Every screen, since a photo chosen here goes to all of them.
+  const [before, setBefore] = useState(loadScreens);
+  useEffect(() => {
+    clearKeptFiles().catch(noted('LockEditor'));
+  }, []);
   // Applied to the newest settings, not the ones drawn: a chosen photo arrives after the chooser closes.
   const set = useCallback((patch: Partial<LockConfig>) => {
     const next = { ...loadLock(), ...patch };
@@ -769,7 +779,7 @@ export function LockEditor({ onClose, start }: { onClose: () => void; start?: 'c
     tap();
     chooseScreen(shown);
     reread();
-    setBefore(loadLock());
+    setBefore(loadScreens());
     setPage('edit');
   };
   const newScreen = () => {
@@ -927,7 +937,7 @@ export function LockEditor({ onClose, start }: { onClose: () => void; start?: 'c
             <Pressable
               accessibilityRole="button"
               onPress={() => {
-                saveLock(before);
+                saveScreens(before.screens.map((s) => ({ ...s, photo: whereNow(s.photo), cutout: whereNow(s.cutout) })), before.at);
                 leaveEdit();
               }}
               hitSlop={8}

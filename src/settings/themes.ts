@@ -105,6 +105,8 @@ export function undoTheme(update: Update) {
   const before = themeBefore();
   if (!before) return;
   update({ theme: readThemeId(before.theme), iconShape: before.iconShape, dayNight: before.dayNight ?? false, photo: before.photo ?? '' });
-  saveLock(before.lock);
+  // The photo stays the one of now: the file from before may be gone.
+  const { photo, cutout } = loadLock();
+  saveLock({ ...before.lock, photo, cutout });
   LauncherKit?.setSetting(BEFORE, '');
 }

@@ -47,9 +47,14 @@ export function recentPackages(): string[] {
 
 export const lockedRecents = () => read(LOCKED);
 
+/** Android's list goes back one day: an app closed before that needs no remembering. */
+const FORGET_MS = 2 * 24 * 3600_000;
+
 export function closeRecent(packageName: string) {
   write(CLOSED, [...read(CLOSED).filter((p) => p !== packageName), packageName]);
-  LauncherKit?.setSetting(CLOSED_AT, JSON.stringify({ ...closedAt(), [packageName]: Date.now() }));
+  const now = Date.now();
+  const lately = Object.entries(closedAt()).filter(([, at]) => now - at < FORGET_MS);
+  LauncherKit?.setSetting(CLOSED_AT, JSON.stringify({ ...Object.fromEntries(lately), [packageName]: now }));
 }
 
 /** Everything but the locked ones. */
@@ -82,12 +87,16 @@ export const showRecents = () => setOpen(true);
 export const hideRecents = () => setOpen(false);
 
 let askedByPhone = 0;
+let asked = 0;
 /** The phone's own recents screen was opened: ours goes in its place. */
 export function showRecentsForPhone() {
   askedByPhone = Date.now();
   // Kept in the problem report: without it there is no telling whether the phone's screen was noticed.
   noted('Recents')(new Error('asked to show in place of the phone screen'));
-  setOpen(true);
+  asked += 1;
+  // Already open (an app was opened from a notification meanwhile): shown afresh, with the list as it is now.
+  if (open) listeners.forEach((l) => l());
+  else setOpen(true);
   // Two frames on, ours is on screen.
   requestAnimationFrame(() => requestAnimationFrame(() => LauncherKit?.recentsShown?.()));
 }
@@ -96,11 +105,10 @@ export function hideRecentsForHome() {
   if (Date.now() - askedByPhone < 1500) return noted('Recents')(new Error('kept open through a Home press'));
   setOpen(false);
 }
-export const useRecentsOpen = () =>
-  useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => void listeners.delete(l);
-    },
-    () => open,
-  );
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => void listeners.delete(l);
+};
+export const useRecentsOpen = () => useSyncExternalStore(subscribe, () => open);
+/** How many times the phone asked for the screen: a new number, a new list. */
+export const useRecentsAsked = () => useSyncExternalStore(subscribe, () => asked);
