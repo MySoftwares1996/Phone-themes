@@ -27,6 +27,8 @@ const folderOf = (fs: Files) => fs.documentDirectory.replace(/\/?$/, '/');
 /** Files that got another name since the launcher started: the old address, and where it is now. */
 const moved = new Map<string, string>();
 export const whereNow = (address: string) => moved.get(address) ?? address;
+/** The number in the newest kept file's name: never the same one twice, or a kept photo would be written over. */
+let newest = 0;
 
 /**
  * The lock screen's picker clears away its own earlier files (the photo and its cut-out, named `lock_photo…`) each
@@ -36,9 +38,9 @@ async function keepLockFiles(fs: Files) {
   const { screens, at } = loadScreens();
   const inUse = new Set(screens.flatMap((s) => [s.photo, s.cutout]).filter((f) => f.includes('/lock_photo')));
   if (!inUse.size) return;
-  let n = Date.now();
   for (const file of inUse) {
-    const kept = `${folderOf(fs)}kept_${n++}${file.slice(file.lastIndexOf('.'))}`;
+    newest = Math.max(Date.now(), newest + 1);
+    const kept = `${folderOf(fs)}kept_${newest}${file.slice(file.lastIndexOf('.'))}`;
     try {
       await fs.copyAsync({ from: file, to: kept });
       moved.set(file, kept);

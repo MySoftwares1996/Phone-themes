@@ -6,7 +6,7 @@ import {Text, TextInput} from '../../design/systemFont';
 import {ActionSheet, Avatar, Button, Confirm, Glass, SheetAction} from '../components/ui';
 import {Icon, IconName} from '../components/Icon';
 import {useData} from '../data';
-import {Native, onBack} from '../native';
+import {Native, front, onBack} from '../native';
 import {P, ask} from '../permissions';
 import {toast} from '../toast';
 import {useTheme} from '../theme';
@@ -109,13 +109,15 @@ export function ContactEditor({
     if (changed) setDiscard(true);
     else onCancel();
   }, [changed, onCancel]);
+  // Opened from the call-ended page, the editor is on the call screen: Back must ask before discarding there too.
+  const [home] = useState(() => front() ?? 'dialer');
   useEffect(() => {
-    const sub = onBack('dialer', () => {
+    const sub = onBack(home, () => {
       cancel();
       return true;
     });
     return () => sub.remove();
-  }, [cancel]);
+  }, [cancel, home]);
 
   // `busy` arrives only after the permission is answered: a second tap before then saved the contact twice.
   const saving = useRef(false);

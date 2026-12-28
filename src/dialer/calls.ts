@@ -1,6 +1,10 @@
 import {useEffect, useState} from 'react';
 import {AudioState, CallUi, EndedCall, Native, onNative, quiet} from './native';
 
+/** When this recording began. Kept outside the screens, which Android may draw afresh during a call. */
+let recordingBegan = 0;
+export const recordingSince = () => (recordingBegan ||= Date.now());
+
 /** Live call / audio / ended / recording state mirrored from the native CallManager. */
 export function useCallState() {
   const [ui, setUi] = useState<CallUi | null>(null);
@@ -19,7 +23,11 @@ export function useCallState() {
       }),
       onNative<AudioState>('callAudio', v => { live.audio = true; setAudio(v); }),
       onNative<EndedCall>('callEnded', v => { live.ended = true; setEnded(v); }),
-      onNative<boolean>('recording', v => { live.rec = true; setRecording(v === true); }),
+      onNative<boolean>('recording', v => {
+        live.rec = true;
+        recordingBegan = v === true ? Date.now() : 0;
+        setRecording(v === true);
+      }),
     ];
     Native.callState().then(v => alive && !live.ui && setUi(v)).catch(quiet);
     Native.callAudio().then(v => alive && !live.audio && setAudio(v)).catch(quiet);

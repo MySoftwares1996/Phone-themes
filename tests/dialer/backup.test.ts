@@ -22,6 +22,8 @@ test('a wrong kind of value or an unknown setting is never restored', () => {
 test('install-specific and lock settings are not carried over', () => {
   expect(acceptable('app_lock', true)).toBe(false);
   expect(acceptable('focus_until', '1700000000000')).toBe(false);
+  // Without the time it ends at, a Focus that was on would never end, and calls would not ring.
+  expect(acceptable('focus_now', true)).toBe(false);
   expect(acceptable('call_style', 1)).toBe(true);
   expect(acceptable('call_style', '1')).toBe(false);
 });

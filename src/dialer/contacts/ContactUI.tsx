@@ -25,9 +25,10 @@ interface Page {
 
 /**
  * Contact pages and the contact editor, stacked over the app (slide in from the right, Back closes the
- * top one). With `pages={false}` (the call screen) only the editor is available.
+ * top one). With `pages={false}` (the call screen) only the editor is available. While `covered` (a call came in
+ * during editing) what is open steps aside, so it never lies over the buttons to answer; what was typed is kept.
  */
-export function ContactUIProvider({children, pages = true}: {children: React.ReactNode; pages?: boolean}) {
+export function ContactUIProvider({children, pages = true, covered = false}: {children: React.ReactNode; pages?: boolean; covered?: boolean}) {
   const [stack, setStack] = useState<Page[]>([]);
   const [offer, setOffer] = useState<string | null>(null);
   const [picker, setPicker] = useState<{title: string; onPick: (p: ContactPerson) => void} | null>(null);
@@ -75,7 +76,7 @@ export function ContactUIProvider({children, pages = true}: {children: React.Rea
     <ContactCtx.Provider value={api}>
       {children}
       {stack.map(p => (
-        <PageFrame key={p.key} closing={p.closing} onGone={() => gone(p.key)}>
+        <PageFrame key={p.key} closing={p.closing} hidden={covered} onGone={() => gone(p.key)}>
           {p.route.kind === 'contact' || p.route.kind === 'number' ? (
             <ContactPage route={p.route} onBack={() => close(p.key)} />
           ) : (
@@ -128,7 +129,7 @@ export function ContactUIProvider({children, pages = true}: {children: React.Rea
 }
 
 /** Full-screen page that slides in from the right and out again when closing. */
-function PageFrame({children, closing, onGone}: {children: React.ReactNode; closing: boolean; onGone: () => void}) {
+function PageFrame({children, closing, hidden, onGone}: {children: React.ReactNode; closing: boolean; hidden: boolean; onGone: () => void}) {
   const t = useTheme();
   const {width} = useWindowDimensions();
   const x = useRef(new Animated.Value(width)).current;
@@ -141,7 +142,7 @@ function PageFrame({children, closing, onGone}: {children: React.ReactNode; clos
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [closing]);
   return (
-    <Animated.View pointerEvents={closing ? 'none' : 'auto'} style={[StyleSheet.absoluteFill, {backgroundColor: t.bg, transform: [{translateX: x}]}]}>
+    <Animated.View pointerEvents={closing ? 'none' : 'auto'} style={[StyleSheet.absoluteFill, {backgroundColor: t.bg, transform: [{translateX: x}]}, hidden && {display: 'none'}]}>
       <Aurora />
       {children}
     </Animated.View>

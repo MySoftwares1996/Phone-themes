@@ -11,7 +11,7 @@ import {PermissionCard} from './PermissionCard';
 import {useContactUI} from '../contacts/ContactUI';
 import {useData} from '../data';
 import {useDial} from '../dialing';
-import {Native, quiet} from '../native';
+import {Native, onFront, quiet} from '../native';
 import {P, ask, usePermission} from '../permissions';
 import {useNeedsDefault} from '../needsDefault';
 import {toast} from '../toast';
@@ -62,6 +62,10 @@ export function RecentsScreen() {
   const [menu, setMenu] = useState<CallGroup | null>(null);
   const [del, setDel] = useState<CallGroup | null>(null);
 
+  // "Today" and the times turn over at midnight: looked at again each time the phone app comes to the front.
+  const [day, setDay] = useState(() => new Date().toDateString());
+  useEffect(() => onFront(screen => screen === 'dialer' && setDay(new Date().toDateString())), []);
+
   const groups = useMemo(() => {
     const base = groupCalls(
       filter === 1
@@ -79,7 +83,8 @@ export function RecentsScreen() {
       const who = resolve(g.latest, index);
       return who.name?.toLowerCase().includes(q.toLowerCase()) === true || (digits.length > 0 && digitsOnly(g.latest.number).includes(digits));
     });
-  }, [recents, filter, deferred, index, recs]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a new day draws every row again
+  }, [recents, filter, deferred, index, recs, day]);
 
   const items = useMemo<Item[]>(() => {
     const rows = toRows(groups, Date.now());
@@ -104,7 +109,8 @@ export function RecentsScreen() {
       hours[new Date(r.date).getHours()] += r.durationSec;
     }
     return {calls, missed, talk, hours};
-  }, [recents]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a new day starts from nothing
+  }, [recents, day]);
   const missedCount = useMemo(() => recents.filter(r => isMissed(r.type)).length, [recents]);
 
   // The shrunken tab bar's search button: jump to the top and open the keyboard on the search field.

@@ -49,8 +49,11 @@ export function Board({
   // With one centre off, its side of the top swipe opens Android's; with both off there is nothing to catch.
   const centre = (key: 'notificationCenter' | 'controlCenter') => (on: boolean) => {
     const next = { ...settings, [key]: on };
+    const was = settings.notificationCenter || settings.controlCenter;
+    const is = next.notificationCenter || next.controlCenter;
     update({ [key]: on });
-    LauncherKit?.setSetting('topSwipe', next.notificationCenter || next.controlCenter ? 'on' : 'off');
+    // Only the last one off, or the first one on, changes it: a swipe switched off by hand stays off.
+    if (was !== is) LauncherKit?.setSetting('topSwipe', is ? 'on' : 'off');
   };
   /** A tile for a switch that works through the Accessibility permission. */
   const service = (title: string, icon: ComponentProps<typeof SwitchTile>['icon'], item: { on: boolean; needs: boolean; press: () => void }) => (

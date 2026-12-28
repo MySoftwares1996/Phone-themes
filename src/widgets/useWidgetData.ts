@@ -330,7 +330,9 @@ export function useNowPlaying(active: boolean) {
     if (!LauncherKit) return;
     try {
       const access = LauncherKit.hasNotificationAccess();
-      const playing = access ? LauncherKit.getNowPlaying() : null;
+      const found = access ? LauncherKit.getNowPlaying() : null;
+      // An app can leave an empty player behind (Google's voice search does): paused with no song is nothing playing.
+      const playing = found && (found.playing || found.title?.trim()) ? found : null;
       if (playing?.packageName) rememberMusic(playing);
       // The same song in the same state: keep what is there, so nothing redraws every two seconds.
       setState((was) => (was.access === access && JSON.stringify(was.playing) === JSON.stringify(playing) ? was : { access, playing }));

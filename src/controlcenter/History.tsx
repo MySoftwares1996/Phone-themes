@@ -177,7 +177,11 @@ export function History({ cc }: { cc: Cc }) {
             }}
             label={(p) => PRIORITY_LABELS[p]}
           />
-          <Button title="Never save this app" quiet onPress={() => save({ excluded: [...new Set([...settings.excluded, n.packageName])] })} />
+          {settings.excluded.includes(n.packageName) ? (
+            <Note>{`${n.appName} is not saved any more. History settings can allow it again.`}</Note>
+          ) : (
+            <Button title="Never save this app" quiet onPress={() => save({ excluded: [...new Set([...settings.excluded, n.packageName])] })} />
+          )}
         </View>
       )}
     </View>

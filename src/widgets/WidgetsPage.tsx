@@ -134,13 +134,19 @@ class Jiggle {
   }
 }
 
+/** A corner moved less than this has not been dragged that way: a touch alone changes nothing. */
+const STILL = 12;
+
 /** The shape a corner drag asks for: Full past 1.5 units wide; the height snaps to the nearest step. */
-function shapeForDrag(widget: PlacedWidget, unit: number, factor: number, dx: number, dy: number): Shape {
+export function shapeForDrag(widget: PlacedWidget, unit: number, factor: number, dx: number, dy: number): Shape {
+  const now = lookOf(widget);
   const { width, height } = frameOf(widget.size, unit, factor);
-  const wide = width + dx > unit * 1.5;
   const ratio = (height + dy) / unit;
-  const height_: Look['height'] = ratio < 0.8 ? 'short' : ratio < 1.25 ? 'normal' : ratio < 1.75 ? 'tall' : 'double';
-  const look: Look = { width: wide ? 'full' : 'half', height: height_ };
+  const look: Look = {
+    width: Math.abs(dx) < STILL ? now.width : width + dx > unit * 1.5 ? 'full' : 'half',
+    // Some widgets are lower than a square as they come (a battery, music): only a drag up or down asks for a step.
+    height: Math.abs(dy) < STILL ? now.height : ratio < 0.8 ? 'short' : ratio < 1.25 ? 'normal' : ratio < 1.75 ? 'tall' : 'double',
+  };
   return (
     shapeFor(widget.type, look) ??
     shapeFor(widget.type, { ...look, width: 'full' }) ??

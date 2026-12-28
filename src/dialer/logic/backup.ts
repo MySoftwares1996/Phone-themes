@@ -2,8 +2,9 @@ import {PREF_DEFAULTS} from '../prefSchema';
 
 /** Settings backup: the app's saved settings as one piece of text you can keep anywhere. */
 const MARK = 'dialer-backup';
-// Things that describe this install rather than the person's choices.
-const SKIP = new Set(['onboarded', 'consent', 'focus_until', 'app_lock']);
+// Things that describe this install or this moment rather than the person's choices. "Focus Now" without its end time
+// would come back as "until I turn it off" and keep calls silent.
+const SKIP = new Set(['onboarded', 'consent', 'focus_now', 'focus_until', 'app_lock']);
 
 type Value = boolean | number | string;
 

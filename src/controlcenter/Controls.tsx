@@ -717,6 +717,8 @@ export function Controls({ cc, onClose }: {
               nestedScrollEnabled
               showsHorizontalScrollIndicator={false}
               style={{ width: wide }}
+              // Back from another page of the panel: where it was left, as the dots say.
+              contentOffset={{ x: onRestPage * wide, y: 0 }}
               onMomentumScrollEnd={(e) => setRestPage(Math.round(e.nativeEvent.contentOffset.x / wide))}
               accessibilityLabel={`Shortcuts, page ${onRestPage + 1} of ${restPages.length}`}
             >

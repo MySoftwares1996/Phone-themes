@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState} from 'react';
 import {StatusBar, View, useWindowDimensions} from 'react-native';
 import {Text, TextInput} from '../../design/systemFont';
-import {useCallState} from '../calls';
+import {recordingSince, useCallState} from '../calls';
 import {CALL_STATE, CallUi, Native, ROUTE, quiet, onBack} from '../native';
 import {P, ask} from '../permissions';
 import {getPref, loadPrefs, setPref} from '../prefs';
@@ -23,15 +23,13 @@ import {Sky} from './Sky';
 
 const KEY_LETTERS: Record<string, string> = {'1': '', '2': 'ABC', '3': 'DEF', '4': 'GHI', '5': 'JKL', '6': 'MNO', '7': 'PQRS', '8': 'TUV', '9': 'WXYZ', '*': '', '0': '+', '#': ''};
 
-/** When this recording began. Kept outside the screen, which Android may draw afresh during a call. */
-let recordingSince = 0;
-
 /** The full-screen call UI hosted by InCallActivity (always dark, works over the lock screen). */
 export default function InCallRoot() {
+  const {ui} = useCallState();
   return (
     <View style={{flex: 1}}>
       <ForcedTheme.Provider value={DARK}>
-        <ContactUIProvider pages={false}>
+        <ContactUIProvider pages={false} covered={ui !== null}>
           <CallScreen />
         </ContactUIProvider>
       </ForcedTheme.Provider>
@@ -131,14 +129,9 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
       </View>
     );
 
-  const [recStart, setRecStart] = useState(() => recordingSince || Date.now());
+  const [recStart, setRecStart] = useState(() => Date.now());
   useEffect(() => {
-    if (!recording) {
-      recordingSince = 0;
-      return;
-    }
-    recordingSince ||= Date.now();
-    setRecStart(recordingSince);
+    if (recording) setRecStart(recordingSince());
   }, [recording]);
 
   // Buttons answer at once; the phone's confirmation (which can take a moment) replaces the guess.

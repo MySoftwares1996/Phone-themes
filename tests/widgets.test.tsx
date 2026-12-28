@@ -13,7 +13,7 @@ jest.mock('../modules/launcher-kit', () => {
 
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 
-import { WidgetsPage } from '../src/widgets/WidgetsPage';
+import { shapeForDrag, WidgetsPage } from '../src/widgets/WidgetsPage';
 import { WIDGET_INFO, type PlacedWidget, type WidgetType } from '../src/widgets/widgetLayout';
 import { WidgetView } from '../src/widgets/widgets';
 import { useAskingWidgets } from '../src/widgets/askRows';
@@ -115,4 +115,12 @@ test('widgets on a second home screen get dots, and Home goes back to the first'
   const dots = () => tree.root.findAll((n) => typeof n.type === 'string' && /^Home screen \d/.test(n.props.accessibilityLabel ?? ''))[0];
   expect(dots().props.accessibilityLabel).toBe('Home screen 1 of 2');
   act(() => tree.unmount());
+});
+
+test('touching a resize corner without dragging it keeps the widget as it is', () => {
+  const battery: PlacedWidget = { id: 'b', type: 'battery', size: 'small' };
+  expect(shapeForDrag(battery, 160, 0.72, 0, 0)).toEqual({ size: 'small' });
+  expect(shapeForDrag({ id: 'm', type: 'music', size: 'medium' }, 160, 0.7, 3, -4)).toEqual({ size: 'medium' });
+  // A real drag still changes it.
+  expect(shapeForDrag(battery, 160, 0.72, 150, 0).size).toBe('medium');
 });
