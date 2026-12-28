@@ -106,7 +106,7 @@ Android's own lock as the screen goes off; the PIN or fingerprint stays Android'
 "Phone Themes lock screen", which only notices the screen turning off and reads nothing on it. It lists every notification by app and sender; the message stays hidden. Swipe one left to clear it, or right to open it after unlocking. Notifications can be grouped by app, and the lock screen can show your own note, a "day ring" clock and a background that follows the time and weather. Settings has one-tap Themes and a Phone check. There is a Clear all button, a tap opens a notification, the screen dims from 10 pm to 6 am and fades in on waking. The same service shows the charging animation (a ring with liquid inside) on every screen when the charger goes in or out; Settings has its switch.
 
 Permissions, each asked for only when its widget is tapped: calendar, rough location, contacts, call history, phone
-(calling with one tap). Music and an app's latest notification need Android's "Notification access".
+(calling with one tap), physical activity (the Steps widget counts today's steps with the phone's step counter). Music and an app's latest notification need Android's "Notification access".
 `tests/nativeModule.test.ts` compares the app's and the Android code's lists of functions and pins the permissions.
 
 Settings → Control Center (`src/controlcenter/`, a second module class in the same library) switches the torch, sound,
