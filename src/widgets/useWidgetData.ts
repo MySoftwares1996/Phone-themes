@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, PermissionsAndroid, Platform } from 'react-native';
+import { AppState, PermissionsAndroid, Platform, ToastAndroid } from 'react-native';
 
 import { LauncherKit, type CalendarEvent, type Contact, type NowPlaying, type PhoneStatus, type RecentCall } from '../../modules/launcher-kit';
 import { noted } from '../support/errorLog';
@@ -456,7 +456,13 @@ export function useSteps(active: boolean): Steps {
   usePoll(active && supported, 15000, load);
   const requestAccess = useCallback(() => {
     PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.ACTIVITY_RECOGNITION)
-      .then(() => load())
+      .then((answer) => {
+        if (answer === PermissionsAndroid.RESULTS.GRANTED) return load();
+        // Refused for good, Android no longer shows its question: say where to allow it, or a tap would do nothing.
+        if (answer === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN && Platform.OS === 'android') {
+          ToastAndroid.show('Allow Physical activity for this app in Settings', ToastAndroid.LONG);
+        }
+      })
       .catch(noted('Widgets'));
   }, [load]);
   return { count, supported, needsPermission, requestAccess };
