@@ -120,9 +120,11 @@ export function MusicWidget({ widget, width, height, line, active, apps, editing
           <Text numberOfLines={1} style={[styles.title, { fontSize: 14.5 * s, marginTop: 3 }]}>
             {name ? `Resume ${name}` : 'Nothing playing'}
           </Text>
-          <Text numberOfLines={1} style={[styles.muted, { fontSize: 12 * s }]}>
-            {last?.title && name ? `Last played: ${last.title}` : 'Play music in any app'}
-          </Text>
+          {(!name || !!last?.title) && (
+            <Text numberOfLines={1} style={[styles.muted, { fontSize: 12 * s }]}>
+              {name ? `Last played: ${last?.title}` : 'Play music in any app'}
+            </Text>
+          )}
           {medium && name && <View style={styles.mt8}>{playCircle(false, resume)}</View>}
         </View>
       </Shell>

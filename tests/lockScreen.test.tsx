@@ -96,7 +96,7 @@ test('the editor saves each choice at once', async () => {
   saveLock(DEFAULT_LOCK);
   const tree = await draw(createElement(LockEditor, { onClose: () => {} }));
   // The saved screens as cards, then the screen itself, then a list for the rest.
-  act(() => button(tree, 'Customise').props.onPress());
+  act(() => button(tree, 'Customize').props.onPress());
   act(() => button(tree, 'More').props.onPress());
   act(() => button(tree, 'Clock').props.onPress());
   act(() => button(tree, 'Tall solid').props.onPress());
@@ -138,7 +138,7 @@ test('a clock style that is gone becomes the usual one, keeping the colour', () 
 test('editing on the screen: widgets and buttons are added, moved and taken off, and Cancel puts it back', async () => {
   saveLock(DEFAULT_LOCK);
   const tree = await draw(createElement(LockEditor, { onClose: () => {} }));
-  act(() => button(tree, 'Customise').props.onPress());
+  act(() => button(tree, 'Customize').props.onPress());
   act(() => button(tree, 'Add widgets').props.onPress());
   act(() => button(tree, 'Add Battery').props.onPress());
   act(() => button(tree, 'Add World clock').props.onPress());
@@ -156,7 +156,7 @@ test('editing on the screen: widgets and buttons are added, moved and taken off,
 test('tapping the clock while editing opens its font and colour; style and motion stay in their sections', async () => {
   saveLock(DEFAULT_LOCK);
   const tree = await draw(createElement(LockEditor, { onClose: () => {} }));
-  act(() => button(tree, 'Customise').props.onPress());
+  act(() => button(tree, 'Customize').props.onPress());
   act(() => button(tree, 'Font and colour').props.onPress());
   act(() => button(tree, 'Rose').props.onPress());
   act(() => button(tree, 'Close font and colour').props.onPress());
@@ -193,7 +193,7 @@ test('depth on your own photo: it is cut out on the phone, shared by the screens
   LauncherKit.cutOutLockPhotoAsync = jest.fn(() => Promise.resolve('file:///front.png'));
   saveLock({ ...DEFAULT_LOCK, wallpaper: 'photo', photo: 'file:///photo.jpg' });
   const tree = await draw(createElement(LockEditor, { onClose: () => {} }));
-  act(() => button(tree, 'Customise').props.onPress());
+  act(() => button(tree, 'Customize').props.onPress());
   act(() => button(tree, 'Wallpaper').props.onPress());
   await act(async () => {
     button(tree, 'Depth effect').props.onPress();

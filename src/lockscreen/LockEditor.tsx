@@ -775,7 +775,7 @@ export function LockEditor({ onClose, start }: { onClose: () => void; start?: 'c
     setShown(next.at);
     setLock(loadLock());
   };
-  const customise = () => {
+  const customize = () => {
     tap();
     chooseScreen(shown);
     reread();
@@ -900,8 +900,8 @@ export function LockEditor({ onClose, start }: { onClose: () => void; start?: 'c
         ))}
       </View>
       <View style={styles.cardButtons}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Customise" onPress={customise} style={({ pressed }) => [styles.customise, pressed && { opacity: 0.7 }]}>
-          <Text style={styles.customiseText}>Customise</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Customize" onPress={customize} style={({ pressed }) => [styles.customize, pressed && { opacity: 0.7 }]}>
+          <Text style={styles.customizeText}>Customize</Text>
         </Pressable>
         {saved.screens.length < MAX_SCREENS && (
           <Pressable accessibilityRole="button" accessibilityLabel="Add a screen" onPress={newScreen} style={styles.plus}>
@@ -1110,8 +1110,8 @@ const styles = StyleSheet.create({
   plus: { width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
   // The Collections page: small capitals at the top, glass buttons at the foot, as on the iOS wallpaper page.
   collectionsTitle: { flex: 1, color: '#fff', fontSize: 13, fontWeight: '600', letterSpacing: 1.6, textAlign: 'center' },
-  customise: { width: 262, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
-  customiseText: { color: '#fff', fontSize: 17, fontWeight: '600' },
+  customize: { width: 262, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
+  customizeText: { color: '#fff', fontSize: 17, fontWeight: '600' },
   glassPair: { flexDirection: 'row', gap: 8, marginTop: 18 },
   glassPick: { flex: 1, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.06)' },
   glassPickOn: { backgroundColor: 'rgba(255,255,255,0.22)' },

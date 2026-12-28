@@ -299,7 +299,7 @@ test('a swipe down opens the launcher’s own panels, each with its contents', a
     r = create(<Panel kind="notifications" onClose={() => {}} />);
   });
   // Only the heading and what is on the phone: no tabs, no card when empty, no buttons under the list.
-  expect(shows('Notification Centre')).toBe(true);
+  expect(shows('Notification Center')).toBe(true);
   for (const gone of ['caught up', 'Customize', 'History', 'Controls']) expect(shows(gone)).toBe(false);
 });
 

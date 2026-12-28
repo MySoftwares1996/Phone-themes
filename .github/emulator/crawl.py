@@ -309,7 +309,7 @@ def crawl_pickers():
 
 
 # The saved screens as cards, the chosen one edited on itself, and "More" with a list for each part.
-EDITOR = ['@settings', LOCK_TILE, r'Customize(,.*)?', r'Customise']
+EDITOR = ['@settings', LOCK_TILE, r'Customize(,.*)?', r'Customize']
 
 
 def crawl_editor():

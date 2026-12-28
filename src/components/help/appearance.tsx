@@ -9,7 +9,7 @@ import { PANEL_BLURS, PANEL_CLEAR_MAX } from '../../settings/homeOptions';
 import { useLauncherSettings } from '../../settings/LauncherSettings';
 import { Segmented } from '../Segmented';
 import { Slider } from '../Slider';
-import { ACCENT, Card, DIM, FILL, Heading } from './ui';
+import { ACCENT, Card, DIM, FILL, Heading, INK } from './ui';
 
 const NAMES: Record<ThemeMode, string> = { light: 'Light', dark: 'Dark', auto: 'Automatic' };
 const BLUR_NAMES = { light: 'Light', medium: 'Medium', strong: 'Strong' } as const;
@@ -42,11 +42,12 @@ export function Appearance() {
               accessibilityLabel="See-through panels"
               value={settings.panelClear / PANEL_CLEAR_MAX}
               onChange={(v) => update({ panelClear: Math.round(v * PANEL_CLEAR_MAX * 100) / 100 })}
-              icon={() => <Ionicons name="water" size={18} color="#FFFFFF" />}
+              icon={(shown) => <Ionicons name="water" size={18} color={shown > 0.12 ? '#FFFFFF' : DIM} />}
               trackColor={FILL}
               fillColor={ACCENT}
               style={{ height: 40, borderRadius: 20 }}
               showValue
+              valueColor={INK}
             />
           </View>
         )}

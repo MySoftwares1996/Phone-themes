@@ -119,6 +119,7 @@ export function Slider({
   fillColor,
   style,
   showValue,
+  valueColor = '#FFFFFF',
   gloss,
 }: {
   value: number;
@@ -129,6 +130,8 @@ export function Slider({
   icon: (shown: number) => ReactNode;
   /** While dragging, the value as a percentage at the far end of the track. */
   showValue?: boolean;
+  /** The percentage's colour on the empty track. */
+  valueColor?: ColorValue;
   /** Glass track with a lit edge and a glossy fill (the control centre). */
   gloss?: boolean;
   accessibilityLabel: string;
@@ -202,7 +205,7 @@ export function Slider({
       </View>
       {showValue && dragValue != null && (
         <View pointerEvents="none" style={vertical ? styles.valueVertical : styles.valueHorizontal}>
-          <Text style={[styles.value, { color: shown > (vertical ? 0.85 : 0.8) ? '#1C1C1E' : '#FFFFFF' }]}>{Math.round(shown * 100)}%</Text>
+          <Text style={[styles.value, { color: shown > (vertical ? 0.85 : 0.8) ? '#FFFFFF' : valueColor }]}>{Math.round(shown * 100)}%</Text>
         </View>
       )}
     </View>

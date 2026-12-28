@@ -209,7 +209,7 @@ test('PT-06: tapping a lock screen notification opens it', async () => {
 test('PT-06: a notification that can no longer be opened still unlocks', async () => {
   mockOpenNote.mockReturnValueOnce(false);
   const tree = await draw(<LockScreen config={{ ...DEFAULT_LOCK, notes: 'stack' }} />);
-  await press(tree, 'Chat, 1 notifications');
+  await press(tree, 'Chat, 1 notification');
   expect(mockUnlock).toHaveBeenCalledTimes(1);
 });
 

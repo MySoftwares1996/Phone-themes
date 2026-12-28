@@ -270,6 +270,8 @@ animations 0
 # Holding a widget opens its menu; "Move widgets" there starts editing.
 hold_at() { adb shell input swipe "$1" "$2" "$1" "$2" 900; sleep 2; tap_node "^Move widgets$"; sleep 2; }
 hold_widget() { hold_at $((W / 4)) $((H * 19 / 100)); }
+# The "Swipe is off" card lies over the top widgets until it is answered.
+tap_node "^Not now$" && sleep 1
 home; adb shell input swipe $((W / 2)) $((H * 72 / 100)) $((W / 2)) $((H * 72 / 100)) 900; sleep 2
 expect "Phone check" "Holding empty space opens Settings, not widget editing"
 home; hold_widget; shot widget-editing
@@ -305,6 +307,7 @@ open_drawer; shot drawer-after-editing
 expect "Social" "Swipe up works after widget editing"
 log "== App Library"
 open_drawer
+if ! see "Social"; then note "The first swipe up after Home opened nothing"; open_drawer; fi
 shot app-library
 expect "Social" "Swipe up opens the App Library"
 # The first group name that is a button: a box always has its name under it.
@@ -425,7 +428,8 @@ if social && hold_node "^Gmail$"; then
   else
     fail "No Create and move button (is it under the keyboard?)"
   fi
-  if social && hold_node "^Gmail$"; then
+  social; hold_node "^Gmail$" || { note "Gmail was not there to hold at first"; social; hold_node "^Gmail$"; }
+  if [ $? -eq 0 ]; then
     sleep 2; tap_node "^App info$"; sleep 4; shot app-info
     case "$(resumed)" in
       *settings*) pass "App info opens the phone's page for the app" ;;
@@ -454,7 +458,7 @@ if themes_page; then
   shot themes-page
   expect "Day and night" "Themes has Day and night"
   expect "Festival looks" "Themes has Festival looks"
-  if tap_node "^Photo wallpaper"; then
+  if reach "^Home screen photo"; then
     sleep 5; shot photo-picker
     if ! tap_node "^themeswall"; then
       note "Picture on the phone: $(sh_ ls /sdcard/Pictures | tr '\n' ' ')"
@@ -475,7 +479,7 @@ if themes_page; then
       back; back
     fi
   else
-    fail "No Photo wallpaper row"
+    fail "No Home screen photo row"
   fi
 else
   shot no-themes-page; fail "Settings, Themes did not open"
@@ -888,7 +892,7 @@ if open_settings && tap_node "^Customize lock screen$"; then
   if tap_node "^Customize(,|$)"; then
     sleep 3; shot editor-cards
     expect "COLLECTIONS" "The saved screens show as cards"
-    tap_node "^Customise$"; sleep 3; shot editor
+    tap_node "^Customize$"; sleep 3; shot editor
     if tap_node "^More$"; then
       sleep 2; shot editor-more
       expect "Notifications" "The editor's lists open"
@@ -992,7 +996,7 @@ else
 fi
 log "== A long list of notifications scrolls"
 home
-if open_settings && tap_node "^Customize lock screen$" && sleep 2 && tap_node "^Customize(,|$)" && sleep 3 && tap_node "^Customise$" && sleep 3 && tap_node "^More$" && sleep 2 && tap_node "^Notifications$" && sleep 2; then
+if open_settings && tap_node "^Customize lock screen$" && sleep 2 && tap_node "^Customize(,|$)" && sleep 3 && tap_node "^Customize$" && sleep 3 && tap_node "^More$" && sleep 2 && tap_node "^Notifications$" && sleep 2; then
   reach "^List$"; sleep 1; reach "^Show text$"; sleep 1
   adb shell locksettings set-pin $PIN >/dev/null 2>&1
   home
@@ -1242,8 +1246,10 @@ adb shell settings put secure enabled_accessibility_services $PKG/$KIT.LockScree
 adb shell settings put secure accessibility_enabled 1
 if open_settings && tap_node "^Customize lock screen$"; then
   sleep 2; tap_node "^Lock screen$" >/dev/null 2>&1; sleep 2
-  if reach "^Emergency card$"; then
-    sleep 2; scroll_on
+  # At the foot of the page: brought well clear of the edge first, where a tap goes to Android's own bar.
+  find_down "Emergency card"; scroll_on
+  if tap_node "^Emergency card$" && sleep 2 && find_down "Who to call"; then
+    scroll_on
     reach "^Who to call$" && sleep 1 && adb shell input text Asha; sleep 1; keyboard_away
     reach "^Their number$" && sleep 2; shot emergency-keyboard
     adb shell input text 5551234; sleep 1; keyboard_away; shot emergency-filled
@@ -1282,7 +1288,7 @@ home; adb shell input swipe $((W / 4)) $((H * 19 / 100)) $((W / 4)) $((H * 19 / 
 tap_node "^Remove .* widget$" && sleep 2
 tap_node "^Remove .* widget$" && sleep 2
 far_down() { local i; for i in $(seq 1 30); do dump; screen_has "$1" && return 0; adb shell input swipe $((W / 2)) $((H * 85 / 100)) $((W / 2)) $((H * 20 / 100)) 250; sleep 1; done; return 1; }
-if tap_node "^Add widget$" && sleep 2 && far_down "Widgets from your apps|[0-9] widgets?$"; then
+if tap_node "^Add widget$" && sleep 2 && far_down "Widgets from your apps|[0-9] widgets?\""; then
   scroll_on; shot widgets-from-apps
   # Always the Calendar's widget, found by searching: another app's may open a screen of its own first.
   if reach "^Search apps$" && sleep 1 && adb shell input text Calendar && sleep 2 && { keyboard_away; sleep 1; } && reach "[0-9] widgets?$" && sleep 2 && reach "^Add (?!widget$).+"; then

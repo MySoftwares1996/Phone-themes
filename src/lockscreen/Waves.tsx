@@ -3,6 +3,7 @@ import { Animated, AppState, Easing, StyleSheet } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg';
 
 import { sceneKind, scenePalette, type ScenePalette } from './config';
+import { mix } from './mix';
 
 /** The time a scene takes to go once round; its motion then starts again without a seam. */
 const PASS_MS = 18000;
@@ -282,11 +283,19 @@ function parts(kind: ReturnType<typeof sceneKind>, { w, h, p, t }: Sized): { bac
   }
 }
 
+/** The same colours under `dim` of black: what a dark sheet over the scene would make of them. */
+export function dimmed(p: ScenePalette, dim: number): ScenePalette {
+  if (dim <= 0) return p;
+  const under = (c: string) => mix([c, '#000000'], dim);
+  const [g1, g2, g3] = p.glow;
+  return { ...p, glow: [under(g1), under(g2), under(g3)], far: [under(p.far[0]), under(p.far[1])], near: [under(p.near[0]), under(p.near[1])], rim: under(p.rim) };
+}
+
 /**
  * A wallpaper's scene, still or moving slowly. `back` is what the clock sits on; `front` passes over the clock's foot
- * (the depth effect); `all` is both, for a wallpaper without depth.
+ * (the depth effect); `all` is both, for a wallpaper without depth. `dim` darkens the scene alone, not the clock under it.
  */
-export function Waves({ wallpaper, width, height, moving, layer = 'all' }: { wallpaper: { id: string; colors: readonly string[] }; width: number; height: number; moving: boolean; layer?: Layer }) {
+export function Waves({ wallpaper, width, height, moving, layer = 'all', dim = 0 }: { wallpaper: { id: string; colors: readonly string[] }; width: number; height: number; moving: boolean; layer?: Layer; dim?: number }) {
   const [t] = useState(() => new Animated.Value(0));
   useEffect(() => {
     if (!moving) return;
@@ -299,7 +308,7 @@ export function Waves({ wallpaper, width, height, moving, layer = 'all' }: { wal
       loop.stop();
     };
   }, [moving, t]);
-  const { back, front } = parts(sceneKind(wallpaper.id), { w: width, h: height, p: scenePalette(wallpaper.id, wallpaper.colors), t });
+  const { back, front } = parts(sceneKind(wallpaper.id), { w: width, h: height, p: dimmed(scenePalette(wallpaper.id, wallpaper.colors), dim), t });
   return (
     <>
       {layer !== 'front' && back}

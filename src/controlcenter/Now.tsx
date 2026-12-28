@@ -148,7 +148,7 @@ export function Now({ items: all, onOpened }: { items: AppNotification[]; onOpen
   const clearable = shown.filter((n) => !isLive(n, playing()));
   const heading = (
     <View style={styles.bar}>
-      <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.heading}>Notification Centre</Text>
+      <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.heading}>Notification Center</Text>
       {access && clearable.length > 0 && (
         <Soft accessibilityRole="button" accessibilityLabel="Clear all" hitSlop={8} onPress={() => clear(clearable)} style={[styles.close, pane]}>
           <Ionicons name="close" size={20} color="#FFFFFF" />

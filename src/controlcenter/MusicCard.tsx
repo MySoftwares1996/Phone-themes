@@ -43,12 +43,13 @@ export function MusicCard({ look, height, onOpen }: { look: ViewStyle; height: n
 }
 
 const styles = StyleSheet.create({
-  card: { flex: 1, minWidth: 0, borderRadius: 34, alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 10 },
+  // No side padding: it would be added to the shared-out width, and make the box beside it narrower.
+  card: { flex: 1, minWidth: 0, borderRadius: 34, alignItems: 'center', justifyContent: 'center', gap: 6 },
   art: { width: 44, height: 44, borderRadius: 12 },
   noArt: { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
   title: { color: '#FFFFFF', fontSize: 13, fontWeight: '600', maxWidth: 130 },
   quiet: { fontWeight: '400', opacity: 0.75 },
-  artist: { color: '#FFFFFF', opacity: 0.7, fontSize: 11 },
+  artist: { color: '#FFFFFF', opacity: 0.7, fontSize: 11, maxWidth: 130 },
   buttons: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   off: { opacity: 0.4 },
 });

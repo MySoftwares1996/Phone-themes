@@ -466,7 +466,7 @@ function MovableWidgets({ place, onMove, children }: { place: WidgetPlace; onMov
     });
   }, [y, onMove]);
   return (
-    <Animated.View {...pan.panHandlers} style={[styles.editBox, { transform: [{ translateY: y }] }]}>
+    <Animated.View {...pan.panHandlers} style={[styles.editBox, styles.inFrame, { transform: [{ translateY: y }] }]}>
       {children}
       <Pressable
         accessibilityRole="button"
@@ -752,7 +752,7 @@ function Notes({
         }}
         style={{ alignSelf: 'center' }}
         accessibilityRole="button"
-        accessibilityLabel={`${items.length} notifications. Tap to show`}
+        accessibilityLabel={`${items.length} ${items.length === 1 ? 'notification' : 'notifications'}. Tap to show`}
       >
         <Card style={styles.countPill}>
           <Ionicons name="notifications" size={15} color="#fff" />
@@ -804,7 +804,7 @@ function Notes({
               enabled={clears}
               onClear={() => clearKeys(items.filter((n) => n.packageName === s.packageName))}
             >
-              <Press onPress={() => open(newest)} style={styles.softCard} accessibilityLabel={`${s.appLabel}, ${s.count} notifications`}>
+              <Press onPress={() => open(newest)} style={styles.softCard} accessibilityLabel={`${s.appLabel}, ${s.count} ${s.count === 1 ? 'notification' : 'notifications'}`}>
                 <Card style={styles.note}>
                   <AppBadge packageName={s.packageName} size={36} />
                   <View style={{ flex: 1 }}>
@@ -812,7 +812,7 @@ function Notes({
                       {s.appLabel} · {s.count} {s.count === 1 ? 'notification' : 'notifications'}
                     </Text>
                     <Text style={styles.noteSub} numberOfLines={1}>
-                      {hidden ? 'Unlock to see them' : newest?.title || newest?.text || 'Unlock to see them'}
+                      {(!hidden && (newest?.title || newest?.text)) || (s.count === 1 ? 'Unlock to see it' : 'Unlock to see them')}
                     </Text>
                   </View>
                   <Text style={styles.noteWhen}>{ago(s.latest, now)}</Text>
@@ -1013,7 +1013,7 @@ function LockPage({
   const saver = usePowerSave();
   // Still in the editor's pictures, on Battery saver and with "Remove animations".
   const moving = waves && config.live && !preview && !saver && !reduce;
-  const scene = (layer: 'back' | 'front' | 'all') => <Waves wallpaper={background} width={width} height={height} moving={moving} layer={layer} />;
+  const scene = (layer: 'back' | 'front' | 'all', darker = 0) => <Waves wallpaper={background} width={width} height={height} moving={moving} layer={layer} dim={darker} />;
   // The date would be hidden under the front wave: it goes above the clock then.
   const dateAt = depth && config.date === 'below' ? 'above' : config.date;
 
@@ -1151,7 +1151,7 @@ function LockPage({
         <Text style={styles.countText}>ADD WIDGETS</Text>
       </Pressable>
     ) : (
-      <View>
+      <View style={styles.widgetsEdit}>
         <Tag>Widgets</Tag>
         <MovableWidgets place={config.widgetsAt} onMove={edit.onMoveWidgets}>
           {widgetRow}
@@ -1279,14 +1279,14 @@ function LockPage({
         </Pressable>
         {depth && (
           // The front wave, over the clock's foot: held still while the page swipes up, as part of the wallpaper.
+          // It is dimmed in its own colours: a dark sheet here would lie over the clock and the date too.
           <Animated.View pointerEvents="none" style={[styles.front, { width, height, transform: [{ translateY: Animated.multiply(lift, -1) }, { scale: zoom }] }]}>
-            {cutout ? <Image source={{ uri: cutout }} style={styles.wallpaper} resizeMode="cover" />   : scene('front')}
-            {dim > 0 && !cutout && <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0,0,0,${Math.min(0.7, dim)})` }]} />}
+            {cutout ? <Image source={{ uri: cutout }} style={styles.wallpaper} resizeMode="cover" /> : scene('front', Math.min(0.7, dim))}
           </Animated.View>
         )}
         {glance && !!glanceLine && <Text style={styles.glance}>{glanceLine}</Text>}
         {config.widgetsAt === 'top' && widgets}
-        <View style={styles.rest}>
+        <View style={[styles.rest, styles.below]}>
           {/* The editor's page keeps to what can be changed on it. */}
           {!edit && config.media && <NowPlayingCard music={music} dark={config.shade} big={config.bigMedia} />}
           {!edit && (
@@ -1378,6 +1378,8 @@ const styles = StyleSheet.create({
   broken: { alignItems: 'center', justifyContent: 'center' },
   page: { flex: 1, paddingHorizontal: 14 },
   rest: { flex: 1 },
+  // Clear of the widgets: "Clear all" touched the one above it.
+  below: { paddingTop: 10 },
   clockArea: { marginTop: 6, paddingVertical: 2 },
   front: { position: 'absolute', left: 0, top: 0, overflow: 'hidden' },
   dateAbove: { marginBottom: 10 },
@@ -1397,6 +1399,9 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.65)',
     backgroundColor: 'rgba(255,255,255,0.07)',
   },
+  // The name sits on the box's edge, clear of the clock's round grip above it.
+  widgetsEdit: { marginTop: 14 },
+  inFrame: { marginTop: 0 },
   addBox: { height: 82, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   dateEdit: { alignSelf: 'center', minWidth: 200, alignItems: 'center', marginVertical: 6, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 18, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.65)' },
   tag: { position: 'absolute', top: -10, right: 10, zIndex: 1, backgroundColor: '#0A84FF', borderRadius: 9, paddingHorizontal: 8, paddingVertical: 2 },
