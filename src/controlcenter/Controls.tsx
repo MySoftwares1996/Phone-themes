@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { themed } from '../pixel/md';
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, PermissionsAndroid, Pressable, ToastAndroid, useWindowDimensions, View } from 'react-native';
+import { AppState, PermissionsAndroid, Pressable, ScrollView, ToastAndroid, useWindowDimensions, View } from 'react-native';
 
 import { LauncherKit } from '../../modules/launcher-kit';
 import { Card, FILL, Heading, INK, PAGE, Row } from '../components/help/ui';
@@ -48,6 +48,8 @@ const ASK: Record<Ask, string> = {
   service: 'For this, turn on “Phone Themes swipe and lock screen” under Accessibility.',
 };
 
+/** Shortcuts per page: four columns of four rows, as it fits the screen above the home bar. The rest go on further pages. */
+const PER_PAGE = 16;
 /** Everyday shortcuts, put after one's own chosen ones once (the owner asked); taken off again with + like any other. */
 const MORE_SHORTCUTS = ['ringer', 'camera', 'calculator', 'alarms', 'screenshot', 'lockNow', 'location', 'dnd'];
 /** Those on the small icon pages as they were shown to the owner. */
@@ -162,6 +164,8 @@ export function Controls({ cc, onClose }: {
   const [laid, setLaid] = useState(0);
   // Which of the three pages is on show.
   const [face, setFace] = useState<Face>('main');
+  // Which page of shortcuts is on show, when there are more than fit on one.
+  const [restPage, setRestPage] = useState(0);
   const turn = (to: Face) => {
     ease();
     setFace(to);
@@ -555,6 +559,8 @@ export function Controls({ cc, onClose }: {
     bar: Math.min(70, Math.floor(half / 2) - 10),
   };
   const bars = [styles.bar, { width: sizes.bar, height: tall, borderRadius: sizes.bar / 2 }, pane];
+  const restPages = Array.from({ length: Math.max(1, Math.ceil(rest.length / PER_PAGE)) }, (_, i) => rest.slice(i * PER_PAGE, (i + 1) * PER_PAGE));
+  const onRestPage = Math.min(restPage, restPages.length - 1);
 
   // Further settings are a view of their own: under the tiles they opened out of sight.
   if (more) {
@@ -704,11 +710,31 @@ export function Controls({ cc, onClose }: {
                 )}
               </View>
             </View>
-            <View style={styles.grid}>
-              {rest.map((id) => (
-                <View key={id} style={styles.spot}>{round(id, sizes.grid)}</View>
+            {/* Swipe sideways for the next page of shortcuts; the dots show which page is on show. */}
+            <ScrollView
+              horizontal
+              pagingEnabled
+              nestedScrollEnabled
+              showsHorizontalScrollIndicator={false}
+              style={{ width: wide }}
+              onMomentumScrollEnd={(e) => setRestPage(Math.round(e.nativeEvent.contentOffset.x / wide))}
+              accessibilityLabel={`Shortcuts, page ${onRestPage + 1} of ${restPages.length}`}
+            >
+              {restPages.map((page, p) => (
+                <View key={p} style={[styles.grid, { width: wide }]}>
+                  {page.map((id) => (
+                    <View key={id} style={styles.spot}>{round(id, sizes.grid)}</View>
+                  ))}
+                </View>
               ))}
-            </View>
+            </ScrollView>
+            {restPages.length > 1 && (
+              <View style={styles.pageDots}>
+                {restPages.map((_, p) => (
+                  <View key={p} style={[styles.pageDot, p === onRestPage && styles.pageDotOn]} />
+                ))}
+              </View>
+            )}
           </>
         )}
         {face === 'music' && (
@@ -750,6 +776,9 @@ const styles = themed(() => ({
   dot: { borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)' },
   dotOn: { backgroundColor: '#2F95FF' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 16 },
+  pageDots: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 4 },
+  pageDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.35)' },
+  pageDotOn: { backgroundColor: '#FFFFFF' },
   spot: { width: '25%', alignItems: 'center' },
   links: { gap: 14 },
   squares: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 14 },
