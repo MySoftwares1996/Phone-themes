@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, useRef } from 'react';
 import { AppState, PermissionsAndroid, Platform, View } from 'react-native';
 
 import { Chips } from '../components/help/homeScreen';
-import { Card, Row } from '../components/help/ui';
+import { Card, Heading, Row } from '../components/help/ui';
 import { useBackLayer } from '../backStack';
 import { askToConfirm } from '../confirm';
 import { Text, TextInput } from '../design/systemFont';
@@ -79,10 +79,14 @@ export function Reminders({ cc }: { cc: Cc }) {
       <>
         <TextInput accessibilityLabel="Reminder" value={draft.title} onChangeText={(title) => set({ title })} placeholder="Remind me to…" style={local.field} />
         <TextInput accessibilityLabel="Note" value={draft.note} onChangeText={(note) => set({ note })} placeholder="Note (optional)" style={local.field} multiline />
+        <Heading>When</Heading>
         <Card>
           <Stepper label="Day" value={draft.days} onChange={(days) => set({ days })} min={0} max={365} show={(d) => whenText(reminderTime(now, d, 12, 0), now).replace(/ 12:00 pm$/, '')} />
           <Stepper label="Hour" value={draft.hour} onChange={(hour) => set({ hour })} min={0} max={23} show={(h) => `${h % 12 || 12} ${h < 12 ? 'am' : 'pm'}`} />
           <Stepper label="Minute" value={draft.minute} onChange={(minute) => set({ minute })} min={0} max={59} step={5} show={(m) => String(m).padStart(2, '0')} />
+        </Card>
+        <Heading>Repeat and priority</Heading>
+        <Card>
           <View style={local.block}>
             <Text style={local.text}>Repeat</Text>
             <Chips options={REPEATS} value={draft.repeat} onChange={(repeat) => set({ repeat })} label={(v) => REPEAT_NAMES[v]} />

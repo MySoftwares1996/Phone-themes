@@ -5,10 +5,8 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 
 ## Parked now
 
-Nothing. The native changes of two work branches are now combined: the step counter, the lock screen return fix and
-the plain dark window behind the app. No APK has been built with all of them together, so the combined fingerprint
-matches no installed APK: OTA updates from this code reach the phone only after a new APK is built and installed.
-Not tried on a phone yet.
+Nothing. The native changes of two work branches (the step counter, the lock screen return fix and the plain dark window
+behind the app) went into the APK the owner asked for on 28 Dec, fingerprint `bb4f0af2`. OTA updates reach it.
 
 Before that: the removal of automatic Bank mode's Android side and the sharper app icons went into the APK the owner asked
 for on 27 Dec (the fourth that day). Not tried on a phone yet.
