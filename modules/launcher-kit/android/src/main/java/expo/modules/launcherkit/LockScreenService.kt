@@ -27,7 +27,6 @@ class LockScreenService : AccessibilityService() {
       when (intent?.action) {
         Intent.ACTION_SCREEN_OFF -> {
           charging.remove()
-          runCatching { RecentApps.drop() }
           runCatching { strip?.screen(awake = false) }
           topSwipe?.sync(off = true)
           LockScreenActivity.show(this@LockScreenService)
@@ -70,18 +69,11 @@ class LockScreenService : AccessibilityService() {
   /** The screen turned or changed size: the strips are made again to fit. */
   override fun onConfigurationChanged(newConfig: Configuration) {
     super.onConfigurationChanged(newConfig)
-    runCatching { RecentApps.drop() }
     topSwipe?.restart()
     runCatching { strip?.configured() }
   }
 
-  override fun onTrimMemory(level: Int) {
-    super.onTrimMemory(level)
-    if (level >= TRIM_MEMORY_RUNNING_LOW) AppPictures.fewer(3)
-  }
-
   override fun onDestroy() {
-    runCatching { RecentApps.drop() }
     if (instance === this) instance = null
     topSwipe?.stop()
     topSwipe = null

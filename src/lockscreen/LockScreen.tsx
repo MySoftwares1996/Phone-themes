@@ -1,5 +1,4 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { AppBadge } from '../controlcenter/AppBadge';
 import { useLeftovers } from '../controlcenter/leftovers';
 import type { PhoneState } from '../controlcenter/native';
 import { gigabytes } from '../controlcenter/logic';
@@ -36,7 +35,7 @@ import { useMutedApps } from '../controlcenter/muted';
 import { controlCenter } from '../controlcenter/native';
 import { LauncherKit, type AppNotification, type CalendarEvent, type InstalledApp } from '../../modules/launcher-kit';
 import { Grip, Minus } from '../components/editParts';
-import { openApp } from '../components/InstalledAppIcon';
+import { openApp, useAppIcon } from '../components/InstalledAppIcon';
 import { reduceMotion } from '../design/motionPrefs';
 import { CARD_TEXT_CAP, Text, TextCap } from '../design/systemFont';
 import { onStatusChanged } from '../hooks/changeEvents';
@@ -204,6 +203,15 @@ function ago(at: number, now: number): string {
   if (mins < 60) return `${mins}m ago`;
   const hours = Math.floor(mins / 60);
   return hours < 24 ? `${hours}h ago` : `${Math.floor(hours / 24)}d ago`;
+}
+
+function AppBadge({ packageName, size }: { packageName: string; size: number }) {
+  const uri = useAppIcon(packageName, 0.24);
+  return uri ? (
+    <Image source={{ uri }} style={{ width: size, height: size, borderRadius: size * 0.24 }} />
+  ) : (
+    <View style={{ width: size, height: size, borderRadius: size * 0.24, backgroundColor: 'rgba(255,255,255,0.2)' }} />
+  );
 }
 
 function Card({ children, style, dark }: { children: ReactNode; style?: StyleProp<ViewStyle>; dark?: boolean }) {
@@ -799,7 +807,6 @@ function Notes({
                 <Press onPress={() => open(n)} style={styles.softCard} accessibilityLabel={hidden ? `${n.appLabel} notification` : `${n.appLabel}: ${n.title}`}>
                   <NoteCard
                     packageName={n.packageName}
-                    sign={n.icon}
                     title={hidden ? n.appLabel : n.title || n.appLabel}
                     line={hidden ? 'Notification' : n.text || n.appLabel}
                     lines={hidden ? 1 : 2}
@@ -825,7 +832,6 @@ function Notes({
           <Press onPress={() => open(newest)} style={styles.softCard} accessibilityLabel={`${s.appLabel}, ${s.count} ${s.count === 1 ? 'notification' : 'notifications'}`}>
             <NoteCard
               packageName={s.packageName}
-              sign={newest?.icon}
               title={`${s.appLabel} · ${s.count} ${s.count === 1 ? 'notification' : 'notifications'}`}
               line={(!hidden && (newest?.title || newest?.text)) || (s.count === 1 ? 'Unlock to see it' : 'Unlock to see them')}
               lines={1}
@@ -863,10 +869,10 @@ function Notes({
 }
 
 /** A notification's card: the app, what it says, and how long ago on the first line's right. */
-function NoteCard({ packageName, sign, title, line, lines, when, dark }: { packageName: string; sign?: string | null; title: string; line: string; lines: number; when: string; dark: boolean }) {
+function NoteCard({ packageName, title, line, lines, when, dark }: { packageName: string; title: string; line: string; lines: number; when: string; dark: boolean }) {
   return (
     <Card dark={dark} style={styles.note}>
-      <AppBadge packageName={packageName} sign={sign} size={36} corner={0.24} />
+      <AppBadge packageName={packageName} size={36} />
       <View style={{ flex: 1 }}>
         <View style={styles.noteTop}>
           <Text style={styles.noteTitle} numberOfLines={1}>
@@ -1122,8 +1128,6 @@ function LockPage({
     weight: config.weight,
     size: glance ? Math.min(config.clockSize, 110) : config.clockSize,
   };
-  // A photo hangs where it hangs: a clock further down would be behind what is on it.
-  const low = config.position === 'middle' || config.position === 'lower';
   const clockTop = config.position === 'middle' ? height * 0.12 : config.position === 'lower' ? height * 0.24 : 6;
   // With depth the clock ends above the wallpaper's middle, so the time stays readable.
   const clockMost = height * (busy ? 0.2 : depth ? 0.34 : 0.4);
@@ -1346,7 +1350,7 @@ function LockPage({
           // The wallpaper's front, over the clock's foot: held still while the page swipes up, as part of the wallpaper.
           // It is dimmed in its own shape: a dark sheet here would lie over the clock and the date too.
           <Animated.View pointerEvents="none" style={[styles.front, { width, height, transform: [{ translateY: Animated.multiply(lift, -1) }, { scale: zoom }] }]}>
-            {cutout ? low || <Image source={{ uri: cutout }} fadeDuration={0} style={styles.wallpaper} resizeMode="cover" /> : !!picture && hang?.meets && <HungLayer of={picture} hang={hang} layer="front" dim={Math.min(0.7, dim)} />}
+            {cutout ? <Image source={{ uri: cutout }} fadeDuration={0} style={styles.wallpaper} resizeMode="cover" /> : !!picture && !!hang && <HungLayer of={picture} hang={hang} layer="front" dim={Math.min(0.7, dim)} />}
             <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.35)']} style={styles.shadeFoot} />
           </Animated.View>
         )}

@@ -34,7 +34,6 @@ import type { Backdrop } from '../scenery';
 import { noted } from '../support/errorLog';
 import { HomeBackdrop } from './HomeBackdrop';
 import { IconImage, openApp, useAppIcon } from './InstalledAppIcon';
-import { RecentCard } from './RecentCard';
 
 function AppPicture({ app, size }: { app: InstalledApp; size: number }) {
   const corner = CORNER[useLauncherSettings().settings.iconShape];
@@ -153,8 +152,22 @@ function Cards({ apps, backdrop, closing, still }: Props & { closing: boolean; s
         ]}
         pointerEvents="box-none"
       >
-        {/* Holds the card in the middle of the screen. */}
-        <View style={styles.foot} />
+        <View style={styles.top} pointerEvents="box-none">
+          {shown.some((a) => !locked.includes(a.packageName)) && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close all"
+              onPress={() => {
+                closeAllRecents();
+                stayOrLeave();
+                setAt(0);
+              }}
+              style={styles.pill}
+            >
+              <Text style={styles.pillText}>Close all</Text>
+            </Pressable>
+          )}
+        </View>
         {!current ? (
           // Lets touches through, so that a tap anywhere goes back.
           <View style={styles.empty} pointerEvents="none">
@@ -190,20 +203,8 @@ function Cards({ apps, backdrop, closing, still }: Props & { closing: boolean; s
                 }}
               >
                 {shown.map((app) => (
-                  <RecentCard
-                    key={app.packageName}
-                    height={cardHeight}
-                    locked={locked.includes(app.packageName)}
-                    onClose={() => {
-                      closeRecent(app.packageName);
-                      stayOrLeave();
-                    }}
-                    onLock={() => {
-                      toggleLocked(app.packageName);
-                      setLocked(lockedRecents());
-                    }}
-                  >
                   <Pressable
+                    key={app.packageName}
                     accessibilityRole="button"
                     accessibilityLabel={`Open ${app.label}`}
                     onPress={(e) => open(app, e.currentTarget)}
@@ -213,7 +214,6 @@ function Cards({ apps, backdrop, closing, still }: Props & { closing: boolean; s
                     <Text style={styles.cardName}>{app.label}</Text>
                     <Text style={styles.cardHint}>Tap to open</Text>
                   </Pressable>
-                  </RecentCard>
                 ))}
               </ScrollView>
               {menu && (
@@ -244,23 +244,8 @@ function Cards({ apps, backdrop, closing, still }: Props & { closing: boolean; s
               )}
             </View>
             </View>
-            {/* At the foot, under the thumb. */}
-            <View style={styles.foot} pointerEvents="box-none">
-              {shown.some((a) => !locked.includes(a.packageName)) && (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Close all"
-                  onPress={() => {
-                    closeAllRecents();
-                    stayOrLeave();
-                    setAt(0);
-                  }}
-                  style={styles.pill}
-                >
-                  <Text style={styles.pillText}>Close all</Text>
-                </Pressable>
-              )}
-            </View>
+            {/* Holds the card in the middle of the screen. */}
+            <View />
           </>
         )}
       </Animated.View>
@@ -271,8 +256,8 @@ function Cards({ apps, backdrop, closing, still }: Props & { closing: boolean; s
 const styles = StyleSheet.create({
   dim: { backgroundColor: `rgba(0,0,0,${RECENTS_DARK})` },
   page: { flex: 1, alignItems: 'center', justifyContent: 'space-between' },
-  foot: { alignSelf: 'stretch', alignItems: 'center', minHeight: 48 },
-  pill: { minHeight: 48, paddingHorizontal: 28, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.22)' },
+  top: { alignSelf: 'stretch', alignItems: 'flex-end', paddingHorizontal: 16, minHeight: 40 },
+  pill: { minHeight: 40, paddingHorizontal: 20, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.22)' },
   middle: { alignItems: 'center', alignSelf: 'stretch', gap: 16 },
   pillText: { color: '#fff', fontSize: 16, fontWeight: '600' },
   empty: { flex: 1, justifyContent: 'center', paddingHorizontal: 40 },

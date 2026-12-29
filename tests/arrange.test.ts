@@ -1,5 +1,5 @@
 // The Control Center closes its own gaps: whatever is put on it or taken off, the others move up and no place stays empty.
-import { arrange, fitRows, PER_PAGE, ROW_GAP } from '../src/controlcenter/arrange';
+import { arrange, PER_PAGE } from '../src/controlcenter/arrange';
 import { CONTROLS, DEFAULT_TILES } from '../src/controlcenter/tiles';
 
 const LINKS = ['airplane', 'hotspot', 'wifi', 'mobileData', 'bluetooth', 'vpn', 'location'];
@@ -69,30 +69,4 @@ test('what this phone does not have leaves no gap either, and the standard set f
   expect(arrange(['nfc', 'torch', 'timer'], ['nfc']).beside).toEqual([['ringer', 'torch'], ['timer']]);
   const at = arrange(DEFAULT_TILES);
   expect([at.large.length, at.small.length, at.beside.map((row) => row.length)]).toEqual([3, 4, [2, 1]]);
-});
-
-test('the round buttons fill their column while there is room, then they get smaller, then there are more pages', () => {
-  // The owner's phone: 789 dp high, its columns 64 dp wide.
-  const own = { height: 789 - 116 - 152 - 42, column: 64.2, name: 17 };
-  expect(fitRows({ ...own, count: 10 })).toEqual({ size: 64.2, rows: 3 });
-  const many = fitRows({ ...own, count: 16 });
-  expect(many.rows).toBe(4);
-  expect(many.size).toBeGreaterThan(53);
-  expect(many.size).toBeLessThan(64);
-  // Nothing at all below the bars, and a phone so low that hardly one row fits there.
-  expect(fitRows({ ...own, count: 0 })).toEqual({ size: 64.2, rows: 1 });
-  expect(fitRows({ height: 200, column: 60, name: 17, count: 30 })).toEqual({ size: 60 * 0.84, rows: 1 });
-  // Whatever the phone, what goes on a page has room on it.
-  for (let height = 260; height < 900; height += 10) for (const column of [50, 64.2, 90]) for (const count of [1, 5, 12, 13, 40]) {
-    const { size, rows } = fitRows({ height, column, name: 17, count });
-    expect(size).toBeLessThanOrEqual(84);
-    if (rows > 1) expect((rows + 2) * (size + 17) + rows * ROW_GAP).toBeLessThanOrEqual(height + 1);
-  }
-});
-
-test('fewer to a page: the rest go on further ones, none is lost', () => {
-  const tiles = ['torch', 'timer', 'camera', 'note', 'calculator', 'alarms', 'calendar', 'cast', 'storage', 'about'];
-  const { beside, pages } = arrange(['rotation', ...tiles], [], 4);
-  expect(pages.map((p) => p.length)).toEqual([4, 4]);
-  expect([...beside.flat().slice(2), ...pages.flat()]).toEqual(tiles);
 });

@@ -7,7 +7,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Path
 import android.graphics.PixelFormat
-import android.graphics.Rect
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -34,7 +33,7 @@ import android.widget.Toast
  * A phone may put a panel it opens later above the picture (seen on ColorOS), so the picture is laid again as soon as
  * the panel is there, and the press and the closing are done as fast as the panel allows.
  *
- * The picture leaves a hair's gap at the edge of the screen. A phone may hide a fully covered panel from the
+ * The picture is in two pieces with a hair's gap between them. A phone may hide a fully covered panel from the
  * accessibility service, which then cannot read the switches (seen on ColorOS).
  */
 object QuickTap {
@@ -70,31 +69,14 @@ object QuickTap {
   /** Quick looks while the panel is still arriving, before the slower search of its pages begins. */
   private const val EARLY_LOOKS = 8
   private const val DRAW_MS = 100L
-  private const val LIT_MS = 110L
-  /** Kept bare: at the left edge of the screen, where a hair of the panel is not noticed. */
-  private const val EDGE = 2
-  /** The same as a line across, near the foot, where Android's panel has nothing: only if the edge is not enough. */
+  /** Kept bare between the two pieces, near the foot of the screen where Android's panel has nothing. */
   private const val GAP = 3
-  private var across = false
-  /** Lies in the gap, or it is seen as a line across the screen: Android can see through it, if only just. */
-  private var thread: ImageView? = null
-  /** This phone hides its panel from the service even then: the gap stays bare. */
-  private var bareGap = false
-  /** How often the panel is asked to close. */
-  private const val CLOSES = 5
   /** By this look every page has been seen, and the first one is back: whatever goes by the name there is pressed. */
   private const val LAST_PAGE_TRY = 12
 
   fun press(service: AccessibilityService, id: String, screen: Window?): String {
     val names = NAMES[id] ?: return "unsupported"
-    // JavaScript asks on a thread of its own, and windows belong to the main one. The button is lit already: a moment
-    // later it is so in the picture too, which is all there is to be seen until the phone has done it.
     main.removeCallbacksAndMessages(null)
-    main.postDelayed({ begin(service, id, names, screen) }, LIT_MS)
-    return "ok"
-  }
-
-  private fun begin(service: AccessibilityService, id: String, names: List<String>, screen: Window?) {
     // A cover from the press before has just lost its timer with the rest.
     uncover(service)
     picture(service, screen) { shot ->
@@ -111,6 +93,7 @@ object QuickTap {
         }
       }, DRAW_MS)
     }
+    return "ok"
   }
 
   /** One page along in Android's panel, over the switches and well below its sliders. */
@@ -189,32 +172,24 @@ object QuickTap {
     main.postDelayed({ remove(service, stale); stale = emptyList() }, 500)
     runCatching {
       val cut = shot.height * 93 / 100
-      val gap = if (across) Rect(0, cut, shot.width, cut + GAP) else Rect(0, 0, EDGE, shot.height)
-      val pieces = if (across) listOf(Rect(0, 0, shot.width, cut), Rect(0, cut + GAP, shot.width, shot.height)) else listOf(Rect(EDGE, 0, shot.width, shot.height))
-      for (piece in pieces + listOfNotNull(gap.takeUnless { bareGap })) {
+      for ((top, height) in listOf(0 to cut, cut + GAP to shot.height - cut - GAP)) {
         val view = ImageView(service).apply {
-          setImageBitmap(Bitmap.createBitmap(shot, piece.left, piece.top, piece.width(), piece.height()))
+          setImageBitmap(Bitmap.createBitmap(shot, 0, top, shot.width, height))
           scaleType = ImageView.ScaleType.FIT_XY
         }
         val params = WindowManager.LayoutParams(
-          piece.width(), piece.height(),
+          shot.width, height,
           WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
           WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
           PixelFormat.OPAQUE,
         )
         params.gravity = Gravity.TOP or Gravity.START
-        params.x = piece.left
-        params.y = piece.top
+        params.y = top
         params.windowAnimations = 0
         if (Build.VERSION.SDK_INT >= 30) {
           params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
           params.fitInsetsTypes = 0
-        }
-        if (piece == gap) {
-          params.format = PixelFormat.TRANSLUCENT
-          params.alpha = 0.98f
-          thread = view
         }
         service.getSystemService(WindowManager::class.java).addView(view, params)
         cover = cover + view
@@ -229,7 +204,6 @@ object QuickTap {
     val views = stale + cover
     stale = emptyList()
     cover = emptyList()
-    thread = null
     remove(service, views)
     if (views.isNotEmpty()) runCatching { OwnScreens.strip?.freeze(false) }
   }
@@ -255,21 +229,9 @@ object QuickTap {
     runCatching {
       TopSwipe.allowSystem()
       if (!raised && roots(service).isNotEmpty()) raise(service)
-      thread?.takeIf { early in 1..EARLY_LOOKS / 2 && roots(service).isEmpty() }?.let {
-        Log.w(TAG, "Quick tap: the panel is only read through a bare gap")
-        bareGap = true
-        thread = null
-        cover = cover - it
-        remove(service, listOf(it))
-      }
-      if (bareGap && !across && early == 0 && tries == 1 && roots(service).isEmpty()) {
-        Log.w(TAG, "Quick tap: the panel is only read through a line across")
-        across = true
-        picture?.let { show(service, it) }
-      }
       // In aeroplane mode the Internet tile says "Aeroplane mode" too, and only the real switch shows as on. It may be on
       // a further page, so one that shows as off is passed over until the pages have been looked through.
-      val tile = find(service, names, early == 0 || early % 4 == 0)?.takeUnless { id == "airplane" && tries < LAST_PAGE_TRY && airplaneOn(service) && !it.isChecked }
+      val tile = find(service, names)?.takeUnless { id == "airplane" && tries < LAST_PAGE_TRY && airplaneOn(service) && !it.isChecked }
       if (tile != null && tile.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
         // For the problem report: what was pressed, when a press brings up a page instead of switching.
         Log.w(TAG, "Quick tap: pressed ${nameOf(tile, 0)?.take(24)} (${tile.className}, checkable ${tile.isCheckable})")
@@ -278,7 +240,7 @@ object QuickTap {
         main.postDelayed({ look(service, id, names, tries, early - 1) }, 50)
       } else if (tries > 2 && !open(service)) {
         // Closed by the person: nothing more is pressed or said.
-        finish(service)
+        uncover(service)
         return
       } else if (tries < 16) {
         if (tries == 8 && nodes(service).none()) Log.w(TAG, "Quick tap: nothing of Android's panel can be read")
@@ -333,60 +295,37 @@ object QuickTap {
 
   /**
    * Closed again, whatever the switch is called by now (Wi-Fi takes the network's name once on). A question it
-   * brought up is a window of its own and stays for the person. A phone may not listen while its panel still tells what
-   * the switch did (seen on ColorOS with the hotspot): it is asked again until the panel has gone, under the picture.
+   * brought up is a window of its own and stays for the person.
    */
-  private fun finish(service: AccessibilityService, turn: Int = 0) {
+  private fun finish(service: AccessibilityService) {
     runCatching {
-      val up = open(service)
-      if (turn > 0 && (!up || turn >= CLOSES)) {
-        // Uncovered once Android's panel has slid away; a question the switch asked is then there to answer.
-        main.postDelayed({ uncover(service) }, if (up) 0L else 360L)
-        TopSwipe.stopAllowingSystem()
-        if (turn > 1) Log.w(TAG, "Quick tap: the panel ${if (up) "stays open" else "closed at the $turn. time of asking"}")
-        return
-      }
-      TopSwipe.allowSystem()
-      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-        if (up) service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
-      } else if (turn >= 2 && turn % 2 == 0 && holds(service)) {
-        // Only while the panel is the one that hears it: a page of the launcher would close itself.
-        service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
-      } else {
-        // Putting away a panel that is already shut does nothing.
-        service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
-      }
-      main.postDelayed({ finish(service, turn + 1) }, if (turn == 0) 340 else 420)
-    }.onFailure { uncover(service) }
-  }
-
-  /** Whether Android's panel has the say, over everything else. */
-  private fun holds(service: AccessibilityService): Boolean = service.windows.any { w ->
-    val at = android.graphics.Rect().also { w.getBoundsInScreen(it) }
-    w.type == AccessibilityWindowInfo.TYPE_SYSTEM && w.isFocused && at.height() > service.resources.displayMetrics.heightPixels / 2 && w.root?.packageName?.contains("systemui") == true
+      // Uncovered once Android's panel has slid away; a question the switch asked is then there to answer.
+      main.postDelayed({ uncover(service) }, 700)
+      // Android 12 and later: putting away a panel that is already shut does nothing, so there is no need to look.
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && !open(service)) return
+      service.performGlobalAction(
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE
+        else AccessibilityService.GLOBAL_ACTION_BACK,
+      )
+      TopSwipe.stopAllowingSystem()
+    }
   }
 
   /**
    * The thing to press for the tile with one of these names, in Android's own panel. A tile is known by its own name,
    * not by any line on it: in aeroplane mode the Internet tile says "Aeroplane mode" too.
    */
-  private fun find(service: AccessibilityService, names: List<String>, thorough: Boolean): AccessibilityNodeInfo? {
-    fun fits(node: AccessibilityNodeInfo): Boolean {
+  private fun find(service: AccessibilityService, names: List<String>): AccessibilityNodeInfo? {
+    val matches = nodes(service).filter { node ->
       val name = if (node.isVisibleToUser && node.isClickable && node.viewIdResourceName?.contains("privacy") != true) nameOf(node, 0) else null
-      return name != null && name.length < 60 && names.any { name.startsWith(it) }
-    }
-    val matches = called(service, names).filter(::fits).ifEmpty { if (thorough) nodes(service).filter(::fits).toList() else emptyList() }
+      name != null && name.length < 60 && names.any { name.startsWith(it) }
+    }.toList()
     // In aeroplane mode the Internet tile, which comes first, goes by the same name and only asks a question. The
     // real switch is one that says it is a switch, and failing that the later tile.
     val best = matches.lastOrNull { it.isCheckable && it.className?.contains("Switch") == true } ?: matches.lastOrNull()
     if (matches.size > 1) Log.i(TAG, "Quick tap: ${matches.size} called ${names.first()}: " + matches.joinToString { "${nameOf(it, 0)}/${it.className}/${it.isCheckable}" })
     return best
   }
-
-  /** Asked for by their words: one question to the phone, where looking at each thing on its panel takes hundreds. */
-  private fun called(service: AccessibilityService, names: List<String>): List<AccessibilityNodeInfo> =
-    roots(service).flatMap { root -> names.flatMap { root.findAccessibilityNodeInfosByText(it).orEmpty() } }
-      .mapNotNull { node -> generateSequence(node) { it.parent }.take(5).firstOrNull { it.isClickable } }.distinct()
 
   /** Its description, or else the first words on it. */
   private fun nameOf(node: AccessibilityNodeInfo, depth: Int): String? {

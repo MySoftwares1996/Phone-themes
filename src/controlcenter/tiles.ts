@@ -69,14 +69,6 @@ export const CONTROLS: Control[] = [
   c('about', 'About phone', 'information-circle', 'page', BLUE, 'about'),
 ];
 
-/** What stands under a round button, where the whole name is too long for that. */
-const UNDER: Record<string, string> = {
-  airplane: 'Flight mode', scanPhonePe: 'PhonePe', scanGPay: 'Google Pay', scanPaytm: 'Paytm', emergency: 'Emergency',
-  autoBrightness: 'Auto bright', touchVibration: 'Vibration', dialTones: 'Dial tones', sound: 'Sound', display: 'Display',
-  permissions: 'Privacy', notificationAccess: 'Notifications', security: 'Security', findDevice: 'Find phone',
-};
-export const under = (id: string, name: string) => UNDER[id] ?? name;
-
 /**
  * The first four are the round buttons; the rest are the pills, two of them beside the brightness and volume
  * sliders, with Auto rotate last.

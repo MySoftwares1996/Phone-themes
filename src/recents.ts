@@ -15,7 +15,6 @@ import { PICTURE_TALL, placeOf } from './wallpaper/wallpapers';
 export const DIALER_ID = 'launcherkit.dialer';
 const CLOSED = 'recentsClosed';
 const LOCKED = 'recentsLocked';
-const HIDDEN = 'recentsHidden';
 const CLOSED_AT = 'recentsClosedAt';
 
 function closedAt(): Record<string, number> {
@@ -59,8 +58,6 @@ export function recentPackages(): string[] {
 }
 
 export const lockedRecents = () => read(LOCKED);
-/** Apps whose card shows no picture of them. */
-export const hiddenRecents = () => read(HIDDEN);
 
 /** Android's list goes back one day: an app closed before that needs no remembering. */
 const FORGET_MS = 2 * 24 * 3600_000;
@@ -80,12 +77,10 @@ export function closeAllRecents() {
     .forEach(closeRecent);
 }
 
-function toggle(key: string, packageName: string) {
-  const list = read(key);
-  write(key, list.includes(packageName) ? list.filter((p) => p !== packageName) : [...list, packageName]);
+export function toggleLocked(packageName: string) {
+  const locked = read(LOCKED);
+  write(LOCKED, locked.includes(packageName) ? locked.filter((p) => p !== packageName) : [...locked, packageName]);
 }
-export const toggleLocked = (packageName: string) => toggle(LOCKED, packageName);
-export const toggleHiddenRecent = (packageName: string) => toggle(HIDDEN, packageName);
 
 /** An app opened again is back on the list. */
 export function reopenRecent(packageName: string) {
@@ -106,10 +101,7 @@ function turn(next: Phase) {
   phase = next;
   tell();
 }
-/** The Android side's own list where it can be shown, over everything; else the page drawn here. */
-export const showRecents = () => {
-  if (!LauncherKit?.openRecents?.()) turn('open');
-};
+export const showRecents = () => turn('open');
 export function hideRecents() {
   if (phase !== 'closed') turn('closing');
 }
