@@ -5,7 +5,9 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 
 ## Parked now
 
-Nothing.
+- `round-under-card.patch`: on a phone whose status bar is much taller than the owner's (90 dp on the virtual phone; the
+  owner's is 40 dp), the small round ones under the open music card were cut off at the bottom. The owner's phone has the
+  room, so this waits for the next APK.
 
 ## In the APK the owner asked for on 29 Dec (the second that day)
 
