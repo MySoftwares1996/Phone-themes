@@ -1,6 +1,6 @@
 # Testing status
 
-**30 Dec, 04:48 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
+**30 Dec, 04:49 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
 **31 of 43 passed**, 0 failed, 8 repaired and to be tried again, 2 being tested, 2 waiting.
 
@@ -128,4 +128,6 @@ Seconds since its start, result, what was asked:
 388s PASS swipe up and hold opens the list
 413s FAIL a second one, straight after the first
 506s PASS Close all leaves the locked one locked ['com.google.android.documentsui'], closed ['com.android.settings', 'com.example.pillbox', 'launcherk
+777s PASS over another app: the list takes the place of the phone’s own ['5', 'PhoneThemesRecents', '5', 'PhoneThemesStatusBar']
+792s PASS a card opens its app com.example.pillbox/com.example.pillbox.Front
 ```
