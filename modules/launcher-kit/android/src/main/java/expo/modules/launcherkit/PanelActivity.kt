@@ -6,9 +6,12 @@ import android.animation.ValueAnimator
 import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.os.Build
 import android.os.SystemClock
+import android.view.ViewTreeObserver
 import android.view.WindowManager
 import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedCallback
@@ -20,6 +23,7 @@ import com.facebook.react.defaults.DefaultReactActivityDelegate
 import java.lang.ref.WeakReference
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 import org.json.JSONObject
 
 /** Where the launcher's settings are kept (LauncherKitModule). */
@@ -46,9 +50,13 @@ class PanelActivity : ReactActivity() {
     radius = blurRadius()
     blurred = radius > 0
     super.onCreate(null)
+    dark = darkness()
+    // It comes as the page does (onAttachedToWindow). Turned to the other centre while open, it is there already.
+    there = if (turned) 1f else 0f
+    blurNow = radius * depth(there)
+    window.setBackgroundDrawable(ground)
+    shade()
     if (radius > 0 && Build.VERSION.SDK_INT >= 31) {
-      // It comes as the page does (onAttachedToWindow). Turned to the other centre while open, it is there already.
-      blurNow = if (turned) radius.toFloat() else 0f
       window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
       window.attributes = window.attributes.also { it.blurBehindRadius = blurNow.roundToInt() }
     }
@@ -70,6 +78,7 @@ class PanelActivity : ReactActivity() {
         Bundle().apply {
           putString("panel", wanted)
           putBoolean("blurred", blurred)
+          putBoolean("ground", true)
           putInt("page", page)
         }
     }
@@ -93,40 +102,78 @@ class PanelActivity : ReactActivity() {
     return (dp * resources.displayMetrics.density).toInt()
   }
 
-  // ---- What is behind it is blurred as the page comes, and clear again as it goes: never at one stroke ----
+  // ---- What is behind it is blurred and darkened as the page comes, and clear again as it goes: never at one stroke ----
 
-  /** How far, in pixels, at this moment. */
+  /** The darkness, drawn by the window itself: there from its first picture on, long before the words of the page. */
+  private val ground = ColorDrawable(Color.TRANSPARENT)
+  /** How dark it gets, as chosen under Appearance (the same as in Panel.tsx, which draws it on older apps). */
+  private var dark = 0f
+  /** How much of the two is there at this moment, 0 to 1. */
+  private var there = 0f
+  /** How far it is blurred, in pixels. */
   private var blurNow = 0f
   private var blurring: ValueAnimator? = null
 
+  private fun darkness(): Float {
+    val clear = runCatching {
+      JSONObject(getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("setting:launcherSettings", null) ?: "{}").optDouble("panelClear", 0.0)
+    }.getOrDefault(0.0)
+    return (if (blurred) 0.65f else 0.97f) * (1 - clear.toFloat().coerceIn(0f, 1f))
+  }
+
+  private fun shade() {
+    ground.color = Color.argb((255 * dark * there).roundToInt(), 10, 18, 34)
+  }
+
+  /** A little blur already hides everything: in even steps of pixels it would come at one stroke, and go at one. */
+  private fun depth(part: Float) = part * sqrt(part)
+
   override fun onAttachedToWindow() {
     super.onAttachedToWindow()
-    // At once, not with the first words of the page: the pull is answered before those are there.
+    // From its first picture on, not with the first words of the page: the pull is answered before those are there. And not
+    // from when the window was asked for: what had passed until it was seen would be skipped.
+    val page = window.decorView
+    page.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+      override fun onPreDraw(): Boolean {
+        page.viewTreeObserver.removeOnPreDrawListener(this)
+        page.postOnAnimation { if (there < 1f && blurring == null) comes() }
+        return true
+      }
+    })
+  }
+
+  private fun comes() {
     blur(1f, COMES_MS, false)
+    OwnScreens.strip?.tint(dark, COMES_MS)
   }
 
   /** To this [part] of its full strength in [time] ms. [leaves]: as the page is pushed up and away. */
   fun blur(part: Float, time: Long, leaves: Boolean) {
-    if (radius == 0 || Build.VERSION.SDK_INT < 31) return
     blurring.also { blurring = null }?.cancel()
     window.decorView.removeCallbacks(settle)
-    val to = radius * part.coerceIn(0f, 1f)
-    if (time <= 0) return blurTo(to)
-    blurring = ValueAnimator.ofFloat(blurNow, to).apply {
+    val to = part.coerceIn(0f, 1f)
+    if (time <= 0) return stand(to)
+    blurring = ValueAnimator.ofFloat(there, to).apply {
       duration = time
-      interpolator = if (leaves && to < blurNow) TINT_LEAVES else TINT_COMES
-      addUpdateListener { blurTo(it.animatedValue as Float) }
+      interpolator = if (leaves && to < there) TINT_LEAVES else TINT_COMES
+      addUpdateListener { stand(it.animatedValue as Float) }
       addListener(object : AnimatorListenerAdapter() {
         override fun onAnimationEnd(animation: Animator) {
           // Not when another took its place.
           if (blurring !== animation) return
           blurring = null
           said = 0
-          if (to > 0) window.decorView.postDelayed(settle, AGAIN_AFTER_MS[0])
+          if (to > 0 && radius > 0) window.decorView.postDelayed(settle, AGAIN_AFTER_MS[0])
         }
       })
       start()
     }
+  }
+
+  private fun stand(part: Float) {
+    there = part
+    shade()
+    if (radius > 0 && Build.VERSION.SDK_INT >= 31) blurTo(radius * depth(part))
   }
 
   private var said = 0
@@ -258,7 +305,7 @@ class PanelActivity : ReactActivity() {
   }
 
   companion object {
-    private const val COMES_MS = 420L
+    private const val COMES_MS = 460L
     private const val BLUR_STEPS = 24
     /** When it is said again: each so long after the one before (`settle`). */
     private val AGAIN_AFTER_MS = longArrayOf(180, 200, 900, 300, 2000, 300, 4000, 300)

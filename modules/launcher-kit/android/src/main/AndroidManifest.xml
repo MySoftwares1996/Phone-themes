@@ -36,6 +36,10 @@
   <!-- Replace the phone's recent apps: which apps were used lately (the user allows it under "Usage access"). -->
   <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
 
+  <!-- The icon and name of every app that sends a notification: the phone's own parts have no icon on the home screen, and
+       Android hides them otherwise, so that an empty tile stood for them (install-time). -->
+  <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="QueryAllPackagesPermission" />
+
   <!-- Android 11+ package visibility: lets the launcher see apps that have a launcher icon. -->
   <queries>
     <intent>

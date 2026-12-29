@@ -40,7 +40,7 @@ export function byApp(items: AppNotification[]): AppNotification[][] {
 }
 
 /** The sending app's own buttons and an answer typed here where it allows one, and snooze. A swipe clears it. */
-export function Actions({ n, onSnoozed }: { n: AppNotification; onSnoozed: () => void }) {
+export function Actions({ n, onSnoozed, onOpen, onClear }: { n: AppNotification; onSnoozed: () => void; onOpen?: () => void; onClear?: () => void }) {
   const [replying, setReplying] = useState<number | null>(null);
   const [text, setText] = useState('');
   const [result, setResult] = useState('');
@@ -61,7 +61,15 @@ export function Actions({ n, onSnoozed }: { n: AppNotification; onSnoozed: () =>
   );
   const own = cc?.notificationAction ? (n.actions ?? []) : [];
   const snooze = n.clearable && !!cc?.snoozeNotification;
-  if (!own.length && !snooze) return null;
+  // One that runs on and has no button of its own: the arrow would open nothing.
+  if (!own.length && !snooze) {
+    return onOpen && onClear ? (
+      <View style={local.actions}>
+        {chip('open', 'Open', onOpen, true)}
+        {chip('clear', 'Clear', onClear)}
+      </View>
+    ) : null;
+  }
   return (
     <>
       <View style={local.actions}>
@@ -220,7 +228,7 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
             onLongPress={() => setHeld({ n, list: [n, ...behind] })}
           >
             <View>
-              <AppBadge packageName={n.packageName} size={42} />
+              <AppBadge packageName={n.packageName} sign={n.icon} size={42} />
               {stack && (
                 <View style={styles.count}>
                   <Text style={styles.countText}>{behind.length + 1}</Text>
@@ -229,7 +237,7 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
             </View>
             <View style={styles.words}>
               <View style={styles.titleRow}>
-                <Text style={styles.title} numberOfLines={1}>{hidden ? name : n.title || name}</Text>
+                <Text style={styles.title} numberOfLines={open ? undefined : 1}>{hidden ? name : n.title || name}</Text>
                 <Text style={styles.faint}>{ago(n.postTime, now)}</Text>
               </View>
               {/* Closed, the lines run on, so a short first one ("Hi,") does not use up the room. */}
@@ -244,7 +252,7 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
         {/* As on an iPhone, the buttons stay out of sight until the notification is opened by its arrow. */}
         {open && (
           <Rising style={styles.below}>
-            <Actions n={n} onSnoozed={() => gone([n])} />
+            <Actions n={n} onSnoozed={() => gone([n])} onOpen={() => LauncherKit?.openNotification?.(n.key) && onOpened()} onClear={() => clear([n])} />
           </Rising>
         )}
       </View>
