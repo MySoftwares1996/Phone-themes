@@ -417,6 +417,8 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
    */
   fun lands(name: String, screen: String?) {
     curtain = false
+    // Its own colour from the first moment, also when it was in front before the list: not the last one that was seen.
+    (if (name == RecentsOverride.DIALER) tops["DialerActivity"] else looks[name])?.let { if (mode == Mode.SOLID) dress(it, true) else latest = it }
     landsUntil = SystemClock.uptimeMillis() + LANDS_MS
     main.postDelayed(refreshing, LANDS_MS + 20)
     if (name != RecentsOverride.DIALER) return came(name, screen)

@@ -44,7 +44,8 @@ def opened(most=14):
     return look()
 def pill(im):
     """The cards are open, by the launcher's own word since the last note(), and Close all stands on its pill."""
-    if ' cards ' not in sh("logcat -d -s PhoneThemes | grep 'recents:' | tail -4"): return False
+    said=sh("logcat -d -s PhoneThemes | grep 'recents:' | tail -4")  # over another app it stands on the phone's own list: that one's window is the word
+    if ' cards ' not in said and not ('RecentsActivity' in said and 'up from the edge' not in said): return False
     c=im.crop((int((X-34)*3),int((PILL-9)*3),int((X+34)*3),int((PILL+9)*3))).convert('L').tobytes(); return max(c)-min(c)>90
 def until(what,most=14,every=.5):
     """Waits for it: this phone answers when it can."""

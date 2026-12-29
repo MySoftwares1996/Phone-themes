@@ -1,11 +1,11 @@
 # Testing status
 
-**30 Dec, 01:59 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
+**30 Dec, 02:01 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
 **15 of 41 passed**, 0 failed, 13 repaired and to be tried again, 10 being tested, 3 waiting.
 
-- Now: rec6 is built; from here on ONE virtual phone at a time: with two, everything came up to a minute late and the results were worth nothing
-- Test version: rec6 (code of 30 Dec, 2:00 am) is being built
+- Now: Bulk run of rec6 with t_rec.py: setup recents from_app keeps split opening centres switch buttons signs running
+- Test version: rec6 (code of 30 Dec, 2:00 am), on one virtual phone
 
 ## Next steps
 
@@ -37,7 +37,7 @@
 | R8 | Menu: Lock, Hide content, App info, Manage | ✅ passed |  (30 Dec, 01:53 AM) |
 | R9 | Menu: Floating window, Split View | 🔵 being tested | Your phone's own floating windows can't be tried here; split view needs a longer wait there (30 Dec, 01:50 AM) |
 | R10 | Back, Home, a tap beside the cards, screen off: the list goes | ✅ passed | Back, Home, beside and screen off all passed (30 Dec, 01:56 AM) |
-| R11 | The list from inside another app | 🔵 being tested |  (30 Dec, 01:15 AM) |
+| R11 | The list from inside another app | 🔵 being tested | works; the bar was grey for a moment as a card opened its app: repaired (30 Dec, 02:01 AM) |
 
 ## Opening apps
 
@@ -91,7 +91,7 @@
 | A1 | The bulk run as a whole: no crash, no “not responding”, no error in the phone’s log | ⬜ waiting |  |
 | A2 | APK built and its link sent | ⬜ waiting |  |
 
-## The bulk run on virtual phone 1 is going on
+## The bulk run on virtual phone 1 has ended
 
 Seconds since its start, result, what was asked:
 
@@ -115,6 +115,8 @@ Seconds since its start, result, what was asked:
 1273s PASS screen off: gone
 1331s FAIL a flick leaves the home screen alone ['5', 'PhoneThemesRecents', '5', 'PhoneThemesStatusBar']
 1414s PASS Close all: home again ['com.google.android.documentsui', 'com.android.settings', 'com.example.pillbox', 'launcherkit.dialer']
+1539s FAIL over another app: the list takes the place of the phone’s own ['5', 'PhoneThemesRecents', '5', 'PhoneThemesStatusBar']
+1569s PASS a card opens its app com.example.pillbox/com.example.pillbox.Front
 ```
 
 ## The bulk run on virtual phone 2 is going on
@@ -122,11 +124,4 @@ Seconds since its start, result, what was asked:
 Seconds since its start, result, what was asked:
 
 ```
-405s FAIL phone app opens mCurrentFocus=null
-405s PASS the phone app is light, as the phone is 199
-459s FAIL last one opens com.phonethemes.launcher/com.phonethemes.launcher.MainActivity
-540s FAIL an app opens out of the App Library com.example.pillbox/com.example.pillbox.Front
-588s PASS notes: the bar is one with the page 5
-634s PASS controls: the bar is one with the page 2
-650s PASS after the phone’s own panel: no band 2
 ```

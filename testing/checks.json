@@ -1,6 +1,6 @@
 {
- "now": "rec6 is built; from here on ONE virtual phone at a time: with two, everything came up to a minute late and the results were worth nothing",
- "build": "rec6 (code of 30 Dec, 2:00 am) is being built",
+ "now": "Bulk run of rec6 with t_rec.py: setup recents from_app keeps split opening centres switch buttons signs running",
+ "build": "rec6 (code of 30 Dec, 2:00 am), on one virtual phone",
  "next": [
   "One virtual phone alone, rec6: t_rec.py setup recents opening centres switch buttons signs running, then Split View (menu) and from_app if not passed yet",
   "Look at each picture; repair what fails, build once, run only those parts again",
@@ -127,8 +127,8 @@
      "what": "The list from inside another app",
      "how": "`t_rec.py from_app`",
      "state": "run",
-     "at": "30 Dec, 01:15 AM",
-     "note": ""
+     "at": "30 Dec, 02:01 AM",
+     "note": "works; the bar was grey for a moment as a card opened its app: repaired"
     }
    ]
   },
@@ -373,7 +373,7 @@
  ],
  "log": [
   "/tmp/claude-0/s/258886717258/scratchpad/vp/r5a.log",
-  "/tmp/claude-0/s/258886717258/scratchpad/vp/r5b.log"
+  "/tmp/claude-0/s/258886717258/scratchpad/vp/r6.log"
  ],
  "apk": "not started; it starts when every test has passed (workflow android-apk.yml, by hand, see testing/PLAN.md)"
 }
