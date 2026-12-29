@@ -5,10 +5,10 @@ import { Arrives } from './Arrives';
 import { along, type Row } from './row';
 
 /**
- * The round shortcuts, as many to a page as there is room for. Their pages come after Control Center in the same row, so the one swipe that
+ * The round shortcuts, sixteen to a page. Their pages come after Control Center in the same row, so the one swipe that
  * leads from centre to centre goes on to them; the controls above stay where they are. The dots say which page is on show.
  */
-export function Shortcuts({ row, pages, wide, column, gap, down, apart, page, spot }: {
+export function Shortcuts({ row, pages, wide, column, gap, apart, page, spot }: {
   row: Row;
   pages: string[][];
   /** The width of a page. */
@@ -16,8 +16,6 @@ export function Shortcuts({ row, pages, wide, column, gap, down, apart, page, sp
   /** The width of one of its four columns, and the space between them: the same as in the rows above. */
   column: number;
   gap: number;
-  /** The space from one row to the next. */
-  down: number;
   /** From one page to the next: the width of the screen, so that a page goes out of sight at its edge. */
   apart: number;
   /** The one on show, from 1. */
@@ -40,7 +38,7 @@ export function Shortcuts({ row, pages, wide, column, gap, down, apart, page, sp
           {pages.map((ids, i) => (
             <View
               key={i}
-              style={[styles.grid, { width: wide, columnGap: gap, rowGap: down, marginRight: apart - wide }]}
+              style={[styles.grid, { width: wide, gap, marginRight: apart - wide }]}
               accessibilityElementsHidden={i + 1 !== page}
               importantForAccessibility={i + 1 === page ? 'auto' : 'no-hide-descendants'}
             >

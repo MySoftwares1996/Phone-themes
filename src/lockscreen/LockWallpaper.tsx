@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Animated, AppState, Easing, Image, StyleSheet, View } from 'react-native';
 
 import { LauncherKit } from '../../modules/launcher-kit';
@@ -29,11 +29,7 @@ export function wallpaperOf(config: Pick<LockConfig, 'wallpaper' | 'photo'>, now
 }
 
 type Moves = React.ComponentProps<typeof Animated.View>['style'];
-/** `meets`: its front may lie over the clock (see `placeOf`). */
-export type Hang = { place: Place; meets: boolean; back: Moves; front: Moves };
-
-/** How it glides after the clock. */
-const HANGS = { stiffness: 150, damping: 26, mass: 1, useNativeDriver: true } as const;
+export type Hang = { place: Place; back: Moves; front: Moves };
 
 /** How long the picture takes to settle as the phone wakes. */
 const BLOOM_MS = 1100;
@@ -46,33 +42,19 @@ const BLOOM_MS = 1100;
 export function useHang(picture: Wallpaper | null, size: { width: number; height: number }, clock: { top: number; foot: number } | null, { moving, still }: { moving: boolean; still: boolean }): Hang | null {
   const place = picture && placeOf(picture, size.width, size.height, clock);
   const [top] = useState(() => new Animated.Value(place?.top ?? 0));
-  // Its size against the one it has now: a picture that is to be larger grows to that.
-  const [grows] = useState(() => new Animated.Value(1));
-  const last = useRef({ id: '', top: place?.top ?? 0, width: 0, height: 0, since: 0 });
+  const last = useRef({ id: '', top: place?.top ?? 0, since: 0 });
   const id = picture?.id ?? '';
   const to = place?.top ?? 0;
-  const width = place?.width ?? 0;
-  const height = place?.height ?? 0;
-  useLayoutEffect(() => {
+  useEffect(() => {
     const was = last.current;
     const now = Date.now();
     // Another picture, or the first moments, while the page is still being laid out: there at once.
     const atOnce = still || was.id !== id || now - was.since < 400;
-    last.current = { id, top: to, width, height, since: was.id === id ? was.since : now };
-    if (was.id === id && was.top === to && was.width === width) return;
-    if (atOnce || !was.width) {
-      top.setValue(to);
-      grows.setValue(1);
-      return;
-    }
-    if (was.width !== width) {
-      // Drawn at its new size already: shown at the old one, in the old place, and from there to the new.
-      grows.setValue(was.width / width);
-      top.setValue(was.top - (height - was.height) / 2);
-      Animated.spring(grows, { toValue: 1, ...HANGS }).start();
-    }
-    Animated.spring(top, { toValue: to, ...HANGS }).start();
-  }, [id, to, width, height, still, top, grows]);
+    last.current = { id, top: to, since: was.id === id ? was.since : now };
+    if (was.id === id && was.top === to) return;
+    if (atOnce) top.setValue(to);
+    else Animated.spring(top, { toValue: to, stiffness: 150, damping: 26, mass: 1, useNativeDriver: true }).start();
+  }, [id, to, still, top]);
 
   const [bloom] = useState(() => new Animated.Value(1));
   useEffect(() => {
@@ -91,13 +73,13 @@ export function useHang(picture: Wallpaper | null, size: { width: number; height
   const [moves] = useState(() => {
     const from = (value: number, rest: number) => bloom.interpolate({ inputRange: [0, 1], outputRange: [value, rest] });
     return {
-      back: { transform: [{ translateY: top }, { scale: grows }, ...drift.back, { scale: from(1.07, 1) }] },
-      front: { transform: [{ translateY: top }, { scale: grows }, ...drift.front, { translateY: from(20, 0) }, { scale: from(1.03, 1) }] },
+      back: { transform: [{ translateY: top }, ...drift.back, { scale: from(1.07, 1) }] },
+      front: { transform: [{ translateY: top }, ...drift.front, { translateY: from(20, 0) }, { scale: from(1.03, 1) }] },
     };
   });
   if (!place) return null;
   const box = { position: 'absolute' as const, left: place.left, top: 0, width: place.width, height: place.height };
-  return { place, meets: place.meets, back: [box, moves.back], front: [box, moves.front] };
+  return { place, back: [box, moves.back], front: [box, moves.front] };
 }
 
 /** One layer, hung there. */

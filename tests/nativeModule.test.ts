@@ -61,8 +61,6 @@ test('the app asks for no more than its widgets, the swipe down and the Control 
     'FOREGROUND_SERVICE_MEDIA_PROJECTION',
     'PACKAGE_USAGE_STATS',
     'POST_NOTIFICATIONS',
-    // Names and symbols of apps without a Home screen icon, whose notifications showed an empty tile. Granted on installing.
-    'QUERY_ALL_PACKAGES',
     'READ_CALENDAR',
     'READ_CALL_LOG',
     'READ_CONTACTS',

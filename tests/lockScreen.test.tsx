@@ -76,9 +76,6 @@ const tap = async (tree: Tree, label: string) => {
   if (!hit) throw new Error(`no button "${label}"`);
   await act(async () => hit.props.onPress());
 };
-const until = async (done: () => boolean) => {
-  for (let i = 0; i < 60 && !done(); i++) await act(async () => void (await new Promise((go) => setTimeout(go, 50))));
-};
 /** Whether the lock screen has pictures of a wallpaper up, and which layers. */
 const layers = (tree: Tree, id: string) => {
   const w = WALLPAPERS.find((x) => x.id === id)!;
@@ -220,8 +217,6 @@ test('editing on the screen: widgets and buttons are added, moved and taken off,
   await tap(tree, 'Done');
   expect(onClose).not.toHaveBeenCalled();
   await tap(tree, 'Cancel');
-  // It goes back into its small picture first.
-  await until(() => onClose.mock.calls.length > 0);
   expect(onClose).toHaveBeenCalledTimes(1);
   expect(loadLock()).toEqual(DEFAULT_LOCK);
 });
@@ -250,8 +245,6 @@ test('a tap on the clock or the date opens the panel for it', async () => {
   expect(loadLock().hour24).toBe(true);
   await tap(tree, 'Done');
   await tap(tree, 'Done');
-  // It goes back into its small picture first.
-  await until(() => onClose.mock.calls.length > 0);
   expect(onClose).toHaveBeenCalledTimes(1);
 });
 

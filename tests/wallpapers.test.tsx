@@ -187,21 +187,3 @@ test('as many pictures side by side as fit, four at least, and none past the edg
     expect(cell).toBeGreaterThan(48);
   }
 });
-
-test('the time is never behind the picture: a clock further down gets a larger picture, or no front over it', () => {
-  for (const w of WALLPAPERS) {
-    for (const [width, height] of [[359, 789], [393, 873], [320, 640]]) {
-      for (const down of [0, 0.12, 0.24, 0.45]) {
-        for (const size of [60, 150, 268]) {
-          const clock = { top: 100 + height * down, foot: 100 + height * down + size };
-          const p = placeOf(w, width, height, clock);
-          const over = (clock.foot - p.top - w.crest * p.width) / size;
-          if (p.meets) expect(over).toBeLessThanOrEqual(0.24 + 2 / size + 1e-6);
-          expect(p.top + p.height).toBeGreaterThanOrEqual(height + 6 - 1e-6);
-        }
-      }
-      // At the top, where it comes, the picture still reaches the clock on the usual phone.
-      expect(placeOf(w, 359, 789, { top: 105, foot: 373 }).meets).toBe(true);
-    }
-  }
-});

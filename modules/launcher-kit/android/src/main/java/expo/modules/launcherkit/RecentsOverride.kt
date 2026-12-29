@@ -50,21 +50,11 @@ object RecentsOverride {
     prefs(context).edit().putBoolean("on", on).apply()
     ready(context)
   }
-  fun isOn(context: Context) = prefs(context).getBoolean("on", false)
+  private fun isOn(context: Context) = prefs(context).getBoolean("on", false)
 
   /** The wallpaper colours, top to bottom, for the moment before its picture is read. */
   fun setColors(context: Context, colors: List<String>) =
     prefs(context).edit().putString("colors", colors.joinToString(",")).apply()
-
-  /** At least two of them. */
-  fun colours(context: Context): IntArray {
-    val all = prefs(context).getString("colors", null)?.split(",")?.mapNotNull { runCatching { Color.parseColor(it) }.getOrNull() }.orEmpty()
-    return when (all.size) {
-      0 -> intArrayOf(Color.BLACK, Color.BLACK)
-      1 -> intArrayOf(all[0], all[0])
-      else -> all.toIntArray()
-    }
-  }
 
   // ---- The home screen's background, so that the cover looks like the screen that follows it ----
 
@@ -73,13 +63,6 @@ object RecentsOverride {
 
   private var ground: Bitmap? = null
   private var groundOf: String? = null
-  /** The same, small and quite soft: what the launcher's own cards lie on. */
-  private var softly: Bitmap? = null
-
-  fun softGround(context: Context): Bitmap? {
-    if (softly == null) ready(context)
-    return softly
-  }
   private val worker by lazy { Executors.newSingleThreadExecutor() }
 
   /**
@@ -93,15 +76,13 @@ object RecentsOverride {
 
   /** Reads the picture if there is another one to read. */
   fun ready(context: Context) {
+    if (!isOn(context)) return
     val of = prefs(context).getString("picture", null) ?: return
     if (of == groundOf) return
     groundOf = of
     worker.execute {
       val made = runCatching { drawn(context, of.lines()) }.onFailure { Log.w("PhoneThemes", "recents: no picture (${it.javaClass.simpleName})") }.getOrNull()
-      val small = made?.let { runCatching { softened(it, 8, 5) }.getOrNull() }
-      // The large one is only for a list that is drawn in JavaScript.
-      val large = made?.takeUnless { RecentApps.works(context) }
-      main.post { if (groundOf == of) { ground = large; softly = small } }
+      main.post { if (groundOf == of) ground = made }
     }
   }
 
@@ -165,7 +146,16 @@ object RecentsOverride {
       if (picture != null) {
         view.background = BitmapDrawable(service.resources, picture).apply { isFilterBitmap = true }
       } else {
-        view.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colours(service))
+        val colors = prefs(service).getString("colors", null)?.split(",")
+          ?.mapNotNull { runCatching { Color.parseColor(it) }.getOrNull() }.orEmpty()
+        view.background = GradientDrawable(
+          GradientDrawable.Orientation.TOP_BOTTOM,
+          when (colors.size) {
+            0 -> intArrayOf(Color.BLACK, Color.BLACK)
+            1 -> intArrayOf(colors[0], colors[0])
+            else -> colors.toIntArray()
+          }
+        )
         ready(service)
       }
       val params = WindowManager.LayoutParams(
@@ -219,22 +209,13 @@ object RecentsOverride {
     return mode == AppOpsManager.MODE_ALLOWED
   }
 
-  private const val DAY = 24 * 60 * 60 * 1000L
-  /** When each app was last in front, and up to when that was asked for: a whole day of it takes a phone a while. */
-  private val seen = HashMap<String, Long>()
-  private var seenUpTo = 0L
-
   /** Apps shown on screen in the last day, newest first. */
-  @Synchronized
   fun usedApps(context: Context): List<Map<String, Any>> {
     if (!hasUsageAccess(context)) return emptyList()
     val usage = context.getSystemService(UsageStatsManager::class.java) ?: return emptyList()
     val now = System.currentTimeMillis()
-    // Only what is new since the last time; all of it again where the clock was set back.
-    val from = if (seenUpTo in (now - DAY)..now) seenUpTo - 20_000 else (now - DAY).also { seen.clear() }
-    val events = usage.queryEvents(from, now) ?: return emptyList()
-    seenUpTo = now
-    seen.values.removeAll { it < now - DAY }
+    val events = usage.queryEvents(now - 24 * 60 * 60 * 1000L, now) ?: return emptyList()
+    val seen = HashMap<String, Long>()
     val event = UsageEvents.Event()
     while (events.getNextEvent(event)) {
       // 1 is "came to the front" on every Android version.
@@ -244,26 +225,23 @@ object RecentsOverride {
         event.className == DIALER_ACTIVITY -> DIALER
         else -> continue
       }
-      if (event.timeStamp > (seen[name] ?: 0L)) seen[name] = event.timeStamp
+      seen[name] = event.timeStamp
     }
     // More than are shown: the phone's own screens and uninstalled apps among them are left out later.
     return seen.entries.sortedByDescending { it.value }.take(80)
       .map { mapOf("packageName" to it.key, "at" to it.value.toDouble()) }
   }
 
-  fun onEvent(context: LockScreenService, event: AccessibilityEvent) {
-    if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+  fun onEvent(context: Context, event: AccessibilityEvent) {
+    if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || !isOn(context)) return
     val from = event.packageName?.toString() ?: return
     if (from == context.packageName) return
     val window = event.className?.toString() ?: return
     // Phones name this window differently: the problem report shows what was seen, if it is not caught.
     // Under the launcher's own tag, which the report keeps apart from the phone's noise.
     if (from.contains("launcher") || from.contains("recents")) Log.w("PhoneThemes", "recents: window $from $window")
-    if (!window.contains("recents", ignoreCase = true)) return RecentApps.window(from, context)
-    PhoneList.name = from
-    if (!isOn(context)) return
+    if (!window.contains("recents", ignoreCase = true)) return
     if (context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true) return
-    if (RecentApps.phoneOpened(context)) return
     if (!hasUsageAccess(context)) return
     val now = SystemClock.elapsedRealtime()
     if (now - last < 1000) return

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { AppState, type ViewInstance } from 'react-native';
+import { useEffect, useState } from 'react';
+import { AppState } from 'react-native';
 
 import { LauncherKit } from '../../../modules/launcher-kit';
 import { askToConfirm } from '../../confirm';
@@ -7,7 +7,7 @@ import { Button } from '../../controlcenter/parts';
 import { BarWords } from '../../design/BarWords';
 import { loadEmergency } from '../../emergency';
 import { DEFAULT_LOCK, editorAsked, editorOpened, loadLock, removeScreen, saveLock, type NotePrivacy, type NoteStyle } from '../../lockscreen/config';
-import { LockEditor, type FindSmall, type Small } from '../../lockscreen/LockEditor';
+import { LockEditor } from '../../lockscreen/LockEditor';
 import { SavedScreens } from '../../lockscreen/SavedScreens';
 import { rereadLock, useLock, useScreens } from '../../lockscreen/useLock';
 import { useKept } from '../../settings/kept';
@@ -31,18 +31,6 @@ export function LockScreenSettings() {
   const [notes, setNotes] = useState(() => !!LauncherKit?.hasNotificationAccess());
   // Asked for by touch and hold on the lock screen: the editor is open at once.
   const [editing, setEditing] = useState(editorAsked);
-  // The editor grows out of the small picture, wherever on the page that is now.
-  const small = useRef<ViewInstance>(null);
-  const [from, setFrom] = useState<Small | null>(null);
-  const find: FindSmall = (then) => {
-    if (small.current) small.current.measureInWindow((x, y, width) => then(width > 0 ? { x, y, width } : null));
-    else then(null);
-  };
-  const edit = () =>
-    find((at) => {
-      setFrom(at);
-      setEditing(true);
-    });
   useEffect(() => {
     if (editing) editorOpened();
   }, [editing]);
@@ -54,8 +42,8 @@ export function LockScreenSettings() {
 
   return (
     <>
-      <SavedScreens onEdit={edit} small={small} />
-      <Button title="Customize" onPress={edit} />
+      <SavedScreens onEdit={() => setEditing(true)} />
+      <Button title="Customize" onPress={() => setEditing(true)} />
       <Card icons>
         <KeptSwitch name="lockScreenOn" off service title="Lock screen" subtitle="Your PIN or fingerprint stays" icon="lock-closed" tint={TINTS.orange} />
         {on && !allowed && <OneMoreStep />}
@@ -106,8 +94,6 @@ export function LockScreenSettings() {
       {editing && <BarWords />}
       {editing && (
         <LockEditor
-          from={from}
-          find={find}
           onClose={() => {
             setEditing(false);
             rereadLock();

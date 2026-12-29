@@ -18,8 +18,6 @@ declare class LauncherKitModule extends NativeModule<{
   onHomePress(): void;
   /** The phone's recent apps screen was opened and replaced (not on APKs before this was added). */
   onShowRecents(): void;
-  /** Asked for from outside the home screen: open this page of Settings (not on APKs before this was added). */
-  onOpenSettings(event: { page: string }): void;
   onNotificationsChanged(): void;
   /** The battery level, charging or Battery saver changed. */
   onStatusChanged(): void;
@@ -43,11 +41,6 @@ declare class LauncherKitModule extends NativeModule<{
    * in dp; empty, where the finger came down. False when there is no such app. Missing in older builds.
    */
   openAppFrom?(id: string, place: readonly number[], way: string): boolean;
-  /**
-   * Opens the Android side's own list of recent apps, which lies over every app. False when it can't (its service is off):
-   * the page drawn here opens then. Missing in older builds.
-   */
-  openRecents?(): boolean;
   /** Starts an app's own shortcut whose name has this word; false when it has none. */
   openShortcut?(packageName: string, word: string): boolean;
 
