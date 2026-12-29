@@ -1,6 +1,6 @@
 # Testing status
 
-**30 Dec, 01:03 AM** (India time), renewed every 5 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
+**30 Dec, 01:08 AM** (India time), renewed every 5 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
 **5 of 40 passed**, 7 failed, 9 repaired and to be tried again, 6 being tested, 13 waiting.
 
@@ -91,7 +91,7 @@
 | A1 | The bulk run as a whole: no crash, no “not responding”, no error in the phone’s log | ⬜ waiting |  |
 | A2 | APK built and its link sent | ⬜ waiting |  |
 
-## The bulk run on the virtual phone is going on
+## The bulk run on the virtual phone has ended
 
 Seconds since its start, result, what was asked:
 
@@ -120,4 +120,6 @@ Seconds since its start, result, what was asked:
 1717s FAIL notes: the bar is one with the page 61
 1776s FAIL controls: the bar is one with the page 61
 1792s FAIL after the phone’s own panel: no band 36
+1894s PASS the centre is in front again phonethemes.launcher/expo.modules.launcherkit.PanelActivity}
+1982s PASS the arrow shows more
 ```
