@@ -80,9 +80,10 @@ export function CallButtons({ call }: { call: Call }) {
 export function CallIsland() {
   const call = useOngoingCall();
   const [wide, setWide] = useState(false);
-  if (!call) return null;
+  // It stands in the status bar itself: neither a second pill nor room for one is needed.
+  if (!call || LauncherKit?.callInBar?.()) return null;
   // The native pill lies over this screen: leave its room, so that it covers no widget.
-  if ((LauncherKit as { callIslandShowing?(): boolean } | null)?.callIslandShowing?.()) return <View testID="pill-room" style={styles.room} />;
+  if (LauncherKit?.callIslandShowing?.()) return <View testID="pill-room" style={styles.room} />;
   if (!wide) {
     return (
       <View style={styles.holder}>

@@ -27,6 +27,7 @@ import java.util.Locale
 class RecordingService : Service() {
     private var recorder: MediaRecorder? = null
     private var file: File? = null
+    private val startedAt = System.currentTimeMillis()
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -42,6 +43,10 @@ class RecordingService : Service() {
             .setSmallIcon(R.drawable.dialer_ic_stat_call)
             .setContentTitle(getString(R.string.dialer_recording_call))
             .setOngoing(true)
+            // How long it runs, also in the launcher's status bar.
+            .setUsesChronometer(true)
+            .setWhen(startedAt)
+            .setShowWhen(true)
             .build()
         val type = if (Build.VERSION.SDK_INT >= 30) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0
         ServiceCompat.startForeground(this, NOTIF_ID, notification, type)

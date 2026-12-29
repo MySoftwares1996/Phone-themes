@@ -159,6 +159,8 @@ object CallManager {
                     (state.activeBluetoothDevice?.let { " bluetooth=active" } ?: ""),
             )
         }
+        // Its button says "Unmute" while the microphone is off.
+        service?.let { CallNotifier.update(it) }
     }
 
     private fun routeName(route: Int) = when (route) {

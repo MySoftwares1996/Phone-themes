@@ -27,6 +27,7 @@ class NotificationCenterService : NotificationListenerService() {
     instance = this
     // What is already showing; anything saved before is skipped.
     runCatching { activeNotifications }.getOrNull()?.forEach { ControlCenterStore.posted(this, it) }
+    Running.current?.read()
     version++ // the list was empty while we were disconnected: have callers read it again
     changed()
   }
@@ -34,6 +35,7 @@ class NotificationCenterService : NotificationListenerService() {
   override fun onListenerDisconnected() {
     if (instance === this) instance = null
     version++
+    Running.current?.read()
     // Some phones unbind listeners of apps in the background: ask to be bound again.
     try {
       NotificationListenerService.requestRebind(ComponentName(this, NotificationCenterService::class.java))
@@ -52,6 +54,7 @@ class NotificationCenterService : NotificationListenerService() {
     // The Control Center's history, when the user has turned it on.
     if (sbn != null) ControlCenterStore.posted(this, sbn)
     if (sbn != null) CallIsland.posted(this, sbn)
+    if (sbn != null) Running.current?.posted(sbn)
     if (sbn != null && sbn.packageName != packageName && !sbn.isOngoing) {
       // Important enough to drop a banner from the top.
       val rank = Ranking()
@@ -63,6 +66,7 @@ class NotificationCenterService : NotificationListenerService() {
 
   override fun onNotificationRemoved(sbn: StatusBarNotification?) {
     if (sbn != null) CallIsland.removed(this, sbn)
+    if (sbn != null) Running.current?.removed(sbn)
     version++
     changed()
   }

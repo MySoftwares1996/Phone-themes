@@ -57,6 +57,11 @@ declare class LauncherKitModule extends NativeModule<{
   // Notifications and music (need Android's "Notification access")
   setRecentsOverride?(on: boolean): void;
   setRecentsColors?(colors: string[]): void;
+  /**
+   * What lies behind the home screen, for the moment before the recent apps are drawn: "address|left|top|width|height" in
+   * dp for each picture, only the address for one that fills the screen; `dark`: how much black lies over them.
+   */
+  setRecentsPicture?(layers: string[], dark: number): void;
   /** The launcher's recent apps are drawn: lifts the cover that hid the change. */
   recentsShown?(): void;
   hasUsageAccess?(): boolean;
@@ -96,6 +101,10 @@ declare class LauncherKitModule extends NativeModule<{
   openLockServiceSettings(): void;
   /** Whether the native ongoing-call pill is over the screen. Absent from older apps. */
   callIslandShowing?(): boolean;
+  /** Whether the launcher's calls stand in the black pill of its own status bar. */
+  callInBar?(): boolean;
+  /** The dark tint of the centre in front goes to this strength (0 to 1) in this many milliseconds. */
+  panelTint?(part: number, time: number): void;
   /** Switches the accessibility service off (only Android's Settings switches it on). Absent from older apps. */
   turnOffLockService?(): boolean;
   /** Android's own unlock (fingerprint, face or PIN), then the lock screen goes. */

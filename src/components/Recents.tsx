@@ -20,6 +20,7 @@ import {
   hideRecents,
   leaveForApp,
   lockedRecents,
+  RECENTS_DARK,
   recentPackages,
   recentsGone,
   toggleLocked,
@@ -250,7 +251,7 @@ function Cards({ apps, backdrop, closing, still }: Props & { closing: boolean; s
 }
 
 const styles = StyleSheet.create({
-  dim: { backgroundColor: 'rgba(0,0,0,0.3)' },
+  dim: { backgroundColor: `rgba(0,0,0,${RECENTS_DARK})` },
   page: { flex: 1, alignItems: 'center', justifyContent: 'space-between' },
   top: { alignSelf: 'stretch', alignItems: 'flex-end', paddingHorizontal: 16, minHeight: 40 },
   pill: { minHeight: 40, paddingHorizontal: 20, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.22)' },

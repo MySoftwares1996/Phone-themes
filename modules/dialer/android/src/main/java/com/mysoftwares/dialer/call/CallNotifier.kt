@@ -84,7 +84,8 @@ object CallNotifier {
             }
             b.addAction(0, ctx.getString(R.string.dialer_hang_up), action(ctx, ACTION_HANGUP, 1))
             b.addAction(0, ctx.getString(R.string.dialer_speaker), action(ctx, ACTION_SPEAKER, 3))
-            b.addAction(0, ctx.getString(R.string.dialer_mute), action(ctx, ACTION_MUTE, 4))
+            val muted = CallManager.audio.value?.isMuted == true
+            b.addAction(0, ctx.getString(if (muted) R.string.dialer_unmute else R.string.dialer_mute), action(ctx, ACTION_MUTE, 4))
         }
         runCatching { nm.notify(ID, b.build()) } // POST_NOTIFICATIONS may be denied
     }

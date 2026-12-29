@@ -1,14 +1,18 @@
 package expo.modules.launcherkit
 
 import android.accessibilityservice.AccessibilityService
+import android.animation.ValueAnimator
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.KeyguardManager
+import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Picture
@@ -25,6 +29,8 @@ import android.util.Log
 import android.util.TypedValue
 import android.view.Display
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
 import android.view.PixelCopy
 import android.view.View
 import android.view.ViewTreeObserver
@@ -32,28 +38,37 @@ import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
+import android.view.inspector.WindowInspector
+import androidx.annotation.RequiresApi
 import java.util.concurrent.Executors
 import kotlin.math.abs
+import kotlin.math.sqrt
 
 /**
  * The launcher's status bar in place of Android's, over every screen. Android lets no app restyle its bar, so this lies
- * on top of it. The launcher's own screens put Android's bar away ([OwnScreens]) and are seen through this one; over any
- * other app it carries a picture of the top of that app, so that it is clear glass there too and Android's bar stays
- * hidden behind it. Only those few rows are kept, in memory, until the next picture. It takes no touches. Where an app
- * fills the screen and hides Android's bar (a film, a game), this one goes too. Switched off with the "statusBar"
- * setting.
+ * on top of it. The launcher's own screens put Android's bar away ([OwnScreens]) and are seen through this one, once it
+ * is surely gone; everywhere else the bar carries a picture of the top of what is behind it, so that it is clear glass
+ * there too and there are never two bars. Only those few rows are kept, in memory, until the next picture. It takes no
+ * touches; what is touched of the pill round the camera ([Island]) has a window of its own. Where an app fills the
+ * screen and hides Android's bar (a film, a game), this one goes too. Switched off with the "statusBar" setting.
  */
-class StatusStrip(private val service: AccessibilityService) {
+internal class StatusStrip(private val service: AccessibilityService) : Island.Home, Running.Told {
   private enum class Mode { AWAY, CLEAR, SOLID }
 
-  /** What the bar lies on: the top of a page, and whether that is light. */
-  private class Look(val picture: Bitmap?, val colour: Int, val light: Boolean)
+  /** What the bar lies on: the top of a page, whether that is light, and how many of the picture's rows are the bar's. */
+  private class Look(val picture: Bitmap?, val colour: Int, val light: Boolean, val rows: Int = picture?.height ?: 0) {
+    /** Without what lies below the bar, to be kept. */
+    fun short() = if (picture == null || rows >= picture.height) this else Look(Bitmap.createBitmap(picture, 0, 0, picture.width, rows), colour, light)
+  }
 
   private val main = Handler(Looper.getMainLooper())
   private val windows = service.getSystemService(WindowManager::class.java)
   private val prefs = service.getSharedPreferences("launcher_kit", Context.MODE_PRIVATE)
+  private val density = service.resources.displayMetrics.density
   private val readings = StatusReadings(service) { view?.now = it }
-  private var running = false
+  private val island = Island(service, this)
+  private val running = Running(service, this)
+  private var started = false
   private var view: StatusStripView? = null
   /** Bars that another has taken the place of, still up until that one is drawn. */
   private val leaving = mutableListOf<View>()
@@ -80,20 +95,23 @@ class StatusStrip(private val service: AccessibilityService) {
     override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Look>?) = size > 24
   }
   private var latest: Look? = null
-  /** The look of the app that one of the launcher's panels lies over. */
+  /** The look of what one of the launcher's centres lies over. */
   private var under: Look? = null
 
   /** Drawn over everything. Only then do the launcher's own screens put Android's bar away. */
   val working: Boolean get() = view != null
 
-  private fun wanted() = running && prefs.getString("setting:$SETTING", "on") != "off"
+  private fun wanted() = started && prefs.getString("setting:$SETTING", "on") != "off"
 
   private val changed = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
     if (key == "setting:$SETTING") main.post { restart() }
+    // The strips at the top edge come and go with it, and what lies on top is touched first.
+    if (key == "setting:${TopSwipe.SETTING}") main.postDelayed({ touchable(true) }, 100)
+    if (key == "setting:pillHidden") running.read()
   }
 
   fun start() {
-    running = true
+    started = true
     prefs.registerOnSharedPreferenceChangeListener(changed)
     OwnScreens.strip = this
     OwnScreens.install(service)
@@ -101,13 +119,15 @@ class StatusStrip(private val service: AccessibilityService) {
   }
 
   fun stop() {
-    running = false
+    started = false
     prefs.unregisterOnSharedPreferenceChangeListener(changed)
     main.removeCallbacksAndMessages(null)
     due = false
+    paging = false
     unwatch()
     remove()
     readings.stop()
+    running.stop()
     OwnScreens.front?.let(OwnScreens::bars)
     if (OwnScreens.strip === this) OwnScreens.strip = null
   }
@@ -118,50 +138,55 @@ class StatusStrip(private val service: AccessibilityService) {
     size = measure()
     if (wanted()) {
       readings.start()
+      running.start()
       add()
     } else {
       readings.stop()
+      running.stop()
     }
     unwatch()
     OwnScreens.front?.let {
       OwnScreens.bars(it)
-      if (working) watch(it)
+      if (working) {
+        keep(OWN_MS)
+        watch(it)
+      }
     }
     refresh()
   }
 
   /** The phone's settings changed: the bar is made again only if the screen turned or has another size. */
   fun configured() {
-    if (measure() != size) restart() else refresh()
+    if (measure() != size) restart() else {
+      refresh()
+      touchable(true)
+    }
   }
 
   fun screen(awake: Boolean) {
     if (awake) {
       trustUntil = SystemClock.uptimeMillis() + TRUST_MS
+      if (OwnScreens.front != null) keep(OWN_MS)
       readings.read()
+      running.read()
     }
+    view?.awake = awake
     refresh()
   }
 
+  /** The pill tells and opens things again. */
+  fun unlocked() = refresh()
+
   // ---- The window ----
 
-  private fun add(): StatusStripView? {
-    val made = StatusStripView(service)
-    made.now = readings.now
-    made.hole = camera()
-    made.upright = upright()
-    made.visibility = View.INVISIBLE
+  private fun params(wide: Int, tall: Int, flags: Int): WindowManager.LayoutParams {
     val params = WindowManager.LayoutParams(
-      WindowManager.LayoutParams.MATCH_PARENT,
-      size.bar,
-      WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-      WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
-        WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+      wide, tall, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+      flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+        WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
       PixelFormat.TRANSLUCENT,
     )
     params.gravity = Gravity.TOP or Gravity.START
-    params.title = "PhoneThemesStatusBar"
     params.windowAnimations = 0
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
       params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
@@ -170,6 +195,25 @@ class StatusStrip(private val service: AccessibilityService) {
     } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
       params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
     }
+    return params
+  }
+
+  /** As far down as the pill reaches, and no further. */
+  private fun reach() = if (island.large) maxOf(size.bar, (LARGE_DP * density).toInt()) else size.bar
+
+  private fun add(): StatusStripView? {
+    val made = StatusStripView(service, island)
+    made.bar = size.bar
+    made.now = readings.now
+    made.apps = icons
+    made.hole = camera()
+    made.upright = upright()
+    made.visibility = View.INVISIBLE
+    val params = params(
+      WindowManager.LayoutParams.MATCH_PARENT, reach(),
+      WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+    )
+    params.title = "PhoneThemesStatusBar"
     return runCatching {
       windows.addView(made, params)
       view = made
@@ -178,8 +222,9 @@ class StatusStrip(private val service: AccessibilityService) {
   }
 
   private fun remove() {
-    (leaving + listOfNotNull(view)).forEach { runCatching { windows.removeViewImmediate(it) } }
+    (leaving + listOfNotNull(view, pad)).forEach { runCatching { windows.removeViewImmediate(it) } }
     leaving.clear()
+    pad = null
     view = null
     mode = Mode.AWAY
   }
@@ -193,6 +238,120 @@ class StatusStrip(private val service: AccessibilityService) {
     main.postDelayed({ if (leaving.remove(old)) runCatching { windows.removeViewImmediate(old) } }, 120)
   }
 
+  // ---- The pill ----
+
+  /** Everything that runs, and the icons of the apps with a notification. */
+  private var all: List<Act> = emptyList()
+  private var icons: List<Pic> = emptyList()
+  private var pad: Pad? = null
+
+  /** The calls of the launcher's own phone app stand in the bar: no other pill for them is needed. */
+  val takesCalls: Boolean
+    get() = working && running.sees(RecentsOverride.DIALER) &&
+      service.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() != false
+
+  override fun running(acts: List<Act>, quiet: Boolean) {
+    all = acts
+    show(quiet)
+  }
+
+  /** A call whose own app is in front fills the screen there already. */
+  private fun show(quiet: Boolean) {
+    island.set(all.filter { !(it.call && it.app == app) }, quiet)
+    touchable()
+  }
+
+  override fun waiting(icons: List<Pic>) {
+    this.icons = icons
+    view?.apps = icons
+  }
+
+  override fun wake() {
+    view?.postInvalidateOnAnimation()
+  }
+
+  override fun posed() {
+    val v = view ?: return
+    val p = v.layoutParams as? WindowManager.LayoutParams ?: return
+    if (p.height != reach()) {
+      p.height = reach()
+      runCatching { windows.updateViewLayout(v, p) }
+    }
+    touchable()
+  }
+
+  override fun felt() {
+    view?.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+  }
+
+  /** The card goes: something else takes the screen. */
+  fun fold() = island.close()
+
+  @SuppressLint("ViewConstructor")
+  private inner class Pad : View(service) {
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+      if (e.actionMasked == MotionEvent.ACTION_UP) performClick()
+      island.touch(e)
+      return true
+    }
+
+    /** From a screen reader: it opens or closes. */
+    override fun performAccessibilityAction(action: Int, arguments: android.os.Bundle?): Boolean {
+      if (action != android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) return super.performAccessibilityAction(action, arguments)
+      if (island.opened) island.close() else island.open()
+      return true
+    }
+  }
+
+  /**
+   * Where the pill is touched: its own size while it tells a name, the whole screen while a card is open (a tap beside it
+   * closes it), and nothing else. Round the small pill the strips of [TopSwipe] tell of the taps; without them it has its
+   * own window then too. [anew]: put on top of what has come since.
+   */
+  private fun touchable(anew: Boolean = false) {
+    val strips = prefs.getString("setting:${TopSwipe.SETTING}", "on") != "off"
+    val v = view
+    // On the lock screen only a call can be touched: that leads back to it.
+    val here = if (island.shy) v?.upright == true && island.calls else island.opened || island.pose == Island.Pose.NAME || !strips
+    val on = v != null && mode != Mode.AWAY && !island.empty && here
+    if (!on || anew) {
+      pad?.let { runCatching { windows.removeViewImmediate(it) } }
+      pad = null
+      if (!on) return
+    }
+    val area = island.area()
+    val p = pad?.layoutParams as? WindowManager.LayoutParams ?: params(0, 0, WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL).also { it.title = "PhoneThemesPill" }
+    val at = Rect()
+    if (area == null) at.set(0, 0, WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+    else at.set(area.left.toInt(), 0, area.width().toInt(), area.bottom.toInt())
+    val same = p.x == at.left && p.y == 0 && p.width == at.right && p.height == at.bottom
+    p.x = at.left
+    p.y = 0
+    p.width = at.right
+    p.height = at.bottom
+    runCatching {
+      val there = pad ?: Pad().also {
+        windows.addView(it, p)
+        pad = it
+      }
+      there.contentDescription = island.says()
+      if (!same) windows.updateViewLayout(there, p)
+    }.onFailure { Log.w(TAG, "Pill: can't be touched (${it.javaClass.simpleName})") }
+  }
+
+  // From the strips at the top edge, which lie over the small pill.
+
+  /** Whether a finger came down on it. */
+  fun press(x: Float, y: Float): Boolean {
+    if (view == null || mode == Mode.AWAY || !island.covers(x, y)) return false
+    island.held(true)
+    return true
+  }
+
+  fun release() = island.held(false)
+
+  fun tap(x: Float) = island.tap(x)
+
   // ---- Sheets of the launcher's own that lie over everything ----
 
   private var curtain = false
@@ -202,7 +361,10 @@ class StatusStrip(private val service: AccessibilityService) {
   fun curtain(up: Boolean) {
     if (curtain == up) return
     curtain = up
-    if (up) raise()
+    if (up) {
+      island.close()
+      raise()
+    }
     refresh()
   }
 
@@ -223,24 +385,59 @@ class StatusStrip(private val service: AccessibilityService) {
     if (!on) refresh()
   }
 
-  // ---- What is in front ----
+  // ---- The launcher's own screens ----
+
+  /** Until then Android's bar may still be seen on the launcher's own screen in front: this one is not see-through yet. */
+  private var coveredUntil = 0L
+  /**
+   * The screen in front has not been given the say over Android's bar yet, and that only goes when it is. On a busy phone
+   * this takes longer than any fixed time.
+   */
+  private var undecided = false
+
+  private fun keep(time: Long) {
+    // The phone's own animations may be set to be slower.
+    val scale = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) ValueAnimator.getDurationScale().coerceIn(1f, 10f) else 1f
+    val until = SystemClock.uptimeMillis() + (time * scale).toLong()
+    if (until <= coveredUntil) return
+    coveredUntil = until
+    main.removeCallbacks(uncover)
+    main.postAtTime(uncover, until + 10)
+  }
+
+  private val uncover = Runnable { refresh() }
 
   /** One of the launcher's own screens came to the front. */
   fun ownCame(activity: Activity) {
     app = null
     screen = null
     overOwnSince = 0L
-    // The panels lie over an app, dimmed, which is there again when they go. Anything else hides what was there.
+    island.close()
+    // Nothing was drawn under the words: there is nothing to come from.
+    if (mode != Mode.SOLID) latest = null
     if (activity is PanelActivity) {
+      // At once, or Android's bar would be seen through this one until there is a picture of what is behind.
+      if (latest == null) latest = ahead?.takeIf { SystemClock.uptimeMillis() - aheadAt < AHEAD_MS }
       under = latest
-      latest = latest?.let { Look(null, dimmed(it.colour), false) }
+      frost(activity)
     } else {
       under = null
-      latest = null
+      dressed = null
     }
     if (!working) return
     watch(activity)
+    undecided = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && activity !is PanelActivity
+    keep(OWN_MS)
+    // It may have had the say all along (a question of Android's lay over it), and is not told again then.
+    if (undecided) main.postDelayed({
+      if (undecided && OwnScreens.front === activity) {
+        undecided = false
+        refresh()
+      }
+    }, DECIDED_MS)
+    show(true)
     refresh()
+    page()
     // React Native shows Android's bar once as it starts, and a pop-up can bring it back.
     longArrayOf(300, 700, 1600).forEach { main.postDelayed(refreshing, it) }
   }
@@ -249,26 +446,70 @@ class StatusStrip(private val service: AccessibilityService) {
   fun ownLeft(activity: Activity) {
     unwatch()
     if (!working) return
-    // How its top looked, for the moment before the next app has drawn its own.
-    if (activity is PanelActivity) latest = under else pageOf(activity) { if (app == null || latest == null) latest = it }
+    veiled = false
+    if (activity is PanelActivity) {
+      // What it lay over is there again.
+      under?.let { dress(it, true) }
+      under = null
+      view?.veil(0f, 140, true)
+    } else pageOf(activity, true, 1) { look ->
+      // How its top looked: under a centre that opens over it, or for the moment before the next app has drawn its own.
+      val front = OwnScreens.front
+      when {
+        look == null -> {}
+        front is PanelActivity -> {
+          under = look
+          frost(front)
+        }
+        front == null && (app == null || latest == null) -> dress(look, false)
+      }
+    }
     main.postDelayed(refreshing, OWN_LEAVES_MS)
   }
 
-  private var touchedUntil = 0L
-
   /**
-   * A finger on the top edge: Android may bring its own bar back for a moment. On the launcher's own screens a picture
-   * of the page is laid under the words first, so that there are never two bars.
+   * Android says who decides about its bar. Where this screen does ([has]), the bar slides away just now; where it no
+   * longer does though it is in front, a swipe has brought the bar back for some seconds.
    */
-  fun touched() {
+  fun decides(activity: Activity, has: Boolean) {
+    if (OwnScreens.front !== activity || activity is PanelActivity) return
+    if (has) {
+      undecided = false
+      keep(GOES_MS)
+    } else if (activity.hasWindowFocus()) keep(BACK_MS) else return
+    refresh()
+    page()
+  }
+
+  /** A finger goes down from the top edge: Android may bring its own bar back for a few seconds. */
+  fun pulled() {
     val own = OwnScreens.front ?: return
-    if (mode != Mode.CLEAR || curtain || own is PanelActivity) return
-    pageOf(own) {
-      if (mode != Mode.CLEAR || OwnScreens.front !== own) return@pageOf
-      latest = it
-      touchedUntil = SystemClock.uptimeMillis() + TOUCHED_MS
-      refresh()
-      main.postDelayed(refreshing, TOUCHED_MS + 20)
+    if (own is PanelActivity || curtain || !working) return
+    keep(BACK_MS)
+    refresh()
+    page()
+  }
+
+  private var fingerY = -1f
+  /** The top of the launcher's own screen as a finger last came down on it: a centre that the finger opens lies over that. */
+  private var ahead: Look? = null
+  private var aheadAt = 0L
+
+  /** Where a finger goes on the launcher's own screen in front; it only looks. */
+  fun finger(e: MotionEvent) {
+    when (e.actionMasked) {
+      MotionEvent.ACTION_DOWN -> {
+        fingerY = if (e.rawY < size.bar * 1.3f) e.rawY else -1f
+        val own = OwnScreens.front
+        if (own != null && own !is PanelActivity && mode == Mode.CLEAR && !locked()) pageOf(own, true, 2) {
+          ahead = it
+          aheadAt = SystemClock.uptimeMillis()
+        }
+      }
+      MotionEvent.ACTION_MOVE -> if (fingerY >= 0 && e.rawY - fingerY > 7 * density) {
+        fingerY = -1f
+        pulled()
+      }
     }
   }
 
@@ -280,9 +521,14 @@ class StatusStrip(private val service: AccessibilityService) {
     unwatch()
     val listener = ViewTreeObserver.OnPreDrawListener {
       if (mode == Mode.CLEAR && !curtain) view?.dark = OwnScreens.wantsDark(activity)
+      else if (mode == Mode.SOLID && !pageDue && activity !is PanelActivity) {
+        pageDue = true
+        main.post(paged)
+      }
       val now = SystemClock.uptimeMillis()
-      if (now - askedAt > ASK_MS && OwnScreens.asksForBar(activity)) {
+      if (activity !is PanelActivity && now - askedAt > ASK_MS && OwnScreens.asksForBar(activity)) {
         askedAt = now
+        keep(GOES_MS)
         main.post { if (OwnScreens.front === activity) OwnScreens.bars(activity) }
       }
       true
@@ -297,6 +543,174 @@ class StatusStrip(private val service: AccessibilityService) {
     watched?.let { (activity, listener) -> runCatching { activity.window.decorView.viewTreeObserver.removeOnPreDrawListener(listener) } }
     watched = null
   }
+
+  // While Android's bar may still be there, the page itself is drawn under the words: a picture of its top, again and
+  // again while it changes.
+
+  private var paging = false
+  private var pagedAt = 0L
+  private var pageDue = false
+  /** The own screen whose picture is there already. */
+  private var dressed: Activity? = null
+  private val paged = Runnable {
+    pageDue = false
+    page()
+  }
+
+  private fun page() {
+    val own = OwnScreens.front ?: return
+    if (own is PanelActivity || mode != Mode.SOLID || panel) return
+    val now = SystemClock.uptimeMillis()
+    val wait = PAGE_GAP_MS - (now - pagedAt)
+    if (paging || wait > 0) {
+      main.removeCallbacks(paged)
+      pageDue = true
+      main.postDelayed(paged, maxOf(wait, 16))
+      return
+    }
+    paging = true
+    pagedAt = now
+    pageOf(own, false, 1) { look ->
+      paging = false
+      if (OwnScreens.front !== own || mode != Mode.SOLID) return@pageOf
+      if (look == null) return@pageOf page()
+      dress(look, dressed !== own)
+      dressed = own
+    }
+  }
+
+  /**
+   * The top of one of the launcher's own screens, straight from its window, with what pops up over it. [deep]: with some
+   * of what is below the bar, for a centre's blur. [small]: 2 for half its size. [then] on the main thread.
+   */
+  private fun pageOf(activity: Activity, deep: Boolean, small: Int, then: (Look?) -> Unit) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return then(null)
+    val window = activity.window ?: return then(null)
+    val page = window.peekDecorView() ?: return then(null)
+    val tall = if (deep) (size.bar + (BELOW_DP * density).toInt()).coerceAtMost(page.height) else size.bar
+    if (page.width <= 0 || page.height <= size.bar || size.bar < 2 || !page.isAttachedToWindow) return then(null)
+    val light = OwnScreens.wantsDark(activity)
+    val from = Rect(0, 0, page.width, tall)
+    val over = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) popups(page) else emptyList()
+    // Not on the main thread, which may be starting an app just then.
+    worker.execute {
+      val rows = runCatching { Bitmap.createBitmap(from.width() / small, tall / small, Bitmap.Config.ARGB_8888) }.getOrNull()
+      if (rows == null) main.post { then(null) }
+      else runCatching {
+        PixelCopy.request(window, from, rows, { result ->
+          if (result != PixelCopy.SUCCESS) return@request then(null)
+          val look = lookOf(rows, size.bar / small)?.let { Look(it.picture, it.colour, light, it.rows) }
+          if (look == null || over.isEmpty()) then(look) else worker.execute {
+            val done = runCatching { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) lay(rows, over, from) }.isSuccess
+            main.post { then(if (done) look else null) }
+          }
+        }, main)
+      }.onFailure { main.post { then(null) } }
+    }
+  }
+
+  /** Sheets and questions over a page of the launcher's: windows of the same screen that reach its top. */
+  @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+  private fun popups(page: View): List<Pair<View, Float>> = runCatching {
+    val token = (page.layoutParams as? WindowManager.LayoutParams)?.token
+    val at = IntArray(2)
+    WindowInspector.getGlobalWindowViews().mapNotNull { v ->
+      val p = v.layoutParams as? WindowManager.LayoutParams
+      if (v === page || p == null || token == null || p.token !== token || !v.isShown || v.width <= 0) return@mapNotNull null
+      v.getLocationOnScreen(at)
+      if (at[1] > 0 || at[0] > 0) null else v to if (p.flags and WindowManager.LayoutParams.FLAG_DIM_BEHIND != 0) p.dimAmount else 0f
+    }
+  }.getOrDefault(emptyList())
+
+  @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+  private fun lay(rows: Bitmap, over: List<Pair<View, Float>>, from: Rect) {
+    val canvas = Canvas(rows)
+    for ((v, dim) in over) {
+      if (dim > 0) canvas.drawColor(Color.argb((255 * dim).toInt(), 0, 0, 0))
+      val its = Bitmap.createBitmap(rows.width, rows.height, Bitmap.Config.ARGB_8888)
+      val ask = PixelCopy.Request.Builder.ofWindow(v).setSourceRect(from).setDestinationBitmap(its).build()
+      PixelCopy.request(ask, { it.run() }) { if (it.status == PixelCopy.SUCCESS) canvas.drawBitmap(its, 0f, 0f, null) }
+    }
+  }
+
+  // ---- The centres: still what is behind them, blurred, under their own tint ----
+
+  /** The phone blurs what is behind a centre: the same is done to the picture, so that the bar is one with the page. */
+  private fun frost(activity: PanelActivity) {
+    val behind = under ?: return
+    val radius = activity.radius
+    worker.execute {
+      val look = runCatching { if (radius > 0) blur(behind, radius) else behind }.getOrDefault(behind)
+      main.post {
+        if (OwnScreens.front !== activity) return@post
+        dress(Look(look.picture, look.colour, behind.light && !veiled, look.rows), true)
+      }
+    }
+  }
+
+  private var veiled = false
+
+  /** The tint of the centre in front goes to [part] in [time] milliseconds; it says so as its own does. */
+  fun tint(part: Float, time: Long) {
+    if (OwnScreens.front !is PanelActivity) return
+    veiled = part > 0
+    view?.let {
+      it.veil(part, time, part <= 0f && time > 0)
+      if (veiled) it.dark = false
+    }
+  }
+
+  /** Soft as Android makes it: at an eighth of the size, three times over, which comes to the same as its own way. */
+  private fun blur(look: Look, radius: Int): Look {
+    val picture = look.picture ?: return look
+    val scale = 8f * picture.width / size.wide
+    val w = (picture.width / scale).toInt().coerceAtLeast(2)
+    val h = (picture.height / scale).toInt().coerceAtLeast(2)
+    var small = picture
+    while (small.width >= w * 2) small = Bitmap.createScaledBitmap(small, small.width / 2, (small.height / 2).coerceAtLeast(1), true)
+    small = Bitmap.createScaledBitmap(small, w, h, true)
+    val sigma = radius * 0.577f / 8
+    val wide = sqrt(4 * sigma * sigma + 1).toInt().coerceAtLeast(1) / 2
+    var from = IntArray(w * h)
+    var to = IntArray(w * h)
+    small.getPixels(from, 0, w, 0, 0, w, h)
+    repeat(3) {
+      smear(from, to, w, h, wide, true)
+      smear(to, from, w, h, wide, false)
+    }
+    val made = Bitmap.createBitmap(from, w, h, Bitmap.Config.ARGB_8888)
+    return Look(made, look.colour, look.light, (h * look.rows / picture.height.toFloat()).toInt().coerceAtLeast(1))
+  }
+
+  /** Every point becomes the middle of those [r] to each side of it; past the edge the last one goes on. */
+  private fun smear(from: IntArray, to: IntArray, w: Int, h: Int, r: Int, across: Boolean) {
+    val lines = if (across) h else w
+    val length = if (across) w else h
+    val step = if (across) 1 else w
+    val n = 2 * r + 1
+    for (l in 0 until lines) {
+      val start = if (across) l * w else l
+      fun at(i: Int) = from[start + i.coerceIn(0, length - 1) * step]
+      var red = 0
+      var green = 0
+      var blue = 0
+      for (i in -r..r) at(i).let {
+        red += it shr 16 and 255
+        green += it shr 8 and 255
+        blue += it and 255
+      }
+      for (i in 0 until length) {
+        to[start + i * step] = Color.rgb(red / n, green / n, blue / n)
+        val on = at(i + r + 1)
+        val off = at(i - r)
+        red += (on shr 16 and 255) - (off shr 16 and 255)
+        green += (on shr 8 and 255) - (off shr 8 and 255)
+        blue += (on and 255) - (off and 255)
+      }
+    }
+  }
+
+  // ---- What is in front ----
 
   private val refreshing = Runnable { refresh() }
   private var due = false
@@ -350,6 +764,8 @@ class StatusStrip(private val service: AccessibilityService) {
     if (another) {
       trustUntil = if ("$from/$name" in full) 0L else activeAt + TRUST_MS
       main.removeCallbacks(taking)
+      island.close()
+      show(true)
     }
     refresh()
     if (another) {
@@ -366,10 +782,12 @@ class StatusStrip(private val service: AccessibilityService) {
 
   private fun upright() = service.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
 
+  private fun lit() = service.getSystemService(PowerManager::class.java)?.isInteractive != false
+
   private var panel = false
 
   private fun choose(): Mode {
-    if (service.getSystemService(PowerManager::class.java)?.isInteractive == false) return Mode.AWAY
+    if (!lit()) return Mode.AWAY
     if (curtain) return Mode.CLEAR
     val now = SystemClock.uptimeMillis()
     var bar = false
@@ -394,9 +812,9 @@ class StatusStrip(private val service: AccessibilityService) {
     val own = OwnScreens.front
     val since = now - OwnScreens.since
     if (own != null && !panel) {
-      if (now < touchedUntil) return Mode.SOLID
-      // Android's bar takes a moment to slide away.
-      if (!bar || since < OWN_MS || listedAnyway) return Mode.CLEAR
+      // A centre is see-through itself: what is behind it, with Android's bar, would be seen through both.
+      if (own is PanelActivity || undecided || now < coveredUntil) return Mode.SOLID
+      if (!bar || listedAnyway) return Mode.CLEAR
       OwnScreens.bars(own)
       if (overOwnSince == 0L) overOwnSince = now
       // One that a swipe brought back is gone again after a few seconds.
@@ -408,15 +826,17 @@ class StatusStrip(private val service: AccessibilityService) {
       return Mode.SOLID
     }
     overOwnSince = 0L
-    // One own screen is on its way out, and nothing has taken its place yet.
-    if (own == null && app == null && !bar && !panel && since < OWN_LATER_MS && !locked()) return Mode.CLEAR
+    // One own screen is on its way out, and nothing has taken its place yet: an app may take seconds to start, with
+    // Android's bar there again but not told of.
+    if (own == null && app == null && !bar && !panel && since < OWN_LATER_MS && !locked()) return if (since < OWN_LEAVES_MS || latest == null) Mode.CLEAR else Mode.SOLID
     if (bar || panel || now < trustUntil) {
       if (bar && !panel) full.remove("$app/$screen")
       return Mode.SOLID
     }
     // No bar of Android's: a film or a game over the whole screen.
     if (!barSeen && upright()) return Mode.SOLID
-    if (app != null && full.size < 200) full.add("$app/$screen")
+    // Only one that has kept it away for a while: Android tells late of its bar on a busy phone.
+    if (app != null && full.size < 200 && now > trustUntil + SURE_MS) full.add("$app/$screen")
     return Mode.AWAY
   }
 
@@ -440,8 +860,15 @@ class StatusStrip(private val service: AccessibilityService) {
       }
       if (next == Mode.SOLID) look(0, 350)
     }
+    readings.awake(mode != Mode.AWAY)
+    // Nothing is told on the lock screen or beside a film, and there is no pill when the screen lies on its side.
+    island.shy = mode == Mode.AWAY || !v.upright || locked()
+    if (mode == Mode.AWAY || island.shy != wasShy) touchable()
+    wasShy = island.shy
     again()
   }
+
+  private var wasShy = false
 
   /** When something last happened in the app in front. */
   private var activeAt = 0L
@@ -451,6 +878,7 @@ class StatusStrip(private val service: AccessibilityService) {
     main.removeCallbacks(later)
     val now = SystemClock.uptimeMillis()
     if (now < trustUntil) main.postDelayed(later, trustUntil - now + 20)
+    else if (mode == Mode.AWAY && now < trustUntil + SURE_MS) main.postDelayed(later, trustUntil + SURE_MS - now + 20)
     else if (mode == Mode.SOLID) main.postDelayed(later, if (now - activeAt < 60_000) 10_000 else 30_000)
   }
 
@@ -477,7 +905,7 @@ class StatusStrip(private val service: AccessibilityService) {
     bannerId = id
     bannerCovers = false
     main.postDelayed({
-      shoot(id) { rows, error ->
+      shoot(id, size.bar) { rows, error ->
         // Not to be seen: better Android's bar for a moment than a banner with its top cut off.
         val now = rows == null || reached(rows)
         Log.i(TAG, "Status bar: banner ${if (now) "over" else "below"} the bar${if (rows == null) " (no picture, $error)" else ""}")
@@ -508,7 +936,7 @@ class StatusStrip(private val service: AccessibilityService) {
     latest = look
     if (mode != Mode.SOLID) return
     val v = view ?: return
-    v.ground(StatusStripView.Ground(look.picture, look.colour), soft)
+    v.ground(StatusStripView.Ground(look.picture, look.colour, look.rows), soft)
     v.dark = look.light
   }
 
@@ -519,6 +947,8 @@ class StatusStrip(private val service: AccessibilityService) {
 
   private fun picture() {
     if (mode != Mode.SOLID || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+    val own = OwnScreens.front
+    if (own != null && !panel) return page()
     val now = SystemClock.uptimeMillis()
     if (now < frozenUntil) return
     // One at a time; one that never came does not block the next for good.
@@ -537,8 +967,9 @@ class StatusStrip(private val service: AccessibilityService) {
     val of = app
     val front = if (panel) null else frontWindow()
     if (front == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return below(of)
-    shoot(front) { rows, error ->
-      val look = rows?.let(::lookOf)
+    // Some of what is below the bar too: a centre that opens over it blurs that into the bar's rows.
+    shoot(front, size.bar + (BELOW_DP * density).toInt()) { rows, error ->
+      val look = rows?.let { lookOf(it, size.bar / 2) }
       when {
         look != null -> took(of, look)
         // A bank's page, say: Android gives no picture of it, so the app's own colour is used.
@@ -561,8 +992,8 @@ class StatusStrip(private val service: AccessibilityService) {
 
   private fun took(of: String?, look: Look) {
     // Unless the app in front changed while the picture was taken.
-    if (of == app && mode == Mode.SOLID) {
-      of?.let { looks[it] = look }
+    if (of == app && mode == Mode.SOLID && (OwnScreens.front == null || panel)) {
+      of?.let { looks[it] = look.short() }
       dress(look, true)
     }
     done()
@@ -578,10 +1009,10 @@ class StatusStrip(private val service: AccessibilityService) {
   }.getOrNull()
 
   /** The top rows of one window alone: no bar, and nothing of the launcher's, is in it. [then] on the main thread. */
-  private fun shoot(window: Int, then: (Bitmap?, Int) -> Unit) {
+  private fun shoot(window: Int, tall: Int, then: (Bitmap?, Int) -> Unit) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return then(null, -1)
     runCatching {
-      service.takeScreenshotOfWindow(window, worker, Shot(0, size.bar, then))
+      service.takeScreenshotOfWindow(window, worker, Shot(0, tall, then))
     }.onFailure { then(null, -1) }
   }
 
@@ -590,29 +1021,11 @@ class StatusStrip(private val service: AccessibilityService) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return done()
     runCatching {
       service.takeScreenshot(Display.DEFAULT_DISPLAY, worker, Shot(size.bar + 2, size.bar + 8) { rows, _ ->
-        val look = rows?.let { lookOf(Bitmap.createScaledBitmap(it, 24, 1, true)) }
+        val look = rows?.let { lookOf(Bitmap.createScaledBitmap(it, 24, 1, true), 1) }
         // All black over the lock screen: Android leaves a PIN pad out of pictures.
         if (look == null || (panel && latest != null && look.colour == Color.BLACK)) done() else took(of, look)
       })
     }.onFailure { done() }
-  }
-
-  /** The top of one of the launcher's own screens, straight from its window. Nothing for a see-through one. */
-  private fun pageOf(activity: Activity, then: (Look) -> Unit) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-    val window = activity.window ?: return
-    val page = window.peekDecorView() ?: return
-    if (page.width <= 0 || page.height <= size.bar || size.bar < 2) return
-    val rows = Bitmap.createBitmap(half(page.width), size.bar / 2, Bitmap.Config.ARGB_8888)
-    val from = Rect(0, 0, page.width, size.bar)
-    // Not on the main thread, which is starting an app just then.
-    worker.execute {
-      runCatching {
-        PixelCopy.request(window, from, rows, { result ->
-          if (result == PixelCopy.SUCCESS) lookOf(rows)?.let(then)
-        }, main)
-      }
-    }
   }
 
   private inner class Shot(private val top: Int, private val bottom: Int, private val then: (Bitmap?, Int) -> Unit) : AccessibilityService.TakeScreenshotCallback {
@@ -650,17 +1063,18 @@ class StatusStrip(private val service: AccessibilityService) {
     return Bitmap.createScaledBitmap(Bitmap.createBitmap(copy, 0, top, copy.width, end - top), w, h, true)
   }
 
-  /** These rows as something for the bar to lie on; null when they are see-through. */
-  private fun lookOf(rows: Bitmap): Look? {
+  /** These rows as something for the bar to lie on, the first [bar] of them its own; null when they are see-through. */
+  private fun lookOf(rows: Bitmap, bar: Int): Look? {
     var r = 0
     var g = 0
     var b = 0
     var count = 0
+    val own = bar.coerceIn(1, rows.height)
     for (part in 0 until 24) {
       val x = (part + 0.5f) / 24
       // The black pill is in the middle.
       if (x > 0.34f && x < 0.66f) continue
-      val c = rows.getPixel((rows.width * x).toInt().coerceIn(0, rows.width - 1), rows.height / 2)
+      val c = rows.getPixel((rows.width * x).toInt().coerceIn(0, rows.width - 1), own / 2)
       if (Color.alpha(c) < 250) return null
       r += Color.red(c)
       g += Color.green(c)
@@ -668,13 +1082,7 @@ class StatusStrip(private val service: AccessibilityService) {
       count++
     }
     val colour = Color.rgb(r / count, g / count, b / count)
-    return Look(rows, colour, light(colour))
-  }
-
-  /** Under the panels' dark blue (rgba(10,18,34,0.65) in Panel.tsx). */
-  private fun dimmed(c: Int): Int {
-    fun part(of: Int, with: Int) = (of * 0.35f + with * 0.65f).toInt()
-    return Color.rgb(part(Color.red(c), 10), part(Color.green(c), 18), part(Color.blue(c), 34))
+    return Look(rows, colour, light(colour), own)
   }
 
   private fun light(c: Int) = (Color.red(c) * 299 + Color.green(c) * 587 + Color.blue(c) * 114) / 1000 > LIGHT
@@ -732,12 +1140,25 @@ class StatusStrip(private val service: AccessibilityService) {
     private const val TAG = "PhoneThemes"
     /** Lighter than this: black words. */
     private const val LIGHT = 150
-    private const val TRUST_MS = 900L
-    private const val OWN_MS = 650L
+    /** The open card, with the round ones under it. */
+    private const val LARGE_DP = 256f
+    /** Of what is below the bar, as much as a centre's blur reaches. */
+    private const val BELOW_DP = 60f
+    private const val TRUST_MS = 1600L
+    private const val SURE_MS = 1500L
+    /** From a screen's coming until Android's bar is surely gone: it goes as that screen gets the say, which can take a moment. */
+    private const val OWN_MS = 950L
+    private const val DECIDED_MS = 6000L
+    /** From when it goes. Android's own way takes a third of a second. */
+    private const val GOES_MS = 600L
+    /** How long the picture taken as a finger came down is good for. */
+    private const val AHEAD_MS = 10_000L
+    /** A bar that a swipe brought back stays about four seconds. */
+    private const val BACK_MS = 5000L
+    private const val PAGE_GAP_MS = 90L
     private const val OWN_LEAVES_MS = 60L
-    private const val OWN_LATER_MS = 1500L
+    private const val OWN_LATER_MS = 10_000L
     private const val LISTED_MS = 8000L
-    private const val TOUCHED_MS = 700L
     private const val FROZEN_MS = 9000L
     private const val ASK_MS = 250L
     private const val SETTLED_MS = 160L

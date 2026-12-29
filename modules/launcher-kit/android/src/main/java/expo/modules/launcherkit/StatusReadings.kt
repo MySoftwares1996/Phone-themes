@@ -9,14 +9,17 @@ import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.media.AudioRecordingConfiguration
 import android.net.ConnectivityManager
+import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.TrafficStats
 import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.Settings
 import android.telephony.SignalStrength
 import android.telephony.SubscriptionManager
@@ -26,6 +29,8 @@ import android.telephony.TelephonyManager
 import android.text.format.DateFormat
 import android.util.Log
 import java.util.Date
+import java.util.Locale
+import java.util.concurrent.Executors
 
 /** What the status bar shows. */
 data class StatusNow(
@@ -34,13 +39,18 @@ data class StatusNow(
   val battery: Int = 100,
   val charging: Boolean = false,
   val saver: Boolean = false,
-  /** Bars, 0 to 4. */
+  /** Bars, 0 to 4, of the SIM that carries the mobile data. */
   val signal: Int = 0,
+  /** The other SIM's, or -1 when there is none. */
+  val second: Int = -1,
   val airplane: Boolean = false,
   /** 1 to 3, or 0 when the phone is not on Wi-Fi. */
   val wifi: Int = 0,
   /** "5G", "4G"... while on mobile data, when the phone says which. */
   val mobile: String = "",
+  /** How fast the internet goes just now, in as few letters as it takes: "0", "85", "1.2" and its unit. Empty without a network. */
+  val speed: String = "",
+  val unit: String = "",
   val mic: Boolean = false,
   val camera: Boolean = false,
 )
@@ -68,7 +78,7 @@ class StatusReadings(private val context: Context, private val changed: (StatusN
       if (intent?.action == Intent.ACTION_BATTERY_CHANGED) battery(intent)
       if (intent?.action == Intent.ACTION_TIME_TICK) {
         // Another SIM carries the data from now on.
-        if (sim != dataSim()) part("signal") { watchSignal() }
+        if (sims() != watched) part("signal") { watchSignal() }
         if (!typeWatched) mobileType()
       }
       read()
@@ -94,6 +104,7 @@ class StatusReadings(private val context: Context, private val changed: (StatusN
   }
 
   fun stop() {
+    awake(false)
     (undo + undoSignal).forEach { runCatching(it) }
     undo.clear()
     undoSignal.clear()
@@ -141,15 +152,24 @@ class StatusReadings(private val context: Context, private val changed: (StatusN
     val connections = context.getSystemService(ConnectivityManager::class.java) ?: return
     val callback = object : ConnectivityManager.NetworkCallback() {
       override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+        if (network != on) moved(network)
         val wifi = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
         onMobile = !wifi && caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
         if (onMobile && !typeWatched) mobileType()
         set(now.copy(wifi = if (wifi) wifiLevel(caps) else 0, mobile = if (onMobile) type else ""))
       }
 
+      override fun onLinkPropertiesChanged(network: Network, link: LinkProperties) {
+        if (network != on) moved(network)
+        if (through == link.interfaceName) return
+        through = link.interfaceName
+        counted = null
+      }
+
       override fun onLost(network: Network) {
         onMobile = false
-        set(now.copy(wifi = 0, mobile = ""))
+        moved(null)
+        set(now.copy(wifi = 0, mobile = "", speed = "", unit = ""))
       }
     }
     connections.registerDefaultNetworkCallback(callback, main)
@@ -163,14 +183,89 @@ class StatusReadings(private val context: Context, private val changed: (StatusN
     return (wifi.calculateSignalLevel(caps.signalStrength) * 3f / most).let { Math.round(it) }.coerceIn(1, 3)
   }
 
+  // ---- How fast the internet goes ----
+
+  /** The network everything goes through, the way it takes in the phone, and what had gone through it when. */
+  private var on: Network? = null
+  private var through: String? = null
+  private var counted: LongArray? = null
+  private var awake = false
+
+  private fun moved(to: Network?) {
+    on = to
+    through = null
+    counted = null
+  }
+
+  /** Only while the bar is to be seen. */
+  fun awake(yes: Boolean) {
+    if (awake == yes) return
+    awake = yes
+    main.removeCallbacks(count)
+    counted = null
+    if (yes) main.post(count)
+  }
+
+  private val count = object : Runnable {
+    override fun run() {
+      if (!awake) return
+      main.removeCallbacks(this)
+      main.postDelayed(this, COUNT_MS)
+      if (on == null) return
+      val way = through
+      // Android is asked for it, so not on the thread that draws.
+      worker.execute {
+        val here = runCatching { bytes(way) }.getOrNull()
+        main.post { if (awake && way == through) counted(here) }
+      }
+    }
+  }
+
+  /** What came in and what went out so far, and when that was. */
+  private fun bytes(way: String?): LongArray? {
+    val own = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && way != null
+    val into = if (own) TrafficStats.getRxBytes(way!!) else TrafficStats.getTotalRxBytes()
+    val out = if (own) TrafficStats.getTxBytes(way!!) else TrafficStats.getTotalTxBytes()
+    return if (into < 0 || out < 0) null else longArrayOf(into, out, SystemClock.elapsedRealtime())
+  }
+
+  private fun counted(here: LongArray?) {
+    val before = counted
+    counted = here
+    if (on == null || here == null) return set(now.copy(speed = "", unit = ""))
+    val time = if (before == null) 0 else here[2] - before[2]
+    // The first count says nothing yet; "0" keeps its place.
+    val most = if (before == null || time <= 0) 0L else maxOf(here[0] - before[0], here[1] - before[1], 0L)
+    val (number, unit) = speedText(if (time > 0) most * 1000.0 / time else 0.0)
+    set(now.copy(speed = number, unit = unit))
+  }
+
   private val undoSignal = mutableListOf<() -> Unit>()
-  private var sim = SubscriptionManager.INVALID_SUBSCRIPTION_ID
+  /** The SIM of the mobile data, and the other one, as they are listened to. */
+  private var watched = Sims(SubscriptionManager.INVALID_SUBSCRIPTION_ID, SubscriptionManager.INVALID_SUBSCRIPTION_ID)
+
+  private data class Sims(val data: Int, val other: Int)
+
+  private fun sims(): Sims {
+    val none = SubscriptionManager.INVALID_SUBSCRIPTION_ID
+    val data = dataSim()
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return Sims(data, none)
+    val all = runCatching {
+      val slots = context.getSystemService(TelephonyManager::class.java)?.let { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) it.activeModemCount else 2 } ?: 0
+      (0 until slots).map { slot ->
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) SubscriptionManager.getSubscriptionId(slot)
+        else context.getSystemService(SubscriptionManager::class.java)?.getSubscriptionIds(slot)?.firstOrNull() ?: none
+      }.filter { it != none && it >= 0 }.distinct()
+    }.getOrDefault(emptyList())
+    val main = if (data in all || all.isEmpty()) data else all[0]
+    return Sims(main, all.firstOrNull { it != main } ?: none)
+  }
 
   /** The SIM that carries the mobile data. */
   private fun dataSim() =
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) SubscriptionManager.INVALID_SUBSCRIPTION_ID else SubscriptionManager.getDefaultDataSubscriptionId()
 
-  private fun phone(): TelephonyManager? {
+  private fun phone(sim: Int = watched.data): TelephonyManager? {
     val any = context.getSystemService(TelephonyManager::class.java) ?: return null
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N || sim == SubscriptionManager.INVALID_SUBSCRIPTION_ID) return any
     return any.createForSubscriptionId(sim)
@@ -180,7 +275,8 @@ class StatusReadings(private val context: Context, private val changed: (StatusN
     undoSignal.forEach { runCatching(it) }
     undoSignal.clear()
     typeWatched = false
-    sim = dataSim()
+    watched = sims()
+    watchSecond()
     val phone = phone() ?: return
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) phone.signalStrength?.let { set(now.copy(signal = it.level.coerceIn(0, 4))) }
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
@@ -189,13 +285,13 @@ class StatusReadings(private val context: Context, private val changed: (StatusN
     }
     phone.registerTelephonyCallback(context.mainExecutor, bars)
     undoSignal.add { phone.unregisterTelephonyCallback(bars) }
-    // Needs the phone permission, which the Dialer asks for: without it the bar shows no "5G".
+    // Since Android 12 it needs no permission; earlier the phone permission, which the Dialer asks for.
     runCatching {
       val kind = object : TelephonyCallback(), TelephonyCallback.DisplayInfoListener {
         override fun onDisplayInfoChanged(info: TelephonyDisplayInfo) {
           val fast = info.overrideNetworkType == TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_NSA ||
             info.overrideNetworkType == TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_ADVANCED
-          type = if (fast) "5G" else name(info.networkType)
+          type = if (fast) "5G" else name(info.networkType) ?: type
           set(now.copy(mobile = if (onMobile) type else ""))
         }
       }
@@ -205,15 +301,30 @@ class StatusReadings(private val context: Context, private val changed: (StatusN
     }
   }
 
+  /** The other SIM, for the dots under the bars. */
+  private fun watchSecond() {
+    if (watched.other == SubscriptionManager.INVALID_SUBSCRIPTION_ID) return set(now.copy(second = -1))
+    val phone = phone(watched.other) ?: return
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) set(now.copy(second = phone.signalStrength?.level?.coerceIn(0, 4) ?: 0))
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+    val bars = object : TelephonyCallback(), TelephonyCallback.SignalStrengthsListener {
+      override fun onSignalStrengthsChanged(strength: SignalStrength) = set(now.copy(second = strength.level.coerceIn(0, 4)))
+    }
+    phone.registerTelephonyCallback(context.mainExecutor, bars)
+    undoSignal.add { phone.unregisterTelephonyCallback(bars) }
+  }
+
   /** Asked for once a minute where Android does not tell by itself. */
   @SuppressLint("MissingPermission")
   private fun mobileType() {
-    type = runCatching { name(phone()?.dataNetworkType ?: 0) }.getOrDefault("")
+    type = runCatching { name(phone()?.dataNetworkType ?: 0) }.getOrDefault("") ?: type
   }
 
+  /** Null for a call over Wi-Fi, which says nothing about the mobile network: what was known of that stays. */
   private fun name(type: Int) = when (type) {
+    TelephonyManager.NETWORK_TYPE_IWLAN -> null
     TelephonyManager.NETWORK_TYPE_NR -> "5G"
-    TelephonyManager.NETWORK_TYPE_LTE, TelephonyManager.NETWORK_TYPE_IWLAN -> "4G"
+    TelephonyManager.NETWORK_TYPE_LTE -> "4G"
     TelephonyManager.NETWORK_TYPE_UMTS, TelephonyManager.NETWORK_TYPE_HSDPA, TelephonyManager.NETWORK_TYPE_HSUPA,
     TelephonyManager.NETWORK_TYPE_HSPA, TelephonyManager.NETWORK_TYPE_HSPAP, TelephonyManager.NETWORK_TYPE_TD_SCDMA -> "3G"
     TelephonyManager.NETWORK_TYPE_GPRS, TelephonyManager.NETWORK_TYPE_EDGE, TelephonyManager.NETWORK_TYPE_GSM -> "2G"
@@ -252,8 +363,18 @@ class StatusReadings(private val context: Context, private val changed: (StatusN
     undo.add { cameras.unregisterAvailabilityCallback(callback) }
   }
 
-  private companion object {
+  internal companion object {
     /** Android's own number for it, which it does not name for apps. */
-    const val HOTWORD = 1999
+    private const val HOTWORD = 1999
+    private const val COUNT_MS = 2000L
+    private val worker by lazy { Executors.newSingleThreadExecutor() }
+
+    /** Bytes a second in as few letters as it takes: "0", "85", "640" KB/s, then "1.2", "12.4", "115" MB/s. */
+    fun speedText(bytes: Double): Pair<String, String> {
+      fun short(v: Double, whole: Double) = if (v < whole) String.format(Locale.US, "%.1f", v) else Math.round(v).toString()
+      val k = bytes / 1024
+      if (k < 0.5) return "0" to "KB/s"
+      return if (k < 999.5) short(k, 9.95) to "KB/s" else short(k / 1024, 99.5) to "MB/s"
+    }
   }
 }

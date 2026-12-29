@@ -21,9 +21,11 @@ npx expo-doctor             # diagnose dependency and config issues
 npx expo install --fix      # fix incompatible package versions
 ```
 
-Run lint and typecheck before declaring any task done. `bash scripts/check.sh` does both, plus the Jest tests and a production bundle build, in about 30 seconds (also runs on every push to a work branch as "Quick check"). It cannot test native behaviour: tile flips, edge swipes and the lock screen need the emulator test (ask the owner first) or the phone.
+Run lint and typecheck before declaring any task done. `bash scripts/check.sh` does both, plus the Jest tests and a production bundle build, in about 30 seconds (also runs on every push to a work branch as "Quick check"). It cannot test native behaviour: tile flips, edge swipes and the lock screen need an emulator or the phone.
 
 Never add or change `scripts` in `package.json`: they are part of the native fingerprint, and a change would cut the installed APK off from OTA updates. Run tools directly (`npx jest`, `bash scripts/check.sh`).
+
+Emulator tests (owner's rule, 29 Dec): run them on the session's own machine, never with GitHub's `emulator-test.yml` unless the owner asks for that. Without `/dev/kvm` the emulator starts with `-accel off` and `ANDROID_I_WANT_MY_TCG=yes`; set `ro.hw_timeout_multiplier` to 30 (`adb root`), and build with `assembleRelease -PreactNativeArchitectures=x86_64`. It is slow: check behaviour there, not smoothness.
 
 ## Navigation & Routing
 

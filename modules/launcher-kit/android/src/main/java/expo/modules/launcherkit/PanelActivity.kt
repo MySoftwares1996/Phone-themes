@@ -25,10 +25,13 @@ class PanelActivity : ReactActivity() {
   private var openedAt = 0L
   /** What is behind this window is blurred by the phone itself; the panel's tint can then be light. */
   private var blurred = false
+  /** How far, in pixels; 0 for not at all. The status bar over it does the same to its own ground. */
+  var radius = 0
+    private set
 
   override fun onCreate(savedInstanceState: Bundle?) {
     // Worked out first: the JavaScript is told as it starts.
-    val radius = blurRadius()
+    radius = blurRadius()
     blurred = radius > 0
     super.onCreate(null)
     if (radius > 0 && Build.VERSION.SDK_INT >= 31) {

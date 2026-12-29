@@ -83,6 +83,9 @@ export function useNow() {
 /** What hangs behind the home screen: a wallpaper, and over it a photo of one's own ('' for none). */
 export type Backdrop = { picture: Wallpaper; photo: string };
 
+/** How much it is darkened, so that the white words on it can always be read. */
+export const shadeOf = ({ picture, photo }: Backdrop) => (photo ? 0.3 : picture.shade);
+
 export function backdropOf(s: { theme: ThemeId; wallpaper: string; photo: string }, now: Date): Backdrop {
   const photo = s.wallpaper === 'photo' ? s.photo : '';
   return { picture: pictureOf((s.wallpaper !== 'photo' && s.wallpaper) || THEMES[s.theme].wallpaper, now), photo };

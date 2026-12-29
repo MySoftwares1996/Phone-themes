@@ -1,0 +1,937 @@
+package expo.modules.launcherkit
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.text.TextPaint
+import android.text.TextUtils
+import android.view.MotionEvent
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+
+/** One thing that is running, as the pill round the camera shows it. All of it comes from the app's own notification. */
+internal class Act(var id: String) {
+  /** One of the card's buttons. */
+  class Key(val words: String, val red: Boolean = false, val faint: Boolean = false, val press: () -> Unit)
+
+  /** The song that is on. Times in thousandths of a second. */
+  class Song(val on: Boolean, val at: Long, val since: Long, val rate: Float, val long: Long, val move: ((Long) -> Unit)?) {
+    fun now(): Long {
+      val at = if (on) at + ((SystemClock.elapsedRealtime() - since) * rate).toLong() else at
+      return if (long > 0) at.coerceIn(0, long) else max(0, at)
+    }
+  }
+
+  var app = ""
+  /** A call comes before everything else. */
+  var call = false
+  /** Says its name as it begins; what runs quietly by itself only takes its place in the pill. */
+  var loud = true
+  var icon: Pic? = null
+  var colour = Color.WHITE
+  var title = ""
+  var text = ""
+  /** The app's own few words: "12 min", "200 m", "182/4". */
+  var value = ""
+  /** How far it has come, 0 to 1, or -1 when the app does not say. */
+  var part = -1f
+  /** It goes on, and nobody knows for how long. */
+  var busy = false
+  /** The way to go in this many steps, with [who] on it and [end] at its end; 0 for a plain line. */
+  var steps = 0
+  var who: Pic? = null
+  var end: Pic? = null
+  /** A clock: when it began, or when it will be over ([down]), by the time since the phone was started. */
+  var clock = 0L
+  var down = false
+  /** The clock stands still at this many thousandths. */
+  var held = -1L
+  var song: Song? = null
+  /** The icon of the app that plays it, on the song's card. */
+  var badge: Pic? = null
+  var keys: List<Key> = emptyList()
+  var open: (() -> Unit)? = null
+  /** Its turn: what began last has the highest. */
+  var began = 0L
+  /** When it began, by the time since the phone was started. */
+  var since = 0L
+  /** When its icon changed (another song): the one before goes softly. */
+  var turned = 0L
+  var before: Pic? = null
+
+  val music get() = song != null
+  val timed get() = clock != 0L || held >= 0
+
+  /** The same thing, as its app tells of it now. */
+  fun take(new: Act) {
+    if (new.music && icon != null && new.icon !== icon) {
+      before = icon
+      turned = SystemClock.uptimeMillis()
+    }
+    app = new.app
+    call = new.call
+    icon = new.icon ?: icon
+    colour = new.colour
+    title = new.title
+    text = new.text
+    value = new.value
+    part = new.part
+    busy = new.busy
+    steps = new.steps
+    who = new.who
+    end = new.end
+    clock = new.clock
+    down = new.down
+    held = new.held
+    song = new.song
+    badge = new.badge
+    keys = new.keys
+    open = new.open
+  }
+
+  /** The time on its clock, in seconds. */
+  fun seconds(): Long {
+    if (held >= 0) return (held + 500) / 1000
+    val now = SystemClock.elapsedRealtime()
+    return if (down) max(0, clock - now + 500) / 1000 else max(0, now - clock) / 1000
+  }
+
+  fun words(): String = when {
+    timed -> clockOf(seconds())
+    value.isNotEmpty() -> value
+    part >= 0 && steps == 0 -> "${(part * 100).toInt()}%"
+    else -> ""
+  }
+
+  companion object {
+    fun clockOf(seconds: Long): String {
+      val s = max(0, seconds)
+      val tail = (s % 60).toString().padStart(2, '0')
+      val hours = s / 3600
+      return if (hours > 0) "$hours:${(s / 60 % 60).toString().padStart(2, '0')}:$tail" else "${s / 60}:$tail"
+    }
+  }
+}
+
+/**
+ * The black pill round the camera with everything that is running in it, as the owner approved it: small round the
+ * camera, longer for a moment as something begins, a card with the app's own buttons after a tap. One engine draws every
+ * app. All sizes are in dp; the canvas it is given is scaled to them.
+ */
+internal class Island(private val context: Context, private val home: Home) {
+  interface Home {
+    /** Something moves: another frame is wanted. */
+    fun wake()
+    /** It is small, long or open now: the windows it is drawn in and touched through follow. */
+    fun posed()
+    /** A touch that did something is felt. */
+    fun felt()
+  }
+
+  enum class Pose { IDLE, SMALL, NAME, CARD }
+
+  var pose = Pose.IDLE
+    private set
+  private val main = Handler(Looper.getMainLooper())
+  private val list = mutableListOf<Act>()
+  /** In the pill, in the round one beside it, and on the open card. */
+  private var first: Act? = null
+  private var second: Act? = null
+  private var card: Act? = null
+  /** Those before them, which go as the others come. */
+  private var old: Act? = null
+  private var was: Act? = null
+  /** Its name is being told. */
+  private var told: Act? = null
+  private var turns = 0L
+
+  private val w = Spring(PILL, 16f, 0.84f)
+  private val h = Spring(TALL, 14.5f, 0.88f)
+  private val r = Spring(14.5f, 16f)
+  private val ix = Spring(7.5f, 15.5f, 0.9f)
+  private val iy = Spring(4.8f, 15.5f, 0.9f)
+  private val size = Spring(19.4f, 15.5f, 0.9f)
+  private val corner = Spring(5.6f, 15.5f, 0.9f)
+  private val big = Spring(0f, 15.5f, 0.9f)
+  private val name = Spring(0f, 16f)
+  private val body = Spring(0f, 13f)
+  private val on = Spring(0f, 14f)
+  private val swap = Spring(1f, 13f)
+  private val bar = Spring(1f, 16f)
+  private val puff = Spring(0f, 17f, 0.55f)
+  private val round = Spring(0f, 13.5f, 0.74f)
+  private val roundSwap = Spring(1f, 14f)
+  private val row = Spring(0f, 14f, 0.9f)
+  private val small = Spring(PILL, 15f)
+  private val springs = listOf(w, h, r, ix, iy, size, corner, big, name, body, on, swap, bar, puff, round, roundSwap, row, small)
+
+  /** For the bar beside it: how wide the pill is, how far the round one is out, and how much of the bar shows. */
+  val wide get() = small.x
+  val beside get() = part(round.x)
+  val rest get() = part(bar.x)
+  /** The same, where it is going. */
+  val wideSoon get() = small.goal
+  val besideSoon get() = list.size > 1
+  val empty get() = list.isEmpty()
+  /** A call is on. */
+  val calls get() = list.firstOrNull()?.call == true
+  val opened get() = pose == Pose.CARD
+  /** Reaches out of the bar, or is on its way back into it. */
+  val large get() = pose == Pose.NAME || opened || h.x > TALL + 6 || row.x > 0.02f
+  private var wasLarge = false
+
+  /** Locked, or no pill on the screen: nothing is told, and nothing opens. */
+  var shy = false
+    set(value) {
+      if (field == value) return
+      field = value
+      if (value) shut()
+    }
+
+  // Where it was drawn last, for the touches: the canvas' scale, the camera's middle, the pill's upper edge, the screen.
+  private var u = 1f
+  private var cx = 180f
+  private var top = 5.55f
+  private var screen = 359f
+  private val full get() = min(CARD, screen - 16)
+
+  // ---- What runs ----
+
+  /** Calls first, then what began last. */
+  private val order = compareByDescending<Act> { it.call }.thenByDescending { it.began }
+
+  /** Everything that runs now, the oldest first. [quiet]: it ran before anyone looked, so none of it is told. */
+  fun set(now: List<Act>, quiet: Boolean) {
+    list.filter { a -> now.none { it.id == a.id } }.forEach(::end)
+    for (a in now) {
+      val known = list.firstOrNull { it.id == a.id }
+      if (known != null) known.take(a) else begin(a, quiet)
+    }
+    // Its app may have added or taken away a line or the buttons.
+    if (opened) go(Pose.CARD)
+    home.wake()
+  }
+
+  private fun begin(a: Act, quiet: Boolean) {
+    a.began = ++turns
+    list.add(a)
+    list.sortWith(order)
+    show(!quiet && a.loud && !shy && !opened && list[0] === a)
+  }
+
+  private fun end(a: Act) {
+    list.remove(a)
+    if (card === a) {
+      card = null
+      was = null
+      go(if (list.isEmpty()) Pose.IDLE else Pose.SMALL)
+    }
+    show(false)
+  }
+
+  /** Puts the first in the pill and the next in the round one beside it. */
+  private fun show(tell: Boolean) {
+    val a = list.getOrNull(0)
+    val b = list.getOrNull(1)
+    if (a != null && a !== first) {
+      if (first != null && on.x > 0.05f) turn(first)
+      first = a
+    }
+    on.go(if (a == null) 0f else 1f, if (a == null) 26f else 14f)
+    if (b != null && b !== second) {
+      if (second != null && round.x > 0.05f) {
+        roundSwap.put(0f)
+        roundSwap.go(1f)
+      }
+      second = b
+    }
+    round.go(if (b == null) 0f else 1f, if (b == null) 19f else 13.5f)
+    if (tell) {
+      told = a
+      puff.speed = 9f
+      go(Pose.NAME)
+      main.removeCallbacks(fold)
+      main.postDelayed(fold, NAME_MS)
+    } else if (!opened && (pose != Pose.NAME || a == null || a !== told)) {
+      go(if (a == null) Pose.IDLE else Pose.SMALL)
+    }
+  }
+
+  /** The one before goes as the other comes. */
+  private fun turn(from: Act?) {
+    old = from
+    swap.put(0f)
+    swap.go(1f)
+  }
+
+  private val fold = Runnable { if (pose == Pose.NAME) go(if (list.isEmpty()) Pose.IDLE else Pose.SMALL) }
+
+  private fun go(next: Pose) {
+    pose = next
+    val a = if (next == Pose.CARD) card else first
+    val m = a?.music == true
+    fun to(w: Float, h: Float, r: Float, x: Float, y: Float, s: Float, c: Float, b: Float) {
+      this.w.go(w)
+      this.h.go(h)
+      this.r.go(r)
+      ix.go(x)
+      iy.go(y)
+      size.go(s)
+      corner.go(c)
+      big.go(b)
+    }
+    when (next) {
+      Pose.CARD -> to(full, tall(a), 40f, if (m) 18f else 16f, if (m) 20f else 22f, if (m) 62f else 42f, if (m) 14f else 11.4f, 1f)
+      Pose.NAME -> to(if (m) 236f else 272f, 66f, 30f, 12f, 12f, 42f, if (m) 11f else 11.4f, 0.5f)
+      else -> to(if (next == Pose.SMALL) smallWidth(first) else PILL, TALL, 14.5f, 7.5f, 4.8f, 19.4f, 5.6f, 0f)
+    }
+    val long = next == Pose.NAME || next == Pose.CARD
+    name.go(if (next == Pose.NAME) 1f else 0f, if (next == Pose.NAME) 13f else 34f)
+    body.go(if (next == Pose.CARD) 1f else 0f, if (next == Pose.CARD) 12f else 34f)
+    bar.go(if (long) 0f else 1f, if (long) 26f else 13f)
+    val others = next == Pose.CARD && list.size > 1
+    row.go(if (others) 1f else 0f, if (others) 11f else 30f)
+    home.posed()
+    home.wake()
+  }
+
+  fun open(a: Act? = first) {
+    if (a == null || shy || a !in list) return
+    main.removeCallbacks(fold)
+    if (opened && card != null && a !== card) {
+      was = card
+      swap.put(0f)
+      swap.go(1f)
+      body.put(0.3f)
+    } else {
+      was = null
+      if (a !== first) turn(first) else swap.put(1f)
+    }
+    card = a
+    go(Pose.CARD)
+  }
+
+  fun close() {
+    if (!opened) return
+    val a = card
+    card = null
+    was = null
+    if (a !== first) turn(a)
+    go(if (list.isEmpty()) Pose.IDLE else Pose.SMALL)
+  }
+
+  /** At once, unseen. */
+  private fun shut() {
+    main.removeCallbacks(fold)
+    told = null
+    finger = null
+    press = -1
+    drag = -1f
+    card = null
+    was = null
+    go(if (list.isEmpty()) Pose.IDLE else Pose.SMALL)
+    springs.forEach { it.put(it.goal) }
+  }
+
+  // ---- Sizes ----
+
+  /** A load: a ring in the pill, a plain line on the card. */
+  private fun loads(a: Act) = a.steps == 0 && (a.part >= 0 || a.busy)
+  /** The ring stands in the pill: also for a way whose app says nothing in few words. */
+  private fun ringed(a: Act) = (a.part >= 0 || a.busy) && (a.steps == 0 || a.words().isEmpty())
+
+  private fun tall(a: Act?): Float = when {
+    a == null -> TALL
+    a.music -> 186f
+    a.steps > 0 -> if (a.keys.isEmpty()) 114f else 162f
+    loads(a) -> if (a.keys.isEmpty()) 108f else 154f
+    a.keys.isEmpty() -> 86f
+    else -> 134f
+  }
+
+  /**
+   * Words longer than the room beside the camera make the small pill a little wider, on both sides alike; hardly with the
+   * round one beside it, where the signal and the battery need the room. What is still too long is written smaller.
+   */
+  private fun smallWidth(a: Act?): Float {
+    if (a == null || a.music || ringed(a)) return PILL
+    return PILL + 2 * (measure(a) - ROOM).coerceIn(0f, if (list.size > 1) 4f else 34f)
+  }
+
+  /** How wide its few words are, in whatever figures: the pill keeps still while a clock runs. */
+  private fun measure(a: Act, size: Float = 12.5f, weight: Int = 600) =
+    pen(weight, size).measureText(a.words().map { if (it.isDigit()) '0' else it }.joinToString(""))
+
+  // ---- Time ----
+
+  private var last = 0L
+  private val sound = FloatArray(5) { 0.17f }
+
+  /** One frame on; true while something moves. */
+  fun step(now: Long, calm: Boolean): Boolean {
+    // After a rest the first picture is one small step on, not a jump.
+    val dt = if (now - last > 100) 0.008f else ((now - last) / 1000f).coerceIn(0f, 0.05f)
+    last = now
+    if (pose == Pose.SMALL) smallWidth(first).let { if (it != w.goal) w.go(it) }
+    small.go(if (list.isEmpty()) PILL else smallWidth(first))
+    var moving = false
+    for (s in springs) if (s.step(dt, calm)) moving = true
+    if (large != wasLarge) {
+      wasLarge = large
+      main.post(home::posed)
+    }
+    val playing = !calm && list.any { it.song?.on == true }
+    val t = now / 1000.0
+    for (i in sound.indices) {
+      val goal = if (playing) 0.28f + 0.72f * abs(sin(t * (3.1 + i * 0.83) + i * 1.7) * cos(t * (1.7 + i * 0.41) + i)).toFloat() else 0.17f
+      sound[i] += (goal - sound[i]) * min(1f, dt * 13)
+      if (!playing && sound[i] > 0.18f) moving = true
+    }
+    if (first?.let { now - it.turned < TURN_MS } == true || card?.let { now - it.turned < TURN_MS } == true) moving = true
+    return moving || drag >= 0
+  }
+
+  /** After how many thousandths of a second it looks different by itself, or -1 while nothing in it goes on. */
+  fun beat(calm: Boolean): Long {
+    val a = (if (opened) card else first)?.takeIf { it in list } ?: return -1
+    if (!calm && (a.song?.on == true || a.busy)) return 33
+    if (a.song?.on == true) return 1000
+    if (!a.timed || a.held >= 0) return -1
+    val now = SystemClock.elapsedRealtime()
+    return if (a.down) (if (a.clock + 500 <= now) -1 else (a.clock - now + 500) % 1000 + 1) else 1000 - max(0, now - a.clock) % 1000
+  }
+
+  // ---- Drawing ----
+
+  private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+  private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    style = Paint.Style.STROKE
+    strokeCap = Paint.Cap.ROUND
+    strokeJoin = Paint.Join.ROUND
+  }
+  private val photo = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+  private val pens = HashMap<Int, TextPaint>()
+  private val box = RectF()
+  private val shape = Path()
+  private val clip = Path()
+
+  private fun pen(weight: Int, size: Float) = pens.getOrPut(weight) {
+    TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { typeface = StatusFont.of(context, weight) }
+  }.also { it.textSize = size }
+
+  /** The line words of [size] stand on to be in the middle of [mid]. */
+  private fun foot(mid: Float, size: Float) = mid + (0.927734f - 0.244141f) * size / 2
+
+  /** Softly, and only once the way there is nearly half done. */
+  private fun late(v: Float) = part((v - 0.42f) / 0.58f).let { it * it * (3 - 2 * it) }
+
+  private fun ink(colour: Int, strength: Float) =
+    Color.argb((Color.alpha(colour) * part(strength)).toInt(), Color.red(colour), Color.green(colour), Color.blue(colour))
+
+  private fun words(
+    c: Canvas, text: String, x: Float, y: Float, size: Float, weight: Int, strength: Float,
+    colour: Int = Color.WHITE, side: Paint.Align = Paint.Align.LEFT, room: Float = 0f,
+  ) {
+    if (strength <= 0.004f || text.isEmpty()) return
+    val pen = pen(weight, size)
+    pen.textAlign = side
+    pen.color = ink(colour, strength)
+    val shown = if (room > 0) TextUtils.ellipsize(text, pen, room, TextUtils.TruncateAt.END).toString() else text
+    c.drawText(shown, x, y, pen)
+  }
+
+  private fun rounded(c: Canvas, x: Float, y: Float, wide: Float, tall: Float, corner: Float, colour: Int) {
+    fill.color = colour
+    c.drawRoundRect(x, y, x + wide, y + tall, corner, corner, fill)
+  }
+
+  private fun ring(c: Canvas, x: Float, y: Float, r: Float, thick: Float, a: Act, strength: Float) {
+    line.strokeWidth = thick
+    line.color = ink(RING, strength)
+    c.drawCircle(x, y, r, line)
+    line.color = ink(a.colour, strength)
+    box.set(x - r, y - r, x + r, y + r)
+    if (a.busy && a.part < 0) c.drawArc(box, last % 1300 / 1300f * 360 - 90, 95f, false, line)
+    else c.drawArc(box, -90f, 360 * part(a.part), false, line)
+  }
+
+  private fun icon(c: Canvas, a: Act, x: Float, y: Float, s: Float, corner: Float, strength: Float) {
+    val turned = part((last - a.turned) / TURN_MS.toFloat())
+    if (turned < 1f) a.before?.draw(c, photo, x, y, s, corner, u, strength) else a.before = null
+    a.icon?.draw(c, photo, x, y, s, corner, u, strength * turned)
+  }
+
+  /** At the right: the sound's bars, a ring for a load, else the app's own few words. */
+  private fun sign(c: Canvas, a: Act, w: Float, strength: Float) {
+    if (strength <= 0.01f) return
+    val b = big.x
+    // From the pill to the name (0 to a half), and on to the card (to 1).
+    fun at(pill: Float, name: Float, card: Float) = if (b < 0.5f) between(pill, name, b * 2) else between(name, card, b * 2 - 1)
+    if (a.music) {
+      val k = at(0.7f, 0.86f, 1f)
+      c.save()
+      c.translate(w - at(25f, 38f, 45f), at(7.4f, 36f, 44f))
+      c.scale(k, k)
+      for (i in sound.indices) {
+        val tall = 20 * max(0.17f, sound[i])
+        rounded(c, i * 5.65f, 10 - tall / 2, 3.4f, tall, 1.7f, ink(a.colour, strength))
+      }
+      c.restore()
+      return
+    }
+    val load = ringed(a)
+    if (load && b < 0.99f) {
+      val k = part(b * 2)
+      ring(c, between(w - 16.8f, w - 31, k), between(14.5f, 36.5f, k), between(7.2f, 12f, k), between(2.7f, 3.8f, k), a, strength * (1 - part(b * 2 - 1)))
+    }
+    if (load && b <= 0.5f) return
+    val says = a.words()
+    val fits = if (b < 0.5f) between(part((ROOM + (w - PILL) / 2) / max(1f, measure(a))), 1f, b * 2) else 1f
+    val size = at(12.5f, 17f, large(a)) * fits
+    val x = w - at(9f, 18f, 20f)
+    val y = at(14.5f, 36.5f, 43f)
+    val much = if (load) strength * part(b * 2 - 1) else strength
+    if (says.isNotEmpty()) return words(c, says, x, foot(y, size), size, if (b > 0.5f) 500 else 600, much, a.colour, Paint.Align.RIGHT)
+    if (load) return
+    // It runs, and its app says nothing in few words: a small light.
+    fill.color = ink(a.colour, strength * (1 - part(b * 2 - 1)))
+    c.drawCircle(w - at(16.8f, 31f, 31f), y, at(2.9f, 4.6f, 4.6f), fill)
+  }
+
+  /** The size of its words on the card: a clock one looks at is the largest. */
+  private fun large(a: Act) = if (a.timed && !a.call) 30f else 24f
+
+  /** The way to go, in steps, with the one who is on it; or a plain line. */
+  private fun way(c: Canvas, a: Act, y: Float, strength: Float) {
+    val l = 18f
+    val r = full - 18
+    val e = if (a.steps > 0) r - 30 else r
+    val n = max(1, a.steps)
+    val gap = if (n > 1) 4f else 0f
+    val one = (e - l - gap * (n - 1)) / n
+    val far = part(a.part)
+    for (i in 0 until n) {
+      val x = l + i * (one + gap)
+      rounded(c, x, y - 2.5f, one, 5f, 2.5f, ink(FAINT, strength))
+      val part = part(far * n - i)
+      if (part <= 0.01f && !(a.busy && a.part < 0)) continue
+      c.save()
+      if (a.busy && a.part < 0) {
+        // Nobody knows how far: a piece goes along it.
+        val at = x + one * (last % 1500 / 1500f * 1.4f - 0.4f)
+        c.clipRect(max(x, at), y - 3, min(x + one, at + one * 0.4f), y + 3)
+      } else c.clipRect(x, y - 3, x + one * part, y + 3)
+      rounded(c, x, y - 2.5f, one, 5f, 2.5f, ink(a.colour, strength))
+      c.restore()
+    }
+    if (a.steps == 0) return
+    val x = l + (e - l) * far
+    fill.color = ink(Color.BLACK, strength)
+    c.drawCircle(x, y, 14.5f, fill)
+    fill.color = ink(a.colour, strength)
+    c.drawCircle(x, y, 12f, fill)
+    val who = a.who
+    if (who != null) who.draw(c, photo, x - 8.5f, y - 8.5f, 17f, 4f, u, strength)
+    else {
+      fill.color = ink(Color.rgb(20, 16, 8), strength)
+      c.drawCircle(x, y, 3.6f, fill)
+    }
+    val end = a.end
+    if (end != null) end.draw(c, photo, r - 19, y - 9, 18f, 4f, u, strength * 0.9f)
+    else pin(c, r - 10, y, ink(Color.WHITE, strength * 0.72f))
+  }
+
+  /** The place it all goes to. */
+  private fun pin(c: Canvas, x: Float, y: Float, colour: Int) {
+    shape.reset()
+    shape.fillType = Path.FillType.EVEN_ODD
+    shape.moveTo(x, y + 6.2f)
+    shape.cubicTo(x - 1.4f, y + 4.8f, x - 4.7f, y + 1.7f, x - 4.7f, y - 1.5f)
+    box.set(x - 4.7f, y - 6.2f, x + 4.7f, y + 3.2f)
+    shape.arcTo(box, 180f, 180f)
+    shape.cubicTo(x + 4.7f, y + 1.7f, x + 1.4f, y + 4.8f, x, y + 6.2f)
+    shape.close()
+    shape.addCircle(x, y - 1.45f, 1.75f, Path.Direction.CW)
+    fill.color = colour
+    c.drawPath(shape, fill)
+    shape.fillType = Path.FillType.WINDING
+  }
+
+  private class Place(val x: Float, val y: Float, val wide: Float, val tall: Float)
+
+  private fun places(a: Act): List<Place> {
+    val n = min(3, a.keys.size)
+    val wide = (full - 32 - 8 * (n - 1)) / max(1, n)
+    return List(n) { Place(16 + it * (wide + 8), tall(a) - 16 - 38, wide, 38f) }
+  }
+
+  private fun body(c: Canvas, a: Act, strength: Float) {
+    if (strength <= 0.01f) return
+    if (a.music) return player(c, a, strength)
+    val room = full - 20 - (if (a.words().isEmpty()) 0f else measure(a, large(a), 500)) - 14 - 70
+    val alone = a.text.isBlank()
+    words(c, a.title, 70f, if (alone) foot(43f, 16f) else 39.5f, 16f, 600, strength, room = room)
+    words(c, a.text, 70f, 58.5f, 14f, 400, strength * 0.62f, room = room)
+    if (a.steps > 0 || loads(a)) way(c, a, 83f, strength)
+    places(a).forEachIndexed { i, at ->
+      val key = a.keys[i]
+      val k = if (press == i) 0.95f else 1f
+      c.save()
+      c.translate(at.x + at.wide / 2, at.y + 19)
+      c.scale(k, k)
+      rounded(c, -at.wide / 2, -19f, at.wide, 38f, 19f, ink(if (key.red) RED else if (press == i) PRESSED else KEY, strength))
+      var size = 14.5f
+      while (size > 12f && pen(600, size).measureText(key.words) > at.wide - 20) size -= 0.5f
+      words(c, key.words, 0f, foot(0f, size), size, 600, strength, side = Paint.Align.CENTER, room = at.wide - 16)
+      c.restore()
+    }
+  }
+
+  /** Where the parts of the song's card are, on a card as wide as this one. */
+  private fun across(x: Float) = x * full / CARD
+  private val keysAt get() = floatArrayOf(36f, 107f, 171.5f, 236f, 307f).map(::across)
+  private fun lineFrom(song: Act.Song) = if (max(song.long, song.now()) >= 3600_000) 66f else 56f
+
+  private fun player(c: Canvas, a: Act, strength: Float) {
+    val song = a.song ?: return
+    val room = across(290f) - 94
+    val alone = a.text.isBlank()
+    words(c, a.title, 94f, if (alone) foot(51f, 16f) else 50.5f, 16f, 600, strength, room = room)
+    words(c, a.text, 94f, 68.8f, 14f, 400, strength * 0.62f, room = room)
+    val now = if (drag >= 0) (drag * song.long).toLong() else song.now()
+    words(c, Act.clockOf(now / 1000), 14f, 107.9f, 11.5f, 500, strength * 0.65f)
+    if (song.long > 0) words(c, "-" + Act.clockOf((song.long - now) / 1000), full - 14, 107.9f, 11.5f, 500, strength * 0.65f, side = Paint.Align.RIGHT)
+    val from = lineFrom(song)
+    val wide = full - 2 * from
+    val thick = if (drag >= 0) 9f else 5f
+    rounded(c, from, 104 - thick / 2, wide, thick, thick / 2, ink(FAINT, strength))
+    if (song.long > 0) {
+      c.save()
+      c.clipRect(from, 104 - thick / 2, from + wide * part(now / song.long.toFloat()), 104 + thick / 2)
+      rounded(c, from, 104 - thick / 2, wide, thick, thick / 2, ink(Color.WHITE, strength))
+      c.restore()
+    }
+    keysAt.forEachIndexed { i, x ->
+      val k = if (press == i) 0.86f else 1f
+      c.save()
+      c.translate(x, 148f)
+      c.scale(k, k)
+      // One the player does not know now is there, but faint.
+      val strength = if (a.keys.getOrNull(i)?.faint == true) strength * 0.35f else strength
+      fill.color = ink(Color.WHITE, strength)
+      line.color = fill.color
+      when (i) {
+        0 -> a.badge?.draw(c, photo, -13.5f, -13.5f, 27f, 7.6f, u, strength)
+        1 -> triangles(c, 1.8f, -0.6f, -10.8f, 11f, 0.8f, 6.6f)
+        2 -> if (song.on) {
+          c.drawRoundRect(-9.6f, -12f, -2.6f, 12f, 2.2f, 2.2f, fill)
+          c.drawRoundRect(2.6f, -12f, 9.6f, 12f, 2.2f, 2.2f, fill)
+        } else triangles(c, 2.4f, -7f, 11f, 0f, 0f, 10.8f)
+        3 -> triangles(c, 1.8f, 0.6f, 10.8f, -11f, -0.8f, 6.6f)
+        4 -> {
+          line.color = ink(Color.WHITE, strength * 0.85f)
+          fill.color = line.color
+          line.strokeWidth = 1.8f
+          box.set(-9.6f, -9.96f, 9.6f, 9.24f)
+          c.drawArc(box, 137.7f, 264.6f, false, line)
+          box.set(-5.4f, -5.814f, 5.4f, 4.986f)
+          c.drawArc(box, 139.4f, 261.2f, false, line)
+          line.strokeWidth = 1.4f
+          shape.reset()
+          shape.moveTo(0f, 3.9f)
+          shape.lineTo(4.6f, 9.3f)
+          shape.lineTo(-4.6f, 9.3f)
+          shape.close()
+          c.drawPath(shape, fill)
+          c.drawPath(shape, line)
+        }
+      }
+      c.restore()
+    }
+  }
+
+  /** One or two triangles with soft corners: each from its flat side to its point. */
+  private fun triangles(c: Canvas, thick: Float, flat: Float, point: Float, flat2: Float, point2: Float, half: Float) {
+    shape.reset()
+    fun add(from: Float, to: Float) {
+      shape.moveTo(from, -half)
+      shape.lineTo(from, half)
+      shape.lineTo(to, 0f)
+      shape.close()
+    }
+    add(flat, point)
+    if (flat2 != point2) add(flat2, point2)
+    line.strokeWidth = thick
+    c.drawPath(shape, fill)
+    c.drawPath(shape, line)
+  }
+
+  /** [middle] and [mid]: where the camera is; [wide]: the screen. */
+  fun draw(c: Canvas, scale: Float, middle: Float, mid: Float, wide: Float) {
+    u = scale
+    cx = middle
+    top = mid - 14.5f
+    screen = wide
+    val p = puff.x
+    val w = w.x + p * 7
+    val h = h.x + p * 2.4f
+    val r = min(r.x, h / 2)
+    val y = top - p * 1.2f
+    beside(c)
+    c.save()
+    c.translate(cx - w / 2, y)
+    fill.color = Color.BLACK
+    c.drawRoundRect(0f, 0f, w, h, r, r, fill)
+    clip.reset()
+    clip.addRoundRect(0f, 0f, w, h, r, r, Path.Direction.CW)
+    c.clipPath(clip)
+    val a = if (opened) card else first
+    val on = part(on.x)
+    if (a != null && on > 0.004f) {
+      val q = part(swap.x)
+      val old = if (opened) was ?: old else old
+      if (q < 1f && old != null && old !== a) {
+        val left = on * part(1 - q * 2)
+        icon(c, old, ix.x, iy.x, size.x, corner.x, left)
+        sign(c, old, w, left)
+      }
+      val come = on * if (q < 1f) part(q * 1.6f - 0.6f) else 1f
+      icon(c, a, ix.x, iy.x, size.x, corner.x, come)
+      sign(c, a, w, come)
+      val n = late(name.x)
+      if (n > 0.01f) {
+        val m = a.music
+        val room = if (m) 126f else 124f
+        val alone = a.text.isBlank()
+        val lift = (1 - n) * -5
+        words(c, a.title, 66f, (if (alone) foot(if (m) 33f else 36.5f, 14f) else if (m) 40.4f else 34.6f) + lift, 14f, 600, n, room = room)
+        words(c, a.text, 66f, (if (m) 55.9f else 50.2f) + lift, 12.5f, 400, n * 0.62f, room = room)
+      }
+      val k = late(body.x)
+      if (k > 0.01f && (opened || body.x > 0.02f)) {
+        c.save()
+        c.translate(w / 2, (1 - k) * -10)
+        c.scale(0.9f + 0.1f * k, 0.9f + 0.1f * k)
+        c.translate(-full / 2, 0f)
+        body(c, a, k)
+        c.restore()
+      }
+    }
+    c.restore()
+    others(c)
+  }
+
+  /** The next one that runs, in a round one that comes out from under the pill. */
+  private fun beside(c: Canvas) {
+    val b = round.x
+    val a = second ?: return
+    if (b <= 0.01f || opened) return
+    val k = between(0.55f, 1f, part(b)) * part(bar.x * 1.6f)
+    if (k <= 0.02f) return
+    c.save()
+    c.translate(cx + small.x / 2 + between(-12f, 19.5f, b), top + 14.5f)
+    c.scale(k, k)
+    fill.color = Color.BLACK
+    c.drawCircle(0f, 0f, 14.5f, fill)
+    val q = part(roundSwap.x) * part(b * 1.5f - 0.5f)
+    if (a.part >= 0) {
+      ring(c, 0f, 0f, 12.2f, 2f, a, q)
+      icon(c, a, -7.4f, -7.4f, 14.8f, 4.3f, q)
+    } else icon(c, a, -9.1f, -9.1f, 18.2f, 5.2f, q)
+    c.restore()
+  }
+
+  private val otherOnes get() = list.filter { it !== card }.take(6)
+  private fun rowAt(i: Int, n: Int) = cx + (i - (n - 1) / 2f) * 46
+
+  /** The others that run, under the open card. */
+  private fun others(c: Canvas) {
+    val o = row.x
+    val a = card ?: return
+    if (o <= 0.01f) return
+    val others = otherOnes
+    val y = top + tall(a) + 10 + 19 - (1 - o) * 16
+    others.forEachIndexed { i, other ->
+      val k = between(0.6f, 1f, o)
+      c.save()
+      c.translate(rowAt(i, others.size), y)
+      c.scale(k, k)
+      fill.color = ink(Color.BLACK, o)
+      c.drawCircle(0f, 0f, 19f, fill)
+      icon(c, other, -12f, -12f, 24f, 6.8f, part(o))
+      c.restore()
+    }
+  }
+
+  // ---- Touch: a tap opens, a swipe up or a tap beside the card closes it, the song's line can be pulled ----
+
+  private enum class On { PILL, BODY, KEY, LINE, OTHER, BESIDE }
+  private class Finger(val x: Float, val y: Float, val at: Long, val on: On, val which: Act? = null)
+
+  private var finger: Finger? = null
+  /** The button that is held down. */
+  private var press = -1
+  /** Where in the song the finger is, or -1. */
+  private var drag = -1f
+
+  /** Whether that point of the screen, in pixels, is the pill or the round one beside it. */
+  fun covers(x: Float, y: Float): Boolean {
+    if (list.isEmpty() || shy) return false
+    val dx = x / u - cx
+    if (y / u > top + h.x + 6) return false
+    return abs(dx) <= w.x / 2 + 4 || (list.size > 1 && !opened && dx > 0 && dx < small.x / 2 + 38)
+  }
+
+  /** The pill gives a little under the finger. */
+  fun held(down: Boolean) {
+    if (opened || list.isEmpty()) return
+    puff.go(if (down) -0.35f else 0f)
+    home.wake()
+  }
+
+  /** A tap on the small pill, or on the round one beside it. */
+  fun tap(x: Float) {
+    held(false)
+    if (opened || list.isEmpty()) return
+    if (shy) {
+      // On the lock screen there is no card, but the way back to a call.
+      if (calls) list[0].open?.invoke()
+      return
+    }
+    home.felt()
+    open(if (list.size > 1 && x / u - cx > small.x / 2 + 2 && pose != Pose.NAME) second else first)
+  }
+
+  /** The part of the screen it is to be touched in now, in pixels; null: all of it. */
+  fun area(): RectF? {
+    if (opened) return null
+    val right = if (pose != Pose.NAME && list.size > 1) small.goal / 2 + 38 else w.goal / 2
+    return RectF((cx - w.goal / 2) * u, 0f, (cx + right) * u, (top + h.goal + 4) * u)
+  }
+
+  /** For who does not see it. */
+  fun says(): String = list.joinToString(". ") { listOf(it.title, it.text, it.words()).filter(String::isNotEmpty).joinToString(", ") }
+
+  fun touch(e: MotionEvent) {
+    val x = e.rawX / u - (cx - full / 2)
+    val y = e.rawY / u - top
+    when (e.actionMasked) {
+      MotionEvent.ACTION_DOWN -> down(x, y, e)
+      MotionEvent.ACTION_MOVE -> move(x, y)
+      MotionEvent.ACTION_UP -> up(x, y, e)
+      MotionEvent.ACTION_CANCEL -> let {
+        finger = null
+        press = -1
+        drag = -1f
+        if (opened) go(Pose.CARD) else held(false)
+      }
+    }
+    home.wake()
+  }
+
+  private fun down(x: Float, y: Float, e: MotionEvent) {
+    val a = card
+    if (!opened || a == null) {
+      finger = Finger(x, y, e.eventTime, On.PILL)
+      return held(true)
+    }
+    val others = otherOnes
+    val on = others.indices.firstOrNull { hypot(rowAt(it, others.size) - (cx - full / 2) - x, tall(a) + 29 - y) < 23 }
+    val key = when {
+      a.music && y in 122f..176f -> keysAt.indices.minByOrNull { abs(keysAt[it] - x) }?.takeIf { abs(keysAt[it] - x) < 32 }
+      !a.music -> places(a).indexOfFirst { x >= it.x && x <= it.x + it.wide && y >= it.y - 4 && y <= it.y + it.tall + 8 }.takeIf { it >= 0 }
+      else -> null
+    } ?: -1
+    finger = when {
+      row.goal > 0 && on != null -> Finger(x, y, e.eventTime, On.OTHER, others[on])
+      x < -4 || x > full + 4 || y < -8 || y > tall(a) + 4 -> Finger(x, y, e.eventTime, On.BESIDE)
+      key >= 0 -> Finger(x, y, e.eventTime, On.KEY)
+      a.music && y in 86f..121f && (a.song?.long ?: 0) > 0 && a.song?.move != null -> Finger(x, y, e.eventTime, On.LINE)
+      else -> Finger(x, y, e.eventTime, On.BODY)
+    }
+    press = if (finger?.on == On.KEY) key else -1
+    if (finger?.on == On.LINE) pull(x)
+  }
+
+  private fun pull(x: Float) {
+    val from = lineFrom(card?.song ?: return)
+    drag = part((x - from) / (full - 2 * from))
+  }
+
+  private fun move(x: Float, y: Float) {
+    val f = finger ?: return
+    val a = card
+    if (f.on == On.LINE) return pull(x)
+    if (press >= 0 && hypot(x - f.x, y - f.y) > 14) press = -1
+    if (!opened || a == null || f.on == On.BESIDE || f.on == On.OTHER) return
+    val up = min(0f, y - f.y)
+    h.go(tall(a) + up * 0.8f)
+    w.go(full + up * 0.22f)
+    body.go(max(0f, 1 + up / 120))
+  }
+
+  private fun up(x: Float, y: Float, e: MotionEvent) {
+    val f = finger ?: return
+    finger = null
+    val key = press
+    press = -1
+    val far = y - f.y
+    val still = hypot(x - f.x, far) < 9
+    if (!opened) {
+      held(false)
+      if (still || far > 8) tap(e.rawX)
+      return
+    }
+    val a = card ?: return
+    when {
+      f.on == On.LINE -> {
+        pull(x)
+        a.song?.let { it.move?.invoke((drag * it.long).toLong()) }
+        drag = -1f
+      }
+      far < -34 || far / max(1L, e.eventTime - f.at) < -0.35f -> close()
+      f.on == On.BESIDE -> close()
+      f.on == On.OTHER -> if (still) {
+        home.felt()
+        open(f.which)
+      }
+      key >= 0 -> {
+        home.felt()
+        a.keys.getOrNull(key)?.press?.invoke()
+      }
+      // The top of the card is the way into the app.
+      still && y < (if (a.music) 86 else 70) -> {
+        close()
+        a.open?.invoke()
+      }
+      else -> go(Pose.CARD)
+    }
+  }
+
+  private companion object {
+    const val PILL = 108f
+    const val TALL = 29f
+    /** For the words, from the camera to the end of the pill. */
+    const val ROOM = 34.5f
+    const val CARD = 343f
+    /** How long another song's cover takes to come. */
+    const val TURN_MS = 260L
+    /** How long the name of what began is told. */
+    const val NAME_MS = 2600L
+    val FAINT = Color.argb(56, 255, 255, 255)
+    val RING = Color.argb(66, 255, 255, 255)
+    val KEY = Color.argb(38, 255, 255, 255)
+    val PRESSED = Color.argb(64, 255, 255, 255)
+    val RED = Color.rgb(255, 69, 58)
+  }
+}

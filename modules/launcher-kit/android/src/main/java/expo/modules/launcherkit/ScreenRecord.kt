@@ -88,6 +88,10 @@ class ScreenRecordService : Service() {
       .setContentText("Tap to stop")
       .setContentIntent(stop)
       .setOngoing(true)
+      // How long it runs, also in the status bar's pill.
+      .setUsesChronometer(true)
+      .setWhen(System.currentTimeMillis())
+      .setShowWhen(true)
       .build()
     startForeground(ID, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
 

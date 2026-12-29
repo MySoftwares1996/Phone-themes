@@ -2,7 +2,7 @@ import { openAndroidPanel } from './src/systemPanels';
 import { BlurTargetView } from 'expo-blur';
 import { StatusBar } from 'expo-status-bar';
 import { type ComponentRef, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, BackHandler, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { AppState, BackHandler, Dimensions, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './src/design/systemFont';
 import { Clear, SafeArea } from './src/design/SafeArea';
 
@@ -31,7 +31,7 @@ import { closeConfirm } from './src/confirm';
 import { Panel, type PanelKind } from './src/controlcenter/Panel';
 import { closeAppMenu } from './src/appMenu';
 import { Recents } from './src/components/Recents';
-import { hideRecentsForHome, showRecentsForPhone, useRecentsOpen } from './src/recents';
+import { hideRecentsForHome, showRecentsForPhone, tellRecentsGround, useRecentsOpen } from './src/recents';
 import { runBackLayer } from './src/backStack';
 import { front } from './src/dialer/native';
 import { LauncherSettingsProvider, useLauncherSettings } from './src/settings/LauncherSettings';
@@ -101,9 +101,7 @@ function HomeScreen() {
   useEffect(() => {
     LauncherKit?.setRecentsOverride?.(settings.replaceRecents);
   }, [settings.replaceRecents]);
-  useEffect(() => {
-    LauncherKit?.setRecentsColors?.([...picture.colors]);
-  }, [picture]);
+  useEffect(() => tellRecentsGround({ picture, photo }, Dimensions.get('window')), [picture, photo]);
   const { homeHandlers, drawer } = useHomeSheets({
     onPanel: openPanel,
     drawerOn: settings.appDrawer,

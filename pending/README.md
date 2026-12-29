@@ -5,13 +5,24 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 
 ## Parked now
 
-`status-bar-pill.patch` (the owner approved the look on 29 Dec; an air update cannot carry it, so it waits for the OK
-for an APK):
-- The black pill round the camera was 38 dp tall on the owner's phone, not 29 dp as in the preview: it was made taller
-  for the camera, but the hole a phone reports has a wide margin of its own (32 dp there). The whole status bar now has
-  the preview's sizes.
+Nothing.
 
-To try the parked patches on the emulator without an APK for the phone: run "Emulator test" with `pending` = true.
+## In the APK the owner asked for on 29 Dec (the second that day)
+
+OTA updates from this code reach only that APK (fingerprint `2d0a071dcf290d9a17c96314a08e8e2a7c2fae0b`). The owner approved the look on the page "Status bar preview":
+- The status bar uses its whole width: the time, the internet speed, the icons of the apps with a notification (stacked),
+  the signal of both SIMs, Wi-Fi or 4G/5G (only on the mobile network) and the battery. Its own letters (Roboto, in
+  `modules/launcher-kit/android/src/main/assets/launcherkit`), and the preview's sizes on every phone.
+- The black pill round the camera is 108 x 29 dp and shows what runs: music, timers, downloads, food, a cab, the way,
+  calls, recordings, live scores, any app. A second one stands in a round pill beside it. A tap opens the card with the
+  app's own buttons. It reads the apps' own notifications and players (`Running.kt`), and draws them alike (`Island.kt`).
+- Never two status bars: the centres leave Android's bar where it is and cover it with what is behind them; the other
+  screens of the launcher are covered by a picture of their own top until Android's bar is surely gone.
+- The cover over the phone's own recent apps is the home screen's picture, and it fades.
+- The call notification says "Unmute" while muted; both recorders say how long they run.
+- Everything since the last air update: eight new wallpapers, the app menu, Recent apps, the faults of 29 Dec.
+
+Tried on a virtual phone for ten minutes only (the owner cancelled the full test and wanted the APK).
 
 ## Before that
 

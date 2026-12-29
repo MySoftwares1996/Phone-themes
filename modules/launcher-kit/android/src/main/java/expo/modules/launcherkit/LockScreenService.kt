@@ -37,7 +37,10 @@ class LockScreenService : AccessibilityService() {
           // Woken to the phone's own lock screen, the launcher's having been closed meanwhile.
           LockScreenActivity.comeBack(this@LockScreenService)
         }
-        Intent.ACTION_USER_PRESENT -> topSwipe?.sync()
+        Intent.ACTION_USER_PRESENT -> {
+          topSwipe?.sync()
+          runCatching { strip?.unlocked() }
+        }
         Intent.ACTION_POWER_CONNECTED -> charging.show(true)
         Intent.ACTION_POWER_DISCONNECTED -> charging.show(false)
       }
@@ -60,6 +63,7 @@ class LockScreenService : AccessibilityService() {
       runCatching { made.start() }.onFailure { Log.w("PhoneThemes", "Status bar couldn't start: ${it.javaClass.simpleName}") }
     }
     if (reminder == null) reminder = ChargeReminder(this).also { runCatching { it.register() } }
+    runCatching { RecentsOverride.ready(this) }
   }
 
   /** The screen turned or changed size: the strips are made again to fit. */

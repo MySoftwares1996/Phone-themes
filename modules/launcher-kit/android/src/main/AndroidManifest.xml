@@ -42,6 +42,8 @@
       <action android:name="android.intent.action.MAIN" />
       <category android:name="android.intent.category.LAUNCHER" />
     </intent>
+    <!-- Android's own list of where the sound can go, from the song's card in the status bar. -->
+    <package android:name="com.android.systemui" />
   </queries>
 
   <application>

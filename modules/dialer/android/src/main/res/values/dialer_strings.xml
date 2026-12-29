@@ -9,6 +9,7 @@
     <string name="dialer_hang_up">Hang up</string>
     <string name="dialer_speaker">Speaker</string>
     <string name="dialer_mute">Mute</string>
+    <string name="dialer_unmute">Unmute</string>
     <string name="dialer_missed_call">Missed call</string>
     <string name="dialer_missed_calls_channel">Missed calls</string>
     <string name="dialer_call_back">Call back</string>

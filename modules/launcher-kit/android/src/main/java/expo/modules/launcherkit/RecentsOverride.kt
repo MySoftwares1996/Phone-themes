@@ -6,9 +6,16 @@ import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.Rect
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -18,6 +25,8 @@ import android.util.Log
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import java.io.InputStream
+import java.util.concurrent.Executors
 
 /**
  * "Replace the phone's recent apps": Android lets no installed launcher be the recents screen, so the accessibility
@@ -29,19 +38,101 @@ object RecentsOverride {
   private var last = 0L
   private var cover: Pair<WindowManager, View>? = null
   private val main = Handler(Looper.getMainLooper())
-  private val lift = Runnable { uncover() }
+  private val lift = Runnable { remove() }
+  private const val FADE_MS = 180L
 
   /** The built-in Dialer is an app of its own to the person, but part of this package: listed under this name. */
   const val DIALER = "launcherkit.dialer"
   const val DIALER_ACTIVITY = "com.mysoftwares.dialer.DialerActivity"
 
   private fun prefs(context: Context) = context.getSharedPreferences("launcherkit_recents", Context.MODE_PRIVATE)
-  fun set(context: Context, on: Boolean) = prefs(context).edit().putBoolean("on", on).apply()
+  fun set(context: Context, on: Boolean) {
+    prefs(context).edit().putBoolean("on", on).apply()
+    ready(context)
+  }
   private fun isOn(context: Context) = prefs(context).getBoolean("on", false)
 
-  /** The wallpaper colours, top to bottom, so that the cover looks like the screen that follows it. */
+  /** The wallpaper colours, top to bottom, for the moment before its picture is read. */
   fun setColors(context: Context, colors: List<String>) =
     prefs(context).edit().putString("colors", colors.joinToString(",")).apply()
+
+  // ---- The home screen's background, so that the cover looks like the screen that follows it ----
+
+  /** One picture on the screen: where it comes from, and its place in pixels (none: it fills the screen). */
+  private class Layer(val from: String, val at: Rect?)
+
+  private var ground: Bitmap? = null
+  private var groundOf: String? = null
+  private val worker by lazy { Executors.newSingleThreadExecutor() }
+
+  /**
+   * What lies behind the home screen, one picture over the other: "address|left|top|width|height" in dp each, only an
+   * address for one that fills the screen. [dark]: how much of black is laid over them. Read ahead, away from the main thread.
+   */
+  fun setPicture(context: Context, layers: List<String>, dark: Double) {
+    prefs(context).edit().putString("picture", (listOf(dark.toString()) + layers).joinToString("\n")).apply()
+    ready(context)
+  }
+
+  /** Reads the picture if there is another one to read. */
+  fun ready(context: Context) {
+    if (!isOn(context)) return
+    val of = prefs(context).getString("picture", null) ?: return
+    if (of == groundOf) return
+    groundOf = of
+    worker.execute {
+      val made = runCatching { drawn(context, of.lines()) }.onFailure { Log.w("PhoneThemes", "recents: no picture (${it.javaClass.simpleName})") }.getOrNull()
+      main.post { if (groundOf == of) ground = made }
+    }
+  }
+
+  /** At half size, which is enough for a moment and takes little memory. */
+  private fun drawn(context: Context, lines: List<String>): Bitmap? {
+    val metrics = context.resources.displayMetrics
+    val screen = context.getSystemService(WindowManager::class.java).let {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) it.maximumWindowMetrics.bounds else Rect(0, 0, metrics.widthPixels, metrics.heightPixels)
+    }
+    val d = metrics.density
+    val layers = lines.drop(1).filter { it.isNotEmpty() }.map { line ->
+      val parts = line.split("|")
+      val n = parts.drop(1).mapNotNull { it.toFloatOrNull() }
+      Layer(parts[0], if (n.size < 4) null else Rect((n[0] * d).toInt(), (n[1] * d).toInt(), ((n[0] + n[2]) * d).toInt(), ((n[1] + n[3]) * d).toInt()))
+    }
+    if (layers.isEmpty()) return null
+    val made = Bitmap.createBitmap(screen.width() / 2, screen.height() / 2, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(made)
+    canvas.scale(0.5f, 0.5f)
+    val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+    for (layer in layers) {
+      val half = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+      open(context, layer.from)?.use { BitmapFactory.decodeStream(it, null, half) }
+      if (half.outWidth <= 0) return null
+      half.inJustDecodeBounds = false
+      half.inScaled = false
+      half.inSampleSize = 1
+      while (half.outWidth / (half.inSampleSize * 2) >= made.width) half.inSampleSize *= 2
+      val picture = open(context, layer.from)?.use { BitmapFactory.decodeStream(it, null, half) } ?: return null
+      val at = layer.at ?: run {
+        val k = maxOf(screen.width() / picture.width.toFloat(), screen.height() / picture.height.toFloat())
+        val w = (picture.width * k).toInt()
+        val h = (picture.height * k).toInt()
+        Rect((screen.width() - w) / 2, (screen.height() - h) / 2, (screen.width() + w) / 2, (screen.height() + h) / 2)
+      }
+      canvas.drawBitmap(picture, null, at, paint)
+      picture.recycle()
+    }
+    canvas.drawColor(Color.argb((255 * (lines[0].toFloatOrNull() ?: 0f)).toInt().coerceIn(0, 255), 0, 0, 0))
+    // Its light words and cards come over it: colours enough at half the memory.
+    return made.copy(Bitmap.Config.RGB_565, false) ?: made
+  }
+
+  /** The app's pictures lie in the APK under a name, or as files of an air update. */
+  private fun open(context: Context, from: String): InputStream? {
+    if (from.contains(':')) return context.contentResolver.openInputStream(Uri.parse(from))
+    val id = context.resources.getIdentifier(from, "drawable", context.packageName).takeIf { it != 0 }
+      ?: context.resources.getIdentifier(from, "raw", context.packageName)
+    return if (id == 0) null else context.resources.openRawResource(id)
+  }
 
   /**
    * Hides the phone's screen, and the home screen on the way, until the launcher's own recent apps are drawn. It
@@ -50,23 +141,30 @@ object RecentsOverride {
   private fun cover(service: Context) {
     remove()
     runCatching {
-      val colors = prefs(service).getString("colors", null)?.split(",")
-        ?.mapNotNull { runCatching { Color.parseColor(it) }.getOrNull() }.orEmpty()
       val view = View(service)
-      view.background = GradientDrawable(
-        GradientDrawable.Orientation.TOP_BOTTOM,
-        when (colors.size) {
-          0 -> intArrayOf(Color.BLACK, Color.BLACK)
-          1 -> intArrayOf(colors[0], colors[0])
-          else -> colors.toIntArray()
-        }
-      )
+      val picture = ground
+      if (picture != null) {
+        view.background = BitmapDrawable(service.resources, picture).apply { isFilterBitmap = true }
+      } else {
+        val colors = prefs(service).getString("colors", null)?.split(",")
+          ?.mapNotNull { runCatching { Color.parseColor(it) }.getOrNull() }.orEmpty()
+        view.background = GradientDrawable(
+          GradientDrawable.Orientation.TOP_BOTTOM,
+          when (colors.size) {
+            0 -> intArrayOf(Color.BLACK, Color.BLACK)
+            1 -> intArrayOf(colors[0], colors[0])
+            else -> colors.toIntArray()
+          }
+        )
+        ready(service)
+      }
       val params = WindowManager.LayoutParams(
         WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
         WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
           WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-        PixelFormat.OPAQUE
+        // Not solid: it fades as the launcher's own list has come under it.
+        PixelFormat.TRANSLUCENT
       )
       params.windowAnimations = 0
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -80,9 +178,15 @@ object RecentsOverride {
     }
   }
 
-  /** Safe to call from any thread. */
+  /** The list is drawn: the cover goes softly. Safe to call from any thread. */
   fun uncover() {
-    main.post { remove() }
+    main.post {
+      val view = cover?.second ?: return@post
+      main.removeCallbacks(lift)
+      view.animate().alpha(0f).setDuration(FADE_MS).withEndAction { if (cover?.second === view) remove() }
+      // Should the fade never end (animations are off with the screen), it is taken away all the same.
+      main.postDelayed(lift, FADE_MS * 4)
+    }
   }
 
   private fun remove() {

@@ -95,17 +95,27 @@ class TopSwipe(private val service: AccessibilityService) {
     var startX = 0f
     var startY = 0f
     var fired = false
+    // The finger came down on the black pill, and whether it has moved: a tap there opens what runs.
+    var pill = false
+    var still = true
     view.setOnTouchListener { _, e ->
       when (e.actionMasked) {
         MotionEvent.ACTION_DOWN -> {
           startX = e.rawX
           startY = e.rawY
           fired = false
+          still = true
+          pill = runCatching { OwnScreens.strip?.press(e.rawX, e.rawY) }.getOrNull() == true
           Log.i(TAG, "Touch on the $panel strip")
-          runCatching { OwnScreens.strip?.touched() }
         }
         MotionEvent.ACTION_MOVE -> {
           val dy = e.rawY - startY
+          if (still && (abs(dy) > trigger || abs(e.rawX - startX) > trigger)) {
+            still = false
+            if (pill) runCatching { OwnScreens.strip?.release() }
+            // Whatever comes of it, Android may show its own bar again now.
+            if (dy > 0) runCatching { OwnScreens.strip?.pulled() }
+          }
           if (!fired && dy > trigger && dy > abs(e.rawX - startX) && !locked()) {
             fired = true
             pulled(panel)
@@ -113,6 +123,7 @@ class TopSwipe(private val service: AccessibilityService) {
         }
         // The phone took the finger for its own panel before the swipe got far enough (seen on ColorOS).
         MotionEvent.ACTION_CANCEL -> {
+          if (pill) runCatching { OwnScreens.strip?.release() }
           if (!fired && view.isAttachedToWindow && !locked()) {
             fired = true
             Log.w(TAG, "The phone took the swipe on the $panel strip")
@@ -120,7 +131,7 @@ class TopSwipe(private val service: AccessibilityService) {
           }
         }
         // The phone's panel may only have followed the finger out by now.
-        MotionEvent.ACTION_UP -> if (fired) putAway()
+        MotionEvent.ACTION_UP -> if (fired) putAway() else if (pill && still) runCatching { OwnScreens.strip?.tap(e.rawX) }
       }
       true
     }

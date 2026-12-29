@@ -1,5 +1,6 @@
 package expo.modules.launcherkit
 
+import android.animation.TimeInterpolator
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Bitmap
@@ -10,41 +11,59 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Region
 import android.graphics.Shader
-import android.graphics.Typeface
 import android.os.Build
 import android.view.View
+import android.view.animation.AnimationUtils
+import android.view.animation.PathInterpolator
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
 /**
- * The launcher's status bar as the owner's picture has it, on clear glass: the time on the left, a black pill round the
- * camera, and the signal, Wi-Fi and iOS 27 battery on the right. Sizes are those of the approved preview, a bar 44 dp
- * tall.
+ * The launcher's status bar as the owner approved it, on clear glass, over the whole width: the time, the internet speed
+ * and the icons of the apps with a notification on the left, the black pill ([Island]) round the camera, and the signal
+ * of both SIMs, Wi-Fi or 4G and the iOS 27 battery on the right. Sizes are the approved preview's, in dp.
  */
-class StatusStripView(context: Context) : View(context) {
+internal class StatusStripView(context: Context, private val island: Island) : View(context) {
   /** What is seen through the glass over another app: a picture of that app's own top, or one colour until there is one. */
-  class Ground(val picture: Bitmap?, val colour: Int)
+  class Ground(val picture: Bitmap?, val colour: Int, /** As many of its rows as the bar has. */ val rows: Int)
 
   private val density = resources.displayMetrics.density
   private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
   private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
   private val glass = Paint()
   private val photo = Paint(Paint.FILTER_BITMAP_FLAG)
-  private val words = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-    typeface = if (Build.VERSION.SDK_INT >= 28) Typeface.create(Typeface.create("sans-serif", Typeface.NORMAL), 600, false)
-    else Typeface.create("sans-serif-medium", Typeface.NORMAL)
-    textAlign = Paint.Align.CENTER
-  }
+  private val icon = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+  private fun pen(weight: Int) = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { typeface = StatusFont.of(context, weight) }
+  private val words = pen(600)
+  private val figures = pen(700)
   private val box = RectF()
   private val path = Path()
-  private val whole = Rect()
+  private val from = Rect()
+  private val whole = RectF()
 
   init {
     // Android's own bar is still there underneath for a screen reader: this picture of it has nothing to add.
     importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
     layoutDirection = LAYOUT_DIRECTION_LTR
   }
+
+  /** How tall the bar itself is: the window reaches further down while the pill does. */
+  var bar = 0
+    set(value) {
+      if (field == value) return
+      field = value
+      // Clear glass: only a gleam that is lost before the lower edge, so that no band is seen.
+      glass.shader = LinearGradient(
+        0f, 0f, 0f, value.toFloat(),
+        intArrayOf(Color.argb(38, 255, 255, 255), Color.argb(10, 255, 255, 255), Color.argb(0, 255, 255, 255)),
+        floatArrayOf(0f, 0.55f, 1f),
+        Shader.TileMode.CLAMP,
+      )
+      invalidate()
+    }
 
   var now = StatusNow()
     set(value) {
@@ -84,6 +103,26 @@ class StatusStripView(context: Context) : View(context) {
       invalidate()
     }
 
+  /** The icons of the apps with a notification, the newest first. New ones come in softly over those before. */
+  var apps: List<Pic> = emptyList()
+    set(value) {
+      if (field == value) return
+      if (isShown) {
+        gone = field
+        come.put(0f)
+      }
+      field = value
+      come.go(1f)
+      invalidate()
+    }
+  private var gone: List<Pic> = emptyList()
+  private val come = Spring(1f, 15f)
+  /** Where the speed is: 0 beside the time, 1 beside the signal. */
+  private val side = Spring(0f, 11f)
+  private var sideKnown = false
+
+  // ---- What it lies on ----
+
   private var ground: Ground? = null
   /** The ground before, while the new one comes in over it. */
   private var before: Ground? = null
@@ -92,21 +131,28 @@ class StatusStripView(context: Context) : View(context) {
   /** How much of the ground shows: 0 on the launcher's own screens, where the page itself is seen through the glass. */
   private var solid = 0f
   private var fading: ValueAnimator? = null
+  /** The centres' own dark tint, which comes and goes as theirs does. */
+  private var veil = 0f
+  private var veilGoal = 0f
+  private var veiling: ValueAnimator? = null
 
   fun ground(next: Ground, soft: Boolean) {
-    mixing?.cancel()
-    mixing = null
-    before = if (soft && solid > 0f && isShown) ground else null
-    ground = next
-    mix = if (before == null) 1f else 0f
-    if (before != null) mixing = run(0f, 1f, 0, 180) {
-      mix = it
-      if (it == 1f) before = null
+    if (soft || mix >= 1f) {
+      mixing?.cancel()
+      mixing = null
+      before = if (soft && solid > 0f && isShown) ground else null
+      mix = if (before == null) 1f else 0f
+      if (before != null) mixing = run(0f, 1f, 0, MIX_MS) {
+        mix = it
+        if (it == 1f) before = null
+      }
     }
+    // Another picture of the same page while it is still coming in: that goes on.
+    ground = next
     invalidate()
   }
 
-  /** Covers what is behind at once; lets the page show again softly, as Android's own bar slides away under it. */
+  /** Covers what is behind at once; lets the page show again softly, where nothing of Android's is under it any more. */
   fun cover(on: Boolean) {
     fading?.cancel()
     fading = null
@@ -116,7 +162,7 @@ class StatusStripView(context: Context) : View(context) {
       invalidate()
       return
     }
-    fading = run(solid, 0f, 130, 190) {
+    fading = run(solid, 0f, 0, 160) {
       solid = it
       if (it == 0f) clear()
     }
@@ -127,9 +173,22 @@ class StatusStripView(context: Context) : View(context) {
     before = null
   }
 
-  private fun run(from: Float, to: Float, wait: Long, time: Long, step: (Float) -> Unit) = ValueAnimator.ofFloat(from, to).apply {
+  /** The tint of a centre goes to [part] in [time], as it does on the page itself; [leaves]: pushed up and away. */
+  fun veil(part: Float, time: Long, leaves: Boolean) {
+    veiling?.cancel()
+    veiling = null
+    veilGoal = part
+    if (time <= 0 || !isShown) {
+      veil = part
+      return invalidate()
+    }
+    veiling = run(veil, part, 0, time, if (leaves) LEAVES else COMES) { veil = it }
+  }
+
+  private fun run(from: Float, to: Float, wait: Long, time: Long, way: TimeInterpolator? = null, step: (Float) -> Unit) = ValueAnimator.ofFloat(from, to).apply {
     startDelay = wait
     duration = time
+    if (way != null) interpolator = way
     addUpdateListener {
       step(it.animatedValue as Float)
       invalidate()
@@ -139,79 +198,236 @@ class StatusStripView(context: Context) : View(context) {
 
   /** Takes over the look of [other], whose place this one takes. */
   fun like(other: StatusStripView) {
+    bar = other.bar
     now = other.now
     dark = other.dark
     upright = other.upright
     hole = other.hole
     shade = other.shade
+    apps = other.apps
+    come.put(1f)
+    side.put(other.side.goal)
+    sideKnown = other.sideKnown
     ground = other.ground
     solid = if (other.solid > 0f) 1f else 0f
+    veil = other.veilGoal
+    veilGoal = veil
     alpha = other.alpha
     visibility = other.visibility
   }
 
-  override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) {
-    // Clear glass: only a gleam that is lost before the lower edge, so that no band is seen.
-    glass.shader = LinearGradient(
-      0f, 0f, 0f, h.toFloat(),
-      intArrayOf(Color.argb(38, 255, 255, 255), Color.argb(10, 255, 255, 255), Color.argb(0, 255, 255, 255)),
-      floatArrayOf(0f, 0.55f, 1f),
-      Shader.TileMode.CLAMP,
-    )
+  // ---- Time ----
+
+  private val still = Runnable { invalidate() }
+
+  /** The next picture: at once while something moves, or when a clock or the sound's bars look different by themselves. */
+  private fun next(moving: Boolean, calm: Boolean) {
+    removeCallbacks(still)
+    if (moving) return postInvalidateOnAnimation()
+    val wait = if (upright) island.beat(calm) else -1
+    if (wait >= 0) postDelayed(still, wait)
   }
 
+  override fun onVisibilityChanged(changedView: View, visibility: Int) {
+    super.onVisibilityChanged(changedView, visibility)
+    if (visibility == VISIBLE) invalidate() else removeCallbacks(still)
+  }
+
+  /** Off with the screen: nothing in it is drawn on in the dark. */
+  var awake = true
+    set(value) {
+      if (field == value) return
+      field = value
+      if (value) invalidate() else removeCallbacks(still)
+    }
+
+  private fun calm() = when {
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> ValueAnimator.getDurationScale() == 0f
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.O -> !ValueAnimator.areAnimatorsEnabled()
+    else -> false
+  }
+
+  // ---- Drawing ----
+
   override fun onDraw(canvas: Canvas) {
-    val w = width.toFloat()
-    val h = height.toFloat()
-    if (w <= 0 || h <= 0) return
+    val h = bar.toFloat()
+    if (width <= 0 || h <= 0) return
     if (solid > 0f) {
       before?.let { lay(canvas, it, solid) }
       ground?.let { lay(canvas, it, solid * mix) }
-      if (Color.alpha(shade) > 0) canvas.drawColor(shade)
+      if (veil > 0f) {
+        fill.color = Color.argb((255 * part(veil * solid)).toInt(), 10, 18, 34)
+        canvas.drawRect(0f, 0f, width.toFloat(), h, fill)
+      }
+      if (Color.alpha(shade) > 0) {
+        fill.color = shade
+        canvas.drawRect(0f, 0f, width.toFloat(), h, fill)
+      }
     }
-    canvas.drawRect(0f, 0f, w, h, glass)
-    val u = density * (h / density / 44f).coerceIn(0.62f, 1.12f)
+    canvas.drawRect(0f, 0f, width.toFloat(), h, glass)
+
+    // The sizes of the approved preview, however tall the phone's own bar is; smaller only on a very low one.
+    val u = density * (h / density / 40f).coerceIn(0.62f, 1f)
     val camera = if (upright) hole else null
-    val mid = camera?.centerY()?.takeIf { it > h * 0.25f && it < h * 0.75f } ?: (h / 2)
+    val mid = (camera?.centerY()?.takeIf { it > h * 0.25f && it < h * 0.75f } ?: (h / 2)) / u
+    val wide = width / u
+    val cx = (camera?.centerX() ?: (width / 2f)) / u
     val ink = if (dark && Color.alpha(shade) < 110) Color.rgb(11, 13, 16) else Color.WHITE
 
-    words.color = ink
-    words.textSize = 16.5f * u
-    canvas.drawText(now.time, w * SIDE, mid - (words.ascent() + words.descent()) / 2, words)
-    if (upright) pill(canvas, camera, camera?.centerX() ?: (w / 2), mid, h, u)
-    val left = w * (1 - SIDE) - 36 * u
-    signal(canvas, left, mid, u, ink)
-    network(canvas, left + 30.5f * u, mid, u, ink)
-    battery(canvas, left + 45 * u, mid, u, ink)
+    val calm = calm()
+    val time = AnimationUtils.currentAnimationTimeMillis()
+    val dt = if (time - last > 100) 0.008f else ((time - last) / 1000f).coerceIn(0f, 0.05f)
+    last = time
+    var moving = upright && island.step(time, calm)
+    if (come.step(dt, calm)) moving = true else gone = emptyList()
+    side.step(dt, calm)
+    canvas.save()
+    canvas.scale(u, u)
+    if (words(canvas, wide, mid, cx, u, ink)) moving = true
+    if (upright) {
+      island.draw(canvas, u, cx, mid, wide)
+      dot(canvas, cx, mid)
+    }
+    canvas.restore()
+    if (awake) next(moving, calm)
   }
+
+  private var last = 0L
 
   private fun lay(canvas: Canvas, what: Ground, part: Float) {
     val alpha = (255 * part).toInt()
     if (alpha <= 0) return
     fill.color = what.colour
     fill.alpha = alpha
-    canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), fill)
+    whole.set(0f, 0f, width.toFloat(), bar.toFloat())
+    canvas.drawRect(whole, fill)
     val picture = what.picture ?: return
     photo.alpha = alpha
-    whole.set(0, 0, width, height)
-    canvas.drawBitmap(picture, null, whole, photo)
+    from.set(0, 0, picture.width, what.rows.coerceIn(1, picture.height))
+    canvas.drawBitmap(picture, from, whole, photo)
   }
 
-  private fun pill(canvas: Canvas, camera: RectF?, cx: Float, mid: Float, h: Float, u: Float) {
-    val room = 2 * (min(mid, h - mid) - density)
-    val tall = min(max(29 * u, (camera?.height() ?: 0f) + 6 * density), room)
-    val wide = max(108 * u, tall * 3)
-    box.set(cx - wide / 2, mid - tall / 2, cx + wide / 2, mid + tall / 2)
-    fill.color = Color.BLACK
-    canvas.drawRoundRect(box, tall / 2, tall / 2, fill)
-    if (now.mic || now.camera) {
-      // As on Android: with both in use, the camera's dot.
-      fill.color = if (now.camera) Color.rgb(48, 209, 88) else Color.rgb(255, 159, 10)
-      canvas.drawCircle(cx + 23 * u, mid, 2.9f * u, fill)
+  /** As on Android: with both in use, the camera's dot. */
+  private fun dot(canvas: Canvas, cx: Float, mid: Float) {
+    if (!now.mic && !now.camera) return
+    fill.color = soft(if (now.camera) Color.rgb(48, 209, 88) else Color.rgb(255, 159, 10), island.rest)
+    canvas.drawCircle(if (island.empty) cx + 23 else cx - 17.5f, mid, 2.9f, fill)
+  }
+
+  private fun soft(ink: Int, part: Float) = Color.argb((255 * part(part)).toInt(), Color.red(ink), Color.green(ink), Color.blue(ink))
+
+  /** The line words of [size] stand on to be in the middle. */
+  private fun foot(mid: Float, size: Float) = mid + (0.927734f - 0.244141f) * size / 2
+
+  private fun put(canvas: Canvas, text: String, x: Float, y: Float, size: Float, pen: Paint, colour: Int, align: Paint.Align = Paint.Align.LEFT) {
+    pen.textSize = size
+    pen.textAlign = align
+    pen.color = colour
+    canvas.drawText(text, x, y, pen)
+  }
+
+  private fun speed(canvas: Canvas, x: Float, mid: Float, ink: Int, part: Float) {
+    if (part <= 0.004f) return
+    put(canvas, now.speed, x + SPEED / 2, mid - 0.1f, 9.8f, figures, soft(ink, part), Paint.Align.CENTER)
+    put(canvas, now.unit, x + SPEED / 2, mid + 7, 7.1f, words, soft(ink, part), Paint.Align.CENTER)
+  }
+
+  private val widths = FloatArray(4)
+  private val shares = FloatArray(4)
+
+  /** Everything beside the pill. True while the speed is on its way from one side to the other. */
+  private fun words(canvas: Canvas, wide: Float, mid: Float, cx: Float, u: Float, ink: Int): Boolean {
+    val al = if (upright) island.rest else 1f
+    val pill = if (upright) island.wide else PILL
+    val round = if (upright) island.beside else 0f
+    val edge = pill / 2
+    val hasSpeed = now.speed.isNotEmpty()
+
+    words.textSize = TIME
+    val clock = words.measureText(now.time)
+    val kind = if (now.wifi > 0) WIFI else if (now.mobile.isEmpty()) 0f else {
+      words.textSize = MOBILE
+      words.measureText(now.mobile)
+    }
+    val signs = SIGNAL + BATTERY + kind
+    val count = if (kind > 0) 3 else 2
+    // Where the speed goes: beside the time as long as every app's icon fits there too, else beside the signal.
+    val room = cx - (if (upright) island.wideSoon else PILL) / 2 - 4.2f - SIDE - clock
+    fun need(n: Int) = if (n == 0) 0f else 5.5f + ICON + 8.6f * (n - 1)
+    val roomRight = wide - END - (cx + (if (upright) island.wideSoon else PILL) / 2 + 5)
+    val left = !hasSpeed || (upright && island.besideSoon) || apps.isEmpty() ||
+      5.5f + SPEED + need(min(apps.size, MOST) + (if (side.goal == 1f) 1 else 0)) <= room + 0.2f ||
+      (roomRight - 4 * count) / (signs + SPEED) < 0.8f
+    val goal = if (left) 0f else 1f
+    if (!sideKnown) {
+      side.put(goal)
+      sideKnown = true
+    } else side.go(goal)
+    val go = part(side.x)
+
+    if (al > 0.004f) {
+      var x = SIDE
+      put(canvas, now.time, x, foot(mid, TIME), TIME, words, soft(ink, al))
+      x += clock
+      if (hasSpeed && go < 1) {
+        speed(canvas, x + 5.5f, mid, ink, al * part(1 - go * 2))
+        x += (5.5f + SPEED) * (1 - go)
+      }
+      val end = cx - edge - 4.2f
+      val q = part(come.x)
+      if (q < 1) stack(canvas, gone, x + 5.5f, end, mid, u, al * (1 - q))
+      stack(canvas, apps, x + 5.5f, end, mid, u, al * q)
+      right(canvas, cx + edge + 5 + 34 * round, wide - END, mid, ink, al, if (hasSpeed) go else 0f, kind, signs, count)
+    }
+    return side.x != side.goal
+  }
+
+  /** The apps with a notification, one behind the other, the newest in front. Each has a clear rim, so that all are told apart. */
+  private fun stack(canvas: Canvas, icons: List<Pic>, x: Float, end: Float, mid: Float, u: Float, part: Float) {
+    val room = end - x - ICON
+    if (icons.isEmpty() || room < -0.2f || part <= 0.004f) return
+    val n = min(min(icons.size, MOST), floor((room + 0.2f) / 8.6f).toInt() + 1)
+    val step = if (n > 1) min(9.4f, room / (n - 1)) else 0f
+    val y = mid - ICON / 2
+    for (i in n - 1 downTo 0) {
+      canvas.save()
+      if (i > 0) {
+        val over = x + (i - 1) * step - 1.2f
+        path.reset()
+        path.addRoundRect(over, y - 1.2f, over + ICON + 2.4f, y + ICON + 1.2f, 5.4f, 5.4f, Path.Direction.CW)
+        if (Build.VERSION.SDK_INT >= 26) canvas.clipOutPath(path) else @Suppress("DEPRECATION") canvas.clipPath(path, Region.Op.DIFFERENCE)
+      }
+      icons[i].draw(canvas, icon, x + i * step, y, ICON, ICON * 0.28f, u, part)
+      canvas.restore()
     }
   }
 
-  private fun soft(ink: Int, part: Float) = Color.argb((255 * part).toInt(), Color.red(ink), Color.green(ink), Color.blue(ink))
+  /** (The speed,) the signal, Wi-Fi or 4G, and the battery, spread over all the room there is. */
+  private fun right(canvas: Canvas, from: Float, to: Float, mid: Float, ink: Int, al: Float, go: Float, kind: Float, signs: Float, count: Int) {
+    val n = count - 1 + go
+    val all = signs + SPEED * go
+    val gap = min(12f, (to - from - all) / n)
+    canvas.save()
+    // Hardly any room (the round one is there): all of them a little smaller rather than one against the other.
+    var end = to
+    var between = gap
+    if (gap < 4f) {
+      val k = ((to - from - 4 * n) / all).coerceIn(0.7f, 1f)
+      canvas.scale(k, k, to, mid)
+      between = min(12f, ((to - from) / k - all) / n)
+    }
+    end -= BATTERY
+    battery(canvas, end, mid, ink, al)
+    if (kind > 0) {
+      end -= between + kind
+      if (now.wifi > 0) wifi(canvas, end + WIFI / 2, mid, ink, al)
+      else put(canvas, now.mobile, end, foot(mid, MOBILE), MOBILE, words, soft(ink, al))
+    }
+    end -= between + SIGNAL
+    signal(canvas, end, mid, ink, al)
+    if (go > 0) speed(canvas, end - (between + SPEED) * go - SPEED * (1 - go) / 2, mid, ink, al * part(go * 2 - 1))
+    canvas.restore()
+  }
 
   private fun shape(points: List<Pair<Float, Float>>, x: Float, y: Float, size: Float) {
     path.reset()
@@ -219,47 +435,44 @@ class StatusStripView(context: Context) : View(context) {
     path.close()
   }
 
-  private fun signal(canvas: Canvas, left: Float, mid: Float, u: Float, ink: Int) {
+  private fun signal(canvas: Canvas, left: Float, mid: Float, ink: Int, al: Float) {
     if (now.airplane) {
-      shape(PLANE, left - 1.7f * u, mid - 8.2f * u, 0.68f * u)
-      fill.color = ink
+      shape(PLANE, left + 0.4f, mid - 8.2f, 0.68f)
+      fill.color = soft(ink, al)
       canvas.drawPath(path, fill)
       return
     }
-    val foot = mid + 5.8f * u
-    BARS.forEachIndexed { i, tall ->
-      val x = left + i * 4.7f * u
-      box.set(x, foot - tall * u, x + 3.2f * u, foot)
-      fill.color = if (i < now.signal) ink else soft(ink, 0.32f)
-      canvas.drawRoundRect(box, u, u, fill)
+    val two = now.second >= 0
+    val foot = if (two) mid + 2.4f else mid + 5.8f
+    (if (two) LOW_BARS else BARS).forEachIndexed { i, tall ->
+      val x = left + i * 4.7f
+      fill.color = soft(ink, if (i < now.signal) al else al * FAINT)
+      canvas.drawRoundRect(x, foot - tall, x + 3.2f, foot, 1f, 1f, fill)
+      if (two) {
+        fill.color = soft(ink, if (i < now.second) al else al * FAINT)
+        canvas.drawRoundRect(x, mid + 3.8f, x + 3.2f, mid + 6.4f, 1f, 1f, fill)
+      }
     }
   }
 
-  private fun network(canvas: Canvas, cx: Float, mid: Float, u: Float, ink: Int) {
-    if (now.wifi == 0) {
-      if (now.mobile.isEmpty()) return
-      words.color = ink
-      words.textSize = 12.5f * u
-      canvas.drawText(now.mobile, cx, mid - (words.ascent() + words.descent()) / 2, words)
-      return
-    }
-    val foot = mid + 6.2f * u
-    line.strokeWidth = 2.5f * u
+  private fun wifi(canvas: Canvas, cx: Float, mid: Float, ink: Int, al: Float) {
+    val foot = mid + 6.2f
+    line.strokeWidth = 2.5f
     for (i in 0..1) {
-      val r = if (i == 0) 6.4f * u else 10.3f * u
-      line.color = if (now.wifi >= i + 2) ink else soft(ink, 0.32f)
+      val r = if (i == 0) 6.4f else 10.3f
+      line.color = soft(ink, if (now.wifi >= i + 2) al else al * FAINT)
       box.set(cx - r, foot - r, cx + r, foot + r)
       canvas.drawArc(box, 225f, 90f, false, line)
     }
-    fill.color = ink
-    box.set(cx - 3.8f * u, foot - 3.8f * u, cx + 3.8f * u, foot + 3.8f * u)
+    fill.color = soft(ink, al)
+    box.set(cx - 3.8f, foot - 3.8f, cx + 3.8f, foot + 3.8f)
     canvas.drawArc(box, 225f, 90f, true, fill)
   }
 
   /** iOS 27's battery: one solid shape without an outline. The empty part is the rest of the same shape, see-through. */
-  private fun battery(canvas: Canvas, left: Float, mid: Float, u: Float, ink: Int) {
-    val wide = 24.5f * u
-    val tall = 12.6f * u
+  private fun battery(canvas: Canvas, left: Float, mid: Float, ink: Int, al: Float) {
+    val wide = 24.5f
+    val tall = 12.6f
     val top = mid - tall / 2
     val colour = when {
       now.saver -> Color.rgb(255, 204, 0)
@@ -268,40 +481,65 @@ class StatusStripView(context: Context) : View(context) {
       else -> ink
     }
     // The nub, a gap away: solid only when the battery is full.
-    fill.color = if (now.battery >= 99) colour else soft(ink, EMPTY)
-    box.set(left + wide - 0.4f * u, mid - 2.2f * u, left + wide + 2.6f * u, mid + 2.2f * u)
+    fill.color = soft(if (now.battery >= 99) colour else ink, if (now.battery >= 99) al else al * EMPTY)
+    box.set(left + wide - 0.4f, mid - 2.2f, left + wide + 2.6f, mid + 2.2f)
     canvas.save()
-    canvas.clipRect(left + wide + 1.1f * u, top, left + wide + 3 * u, top + tall)
+    canvas.clipRect(left + wide + 1.1f, top, left + wide + 3, top + tall)
     canvas.drawOval(box, fill)
     canvas.restore()
 
-    fill.color = soft(ink, EMPTY)
-    box.set(left, top, left + wide, top + tall)
-    canvas.drawRoundRect(box, 4.1f * u, 4.1f * u, fill)
+    fill.color = soft(ink, al * EMPTY)
+    canvas.drawRoundRect(left, top, left + wide, top + tall, 4.1f, 4.1f, fill)
     // Never quite empty: a sliver says the battery is low, nothing at all says nothing.
     val level = left + wide * max(now.battery, 7) / 100f
     canvas.save()
     canvas.clipRect(left, top, level, top + tall)
-    fill.color = colour
-    canvas.drawRoundRect(box, 4.1f * u, 4.1f * u, fill)
+    fill.color = soft(colour, al)
+    canvas.drawRoundRect(left, top, left + wide, top + tall, 4.1f, 4.1f, fill)
     canvas.restore()
     if (!now.charging) return
     // The bolt, cut out of the solid part and drawn in the words' colour over the empty one.
-    shape(BOLT, left + wide / 2, mid, 0.74f * u)
-    fill.color = ink
+    shape(BOLT, left + wide / 2, mid, 0.74f)
+    fill.color = soft(ink, al)
     canvas.drawPath(path, fill)
     canvas.save()
     canvas.clipRect(left, top, level, top + tall)
-    fill.color = if (now.saver) Color.rgb(27, 27, 31) else Color.WHITE
+    fill.color = soft(if (now.saver) Color.rgb(27, 27, 31) else Color.WHITE, al)
     canvas.drawPath(path, fill)
     canvas.restore()
   }
 
   private companion object {
-    /** Where the middle of the time is, and of the icons from the other side. */
-    const val SIDE = 0.16f
+    /** From the left edge to the time. */
+    const val SIDE = 16f
+    /**
+     * From the battery to the right edge. Where Android's own bar is hidden (the launcher's screens, films), Android puts
+     * a small blue light over everything while an app uses the location: it is just beside the battery then, not on it.
+     */
+    const val END = 25.5f
+    const val PILL = 108f
+    const val TIME = 16.5f
+    const val SPEED = 19.5f
+    const val ICON = 15f
+    /** As many apps as are told apart at a glance. */
+    const val MOST = 6
+    const val SIGNAL = 17.3f
+    const val WIFI = 16.4f
+    const val MOBILE = 12.5f
+    const val BATTERY = 27.1f
+    const val FAINT = 0.32f
     const val EMPTY = 0.38f
+    const val MIX_MS = 180L
+    /** As the centres' tint comes (`slide` in the design folder), and as it goes when they are pushed up. */
+    val COMES = PathInterpolator(0.16f, 1f, 0.3f, 1f)
+    val LEAVES = TimeInterpolator { t ->
+      // A spring without swing takes the page away; the tint is gone at seven tenths of the way (Panel.tsx).
+      val x = t * 2.44f
+      part((1 - (1 + x) * kotlin.math.exp(-x)) / 0.7f)
+    }
     val BARS = floatArrayOf(4.4f, 6.6f, 9f, 11.6f)
+    /** Lower, with the other SIM's dots under them. */
+    val LOW_BARS = floatArrayOf(3.2f, 5f, 6.8f, 8.7f)
     val BOLT = listOf(1.8f to -7f, -4f to 0.9f, -0.6f to 0.9f, -1.8f to 7f, 4f to -0.9f, 0.6f to -0.9f)
     /** On a 24 by 24 grid. */
     val PLANE = listOf(

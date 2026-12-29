@@ -4,6 +4,7 @@ import { memo, startTransition, useCallback, useEffect, useMemo, useState, useSy
 import { Animated, Dimensions, PanResponder, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { LauncherKit } from '../../modules/launcher-kit';
 import { SOFT_SCROLL } from '../design/softScroll';
 import { Appear } from '../design/Appear';
 import { styles as ui } from '../components/help/ui';
@@ -61,6 +62,12 @@ class ListState implements ListPlace {
     return this.fromEnd && atEnd(this);
   }
 }
+
+/** The tint is gone when the page has been pushed up this far, in screen heights. */
+const TINT_FAR = 0.7;
+/** How long that takes when the page goes by itself, and how long its way back is, in ms. */
+const LEAVES_MS = 244;
+const BACK_MS = 300;
 
 /** A centre closes once, whatever asked for it. */
 class Once {
@@ -155,8 +162,13 @@ export function Panel({ kind: opened, onClose: closed, blurred }: { kind: PanelK
     return () => clearTimeout(soon);
   }, [both]);
 
+  // How dark the page is behind. The status bar lies over it in a window of its own, and goes along with it.
+  const dark = (blurred ? 0.65 : 0.97) * (1 - options.panelClear);
   const [anim] = useState(() => new Animated.Value(0));
-  useEffect(() => slide(anim, 1), [anim]);
+  useEffect(() => {
+    LauncherKit?.panelTint?.(dark, reduceMotion() ? 0 : motion.enter);
+    return slide(anim, 1);
+  }, [anim, dark]);
   // How far it has been pushed up, in dp; pushed far enough, or flicked, it goes on by itself and closes.
   const [lift] = useState(() => new Animated.Value(0));
   const [closing] = useState(() => new Once());
@@ -165,6 +177,7 @@ export function Panel({ kind: opened, onClose: closed, blurred }: { kind: PanelK
       if (!closing.first()) return;
       if (reduceMotion()) return onClose();
       const tall = Dimensions.get('window').height;
+      LauncherKit?.panelTint?.(0, LEAVES_MS);
       // Closed once it is out of sight, not when the last pixel has come to rest.
       Animated.spring(lift, {
         toValue: -tall, velocity: Math.max(-tall * 8, Math.min(0, vy * 1000)), stiffness: 100, damping: 20, mass: 1, overshootClamping: true,
@@ -184,7 +197,10 @@ export function Panel({ kind: opened, onClose: closed, blurred }: { kind: PanelK
     // Where and when the finger came down. A busy phone tells of a quick flick in a single step, and that one is spent on
     // taking it: how long and how fast it was is then only known from here.
     let down = { x: 0, at: 0 };
-    const settle = () => Animated.spring(lift, { toValue: 0, stiffness: 170, damping: 26, mass: 1, useNativeDriver: true }).start();
+    const settle = () => {
+      LauncherKit?.panelTint?.(dark, BACK_MS);
+      Animated.spring(lift, { toValue: 0, stiffness: 170, damping: 26, mass: 1, useNativeDriver: true }).start();
+    };
     return PanResponder.create({
       onStartShouldSetPanResponderCapture: ({ nativeEvent }) => {
         down = { x: nativeEvent.pageX, at: nativeEvent.timestamp };
@@ -205,8 +221,11 @@ export function Panel({ kind: opened, onClose: closed, blurred }: { kind: PanelK
         row.take();
       },
       onPanResponderMove: (_, g) => {
-        if (way === 'across') row.follow(g.dx);
-        else if (!reduceMotion()) lift.setValue(Math.min(0, g.dy));
+        if (way === 'across') return row.follow(g.dx);
+        if (reduceMotion()) return;
+        const up = Math.min(0, g.dy);
+        lift.setValue(up);
+        LauncherKit?.panelTint?.(dark * Math.max(0, 1 + up / (Dimensions.get('window').height * TINT_FAR)), 0);
       },
       onPanResponderTerminate: () => {
         if (way === 'across') row.release(0, 0);
@@ -232,7 +251,7 @@ export function Panel({ kind: opened, onClose: closed, blurred }: { kind: PanelK
     const seen = (until: number) => Animated.multiply(anim, lift.interpolate({ inputRange: [-height * until, 0], outputRange: [0, 1], extrapolate: 'clamp' }));
     return {
       // Lies still: only what is on it comes down and goes up.
-      tint: { opacity: seen(0.7) },
+      tint: { opacity: seen(TINT_FAR) },
       page: { opacity: seen(0.55), transform: [{ translateY: lift }, { translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [-height * 0.12, 0] }) }] },
     };
   }, [anim, lift, height]);
@@ -243,7 +262,7 @@ export function Panel({ kind: opened, onClose: closed, blurred }: { kind: PanelK
       <StatusBar style="light" />
       <Animated.View
         pointerEvents="none"
-        style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(10,18,34,${((blurred ? 0.65 : 0.97) * (1 - options.panelClear)).toFixed(2)})` }, moves.tint]}
+        style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(10,18,34,${dark.toFixed(2)})` }, moves.tint]}
       />
       <Animated.View style={[StyleSheet.absoluteFill, moves.page]}>
         {/* Clear of the clock and battery: a list scrolled up is cut off there. */}

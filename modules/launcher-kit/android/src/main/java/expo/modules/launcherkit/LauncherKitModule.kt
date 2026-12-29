@@ -226,6 +226,13 @@ class LauncherKitModule : Module() {
     // Only Android's Settings can switch it on again.
     Function("turnOffLockService") { LockScreenService.instance?.disableSelf() != null }
     Function("callIslandShowing") { CallIsland.showing }
+    // The launcher's own calls stand in the black pill of its status bar: no other pill, and no room for one.
+    Function("callInBar") { OwnScreens.strip?.takesCalls == true }
+    // The dark tint of a centre goes to this strength in this many milliseconds: the status bar over it goes along.
+    Function("panelTint") { part: Double, time: Double ->
+      changes.post { OwnScreens.strip?.tint(part.toFloat(), time.toLong()) }
+      Unit
+    }
     Function("unlockLockScreen") {
       val lock = LockScreenActivity.current ?: return@Function false
       lock.runOnUiThread { lock.unlock() }
@@ -550,6 +557,10 @@ class LauncherKitModule : Module() {
 
     Function("setRecentsColors") { colors: List<String> ->
       RecentsOverride.setColors(context, colors)
+    }
+
+    Function("setRecentsPicture") { layers: List<String>, dark: Double ->
+      RecentsOverride.setPicture(context, layers, dark)
     }
 
     Function("recentsShown") {

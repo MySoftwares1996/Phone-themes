@@ -20,9 +20,10 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 /**
- * The black pill over every screen while a call of the theme's phone app is going on: tap to return to the call,
- * touch and hold for End, Speaker and Mute. It is drawn from the phone app's own ongoing-call notification, so it
- * appears, keeps time and goes with that. Needs the accessibility switch, like the swipe strips.
+ * The black pill over every screen while a call of the theme's phone app is going on, where the launcher's status bar is
+ * switched off (that has the call in its own pill, [Island]): tap to return to the call, touch and hold for End, Speaker
+ * and Mute. It is drawn from the phone app's own ongoing-call notification, so it appears, keeps time and goes with that.
+ * Needs the accessibility switch, like the swipe strips.
  */
 object CallIsland {
   private const val TAG = "PhoneThemes"
@@ -54,6 +55,11 @@ object CallIsland {
   fun posted(context: Context, sbn: StatusBarNotification) {
     if (!isCall(context, sbn)) return
     main.post {
+      // The status bar's own pill shows it.
+      if (OwnScreens.strip?.takesCalls == true) {
+        last = null
+        return@post hide()
+      }
       // Not while it rings, nor while the call screen itself is in front.
       val extras = sbn.notification.extras
       // The kept one goes too, or a pill that had stepped aside came back over the ringing or call screen.
