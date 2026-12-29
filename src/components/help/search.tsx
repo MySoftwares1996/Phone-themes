@@ -43,7 +43,7 @@ const ENTRIES: (Entry | Here)[] = [
   { title: 'Search bar', words: 'button', page: 'home', icon: 'search', tint: TINTS.grey, where: HOME },
   { title: 'App drawer', words: 'library all apps grid rows columns suggested suggestions', page: 'drawer', icon: 'apps', tint: TINTS.cyan, where: HOME },
   { title: 'Hidden apps', words: 'hide secret', page: 'hidden', icon: 'eye-off', tint: TINTS.dark, where: 'App drawer' },
-  { title: 'Recent apps', words: 'recents switcher lock hide content close all', page: 'recents', icon: 'copy', tint: TINTS.violet, where: HOME },
+  { title: 'Recent apps', words: 'recents switcher', page: 'recents', icon: 'copy', tint: TINTS.violet, where: HOME },
   { title: 'Work screen', words: 'office hours saturday', page: 'work', icon: 'briefcase', tint: TINTS.teal, where: HOME },
   { title: 'Widgets', words: 'add glass style dark', page: 'widgets', icon: 'grid', tint: TINTS.orange },
   { title: 'Lock screen', words: 'clock font colour color wallpaper shuffle torch camera customize', page: 'lock', icon: 'lock-closed', tint: TINTS.violet, needs: 'lock' },

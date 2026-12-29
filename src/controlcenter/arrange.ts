@@ -1,28 +1,5 @@
-/** Shortcuts per page at the most: four columns of four rows. The rest go on further pages. */
+/** Shortcuts per page: four columns of four rows, as it fits the screen above the home bar. The rest go on further pages. */
 export const PER_PAGE = 16;
-
-/** Between two rows of round buttons, from the name of the one to the other. */
-export const ROW_GAP = 8;
-/** No smaller than this part of its column. */
-const LEAST = 0.84;
-
-/**
- * How large the round buttons are, and how many rows of them go on a page: as large as their column where there is room, a
- * little smaller where there are many, and only then on more pages. `height`: what there is for the two rows beside the bars
- * and those below them. `name`: what each needs for its name.
- */
-export function fitRows({ height, column, name, count }: { height: number; column: number; name: number; count: number }) {
-  const sizeFor = (rows: number, room: number) => (room - (rows - 2) * ROW_GAP) / rows - name;
-  const size = (rows: number, room: number) => Math.min(column, 84, Math.max(column * LEAST, sizeFor(rows, room)));
-  const needs = Math.ceil(count / 4);
-  // The dots that say which page is on show need room too.
-  for (let rows = Math.min(4, Math.max(1, needs)); rows > 1; rows--) {
-    const room = needs > rows ? height - DOTS : height;
-    if (sizeFor(rows + 2, room) >= column * LEAST) return { size: size(rows + 2, room), rows };
-  }
-  return { size: size(3, needs > 1 ? height - DOTS : height), rows: 1 };
-}
-const DOTS = 30;
 
 /** The connections, the one most often wanted first. */
 const LINKS = ['airplane', 'hotspot', 'wifi', 'mobileData', 'bluetooth', 'vpn', 'location'];
@@ -46,7 +23,7 @@ export type Places = {
  * Where everything in the Control Center goes, for the shortcuts that are on it. Whatever is put on or taken off, the
  * others move up, in their own order: no place is left empty. `missing`: what this phone does not have.
  */
-export function arrange(tiles: string[], missing: string[] = [], perPage = PER_PAGE): Places {
+export function arrange(tiles: string[], missing: string[] = []): Places {
   const links = LINKS.filter((id) => tiles.includes(id) || SHOWN.includes(id));
   const large = links.length > 4 ? links.slice(0, 3) : links;
   const others = tiles.filter((id) => !LINKS.includes(id) && !BESIDE.includes(id) && !missing.includes(id));
@@ -60,6 +37,6 @@ export function arrange(tiles: string[], missing: string[] = [], perPage = PER_P
     large,
     small: links.slice(large.length),
     beside: beside.filter((row) => row.length > 0),
-    pages: Array.from({ length: Math.max(1, Math.ceil(rest.length / perPage)) }, (_, i) => rest.slice(i * perPage, (i + 1) * perPage)),
+    pages: Array.from({ length: Math.max(1, Math.ceil(rest.length / PER_PAGE)) }, (_, i) => rest.slice(i * PER_PAGE, (i + 1) * PER_PAGE)),
   };
 }

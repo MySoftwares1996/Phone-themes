@@ -38,8 +38,6 @@ export type AppNotification = {
   actions?: { index: number; title: string; reply: boolean }[];
   /** The app's name as Android has it, for apps with no home screen icon. Older APKs do not send it. */
   appName?: string | null;
-  /** data: URI of its symbol, for apps with no home screen icon. Older APKs do not send it. */
-  icon?: string | null;
 };
 
 export type NowPlaying = {
