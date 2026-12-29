@@ -1,6 +1,6 @@
 # Testing status
 
-**30 Dec, 02:23 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
+**30 Dec, 02:25 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
 **15 of 41 passed**, 0 failed, 13 repaired and to be tried again, 10 being tested, 3 waiting.
 
@@ -132,4 +132,6 @@ Seconds since its start, result, what was asked:
 836s PASS a card opens its app com.example.pillbox/com.example.pillbox.Front
 902s PASS phone app opens com.phonethemes.launcher/com.mysoftwares.dialer.DialerActivity
 902s PASS the phone app is light, as the phone is 215
+1027s FAIL last one opens com.phonethemes.launcher/com.phonethemes.launcher.MainActivity
+1082s PASS an app opens out of the App Library com.example.pillbox/com.example.pillbox.Front
 ```
