@@ -347,12 +347,12 @@ export function lastMusic(): LastMusic | null {
   }
 }
 
+/** What was read last, whichever place read it: a page that opens begins with that, not with "Not playing" for a moment. */
+const music: { last: { access: boolean | null; playing: NowPlaying | null } } = { last: { access: null, playing: null } };
+
 /** `ahead`: read once before it is `active` too, for a page that is made ready out of sight. */
 export function useNowPlaying(active: boolean, ahead = false) {
-  const [state, setState] = useState<{ access: boolean | null; playing: NowPlaying | null }>({
-    access: null,
-    playing: null,
-  });
+  const [state, setState] = useState(() => music.last);
 
   const load = useCallback(() => {
     if (!LauncherKit) return;
@@ -363,7 +363,9 @@ export function useNowPlaying(active: boolean, ahead = false) {
       const playing = found && (found.playing || found.title?.trim()) ? found : null;
       if (playing?.packageName) rememberMusic(playing);
       // The same song in the same state: keep what is there, so nothing redraws every two seconds.
-      setState((was) => (was.access === access && JSON.stringify(was.playing) === JSON.stringify(playing) ? was : { access, playing }));
+      const { last } = music;
+      if (last.access !== access || JSON.stringify(last.playing) !== JSON.stringify(playing)) music.last = { access, playing };
+      setState(music.last);
     } catch {
       // The notification listener is reconnecting: keep what is shown.
     }

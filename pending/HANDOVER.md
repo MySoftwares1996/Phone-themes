@@ -12,7 +12,9 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
   softly, driven by springs (`src/design/soft.ts`, `SoftList.tsx`); the Control Center closes the gaps by itself when
   shortcuts are put on or taken off (`arrange.ts`), and touch and hold moves one; full battery is called full; the
   battery widget keeps step with the bar; the apps' icons are there at once. Settings → Movement and touch with how fast
-  everything moves (`src/design/pace.ts`) and vibration off or on (`src/design/feel.ts`); softer lock screen swipes.
+  everything moves (`src/design/pace.ts`) and vibration off or on (`src/design/feel.ts`); softer lock screen swipes. A
+  notification's card reacts up to its edges; an app opened from a centre comes over it, where the centre fell off the
+  screen before (`Panel.tsx`, `covered`); the music card begins with the last known song, not with "Not playing".
 - **Waits for the next APK** (`pending/next-apk.patch`, see `pending/README.md`): the bar takes the wallpaper's colour at
   once, no grey band over an app, no charging sign in the bar at 100 %; and the advanced Android features (apps open out of
   their icon, blur that comes and goes, the swipe back followed by the centres, ticks of the motor, the highest screen
@@ -22,26 +24,26 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
 
 ## Checked
 
-- `scripts/check.sh`: types, lint, all tests, bundle.
-- On the virtual phone, with the installed APK's native code and the new JavaScript, and once more with the patch: eleven
-  steps through home screen, a light app, the phone app, Settings and both centres (`way.py`); clearing one
-  message and all of them, over to the Control Center and back (`nc.py`); the editor: put on, take off, Done, Cancel (`cc.py`); the battery
-  sign in eight states.
+- `scripts/check.sh`: types, lint, all tests, bundle; with the patch applied too.
+- On the virtual phone, with the installed APK's native code and the new JavaScript: Notification Center and its stacks,
+  the editor (take off, put on, Done, Cancel), the sideways swipes, the lock screen (a swipe clears, a swipe up opens),
+  Settings → Movement and touch (Movement and Vibration only, as that APK can do no more).
+- With the patch: home from a film, from an app and from a centre over an app (the bar has the home screen's look in the
+  first picture, wallpaper and icons are there); an app out of its icon; the blur of the centres, also over the launcher's
+  own Settings; a centre pulled down in the moment the last one goes; a dark page; a banner longer than ten seconds; the
+  swipe back followed and taken back; the Back key in the editor and in a centre; vibration; screen speed; all sideways
+  swipes; the battery at 15 % (red), charging (green, with the sign) and at 100 % (plain), its number inside.
+- The pill, every choice: always, only while something runs, off; short, long; edge; tap = card or the app; "Say what
+  starts"; Timers, Phone calls, Downloads, Directions, Food, Music off and on. `pt.py`: over apps, switch, alive, clearing.
 - Earlier the same day: the battery's number inside and outside, the icons, their number, none, the three sizes, the five
-  heights, the speed off, both pages; the pill short, long, with a strong edge and with none, only when in use, music off;
-  the pill with every kind of running thing, its card and its buttons.
+  heights, the speed off, both pages; the pill with every kind of running thing, its card and its buttons.
 
 ## Still to check, on the virtual phone
 
-1. The pill's other choices: off; a tap opens the app and touch and hold the card; "Say what starts"; each kind of thing
-   but music off; an app off under "Apps".
-2. The last fix in `StatusStrip.kt` (`unlists`): a banner longer than ten seconds over a page of the launcher.
-   For it: `kinds.sh`'s helper app with `--es do ring` (a banner that stays) and `ringoff`.
-3. `pt.py` parts `apps`, `switch` (the switch now lies on its own page), `lock`, `alive`, `swipeclear` (its swipe to the left).
-4. The number inside the battery at 15 %: the virtual phone puts its own screen to sleep there (a system app of it asks for
-   that, not the launcher): wake it with `input keyevent KEYCODE_WAKEUP` before the picture.
-5. The rest of the paused full test (`.github/emulator/run.sh`), then improvements; the owner wants all testing done by the
-   session itself, without being asked to test.
+- `bulk.sh` with the last version of the patch: running as this was saved; the next commit says how it went.
+- Seen on no phone yet: an app that grows out of a notification's card. The virtual phone answers more than five seconds
+  after the finger, and then Android's own way is used on purpose. Out of an icon it is proven (same code).
+- `.github/emulator/run.sh` as a whole would take hours here; the parts that matter are in the scripts below.
 
 Cannot be tried here: the owner's own phone (ColorOS). If the timer of its Clock still does not show in the pill, the
 problem report made while the timer runs has a line "Pill: <the clock's package> …" that tells why.
@@ -59,18 +61,31 @@ Set `S` to a folder outside the project, copy `pending/virtual-phone/` into it a
 
 - SDK in `$S/sdk`: platform-tools, emulator, platforms;android-37.0, build-tools;36.0.0 and 37.0.0, ndk;27.1.12297006,
   cmake;3.22.1, system-images;android-35;google_apis;x86_64. AVD `t0`: 1080x2400, 420 dpi, 4 GB, 4 cores.
-- Start: `ANDROID_AVD_HOME=$S/avd ANDROID_I_WANT_MY_TCG=yes $S/sdk/emulator/emulator -avd t0 -port 5554 -accel off
-  -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot-load -no-metrics`, then
-  `adb root`, `setprop ro.hw_timeout_multiplier 30`. `setup.sh` makes it like the owner's phone (360 dp wide, a hole in the
-  middle); `calm.sh` stops what only costs time.
-- Test APK: a copy of the project in `$S/build/app`, `npx expo prebuild -p android --no-install`, then `build.sh` (first
-  time about 25 minutes, later 5). `again.sh` renews the copy; BlurView has to be built from its sources there, because
-  jitpack.io is not reachable (`blurview/build.gradle`).
-- `put.sh <apk>` installs it and gives it both accesses back. `snap.sh <name> tap <x> <y> <wait> …` taps (in dp) and takes a
-  picture with a ruler. `batch.py <name> <steps>` goes through choices and makes one sheet of the bar. `pt.py <part>…` runs
-  whole parts, `kinds.sh` everything that can run in the pill, with the helper app in `pillbox/` (`make.sh`).
-- `make.sh` (with `P` = the project) copies the project as it stands and builds it, 1 to 3 minutes; apply the patch first to
-  try the native part. **After every install or force-stop run `on.sh`:** both switch the app's Accessibility access off.
+- `boot.sh` starts `t0`, `fork.sh <n> <port>` makes a copy `t<n>` of it that runs beside it, `up.sh <n> <port>` starts a phone
+  that is there already, `ready.sh <port> [apk]` installs the app and gives it its accesses. All of them give Android's own
+  watchdog more time (`ro.hw_timeout_multiplier 30`) before the system starts; without that it starts again by itself.
+- **No more than two at once on a machine with 16 GB** (each grows to 4.7 GB), and only one while an APK is being built.
+- `setup.sh` makes it like the owner's phone (360 dp wide, a hole in the middle; `wm size` or `wm density` later on moves the
+  hole: switch its overlay off and on again); `calm.sh` stops what only costs time.
+- `mk.sh <name>` (with `P` = the project) builds the project as it stands into `$S/<name>.apk`, about 4 minutes. To try the
+  native part: a second folder (`git worktree`) with the patch applied as `P`. The first build of all takes about 25 minutes;
+  BlurView has to be built from its sources there, because jitpack.io is not reachable (`blurview/build.gradle`).
+- **After every install or force-stop run `on.sh`:** both switch the app's Accessibility access off (`ready.sh`, `up.sh` do it).
+- `vp.py` is the hand and the eye of all newer scripts (`ANDROID_SERIAL` says which phone): it takes a picture in a tenth of
+  a second, taps, holds, drags (`move` goes TO its first point), and waits until the picture stands still. The phones are
+  slow: a page can rest for more than a second in the middle of a movement, so wait for what must come (a stored choice, the
+  window in front, a title), never for a fixed time. A touch and hold needs 3.2 s there.
+- **`bulk.sh <port>` tries all that changed last, once, with one line of result for each** (the owner's rule: code first,
+  then one test; no repeats). Each part by itself: `t_adv.py` and `t_fix.py` the native part (openings, blur, swipe back,
+  vibration, speed, dark page, home from a film, a tapped notification), `t_ota2.py` the air update (lock screen,
+  notifications, editor), `t_pill.py` every choice of the pill, `pt.py` pill and bar over apps, `turns.py` the sideways
+  swipes of the centres, `blurlog.py` their blur, `renew.py` a pull as the last one goes, `homepics.py` the first pictures
+  after going home, `batt.py` the battery at any charge, `stress.py <seed> <minutes>` random use (with `BAR=136`).
+- This Android's own low-battery warning is broken: unplugged at 20 % or less, its SystemUI ends and the screen stays black
+  for a minute. `batt.py` says "plugged in, not charging" instead.
+- `snap.sh <name> tap <x> <y> <wait> …` taps (in dp) and takes a picture with a ruler. `kinds.sh` shows everything that can run
+  in the pill, with the helper app in `pillbox/` (`make.sh`).
+- The launcher's lock screen comes only while Android's own lock is on: `locksettings set-disabled false`.
 - `way.py <name>` walks eleven steps and prints the bar's letters, its colour and the page's; `top.py gesture|key` watches the
   top of the screen while it goes home; `nc.py`, `cc.py` go through the centres' movements; `notes.sh <n>` posts messages;
   `finger.py` moves a finger at any speed.

@@ -20,7 +20,7 @@ const PLACE: Record<number, string> = { [-4]: 'Highest', [-2]: 'Higher', 0: 'Nor
 const PILL: Record<BarLook['pill'], string> = { always: 'Always', busy: 'When in use', off: 'Off' };
 const LENGTH: Record<BarLook['length'], string> = { short: 'Short', normal: 'Normal', long: 'Long' };
 const EDGE: Record<BarLook['edge'], string> = { off: 'None', thin: 'Thin', strong: 'Strong' };
-const TAP: Record<BarLook['tap'], string> = { card: 'Open the card', app: 'Open the app' };
+const TAP: Record<BarLook['tap'], string> = { card: 'The card', app: 'The app' };
 const KINDS: Record<PillKind, { title: string; icon: IconName; tint: string }> = {
   music: { title: 'Music', icon: 'musical-notes', tint: TINTS.red },
   calls: { title: 'Phone calls', icon: 'call', tint: TINTS.green },
@@ -114,8 +114,8 @@ export function PillSettings() {
         {look.pill !== 'off' && <Choice title="Light edge" icon="ellipse-outline" tint={TINTS.grey} options={BAR_CHOICES.edge} value={look.edge} name={(e) => EDGE[e]} onChange={(edge) => change({ edge })} />}
         {look.pill !== 'off' && (
           <Choice
-            title="When you tap it"
-            note="With “Open the app”, touch and hold opens the card."
+            title="A tap opens"
+            note="With “The app”, touch and hold opens the card."
             icon="finger-print"
             tint={TINTS.orange}
             options={BAR_CHOICES.tap}

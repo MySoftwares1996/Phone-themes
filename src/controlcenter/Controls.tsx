@@ -148,10 +148,12 @@ export function look(id: string, state: PhoneState, appName: (pkg: string) => st
   return { ...base, on: false, state: control.kind === 'page' ? 'Settings ›' : 'Open' };
 }
 
-export function Controls({ cc, onClose, row: given, shown = true }: {
+export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
   cc: Cc;
   /** Closes the panel, so that a screenshot is of the screen behind it. */
   onClose?: () => void;
+  /** An app was opened from here. */
+  onOpened?: () => void;
   /** The row of pages this centre is one of; its further pages of shortcuts go on in it. */
   row?: SwipeRow;
   /** False while the other centre is on show. */
@@ -274,7 +276,7 @@ export function Controls({ cc, onClose, row: given, shown = true }: {
 
   const press = (id: string) => {
     setMessage('');
-    if (id.startsWith('app:')) return openApp(id.slice(4), { onOpened: onClose });
+    if (id.startsWith('app:')) return openApp(id.slice(4), { onOpened });
     switch (id) {
       case 'torch':
         return state.hasTorch ? set('torch', state.torch ? 0 : 1) : setMessage('This phone has no torch.');
@@ -322,7 +324,7 @@ export function Controls({ cc, onClose, row: given, shown = true }: {
           // Android lets no app switch this on by itself: its own page is opened, one tap from done.
           LauncherKit?.openLockServiceSettings();
           ToastAndroid.show('Turn on “Phone Themes swipe and lock screen” to end Bank mode.', ToastAndroid.LONG);
-          return onClose?.();
+          return onOpened?.();
         }
         if (!LauncherKit?.turnOffLockService?.()) return setMessage('Bank mode needs the new app. For now, turn the switch off under Accessibility.');
         setKept('bankMode', 'on');
@@ -333,9 +335,9 @@ export function Controls({ cc, onClose, row: given, shown = true }: {
       case 'scanGPay':
       case 'scanPaytm': {
         const pay = PAY_SCANNERS[id];
-        if (LauncherKit?.openShortcut?.(pay.app, 'scan')) return onClose?.();
+        if (LauncherKit?.openShortcut?.(pay.app, 'scan')) return onOpened?.();
         // No "Scan" shortcut to be had: the app itself, where Scan is on the first screen.
-        return openApp(pay.app, { onOpened: onClose });
+        return openApp(pay.app, { onOpened });
       }
       case 'timer':
         return void act('timer', 5, () => setMessage('A 5 minute timer has started in the clock app.'));

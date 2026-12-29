@@ -1,4 +1,4 @@
-import { Dimensions, PanResponder, type GestureResponderEvent, type PanResponderGestureState } from 'react-native';
+import { AppState, Dimensions, PanResponder, type GestureResponderEvent, type PanResponderGestureState } from 'react-native';
 import { dropIndex, moveTo } from '../src/controlcenter/EditGrid';
 // Both centres and their pages in Settings: the logic, and the screens against a stand-in for the Android side.
 import { atEnd, beganLow, isUp } from '../src/controlcenter/Panel';
@@ -942,4 +942,30 @@ test('every button and box of the Control Center stands on one grid', async () =
   for (const label of ['Brightness', 'Media volume']) expect(Math.abs(width(label) - column)).toBeLessThan(0.1);
   const round = r!.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === 'button' && Math.abs((StyleSheet.flatten(n.props.style)?.width as number) - column) < 0.1);
   expect(round.length).toBeGreaterThanOrEqual(8);
+});
+
+test('an app opened from a centre comes over it: the page closes by itself only where nothing came', async () => {
+  const kit = jest.requireMock('../modules/launcher-kit').LauncherKit;
+  Object.assign(kit, {
+    getNotifications: () => [{ key: 'one', packageName: 'one', appName: 'one', title: 'one title', text: '', postTime: 1, secret: false, clearable: true }],
+    openNotification: () => true,
+  });
+  const before = AppState.currentState;
+  for (const [state, times] of [['background', 0], ['active', 1]] as const) {
+    AppState.currentState = state;
+    const onClose = jest.fn();
+    await act(async () => {
+      r = create(<Panel kind="notifications" onClose={onClose} />);
+    });
+    await settle(1000);
+    const card = r!.root.findAll((n) => n.props.accessibilityHint === 'Touch and hold for more' && typeof n.props.onPress === 'function')[0];
+    await act(async () => card.props.onPress());
+    await settle(500);
+    expect(onClose).not.toHaveBeenCalled();
+    await settle(3000);
+    expect(onClose).toHaveBeenCalledTimes(times);
+    act(() => r!.unmount());
+  }
+  AppState.currentState = before;
+  kit.getNotifications = () => [];
 });

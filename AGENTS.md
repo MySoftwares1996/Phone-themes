@@ -25,6 +25,8 @@ Run lint and typecheck before declaring any task done. `bash scripts/check.sh` d
 
 Never add or change `scripts` in `package.json`: they are part of the native fingerprint, and a change would cut the installed APK off from OTA updates. Run tools directly (`npx jest`, `bash scripts/check.sh`).
 
+Code first, then one test (owner's rule, 29 Dec): every repeated test costs the owner. Write all the code of a job first, with a second way ready where the first may fail (behind a constant or a setting), build once, and try everything in one bulk run. Keep the way that works and delete the others. Do not repeat a test that passed.
+
 Emulator tests (owner's rule, 29 Dec): run them on the session's own machine, never with GitHub's `emulator-test.yml` unless the owner asks for that. Without `/dev/kvm` the emulator starts with `-accel off` and `ANDROID_I_WANT_MY_TCG=yes`; set `ro.hw_timeout_multiplier` to 30 (`adb root`), and build with `assembleRelease -PreactNativeArchitectures=x86_64`. It is slow: check behaviour there, not smoothness.
 
 ## Navigation & Routing

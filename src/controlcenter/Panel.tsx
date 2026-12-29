@@ -1,6 +1,6 @@
 import { themed } from '../pixel/md';
 import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef } from 'react';
-import { Animated, Dimensions, PanResponder, type ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Animated, AppState, Dimensions, PanResponder, type ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LauncherKit } from '../../modules/launcher-kit';
@@ -90,6 +90,8 @@ const FROM = 64;
 /** How long the tint takes to go when the page goes by itself (the status bar does the same), and its way back, in ms. */
 const LEAVES_MS = Math.round(2440 / GOES);
 const BACK_MS = 300;
+/** An app that was opened is in front by then. */
+const NOTHING_CAME_MS = 900;
 /** How far up a swipe back from the side of the screen takes the page while the finger is down, in screen heights. */
 const BACK_FAR = 0.12;
 /** The page a swipe leaves behind sinks a little and fades, the one it brings rises: how small and how faint. */
@@ -113,13 +115,15 @@ function Notes({ shown, onOpened, list }: { shown: boolean; onOpened: () => void
 }
 
 /** One centre, whole. The row only shifts it: nothing in here is drawn again while it moves. */
-const Page = memo(function Page({ kind, row, list, shown, bottom, onClose, onPast }: {
+const Page = memo(function Page({ kind, row, list, shown, bottom, onClose, onOpened, onPast }: {
   kind: PanelKind;
   row: Row;
   list: ListState;
   shown: boolean;
   bottom: number;
   onClose: () => void;
+  /** An app was opened from it. */
+  onOpened: () => void;
   /** A long list was pulled on past its end. */
   onPast: () => void;
 }) {
@@ -151,7 +155,7 @@ const Page = memo(function Page({ kind, row, list, shown, bottom, onClose, onPas
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.page}>
-        {kind === 'controls' ? <Controls cc={controlCenter!} row={row} shown={shown} onClose={onClose} /> : <Notes shown={shown} onOpened={onClose} list={list} />}
+        {kind === 'controls' ? <Controls cc={controlCenter!} row={row} shown={shown} onClose={onClose} onOpened={onOpened} /> : <Notes shown={shown} onOpened={onOpened} list={list} />}
       </View>
     </PageScroll>
   );
@@ -244,6 +248,16 @@ export function Panel({ kind: opened, onClose: closed, blurred }: { kind: PanelK
     },
     [closing, lift, onClose, behind],
   );
+  /**
+   * An app was opened from here. It comes over this page, and the phone closes this one once it is covered: closed at once,
+   * it would fall off the screen while the app comes. Where nothing came after all, it goes by itself.
+   */
+  const late = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const covered = useCallback(() => {
+    clearTimeout(late.current);
+    late.current = setTimeout(() => AppState.currentState === 'active' && leave(), NOTHING_CAME_MS);
+  }, [leave]);
+  useEffect(() => () => clearTimeout(late.current), []);
   // Back puts it away as softly as a swipe does. What is open in it comes first.
   useStepBack(true, leave);
   // Swiped back from the side of the screen, it comes along with the finger already, where Android tells how far that is.
@@ -352,7 +366,7 @@ export function Panel({ kind: opened, onClose: closed, blurred }: { kind: PanelK
               accessibilityElementsHidden={page !== kind}
               importantForAccessibility={page === kind ? 'auto' : 'no-hide-descendants'}
             >
-              <Page kind={page} row={row} list={lists[page]} shown={page === kind} bottom={insets.bottom} onClose={onClose} onPast={past} />
+              <Page kind={page} row={row} list={lists[page]} shown={page === kind} bottom={insets.bottom} onClose={onClose} onOpened={covered} onPast={past} />
             </Animated.View>
           ))}
         </View>

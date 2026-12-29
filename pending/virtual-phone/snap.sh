@@ -1,5 +1,5 @@
 # snap.sh name [tap x y wait]…  (dp): taps, then one picture at a third of the size, with a ruler in dp down the left side.
-: ${S:?a folder outside the project}; A="$S/sdk/platform-tools/adb -s emulator-5554"; N=$1; shift
+: ${S:?a folder outside the project}; A="$S/sdk/platform-tools/adb -s ${ANDROID_SERIAL:-emulator-5554}"; N=$1; shift
 C=""; while [ $# -gt 0 ]; do case $1 in
  tap) C="$C input tap $(( $2 * 3 )) $(( $3 * 3 )); sleep $4;"; shift 4;;
  hold) C="$C input swipe $(( $2 * 3 )) $(( $3 * 3 )) $(( $2 * 3 )) $(( $3 * 3 )) 1300; sleep $4;"; shift 4;;

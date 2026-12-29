@@ -1,6 +1,6 @@
 # words.py name: whether the words of the bar are black on the screen now, and what is behind them. For a phone 1080 wide.
 import subprocess, struct, sys, os
-S=os.environ['S']; A=[S+'/sdk/platform-tools/adb','-s','emulator-5554']
+S=os.environ['S']; A=[S+'/sdk/platform-tools/adb','-s',os.environ.get('ANDROID_SERIAL','emulator-5554')]
 def shot():
     d=subprocess.run(A+['exec-out','screencap'],capture_output=True,timeout=60).stdout
     w,h=struct.unpack('<2I',d[:8]); return w,h,d[16:]

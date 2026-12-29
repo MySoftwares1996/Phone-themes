@@ -146,7 +146,7 @@ index 7ab7ab0..aafd701 100644
        paint.textSize = 15 * dp
        paint.alpha = (190 * fade).toInt()
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterModule.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterModule.kt
-index 2df6b8d..9d5f5af 100644
+index 2df6b8d..f92589a 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterModule.kt
 +++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterModule.kt
 @@ -102,7 +102,10 @@ class ControlCenterModule : Module() {
@@ -161,6 +161,24 @@ index 2df6b8d..9d5f5af 100644
  
      Function("getBluetoothDevices") {
        runCatching { context.getSystemService(BluetoothManager::class.java)?.adapter?.bondedDevices?.mapNotNull { it.name }?.sorted() }.getOrNull()
+@@ -174,7 +177,7 @@ class ControlCenterModule : Module() {
+   }
+ 
+   private fun open(intents: List<Intent>): Boolean = intents.any {
+-    runCatching { (appContext.currentActivity ?: context).startActivity(Intent(it).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
++    runCatching { (appContext.currentActivity ?: context).startActivity(Intent(it).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), Launching.soft()?.toBundle()) }.isSuccess
+   }
+ 
+   private fun pages(page: String): List<Intent> {
+@@ -465,7 +468,7 @@ class ControlCenterModule : Module() {
+     ControlCenterStore.tap(key)?.let { tap ->
+       val sent = runCatching {
+         if (Build.VERSION.SDK_INT >= 34) {
+-          tap.send(from, 0, null, null, null, null, mayOpenScreen())
++          tap.send(from, 0, null, null, null, null, mayOpenScreen(Launching.soft()))
+         } else {
+           tap.send()
+         }
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Feel.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Feel.kt
 new file mode 100644
 index 0000000..e9d7a99
@@ -275,7 +293,7 @@ index fac9700..ac394ff 100644
    }
  
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
-index aa909fe..1e59828 100644
+index aa909fe..dadf012 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
 +++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
 @@ -160,7 +160,7 @@ class LauncherKitModule : Module() {
@@ -305,7 +323,16 @@ index aa909fe..1e59828 100644
      // Opens another app's screen without waiting for it to report back. A launch that waits for a result can be
      // left waiting, and every later one is then refused ("App info" doing nothing until the app restarts).
      Function("startScreen") { action: String, data: String?, category: String?, flags: Int ->
-@@ -233,6 +244,11 @@ class LauncherKitModule : Module() {
+@@ -202,7 +213,7 @@ class LauncherKitModule : Module() {
+       if (data != null) intent.data = Uri.parse(data)
+       if (category != null) intent.addCategory(category)
+       // Throws when nothing answers, so the caller can try something else.
+-      (appContext.currentActivity ?: context).startActivity(intent)
++      (appContext.currentActivity ?: context).startActivity(intent, Launching.soft()?.toBundle())
+     }
+ 
+     // ---- Lock screen ----
+@@ -233,6 +244,16 @@ class LauncherKitModule : Module() {
        changes.post { OwnScreens.strip?.tint(part.toFloat(), time.toLong()) }
        Unit
      }
@@ -314,10 +341,24 @@ index aa909fe..1e59828 100644
 +      changes.post { PanelActivity.front?.get()?.blur(part.toFloat(), time.toLong(), true) }
 +      Unit
 +    }
++    // The centre with this number (its launch prop "page") has gone up and away.
++    Function("panelGone") { page: Int ->
++      changes.post { PanelActivity.front?.get()?.gone(page) }
++      Unit
++    }
      Function("unlockLockScreen") {
        val lock = LockScreenActivity.current ?: return@Function false
        lock.runOnUiThread { lock.unlock() }
-@@ -288,6 +304,7 @@ class LauncherKitModule : Module() {
+@@ -254,7 +275,7 @@ class LauncherKitModule : Module() {
+     Function("openCamera") {
+       val locked = context.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true
+       val action = if (locked) MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA_SECURE else MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA
+-      runCatching { context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
++      runCatching { context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), Launching.soft()?.toBundle()) }.isSuccess
+     }
+     AsyncFunction("cutOutLockPhotoAsync") { promise: Promise ->
+       val context = appContext.reactContext
+@@ -288,6 +309,7 @@ class LauncherKitModule : Module() {
  
      OnCreate {
        appContext.reactContext?.let { CrashLog.install(it) }
@@ -325,7 +366,7 @@ index aa909fe..1e59828 100644
        // Which of the launcher's own screens is in front, for its status bar.
        val here = appContext.currentActivity
        Handler(Looper.getMainLooper()).post { runCatching { OwnScreens.install(context, here) } }
-@@ -326,6 +343,7 @@ class LauncherKitModule : Module() {
+@@ -326,6 +348,7 @@ class LauncherKitModule : Module() {
      }
  
      OnDestroy {
@@ -333,7 +374,7 @@ index aa909fe..1e59828 100644
        NotificationCenterService.listeners.remove(notesListener)
        torchCallback?.let { callback ->
          runCatching { context.getSystemService(android.hardware.camera2.CameraManager::class.java)?.unregisterTorchCallback(callback) }
-@@ -769,6 +787,16 @@ class LauncherKitModule : Module() {
+@@ -769,6 +792,16 @@ class LauncherKitModule : Module() {
        true
      }
  
@@ -350,12 +391,21 @@ index aa909fe..1e59828 100644
      /**
       * Starts one of an app's own shortcuts (those shown on a long press of its icon), found by a word in its name,
       * such as a payment app's "Scan". False when this is not the home app or the app offers no such shortcut.
+@@ -789,7 +822,7 @@ class LauncherKitModule : Module() {
+           android.util.Log.w("PhoneThemes", "No '$word' shortcut in $pkg among: ${names.joinToString(" | ")}")
+           false
+         } else {
+-          launcherApps.startShortcut(shortcuts[at], null, null)
++          launcherApps.startShortcut(shortcuts[at], null, Launching.soft()?.toBundle())
+           true
+         }
+       }.getOrDefault(false)
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Launching.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Launching.kt
 new file mode 100644
-index 0000000..99567ab
+index 0000000..9761363
 --- /dev/null
 +++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Launching.kt
-@@ -0,0 +1,86 @@
+@@ -0,0 +1,106 @@
 +package expo.modules.launcherkit
 +
 +import android.app.Activity
@@ -365,11 +415,11 @@ index 0000000..99567ab
 +import android.content.pm.LauncherApps
 +import android.graphics.Rect
 +import android.os.Build
-+import android.os.Bundle
 +import android.os.SystemClock
 +import android.os.UserHandle
 +import android.view.MotionEvent
 +import android.view.View
++import org.json.JSONObject
 +import kotlin.math.roundToInt
 +
 +/** Opens an app out of the icon that was touched: its window grows from there, as on an iPhone, and does not just appear. */
@@ -378,12 +428,14 @@ index 0000000..99567ab
 +  private const val OWN_PHONE = "launcherkit.dialer"
 +  /** An icon's size in dp, where only the finger's place is known. */
 +  private const val ICON = 60f
-+  /** A touch longer ago than this (ms) has nothing to do with the app that opens now. */
-+  private const val JUST_NOW = 1500L
++  /** The room beside a card, in dp. */
++  private const val SIDE = 12f
++  /** A touch longer ago than this (ms) has nothing to do with the app that opens now. A busy phone answers late. */
++  private const val JUST_NOW = 5000L
 +
-+  private var x = 0f
-+  private var y = 0f
-+  private var at = 0L
++  @Volatile private var x = 0f
++  @Volatile private var y = 0f
++  @Volatile private var at = 0L
 +
 +  /** Where a finger came down on one of the launcher's own screens. */
 +  fun touched(event: MotionEvent) {
@@ -410,16 +462,34 @@ index 0000000..99567ab
 +    return best?.takeIf { it.intersect(0, 0, page.width, page.height) }
 +  }
 +
-+  private fun how(page: View, icon: Rect, way: String): Bundle? = runCatching {
++  private fun how(page: View, icon: Rect, way: String): ActivityOptions? = runCatching {
 +    if (way == "reveal") ActivityOptions.makeClipRevealAnimation(page, icon.left, icon.top, icon.width(), icon.height())
 +    else ActivityOptions.makeScaleUpAnimation(page, icon.left, icon.top, icon.width(), icon.height())
-+  }.getOrNull()?.toBundle()
++  }.getOrNull()
++
++  /**
++   * How anything else opened from a centre comes: out of where the finger was, over the page. Without this Android lets a
++   * see-through page, which the centres are, fall off the screen as something else comes. [card]: out of a whole card, not
++   * out of an icon. Null anywhere else, and where the phone's own way is chosen.
++   */
++  fun soft(card: Boolean = false): ActivityOptions? {
++    val screen = OwnScreens.front as? PanelActivity ?: return null
++    val page = screen.window?.peekDecorView() ?: return null
++    val way = runCatching {
++      JSONObject(screen.getSharedPreferences("launcher_kit", Context.MODE_PRIVATE).getString("setting:launcherSettings", null) ?: "{}").optString("appsOpen", "icon")
++    }.getOrDefault("icon")
++    if (way == "phone") return null
++    val place = from(page, emptyList()) ?: return null
++    if (card) (SIDE * page.resources.displayMetrics.density).roundToInt().let { place.set(it, place.top, page.width - it, place.bottom) }
++    return how(page, place, way)
++  }
 +
 +  /** [user]: another profile's, for a cloned or a work app. False when there is no such app. */
 +  fun open(context: Context, screen: Activity?, name: String, user: UserHandle?, place: List<Double>, way: String): Boolean {
 +    val page = screen?.window?.peekDecorView()
 +    val icon = page?.let { from(it, place) }
-+    val options = if (page != null && icon != null) how(page, icon, way) else null
++    val options = if (page != null && icon != null) how(page, icon, way)?.toBundle() else null
++    if (name != OWN_PHONE) OwnScreens.strip?.opens(name)
 +    if (user != null) {
 +      val apps = context.getSystemService(LauncherApps::class.java)
 +      val first = apps.getActivityList(name, user).firstOrNull() ?: return false
@@ -442,8 +512,44 @@ index 0000000..99567ab
 +    return display.supportedModes.filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight }.maxOfOrNull { it.refreshRate } ?: 0f
 +  }
 +}
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenActivity.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenActivity.kt
+index 18c01a6..e41566b 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenActivity.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenActivity.kt
+@@ -94,10 +94,10 @@ class LockScreenActivity : ReactActivity() {
+ 
+   override fun onPause() {
+     resumed = false
++    // React Native knows already, and complains of hearing it twice (OwnScreens.passOn).
+     try {
+       super.onPause()
+-    } catch (e: AssertionError) {
+-      android.util.Log.w("PhoneThemes", "Paused out of order: ${e.message}")
++    } catch (_: AssertionError) {
+     }
+   }
+ 
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt
+index 6b4dcb3..61b6041 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt
+@@ -223,11 +223,11 @@ class NotificationCenterService : NotificationListenerService() {
+       return { from ->
+         runCatching {
+           if (tap == null) {
+-            from.startActivity(app!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
++            from.startActivity(app!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), Launching.soft(true)?.toBundle())
+           } else if (android.os.Build.VERSION.SDK_INT >= 34) {
+-            tap.send(from, 0, null, null, null, null, mayOpenScreen())
++            tap.send(from, 0, null, null, null, null, mayOpenScreen(Launching.soft(true)))
+           } else {
+-            tap.send()
++            tap.send(from, 0, null, null, null, null, Launching.soft(true)?.toBundle())
+           }
+           if (sbn.notification.flags and Notification.FLAG_AUTO_CANCEL != 0) dismiss(key)
+         }.onFailure { android.util.Log.w("PhoneThemes", "Notification couldn't open: ${it.javaClass.simpleName}") }
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/OwnScreens.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/OwnScreens.kt
-index 937a0fc..f3d3246 100644
+index 937a0fc..c241fac 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/OwnScreens.kt
 +++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/OwnScreens.kt
 @@ -8,14 +8,17 @@ import android.os.Bundle
@@ -472,7 +578,7 @@ index 937a0fc..f3d3246 100644
  
    private val main = Handler(Looper.getMainLooper())
    private var installed = false
-@@ -40,23 +44,65 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
+@@ -40,23 +44,69 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
  
    val front: Activity? get() = shown?.get()
  
@@ -481,9 +587,13 @@ index 937a0fc..f3d3246 100644
 +  /** What is seen through a centre that lies over one of them. */
 +  val behind: Activity? get() = up.lastOrNull { it.get().let { own -> own != null && own !is PanelActivity } }?.get()
 +
++  /** The home screen. It lies behind everything, so Android hardly ever lets it go. */
++  private var home: WeakReference<Activity>? = null
++
 +  private fun seen(activity: Activity, now: Boolean) {
 +    up.removeAll { it.get().let { own -> own == null || own === activity } }
 +    if (now) up += WeakReference(activity)
++    if (activity.javaClass.simpleName == "MainActivity") home = WeakReference(activity)
 +  }
 +
    private fun ours(activity: Activity) = activity.javaClass.simpleName in NAMES
@@ -510,8 +620,8 @@ index 937a0fc..f3d3246 100644
      follow(activity)
      bars(activity)
 +    speed(activity)
-+  }
-+
+   }
+ 
 +  /**
 +   * As many pictures a second as this screen can show, for the launcher's own screens: a phone may keep an app it does not
 +   * know at 60. Only while something moves on them, so at rest it costs nothing. Off under Settings → Movement and touch.
@@ -531,15 +641,15 @@ index 937a0fc..f3d3246 100644
 +        (activity.window.decorView as? ViewGroup)?.propagateRequestedFrameRate(rate, true)
 +      }
 +    }
-   }
- 
++  }
++
 +  /** Chosen just now: for every screen that can be seen. */
 +  fun speed() = up.toList().forEach { it.get()?.let(::speed) }
 +
    /**
     * How Android's bar goes is settled as this screen gets the say over it, which is with the focus: it slides away at
     * once, or fades out over a second and a half (two bars) if it may come back for a moment only. So that is asked for
-@@ -81,7 +127,10 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
+@@ -81,7 +131,10 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
    /** Sees a finger that comes down from the top edge, where Android may answer with its own bar. It changes nothing. */
    private class Look(private val own: Window.Callback) : Window.Callback by own {
      override fun dispatchTouchEvent(event: MotionEvent?): Boolean {
@@ -551,7 +661,7 @@ index 937a0fc..f3d3246 100644
        return own.dispatchTouchEvent(event)
      }
  
-@@ -113,6 +162,13 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
+@@ -113,6 +166,13 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
  
    override fun onActivityResumed(activity: Activity) {
      if (!ours(activity)) return
@@ -565,12 +675,26 @@ index 937a0fc..f3d3246 100644
      shown = WeakReference(activity)
      since = SystemClock.uptimeMillis()
      bars(activity)
-@@ -120,7 +176,17 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
-   }
+@@ -121,6 +181,32 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
  
    override fun onActivityPaused(activity: Activity) {
--    if (front !== activity) return
-+    if (front === activity) left(activity)
+     if (front !== activity) return
++    left(activity)
++    passOn(activity)
++  }
++
++  /**
++   * React Native takes the end of the screen it spoke to last for the end of the whole app, and lets go of every picture it
++   * keeps. A centre, the lock screen or a call that ends over another app is no such end: Home came back without wallpaper
++   * and icons then, until they were read again. So it hears that the home screen, which is still there behind, is the one
++   * that goes. [from] says so itself in a moment; that is once too often, and the screens take no notice of it.
++   */
++  private fun passOn(from: Activity) = runCatching {
++    val behind = home?.get()?.takeUnless { it === from || it.isFinishing || it.isDestroyed } ?: return@runCatching
++    val host = (from.application as? ReactApplication)?.reactHost ?: return@runCatching
++    // While one of the launcher's screens is in front, this only changes which of them that is.
++    host.onHostResume(behind)
++    host.onHostPause(behind)
 +  }
 +
 +  /**
@@ -584,28 +708,35 @@ index 937a0fc..f3d3246 100644
      shown = null
      since = SystemClock.uptimeMillis()
      strip?.ownLeft(activity)
-@@ -182,7 +248,7 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
+@@ -182,7 +268,12 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
    }.getOrDefault(false)
  
    override fun onActivityCreated(activity: Activity, state: Bundle?) {}
 -  override fun onActivityStopped(activity: Activity) {}
-+  override fun onActivityStopped(activity: Activity) = seen(activity, false)
++  override fun onActivityStopped(activity: Activity) {
++    seen(activity, false)
++    // One that turns to the other centre is there again at once.
++    if (!activity.isChangingConfigurations) strip?.gone(activity)
++  }
++
    override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) {}
 -  override fun onActivityDestroyed(activity: Activity) {}
 +  override fun onActivityDestroyed(activity: Activity) = onActivityPaused(activity)
  }
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/PanelActivity.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/PanelActivity.kt
-index db0b853..12ecf25 100644
+index db0b853..96b1125 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/PanelActivity.kt
 +++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/PanelActivity.kt
-@@ -1,5 +1,6 @@
+@@ -1,5 +1,8 @@
  package expo.modules.launcherkit
  
++import android.animation.Animator
++import android.animation.AnimatorListenerAdapter
 +import android.animation.ValueAnimator
  import android.app.KeyguardManager
  import android.content.Context
  import android.content.Intent
-@@ -7,11 +8,16 @@ import android.os.Bundle
+@@ -7,11 +10,16 @@ import android.os.Bundle
  import android.os.Build
  import android.os.SystemClock
  import android.view.WindowManager
@@ -622,7 +753,18 @@ index db0b853..12ecf25 100644
  import org.json.JSONObject
  
  /** Where the launcher's settings are kept (LauncherKitModule). */
-@@ -35,9 +41,13 @@ class PanelActivity : ReactActivity() {
+@@ -23,6 +31,10 @@ private const val PREFS = "launcher_kit"
+  */
+ class PanelActivity : ReactActivity() {
+   private var openedAt = 0L
++  /** Which page this is, told to its JavaScript. */
++  private val page = ++pages
++  /** Pulled down anew: another page takes the place of this one. */
++  private var renewed = false
+   /** What is behind this window is blurred by the phone itself; the panel's tint can then be light. */
+   private var blurred = false
+   /** How far, in pixels; 0 for not at all. The status bar over it does the same to its own ground. */
+@@ -35,9 +47,13 @@ class PanelActivity : ReactActivity() {
      blurred = radius > 0
      super.onCreate(null)
      if (radius > 0 && Build.VERSION.SDK_INT >= 31) {
@@ -637,7 +779,15 @@ index db0b853..12ecf25 100644
      openedAt = SystemClock.uptimeMillis()
      stepsBack = false
      waiting = false
-@@ -76,11 +86,50 @@ class PanelActivity : ReactActivity() {
+@@ -54,6 +70,7 @@ class PanelActivity : ReactActivity() {
+         Bundle().apply {
+           putString("panel", wanted)
+           putBoolean("blurred", blurred)
++          putInt("page", page)
+         }
+     }
+ 
+@@ -76,14 +93,89 @@ class PanelActivity : ReactActivity() {
      return (dp * resources.displayMetrics.density).toInt()
    }
  
@@ -656,15 +806,41 @@ index db0b853..12ecf25 100644
 +  /** To this [part] of its full strength in [time] ms. [leaves]: as the page is pushed up and away. */
 +  fun blur(part: Float, time: Long, leaves: Boolean) {
 +    if (radius == 0 || Build.VERSION.SDK_INT < 31) return
-+    blurring?.cancel()
-+    blurring = null
++    blurring.also { blurring = null }?.cancel()
++    window.decorView.removeCallbacks(settle)
 +    val to = radius * part.coerceIn(0f, 1f)
 +    if (time <= 0) return blurTo(to)
 +    blurring = ValueAnimator.ofFloat(blurNow, to).apply {
 +      duration = time
 +      interpolator = if (leaves && to < blurNow) TINT_LEAVES else TINT_COMES
 +      addUpdateListener { blurTo(it.animatedValue as Float) }
++      addListener(object : AnimatorListenerAdapter() {
++        override fun onAnimationEnd(animation: Animator) {
++          // Not when another took its place.
++          if (blurring !== animation) return
++          blurring = null
++          said = 0
++          if (to > 0) window.decorView.postDelayed(settle, AGAIN_AFTER_MS[0])
++        }
++      })
 +      start()
++    }
++  }
++
++  private var said = 0
++
++  /**
++   * Said again when all is at rest: a pixel less, all of it, and the same some more times. Android fades the blur in by
++   * itself as it first shows this window, which a busy phone does seconds after the page is there, and the last step of
++   * that comes after the last one from here: the page then lay over a sharp home screen.
++   */
++  private val settle: Runnable = object : Runnable {
++    override fun run() {
++      if (Build.VERSION.SDK_INT < 31 || isDestroyed || blurring != null || blurNow < 2) return
++      val pixels = blurNow.roundToInt() - if (said % 2 == 0) 1 else 0
++      window.attributes = window.attributes.also { it.blurBehindRadius = pixels }
++      said++
++      if (said < AGAIN_AFTER_MS.size) window.decorView.postDelayed(this, AGAIN_AFTER_MS[said])
 +    }
 +  }
 +
@@ -684,11 +860,51 @@ index db0b853..12ecf25 100644
      super.onNewIntent(intent)
      // One pull can be reported twice (the strip, then Android's panel it set off).
      if (SystemClock.uptimeMillis() - openedAt < 600) return
-+    turned = true
++    // Left for Home a moment ago, it comes anew.
++    turned = visible
++    renewed = true
      recreate()
    }
  
-@@ -109,22 +158,71 @@ class PanelActivity : ReactActivity() {
++  /**
++   * The page has gone up and away. Pulled down again in that very moment, the new one stays: closing "the one in front" would
++   * take that away, and the pull would bring nothing.
++   */
++  fun gone(which: Int) {
++    if (which == page && !renewed) finish()
++  }
++
+   override fun onResume() {
+     super.onResume()
+     front = WeakReference(this)
+@@ -94,37 +186,101 @@ class PanelActivity : ReactActivity() {
+     visible = true
+   }
+ 
+-  /** Left for another app or Home: closed, as Android's own panel is. */
++  private var leftAt = 0L
++
++  /**
++   * Left for another app or Home: closed, as Android's own panel is. Android says so a while later, and the person may have
++   * pulled it down again by then: that pull uses this same screen, and closing it would leave nothing.
++   */
+   override fun onStop() {
+     visible = false
+     super.onStop()
+-    if (!isChangingConfigurations && !isFinishing && !waiting) finish()
++    if (isChangingConfigurations || isFinishing || waiting) return
++    if (pulledAt <= leftAt) return finish()
++    window.decorView.postDelayed({ if (!visible && !isFinishing && !isDestroyed) finish() }, AGAIN_MS)
+   }
+ 
+   override fun onPause() {
++    leftAt = SystemClock.uptimeMillis()
++    // React Native knows already, and complains of hearing it twice (OwnScreens.passOn).
+     try {
+       super.onPause()
+-    } catch (e: AssertionError) {
+-      android.util.Log.w("PhoneThemes", "Paused out of order: ${e.message}")
++    } catch (_: AssertionError) {
      }
    }
  
@@ -745,6 +961,13 @@ index db0b853..12ecf25 100644
    companion object {
 +    private const val COMES_MS = 420L
 +    private const val BLUR_STEPS = 24
++    /** When it is said again: each so long after the one before (`settle`). */
++    private val AGAIN_AFTER_MS = longArrayOf(180, 200, 900, 300, 2000, 300, 4000, 300)
++    /** One that was asked for and has still not come after this long does not come any more. */
++    private const val AGAIN_MS = 5000L
++    private var pages = 0
++    /** When one was last asked for. */
++    @Volatile private var pulledAt = 0L
 +    /** A page that has done nothing about Back for this long is stuck. */
 +    private const val UNANSWERED_MS = 700L
 +
@@ -762,6 +985,46 @@ index db0b853..12ecf25 100644
      /** The panel last in front, for a picture of it. */
      @Volatile var front: WeakReference<PanelActivity>? = null
  
+@@ -143,6 +299,7 @@ class PanelActivity : ReactActivity() {
+     fun open(context: Context, panel: String) {
+       if (context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true) return
+       wanted = panel
++      pulledAt = SystemClock.uptimeMillis()
+       android.util.Log.i("PhoneThemes", "Opening the $panel centre")
+       runCatching {
+         context.startActivity(
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Running.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Running.kt
+index 037f4c1..f443f18 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Running.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Running.kt
+@@ -508,7 +508,10 @@ internal class Running(private val context: Context, private val told: Told) {
+     }.onFailure { Log.w(TAG, "Pill: the press failed (${it.javaClass.simpleName})") }
+   }
+ 
+-  private fun open(n: Notification, app: String) = if (n.contentIntent != null) send(n.contentIntent) else launch(app)
++  private fun open(n: Notification, app: String) {
++    OwnScreens.strip?.opens(app)
++    if (n.contentIntent != null) send(n.contentIntent) else launch(app)
++  }
+ 
+   private fun launch(app: String) {
+     runCatching { pm.getLaunchIntentForPackage(app)?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/SendOptions.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/SendOptions.kt
+index 86b8c86..8c9a49a 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/SendOptions.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/SendOptions.kt
+@@ -10,9 +10,9 @@ import androidx.annotation.RequiresApi
+  * Android 16 replaced the one "allowed" setting with narrower ones; "always" keeps what "allowed" did.
+  */
+ @RequiresApi(34)
+-fun mayOpenScreen(): Bundle {
++fun mayOpenScreen(how: ActivityOptions? = null): Bundle {
+   val mode =
+     if (Build.VERSION.SDK_INT >= 36) ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS
+     else @Suppress("DEPRECATION") ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+-  return ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(mode).toBundle()
++  return (how ?: ActivityOptions.makeBasic()).setPendingIntentBackgroundActivityStartMode(mode).toBundle()
+ }
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusParts.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusParts.kt
 index 60fca69..867d4dc 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusParts.kt
@@ -827,7 +1090,7 @@ index 1c28922..8f7d40c 100644
  
    private var onMobile = false
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
-index c545c9d..cff2ee5 100644
+index c545c9d..82baad2 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
 +++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
 @@ -41,6 +41,7 @@ import android.view.accessibility.AccessibilityEvent
@@ -870,9 +1133,23 @@ index c545c9d..cff2ee5 100644
        }
      }
      refresh()
-@@ -453,9 +460,14 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+@@ -442,6 +449,10 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+ 
+   /** One of the launcher's own screens came to the front. */
+   fun ownCame(activity: Activity) {
++    // Turned to the other centre: what it lies over is the same.
++    val turned = staying != null && under != null
++    staying = null
++    passing = null
+     app = null
+     screen = null
+     overOwnSince = 0L
+@@ -451,11 +462,17 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+     if (activity is PanelActivity) {
+       // At once, or Android's bar would be seen through this one until there is a picture of what is behind.
        if (latest == null) latest = ahead?.takeIf { SystemClock.uptimeMillis() - aheadAt < AHEAD_MS }
-       under = latest
+-      under = latest
++      if (!turned) under = latest
        frost(activity)
 +      lookBehind(OwnScreens.behind)
 +      tinted?.let { (centre, part) -> if (centre.get() === activity && part > 0) veil(part, 140, false) }
@@ -880,12 +1157,35 @@ index c545c9d..cff2ee5 100644
        under = null
        dressed = null
 +      behind = null
-+      // Not the last app's colour until there is a picture.
-+      if (mode == Mode.SOLID) tops[activity.javaClass.simpleName]?.let { dress(it, true) }
++      // As its top looked last, until there is a picture: never the colour of the app before it. That goes for a bar that
++      // was away over a film, or clear over another own screen, too.
++      tops[activity.javaClass.simpleName].let { if (mode != Mode.SOLID) latest = it else if (it != null) dress(it, true) }
      }
      if (!working) return
      watch(activity)
-@@ -478,16 +490,21 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+@@ -475,19 +492,40 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+     longArrayOf(300, 700, 1600).forEach { main.postDelayed(refreshing, it) }
+   }
+ 
++  /** The app the launcher opens just now, and when it was asked to. */
++  @Volatile private var opening: Pair<String, Long>? = null
++
++  /**
++   * The launcher opens this app: the bar looks as it did when that was last in front, as its window reaches the top. Android
++   * tells of the app only once it has drawn its own page.
++   */
++  fun opens(name: String) {
++    opening = name to SystemClock.uptimeMillis()
++  }
++
++  private fun arrives() {
++    val name = opening?.takeIf { SystemClock.uptimeMillis() - it.second < OPENS_MS }?.first
++    opening = null
++    val known = name?.let { looks[it] } ?: return
++    // Over a centre the bar stays as it is until the app is really there.
++    main.postDelayed({ if (staying == null && OwnScreens.front == null && (app == null || app == name)) dress(known, true) }, ARRIVES_MS)
++  }
++
    /** It went, to another of the launcher's or to another app: what follows says which. */
    fun ownLeft(activity: Activity) {
      unwatch()
@@ -895,13 +1195,13 @@ index c545c9d..cff2ee5 100644
      if (!working) return
 -    veiled = false
      if (activity is PanelActivity) {
-       // What it lay over is there again.
-+      veil(0f, 140, true)
-       under?.let { dress(it, true) }
-       under = null
+-      // What it lay over is there again.
+-      under?.let { dress(it, true) }
+-      under = null
 -      view?.veil(0f, 140, true)
-+      // Or something else is, which no event may tell of.
-+      look(300, 900)
++      passing = activity to (runCatching { activity.window.decorView.createAccessibilityNodeInfo()?.windowId }.getOrNull() ?: -1)
++      main.postDelayed({ if (passing?.first === activity) gone(activity) }, STAYS_MS)
++      if (activity.isFinishing) bared() else staying = activity
      } else pageOf(activity, true, 1) { look ->
        // How its top looked: under a centre that opens over it, or for the moment before the next app has drawn its own.
        val front = OwnScreens.front
@@ -909,14 +1209,46 @@ index c545c9d..cff2ee5 100644
        when {
          look == null -> {}
          front is PanelActivity -> {
-@@ -498,8 +515,14 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+@@ -498,8 +536,46 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
        }
      }
      main.postDelayed(refreshing, OWN_LEAVES_MS)
++    arrives()
++    // A busy phone tells of the app long after its page is there: looked for until then. Its word (`came`) ends this.
++    look(450, 1000, 1800, 3000, 5000)
 +    // Once it is known that none of the launcher's own took its place.
 +    told?.let { main.post { if (OwnScreens.front == null && app == null) came(it.from, it.name) } }
    }
  
++  /**
++   * A centre from which something was opened: it is seen until that has drawn its own page, and until then the bar stays as
++   * it is over it.
++   */
++  private var staying: Activity? = null
++
++  /**
++   * A centre that was left, with the number of its window: it lies over the app that comes for some moments more. A picture
++   * of the screen would show that app under the centre's tint, and the bar would keep that colour for it.
++   */
++  private var passing: Pair<Activity, Int>? = null
++
++  /** This one is not seen any more. */
++  fun gone(activity: Activity) {
++    if (passing?.first === activity) passing = null
++    if (staying !== activity) return
++    staying = null
++    bared()
++  }
++
++  /** What a centre lay over is there again. */
++  private fun bared() {
++    veil(0f, 140, true)
++    under?.let { dress(it, true) }
++    under = null
++    // Or something else is, which no event may tell of.
++    look(300, 900)
++  }
++
 +  /** An app's window that Android told of while the launcher's own screen was still said to be in front. */
 +  private class Early(val from: String, val name: String?, val at: Long)
 +  private var early: Early? = null
@@ -924,7 +1256,7 @@ index c545c9d..cff2ee5 100644
    /**
     * Android says who decides about its bar. Where this screen does ([has]), the bar slides away just now; where it no
     * longer does though it is in front, a swipe has brought the bar back for some seconds.
-@@ -553,8 +576,10 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+@@ -553,8 +629,10 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
    private fun watch(activity: Activity) {
      unwatch()
      val listener = ViewTreeObserver.OnPreDrawListener {
@@ -937,7 +1269,7 @@ index c545c9d..cff2ee5 100644
          pageDue = true
          main.post(paged)
        }
-@@ -572,6 +597,40 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+@@ -572,6 +650,40 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
      }
    }
  
@@ -978,7 +1310,7 @@ index c545c9d..cff2ee5 100644
    private fun unwatch() {
      watched?.let { (activity, listener) -> runCatching { activity.window.decorView.viewTreeObserver.removeOnPreDrawListener(listener) } }
      watched = null
-@@ -580,7 +639,8 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+@@ -580,7 +692,8 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
    // While Android's bar may still be there, the page itself is drawn under the words: a picture of its top, again and
    // again while it changes.
  
@@ -988,7 +1320,7 @@ index c545c9d..cff2ee5 100644
    private var pagedAt = 0L
    private var pageDue = false
    /** The own screen whose picture is there already. */
-@@ -595,18 +655,23 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+@@ -595,18 +708,23 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
      if (own is PanelActivity || mode != Mode.SOLID || panel) return
      val now = SystemClock.uptimeMillis()
      val wait = PAGE_GAP_MS - (now - pagedAt)
@@ -1015,7 +1347,7 @@ index c545c9d..cff2ee5 100644
        dress(look, dressed !== own)
        dressed = own
      }
-@@ -622,7 +687,6 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+@@ -622,7 +740,6 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
      val page = window.peekDecorView() ?: return then(null)
      val tall = if (deep) (size.bar + (BELOW_DP * density).toInt()).coerceAtMost(page.height) else size.bar
      if (page.width <= 0 || page.height <= size.bar || size.bar < 2 || !page.isAttachedToWindow) return then(null)
@@ -1023,7 +1355,7 @@ index c545c9d..cff2ee5 100644
      val from = Rect(0, 0, page.width, tall)
      val over = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) popups(page) else emptyList()
      // Not on the main thread, which may be starting an app just then.
-@@ -632,10 +696,12 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+@@ -632,10 +749,12 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
        else runCatching {
          PixelCopy.request(window, from, rows, { result ->
            if (result != PixelCopy.SUCCESS) return@request then(null)
@@ -1040,16 +1372,16 @@ index c545c9d..cff2ee5 100644
            }
          }, main)
        }.onFailure { main.post { then(null) } }
-@@ -676,19 +742,68 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+@@ -676,19 +795,68 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
        val look = runCatching { if (radius > 0) blur(behind, radius) else behind }.getOrDefault(behind)
        main.post {
          if (OwnScreens.front !== activity) return@post
 -        dress(Look(look.picture, look.colour, behind.light && !veiled, look.rows), true)
 +        dress(Look(look.picture, look.colour, behind.light, look.rows), true)
-       }
-     }
-   }
- 
++      }
++    }
++  }
++
 +  private var rear: Pair<Activity, ViewTreeObserver.OnPreDrawListener>? = null
 +  private var rearAt = 0L
 +  private var rearDue = false
@@ -1068,7 +1400,7 @@ index c545c9d..cff2ee5 100644
 +      if (!rearDue) {
 +        rearDue = true
 +        main.postDelayed(rearDrawn, maxOf(REAR_MS - (SystemClock.uptimeMillis() - rearAt), 60))
-+      }
+       }
 +      true
 +    }
 +    runCatching {
@@ -1089,9 +1421,9 @@ index c545c9d..cff2ee5 100644
 +      if (look == null || centre == null || rear?.first !== page) return@pageOf
 +      under = look
 +      frost(centre)
-+    }
-+  }
-+
+     }
+   }
+ 
    private var veiled = false
 +  /** The centre that last said how dark it is, and how dark: it says so once, but may be left and come back. */
 +  private var tinted: Pair<WeakReference<Activity>, Float>? = null
@@ -1112,7 +1444,7 @@ index c545c9d..cff2ee5 100644
        if (veiled) it.dark = false
      }
    }
-@@ -763,8 +878,15 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+@@ -763,8 +931,15 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
      when (event.eventType) {
        AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
          val from = event.packageName?.toString() ?: return
@@ -1130,18 +1462,51 @@ index c545c9d..cff2ee5 100644
        }
        AccessibilityEvent.TYPE_WINDOWS_CHANGED -> {
          soon()
-@@ -879,7 +1001,9 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+@@ -792,6 +967,8 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+       return look(120, 450, 1100)
+     }
+     val another = from != app
++    if (staying != null) under = null
++    staying = null
+     app = from
+     if (info != null) screen = name
+     if (another) {
+@@ -860,6 +1037,7 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+       return Mode.SOLID
+     }
+     overOwnSince = 0L
++    if (staying != null) return Mode.SOLID
+     // One own screen is on its way out, and nothing has taken its place yet: an app may take seconds to start, with
+     // Android's bar there again but not told of.
+     if (own == null && app == null && !bar && !panel && since < OWN_LATER_MS && !locked()) return if (since < OWN_LEAVES_MS || latest == null) Mode.CLEAR else Mode.SOLID
+@@ -869,17 +1047,25 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+     }
+     // No bar of Android's: a film or a game over the whole screen.
+     if (!barSeen && upright()) return Mode.SOLID
++    // Or it is only not told of yet, as on a busy phone: gone now, this one would leave Android's to be seen.
++    if (now < trustUntil + LISTS_LATE_MS && bars()) return Mode.SOLID
+     // Only one that has kept it away for a while: Android tells late of its bar on a busy phone.
+     if (app != null && full.size < 200 && now > trustUntil + SURE_MS) full.add("$app/$screen")
+     return Mode.AWAY
+   }
+ 
++  /** Whether Android's bar is up, asked of the window manager itself. */
++  private fun bars(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
++    runCatching { windows.currentWindowMetrics.windowInsets.isVisible(WindowInsets.Type.statusBars()) }.getOrDefault(false)
++
+   private fun refresh() {
+     val v = view ?: return
      if (SystemClock.uptimeMillis() < frozenUntil) return
      v.upright = upright()
      val next = choose()
 -    if (next == Mode.CLEAR) v.dark = !curtain && (OwnScreens.front?.let(OwnScreens::wantsDark) ?: v.dark)
 +    // Whatever way a centre went, its tint goes with it.
-+    if (v.veiled && OwnScreens.front !is PanelActivity) veil(0f, 140, true)
++    if (v.veiled && staying == null && OwnScreens.front !is PanelActivity) veil(0f, 140, true)
 +    if (next == Mode.CLEAR) v.dark = !curtain && (OwnScreens.front?.let(::black) ?: v.dark)
      if (next != mode) {
        Log.i(TAG, "Status bar: ${next.name.lowercase()}${if (next == Mode.SOLID) " over ${app ?: OwnScreens.front?.javaClass?.simpleName ?: "Android"}" else ""}")
        mode = next
-@@ -972,7 +1096,7 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+@@ -972,7 +1158,7 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
      if (mode != Mode.SOLID) return
      val v = view ?: return
      v.ground(StatusStripView.Ground(look.picture, look.colour, look.rows), soft)
@@ -1150,7 +1515,68 @@ index c545c9d..cff2ee5 100644
    }
  
    private val taking = Runnable { picture() }
-@@ -1217,6 +1341,11 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+@@ -981,7 +1167,7 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+   private fun look(vararg after: Long) = after.forEach { main.postDelayed(taking, it) }
+ 
+   private fun picture() {
+-    if (mode != Mode.SOLID || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
++    if (mode != Mode.SOLID || staying != null || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+     val own = OwnScreens.front
+     if (own != null && !panel) return page()
+     val now = SystemClock.uptimeMillis()
+@@ -1037,7 +1223,8 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+   /** The app window that reaches the top of the screen. */
+   private fun frontWindow(): Int? = runCatching {
+     val at = Rect()
+-    service.windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }.sortedByDescending { it.layer }.firstOrNull {
++    val not = passing?.second
++    service.windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.id != not }.sortedByDescending { it.layer }.firstOrNull {
+       it.getBoundsInScreen(at)
+       at.top <= 0 && at.width() >= size.wide * 0.9
+     }?.id
+@@ -1054,15 +1241,31 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+   /** The colours just under the bar, drawn on up behind it. */
+   private fun below(of: String?) {
+     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return done()
++    // The app that comes may not have drawn its window yet. Later on a see-through one lies over the centre for good (a
++    // question about a permission), and what is seen there is right.
++    if (passing != null && SystemClock.uptimeMillis() - activeAt < PASSES_MS) {
++      done()
++      return look(200)
++    }
+     runCatching {
+       service.takeScreenshot(Display.DEFAULT_DISPLAY, worker, Shot(size.bar + 2, size.bar + 8) { rows, _ ->
+-        val look = rows?.let { lookOf(Bitmap.createScaledBitmap(it, 24, 1, true), 1) }
++        val look = rows?.let { lookOf(calm(Bitmap.createScaledBitmap(it, 24, 1, true)), 1) }
+         // All black over the lock screen: Android leaves a PIN pad out of pictures.
+         if (look == null || (panel && latest != null && look.colour == Color.BLACK)) done() else took(of, look)
+       })
+     }.onFailure { done() }
+   }
+ 
++  /** Letters and signs in that row would stand as stripes behind the bar: where most of it has one colour, all of it gets that. */
++  private fun calm(row: Bitmap): Bitmap {
++    val c = IntArray(row.width).also { row.getPixels(it, 0, row.width, 0, 0, row.width, 1) }
++    val usual = c.sortedBy { 3 * Color.red(it) + 6 * Color.green(it) + Color.blue(it) }[c.size / 2]
++    fun other(a: Int) =
++      maxOf(abs(Color.red(a) - Color.red(usual)), abs(Color.green(a) - Color.green(usual)), abs(Color.blue(a) - Color.blue(usual))) > 20
++    if (c.count(::other) > c.size / 2) return row
++    return Bitmap.createBitmap(IntArray(c.size) { if (other(c[it])) usual else c[it] }, row.width, 1, Bitmap.Config.ARGB_8888)
++  }
++
+   private inner class Shot(private val top: Int, private val bottom: Int, private val then: (Bitmap?, Int) -> Unit) : AccessibilityService.TakeScreenshotCallback {
+     override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
+       val rows = runCatching {
+@@ -1207,6 +1410,8 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+     private const val BELOW_DP = 60f
+     private const val TRUST_MS = 1600L
+     private const val SURE_MS = 1500L
++    /** How long the list of windows may still lack Android's bar after that, on a busy phone. */
++    private const val LISTS_LATE_MS = 15_000L
+     /** From a screen's coming until Android's bar is surely gone: it goes as that screen gets the say, which can take a moment. */
+     private const val OWN_MS = 950L
+     private const val DECIDED_MS = 6000L
+@@ -1217,8 +1422,21 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
      /** A bar that a swipe brought back stays about four seconds. */
      private const val BACK_MS = 5000L
      private const val PAGE_GAP_MS = 90L
@@ -1160,8 +1586,19 @@ index c545c9d..cff2ee5 100644
 +    private const val GAZE_BY_MS = 2500L
 +    private const val EARLY_MS = 2500L
      private const val OWN_LEAVES_MS = 60L
-     private const val OWN_LATER_MS = 10_000L
+-    private const val OWN_LATER_MS = 10_000L
++    /** The longest that a centre is taken to be still seen after something was opened from it: Android says when it is not. */
++    private const val STAYS_MS = 10_000L
++    /** An app that was told of has drawn its own window by then. */
++    private const val PASSES_MS = 900L
++    /** From the tap on an icon until the launcher is told to make way. */
++    private const val OPENS_MS = 2500L
++    /** From then until the window that grows out of the icon is at the top of the screen. */
++    private const val ARRIVES_MS = 190L
++    private const val OWN_LATER_MS = 20_000L
      private const val LISTED_MS = 8000L
+     private const val FROZEN_MS = 9000L
+     private const val ASK_MS = 250L
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStripView.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStripView.kt
 index a68c922..6207a35 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStripView.kt

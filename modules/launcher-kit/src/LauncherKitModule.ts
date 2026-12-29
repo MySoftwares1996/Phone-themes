@@ -120,6 +120,8 @@ declare class LauncherKitModule extends NativeModule<{
   panelTint?(part: number, time: number): void;
   /** What lies behind a centre is blurred this much (0 to 1) in this many milliseconds. Absent from older apps. */
   panelBlur?(part: number, time: number): void;
+  /** The centre with this number (PanelRoot's `page`) has gone: only that one is closed. Absent from older apps. */
+  panelGone?(page: number): void;
   /** Switches the accessibility service off (only Android's Settings switches it on). Absent from older apps. */
   turnOffLockService?(): boolean;
   /** Android's own unlock (fingerprint, face or PIN), then the lock screen goes. */

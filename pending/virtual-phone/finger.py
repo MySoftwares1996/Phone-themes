@@ -2,7 +2,7 @@
 import os,socket,time
 W,H=1080,2374
 def _open():
-    s=socket.create_connection(('127.0.0.1',5554),5); s.settimeout(5); time.sleep(.05); s.recv(4096)
+    s=socket.create_connection(('127.0.0.1',int(os.environ.get('ANDROID_SERIAL','emulator-5554')[-4:])),5); s.settimeout(5); time.sleep(.05); s.recv(4096)
     p=os.path.expanduser('~/.emulator_console_auth_token'); t=open(p).read().strip() if os.path.exists(p) else ''
     if t: s.sendall(f'auth {t}\n'.encode()); time.sleep(.05); s.recv(4096)
     return s

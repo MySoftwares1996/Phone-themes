@@ -11,7 +11,7 @@ import { Choice } from './choice';
 import { Card, Footer, SwitchRow, TINTS } from './ui';
 
 export const MOVES: Record<HomeOptions['movement'], string> = { softest: 'Softest', soft: 'Soft', quick: 'Quick' };
-const OPENINGS: Record<HomeOptions['appsOpen'], string> = { icon: 'Out of the icon', reveal: 'In a circle', phone: 'As the phone does' };
+const OPENINGS: Record<HomeOptions['appsOpen'], string> = { icon: 'Out of the icon', reveal: 'In a circle', phone: 'Phone’s own way' };
 const FELT: Record<HomeOptions['vibration'], string> = { off: 'Off', soft: 'Soft', strong: 'Strong' };
 
 /** Settings → Movement and touch: how fast everything moves, how an app comes, and what the fingers feel. */

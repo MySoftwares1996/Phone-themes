@@ -1,0 +1,56 @@
+"""Random use of the phone; after each step the bar's lowest row is compared with the page's first row under it. stress.py seed minutes"""
+import os,subprocess,struct,time,sys,random
+S=os.environ['S']; A=S+'/sdk/platform-tools/adb'
+seed=int(sys.argv[1]); minutes=float(sys.argv[2]); R=random.Random(seed)
+def sh(c,t=60):
+    try: return subprocess.run([A,'shell',c],capture_output=True,text=True,timeout=t).stdout.strip()
+    except subprocess.TimeoutExpired: return 'TIMEOUT'
+BAR=int(os.environ.get('BAR','0'))
+def grab():
+    d=subprocess.run([A,'exec-out','screencap'],capture_output=True,timeout=60).stdout
+    if len(d)<16: return None
+    w,h,_,_=struct.unpack('<4I',d[:16]); return w,h,d
+def row(g,y):
+    w,h,d=g; return [tuple(d[16+(y*w+x)*4:16+(y*w+x)*4+3]) for x in (10,30,1050,1070)]
+def off(g,bar):
+    a,b=row(g,bar-8),row(g,bar+10)
+    return max(max(abs(p-q) for p,q in zip(u,v)) for u,v in zip(a,b)),a,b
+def top(): return sh("dumpsys activity activities | grep -m1 topResumed").split('u0 ')[-1].split(' ')[0].rstrip('}')
+T=time.time(); say=lambda *a: print(f'{time.time()-T:5.0f}',*a,flush=True)
+APPS=['com.android.settings/.Settings','com.google.android.contacts/com.android.contacts.activities.PeopleActivity','com.google.android.deskclock/com.android.deskclock.DeskClock','com.google.android.calculator/com.android.calculator2.Calculator']
+def pull(side): sh(f"input swipe {200 if side=='n' else 880} 6 {200 if side=='n' else 880} 600 1000")
+def act():
+    k=R.random()
+    if k<.42:
+        side=R.choice('nc'); wait=R.choice([.2,.8,2,5,9]); out=R.choice(['BACK','HOME','up','app','sleep','again'])
+        pull(side); time.sleep(wait)
+        if out in('BACK','HOME'): sh('input keyevent KEYCODE_'+out)
+        elif out=='up': sh('input swipe 540 2250 540 900 1100')
+        elif out=='app': sh('am start -n '+R.choice(APPS))
+        elif out=='sleep': sh('input keyevent KEYCODE_SLEEP; sleep 2; input keyevent KEYCODE_WAKEUP')
+        else: pull(side); time.sleep(R.choice([1,4])); sh('input keyevent KEYCODE_BACK')
+        return f'centre {side} {wait}s {out}'
+    if k<.62: a=R.choice(APPS); sh('am start -n '+a); return 'app '+a.split('/')[0]
+    if k<.78: sh('input keyevent KEYCODE_HOME'); return 'home'
+    if k<.86: sh('input keyevent KEYCODE_APP_SWITCH; sleep 3; input keyevent KEYCODE_HOME'); return 'recents, home'
+    if k<.93: sh('dumpsys battery set ac 1; dumpsys battery set status 2; sleep 2; dumpsys battery unplug; dumpsys battery set status 3'); return 'charger in and out'
+    sh('input keyevent KEYCODE_SLEEP; sleep 2; input keyevent KEYCODE_WAKEUP'); return 'off and on'
+bar=BAR
+say('bar',bar,'seed',seed); bad=0; n=0
+while time.time()-T<minutes*60:
+    what=act(); n+=1; ok=False
+    for k in range(9):
+        time.sleep(1.6); g=grab(); t=top()
+        if not g: continue
+        if 'PanelActivity' in t: 
+            if k==6: sh('input keyevent KEYCODE_BACK')
+            continue
+        d,a,b=off(g,bar)
+        if d<=14: ok=True; break
+    if not ok:
+        # A picture that lies under the bar may truly change just there: only a band that stays counts.
+        bad+=1; open(f'{S}/snap/stress-{seed}-{n}.raw','wb').write(g[2]) if g else None
+        say(f'#{n} {what} -> {t.split("/")[-1][-28:]} OFF by {d}: bar {a[0]} {a[2]} page {b[0]} {b[2]}')
+        print(sh("logcat -d -s PhoneThemes | tail -6"),flush=True)
+    elif n%8==0: say(f'#{n} fine so far, last {what}')
+say(f'{n} steps, {bad} wrong')

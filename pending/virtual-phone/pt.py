@@ -1,34 +1,33 @@
-"""Drives the virtual phone. python3 pt.py part … ; pictures and report in $S/pt."""
+"""The pill's checks. python3 pt.py part … ; pictures and report in $S/pt (/<port> for the others than the first). Hand and eye are
+vp.py's: every step waits until the picture stands still, so it holds on a busy machine too. ANDROID_SERIAL says which phone."""
 import os, subprocess, struct, sys, time, json, os, re
 from PIL import Image
-S=os.environ['S']; O=S+'/pt'; os.makedirs(O, exist_ok=True); sys.path.insert(0, S)
-import bar
-ADB=S+'/sdk/platform-tools/adb'; PKG='com.phonethemes.launcher'; T0=time.time()
+S=os.environ['S']; SER=os.environ.get('ANDROID_SERIAL','emulator-5554'); O=S+'/pt/'+SER[-4:]; os.makedirs(O, exist_ok=True); sys.path.insert(0, S)
+import bar, vp
+PKG='com.phonethemes.launcher'; T0=time.time()
 rep=open(O+'/report.txt','a')
 def say(*w):
     line=f"{time.time()-T0:5.0f}s "+' '.join(map(str,w)); print(line,flush=True); rep.write(line+'\n'); rep.flush()
 def ok(good, what, seen=''): say('PASS ' if good else 'FAIL ', what, '' if good else f'(seen: {seen})'); return good
-def sh(c, t=90):
-    try: return subprocess.run([ADB,'shell',c],capture_output=True,timeout=t).stdout.decode(errors='replace')
-    except subprocess.TimeoutExpired: say('…    slow:',c[:60]); return ''
+def sh(c, t=90): return vp.sh(c,t)
 def size():
     s=re.findall(r'(\d+)x(\d+)',sh('wm size'))[-1]; d=re.findall(r'(\d+)',sh('wm density'))[-1]; return int(s[0]),int(s[1]),int(d)/160
 W,H,D=size()
 n=[0]
-def shot(name):
-    n[0]+=1
-    for _ in range(3):
-        try: d=subprocess.run([ADB,'exec-out','screencap'],capture_output=True,timeout=90).stdout
-        except subprocess.TimeoutExpired: continue
-        if len(d)>16:
-            w,h,_f,_c=struct.unpack('<4I',d[:16])
-            if len(d)>=16+w*h*4: break
-    else: raise SystemExit('no picture')
-    im=Image.frombytes('RGBA',(w,h),d[16:16+w*h*4]).convert('RGB'); p=f'{O}/{n[0]:02d}-{name}.png'; im.save(p); m=bar.read(p,D); return im,m
+def shot(name,quiet=1.5):
+    n[0]+=1; im=vp.still(20,quiet); p=f'{O}/{n[0]:02d}-{name}.png'; im.save(p); return im,bar.read(p,D)
 def box(cmd,k=0,app='pillbox',wait=4): sh(f'cmd activity start-foreground-service -n com.example.{app}/com.example.pillbox.Box --es do {cmd} --es n {k} >/dev/null 2>&1; sleep {wait}')
-def tap(x,y,wait=3): sh(f'input tap {round(x*D)} {round(y*D)}; sleep {wait}')
-def swipe(x0,y0,x1,y1,ms=250,wait=3): sh(f'input swipe {round(x0*D)} {round(y0*D)} {round(x1*D)} {round(y1*D)} {ms}; sleep {wait}')
-def home(wait=4): sh(f'input keyevent KEYCODE_HOME; sleep {wait}')
+def tap(x,y,wait=3): vp.tap(x,y,True,wait)
+def swipe(x0,y0,x1,y1,ms=250,wait=3):
+    a=vp.look(); vp.drag(x0,y0,x1,y1,max(ms,500)); vp.still(20,1.2,a,wait)
+def home(wait=4): a=vp.look(); sh('input keyevent KEYCODE_HOME'); vp.still(20,1.2,a,wait)
+def front(what,most=25):
+    """Until this screen is the one in front."""
+    t0=time.time()
+    while time.time()-t0<most:
+        if what in sh('dumpsys window | grep mCurrentFocus'): return True
+        time.sleep(.4)
+    return False
 def dump():
     x=sh('rm -f /sdcard/u.xml; uiautomator dump --compressed /sdcard/u.xml >/dev/null 2>&1; cat /sdcard/u.xml',120); r=[]
     for m in re.finditer(r'<node [^>]*>',x):
@@ -54,24 +53,20 @@ def card():
 def two():
     box('play'); box('words',299,'alarmclock',6); im,m=shot('two'); say('     ',json.dumps(m)); box('stop',0,'alarmclock',1); box('clear',0,'alarmclock',1); box('clear',wait=6); im,m=shot('empty'); ok(m['inside']<=12 and 100<=m.get('wide',0)<=112,'With nothing left the pill is empty and small',m)
 def apps():
-    sh('cmd activity start-activity -n com.example.pillbox/.Front >/dev/null; sleep 7'); im,m=shot('bright'); say('     ',json.dumps(m)); ok(100<=m.get('wide',0)<=112,'The pill is there over a bright app',m); ok(m['left']>5 and m['right']>5,'Time and signs can be read there',m)
-    sh('cmd activity start-activity -n com.example.pillbox/.Film >/dev/null; sleep 7'); im,m=shot('film'); ok(not 100<=m.get('wide',0)<=112,'No bar over a full screen app',m); home(5); im,m=shot('back'); ok(100<=m.get('wide',0)<=112,'Back home the bar is there again',m)
+    sh('cmd activity start-activity -n com.example.pillbox/.Front >/dev/null'); front('.Front'); time.sleep(2); im,m=shot('bright'); say('     ',json.dumps(m)); ok(100<=m.get('wide',0)<=112,'The pill is there over a bright app',m); ok(m['left']>5 and m['right']>5,'Time and signs can be read there',m)
+    sh('cmd activity start-activity -n com.example.pillbox/.Film >/dev/null'); front('.Film'); time.sleep(2); im,m=shot('film'); ok(not 100<=m.get('wide',0)<=112,'No bar over a full screen app',m); home(5); im,m=shot('back'); ok(100<=m.get('wide',0)<=112,'Back home the bar is there again',m)
 def switch():
-    box('clear'); sh(f'input swipe {W//2} {round(H*.62)} {W//2} {round(H*.62)} 1300; sleep 5'); P=None
-    for k in range(6):
-        d=dump(); P=find(d,'iPhone status bar')
-        if P: break
-        go=find(d,r'^(Settings|Look|Status bar|All settings)'); say('     ',[v[0][:26] for v in d][:14]); swipe(W/D/2,600,W/D/2,280,500,2)
-    if not ok(bool(P),'The switch "iPhone status bar" is found'): return shot('no-switch')
-    b=P[3]; x,y=(b[2]/D-30 if b[2]-b[0]>W*.6 else P[1]),P[2]
+    """Settings, iPhone status bar: its switch off and on again while music plays."""
+    box('clear'); home(); vp.hold(180,560); tap(180,618,9); d=dump(); s=find(d,r'^iPhone status bar') or find(d,'status bar'); say('     ',[v[0][:26] for v in d][:10])
+    if not ok(bool(find(d,'Battery percentage')),"The status bar's own page opens",[v[0][:24] for v in d][:12]): return shot('no-switch')
+    x,y=W/D-46,140
     for k in range(3):
-        sh(f'cmd activity start-foreground-service -n com.example.pillbox/com.example.pillbox.Box --es do {"play" if k==0 else "next"} >/dev/null 2>&1; input tap {round(x*D)} {round(y*D)}; sleep 4'); im,m=shot(f'off{k}')
-        if k==0: ok(not 60<=m.get('wide',0)<=250,'Switched off, the bar is gone',m)
-        tap(x,y,5)
-    box('clear',wait=5); home(4); box('play',wait=7); im,m=shot('again'); say('     ',json.dumps(m)); ok(m['inside']>10,'After off and on the pill still shows new music',m); box('clear',wait=6)
+        box('play' if k==0 else 'next',wait=1); tap(x,y,5); im,m=shot(f'off{k}')
+        ok(not 60<=m.get('wide',0)<=250,f'Switched off, the bar is gone ({k+1})',m); tap(x,y,5); im,m=shot(f'on{k}'); ok(40<=m.get("wide",0)<=250,f'Switched on, it is back ({k+1})',m)
+    box('clear',wait=5); home(); box('play',wait=5); im,m=shot('again'); say('     ',json.dumps(m)); ok(m['inside']>10,'After off and on the pill still shows new music',m); box('clear',wait=5)
 def lock():
-    sh('input keyevent KEYCODE_SLEEP; sleep 5; input keyevent KEYCODE_WAKEUP; sleep 8'); im,m=shot('lock'); say('     ',json.dumps(m)); ok(100<=m.get('wide',0)<=112,'The pill is on the lock screen',m); ok(edge(m,35),'With its light edge',m)
-    sh(f'wm dismiss-keyguard; input swipe {W//2} {round(H*.93)} {W//2} {round(H*.25)} 300; sleep 4'); home()
+    sh('input keyevent KEYCODE_SLEEP; sleep 5; input keyevent KEYCODE_WAKEUP; sleep 3'); im,m=shot('lock',3); say('     ',json.dumps(m)); ok(100<=m.get('wide',0)<=112,'The pill is on the lock screen',m); ok(edge(m,35),'With its light edge',m)
+    sh(f'wm dismiss-keyguard; input swipe {W//2} {round(H*.93)} {W//2} {round(H*.25)} 300; sleep 3'); home()
 def swipes():
     sh('for k in 1 2 3; do cmd notification post -t "Letter $k" tag$k "Words $k" >/dev/null; done; sleep 2'); home(3); swipe(70,3,90,420,300,6); im,m=shot('nc'); d=dump(); say('     ',[v[0][:30] for v in d][:24])
     L=[v for v in d if re.search(r'Letter \d',v[0])]; ok(bool(L),'Notification Center opens and lists them',len(d))

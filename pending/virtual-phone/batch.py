@@ -1,7 +1,7 @@
 """Runs a list of taps on the phone itself in one go, a picture of the bar after each choice. batch.py <name> <file with steps>"""
 import sys,os,subprocess,struct,time
 from PIL import Image,ImageDraw,ImageFont
-S=os.environ['S']; ADB=[S+'/sdk/platform-tools/adb','-s','emulator-5554']
+S=os.environ['S']; ADB=[S+'/sdk/platform-tools/adb','-s',os.environ.get('ANDROID_SERIAL','emulator-5554')]
 name,steps=sys.argv[1],sys.argv[2]; O=f'{S}/opts/{name}'; os.makedirs(O,exist_ok=True); LOW=743
 W=1080; ROWS=int(os.environ.get('ROWS','200')); lines=[]; pics=[]
 def tap(x,y,w): lines.append(f'input tap {round(x*3)} {round(y*3)}; sleep {w}')

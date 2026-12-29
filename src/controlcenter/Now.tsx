@@ -203,8 +203,9 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
       setDetailed(open ? detailed.filter((k) => k !== n.key) : [...detailed, n.key]);
     };
     return (
-      <View style={styles.item}>
+      <View>
         <View style={styles.row}>
+          {/* The whole card is touched, up to its edges: the room round the words belongs to this. */}
           <Pressable
             accessibilityRole="button"
             accessibilityHint={stack ? 'Opens the stack. Touch and hold for more' : 'Touch and hold for more'}
@@ -241,7 +242,7 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
         </View>
         {/* As on an iPhone, the buttons stay out of sight until the notification is opened by its arrow. */}
         {open && (
-          <Rising style={styles.item}>
+          <Rising style={styles.below}>
             <Actions n={n} onSnoozed={() => gone([n])} />
           </Rising>
         )}
@@ -405,17 +406,17 @@ const styles = themed(() => ({
   mainText: { color: '#FFFFFF' },
   empty: { color: '#FFFFFF', fontSize: 13, textAlign: 'center' },
   history: { color: 'rgba(255,255,255,0.68)', fontSize: 11, textAlign: 'center' },
-  card: { padding: space.md, gap: space.sm, borderRadius: 28 },
+  card: { borderRadius: 28 },
   under: { height: 8, marginHorizontal: 16, borderBottomLeftRadius: 18, borderBottomRightRadius: 18 },
   underEdge: { borderTopWidth: 0, boxShadow: '0px 5px 10px rgba(90,74,138,0.14)' },
   underTwo: { marginHorizontal: 32, opacity: 0.7 },
   // Pushed to the bottom when the list is short.
   foot: { marginTop: 'auto' },
   appName: { flex: 1, color: '#FFFFFF', fontSize: 18, fontWeight: '700' },
-  item: { gap: space.xs },
+  below: { marginTop: space.xs - space.md, paddingHorizontal: space.md, paddingBottom: space.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  press: { flex: 1, minWidth: 0 },
-  arrow: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
+  press: { flex: 1, minWidth: 0, paddingVertical: space.md, paddingLeft: space.md },
+  arrow: { marginRight: space.md, width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
   words: { flex: 1, minWidth: 0 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   title: { flex: 1, color: '#FFFFFF', fontSize: 13, fontWeight: '700' },

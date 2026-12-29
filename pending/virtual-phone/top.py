@@ -2,7 +2,7 @@
 import os,sys,time,subprocess,struct
 sys.path.insert(0,os.environ['S'])
 import finger
-S=os.environ['S']; A=[S+'/sdk/platform-tools/adb','-s','emulator-5554']; W=1080; H=160
+S=os.environ['S']; A=[S+'/sdk/platform-tools/adb','-s',os.environ.get('ANDROID_SERIAL','emulator-5554')]; W=1080; H=160
 def sh(c,t=100): return subprocess.run(A+['shell',c],capture_output=True,text=True,timeout=t).stdout.strip()
 def series(act,secs):
     """pictures of the top for so many seconds, act() a moment after the first"""

@@ -18,12 +18,35 @@ The status bar:
 - Letters and pill move by the time that went, not by the number of pictures: on a busy phone they were late.
 - The phone app fills its whole window on Android 15 too, as Android 16 and later force it to anyway: there its page moved
   down by the height of the status bar while a centre lay over it.
+- Home from an app that fills the whole screen (a film, a game): the bar comes with the home screen's look, no longer with
+  that of the app before it (`StatusStrip.ownCame`).
+- A notification or a shortcut tapped in a centre: the bar keeps the centre's blur and tint until the app is really there
+  (`staying`); it showed the sharp wallpaper over the blurred page before.
+- An app whose colour is known gives it to the bar as its window arrives (`opens`), not only when Android tells of it; one
+  opened from the pill too (`Running.open`).
+- No picture is taken while a centre that was left still lies over the app that comes (`passing`): the bar turned dark for a
+  moment, and kept that dark colour for this app's next time.
+- Letters of an app that stand just under the bar no longer make stripes in it (`calm`).
+- Once a screen of the launcher is left, the bar looks for itself what is there (`look`, five times in five seconds): on a
+  busy phone Android tells of an app long after its page is there. An app may take 20 seconds to come before the bar goes.
+- The bar goes away only where Android's own is really gone (`bars`, asked of the window manager): on a busy phone the list
+  of windows still lacked Android's bar while an app opened, and that one was then to be seen alone for some seconds.
 
 Smoother and softer (Settings → Movement and touch shows what is there; without this APK it shows only Movement and
 Vibration Off/On):
 - An app opens out of the icon that was touched, in a circle, or as the phone does it (`Launching.kt`, `openAppFrom`);
   cloned and work apps and the launcher's own phone app too. A place that is not near the finger is not believed.
+- What else opens from a centre (a notification, a page of Android's Settings, the camera, a scanner, a shortcut of an app)
+  comes over it, out of the card or the button that was touched (`Launching.soft`). Android lets a see-through page, which
+  the centres are, fall off the screen while something else comes.
+- Home has its wallpaper and its icons in the first picture, also after a centre, the lock screen or a call that ended over
+  another app (`OwnScreens.passOn`). React Native took that for the end of the whole launcher and let go of all pictures.
 - What is behind a centre is blurred little by little as the page comes, and clears as it goes (`PanelActivity.blur`).
+- The blur can't stay missing any more: Android fades the first blur in by itself, seconds later on a busy phone, and the
+  last step of that could write over the launcher's own last value; that is said again for eight seconds (`PanelActivity.settle`).
+- A centre pulled down shortly after Home comes for sure: Android stops the one before it up to seconds later, and that
+  closed the new one too (`leftAt`, `pulledAt`). So does one pulled down in the moment the one before it goes up: a page
+  that has gone closes only itself, by its number (`panelGone`).
 - The swipe back from the side takes a centre along with the finger (Android 14 and later, `onPanelBack`); taken back, the
   page comes back. A page that did nothing about Back for 700 ms is closed by the next one.
 - A light tick of its own for each thing that happens, soft or strong (`Feel.kt`); without a motor that can do that, the

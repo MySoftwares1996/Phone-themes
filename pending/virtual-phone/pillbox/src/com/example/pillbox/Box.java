@@ -83,7 +83,7 @@ public class Box extends Service {
       case "ring": nm().notify(14, new Notification.Builder(this, "high").setSmallIcon(android.R.drawable.sym_action_call).setOngoing(true).setCategory(Notification.CATEGORY_CALL).setContentTitle("Asha").setContentText("Incoming call")
           .setFullScreenIntent(PendingIntent.getActivity(this, 5, new Intent(this, Front.class), PendingIntent.FLAG_IMMUTABLE), true).addAction(act("Answer", "ringoff")).build()); break;
       case "ringoff": nm().cancel(14); break;
-      case "plain": nm().notify(6, note("Hello", "A message").build()); break;
+      case "plain": nm().notify(6, note("Hello", "Opens a yellow page").setAutoCancel(true).setContentIntent(PendingIntent.getActivity(this, 7, new Intent(this, Front.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK), PendingIntent.FLAG_IMMUTABLE)).build()); break;
       case "clear": runs = false; nm().cancelAll(); on = false; s.setActive(false); stopForeground(true); stopSelf(); break;
     }
     return START_NOT_STICKY;

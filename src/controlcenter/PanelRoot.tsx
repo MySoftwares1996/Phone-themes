@@ -5,10 +5,17 @@ import { BackHandler, View, StyleSheet } from 'react-native';
 
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { SafeArea } from '../design/SafeArea';
+import { LauncherKit } from '../../modules/launcher-kit';
 import { Panel, type PanelKind } from './Panel';
 
+/** One that is pulled down in the moment this one goes stays: closed by its number, not as "the one in front". */
+function close(page?: number) {
+  if (page !== undefined && LauncherKit?.panelGone) LauncherKit.panelGone(page);
+  else BackHandler.exitApp();
+}
+
 /** PanelActivity's screen ("panel"): a centre opened from the top of any screen. Closing goes back to that screen. */
-export function PanelRoot({ panel, blurred }: { panel?: PanelKind; blurred?: boolean }) {
+export function PanelRoot({ panel, blurred, page }: { panel?: PanelKind; blurred?: boolean; page?: number }) {
   // Switched off in Settings, yet swiped for from the top of the screen: Android's own comes down instead.
   const [off] = useState(() => !storedOptions()[panel === 'notifications' ? 'notificationCenter' : 'controlCenter']);
   useEffect(() => {
@@ -20,7 +27,7 @@ export function PanelRoot({ panel, blurred }: { panel?: PanelKind; blurred?: boo
   return (
     <SafeArea>
       <View style={styles.fill}>
-        <Panel kind={panel === 'notifications' ? 'notifications' : 'controls'} onClose={() => BackHandler.exitApp()} blurred={blurred} />
+        <Panel kind={panel === 'notifications' ? 'notifications' : 'controls'} onClose={() => close(page)} blurred={blurred} />
         <ConfirmDialog />
       </View>
     </SafeArea>
