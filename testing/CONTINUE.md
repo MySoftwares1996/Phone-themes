@@ -13,15 +13,15 @@ Fetch and check out this branch. Commit and push on this same branch only. No pu
 
 State of 30 Dec, 01:53 AM (India time):
 - 14 of 41 tests passed, 0 failed, 13 repaired and to be tried again, 11 being tested, 3 waiting.
-- Last work: rec5 is built and tested on two virtual phones, half of the tests each; the app is compiled fully there first, as the phone stood still for ten seconds at a time
+- Last work: Bulk run of rec5 on two virtual phones; repairs for the next test version (rec6) are already in the code: home screen picture first, Android's own bar hidden earlier
 - Test version: rec5 (code of 30 Dec, 1:25 am)
 - APK: not started; it starts when every test has passed (workflow android-apk.yml, by hand, see testing/PLAN.md)
 
 Read first, in this order: testing/STATUS.md, testing/PLAN.md, AGENTS.md, pending/HANDOVER.md, pending/README.md.
 
 Do these steps next:
-1. Finish the bulk run of rec5 with pending/virtual-phone/t_rec.py: parts recents cards menu ways_out from_app on one phone, opening centres switch buttons signs running on a second one
-2. Repair what fails, build once, run only those parts again, until all pass
+1. Let the bulk run of rec5 end and look at each result and picture
+2. Build rec6 and run only what failed or was not proven, one phone at a time for the opening of apps: t_rec.py setup recents opening, Split View in menu, and what else fails
 3. Random use for some minutes: stress.py
 4. bash scripts/check.sh, commit, push
 5. Start the APK build and send its link
@@ -32,8 +32,8 @@ Still to test (never repeat a test that has passed):
 - R9: Menu: Floating window, Split View (Your phone's own floating windows can't be tried here; split view needs a longer wait there)
 - R10: Back, Home, a tap beside the cards, screen off: the list goes
 - R11: The list from inside another app
-- O1: An app grows out of its icon, no black in between
-- O2: The phone app opens in its own colour, not black
+- O1: An app grows out of its icon, no black in between (tried again with one phone alone)
+- O2: The phone app opens in its own colour, not black (only too slow with two phones at once; tried again with one phone alone)
 - N1: Right to left goes to the Control Center, left to right goes back, no loop
 - N2: Darkness and blur come together, in one soft movement
 - N3: The phone’s own panel is never left open, hotspot button says how it stands

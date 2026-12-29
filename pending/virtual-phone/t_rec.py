@@ -112,10 +112,10 @@ def opening():
     """An app out of its icon, filmed; the launcher's own phone app; and the bar on the way."""
     b=Sheet('rec-grow',9)
     for name,x,y,who in (('phone app',52,745,'DialerActivity'),('last one',308,745,'')):
-        home(); time.sleep(1.5); note(name); tap(x,y); r=changes(26,4); [b.add(im,f'{name} {t:.1f}s') for t,im in pick(r,13)]; until(lambda: who in top() and 'MainActivity' not in top() and not ours(),25); said(); says(who in top() and 'MainActivity' not in top() and not ours(),f'{name} opens',top())
+        home(); time.sleep(1.5); note(name); tap(x,y); r=changes(26,4); [b.add(im,f'{name} {t:.1f}s') for t,im in pick(r,13)]; until(lambda: who in top() and 'MainActivity' not in top() and not ours(),90); said(); says(who in top() and 'MainActivity' not in top() and not ours(),f'{name} opens',top())
         if who: im=look(); says(light(im,X,420,20)>150,'the phone app is light, as the phone is',round(light(im,X,420,20)))
     # Out of the App Library.
-    home(); time.sleep(1); a=look(); move(60,500,300,320,500); up(); im=b.add(still(20,1.5,a),'App Library'); note('App Library'); a=look(); tap(75,230); r=changes(26,4); [b.add(im,f'library {t:.1f}s') for t,im in pick(r,9)]; until(lambda: 'MainActivity' not in top() and not ours(),25); said(); says('MainActivity' not in top() and not ours(),'an app opens out of the App Library',top())
+    home(); time.sleep(1); a=look(); move(60,500,300,320,500); up(); im=b.add(still(20,1.5,a),'App Library'); note('App Library'); a=look(); tap(75,230); r=changes(26,4); [b.add(im,f'library {t:.1f}s') for t,im in pick(r,9)]; until(lambda: 'MainActivity' not in top() and not ours(),90); said(); says('MainActivity' not in top() and not ours(),'an app opens out of the App Library',top())
     home(); b.save()
 def centres():
     b=Sheet('rec-centre',9); home(); time.sleep(1); note('centres')

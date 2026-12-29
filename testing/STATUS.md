@@ -4,13 +4,13 @@
 
 **14 of 41 passed**, 0 failed, 13 repaired and to be tried again, 11 being tested, 3 waiting.
 
-- Now: rec5 is built and tested on two virtual phones, half of the tests each; the app is compiled fully there first, as the phone stood still for ten seconds at a time
+- Now: Bulk run of rec5 on two virtual phones; repairs for the next test version (rec6) are already in the code: home screen picture first, Android's own bar hidden earlier
 - Test version: rec5 (code of 30 Dec, 1:25 am)
 
 ## Next steps
 
-1. Finish the bulk run of rec5 with pending/virtual-phone/t_rec.py: parts recents cards menu ways_out from_app on one phone, opening centres switch buttons signs running on a second one
-2. Repair what fails, build once, run only those parts again, until all pass
+1. Let the bulk run of rec5 end and look at each result and picture
+2. Build rec6 and run only what failed or was not proven, one phone at a time for the opening of apps: t_rec.py setup recents opening, Split View in menu, and what else fails
 3. Random use for some minutes: stress.py
 4. bash scripts/check.sh, commit, push
 5. Start the APK build and send its link
@@ -34,7 +34,7 @@
 | R5 | Swipe a card down: locked, once more: unlocked; a locked one can’t be closed | ✅ passed |  (30 Dec, 01:40 AM) |
 | R6 | “Close all” at the bottom closes all but the locked ones | 🔵 being tested |  (30 Dec, 01:15 AM) |
 | R7 | Touch and hold, three dots: the menu; Back shuts only the menu | ✅ passed |  (30 Dec, 01:43 AM) |
-| R8 | Menu: Lock, Hide content, App info, Manage | ✅ passed |  (30 Dec, 01:50 AM) |
+| R8 | Menu: Lock, Hide content, App info, Manage | ✅ passed |  (30 Dec, 01:53 AM) |
 | R9 | Menu: Floating window, Split View | 🔵 being tested | Your phone's own floating windows can't be tried here; split view needs a longer wait there (30 Dec, 01:50 AM) |
 | R10 | Back, Home, a tap beside the cards, screen off: the list goes | 🔵 being tested |  (30 Dec, 01:15 AM) |
 | R11 | The list from inside another app | 🔵 being tested |  (30 Dec, 01:15 AM) |
@@ -43,8 +43,8 @@
 
 | | Test | Result | Last word |
 |---|---|---|---|
-| O1 | An app grows out of its icon, no black in between | 🔵 being tested |  (30 Dec, 01:15 AM) |
-| O2 | The phone app opens in its own colour, not black | 🔵 being tested |  (30 Dec, 01:15 AM) |
+| O1 | An app grows out of its icon, no black in between | 🔵 being tested | tried again with one phone alone (30 Dec, 01:53 AM) |
+| O2 | The phone app opens in its own colour, not black | 🔵 being tested | only too slow with two phones at once; tried again with one phone alone (30 Dec, 01:53 AM) |
 
 ## Notification Center and Control Center
 
