@@ -1,6 +1,6 @@
 # Testing status
 
-**30 Dec, 04:41 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
+**30 Dec, 04:43 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
 **28 of 41 passed**, 0 failed, 9 repaired and to be tried again, 2 being tested, 2 waiting.
 
@@ -124,4 +124,6 @@ Seconds since its start, result, what was asked:
 Seconds since its start, result, what was asked:
 
 ```
+388s PASS swipe up and hold opens the list
+413s FAIL a second one, straight after the first
 ```
