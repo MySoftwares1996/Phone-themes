@@ -1,6 +1,6 @@
 # Testing status
 
-**30 Dec, 01:51 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
+**30 Dec, 01:53 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
 **14 of 41 passed**, 0 failed, 13 repaired and to be tried again, 11 being tested, 3 waiting.
 
@@ -110,6 +110,7 @@ Seconds since its start, result, what was asked:
 516s FAIL App info opens com.android.settings/com.android.settings.spa.SpaActivity
 699s PASS Manage opens the page in Settings com.phonethemes.launcher/com.phonethemes.launcher.MainActivity
 1014s PASS Back: home again com.phonethemes.launcher/com.phonethemes.launcher.MainActivity
+1081s PASS Home: home again com.phonethemes.launcher/com.phonethemes.launcher.MainActivity
 ```
 
 ## The bulk run on virtual phone 2 is going on
@@ -117,4 +118,7 @@ Seconds since its start, result, what was asked:
 Seconds since its start, result, what was asked:
 
 ```
+405s FAIL phone app opens mCurrentFocus=null
+405s PASS the phone app is light, as the phone is 199
+459s FAIL last one opens com.phonethemes.launcher/com.phonethemes.launcher.MainActivity
 ```
