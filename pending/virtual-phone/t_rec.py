@@ -44,33 +44,52 @@ def opened(most=14):
     return look()
 def pill(im):
     c=im.crop((int((X-34)*3),int((PILL-9)*3),int((X+34)*3),int((PILL+9)*3))).convert('L').tobytes(); return max(c)-min(c)>90
-def edge(b=None,name='up and hold'):
-    """The finger comes up from the bottom edge and rests: filmed from its first millimetre."""
-    home(); time.sleep(1); note(name); up_hold(); r=changes(12,3); up()
-    if b: [b.add(im,f'{name} {t:.1f}s') for t,im in pick(r,7)]
-    return opened()
+def until(what,most=14,every=.5):
+    """Waits for it: this phone answers when it can."""
+    t=time.time()
+    while time.time()-t<most:
+        v=what()
+        if v: return v
+        time.sleep(every)
+    return what()
+def edge(b=None,name='up and hold',film=12,tries=3):
+    """The finger comes up from the bottom edge and rests: filmed from its first millimetre. Every time has to open the list."""
+    for n in range(tries):
+        home(); time.sleep(1); note(name); up_hold(); r=changes(film,3); up()
+        if b and n==0: [b.add(im,f'{name} {t:.1f}s') for t,im in pick(r,7)]
+        im=opened()
+        if ours() and pill(im): break
+        said('recents',4); MISSED.append(name); im.resize((360,791)).save(f'{S}/snap/missed-{len(MISSED)}.png')
+    return im
+MISSED=[]
 def recents():
     b=Sheet('rec-open',8); im=edge(b); b.add(im,'lifted'); said(); says(ours() and pill(im),'swipe up and hold opens the list')
     # Never a moment without the home screen, the cards or something between the two: a bare or black picture has no spread.
+    # At once again, as the list from just before still goes: the finger wants it back.
+    sh('input keyevent KEYCODE_HOME'); time.sleep(.6); note('up and hold again, at once'); up_hold(); time.sleep(5); b.add(look(),'again, still held'); up(); im=opened(); b.add(im,'again, lifted'); said(); says(ours() and pill(im),'a second one, straight after the first')
     b.save(); return im
 def cards():
     b=Sheet('rec-cards',8); im=edge(); b.add(im,'open'); n=listed('recentsLocked') or []
     a=look(); drag(X-60,MID,X+150,MID,260); b.add(still(before=a),'to the older one'); a=look(); drag(X+60,MID,X-150,MID,260); b.add(still(before=a),'back again')
-    move(X,MID+100,700,X,MID-60); time.sleep(1.2); b.add(look(),'pulled down, held'); up(); time.sleep(2.5); b.add(look(),'let go: locked'); l=listed('recentsLocked') or []; says(len(l)==len(n)+1,'pulled down: locked',l)
+    move(X,MID+100,700,X,MID-60); time.sleep(1.2); b.add(look(),'pulled down, held'); up(); l=until(lambda: (lambda l: len(l)==len(n)+1 and l)(listed('recentsLocked') or [])) or []; b.add(look(),'let go: locked'); says(len(l)==len(n)+1,'pulled down: locked',l)
     move(X,MID-140,500,X,MID+60); time.sleep(1); b.add(look(),'locked, pulled up'); up(); time.sleep(2); b.add(look(),'comes back'); c0=dict(listed('recentsClosedAt') or {}); says(l and l[-1] not in c0 or c0.get(l[-1] if l else '',0)<time.time()*1000-9e4,'a locked one is not closed')
-    drag(X,MID-60,X,MID+100,600,300); time.sleep(2.5); says(len(listed('recentsLocked') or [])==len(n),'pulled down again: unlocked')
-    move(X,MID-150,450,X,MID+100); time.sleep(1); b.add(look(),'pulled up, held'); up(); time.sleep(.4); b.add(look(),'let go'); time.sleep(3); b.add(look(),'closed'); c=listed('recentsClosedAt') or {}; new=[k for k in c if c[k]!=c0.get(k)]; says(len(new)==1,'thrown up: closed',new); said(n=8)
+    drag(X,MID-60,X,MID+100,600,300); says(until(lambda: len(listed('recentsLocked') or [])==len(n)),'pulled down again: unlocked')
+    move(X,MID-150,450,X,MID+100); time.sleep(1); b.add(look(),'pulled up, held'); up(); time.sleep(.4); b.add(look(),'let go'); new=until(lambda: [k for k,v in (listed('recentsClosedAt') or {}).items() if v!=c0.get(k)]); time.sleep(1.5); b.add(look(),'closed'); says(len(new)==1,'thrown up: closed',new); said(n=8)
     b.save()
+HOME=[None]
 def menu():
-    b=Sheet('rec-menu',8); im=edge(); a=look(); put(X,MID); time.sleep(2.2); up(); b.add(still(before=a),'held: menu'); sh('input keyevent KEYCODE_BACK'); time.sleep(2); b.add(look(),'Back: menu shut'); says(ours(),'Back shuts only the menu')
-    im=look(); tap(X+CW/2-14,TOPY-32); time.sleep(2); m=b.add(look(),'three dots'); 
+    home(); HOME[0]=still(); b=Sheet('rec-menu',8); im=edge(); a=look(); put(X,MID); time.sleep(2.2); up(); m=b.add(still(before=a),'held: menu'); sh('input keyevent KEYCODE_BACK'); b.add(still(before=m),'Back: menu shut'); says(ours(),'Back shuts only the menu')
+    def dots(): a=look(); tap(X+CW/2-14,TOPY-32); return still(before=a)
+    m=b.add(dots(),'three dots')
+    
     y0=menu_top(m); print('menu from',y0); rows={n:y0+8+50*i+25+(9 if i>1 else 0) for i,n in enumerate(('float','split','lock','hide','info','manage'))}
-    tap(X,rows['hide']); time.sleep(3); b.add(look(),'Hide content'); h=listed('recentsHidden') or []; says(len(h)==1,'Hide content',h)
-    tap(X+CW/2-14,TOPY-32); time.sleep(2); tap(X,rows['hide']); time.sleep(2.5); b.add(look(),'Show content'); says(not listed('recentsHidden'),'Show content')
-    tap(X+CW/2-14,TOPY-32); time.sleep(2); tap(X,rows['info']); ok=front('ettings',30); time.sleep(4); b.add(look(),'App info'); says(ok and not ours(),'App info opens',top()); said(n=6)
-    edge(); tap(X+CW/2-14,TOPY-32); time.sleep(2); tap(X,rows['manage']); time.sleep(9); b.add(still(),'Manage'); says(not ours() and 'MainActivity' in top(),'Manage opens the page in Settings',top())
-    home(); edge(); tap(X+CW/2-14,TOPY-32); time.sleep(2); tap(X,rows['float']); time.sleep(7); b.add(look(),'Floating window'); time.sleep(8); b.add(look(),'8 s later'); said(n=8); print(sh("dumpsys activity activities | grep -E 'mode=freeform|windowingMode=5|mWindowingMode=freeform' | head -4"))
-    home(); time.sleep(2); edge(); tap(X+CW/2-14,TOPY-32); time.sleep(2); tap(X,rows['split']); time.sleep(4); b.add(look(),'Split View: choose'); tap(X,MID); time.sleep(12); b.add(look(),'the two'); said(n=8); print(sh("dumpsys activity activities | grep -oE 'mode=multi-window|split-screen[a-z-]*' | sort | uniq -c | head -4")); home(); b.save()
+    tap(X,rows['hide']); h=until(lambda: listed('recentsHidden')) or []; b.add(still(),'Hide content'); says(len(h)==1,'Hide content',h)
+    dots(); tap(X,rows['hide']); ok=until(lambda: not listed('recentsHidden')); b.add(still(),'Show content'); says(ok,'Show content')
+    dots(); tap(X,rows['lock']); l=until(lambda: listed('recentsLocked')) or []; b.add(still(),'Lock'); says(len(l)==1,'Lock',l); dots(); tap(X,rows['lock']); says(until(lambda: not listed('recentsLocked')),'Unlock'); still()
+    dots(); tap(X,rows['info']); ok=front('ettings',30); time.sleep(4); b.add(look(),'App info'); says(ok and not ours(),'App info opens',top()); said(n=6)
+    im=edge(); dots(); tap(X,rows['manage']); until(lambda: not ours()); time.sleep(6); m=b.add(still(),'Manage'); says(not ours() and 'MainActivity' in top() and far(m,HOME[0]),'Manage opens the page in Settings',top())
+    home(); edge(); dots(); tap(X,rows['float']); time.sleep(7); b.add(look(),'Floating window'); time.sleep(8); b.add(look(),'8 s later'); said(n=8); print(sh("dumpsys activity activities | grep -E 'mode=freeform|windowingMode=5|mWindowingMode=freeform' | head -4"))
+    home(); time.sleep(2); edge(); dots(); tap(X,rows['split']); b.add(still(),'Split View: choose'); tap(X,MID); time.sleep(12); b.add(look(),'the two'); said(n=8); print(sh("dumpsys activity activities | grep -oE 'mode=multi-window|split-screen[a-z-]*' | sort | uniq -c | head -4")); home(); b.save()
 def menu_top(im):
     """The menu's upper edge, by its light or dark box beside the middle of the card."""
     col=[mean(im,X+20,y,2) for y in range(90,420,3)]; best=max(range(1,len(col)),key=lambda i:abs(col[i]-col[i-1])); return 90+3*best

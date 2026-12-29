@@ -7,9 +7,12 @@ import android.content.Intent
 import android.content.pm.LauncherApps
 import android.graphics.Rect
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.os.UserHandle
 import android.view.MotionEvent
+import android.util.Log
 import android.view.View
 import org.json.JSONObject
 import kotlin.math.roundToInt
@@ -24,6 +27,8 @@ object Launching {
   private const val SIDE = 12f
   /** A touch longer ago than this (ms) has nothing to do with the app that opens now. A busy phone answers late. */
   private const val JUST_NOW = 5000L
+
+  private val main = Handler(Looper.getMainLooper())
 
   @Volatile private var x = 0f
   @Volatile private var y = 0f
@@ -76,11 +81,38 @@ object Launching {
     return how(page, place, way)
   }
 
-  /** [user]: another profile's, for a cloned or a work app. False when there is no such app. */
+  /**
+   * [user]: another profile's, for a cloned or a work app. False when there is no such app. JavaScript asks on a thread of
+   * its own; windows belong to the main one (made on another, Android ended the app as they moved).
+   */
   fun open(context: Context, screen: Activity?, name: String, user: UserHandle?, place: List<Double>, way: String): Boolean {
+    if (!there(context, name, user)) return false
+    main.post {
+      runCatching { if (!bring(context, screen, name, user, place, way)) Log.w("PhoneThemes", "opening: nothing came") }
+        .onFailure { Log.w("PhoneThemes", "opening: ${it.javaClass.simpleName}") }
+    }
+    return true
+  }
+
+  private fun there(context: Context, name: String, user: UserHandle?): Boolean = when {
+    user != null -> runCatching { context.getSystemService(LauncherApps::class.java).getActivityList(name, user).isNotEmpty() }.getOrDefault(false)
+    name == OWN_PHONE -> true
+    else -> context.packageManager.getLaunchIntentForPackage(name) != null
+  }
+
+  private fun bring(context: Context, screen: Activity?, name: String, user: UserHandle?, place: List<Double>, way: String): Boolean {
     val page = screen?.window?.peekDecorView()
     val icon = page?.let { from(it, place) }
-    val options = if (page != null && icon != null) how(page, icon, way)?.toBundle() else null
+    if (way == "icon" && screen != null && icon != null && OwnScreens.front === screen && screen.javaClass.simpleName == "MainActivity") {
+      // Its place on the page is its place on the screen: that page reaches from edge to edge.
+      RecentApps.grow(screen, name, name == OWN_PHONE, icon) {
+        start(context, screen, name, user, icon, ActivityOptions.makeCustomAnimation(screen, 0, 0).toBundle())
+      }?.let { return it }
+    }
+    return start(context, screen, name, user, icon, if (page != null && icon != null) how(page, icon, way)?.toBundle() else null)
+  }
+
+  private fun start(context: Context, screen: Activity?, name: String, user: UserHandle?, icon: Rect?, options: android.os.Bundle?): Boolean {
     if (name != OWN_PHONE) OwnScreens.strip?.opens(name)
     if (user != null) {
       val apps = context.getSystemService(LauncherApps::class.java)

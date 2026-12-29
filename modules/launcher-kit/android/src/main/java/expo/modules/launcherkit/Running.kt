@@ -1,11 +1,13 @@
 package expo.modules.launcherkit
 
+import android.accessibilityservice.AccessibilityService
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.media.MediaMetadata
@@ -177,7 +179,7 @@ internal class Running(private val context: Context, private val told: Told) {
       app, sbn.isOngoing, seen && (sbn.packageName != context.packageName || !sbn.isOngoing), sbn.postTime,
       sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0, media,
       if (media) runCatching { pictureOf(sbn.notification) }.getOrNull() else null,
-      if (seen) small(app, sbn.notification) else null, act, since,
+      if (seen) pic(AppIcons.of(context, app, sbn.notification, smallSize)) else null, act, since,
     )
   }
 
@@ -316,18 +318,21 @@ internal class Running(private val context: Context, private val told: Told) {
       a.title = a.text
       a.text = line(x, Notification.EXTRA_SUB_TEXT, Notification.EXTRA_BIG_TEXT).takeIf { it != a.title }.orEmpty()
     }
+    // "“Screen recording” is running in the background": there is room for what it is, not for the whole sentence.
+    RUNS.find(a.title)?.let { a.title = it.groupValues[1].trim() }
     if (a.title.isEmpty()) a.title = label(app)
     if (a.text == a.title) a.text = ""
 
     val arrow = if (guides) runCatching { pictureOf(n) }.getOrNull() else null
     a.icon = when {
       arrow != null -> Pic(AppIcons.sign(arrow, bigSize, n.color))
-      recording -> Pic(AppIcons.mark(n.smallIcon?.loadDrawable(context), bigSize, RED))
-      else -> big(app, n)
+      recording -> pic(AppIcons.recording(bigSize, RED))
+      else -> pic(AppIcons.of(context, app, n, bigSize))
     }
     a.colour = if (recording) AppIcons.onBlack(RED) else colourOf(app, n)
-    if (a.steps > 0 && a.who == null) a.who = n.smallIcon?.loadDrawable(context)?.let { Pic(AppIcons.silhouette(it, (17 * density).toInt())) }
-    a.keys = if (recording && channel == "screen-recording") listOf(Act.Key("Stop", true) { ScreenRecordService.stop(context) }) else keysOf(n, call)
+    if (a.steps > 0 && a.who == null) a.who = n.smallIcon?.loadDrawable(context)?.takeIf { AppIcons.look(it).kind == AppIcons.Kind.SHAPE }?.let { Pic(AppIcons.silhouette(it, (17 * density).toInt())) }
+    a.keys = if (recording && channel == "screen-recording") listOf(Act.Key("Stop", true) { ScreenRecordService.stop(context) })
+    else keysOf(n, call).ifEmpty { if (ongoing && recorder(sbn.packageName)) listOf(Act.Key("Stop", true, press = ::stopRecorder)) else emptyList() }
     // A tap on the launcher's own recording stops it: only its button may.
     a.open = if (recording) null else ({ open(n, sbn.packageName) })
     return a
@@ -448,30 +453,19 @@ internal class Running(private val context: Context, private val told: Told) {
 
   // ---- Its looks ----
 
-  private val names = HashMap<String, Boolean>()
-  private val bigs = object : LinkedHashMap<String, Pic>(16, 0.75f, true) {
-    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pic>?) = size > 16
-  }
-  private val smalls = object : LinkedHashMap<String, Pic>(16, 0.75f, true) {
-    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pic>?) = size > 40
+  /** The same picture for the same icon: another one would come in anew each time its app says something. */
+  private val pics = object : LinkedHashMap<Bitmap, Pic>(32, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Bitmap, Pic>?) = size > 60
   }
   private val colours = HashMap<String, Int>()
 
-  /** An app the person knows by its icon. Android's own parts have none: they show the sign in their notification. */
-  private fun named(app: String) = app == RecentsOverride.DIALER || app == context.packageName ||
-    names.getOrPut(app) { runCatching { pm.getLaunchIntentForPackage(app) != null }.getOrDefault(false) }
-
-  private fun tile(app: String, n: Notification, px: Int): Pic =
-    Pic((if (named(app)) AppIcons.of(context, app, px) else null) ?: AppIcons.mark(n.smallIcon?.loadDrawable(context), px, n.color))
-
-  private fun big(app: String, n: Notification) = bigs.getOrPut(app) { tile(app, n, bigSize) }
-  private fun small(app: String, n: Notification) = smalls.getOrPut(app) { tile(app, n, smallSize) }
+  private fun pic(of: Bitmap) = pics.getOrPut(of) { Pic(of) }
 
   private fun colourOf(app: String, n: Notification): Int {
     val hsv = FloatArray(3)
     if (n.color != Notification.COLOR_DEFAULT) Color.colorToHSV(n.color, hsv)
     if (hsv[1] > 0.25f) return AppIcons.onBlack(n.color)
-    return colours.getOrPut(app) { AppIcons.onBlack((if (named(app)) AppIcons.of(context, app, smallSize) else null)?.let(AppIcons::vivid) ?: Color.WHITE) }
+    return colours.getOrPut(app) { AppIcons.onBlack((if (AppIcons.isKnown(context, app)) AppIcons.of(context, app, smallSize) else null)?.let(AppIcons::vivid) ?: Color.WHITE) }
   }
 
   private fun pictureOf(n: Notification): Bitmap? {
@@ -499,6 +493,17 @@ internal class Running(private val context: Context, private val told: Told) {
   }
 
   private fun key(words: String, red: Boolean, press: PendingIntent) = Act.Key(words, red) { send(press) }
+
+  /** The phone's own screen recorder. */
+  private fun recorder(app: String) = SCREEN.containsMatchIn(app) &&
+    runCatching { pm.getApplicationInfo(app, 0).flags and ApplicationInfo.FLAG_SYSTEM != 0 }.getOrDefault(false)
+
+  /** It gives its notification no button. Its switch in the phone's quick settings ends the recording, and is pressed there. */
+  private fun stopRecorder() {
+    OwnScreens.strip?.fold()
+    val service = context as? AccessibilityService ?: return
+    main.postDelayed({ QuickTap.press(service, "record", null) }, 380)
+  }
 
   private fun send(what: PendingIntent?) {
     // It opens a screen of its own: the card is not to lie over it.
@@ -657,7 +662,7 @@ internal class Running(private val context: Context, private val told: Told) {
     return a
   }
 
-  private fun tileOf(app: String) = bigs.getOrPut(app) { Pic(AppIcons.of(context, app, bigSize) ?: AppIcons.mark(null, bigSize, 0)) }
+  private fun tileOf(app: String) = pic(AppIcons.player(context, app, bigSize))
 
   private fun MediaMetadata.text(vararg keys: String) =
     keys.firstNotNullOfOrNull { getText(it)?.toString()?.trim()?.takeIf { t -> t.isNotEmpty() } }.orEmpty()
@@ -777,6 +782,8 @@ internal class Running(private val context: Context, private val told: Told) {
 
     private val SPACES = Regex("\\s+")
     private val ENDS = Regex("\\b(hang ?up|end|end call|leave|disconnect)\\b", RegexOption.IGNORE_CASE)
+    private val RUNS = Regex("^[\"“”'‘’«](.{2,40}?)[\"“”'‘’»] is (?:still )?(?:running|active|recording|in use)\\b.*", RegexOption.IGNORE_CASE)
+    private val SCREEN = Regex("screen.?rec", RegexOption.IGNORE_CASE)
     private val STEPS_WALKED = Regex("\\bsteps?\\b|\\bkcal\\b|\\bcalories\\b", RegexOption.IGNORE_CASE)
     private val WAY = Regex("(?<![\\d.,])(\\d{1,4}(?:[.,]\\d{1,2})?)\\s?(m|km|mi|ft|yd)\\b(?!\\s?(?:in|/))", RegexOption.IGNORE_CASE)
     private val HOURS = Regex("(?<![\\d.,])(\\d{1,2})\\s?(?:h|hr|hrs|hour|hours)\\b(?:\\s?(\\d{1,2})\\s?(?:m|min|mins|minutes)\\b)?", RegexOption.IGNORE_CASE)

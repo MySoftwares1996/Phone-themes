@@ -227,7 +227,7 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
             onLongPress={() => setHeld({ n, list: [n, ...behind] })}
           >
             <View>
-              <AppBadge packageName={n.packageName} size={42} />
+              <AppBadge packageName={n.packageName} sign={n.icon} size={42} />
               {stack && (
                 <View style={styles.count}>
                   <Text style={styles.countText}>{behind.length + 1}</Text>

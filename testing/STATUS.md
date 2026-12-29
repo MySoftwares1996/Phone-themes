@@ -1,27 +1,25 @@
 # Testing status
 
-**30 Dec, 01:08 AM** (India time), renewed every 5 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
+**30 Dec, 01:09 AM** (India time), renewed every 5 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
-**5 of 40 passed**, 7 failed, 9 repaired and to be tried again, 6 being tested, 13 waiting.
+**7 of 41 passed**, 0 failed, 17 repaired and to be tried again, 6 being tested, 11 waiting.
 
-- Now: going through the three films once more in close-up; the bulk test of the first version runs beside it
-- Test version: rec3 (code of 29 Dec, 11:45 pm); the next one, rec4, takes in every repair since then
+- Now: every repair is in the code and saved; test version rec4 is being built
+- Test version: rec4 (code of 30 Dec, 1:15 am)
 
 ## Next steps
 
-1. Look through the three films, note every fault here as V1, V2, …
-2. Repair them all in the code, together with the repairs marked 🟡
-3. One new test version (`mk.sh rec4`) and one bulk run: `t_rec.py`
-4. Repair what fails, run only those parts again, until all pass
-5. `bash scripts/check.sh`, commit, push
-6. Build the APK (`android-apk.yml`) and send its link to the owner
+1. One bulk run of rec4: t_rec.py, all parts
+2. Repair what fails, run only those parts again, until all pass
+3. Random use for some minutes: stress.py
+4. Build the APK (android-apk.yml) and send its link to the owner
 
 ## Computer checks
 
 | | Test | Result | Last word |
 |---|---|---|---|
-| C1 | Types, lint, all logic and page tests, app bundle | ⬜ waiting | has to run again after the last change |
-| C2 | Native code compiles for the test version | ⬜ waiting |  |
+| C1 | Types, lint, all logic and page tests, app bundle | ✅ passed | after the last change (30 Dec, 01:09 AM) |
+| C2 | Native code compiles for the test version | ✅ passed |  (30 Dec, 01:09 AM) |
 | C3 | Names under the Control Center’s buttons: none cut, every size | ✅ passed | seen with the owner’s buttons, with two pages, on a small screen |
 
 ## Recent apps
@@ -71,18 +69,19 @@
 | V0 | All three films looked through, picture by picture | ✅ passed | 20 faults and improvements found, V1 to V20 (30 Dec, 12:56 AM) |
 | V1 | White block instead of the recorder's symbol: pill, card, status bar | 🟡 repaired, try again | same repair as S1 (30 Dec, 12:57 AM) |
 | V2 | The pill's card shows a cut title with quotation marks | 🟡 repaired, try again | called by its plain name (30 Dec, 12:57 AM) |
-| V3 | Calculator button: “The phone could not do that.” | ❌ failed | seen on the owner's phone (30 Dec, 12:57 AM) |
-| V4 | That message pushes the whole Control Center down | ❌ failed | it has to lie over the page (30 Dec, 12:57 AM) |
-| V5 | Flight mode and hotspot: the phone's own panel is to be seen for two seconds | ❌ failed | it needs a cover (30 Dec, 12:57 AM) |
+| V3 | Calculator button: “The phone could not do that.” | 🟡 repaired, try again | in rec4 (30 Dec, 01:09 AM) |
+| V4 | That message pushes the whole Control Center down | 🟡 repaired, try again | in rec4 (30 Dec, 01:09 AM) |
+| V5 | Flight mode and hotspot: the phone's own panel is to be seen for two seconds | 🟡 repaired, try again | in rec4 (30 Dec, 01:09 AM) |
 | V6 | Dark band behind the status bar over the Control Center | 🟡 repaired, try again | repaired after the film of 29 Dec (30 Dec, 12:57 AM) |
 | V7 | Going to recent apps: bare wallpaper, then two pages through each other | 🟡 repaired, try again | new recent apps (30 Dec, 12:57 AM) |
 | V8 | Centres open in two steps: first blurred and bright, then dark | 🟡 repaired, try again | both come together now (30 Dec, 12:57 AM) |
 | V9 | Apps slide in from the right with a black gap (phone, camera, Chrome, Photos) | 🟡 repaired, try again | they grow out of the icon now (30 Dec, 12:57 AM) |
 | V10 | An app opened from the App Library slides in from the right | ⬜ waiting | same code as from the home screen, to be proven there (30 Dec, 12:57 AM) |
-| V11 | Lock screen, clock “Middle” or “Lower”: hidden behind the wallpaper | ❌ failed | seen in the film (30 Dec, 12:57 AM) |
-| V12 | Lock screen, clock at the top: almost half of the numbers behind the wallpaper | ❌ failed | seen in the film (30 Dec, 12:57 AM) |
-| V13 | Lock screen editor: the chosen style and colour are out of sight when their page opens | ❌ failed | seen in the film (30 Dec, 12:57 AM) |
-| V14 | Settings → Lock screen → Customize: two pages show through each other | ❌ failed | seen in the film (30 Dec, 12:57 AM) |
+| V11 | Lock screen, clock “Middle” or “Lower”: hidden behind the wallpaper | 🟡 repaired, try again | in rec4 (30 Dec, 01:09 AM) |
+| V12 | Lock screen, clock at the top: almost half of the numbers behind the wallpaper | 🟡 repaired, try again | in rec4 (30 Dec, 01:09 AM) |
+| V13 | Lock screen editor: the chosen style and colour are out of sight when their page opens | 🟡 repaired, try again | in rec4 (30 Dec, 01:09 AM) |
+| V14 | Settings → Lock screen → Customize: two pages show through each other | 🟡 repaired, try again | in rec4 (30 Dec, 01:09 AM) |
+| V15 | The launcher ended when an app was opened from the Home screen | 🟡 repaired, try again | windows only on the main thread (30 Dec, 01:09 AM) |
 
 ## The APK
 

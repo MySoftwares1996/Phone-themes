@@ -88,7 +88,7 @@ import { Panel } from '../src/controlcenter/Panel';
 import { pullDown } from '../src/systemPanels';
 import { byApp, isLive, Now } from '../src/controlcenter/Now';
 import { along, isAcross, pageAfter, Row } from '../src/controlcenter/row';
-import { DEFAULT_TILES, moveUp, searchControls } from '../src/controlcenter/tiles';
+import { CONTROLS, DEFAULT_TILES, moveUp, searchControls, under as underName } from '../src/controlcenter/tiles';
 import { qrRows } from '../src/controlcenter/ToolSheet';
 import {
   canSaveReminder, categoryOf, decorate, filterHistory, groupByApp, historyStats, readCcSettings, reminderTime, setOverride, statistics, whenText,
@@ -940,7 +940,7 @@ test('every button and box of the Control Center stands on one grid', async () =
   // Four columns with 14 between them; a tall bar and every round button are one column wide.
   const column = (298 - 3 * 14) / 4;
   for (const label of ['Brightness', 'Media volume']) expect(Math.abs(width(label) - column)).toBeLessThan(0.1);
-  const round = r!.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === 'button' && Math.abs((StyleSheet.flatten(n.props.style)?.width as number) - column) < 0.1);
+  const round = r!.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === 'button' && n.findAll((c) => typeof c.type === 'string' && Math.abs((StyleSheet.flatten(c.props.style)?.width as number) - column) < 0.1).length > 0);
   expect(round.length).toBeGreaterThanOrEqual(8);
 });
 
@@ -1020,4 +1020,14 @@ test('where the phone side darkens what is behind a centre, the page does not do
     act(() => r!.unmount());
   }
   kit.panelTint = was;
+});
+
+test('every button and both bars have their name under them, short enough for one line', async () => {
+  await open();
+  const under = r!.root.findAll((n) => typeof n.type === 'string' && StyleSheet.flatten(n.props.style)?.marginTop === 4 && typeof n.props.children === 'string').map((n) => n.props.children as string);
+  for (const name of ['Flight mode', 'Wi-Fi', 'More', 'Ring', 'Torch', 'Brightness', 'Volume']) expect(under).toContain(name);
+  // As many names as there are round buttons, the group of small signs and the two bars.
+  const rounds = r!.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === 'button' && n.findAll((c) => under.includes(c.props.children as string)).length > 0);
+  expect(under.length).toBe(rounds.length + 2);
+  for (const { id, name } of CONTROLS) expect([id, underName(id, name).length <= 14]).toEqual([id, true]);
 });

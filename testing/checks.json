@@ -1,13 +1,11 @@
 {
- "now": "going through the three films once more in close-up; the bulk test of the first version runs beside it",
- "build": "rec3 (code of 29 Dec, 11:45 pm); the next one, rec4, takes in every repair since then",
+ "now": "every repair is in the code and saved; test version rec4 is being built",
+ "build": "rec4 (code of 30 Dec, 1:15 am)",
  "next": [
-  "Look through the three films, note every fault here as V1, V2, …",
-  "Repair them all in the code, together with the repairs marked 🟡",
-  "One new test version (`mk.sh rec4`) and one bulk run: `t_rec.py`",
+  "One bulk run of rec4: t_rec.py, all parts",
   "Repair what fails, run only those parts again, until all pass",
-  "`bash scripts/check.sh`, commit, push",
-  "Build the APK (`android-apk.yml`) and send its link to the owner"
+  "Random use for some minutes: stress.py",
+  "Build the APK (android-apk.yml) and send its link to the owner"
  ],
  "groups": [
   {
@@ -18,14 +16,17 @@
      "id": "C1",
      "what": "Types, lint, all logic and page tests, app bundle",
      "how": "`bash scripts/check.sh`",
-     "state": "wait",
-     "note": "has to run again after the last change"
+     "state": "pass",
+     "note": "after the last change",
+     "at": "30 Dec, 01:09 AM"
     },
     {
      "id": "C2",
      "what": "Native code compiles for the test version",
      "how": "`mk.sh`",
-     "state": "wait"
+     "state": "pass",
+     "at": "30 Dec, 01:09 AM",
+     "note": ""
     },
     {
      "id": "C3",
@@ -222,25 +223,25 @@
      "id": "V3",
      "what": "Calculator button: “The phone could not do that.”",
      "how": "`t_rec.py switch`",
-     "state": "fail",
-     "at": "30 Dec, 12:57 AM",
-     "note": "seen on the owner's phone"
+     "state": "fixed",
+     "at": "30 Dec, 01:09 AM",
+     "note": "in rec4"
     },
     {
      "id": "V4",
      "what": "That message pushes the whole Control Center down",
      "how": "page picture",
-     "state": "fail",
-     "at": "30 Dec, 12:57 AM",
-     "note": "it has to lie over the page"
+     "state": "fixed",
+     "at": "30 Dec, 01:09 AM",
+     "note": "in rec4"
     },
     {
      "id": "V5",
      "what": "Flight mode and hotspot: the phone's own panel is to be seen for two seconds",
      "how": "`t_rec.py switch`, filmed",
-     "state": "fail",
-     "at": "30 Dec, 12:57 AM",
-     "note": "it needs a cover"
+     "state": "fixed",
+     "at": "30 Dec, 01:09 AM",
+     "note": "in rec4"
     },
     {
      "id": "V6",
@@ -286,33 +287,41 @@
      "id": "V11",
      "what": "Lock screen, clock “Middle” or “Lower”: hidden behind the wallpaper",
      "how": "page picture",
-     "state": "fail",
-     "at": "30 Dec, 12:57 AM",
-     "note": "seen in the film"
+     "state": "fixed",
+     "at": "30 Dec, 01:09 AM",
+     "note": "in rec4"
     },
     {
      "id": "V12",
      "what": "Lock screen, clock at the top: almost half of the numbers behind the wallpaper",
      "how": "page picture",
-     "state": "fail",
-     "at": "30 Dec, 12:57 AM",
-     "note": "seen in the film"
+     "state": "fixed",
+     "at": "30 Dec, 01:09 AM",
+     "note": "in rec4"
     },
     {
      "id": "V13",
      "what": "Lock screen editor: the chosen style and colour are out of sight when their page opens",
      "how": "page picture",
-     "state": "fail",
-     "at": "30 Dec, 12:57 AM",
-     "note": "seen in the film"
+     "state": "fixed",
+     "at": "30 Dec, 01:09 AM",
+     "note": "in rec4"
     },
     {
      "id": "V14",
      "what": "Settings → Lock screen → Customize: two pages show through each other",
      "how": "page picture",
-     "state": "fail",
-     "at": "30 Dec, 12:57 AM",
-     "note": "seen in the film"
+     "state": "fixed",
+     "at": "30 Dec, 01:09 AM",
+     "note": "in rec4"
+    },
+    {
+     "id": "V15",
+     "what": "The launcher ended when an app was opened from the Home screen",
+     "how": "t_rec.py opening, stress.py",
+     "state": "fixed",
+     "at": "30 Dec, 01:09 AM",
+     "note": "windows only on the main thread"
     }
    ]
   },

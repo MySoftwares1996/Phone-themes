@@ -16,7 +16,7 @@ that page is renewed every 5 minutes while a session works.
 
 1. Read [STATUS.md](STATUS.md) ("Now", "Next steps"), then `AGENTS.md`, `pending/HANDOVER.md` and `pending/README.md`.
 2. `git fetch origin claude/bold-mendel-844xd7 && git checkout claude/bold-mendel-844xd7 && npm ci`.
-3. If there is a `pending/recent-apps.patch`: the newest native code is in it (`git apply pending/recent-apps.patch`).
+3. The newest native code is in the tree already; nothing is parked as a patch.
 4. Set up the virtual phone (below), build the test version, run only the tests that are not ✅ yet.
 5. Let `python3 testing/status.py keep &` run: it pushes the status every 5 minutes. Write each result down at once:
    `python3 testing/status.py set R4 pass "one or two words"`.
@@ -30,7 +30,7 @@ that page is renewed every 5 minutes while a session works.
 5. **One bulk run** on the virtual phone. Each test says PASS or FAIL in one line and leaves a sheet of pictures; look at the
    sheets too, a PASS only proves what it asked.
 6. Something failed: find the cause, repair, then run only the failed parts again. Back to 2 until nothing is ❌, 🟡 or ⬜.
-7. **APK**: native code in the tree (not as a patch), commit, push, then
+7. **APK**: commit, push, then
    `gh api -X POST repos/mysoftwares1996/phone-themes/actions/workflows/android-apk.yml/dispatches -f ref=claude/bold-mendel-844xd7`.
    It takes about 12 minutes; send the owner the link of the file at once.
 
