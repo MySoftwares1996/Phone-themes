@@ -1,12 +1,13 @@
 import React from 'react';
-import { PermissionsAndroid } from 'react-native';
+import { PermissionsAndroid, StatusBar } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 
+import { loadPrefs } from '../../src/dialer/prefs';
 import { CallRoot, DialerRoot } from '../../src/dialer/root';
 
 // Draws the phone app's screens against a stand-in for the phone side, with made-up calls and contacts.
 
-const mockState: { call: object | null; prefs: Record<string, unknown> } = { call: null, prefs: {} };
+const mockState: { call: object | null; prefs: Record<string, unknown>; ready: boolean } = { call: null, prefs: {}, ready: true };
 
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaProvider: ({ children }: { children: unknown }) => children,
@@ -26,6 +27,7 @@ jest.mock('expo', () => {
         { id: 2, name: 'Bala Test', number: '+919000000003', starred: false, contactId: 2, photoUri: null },
       ]),
     getPrefs: () => JSON.stringify(mockState.prefs),
+    isDefaultDialer: () => mockState.ready,
     getCallState: () => (mockState.call ? JSON.stringify(mockState.call) : null),
     getSims: () => '[]',
     getBlocked: () => '[]',
@@ -58,6 +60,7 @@ beforeEach(() => {
   jest.useFakeTimers();
   mockState.call = null;
   mockState.prefs = { onboarded: true };
+  mockState.ready = true;
   errors = jest.spyOn(console, 'error').mockImplementation(() => {});
   jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(true);
 });
@@ -116,10 +119,30 @@ test('the four tabs and the settings pages draw', async () => {
   act(() => tree.unmount());
 });
 
+test.each([
+  ['the welcome', { onboarded: false }],
+  ['the lists', { onboarded: true }],
+  ['the locked page', { onboarded: true, app_lock: true }],
+])('on a light page the words of the status bar are black, on a dark one white: %s', async (_, prefs) => {
+  const told = jest.spyOn(StatusBar, 'setBarStyle').mockImplementation(() => {});
+  mockState.ready = prefs.onboarded;
+  for (const [theme_mode, words] of [[2, 'dark-content'], [1, 'light-content']] as const) {
+    mockState.prefs = { ...prefs, theme_mode };
+    await act(async () => loadPrefs());
+    const tree = await draw(<DialerRoot />);
+    expect(told).toHaveBeenLastCalledWith(words);
+    act(() => tree.unmount());
+  }
+  told.mockRestore();
+});
+
 test('the welcome screen draws before setup', async () => {
   mockState.prefs = {};
+  // Where the phone app is the default one already, the welcome is left out.
+  mockState.ready = false;
   const tree = await draw(<DialerRoot />);
   expect(crashed(tree)).toBe(false);
+  expect(textOf(tree)).toContain('Welcome to Dialer');
   act(() => tree.unmount());
 });
 

@@ -50,8 +50,7 @@ export function NcFoot({ look, onOpened }: { look: ViewStyle; onOpened: () => vo
 }
 
 const styles = StyleSheet.create({
-  // Pushed to the bottom when the list is short.
-  foot: { marginTop: 'auto', paddingTop: 12, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  foot: { paddingTop: 12, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   round: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
   lit: { backgroundColor: '#E6FBFF' },
   focus: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 14, borderRadius: 18 },

@@ -1,6 +1,7 @@
 import {memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState} from 'react';
-import {FlatList, ScrollView, StyleSheet, TextInputInstance, View} from 'react-native';
-import {ease} from '../../design/ease';
+import {Animated, FlatList, ScrollView, StyleSheet, TextInputInstance, View} from 'react-native';
+import {useSwap} from '../../design/Fading';
+import {Folding} from '../../design/Folding';
 import { SOFT_SCROLL } from '../../design/softScroll';
 import {Text} from '../../design/systemFont';
 import {Avatar, Chip, Confirm, ContextMenu, Empty, Glass, IconBtn, Row, SearchField, SheetAction} from '../components/ui';
@@ -53,6 +54,7 @@ export function RecentsScreen() {
   const needs = useNeedsDefault();
   const perm = usePermission(P.READ_CALL_LOG);
   const [filter, setFilter] = useState(0);
+  const {seen, swap} = useSwap();
   const [query, setQuery] = useState('');
   const deferred = useDeferredValue(query);
   const [recs, setRecs] = useState<string[]>([]);
@@ -149,10 +151,7 @@ export function RecentsScreen() {
   const doDelete = async (g: CallGroup) => {
     const ok = await Native.deleteCallLog(g.ids);
     toast(ok ? 'Deleted from Recents' : 'Allow call-log access in app settings to delete calls.');
-    if (ok) {
-      ease();
-      reload();
-    }
+    if (ok) reload();
   };
   const remove = async (g: CallGroup) => {
     if ((await Native.hasPermission(P.WRITE_CALL_LOG)) || (await ask(P.WRITE_CALL_LOG))) await doDelete(g);
@@ -170,14 +169,11 @@ export function RecentsScreen() {
             icon={i === 1 ? 'missed' : i === 2 ? 'person' : undefined}
             count={i === 1 && missedCount > 0 ? missedCount : undefined}
             selected={filter === i}
-            onPress={() => {
-              ease();
-              setFilter(i);
-            }}
+            onPress={() => swap(() => setFilter(i))}
           />
         ))}
       </ScrollView>
-      {!query && filter === 0 && today.calls > 0 ? <TodayCard t={t} {...today} /> : null}
+      <Folding open={!query && filter === 0 && today.calls > 0}><TodayCard t={t} {...today} /></Folding>
     </View>
   );
 
@@ -203,26 +199,28 @@ export function RecentsScreen() {
           }
           contentContainerStyle={{paddingBottom: BAR_SPACE}}
           keyExtractor={r => (r.kind === 'header' ? `h-${r.bucket}` : `g-${r.group.latest.id}`)}
-          renderItem={({item}) =>
-            item.kind === 'header' ? (
-              <Text style={{color: t.text, fontSize: 20, fontWeight: '700', marginHorizontal: 20, marginTop: 14, marginBottom: 8}} accessibilityRole="header">
-                {HEADERS[item.bucket]}
-              </Text>
-            ) : (
-              <CallRow
-                t={t}
-                g={item.group}
-                first={item.first}
-                last={item.last}
-                who={resolve(item.group.latest, index)}
-                spam={isSpam(item.group.latest.number)}
-                onCall={call}
-                onInfo={info}
-                onMenu={setMenu}
-                onDelete={setDel}
-              />
-            )
-          }
+          renderItem={({item}) => (
+            <Animated.View style={{opacity: seen}}>
+              {item.kind === 'header' ? (
+                <Text style={{color: t.text, fontSize: 20, fontWeight: '700', marginHorizontal: 20, marginTop: 14, marginBottom: 8}} accessibilityRole="header">
+                  {HEADERS[item.bucket]}
+                </Text>
+              ) : (
+                <CallRow
+                  t={t}
+                  g={item.group}
+                  first={item.first}
+                  last={item.last}
+                  who={resolve(item.group.latest, index)}
+                  spam={isSpam(item.group.latest.number)}
+                  onCall={call}
+                  onInfo={info}
+                  onMenu={setMenu}
+                  onDelete={setDel}
+                />
+              )}
+            </Animated.View>
+          )}
         />
       )}
       <CallMenu group={menu} onClose={() => setMenu(null)} onInfo={info} onDelete={setDel} onBlock={n => needs.run(async () => toast((await Native.block(n)) ? 'Number blocked' : "Couldn't block that number."))} />

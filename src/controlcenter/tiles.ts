@@ -57,7 +57,7 @@ export const CONTROLS: Control[] = [
   c('sound', 'Sound settings', 'volume-high', 'page', BLUE, 'sound'),
   c('display', 'Display and text size', 'text', 'page', BLUE, 'display'),
   c('wallpaper', 'Wallpaper', 'image', 'page', BLUE, 'wallpaper'),
-  c('battery', 'Battery use', 'battery-charging', 'page', '#1E8E3E', 'battery'),
+  c('battery', 'Battery use', 'battery-half', 'page', '#1E8E3E', 'battery'),
   c('storage', 'Storage', 'server', 'page', BLUE, 'storage'),
   c('apps', 'Apps', 'apps', 'page', BLUE, 'apps'),
   c('permissions', 'Privacy (camera, mic)', 'shield-checkmark', 'page', BLUE, 'permissions'),

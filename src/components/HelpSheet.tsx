@@ -1,7 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { StatusBar } from 'expo-status-bar';
 import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Animated, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useBackLayer } from '../backStack';
@@ -9,8 +8,9 @@ import { ButtonsPage, ControlCenterPage } from '../controlcenter/ControlCenterPa
 import { History, HistoryEntry, HistoryOptions, Statistics } from '../controlcenter/History';
 import { ReminderPage, Reminders } from '../controlcenter/Reminders';
 import { RulePage, Rules } from '../controlcenter/Rules';
+import { BarWords } from '../design/BarWords';
 import { slide } from '../design/slide';
-import { SOFT_SCROLL } from '../design/softScroll';
+import { PageScroll } from '../design/PageScroll';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { Text } from '../design/systemFont';
 import type { useOtaUpdates } from '../hooks/useOtaUpdates';
@@ -87,15 +87,14 @@ const PAGES: Record<SettingsPage, Page> = {
 function Scroll({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   return (
-    <ScrollView
-      {...SOFT_SCROLL}
+    <PageScroll
       style={styles.fill}
       contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
     >
       {children}
-    </ScrollView>
+    </PageScroll>
   );
 }
 
@@ -183,7 +182,7 @@ export function HelpSheet({ visible, updates, onAddWidgets }: { visible: boolean
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents={visible ? 'auto' : 'none'}>
       {/* The clock and battery stand out from the page. */}
-      {visible && <StatusBar style={light ? 'dark' : 'light'} />}
+      {visible && <BarWords dark={light} />}
       <Animated.View
         style={[
           styles.fill,

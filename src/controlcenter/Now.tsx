@@ -1,9 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { themed } from '../pixel/md';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
-import { ease } from '../design/ease';
+import { Fading, Rising } from '../design/Fading';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { LauncherKit, type AppNotification } from '../../modules/launcher-kit';
 import { Card } from '../components/help/ui';
@@ -11,7 +11,6 @@ import { Text, TextInput } from '../design/systemFont';
 import { space } from '../design/tokens';
 import { AppBadge } from './AppBadge';
 import { CallCard } from './CallCard';
-import { Fan } from './Fan';
 import { NcClock } from './NcClock';
 import { loadNc, saveNc } from './NcLook';
 import { NcFoot } from './NcFoot';
@@ -25,6 +24,7 @@ import { controlCenter, readSaved } from './native';
 import { Button, local } from './parts';
 import { turning } from './row';
 import { Soft } from './Soft';
+import { SoftList, type Going, type SoftEntry } from './SoftList';
 import { SwipeAway } from './SwipeAway';
 
 /** Apps in the order of their newest notification. */
@@ -84,6 +84,11 @@ export function Actions({ n, onSnoozed }: { n: AppNotification; onSnoozed: () =>
  */
 const PUT_AWAY_MINUTES = 24 * 60;
 
+/** What belongs to an app's stack, by name: the edges under it, and the line above it once it is open. */
+const edgeOf = (app: string) => `edges of ${app}`;
+const headOf = (app: string) => `head of ${app}`;
+const NO_WAYS: ReadonlyMap<string, Going> = new Map();
+
 const CALL = /^(hang ?up|end( call)?|answer|decline)$/i;
 const CALL_OR_ALARM = /(incallui|dialer|telecom|deskclock|alarmclock)/i;
 
@@ -93,26 +98,24 @@ export function isLive(n: AppNotification, playing: string | undefined): boolean
   return n.packageName === playing || CALL_OR_ALARM.test(n.packageName) || !!n.actions?.some((a) => CALL.test(a.title.trim()));
 }
 
+/** The list the page is in: how far it is scrolled, and to scroll it. */
+export type Scrolls = { offset: number; to: (offset: number) => void };
+
 /**
  * What is on the phone at this moment, by app: tap to open, touch and hold for more, swipe one to the right to clear
  * it. A swipe to the left belongs to the page, which goes on to Control Center. `shown`: false while that one is on show.
  */
-export function Now({ items: all, onOpened, shown: onShow = true }: { items: AppNotification[]; onOpened: () => void; shown?: boolean }) {
+export function Now({ items: all, onOpened, shown: onShow = true, list }: { items: AppNotification[]; onOpened: () => void; shown?: boolean; list?: Scrolls }) {
   const [access, setAccess] = useState(() => !!LauncherKit?.hasNotificationAccess());
   const [now, setNow] = useState(() => Date.now());
   // Crystal glass, as see-through as the strength chosen in Control Center.
   const [pane] = useState(() => crystal(readGlass(readSaved('glass'))));
-  // The apps whose stack is open, the one closing, and the notifications opened by their arrow.
-  const [expanded, setExpanded] = useState<string[]>([]);
-  const [closing, setClosing] = useState<string | null>(null);
+  // The app whose stack is open with the place the page was scrolled to before, and the notifications opened by their arrow.
+  const [expanded, setExpanded] = useState<{ app: string; from: number } | null>(null);
   const [detailed, setDetailed] = useState<string[]>([]);
-  const closed = useCallback(() => {
-    ease();
-    setExpanded((open) => open.filter((p) => p !== closing));
-    setClosing(null);
-  }, [closing]);
-  // Cleared here: gone at once, without waiting for the phone to say so.
+  // Cleared here: gone at once, without waiting for the phone to say so. And in which way the last ones went.
   const [cleared, setCleared] = useState<string[]>([]);
+  const [ways, setWays] = useState<ReadonlyMap<string, Going>>(NO_WAYS);
   useEffect(() => {
     const timer = setInterval(() => {
       if (turning.now) return;
@@ -131,24 +134,31 @@ export function Now({ items: all, onOpened, shown: onShow = true }: { items: App
   const shown = items.filter((n) => !cleared.includes(id(n)) && !muted.some((m) => m.packageName === n.packageName));
   // The notification being held, with those its card stands for, or 'blocked' for the list of blocked apps.
   const [held, setHeld] = useState<{ n: AppNotification; list: AppNotification[] } | 'blocked' | null>(null);
-  const gone = (list: AppNotification[]) => {
-    ease();
-    setCleared((before) => [...before, ...list.map(id)]);
-  };
-  const clear = (list: AppNotification[]) => {
-    const removable = list.filter((n) => n.clearable);
+  const gone = (those: AppNotification[]) => setCleared((before) => [...before, ...those.map(id)]);
+  const clear = (those: AppNotification[], way: Going = 'swept') => {
+    const removable = those.filter((n) => n.clearable);
+    // What belongs to an app's stack goes with the last of it.
+    const whole = byApp(shown).filter((group) => group.every((n) => those.includes(n))).map(([n]) => n.packageName);
+    setWays(new Map([...those.map((n) => n.key), ...(way === 'swept' ? whole.flatMap((app) => [edgeOf(app), headOf(app)]) : [])].map((key) => [key, way])));
     removable.forEach((n) => LauncherKit?.dismissNotification?.(n.key));
     swept(removable);
     gone(removable);
     // These leave the list when the phone says they have gone: if it refuses, they stay on show.
-    list.filter((n) => !n.clearable).forEach((n) => controlCenter?.snoozeNotification?.(n.key, PUT_AWAY_MINUTES));
+    those.filter((n) => !n.clearable).forEach((n) => controlCenter?.snoozeNotification?.(n.key, PUT_AWAY_MINUTES));
   };
 
-
-  // An opened stack has the page to itself, as on an iPhone; Back shuts it.
-  const open = nc.stack ? byApp(shown).find((g) => g.length > 1 && expanded.includes(g[0].packageName)) : undefined;
-  const openApp = open?.[0].packageName ?? null;
-  const shut = () => setClosing(openApp);
+  // An opened stack has the page to itself, as on an iPhone; Back shuts it, and the page is where it was.
+  const open = nc.stack ? byApp(shown).find((g) => g.length > 1 && expanded?.app === g[0].packageName) : undefined;
+  const openStack = (app: string) => {
+    setWays(NO_WAYS);
+    setExpanded({ app, from: list?.offset ?? 0 });
+    list?.to(0);
+  };
+  const shut = () => {
+    setWays(NO_WAYS);
+    if (expanded) list?.to(expanded.from);
+    setExpanded(null);
+  };
   useStepBack(onShow && !!open, shut);
 
   // The app whose music is playing this moment. The phone is asked once, and only when something here can be that.
@@ -158,11 +168,11 @@ export function Now({ items: all, onOpened, shown: onShow = true }: { items: App
   const heading = (
     <View style={styles.bar}>
       <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.heading}>Notification Center</Text>
-      {access && clearable.length > 0 && (
+      <Fading shown={access && clearable.length > 0}>
         <Soft accessibilityRole="button" accessibilityLabel="Clear all" hitSlop={8} onPress={() => clear(clearable)} style={[styles.close, pane]}>
           <Ionicons name="close" size={20} color="#FFFFFF" />
         </Soft>
-      )}
+      </Fading>
     </View>
   );
   const clock = (
@@ -188,14 +198,8 @@ export function Now({ items: all, onOpened, shown: onShow = true }: { items: App
     // Words hidden for this app, until the notification is opened in the app itself.
     const hidden = nc.hidden.includes(n.packageName);
     const open = !stack && !hidden && detailed.includes(n.key);
-    const openStack = () => {
-      ease();
-      setClosing(null);
-      setExpanded((before) => [...before.filter((p) => p !== n.packageName), n.packageName]);
-    };
     const toggle = () => {
-      if (stack) return openStack();
-      ease();
+      if (stack) return openStack(n.packageName);
       setDetailed(open ? detailed.filter((k) => k !== n.key) : [...detailed, n.key]);
     };
     return (
@@ -208,7 +212,7 @@ export function Now({ items: all, onOpened, shown: onShow = true }: { items: App
             onAccessibilityAction={(e) => e.nativeEvent.actionName === 'clear' && clear([n, ...behind])}
             style={[styles.row, styles.press]}
             onPress={() => {
-              if (stack) openStack();
+              if (stack) openStack(n.packageName);
               else if (LauncherKit?.openNotification?.(n.key)) onOpened();
             }}
             onLongPress={() => setHeld({ n, list: [n, ...behind] })}
@@ -236,59 +240,66 @@ export function Now({ items: all, onOpened, shown: onShow = true }: { items: App
           </Soft>
         </View>
         {/* As on an iPhone, the buttons stay out of sight until the notification is opened by its arrow. */}
-        {open && <Actions n={n} onSnoozed={() => gone([n])} />}
+        {open && (
+          <Rising style={styles.item}>
+            <Actions n={n} onSnoozed={() => gone([n])} />
+          </Rising>
+        )}
       </View>
     );
   };
 
   /** A card that slides off to clear the one notification on it. In a closed stack the next one then comes up. */
   const card = (n: AppNotification, behind?: AppNotification[]) => (
-    <SwipeAway key={id(n)} onClear={() => clear([n])}>
+    // One that comes again after it was cleared is a new card; one that only says something new stays the same.
+    <SwipeAway key={cleared.filter((was) => was.startsWith(`${n.key} `)).length} onClear={() => clear([n], 'thrown')}>
       <View style={[styles.card, pane]}>{entry(n, behind)}</View>
     </SwipeAway>
   );
 
-  /** One app's notifications: a single card, a stack of them as on an iPhone, or the stack fanned open. */
-  const stacked = (group: AppNotification[]) => {
+  /** One app's notifications: a single card, or a stack of them as on an iPhone. */
+  const stacked = (group: AppNotification[]): SoftEntry[] => {
     const [top, ...rest] = group;
-    const name = top.appName ?? top.packageName;
-    if (rest.length === 0) return <View key={top.packageName}>{card(top)}</View>;
-    if (!expanded.includes(top.packageName)) {
-      return (
-        <View key={top.packageName}>
-          {card(top, rest)}
-          {/* The edges of the ones underneath. */}
-          <Pressable accessibilityRole="button" accessibilityLabel={`${name}, ${group.length}`} hitSlop={8} onPress={() => {
-            ease();
-            setClosing(null);
-            setExpanded([...expanded, top.packageName]);
-          }}>
+    const app = top.packageName;
+    if (rest.length === 0) return [{ key: top.key, node: card(top) }];
+    return [
+      { key: top.key, node: card(top, rest) },
+      {
+        // The edges of the ones underneath.
+        key: edgeOf(app),
+        gap: 0,
+        under: top.key,
+        node: (
+          <Pressable accessibilityRole="button" accessibilityLabel={`${top.appName ?? app}, ${group.length}`} hitSlop={8} onPress={() => openStack(app)}>
             <View style={[styles.under, pane, styles.underEdge]} />
             {group.length > 2 && <View style={[styles.under, pane, styles.underEdge, styles.underTwo]} />}
           </Pressable>
-        </View>
-      );
-    }
-    const shut = closing === top.packageName;
-    return (
-      <View key={top.packageName} style={styles.fan}>
-        <View style={styles.bar}>
-          <Text accessibilityRole="header" numberOfLines={1} style={styles.appName}>{name}</Text>
-          <Soft accessibilityRole="button" accessibilityLabel={`Show less from ${name}`} hitSlop={8} onPress={() => setClosing(top.packageName)} style={[styles.clearAll, pane]}>
-            <Text style={styles.actionText}>Show less</Text>
-          </Soft>
-          <Soft accessibilityRole="button" accessibilityLabel={`Clear ${name}`} hitSlop={8} onPress={() => clear(group)} style={[styles.close, pane]}>
-            <Ionicons name="close" size={20} color="#FFFFFF" />
-          </Soft>
-        </View>
-        {group.map((n, i) => (
-          // The last one says when the stack is shut.
-          <Fan key={id(n)} index={i} shown={!shut} onHidden={i === group.length - 1 ? closed : undefined}>
-            {card(n)}
-          </Fan>
-        ))}
-      </View>
-    );
+        ),
+      },
+    ];
+  };
+
+  /** The stack fanned open: its cards come out from under the first one, and go back under it. */
+  const fanned = (group: AppNotification[]): SoftEntry[] => {
+    const [top] = group;
+    const name = top.appName ?? top.packageName;
+    return [
+      {
+        key: headOf(top.packageName),
+        node: (
+          <View style={styles.bar}>
+            <Text accessibilityRole="header" numberOfLines={1} style={styles.appName}>{name}</Text>
+            <Soft accessibilityRole="button" accessibilityLabel={`Show less from ${name}`} hitSlop={8} onPress={shut} style={[styles.clearAll, pane]}>
+              <Text style={styles.actionText}>Show less</Text>
+            </Soft>
+            <Soft accessibilityRole="button" accessibilityLabel={`Clear ${name}`} hitSlop={8} onPress={() => clear(group)} style={[styles.close, pane]}>
+              <Ionicons name="close" size={20} color="#FFFFFF" />
+            </Soft>
+          </View>
+        ),
+      },
+      ...group.map((n, i) => ({ key: n.key, node: card(n), gap: space.sm, under: i > 0 ? top.key : undefined })),
+    ];
   };
 
   const popup =
@@ -312,7 +323,10 @@ export function Now({ items: all, onOpened, shown: onShow = true }: { items: App
           <PopupLink
             title="Snooze 1 hour"
             onPress={() => {
-              if (controlCenter?.snoozeNotification?.(held.n.key, 60)) gone([held.n]);
+              if (controlCenter?.snoozeNotification?.(held.n.key, 60)) {
+                setWays(new Map([[held.n.key, 'swept']]));
+                gone([held.n]);
+              }
               setHeld(null);
             }}
           />
@@ -341,21 +355,37 @@ export function Now({ items: all, onOpened, shown: onShow = true }: { items: App
       </View>
     );
   }
+  const entries: SoftEntry[] = [
+    ...(open
+      ? fanned(open)
+      : [
+          { key: 'clock', node: clock },
+          { key: 'heading', node: heading },
+          { key: 'call', node: <CallCard /> },
+          ...(nc.stack ? byApp(shown).flatMap(stacked) : shown.map((n) => ({ key: n.key, node: card(n) }))),
+        ]),
+    // Said only where the cross at the top leaves something behind.
+    ...(!open && clearable.length > 0 && clearable.length < shown.length
+      ? [{ key: 'kept', node: <Text style={styles.empty}>The ✕ keeps calls, alarms and the music that is playing.</Text> }]
+      : []),
+    ...(muted.length > 0
+      ? [{
+          key: 'blocked',
+          node: (
+            <Pressable accessibilityRole="button" accessibilityLabel="Blocked apps" hitSlop={10} onPress={() => setHeld('blocked')}>
+              <Text style={styles.history}>{`Blocked apps (${muted.length})`}</Text>
+            </Pressable>
+          ),
+        }]
+      : []),
+  ];
   return (
     <View style={styles.page}>
-      {!open && clock}
-      {!open && heading}
-      {!open && <CallCard />}
-      {open ? stacked(open) : nc.stack ? byApp(shown).map(stacked) : shown.map((n) => <View key={id(n)}>{card(n)}</View>)}
-      {/* Said only where the cross at the top leaves something behind. */}
-      {!open && clearable.length > 0 && clearable.length < shown.length && <Text style={styles.empty}>The ✕ keeps calls, alarms and the music that is playing.</Text>}
-      {muted.length > 0 && (
-        <Pressable accessibilityRole="button" accessibilityLabel="Blocked apps" hitSlop={10} onPress={() => setHeld('blocked')}>
-          <Text style={styles.history}>{`Blocked apps (${muted.length})`}</Text>
-        </Pressable>
-      )}
+      <SoftList entries={entries} ways={ways} gap={space.md} />
       {popup}
-      {!open && <NcFoot look={pane} onOpened={onOpened} />}
+      <Fading shown={!open} style={styles.foot}>
+        <NcFoot look={pane} onOpened={onOpened} />
+      </Fading>
     </View>
   );
 }
@@ -379,7 +409,8 @@ const styles = themed(() => ({
   under: { height: 8, marginHorizontal: 16, borderBottomLeftRadius: 18, borderBottomRightRadius: 18 },
   underEdge: { borderTopWidth: 0, boxShadow: '0px 5px 10px rgba(90,74,138,0.14)' },
   underTwo: { marginHorizontal: 32, opacity: 0.7 },
-  fan: { gap: space.sm },
+  // Pushed to the bottom when the list is short.
+  foot: { marginTop: 'auto' },
   appName: { flex: 1, color: '#FFFFFF', fontSize: 18, fontWeight: '700' },
   item: { gap: space.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md },

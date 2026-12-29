@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { StatusBar } from 'expo-status-bar';
+import { BarWords } from '../design/BarWords';
 import { SOFT_SCROLL } from '../design/softScroll';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { PopIn } from '../design/PopIn';
@@ -700,7 +700,7 @@ function WidgetGallery({
   return (
     <Popup visible={visible} animationType="slide" onRequestClose={onClose}>
       {/* The time and the battery stand out from the page, light or dark. */}
-      {visible && <StatusBar style={light ? 'dark' : 'light'} />}
+      {visible && <BarWords dark={light} />}
       <View style={[pageStyles.gallery, { paddingTop: insets.top + 12 }]}>
         <View style={styles.galleryHeader}>
           <Text style={ui.largeTitle}>Widgets</Text>

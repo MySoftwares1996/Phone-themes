@@ -1,10 +1,10 @@
 import { openAndroidPanel } from './src/systemPanels';
 import { BlurTargetView } from 'expo-blur';
-import { StatusBar } from 'expo-status-bar';
 import { type ComponentRef, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, BackHandler, Dimensions, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './src/design/systemFont';
 import { Clear, SafeArea } from './src/design/SafeArea';
+import { BarWords } from './src/design/BarWords';
 
 import { LauncherKit } from './modules/launcher-kit';
 import { dockShortcuts } from './src/apps';
@@ -186,8 +186,8 @@ function HomeScreen() {
     // The gesture lives on the outermost view, outside the blur target, so the
     // blur layer can't get between it and the touches.
     <View style={styles.fill} {...(helpOpen || searchOpen || panel || recentsOpen ? undefined : homeHandlers)}>
-      {/* Always white: the light sheets put a dark strip behind the status bar (StatusBarBand). */}
-      <StatusBar style="light" />
+      {/* White: every wallpaper is dark at its top, and the light sheets put a dark strip behind the status bar (StatusBarBand). */}
+      <BarWords />
       <BlurTargetView ref={homeRef} style={styles.fill}>
         <HomeBackdrop picture={picture} photo={photo} />
         {/* Touch and hold on the empty space around the Search button and the bottom icons opens Settings too. */}

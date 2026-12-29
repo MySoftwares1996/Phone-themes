@@ -275,6 +275,8 @@ export function BatteryWidget({ widget, width, height, line, active, editing, on
   const level = battery?.batteryLevel ?? null;
   const buds = battery?.buds ?? null;
   const medium = widget.size === 'medium';
+  // A full battery is not charging any more, though the charger is still in.
+  const filling = !!battery?.charging && level !== 100;
   const status = battery?.charging
     ? level === 100
       ? 'Fully charged'
@@ -292,7 +294,7 @@ export function BatteryWidget({ widget, width, height, line, active, editing, on
   const ring = Math.min((medium ? 62 : 52) * s, room - 5 - 20 * s - (medium && !low ? 15 * s : 0));
   const stroke = Math.max(4, ring * 0.1);
   const devices: { key: string; icon: IconName; name: string; level: number | null; charging?: boolean }[] = [
-    { key: 'phone', icon: battery?.charging ? 'flash' : 'phone-portrait', name: 'Phone', level, charging: battery?.charging },
+    { key: 'phone', icon: filling ? 'flash' : 'phone-portrait', name: 'Phone', level, charging: battery?.charging },
   ];
   if (buds != null) devices.push({ key: 'buds', icon: 'headset', name: 'Earbuds', level: buds });
   const label = `Battery ${level ?? '–'}%${buds != null ? `, earbuds ${buds}%` : ''}. ${status}`;
@@ -302,7 +304,7 @@ export function BatteryWidget({ widget, width, height, line, active, editing, on
       <LineWidget
         icon={
           <Ring size={34} stroke={4} pct={(level ?? 0) / 100} color={ringColor(level, battery?.charging)}>
-            {battery?.charging && <Ionicons name="flash" size={14} color={TEXT} />}
+            {filling && <Ionicons name="flash" size={14} color={TEXT} />}
           </Ring>
         }
         text={level != null ? `${level}%` : 'Battery'}

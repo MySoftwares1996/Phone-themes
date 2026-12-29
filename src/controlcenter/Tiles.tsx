@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { SearchBox, SmallIcon } from '../components/help/AppList';
-import { Card, Footer, Heading, Row } from '../components/help/ui';
+import { Card, Divider, Footer, Heading, Row } from '../components/help/ui';
+import { FoldingRows } from '../design/Folding';
 import { Text } from '../design/systemFont';
 import { useGrowing } from '../hooks/useGrowing';
 import { useInstalledApps } from '../hooks/useInstalledApps';
@@ -49,13 +50,28 @@ export function TileEditor({ tiles, look, onChange }: { tiles: string[]; look: (
       {!q && on.length > 0 && (
         <View style={styles.dark}>
           <EditGrid tiles={on.map(look)} onChange={onChange} />
-          <Text style={styles.hint}>Drag to move. Tap − to remove.</Text>
+          <Text style={styles.hint}>Touch and hold to move. Tap − to remove.</Text>
         </View>
       )}
       {!!q && on.length > 0 && <Heading>On your Control Center</Heading>}
       {!!q && on.length > 0 && <Card icons>{on.map((id) => row(id, true))}</Card>}
       {off.length > 0 && <Heading>Tap to add</Heading>}
-      {off.length > 0 && <Card icons>{off.slice(0, count).map((id) => row(id, false))}</Card>}
+      {/* What is tapped folds up here while it appears in the grid above, and the other way round. */}
+      {off.length > 0 && (
+        <Card icons>
+          <FoldingRows
+            rows={off.slice(0, count).map((id, i) => ({
+              key: id,
+              node: (
+                <>
+                  {i > 0 && <Divider inset />}
+                  {row(id, false)}
+                </>
+              ),
+            }))}
+          />
+        </Card>
+      )}
       {on.length + off.length === 0 && <Footer>Nothing by that name.</Footer>}
     </>
   );

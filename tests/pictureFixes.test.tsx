@@ -9,6 +9,7 @@ import { shared as mockFake } from './helpers';
 
 let mockNotes: object[] = [];
 let mockTop = 40;
+let mockBattery = { batteryLevel: 50, charging: false };
 jest.mock('expo', () => {
   const expo = jest.requireActual('expo');
   return { ...expo, requireOptionalNativeModule: (name: string) => (name === 'ExponentFileSystem' ? null : expo.requireOptionalNativeModule(name)) };
@@ -16,7 +17,7 @@ jest.mock('expo', () => {
 jest.mock('../modules/launcher-kit', () => ({
   LauncherKit: {
     ...require('./helpers').shared.kit,
-    getPhoneStatus: () => ({ batteryLevel: 50, charging: false }),
+    getPhoneStatus: () => mockBattery,
     getBudsBattery: () => -1,
     hasNotificationAccess: () => true,
     getNotificationsVersion: () => 1,
@@ -36,7 +37,6 @@ jest.mock('../modules/launcher-kit', () => ({
     unlockLockScreen: jest.fn(),
   },
 }));
-jest.mock('expo-status-bar', () => ({ StatusBar: () => null }));
 jest.mock('react-native-safe-area-context', () => {
   const { createContext, useContext } = require('react');
   const SafeAreaInsetsContext = createContext(null);
@@ -47,8 +47,9 @@ jest.mock('react-native-safe-area-context', () => {
   };
 });
 
-import { StatusBar } from 'expo-status-bar';
+import { Ionicons } from '@expo/vector-icons';
 import { LauncherKit } from '../modules/launcher-kit';
+import { BarWords } from '../src/design/BarWords';
 import { Clear, SafeArea } from '../src/design/SafeArea';
 import { DEFAULT_LOCK, type LockConfig } from '../src/lockscreen/config';
 import { LockScreen } from '../src/lockscreen/LockScreen';
@@ -67,6 +68,7 @@ beforeEach(() => {
   mockFake.store.clear();
   mockNotes = [];
   mockTop = 40;
+  mockBattery = { batteryLevel: 50, charging: false };
   Object.defineProperty(Platform, 'OS', { get: () => 'android', configurable: true });
   jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(true);
   Object.defineProperty(AppState, 'currentState', { get: () => 'active', configurable: true });
@@ -192,6 +194,30 @@ test('a low battery widget puts its words beside the ring, where they fit', asyn
   expect(written(await draw(at('battery', 'small', 157.5)), 'About 5 h left')).toBe(true);
 });
 
+test('a full battery shows no charging sign, though the charger is still in', async () => {
+  const signs = (t: Tree) => t.root.findAllByType(Ionicons).map((i) => i.props.name as string);
+  const lockIt = () => createElement(LockScreen, { config: lock({ widgets: ['battery'], glance: true }) });
+  mockBattery = { batteryLevel: 99, charging: true };
+  let t = await draw(at('battery', 'small', 157.5));
+  expect(signs(t)).toContain('flash');
+  expect(written(t, 'Charging')).toBe(true);
+  act(() => tree!.unmount());
+  t = await draw(lockIt());
+  expect(words(t)).toContain('⚡ Charging · 99%');
+  expect(words(t)).toContain('Battery 99%. Charging');
+  act(() => tree!.unmount());
+
+  mockBattery = { batteryLevel: 100, charging: true };
+  t = await draw(at('battery', 'small', 157.5));
+  expect(signs(t)).not.toContain('flash');
+  expect(written(t, 'Fully charged')).toBe(true);
+  act(() => tree!.unmount());
+  t = await draw(lockIt());
+  expect(words(t)).toContain('Battery 100%. Fully charged');
+  expect(words(t)).not.toContain('⚡');
+  expect(words(t)).not.toContain('Charging');
+});
+
 test('a long place name ends before the sun in the corner', async () => {
   const weather = { place: 'Thiruvananthapuram', temp: 28, code: 0, high: 31, low: 22, at: Date.now(), day: true };
   for (const unit of ['c', 'f']) mockFake.store.set(`weatherCache:${unit}`, JSON.stringify(weather));
@@ -230,15 +256,15 @@ test('the phone is asked where it is once in three hours, not at every look at t
   expect(asked).toHaveBeenCalledTimes(2);
 });
 
-test.each([['light', 'dark'], ['dark', 'light']])('the Widgets page in its %s look asks for %s words in the status bar', async (look, ink) => {
-  setThemeMode(look as 'light' | 'dark');
+test.each([['light', 'black', true], ['dark', 'white', false]] as const)('the Widgets page in its %s look asks for %s words in the status bar', async (look, _words, black) => {
+  setThemeMode(look);
   const t = await draw(createElement(WidgetsPage, { apps: [], active: true, onOpenSettings: () => {}, onAdded: () => {}, startPage: 0 }));
   const box = t.root.findAll((n) => typeof n.type === 'string' && typeof n.props.onLayout === 'function')[0];
   await act(async () => box.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 327, height: 600 } } }));
-  expect(t.root.findAllByType(StatusBar)).toHaveLength(0);
+  expect(t.root.findAllByType(BarWords)).toHaveLength(0);
   await act(async () => requestWidgets({ kind: 'gallery' }));
   await act(async () => void jest.advanceTimersByTime(50));
-  expect(t.root.findAllByType(StatusBar).map((b) => b.props.style)).toEqual([ink]);
+  expect(t.root.findAllByType(BarWords).map((b) => b.props.dark)).toEqual([black]);
 });
 
 // ---------- Room for the status bar ----------

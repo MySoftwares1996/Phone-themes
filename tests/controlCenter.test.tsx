@@ -510,10 +510,10 @@ test('while the editor or a tool is open, no swipe leads away from it or closes 
   let closed = 0;
   const swipe = await onPanel('controls', () => (closed += 1));
   await hold();
-  expect(shows('Drag to move')).toBe(true);
+  expect(shows('Touch and hold to move')).toBe(true);
   expect(await swipe({ dx: 250, vx: 2 })).toBe(false);
   expect(await swipe({ dy: -250, vy: -2, from: 0.95 })).toBe(false);
-  expect(shows('Drag to move')).toBe(true);
+  expect(shows('Touch and hold to move')).toBe(true);
   expect(closed).toBe(0);
   await press('Done');
   await swipe({ dx: 250 });
@@ -700,19 +700,20 @@ test('one app\u2019s notifications can be cleared from its card', async () => {
   expect(shows('three')).toBe(true);
   expect(shows('two')).toBe(false);
   await press('Show all 2 from Water');
+  await settle(1000);
   expect(shows('two')).toBe(true);
   // The opened stack has the page to itself.
   expect(shows('three')).toBe(false);
   // Show less fans it shut again.
-  jest.useFakeTimers();
   await press('Show less from Water');
-  await act(async () => jest.advanceTimersByTime(1000));
-  jest.useRealTimers();
-  expect(shows('two')).toBe(false);
+  await settle(1000);
+  expect([shows('two'), shows('three')]).toEqual([false, true]);
   await press('Show all 2 from Water');
+  await settle(1000);
   await press('Clear Water');
   expect(gone).toEqual(['one', 'two']);
-  expect(shows('three')).toBe(true);
+  await settle(1000);
+  expect([shows('"one"'), shows('"two"'), shows('"three"')]).toEqual([false, false, true]);
 });
 
 test('one notification is cleared by touch and hold, a closed stack all at once, and behind the arrow is no Clear', async () => {
@@ -723,7 +724,12 @@ test('one notification is cleared by touch and hold, a closed stack all at once,
   await act(async () => {
     r = create(<Now items={[n('one'), n('two'), n('three'), n('a1', 'Chat'), n('a2', 'Chat'), n('a3', 'Chat')]} onOpened={() => {}} />);
   });
-  const cards = () => r!.root.findAll((x) => !!x.props?.onLongPress && !!x.props.onAccessibilityAction && typeof x.type !== 'string', { deep: false });
+  // Not those on their way out: no finger and no screen reader finds them.
+  const cards = () =>
+    r!.root.findAll((x) => !!x.props?.onLongPress && !!x.props.onAccessibilityAction && typeof x.type !== 'string', { deep: false }).filter((x) => {
+      for (let up: typeof x | null = x; up; up = up.parent) if (up.props.pointerEvents === 'none') return false;
+      return true;
+    });
   await act(async () => cards()[0].props.onLongPress());
   await press('Clear');
   expect(gone).toEqual(['one']);
@@ -831,6 +837,7 @@ test('holding a notification can block its app here, and it can be shown again',
   });
   await act(async () => r!.root.findAll((x) => !!x.props?.onLongPress && typeof x.type !== 'string')[0].props.onLongPress());
   await press('Block Water here');
+  await settle(1000);
   expect(shows('first-glass')).toBe(false);
   expect(shows('three')).toBe(true);
   await press('Blocked apps');
@@ -888,7 +895,7 @@ test('editing on the page: Cancel puts the shortcuts back, and a drag finds its 
   await press('Remove Wi-Fi');
   await press('Cancel');
   await hold();
-  expect(shows('Drag to move')).toBe(true);
+  expect(shows('Touch and hold to move')).toBe(true);
   await press('Remove Wi-Fi');
   await press('Done');
   expect((store.get('settings') as { tiles: string[] }).tiles).not.toContain('wifi');

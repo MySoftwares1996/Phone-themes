@@ -1,10 +1,10 @@
-import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { LauncherKit } from '../../../modules/launcher-kit';
 import { askToConfirm } from '../../confirm';
 import { Button } from '../../controlcenter/parts';
+import { BarWords } from '../../design/BarWords';
 import { loadEmergency } from '../../emergency';
 import { DEFAULT_LOCK, editorAsked, editorOpened, loadLock, removeScreen, saveLock, type NotePrivacy, type NoteStyle } from '../../lockscreen/config';
 import { LockEditor } from '../../lockscreen/LockEditor';
@@ -91,7 +91,7 @@ export function LockScreenSettings() {
         />
       </Card>
       {/* The editor is dark: light clock and battery over it. */}
-      {editing && <StatusBar style="light" />}
+      {editing && <BarWords />}
       {editing && (
         <LockEditor
           onClose={() => {

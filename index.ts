@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { registerRootComponent } from 'expo';
 import { AppRegistry, StatusBar } from 'react-native';
 
@@ -8,6 +9,9 @@ import { guarded, homeFallback } from './src/support/ErrorBoundary';
 
 // Keep recent JavaScript errors for the problem report (Updates & help > Send report to Claude).
 recordJsErrors();
+
+// The icons' font, before the first of them is drawn: each would be an empty place until it is there.
+Ionicons.loadFont?.().catch(() => {});
 
 // As it starts, React Native asks Android to show its status bar, which then lies under the launcher's own for a moment.
 // It is told that this was done: Android shows its bar by itself where it is wanted.

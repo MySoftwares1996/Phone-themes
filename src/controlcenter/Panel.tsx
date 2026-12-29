@@ -1,15 +1,15 @@
 import { themed } from '../pixel/md';
-import { StatusBar } from 'expo-status-bar';
-import { memo, startTransition, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { Animated, Dimensions, PanResponder, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef } from 'react';
+import { Animated, Dimensions, PanResponder, type ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LauncherKit } from '../../modules/launcher-kit';
-import { SOFT_SCROLL } from '../design/softScroll';
-import { Appear } from '../design/Appear';
+import { BarWords } from '../design/BarWords';
+import { PageScroll } from '../design/PageScroll';
 import { styles as ui } from '../components/help/ui';
 import { reduceMotion } from '../design/motionPrefs';
 import { slide } from '../design/slide';
+import { RESTS_PART, soft } from '../design/soft';
 import { motion, space } from '../design/tokens';
 import { useLatest } from '../hooks/useLatest';
 import { useNotifications } from '../hooks/useNotifications';
@@ -19,6 +19,7 @@ import { controlCenter } from './native';
 import { Now } from './Now';
 import { along, isAcross, Row, turning } from './row';
 import { onCard } from './SwipeAway';
+import { useStepBack } from './useStepBack';
 import { storedOptions } from '../settings/stored';
 
 export type PanelKind = 'notifications' | 'controls';
@@ -42,16 +43,29 @@ class ListState implements ListPlace {
   content = 0;
   private low = false;
   private fromEnd = false;
+  private wants: { offset: number; since: number } | undefined;
+  private scroll: (offset: number) => void = () => {};
+  scrolledBy(scroll: (offset: number) => void) {
+    this.scroll = scroll;
+  }
+  /** Scrolled there softly, as soon as the list is long enough for that. */
+  to(offset: number) {
+    const long = offset === 0 || this.content >= offset + this.view;
+    this.wants = long ? undefined : { offset, since: Date.now() };
+    if (long) this.scroll(offset);
+  }
   measured(view: number) {
     this.view = view;
   }
   grew(content: number) {
     this.content = content;
+    if (this.wants && Date.now() - this.wants.since < 1500 && content >= this.wants.offset + this.view) this.to(this.wants.offset);
   }
   scrolled(offset: number) {
     this.offset = offset;
   }
   touched(y: number) {
+    this.wants = undefined;
     this.low = isLow(y, Dimensions.get('window').height);
   }
   beganDrag() {
@@ -66,9 +80,18 @@ class ListState implements ListPlace {
 
 /** The tint is gone when the page has been pushed up this far, in screen heights. */
 const TINT_FAR = 0.7;
-/** How long that takes when the page goes by itself, and how long its way back is, in ms. */
-const LEAVES_MS = 244;
+/** How firmly the page is drawn to its place as it comes, off the screen as it goes, and back where it was. */
+const COMES = 11;
+const GOES = 9;
+const RETURNS = 12;
+/** From how far above its place it comes, in dp. */
+const FROM = 64;
+/** How long the tint takes to go when the page goes by itself (the status bar does the same), and its way back, in ms. */
+const LEAVES_MS = Math.round(2440 / GOES);
 const BACK_MS = 300;
+/** The page a swipe leaves behind sinks a little and fades, the one it brings rises: how small and how faint. */
+const SINKS = 0.92;
+const FAINT = 0.25;
 
 /** A centre closes once, whatever asked for it. */
 class Once {
@@ -82,18 +105,16 @@ class Once {
 
 const KINDS = ['notifications', 'controls'] as const;
 
-function Notes({ shown, onOpened }: { shown: boolean; onOpened: () => void }) {
-  return <Now items={useNotifications(true)} shown={shown} onOpened={onOpened} />;
+function Notes({ shown, onOpened, list }: { shown: boolean; onOpened: () => void; list: ListState }) {
+  return <Now items={useNotifications(true)} shown={shown} onOpened={onOpened} list={list} />;
 }
 
 /** One centre, whole. The row only shifts it: nothing in here is drawn again while it moves. */
-const Page = memo(function Page({ kind, row, list, shown, still, bottom, onClose, onPast }: {
+const Page = memo(function Page({ kind, row, list, shown, bottom, onClose, onPast }: {
   kind: PanelKind;
   row: Row;
   list: ListState;
   shown: boolean;
-  /** Made ready out of sight: it is simply there. */
-  still: boolean;
   bottom: number;
   onClose: () => void;
   /** A long list was pulled on past its end. */
@@ -101,10 +122,12 @@ const Page = memo(function Page({ kind, row, list, shown, still, bottom, onClose
 }) {
   // A list that fits is not one to scroll: Android would take a slanted swipe for it.
   const [long, setLong] = useState(false);
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  useEffect(() => list.scrolledBy((y) => scroller.current?.scrollTo({ y, animated: !reduceMotion() })), [list]);
   const measure = () => setLong(list.content > list.view + 1);
   return (
-    <ScrollView
-      {...SOFT_SCROLL}
+    <PageScroll
+      ref={scroller}
       style={styles.fill}
       contentContainerStyle={[ui.content, styles.tall, { paddingTop: 10, paddingBottom: bottom + (kind === 'controls' ? 12 : 32) }]}
       keyboardShouldPersistTaps="handled"
@@ -124,10 +147,10 @@ const Page = memo(function Page({ kind, row, list, shown, still, bottom, onClose
       onScrollEndDrag={(e) => list.pulledPast(e.nativeEvent.contentOffset.y) && onPast()}
       showsVerticalScrollIndicator={false}
     >
-      <Appear still={still} style={styles.page}>
-        {kind === 'controls' ? <Controls cc={controlCenter!} row={row} shown={shown} onClose={onClose} /> : <Notes shown={shown} onOpened={onClose} />}
-      </Appear>
-    </ScrollView>
+      <View style={styles.page}>
+        {kind === 'controls' ? <Controls cc={controlCenter!} row={row} shown={shown} onClose={onClose} /> : <Notes shown={shown} onOpened={onClose} list={list} />}
+      </View>
+    </PageScroll>
   );
 });
 
@@ -147,6 +170,7 @@ export function Panel({ kind: opened, onClose: closed, blurred }: { kind: PanelK
   const both = options.notificationCenter && options.controlCenter;
   const [row] = useState(() => new Row(opened === 'controls' ? 1 : 0, both));
   const kind: PanelKind = useSyncExternalStore(row.subscribe, row.resting) === 0 ? 'notifications' : 'controls';
+  const turns = useSyncExternalStore(row.subscribe, row.moving);
   const [lists] = useState(() => ({ notifications: new ListState(), controls: new ListState() }));
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -167,10 +191,18 @@ export function Panel({ kind: opened, onClose: closed, blurred }: { kind: PanelK
   // How dark the page is behind. The status bar lies over it in a window of its own, and goes along with it.
   const dark = (blurred ? 0.65 : 0.97) * (1 - options.panelClear);
   const [anim] = useState(() => new Animated.Value(0));
+  const [veil] = useState(() => new Animated.Value(0));
+  // While the whole page moves it is one picture for the phone, which is all that is moved.
+  const [flat, setFlat] = useState(true);
   useEffect(() => {
     LauncherKit?.panelTint?.(dark, reduceMotion() ? 0 : motion.enter);
-    return slide(anim, 1);
-  }, [anim, dark]);
+    slide(veil, 1);
+    if (reduceMotion()) anim.setValue(1);
+    // With a little of the speed of the finger that pulled it down.
+    else Animated.spring(anim, { ...soft(COMES), ...RESTS_PART, toValue: 1, velocity: 3 }).start();
+    const there = setTimeout(() => setFlat(false), 700);
+    return () => clearTimeout(there);
+  }, [anim, veil, dark]);
   // How far it has been pushed up, in dp; pushed far enough, or flicked, it goes on by itself and closes.
   const [lift] = useState(() => new Animated.Value(0));
   const [closing] = useState(() => new Once());
@@ -179,15 +211,18 @@ export function Panel({ kind: opened, onClose: closed, blurred }: { kind: PanelK
       if (!closing.first()) return;
       if (reduceMotion()) return onClose();
       const tall = Dimensions.get('window').height;
+      setFlat(true);
       LauncherKit?.panelTint?.(0, LEAVES_MS);
       // Closed once it is out of sight, not when the last pixel has come to rest.
       Animated.spring(lift, {
-        toValue: -tall, velocity: Math.max(-tall * 8, Math.min(0, vy * 1000)), stiffness: 100, damping: 20, mass: 1, overshootClamping: true,
-        restDisplacementThreshold: tall * 0.3, restSpeedThreshold: 1e6, useNativeDriver: true,
+        ...soft(GOES), toValue: -tall, velocity: Math.max(-tall * 8, Math.min(0, vy * 1000)), overshootClamping: true,
+        restDisplacementThreshold: tall * 0.3, restSpeedThreshold: 1e6,
       }).start(() => onClose());
     },
     [closing, lift, onClose],
   );
+  // Back puts it away as softly as a swipe does. What is open in it comes first.
+  useStepBack(true, leave);
 
   // Not from the editor or a tool: these have the page to themselves.
   const past = useCallback(() => {
@@ -201,7 +236,7 @@ export function Panel({ kind: opened, onClose: closed, blurred }: { kind: PanelK
     let down = { x: 0, at: 0 };
     const settle = () => {
       LauncherKit?.panelTint?.(dark, BACK_MS);
-      Animated.spring(lift, { toValue: 0, stiffness: 170, damping: 26, mass: 1, useNativeDriver: true }).start();
+      Animated.spring(lift, { ...soft(RETURNS), ...RESTS_PART, toValue: 0 }).start();
     };
     return PanResponder.create({
       onStartShouldSetPanResponderCapture: ({ nativeEvent }) => {
@@ -247,41 +282,50 @@ export function Panel({ kind: opened, onClose: closed, blurred }: { kind: PanelK
     });
   });
 
-  const place = useMemo(
-    () => ({
-      notifications: along(row.at, { from: 0, to: both ? 1 : 0, wide: width, before: true, after: !both }),
-      controls: along(row.at, { from: both ? 0 : 1, to: 1, wide: width, start: both ? width : 0, before: !both }),
-    }),
-    [row, both, width],
-  );
+  const place = useMemo(() => {
+    const [notes, controls] = [
+      along(row.at, { from: 0, to: both ? 1 : 0, wide: width, before: true, after: !both }),
+      along(row.at, { from: both ? 0 : 1, to: 1, wide: width, start: both ? width : 0, before: !both }),
+    ];
+    const near = (first: number, second: number) => row.at.interpolate({ inputRange: [0, 1], outputRange: [first, second], extrapolate: 'clamp' });
+    return {
+      notifications: { opacity: near(1, both ? FAINT : 1), transform: [{ translateX: notes }, { scale: near(1, both ? SINKS : 1) }] },
+      controls: { opacity: near(both ? FAINT : 1, 1), transform: [{ translateX: controls }, { scale: near(both ? SINKS : 1, 1) }] },
+    };
+  }, [row, both, width]);
   const moves = useMemo(() => {
-    const seen = (until: number) => Animated.multiply(anim, lift.interpolate({ inputRange: [-height * until, 0], outputRange: [0, 1], extrapolate: 'clamp' }));
+    const seen = (of: Animated.Value, until: number) =>
+      Animated.multiply(
+        of.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' }),
+        lift.interpolate({ inputRange: [-height * until, 0], outputRange: [0, 1], extrapolate: 'clamp' }),
+      );
     return {
       // Lies still: only what is on it comes down and goes up.
-      tint: { opacity: seen(TINT_FAR) },
-      page: { opacity: seen(0.55), transform: [{ translateY: lift }, { translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [-height * 0.12, 0] }) }] },
+      tint: { opacity: seen(veil, TINT_FAR) },
+      page: { opacity: seen(anim, 0.55), transform: [{ translateY: lift }, { translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [-FROM, 0] }) }] },
     };
-  }, [anim, lift, height]);
+  }, [anim, veil, lift, height]);
 
   if (!controlCenter) return null;
   return (
     <View {...swipe.panHandlers} collapsable={false} style={StyleSheet.absoluteFill}>
-      <StatusBar style="light" />
+      <BarWords of="over" />
       <Animated.View
         pointerEvents="none"
         style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(10,18,34,${dark.toFixed(2)})` }, moves.tint]}
       />
-      <Animated.View style={[StyleSheet.absoluteFill, moves.page]}>
+      <Animated.View renderToHardwareTextureAndroid={flat} style={[StyleSheet.absoluteFill, moves.page]}>
         {/* Clear of the clock and battery: a list scrolled up is cut off there. */}
         <View style={[styles.pages, { marginTop: insets.top }]}>
           {KINDS.filter((page) => page === opened || (both && ready)).map((page) => (
             <Animated.View
               key={page}
-              style={[StyleSheet.absoluteFill, { transform: [{ translateX: place[page] }] }]}
+              renderToHardwareTextureAndroid={turns}
+              style={[StyleSheet.absoluteFill, place[page]]}
               accessibilityElementsHidden={page !== kind}
               importantForAccessibility={page === kind ? 'auto' : 'no-hide-descendants'}
             >
-              <Page kind={page} row={row} list={lists[page]} shown={page === kind} still={page !== opened} bottom={insets.bottom} onClose={onClose} onPast={past} />
+              <Page kind={page} row={row} list={lists[page]} shown={page === kind} bottom={insets.bottom} onClose={onClose} onPast={past} />
             </Animated.View>
           ))}
         </View>

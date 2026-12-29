@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
-import {StatusBar, View, useWindowDimensions} from 'react-native';
+import {View, useWindowDimensions} from 'react-native';
 import {Text, TextInput} from '../../design/systemFont';
 import {recordingSince, useCallState} from '../calls';
 import {CALL_STATE, CallUi, Native, ROUTE, quiet, onBack} from '../native';
@@ -13,6 +13,7 @@ import {Icon, IconName} from '../components/Icon';
 import {Tap} from '../components/Tap';
 import {topInset} from '../components/insets';
 import {ActionSheet, Confirm, Grad, RoundBtn, Sheet} from '../components/ui';
+import {BarWords} from '../../design/BarWords';
 import {CRYSTAL} from '../../design/crystal';
 import {Appear} from '../../design/Appear';
 import {ContactUIProvider} from '../contacts/ContactUI';
@@ -60,7 +61,7 @@ function CallScreen() {
 
   return (
     <View style={{flex: 1, backgroundColor: '#061A33'}}>
-      <StatusBar barStyle="light-content" />
+      <BarWords of="incall" />
       <Sky />
       <Appear style={{flex: 1, paddingTop: topInset()}}>
         {ui ? (

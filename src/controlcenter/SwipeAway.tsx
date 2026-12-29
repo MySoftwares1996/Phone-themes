@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Animated, PanResponder, useWindowDimensions } from 'react-native';
 
 import { reduceMotion } from '../design/motionPrefs';
+import { RESTS, soft } from '../design/soft';
 import { TextInput } from '../design/systemFont';
-import { hapticLong } from '../haptics';
 import { useLatest } from '../hooks/useLatest';
 import { isAcross } from './row';
+import { RowLeaves } from './SoftList';
 
 /**
  * Whether the finger came down on a notification. The panel says no as every touch begins and the notification, asked
@@ -14,17 +15,27 @@ import { isAcross } from './row';
 export const onCard = { now: false };
 
 /** Let go beyond this part of the screen's width it is cleared, or sooner when flicked (in dp a millisecond). */
-const FAR = 0.3;
-const FLICK = 0.5;
+const FAR = 0.24;
+const FLICK = 0.4;
 /** A finger that lay still this long (ms) before it was lifted has thrown nothing. */
 const RESTED = 60;
+/** How firmly it is drawn off the side, and back to its place. */
+const GOES = 9;
+const RETURNS = 12;
 
-/** The gesture itself: moves `x` with the finger, and calls `off` once it has gone off the side. */
+/** Back to its place from `at`, with the speed the finger had, but no more than it can lose on the way: it never swings past. */
+const back = (x: Animated.Value, at = 0, speed = 0) => {
+  if (reduceMotion()) return x.setValue(0);
+  const velocity = speed * at < 0 ? Math.sign(speed) * Math.min(Math.abs(speed), RETURNS * Math.abs(at)) : speed;
+  Animated.spring(x, { ...soft(RETURNS), ...RESTS, toValue: 0, velocity }).start();
+};
+
+/** The gesture itself: moves `x` with the finger, and calls `off` as it is let go to go off the side. */
 function swiping(x: Animated.Value, width: number, off: () => void) {
   let down = { x: 0, at: 0 };
   let side = 1;
   let movedAt = 0;
-  const back = () => Animated.spring(x, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
+  let native = false;
   return PanResponder.create({
     onStartShouldSetPanResponderCapture: ({ nativeEvent }) => {
       onCard.now = true;
@@ -40,6 +51,13 @@ function swiping(x: Animated.Value, width: number, off: () => void) {
     onPanResponderTerminationRequest: () => false,
     onPanResponderGrant: () => {
       movedAt = Date.now();
+      if (reduceMotion()) return;
+      x.stopAnimation();
+      // From here on the phone itself moves it, under the finger too: nothing is drawn again for that.
+      if (!native) Animated.timing(x, { toValue: 0, duration: 0, useNativeDriver: true }).start();
+      native = true;
+      // Caught on its way back, it goes on from where it is.
+      x.extractOffset();
     },
     onPanResponderMove: (_, g) => {
       movedAt = Date.now();
@@ -48,37 +66,47 @@ function swiping(x: Animated.Value, width: number, off: () => void) {
     },
     onPanResponderRelease: ({ nativeEvent }, g) => {
       const far = side * (nativeEvent.pageX - down.x);
+      x.flattenOffset();
       // A busy phone tells of a quick flick in a single step, spent on taking it: how fast it was is then only known here.
       const speed = Date.now() - movedAt > RESTED ? 0 : g.dx === 0 ? far / Math.max(1, nativeEvent.timestamp - down.at) : side * g.vx;
-      if (speed < -FLICK || !(far > width * FAR || (speed > FLICK && far > 30))) return back();
-      hapticLong();
-      if (reduceMotion()) return off();
-      Animated.timing(x, { toValue: side * width, duration: 150, useNativeDriver: true }).start(off);
+      if (speed < -FLICK || !(far > width * FAR || (speed > FLICK && far > 24))) return back(x, side * Math.max(0, side * g.dx), side * speed * 1000);
+      if (reduceMotion()) x.setValue(side * width);
+      // On with the finger's own speed, and softly away. The gap closes meanwhile.
+      else Animated.spring(x, { ...soft(GOES), restDisplacementThreshold: 8, restSpeedThreshold: 40, toValue: side * width * 1.08, velocity: side * Math.max(0, speed) * 1000 }).start();
+      off();
     },
-    onPanResponderTerminate: back,
+    onPanResponderTerminate: () => {
+      x.flattenOffset();
+      back(x);
+    },
   });
 }
 
-/** Slides with the finger and, pushed far or fast enough, off the side; then `onClear` is called. */
+/** Slides with the finger and, pushed far or fast enough, off the side: `onClear` is called as it is let go. */
 export function SwipeAway({ children, onClear }: { children: ReactNode; onClear: () => void }) {
   const { width } = useWindowDimensions();
   const [x] = useState(() => new Animated.Value(0));
-  // Counts the times it was flung off, so that one the phone would not let go comes back into view.
-  const [flung, setFlung] = useState(0);
+  // Counts the times it was thrown off, so that one the phone would not let go comes back into view: one that is still in
+  // the list then, never one that is only waiting to be left out (a busy phone takes its time for that).
+  const [thrown, setThrown] = useState(0);
+  const leaves = useContext(RowLeaves);
   useEffect(() => {
-    if (!flung) return;
-    const id = setTimeout(() => Animated.spring(x, { toValue: 0, useNativeDriver: true }).start(), 1500);
+    if (!thrown || leaves) return;
+    const id = setTimeout(() => back(x), 1500);
     return () => clearTimeout(id);
-  }, [flung, x]);
+  }, [thrown, leaves, x]);
   // The list is drawn again while a finger is down.
   const off = useLatest(() => {
     onClear();
-    setFlung((n) => n + 1);
+    setThrown((n) => n + 1);
   });
   const pan = useMemo(() => swiping(x, width, off), [x, width, off]);
-  const opacity = x.interpolate({ inputRange: [-width * 0.7, 0, width * 0.7], outputRange: [0.15, 1, 0.15], extrapolate: 'clamp' });
+  const look = useMemo(
+    () => ({ opacity: x.interpolate({ inputRange: [-width * 0.9, -width * 0.12, width * 0.12, width * 0.9], outputRange: [0, 1, 1, 0], extrapolate: 'clamp' }), transform: [{ translateX: x }] }),
+    [x, width],
+  );
   return (
-    <Animated.View style={{ opacity, transform: [{ translateX: x }] }} {...pan.panHandlers}>
+    <Animated.View style={look} {...pan.panHandlers}>
       {children}
     </Animated.View>
   );

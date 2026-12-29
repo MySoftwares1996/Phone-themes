@@ -16,6 +16,8 @@ import { Press } from './Press';
 import { noted } from '../support/errorLog';
 
 const iconCache = new Map<string, string>();
+/** The icon of each app in the shape it was last read in: near enough until the wanted one is there. */
+const lastIcons = new Map<string, string>();
 
 /**
  * Opens an app. One that was set aside for a while is asked about first; `anyway` skips the question. `onOpened`
@@ -59,13 +61,18 @@ function remember(key: string, uri: string) {
   // Forget the oldest icons past a limit.
   if (iconCache.size >= 800) iconCache.delete(iconCache.keys().next().value as string);
   iconCache.set(key, uri);
+  lastIcons.set(key.slice(0, key.lastIndexOf('|')), uri);
 }
 
 /** An app's own icon (data URI), '' until loaded. */
-export function useAppIcon(packageName: string, corner: number) {
+export const useAppIcon = (packageName: string, corner: number) => useIcon(packageName, corner).icon;
+
+/** `none`: the phone was asked, and gives no icon for this app. */
+export function useIcon(packageName: string, corner: number) {
   const cacheKey = cacheKeyOf(packageName, corner);
   const [loaded, setLoaded] = useState<{ key: string; uri: string } | null>(null);
-  const icon = iconCache.get(cacheKey) ?? (loaded?.key === cacheKey ? loaded.uri : '');
+  const read = loaded?.key === cacheKey ? loaded.uri : undefined;
+  const icon = iconCache.get(cacheKey) || read || lastIcons.get(packageName) || '';
 
   useEffect(() => {
     if (iconCache.has(cacheKey) || !LauncherKit) return;
@@ -81,7 +88,7 @@ export function useAppIcon(packageName: string, corner: number) {
     };
   }, [cacheKey, packageName, corner]);
 
-  return icon;
+  return { icon, none: !icon && read === '' };
 }
 
 /**

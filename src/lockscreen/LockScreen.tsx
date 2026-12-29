@@ -8,7 +8,6 @@ import { SOFT_SCROLL } from '../design/softScroll';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { Press } from '../components/Press';
 import { LinearGradient } from 'expo-linear-gradient';
-import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
   Animated,
@@ -25,6 +24,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BarWords } from '../design/BarWords';
 import { SafeArea } from '../design/SafeArea';
 
 import { usePowerSave } from '../hooks/powerSave';
@@ -332,12 +332,14 @@ function rowFor(id: LockWidget, ctx: WidgetCtx): SummaryRow {
       return ctx.buds == null
         ? { icon: 'headset-outline', title: 'Buds not connected', detail: 'Their battery shows here when they are' }
         : { icon: 'headset-outline', title: `Buds ${ctx.buds}%`, detail: 'Connected' };
-    case 'battery':
+    case 'battery': {
+      const full = ctx.charging && ctx.battery === 100;
       return {
-        icon: ctx.charging ? 'battery-charging-outline' : 'battery-half-outline',
+        icon: full ? 'battery-full-outline' : ctx.charging ? 'battery-charging-outline' : 'battery-half-outline',
         title: `Battery ${ctx.battery == null ? '–' : `${ctx.battery}%`}`,
-        detail: ctx.charging ? 'Charging' : 'On battery',
+        detail: full ? 'Fully charged' : ctx.charging ? 'Charging' : 'On battery',
       };
+    }
     case 'world': {
       const city = CITIES.find((c) => c.zone === ctx.worldZone) ?? CITIES[1];
       return { icon: 'earth-outline', title: `${cityTime(ctx.now, city.zone)} ${city.name}`, detail: 'World clock' };
@@ -394,7 +396,7 @@ function tileFor(id: LockWidget, ctx: WidgetCtx): [string, string] {
     case 'buds':
       return [ctx.buds == null ? 'Off' : `${ctx.buds}%`, 'Buds'];
     case 'battery':
-      return [ctx.battery == null ? '–' : `${ctx.battery}%`, ctx.charging ? 'Charging' : 'Battery'];
+      return [ctx.battery == null ? '–' : `${ctx.battery}%`, ctx.charging ? (ctx.battery === 100 ? 'Full' : 'Charging') : 'Battery'];
     case 'world': {
       const city = CITIES.find((c) => c.zone === ctx.worldZone) ?? CITIES[1];
       return [cityTime(ctx.now, city.zone), city.name];
@@ -1226,7 +1228,8 @@ function LockPage({
   // The most the size can usefully be: beyond it the digits are as tall as this screen lets them.
   const tallest = Math.min(CLOCK_MAX, Math.ceil((height * 0.4) / 2.2));
 
-  const glanceLine = status?.charging ? `⚡ Charging${status.battery != null ? ` · ${status.battery}%` : ''}` : '';
+  // Full: the charger is still in, but nothing charges any more.
+  const glanceLine = !status?.charging ? '' : status.battery === 100 ? 'Fully charged' : `⚡ Charging${status.battery != null ? ` · ${status.battery}%` : ''}`;
 
   // Another app opens behind Android's lock: ask to unlock, so that it can be seen.
   const open = (app: Promise<unknown>) => {
@@ -1419,7 +1422,7 @@ export default function LockScreenRoot() {
   }, []);
   return (
     <SafeArea>
-      <StatusBar style="light" />
+      <BarWords of="over" />
       <View style={styles.fill}>
         <LockScreen config={config} />
       </View>

@@ -1,0 +1,692 @@
+diff --git a/modules/dialer/android/src/main/res/values-v35/dialer_styles.xml b/modules/dialer/android/src/main/res/values-v35/dialer_styles.xml
+deleted file mode 100644
+index bb0ad78..0000000
+--- a/modules/dialer/android/src/main/res/values-v35/dialer_styles.xml
++++ /dev/null
+@@ -1,16 +0,0 @@
+-<resources>
+-    <!-- Android 15 draws apps edge to edge unless they opt out. The app lays out its own top and bottom
+-         spacing for the classic system bars, so it keeps them until it handles window insets itself. -->
+-    <style name="DialerTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+-        <item name="android:windowBackground">@color/dialer_window_bg</item>
+-        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
+-    </style>
+-    <style name="DialerInCallTheme" parent="Theme.AppCompat.NoActionBar">
+-        <item name="android:windowBackground">@android:color/white</item>
+-        <item name="android:statusBarColor">@android:color/white</item>
+-        <item name="android:navigationBarColor">@android:color/white</item>
+-        <item name="android:windowLightStatusBar">true</item>
+-        <item name="android:windowLightNavigationBar">true</item>
+-        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
+-    </style>
+-</resources>
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ChargingOverlay.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ChargingOverlay.kt
+index 7ab7ab0..aafd701 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ChargingOverlay.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ChargingOverlay.kt
+@@ -39,8 +39,9 @@ class ChargingOverlay(private val service: AccessibilityService) {
+     if (level < 0 || scale <= 0) return
+     val percent = (level * 100 / scale).coerceIn(0, 100)
+     val still = Settings.Global.getFloat(service.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+-    val view = RingView(service, percent, plugged, timeLeft(plugged, percent), still)
+-    view.contentDescription = if (plugged) "Charging, $percent percent" else "Charger removed, $percent percent"
++    val title = if (!plugged) "Charger removed" else if (percent >= 100) "Fully charged" else "Charging"
++    val view = RingView(service, percent, plugged, title, timeLeft(plugged, percent), still)
++    view.contentDescription = "$title, $percent percent"
+     view.setOnClickListener { remove() }
+     val params = WindowManager.LayoutParams(
+       WindowManager.LayoutParams.MATCH_PARENT,
+@@ -72,7 +73,7 @@ class ChargingOverlay(private val service: AccessibilityService) {
+   /** "About 1 h 10 min to full", when Android knows. */
+   private fun timeLeft(plugged: Boolean, percent: Int): String {
+     if (!plugged) return "Battery $percent%"
+-    if (percent >= 100) return "Fully charged"
++    if (percent >= 100) return "Charger connected"
+     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return ""
+     val ms = service.getSystemService(BatteryManager::class.java)?.computeChargeTimeRemaining() ?: -1L
+     if (ms <= 0) return ""
+@@ -84,6 +85,7 @@ class ChargingOverlay(private val service: AccessibilityService) {
+     context: Context,
+     private val percent: Int,
+     private val plugged: Boolean,
++    private val title: String,
+     private val detail: String,
+     private val still: Boolean,
+   ) : View(context) {
+@@ -153,7 +155,7 @@ class ChargingOverlay(private val service: AccessibilityService) {
+       canvas.drawText("$percent%", cx, cy + paint.textSize * 0.35f, paint)
+       paint.textSize = 22 * dp
+       paint.isFakeBoldText = true
+-      canvas.drawText(if (plugged) "Charging" else "Charger removed", cx, cy + r + 52 * dp, paint)
++      canvas.drawText(title, cx, cy + r + 52 * dp, paint)
+       paint.isFakeBoldText = false
+       paint.textSize = 15 * dp
+       paint.alpha = (190 * fade).toInt()
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Island.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Island.kt
+index fac9700..ac394ff 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Island.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Island.kt
+@@ -418,12 +418,14 @@ internal class Island(private val context: Context, private val home: Home) {
+   // ---- Time ----
+ 
+   private var last = 0L
++  /** Something was on its way in the last picture: then all the time that went counts, however few pictures there are. */
++  private var went = false
+   private val sound = FloatArray(5) { 0.17f }
+ 
+   /** One frame on; true while something moves. */
+   fun step(now: Long, calm: Boolean): Boolean {
+     // After a rest the first picture is one small step on, not a jump.
+-    val dt = if (now - last > 100) 0.008f else ((now - last) / 1000f).coerceIn(0f, 0.05f)
++    val dt = if (now - last > 100 && !went) 0.008f else ((now - last) / 1000f).coerceIn(0f, MOST_STEP)
+     last = now
+     if (pose == Pose.SMALL) smallWidth(first).let { if (it != w.goal) w.go(it) }
+     small.go(if (list.isEmpty()) idle else smallWidth(first))
+@@ -441,6 +443,7 @@ internal class Island(private val context: Context, private val home: Home) {
+       if (!playing && sound[i] > 0.18f) moving = true
+     }
+     if (first?.let { now - it.turned < TURN_MS } == true || card?.let { now - it.turned < TURN_MS } == true) moving = true
++    went = moving
+     return moving || drag >= 0
+   }
+ 
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/OwnScreens.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/OwnScreens.kt
+index 937a0fc..a5250c2 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/OwnScreens.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/OwnScreens.kt
+@@ -8,6 +8,7 @@ import android.os.Bundle
+ import android.os.Handler
+ import android.os.Looper
+ import android.os.SystemClock
++import android.util.Log
+ import android.view.KeyboardShortcutGroup
+ import android.view.Menu
+ import android.view.MotionEvent
+@@ -16,6 +17,7 @@ import android.view.Window
+ import android.view.WindowInsets
+ import android.view.WindowInsetsController
+ import android.view.WindowManager
++import com.facebook.react.ReactApplication
+ import java.lang.ref.WeakReference
+ 
+ /**
+@@ -28,6 +30,7 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
+   private val NAMES = setOf("MainActivity", "LockScreenActivity", "PanelActivity", "DialerActivity", "InCallActivity")
+   /** Android's bar slides away in a third of a second. */
+   private const val SLIDE_MS = 600L
++  private const val TAG = "PhoneThemes"
+ 
+   private val main = Handler(Looper.getMainLooper())
+   private var installed = false
+@@ -40,19 +43,36 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
+ 
+   val front: Activity? get() = shown?.get()
+ 
++  /** Those that can be seen, the last to come at the end. */
++  private val up = mutableListOf<WeakReference<Activity>>()
++  /** What is seen through a centre that lies over one of them. */
++  val behind: Activity? get() = up.lastOrNull { it.get().let { own -> own != null && own !is PanelActivity } }?.get()
++
++  private fun seen(activity: Activity, now: Boolean) {
++    up.removeAll { it.get().let { own -> own == null || own === activity } }
++    if (now) up += WeakReference(activity)
++  }
++
+   private fun ours(activity: Activity) = activity.javaClass.simpleName in NAMES
+ 
++  /** By the name of its class. */
++  fun has(screen: String?) = screen?.substringAfterLast('.') in NAMES
++
+   /** On the main thread. [now]: a screen that was already there before anything was watching. */
+   fun install(context: Context, now: Activity? = null) {
+     if (!installed) {
+       (context.applicationContext as? Application ?: return).registerActivityLifecycleCallbacks(this)
+       installed = true
+     }
+-    if (now != null && front == null && now.window?.peekDecorView()?.windowVisibility == View.VISIBLE) onActivityResumed(now)
++    if (now != null && front == null && !now.isFinishing && !now.isDestroyed && now.window?.peekDecorView()?.windowVisibility == View.VISIBLE) {
++      seen(now, true)
++      onActivityResumed(now)
++    }
+   }
+ 
+   override fun onActivityStarted(activity: Activity) {
+     if (!ours(activity)) return
++    seen(activity, true)
+     follow(activity)
+     bars(activity)
+   }
+@@ -113,6 +133,13 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
+ 
+   override fun onActivityResumed(activity: Activity) {
+     if (!ours(activity)) return
++    // On the way home by a swipe Android shows the next screen first and tells the one before only afterwards that it goes.
++    front?.let {
++      if (it === activity) return@let
++      Log.w(TAG, "Bar: ${activity.javaClass.simpleName} came before ${it.javaClass.simpleName} had gone")
++      left(it)
++      handOver(it)
++    }
+     shown = WeakReference(activity)
+     since = SystemClock.uptimeMillis()
+     bars(activity)
+@@ -120,7 +147,17 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
+   }
+ 
+   override fun onActivityPaused(activity: Activity) {
+-    if (front !== activity) return
++    if (front === activity) left(activity)
++  }
++
++  /**
++   * React Native counts on the usual order: told of the next screen first, it would go on speaking to [from] (whether the
++   * words of the bar are black, what Back does), and would not tell the launcher that it is in front again. So it hears
++   * now that [from] goes. Heard once more when Android says it, it is none the worse (the screens skip that check).
++   */
++  private fun handOver(from: Activity) = runCatching { (from.application as? ReactApplication)?.reactHost?.onHostPause(from) }
++
++  private fun left(activity: Activity) {
+     shown = null
+     since = SystemClock.uptimeMillis()
+     strip?.ownLeft(activity)
+@@ -182,7 +219,7 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
+   }.getOrDefault(false)
+ 
+   override fun onActivityCreated(activity: Activity, state: Bundle?) {}
+-  override fun onActivityStopped(activity: Activity) {}
++  override fun onActivityStopped(activity: Activity) = seen(activity, false)
+   override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) {}
+-  override fun onActivityDestroyed(activity: Activity) {}
++  override fun onActivityDestroyed(activity: Activity) = onActivityPaused(activity)
+ }
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusParts.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusParts.kt
+index 60fca69..df3942c 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusParts.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusParts.kt
+@@ -62,6 +62,9 @@ internal class Spring(var x: Float, private var quick: Float = 15f, private val
+   }
+ }
+ 
++/** Never more than this in one picture, in seconds. */
++internal const val MOST_STEP = 0.25f
++
+ internal fun part(v: Float) = v.coerceIn(0f, 1f)
+ internal fun between(a: Float, b: Float, t: Float) = a + (b - a) * t
+ 
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusReadings.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusReadings.kt
+index 1c28922..8f7d40c 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusReadings.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusReadings.kt
+@@ -133,14 +133,9 @@ class StatusReadings(private val context: Context, private val changed: (StatusN
+     val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+     val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+     if (level < 0 || scale <= 0) return
+-    val state = intent.getIntExtra(BatteryManager.EXTRA_STATUS, 0)
+-    set(
+-      now.copy(
+-        battery = (level * 100 / scale).coerceIn(0, 100),
+-        charging = state == BatteryManager.BATTERY_STATUS_CHARGING ||
+-          (state == BatteryManager.BATTERY_STATUS_FULL && intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0),
+-      ),
+-    )
++    val percent = (level * 100 / scale).coerceIn(0, 100)
++    // Full is not charging any more, though the charger is still in. Some phones go on saying at 100% that they charge.
++    set(now.copy(battery = percent, charging = percent < 100 && intent.getIntExtra(BatteryManager.EXTRA_STATUS, 0) == BatteryManager.BATTERY_STATUS_CHARGING))
+   }
+ 
+   private var onMobile = false
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
+index c545c9d..cff2ee5 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
+@@ -41,6 +41,7 @@ import android.view.accessibility.AccessibilityEvent
+ import android.view.accessibility.AccessibilityWindowInfo
+ import android.view.inspector.WindowInspector
+ import androidx.annotation.RequiresApi
++import java.lang.ref.WeakReference
+ import java.util.concurrent.Executors
+ import kotlin.math.abs
+ import kotlin.math.ceil
+@@ -100,6 +101,8 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+     override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Look>?) = size > 24
+   }
+   private var latest: Look? = null
++  /** How the top of each of the launcher's own screens looked last: there at once as it comes back. */
++  private val tops = HashMap<String, Look>()
+   /** The look of what one of the launcher's centres lies over. */
+   private var under: Look? = null
+ 
+@@ -145,8 +148,9 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+     prefs.unregisterOnSharedPreferenceChangeListener(changed)
+     main.removeCallbacksAndMessages(null)
+     due = false
+-    paging = false
++    paging = 0L
+     unwatch()
++    lookBehind(null)
+     remove()
+     readings.stop()
+     running.stop()
+@@ -173,7 +177,10 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+         keep(OWN_MS)
+         watch(it)
+         // Begun again under an open centre: what is behind that is not known any more, and Android's bar is not to be seen.
+-        if (it is PanelActivity && latest == null) latest = Look(null, Color.rgb(28, 26, 32), false)
++        if (it is PanelActivity) {
++          if (latest == null) latest = Look(null, Color.rgb(28, 26, 32), false)
++          lookBehind(OwnScreens.behind)
++        }
+       }
+     }
+     refresh()
+@@ -453,9 +460,14 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+       if (latest == null) latest = ahead?.takeIf { SystemClock.uptimeMillis() - aheadAt < AHEAD_MS }
+       under = latest
+       frost(activity)
++      lookBehind(OwnScreens.behind)
++      tinted?.let { (centre, part) -> if (centre.get() === activity && part > 0) veil(part, 140, false) }
+     } else {
+       under = null
+       dressed = null
++      behind = null
++      // Not the last app's colour until there is a picture.
++      if (mode == Mode.SOLID) tops[activity.javaClass.simpleName]?.let { dress(it, true) }
+     }
+     if (!working) return
+     watch(activity)
+@@ -478,16 +490,21 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+   /** It went, to another of the launcher's or to another app: what follows says which. */
+   fun ownLeft(activity: Activity) {
+     unwatch()
++    lookBehind(null)
++    val told = early?.takeIf { SystemClock.uptimeMillis() - it.at < EARLY_MS }
++    early = null
+     if (!working) return
+-    veiled = false
+     if (activity is PanelActivity) {
+       // What it lay over is there again.
++      veil(0f, 140, true)
+       under?.let { dress(it, true) }
+       under = null
+-      view?.veil(0f, 140, true)
++      // Or something else is, which no event may tell of.
++      look(300, 900)
+     } else pageOf(activity, true, 1) { look ->
+       // How its top looked: under a centre that opens over it, or for the moment before the next app has drawn its own.
+       val front = OwnScreens.front
++      look?.let { tops[activity.javaClass.simpleName] = it.short() }
+       when {
+         look == null -> {}
+         front is PanelActivity -> {
+@@ -498,8 +515,14 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+       }
+     }
+     main.postDelayed(refreshing, OWN_LEAVES_MS)
++    // Once it is known that none of the launcher's own took its place.
++    told?.let { main.post { if (OwnScreens.front == null && app == null) came(it.from, it.name) } }
+   }
+ 
++  /** An app's window that Android told of while the launcher's own screen was still said to be in front. */
++  private class Early(val from: String, val name: String?, val at: Long)
++  private var early: Early? = null
++
+   /**
+    * Android says who decides about its bar. Where this screen does ([has]), the bar slides away just now; where it no
+    * longer does though it is in front, a swipe has brought the bar back for some seconds.
+@@ -553,8 +576,10 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+   private fun watch(activity: Activity) {
+     unwatch()
+     val listener = ViewTreeObserver.OnPreDrawListener {
+-      if (mode == Mode.CLEAR && !curtain) view?.dark = OwnScreens.wantsDark(activity)
+-      else if (mode == Mode.SOLID && !pageDue && activity !is PanelActivity) {
++      if (mode == Mode.CLEAR && !curtain) {
++        view?.dark = black(activity)
++        gaze()
++      } else if (mode == Mode.SOLID && !pageDue && activity !is PanelActivity) {
+         pageDue = true
+         main.post(paged)
+       }
+@@ -572,6 +597,40 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+     }
+   }
+ 
++  /**
++   * What the page in front asked for when its top was last looked at, and whether that was light. The page tells of a
++   * change at once; what is really behind the words (a photo's bright sky, a page that forgot to tell) has the last word.
++   */
++  private var behind: Pair<Boolean, Boolean>? = null
++  private var gazeBy = 0L
++
++  private fun black(own: Activity): Boolean {
++    val asks = OwnScreens.wantsDark(own)
++    return behind?.takeIf { it.first == asks }?.second ?: asks
++  }
++
++  /** Looked at once the page rests: never in the middle of a movement, unless that goes on and on. */
++  private fun gaze() {
++    val now = SystemClock.uptimeMillis()
++    if (gazeBy == 0L) gazeBy = now + GAZE_BY_MS
++    main.removeCallbacks(gazing)
++    main.postAtTime(gazing, minOf(now + GAZE_MS, gazeBy))
++  }
++
++  private val gazing = Runnable {
++    gazeBy = 0L
++    val own = OwnScreens.front
++    if (own == null || own is PanelActivity || mode != Mode.CLEAR) return@Runnable
++    val asks = OwnScreens.wantsDark(own)
++    pageOf(own, false, 8) { look ->
++      if (look == null || OwnScreens.front !== own || mode != Mode.CLEAR) return@pageOf
++      val now = asks to look.light
++      if (now != behind && look.light != asks) Log.w(TAG, "Bar: ${own.javaClass.simpleName} asks for ${if (asks) "black" else "white"} words over ${"#%06X".format(look.colour and 0xFFFFFF)}")
++      behind = now
++      view?.dark = !curtain && black(own)
++    }
++  }
++
+   private fun unwatch() {
+     watched?.let { (activity, listener) -> runCatching { activity.window.decorView.viewTreeObserver.removeOnPreDrawListener(listener) } }
+     watched = null
+@@ -580,7 +639,8 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+   // While Android's bar may still be there, the page itself is drawn under the words: a picture of its top, again and
+   // again while it changes.
+ 
+-  private var paging = false
++  /** Since when one is being taken; 0 for none. */
++  private var paging = 0L
+   private var pagedAt = 0L
+   private var pageDue = false
+   /** The own screen whose picture is there already. */
+@@ -595,18 +655,23 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+     if (own is PanelActivity || mode != Mode.SOLID || panel) return
+     val now = SystemClock.uptimeMillis()
+     val wait = PAGE_GAP_MS - (now - pagedAt)
+-    if (paging || wait > 0) {
++    // One at a time; one that never came does not hold up those after it.
++    if ((paging != 0L && now - paging < 1500) || wait > 0) {
+       main.removeCallbacks(paged)
+       pageDue = true
+       main.postDelayed(paged, maxOf(wait, 16))
+       return
+     }
+-    paging = true
++    paging = now
+     pagedAt = now
++    val asks = OwnScreens.wantsDark(own)
+     pageOf(own, false, 1) { look ->
+-      paging = false
++      if (paging != now) return@pageOf
++      paging = 0L
+       if (OwnScreens.front !== own || mode != Mode.SOLID) return@pageOf
+       if (look == null) return@pageOf page()
++      behind = asks to look.light
++      tops[own.javaClass.simpleName] = look
+       dress(look, dressed !== own)
+       dressed = own
+     }
+@@ -622,7 +687,6 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+     val page = window.peekDecorView() ?: return then(null)
+     val tall = if (deep) (size.bar + (BELOW_DP * density).toInt()).coerceAtMost(page.height) else size.bar
+     if (page.width <= 0 || page.height <= size.bar || size.bar < 2 || !page.isAttachedToWindow) return then(null)
+-    val light = OwnScreens.wantsDark(activity)
+     val from = Rect(0, 0, page.width, tall)
+     val over = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) popups(page) else emptyList()
+     // Not on the main thread, which may be starting an app just then.
+@@ -632,10 +696,12 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+       else runCatching {
+         PixelCopy.request(window, from, rows, { result ->
+           if (result != PixelCopy.SUCCESS) return@request then(null)
+-          val look = lookOf(rows, size.bar / small)?.let { Look(it.picture, it.colour, light, it.rows) }
+-          if (look == null || over.isEmpty()) then(look) else worker.execute {
+-            val done = runCatching { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) lay(rows, over, from) }.isSuccess
+-            main.post { then(if (done) look else null) }
++          if (over.isEmpty()) then(lookOf(rows, size.bar / small)) else worker.execute {
++            val look = runCatching {
++              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) lay(rows, over, from)
++              lookOf(rows, size.bar / small)
++            }.getOrNull()
++            main.post { then(look) }
+           }
+         }, main)
+       }.onFailure { main.post { then(null) } }
+@@ -676,19 +742,68 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+       val look = runCatching { if (radius > 0) blur(behind, radius) else behind }.getOrDefault(behind)
+       main.post {
+         if (OwnScreens.front !== activity) return@post
+-        dress(Look(look.picture, look.colour, behind.light && !veiled, look.rows), true)
++        dress(Look(look.picture, look.colour, behind.light, look.rows), true)
+       }
+     }
+   }
+ 
++  private var rear: Pair<Activity, ViewTreeObserver.OnPreDrawListener>? = null
++  private var rearAt = 0L
++  private var rearDue = false
++
++  /**
++   * What a centre lies over is still seen through it, and may change under it: the wallpaper comes a moment after the home
++   * screen as the launcher starts, a page turns light. The glass of the bar goes along. Null: no centre any more.
++   */
++  private fun lookBehind(page: Activity?) {
++    rear?.let { (own, listener) -> runCatching { own.window.decorView.viewTreeObserver.removeOnPreDrawListener(listener) } }
++    rear = null
++    main.removeCallbacks(rearDrawn)
++    rearDue = false
++    if (page == null || !working) return
++    val listener = ViewTreeObserver.OnPreDrawListener {
++      if (!rearDue) {
++        rearDue = true
++        main.postDelayed(rearDrawn, maxOf(REAR_MS - (SystemClock.uptimeMillis() - rearAt), 60))
++      }
++      true
++    }
++    runCatching {
++      page.window.decorView.viewTreeObserver.addOnPreDrawListener(listener)
++      rear = page to listener
++      // The picture it began with may have been an old one.
++      rearDue = true
++      main.postDelayed(rearDrawn, 300)
++    }
++  }
++
++  private val rearDrawn = Runnable {
++    rearDue = false
++    rearAt = SystemClock.uptimeMillis()
++    val page = rear?.first ?: return@Runnable
++    pageOf(page, true, 2) { look ->
++      val centre = OwnScreens.front as? PanelActivity
++      if (look == null || centre == null || rear?.first !== page) return@pageOf
++      under = look
++      frost(centre)
++    }
++  }
++
+   private var veiled = false
++  /** The centre that last said how dark it is, and how dark: it says so once, but may be left and come back. */
++  private var tinted: Pair<WeakReference<Activity>, Float>? = null
+ 
+   /** The tint of the centre in front goes to [part] in [time] milliseconds; it says so as its own does. */
+   fun tint(part: Float, time: Long) {
+-    if (OwnScreens.front !is PanelActivity) return
++    val centre = OwnScreens.front as? PanelActivity ?: return
++    tinted = WeakReference<Activity>(centre) to part
++    veil(part, time, part <= 0f && time > 0)
++  }
++
++  private fun veil(part: Float, time: Long, leaves: Boolean) {
+     veiled = part > 0
+     view?.let {
+-      it.veil(part, time, part <= 0f && time > 0)
++      it.veil(part, time, leaves)
+       if (veiled) it.dark = false
+     }
+   }
+@@ -763,8 +878,15 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+     when (event.eventType) {
+       AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
+         val from = event.packageName?.toString() ?: return
+-        if (OwnScreens.front != null || from == "com.android.systemui" || from == "android" || from == keyboard()) return soon()
+-        came(from, event.className?.toString())
++        if (from == "com.android.systemui" || from == "android" || from == keyboard()) return soon()
++        val name = event.className?.toString()
++        // These tell of themselves; Android's word of them may come when they are gone again.
++        if (from == service.packageName && OwnScreens.has(name)) return soon()
++        if (OwnScreens.front != null) {
++          early = Early(from, name, SystemClock.uptimeMillis())
++          return soon()
++        }
++        came(from, name)
+       }
+       AccessibilityEvent.TYPE_WINDOWS_CHANGED -> {
+         soon()
+@@ -879,7 +1001,9 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+     if (SystemClock.uptimeMillis() < frozenUntil) return
+     v.upright = upright()
+     val next = choose()
+-    if (next == Mode.CLEAR) v.dark = !curtain && (OwnScreens.front?.let(OwnScreens::wantsDark) ?: v.dark)
++    // Whatever way a centre went, its tint goes with it.
++    if (v.veiled && OwnScreens.front !is PanelActivity) veil(0f, 140, true)
++    if (next == Mode.CLEAR) v.dark = !curtain && (OwnScreens.front?.let(::black) ?: v.dark)
+     if (next != mode) {
+       Log.i(TAG, "Status bar: ${next.name.lowercase()}${if (next == Mode.SOLID) " over ${app ?: OwnScreens.front?.javaClass?.simpleName ?: "Android"}" else ""}")
+       mode = next
+@@ -972,7 +1096,7 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+     if (mode != Mode.SOLID) return
+     val v = view ?: return
+     v.ground(StatusStripView.Ground(look.picture, look.colour, look.rows), soft)
+-    v.dark = look.light
++    v.dark = look.light && !veiled
+   }
+ 
+   private val taking = Runnable { picture() }
+@@ -1217,6 +1341,11 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+     /** A bar that a swipe brought back stays about four seconds. */
+     private const val BACK_MS = 5000L
+     private const val PAGE_GAP_MS = 90L
++    private const val GAZE_MS = 180L
++    /** What a centre lies over is looked at no more often than this. */
++    private const val REAR_MS = 900L
++    private const val GAZE_BY_MS = 2500L
++    private const val EARLY_MS = 2500L
+     private const val OWN_LEAVES_MS = 60L
+     private const val OWN_LATER_MS = 10_000L
+     private const val LISTED_MS = 8000L
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStripView.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStripView.kt
+index a68c922..c276e5f 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStripView.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStripView.kt
+@@ -75,13 +75,14 @@ internal class StatusStripView(context: Context, private val island: Island) : V
+       invalidate()
+     }
+ 
+-  /** Black words, for a light page. */
++  /** Black words, for a light page. They turn softly, with the ground. */
+   var dark = false
+     set(value) {
+       if (field == value) return
+       field = value
+       invalidate()
+     }
++  private val black = Spring(0f, 22f)
+ 
+   /** The pill round the camera. Not when the screen lies on its side, where the camera is not at the top. */
+   var upright = true
+@@ -164,6 +165,8 @@ internal class StatusStripView(context: Context, private val island: Island) : V
+   private var veil = 0f
+   private var veilGoal = 0f
+   private var veiling: ValueAnimator? = null
++  /** A centre's tint is on, or on its way. */
++  val veiled get() = veilGoal > 0f
+ 
+   fun ground(next: Ground, soft: Boolean) {
+     if (soft || mix >= 1f) {
+@@ -230,6 +233,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
+     bar = other.bar
+     now = other.now
+     dark = other.dark
++    black.put(other.black.goal)
+     upright = other.upright
+     hole = other.hole
+     middle = other.middle
+@@ -263,6 +267,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
+ 
+   override fun onVisibilityChanged(changedView: View, visibility: Int) {
+     super.onVisibilityChanged(changedView, visibility)
++    fresh = true
+     if (visibility == VISIBLE) invalidate() else removeCallbacks(still)
+   }
+ 
+@@ -305,14 +310,20 @@ internal class StatusStripView(context: Context, private val island: Island) : V
+     val mid = (if (upright && middle > 0f) middle else h / 2) / u
+     val wide = width / u
+     val cx = (camera?.centerX() ?: (width / 2f)) / u
+-    val ink = if (dark && Color.alpha(shade) < 110) DARK else Color.WHITE
+ 
+     val calm = calm()
+     val time = AnimationUtils.currentAnimationTimeMillis()
+-    val dt = if (time - last > 100) 0.008f else ((time - last) / 1000f).coerceIn(0f, 0.05f)
++    // By the time that went, however few pictures a busy phone draws meanwhile. After a rest: one small step on, not a jump.
++    val dt = if (time - last > 100 && !went) 0.008f else ((time - last) / 1000f).coerceIn(0f, MOST_STEP)
+     last = time
+     var moving = upright && island.step(time, calm)
+     if (come.step(dt, calm)) moving = true else gone = emptyList()
++    black.go(if (dark && Color.alpha(shade) < 110) 1f else 0f)
++    // Not seen until now: there is nothing to turn from.
++    if (fresh) black.put(black.goal)
++    fresh = false
++    if (black.step(dt, calm)) moving = true
++    val ink = tone(black.x)
+     side.step(dt, calm)
+     numbered.step(dt, calm)
+     canvas.save()
+@@ -323,10 +334,14 @@ internal class StatusStripView(context: Context, private val island: Island) : V
+       dot(canvas, cx, mid)
+     }
+     canvas.restore()
++    went = moving
+     if (awake) next(moving, calm)
+   }
+ 
+   private var last = 0L
++  /** Something was on its way in the last picture. */
++  private var went = false
++  private var fresh = true
+ 
+   private fun lay(canvas: Canvas, what: Ground, part: Float) {
+     val alpha = (255 * part).toInt()
+@@ -368,8 +383,15 @@ internal class StatusStripView(context: Context, private val island: Island) : V
+     put(canvas, now.unit, x + SPEED / 2, mid + 7, 7.1f, words, soft(ink, part), Paint.Align.CENTER)
+   }
+ 
+-  /** The other one of black and white: what is written on a solid shape of that ink. */
+-  private fun on(ink: Int) = if (ink == Color.WHITE) DARK else Color.WHITE
++  /** From white (0) to black (1). */
++  private fun tone(part: Float): Int {
++    val k = part(part)
++    if (k == 0f || k == 1f) return if (k == 0f) Color.WHITE else DARK
++    return Color.rgb(between(255f, Color.red(DARK).toFloat(), k).toInt(), between(255f, Color.green(DARK).toFloat(), k).toInt(), between(255f, Color.blue(DARK).toFloat(), k).toInt())
++  }
++
++  /** The other one of black and white: what is written on a solid shape of the words' ink. */
++  private fun on() = tone(1 - black.x)
+ 
+   /** Everything beside the pill. True while something of it is on its way from one place to another. */
+   private fun words(canvas: Canvas, wide: Float, mid: Float, cx: Float, u: Float, ink: Int): Boolean {
+@@ -455,7 +477,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
+     if (x + wide > end + 0.2f || part <= 0.004f) return
+     fill.color = soft(ink, part)
+     canvas.drawRoundRect(x, mid - 7.5f, x + wide, mid + 7.5f, 7.5f, 7.5f, fill)
+-    put(canvas, manyWords(), x + wide / 2, foot(mid, COUNT), COUNT, figures, soft(on(ink), part), Paint.Align.CENTER)
++    put(canvas, manyWords(), x + wide / 2, foot(mid, COUNT), COUNT, figures, soft(on(), part), Paint.Align.CENTER)
+   }
+ 
+   /** The apps with a notification, one behind the other, the newest in front. Each has a clear rim, so that all are told apart. */
+@@ -582,7 +604,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
+     fill.color = soft(colour, al)
+     canvas.drawRoundRect(left, top, left + wide, top + tall, 4.1f, 4.1f, fill)
+     canvas.restore()
+-    if (look.percent == "in") return number(canvas, left, left + wide, level, mid, ink, if (colour == ink) on(ink) else if (now.battery <= 20 && !now.charging && !now.saver) Color.WHITE else DARK, al)
++    if (look.percent == "in") return number(canvas, left, left + wide, level, mid, ink, if (colour == ink) on() else if (now.battery <= 20 && !now.charging && !now.saver) Color.WHITE else DARK, al)
+     if (!now.charging) return
+     // The bolt, cut out of the solid part and drawn in the words' colour over the empty one.
+     shape(BOLT, left + wide / 2, mid, 0.74f)

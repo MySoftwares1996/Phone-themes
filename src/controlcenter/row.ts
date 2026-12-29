@@ -1,6 +1,7 @@
 import { Animated, Dimensions, Keyboard } from 'react-native';
 
 import { reduceMotion } from '../design/motionPrefs';
+import { soft } from '../design/soft';
 
 /** A clearly sideways drag, told early: a little later Android's list has taken the finger for scrolling. */
 export const isAcross = (dx: number, dy: number) => Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.2;
@@ -23,11 +24,8 @@ export function pageAfter(page: number, dx: number, vx: number, span: number, fi
 export const turning = { now: false };
 
 /** How firmly a page let go is drawn to its place. It slows down all the way and never swings past. */
-const PULL = 14;
-const SETTLE = {
-  stiffness: PULL * PULL, damping: PULL * 2, mass: 1, overshootClamping: true,
-  restDisplacementThreshold: 0.0006, restSpeedThreshold: 0.01, useNativeDriver: true,
-} as const;
+const PULL = 10;
+const SETTLE = { ...soft(PULL), overshootClamping: true, restDisplacementThreshold: 0.0006, restSpeedThreshold: 0.01 } as const;
 /** A finger that lay still this long (ms) before it was lifted has thrown nothing. */
 const RESTED = 60;
 
@@ -49,6 +47,7 @@ export class Row {
   /** Something is open that has the page to itself (the editor, a tool): no turning. */
   still = false;
   private stands: number;
+  private moves = false;
   private from: number;
   private movedAt = 0;
   private readonly heard = new Set<() => void>();
@@ -66,6 +65,8 @@ export class Row {
   };
   /** The page it last came to rest on. */
   readonly resting = () => this.stands;
+  /** It is being turned: by a finger, or on its way to a page. */
+  readonly moving = () => this.moves;
 
   /** How many pages Control Center has just now. `shown`: they are on show, and one that is gone cannot stay there. */
   reach(pages: number, shown: boolean) {
@@ -91,7 +92,7 @@ export class Row {
   take() {
     if (this.page > this.last) this.jump(this.last);
     Keyboard.dismiss();
-    turning.now = true;
+    this.starts();
     this.movedAt = Date.now();
     this.from = this.page;
     this.at.stopAnimation((now) => {
@@ -117,7 +118,7 @@ export class Row {
     if (to === this.page) return;
     const from = this.page;
     this.at.stopAnimation();
-    turning.now = true;
+    this.starts();
     this.settle(to, from, 0);
   }
 
@@ -125,6 +126,13 @@ export class Row {
   leave() {
     this.at.stopAnimation();
     turning.now = false;
+  }
+
+  private starts() {
+    turning.now = true;
+    if (this.moves) return;
+    this.moves = true;
+    this.heard.forEach((hear) => hear());
   }
 
   /** A pull of the finger in pages, at most one. */
@@ -147,8 +155,9 @@ export class Row {
     this.page = this.from = to;
     this.at.setValue(to);
     turning.now = false;
-    if (this.stands === to) return;
+    if (this.stands === to && !this.moves) return;
     this.stands = to;
+    this.moves = false;
     this.heard.forEach((hear) => hear());
   }
 }

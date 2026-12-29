@@ -1,8 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Children, Fragment, useMemo, useState, type ComponentProps, type ReactNode } from 'react';
+import { Children, Fragment, isValidElement, useMemo, useState, type ComponentProps, type ReactNode } from 'react';
 import { Animated, Pressable, StyleSheet, View } from 'react-native';
 
 import { LauncherKit } from '../../../modules/launcher-kit';
+import { Folding } from '../../design/Folding';
 import { lasting } from '../../design/motionPrefs';
 import { Text } from '../../design/systemFont';
 import { space } from '../../design/tokens';
@@ -75,13 +76,16 @@ export function Hero({ icon, tint, title, note }: { icon: IconName; tint: string
   );
 }
 
+/** Shut, it is not there: the line over it is its own. */
+const folds = (child: ReactNode) => isValidElement(child) && child.type === Folding;
+
 /** One card; several rows inside are parted by thin lines, which start after the icons when there are any. */
 export function Card({ children, icons }: { children: ReactNode; icons?: boolean }) {
   return (
     <View style={styles.card}>
       {Children.toArray(children).map((child, i) => (
         <Fragment key={i}>
-          {i > 0 && <Divider inset={icons} />}
+          {i > 0 && !folds(child) && <Divider inset={icons} />}
           {child}
         </Fragment>
       ))}

@@ -5,7 +5,16 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 
 ## Parked now
 
-Nothing.
+`status-bar.patch` (29 Dec): faults the owner showed that day. Tried on the virtual phone, not in an APK yet.
+- The bar takes the colour of the home screen as soon as that is there, also after a light app or a centre over one: it
+  remembers how the top of each screen of the launcher looked last. A picture that never came no longer holds up the next.
+- Its letters are black or white by what is really behind them, not only by what the page asks for. A screen that comes
+  before the one it follows has gone (the swipe home does that) no longer mixes the two up (`OwnScreens.kt`).
+- What lies behind an open centre is looked at again when it changes; a dark grey band stayed over the next app else.
+- At 100 % there is no charging sign any more, in the bar and in the words of the charging animation.
+- Letters and pill move by the time that went, not by the number of pictures: on a busy phone they were late.
+- The phone app fills its whole window on Android 15 too, as Android 16 and later force it to anyway: there its page moved
+  down by the height of the status bar while a centre lay over it.
 
 ## In the APK the owner asked for on 29 Dec (the fourth that day)
 

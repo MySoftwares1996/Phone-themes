@@ -1,6 +1,6 @@
 import {memo, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {LauncherKit} from '../../modules/launcher-kit';
-import {Animated, Easing, StatusBar, View, useWindowDimensions} from 'react-native';
+import {Animated, Easing, View, useWindowDimensions} from 'react-native';
 import {Text} from '../design/systemFont';
 import {DataProvider, useData} from './data';
 import {DialProvider} from './dialing';
@@ -24,6 +24,7 @@ import {PAGE_TITLES, SettingsPage, SettingsScreen} from './screens/Settings';
 import {Welcome} from './screens/Welcome';
 import {formatNumber, isBlankNumber} from './logic/dial';
 import {elapsedSec, formatElapsed} from './logic/format';
+import {BarWords} from '../design/BarWords';
 import {glide} from '../design/glide';
 import {lasting} from '../design/motionPrefs';
 import {motion} from '../design/tokens';
@@ -50,8 +51,11 @@ interface LaunchProps {
 }
 
 export default function App(props: LaunchProps) {
+  const {dark} = useTheme();
   return (
     <View style={{flex: 1}}>
+      {/* For all of its pages, the locked one and the welcome too. */}
+      <BarWords of="dialer" dark={!dark} />
       <LockGate>
         <DataProvider>
           <DialProvider>
@@ -188,7 +192,6 @@ function Main({dial, tab}: LaunchProps) {
   const top = topInset();
   return (
     <View style={{flex: 1, backgroundColor: t.bg}}>
-      <StatusBar barStyle={t.dark ? 'light-content' : 'dark-content'} />
       <Aurora />
       <View style={{flex: 1, paddingTop: top}}>
         {ui ? <LiveCall ui={ui} /> : null}

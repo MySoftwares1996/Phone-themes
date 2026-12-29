@@ -1,18 +1,19 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { themed } from '../pixel/md';
-import { useCallback, useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { PermissionsAndroid, Pressable, type StyleProp, ToastAndroid, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
 import { LauncherKit } from '../../modules/launcher-kit';
 import { Card, FILL, Heading, INK, PAGE, Row } from '../components/help/ui';
 import { openApp } from '../components/InstalledAppIcon';
 import { Slider } from '../components/Slider';
-import { ease } from '../design/ease';
+import { Rising } from '../design/Fading';
 import { Text } from '../design/systemFont';
 import { space } from '../design/tokens';
 import { useInstalledApps } from '../hooks/useInstalledApps';
 import { setKept } from '../settings/kept';
 import { noted } from '../support/errorLog';
+import { arrange } from './arrange';
 import { glass, readGlass } from './glass';
 import { HoldPopup, PopupLink, PopupSwitch } from './HoldPopup';
 import { HoldStage, StageBar, TorchStage } from './HoldStage';
@@ -53,8 +54,6 @@ const ASK: Record<Ask, string> = {
   service: 'For this, turn on “Phone Themes swipe and lock screen” under Accessibility.',
 };
 
-/** Shortcuts per page: four columns of four rows, as it fits the screen above the home bar. The rest go on further pages. */
-const PER_PAGE = 16;
 /** The space between everything on the page, across and down. */
 const GRID_GAP = 14;
 /** Everyday shortcuts, put after one's own chosen ones once (the owner asked); taken off again with + like any other. */
@@ -175,10 +174,6 @@ export function Controls({ cc, onClose, row: given, shown = true }: {
   const [face, setFace] = useState<Face>('main');
   // Which page of shortcuts is on show, when there are more than fit on one.
   const at = useSyncExternalStore(row.subscribe, row.resting);
-  const turn = (to: Face) => {
-    ease();
-    setFace(to);
-  };
   // Back goes a step, the nearest first: a tool's sheet, then the editor or the further settings.
   const back = useCallback(() => {
     if (sheet) return setSheet(null);
@@ -189,6 +184,14 @@ export function Controls({ cc, onClose, row: given, shown = true }: {
   useStepBack(shown && (editing || more || !!sheet || face !== 'main'), back);
   // These have the page to themselves: no swipe leads away from them.
   const alone = editing || more || !!sheet;
+  // What is on show now. The first one comes in with the centre itself, the others softly in its place.
+  const view = editing ? 'editor' : sheet ? 'sheet' : more ? 'more' : face;
+  const [viewed, setViewed] = useState(view);
+  const [turned, setTurned] = useState(false);
+  if (viewed !== view) {
+    setViewed(view);
+    setTurned(true);
+  }
   useEffect(() => {
     row.hold(alone);
     return () => row.hold(false);
@@ -354,7 +357,10 @@ export function Controls({ cc, onClose, row: given, shown = true }: {
   };
 
   const pane = glass(strengthOfGlass);
-  const tile = (id: string, style?: StyleProp<ViewStyle>, badge?: string) => <PillTile tile={look(id, state, appName)} look={style} badge={badge} onPress={() => press(id)} onLongPress={() => hold(id)} />;
+  const tile = (id: string, style?: StyleProp<ViewStyle>, badge?: boolean) => {
+    const t = look(id, state, appName);
+    return <PillTile tile={t} look={style} badge={badge ? t.color : undefined} onPress={() => press(id)} onLongPress={() => hold(id)} />;
+  };
   const round = (id: string, size?: number, colored?: boolean) => (
     <RoundTile key={id} tile={look(id, state, appName)} look={pane} size={size} colored={colored} onPress={() => press(id)} onLongPress={() => hold(id)} />
   );
@@ -395,24 +401,19 @@ export function Controls({ cc, onClose, row: given, shown = true }: {
   );
 
   // As on an iPhone: the connections in one box, rotation, Do not disturb and the ringer beside the bars, and all
-  // the rest round, in pages underneath. What was removed with + is left out.
-  const has = (id: string) => settings.tiles.includes(id);
-  const connections = ['airplane', 'hotspot', 'wifi'].filter(has);
-  const small = ['mobileData', 'bluetooth', 'vpn', 'location'].filter((id) => has(id) || id === 'vpn' || id === 'location');
-  const beside = ['rotation', 'dnd'].filter(has);
-  // A button for something this phone says it does not have (NFC) is left off rather than shown faded.
-  const rest = settings.tiles.filter((id) => id !== 'ringer' && !connections.includes(id) && !small.includes(id) && !beside.includes(id) && !(id === 'nfc' && state.nfc === null));
-  const restPages = Array.from({ length: Math.max(1, Math.ceil(rest.length / PER_PAGE)) }, (_, i) => rest.slice(i * PER_PAGE, (i + 1) * PER_PAGE));
+  // the rest round, in pages underneath. A button for something this phone says it does not have (NFC) is left off
+  // rather than shown faded.
+  const places = arrange(settings.tiles, state.nfc === null ? ['nfc'] : []);
   const wide = laid || window.width - 60;
   // The music and the connections have one page each; only under the controls are there more to swipe to.
-  const pages = face === 'main' ? restPages.length : 1;
+  const pages = face === 'main' ? places.pages.length : 1;
   useLayoutEffect(() => {
     row.reach(pages, face === 'main' && !alone);
   }, [row, pages, face, alone]);
 
   if (editing) {
     return (
-      <View style={styles.sheet}>
+      <Rising key={view} style={styles.sheet}>
         <EditBar
           onCancel={() => {
             save(tilesBefore);
@@ -444,14 +445,14 @@ export function Controls({ cc, onClose, row: given, shown = true }: {
           look={(id) => look(id, state, appName)}
           onChange={save}
         />
-      </View>
+      </Rising>
     );
   }
   if (sheet) {
     return (
-      <View style={styles.sheet}>
+      <Rising key={view} style={styles.sheet}>
         <ToolSheet sheet={sheet} cc={cc} onClose={() => setSheet(null)} />
-      </View>
+      </Rising>
     );
   }
 
@@ -574,7 +575,7 @@ export function Controls({ cc, onClose, row: given, shown = true }: {
   // Further settings are a view of their own: under the tiles they opened out of sight.
   if (more) {
     return (
-      <View style={[styles.page, styles.sheet]}>
+      <Rising key={view} style={[styles.page, styles.sheet]}>
         <Soft accessibilityRole="button" onPress={() => setMore(false)} style={styles.more}>
           <Text style={styles.moreText}>Close more settings</Text>
         </Soft>
@@ -642,7 +643,7 @@ export function Controls({ cc, onClose, row: given, shown = true }: {
             </>
           )}
           <Note>Touch and hold a tile, the brightness bar or the volume bar for more.</Note>
-      </View>
+      </Rising>
     );
   }
 
@@ -664,32 +665,47 @@ export function Controls({ cc, onClose, row: given, shown = true }: {
         </View>
         {notices(true)}
         {face === 'main' && (
-          <>
+          <Rising key={view} still={!turned} style={styles.face}>
             <View style={styles.row}>
               <View style={[styles.box, { height: tall }, pane]}>
-                {connections.map((id) => round(id, inBox, true))}
-                <Soft accessibilityRole="button" accessibilityLabel="More connections" onPress={() => turn('links')} onLongPress={() => turn('links')} style={[styles.cluster, { width: inBox, height: inBox }]}>
-                  {small.map((id) => {
-                    const t = look(id, state, appName);
-                    return (
-                      <View key={id} style={[styles.dot, { width: inBox / 2 - 5, height: inBox / 2 - 5 }, t.on && styles.dotOn]}>
-                        <Picture tile={t} size={Math.round(inBox / 5)} color="#FFFFFF" />
-                      </View>
-                    );
-                  })}
-                </Soft>
+                {places.large.map((id) => round(id, inBox, true))}
+                {/* The others as small signs, which open the page with all of them. */}
+                {places.large.length === 3 && (
+                  <Soft
+                    accessibilityRole="button"
+                    accessibilityLabel="More connections"
+                    onPress={() => setFace('links')}
+                    onLongPress={() => setFace('links')}
+                    style={[styles.cluster, { width: inBox, height: inBox }, places.small.length < 3 && styles.middle]}
+                  >
+                    {places.small.length === 0 && <Ionicons name="radio" size={Math.round(inBox * 0.4)} color="#FFFFFF" />}
+                    {places.small.map((id, i) => {
+                      const t = look(id, state, appName);
+                      return (
+                        <View key={id} style={[styles.dot, { width: inBox / 2 - 5, height: inBox / 2 - 5 }, t.on && styles.dotOn, i === 2 && places.small.length === 3 && styles.third]}>
+                          <Picture tile={t} size={Math.round(inBox / 5)} color="#FFFFFF" />
+                        </View>
+                      );
+                    })}
+                  </Soft>
+                )}
               </View>
-              <MusicCard look={pane} height={tall} shown={shown} onOpen={() => turn('music')} />
+              <MusicCard look={pane} height={tall} shown={shown} onOpen={() => setFace('music')} />
             </View>
             <View style={styles.row}>
-              <View style={styles.column}>
-                <View style={styles.pair}>
-                  {/* The bell is always there, as on an iPhone. */}
-                  {[...beside.filter((id) => id === 'rotation'), 'ringer'].map((id) => (
-                    <View key={id} style={cellOf}>{round(id, size)}</View>
-                  ))}
-                </View>
-                {beside.includes('dnd') && tile('dnd', [pane, { height: Math.min(size, tall - size - GRID_GAP), borderRadius: size / 2 }], '#5E5CE6')}
+              {/* Two rows beside the bars. One alone in its row fills it, with its name. */}
+              <View style={[styles.column, places.beside.length === 1 && styles.centred]}>
+                {places.beside.map((ids) =>
+                  ids.length > 1 ? (
+                    <View key={ids[0]} style={styles.pair}>
+                      {ids.map((id) => (
+                        <View key={id} style={cellOf}>{round(id, size)}</View>
+                      ))}
+                    </View>
+                  ) : (
+                    <Fragment key={ids[0]}>{tile(ids[0], [pane, { height: Math.min(size, tall - size - GRID_GAP), borderRadius: size / 2 }], true)}</Fragment>
+                  ),
+                )}
               </View>
               <View style={styles.bars}>
                 <View style={cellOf}>
@@ -724,24 +740,26 @@ export function Controls({ cc, onClose, row: given, shown = true }: {
                 )}
               </View>
             </View>
-            <Shortcuts row={row} pages={restPages} wide={wide} column={column} gap={GRID_GAP} apart={window.width} page={Math.max(1, Math.min(restPages.length, at))} spot={(id) => round(id, size)} />
-          </>
+            <Shortcuts row={row} pages={places.pages} wide={wide} column={column} gap={GRID_GAP} apart={window.width} page={Math.max(1, Math.min(places.pages.length, at))} spot={(id) => round(id, size)} />
+          </Rising>
         )}
         {face === 'music' && (
-          <MusicPage look={pane} level={media ? volumeOf(media) : null} onLevel={setMedia} onLevelEnd={read} onOutput={() => press('output')} />
+          <Rising key={view} style={styles.face}>
+            <MusicPage look={pane} level={media ? volumeOf(media) : null} onLevel={setMedia} onLevelEnd={read} onOutput={() => press('output')} />
+          </Rising>
         )}
         {face === 'links' && (
-          <View style={styles.links}>
+          <Rising key={view} style={styles.links}>
             {link('airplane')}
             <View style={styles.squares}>{['wifi', 'hotspot', 'mobileData', 'bluetooth'].map((id) => link(id, true))}</View>
             {link('location')}
             {link('vpn')}
             {state.nfc !== null && link('nfc')}
-          </View>
+          </Rising>
         )}
         {popup}
       </Pressable>
-      <Rail face={face} onChange={turn} />
+      <Rail face={face} onChange={setFace} />
     </View>
   );
 }
@@ -749,6 +767,7 @@ export function Controls({ cc, onClose, row: given, shown = true }: {
 const styles = themed(() => ({
   // No side padding of its own: the centre around it already has one, and two left a wide empty strip.
   page: { flexGrow: 1, gap: GRID_GAP },
+  face: { flexGrow: 1, gap: GRID_GAP },
   message: { color: '#FFFFFF', fontSize: 13, textAlign: 'center' },
   messageOnLight: { color: INK },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: GRID_GAP },
@@ -756,12 +775,16 @@ const styles = themed(() => ({
   cell: { width: '48%' },
   column: { flex: 1, gap: GRID_GAP, justifyContent: 'space-between' },
   pair: { flexDirection: 'row', gap: GRID_GAP },
+  centred: { justifyContent: 'center' },
   // The pages, and the small signs for them down the right edge.
   frame: { flexGrow: 1, flexDirection: 'row', gap: 6 },
   front: { flex: 1 },
   top: { flexDirection: 'row', justifyContent: 'space-between' },
   corner: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   cluster: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'space-between', justifyContent: 'space-between', padding: 3 },
+  middle: { alignContent: 'center', alignItems: 'center', justifyContent: 'space-evenly' },
+  // Alone in the second row: in its middle.
+  third: { marginHorizontal: 'auto' },
   dot: { borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)' },
   dotOn: { backgroundColor: '#2F95FF' },
   links: { gap: GRID_GAP },

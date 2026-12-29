@@ -7,9 +7,9 @@ import { askChoice, Choice } from '../components/help/choice';
 import { Go } from '../components/help/Go';
 import { useClosePage, useOpenPage } from '../components/help/nav';
 import { OneMoreStep } from '../components/help/service';
-import { Card, DIM, Footer, Heading, Hero, INK, Row, SwitchRow, TINTS } from '../components/help/ui';
+import { Card, DIM, Divider, Footer, Heading, Hero, INK, Row, SwitchRow, TINTS } from '../components/help/ui';
 import { askToConfirm } from '../confirm';
-import { ease } from '../design/ease';
+import { Folding } from '../design/Folding';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { Text } from '../design/systemFont';
 import { space } from '../design/tokens';
@@ -101,16 +101,19 @@ export function History() {
             <Row
               title="Show"
               value={chosen || 'Everything'}
-              onPress={() => {
-                ease();
-                setFilters(!filters);
-              }}
+              onPress={() => setFilters(!filters)}
               chevron
             />
-            {filters && <Choice title="Which ones" options={SHOW} value={show} name={(s) => SHOW_NAMES[s]} onChange={setShow} />}
-            {filters && <Choice title="Kind" options={ANY} value={category} name={(c) => (c ? CATEGORY_NAMES[c] : 'Any')} onChange={setCategory} />}
-            {filters && <Choice title="Priority" options={ANY_PRIORITY} value={priority} name={(p) => (p ? PRIORITY_LABELS[p] : 'Any')} onChange={setPriority} />}
-            {filters && <Choice title="Order" options={ORDERS} value={order} name={(o) => (o === 'app' ? 'By app' : 'Newest first')} onChange={setOrder} />}
+            <Folding open={filters}>
+              <Divider />
+              <Choice title="Which ones" options={SHOW} value={show} name={(s) => SHOW_NAMES[s]} onChange={setShow} />
+              <Divider />
+              <Choice title="Kind" options={ANY} value={category} name={(c) => (c ? CATEGORY_NAMES[c] : 'Any')} onChange={setCategory} />
+              <Divider />
+              <Choice title="Priority" options={ANY_PRIORITY} value={priority} name={(p) => (p ? PRIORITY_LABELS[p] : 'Any')} onChange={setPriority} />
+              <Divider />
+              <Choice title="Order" options={ORDERS} value={order} name={(o) => (o === 'app' ? 'By app' : 'Newest first')} onChange={setOrder} />
+            </Folding>
           </Card>
           {stuck && <Footer>That did not work. Try again.</Footer>}
           {shown.length === 0 ? (

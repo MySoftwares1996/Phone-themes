@@ -4,7 +4,7 @@ import { View } from 'react-native';
 
 import { LauncherKit, type InstalledApp } from '../../../modules/launcher-kit';
 import { dockShortcuts } from '../../apps';
-import { ease } from '../../design/ease';
+import { Resizing } from '../../design/Fading';
 import { Text } from '../../design/systemFont';
 import { space } from '../../design/tokens';
 import { hasDialer } from '../../dialer/native';
@@ -72,7 +72,9 @@ function IconPreview() {
       <Backdrop />
       {useDock().map(({ shortcut, app, name }) => (
         <View key={shortcut.key} style={local.sample}>
-          <View style={local.tile}>{app ? <Sample app={app} size={size} /> : <View pointerEvents="none"><AppIcon shortcut={shortcut} tileSize={size} /></View>}</View>
+          <View style={local.tile}>
+            <Resizing size={size}>{app ? <Sample app={app} size={size} /> : <View pointerEvents="none"><AppIcon shortcut={shortcut} tileSize={size} /></View>}</Resizing>
+          </View>
           <Text numberOfLines={1} style={local.label}>{name}</Text>
         </View>
       ))}
@@ -98,10 +100,7 @@ export function HomeSettings() {
           options={ICON_SIZES}
           value={settings.iconSize}
           name={(s) => SIZES[s]}
-          onChange={(iconSize) => {
-            ease();
-            update({ iconSize });
-          }}
+          onChange={(iconSize) => update({ iconSize })}
         />
         <Choice
           title="Icon colour"

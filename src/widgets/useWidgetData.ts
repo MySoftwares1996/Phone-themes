@@ -3,6 +3,7 @@ import { AppState, PermissionsAndroid, Platform, ToastAndroid } from 'react-nati
 
 import { LauncherKit, type CalendarEvent, type Contact, type NowPlaying, type PhoneStatus, type RecentCall } from '../../modules/launcher-kit';
 import type { RoughLocation } from '../../modules/launcher-kit/src/LauncherKit.types';
+import { onStatusChanged } from '../hooks/changeEvents';
 import { noted } from '../support/errorLog';
 
 /** Re-run `load` every `ms` while `active`, and when the launcher comes back to the front. */
@@ -451,6 +452,8 @@ export function useBattery(active: boolean) {
     }
   }, []);
   usePoll(active, 30000, load);
+  // As the phone tells of it: left to the timer, the widget said another number than the status bar for a while.
+  useEffect(() => (active ? onStatusChanged(load) : undefined), [active, load]);
   return status;
 }
 
