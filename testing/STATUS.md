@@ -2,14 +2,14 @@
 
 **30 Dec, 04:16 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
-**29 of 41 passed**, 0 failed, 9 repaired and to be tried again, 1 being tested, 2 waiting.
+**28 of 41 passed**, 0 failed, 9 repaired and to be tried again, 2 being tested, 2 waiting.
 
 - Now: rec7 is being built: apps open behind the picture of the home screen, the phone icon grows from its own place, the bar has the app's colour at once
 - Test version: rec7 (code of 30 Dec, 4:15 am), on one virtual phone
 
 ## Next steps
 
-1. rec7 on one virtual phone: t_rec.py setup recents keeps from_app opening switch buttons
+1. rec7 on one virtual phone: t_rec.py setup recents keeps from_app opening switch buttons signs_in
 2. Look at each picture; repair what fails and run only that again
 3. Random use for some minutes: stress.py
 4. Start the APK build and send its link
@@ -59,7 +59,7 @@
 | | Test | Result | Last word |
 |---|---|---|---|
 | S1 | Every running thing has its symbol: music, timer, call, recording, download, food, directions | ✅ passed |  (30 Dec, 04:16 AM) |
-| S2 | An app without a Home screen icon has a symbol too: bar, pill, card, Notification Center, lock screen | ✅ passed | an app without an icon has its symbol in the pill, the card and the bar (30 Dec, 04:16 AM) |
+| S2 | An app without a Home screen icon has a symbol too: bar, pill, card, Notification Center, lock screen | 🔵 being tested | right in the pill, the card and the bar; Notification Center and lock screen are tried once more (30 Dec, 04:16 AM) |
 | S3 | The card of the pill and its buttons | ✅ passed |  |
 
 ## Faults in the owner’s three films (30 Dec)

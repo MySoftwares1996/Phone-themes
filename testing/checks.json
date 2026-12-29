@@ -2,7 +2,7 @@
  "now": "rec7 is being built: apps open behind the picture of the home screen, the phone icon grows from its own place, the bar has the app's colour at once",
  "build": "rec7 (code of 30 Dec, 4:15 am), on one virtual phone",
  "next": [
-  "rec7 on one virtual phone: t_rec.py setup recents keeps from_app opening switch buttons",
+  "rec7 on one virtual phone: t_rec.py setup recents keeps from_app opening switch buttons signs_in",
   "Look at each picture; repair what fails and run only that again",
   "Random use for some minutes: stress.py",
   "Start the APK build and send its link"
@@ -207,8 +207,8 @@
      "id": "S2",
      "what": "An app without a Home screen icon has a symbol too: bar, pill, card, Notification Center, lock screen",
      "how": "new helper app",
-     "state": "pass",
-     "note": "an app without an icon has its symbol in the pill, the card and the bar",
+     "state": "run",
+     "note": "right in the pill, the card and the bar; Notification Center and lock screen are tried once more",
      "at": "30 Dec, 04:16 AM"
     },
     {

@@ -12,7 +12,7 @@ Branch: claude/bold-mendel-844xd7
 Fetch and check out this branch. Commit and push on this same branch only. No pull request.
 
 State of 30 Dec, 04:16 AM (India time):
-- 29 of 41 tests passed, 0 failed, 9 repaired and to be tried again, 1 being tested, 2 waiting.
+- 28 of 41 tests passed, 0 failed, 9 repaired and to be tried again, 2 being tested, 2 waiting.
 - Last work: rec7 is being built: apps open behind the picture of the home screen, the phone icon grows from its own place, the bar has the app's colour at once
 - Test version: rec7 (code of 30 Dec, 4:15 am), on one virtual phone
 - APK: not started; it starts when every test has passed (workflow android-apk.yml, by hand, see testing/PLAN.md)
@@ -20,7 +20,7 @@ State of 30 Dec, 04:16 AM (India time):
 Read first, in this order: testing/STATUS.md, testing/PLAN.md, AGENTS.md, pending/HANDOVER.md, pending/README.md.
 
 Do these steps next:
-1. rec7 on one virtual phone: t_rec.py setup recents keeps from_app opening switch buttons
+1. rec7 on one virtual phone: t_rec.py setup recents keeps from_app opening switch buttons signs_in
 2. Look at each picture; repair what fails and run only that again
 3. Random use for some minutes: stress.py
 4. Start the APK build and send its link
@@ -31,6 +31,7 @@ Still to test (never repeat a test that has passed):
 - R11: The list from inside another app (works; bar has the app's own colour now from the first moment)
 - O1: An app grows out of its icon, no black in between (Android's own slide was to be seen under the growing icon: the app starts now behind the picture of the home screen)
 - N3: The phone’s own panel is never left open, hotspot button says how it stands (the test's finger was at fault)
+- S2: An app without a Home screen icon has a symbol too: bar, pill, card, Notification Center, lock screen (right in the pill, the card and the bar; Notification Center and lock screen are tried once more)
 - V3: Calculator button: “The phone could not do that.” (the test tapped beside it)
 - V4: That message pushes the whole Control Center down (the test tapped beside it)
 - V5: Flight mode and hotspot: the phone's own panel is to be seen for two seconds (the test's finger was at fault)

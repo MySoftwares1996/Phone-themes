@@ -163,11 +163,15 @@ def signs():
     for kind in ('blank','colour','none'): quiet('clear'); time.sleep(1); quiet(kind,40); time.sleep(7); b.add(f'{kind}: bar and pill'); tap(X,24); time.sleep(4); b.add(f'{kind}: its card'); tap(X,500); time.sleep(3)
     quiet('blank',40); quiet('colour',40); time.sleep(4); c=Sheet('rec-signs-nc',4); centre('notes'); c.add(still(8,1.5),'Notification Center'); home(); sh(f'am force-stop {P}'); subprocess.run(['bash',S+'/on.sh'],capture_output=True); time.sleep(8); b.add('launcher started anew'); centre('notes'); c.add(still(8,1.5),'and the centre'); home()
     sh('input keyevent KEYCODE_SLEEP; sleep 3; input keyevent KEYCODE_WAKEUP; sleep 6'); c.add(look(),'lock screen'); sh('wm dismiss-keyguard'); home(); quiet('clear'); c.save(); b.save()
+def signs_in():
+    """The same messages in the Notification Center and on the lock screen, given the time to load."""
+    c=Sheet('rec-signs-in',4); home(); quiet('clear'); time.sleep(1); quiet('blank',40); quiet('colour',40); time.sleep(4); centre('notes'); time.sleep(20); c.add(still(20,2),'Notification Center'); home(); time.sleep(3)
+    sh('input keyevent KEYCODE_SLEEP; sleep 4; input keyevent KEYCODE_WAKEUP'); time.sleep(25); c.add(still(20,2),'lock screen'); print('front',top()); sh('wm dismiss-keyguard'); home(); quiet('clear'); c.save()
 def running():
     """Something that runs with a whole picture for its sign and a long sentence for its name."""
     b=Strips('rec-solid',4,700); home(); box('clear'); time.sleep(2); box('solid',47); time.sleep(6); b.add('pill'); tap(X,24); time.sleep(4); b.add('its card'); tap(X,500); time.sleep(3); im=centre('notes')[-1][1]; time.sleep(3); b.add('in the centre'); a=look(); tap(328,NOTE); time.sleep(4); b.add('opened by its arrow'); says(far(a,look()),'the arrow shows more'); home(); box('clear'); b.save()
 NOTE=262
-PARTS=(setup,recents,cards,menu,ways_out,keeps,split,from_app,opening,centres,switch,buttons,signs,running)
+PARTS=(setup,recents,cards,menu,ways_out,keeps,split,from_app,opening,centres,switch,buttons,signs,signs_in,running)
 if __name__=='__main__':
     want=sys.argv[1:] or [p.__name__ for p in PARTS]
     for p in PARTS:
