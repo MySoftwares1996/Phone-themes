@@ -160,7 +160,7 @@ class LauncherKitModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("LauncherKit")
 
-    Events("onHomePress", "onShowRecents", "onNotificationsChanged", "onStatusChanged", "onPanelBack")
+    Events("onHomePress", "onShowRecents", "onOpenSettings", "onNotificationsChanged", "onStatusChanged", "onPanelBack")
 
     /** The battery (0..100) of a connected Bluetooth headset or earbuds that report it, or -1. */
     Function("getBudsBattery") {
@@ -304,8 +304,13 @@ class LauncherKitModule : Module() {
 
     // Home button / gesture bar pressed: the home screen goes back to its first page.
     OnNewIntent { intent ->
+      val page = intent.getStringExtra(RecentApps.PAGE)
       if (intent.getBooleanExtra(RecentsOverride.EXTRA, false)) sendEvent("onShowRecents")
-      else if (intent.hasCategory(Intent.CATEGORY_HOME)) sendEvent("onHomePress")
+      else if (page != null) sendEvent("onOpenSettings", mapOf("page" to page))
+      else if (intent.hasCategory(Intent.CATEGORY_HOME) && !intent.getBooleanExtra(RecentApps.QUIET, false)) {
+        runCatching { RecentApps.homePressed() }
+        sendEvent("onHomePress")
+      }
     }
 
     OnCreate {
@@ -334,6 +339,7 @@ class LauncherKitModule : Module() {
           addAction(Intent.ACTION_POWER_CONNECTED)
           addAction(Intent.ACTION_POWER_DISCONNECTED)
           addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+          addAction(HOTSPOT_CHANGED)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
           // Only system broadcasts are wanted: other apps may not send these to the launcher.
@@ -589,6 +595,11 @@ class LauncherKitModule : Module() {
 
     Function("recentsShown") {
       RecentsOverride.uncover()
+    }
+
+    /** The launcher's own recent apps, over everything. False where they can't be shown: the page draws them then. */
+    Function("openRecents") {
+      RecentApps.ask()
     }
 
     Function("hasUsageAccess") {

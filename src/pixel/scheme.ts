@@ -12,6 +12,7 @@ let mode: ThemeMode = 'auto';
 let systemDark: boolean | undefined;
 let light = false;
 const listeners = new Set<() => void>();
+const phoneListeners = new Set<() => void>();
 
 try {
   const saved = LauncherKit?.getSetting('themeMode');
@@ -30,7 +31,10 @@ function apply() {
 function readSystem() {
   try {
     const dark: unknown = LauncherKit?.getPhoneStatus()?.darkTheme;
-    if (typeof dark === 'boolean') systemDark = dark;
+    if (typeof dark === 'boolean' && dark !== systemDark) {
+      systemDark = dark;
+      phoneListeners.forEach((l) => l());
+    }
   } catch {
     // keep the last reading
   }
@@ -54,6 +58,14 @@ onStatusChanged(readSystem);
 /** True while the Pixel colours are the light ones. */
 export function isLightScheme() {
   return light;
+}
+
+/**
+ * The phone's own dark theme; undefined where it does not say. useColorScheme() can't be asked for it: the launcher is dark
+ * throughout, so that says "dark" on every phone.
+ */
+export function usePhoneDark() {
+  return useSyncExternalStore((l) => { phoneListeners.add(l); return () => void phoneListeners.delete(l); }, () => systemDark, () => systemDark);
 }
 
 /** Told of every change, in the order asked: colour tables register before the screens that draw with them. */

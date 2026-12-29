@@ -75,6 +75,13 @@ public class Box extends Service {
         .setWhen(System.currentTimeMillis() + n * 1000L).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true).build()); break;
       case "head": nm().notify(12, note("Timer", "Head only").setGroup("g").setGroupSummary(true).setWhen(System.currentTimeMillis() + n * 1000L).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true).build()); break;
       case "way": nm().notify(8, note("200 m", "Turn left onto MG Road").setOngoing(true).setCategory(Notification.CATEGORY_NAVIGATION).build()); break;
+      // As the recorder of a ColorOS phone: a sign that is one whole picture, a long sentence, no button.
+      case "solid": { Bitmap b = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888); b.eraseColor(0xffffffff);
+        nm().notify(9, note("\u201cScreen recording\u201d is running in the background", "Recording\u2026").setSmallIcon(android.graphics.drawable.Icon.createWithBitmap(b)).setOngoing(true).setWhen(System.currentTimeMillis() - n * 1000L).setShowWhen(true).setUsesChronometer(true).build()); break; }
+      // An app's sign: a white block, a coloured picture, nothing at all.
+      case "blank": case "colour": case "none": { Bitmap b = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888); if (what.equals("blank")) b.eraseColor(0xffffffff);
+        if (what.equals("colour")) { Canvas c = new Canvas(b); Paint q = new Paint(1); q.setColor(0xffe8453c); c.drawCircle(48, 48, 46, q); q.setColor(0xffffffff); c.drawRect(30, 42, 66, 54, q); }
+        nm().notify(20 + what.length(), note("Message with " + what, "Hello").setSmallIcon(android.graphics.drawable.Icon.createWithBitmap(b)).setOngoing(n > 0).setProgress(n > 0 ? 100 : 0, n, false).build()); break; }
       case "record": nm().notify(9, note("Recording", "Voice note").setOngoing(true).setWhen(System.currentTimeMillis() - n * 1000L).setShowWhen(true).setUsesChronometer(true).build()); break;
       case "call": { Person who = new Person.Builder().setName("Asha").build();
         nm().notify(10, new Notification.Builder(this, "mid").setSmallIcon(android.R.drawable.sym_action_call).setOngoing(true).setCategory(Notification.CATEGORY_CALL).setContentTitle("Asha").setContentText("Ongoing call")

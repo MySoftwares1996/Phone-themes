@@ -7,7 +7,7 @@ import { CallRoot, DialerRoot } from '../../src/dialer/root';
 
 // Draws the phone app's screens against a stand-in for the phone side, with made-up calls and contacts.
 
-const mockState: { call: object | null; prefs: Record<string, unknown>; ready: boolean } = { call: null, prefs: {}, ready: true };
+const mockState: { call: object | null; prefs: Record<string, unknown>; ready: boolean; dark?: boolean } = { call: null, prefs: {}, ready: true };
 
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaProvider: ({ children }: { children: unknown }) => children,
@@ -45,7 +45,8 @@ jest.mock('expo', () => {
     {},
     {
       get: (_t, name: string) => {
-        if (name === 'addListener') return () => ({ remove: () => {} });
+        if (name === 'addListener') return (event: string, f: () => void) => (event === 'onStatusChanged' && ((globalThis as { changed?: () => void }).changed = f), { remove: () => {} });
+        if (name === 'getPhoneStatus') return () => ({ darkTheme: mockState.dark });
         if (name === 'front') return () => 'dialer';
         if (!calls.has(name)) calls.set(name, jest.fn(() => (name === 'open' ? undefined : Promise.resolve(name in answers ? answers[name]() : true))));
         return calls.get(name);
@@ -129,6 +130,21 @@ test.each([
   for (const [theme_mode, words] of [[2, 'dark-content'], [1, 'light-content']] as const) {
     mockState.prefs = { ...prefs, theme_mode };
     await act(async () => loadPrefs());
+    const tree = await draw(<DialerRoot />);
+    expect(told).toHaveBeenLastCalledWith(words);
+    act(() => tree.unmount());
+  }
+  told.mockRestore();
+});
+
+test('“Automatic” goes by the phone’s own dark theme: the launcher around the phone app is always dark', async () => {
+  const told = jest.spyOn(StatusBar, 'setBarStyle').mockImplementation(() => {});
+  mockState.ready = true;
+  mockState.prefs = { onboarded: true };
+  await act(async () => loadPrefs());
+  for (const [dark, words] of [[false, 'dark-content'], [true, 'light-content']] as const) {
+    mockState.dark = dark;
+    act(() => (globalThis as { changed?: () => void }).changed!());
     const tree = await draw(<DialerRoot />);
     expect(told).toHaveBeenLastCalledWith(words);
     act(() => tree.unmount());

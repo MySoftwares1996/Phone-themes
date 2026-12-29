@@ -116,7 +116,7 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
     val page = activity.window?.decorView ?: return
     if (page.getTag(R.id.launcherkit_bar_followed) == true) return
     page.setTag(R.id.launcherkit_bar_followed, true)
-    activity.window.callback?.let { activity.window.callback = Look(it) }
+    activity.window.callback?.let { activity.window.callback = Look(it, WeakReference(activity), activity.javaClass.simpleName == "MainActivity") }
     if (activity is PanelActivity) return
     page.viewTreeObserver.addOnWindowFocusChangeListener { if (strip?.working == true) settle(activity) }
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
@@ -128,14 +128,34 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
     }
   }
 
-  /** Sees a finger that comes down from the top edge, where Android may answer with its own bar. It changes nothing. */
-  private class Look(private val own: Window.Callback) : Window.Callback by own {
+  /**
+   * Sees a finger that comes down from the top edge, where Android may answer with its own bar. On the [home] screen one that
+   * comes up from the bottom edge is on its way to recent apps, and is that list's from then on.
+   */
+  private class Look(private val own: Window.Callback, private val page: WeakReference<Activity>, private val home: Boolean) : Window.Callback by own {
+    /** This finger is the page's no more, whatever it still does. */
+    private var over = false
+
+    /** The page lets go of it, as when the phone takes a finger away. */
+    private fun stop(event: MotionEvent) {
+      over = true
+      val end = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
+      own.dispatchTouchEvent(end)
+      end.recycle()
+    }
+
     override fun dispatchTouchEvent(event: MotionEvent?): Boolean {
       if (event != null) runCatching {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) over = false
         Launching.touched(event)
         strip?.finger(event)
+        val screen = page.get()
+        if (home && screen != null) RecentApps.finger(screen, event) { stop(event) }
+        // A centre was pulled down with a second finger while this one rested on the page: lifted, it would still press what
+        // it began on, and an app would open under the centre.
+        if (!over && event.actionMasked != MotionEvent.ACTION_DOWN && screen != null && front !== screen && !screen.hasWindowFocus()) stop(event)
       }
-      return own.dispatchTouchEvent(event)
+      return if (over) true else own.dispatchTouchEvent(event)
     }
 
     // What Android gives a body of its own is not handed on by itself.
@@ -177,10 +197,12 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
     since = SystemClock.uptimeMillis()
     bars(activity)
     strip?.ownCame(activity)
+    RecentApps.ownCame()
   }
 
   override fun onActivityPaused(activity: Activity) {
     if (front !== activity) return
+    if (activity.javaClass.simpleName == "DialerActivity") pictureOwn(activity)
     left(activity)
     passOn(activity)
   }

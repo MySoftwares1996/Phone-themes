@@ -1,0 +1,186 @@
+package expo.modules.launcherkit
+
+import android.accessibilityservice.AccessibilityService
+import android.app.ActivityOptions
+import android.content.Intent
+import android.graphics.Rect
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
+import android.widget.Toast
+import java.util.concurrent.Executors
+import kotlin.math.abs
+
+/**
+ * The phone's own list of recent apps, which lies open under the launcher's. Android lets no other app close an app, lock it
+ * against the phone's cleaner or put it into a window, but its buttons can be pressed there. Nothing depends on it: a phone
+ * whose list looks different only does what an app may do by itself.
+ */
+internal object PhoneList {
+  private const val TAG = "PhoneThemes"
+  /** Whose list it is, as it told when it opened. */
+  @Volatile var name: String? = null
+  private val worker by lazy { Executors.newSingleThreadExecutor() }
+
+  fun run(what: () -> Unit) = worker.execute { runCatching(what).onFailure { Log.w(TAG, "recents: the phone's own list (${it.javaClass.simpleName})") } }
+
+  private fun roots(service: AccessibilityService): List<AccessibilityNodeInfo> =
+    service.windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }.mapNotNull { it.root }.filter { it.packageName?.toString() == name }
+
+  private fun all(service: AccessibilityService): List<AccessibilityNodeInfo> {
+    val found = ArrayList<AccessibilityNodeInfo>()
+    for (root in roots(service)) {
+      var i = found.size
+      found += root
+      while (i < found.size && found.size < 700) {
+        val n = found[i++]
+        for (k in 0 until n.childCount) n.getChild(k)?.let { found += it }
+      }
+    }
+    return found
+  }
+
+  private fun words(n: AccessibilityNodeInfo) = listOfNotNull(n.text, n.contentDescription).joinToString(" ").trim()
+  private fun place(n: AccessibilityNodeInfo) = Rect().also { n.getBoundsInScreen(it) }
+  private fun up(n: AccessibilityNodeInfo, most: Int) = generateSequence(n) { it.parent }.take(most)
+
+  private fun closer(n: AccessibilityNodeInfo): AccessibilityNodeInfo.AccessibilityAction? = n.actionList.firstOrNull { a ->
+    a.id == AccessibilityNodeInfo.ACTION_DISMISS || a.label?.let { Regex("^(close|dismiss|remove|clear)", RegexOption.IGNORE_CASE).containsMatchIn(it) } == true
+  }
+
+  /** Really closed: its card is taken off the phone's own list. */
+  fun close(service: AccessibilityService, label: String): Boolean {
+    val card = all(service).filter { words(it).contains(label, true) }.firstNotNullOfOrNull { n -> up(n, 5).firstOrNull { closer(it) != null } }
+    val ok = card != null && card.performAction(closer(card)!!.id)
+    Log.w(TAG, "recents: phone's own card ${if (ok) "closed" else if (card == null) "not found" else "stays"}")
+    return ok
+  }
+
+  fun closeAll(service: AccessibilityService): Boolean {
+    val button = all(service).firstOrNull { n -> n.isVisibleToUser && Regex("(clear|close)[ _]?all", RegexOption.IGNORE_CASE).let { it.containsMatchIn(words(n)) || it.containsMatchIn(n.viewIdResourceName ?: "") } }
+    val press = button?.let { b -> up(b, 3).firstOrNull { it.isClickable } }
+    val ok = press?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+    Log.w(TAG, "recents: phone's own Close all ${if (ok) "pressed" else "not found"}")
+    return ok
+  }
+
+  /** Opens the menu of that app's card on the phone's own list, and presses [what] in it. */
+  fun menu(service: AccessibilityService, label: String, what: String): Boolean {
+    val d = service.resources.displayMetrics.density
+    val wide = service.resources.displayMetrics.widthPixels
+    // Its name over the card; one that is out of sight is brought in first.
+    var title: AccessibilityNodeInfo? = null
+    for (k in 0..6) {
+      val named = all(service).filter { words(it).equals(label, true) || it.contentDescription?.toString()?.startsWith(label, true) == true }
+      title = named.minByOrNull { abs(place(it).centerX() - wide / 2) }
+      if (title != null && place(title).let { it.centerX() in 0..wide && !it.isEmpty }) break
+      if (title?.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.id) != true) {
+        all(service).firstOrNull { it.isScrollable }?.performAction(if (k < 4) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) ?: break
+      }
+      SystemClock.sleep(260)
+    }
+    if (title == null) return false.also { Log.w(TAG, "recents: phone's own card not found for its menu") }
+    val at = place(title)
+    // The three dots are on the name's line; on other phones the icon or the name itself opens the menu.
+    val near = all(service).filter { n ->
+      val p = place(n)
+      n.isClickable && !p.isEmpty && p.height() < 84 * d && p.width() < wide * 0.8 && (abs(p.centerY() - at.centerY()) < 34 * d || p.centerY() in at.top..(at.top + (60 * d).toInt())) && p.centerX() in 0..wide
+    }.sortedWith(compareBy({ !Regex("more|menu|option|setting", RegexOption.IGNORE_CASE).containsMatchIn(words(it) + (it.viewIdResourceName ?: "")) }, { -place(it).centerX() }))
+    val wanted = Regex("^${Regex.escape(what)}", RegexOption.IGNORE_CASE)
+    fun press(): Boolean {
+      val entry = all(service).firstOrNull { wanted.containsMatchIn(words(it)) && !place(it).isEmpty } ?: return false
+      return up(entry, 4).firstOrNull { it.isClickable }?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+    }
+    for (button in near.take(3)) {
+      if (!button.performAction(AccessibilityNodeInfo.ACTION_CLICK)) continue
+      for (k in 0..5) {
+        SystemClock.sleep(110)
+        if (press()) return true.also { Log.w(TAG, "recents: \"$what\" pressed in the phone's own menu") }
+      }
+    }
+    Log.w(TAG, "recents: \"$what\" not found in the phone's own menu (${near.size} buttons)")
+    return false
+  }
+}
+
+/** An app in a window of its own, or two beside each other. Which way a phone allows is only known once it was tried. */
+internal object AppWindows {
+  private const val TAG = "PhoneThemes"
+  private val main = Handler(Looper.getMainLooper())
+  /** The small windows of OPPO, OnePlus and realme phones, and Android's own. */
+  private const val OPLUS = 100
+  private const val FREE = 5
+
+  fun tell(service: AccessibilityService, words: String) = main.post { runCatching { Toast.makeText(service, words, Toast.LENGTH_LONG).show() } }
+
+  private fun start(service: AccessibilityService, app: Recent, mode: Int, place: Rect?, more: Int = 0): Boolean = runCatching {
+    val intent = RecentList.opener(service, app.name) ?: return false
+    if (more != 0) intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or more
+    val options = ActivityOptions.makeCustomAnimation(service, 0, 0)
+    if (place != null && Build.VERSION.SDK_INT >= 24) options.launchBounds = place
+    val how = options.toBundle()
+    if (mode != 0) how.putInt("android.activity.windowingMode", mode)
+    service.startActivity(intent, how)
+  }.onFailure { Log.w(TAG, "recents: window mode $mode refused (${it.javaClass.simpleName})") }.isSuccess
+
+  /** A slow phone takes longer for all of it: how many times (`recentsTune`). */
+  @Volatile private var patience = 1f
+  fun patience(context: android.content.Context) { patience = RecentList.tune(context).optDouble("patience", 1.0).toFloat() }
+
+  /** Looked for until it is there, or for this long. Away from the main thread. */
+  private fun until(time: Long, met: () -> Boolean): Boolean {
+    val end = SystemClock.uptimeMillis() + (time * patience).toLong()
+    while (SystemClock.uptimeMillis() < end) {
+      if (runCatching(met).getOrDefault(false)) return true
+      SystemClock.sleep(90)
+    }
+    return false
+  }
+
+  private fun packageOf(service: AccessibilityService, app: Recent) = if (app.name == RecentsOverride.DIALER) service.packageName else app.name
+
+  fun float(service: LockScreenService, app: Recent, beneath: Boolean, done: (Boolean) -> Unit) = PhoneList.run {
+    patience(service)
+    val screen = service.resources.displayMetrics
+    val name = packageOf(service, app)
+    fun small() = windowsOf(service, name).any { it.width() in 1..(screen.widthPixels * 92 / 100) || it.height() in 1..(screen.heightPixels * 88 / 100) }
+    val w = (screen.widthPixels * 0.62f).toInt()
+    val place = Rect((screen.widthPixels - w) / 2, screen.heightPixels / 6, (screen.widthPixels + w) / 2, screen.heightPixels / 6 + (w * 1.6f).toInt())
+    val oplus = Build.MANUFACTURER.lowercase() in setOf("oppo", "oneplus", "realme", "oplus")
+    val ways = listOfNotNull<Pair<String, () -> Boolean>>(
+      if (beneath) "the phone's own menu" to { PhoneList.menu(service, app.label, "Floating window") } else null,
+      if (oplus) "mode $OPLUS" to { start(service, app, OPLUS, null) } else null,
+      "mode $FREE" to { start(service, app, FREE, place) },
+    )
+    val way = ways.firstOrNull { (_, go) -> go() && until(1800, ::small) }
+    Log.w(TAG, "recents: floating window ${way?.let { "by ${it.first}" } ?: "refused every way"}")
+    main.post { done(way != null) }
+  }
+
+  /** [first] above, [second] below. */
+  fun pair(service: LockScreenService, first: Recent, second: Recent, done: (Boolean) -> Unit) = PhoneList.run {
+    patience(service)
+    val a = packageOf(service, first)
+    val b = packageOf(service, second)
+    val tall = service.resources.displayMetrics.heightPixels
+    fun both() = windowsOf(service, a).any { it.height() < tall * 8 / 10 } && windowsOf(service, b).any { it.height() < tall * 8 / 10 }
+    start(service, first, 0, null)
+    until(2500) { windowsOf(service, a).isNotEmpty() }
+    SystemClock.sleep(260)
+    start(service, second, 0, null, Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
+    var ok = until(2500, ::both)
+    if (!ok) {
+      // Android's own command, for the app in front; the other one goes into the half that is left.
+      service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN)
+      SystemClock.sleep(500)
+      start(service, second, 0, null, Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
+      ok = until(2000, ::both)
+    }
+    Log.w(TAG, "recents: split screen ${if (ok) "is there" else "refused"}")
+    main.post { done(ok) }
+  }
+}
