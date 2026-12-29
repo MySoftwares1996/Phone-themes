@@ -1,6 +1,6 @@
 # Testing status
 
-**30 Dec, 04:57 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
+**30 Dec, 04:59 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
 **35 of 44 passed**, 0 failed, 4 repaired and to be tried again, 3 being tested, 2 waiting.
 
@@ -141,4 +141,5 @@ Seconds since its start, result, what was asked:
 1116s PASS the phone’s own panel is never seen 0
 1119s PASS the centre is in front again r/expo.modules.launcherkit.PanelActivity
 1207s PASS the calculator opens com.coloros.calculator/com.example.pillbox.Front
+1287s FAIL a message moves nothing
 ```
