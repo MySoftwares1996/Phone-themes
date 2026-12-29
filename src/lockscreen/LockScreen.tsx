@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { AppBadge } from '../controlcenter/AppBadge';
+import { Arrival, Arrives } from '../controlcenter/Arrives';
 import { useLeftovers } from '../controlcenter/leftovers';
 import type { PhoneState } from '../controlcenter/native';
 import { gigabytes } from '../controlcenter/logic';
@@ -28,7 +29,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BarWords } from '../design/BarWords';
 import { feel } from '../design/feel';
 import { SafeArea } from '../design/SafeArea';
-import { RESTS, soft } from '../design/soft';
+import { RESTS, RESTS_PART, soft } from '../design/soft';
+import { stage } from '../takeOff';
 
 import { usePowerSave } from '../hooks/powerSave';
 
@@ -674,7 +676,7 @@ function CardList({ cards, finger, onMore }: { cards: ListCard[]; finger: ListTo
       onTouchEnd={() => finger.setInside(false)}
       onTouchCancel={() => finger.setInside(false)}
     >
-      {cards.map(({ key, card }) => (
+      {cards.map(({ key, card }, i) => (
         <View
           key={key}
           style={{ opacity: whole(boxes[key]) ? 1 : 0 }}
@@ -685,7 +687,9 @@ function CardList({ cards, finger, onMore }: { cards: ListCard[]; finger: ListTo
             setBoxes((was) => (was[key]?.y === y && was[key]?.height === height ? was : { ...was, [key]: { y, height } }));
           }}
         >
-          {card}
+          <Arrives order={2 + i} up>
+            {card}
+          </Arrives>
         </View>
       ))}
     </ScrollView>
@@ -963,6 +967,30 @@ function useUnlockHint(enabled: boolean): boolean {
   return enabled && count <= HINT_TIMES;
 }
 
+/**
+ * How far the lock screen has come in, 0 to 1: the light comes on, the clock comes down to its place and the cards rise to
+ * theirs, each time the screen is woken. It is put back in the dark, so that nothing is ever seen to vanish first.
+ */
+function useArrival(on: boolean) {
+  const [come] = useState(() => new Animated.Value(on && !reduceMotion() ? 0 : 1));
+  useEffect(() => {
+    if (!on) return;
+    const arrive = () => {
+      if (reduceMotion()) come.setValue(1);
+      else Animated.spring(come, { ...soft(9), ...RESTS_PART, toValue: 1 }).start();
+    };
+    if (AppState.currentState !== 'background') arrive();
+    const sub = AppState.addEventListener('change', (s) => (s === 'active' ? arrive() : s === 'background' && !reduceMotion() && come.setValue(0)));
+    // The home screen waits behind it, and comes forward as the phone is unlocked.
+    const unlocked = stage.locked();
+    return () => {
+      sub.remove();
+      unlocked();
+    };
+  }, [on, come]);
+  return come;
+}
+
 /** Whether the finger has just gone past the unlock point (one haptic tap each time it does). */
 class Crossing {
   private over = false;
@@ -1055,6 +1083,7 @@ function LockPage({
   const [lift] = useState(() => new Animated.Value(0));
   const [gesture] = useState(() => new Crossing());
   const [finger] = useState(() => new ListTouch());
+  const arrival = useArrival(!preview);
   // Notifications below the last card in sight.
   const [more, setMore] = useState(0);
   const settleBack = useCallback(() => {
@@ -1098,8 +1127,12 @@ function LockPage({
   }, [lift]);
 
   const fade = lift.interpolate({ inputRange: [-height * 0.35, 0], outputRange: [0, 1], extrapolate: 'clamp' });
-  // "Remove animations" in Android's settings: no zoom of the wallpaper while swiping up.
-  const zoom = lift.interpolate({ inputRange: [-height * 0.35, 0], outputRange: [reduce ? 1 : 1.12, 1], extrapolate: 'clamp' });
+  const along = (atRest: number, gone: number) => lift.interpolate({ inputRange: [-height * 0.35, 0], outputRange: [reduce ? atRest : gone, atRest], extrapolate: 'clamp' });
+  const light = (dark: number, lit: number) => arrival.interpolate({ inputRange: [0, 1], outputRange: [dark, lit], extrapolate: 'clamp' });
+  // The wallpaper comes to rest as the screen lights up, and towards the eye on the swipe up. Not with "Remove animations".
+  const zoom = Animated.multiply(along(1, 1.16), light(1.12, 1));
+  // As dark at the end as the home screen is that comes forward after it (src/takeOff.ts).
+  const shade = Animated.add(along(0, 0.32), light(0.45, 0));
   const hour = now.getHours();
   const night = hour >= 20 || hour < 6;
   // Night or on the charger: a smaller, darker clock with the charge and the next alarm under it.
@@ -1284,6 +1317,7 @@ function LockPage({
   const foot = edit || config.left !== 'none' || config.right !== 'none' ? BUTTONS_HEIGHT : hintShown ? HINT_HEIGHT : LINE_HEIGHT;
 
   return (
+    <Arrival value={preview ? null : arrival}>
     <View style={StyleSheet.absoluteFill} {...(preview ? {} : pan.panHandlers)}>
       <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ scale: zoom }] }]}>
         <LockBackdrop {...background} hang={hang} />
@@ -1295,7 +1329,7 @@ function LockPage({
       <Animated.View
         style={[
           styles.page,
-          { paddingTop: insets.top + (edit ? 60 : 8), paddingBottom: Math.max(insets.bottom, 12) + foot + (edit ? EDIT_BAR_HEIGHT : 0), opacity: fade, transform: [{ translateY: lift }] },
+          { paddingTop: insets.top + (edit ? 60 : 8), paddingBottom: Math.max(insets.bottom, 12) + foot + (edit ? EDIT_BAR_HEIGHT : 0), opacity: fade, transform: [{ translateY: lift }, { scale: along(1, 0.94) }] },
         ]}
       >
         <Pressable
@@ -1306,8 +1340,13 @@ function LockPage({
           accessible={!preview}
           accessibilityHint="Touch and hold to customize the lock screen"
         >
-          {!edit && <Padlock onPress={preview ? undefined : unlock} />}
+          {!edit && (
+            <Arrives order={0}>
+              <Padlock onPress={preview ? undefined : unlock} />
+            </Arrives>
+          )}
           <Region preview={preview} id="clock" selected={selected} onRegion={onRegion} style={[styles.clockArea, { marginTop: clockTop }]} onPlace={(area) => measure({ area })}>
+            <Arrives order={1}>
             <Animated.View style={{ transform: [{ translateY: clockLift }] }}>
               {config.style === 'compact' ? (
                 <View style={styles.compact} accessible={!edit} accessibilityRole="header">
@@ -1339,22 +1378,31 @@ function LockPage({
                 </>
               )}
             </Animated.View>
+            </Arrives>
           </Region>
           {edit && config.style !== 'compact' && <Grip label="Clock height" value={Math.min(config.clockSize, tallest)} min={CLOCK_MIN} max={tallest} per={2.2} onChange={edit.onResize} />}
         </Pressable>
         {depth && (
           // The wallpaper's front, over the clock's foot: held still while the page swipes up, as part of the wallpaper.
           // It is dimmed in its own shape: a dark sheet here would lie over the clock and the date too.
-          <Animated.View pointerEvents="none" style={[styles.front, { width, height, transform: [{ translateY: Animated.multiply(lift, -1) }, { scale: zoom }] }]}>
+          <Animated.View pointerEvents="none" style={[styles.front, { width, height, transform: [{ scale: along(1, 1 / 0.94) }, { translateY: Animated.multiply(lift, -1) }, { scale: zoom }] }]}>
             {cutout ? low || <Image source={{ uri: cutout }} fadeDuration={0} style={styles.wallpaper} resizeMode="cover" /> : !!picture && hang?.meets && <HungLayer of={picture} hang={hang} layer="front" dim={Math.min(0.7, dim)} />}
             <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.35)']} style={styles.shadeFoot} />
           </Animated.View>
         )}
-        {glance && !!glanceLine && <Text style={styles.glance}>{glanceLine}</Text>}
-        {config.widgetsAt === 'top' && widgets}
+        {glance && !!glanceLine && (
+          <Arrives order={2}>
+            <Text style={styles.glance}>{glanceLine}</Text>
+          </Arrives>
+        )}
+        {config.widgetsAt === 'top' && <Arrives order={2}>{widgets}</Arrives>}
         <View style={[styles.rest, styles.below]}>
           {/* The editor's page keeps to what can be changed on it. */}
-          {!edit && config.media && <NowPlayingCard music={music} dark={config.shade} big={config.bigMedia} />}
+          {!edit && config.media && (
+            <Arrives order={1} up>
+              <NowPlayingCard music={music} dark={config.shade} big={config.bigMedia} />
+            </Arrives>
+          )}
           {!edit && (
             <Region preview={preview} id="notes" selected={selected} onRegion={onRegion} style={styles.shrink}>
               {preview && (config.privacy === 'none' || items.length === 0) ? (
@@ -1369,14 +1417,20 @@ function LockPage({
             </Region>
           )}
           <View style={styles.rest} />
-          {config.widgetsAt === 'bottom' && widgets}
+          {config.widgetsAt === 'bottom' && (
+            <Arrives order={3} up>
+              {widgets}
+            </Arrives>
+          )}
         </View>
       </Animated.View>
 
       <View style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, 12) }]} pointerEvents="box-none">
         <Region preview={preview} id="buttons" selected={selected} onRegion={onRegion} style={styles.corners}>
           <View style={styles.cornersRow} pointerEvents="box-none">
-            {corner('left')}
+            <Arrives order={4} side={-1} up>
+              {corner('left')}
+            </Arrives>
             {more > 0 && !hintShown && (
               <Animated.View style={{ opacity: fade }}>
                 <Press onPress={() => finger.next()} accessibilityLabel={`${more} more ${more === 1 ? 'notification' : 'notifications'}. Show them`} style={styles.moreLine}>
@@ -1385,7 +1439,9 @@ function LockPage({
                 </Press>
               </Animated.View>
             )}
-            {corner('right')}
+            <Arrives order={4} side={1} up>
+              {corner('right')}
+            </Arrives>
           </View>
         </Region>
       </View>
@@ -1395,8 +1451,10 @@ function LockPage({
           <Text style={styles.hintText}>Swipe up to unlock</Text>
         </View>
       )}
+      {!preview && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.dark, { opacity: shade }]} />}
       {!preview && <EmergencyCard top={insets.top + 2} onDialPad={unlock} />}
     </View>
+    </Arrival>
   );
 }
 
@@ -1535,6 +1593,7 @@ const styles = StyleSheet.create({
   countText: { color: '#fff', fontSize: 14, fontWeight: '600' },
   moreLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 18, paddingVertical: 10 },
   moreText: { color: '#fff', fontSize: 13, fontWeight: '600', ...LIFT },
+  dark: { backgroundColor: '#000000' },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center' },
   corners: { alignSelf: 'stretch', marginHorizontal: 26, marginBottom: 10 },
   cornersRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 2 },

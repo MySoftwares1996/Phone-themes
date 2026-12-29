@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Animated, AppState } from 'react-native';
 
 import { LauncherKit } from '../modules/launcher-kit';
+import { Native } from './dialer/native';
 import { reduceMotion } from './design/motionPrefs';
 import { paced } from './design/pace';
 import { RESTS_PART, soft } from './design/soft';
@@ -21,6 +22,8 @@ const RETURNS = 9;
 const FIRST_MS = 130;
 /** A second tap this soon after is the same one. */
 const SAME_MS = 450;
+/** How often it is asked whether the phone is still locked. */
+const LOOK_MS = 150;
 /** No app has come by then. */
 const NOTHING_CAME_MS = 1500;
 
@@ -36,6 +39,9 @@ class Stage {
   private shown = false;
   private gone = false;
   private began = 0;
+  /** The lock screen is up. */
+  private covered = false;
+  private look?: ReturnType<typeof setTimeout>;
   private readonly heard = new Set<() => void>();
 
   readonly subscribe = (hear: () => void) => {
@@ -51,16 +57,17 @@ class Stage {
 
   /** Newer apps let the page of the app grow out of the icon themselves, over a picture of the home screen. */
   private get itself() {
-    return !!LauncherKit?.openRecents;
+    return !!(LauncherKit as { openRecents?: unknown } | null)?.openRecents;
   }
 
   show() {
     this.shown = true;
     const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && this.covered) this.watch();
       if (!this.gone) return;
-      if (state === 'active') this.back();
+      if (state === 'active' && !this.covered) this.back();
       // Out of sight by now: it stands back when the home screen is seen again.
-      else if (this.itself) this.away.setValue(1);
+      else if (state === 'background' && this.itself) this.away.setValue(1);
     });
     return () => {
       this.shown = false;
@@ -79,6 +86,36 @@ class Stage {
     this.lift(lifted ?? null);
     Animated.spring(this.away, { ...soft(LIFTS), ...RESTS_PART, toValue: 1 }).start();
     setTimeout(start, paced(FIRST_MS));
+  }
+
+  /**
+   * The lock screen came up. As long as the phone is locked the home screen waits behind it, stepped back; once it is
+   * unlocked, however that was done, it comes forward. Gives back what to call when the lock screen has gone.
+   */
+  readonly locked = () => {
+    this.covered = true;
+    this.watch();
+    return () => {
+      this.covered = false;
+      clearTimeout(this.look);
+      if (this.gone) this.back();
+    };
+  };
+
+  /** Android tells nobody here of the unlocking, so it is asked, while the screen is on (a page out of sight has no timers). */
+  private watch() {
+    clearTimeout(this.look);
+    if (!this.shown || reduceMotion()) return;
+    const asked = (locked: boolean) => {
+      if (!this.covered) return;
+      if (locked && !this.gone) {
+        this.gone = true;
+        this.away.setValue(1);
+      } else if (!locked && this.gone) this.back();
+      clearTimeout(this.look);
+      if (locked) this.look = setTimeout(() => this.watch(), LOOK_MS);
+    };
+    Native.isLocked().then(asked, () => asked(false));
   }
 
   private back() {
