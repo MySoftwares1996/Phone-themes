@@ -1,6 +1,6 @@
 # Testing status
 
-**30 Dec, 12:58 AM** (India time), renewed every 5 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
+**30 Dec, 01:03 AM** (India time), renewed every 5 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
 **5 of 40 passed**, 7 failed, 9 repaired and to be tried again, 6 being tested, 13 waiting.
 
@@ -112,4 +112,12 @@ Seconds since its start, result, what was asked:
 948s PASS screen off: gone
 981s FAIL a flick leaves the home screen alone ['2', 'PhoneThemesRecents', '5', 'PhoneThemesStatusBar']
 1031s PASS Close all: home again ['com.google.android.documentsui', 'com.android.settings', 'com.example.pillbox', 'launcherkit.dialer']
+1548s FAIL over another app: the list takes the place of the phone’s own ['5', 'PhoneThemesStatusBar']
+1570s PASS a card opens its app com.example.pillbox/com.example.pillbox.Front
+1613s FAIL phone app opens com.example.pillbox/com.example.pillbox.Front
+1613s PASS the phone app is light, as the phone is 201
+1656s PASS camera or last one opens android/com.android.internal.app.ResolverActivity
+1717s FAIL notes: the bar is one with the page 61
+1776s FAIL controls: the bar is one with the page 61
+1792s FAIL after the phone’s own panel: no band 36
 ```
