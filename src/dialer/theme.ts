@@ -1,5 +1,6 @@
 import {createContext, useContext} from 'react';
 import {useColorScheme} from 'react-native';
+import {usePhoneDark} from '../pixel/scheme';
 import {usePrefs} from './prefs';
 
 /** A soft colour glow of the aurora background: [x, y, size, colour, opacity] on a 420 × 920 phone frame. */
@@ -118,12 +119,13 @@ export const ForcedTheme = createContext<Palette | null>(null);
 export function useTheme(): Palette {
   const forced = useContext(ForcedTheme);
   const scheme = useColorScheme();
+  const phoneDark = usePhoneDark();
   const {get} = usePrefs();
   if (forced) return forced;
   const mode = get('theme_mode');
   if (mode === 1) return DARK;
   if (mode === 2) return LIGHT;
-  return scheme === 'dark' ? DARK : LIGHT;
+  return (phoneDark ?? scheme === 'dark') ? DARK : LIGHT;
 }
 
 /** Mesh-gradient palettes for contact posters and avatars. */

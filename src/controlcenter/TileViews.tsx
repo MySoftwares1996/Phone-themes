@@ -57,7 +57,7 @@ const spoken = (tile: TileLook, onPress: () => void, onLongPress?: () => void) =
 });
 
 /** The colour a connection's circle takes when it is on. */
-const ON_FILL: Record<string, string> = { airplane: '#FF9F0A', wifi: '#0A84FF', mobileData: '#30D158', bluetooth: '#0A84FF' };
+const ON_FILL: Record<string, string> = { airplane: '#FF9F0A', wifi: '#0A84FF', mobileData: '#30D158', bluetooth: '#0A84FF', hotspot: '#30D158' };
 
 /** A round glass button: only its icon. Switched on it turns white, or takes its own colour in the connections box. */
 export function RoundTile({ tile, onPress, onLongPress, look, size = 70, colored }: Props & { look: ViewStyle; size?: number; colored?: boolean }) {

@@ -134,6 +134,8 @@ export function look(id: string, state: PhoneState, appName: (pkg: string) => st
     case 'darkMode':
       return { ...base, on: state.darkMode === true, state: onOff(state.darkMode) };
     case 'hotspot':
+      // Some phones do not say.
+      return typeof state.hotspot === 'boolean' ? { ...base, on: state.hotspot, state: onOff(state.hotspot) } : { ...base, on: false, state: 'Tap to switch' };
     case 'nightLight':
       return { ...base, on: false, state: 'Tap to switch' };
     case 'vpn':

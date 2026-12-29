@@ -969,3 +969,55 @@ test('an app opened from a centre comes over it: the page closes by itself only 
   AppState.currentState = before;
   kit.getNotifications = () => [];
 });
+
+test('the hotspot’s button says how it stands, where the phone tells', async () => {
+  const get = controlCenter!.getState;
+  const hint = () => r!.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityLabel === 'Hotspot')[0].props;
+  try {
+    for (const [hotspot, words, lit] of [[undefined, 'Tap to switch', false], [true, 'On', true], [false, 'Off', false]] as const) {
+      controlCenter!.getState = () => ({ ...get(), hotspot });
+      await open();
+      expect([hint().accessibilityHint, hint().accessibilityState.selected]).toEqual([words, lit]);
+      act(() => r!.unmount());
+    }
+  } finally {
+    controlCenter!.getState = get;
+  }
+});
+
+test('the arrow on something that runs on, with no button of its own, shows its whole name, Open and Clear', async () => {
+  const kit = jest.requireMock('../modules/launcher-kit').LauncherKit;
+  const opened = jest.fn(() => true);
+  const was = kit.openNotification;
+  kit.openNotification = opened;
+  const left = jest.fn();
+  const long = '“Screen recording” is running in the background';
+  await act(async () => {
+    r = create(<Now items={[{ key: 'k', packageName: 'a.recorder', appName: 'Recorder', title: long, text: 'Recording…', postTime: 1, secret: false, clearable: false }]} onOpened={left} />);
+  });
+  const lines = () => r!.root.findAll((n) => typeof n.type === 'string' && n.props.children === long)[0].props.numberOfLines;
+  expect(lines()).toBe(1);
+  await press(`Show details of ${long}`);
+  expect(lines()).toBeUndefined();
+  await press('Open');
+  expect(opened).toHaveBeenCalledWith('k');
+  expect(left).toHaveBeenCalled();
+  await press('Clear');
+  expect(mockCalls).toContainEqual(['snooze', 'k', 1440]);
+  kit.openNotification = was;
+});
+
+test('where the phone side darkens what is behind a centre, the page does not do it a second time', async () => {
+  const tints = jest.fn();
+  const kit = jest.requireMock('../modules/launcher-kit').LauncherKit;
+  const was = kit.panelTint;
+  kit.panelTint = tints;
+  const dark = () => r!.root.findAll((n) => typeof n.type === 'string' && String(StyleSheet.flatten(n.props.style)?.backgroundColor).startsWith('rgba(10,18,34,0.6')).length;
+  for (const ground of [false, true]) {
+    tints.mockClear();
+    await act(async () => void (r = create(<Panel kind="controls" onClose={() => {}} blurred ground={ground} />)));
+    expect([dark(), tints.mock.calls.length > 0]).toEqual(ground ? [0, false] : [1, true]);
+    act(() => r!.unmount());
+  }
+  kit.panelTint = was;
+});

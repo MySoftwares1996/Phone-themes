@@ -12,6 +12,7 @@ import { editorAsked, editorPending } from './src/lockscreen/config';
 import { AppDrawer } from './src/components/AppDrawer';
 import { Dock } from './src/components/Dock';
 import { HelpSheet } from './src/components/HelpSheet';
+import type { SettingsPage } from './src/components/help/nav';
 import { HomeBackdrop } from './src/components/HomeBackdrop';
 import { requestWidgets } from './src/widgets/widgetLayout';
 import { SearchBar } from './src/components/SearchBar';
@@ -31,6 +32,7 @@ import { closeConfirm } from './src/confirm';
 import { Panel, type PanelKind } from './src/controlcenter/Panel';
 import { closeAppMenu } from './src/appMenu';
 import { Recents } from './src/components/Recents';
+import { makeDialerReady } from './src/dialer/ready';
 import { hideRecentsForHome, showRecentsForPhone, tellRecentsGround, useRecentsOpen } from './src/recents';
 import { runBackLayer } from './src/backStack';
 import { front } from './src/dialer/native';
@@ -49,6 +51,8 @@ function HomeScreen() {
   const updates = useOtaUpdates();
   const [helpOpen, setHelpOpen] = useState(false);
   const openHelp = useCallback(() => setHelpOpen(true), []);
+  /** A page of Settings asked for from outside: a new object each time. */
+  const [askedPage, setAskedPage] = useState<{ page: SettingsPage } | null>(null);
   // Touch and hold on the lock screen asks for its editor: open Settings once the phone is unlocked. A moment
   // later than the Home press that comes with it, which closes everything.
   useEffect(() => {
@@ -71,6 +75,8 @@ function HomeScreen() {
   }, []);
   /** The home screen, blurred behind the app drawer. */
   const homeRef = useRef<ComponentRef<typeof View>>(null);
+
+  useEffect(makeDialerReady, []);
 
   const [searchOpen, setSearchOpen] = useState(false);
   const openSearch = useCallback(() => setSearchOpen(true), []);
@@ -136,9 +142,17 @@ function HomeScreen() {
       closeSheets();
       showRecentsForPhone();
     });
+    // "Manage" on the list of recent apps.
+    const settingsPage = LauncherKit?.addListener('onOpenSettings', ({ page }) => {
+      closeSheets();
+      if (page !== 'recents') return;
+      setAskedPage({ page });
+      setHelpOpen(true);
+    });
     return () => {
       home?.remove();
       recents?.remove();
+      settingsPage?.remove();
     };
   }, [closeSheets]);
 
@@ -254,6 +268,7 @@ function HomeScreen() {
       <ConfirmDialog />
       <HelpSheet
         visible={helpOpen}
+        asked={askedPage}
         updates={updates}
         onAddWidgets={() => {
           setHelpOpen(false);

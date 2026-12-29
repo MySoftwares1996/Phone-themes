@@ -47,6 +47,7 @@ export type PhoneState = {
   recording: boolean;
   canRecord: boolean;
   mobileData?: boolean | null;
+  hotspot?: boolean | null;
   darkMode?: boolean;
 };
 

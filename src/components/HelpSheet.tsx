@@ -134,7 +134,7 @@ type Open = { key: string; page: SettingsPage; at: number; leaving?: boolean };
 let opened = 0;
 
 /** Settings, over the home screen: a first page, and the others sliding in over it one by one. */
-export function HelpSheet({ visible, updates, onAddWidgets }: { visible: boolean } & Shared) {
+export function HelpSheet({ visible, asked = null, updates, onAddWidgets }: { visible: boolean; asked?: { page: SettingsPage } | null } & Shared) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const [anim] = useState(() => new Animated.Value(0));
@@ -166,6 +166,12 @@ export function HelpSheet({ visible, updates, onAddWidgets }: { visible: boolean
   if (!visible && !mounted && query) setQuery('');
   // Touch and hold on the lock screen: straight to its page, which opens the editor.
   if (visible && !pages.length && editorAsked()) setPages([{ key: 'asked', page: 'lock', at: 0 }]);
+  // A page asked for from outside, over whatever is open.
+  const [answered, setAnswered] = useState(asked);
+  if (asked !== answered) {
+    setAnswered(asked);
+    if (asked) setPages((now) => [...now.filter((p) => !p.leaving), { key: `asked-${now.length}-${asked.page}`, page: asked.page, at: 0 }]);
+  }
   // Back empties a search first, then closes Settings.
   useBackLayer(visible && !front && !!query, () => setQuery(''));
   useBackLayer(visible && !!front, close);
