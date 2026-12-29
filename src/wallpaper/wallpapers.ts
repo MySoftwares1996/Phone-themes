@@ -309,24 +309,16 @@ export function pictureOf(choice: string, now: Date = new Date()): Wallpaper {
 /** A little more than the screen, so that the edges stay out of sight while the picture drifts. */
 const SPARE = 6;
 const WIDER = 1.04;
-/** The most of the clock's height that the front may cover: more, and the time was hard to read. */
-const MOST_OVER = 0.24;
-/** The most a picture is enlarged so that its front reaches down to a clock further down the screen. */
-const LARGEST = 1.45;
 
 /**
  * Where a picture lies on a screen: wide enough to cover it, and slid up or down so that the front's highest point
- * meets the clock's foot; for a clock further down it is larger as well. `meets`: the front may be drawn over the clock.
- * With one too far down even for that it may not, or the time would be behind it. With no clock it hangs in the middle.
+ * meets the clock's foot. With no clock it hangs in the middle.
  */
 export function placeOf(w: Pick<Wallpaper, 'crest' | 'over'>, width: number, height: number, clock?: { top: number; foot: number } | null) {
-  const least = Math.max(width * WIDER, (height + SPARE * 2) / PICTURE_TALL);
-  const line = clock ? clock.foot - (clock.foot - clock.top) * Math.min(w.over, MOST_OVER) : 0;
-  const wide = clock ? Math.min(least * LARGEST, Math.max(least, (line + SPARE) / w.crest)) : least;
+  const wide = Math.max(width * WIDER, (height + SPARE * 2) / PICTURE_TALL);
   const tall = wide * PICTURE_TALL;
-  const want = clock ? line - w.crest * wide : (height - tall) / 2;
-  const top = Math.min(-SPARE, Math.max(height - tall + SPARE, want));
-  return { width: wide, height: tall, left: (width - wide) / 2, top, meets: !!clock && top + w.crest * wide >= line - 2 };
+  const want = clock ? clock.foot - (clock.foot - clock.top) * w.over - w.crest * wide : (height - tall) / 2;
+  return { width: wide, height: tall, left: (width - wide) / 2, top: Math.min(-SPARE, Math.max(height - tall + SPARE, want)) };
 }
 
 const deep = (hex: string, alpha: number) => {

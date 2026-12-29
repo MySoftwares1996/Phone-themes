@@ -9,16 +9,13 @@ import { Text } from '../../design/systemFont';
 import { space } from '../../design/tokens';
 import { hasDialer } from '../../dialer/native';
 import { useInstalledApps } from '../../hooks/useInstalledApps';
-import { launchIntent } from '../../launch';
 import { themed } from '../../pixel/md';
-import { DIALER_ID, hiddenRecents, lockedRecents, toggleHiddenRecent, toggleLocked } from '../../recents';
 import { backdropOf } from '../../scenery';
 import {
   CORNER, DOCK_SLOTS, DRAWER_VIEWS, FONT_CHOICES, GRID_COLUMNS, GRID_ROWS, GROUP_COLUMNS, ICON_DP, ICON_SHAPES, ICON_SIZES,
   WIDGET_STYLES, WORK_FROM, WORK_TO, type HomeOptions,
 } from '../../settings/homeOptions';
 import { useLauncherSettings } from '../../settings/LauncherSettings';
-import { noted } from '../../support/errorLog';
 import { Shell } from '../../widgets/parts/shared';
 import { AppIcon } from '../AppIcon';
 import { HomeBackdrop } from '../HomeBackdrop';
@@ -225,23 +222,6 @@ export function HiddenApps() {
   );
 }
 
-/** Apps with a mark on the list of recent apps, to take it off again. */
-function Marked({ note, list, word, onPress }: { note: string; list: readonly string[]; word: string; onPress: (packageName: string) => void }) {
-  const { apps } = useInstalledApps();
-  const known = list.flatMap((p) => (p === DIALER_ID ? [{ packageName: p, label: 'Dialer' }] : (apps.find((a) => a.packageName === p) ?? [])));
-  if (!known.length) return null;
-  return (
-    <>
-      <Card icons>
-        {known.map((app) => (
-          <Row key={app.packageName} title={app.label} left={<SmallIcon packageName={app.packageName} />} value={word} label={`${word} ${app.label}`} onPress={() => onPress(app.packageName)} />
-        ))}
-      </Card>
-      <Footer>{note}</Footer>
-    </>
-  );
-}
-
 /** Settings → Home screen → Recent apps. */
 export function RecentsSettings() {
   const { settings, update } = useLauncherSettings();
@@ -249,13 +229,7 @@ export function RecentsSettings() {
   const [service] = useService();
   const usage = !!LauncherKit?.hasUsageAccess?.();
   const inPlace = settings.replaceRecents;
-  const [marks, setMarks] = useState(() => ({ locked: lockedRecents(), hidden: hiddenRecents() }));
-  const change = (mark: (packageName: string) => void) => (packageName: string) => {
-    mark(packageName);
-    setMarks({ locked: lockedRecents(), hidden: hiddenRecents() });
-  };
   return (
-    <>
     <Card icons>
       <SwitchRow title="Recent apps" subtitle="Swipe up and hold" icon="copy" tint={TINTS.violet} value={settings.recentApps} onValueChange={(recentApps) => update({ recentApps })} />
       {!!LauncherKit?.setRecentsOverride && (
@@ -277,13 +251,6 @@ export function RecentsSettings() {
       {inPlace && !usage && <OneMoreStep subtitle="Tap, then allow usage access for Phone Themes" onPress={() => LauncherKit?.requestUsageAccess?.()} />}
       {inPlace && !service && <OneMoreStep title={usage ? 'One more step' : 'And another'} subtitle={`Tap, then turn on ${SERVICE}`} />}
     </Card>
-    <Footer>Swipe a card up to close the app, or down to lock it. Touch and hold it for more.</Footer>
-    <Marked list={marks.locked} word="Unlock" note="Locked: these stay when you tap Close all." onPress={change(toggleLocked)} />
-    <Marked list={marks.hidden} word="Show" note="Hidden: their cards show no picture of the app." onPress={change(toggleHiddenRecent)} />
-    <Card icons>
-      <Row title="All apps on the phone" subtitle="Your phone’s own list" icon="apps" tint={TINTS.blue} onPress={() => void launchIntent('android.settings.APPLICATION_SETTINGS').catch(noted('Settings'))} chevron />
-    </Card>
-    </>
   );
 }
 

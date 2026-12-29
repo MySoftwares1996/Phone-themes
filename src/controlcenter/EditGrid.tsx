@@ -10,7 +10,6 @@ import { Glide, RESTS_PART, soft, Tall } from '../design/soft';
 import { Text } from '../design/systemFont';
 import { useLatest } from '../hooks/useLatest';
 import { Picture, type TileLook } from './TileViews';
-import { under } from './tiles';
 
 const COLUMNS = 4;
 /** How firmly the shortcuts are drawn to their places, one to the finger that takes it, and how they come and go. */
@@ -286,7 +285,7 @@ function Item({ tile, cells, going, depth, onRemove, onTake, onDrop, onMove }: {
               <Minus label={tile.name} onPress={onRemove} />
             </View>
             <Text style={styles.name} numberOfLines={1}>
-              {under(tile.id, tile.name)}
+              {tile.name}
             </Text>
           </Animated.View>
         </Animated.View>

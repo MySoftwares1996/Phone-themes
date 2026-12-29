@@ -16,7 +16,7 @@ function close(page?: number) {
 }
 
 /** PanelActivity's screen ("panel"): a centre opened from the top of any screen. Closing goes back to that screen. */
-export function PanelRoot({ panel, blurred, page, ground }: { panel?: PanelKind; blurred?: boolean; page?: number; ground?: boolean }) {
+export function PanelRoot({ panel, blurred, page }: { panel?: PanelKind; blurred?: boolean; page?: number }) {
   // Switched off in Settings, yet swiped for from the top of the screen: Android's own comes down instead.
   const [off] = useState(() => !storedOptions()[panel === 'notifications' ? 'notificationCenter' : 'controlCenter']);
   useEffect(() => {
@@ -28,7 +28,7 @@ export function PanelRoot({ panel, blurred, page, ground }: { panel?: PanelKind;
   return (
     <SafeArea>
       <View style={styles.fill} onTouchStart={noteTouch}>
-        <Panel kind={panel === 'notifications' ? 'notifications' : 'controls'} onClose={() => close(page)} blurred={blurred} ground={ground} />
+        <Panel kind={panel === 'notifications' ? 'notifications' : 'controls'} onClose={() => close(page)} blurred={blurred} />
         <ConfirmDialog />
       </View>
     </SafeArea>

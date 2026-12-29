@@ -1,13 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { themed } from '../pixel/md';
-import { useCallback, useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { PermissionsAndroid, Pressable, type StyleProp, ToastAndroid, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
 import { LauncherKit } from '../../modules/launcher-kit';
 import { Card, FILL, Heading, INK, PAGE, Row } from '../components/help/ui';
 import { openApp } from '../components/InstalledAppIcon';
 import { Slider } from '../components/Slider';
-import { Fading, Rising } from '../design/Fading';
+import { Rising } from '../design/Fading';
 import { feel } from '../design/feel';
 import { Text } from '../design/systemFont';
 import { space } from '../design/tokens';
@@ -15,7 +15,7 @@ import { useInstalledApps } from '../hooks/useInstalledApps';
 import { setKept } from '../settings/kept';
 import { noted } from '../support/errorLog';
 import { Arrives } from './Arrives';
-import { arrange, fitRows, ROW_GAP } from './arrange';
+import { arrange } from './arrange';
 import { glass, readGlass } from './glass';
 import { HoldPopup, PopupLink, PopupSwitch } from './HoldPopup';
 import { HoldStage, StageBar, TorchStage } from './HoldStage';
@@ -30,7 +30,7 @@ import { Row as SwipeRow } from './row';
 import { Shortcuts } from './Shortcuts';
 import { Soft } from './Soft';
 import { useStepBack } from './useStepBack';
-import { LIT, nameRoom, NameUnder, Picture, PillTile, RoundTile, type TileLook } from './TileViews';
+import { LIT, Picture, PillTile, RoundTile, type TileLook } from './TileViews';
 import { CONTROLS, DEFAULT_TILES, PAY_SCANNERS } from './tiles';
 import { TileEditor } from './Tiles';
 import { ToolSheet, type Sheet } from './ToolSheet';
@@ -56,13 +56,8 @@ const ASK: Record<Ask, string> = {
   service: 'For this, turn on “Phone Themes swipe and lock screen” under Accessibility.',
 };
 
-/** The space between everything on the page, across and down; between two rows with names it is less (ROW_GAP). */
+/** The space between everything on the page, across and down. */
 const GRID_GAP = 14;
-/** The connections and the music: how tall their boxes are, and the space round and between the buttons in the first. */
-const BOX = 152;
-const BOX_EDGE = 10;
-/** What else stands on the page above and below: the clock, the two buttons at the top and the phone's own line. */
-const AROUND = 116;
 /** Everyday shortcuts, put after one's own chosen ones once (the owner asked); taken off again with + like any other. */
 const MORE_SHORTCUTS = ['ringer', 'camera', 'calculator', 'alarms', 'screenshot', 'lockNow', 'location', 'dnd'];
 /** Those on the small icon pages as they were shown to the owner. */
@@ -140,8 +135,6 @@ export function look(id: string, state: PhoneState, appName: (pkg: string) => st
     case 'darkMode':
       return { ...base, on: state.darkMode === true, state: onOff(state.darkMode) };
     case 'hotspot':
-      // Some phones do not say.
-      return typeof state.hotspot === 'boolean' ? { ...base, on: state.hotspot, state: onOff(state.hotspot) } : { ...base, on: false, state: 'Tap to switch' };
     case 'nightLight':
       return { ...base, on: false, state: 'Tap to switch' };
     case 'vpn':
@@ -167,25 +160,10 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
   /** False while the other centre is on show. */
   shown?: boolean;
 }) {
-  const real = usePhoneState()!;
-  // What was pressed in the phone's own quick settings shows as done at once: until it is, a picture of this page is all
-  // there is to be seen.
-  const [hoped, setHoped] = useState<{ id: string; on: boolean } | null>(null);
-  const state = hoped && hoped.id in real ? { ...real, [hoped.id]: hoped.on } : real;
-  useEffect(() => {
-    if (!hoped) return;
-    const timer = setTimeout(() => setHoped(null), HOPED_MS);
-    return () => clearTimeout(timer);
-  }, [hoped]);
+  const state = usePhoneState()!;
   const [row] = useState(() => given ?? new SwipeRow(1, false));
   const [ask, setAsk] = useState<Ask | null>(null);
   const [message, setMessage] = useState('');
-  // Said long enough to be read; then the page is itself again.
-  useEffect(() => {
-    if (!message) return;
-    const timer = setTimeout(() => setMessage(''), 2500 + message.length * 60);
-    return () => clearTimeout(timer);
-  }, [message]);
   const [editing, setEditing] = useState(false);
   // The shortcuts as they were when editing began, for Cancel.
   const [tilesBefore, setTilesBefore] = useState<string[]>([]);
@@ -282,8 +260,6 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
     if (result === undefined || result === 'unsupported') return open(CONTROLS.find((c) => c.id === id)?.page ?? id);
     setAsk(result === 'needs_service' ? 'service' : null);
     if (result === 'failed') say('The phone could not do that.');
-    const is = (state as unknown as Record<string, unknown>)[id];
-    if (result === 'ok' && typeof is === 'boolean') setHoped({ id, on: !is });
   };
 
   const bluetooth = () => {
@@ -394,8 +370,8 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
     const t = look(id, state, appName);
     return <PillTile tile={t} look={style} badge={badge ? t.color : undefined} onPress={() => press(id)} onLongPress={() => hold(id)} />;
   };
-  const round = (id: string, size: number, room: number, colored?: boolean) => (
-    <RoundTile key={id} tile={look(id, state, appName)} look={pane} size={size} room={room} colored={colored} onPress={() => press(id)} onLongPress={() => hold(id)} />
+  const round = (id: string, size?: number, colored?: boolean) => (
+    <RoundTile key={id} tile={look(id, state, appName)} look={pane} size={size} colored={colored} onPress={() => press(id)} onLongPress={() => hold(id)} />
   );
   const cell = (id: string) => (
     <View key={id} style={styles.cell}>
@@ -408,7 +384,10 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
     setEditing(true);
   };
 
-  const asked = ask && (
+  // Shown at the top, and again under More, where the top is out of sight.
+  const notices = (onDark: boolean) => (
+    <>
+      {ask && (
         <Card>
           <View style={local.block}>
             <Text style={local.text}>{ASK[ask]}</Text>
@@ -425,27 +404,16 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
             </View>
           </View>
         </Card>
-      );
-  /** Shown under More, where the top is out of sight. */
-  const notices = (
-    <>
-      {asked}
-      {message ? <Text style={[styles.message, styles.messageOnLight]}>{message}</Text> : null}
+      )}
+      {message ? <Text style={[styles.message, !onDark && styles.messageOnLight]}>{message}</Text> : null}
     </>
   );
 
   // As on an iPhone: the connections in one box, rotation, Do not disturb and the ringer beside the bars, and all
   // the rest round, in pages underneath. A button for something this phone says it does not have (NFC) is left off
   // rather than shown faded.
-  const missing = state.nfc === null ? ['nfc'] : [];
+  const places = arrange(settings.tiles, state.nfc === null ? ['nfc'] : []);
   const wide = laid || window.width - 60;
-  // One grid for the whole page: four columns, the same space between them everywhere. A button and a tall bar fill one
-  // column, a box two of them, so every edge stands in line. (A hair less than a quarter: rounded up, the fourth would not fit.)
-  const column = (wide - 3 * GRID_GAP) / 4 - 0.02;
-  // Every button has its name under it. What is left of the screen says how large they are, and how many go on a page.
-  const name = nameRoom();
-  const { size, rows } = fitRows({ height: window.height - AROUND - BOX - 3 * GRID_GAP, column, name, count: arrange(settings.tiles, missing, 999).pages[0].length });
-  const places = arrange(settings.tiles, missing, rows * 4);
   // The music and the connections have one page each; only under the controls are there more to swipe to.
   const pages = face === 'main' ? places.pages.length : 1;
   useLayoutEffect(() => {
@@ -603,15 +571,14 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
     ) : null;
 
   const others = CONTROLS.filter((c) => !settings.tiles.includes(c.id));
-  /** How wide a name may be: up to that of the next button. */
-  const room = column + GRID_GAP - 3;
-  /** A button with its name, and two of them one under the other, as beside the bars. */
-  const cellH = size + name;
-  const pair = 2 * cellH + ROW_GAP;
-  /** One of the four in the connections box. */
-  const inBox = Math.floor((BOX - 2 * BOX_EDGE - ROW_GAP) / 2 - name);
-  const boxRoom = Math.min(column + GRID_GAP / 2 - 2, 90);
-  const bars = [{ width: size, height: pair - name, borderRadius: size / 2 }, pane];
+  // One grid for the whole page: four columns, the same space between them everywhere. A button and a tall bar fill one
+  // column, a box two of them, so every edge stands in line. (A hair less than a quarter: rounded up, the fourth would not fit.)
+  const column = (wide - 3 * GRID_GAP) / 4 - 0.02;
+  const size = Math.min(84, column);
+  const tall = Math.round(Math.min(168, Math.max(128, column * 2 + GRID_GAP)));
+  /** A button in the connections box, which has the same space round and between its four. */
+  const inBox = Math.min(72, Math.floor((Math.min(tall, column * 2 + GRID_GAP) - 3 * 8) / 2));
+  const bars = [{ width: size, height: tall, borderRadius: size / 2 }, pane];
   const cellOf = { width: column, alignItems: 'center' } as const;
 
   // Further settings are a view of their own: under the tiles they opened out of sight.
@@ -621,7 +588,7 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
         <Soft accessibilityRole="button" onPress={() => setMore(false)} style={styles.more}>
           <Text style={styles.moreText}>Close more settings</Text>
         </Soft>
-          {notices}
+          {notices(false)}
           <Heading>Volume</Heading>
           <Card>
             <View style={local.block}>{state.volumes.filter((v) => v.name !== 'media').map(volume)}</View>
@@ -705,13 +672,12 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
           {corner('Edit controls', 'add', beginEditing)}
           {corner('Power menu', 'power', () => press('powerMenu'))}
         </Arrives>
+        {notices(true)}
         {face === 'main' && (
           <Rising key={view} still={!turned} style={styles.face}>
             <View style={styles.row}>
-              <Arrives order={1} side={-1} style={[styles.box, pane]}>
-                {places.large.map((id) => (
-                  <View key={id} style={[styles.inBox, { width: boxRoom }]}>{round(id, inBox, boxRoom, true)}</View>
-                ))}
+              <Arrives order={1} side={-1} style={[styles.box, { height: tall }, pane]}>
+                {places.large.map((id) => round(id, inBox, true))}
                 {/* The others as small signs, which open the page with all of them. */}
                 {places.large.length === 3 && (
                   <Soft
@@ -719,39 +685,36 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
                     accessibilityLabel="More connections"
                     onPress={() => setFace('links')}
                     onLongPress={() => setFace('links')}
-                    style={[styles.inBox, { width: boxRoom }]}
+                    style={[styles.cluster, { width: inBox, height: inBox }, places.small.length < 3 && styles.middle]}
                   >
-                    <View style={[styles.cluster, { width: inBox, height: inBox }, places.small.length < 3 && styles.middle]}>
-                      {places.small.length === 0 && <Ionicons name="radio" size={Math.round(inBox * 0.4)} color="#FFFFFF" />}
-                      {places.small.map((id, i) => {
-                        const t = look(id, state, appName);
-                        return (
-                          <View key={id} style={[styles.dot, { width: inBox / 2 - 2, height: inBox / 2 - 2 }, t.on && styles.dotOn, i === 2 && places.small.length === 3 && styles.third]}>
-                            <Picture tile={t} size={Math.round(inBox * 0.23)} color="#FFFFFF" />
-                          </View>
-                        );
-                      })}
-                    </View>
-                    <NameUnder room={boxRoom}>More</NameUnder>
+                    {places.small.length === 0 && <Ionicons name="radio" size={Math.round(inBox * 0.4)} color="#FFFFFF" />}
+                    {places.small.map((id, i) => {
+                      const t = look(id, state, appName);
+                      return (
+                        <View key={id} style={[styles.dot, { width: inBox / 2 - 5, height: inBox / 2 - 5 }, t.on && styles.dotOn, i === 2 && places.small.length === 3 && styles.third]}>
+                          <Picture tile={t} size={Math.round(inBox / 5)} color="#FFFFFF" />
+                        </View>
+                      );
+                    })}
                   </Soft>
                 )}
               </Arrives>
               <Arrives order={1} side={1} style={styles.beside}>
-                <MusicCard look={pane} height={BOX} shown={shown} onOpen={() => setFace('music')} />
+                <MusicCard look={pane} height={tall} shown={shown} onOpen={() => setFace('music')} />
               </Arrives>
             </View>
             <View style={styles.row}>
-              {/* Two rows beside the bars. One alone in its row fills it, with its name in it. */}
+              {/* Two rows beside the bars. One alone in its row fills it, with its name. */}
               <Arrives order={2} side={-1} style={[styles.column, places.beside.length === 1 && styles.centred]}>
                 {places.beside.map((ids) =>
                   ids.length > 1 ? (
                     <View key={ids[0]} style={styles.pair}>
                       {ids.map((id) => (
-                        <View key={id} style={cellOf}>{round(id, size, room)}</View>
+                        <View key={id} style={cellOf}>{round(id, size)}</View>
                       ))}
                     </View>
                   ) : (
-                    <View key={ids[0]} style={{ height: cellH }}>{tile(ids[0], [pane, { height: size, borderRadius: size / 2 }], true)}</View>
+                    <Fragment key={ids[0]}>{tile(ids[0], [pane, { height: Math.min(size, tall - size - GRID_GAP), borderRadius: size / 2 }], true)}</Fragment>
                   ),
                 )}
               </Arrives>
@@ -769,7 +732,6 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
                     fillColor={LIT}
                     style={bars}
                   />
-                  <NameUnder room={room}>Brightness</NameUnder>
                 </Arrives>
                 {media && (
                   <Arrives order={2} side={1} style={cellOf}>
@@ -785,12 +747,11 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
                       fillColor={LIT}
                       style={bars}
                     />
-                    <NameUnder room={room}>Volume</NameUnder>
                   </Arrives>
                 )}
               </View>
             </View>
-            <Shortcuts row={row} pages={places.pages} wide={wide} column={column} gap={GRID_GAP} down={ROW_GAP} apart={window.width} page={Math.max(1, Math.min(places.pages.length, at))} spot={(id) => round(id, size, room)} />
+            <Shortcuts row={row} pages={places.pages} wide={wide} column={column} gap={GRID_GAP} apart={window.width} page={Math.max(1, Math.min(places.pages.length, at))} spot={(id) => round(id, size)} />
           </Rising>
         )}
         {face === 'music' && (
@@ -808,9 +769,6 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
           </Rising>
         )}
         {popup}
-        {/* Over the page, which stays as it is under it. */}
-        <Said text={ask ? '' : message} />
-        {asked && <Rising style={styles.said}>{asked}</Rising>}
       </Pressable>
       <Arrives order={2} side={1}>
         <Rail face={face} onChange={setFace} />
@@ -819,35 +777,16 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
   );
 }
 
-/** How long a press may take in the phone's own quick settings before the page tells what the phone says again. */
-const HOPED_MS = 6000;
-
-/** One line about what was pressed: it comes and goes softly, and moves nothing. */
-function Said({ text }: { text: string }) {
-  const [last, setLast] = useState(text);
-  if (text && text !== last) setLast(text);
-  return (
-    <Fading shown={!!text} style={styles.said}>
-      <View style={styles.saying} accessibilityLiveRegion="polite">
-        {!!last && <Text style={styles.message}>{last}</Text>}
-      </View>
-    </Fading>
-  );
-}
-
 const styles = themed(() => ({
-  said: { position: 'absolute', left: 0, right: 0, top: 46, zIndex: 5, elevation: 5 },
-  saying: { alignSelf: 'center', maxWidth: '100%', borderRadius: 22, paddingHorizontal: 18, paddingVertical: 12, backgroundColor: 'rgba(24,30,46,0.94)' },
   // No side padding of its own: the centre around it already has one, and two left a wide empty strip.
   page: { flexGrow: 1, gap: GRID_GAP },
   face: { flexGrow: 1, gap: GRID_GAP },
   message: { color: '#FFFFFF', fontSize: 13, textAlign: 'center' },
   messageOnLight: { color: INK },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: GRID_GAP },
-  box: { flex: 1, height: BOX, borderRadius: 34, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'center', justifyContent: 'center', rowGap: ROW_GAP },
-  inBox: { alignItems: 'center' },
+  box: { flex: 1, height: 158, borderRadius: 34, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'center', justifyContent: 'space-evenly', rowGap: 8 },
   cell: { width: '48%' },
-  column: { flex: 1, gap: ROW_GAP, justifyContent: 'space-between' },
+  column: { flex: 1, gap: GRID_GAP, justifyContent: 'space-between' },
   pair: { flexDirection: 'row', gap: GRID_GAP },
   centred: { justifyContent: 'center' },
   // The pages, and the small signs for them down the right edge.
@@ -855,7 +794,7 @@ const styles = themed(() => ({
   front: { flex: 1 },
   top: { flexDirection: 'row', justifyContent: 'space-between' },
   corner: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  cluster: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'space-between', justifyContent: 'space-between' },
+  cluster: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'space-between', justifyContent: 'space-between', padding: 3 },
   middle: { alignContent: 'center', alignItems: 'center', justifyContent: 'space-evenly' },
   // Alone in the second row: in its middle.
   third: { marginHorizontal: 'auto' },
