@@ -14,6 +14,9 @@ The status bar:
 - Its letters are black or white by what is really behind them, not only by what the page asks for. A screen that comes
   before the one it follows has gone (the swipe home does that) no longer mixes the two up (`OwnScreens.kt`).
 - What lies behind an open centre is looked at again when it changes; a dark grey band stayed over the next app else.
+- Settings → iPhone status bar → Battery size: small, normal (as the owner approved it) or large, the battery alone
+  (`battery` in `BarLook.kt`, `cell` in `StatusStripView.kt`). The row is there only where `supportsBatterySize` says so.
+  The number beside the battery keeps its place then: all of them get a little smaller where there is hardly any room.
 - At 100 % there is no charging sign any more, in the bar and in the words of the charging animation.
 - Letters and pill move by the time that went, not by the number of pictures: on a busy phone they were late.
 - The phone app fills its whole window on Android 15 too, as Android 16 and later force it to anyway: there its page moved

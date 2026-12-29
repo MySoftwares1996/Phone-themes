@@ -10,6 +10,8 @@ export const BAR_CHOICES = {
   /** The battery's number. */
   percent: ['off', 'in', 'out'],
   size: ['small', 'normal', 'large'],
+  /** The battery alone. */
+  battery: ['small', 'normal', 'large'],
   /** The apps with a notification. */
   apps: ['icons', 'count', 'off'],
   pill: ['always', 'busy', 'off'],
@@ -27,6 +29,9 @@ export type PillKind = (typeof PILL_KINDS)[number];
 /** So many dp lower than it comes; higher where it is less than 0. */
 export const PLACES = [-4, -2, 0, 2, 4] as const;
 
+/** How large each size of the battery is; BarLook.kt draws it by the same numbers. */
+export const BATTERY_SIZES = { small: 0.82, normal: 1, large: 1.2 } as const;
+
 type Choices = { [K in keyof typeof BAR_CHOICES]: (typeof BAR_CHOICES)[K][number] };
 export type BarLook = Choices & {
   /** How fast the internet goes. */
@@ -41,7 +46,7 @@ export type BarLook = Choices & {
 };
 
 const DEFAULTS: BarLook = {
-  percent: 'off', size: 'normal', apps: 'icons', pill: 'always', length: 'normal', edge: 'thin', tap: 'card',
+  percent: 'off', size: 'normal', battery: 'normal', apps: 'icons', pill: 'always', length: 'normal', edge: 'thin', tap: 'card',
   speed: true, second: true, tells: true, down: 0, hides: [],
 };
 

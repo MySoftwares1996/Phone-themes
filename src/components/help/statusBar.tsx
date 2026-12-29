@@ -1,11 +1,12 @@
 import { useMemo } from 'react';
 import { View } from 'react-native';
 
+import { LauncherKit } from '../../../modules/launcher-kit';
 import { Text } from '../../design/systemFont';
 import { useInstalledApps } from '../../hooks/useInstalledApps';
 import { themed } from '../../pixel/md';
 import { DIALER_ID } from '../../recents';
-import { BAR_CHOICES, PILL_KINDS, PLACES, showInPill, useBarLook, usePillApps, type BarLook, type PillKind } from '../../settings/barLook';
+import { BAR_CHOICES, BATTERY_SIZES, PILL_KINDS, PLACES, showInPill, useBarLook, usePillApps, type BarLook, type PillKind } from '../../settings/barLook';
 import { useKept } from '../../settings/kept';
 import { SmallIcon } from './AppList';
 import { Choice } from './choice';
@@ -31,15 +32,16 @@ const KINDS: Record<PillKind, { title: string; icon: IconName; tint: string }> =
 };
 
 /** The battery as each choice shows it. */
-function BatteryPicture({ percent }: { percent: BarLook['percent'] }) {
+function BatteryPicture({ percent, size = 'normal' }: { percent: BarLook['percent']; size?: BarLook['battery'] }) {
+  const k = BATTERY_SIZES[size];
   return (
     <View style={styles.battery}>
       {percent === 'out' && <Text style={styles.number}>80%</Text>}
-      <View style={styles.shape}>
+      <View style={[styles.shape, { width: 34 * k, height: 18 * k, borderRadius: 6 * k }]}>
         <View style={styles.level} />
-        {percent === 'in' && <Text style={[styles.number, styles.inside]}>80</Text>}
+        {percent === 'in' && <Text style={[styles.number, styles.inside, { fontSize: 13 * k, lineHeight: 17 * k }]}>80</Text>}
       </View>
-      <View style={styles.nub} />
+      <View style={[styles.nub, { width: 3 * k, height: 7 * k }]} />
     </View>
   );
 }
@@ -68,6 +70,18 @@ export function StatusBarSettings() {
               picture={(p) => <BatteryPicture percent={p} />}
               onChange={(percent) => change({ percent })}
             />
+            {!!LauncherKit?.supportsBatterySize?.() && (
+              <Choice
+                title="Battery size"
+                icon="battery-full"
+                tint={TINTS.green}
+                options={BAR_CHOICES.battery}
+                value={look.battery}
+                name={(b) => SIZE[b]}
+                picture={(b) => <BatteryPicture percent={look.percent === 'in' ? 'in' : 'off'} size={b} />}
+                onChange={(battery) => change({ battery })}
+              />
+            )}
             <Choice title="Notification icons" icon="notifications" tint={TINTS.red} options={BAR_CHOICES.apps} value={look.apps} name={(a) => APPS[a]} onChange={(apps) => change({ apps })} />
             <SwitchRow title="Internet speed" subtitle="KB/s beside the time" icon="speedometer" tint={TINTS.blue} value={look.speed} onValueChange={(speed) => change({ speed })} />
             <SwitchRow title="Second SIM" subtitle="Shows its signal too" icon="cellular" tint={TINTS.teal} value={look.second} onValueChange={(second) => change({ second })} />
@@ -170,9 +184,9 @@ export function PillApps() {
 
 const styles = themed(() => ({
   battery: { width: 74, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 3 },
-  shape: { width: 34, height: 18, borderRadius: 6, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: `${INK}55` },
+  shape: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: `${INK}55` },
   level: { position: 'absolute', left: 0, top: 0, bottom: 0, width: '80%', backgroundColor: INK },
-  nub: { width: 3, height: 7, marginLeft: -1, borderTopRightRadius: 3, borderBottomRightRadius: 3, backgroundColor: `${INK}55` },
+  nub: { marginLeft: -1, borderTopRightRadius: 3, borderBottomRightRadius: 3, backgroundColor: `${INK}55` },
   number: { color: INK, fontSize: 14, fontWeight: '600' },
-  inside: { color: CARD, fontSize: 13, lineHeight: 17, fontWeight: '700' },
+  inside: { color: CARD, fontWeight: '700' },
 }));

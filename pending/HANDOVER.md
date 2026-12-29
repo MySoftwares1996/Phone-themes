@@ -31,19 +31,20 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
 - With the patch: home from a film, from an app and from a centre over an app (the bar has the home screen's look in the
   first picture, wallpaper and icons are there); an app out of its icon; the blur of the centres, also over the launcher's
   own Settings; a centre pulled down in the moment the last one goes; a dark page; a banner longer than ten seconds; the
-  swipe back followed and taken back; the Back key in the editor and in a centre; vibration; screen speed; all sideways
+  swipe back followed and taken back; an app out of the card of its notification; the Back key in the editor and in a centre; vibration; screen speed; all sideways
   swipes; the battery at 15 % (red), charging (green, with the sign) and at 100 % (plain), its number inside.
+- One bulk run of all that was changed last (29 Dec, 10 pm): no fault, no crash, random use of six minutes included.
+- The battery's three sizes with its number off, inside and outside, and everything large at once: all of it has its place.
 - The pill, every choice: always, only while something runs, off; short, long; edge; tap = card or the app; "Say what
-  starts"; Timers, Phone calls, Downloads, Directions, Food, Music off and on. `pt.py`: over apps, switch, alive, clearing.
+  starts"; an app switched off under "Apps"; Timers, Phone calls, Downloads, Directions, Food, Music off and on. `pt.py`: over apps, switch, alive, clearing.
 - Earlier the same day: the battery's number inside and outside, the icons, their number, none, the three sizes, the five
   heights, the speed off, both pages; the pill with every kind of running thing, its card and its buttons.
 
 ## Still to check, on the virtual phone
 
-- `bulk.sh` with the last version of the patch: running as this was saved; the next commit says how it went.
-- Seen on no phone yet: an app that grows out of a notification's card. The virtual phone answers more than five seconds
-  after the finger, and then Android's own way is used on purpose. Out of an icon it is proven (same code).
-- `.github/emulator/run.sh` as a whole would take hours here; the parts that matter are in the scripts below.
+Nothing that has to be done. `.github/emulator/run.sh` as a whole would take hours here; the parts that matter are in the scripts below.
+Not tried by themselves: an app opened from the App Library, the search and Recent apps with the patch (the same code as
+from the home screen, which is proven).
 
 Cannot be tried here: the owner's own phone (ColorOS). If the timer of its Clock still does not show in the pill, the
 problem report made while the timer runs has a line "Pill: <the clock's package> …" that tells why.
@@ -80,7 +81,7 @@ Set `S` to a folder outside the project, copy `pending/virtual-phone/` into it a
   vibration, speed, dark page, home from a film, a tapped notification), `t_ota2.py` the air update (lock screen,
   notifications, editor), `t_pill.py` every choice of the pill, `pt.py` pill and bar over apps, `turns.py` the sideways
   swipes of the centres, `blurlog.py` their blur, `renew.py` a pull as the last one goes, `homepics.py` the first pictures
-  after going home, `batt.py` the battery at any charge, `stress.py <seed> <minutes>` random use (with `BAR=136`).
+  after going home, `batt.py` the battery at any charge, `sizes.py` its three sizes, `stress.py <seed> <minutes>` random use (with `BAR=136`).
 - This Android's own low-battery warning is broken: unplugged at 20 % or less, its SystemUI ends and the screen stays black
   for a minute. `batt.py` says "plugged in, not charging" instead.
 - `snap.sh <name> tap <x> <y> <wait> …` taps (in dp) and takes a picture with a ruler. `kinds.sh` shows everything that can run

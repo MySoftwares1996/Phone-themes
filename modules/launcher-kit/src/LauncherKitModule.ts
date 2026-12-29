@@ -107,6 +107,8 @@ declare class LauncherKitModule extends NativeModule<{
   supportsChargingAnimation?(): boolean;
   /** Missing in builds without the reminder at 80%. */
   supportsChargeReminder?(): boolean;
+  /** Missing in builds whose status bar has the battery in one size only. */
+  supportsBatterySize?(): boolean;
   /** Whether the user turned on the lock screen's service under Accessibility. */
   isLockServiceOn(): boolean;
   /** Opens a centre in its own window; false where it can't be shown. */

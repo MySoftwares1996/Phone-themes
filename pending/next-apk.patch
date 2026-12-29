@@ -103,6 +103,27 @@ index 0000000..a1ac152
 +HSPLcom/horcrux/svg/**->**(**)**
 +HSPLcom/th3rdwave/safeareacontext/**->**(**)**
 +HSPLkotlinx/coroutines/**->**(**)**
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/BarLook.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/BarLook.kt
+index 94e158c..b43ed01 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/BarLook.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/BarLook.kt
+@@ -13,6 +13,8 @@ internal data class BarLook(
+   val percent: String = "off",
+   /** All its words and signs, as a part of the approved size. */
+   val size: Float = 1f,
++  /** The battery alone, as a part of its approved size. */
++  val battery: Float = 1f,
+   /** How fast the internet goes. */
+   val speed: Boolean = true,
+   /** The apps with a notification: their "icons", only how many ("count"), or "off". */
+@@ -48,6 +50,7 @@ internal data class BarLook(
+       return BarLook(
+         percent = one("percent", "off", "in", "out"),
+         size = when (one("size", "normal", "small", "large")) { "small" -> 0.9f; "large" -> 1.1f; else -> 1f },
++        battery = when (one("battery", "normal", "small", "large")) { "small" -> 0.82f; "large" -> 1.2f; else -> 1f },
+         speed = said.optBoolean("speed", true),
+         apps = one("apps", "icons", "count", "off"),
+         second = said.optBoolean("second", true),
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ChargingOverlay.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ChargingOverlay.kt
 index 7ab7ab0..aafd701 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ChargingOverlay.kt
@@ -293,7 +314,7 @@ index fac9700..ac394ff 100644
    }
  
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
-index aa909fe..dadf012 100644
+index aa909fe..47cb71a 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
 +++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
 @@ -160,7 +160,7 @@ class LauncherKitModule : Module() {
@@ -332,7 +353,15 @@ index aa909fe..dadf012 100644
      }
  
      // ---- Lock screen ----
-@@ -233,6 +244,16 @@ class LauncherKitModule : Module() {
+@@ -210,6 +221,7 @@ class LauncherKitModule : Module() {
+     Function("supportsLockScreen") { true }
+     Function("supportsChargingAnimation") { true }
+     Function("supportsChargeReminder") { true }
++    Function("supportsBatterySize") { true }
+     // How tall the status bar is, in dp. Pages keep this much room when the launcher draws it and Android's is away.
+     Function("statusBarHeight") { StatusStrip.heightOf(context) / context.resources.displayMetrics.density.toDouble() }
+     Function("isLockServiceOn") { LockScreenService.isOn(context) }
+@@ -233,6 +245,16 @@ class LauncherKitModule : Module() {
        changes.post { OwnScreens.strip?.tint(part.toFloat(), time.toLong()) }
        Unit
      }
@@ -349,7 +378,7 @@ index aa909fe..dadf012 100644
      Function("unlockLockScreen") {
        val lock = LockScreenActivity.current ?: return@Function false
        lock.runOnUiThread { lock.unlock() }
-@@ -254,7 +275,7 @@ class LauncherKitModule : Module() {
+@@ -254,7 +276,7 @@ class LauncherKitModule : Module() {
      Function("openCamera") {
        val locked = context.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true
        val action = if (locked) MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA_SECURE else MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA
@@ -358,7 +387,7 @@ index aa909fe..dadf012 100644
      }
      AsyncFunction("cutOutLockPhotoAsync") { promise: Promise ->
        val context = appContext.reactContext
-@@ -288,6 +309,7 @@ class LauncherKitModule : Module() {
+@@ -288,6 +310,7 @@ class LauncherKitModule : Module() {
  
      OnCreate {
        appContext.reactContext?.let { CrashLog.install(it) }
@@ -366,7 +395,7 @@ index aa909fe..dadf012 100644
        // Which of the launcher's own screens is in front, for its status bar.
        val here = appContext.currentActivity
        Handler(Looper.getMainLooper()).post { runCatching { OwnScreens.install(context, here) } }
-@@ -326,6 +348,7 @@ class LauncherKitModule : Module() {
+@@ -326,6 +349,7 @@ class LauncherKitModule : Module() {
      }
  
      OnDestroy {
@@ -374,7 +403,7 @@ index aa909fe..dadf012 100644
        NotificationCenterService.listeners.remove(notesListener)
        torchCallback?.let { callback ->
          runCatching { context.getSystemService(android.hardware.camera2.CameraManager::class.java)?.unregisterTorchCallback(callback) }
-@@ -769,6 +792,16 @@ class LauncherKitModule : Module() {
+@@ -769,6 +793,16 @@ class LauncherKitModule : Module() {
        true
      }
  
@@ -391,7 +420,7 @@ index aa909fe..dadf012 100644
      /**
       * Starts one of an app's own shortcuts (those shown on a long press of its icon), found by a word in its name,
       * such as a payment app's "Scan". False when this is not the home app or the app offers no such shortcut.
-@@ -789,7 +822,7 @@ class LauncherKitModule : Module() {
+@@ -789,7 +823,7 @@ class LauncherKitModule : Module() {
            android.util.Log.w("PhoneThemes", "No '$word' shortcut in $pkg among: ${names.joinToString(" | ")}")
            false
          } else {
@@ -1600,7 +1629,7 @@ index c545c9d..82baad2 100644
      private const val FROZEN_MS = 9000L
      private const val ASK_MS = 250L
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStripView.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStripView.kt
-index a68c922..6207a35 100644
+index a68c922..4b8bdd3 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStripView.kt
 +++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStripView.kt
 @@ -16,7 +16,6 @@ import android.graphics.Shader
@@ -1627,7 +1656,16 @@ index a68c922..6207a35 100644
  
    /** The pill round the camera. Not when the screen lies on its side, where the camera is not at the top. */
    var upright = true
-@@ -164,6 +164,8 @@ internal class StatusStripView(context: Context, private val island: Island) : V
+@@ -149,6 +149,8 @@ internal class StatusStripView(context: Context, private val island: Island) : V
+   private var sideKnown = false
+   /** How much of the battery's number is there beside it: it makes room for a wide pill. */
+   private val numbered = Spring(1f, 13f)
++  /** The battery's size: it grows and shrinks to the one chosen, and the others make room for it. */
++  private val cell = Spring(1f, 13f)
+ 
+   // ---- What it lies on ----
+ 
+@@ -164,6 +166,8 @@ internal class StatusStripView(context: Context, private val island: Island) : V
    private var veil = 0f
    private var veilGoal = 0f
    private var veiling: ValueAnimator? = null
@@ -1636,7 +1674,7 @@ index a68c922..6207a35 100644
  
    fun ground(next: Ground, soft: Boolean) {
      if (soft || mix >= 1f) {
-@@ -211,7 +213,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
+@@ -211,7 +215,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
        veil = part
        return invalidate()
      }
@@ -1645,7 +1683,7 @@ index a68c922..6207a35 100644
    }
  
    private fun run(from: Float, to: Float, wait: Long, time: Long, way: TimeInterpolator? = null, step: (Float) -> Unit) = ValueAnimator.ofFloat(from, to).apply {
-@@ -230,6 +232,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
+@@ -230,6 +234,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
      bar = other.bar
      now = other.now
      dark = other.dark
@@ -1653,7 +1691,15 @@ index a68c922..6207a35 100644
      upright = other.upright
      hole = other.hole
      middle = other.middle
-@@ -263,6 +266,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
+@@ -241,6 +246,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
+     side.put(other.side.goal)
+     sideKnown = other.sideKnown
+     numbered.put(other.numbered.goal)
++    cell.put(other.look.battery)
+     ground = other.ground
+     solid = if (other.solid > 0f) 1f else 0f
+     veil = other.veilGoal
+@@ -263,6 +269,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
  
    override fun onVisibilityChanged(changedView: View, visibility: Int) {
      super.onVisibilityChanged(changedView, visibility)
@@ -1661,7 +1707,7 @@ index a68c922..6207a35 100644
      if (visibility == VISIBLE) invalidate() else removeCallbacks(still)
    }
  
-@@ -305,14 +309,20 @@ internal class StatusStripView(context: Context, private val island: Island) : V
+@@ -305,16 +312,24 @@ internal class StatusStripView(context: Context, private val island: Island) : V
      val mid = (if (upright && middle > 0f) middle else h / 2) / u
      val wide = width / u
      val cx = (camera?.centerX() ?: (width / 2f)) / u
@@ -1678,13 +1724,17 @@ index a68c922..6207a35 100644
 +    black.go(if (dark && Color.alpha(shade) < 110) 1f else 0f)
 +    // Not seen until now: there is nothing to turn from.
 +    if (fresh) black.put(black.goal)
++    if (fresh) cell.put(look.battery) else cell.go(look.battery)
 +    fresh = false
 +    if (black.step(dt, calm)) moving = true
 +    val ink = tone(black.x)
      side.step(dt, calm)
      numbered.step(dt, calm)
++    if (cell.step(dt, calm)) moving = true
      canvas.save()
-@@ -323,10 +333,14 @@ internal class StatusStripView(context: Context, private val island: Island) : V
+     canvas.scale(u, u)
+     if (words(canvas, wide, mid, cx, u, ink)) moving = true
+@@ -323,10 +338,14 @@ internal class StatusStripView(context: Context, private val island: Island) : V
        dot(canvas, cx, mid)
      }
      canvas.restore()
@@ -1699,7 +1749,7 @@ index a68c922..6207a35 100644
  
    private fun lay(canvas: Canvas, what: Ground, part: Float) {
      val alpha = (255 * part).toInt()
-@@ -368,8 +382,15 @@ internal class StatusStripView(context: Context, private val island: Island) : V
+@@ -368,8 +387,15 @@ internal class StatusStripView(context: Context, private val island: Island) : V
      put(canvas, now.unit, x + SPEED / 2, mid + 7, 7.1f, words, soft(ink, part), Paint.Align.CENTER)
    }
  
@@ -1717,7 +1767,19 @@ index a68c922..6207a35 100644
  
    /** Everything beside the pill. True while something of it is on its way from one place to another. */
    private fun words(canvas: Canvas, wide: Float, mid: Float, cx: Float, u: Float, ink: Int): Boolean {
-@@ -455,7 +476,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
+@@ -399,8 +425,9 @@ internal class StatusStripView(context: Context, private val island: Island) : V
+     val soon = (if (upright) island.wideSoon else PILL) / 2
+     val roomRight = (wide - END - (cx + soon + 5 + spot)) / k
+     val roomNumber = if (upright && island.besideSoon) roomRight - 34 / k else roomRight
+-    numbered.go(if (number > 0 && (roomNumber - 4 * (count - 1)) / (least + number) >= 0.84f) 1f else 0f)
+-    val signs = least + number * numbered.goal
++    // It goes only where a wide pill or the round one takes its room; sizes the person chose make all of them a little smaller.
++    numbered.go(if (number > 0 && (roomNumber - 4 * (count - 1)) / (least + number) >= 0.74f) 1f else 0f)
++    val signs = least + batteryWide * (look.battery - 1) + number * numbered.goal
+     // Where the speed goes: beside the time as long as every app's icon fits there too, else beside the signal.
+     val room = (cx - soon - 4.2f) / k - margin - clock
+     val icons = if (look.apps == "icons") min(apps.size, MOST) else 0
+@@ -455,7 +482,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
      if (x + wide > end + 0.2f || part <= 0.004f) return
      fill.color = soft(ink, part)
      canvas.drawRoundRect(x, mid - 7.5f, x + wide, mid + 7.5f, 7.5f, 7.5f, fill)
@@ -1726,7 +1788,39 @@ index a68c922..6207a35 100644
    }
  
    /** The apps with a notification, one behind the other, the newest in front. Each has a clear rim, so that all are told apart. */
-@@ -582,7 +603,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
+@@ -482,7 +509,8 @@ internal class StatusStripView(context: Context, private val island: Island) : V
+   private fun right(canvas: Canvas, from: Float, to: Float, mid: Float, ink: Int, al: Float, go: Float, kind: Float, number: Float, count: Int) {
+     val n = count - 1 + go
+     val more = number * part(numbered.x)
+-    val all = SIGNAL + kind + batteryWide + more + SPEED * go
++    val size = cell.x
++    val all = SIGNAL + kind + batteryWide * size + more + SPEED * go
+     val gap = min(12f, (to - from - all) / n)
+     canvas.save()
+     // Hardly any room (the round one is there): all of them a little smaller rather than one against the other.
+@@ -493,8 +521,11 @@ internal class StatusStripView(context: Context, private val island: Island) : V
+       canvas.scale(k, k, to, mid)
+       between = min(12f, ((to - from) / k - all) / n)
+     }
+-    end -= batteryWide
++    end -= batteryWide * size
++    canvas.save()
++    canvas.scale(size, size, end, mid)
+     battery(canvas, end, mid, ink, al)
++    canvas.restore()
+     if (more > 0) {
+       // There once its place is.
+       put(canvas, "${now.battery}%", end - BESIDE, foot(mid, MOBILE), MOBILE, words, soft(ink, al * part(numbered.x * 2 - 1)), Paint.Align.RIGHT)
+@@ -551,7 +582,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
+     canvas.drawArc(box, 225f, 90f, true, fill)
+   }
+ 
+-  /** With its nub; a little longer with the number in it. */
++  /** With its nub, before its size ([cell]); a little longer with the number in it. */
+   private val batteryWide get() = if (look.percent == "in") BATTERY + INSIDE else BATTERY
+ 
+   /** iOS 27's battery: one solid shape without an outline. The empty part is the rest of the same shape, see-through. */
+@@ -582,7 +613,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
      fill.color = soft(colour, al)
      canvas.drawRoundRect(left, top, left + wide, top + tall, 4.1f, 4.1f, fill)
      canvas.restore()
@@ -1735,7 +1829,7 @@ index a68c922..6207a35 100644
      if (!now.charging) return
      // The bolt, cut out of the solid part and drawn in the words' colour over the empty one.
      shape(BOLT, left + wide / 2, mid, 0.74f)
-@@ -654,13 +675,6 @@ internal class StatusStripView(context: Context, private val island: Island) : V
+@@ -654,13 +685,6 @@ internal class StatusStripView(context: Context, private val island: Island) : V
      const val FAINT = 0.32f
      const val EMPTY = 0.38f
      const val MIX_MS = 180L
