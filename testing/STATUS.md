@@ -1,6 +1,6 @@
 # Testing status
 
-**30 Dec, 04:59 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
+**30 Dec, 05:01 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
 **35 of 44 passed**, 0 failed, 4 repaired and to be tried again, 3 being tested, 2 waiting.
 
@@ -121,7 +121,7 @@ Seconds since its start, result, what was asked:
 1844s PASS the arrow shows more
 ```
 
-## The bulk run on virtual phone 2 is going on
+## The bulk run on virtual phone 2 has ended
 
 Seconds since its start, result, what was asked:
 
