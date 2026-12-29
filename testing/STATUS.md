@@ -1,6 +1,6 @@
 # Testing status
 
-**30 Dec, 01:45 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
+**30 Dec, 01:47 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
 **13 of 41 passed**, 0 failed, 13 repaired and to be tried again, 12 being tested, 3 waiting.
 
@@ -108,6 +108,7 @@ Seconds since its start, result, what was asked:
 464s PASS Lock ['com.example.pillbox']
 469s PASS Unlock
 516s FAIL App info opens com.android.settings/com.android.settings.spa.SpaActivity
+699s PASS Manage opens the page in Settings com.phonethemes.launcher/com.phonethemes.launcher.MainActivity
 ```
 
 ## The bulk run on virtual phone 2 is going on
