@@ -28,7 +28,7 @@ def tune(**k):
 def setup():
     """The list in the place of the phone's own, slower for this phone, some apps used, its accesses on."""
     sh('cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural; settings put secure immersive_mode_confirmations confirmed; settings put system accelerometer_rotation 0')
-    tune(hold=2600,wait=250,most=15000,late=20000)
+    tune(hold=2600,wait=250,most=15000,late=20000,patience=12)
     subprocess.run(['bash',S+'/on.sh'],capture_output=True); sh(f'cmd appops set {P} GET_USAGE_STATS allow')
     for a in ('com.android.settings/.Settings','com.example.pillbox/.Front','com.google.android.documentsui/com.android.documentsui.LauncherActivity'):
         sh(f'cmd activity start-activity -n {a} >/dev/null'); front(a.split('/')[0]); time.sleep(5); sh('input keyevent KEYCODE_HOME'); front(P); time.sleep(2)

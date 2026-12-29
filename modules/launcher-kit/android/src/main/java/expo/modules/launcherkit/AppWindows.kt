@@ -127,9 +127,13 @@ internal object AppWindows {
     service.startActivity(intent, how)
   }.onFailure { Log.w(TAG, "recents: window mode $mode refused (${it.javaClass.simpleName})") }.isSuccess
 
+  /** A slow phone takes longer for all of it: how many times (`recentsTune`). */
+  @Volatile private var patience = 1f
+  fun patience(context: android.content.Context) { patience = RecentList.tune(context).optDouble("patience", 1.0).toFloat() }
+
   /** Looked for until it is there, or for this long. Away from the main thread. */
   private fun until(time: Long, met: () -> Boolean): Boolean {
-    val end = SystemClock.uptimeMillis() + time
+    val end = SystemClock.uptimeMillis() + (time * patience).toLong()
     while (SystemClock.uptimeMillis() < end) {
       if (runCatching(met).getOrDefault(false)) return true
       SystemClock.sleep(90)
@@ -140,6 +144,7 @@ internal object AppWindows {
   private fun packageOf(service: AccessibilityService, app: Recent) = if (app.name == RecentsOverride.DIALER) service.packageName else app.name
 
   fun float(service: LockScreenService, app: Recent, beneath: Boolean, done: (Boolean) -> Unit) = PhoneList.run {
+    patience(service)
     val screen = service.resources.displayMetrics
     val name = packageOf(service, app)
     fun small() = windowsOf(service, name).any { it.width() in 1..(screen.widthPixels * 92 / 100) || it.height() in 1..(screen.heightPixels * 88 / 100) }
@@ -151,28 +156,29 @@ internal object AppWindows {
       if (oplus) "mode $OPLUS" to { start(service, app, OPLUS, null) } else null,
       "mode $FREE" to { start(service, app, FREE, place) },
     )
-    val way = ways.firstOrNull { (_, go) -> go() && until(1500, ::small) }
+    val way = ways.firstOrNull { (_, go) -> go() && until(1800, ::small) }
     Log.w(TAG, "recents: floating window ${way?.let { "by ${it.first}" } ?: "refused every way"}")
     main.post { done(way != null) }
   }
 
   /** [first] above, [second] below. */
   fun pair(service: LockScreenService, first: Recent, second: Recent, done: (Boolean) -> Unit) = PhoneList.run {
+    patience(service)
     val a = packageOf(service, first)
     val b = packageOf(service, second)
     val tall = service.resources.displayMetrics.heightPixels
     fun both() = windowsOf(service, a).any { it.height() < tall * 8 / 10 } && windowsOf(service, b).any { it.height() < tall * 8 / 10 }
     start(service, first, 0, null)
-    until(1600) { windowsOf(service, a).isNotEmpty() }
+    until(2500) { windowsOf(service, a).isNotEmpty() }
     SystemClock.sleep(260)
     start(service, second, 0, null, Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
-    var ok = until(1800, ::both)
+    var ok = until(2500, ::both)
     if (!ok) {
       // Android's own command, for the app in front; the other one goes into the half that is left.
       service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN)
       SystemClock.sleep(500)
       start(service, second, 0, null, Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
-      ok = until(1500, ::both)
+      ok = until(2000, ::both)
     }
     Log.w(TAG, "recents: split screen ${if (ok) "is there" else "refused"}")
     main.post { done(ok) }

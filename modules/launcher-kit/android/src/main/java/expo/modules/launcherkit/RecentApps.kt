@@ -45,6 +45,8 @@ internal object RecentApps : RecentsView.Owner {
 
   private val main = Handler(Looper.getMainLooper())
   private val worker by lazy { Executors.newSingleThreadExecutor() }
+  /** The picture of the home screen has a thread of its own: behind the reading of the apps it came too late for the finger. */
+  private val painter by lazy { Executors.newSingleThreadExecutor { Thread(it, "recents-picture").apply { priority = Thread.MAX_PRIORITY } } }
   private var state = State.AWAY
   private var view: RecentsView? = null
   private var service: LockScreenService? = null
@@ -176,8 +178,8 @@ internal object RecentApps : RecentsView.Owner {
     val at = turn
     beneath = false
     fromHome = true
-    read(own, at)
     picture(activity, at)
+    read(own, at)
     main.postDelayed(unused, 1600)
   }
 
@@ -193,11 +195,11 @@ internal object RecentApps : RecentsView.Owner {
     val window = activity.window ?: return
     val page = window.peekDecorView() ?: return
     if (Build.VERSION.SDK_INT < 26 || page.width <= 0) return
-    worker.execute {
+    painter.execute {
       val copy = runCatching { Bitmap.createBitmap(page.width, page.height, Bitmap.Config.ARGB_8888) }.getOrNull() ?: return@execute
       runCatching {
         PixelCopy.request(window, copy, { result ->
-          if (result == PixelCopy.SUCCESS && at == turn) worker.execute {
+          if (result == PixelCopy.SUCCESS && at == turn) painter.execute {
             // On the graphics chip before it is drawn: the first picture is then as quick as any other.
             val fast = runCatching { copy.copy(Bitmap.Config.HARDWARE, false) }.getOrNull() ?: copy
             main.post { if (at == turn && (state == State.READY || (growing || state == State.PEEK) && SystemClock.uptimeMillis() - began < tune(activity).optLong("late", LATE))) view?.shows(fast) }
