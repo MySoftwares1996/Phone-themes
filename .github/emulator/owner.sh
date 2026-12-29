@@ -33,8 +33,24 @@ print('  film', sys.argv[2], 'frames at', [round(i / 30, 2) for i, _ in kept])
 PY
 }
 
+# The last node named $1: an icon put on the home screen comes after the widgets, one of which may name the same app.
+last_node() {
+  python3 - "$LAST_XML" "$1" <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+found = None
+for n in ET.parse(sys.argv[1]).getroot().iter('node'):
+    b = list(map(int, re.findall(r'\d+', n.get('bounds', ''))))
+    if re.search(sys.argv[2], n.get('content-desc') or '', re.I) and len(b) == 4 and b[2] > b[0] and b[3] > b[1]:
+        found = ((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)
+if not found: sys.exit(1)
+print(*found)
+PY
+}
+
 log "== The owner's steps: app menu"
 animations 1
+# The card about the swipe is closed once, as a person would: it pushes everything on the home screen down.
+home; tap_node "^Not now$" && sleep 1
 # Gmail among the big icons of its box, straight in the App Library, as a thumb would hold it.
 open_drawer; see "Social" || open_drawer
 if hold_node "^Gmail$"; then
@@ -44,14 +60,19 @@ if hold_node "^Gmail$"; then
   film_of added adb shell input tap $xy
   shot owner-after-add
   if screen_has "App Library"; then fail "After Add to home screen the App Library still hides the home screen"; else pass "Add to home screen goes to the home screen"; fi
-  home; shot owner-home-with-app
-  if there "^Gmail$"; then
-    pass "The app is on the home screen"
-    tap_node "^Gmail$"; sleep 5
+  dump
+  if at=$(last_node "^Gmail$"); then
+    pass "The app is on the home screen that shows, without a further step"
+    adb shell input tap $at; sleep 5
     case "$(resumed)" in *android.gm*) pass "The icon on the home screen opens the app" ;; *) fail "The icon opened nothing (front $(resumed))" ;; esac
-    home; sleep 1; hold_node "^Gmail$"; sleep 2
-    tap_node "^Remove from home screen$" || fail "No Remove from home screen"
-    sleep 2; there "^Gmail$" && fail "The icon was not removed" || pass "The icon can be removed again"
+    home; dump; at=$(last_node "^Gmail$"); set -- $at
+    adb shell input swipe "$1" "$2" "$1" "$2" 900; sleep 2; shot owner-icon-menu
+    if tap_node "^Remove from home screen$"; then
+      sleep 2; dump
+      if [ "$(last_node "^Gmail$")" = "$at" ]; then fail "The icon was not removed"; else pass "The icon can be removed again"; fi
+    else
+      fail "No Remove from home screen"; back
+    fi
   else
     fail "The app is not on the home screen"
   fi
@@ -74,13 +95,34 @@ shot owner-recents
 if see "Tap to open|No recent apps"; then pass "Swipe up and hold opens recent apps"; else fail "Swipe up and hold did not open recent apps"; fi
 film_of recents-out back
 dump; screen_has "Tap to open|No recent apps" && fail "Back did not close recent apps" || pass "Back closes recent apps"
+# An app opened from the cards: nothing of the home screen in between, and nothing of the cards on the way back.
+up_and_hold; sleep 1; dump
+if xy=$(find_node "^Open "); then
+  film_of recents-app adb shell input tap $xy
+  case "$(resumed)" in *$PKG/.MainActivity*) fail "The card opened nothing (front $(resumed))" ;; *) pass "A card opens its app ($(resumed | grep -oE '[a-z.]+/[^ ]+' | head -1))" ;; esac
+  film_of recents-home adb shell input keyevent KEYCODE_HOME
+  dump; screen_has "Tap to open|No recent apps" && fail "Recent apps still lie over the home screen" || pass "Home shows the home screen, not the cards"
+else
+  shot owner-no-card; fail "No card to open in recent apps"
+fi
+
+log "== The owner's steps: a widget's options"
+home; sleep 1; shot owner-home
+adb shell input swipe $((W / 4)) $((H * 19 / 100)) $((W / 4)) $((H * 19 / 100)) 900; sleep 2; shot owner-widget-options
+if screen_has "Remove|Edit home screen|Size"; then
+  up_and_hold; sleep 1; dump
+  screen_has "Tap to open|No recent apps" && fail "A swipe on a widget's options opened recent apps behind them" || pass "A swipe on a widget's options moves nothing behind them"
+  back; dump; screen_has "App Library" && fail "The App Library had opened behind the options" || pass "The home screen is still there behind the options"
+else
+  fail "Holding a widget showed no options"
+fi
 
 log "== The owner's steps: wallpapers"
 wallpaper_page() { home; adb shell input swipe $((W / 2)) $((H * 72 / 100)) $((W / 2)) $((H * 72 / 100)) 900; sleep 2; tap_node "^Wallpaper(,|$)" && sleep 2; }
 before=""
-for name in Burgundy Glacier Silver Black Coral Violet Ocean Fern Dawn Night "Day and night" "New every hour"; do
+for name in Dusk Lagoon Berry Moonlight Rose Marigold Emerald Copper Burgundy Glacier Silver Black Coral Violet Ocean Fern Dawn Night "Day and night" "New every hour"; do
   wallpaper_page || { fail "Settings, Wallpaper did not open"; break; }
-  [ "$name" = Burgundy ] && shot owner-wallpaper-page
+  [ "$name" = Dusk ] && shot owner-wallpaper-page
   if reach "^$name wallpaper$"; then
     sleep 1; home; sleep 1
     f="$OUT/_wall-$(echo "$name" | tr ' ' '-').png"; adb exec-out screencap -p >"$f" 2>/dev/null

@@ -130,10 +130,19 @@ note "Memory after 5 rounds: $((${pss:-0} / 1024)) MB, $views views, $roots wind
 
 log "== Debug: random touches"
 adb logcat -c 2>/dev/null
+# Where the app stood when Android gave it up: its main thread, and what had the focus.
+hung_at() {
+  { echo "-- focus"; adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp|mFocusedWindow" | head -6
+    echo "-- last"; adb shell dumpsys activity lastanr | head -40
+    echo "-- main thread"; adb shell 'f=$(ls -t /data/anr/* 2>/dev/null | head -1); grep -n -m1 "Cmd line: '$PKG'" "$f"; sed -n "/Cmd line: '$PKG'/,/^----- end/p" "$f" | sed -n "/^\"main\"/,/^$/p" | head -70'
+    echo "-- log"; adb logcat -d -v time 2>/dev/null | grep -E "PhoneThemes|ActivityTaskManager|InputDispatcher|WindowManager|am_anr|ReactNativeJS" | tail -60
+  } 2>/dev/null | tr -d '\r' | cut -c1-260 | sed 's/^/HUNG  /'
+}
 for seed in 11 42 2026; do
   timeout 200 adb shell monkey -p $PKG -c android.intent.category.HOME -c android.intent.category.LAUNCHER -c android.intent.category.DEFAULT -s $seed --throttle 60 --pct-syskeys 0 --pct-appswitch 3 --pct-anyevent 0 --ignore-security-exceptions 1500 >"$OUT/_monkey-$seed.txt" 2>&1
   adb shell am kill-all >/dev/null 2>&1
   if grep -qE "CRASH: $PKG|NOT RESPONDING: $PKG" "$OUT/_monkey-$seed.txt"; then
+    [ "$(grep -c "NOT RESPONDING: $PKG" "$OUT/_monkey-$seed.txt")" = 0 ] || hung_at
     fail "Random touches (seed $seed): $(grep -A3 -E "CRASH: $PKG|NOT RESPONDING: $PKG" "$OUT/_monkey-$seed.txt" | tr '\n' ' ' | cut -c1-400)"
   else
     pass "Random touches (seed $seed): $(grep -oE "Events injected: [0-9]+" "$OUT/_monkey-$seed.txt" || echo "stopped early"), no crash or hang"
