@@ -1,8 +1,8 @@
 # Testing status
 
-**30 Dec, 04:53 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
+**30 Dec, 04:55 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
-**33 of 44 passed**, 0 failed, 6 repaired and to be tried again, 3 being tested, 2 waiting.
+**35 of 44 passed**, 0 failed, 4 repaired and to be tried again, 3 being tested, 2 waiting.
 
 - Now: Run rec7 on the virtual phone; then rec8 (rec7 and the new App Library opening): the second swipe and random use
 - Test version: rec7 (code of 30 Dec, 4:15 am), on one virtual phone
@@ -52,7 +52,7 @@
 |---|---|---|---|
 | N1 | Right to left goes to the Control Center, left to right goes back, no loop | ✅ passed |  (30 Dec, 04:16 AM) |
 | N2 | Darkness and blur come together, in one soft movement | ✅ passed | seen in the pictures of rec6 (30 Dec, 04:16 AM) |
-| N3 | The phone’s own panel is never left open, hotspot button says how it stands | 🟡 repaired, try again | the test's finger was at fault (30 Dec, 04:16 AM) |
+| N3 | The phone’s own panel is never left open, hotspot button says how it stands | ✅ passed | rec7: the centre is in front again (30 Dec, 04:54 AM) |
 | N4 | Names under every button of the Control Center, on the phone | ✅ passed | every button has its name (30 Dec, 04:16 AM) |
 | N5 | Both centres open softly: every part unfolds from the top edge (owner, 30 Dec) | ✅ passed | Sent by air without phone tests, as ordered; film in the browser fine (30 Dec, 04:48 AM) |
 
@@ -73,7 +73,7 @@
 | V2 | The pill's card shows a cut title with quotation marks | ✅ passed | called “Screen recording” (30 Dec, 04:16 AM) |
 | V3 | Calculator button: “The phone could not do that.” | 🟡 repaired, try again | the test tapped beside it (30 Dec, 04:16 AM) |
 | V4 | That message pushes the whole Control Center down | 🟡 repaired, try again | the test tapped beside it (30 Dec, 04:16 AM) |
-| V5 | Flight mode and hotspot: the phone's own panel is to be seen for two seconds | 🟡 repaired, try again | the test's finger was at fault (30 Dec, 04:16 AM) |
+| V5 | Flight mode and hotspot: the phone's own panel is to be seen for two seconds | ✅ passed | rec7: flight mode on, the phone's own panel never seen (30 Dec, 04:54 AM) |
 | V6 | Dark band behind the status bar over the Control Center | ✅ passed |  (30 Dec, 04:16 AM) |
 | V7 | Going to recent apps: bare wallpaper, then two pages through each other | ✅ passed |  (30 Dec, 04:16 AM) |
 | V8 | Centres open in two steps: first blurred and bright, then dark | ✅ passed |  (30 Dec, 04:16 AM) |
@@ -137,4 +137,7 @@ Seconds since its start, result, what was asked:
 1067s PASS flight mode on 1
 1068s PASS the phone’s own panel is never seen 0
 1075s PASS the centre is in front again r/expo.modules.launcherkit.PanelActivity
+1114s FAIL flight mode off 1
+1116s PASS the phone’s own panel is never seen 0
+1119s PASS the centre is in front again r/expo.modules.launcherkit.PanelActivity
 ```

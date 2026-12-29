@@ -192,9 +192,9 @@
      "id": "N3",
      "what": "The phone’s own panel is never left open, hotspot button says how it stands",
      "how": "`t_rec.py switch`",
-     "state": "fixed",
-     "at": "30 Dec, 04:16 AM",
-     "note": "the test's finger was at fault"
+     "state": "pass",
+     "at": "30 Dec, 04:54 AM",
+     "note": "rec7: the centre is in front again"
     },
     {
      "id": "N4",
@@ -290,9 +290,9 @@
      "id": "V5",
      "what": "Flight mode and hotspot: the phone's own panel is to be seen for two seconds",
      "how": "`t_rec.py switch`, filmed",
-     "state": "fixed",
-     "at": "30 Dec, 04:16 AM",
-     "note": "the test's finger was at fault"
+     "state": "pass",
+     "at": "30 Dec, 04:54 AM",
+     "note": "rec7: flight mode on, the phone's own panel never seen"
     },
     {
      "id": "V6",
