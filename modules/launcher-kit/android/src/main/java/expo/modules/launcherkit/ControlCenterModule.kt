@@ -102,7 +102,10 @@ class ControlCenterModule : Module() {
     }
 
     /** Whether Back has somewhere to go inside the panel before closing it. */
-    Function("setPanelBack") { value: Boolean -> PanelActivity.stepsBack = value }
+    Function("setPanelBack") { value: Boolean ->
+      PanelActivity.stepsBack = value
+      PanelActivity.answered()
+    }
 
     Function("getBluetoothDevices") {
       runCatching { context.getSystemService(BluetoothManager::class.java)?.adapter?.bondedDevices?.mapNotNull { it.name }?.sorted() }.getOrNull()
@@ -174,7 +177,7 @@ class ControlCenterModule : Module() {
   }
 
   private fun open(intents: List<Intent>): Boolean = intents.any {
-    runCatching { (appContext.currentActivity ?: context).startActivity(Intent(it).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+    runCatching { (appContext.currentActivity ?: context).startActivity(Intent(it).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), Launching.soft()?.toBundle()) }.isSuccess
   }
 
   private fun pages(page: String): List<Intent> {
@@ -465,7 +468,7 @@ class ControlCenterModule : Module() {
     ControlCenterStore.tap(key)?.let { tap ->
       val sent = runCatching {
         if (Build.VERSION.SDK_INT >= 34) {
-          tap.send(from, 0, null, null, null, null, mayOpenScreen())
+          tap.send(from, 0, null, null, null, null, mayOpenScreen(Launching.soft()))
         } else {
           tap.send()
         }

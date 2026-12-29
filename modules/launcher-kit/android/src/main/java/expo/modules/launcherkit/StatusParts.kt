@@ -1,5 +1,6 @@
 package expo.modules.launcherkit
 
+import android.animation.TimeInterpolator
 import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
@@ -19,8 +20,10 @@ import android.graphics.fonts.FontFamily
 import android.graphics.fonts.FontStyle
 import android.os.Build
 import android.util.Log
+import android.view.animation.PathInterpolator
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 
@@ -62,7 +65,19 @@ internal class Spring(var x: Float, private var quick: Float = 15f, private val 
   }
 }
 
+/** Never more than this in one picture, in seconds. */
+internal const val MOST_STEP = 0.25f
+
 internal fun part(v: Float) = v.coerceIn(0f, 1f)
+
+/** As the tint of a centre comes, with what is blurred behind it (`slide` in the design folder), and as both go when it is pushed up. */
+internal val TINT_COMES: TimeInterpolator = PathInterpolator(0.16f, 1f, 0.3f, 1f)
+internal val TINT_LEAVES = TimeInterpolator { t ->
+  // A spring without swing takes the page away; the tint is gone at seven tenths of the way (Panel.tsx).
+  val x = t * 2.44f
+  part((1 - (1 + x) * exp(-x)) / 0.7f)
+}
+
 internal fun between(a: Float, b: Float, t: Float) = a + (b - a) * t
 
 /** The letters of the approved preview, the same on every phone whatever font it is set to. */

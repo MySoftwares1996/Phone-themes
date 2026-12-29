@@ -508,7 +508,10 @@ internal class Running(private val context: Context, private val told: Told) {
     }.onFailure { Log.w(TAG, "Pill: the press failed (${it.javaClass.simpleName})") }
   }
 
-  private fun open(n: Notification, app: String) = if (n.contentIntent != null) send(n.contentIntent) else launch(app)
+  private fun open(n: Notification, app: String) {
+    OwnScreens.strip?.opens(app)
+    if (n.contentIntent != null) send(n.contentIntent) else launch(app)
+  }
 
   private fun launch(app: String) {
     runCatching { pm.getLaunchIntentForPackage(app)?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }

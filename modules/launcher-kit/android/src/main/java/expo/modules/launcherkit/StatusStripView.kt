@@ -16,7 +16,6 @@ import android.graphics.Shader
 import android.os.Build
 import android.view.View
 import android.view.animation.AnimationUtils
-import android.view.animation.PathInterpolator
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
@@ -75,13 +74,14 @@ internal class StatusStripView(context: Context, private val island: Island) : V
       invalidate()
     }
 
-  /** Black words, for a light page. */
+  /** Black words, for a light page. They turn softly, with the ground. */
   var dark = false
     set(value) {
       if (field == value) return
       field = value
       invalidate()
     }
+  private val black = Spring(0f, 22f)
 
   /** The pill round the camera. Not when the screen lies on its side, where the camera is not at the top. */
   var upright = true
@@ -149,6 +149,8 @@ internal class StatusStripView(context: Context, private val island: Island) : V
   private var sideKnown = false
   /** How much of the battery's number is there beside it: it makes room for a wide pill. */
   private val numbered = Spring(1f, 13f)
+  /** The battery's size: it grows and shrinks to the one chosen, and the others make room for it. */
+  private val cell = Spring(1f, 13f)
 
   // ---- What it lies on ----
 
@@ -164,6 +166,8 @@ internal class StatusStripView(context: Context, private val island: Island) : V
   private var veil = 0f
   private var veilGoal = 0f
   private var veiling: ValueAnimator? = null
+  /** A centre's tint is on, or on its way. */
+  val veiled get() = veilGoal > 0f
 
   fun ground(next: Ground, soft: Boolean) {
     if (soft || mix >= 1f) {
@@ -211,7 +215,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
       veil = part
       return invalidate()
     }
-    veiling = run(veil, part, 0, time, if (leaves) LEAVES else COMES) { veil = it }
+    veiling = run(veil, part, 0, time, if (leaves) TINT_LEAVES else TINT_COMES) { veil = it }
   }
 
   private fun run(from: Float, to: Float, wait: Long, time: Long, way: TimeInterpolator? = null, step: (Float) -> Unit) = ValueAnimator.ofFloat(from, to).apply {
@@ -230,6 +234,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     bar = other.bar
     now = other.now
     dark = other.dark
+    black.put(other.black.goal)
     upright = other.upright
     hole = other.hole
     middle = other.middle
@@ -241,6 +246,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     side.put(other.side.goal)
     sideKnown = other.sideKnown
     numbered.put(other.numbered.goal)
+    cell.put(other.look.battery)
     ground = other.ground
     solid = if (other.solid > 0f) 1f else 0f
     veil = other.veilGoal
@@ -263,6 +269,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
 
   override fun onVisibilityChanged(changedView: View, visibility: Int) {
     super.onVisibilityChanged(changedView, visibility)
+    fresh = true
     if (visibility == VISIBLE) invalidate() else removeCallbacks(still)
   }
 
@@ -305,16 +312,24 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     val mid = (if (upright && middle > 0f) middle else h / 2) / u
     val wide = width / u
     val cx = (camera?.centerX() ?: (width / 2f)) / u
-    val ink = if (dark && Color.alpha(shade) < 110) DARK else Color.WHITE
 
     val calm = calm()
     val time = AnimationUtils.currentAnimationTimeMillis()
-    val dt = if (time - last > 100) 0.008f else ((time - last) / 1000f).coerceIn(0f, 0.05f)
+    // By the time that went, however few pictures a busy phone draws meanwhile. After a rest: one small step on, not a jump.
+    val dt = if (time - last > 100 && !went) 0.008f else ((time - last) / 1000f).coerceIn(0f, MOST_STEP)
     last = time
     var moving = upright && island.step(time, calm)
     if (come.step(dt, calm)) moving = true else gone = emptyList()
+    black.go(if (dark && Color.alpha(shade) < 110) 1f else 0f)
+    // Not seen until now: there is nothing to turn from.
+    if (fresh) black.put(black.goal)
+    if (fresh) cell.put(look.battery) else cell.go(look.battery)
+    fresh = false
+    if (black.step(dt, calm)) moving = true
+    val ink = tone(black.x)
     side.step(dt, calm)
     numbered.step(dt, calm)
+    if (cell.step(dt, calm)) moving = true
     canvas.save()
     canvas.scale(u, u)
     if (words(canvas, wide, mid, cx, u, ink)) moving = true
@@ -323,10 +338,14 @@ internal class StatusStripView(context: Context, private val island: Island) : V
       dot(canvas, cx, mid)
     }
     canvas.restore()
+    went = moving
     if (awake) next(moving, calm)
   }
 
   private var last = 0L
+  /** Something was on its way in the last picture. */
+  private var went = false
+  private var fresh = true
 
   private fun lay(canvas: Canvas, what: Ground, part: Float) {
     val alpha = (255 * part).toInt()
@@ -368,8 +387,15 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     put(canvas, now.unit, x + SPEED / 2, mid + 7, 7.1f, words, soft(ink, part), Paint.Align.CENTER)
   }
 
-  /** The other one of black and white: what is written on a solid shape of that ink. */
-  private fun on(ink: Int) = if (ink == Color.WHITE) DARK else Color.WHITE
+  /** From white (0) to black (1). */
+  private fun tone(part: Float): Int {
+    val k = part(part)
+    if (k == 0f || k == 1f) return if (k == 0f) Color.WHITE else DARK
+    return Color.rgb(between(255f, Color.red(DARK).toFloat(), k).toInt(), between(255f, Color.green(DARK).toFloat(), k).toInt(), between(255f, Color.blue(DARK).toFloat(), k).toInt())
+  }
+
+  /** The other one of black and white: what is written on a solid shape of the words' ink. */
+  private fun on() = tone(1 - black.x)
 
   /** Everything beside the pill. True while something of it is on its way from one place to another. */
   private fun words(canvas: Canvas, wide: Float, mid: Float, cx: Float, u: Float, ink: Int): Boolean {
@@ -399,8 +425,9 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     val soon = (if (upright) island.wideSoon else PILL) / 2
     val roomRight = (wide - END - (cx + soon + 5 + spot)) / k
     val roomNumber = if (upright && island.besideSoon) roomRight - 34 / k else roomRight
-    numbered.go(if (number > 0 && (roomNumber - 4 * (count - 1)) / (least + number) >= 0.84f) 1f else 0f)
-    val signs = least + number * numbered.goal
+    // It goes only where a wide pill or the round one takes its room; sizes the person chose make all of them a little smaller.
+    numbered.go(if (number > 0 && (roomNumber - 4 * (count - 1)) / (least + number) >= 0.74f) 1f else 0f)
+    val signs = least + batteryWide * (look.battery - 1) + number * numbered.goal
     // Where the speed goes: beside the time as long as every app's icon fits there too, else beside the signal.
     val room = (cx - soon - 4.2f) / k - margin - clock
     val icons = if (look.apps == "icons") min(apps.size, MOST) else 0
@@ -455,7 +482,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     if (x + wide > end + 0.2f || part <= 0.004f) return
     fill.color = soft(ink, part)
     canvas.drawRoundRect(x, mid - 7.5f, x + wide, mid + 7.5f, 7.5f, 7.5f, fill)
-    put(canvas, manyWords(), x + wide / 2, foot(mid, COUNT), COUNT, figures, soft(on(ink), part), Paint.Align.CENTER)
+    put(canvas, manyWords(), x + wide / 2, foot(mid, COUNT), COUNT, figures, soft(on(), part), Paint.Align.CENTER)
   }
 
   /** The apps with a notification, one behind the other, the newest in front. Each has a clear rim, so that all are told apart. */
@@ -482,7 +509,8 @@ internal class StatusStripView(context: Context, private val island: Island) : V
   private fun right(canvas: Canvas, from: Float, to: Float, mid: Float, ink: Int, al: Float, go: Float, kind: Float, number: Float, count: Int) {
     val n = count - 1 + go
     val more = number * part(numbered.x)
-    val all = SIGNAL + kind + batteryWide + more + SPEED * go
+    val size = cell.x
+    val all = SIGNAL + kind + batteryWide * size + more + SPEED * go
     val gap = min(12f, (to - from - all) / n)
     canvas.save()
     // Hardly any room (the round one is there): all of them a little smaller rather than one against the other.
@@ -493,8 +521,11 @@ internal class StatusStripView(context: Context, private val island: Island) : V
       canvas.scale(k, k, to, mid)
       between = min(12f, ((to - from) / k - all) / n)
     }
-    end -= batteryWide
+    end -= batteryWide * size
+    canvas.save()
+    canvas.scale(size, size, end, mid)
     battery(canvas, end, mid, ink, al)
+    canvas.restore()
     if (more > 0) {
       // There once its place is.
       put(canvas, "${now.battery}%", end - BESIDE, foot(mid, MOBILE), MOBILE, words, soft(ink, al * part(numbered.x * 2 - 1)), Paint.Align.RIGHT)
@@ -551,7 +582,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     canvas.drawArc(box, 225f, 90f, true, fill)
   }
 
-  /** With its nub; a little longer with the number in it. */
+  /** With its nub, before its size ([cell]); a little longer with the number in it. */
   private val batteryWide get() = if (look.percent == "in") BATTERY + INSIDE else BATTERY
 
   /** iOS 27's battery: one solid shape without an outline. The empty part is the rest of the same shape, see-through. */
@@ -582,7 +613,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     fill.color = soft(colour, al)
     canvas.drawRoundRect(left, top, left + wide, top + tall, 4.1f, 4.1f, fill)
     canvas.restore()
-    if (look.percent == "in") return number(canvas, left, left + wide, level, mid, ink, if (colour == ink) on(ink) else if (now.battery <= 20 && !now.charging && !now.saver) Color.WHITE else DARK, al)
+    if (look.percent == "in") return number(canvas, left, left + wide, level, mid, ink, if (colour == ink) on() else if (now.battery <= 20 && !now.charging && !now.saver) Color.WHITE else DARK, al)
     if (!now.charging) return
     // The bolt, cut out of the solid part and drawn in the words' colour over the empty one.
     shape(BOLT, left + wide / 2, mid, 0.74f)
@@ -654,13 +685,6 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     const val FAINT = 0.32f
     const val EMPTY = 0.38f
     const val MIX_MS = 180L
-    /** As the centres' tint comes (`slide` in the design folder), and as it goes when they are pushed up. */
-    val COMES = PathInterpolator(0.16f, 1f, 0.3f, 1f)
-    val LEAVES = TimeInterpolator { t ->
-      // A spring without swing takes the page away; the tint is gone at seven tenths of the way (Panel.tsx).
-      val x = t * 2.44f
-      part((1 - (1 + x) * kotlin.math.exp(-x)) / 0.7f)
-    }
     val BARS = floatArrayOf(4.4f, 6.6f, 9f, 11.6f)
     /** Lower, with the other SIM's dots under them. */
     val LOW_BARS = floatArrayOf(3.2f, 5f, 6.8f, 8.7f)

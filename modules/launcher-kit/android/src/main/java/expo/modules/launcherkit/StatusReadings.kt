@@ -133,14 +133,9 @@ class StatusReadings(private val context: Context, private val changed: (StatusN
     val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
     val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
     if (level < 0 || scale <= 0) return
-    val state = intent.getIntExtra(BatteryManager.EXTRA_STATUS, 0)
-    set(
-      now.copy(
-        battery = (level * 100 / scale).coerceIn(0, 100),
-        charging = state == BatteryManager.BATTERY_STATUS_CHARGING ||
-          (state == BatteryManager.BATTERY_STATUS_FULL && intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0),
-      ),
-    )
+    val percent = (level * 100 / scale).coerceIn(0, 100)
+    // Full is not charging any more, though the charger is still in. Some phones go on saying at 100% that they charge.
+    set(now.copy(battery = percent, charging = percent < 100 && intent.getIntExtra(BatteryManager.EXTRA_STATUS, 0) == BatteryManager.BATTERY_STATUS_CHARGING))
   }
 
   private var onMobile = false

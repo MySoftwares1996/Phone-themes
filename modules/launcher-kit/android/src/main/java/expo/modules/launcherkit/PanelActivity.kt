@@ -1,5 +1,8 @@
 package expo.modules.launcherkit
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
@@ -7,11 +10,16 @@ import android.os.Bundle
 import android.os.Build
 import android.os.SystemClock
 import android.view.WindowManager
+import androidx.activity.BackEventCompat
+import androidx.activity.OnBackPressedCallback
+import androidx.annotation.RequiresApi
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
 import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnabled
 import com.facebook.react.defaults.DefaultReactActivityDelegate
 import java.lang.ref.WeakReference
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import org.json.JSONObject
 
 /** Where the launcher's settings are kept (LauncherKitModule). */
@@ -23,6 +31,10 @@ private const val PREFS = "launcher_kit"
  */
 class PanelActivity : ReactActivity() {
   private var openedAt = 0L
+  /** Which page this is, told to its JavaScript. */
+  private val page = ++pages
+  /** Pulled down anew: another page takes the place of this one. */
+  private var renewed = false
   /** What is behind this window is blurred by the phone itself; the panel's tint can then be light. */
   private var blurred = false
   /** How far, in pixels; 0 for not at all. The status bar over it does the same to its own ground. */
@@ -35,9 +47,13 @@ class PanelActivity : ReactActivity() {
     blurred = radius > 0
     super.onCreate(null)
     if (radius > 0 && Build.VERSION.SDK_INT >= 31) {
+      // It comes as the page does (onAttachedToWindow). Turned to the other centre while open, it is there already.
+      blurNow = if (turned) radius.toFloat() else 0f
       window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-      window.attributes = window.attributes.also { it.blurBehindRadius = radius }
+      window.attributes = window.attributes.also { it.blurBehindRadius = blurNow.roundToInt() }
     }
+    turned = false
+    followBack()
     openedAt = SystemClock.uptimeMillis()
     stepsBack = false
     waiting = false
@@ -54,6 +70,7 @@ class PanelActivity : ReactActivity() {
         Bundle().apply {
           putString("panel", wanted)
           putBoolean("blurred", blurred)
+          putInt("page", page)
         }
     }
 
@@ -76,12 +93,87 @@ class PanelActivity : ReactActivity() {
     return (dp * resources.displayMetrics.density).toInt()
   }
 
+  // ---- What is behind it is blurred as the page comes, and clear again as it goes: never at one stroke ----
+
+  /** How far, in pixels, at this moment. */
+  private var blurNow = 0f
+  private var blurring: ValueAnimator? = null
+
+  override fun onAttachedToWindow() {
+    super.onAttachedToWindow()
+    // At once, not with the first words of the page: the pull is answered before those are there.
+    blur(1f, COMES_MS, false)
+  }
+
+  /** To this [part] of its full strength in [time] ms. [leaves]: as the page is pushed up and away. */
+  fun blur(part: Float, time: Long, leaves: Boolean) {
+    if (radius == 0 || Build.VERSION.SDK_INT < 31) return
+    blurring.also { blurring = null }?.cancel()
+    window.decorView.removeCallbacks(settle)
+    val to = radius * part.coerceIn(0f, 1f)
+    if (time <= 0) return blurTo(to)
+    blurring = ValueAnimator.ofFloat(blurNow, to).apply {
+      duration = time
+      interpolator = if (leaves && to < blurNow) TINT_LEAVES else TINT_COMES
+      addUpdateListener { blurTo(it.animatedValue as Float) }
+      addListener(object : AnimatorListenerAdapter() {
+        override fun onAnimationEnd(animation: Animator) {
+          // Not when another took its place.
+          if (blurring !== animation) return
+          blurring = null
+          said = 0
+          if (to > 0) window.decorView.postDelayed(settle, AGAIN_AFTER_MS[0])
+        }
+      })
+      start()
+    }
+  }
+
+  private var said = 0
+
+  /**
+   * Said again when all is at rest: a pixel less, all of it, and the same some more times. Android fades the blur in by
+   * itself as it first shows this window, which a busy phone does seconds after the page is there, and the last step of
+   * that comes after the last one from here: the page then lay over a sharp home screen.
+   */
+  private val settle: Runnable = object : Runnable {
+    override fun run() {
+      if (Build.VERSION.SDK_INT < 31 || isDestroyed || blurring != null || blurNow < 2) return
+      val pixels = blurNow.roundToInt() - if (said % 2 == 0) 1 else 0
+      window.attributes = window.attributes.also { it.blurBehindRadius = pixels }
+      said++
+      if (said < AGAIN_AFTER_MS.size) window.decorView.postDelayed(this, AGAIN_AFTER_MS[said])
+    }
+  }
+
+  /** In small steps: Android is told of each one, and one of a pixel or two is not seen while everything moves. */
+  @RequiresApi(31)
+  private fun blurTo(to: Float) {
+    blurNow = to
+    val pixels = to.roundToInt()
+    val shown = window.attributes.blurBehindRadius
+    val end = pixels == 0 || pixels == radius
+    if (isDestroyed || shown == pixels || (!end && abs(pixels - shown) < radius / BLUR_STEPS)) return
+    window.attributes = window.attributes.also { it.blurBehindRadius = pixels }
+  }
+
   /** Pulled again while open: show the side that was pulled now. */
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     // One pull can be reported twice (the strip, then Android's panel it set off).
     if (SystemClock.uptimeMillis() - openedAt < 600) return
+    // Left for Home a moment ago, it comes anew.
+    turned = visible
+    renewed = true
     recreate()
+  }
+
+  /**
+   * The page has gone up and away. Pulled down again in that very moment, the new one stays: closing "the one in front" would
+   * take that away, and the pull would bring nothing.
+   */
+  fun gone(which: Int) {
+    if (which == page && !renewed) finish()
   }
 
   override fun onResume() {
@@ -94,30 +186,71 @@ class PanelActivity : ReactActivity() {
     visible = true
   }
 
-  /** Left for another app or Home: closed, as Android's own panel is. */
+  private var leftAt = 0L
+
+  /**
+   * Left for another app or Home: closed, as Android's own panel is. Android says so a while later, and the person may have
+   * pulled it down again by then: that pull uses this same screen, and closing it would leave nothing.
+   */
   override fun onStop() {
     visible = false
     super.onStop()
-    if (!isChangingConfigurations && !isFinishing && !waiting) finish()
+    if (isChangingConfigurations || isFinishing || waiting) return
+    if (pulledAt <= leftAt) return finish()
+    window.decorView.postDelayed({ if (!visible && !isFinishing && !isDestroyed) finish() }, AGAIN_MS)
   }
 
   override fun onPause() {
+    leftAt = SystemClock.uptimeMillis()
+    // React Native knows already, and complains of hearing it twice (OwnScreens.passOn).
     try {
       super.onPause()
-    } catch (e: AssertionError) {
-      android.util.Log.w("PhoneThemes", "Paused out of order: ${e.message}")
+    } catch (_: AssertionError) {
     }
   }
 
+  /** When Back was handed to the page, 0 once that has done something about it. */
+  private var asked = 0L
+  private var handing = false
+
   /**
    * Back closes the panel, whatever the home screen behind it would do with Back (its JavaScript shares the panel's).
-   * Only while the panel says it has a step of its own to go back (the tile editor, History) is Back handed to it.
+   * Only while the panel says it has a step of its own to go back (the tile editor, or going away softly) is Back handed
+   * to it. A page too busy to answer is closed by the next one.
    */
   @Deprecated("Back is handled here on purpose")
   override fun onBackPressed() {
+    val now = SystemClock.uptimeMillis()
+    // `handing`: there was nobody to hand it to, and it came straight back here.
+    if (handing || !stepsBack || (asked > 0 && now - asked > UNANSWERED_MS)) return finish()
+    asked = now
+    handing = true
     @Suppress("DEPRECATION")
-    if (stepsBack) super.onBackPressed() else finish()
+    super.onBackPressed()
+    handing = false
   }
+
+  /** The page had no step to go back after all. */
+  override fun invokeDefaultOnBackPressed() = finish()
+
+  /**
+   * The swipe back from the side of the screen (Android 14 and later tell how far it has come): the page goes along with
+   * the finger, and all the way when it is let go. Below that, and with three buttons, Back is Back.
+   */
+  private fun followBack() = onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+    override fun handleOnBackStarted(backEvent: BackEventCompat) = tell(0f)
+    override fun handleOnBackProgressed(backEvent: BackEventCompat) = tell(backEvent.progress)
+    override fun handleOnBackCancelled() = tell(-1f)
+
+    override fun handleOnBackPressed() {
+      @Suppress("DEPRECATION")
+      onBackPressed()
+    }
+
+    private fun tell(part: Float) {
+      if (stepsBack) onBack?.invoke(part)
+    }
+  })
 
   override fun finish() {
     super.finish()
@@ -125,6 +258,29 @@ class PanelActivity : ReactActivity() {
   }
 
   companion object {
+    private const val COMES_MS = 420L
+    private const val BLUR_STEPS = 24
+    /** When it is said again: each so long after the one before (`settle`). */
+    private val AGAIN_AFTER_MS = longArrayOf(180, 200, 900, 300, 2000, 300, 4000, 300)
+    /** One that was asked for and has still not come after this long does not come any more. */
+    private const val AGAIN_MS = 5000L
+    private var pages = 0
+    /** When one was last asked for. */
+    @Volatile private var pulledAt = 0L
+    /** A page that has done nothing about Back for this long is stuck. */
+    private const val UNANSWERED_MS = 700L
+
+    /** Tells the page how far a swipe back has come, 0 to 1; -1 when it was taken back. */
+    @Volatile var onBack: ((Float) -> Unit)? = null
+
+    /** The page did something about Back. */
+    fun answered() {
+      front?.get()?.asked = 0L
+    }
+
+    /** Pulled down the other centre while this one was open: that one takes its place as it is. */
+    private var turned = false
+
     /** The panel last in front, for a picture of it. */
     @Volatile var front: WeakReference<PanelActivity>? = null
 
@@ -143,6 +299,7 @@ class PanelActivity : ReactActivity() {
     fun open(context: Context, panel: String) {
       if (context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true) return
       wanted = panel
+      pulledAt = SystemClock.uptimeMillis()
       android.util.Log.i("PhoneThemes", "Opening the $panel centre")
       runCatching {
         context.startActivity(

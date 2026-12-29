@@ -5,9 +5,10 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
 
 ## Where it stands
 
-- **On the owner's phone: APK 2** (fingerprint `5a85ca68…`, run 52477108216 on `935a5f6`; link:
-  `https://github.com/MySoftwares1996/Phone-themes/actions/runs/52477108216/artifacts/18126349336`).
-- **Ready for an air update to it** (JavaScript only; send it only when the owner says so): the letters of the status bar
+- **The newest APK, asked for by the owner on 29 Dec at 10:30 pm** (fingerprint `e40f353d…`): built from the commit that
+  says so. Air updates from this branch reach only a phone that has it. The one before it: fingerprint `5a85ca68…`, run
+  52477108216 on `935a5f6`; for an air update to that one, the native part would have to be out of the code again.
+- **New in its JavaScript:** the letters of the status bar
   are always those of the screen that is on show (`BarWords`); clearing notifications and the swipes of both centres go
   softly, driven by springs (`src/design/soft.ts`, `SoftList.tsx`); the Control Center closes the gaps by itself when
   shortcuts are put on or taken off (`arrange.ts`), and touch and hold moves one; full battery is called full; the
@@ -15,20 +16,20 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
   everything moves (`src/design/pace.ts`) and vibration off or on (`src/design/feel.ts`); softer lock screen swipes. A
   notification's card reacts up to its edges; an app opened from a centre comes over it, where the centre fell off the
   screen before (`Panel.tsx`, `covered`); the music card begins with the last known song, not with "Not playing".
-- **Waits for the next APK** (`pending/next-apk.patch`, see `pending/README.md`): the bar takes the wallpaper's colour at
+- **New in its native part** (all of it in `pending/README.md`): the battery in three sizes; the bar takes the wallpaper's colour at
   once, no grey band over an app, no charging sign in the bar at 100 %; and the advanced Android features (apps open out of
   their icon, blur that comes and goes, the swipe back followed by the centres, ticks of the motor, the highest screen
-  speed). Ask the owner before building.
+  speed).
 - **On hold until the above is done:** one preview of all screens, three times softer; nothing of it ships before the
   owner's yes.
 
 ## Checked
 
-- `scripts/check.sh`: types, lint, all tests, bundle; with the patch applied too.
-- On the virtual phone, with the installed APK's native code and the new JavaScript: Notification Center and its stacks,
+- `scripts/check.sh`: types, lint, all tests, bundle.
+- On the virtual phone, with the native code of the APK before and the new JavaScript: Notification Center and its stacks,
   the editor (take off, put on, Done, Cancel), the sideways swipes, the lock screen (a swipe clears, a swipe up opens),
   Settings → Movement and touch (Movement and Vibration only, as that APK can do no more).
-- With the patch: home from a film, from an app and from a centre over an app (the bar has the home screen's look in the
+- With the new native code: home from a film, from an app and from a centre over an app (the bar has the home screen's look in the
   first picture, wallpaper and icons are there); an app out of its icon; the blur of the centres, also over the launcher's
   own Settings; a centre pulled down in the moment the last one goes; a dark page; a banner longer than ten seconds; the
   swipe back followed and taken back; an app out of the card of its notification; the Back key in the editor and in a centre; vibration; screen speed; all sideways
@@ -43,7 +44,7 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
 ## Still to check, on the virtual phone
 
 Nothing that has to be done. `.github/emulator/run.sh` as a whole would take hours here; the parts that matter are in the scripts below.
-Not tried by themselves: an app opened from the App Library, the search and Recent apps with the patch (the same code as
+Not tried by themselves: an app opened from the App Library, the search and Recent apps (the same code as
 from the home screen, which is proven).
 
 Cannot be tried here: the owner's own phone (ColorOS). If the timer of its Clock still does not show in the pill, the

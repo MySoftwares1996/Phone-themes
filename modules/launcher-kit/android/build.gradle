@@ -22,6 +22,8 @@ android {
 dependencies {
   // React Native views: the hosted widget view (WidgetHost.kt) is one.
   implementation 'com.facebook.react:react-android'
+  // How far a swipe back has come (the centres go along with it). The version the app has already.
+  implementation 'androidx.activity:activity:1.8.0'
   // The Control Center's QR scanner: Google's own scanning screen, no camera permission.
   implementation 'com.google.android.gms:play-services-code-scanner:16.1.0'
   // The lock screen photo's depth effect: cuts the person or thing out on the phone (model from Play services).

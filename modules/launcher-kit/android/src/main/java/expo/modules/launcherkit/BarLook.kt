@@ -13,6 +13,8 @@ internal data class BarLook(
   val percent: String = "off",
   /** All its words and signs, as a part of the approved size. */
   val size: Float = 1f,
+  /** The battery alone, as a part of its approved size. */
+  val battery: Float = 1f,
   /** How fast the internet goes. */
   val speed: Boolean = true,
   /** The apps with a notification: their "icons", only how many ("count"), or "off". */
@@ -48,6 +50,7 @@ internal data class BarLook(
       return BarLook(
         percent = one("percent", "off", "in", "out"),
         size = when (one("size", "normal", "small", "large")) { "small" -> 0.9f; "large" -> 1.1f; else -> 1f },
+        battery = when (one("battery", "normal", "small", "large")) { "small" -> 0.82f; "large" -> 1.2f; else -> 1f },
         speed = said.optBoolean("speed", true),
         apps = one("apps", "icons", "count", "off"),
         second = said.optBoolean("second", true),

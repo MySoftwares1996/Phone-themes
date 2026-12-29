@@ -5,8 +5,13 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 
 ## Parked now
 
-`next-apk.patch` (29 Dec): faults the owner showed that day, and "use all advanced Android features to complete this app
-smoother and softer". Not in an APK yet.
+Nothing.
+
+## In the APK the owner asked for on 29 Dec (the fifth that day, 10:30 pm)
+
+OTA updates from this code reach only that APK (fingerprint `e40f353dadeb8a4ed67c7b42203fff85122cf49a`).
+Faults the owner showed that day, "use all advanced Android features to complete this app smoother and softer", and the
+battery in three sizes.
 
 The status bar:
 - It takes the colour of the home screen as soon as that is there, also after a light app or a centre over one: it
@@ -35,8 +40,7 @@ The status bar:
 - The bar goes away only where Android's own is really gone (`bars`, asked of the window manager): on a busy phone the list
   of windows still lacked Android's bar while an app opened, and that one was then to be seen alone for some seconds.
 
-Smoother and softer (Settings → Movement and touch shows what is there; without this APK it shows only Movement and
-Vibration Off/On):
+Smoother and softer (Settings → Movement and touch):
 - An app opens out of the icon that was touched, in a circle, or as the phone does it (`Launching.kt`, `openAppFrom`);
   cloned and work apps and the launcher's own phone app too. A place that is not near the finger is not believed.
 - What else opens from a centre (a notification, a page of Android's Settings, the camera, a scanner, a shortcut of an app)
@@ -60,7 +64,7 @@ Vibration Off/On):
 
 ## In the APK the owner asked for on 29 Dec (the fourth that day)
 
-OTA updates from this code reach only that APK (fingerprint `5a85ca6808da9f589209ab25003d846c776937b3`).
+That APK has the fingerprint `5a85ca6808da9f589209ab25003d846c776937b3`.
 - Choices for the status bar and the pill, in Settings → iPhone status bar (and Black pill, and Apps there). They are kept
   as one text, `setting:barLook`, which `BarLook.kt` reads; `src/settings/barLook.ts` writes it. Nothing chosen is the look
   the owner approved. A later choice of the same kind can be added by an air update only where `BarLook.kt` knows its word.

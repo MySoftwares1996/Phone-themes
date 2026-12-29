@@ -94,10 +94,10 @@ class LockScreenActivity : ReactActivity() {
 
   override fun onPause() {
     resumed = false
+    // React Native knows already, and complains of hearing it twice (OwnScreens.passOn).
     try {
       super.onPause()
-    } catch (e: AssertionError) {
-      android.util.Log.w("PhoneThemes", "Paused out of order: ${e.message}")
+    } catch (_: AssertionError) {
     }
   }
 

@@ -10,9 +10,9 @@ import androidx.annotation.RequiresApi
  * Android 16 replaced the one "allowed" setting with narrower ones; "always" keeps what "allowed" did.
  */
 @RequiresApi(34)
-fun mayOpenScreen(): Bundle {
+fun mayOpenScreen(how: ActivityOptions? = null): Bundle {
   val mode =
     if (Build.VERSION.SDK_INT >= 36) ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS
     else @Suppress("DEPRECATION") ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
-  return ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(mode).toBundle()
+  return (how ?: ActivityOptions.makeBasic()).setPendingIntentBackgroundActivityStartMode(mode).toBundle()
 }

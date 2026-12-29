@@ -75,6 +75,7 @@
       android:taskAffinity="${applicationId}.panel"
       android:launchMode="singleTask"
       android:excludeFromRecents="true"
+      android:enableOnBackInvokedCallback="true"
       android:exported="false"
       android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode"
       android:windowSoftInputMode="adjustResize" />

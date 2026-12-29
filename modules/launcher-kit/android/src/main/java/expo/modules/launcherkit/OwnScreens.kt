@@ -8,14 +8,17 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Log
 import android.view.KeyboardShortcutGroup
 import android.view.Menu
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.Window
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
+import com.facebook.react.ReactApplication
 import java.lang.ref.WeakReference
 
 /**
@@ -28,6 +31,7 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
   private val NAMES = setOf("MainActivity", "LockScreenActivity", "PanelActivity", "DialerActivity", "InCallActivity")
   /** Android's bar slides away in a third of a second. */
   private const val SLIDE_MS = 600L
+  private const val TAG = "PhoneThemes"
 
   private val main = Handler(Looper.getMainLooper())
   private var installed = false
@@ -40,7 +44,24 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
 
   val front: Activity? get() = shown?.get()
 
+  /** Those that can be seen, the last to come at the end. */
+  private val up = mutableListOf<WeakReference<Activity>>()
+  /** What is seen through a centre that lies over one of them. */
+  val behind: Activity? get() = up.lastOrNull { it.get().let { own -> own != null && own !is PanelActivity } }?.get()
+
+  /** The home screen. It lies behind everything, so Android hardly ever lets it go. */
+  private var home: WeakReference<Activity>? = null
+
+  private fun seen(activity: Activity, now: Boolean) {
+    up.removeAll { it.get().let { own -> own == null || own === activity } }
+    if (now) up += WeakReference(activity)
+    if (activity.javaClass.simpleName == "MainActivity") home = WeakReference(activity)
+  }
+
   private fun ours(activity: Activity) = activity.javaClass.simpleName in NAMES
+
+  /** By the name of its class. */
+  fun has(screen: String?) = screen?.substringAfterLast('.') in NAMES
 
   /** On the main thread. [now]: a screen that was already there before anything was watching. */
   fun install(context: Context, now: Activity? = null) {
@@ -48,14 +69,43 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
       (context.applicationContext as? Application ?: return).registerActivityLifecycleCallbacks(this)
       installed = true
     }
-    if (now != null && front == null && now.window?.peekDecorView()?.windowVisibility == View.VISIBLE) onActivityResumed(now)
+    if (now != null && front == null && !now.isFinishing && !now.isDestroyed && now.window?.peekDecorView()?.windowVisibility == View.VISIBLE) {
+      seen(now, true)
+      onActivityResumed(now)
+    }
   }
 
   override fun onActivityStarted(activity: Activity) {
     if (!ours(activity)) return
+    seen(activity, true)
     follow(activity)
     bars(activity)
+    speed(activity)
   }
+
+  /**
+   * As many pictures a second as this screen can show, for the launcher's own screens: a phone may keep an app it does not
+   * know at 60. Only while something moves on them, so at rest it costs nothing. Off under Settings → Movement and touch.
+   */
+  fun speed(activity: Activity) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+    runCatching {
+      val full = activity.getSharedPreferences("launcher_kit", Context.MODE_PRIVATE).getString("setting:fastScreen", "on") != "off"
+      val wanted = if (full) Launching.most(activity) else 0f
+      val at = activity.window.attributes
+      if (at.preferredRefreshRate != wanted) {
+        at.preferredRefreshRate = wanted
+        activity.window.attributes = at
+      }
+      if (Build.VERSION.SDK_INT >= 35) {
+        val rate = if (full) View.REQUESTED_FRAME_RATE_CATEGORY_HIGH else View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT
+        (activity.window.decorView as? ViewGroup)?.propagateRequestedFrameRate(rate, true)
+      }
+    }
+  }
+
+  /** Chosen just now: for every screen that can be seen. */
+  fun speed() = up.toList().forEach { it.get()?.let(::speed) }
 
   /**
    * How Android's bar goes is settled as this screen gets the say over it, which is with the focus: it slides away at
@@ -81,7 +131,10 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
   /** Sees a finger that comes down from the top edge, where Android may answer with its own bar. It changes nothing. */
   private class Look(private val own: Window.Callback) : Window.Callback by own {
     override fun dispatchTouchEvent(event: MotionEvent?): Boolean {
-      if (event != null) runCatching { strip?.finger(event) }
+      if (event != null) runCatching {
+        Launching.touched(event)
+        strip?.finger(event)
+      }
       return own.dispatchTouchEvent(event)
     }
 
@@ -113,6 +166,13 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
 
   override fun onActivityResumed(activity: Activity) {
     if (!ours(activity)) return
+    // On the way home by a swipe Android shows the next screen first and tells the one before only afterwards that it goes.
+    front?.let {
+      if (it === activity) return@let
+      Log.w(TAG, "Bar: ${activity.javaClass.simpleName} came before ${it.javaClass.simpleName} had gone")
+      left(it)
+      handOver(it)
+    }
     shown = WeakReference(activity)
     since = SystemClock.uptimeMillis()
     bars(activity)
@@ -121,6 +181,32 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
 
   override fun onActivityPaused(activity: Activity) {
     if (front !== activity) return
+    left(activity)
+    passOn(activity)
+  }
+
+  /**
+   * React Native takes the end of the screen it spoke to last for the end of the whole app, and lets go of every picture it
+   * keeps. A centre, the lock screen or a call that ends over another app is no such end: Home came back without wallpaper
+   * and icons then, until they were read again. So it hears that the home screen, which is still there behind, is the one
+   * that goes. [from] says so itself in a moment; that is once too often, and the screens take no notice of it.
+   */
+  private fun passOn(from: Activity) = runCatching {
+    val behind = home?.get()?.takeUnless { it === from || it.isFinishing || it.isDestroyed } ?: return@runCatching
+    val host = (from.application as? ReactApplication)?.reactHost ?: return@runCatching
+    // While one of the launcher's screens is in front, this only changes which of them that is.
+    host.onHostResume(behind)
+    host.onHostPause(behind)
+  }
+
+  /**
+   * React Native counts on the usual order: told of the next screen first, it would go on speaking to [from] (whether the
+   * words of the bar are black, what Back does), and would not tell the launcher that it is in front again. So it hears
+   * now that [from] goes. Heard once more when Android says it, it is none the worse (the screens skip that check).
+   */
+  private fun handOver(from: Activity) = runCatching { (from.application as? ReactApplication)?.reactHost?.onHostPause(from) }
+
+  private fun left(activity: Activity) {
     shown = null
     since = SystemClock.uptimeMillis()
     strip?.ownLeft(activity)
@@ -182,7 +268,12 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
   }.getOrDefault(false)
 
   override fun onActivityCreated(activity: Activity, state: Bundle?) {}
-  override fun onActivityStopped(activity: Activity) {}
+  override fun onActivityStopped(activity: Activity) {
+    seen(activity, false)
+    // One that turns to the other centre is there again at once.
+    if (!activity.isChangingConfigurations) strip?.gone(activity)
+  }
+
   override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) {}
-  override fun onActivityDestroyed(activity: Activity) {}
+  override fun onActivityDestroyed(activity: Activity) = onActivityPaused(activity)
 }

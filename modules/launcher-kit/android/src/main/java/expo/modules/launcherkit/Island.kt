@@ -418,12 +418,14 @@ internal class Island(private val context: Context, private val home: Home) {
   // ---- Time ----
 
   private var last = 0L
+  /** Something was on its way in the last picture: then all the time that went counts, however few pictures there are. */
+  private var went = false
   private val sound = FloatArray(5) { 0.17f }
 
   /** One frame on; true while something moves. */
   fun step(now: Long, calm: Boolean): Boolean {
     // After a rest the first picture is one small step on, not a jump.
-    val dt = if (now - last > 100) 0.008f else ((now - last) / 1000f).coerceIn(0f, 0.05f)
+    val dt = if (now - last > 100 && !went) 0.008f else ((now - last) / 1000f).coerceIn(0f, MOST_STEP)
     last = now
     if (pose == Pose.SMALL) smallWidth(first).let { if (it != w.goal) w.go(it) }
     small.go(if (list.isEmpty()) idle else smallWidth(first))
@@ -441,6 +443,7 @@ internal class Island(private val context: Context, private val home: Home) {
       if (!playing && sound[i] > 0.18f) moving = true
     }
     if (first?.let { now - it.turned < TURN_MS } == true || card?.let { now - it.turned < TURN_MS } == true) moving = true
+    went = moving
     return moving || drag >= 0
   }
 

@@ -1,0 +1,23 @@
+# Read by Android as the app is installed: these are made ready for the processor then, not while they are used for the
+# first time. Without it the first swipes and pages after every new version stutter.
+HSPLexpo/modules/launcherkit/**->**(**)**
+Lexpo/modules/launcherkit/**;
+HSPLcom/mysoftwares/dialer/**->**(**)**
+HSPLcom/phonethemes/launcher/**->**(**)**
+Lcom/phonethemes/launcher/**;
+HSPLcom/facebook/react/**->**(**)**
+Lcom/facebook/react/**;
+HSPLcom/facebook/yoga/**->**(**)**
+HSPLcom/facebook/jni/**->**(**)**
+HSPLcom/facebook/soloader/**->**(**)**
+HSPLcom/facebook/fresco/**->**(**)**
+HSPLcom/facebook/drawee/**->**(**)**
+HSPLcom/facebook/imagepipeline/**->**(**)**
+HSPLexpo/modules/kotlin/**->**(**)**
+HSPLexpo/modules/core/**->**(**)**
+HSPLexpo/modules/adapters/**->**(**)**
+HSPLexpo/modules/lineargradient/**->**(**)**
+HSPLexpo/modules/font/**->**(**)**
+HSPLcom/horcrux/svg/**->**(**)**
+HSPLcom/th3rdwave/safeareacontext/**->**(**)**
+HSPLkotlinx/coroutines/**->**(**)**

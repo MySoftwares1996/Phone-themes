@@ -39,8 +39,9 @@ class ChargingOverlay(private val service: AccessibilityService) {
     if (level < 0 || scale <= 0) return
     val percent = (level * 100 / scale).coerceIn(0, 100)
     val still = Settings.Global.getFloat(service.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-    val view = RingView(service, percent, plugged, timeLeft(plugged, percent), still)
-    view.contentDescription = if (plugged) "Charging, $percent percent" else "Charger removed, $percent percent"
+    val title = if (!plugged) "Charger removed" else if (percent >= 100) "Fully charged" else "Charging"
+    val view = RingView(service, percent, plugged, title, timeLeft(plugged, percent), still)
+    view.contentDescription = "$title, $percent percent"
     view.setOnClickListener { remove() }
     val params = WindowManager.LayoutParams(
       WindowManager.LayoutParams.MATCH_PARENT,
@@ -72,7 +73,7 @@ class ChargingOverlay(private val service: AccessibilityService) {
   /** "About 1 h 10 min to full", when Android knows. */
   private fun timeLeft(plugged: Boolean, percent: Int): String {
     if (!plugged) return "Battery $percent%"
-    if (percent >= 100) return "Fully charged"
+    if (percent >= 100) return "Charger connected"
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return ""
     val ms = service.getSystemService(BatteryManager::class.java)?.computeChargeTimeRemaining() ?: -1L
     if (ms <= 0) return ""
@@ -84,6 +85,7 @@ class ChargingOverlay(private val service: AccessibilityService) {
     context: Context,
     private val percent: Int,
     private val plugged: Boolean,
+    private val title: String,
     private val detail: String,
     private val still: Boolean,
   ) : View(context) {
@@ -153,7 +155,7 @@ class ChargingOverlay(private val service: AccessibilityService) {
       canvas.drawText("$percent%", cx, cy + paint.textSize * 0.35f, paint)
       paint.textSize = 22 * dp
       paint.isFakeBoldText = true
-      canvas.drawText(if (plugged) "Charging" else "Charger removed", cx, cy + r + 52 * dp, paint)
+      canvas.drawText(title, cx, cy + r + 52 * dp, paint)
       paint.isFakeBoldText = false
       paint.textSize = 15 * dp
       paint.alpha = (190 * fade).toInt()

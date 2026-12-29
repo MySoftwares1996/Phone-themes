@@ -223,11 +223,11 @@ class NotificationCenterService : NotificationListenerService() {
       return { from ->
         runCatching {
           if (tap == null) {
-            from.startActivity(app!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            from.startActivity(app!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), Launching.soft(true)?.toBundle())
           } else if (android.os.Build.VERSION.SDK_INT >= 34) {
-            tap.send(from, 0, null, null, null, null, mayOpenScreen())
+            tap.send(from, 0, null, null, null, null, mayOpenScreen(Launching.soft(true)))
           } else {
-            tap.send()
+            tap.send(from, 0, null, null, null, null, Launching.soft(true)?.toBundle())
           }
           if (sbn.notification.flags and Notification.FLAG_AUTO_CANCEL != 0) dismiss(key)
         }.onFailure { android.util.Log.w("PhoneThemes", "Notification couldn't open: ${it.javaClass.simpleName}") }

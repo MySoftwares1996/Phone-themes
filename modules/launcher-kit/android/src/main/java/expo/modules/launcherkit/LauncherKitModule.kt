@@ -160,7 +160,7 @@ class LauncherKitModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("LauncherKit")
 
-    Events("onHomePress", "onShowRecents", "onNotificationsChanged", "onStatusChanged")
+    Events("onHomePress", "onShowRecents", "onNotificationsChanged", "onStatusChanged", "onPanelBack")
 
     /** The battery (0..100) of a connected Bluetooth headset or earbuds that report it, or -1. */
     Function("getBudsBattery") {
@@ -195,6 +195,17 @@ class LauncherKitModule : Module() {
       true
     }
 
+    /** What a touch feels like ([Feel]): "tick", "tap", "on", "off", "hold", "past", "back", "done", "no". */
+    Function("feel") { kind: String, strong: Boolean -> Feel.play(context, appContext.currentActivity?.window?.peekDecorView(), kind, strong) }
+
+    /** The highest speed of this screen in pictures a second, 0 when it does not say. */
+    Function("screenSpeed") { appContext.currentActivity?.let { runCatching { Launching.most(it) }.getOrNull() }?.toDouble() ?: 0.0 }
+    // "fastScreen" was changed under Settings: at once, not only on the next screen.
+    Function("applyScreenSpeed") {
+      changes.post { OwnScreens.speed() }
+      Unit
+    }
+
     // Opens another app's screen without waiting for it to report back. A launch that waits for a result can be
     // left waiting, and every later one is then refused ("App info" doing nothing until the app restarts).
     Function("startScreen") { action: String, data: String?, category: String?, flags: Int ->
@@ -202,7 +213,7 @@ class LauncherKitModule : Module() {
       if (data != null) intent.data = Uri.parse(data)
       if (category != null) intent.addCategory(category)
       // Throws when nothing answers, so the caller can try something else.
-      (appContext.currentActivity ?: context).startActivity(intent)
+      (appContext.currentActivity ?: context).startActivity(intent, Launching.soft()?.toBundle())
     }
 
     // ---- Lock screen ----
@@ -210,6 +221,7 @@ class LauncherKitModule : Module() {
     Function("supportsLockScreen") { true }
     Function("supportsChargingAnimation") { true }
     Function("supportsChargeReminder") { true }
+    Function("supportsBatterySize") { true }
     // How tall the status bar is, in dp. Pages keep this much room when the launcher draws it and Android's is away.
     Function("statusBarHeight") { StatusStrip.heightOf(context) / context.resources.displayMetrics.density.toDouble() }
     Function("isLockServiceOn") { LockScreenService.isOn(context) }
@@ -233,6 +245,16 @@ class LauncherKitModule : Module() {
       changes.post { OwnScreens.strip?.tint(part.toFloat(), time.toLong()) }
       Unit
     }
+    // What is behind a centre is blurred this much (a part of its full strength) in this many milliseconds: with the page.
+    Function("panelBlur") { part: Double, time: Double ->
+      changes.post { PanelActivity.front?.get()?.blur(part.toFloat(), time.toLong(), true) }
+      Unit
+    }
+    // The centre with this number (its launch prop "page") has gone up and away.
+    Function("panelGone") { page: Int ->
+      changes.post { PanelActivity.front?.get()?.gone(page) }
+      Unit
+    }
     Function("unlockLockScreen") {
       val lock = LockScreenActivity.current ?: return@Function false
       lock.runOnUiThread { lock.unlock() }
@@ -254,7 +276,7 @@ class LauncherKitModule : Module() {
     Function("openCamera") {
       val locked = context.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true
       val action = if (locked) MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA_SECURE else MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA
-      runCatching { context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+      runCatching { context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), Launching.soft()?.toBundle()) }.isSuccess
     }
     AsyncFunction("cutOutLockPhotoAsync") { promise: Promise ->
       val context = appContext.reactContext
@@ -288,6 +310,7 @@ class LauncherKitModule : Module() {
 
     OnCreate {
       appContext.reactContext?.let { CrashLog.install(it) }
+      PanelActivity.onBack = { part -> runCatching { sendEvent("onPanelBack", mapOf("part" to part.toDouble())) } }
       // Which of the launcher's own screens is in front, for its status bar.
       val here = appContext.currentActivity
       Handler(Looper.getMainLooper()).post { runCatching { OwnScreens.install(context, here) } }
@@ -326,6 +349,7 @@ class LauncherKitModule : Module() {
     }
 
     OnDestroy {
+      PanelActivity.onBack = null
       NotificationCenterService.listeners.remove(notesListener)
       torchCallback?.let { callback ->
         runCatching { context.getSystemService(android.hardware.camera2.CameraManager::class.java)?.unregisterTorchCallback(callback) }
@@ -770,6 +794,16 @@ class LauncherKitModule : Module() {
     }
 
     /**
+     * Opens an app, a cloned or a work one too, out of the icon that was touched. [place]: its left, top, width and height
+     * in dp on the screen in front; left empty, the finger's place is taken. [way]: "icon", it grows out of it, or "reveal", it is
+     * uncovered from there. False when there is no such app.
+     */
+    Function("openAppFrom") { id: String, place: List<Double>, way: String ->
+      val (name, user) = splitAppId(id)
+      if (user == null && '@' in id) false else Launching.open(context, appContext.currentActivity, name, user, place, way)
+    }
+
+    /**
      * Starts one of an app's own shortcuts (those shown on a long press of its icon), found by a word in its name,
      * such as a payment app's "Scan". False when this is not the home app or the app offers no such shortcut.
      */
@@ -789,7 +823,7 @@ class LauncherKitModule : Module() {
           android.util.Log.w("PhoneThemes", "No '$word' shortcut in $pkg among: ${names.joinToString(" | ")}")
           false
         } else {
-          launcherApps.startShortcut(shortcuts[at], null, null)
+          launcherApps.startShortcut(shortcuts[at], null, Launching.soft()?.toBundle())
           true
         }
       }.getOrDefault(false)
