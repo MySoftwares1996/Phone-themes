@@ -1,6 +1,6 @@
 {
- "now": "rec4 is tested on two virtual phones, half of the tests each",
- "build": "rec4 (code of 30 Dec, 1:15 am)",
+ "now": "rec5 is built and tested on two virtual phones, half of the tests each; the app is compiled fully there first, as the phone stood still for ten seconds at a time",
+ "build": "rec5 (code of 30 Dec, 1:25 am)",
  "next": [
   "One bulk run of rec4: t_rec.py, all parts",
   "Repair what fails, run only those parts again, until all pass",

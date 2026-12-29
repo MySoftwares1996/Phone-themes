@@ -1,11 +1,11 @@
 # Testing status
 
-**30 Dec, 01:18 AM** (India time), renewed every 5 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
+**30 Dec, 01:21 AM** (India time), renewed every 5 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
 **7 of 41 passed**, 0 failed, 16 repaired and to be tried again, 15 being tested, 3 waiting.
 
-- Now: rec4 is tested on two virtual phones, half of the tests each
-- Test version: rec4 (code of 30 Dec, 1:15 am)
+- Now: rec5 is built and tested on two virtual phones, half of the tests each; the app is compiled fully there first, as the phone stood still for ten seconds at a time
+- Test version: rec5 (code of 30 Dec, 1:25 am)
 
 ## Next steps
 

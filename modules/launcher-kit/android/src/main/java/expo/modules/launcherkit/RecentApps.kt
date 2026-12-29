@@ -108,6 +108,8 @@ internal object RecentApps : RecentsView.Owner {
         if (!RecentsOverride.isOn(activity) || SystemClock.uptimeMillis() < pausedUntil) return false
         // The list from just before is still on its way out: the finger wants it back, not the phone's own.
         if (state == State.LEAVES && !growing && expected.let { it == null || it == HOME }) remove()
+        // A second finger, before it was clear what the first one wanted: that one is gone, or this could not come down.
+        if (state == State.PEEK && fromHome) remove()
         if (state != State.AWAY) {
           Log.w(TAG, "recents: a finger at the edge, but still $state")
           return false
