@@ -1,6 +1,6 @@
 # Testing status
 
-**30 Dec, 02:21 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
+**30 Dec, 02:23 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
 **15 of 41 passed**, 0 failed, 13 repaired and to be tried again, 10 being tested, 3 waiting.
 
@@ -130,4 +130,6 @@ Seconds since its start, result, what was asked:
 704s PASS Split View: two apps at once com.google.android.documentsui/com.android.documentsui.files.FilesActivity
 813s PASS over another app: the list takes the place of the phone’s own ['5', 'PhoneThemesRecents', '5', 'PhoneThemesStatusBar']
 836s PASS a card opens its app com.example.pillbox/com.example.pillbox.Front
+902s PASS phone app opens com.phonethemes.launcher/com.mysoftwares.dialer.DialerActivity
+902s PASS the phone app is light, as the phone is 215
 ```
