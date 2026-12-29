@@ -1,6 +1,6 @@
 # Testing status
 
-**30 Dec, 12:57 AM** (India time), renewed every 15 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
+**30 Dec, 12:58 AM** (India time), renewed every 5 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
 **5 of 40 passed**, 7 failed, 9 repaired and to be tried again, 6 being tested, 13 waiting.
 
@@ -90,3 +90,26 @@
 |---|---|---|---|
 | A1 | The bulk run as a whole: no crash, no “not responding”, no error in the phone’s log | ⬜ waiting |  |
 | A2 | APK built and its link sent | ⬜ waiting |  |
+
+## The bulk run on the virtual phone is going on
+
+Seconds since its start, result, what was asked:
+
+```
+379s PASS swipe up and hold opens the list
+429s FAIL pulled down: locked []
+435s PASS a locked one is not closed
+441s PASS pulled down again: unlocked
+448s FAIL thrown up: closed []
+504s PASS Back shuts only the menu
+512s FAIL Hide content []
+519s PASS Show content
+561s FAIL App info opens com.phonethemes.launcher/com.phonethemes.launcher.MainActivity
+605s PASS Manage opens the page in Settings com.phonethemes.launcher/com.phonethemes.launcher.MainActivity
+788s PASS Back: home again com.phonethemes.launcher/com.phonethemes.launcher.MainActivity
+839s FAIL Home: home again com.phonethemes.launcher/com.phonethemes.launcher.MainActivity
+898s FAIL beside: home again com.phonethemes.launcher/com.phonethemes.launcher.MainActivity
+948s PASS screen off: gone
+981s FAIL a flick leaves the home screen alone ['2', 'PhoneThemesRecents', '5', 'PhoneThemesStatusBar']
+1031s PASS Close all: home again ['com.google.android.documentsui', 'com.android.settings', 'com.example.pillbox', 'launcherkit.dialer']
+```
