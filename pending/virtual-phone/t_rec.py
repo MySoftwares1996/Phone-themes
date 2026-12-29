@@ -65,11 +65,13 @@ def edge(b=None,name='up and hold',film=12,tries=3):
         said('recents',4); MISSED.append(name); im.resize((360,791)).save(f'{S}/snap/missed-{len(MISSED)}.png')
     return im
 MISSED=[]
+def again():
+    b=Sheet('rec-again',4); home(); edge()
+    # Again, as soon as this slow phone has taken in the first way home (0.6 s on a real one).
+    sh('input keyevent KEYCODE_HOME'); time.sleep(5); note('up and hold again, at once'); up_hold(); time.sleep(5); b.add(look(),'again, still held'); up(); im=opened(); b.add(im,'again, lifted'); said(); says(ours() and pill(im),'a second one, straight after the first'); b.save()
 def recents():
     b=Sheet('rec-open',8); im=edge(b); b.add(im,'lifted'); said(); says(ours() and pill(im),'swipe up and hold opens the list')
     # Never a moment without the home screen, the cards or something between the two: a bare or black picture has no spread.
-    # At once again, as the list from just before still goes: the finger wants it back.
-    sh('input keyevent KEYCODE_HOME'); time.sleep(.6); note('up and hold again, at once'); up_hold(); time.sleep(5); b.add(look(),'again, still held'); up(); im=opened(); b.add(im,'again, lifted'); said(); says(ours() and pill(im),'a second one, straight after the first')
     b.save(); return im
 def cards():
     b=Sheet('rec-cards',8); im=edge(); b.add(im,'open'); n=listed('recentsLocked') or []
@@ -171,7 +173,7 @@ def running():
     """Something that runs with a whole picture for its sign and a long sentence for its name."""
     b=Strips('rec-solid',4,700); home(); box('clear'); time.sleep(2); box('solid',47); time.sleep(6); b.add('pill'); tap(X,24); time.sleep(4); b.add('its card'); tap(X,500); time.sleep(3); im=centre('notes')[-1][1]; time.sleep(3); b.add('in the centre'); a=look(); tap(328,NOTE); time.sleep(4); b.add('opened by its arrow'); says(far(a,look()),'the arrow shows more'); home(); box('clear'); b.save()
 NOTE=262
-PARTS=(setup,recents,cards,menu,ways_out,keeps,split,from_app,opening,centres,switch,buttons,signs,signs_in,running)
+PARTS=(setup,recents,again,cards,menu,ways_out,keeps,split,from_app,opening,centres,switch,buttons,signs,signs_in,running)
 if __name__=='__main__':
     want=sys.argv[1:] or [p.__name__ for p in PARTS]
     for p in PARTS:
