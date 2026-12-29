@@ -21,6 +21,9 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
+/** How many pixels a dp of the approved preview is on a bar this tall: smaller only on a very low one. */
+internal fun barUnit(bar: Int, density: Float) = density * (bar / density / 40f).coerceIn(0.62f, 1f)
+
 /**
  * The launcher's status bar as the owner approved it, on clear glass, over the whole width: the time, the internet speed
  * and the icons of the apps with a notification on the left, the black pill ([Island]) round the camera, and the signal
@@ -91,6 +94,14 @@ internal class StatusStripView(context: Context, private val island: Island) : V
   /** The camera's hole near the middle of the top edge, if the phone has one there. */
   var hole: RectF? = null
     set(value) {
+      field = value
+      invalidate()
+    }
+
+  /** How far down the middle of it all is while the phone stands upright, in pixels. */
+  var middle = 0f
+    set(value) {
+      if (field == value) return
       field = value
       invalidate()
     }
@@ -203,6 +214,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     dark = other.dark
     upright = other.upright
     hole = other.hole
+    middle = other.middle
     shade = other.shade
     apps = other.apps
     come.put(1f)
@@ -267,9 +279,9 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     canvas.drawRect(0f, 0f, width.toFloat(), h, glass)
 
     // The sizes of the approved preview, however tall the phone's own bar is; smaller only on a very low one.
-    val u = density * (h / density / 40f).coerceIn(0.62f, 1f)
+    val u = barUnit(bar, density)
     val camera = if (upright) hole else null
-    val mid = (camera?.centerY()?.takeIf { it > h * 0.25f && it < h * 0.75f } ?: (h / 2)) / u
+    val mid = (if (upright && middle > 0f) middle else h / 2) / u
     val wide = width / u
     val cx = (camera?.centerX() ?: (width / 2f)) / u
     val ink = if (dark && Color.alpha(shade) < 110) Color.rgb(11, 13, 16) else Color.WHITE

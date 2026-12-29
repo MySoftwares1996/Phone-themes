@@ -34,6 +34,7 @@ import android.widget.TextView
 import androidx.annotation.RequiresApi
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.abs
 
 /**
  * What runs on the phone, for the pill round the camera, and whose notifications wait, for the icons beside the time.
@@ -64,10 +65,27 @@ internal class Running(private val context: Context, private val told: Told) {
     val since: Long,
   )
 
+  /**
+   * The times written in a notification ("04:59"), in seconds, and when they were written. Many clocks write a new one
+   * every second in place of a clock that Android counts: two in a row tell that it runs, and which way. One that never
+   * went on is no clock: it is the time an alarm rings.
+   */
+  private class Written(
+    val at: Long,
+    val times: List<Long>,
+    /** The clock they come to, by the time since the phone was started, or 0 while they stand still. */
+    val clock: Long = 0,
+    val down: Boolean = false,
+    /** Which of the times it is, or -1 as long as none of them went on; and how long until the next one is written. */
+    val which: Int = -1,
+    val every: Long = 0,
+  )
+
   private val main = Handler(Looper.getMainLooper())
   private var thread: HandlerThread? = null
   private var worker: Handler? = null
   private val notes = LinkedHashMap<String, Note>()
+  private val written = HashMap<String, Written>()
   private val pm = context.packageManager
   private val sessions = context.getSystemService(MediaSessionManager::class.java)
   private val listener = ComponentName(context, NotificationCenterService::class.java)
@@ -81,6 +99,8 @@ internal class Running(private val context: Context, private val told: Told) {
     if (thread != null) return
     current = this
     quiet = true
+    // A look that was still to come went with the thread before: without this none would ever come again.
+    due = Long.MAX_VALUE
     thread = HandlerThread("PhoneThemesRunning", Process.THREAD_PRIORITY_DEFAULT + Process.THREAD_PRIORITY_LESS_FAVORABLE).also {
       it.start()
       worker = Handler(it.looper)
@@ -112,10 +132,12 @@ internal class Running(private val context: Context, private val told: Told) {
     val all = runCatching { service?.activeNotifications }.getOrNull()
     if (service == null || all == null) {
       notes.clear()
+      written.clear()
       if (NotificationCenterService.hasAccess(context)) NotificationCenterService.rebindIfNeeded(context)
     } else {
       val there = all.associateBy { it.key }
       notes.keys.retainAll(there.keys)
+      written.keys.retainAll(there.keys)
       there.values.sortedBy { it.postTime }.forEach(::take)
     }
     watchPlayers()
@@ -129,6 +151,7 @@ internal class Running(private val context: Context, private val told: Told) {
 
   fun removed(sbn: StatusBarNotification) = later {
     notes.remove(sbn.key)
+    written.remove(sbn.key)
     soon()
   }
 
@@ -140,7 +163,12 @@ internal class Running(private val context: Context, private val told: Told) {
     val media = isMedia(sbn.notification)
     val app = nameOf(sbn)
     val seen = weight > NotificationManager.IMPORTANCE_MIN
-    val act = if (seen && !media) runCatching { actOf(sbn, app, weight) }.onFailure { Log.w(TAG, "Pill: ${sbn.packageName} not read (${it.javaClass.simpleName})") }.getOrNull() else null
+    // A timer is wanted in the pill also where the clock keeps it out of the status bar.
+    val clock = isClock(sbn)
+    unread = ""
+    val act = if ((seen || (clock && weight == NotificationManager.IMPORTANCE_MIN)) && !media) runCatching { actOf(sbn, app, weight) }
+      .onFailure { Log.w(TAG, "Pill: ${sbn.packageName} not read (${it.javaClass.simpleName})") }.getOrNull()?.takeIf { seen || it.timed } else null
+    if (clock) tellOfClock(sbn, act)
     // The same thing goes on: it does not begin anew with every word its app changes.
     val since = before?.takeIf { it.act?.id == act?.id }?.since ?: SystemClock.elapsedRealtime()
     notes[sbn.key] = Note(
@@ -170,6 +198,28 @@ internal class Running(private val context: Context, private val told: Told) {
     return if (calls) RecentsOverride.DIALER else sbn.packageName
   }
 
+  /**
+   * A clock, a stopwatch or a recorder. Not all of them say that theirs goes on (Google's Clock does not), and only
+   * these are believed without it: an offer that ends in ten minutes counts down as well.
+   */
+  private fun isClock(sbn: StatusBarNotification) = CLOCKS.containsMatchIn(sbn.packageName) || sbn.notification.category in CLOCK_KINDS
+
+  private val toldOf = HashMap<String, Long>()
+
+  /** For the problem report, as every maker's clock is another: how its notification is made. No word of it is kept. */
+  private fun tellOfClock(sbn: StatusBarNotification, act: Act?) {
+    val n = sbn.notification
+    @Suppress("DEPRECATION")
+    val own = listOfNotNull("small".takeIf { n.contentView != null }, "big".takeIf { n.bigContentView != null })
+    val made = "Pill: ${sbn.packageName} ${if (act == null) "is no timer" else if (act.held >= 0) "stands" else if (act.clock != 0L) "runs" else "is on"}, flags ${n.flags.toString(16)}, " +
+      "${n.category ?: "no kind"}, ${n.extras.getString(Notification.EXTRA_TEMPLATE).orEmpty().substringAfterLast('$').ifEmpty { "plain" }}, own pages $own$unread"
+    // Again now and then while it runs: the phone's log does not go back far.
+    val at = SystemClock.elapsedRealtime()
+    if (toldOf.size > 30 || at - (toldOf[made] ?: -TELL_MS) < TELL_MS) return
+    toldOf[made] = at
+    Log.w(TAG, made)
+  }
+
   private fun channelOf(n: Notification) = if (Build.VERSION.SDK_INT >= 26) n.channelId.orEmpty() else ""
 
   private fun line(extras: Bundle, vararg keys: String) =
@@ -179,7 +229,10 @@ internal class Running(private val context: Context, private val told: Told) {
   private fun actOf(sbn: StatusBarNotification, app: String, weight: Int): Act? {
     val n = sbn.notification
     val x = n.extras
-    if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return null
+    val clock = isClock(sbn)
+    // The head of a group only repeats what is in it; some clocks have nothing but the head.
+    val head = n.flags and Notification.FLAG_GROUP_SUMMARY != 0
+    if (head && !clock) return null
     val own = sbn.packageName == context.packageName
     val channel = channelOf(n)
     val ongoing = sbn.isOngoing || n.flags and Notification.FLAG_FOREGROUND_SERVICE != 0
@@ -200,7 +253,7 @@ internal class Running(private val context: Context, private val told: Told) {
     if (Build.VERSION.SDK_INT >= 36 && ongoing) Newest.read(context, n, a)
 
     // A clock Android counts by itself.
-    if (!a.timed && ongoing && x.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER) && n.`when` > 0) {
+    if (!a.timed && (ongoing || clock) && x.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER) && n.`when` > 0) {
       a.clock = SystemClock.elapsedRealtime() + n.`when` - System.currentTimeMillis()
       a.down = x.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN)
     }
@@ -211,7 +264,7 @@ internal class Running(private val context: Context, private val told: Told) {
       else if (most > 0 && at in 0 until most) a.part = at / most.toFloat()
     }
     // Drawn by the app itself: its clock, its bar and its words are in its own little page.
-    val drawn = if (ongoing && !a.timed && a.part < 0) drawn(sbn) else null
+    val drawn = if ((ongoing || clock) && !a.timed && a.part < 0) drawn(sbn) else null
     if (drawn != null) {
       if (drawn.clock != 0L) {
         a.down = drawn.down
@@ -228,12 +281,16 @@ internal class Running(private val context: Context, private val told: Told) {
     val said = (listOf(a.title, a.text, line(x, Notification.EXTRA_BIG_TEXT), line(x, Notification.EXTRA_SUB_TEXT), line(x, Notification.EXTRA_INFO_TEXT)) + drawn?.words.orEmpty())
       .filter { it.isNotEmpty() }.distinct()
     val all = said.joinToString(" \n")
+    val guides = ongoing && n.category == Notification.CATEGORY_NAVIGATION
+    // The score is what counts in a match, not how long it has been played, and on the way how long it still takes.
+    val other = guides || PLAYED.containsMatchIn(all) || ON_THE_WAY.containsMatchIn(all)
+    if (!a.timed && !call && (clock || (ongoing && a.part < 0 && !other))) read(sbn, said, a)
+    if (head && !a.timed) return null
     // How many steps were walked today is no load that will be done.
     if (!a.timed && a.steps == 0 && !live && a.part >= 0 && STEPS_WALKED.containsMatchIn(all)) return null
 
-    val guides = ongoing && n.category == Notification.CATEGORY_NAVIGATION
     if (a.value.isEmpty() && !a.timed && !call && ongoing && (a.part < 0 || a.steps > 0)) a.value = valueIn(said, all, guides || live || a.steps > 0)
-    val kind = ongoing && (guides || n.category in KINDS)
+    val kind = ongoing && (guides || n.category in KINDS || (clock && TIMERS.containsMatchIn(all)))
     if (!(call || recording || a.timed || a.part >= 0 || a.busy || a.value.isNotEmpty() || live || kind)) return null
 
     // One of each kind for an app: ten downloads are one ring.
@@ -268,6 +325,61 @@ internal class Running(private val context: Context, private val told: Told) {
 
   private fun max0(v: Long) = v.coerceAtLeast(0)
 
+  /** A clock whose app writes the time itself, over and over. */
+  private fun read(sbn: StatusBarNotification, said: List<String>, a: Act) {
+    val times = said.flatMap { one ->
+      TIME.findAll(one).map { t -> (t.groupValues[1].toLongOrNull() ?: 0) * 3600 + t.groupValues[2].toLong() * 60 + t.groupValues[3].toLong() }.toList()
+    }
+    if (times.isEmpty()) {
+      written.remove(sbn.key)
+      return
+    }
+    val at = SystemClock.elapsedRealtime() - max0(System.currentTimeMillis() - sbn.postTime)
+    val before = written[sbn.key]
+    val now = when {
+      before == null || before.times.size != times.size -> Written(at, times)
+      // Read once more, or only its buttons are new.
+      at - before.at < 400 && before.times == times -> before
+      else -> step(before, at, times)
+    }
+    written[sbn.key] = now
+    if (now.which < 0) return
+    a.down = now.down
+    // It would have written the next one long ago: it was stopped.
+    if (now.clock == 0L || SystemClock.elapsedRealtime() - now.at > stale(now.every)) a.held = times[now.which] * 1000
+    else {
+      a.clock = now.clock
+      a.written = now.every
+      a.told = now.at
+    }
+    // The card shows the time large: it is not said a second time.
+    fun bare(words: String) = words.isNotEmpty() && TIME.replace(words, "").isBlank()
+    if (bare(a.text)) a.text = ""
+    if (bare(a.title)) {
+      a.title = a.text
+      a.text = ""
+    }
+  }
+
+  private fun stale(every: Long) = every * 2 + 500
+
+  /** Whether one of the times went on as the time itself did; the one that did so before is asked first. */
+  private fun step(before: Written, at: Long, times: List<Long>): Written {
+    val passed = at - before.at
+    val still = Written(at, times, 0, before.down, before.which)
+    if (passed !in 0..MINUTE_MS + 5000) return still
+    val which = (listOf(before.which) + times.indices).firstOrNull { i ->
+      if (i < 0) return@firstOrNull false
+      val went = abs(times[i] - before.times[i]) * 1000
+      went > 0 && abs(went - passed) <= 1400
+    } ?: return still
+    val down = times[which] < before.times[which]
+    // A little ahead when it counts up, so that it never falls back to the second before.
+    val clock = if (down) at + times[which] * 1000 else at - times[which] * 1000 - 300
+    val steady = before.clock != 0L && before.down == down && before.which == which && abs(clock - before.clock) < 700
+    return Written(at, times, if (steady) before.clock else clock, down, which, passed.coerceAtLeast(1000))
+  }
+
   /** The few words that say how far it is: a time, a way, a score. [sure]: it is known to run. */
   private fun valueIn(said: List<String>, all: String, sure: Boolean): String {
     if (!sure && !ON_THE_WAY.containsMatchIn(all) && !PLAYED.containsMatchIn(all)) return ""
@@ -286,12 +398,15 @@ internal class Running(private val context: Context, private val told: Told) {
   /** What an app has drawn itself. */
   private class Drawn(val clock: Long, val down: Boolean, val goes: Boolean, val part: Float, val words: List<String>)
 
+  /** Why an app's own page could not be read, for the problem report. */
+  private var unread = ""
+
   private fun drawn(sbn: StatusBarNotification): Drawn? {
     val n = sbn.notification
     @Suppress("DEPRECATION")
     val pages = listOfNotNull(n.bigContentView, n.contentView)
     for (page in pages) {
-      val root = runCatching { page.apply(context, FrameLayout(context)) }.getOrNull() ?: continue
+      val root = runCatching { page.apply(context, FrameLayout(context)) }.onFailure { unread = " not read: ${it.javaClass.simpleName}" }.getOrNull() ?: continue
       var clock: Chronometer? = null
       var bar: ProgressBar? = null
       val words = mutableListOf<Pair<Float, String>>()
@@ -571,6 +686,15 @@ internal class Running(private val context: Context, private val told: Told) {
       val a = note.act ?: continue
       if (a.app in hidden) continue
       a.since = note.since
+      // The app writes this clock itself and has stopped doing so: it stands still where it was last seen.
+      if (a.written > 0 && a.clock != 0L) {
+        val quietFor = now - a.told
+        val most = stale(a.written)
+        if (quietFor > most) {
+          a.held = max0(if (a.down) a.clock - a.told else a.told - a.clock)
+          a.clock = 0
+        } else again(most - quietFor + 50)
+      }
       // Over again in a moment: not worth a look.
       val wait = when {
         quiet || a.call || a.timed || a.value.isNotEmpty() -> 0L
@@ -623,6 +747,14 @@ internal class Running(private val context: Context, private val told: Told) {
       PlaybackState.STATE_REWINDING, PlaybackState.STATE_SKIPPING_TO_NEXT, PlaybackState.STATE_SKIPPING_TO_PREVIOUS, PlaybackState.STATE_SKIPPING_TO_QUEUE_ITEM)
     /** Something with one of these goes on, whatever its app says of it. */
     private val KINDS = setOf(Notification.CATEGORY_NAVIGATION, Notification.CATEGORY_PROGRESS, "stopwatch", "workout")
+
+    private const val MINUTE_MS = 60_000L
+    private const val TELL_MS = 10 * MINUTE_MS
+    private val CLOCKS = Regex("clock|timer|stopwatch|record|voicenote|voicememo", RegexOption.IGNORE_CASE)
+    private val CLOCK_KINDS = setOf(Notification.CATEGORY_ALARM, "stopwatch")
+    private val TIMERS = Regex("\\b(timers?|stop ?watch|count ?down|laps?|recording)\\b", RegexOption.IGNORE_CASE)
+    /** "4:59" or "1:04:59", but no time of day with its AM or PM. */
+    private val TIME = Regex("(?<![\\d:.,])(?:(\\d{1,2}):)?(\\d{1,2}):([0-5]\\d)(?![\\d:])(?!\\s?[ap]\\.?m\\b)", RegexOption.IGNORE_CASE)
 
     private val SPACES = Regex("\\s+")
     private val ENDS = Regex("\\b(hang ?up|end|end call|leave|disconnect)\\b", RegexOption.IGNORE_CASE)

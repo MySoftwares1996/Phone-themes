@@ -3,9 +3,12 @@ package expo.modules.launcherkit
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.Shader
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -56,6 +59,9 @@ internal class Act(var id: String) {
   var down = false
   /** The clock stands still at this many thousandths. */
   var held = -1L
+  /** Its app writes the time itself, once in so many thousandths of a second and last at [told]; 0 when Android counts it. */
+  var written = 0L
+  var told = 0L
   var song: Song? = null
   /** The icon of the app that plays it, on the song's card. */
   var badge: Pic? = null
@@ -122,6 +128,10 @@ internal class Act(var id: String) {
     }
   }
 }
+
+/** Half the small pill's height, and how far its light line goes out beyond the black, in dp. */
+internal const val PILL_HALF = 14.5f
+internal const val PILL_EDGE = 1.25f
 
 /**
  * The black pill round the camera with everything that is running in it, as the owner approved it: small round the
@@ -680,7 +690,7 @@ internal class Island(private val context: Context, private val home: Home) {
   fun draw(c: Canvas, scale: Float, middle: Float, mid: Float, wide: Float) {
     u = scale
     cx = middle
-    top = mid - 14.5f
+    top = mid - PILL_HALF
     screen = wide
     val p = puff.x
     val w = w.x + p * 7
@@ -690,6 +700,7 @@ internal class Island(private val context: Context, private val home: Home) {
     beside(c)
     c.save()
     c.translate(cx - w / 2, y)
+    edge(c, 0f, 0f, w, h, r, 1f)
     fill.color = Color.BLACK
     c.drawRoundRect(0f, 0f, w, h, r, r, fill)
     clip.reset()
@@ -731,6 +742,24 @@ internal class Island(private val context: Context, private val home: Home) {
     others(c)
   }
 
+  private val light = LinearGradient(0f, 0f, 0f, 1f, Color.argb(184, 255, 255, 255), Color.argb(118, 255, 255, 255), Shader.TileMode.CLAMP)
+  private val lies = Matrix()
+  private val rim = Paint(Paint.ANTI_ALIAS_FLAG)
+
+  /**
+   * The thin light line round something black, the brighter the higher: without it the pill can't be told from a dark
+   * wallpaper. Drawn first, so that the black on top of it leaves only what is outside.
+   */
+  private fun edge(c: Canvas, l: Float, t: Float, r: Float, b: Float, round: Float, strength: Float) {
+    if (strength <= 0.004f) return
+    lies.setScale(1f, b - t)
+    lies.postTranslate(0f, t)
+    light.setLocalMatrix(lies)
+    rim.shader = light
+    rim.alpha = (255 * strength).toInt()
+    c.drawRoundRect(l - PILL_EDGE, t - PILL_EDGE, r + PILL_EDGE, b + PILL_EDGE, round + PILL_EDGE, round + PILL_EDGE, rim)
+  }
+
   /** The next one that runs, in a round one that comes out from under the pill. */
   private fun beside(c: Canvas) {
     val b = round.x
@@ -741,6 +770,7 @@ internal class Island(private val context: Context, private val home: Home) {
     c.save()
     c.translate(cx + small.x / 2 + between(-12f, 19.5f, b), top + 14.5f)
     c.scale(k, k)
+    edge(c, -14.5f, -14.5f, 14.5f, 14.5f, 14.5f, 1f)
     fill.color = Color.BLACK
     c.drawCircle(0f, 0f, 14.5f, fill)
     val q = part(roundSwap.x) * part(b * 1.5f - 0.5f)
@@ -766,6 +796,7 @@ internal class Island(private val context: Context, private val home: Home) {
       c.save()
       c.translate(rowAt(i, others.size), y)
       c.scale(k, k)
+      edge(c, -19f, -19f, 19f, 19f, 19f, part(o))
       fill.color = ink(Color.BLACK, o)
       c.drawCircle(0f, 0f, 19f, fill)
       icon(c, other, -12f, -12f, 24f, 6.8f, part(o))

@@ -104,6 +104,8 @@ jobs:
         # nothing each time. The tests run on the APK exactly as before.
         with:
           cache-read-only: false
+          # The open cache, as in android-apk.yml.
+          cache-provider: basic
 
       - name: Generate native Android project
         if: steps.apk.outputs.cache-hit != 'true'

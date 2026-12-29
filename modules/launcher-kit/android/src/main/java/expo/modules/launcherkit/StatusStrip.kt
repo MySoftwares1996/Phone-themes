@@ -15,6 +15,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Picture
 import android.graphics.PixelFormat
 import android.graphics.Rect
@@ -42,6 +43,7 @@ import android.view.inspector.WindowInspector
 import androidx.annotation.RequiresApi
 import java.util.concurrent.Executors
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.sqrt
 
 /**
@@ -108,6 +110,10 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     // The strips at the top edge come and go with it, and what lies on top is touched first.
     if (key == "setting:${TopSwipe.SETTING}") main.postDelayed({ touchable(true) }, 100)
     if (key == "setting:pillHidden") running.read()
+    if (key == "setting:$DOWN") main.post {
+      view?.middle = middle(view?.hole)
+      posed()
+    }
   }
 
   fun start() {
@@ -199,7 +205,10 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
   }
 
   /** As far down as the pill reaches, and no further. */
-  private fun reach() = if (island.large) maxOf(size.bar, (LARGE_DP * density).toInt()) else size.bar
+  private fun reach(): Int {
+    val foot = ceil((view?.middle ?: middle(camera())) + (PILL_HALF + PILL_EDGE + 2) * barUnit(size.bar, density)).toInt()
+    return maxOf(size.bar, foot, if (island.large) size.bar / 2 + (LARGE_DP * density).toInt() else 0)
+  }
 
   private fun add(): StatusStripView? {
     val made = StatusStripView(service, island)
@@ -207,6 +216,7 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     made.now = readings.now
     made.apps = icons
     made.hole = camera()
+    made.middle = middle(made.hole)
     made.upright = upright()
     made.visibility = View.INVISIBLE
     val params = params(
@@ -1135,8 +1145,36 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
       ?.let { RectF(it) }
   }.getOrNull()
 
+  /**
+   * How far down the middle of the bar is, and of the pill round the camera, in pixels. The rectangle a phone gives for its
+   * camera often begins at the screen's very edge, so the middle of that is above the camera's own, which then sticks out
+   * under the pill: all of it goes a little lower, but stays in the bar. Where the phone tells the hole's real shape, no
+   * higher than that. A number of dp kept as "pillDown" goes before all this.
+   */
+  private fun middle(hole: RectF?): Float {
+    val u = barUnit(size.bar, density)
+    val said = hole?.centerY()?.takeIf { it > size.bar * 0.25f && it < size.bar * 0.75f } ?: (size.bar / 2f)
+    val own = prefs.getString("setting:$DOWN", null)?.toFloatOrNull()
+    if (own != null) return said + own.coerceIn(-8f, 16f) * u
+    val low = minOf(said + DOWN_DP * u, maxOf(said, size.bar - (PILL_HALF + PILL_EDGE) * u))
+    return maxOf(low, hole?.let(::lens) ?: 0f)
+  }
+
+  /** The middle of the hole's real shape, where Android tells it and it does not hang on the screen's edge. */
+  private fun lens(hole: RectF): Float? = runCatching {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+    val all = windows.maximumWindowMetrics.windowInsets.displayCutout?.cutoutPath ?: return null
+    val near = Path().apply { addRect(hole, Path.Direction.CW) }
+    if (!near.op(all, Path.Op.INTERSECT) || near.isEmpty) return null
+    val shape = RectF().also { @Suppress("DEPRECATION") near.computeBounds(it, true) }
+    shape.centerY().takeIf { shape.top > 1f && shape.height() > 6 * density && it < size.bar * 0.8f }
+  }.getOrNull()
+
   companion object {
     const val SETTING = "statusBar"
+    /** How much lower than the middle of the camera's rectangle, in dp; without it [DOWN_DP]. */
+    private const val DOWN = "pillDown"
+    private const val DOWN_DP = 4f
     private const val TAG = "PhoneThemes"
     /** Lighter than this: black words. */
     private const val LIGHT = 150

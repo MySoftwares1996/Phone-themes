@@ -5,16 +5,30 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 
 ## Parked now
 
-- `round-under-card.patch`: on a phone whose status bar is much taller than the owner's (90 dp on the virtual phone; the
-  owner's is 40 dp), the small round ones under the open music card were cut off at the bottom. The owner's phone has the
-  room, so this waits for the next APK.
-- `pill-after-switching.patch`: with the status bar switched off and on again, the pill and the apps' icons may stop
-  following what runs: `Running.stop()` drops the waiting refresh but leaves its time, so `soon()` never asks for another.
-  Found by reading the code; neither the fault nor the fix has been tried on a phone or the virtual phone yet.
+Nothing.
+
+## In the APK the owner asked for on 29 Dec (the third that day)
+
+OTA updates from this code reach only that APK (fingerprint `c5d05234430fda54baa64815ea8b25d1366ec482`). The owner approved the look on the page "Black pill preview":
+- A thin light line goes round the black pill, the round one beside it, the open card and the round ones under it: black on
+  the dark wallpapers could not be told from them.
+- The whole bar (time, icons and pill) sits 4 dp lower, so that the camera no longer sticks out under the pill; where the
+  phone tells the hole's real shape and that is lower still, as low as that. `setting:pillDown` (dp, not in Settings yet)
+  goes before it: an air update can set another height or bring a switch for it.
+- With the status bar switched off and on again, the pill and the apps' icons could stop following what runs (`Running.kt`).
+- The small round ones under the open music card are no longer cut off on a phone with a much taller status bar.
+- Timers, stopwatches and recorders of any clock app show in the pill (`Running.kt`). Google's Clock does not mark its timer
+  as going on, so it was left out; others write the time as plain words every second, which is now followed as a clock.
+  The owner's phone (ColorOS) was not at hand: how its Clock hands a timer over is unknown. If it still does not show, the
+  problem report has a line "Pill: <the clock's package> …" that says how its notification is made, without its words. No
+  such line while a timer runs means that this Clock posts no notification at all (realme's has a "Live Alert" instead).
+- Expo 58.1.5 and all packages under it. `expo-file-system` is a listed dependency now.
+
+It also brings the swipe that clears one notification in Notification Center; that is JavaScript, an air update can change it.
 
 ## In the APK the owner asked for on 29 Dec (the second that day)
 
-OTA updates from this code reach only that APK (fingerprint `2d0a071dcf290d9a17c96314a08e8e2a7c2fae0b`). The owner approved the look on the page "Status bar preview":
+That APK has the fingerprint `2d0a071dcf290d9a17c96314a08e8e2a7c2fae0b`. The owner approved the look on the page "Status bar preview":
 - The status bar uses its whole width: the time, the internet speed, the icons of the apps with a notification (stacked),
   the signal of both SIMs, Wi-Fi or 4G/5G (only on the mobile network) and the battery. Its own letters (Roboto, in
   `modules/launcher-kit/android/src/main/assets/launcherkit`), and the preview's sizes on every phone.
