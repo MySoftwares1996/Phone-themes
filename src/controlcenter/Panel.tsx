@@ -17,7 +17,8 @@ import { Controls } from './Controls';
 import { holding } from './HoldPopup';
 import { controlCenter } from './native';
 import { Now } from './Now';
-import { along, isAcross, Row } from './row';
+import { along, isAcross, Row, turning } from './row';
+import { onCard } from './SwipeAway';
 import { storedOptions } from '../settings/stored';
 
 export type PanelKind = 'notifications' | 'controls';
@@ -133,7 +134,8 @@ const Page = memo(function Page({ kind, row, list, shown, still, bottom, onClose
 /**
  * The launcher's own Notification Center and Control Center, pulled down over the home screen. They are the first two
  * pages of one row (see `Row`): a swipe to the left goes from Notification Center to Control Center and on to its
- * further shortcuts, a swipe to the right goes back the same way. No other swipe turns anything.
+ * further shortcuts, a swipe to the right goes back the same way. No other swipe turns anything. On Notification Center,
+ * where a swipe to the right leads nowhere, it clears the notification it began on.
  * `blurred`: the phone is blurring what is behind the window, so they are frosted clear glass. Where it isn't, the
  * background is hidden.
  */
@@ -204,11 +206,16 @@ export function Panel({ kind: opened, onClose: closed, blurred }: { kind: PanelK
     return PanResponder.create({
       onStartShouldSetPanResponderCapture: ({ nativeEvent }) => {
         down = { x: nativeEvent.pageX, at: nativeEvent.timestamp };
+        onCard.now = false;
         return false;
       },
       onMoveShouldSetPanResponderCapture: (_, g) => {
         if (holding.now || row.still) return false;
-        if (isAcross(g.dx, g.dy)) way = 'across';
+        if (isAcross(g.dx, g.dy)) {
+          // To the right of the first page there is nothing: there a notification under the finger is swiped off.
+          if (onCard.now && row.page === 0 && !turning.now && (g.dx > 0 || row.last === 0)) return false;
+          way = 'across';
+        }
         // g.y0 is only filled in once the gesture is taken (it is 0 here): where the finger is now, less how far it came.
         else if (isUp(g.dx, g.dy) && beganLow(g, Dimensions.get('window').height) && atEnd(lists[row.page === 0 ? 'notifications' : 'controls'])) way = 'up';
         else return false;

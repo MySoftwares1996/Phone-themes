@@ -715,7 +715,7 @@ test('one app\u2019s notifications can be cleared from its card', async () => {
   expect(shows('three')).toBe(true);
 });
 
-test('one notification is cleared by touch and hold or by its arrow, a closed stack all at once', async () => {
+test('one notification is cleared by touch and hold, a closed stack all at once, and behind the arrow is no Clear', async () => {
   const kit = jest.requireMock('../modules/launcher-kit').LauncherKit;
   const gone: string[] = [];
   const n = (key: string, packageName = key) => ({ key, packageName, appName: packageName, title: key, text: '', postTime: 1, secret: false, clearable: true });
@@ -728,6 +728,9 @@ test('one notification is cleared by touch and hold or by its arrow, a closed st
   await press('Clear');
   expect(gone).toEqual(['one']);
   await press('Show details of two');
+  expect(shows('Snooze 1 hour')).toBe(true);
+  expect(r!.root.findAll((x) => typeof x.type === 'string' && x.props.children === 'Clear')).toEqual([]);
+  await act(async () => cards()[0].props.onLongPress());
   await press('Clear');
   expect(gone).toEqual(['one', 'two']);
   // A screen reader has it as an action of the card.
@@ -736,6 +739,89 @@ test('one notification is cleared by touch and hold or by its arrow, a closed st
   await act(async () => cards()[0].props.onLongPress());
   await press('Clear all 3');
   expect(gone).toEqual(['one', 'two', 'three', 'a1', 'a2', 'a3']);
+});
+
+/**
+ * A finger on the `index`th notification of the open panel, `dx` across in `steps`. The panel is asked before the card
+ * under it, as React Native does. Says who took the swipe.
+ */
+async function onNotification(index: number, dx: number, { dy = 0, steps = 10, rest = 0 } = {}) {
+  const [panel, ...cards] = r!.root.findAll((v) => typeof v.type === 'string' && !!v.props.onMoveShouldSetResponder).map((v) => v.props);
+  const card = cards[index];
+  const began = Date.now();
+  let last = { x: 90, y: 400 };
+  const at = (part: number) => {
+    const now = { x: 90 + dx * part, y: 400 + dy * part };
+    const time = Date.now() - began + 1;
+    const touch = {
+      touchActive: true, startPageX: 90, startPageY: 400, startTimeStamp: 1, currentPageX: now.x, currentPageY: now.y, currentTimeStamp: time,
+      previousPageX: last.x, previousPageY: last.y, previousTimeStamp: time - 8,
+    };
+    last = now;
+    return {
+      nativeEvent: { pageX: now.x, pageY: now.y, timestamp: time, touches: [touch] },
+      touchHistory: { touchBank: [touch], numberActiveTouches: 1, indexOfSingleActiveTouch: 0, mostRecentTimeStamp: time },
+    };
+  };
+  let owner: typeof panel | undefined;
+  await act(async () => {
+    const start = at(0);
+    for (const v of [panel, card]) expect(v.onStartShouldSetResponderCapture(start)).toBe(false);
+    for (let i = 1; i <= steps; i++) {
+      jest.advanceTimersByTime(8);
+      const e = at(i / steps);
+      if (owner) owner.onResponderMove(e);
+      else {
+        if (panel.onMoveShouldSetResponderCapture(e)) owner = panel;
+        else if (!card.onMoveShouldSetResponderCapture(e) && card.onMoveShouldSetResponder(e)) owner = card;
+        owner?.onResponderGrant(e);
+      }
+    }
+    jest.advanceTimersByTime(rest);
+    owner?.onResponderRelease(at(1));
+  });
+  await settle(1000);
+  return owner === undefined ? 'nobody' : owner === panel ? 'panel' : 'card';
+}
+
+test('a swipe to the right clears the one notification under the finger, one to the left still leads to Control Center', async () => {
+  const kit = jest.requireMock('../modules/launcher-kit').LauncherKit;
+  const n = (key: string, packageName = key, clearable = true) => ({ key, packageName, appName: packageName, title: `${key} title`, text: '', postTime: 1, secret: false, clearable });
+  const there = [n('one'), n('two'), n('c1', 'Chat'), n('c2', 'Chat'), n('kept', 'kept', false)];
+  const gone: string[] = [];
+  Object.assign(kit, { getNotifications: () => there, dismissNotification: (k: string) => gone.push(k) });
+  await act(async () => {
+    r = create(<Panel kind="notifications" onClose={() => {}} />);
+  });
+  await settle(1000);
+  expect(shows('one title')).toBe(true);
+  // Too short a way, straight down, or taken back: it stays.
+  expect(await onNotification(0, 60, { steps: 20, rest: 100 })).toBe('card');
+  expect(await onNotification(0, 20, { dy: 200 })).toBe('nobody');
+  expect(gone).toEqual([]);
+  // Far enough: that one, and no other.
+  expect(await onNotification(0, 250)).toBe('card');
+  expect(gone).toEqual(['one']);
+  expect([shows('one title'), shows('two title'), inNotifications()]).toEqual([false, true, true]);
+  // A quick flick that a busy phone tells of in one step.
+  expect(await onNotification(0, 70, { steps: 1 })).toBe('card');
+  expect(gone).toEqual(['one', 'two']);
+  // Of a closed stack only the one on top, and the next comes up; one that Android keeps is put away for a day.
+  await onNotification(0, 250);
+  expect(gone).toEqual(['one', 'two', 'c1']);
+  expect([shows('c1 title'), shows('c2 title')]).toEqual([false, true]);
+  await onNotification(0, 250);
+  expect(gone).toEqual(['one', 'two', 'c1', 'c2']);
+  mockCalls.length = 0;
+  await onNotification(0, 250);
+  expect(mockCalls).toContainEqual(['snooze', 'kept', 1440]);
+  expect(shows('kept title')).toBe(true);
+  // To the left the page turns, also with the finger on a notification, and nothing is cleared.
+  expect(await onNotification(0, -250)).toBe('panel');
+  await settle(1500);
+  expect(inControls()).toBe(true);
+  expect(gone).toHaveLength(4);
+  kit.getNotifications = () => [];
 });
 
 test('holding a notification can block its app here, and it can be shown again', async () => {

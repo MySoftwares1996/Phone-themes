@@ -25,6 +25,7 @@ import { controlCenter, readSaved } from './native';
 import { Button, local } from './parts';
 import { turning } from './row';
 import { Soft } from './Soft';
+import { SwipeAway } from './SwipeAway';
 
 /** Apps in the order of their newest notification. */
 export function byApp(items: AppNotification[]): AppNotification[][] {
@@ -37,8 +38,8 @@ export function byApp(items: AppNotification[]): AppNotification[][] {
   return [...groups.values()];
 }
 
-/** The sending app's own buttons and an answer typed here where it allows one, snooze, and clear. */
-export function Actions({ n, onSnoozed, onClear }: { n: AppNotification; onSnoozed: () => void; onClear: () => void }) {
+/** The sending app's own buttons and an answer typed here where it allows one, and snooze. A swipe clears it. */
+export function Actions({ n, onSnoozed }: { n: AppNotification; onSnoozed: () => void }) {
   const [replying, setReplying] = useState<number | null>(null);
   const [text, setText] = useState('');
   const [result, setResult] = useState('');
@@ -57,12 +58,14 @@ export function Actions({ n, onSnoozed, onClear }: { n: AppNotification; onSnooz
       <Text numberOfLines={1} style={[styles.actionText, main && styles.mainText]}>{title}</Text>
     </Pressable>
   );
+  const own = cc?.notificationAction ? (n.actions ?? []) : [];
+  const snooze = n.clearable && !!cc?.snoozeNotification;
+  if (!own.length && !snooze) return null;
   return (
     <>
       <View style={local.actions}>
-        {!!cc?.notificationAction && (n.actions ?? []).map((a, i) => chip(a.index, a.title, () => (a.reply ? setReplying(a.index) : press(a.index, '')), i === 0))}
-        {n.clearable && !!cc?.snoozeNotification && chip('snooze', 'Snooze 1 hour', () => cc.snoozeNotification(n.key, 60) && onSnoozed())}
-        {chip('clear', 'Clear', onClear)}
+        {own.map((a, i) => chip(a.index, a.title, () => (a.reply ? setReplying(a.index) : press(a.index, '')), i === 0))}
+        {snooze && chip('snooze', 'Snooze 1 hour', () => cc!.snoozeNotification(n.key, 60) && onSnoozed())}
       </View>
       {replying !== null && (
         <>
@@ -84,15 +87,15 @@ const PUT_AWAY_MINUTES = 24 * 60;
 const CALL = /^(hang ?up|end( call)?|answer|decline)$/i;
 const CALL_OR_ALARM = /(incallui|dialer|telecom|deskclock|alarmclock)/i;
 
-/** A call, an alarm or the music that is playing: "Clear all" leaves these; only their own "Clear" takes them off. */
+/** A call, an alarm or the music that is playing: "Clear all" leaves these; only a swipe of their own takes them off. */
 export function isLive(n: AppNotification, playing: string | undefined): boolean {
   if (n.clearable) return false;
   return n.packageName === playing || CALL_OR_ALARM.test(n.packageName) || !!n.actions?.some((a) => CALL.test(a.title.trim()));
 }
 
 /**
- * What is on the phone at this moment, by app: tap to open, touch and hold for more. A swipe across it belongs to the
- * page, which goes on to Control Center. `shown`: false while that one is on show.
+ * What is on the phone at this moment, by app: tap to open, touch and hold for more, swipe one to the right to clear
+ * it. A swipe to the left belongs to the page, which goes on to Control Center. `shown`: false while that one is on show.
  */
 export function Now({ items: all, onOpened, shown: onShow = true }: { items: AppNotification[]; onOpened: () => void; shown?: boolean }) {
   const [access, setAccess] = useState(() => !!LauncherKit?.hasNotificationAccess());
@@ -233,12 +236,17 @@ export function Now({ items: all, onOpened, shown: onShow = true }: { items: App
           </Soft>
         </View>
         {/* As on an iPhone, the buttons stay out of sight until the notification is opened by its arrow. */}
-        {open && <Actions n={n} onSnoozed={() => gone([n])} onClear={() => clear([n])} />}
+        {open && <Actions n={n} onSnoozed={() => gone([n])} />}
       </View>
     );
   };
 
-  const card = (n: AppNotification, behind?: AppNotification[]) => <View style={[styles.card, pane]}>{entry(n, behind)}</View>;
+  /** A card that slides off to clear the one notification on it. In a closed stack the next one then comes up. */
+  const card = (n: AppNotification, behind?: AppNotification[]) => (
+    <SwipeAway key={id(n)} onClear={() => clear([n])}>
+      <View style={[styles.card, pane]}>{entry(n, behind)}</View>
+    </SwipeAway>
+  );
 
   /** One app's notifications: a single card, a stack of them as on an iPhone, or the stack fanned open. */
   const stacked = (group: AppNotification[]) => {
