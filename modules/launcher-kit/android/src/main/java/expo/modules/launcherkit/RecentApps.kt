@@ -360,6 +360,8 @@ internal object RecentApps : RecentsView.Owner {
       view = v
       service = own
       turn++
+      // Asked for before it has the say over Android's own bar: that one came up under ours for a moment else.
+      if (Build.VERSION.SDK_INT >= 30 && OwnScreens.strip?.working == true) v.windowInsetsController?.hide(WindowInsets.Type.statusBars())
       if (Build.VERSION.SDK_INT >= 33) runCatching {
         v.findOnBackInvokedDispatcher()?.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, back as OnBackInvokedCallback)
       }

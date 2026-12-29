@@ -1,8 +1,8 @@
 # Testing status
 
-**30 Dec, 01:39 AM** (India time), renewed every 5 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
+**30 Dec, 01:40 AM** (India time), renewed every 5 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
-**8 of 41 passed**, 0 failed, 16 repaired and to be tried again, 14 being tested, 3 waiting.
+**10 of 41 passed**, 0 failed, 16 repaired and to be tried again, 12 being tested, 3 waiting.
 
 - Now: rec5 is built and tested on two virtual phones, half of the tests each; the app is compiled fully there first, as the phone stood still for ten seconds at a time
 - Test version: rec5 (code of 30 Dec, 1:25 am)
@@ -29,8 +29,8 @@
 | R1 | Swipe up and hold opens the list | ✅ passed |  (30 Dec, 01:39 AM) |
 | R2 | No disturbance between the swipe and the list: the home screen goes back with the finger | 🔵 being tested |  (30 Dec, 01:15 AM) |
 | R3 | The list opens again straight after it was closed | ✅ passed |  (30 Dec, 01:39 AM) |
-| R4 | Swipe a card up: closed | 🔵 being tested |  (30 Dec, 01:15 AM) |
-| R5 | Swipe a card down: locked, once more: unlocked; a locked one can’t be closed | 🔵 being tested |  (30 Dec, 01:15 AM) |
+| R4 | Swipe a card up: closed | ✅ passed |  (30 Dec, 01:40 AM) |
+| R5 | Swipe a card down: locked, once more: unlocked; a locked one can’t be closed | ✅ passed |  (30 Dec, 01:40 AM) |
 | R6 | “Close all” at the bottom closes all but the locked ones | 🔵 being tested |  (30 Dec, 01:15 AM) |
 | R7 | Touch and hold, three dots: the menu; Back shuts only the menu | ✅ passed |  |
 | R8 | Menu: Lock, Hide content, App info, Manage | 🔵 being tested |  (30 Dec, 01:15 AM) |
