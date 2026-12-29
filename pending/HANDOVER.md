@@ -9,22 +9,22 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
   clock app in the pill, a swipe to the right clears one notification, all packages and build tools upgraded. Given to
   the owner.
 - **APK 2** (fingerprint `5a85ca68…`): the same, with choices for the status bar and the pill in Settings → iPhone status
-  bar. The owner said "build it". The run is the newest "Build Android APK" on this branch; give the owner its link:
-  `gh api repos/MySoftwares1996/Phone-themes/actions/runs/<run>/artifacts`, then
-  `https://github.com/MySoftwares1996/Phone-themes/actions/runs/<run>/artifacts/<id>` (a zip; signed in to GitHub).
+  bar. The owner said "build it": run 52477108216 on `935a5f6`, started 07:57 UTC, about 12 minutes. Give the owner its link:
+  `gh api repos/MySoftwares1996/Phone-themes/actions/runs/52477108216/artifacts`, then
+  `https://github.com/MySoftwares1996/Phone-themes/actions/runs/52477108216/artifacts/<id>` (a zip; signed in to GitHub).
   That go-ahead is for this one APK. If the build failed for a fault in the code, fix it and tell the owner.
 
 ## Checked
 
-- `scripts/check.sh` in parts: types, lint, all 509 tests; GitHub's "Quick check" (with the bundle) on `0d02d62`.
+- `scripts/check.sh` in parts: types, lint, all 509 tests; GitHub's "Quick check" (with the bundle) on `935a5f6`.
 - On the virtual phone: the battery's number inside and outside, the icons, their number, none, the three sizes, the five
-  heights, the speed off, the page itself. The swipe that clears one notification, with a real finger movement. The pill
+  heights, the speed off, both pages; the pill short, long, with a strong edge and with none, only when in use, music off. The swipe that clears one notification, with a real finger movement. The pill
   with every kind of running thing, its card and its buttons (on APK 1's code).
 
 ## Still to check, on the virtual phone
 
-1. The pill's own choices: when in use, off, short, long, no edge, strong edge; a tap opens the app and touch and hold the
-   card; "Say what starts"; each kind of thing off; an app off under "Apps".
+1. The pill's other choices: off; a tap opens the app and touch and hold the card; "Say what starts"; each kind of thing
+   but music off; an app off under "Apps".
 2. The last fix in `StatusStrip.kt` (`unlists`): a banner longer than ten seconds over a page of the launcher.
 3. `pt.py` parts `apps`, `switch` (the switch now lies on its own page), `lock`, `alive`, `swipeclear` (its swipe to the left).
 4. At a battery level of 15 % (`dumpsys battery set level 15`) the virtual phone's screen went dark: the phone or the app?
