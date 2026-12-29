@@ -4,6 +4,7 @@ import { Animated, StyleSheet } from 'react-native';
 import { reduceMotion } from '../design/motionPrefs';
 import { paced } from '../design/pace';
 import { Glide, RESTS, RESTS_PART, soft, Tall } from '../design/soft';
+import { Arrives } from './Arrives';
 
 /** How a row goes: a finger has thrown it off, it is swept off to the right after those above it, or it only fades. */
 export type Going = 'thrown' | 'swept' | 'faded';
@@ -196,7 +197,7 @@ function merged(before: Drawn[], entries: SoftEntry[], wayOf: (key: string) => G
   return [...(after.get(-1) ?? []), ...rows.flatMap((row, i) => [row, ...(after.get(i) ?? [])])];
 }
 
-function SoftRow({ row, spots, depth }: { row: Drawn; spots: Spots; depth: number }) {
+function SoftRow({ row, order, spots, depth }: { row: Drawn; order: number; spots: Spots; depth: number }) {
   const [spot] = useState(() => new Spot());
   useLayoutEffect(() => spots.join(row.key, spot), [spots, row.key, spot]);
   // The place on one view and the coming and going on another: as one of the two comes to rest, the phone is told anew
@@ -218,7 +219,9 @@ function SoftRow({ row, spots, depth }: { row: Drawn; spots: Spots; depth: numbe
       style={[styles.row, { zIndex: depth }, looks.place]}
     >
       <Animated.View pointerEvents="box-none" style={looks.sight}>
-        <RowLeaves value={gone}>{row.node}</RowLeaves>
+        <Arrives order={order}>
+          <RowLeaves value={gone}>{row.node}</RowLeaves>
+        </Arrives>
       </Animated.View>
     </Animated.View>
   );
@@ -254,7 +257,7 @@ export function SoftList({ entries, ways = NONE, gap }: { entries: SoftEntry[]; 
     <Animated.View style={height}>
       {rows.map((row, i) => (
         // Those of a stack lie under the ones above them, and what a finger throws off lies over all of it.
-        <SoftRow key={row.key} row={row} spots={spots} depth={row.going === 'thrown' ? 1000 : row.under === undefined ? 501 : 500 - i} />
+        <SoftRow key={row.key} row={row} order={i} spots={spots} depth={row.going === 'thrown' ? 1000 : row.under === undefined ? 501 : 500 - i} />
       ))}
     </Animated.View>
   );

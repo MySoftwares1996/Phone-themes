@@ -14,6 +14,7 @@ import { space } from '../design/tokens';
 import { useInstalledApps } from '../hooks/useInstalledApps';
 import { setKept } from '../settings/kept';
 import { noted } from '../support/errorLog';
+import { Arrives } from './Arrives';
 import { arrange, fitRows, ROW_GAP } from './arrange';
 import { glass, readGlass } from './glass';
 import { HoldPopup, PopupLink, PopupSwitch } from './HoldPopup';
@@ -700,14 +701,14 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
     <View style={styles.frame}>
       {/* Press and hold any empty space to edit, as well as the + at the top. */}
       <Pressable testID="controls-page" accessible={false} collapsable={false} onLongPress={beginEditing} onLayout={(e) => setLaid(e.nativeEvent.layout.width)} style={[styles.page, styles.front]}>
-        <View style={styles.top}>
+        <Arrives order={0} style={styles.top}>
           {corner('Edit controls', 'add', beginEditing)}
           {corner('Power menu', 'power', () => press('powerMenu'))}
-        </View>
+        </Arrives>
         {face === 'main' && (
           <Rising key={view} still={!turned} style={styles.face}>
             <View style={styles.row}>
-              <View style={[styles.box, pane]}>
+              <Arrives order={1} side={-1} style={[styles.box, pane]}>
                 {places.large.map((id) => (
                   <View key={id} style={[styles.inBox, { width: boxRoom }]}>{round(id, inBox, boxRoom, true)}</View>
                 ))}
@@ -734,12 +735,14 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
                     <NameUnder room={boxRoom}>More</NameUnder>
                   </Soft>
                 )}
-              </View>
-              <MusicCard look={pane} height={BOX} shown={shown} onOpen={() => setFace('music')} />
+              </Arrives>
+              <Arrives order={1} side={1} style={styles.beside}>
+                <MusicCard look={pane} height={BOX} shown={shown} onOpen={() => setFace('music')} />
+              </Arrives>
             </View>
             <View style={styles.row}>
               {/* Two rows beside the bars. One alone in its row fills it, with its name in it. */}
-              <View style={[styles.column, places.beside.length === 1 && styles.centred]}>
+              <Arrives order={2} side={-1} style={[styles.column, places.beside.length === 1 && styles.centred]}>
                 {places.beside.map((ids) =>
                   ids.length > 1 ? (
                     <View key={ids[0]} style={styles.pair}>
@@ -751,9 +754,9 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
                     <View key={ids[0]} style={{ height: cellH }}>{tile(ids[0], [pane, { height: size, borderRadius: size / 2 }], true)}</View>
                   ),
                 )}
-              </View>
+              </Arrives>
               <View style={styles.bars}>
-                <View style={cellOf}>
+                <Arrives order={2} side={0.4} style={cellOf}>
                   <Slider
                     accessibilityLabel="Brightness"
                     orientation="vertical"
@@ -767,9 +770,9 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
                     style={bars}
                   />
                   <NameUnder room={room}>Brightness</NameUnder>
-                </View>
+                </Arrives>
                 {media && (
-                  <View style={cellOf}>
+                  <Arrives order={2} side={1} style={cellOf}>
                     <Slider
                       accessibilityLabel="Media volume"
                       orientation="vertical"
@@ -783,7 +786,7 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
                       style={bars}
                     />
                     <NameUnder room={room}>Volume</NameUnder>
-                  </View>
+                  </Arrives>
                 )}
               </View>
             </View>
@@ -809,7 +812,9 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
         <Said text={ask ? '' : message} />
         {asked && <Rising style={styles.said}>{asked}</Rising>}
       </Pressable>
-      <Rail face={face} onChange={setFace} />
+      <Arrives order={2} side={1}>
+        <Rail face={face} onChange={setFace} />
+      </Arrives>
     </View>
   );
 }
@@ -858,6 +863,7 @@ const styles = themed(() => ({
   dotOn: { backgroundColor: '#2F95FF' },
   links: { gap: GRID_GAP },
   squares: { flexDirection: 'row', flexWrap: 'wrap', gap: GRID_GAP },
+  beside: { flex: 1, minWidth: 0, flexDirection: 'row' },
   bars: { flex: 1, flexDirection: 'row', gap: GRID_GAP },
   more: { alignSelf: 'center', minHeight: 40, justifyContent: 'center', paddingHorizontal: space.xl, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.14)' },
   moreText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },

@@ -14,6 +14,7 @@ import { RESTS_PART, soft } from '../design/soft';
 import { motion, space } from '../design/tokens';
 import { useLatest } from '../hooks/useLatest';
 import { useNotifications } from '../hooks/useNotifications';
+import { Arrival } from './Arrives';
 import { Controls } from './Controls';
 import { holding } from './HoldPopup';
 import { controlCenter } from './native';
@@ -85,8 +86,8 @@ const TINT_FAR = 0.7;
 const COMES = 11;
 const GOES = 9;
 const RETURNS = 12;
-/** From how far above its place it comes, in dp. */
-const FROM = 64;
+/** From how far above its place it comes, in dp; what is on it unfolds from further up (Arrives). */
+const FROM = 22;
 /** How long the tint takes to go when the page goes by itself (the status bar does the same), and its way back, in ms. */
 const LEAVES_MS = Math.round(2440 / GOES);
 const BACK_MS = 300;
@@ -199,8 +200,8 @@ export function Panel({ kind: opened, onClose: closed, blurred, ground }: { kind
   const dark = (blurred ? 0.65 : 0.97) * (1 - options.panelClear);
   const [anim] = useState(() => new Animated.Value(0));
   const [veil] = useState(() => new Animated.Value(0));
-  // While the whole page moves it is one picture for the phone, which is all that is moved.
-  const [flat, setFlat] = useState(true);
+  // While the whole page goes it is one picture for the phone, which is all that is moved. As it comes, each part moves by itself.
+  const [flat, setFlat] = useState(false);
   useEffect(() => {
     // What is blurred behind it comes by itself, before anything is drawn here; from newer apps on (`ground`) the darkness too.
     if (!ground) LauncherKit?.panelTint?.(dark, lasting(motion.enter));
@@ -208,8 +209,6 @@ export function Panel({ kind: opened, onClose: closed, blurred, ground }: { kind
     if (reduceMotion()) anim.setValue(1);
     // With a little of the speed of the finger that pulled it down.
     else Animated.spring(anim, { ...soft(COMES), ...RESTS_PART, toValue: 1, velocity: 3 }).start();
-    const there = setTimeout(() => setFlat(false), paced(700));
-    return () => clearTimeout(there);
   }, [anim, veil, dark, ground]);
   // How far it has been pushed up, in dp; pushed far enough, or flicked, it goes on by itself and closes.
   const [lift] = useState(() => new Animated.Value(0));
@@ -335,15 +334,15 @@ export function Panel({ kind: opened, onClose: closed, blurred, ground }: { kind
     };
   }, [row, both, width]);
   const moves = useMemo(() => {
-    const seen = (of: Animated.Value, until: number) =>
+    const seen = (of: Animated.Value, until: number, there = 1) =>
       Animated.multiply(
-        of.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' }),
+        of.interpolate({ inputRange: [0, there], outputRange: [0, 1], extrapolate: 'clamp' }),
         lift.interpolate({ inputRange: [-height * until, 0], outputRange: [0, 1], extrapolate: 'clamp' }),
       );
     return {
       // Lies still: only what is on it comes down and goes up.
       tint: { opacity: seen(veil, TINT_FAR) },
-      page: { opacity: seen(anim, 0.55), transform: [{ translateY: lift }, { translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [-FROM, 0] }) }] },
+      page: { opacity: seen(anim, 0.55, 0.3), transform: [{ translateY: lift }, { translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [-FROM, 0] }) }] },
     };
   }, [anim, veil, lift, height]);
 
@@ -368,7 +367,9 @@ export function Panel({ kind: opened, onClose: closed, blurred, ground }: { kind
               accessibilityElementsHidden={page !== kind}
               importantForAccessibility={page === kind ? 'auto' : 'no-hide-descendants'}
             >
-              <Page kind={page} row={row} list={lists[page]} shown={page === kind} bottom={insets.bottom} onClose={onClose} onOpened={covered} onPast={past} />
+              <Arrival value={anim}>
+                <Page kind={page} row={row} list={lists[page]} shown={page === kind} bottom={insets.bottom} onClose={onClose} onOpened={covered} onPast={past} />
+              </Arrival>
             </Animated.View>
           ))}
         </View>

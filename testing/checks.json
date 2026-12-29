@@ -93,8 +93,8 @@
      "what": "Touch and hold, three dots: the menu; Back shuts only the menu",
      "how": "`t_rec.py menu`",
      "state": "pass",
-     "at": "30 Dec, 01:43 AM",
-     "note": ""
+     "at": "30 Dec, 04:48 AM",
+     "note": "rec7: Close all leaves the locked one"
     },
     {
      "id": "R8",
@@ -195,6 +195,14 @@
      "state": "pass",
      "at": "30 Dec, 04:16 AM",
      "note": "every button has its name"
+    },
+    {
+     "id": "N5",
+     "what": "Both centres open softly: every part unfolds from the top edge (owner, 30 Dec)",
+     "how": "film in the browser",
+     "state": "pass",
+     "at": "30 Dec, 04:48 AM",
+     "note": "Sent by air without phone tests, as ordered; film in the browser fine"
     }
    ]
   },

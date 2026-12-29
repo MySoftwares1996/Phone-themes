@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 
+import { Arrives } from './Arrives';
 import { along, type Row } from './row';
 
 /**
@@ -43,8 +44,8 @@ export function Shortcuts({ row, pages, wide, column, gap, down, apart, page, sp
               accessibilityElementsHidden={i + 1 !== page}
               importantForAccessibility={i + 1 === page ? 'auto' : 'no-hide-descendants'}
             >
-              {ids.map((id) => (
-                <View key={id} style={[styles.spot, { width: column }]}>{spot(id)}</View>
+              {ids.map((id, at) => (
+                <Arrives key={id} order={3 + Math.floor(at / 4)} side={((at % 4) - 1.5) / 1.5} style={[styles.spot, { width: column }]}>{spot(id)}</Arrives>
               ))}
             </View>
           ))}

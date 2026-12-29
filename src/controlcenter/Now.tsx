@@ -10,6 +10,7 @@ import { Card } from '../components/help/ui';
 import { Text, TextInput } from '../design/systemFont';
 import { space } from '../design/tokens';
 import { AppBadge } from './AppBadge';
+import { Arrives } from './Arrives';
 import { CallCard } from './CallCard';
 import { NcClock } from './NcClock';
 import { loadNc, saveNc } from './NcLook';
@@ -393,7 +394,9 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
       <SoftList entries={entries} ways={ways} gap={space.md} />
       {popup}
       <Fading shown={!open} style={styles.foot}>
-        <NcFoot look={pane} onOpened={onOpened} />
+        <Arrives order={5}>
+          <NcFoot look={pane} onOpened={onOpened} />
+        </Arrives>
       </Fading>
     </View>
   );
