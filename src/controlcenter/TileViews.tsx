@@ -1,12 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Image, PixelRatio, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { useAppIcon } from '../components/InstalledAppIcon';
 import { Text } from '../design/systemFont';
 import { CORNER } from '../settings/homeOptions';
 import { Soft } from './Soft';
-import { PAY_SCANNERS, type IconName } from './tiles';
+import { PAY_SCANNERS, under, type IconName } from './tiles';
 
 export type TileLook = { id: string; name: string; icon: IconName | null; color: string; state: string; on: boolean; dim?: boolean };
 
@@ -57,22 +57,40 @@ const spoken = (tile: TileLook, onPress: () => void, onLongPress?: () => void) =
 });
 
 /** The colour a connection's circle takes when it is on. */
-const ON_FILL: Record<string, string> = { airplane: '#FF9F0A', wifi: '#0A84FF', mobileData: '#30D158', bluetooth: '#0A84FF' };
+const ON_FILL: Record<string, string> = { airplane: '#FF9F0A', wifi: '#0A84FF', mobileData: '#30D158', bluetooth: '#0A84FF', hotspot: '#30D158' };
 
-/** A round glass button: only its icon. Switched on it turns white, or takes its own colour in the connections box. */
-export function RoundTile({ tile, onPress, onLongPress, look, size = 70, colored }: Props & { look: ViewStyle; size?: number; colored?: boolean }) {
+/** The phone's large letters make a name only a little larger: it has one line, as wide as its column. */
+const NAME_GROWS = 1.2;
+/** What a name needs under its button: a little space, and its line. */
+export const nameRoom = () => Math.ceil(4 + 13 * Math.min(NAME_GROWS, Math.max(1, PixelRatio.getFontScale())));
+
+/** The name under a button or a bar. `room`: how wide it may be, which is more than the button itself. */
+export function NameUnder({ children, room }: { children: string; room: number }) {
   return (
-    <Soft
-      {...spoken(tile, onPress, onLongPress)}
-      style={[
-        styles.round,
-        { width: size, height: size, borderRadius: size / 2 },
-        look,
-        tile.on && (colored ? { backgroundColor: ON_FILL[tile.id], borderColor: ON_FILL[tile.id] } : styles.lit),
-        tile.dim && styles.dim,
-      ]}
-    >
-      <Picture tile={tile} size={Math.round(size * 0.4)} color={tile.on && !colored ? tile.color : '#FFFFFF'} />
+    <Text numberOfLines={1} maxFontSizeMultiplier={NAME_GROWS} style={[styles.under, { width: room }]}>
+      {children}
+    </Text>
+  );
+}
+
+/**
+ * A round glass button with its name under it. Switched on it turns white, or takes its own colour in the connections box.
+ * `room`: how wide the name may be.
+ */
+export function RoundTile({ tile, onPress, onLongPress, look, size, room, colored }: Props & { look: ViewStyle; size: number; room: number; colored?: boolean }) {
+  return (
+    <Soft {...spoken(tile, onPress, onLongPress)} style={[styles.named, { width: room }, tile.dim && styles.dim]}>
+      <View
+        style={[
+          styles.round,
+          { width: size, height: size, borderRadius: size / 2 },
+          look,
+          tile.on && (colored ? { backgroundColor: ON_FILL[tile.id], borderColor: ON_FILL[tile.id] } : styles.lit),
+        ]}
+      >
+        <Picture tile={tile} size={Math.round(size * 0.4)} color={tile.on && !colored ? tile.color : '#FFFFFF'} />
+      </View>
+      <NameUnder room={room}>{under(tile.id, tile.name)}</NameUnder>
     </Soft>
   );
 }
@@ -100,7 +118,9 @@ export function PillTile({ tile, onPress, onLongPress, look, badge }: Props & { 
 }
 
 const styles = StyleSheet.create({
+  named: { alignItems: 'center' },
   round: { alignItems: 'center', justifyContent: 'center' },
+  under: { marginTop: 4, fontSize: 11, lineHeight: 13, fontWeight: '500', color: '#FFFFFF', textAlign: 'center' },
   pill: { minHeight: 56, borderRadius: 31, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 4, backgroundColor: GLASS, ...SHINE },
   lit: { backgroundColor: LIT, borderColor: LIT },
   badge: { width: 48, height: 48, borderRadius: 24, marginLeft: -6, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)' },

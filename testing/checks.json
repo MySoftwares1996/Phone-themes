@@ -1,0 +1,403 @@
+{
+ "now": "Run rec7 on the virtual phone; then rec8 (rec7 and the new App Library opening): the second swipe and random use",
+ "build": "rec7 (code of 30 Dec, 4:15 am), on one virtual phone",
+ "next": [
+  "Results of rec7",
+  "Build rec8 with mk.sh (has the two new openings and the card that stays), run: half.sh 5556 rec8.apk recents again from_app opening, then stress.py 7 12",
+  "No crash and no failure left: start android-apk.yml on this branch and send the owner its link at once"
+ ],
+ "groups": [
+  {
+   "key": "C",
+   "name": "Computer checks",
+   "checks": [
+    {
+     "id": "C1",
+     "what": "Types, lint, all logic and page tests, app bundle",
+     "how": "`bash scripts/check.sh`",
+     "state": "pass",
+     "note": "4:36 am, with the new App Library opening",
+     "at": "30 Dec, 04:43 AM"
+    },
+    {
+     "id": "C2",
+     "what": "Native code compiles for the test version",
+     "how": "`mk.sh`",
+     "state": "pass",
+     "at": "30 Dec, 01:09 AM",
+     "note": ""
+    },
+    {
+     "id": "C3",
+     "what": "Names under the Control Center’s buttons: none cut, every size",
+     "how": "pictures of the pages at 359 x 789 and 320 x 640",
+     "state": "pass",
+     "note": "seen with the owner’s buttons, with two pages, on a small screen"
+    }
+   ]
+  },
+  {
+   "key": "R",
+   "name": "Recent apps",
+   "checks": [
+    {
+     "id": "R1",
+     "what": "Swipe up and hold opens the list",
+     "how": "`t_rec.py recents`",
+     "state": "pass",
+     "at": "30 Dec, 01:39 AM",
+     "note": ""
+    },
+    {
+     "id": "R2",
+     "what": "No disturbance between the swipe and the list: the home screen goes back with the finger",
+     "how": "`t_rec.py recents`, filmed",
+     "state": "run",
+     "note": "The slow phone was still going home and lost the swipe; repeated alone with a fair pause",
+     "at": "30 Dec, 04:43 AM"
+    },
+    {
+     "id": "R3",
+     "what": "The list opens again straight after it was closed",
+     "how": "`t_rec.py recents`",
+     "state": "pass",
+     "note": "",
+     "at": "30 Dec, 04:16 AM"
+    },
+    {
+     "id": "R4",
+     "what": "Swipe a card up: closed",
+     "how": "`t_rec.py cards`",
+     "state": "pass",
+     "note": "",
+     "at": "30 Dec, 01:40 AM"
+    },
+    {
+     "id": "R5",
+     "what": "Swipe a card down: locked, once more: unlocked; a locked one can’t be closed",
+     "how": "`t_rec.py cards`",
+     "state": "pass",
+     "note": "",
+     "at": "30 Dec, 01:40 AM"
+    },
+    {
+     "id": "R6",
+     "what": "“Close all” at the bottom closes all but the locked ones",
+     "how": "`t_rec.py cards`",
+     "state": "pass",
+     "note": "The locked one stays, all others closed",
+     "at": "30 Dec, 04:48 AM"
+    },
+    {
+     "id": "R7",
+     "what": "Touch and hold, three dots: the menu; Back shuts only the menu",
+     "how": "`t_rec.py menu`",
+     "state": "pass",
+     "at": "30 Dec, 04:48 AM",
+     "note": ""
+    },
+    {
+     "id": "R8",
+     "what": "Menu: Lock, Hide content, App info, Manage",
+     "how": "`t_rec.py menu`",
+     "state": "pass",
+     "note": "",
+     "at": "30 Dec, 01:53 AM"
+    },
+    {
+     "id": "R9",
+     "what": "Menu: Floating window, Split View",
+     "how": "`t_rec.py menu`",
+     "state": "pass",
+     "note": "Split View opens two apps; Floating window can only show on a real OPPO phone, there the phone's own is used",
+     "at": "30 Dec, 04:16 AM"
+    },
+    {
+     "id": "R10",
+     "what": "Back, Home, a tap beside the cards, screen off: the list goes",
+     "how": "`t_rec.py ways_out`",
+     "state": "pass",
+     "note": "Back, Home, beside and screen off all passed",
+     "at": "30 Dec, 01:56 AM"
+    },
+    {
+     "id": "R11",
+     "what": "The list from inside another app",
+     "how": "`t_rec.py from_app`",
+     "state": "fixed",
+     "at": "30 Dec, 04:49 AM",
+     "note": "rec7: works, bar right; Android's own list showed for a moment before the app: the card stays longer now"
+    }
+   ]
+  },
+  {
+   "key": "O",
+   "name": "Opening apps",
+   "checks": [
+    {
+     "id": "O1",
+     "what": "An app grows out of its icon, no black in between",
+     "how": "`t_rec.py opening`, filmed",
+     "state": "pass",
+     "at": "30 Dec, 04:53 AM",
+     "note": "rec7: the phone app grows out of its icon, nothing slides, nothing black"
+    },
+    {
+     "id": "O2",
+     "what": "The phone app opens in its own colour, not black",
+     "how": "`t_rec.py opening`",
+     "state": "pass",
+     "at": "30 Dec, 04:16 AM",
+     "note": "light, as the phone is"
+    },
+    {
+     "id": "O3",
+     "what": "The App Library opens softly: home screen steps back, round glass sheet, boxes gather row by row (owner, 30 Dec 4:31 am)",
+     "how": "`t_rec.py again` and pictures",
+     "state": "pass",
+     "at": "30 Dec, 04:43 AM",
+     "note": "Air update sent 4:42 am without phone tests, as ordered; pictures in the browser fine"
+    },
+    {
+     "id": "O4",
+     "what": "The tapped icon comes up, the home screen steps back, and returns softly (owner, 30 Dec)",
+     "how": "film in the browser; the way back on the virtual phone with rec8",
+     "state": "run",
+     "at": "30 Dec, 04:53 AM",
+     "note": "Sent by air without phone tests, as ordered; film in the browser fine; the APK's own way is tried with rec8"
+    }
+   ]
+  },
+  {
+   "key": "N",
+   "name": "Notification Center and Control Center",
+   "checks": [
+    {
+     "id": "N1",
+     "what": "Right to left goes to the Control Center, left to right goes back, no loop",
+     "how": "`t_rec.py centres`",
+     "state": "pass",
+     "at": "30 Dec, 04:16 AM",
+     "note": ""
+    },
+    {
+     "id": "N2",
+     "what": "Darkness and blur come together, in one soft movement",
+     "how": "`t_rec.py centres`, filmed",
+     "state": "pass",
+     "at": "30 Dec, 04:16 AM",
+     "note": "seen in the pictures of rec6"
+    },
+    {
+     "id": "N3",
+     "what": "The phone’s own panel is never left open, hotspot button says how it stands",
+     "how": "`t_rec.py switch`",
+     "state": "fixed",
+     "at": "30 Dec, 04:16 AM",
+     "note": "the test's finger was at fault"
+    },
+    {
+     "id": "N4",
+     "what": "Names under every button of the Control Center, on the phone",
+     "how": "`t_rec.py centres`",
+     "state": "pass",
+     "at": "30 Dec, 04:16 AM",
+     "note": "every button has its name"
+    },
+    {
+     "id": "N5",
+     "what": "Both centres open softly: every part unfolds from the top edge (owner, 30 Dec)",
+     "how": "film in the browser",
+     "state": "pass",
+     "at": "30 Dec, 04:48 AM",
+     "note": "Sent by air without phone tests, as ordered; film in the browser fine"
+    }
+   ]
+  },
+  {
+   "key": "S",
+   "name": "Status bar and pill",
+   "checks": [
+    {
+     "id": "S1",
+     "what": "Every running thing has its symbol: music, timer, call, recording, download, food, directions",
+     "how": "`t_rec.py running`, `kinds.sh`",
+     "state": "pass",
+     "note": "",
+     "at": "30 Dec, 04:16 AM"
+    },
+    {
+     "id": "S2",
+     "what": "An app without a Home screen icon has a symbol too: bar, pill, card, Notification Center, lock screen",
+     "how": "new helper app",
+     "state": "run",
+     "note": "right in the pill, the card and the bar; Notification Center and lock screen are tried once more",
+     "at": "30 Dec, 04:16 AM"
+    },
+    {
+     "id": "S3",
+     "what": "The card of the pill and its buttons",
+     "how": "`t_pill.py`",
+     "state": "pass"
+    }
+   ]
+  },
+  {
+   "key": "V",
+   "name": "Faults in the owner’s three films (30 Dec)",
+   "checks": [
+    {
+     "id": "V0",
+     "what": "All three films looked through, picture by picture",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 12:56 AM",
+     "note": "20 faults and improvements found, V1 to V20"
+    },
+    {
+     "id": "V1",
+     "what": "White block instead of the recorder's symbol: pill, card, status bar",
+     "how": "`t_rec.py running`",
+     "state": "pass",
+     "at": "30 Dec, 04:16 AM",
+     "note": ""
+    },
+    {
+     "id": "V2",
+     "what": "The pill's card shows a cut title with quotation marks",
+     "how": "`t_rec.py running`",
+     "state": "pass",
+     "at": "30 Dec, 04:16 AM",
+     "note": "called “Screen recording”"
+    },
+    {
+     "id": "V3",
+     "what": "Calculator button: “The phone could not do that.”",
+     "how": "`t_rec.py switch`",
+     "state": "fixed",
+     "at": "30 Dec, 04:16 AM",
+     "note": "the test tapped beside it"
+    },
+    {
+     "id": "V4",
+     "what": "That message pushes the whole Control Center down",
+     "how": "page picture",
+     "state": "fixed",
+     "at": "30 Dec, 04:16 AM",
+     "note": "the test tapped beside it"
+    },
+    {
+     "id": "V5",
+     "what": "Flight mode and hotspot: the phone's own panel is to be seen for two seconds",
+     "how": "`t_rec.py switch`, filmed",
+     "state": "fixed",
+     "at": "30 Dec, 04:16 AM",
+     "note": "the test's finger was at fault"
+    },
+    {
+     "id": "V6",
+     "what": "Dark band behind the status bar over the Control Center",
+     "how": "`t_rec.py switch`",
+     "state": "pass",
+     "at": "30 Dec, 04:16 AM",
+     "note": ""
+    },
+    {
+     "id": "V7",
+     "what": "Going to recent apps: bare wallpaper, then two pages through each other",
+     "how": "R2",
+     "state": "pass",
+     "at": "30 Dec, 04:16 AM",
+     "note": ""
+    },
+    {
+     "id": "V8",
+     "what": "Centres open in two steps: first blurred and bright, then dark",
+     "how": "N2",
+     "state": "pass",
+     "at": "30 Dec, 04:16 AM",
+     "note": ""
+    },
+    {
+     "id": "V9",
+     "what": "Apps slide in from the right with a black gap (phone, camera, Chrome, Photos)",
+     "how": "O1, O2",
+     "state": "pass",
+     "at": "30 Dec, 04:53 AM",
+     "note": "see O1"
+    },
+    {
+     "id": "V10",
+     "what": "An app opened from the App Library slides in from the right",
+     "how": "`t_rec.py opening`",
+     "state": "fixed",
+     "at": "30 Dec, 04:53 AM",
+     "note": "the slow phone took the test's swipe for a long press; repeated with rec8"
+    },
+    {
+     "id": "V11",
+     "what": "Lock screen, clock “Middle” or “Lower”: hidden behind the wallpaper",
+     "how": "page picture",
+     "state": "pass",
+     "at": "30 Dec, 01:43 AM",
+     "note": "seen right in the browser version"
+    },
+    {
+     "id": "V12",
+     "what": "Lock screen, clock at the top: almost half of the numbers behind the wallpaper",
+     "how": "page picture",
+     "state": "pass",
+     "at": "30 Dec, 01:43 AM",
+     "note": "seen right in the browser version"
+    },
+    {
+     "id": "V13",
+     "what": "Lock screen editor: the chosen style and colour are out of sight when their page opens",
+     "how": "page picture",
+     "state": "pass",
+     "at": "30 Dec, 01:43 AM",
+     "note": "seen right in the browser version"
+    },
+    {
+     "id": "V14",
+     "what": "Settings → Lock screen → Customize: two pages show through each other",
+     "how": "page picture",
+     "state": "pass",
+     "at": "30 Dec, 04:16 AM",
+     "note": "seen in the browser version"
+    },
+    {
+     "id": "V15",
+     "what": "The launcher ended when an app was opened from the Home screen",
+     "how": "t_rec.py opening, stress.py",
+     "state": "pass",
+     "at": "30 Dec, 04:16 AM",
+     "note": "no crash of the launcher in the whole run"
+    }
+   ]
+  },
+  {
+   "key": "A",
+   "name": "The APK",
+   "checks": [
+    {
+     "id": "A1",
+     "what": "The bulk run as a whole: no crash, no “not responding”, no error in the phone’s log",
+     "how": "`t_rec.py` and `stress.py`",
+     "state": "wait"
+    },
+    {
+     "id": "A2",
+     "what": "APK built and its link sent",
+     "how": "`android-apk.yml` (the owner allowed it: when all tests have passed)",
+     "state": "wait"
+    }
+   ]
+  }
+ ],
+ "log": [
+  "/tmp/claude-0/s/258886717258/scratchpad/vp/r6.log",
+  "/tmp/claude-0/s/258886717258/scratchpad/vp/r7.log"
+ ],
+ "apk": "not started; it starts when every test has passed (workflow android-apk.yml, by hand, see testing/PLAN.md)"
+}

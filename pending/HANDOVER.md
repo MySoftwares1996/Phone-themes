@@ -1,13 +1,17 @@
-# Handover (29 Dec)
+# Handover (30 Dec)
 
 For the next session. Read this, `AGENTS.md` and `pending/README.md` first. Delete this file and `pending/virtual-phone/`
 when nothing here is open any more. Branch with all work: `claude/bold-mendel-844xd7` (no pull request; none was asked for).
 
 ## Where it stands
 
-- **The newest APK, asked for by the owner on 29 Dec at 10:30 pm** (fingerprint `e40f353d…`): built from the commit that
-  says so. Air updates from this branch reach only a phone that has it. The one before it: fingerprint `5a85ca68…`, run
+- **The newest APK** (fingerprint `e40f353d…`, "Go" from the owner on 29 Dec at 10:28 pm): GitHub run 52569836373, built from
+  `e775a99`, https://github.com/MySoftwares1996/Phone-themes/actions/runs/52569836373/artifacts/18165958775 (kept until 28 Jan
+  2027). Air updates from this branch reach only a phone that has it. The one before it: fingerprint `5a85ca68…`, run
   52477108216 on `935a5f6`; for an air update to that one, the native part would have to be out of the code again.
+- **In the code, not in that APK** (told in `pending/README.md`): recent apps drawn by the launcher itself, apps that open out
+  of their icon on a layer of our own, and the faults of four films. The owner allowed the APK for it as soon as every test
+  has passed: `testing/STATUS.md` says which have. An air update from this branch no longer reaches the APK above.
 - **New in its JavaScript:** the letters of the status bar
   are always those of the screen that is on show (`BarWords`); clearing notifications and the swipes of both centres go
   softly, driven by springs (`src/design/soft.ts`, `SoftList.tsx`); the Control Center closes the gaps by itself when
@@ -66,6 +70,8 @@ Set `S` to a folder outside the project, copy `pending/virtual-phone/` into it a
 - `boot.sh` starts `t0`, `fork.sh <n> <port>` makes a copy `t<n>` of it that runs beside it, `up.sh <n> <port>` starts a phone
   that is there already, `ready.sh <port> [apk]` installs the app and gives it its accesses. All of them give Android's own
   watchdog more time (`ro.hw_timeout_multiplier 30`) before the system starts; without that it starts again by itself.
+- A snapshot of a running phone can be saved but not loaded again without `/dev/kvm`: every start takes 8 to 10 minutes.
+- **Memory:** after a build stop the Gradle and Kotlin helpers, or the phone beside them stalls.
 - **No more than two at once on a machine with 16 GB** (each grows to 4.7 GB), and only one while an APK is being built.
 - `setup.sh` makes it like the owner's phone (360 dp wide, a hole in the middle; `wm size` or `wm density` later on moves the
   hole: switch its overlay off and on again); `calm.sh` stops what only costs time.
@@ -77,6 +83,8 @@ Set `S` to a folder outside the project, copy `pending/virtual-phone/` into it a
   a second, taps, holds, drags (`move` goes TO its first point), and waits until the picture stands still. The phones are
   slow: a page can rest for more than a second in the middle of a movement, so wait for what must come (a stored choice, the
   window in front, a title), never for a fixed time. A touch and hold needs 3.2 s there.
+- **`t_rec.py [part …]` tries the recent apps, the opening of apps, the centres and the rest of what is new in one go**
+  (parts: setup recents cards menu ways_out from_app opening centres switch buttons signs running); its sheets are `$S/snap/rec-*.png`.
 - **`bulk.sh <port>` tries all that changed last, once, with one line of result for each** (the owner's rule: code first,
   then one test; no repeats). Each part by itself: `t_adv.py` and `t_fix.py` the native part (openings, blur, swipe back,
   vibration, speed, dark page, home from a film, a tapped notification), `t_ota2.py` the air update (lock screen,

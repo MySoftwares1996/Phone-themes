@@ -408,6 +408,34 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     refresh()
   }
 
+  /** Until then an app that the launcher opens counts as being in front, though Android has not said so yet. */
+  private var landsUntil = 0L
+
+  /**
+   * The launcher opens this app, and what it showed last fills the screen already: from now on the bar is that of the app,
+   * however long the app itself takes.
+   */
+  fun lands(name: String, screen: String?) {
+    curtain = false
+    // Its own colour from the first moment, also when it was in front before the list: not the last one that was seen.
+    (if (name == RecentsOverride.DIALER) tops["DialerActivity"] else looks[name])?.let { if (mode == Mode.SOLID) dress(it, true) else latest = it }
+    landsUntil = SystemClock.uptimeMillis() + LANDS_MS
+    main.postDelayed(refreshing, LANDS_MS + 20)
+    if (name != RecentsOverride.DIALER) return came(name, screen)
+    app = null
+    refresh()
+    tops["DialerActivity"]?.let { dress(it, true) }
+  }
+
+  /** How this app looks at its top, when it was seen before. */
+  fun colourOf(name: String): Int? = if (name == RecentsOverride.DIALER) tops["DialerActivity"]?.colour else looks[name]?.colour
+
+  /** It did not come after all. */
+  fun landsNot() {
+    landsUntil = 0L
+    refresh()
+  }
+
   /** The charging animation dims the whole screen: the bar goes on above it, dimmed as much. */
   fun over() = raise()
 
@@ -451,6 +479,7 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
   fun ownCame(activity: Activity) {
     // Turned to the other centre: what it lies over is the same.
     val turned = staying != null && under != null
+    landsUntil = 0L
     staying = null
     passing = null
     app = null
@@ -883,34 +912,6 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     return Look(made, look.colour, look.light, (h * look.rows / picture.height.toFloat()).toInt().coerceAtLeast(1))
   }
 
-  /** Every point becomes the middle of those [r] to each side of it; past the edge the last one goes on. */
-  private fun smear(from: IntArray, to: IntArray, w: Int, h: Int, r: Int, across: Boolean) {
-    val lines = if (across) h else w
-    val length = if (across) w else h
-    val step = if (across) 1 else w
-    val n = 2 * r + 1
-    for (l in 0 until lines) {
-      val start = if (across) l * w else l
-      fun at(i: Int) = from[start + i.coerceIn(0, length - 1) * step]
-      var red = 0
-      var green = 0
-      var blue = 0
-      for (i in -r..r) at(i).let {
-        red += it shr 16 and 255
-        green += it shr 8 and 255
-        blue += it and 255
-      }
-      for (i in 0 until length) {
-        to[start + i * step] = Color.rgb(red / n, green / n, blue / n)
-        val on = at(i + r + 1)
-        val off = at(i - r)
-        red += (on shr 16 and 255) - (off shr 16 and 255)
-        green += (on shr 8 and 255) - (off shr 8 and 255)
-        blue += (on and 255) - (off and 255)
-      }
-    }
-  }
-
   // ---- What is in front ----
 
   private val refreshing = Runnable { refresh() }
@@ -926,8 +927,14 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     }, 40)
   }
 
+  /** Which app a window belongs to, as what happened in it told. */
+  private val owners = object : LinkedHashMap<Int, String>(32, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, String>?) = size > 40
+  }
+
   fun onEvent(event: AccessibilityEvent) {
     if (view == null) return
+    if (event.windowId >= 0) event.packageName?.let { owners[event.windowId] = it.toString() }
     when (event.eventType) {
       AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
         val from = event.packageName?.toString() ?: return
@@ -1019,7 +1026,7 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     if (bar) barSeen = true
     if (banner != null && covers(banner)) return Mode.AWAY
 
-    val own = OwnScreens.front
+    val own = if (now < landsUntil) null else OwnScreens.front
     val since = now - OwnScreens.since
     if (own != null && !panel) {
       // A centre is see-through itself: what is behind it, with Android's bar, would be seen through both.
@@ -1062,7 +1069,10 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     val v = view ?: return
     if (SystemClock.uptimeMillis() < frozenUntil) return
     v.upright = upright()
+    val paneled = panel
     val next = choose()
+    // Android's panel lay over a centre and has gone: the bar kept that one's colour, as a band with an edge.
+    if (paneled && !panel) (OwnScreens.front as? PanelActivity)?.let(::frost)
     // Whatever way a centre went, its tint goes with it.
     if (v.veiled && staying == null && OwnScreens.front !is PanelActivity) veil(0f, 140, true)
     if (next == Mode.CLEAR) v.dark = !curtain && (OwnScreens.front?.let(::black) ?: v.dark)
@@ -1168,7 +1178,7 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
 
   private fun picture() {
     if (mode != Mode.SOLID || staying != null || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
-    val own = OwnScreens.front
+    val own = if (SystemClock.uptimeMillis() < landsUntil) null else OwnScreens.front
     if (own != null && !panel) return page()
     val now = SystemClock.uptimeMillis()
     if (now < frozenUntil) return
@@ -1183,14 +1193,19 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
       main.postDelayed(settled, wait)
       return
     }
-    lastShot = now
-    shooting = now
     val of = app
     val front = if (panel) null else frontWindow()
+    // The app that comes has not drawn its window yet: what is seen is still the one before, and not to be shown as its.
+    val whose = front?.let { owners[it] }
+    if (whose != null && of != null && whose != of && now - activeAt < PASSES_MS) return look(150)
+    lastShot = now
+    shooting = now
     if (front == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return below(of)
     // Some of what is below the bar too: a centre that opens over it blurs that into the bar's rows.
-    shoot(front, size.bar + (BELOW_DP * density).toInt()) { rows, error ->
+    val card = of?.takeIf { it == whose && !RecentList.isHidden(service, it) }
+    shoot(front, size.bar + (BELOW_DP * density).toInt(), card) { rows, error ->
       val look = rows?.let { lookOf(it, size.bar / 2) }
+      if (error == AccessibilityService.ERROR_TAKE_SCREENSHOT_SECURE_WINDOW) of?.let(AppPictures::forget)
       when {
         look != null -> took(of, look)
         // A bank's page, say: Android gives no picture of it, so the app's own colour is used.
@@ -1214,7 +1229,8 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
   private fun took(of: String?, look: Look) {
     // Unless the app in front changed while the picture was taken.
     if (of == app && mode == Mode.SOLID && (OwnScreens.front == null || panel)) {
-      of?.let { looks[it] = look.short() }
+      // With Android's panel over the app, it is the panel's.
+      if (!panel) of?.let { looks[it] = look.short() }
       dress(look, true)
     }
     done()
@@ -1230,11 +1246,14 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     }?.id
   }.getOrNull()
 
-  /** The top rows of one window alone: no bar, and nothing of the launcher's, is in it. [then] on the main thread. */
-  private fun shoot(window: Int, tall: Int, then: (Bitmap?, Int) -> Unit) {
+  /**
+   * The top rows of one window alone: no bar, and nothing of the launcher's, is in it. [then] on the main thread. [card]: the
+   * app whose whole picture is kept for recent apps, now that it is there.
+   */
+  private fun shoot(window: Int, tall: Int, card: String? = null, then: (Bitmap?, Int) -> Unit) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return then(null, -1)
     runCatching {
-      service.takeScreenshotOfWindow(window, worker, Shot(0, tall, then))
+      service.takeScreenshotOfWindow(window, worker, Shot(0, tall, card, then))
     }.onFailure { then(null, -1) }
   }
 
@@ -1248,7 +1267,7 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
       return look(200)
     }
     runCatching {
-      service.takeScreenshot(Display.DEFAULT_DISPLAY, worker, Shot(size.bar + 2, size.bar + 8) { rows, _ ->
+      service.takeScreenshot(Display.DEFAULT_DISPLAY, worker, Shot(size.bar + 2, size.bar + 8, null) { rows, _ ->
         val look = rows?.let { lookOf(calm(Bitmap.createScaledBitmap(it, 24, 1, true)), 1) }
         // All black over the lock screen: Android leaves a PIN pad out of pictures.
         if (look == null || (panel && latest != null && look.colour == Color.BLACK)) done() else took(of, look)
@@ -1266,11 +1285,14 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     return Bitmap.createBitmap(IntArray(c.size) { if (other(c[it])) usual else c[it] }, row.width, 1, Bitmap.Config.ARGB_8888)
   }
 
-  private inner class Shot(private val top: Int, private val bottom: Int, private val then: (Bitmap?, Int) -> Unit) : AccessibilityService.TakeScreenshotCallback {
+  private inner class Shot(private val top: Int, private val bottom: Int, private val card: String?, private val then: (Bitmap?, Int) -> Unit) : AccessibilityService.TakeScreenshotCallback {
     override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
       val rows = runCatching {
         result.hardwareBuffer.use { buffer ->
-          Bitmap.wrapHardwareBuffer(buffer, result.colorSpace)?.let { cut(it, top, bottom) }
+          Bitmap.wrapHardwareBuffer(buffer, result.colorSpace)?.let { whole ->
+            card?.let { name -> runCatching { AppPictures.keep(name, whole, SystemClock.uptimeMillis()) } }
+            cut(whole, top, bottom)
+          }
         }
       }.getOrNull()
       main.post { then(rows, 0) }
@@ -1435,7 +1457,9 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     /** From the tap on an icon until the launcher is told to make way. */
     private const val OPENS_MS = 2500L
     /** From then until the window that grows out of the icon is at the top of the screen. */
-    private const val ARRIVES_MS = 190L
+    private const val ARRIVES_MS = 330L
+    /** The longest that an app takes to come while a picture of it is shown. */
+    private const val LANDS_MS = 1600L
     private const val OWN_LATER_MS = 20_000L
     private const val LISTED_MS = 8000L
     private const val FROZEN_MS = 9000L

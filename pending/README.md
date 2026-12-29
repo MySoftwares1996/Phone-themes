@@ -1,11 +1,54 @@
 # Parked native changes
 
-Patches here change native code, so they need a new APK (and change the runtime fingerprint). They are NOT applied until
-the owner approves them for an APK build. Apply with `git apply pending/<name>.patch`, then delete the file.
+Native changes need a new APK (they change the runtime fingerprint). Until the owner approves a build they are kept here as
+patches: `git apply pending/<name>.patch`, then delete the file.
 
-## Parked now
+## In the code for the next APK (30 Dec; the owner allowed it as soon as every test has passed)
 
-Nothing.
+No patch is parked: all of it is in the tree, and air updates from this branch reach only an APK built from it.
+Recent apps drawn by the launcher itself, and the faults of the owner's films of 29 Dec, 10:57 pm, and of 30 Dec. With an
+APK that lacks the native part the JavaScript keeps its own page of recent apps.
+
+Recent apps (`RecentApps.kt` what happens when, `RecentsView.kt` what is seen and touched, `RecentParts.kt` the list and its
+pictures, `AppWindows.kt` floating window, split screen and the phone's own list underneath):
+- The cause of the disturbance, measured in the film: the phone shows its own list 0.3 s after the finger rests, our cover
+  came as it was lifted, then the bare wallpaper, then our cards. Now one layer of the accessibility service lies over
+  everything from the finger's first millimetres (`finger`, `peek`): it begins as a picture of the home screen itself, which
+  goes back as the finger goes up, and the cards rise out of it. Over any other app it comes with the phone's word that its
+  own list opens, the cards in the same places as the phone's.
+- A card up = closed, a card down = locked or unlocked, touch and hold (or the three dots, or its name) = Floating window,
+  Split View, Lock, Hide content, App info, Manage; Close all at the foot. Everything moves on springs that a finger can stop.
+- Android 14 and later let no app stop another: "closed" is off this list, and the phone's own card is pressed too where the
+  phone's list lies underneath (`PhoneList`).
+- Numbers to turn without a new APK: the setting `recentsTune`, a small JSON (`own`, `edge`, `wait`, `hold`, `pace`, `grow`,
+  `late`, `lands`, `most`); `{"own":false}` gives back the page drawn in JavaScript.
+
+Opening an app: it grows out of its icon on that same layer, over whatever the phone does meanwhile (ColorOS pushed the home
+screen aside and showed black between the two). Without the accessibility service it is the phone's own way as before.
+
+The rest of the film:
+- The phone app came up black: its window has the right colour from the start (`DialerActivity`).
+- A switch pressed in the phone's own panel closes that panel for sure (`QuickTap.finish`), and the hotspot's button says how
+  it stands (`StatusReadings.hotspotOn`).
+- No dark band over a centre after the phone's own panel has gone over it (`StatusStrip.refresh`).
+- A sign that is one whole white picture gives way to the app's own icon; something that runs is called by its name alone;
+  the phone's screen recorder has a Stop key in the pill's card (`StatusParts.kt`, `Running.kt`).
+- The centres' darkness and blur come together, drawn by the window itself (`PanelActivity`).
+- A finger that rests on a page as a centre comes over it no longer opens anything underneath (`OwnScreens.Look`).
+
+The three films of 30 Dec:
+- **The launcher could end as an app was opened from the Home screen**: JavaScript asked on its own thread, and the layer over
+  the screen was made there (`CalledFromWrongThreadException`). `Launching.open` and `QuickTap.press` go to the main thread now.
+- Symbols of the apps that run or tell something, in the bar, the pill, its card and both centres: one that is only a white
+  block, or empty, gives way to the app's own icon (`AppIcons` in `StatusParts.kt`, `AppNotification.icon`). For the icon of
+  an app without an entry on the Home screen the permission `QUERY_ALL_PACKAGES` is needed.
+- A switch in the phone's own panel: the button is lit at once (`hoped` in `Controls.tsx`), the cover stays until that panel
+  has really gone, and its bare gap is a hair at the left edge, no longer a line across the screen (only if the phone cannot
+  be read through that, `across`).
+- The calculator is found by its name where it does not call itself one (ColorOS).
+- In JavaScript: names under the buttons of the Control Center; a message lies over the page and moves nothing; the time is
+  never behind the wallpaper (`placeOf`: a larger picture for a clock further down, or no front over it); the lock screen's
+  editor grows out of its small picture; a strip of choices opens at the one in use.
 
 ## In the APK the owner asked for on 29 Dec (the fifth that day, 10:30 pm)
 

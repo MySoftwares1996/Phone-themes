@@ -1,6 +1,6 @@
 // Every page of Settings opens from the first one, says what it is, comes back, and saves what is chosen on it.
 import { shared as mockFake } from './helpers';
-import { openSettings, type Tree } from './settingsTree';
+import { openSettings, treeOf, type Tree } from './settingsTree';
 
 // Animations do not run to their end under the test renderer, so a slide finishes at once here.
 jest.mock('../src/design/slide', () => ({
@@ -73,7 +73,7 @@ jest.mock('react-native-safe-area-context', () => {
   };
 });
 
-import { act } from 'react-test-renderer';
+import { act, create } from 'react-test-renderer';
 import { ScrollView, ToastAndroid } from 'react-native';
 
 import { runBackLayer } from '../src/backStack';
@@ -305,4 +305,31 @@ test('Control Center buttons are taken off and put on at once', async () => {
   await s.type('Find a control or an app', 'torch');
   await s.tap('Add Torch');
   expect((saved.get('settings') as { tiles: string[] }).tiles.at(-1)).toBe('torch');
+});
+
+test('a page asked for from outside opens over whatever is open, and Recent apps lists what is locked and hidden', async () => {
+  mockFake.store.set('recentsLocked', JSON.stringify(['p', 'gone.app', 'launcherkit.dialer']));
+  mockFake.store.set('recentsHidden', JSON.stringify(['q']));
+  s.unmount();
+  const { HelpSheet } = require('../src/components/HelpSheet');
+  const { LauncherSettingsProvider } = require('../src/settings/LauncherSettings');
+  const updates = { supported: false, isUpdatePending: false, manual: 'idle', busy: false, checkNow: () => {}, apply: () => {} };
+  const page = (asked: object | null, visible = true) => (
+    <LauncherSettingsProvider>
+      <HelpSheet visible={visible} asked={asked} updates={updates} onAddWidgets={() => {}} />
+    </LauncherSettingsProvider>
+  );
+  let tree!: ReturnType<typeof create>;
+  await act(async () => void (tree = create(page(null, false))));
+  await act(async () => tree.update(page({ page: 'recents' })));
+  s = treeOf(tree);
+  expect(s.title()).toBe('Recent apps');
+  expect(s.named('Unlock Dialer')).toBeTruthy();
+  await s.go('Unlock Chat', 'Show Notes');
+  expect(JSON.parse(mockFake.store.get('recentsLocked')!)).toEqual(['gone.app', 'launcherkit.dialer']);
+  expect(JSON.parse(mockFake.store.get('recentsHidden')!)).toEqual([]);
+  expect(s.named('Show Notes')).toBeUndefined();
+  // Asked for once: Back leads to the first page, and it does not come again by itself.
+  await s.tap('Back');
+  expect(s.title()).toBeUndefined();
 });
