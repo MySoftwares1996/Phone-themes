@@ -8,8 +8,11 @@ import { ButtonsPage, ControlCenterPage } from '../controlcenter/ControlCenterPa
 import { History, HistoryEntry, HistoryOptions, Statistics } from '../controlcenter/History';
 import { ReminderPage, Reminders } from '../controlcenter/Reminders';
 import { RulePage, Rules } from '../controlcenter/Rules';
+import { Arrival } from '../controlcenter/Arrives';
 import { BarWords } from '../design/BarWords';
+import { reduceMotion } from '../design/motionPrefs';
 import { slide } from '../design/slide';
+import { RESTS_PART, soft } from '../design/soft';
 import { PageScroll } from '../design/PageScroll';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { Text } from '../design/systemFont';
@@ -130,6 +133,8 @@ const First = memo(function First({ query, onQuery, updates, light }: { query: s
   );
 });
 
+const round = { borderRadius: 40, overflow: 'hidden' } as const;
+
 type Open = { key: string; page: SettingsPage; at: number; leaving?: boolean };
 let opened = 0;
 
@@ -139,6 +144,9 @@ export function HelpSheet({ visible, asked = null, updates, onAddWidgets }: { vi
   const { height } = useWindowDimensions();
   const [anim] = useState(() => new Animated.Value(0));
   const [mounted, setMounted] = useState(visible);
+  // Round-cornered on its way, and to the very edges once it is up.
+  const [up, setUp] = useState(false);
+  if (!visible && up) setUp(false);
   const [pages, setPages] = useState<Open[]>([]);
   const [query, setQuery] = useState('');
   const light = useLightScheme();
@@ -179,7 +187,8 @@ export function HelpSheet({ visible, asked = null, updates, onAddWidgets }: { vi
   useEffect(() => {
     if (visible) {
       const t = setTimeout(() => setMounted(true), 0);
-      slide(anim, 1);
+      if (reduceMotion()) slide(anim, 1);
+      else Animated.spring(anim, { ...soft(12), ...RESTS_PART, toValue: 1 }).start(({ finished }) => finished && setUp(true));
       return () => clearTimeout(t);
     }
     slide(anim, 0, () => setMounted(false));
@@ -194,16 +203,19 @@ export function HelpSheet({ visible, asked = null, updates, onAddWidgets }: { vi
       <Animated.View
         style={[
           styles.fill,
+          !up && !reduceMotion() && round,
           {
             backgroundColor: PAGE,
             opacity: anim.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1] }),
-            transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [height * 0.1, 0] }) }],
+            transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [height * 0.14, 0] }) }, { scale: anim.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] }) }],
           },
         ]}
       >
         <PagesContext.Provider value={context}>
           <Level top={insets.top} covered={!!front}>
-            <First query={query} onQuery={setQuery} updates={updates} light={light} />
+            <Arrival value={anim}>
+              <First query={query} onQuery={setQuery} updates={updates} light={light} />
+            </Arrival>
           </Level>
           {pages.map((p) => (
             <Level key={p.key} id={p.key} top={insets.top} covered={!p.leaving && p !== front} leaving={p.leaving} onGone={gone}>

@@ -217,7 +217,7 @@ function Cards({ apps, backdrop, closing, still }: Props & { closing: boolean; s
                 ))}
               </ScrollView>
               {menu && (
-                <PopIn style={[styles.menu, { right: (width - cardWidth) / 2 }]}>
+                <PopIn there style={[styles.menu, { right: (width - cardWidth) / 2 }]}>
                   <Choice
                     icon={locked.includes(current.packageName) ? 'lock-open-outline' : 'lock-closed-outline'}
                     label={locked.includes(current.packageName) ? 'Unlock' : 'Lock'}

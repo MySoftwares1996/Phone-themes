@@ -18,6 +18,8 @@ import { requestWidgets } from './src/widgets/widgetLayout';
 import { SearchBar } from './src/components/SearchBar';
 import { SearchScreen } from './src/components/SearchScreen';
 import { SetupCard, SwipeOffCard } from './src/components/SetupCard';
+import { Comes, useComing } from './src/design/Comes';
+import { noteTouch } from './src/design/lastTouch';
 import { TakeOff } from './src/components/TakeOff';
 import { stepped } from './src/takeOff';
 import { UpdateCard } from './src/components/UpdateCard';
@@ -82,6 +84,7 @@ function HomeScreen() {
   useEffect(makeDialerReady, []);
 
   const [searchOpen, setSearchOpen] = useState(false);
+  const search = useComing(searchOpen);
   const openSearch = useCallback(() => setSearchOpen(true), []);
   const closeSearch = useCallback(() => setSearchOpen(false), []);
   const now = useNow();
@@ -203,7 +206,7 @@ function HomeScreen() {
     // Swipe up anywhere on the home screen: All apps. Swipe down: Android's own panel.
     // The gesture lives on the outermost view, outside the blur target, so the
     // blur layer can't get between it and the touches.
-    <View style={styles.fill} {...(helpOpen || searchOpen || panel || recentsOpen ? undefined : homeHandlers)}>
+    <View style={styles.fill} onTouchStart={noteTouch} {...(helpOpen || searchOpen || panel || recentsOpen ? undefined : homeHandlers)}>
       {/* White: every wallpaper is dark at its top, and the light sheets put a dark strip behind the status bar (StatusBarBand). */}
       <BarWords />
       <BlurTargetView ref={homeRef} style={styles.fill}>
@@ -268,13 +271,9 @@ function HomeScreen() {
         onSearch={openSearch}
         covered={searchOpen}
       />
-      {searchOpen && (
-        <SearchScreen
-          apps={shownApps}
-          onClose={closeSearch}
-          onOpened={clearHome}
-        />
-      )}
+      <Comes open={searchOpen} of={search}>
+        <SearchScreen apps={shownApps} onClose={closeSearch} onOpened={clearHome} />
+      </Comes>
       <TakeOff />
       {panel && <Panel key={panel} kind={panel} onClose={closePanel} />}
       <Recents apps={shownApps} backdrop={backdrop} />

@@ -1,6 +1,8 @@
-import { Appear } from '../design/Appear';
-import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { use, useState } from 'react';
+import { Animated, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { Arrival } from '../controlcenter/Arrives';
+import { fingerAway } from '../design/lastTouch';
 import { SOFT_SCROLL } from '../design/softScroll';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import type { AppGroup } from '../appGroups';
@@ -12,8 +14,8 @@ import { useLauncherSettings } from '../settings/LauncherSettings';
 import { InstalledAppIcon } from './InstalledAppIcon';
 
 /**
- * An opened App Library group, like an iPhone folder: its name and a box of its apps over the faded library. A tap
- * outside the box closes it. `onScrolled` tells the drawer whether the box is at its top, where a swipe down is the
+ * An opened App Library group, like an iPhone folder: its name and a box of its apps over the faded library. It grows out
+ * of the group that was touched, and goes back into it. A tap outside the box closes it. `onScrolled` tells the drawer whether the box is at its top, where a swipe down is the
  * drawer's own.
  */
 export function GroupPopup({
@@ -34,14 +36,19 @@ export function GroupPopup({
   const { settings, update } = useLauncherSettings();
   const columns = settings.groupColumns;
   const tile = Math.min(ICON_DP[settings.iconSize], Math.floor((width - space.xl * 2) / columns) - space.lg);
+  // Where its group is; the same place on the way back.
+  const [away] = useState(fingerAway);
+  const come = use(Arrival);
+  const to = (parts: number[], values: number[]) => come?.interpolate({ inputRange: parts, outputRange: values, extrapolate: 'clamp' });
+  const grows = come && {
+    opacity: to([0, 0.35], [0, 1]),
+    transform: [{ translateX: to([0, 1], [away.x * 0.85, 0])! }, { translateY: to([0, 1], [away.y * 0.85, 0])! }, { scale: to([0, 0.88, 1], [0.32, 1.012, 1])! }],
+  };
   return (
-    <Appear style={[styles.fill, inset && { paddingTop: inset.top + space.lg, paddingBottom: inset.bottom + space.lg }]}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="All groups"
-        onPress={onClose}
-        style={[StyleSheet.absoluteFill, styles.scrim]}
-      />
+    <View style={[styles.fill, inset && { paddingTop: inset.top + space.lg, paddingBottom: inset.bottom + space.lg }]}>
+      <Animated.View style={[StyleSheet.absoluteFill, styles.scrim, come && { opacity: come }]} />
+      <Pressable accessibilityRole="button" accessibilityLabel="All groups" onPress={onClose} style={StyleSheet.absoluteFill} />
+      <Animated.View style={[styles.hold, grows]} pointerEvents="box-none">
       {/* Suggestions and Recently Added fill themselves: they keep their names. */}
       <Pressable
         disabled={group.title === undefined}
@@ -82,12 +89,14 @@ export function GroupPopup({
           </Pressable>
         ))}
       </View>
-    </Appear>
+      </Animated.View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, justifyContent: 'center', paddingHorizontal: space.lg, paddingVertical: space.lg },
+  hold: { flexShrink: 1 },
   // Dark whatever the phone's theme: the app names are white.
   scrim: { backgroundColor: 'rgba(8,8,16,0.55)' },
   title: { ...type.title, color: '#FFFFFF', textAlign: 'center', marginBottom: space.md },

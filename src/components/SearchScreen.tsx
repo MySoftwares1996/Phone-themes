@@ -1,8 +1,9 @@
-import { Appear } from '../design/Appear';
+import { Arrival, Arrives } from '../controlcenter/Arrives';
+import { Leaving } from '../design/Comes';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as IntentLauncher from 'expo-intent-launcher';
-import { memo, useDeferredValue, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Keyboard, KeyboardAvoidingView, Linking, ScrollView, StyleSheet, ToastAndroid, View } from 'react-native';
+import { use, memo, useDeferredValue, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { Animated, Keyboard, KeyboardAvoidingView, Linking, ScrollView, StyleSheet, ToastAndroid, View } from 'react-native';
 import { Clear } from '../design/SafeArea';
 
 import { SOFT_SCROLL } from '../design/softScroll';
@@ -72,6 +73,12 @@ export function SearchScreen({ apps, onClose, onOpened }: Props) {
   const { settings } = useLauncherSettings();
   const [query, setQuery] = useState('');
   const field = useRef<ComponentRef<typeof TextInput>>(null);
+  const come = use(Arrival);
+  const leaving = use(Leaving);
+  // The keyboard goes with it, not after it.
+  useEffect(() => {
+    if (leaving) Keyboard.dismiss();
+  }, [leaving]);
   // A moment after the screen is up, or Android may not bring the keyboard.
   useEffect(() => {
     const id = setTimeout(() => field.current?.focus(), 100);
@@ -139,15 +146,15 @@ export function SearchScreen({ apps, onClose, onOpened }: Props) {
   };
 
   return (
-    <Appear style={styles.screen}>
+    <Animated.View style={[styles.screen, come && { opacity: come.interpolate({ inputRange: [0, 0.55], outputRange: [0, 1], extrapolate: 'clamp' }) }]}>
       <Clear style={styles.flex}>
         <KeyboardAvoidingView style={styles.flex} behavior="padding">
           <ScrollView {...SOFT_SCROLL} style={styles.flex} contentContainerStyle={styles.results} keyboardShouldPersistTaps="handled">
             {!q && settings.suggestions && suggested.length > 0 && (
-              <View style={styles.card}>
+              <Arrives order={2} up style={styles.card}>
                 <Text style={styles.heading}>Suggestions</Text>
                 <Grid apps={suggested} onOpened={onOpened} />
-              </View>
+              </Arrives>
             )}
             {!!q && found.length > 0 && (
               <>
@@ -187,7 +194,7 @@ export function SearchScreen({ apps, onClose, onOpened }: Props) {
               </Pressable>
             )}
           </ScrollView>
-          <View style={styles.bottom}>
+          <Arrives order={0} up style={styles.bottom}>
             <View style={styles.box}>
               <Ionicons name="search" size={17} color="rgba(255,255,255,0.8)" />
               <TextInput
@@ -209,10 +216,10 @@ export function SearchScreen({ apps, onClose, onOpened }: Props) {
             <Pressable accessibilityRole="button" onPress={onClose} style={({ pressed }) => [styles.cancel, pressed && styles.pressed]}>
               <Text style={styles.name}>Cancel</Text>
             </Pressable>
-          </View>
+          </Arrives>
         </KeyboardAvoidingView>
       </Clear>
-    </Appear>
+    </Animated.View>
   );
 }
 

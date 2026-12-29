@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { LauncherKit } from '../../../modules/launcher-kit';
+import { Arrives } from '../../controlcenter/Arrives';
 import { controlCenter } from '../../controlcenter/native';
 import { useCallPermission } from '../../emergency';
 import type { useOtaUpdates } from '../../hooks/useOtaUpdates';
@@ -56,39 +57,39 @@ export function FirstPage({ updates }: { updates: ReturnType<typeof useOtaUpdate
   return (
     <>
       {(steps > 0 || (updates.supported && updates.isUpdatePending)) && (
-        <Card icons>
+        <Arrives order={0} up><Card icons>
           {steps > 0 && <OneMoreStep title="Finish setup" subtitle={steps === 1 ? '1 step left' : `${steps} steps left`} onPress={() => open('check')} />}
           {updates.supported && updates.isUpdatePending && <UpdatesRow updates={updates} />}
-        </Card>
+        </Card></Arrives>
       )}
-      <Card icons>
+      <Arrives order={1} up><Card icons>
         <Go page="wallpaper" title="Wallpaper" icon="image" tint={TINTS.cyan} />
         <Go page="themes" title="Themes" value={THEMES[settings.theme].name} icon="color-palette" tint={TINTS.purple} />
         <LightOrDark />
         <Go page="movement" title="Movement and touch" value={MOVES[settings.movement]} icon="sparkles" tint={TINTS.pink} />
-      </Card>
-      <Card icons>
+      </Card></Arrives>
+      <Arrives order={2} up><Card icons>
         <Go page="home" title="Home screen" icon="home" tint={TINTS.blue} />
         <Go page="widgets" title="Widgets" icon="grid" tint={TINTS.orange} />
         {lock && <Go page="lock" title="Lock screen" value={onOff(lockOn)} icon="lock-closed" tint={TINTS.violet} />}
         {!!LauncherKit?.statusBarHeight && <Go page="statusBar" title="iPhone status bar" value={onOff(barOn)} icon="battery-half" tint={TINTS.dark} />}
-      </Card>
+      </Card></Arrives>
       {controlCenter && (
-        <Card icons>
+        <Arrives order={3} up><Card icons>
           <Go page="alerts" title="Notification Center" value={onOff(settings.notificationCenter)} icon="notifications" tint={TINTS.red} />
           <Go page="control" title="Control Center" value={onOff(settings.controlCenter)} icon="options" tint={TINTS.grey} />
-        </Card>
+        </Card></Arrives>
       )}
-      <Card icons>
+      <Arrives order={4} up><Card icons>
         <Go page="calls" title="Phone calls" icon="call" tint={TINTS.green} />
         {lock && <Go page="charging" title="Charging" icon="flash" tint={TINTS.yellow} />}
         {lock && <BankSwitch />}
-      </Card>
-      <Card icons>
+      </Card></Arrives>
+      <Arrives order={5} up><Card icons>
         <Go page="check" title="Phone check" value={steps ? `${steps} to do` : 'All good'} icon="checkmark-circle" tint={TINTS.green} />
         <Go page="save" title="Save and restore" value={savedWords()} icon="save" tint={TINTS.blue} />
         <Go page="about" title="About and updates" icon="information-circle" tint={TINTS.grey} />
-      </Card>
+      </Card></Arrives>
     </>
   );
 }

@@ -2,7 +2,7 @@
 
 **30 Dec, 05:03 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
-**35 of 44 passed**, 0 failed, 4 repaired and to be tried again, 3 being tested, 2 waiting.
+**35 of 46 passed**, 0 failed, 4 repaired and to be tried again, 5 being tested, 2 waiting.
 
 - Now: Run rec7 on the virtual phone; then rec8 (rec7 and the new App Library opening): the second swipe and random use
 - Test version: rec7 (code of 30 Dec, 4:15 am), on one virtual phone
@@ -45,6 +45,8 @@
 | O2 | The phone app opens in its own colour, not black | ✅ passed | light, as the phone is (30 Dec, 04:16 AM) |
 | O3 | The App Library opens softly: home screen steps back, round glass sheet, boxes gather row by row (owner, 30 Dec 4:31 am) | ✅ passed | Air update sent 4:42 am without phone tests, as ordered; pictures in the browser fine (30 Dec, 04:43 AM) |
 | O4 | The tapped icon comes up, the home screen steps back, and returns softly (owner, 30 Dec) | 🔵 being tested | Sent by air without phone tests, as ordered; film in the browser fine; the APK's own way is tried with rec8 (30 Dec, 04:53 AM) |
+| O5 | Lock screen: the light comes on, clock and cards glide in; unlocking brings the home screen forward (owner, 30 Dec) | 🔵 being tested | Sent by air without phone tests, as ordered (30 Dec, 05:03 AM) |
+| O6 | Search, groups, app menu, pop-ups, Settings: grow out of what was touched, and back (owner, 30 Dec) | 🔵 being tested | Sent by air without phone tests, as ordered (30 Dec, 05:03 AM) |
 
 ## Notification Center and Control Center
 

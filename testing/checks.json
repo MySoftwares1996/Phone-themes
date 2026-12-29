@@ -165,6 +165,22 @@
      "state": "run",
      "at": "30 Dec, 04:53 AM",
      "note": "Sent by air without phone tests, as ordered; film in the browser fine; the APK's own way is tried with rec8"
+    },
+    {
+     "id": "O5",
+     "what": "Lock screen: the light comes on, clock and cards glide in; unlocking brings the home screen forward (owner, 30 Dec)",
+     "how": "film in the browser; on the virtual phone with rec8",
+     "state": "run",
+     "at": "30 Dec, 05:03 AM",
+     "note": "Sent by air without phone tests, as ordered"
+    },
+    {
+     "id": "O6",
+     "what": "Search, groups, app menu, pop-ups, Settings: grow out of what was touched, and back (owner, 30 Dec)",
+     "how": "film in the browser; on the virtual phone with rec8",
+     "state": "run",
+     "at": "30 Dec, 05:03 AM",
+     "note": "Sent by air without phone tests, as ordered"
     }
    ]
   },

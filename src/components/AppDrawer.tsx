@@ -36,6 +36,7 @@ import { useLauncherSettings } from '../settings/LauncherSettings';
 import { ThemeProvider, useTheme } from '../theme/ThemeContext';
 import type { Glow } from '../wallpaper/wallpapers';
 import { GroupCard, groupCell } from './GroupCard';
+import { Comes, useComing } from '../design/Comes';
 import { GroupPopup } from './GroupPopup';
 import { InstalledAppIcon } from './InstalledAppIcon';
 import { SearchBar } from './SearchBar';
@@ -217,6 +218,14 @@ export const AppDrawer = memo(function AppDrawer({ open, controller, blurTarget,
   // An open group is a box over the groups, which stay where they were.
   const showGroups = library;
   const popup = showGroups ? group : undefined;
+  const box = useComing(!!popup);
+  // On its way back into its place it is still drawn.
+  const [drawn, setDrawn] = useState(popup);
+  if (popup && popup !== drawn) setDrawn(popup);
+  const behind = useMemo(() => {
+    const to = (values: number[]) => box.value.interpolate({ inputRange: [0, 1], outputRange: values, extrapolate: 'clamp' });
+    return { opacity: to([1, 0.12]), transform: [{ scale: to([1, 0.93]) }] };
+  }, [box.value]);
   // The last app of the open group was moved away: back to the groups.
   if (groupName !== null && groups.length > 0 && !group) {
     setGroupName(null);
@@ -306,8 +315,8 @@ export const AppDrawer = memo(function AppDrawer({ open, controller, blurTarget,
             )}
             {available ? (
               <View style={styles.fill}>
-              <View
-                style={[styles.fill, popup && styles.behind]}
+              <Animated.View
+                style={[styles.fill, behind]}
                 importantForAccessibility={popup ? 'no-hide-descendants' : 'auto'}
                 onLayout={(e) => {
                   setListHeight(e.nativeEvent.layout.height);
@@ -329,8 +338,10 @@ export const AppDrawer = memo(function AppDrawer({ open, controller, blurTarget,
                   renderItem={renderItem}
                   contentContainerStyle={[styles.list, { paddingTop: topPad, paddingBottom: bottomPad }]}
                 />
-              </View>
-                {popup && <GroupPopup inset={seamless ? insets : undefined} group={popup} onClose={() => goTo(null)} onOpened={onClose} onScrolled={onScrollSettled} />}
+              </Animated.View>
+                <Comes open={!!popup} of={box}>
+                  {drawn && <GroupPopup inset={seamless ? insets : undefined} group={drawn} onClose={() => goTo(null)} onOpened={onClose} onScrolled={onScrollSettled} />}
+                </Comes>
               </View>
             ) : (
               <Text style={[styles.empty, { color: theme.colors.textMuted }]}>
@@ -365,7 +376,6 @@ export const AppDrawer = memo(function AppDrawer({ open, controller, blurTarget,
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  behind: { opacity: 0.12 },
   darker: { backgroundColor: 'rgba(0,0,0,0.35)' },
   libraryPill: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, minHeight: 48, borderRadius: 24, backgroundColor: 'rgba(255,255,255,0.16)', marginBottom: space.sm },
   libraryText: { color: 'rgba(255,255,255,0.75)', fontSize: 18 },

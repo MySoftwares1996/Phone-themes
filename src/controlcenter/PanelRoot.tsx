@@ -6,6 +6,7 @@ import { BackHandler, View, StyleSheet } from 'react-native';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { SafeArea } from '../design/SafeArea';
 import { LauncherKit } from '../../modules/launcher-kit';
+import { noteTouch } from '../design/lastTouch';
 import { Panel, type PanelKind } from './Panel';
 
 /** One that is pulled down in the moment this one goes stays: closed by its number, not as "the one in front". */
@@ -26,7 +27,7 @@ export function PanelRoot({ panel, blurred, page, ground }: { panel?: PanelKind;
   if (off) return null;
   return (
     <SafeArea>
-      <View style={styles.fill}>
+      <View style={styles.fill} onTouchStart={noteTouch}>
         <Panel kind={panel === 'notifications' ? 'notifications' : 'controls'} onClose={() => close(page)} blurred={blurred} ground={ground} />
         <ConfirmDialog />
       </View>
