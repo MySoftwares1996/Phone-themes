@@ -1,6 +1,6 @@
 # Testing status
 
-**30 Dec, 02:27 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
+**30 Dec, 02:29 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
 **15 of 41 passed**, 0 failed, 13 repaired and to be tried again, 10 being tested, 3 waiting.
 
@@ -137,4 +137,10 @@ Seconds since its start, result, what was asked:
 1132s PASS notes: the bar is one with the page 3
 1189s PASS controls: the bar is one with the page 3
 1204s PASS after the phone’s own panel: no band 3
+1305s FAIL flight mode on 0
+1307s PASS the phone’s own panel is never seen 0
+1314s FAIL the centre is in front again ttings.Settings$NetworkDashboardActivity
+1344s PASS flight mode off 0
+1345s PASS the phone’s own panel is never seen 0
+1347s FAIL the centre is in front again ttings.Settings$NetworkDashboardActivity
 ```
