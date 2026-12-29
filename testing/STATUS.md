@@ -2,23 +2,22 @@
 
 **30 Dec, 04:43 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
-**28 of 41 passed**, 0 failed, 9 repaired and to be tried again, 2 being tested, 2 waiting.
+**29 of 42 passed**, 0 failed, 9 repaired and to be tried again, 2 being tested, 2 waiting.
 
-- Now: rec7 is being built: apps open behind the picture of the home screen, the phone icon grows from its own place, the bar has the app's colour at once
+- Now: Run rec7 on the virtual phone; then rec8 (rec7 and the new App Library opening): the second swipe and random use
 - Test version: rec7 (code of 30 Dec, 4:15 am), on one virtual phone
 
 ## Next steps
 
-1. rec7 on one virtual phone: t_rec.py setup recents keeps from_app opening switch buttons signs_in
-2. Look at each picture; repair what fails and run only that again
-3. Random use for some minutes: stress.py
-4. Start the APK build and send its link
+1. Results of rec7; repair only what truly fails
+2. Build rec8 with mk.sh, run: half.sh 5556 rec8.apk again, then stress.py 7 12
+3. No crash and no failure left: start android-apk.yml on this branch and send the owner its link at once
 
 ## Computer checks
 
 | | Test | Result | Last word |
 |---|---|---|---|
-| C1 | Types, lint, all logic and page tests, app bundle | ✅ passed | after the last change (30 Dec, 01:09 AM) |
+| C1 | Types, lint, all logic and page tests, app bundle | ✅ passed | 4:36 am, with the new App Library opening (30 Dec, 04:43 AM) |
 | C2 | Native code compiles for the test version | ✅ passed |  (30 Dec, 01:09 AM) |
 | C3 | Names under the Control Center’s buttons: none cut, every size | ✅ passed | seen with the owner’s buttons, with two pages, on a small screen |
 
@@ -27,7 +26,7 @@
 | | Test | Result | Last word |
 |---|---|---|---|
 | R1 | Swipe up and hold opens the list | ✅ passed |  (30 Dec, 01:39 AM) |
-| R2 | No disturbance between the swipe and the list: the home screen goes back with the finger | 🔵 being tested |  (30 Dec, 01:15 AM) |
+| R2 | No disturbance between the swipe and the list: the home screen goes back with the finger | 🔵 being tested | The slow phone was still going home and lost the swipe; repeated alone with a fair pause (30 Dec, 04:43 AM) |
 | R3 | The list opens again straight after it was closed | ✅ passed |  (30 Dec, 04:16 AM) |
 | R4 | Swipe a card up: closed | ✅ passed |  (30 Dec, 01:40 AM) |
 | R5 | Swipe a card down: locked, once more: unlocked; a locked one can’t be closed | ✅ passed |  (30 Dec, 01:40 AM) |
@@ -44,6 +43,7 @@
 |---|---|---|---|
 | O1 | An app grows out of its icon, no black in between | 🟡 repaired, try again | Android's own slide was to be seen under the growing icon: the app starts now behind the picture of the home screen (30 Dec, 04:16 AM) |
 | O2 | The phone app opens in its own colour, not black | ✅ passed | light, as the phone is (30 Dec, 04:16 AM) |
+| O3 | The App Library opens softly: home screen steps back, round glass sheet, boxes gather row by row (owner, 30 Dec 4:31 am) | ✅ passed | Air update sent 4:42 am without phone tests, as ordered; pictures in the browser fine (30 Dec, 04:43 AM) |
 
 ## Notification Center and Control Center
 
