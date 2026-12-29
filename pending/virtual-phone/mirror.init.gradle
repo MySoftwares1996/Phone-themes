@@ -1,0 +1,15 @@
+// Google's official mirror of Maven Central, asked first: Central itself limits this machine (HTTP 429).
+def M = 'https://maven-central.storage-download.googleapis.com/maven2/'
+def first = { repos -> repos.maven { r -> r.name = 'centralMirror'; r.url = uri(M) } }
+def swap = { repos -> repos.withType(org.gradle.api.artifacts.repositories.MavenArtifactRepository).configureEach { r ->
+  if (r.url.toString().startsWith('https://repo.maven.apache.org/maven2') || r.url.toString().startsWith('https://repo1.maven.org/maven2')) r.setUrl(M)
+} }
+beforeSettings { s ->
+  first(s.pluginManagement.repositories); swap(s.pluginManagement.repositories)
+  swap(s.buildscript.repositories)
+  swap(s.dependencyResolutionManagement.repositories)
+}
+settingsEvaluated { s ->
+  if (!s.pluginManagement.repositories.any { it.name.contains('Gradle Central Plugin') }) s.pluginManagement.repositories.gradlePluginPortal()
+}
+gradle.beforeProject { p -> first(p.buildscript.repositories); swap(p.buildscript.repositories); first(p.repositories); swap(p.repositories) }

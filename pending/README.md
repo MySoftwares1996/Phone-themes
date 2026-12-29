@@ -9,12 +9,14 @@ Nothing.
 
 ## In the APK the owner asked for on 29 Dec (the fourth that day)
 
-OTA updates from this code reach only that APK (fingerprint `b4385aef94891e74c85628199b01a669e021614b`).
+OTA updates from this code reach only that APK (fingerprint `5a85ca6808da9f589209ab25003d846c776937b3`).
 - Choices for the status bar and the pill, in Settings → iPhone status bar (and Black pill, and Apps there). They are kept
   as one text, `setting:barLook`, which `BarLook.kt` reads; `src/settings/barLook.ts` writes it. Nothing chosen is the look
   the owner approved. A later choice of the same kind can be added by an air update only where `BarLook.kt` knows its word.
 - `setting:pillDown` is gone: the height is one of the choices (`down`).
 - Begun again under an open Notification Center or Control Center, the bar no longer lets Android's show through.
+- A banner that stays longer than ten seconds (a call that rings) no longer makes the bar believe that this phone always
+  lists its own bar: from then on two bars were to be seen on the launcher's pages, until the service began again.
 
 ## In the APK the owner asked for on 29 Dec (the third that day)
 

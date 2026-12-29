@@ -89,6 +89,8 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
   private var barSeen = false
   /** This phone lists the bar even where it is hidden, so on the launcher's own screens the list is not asked. */
   private var listedAnyway = false
+  /** This phone does take the bar off the list where it is hidden: while it is listed it is really there, however long. */
+  private var unlists = false
   private var overOwnSince = 0L
   /** Screens seen to hide Android's bar: the next time, this one does not come up over them first. */
   private val full = HashSet<String>()
@@ -845,11 +847,12 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     if (own != null && !panel) {
       // A centre is see-through itself: what is behind it, with Android's bar, would be seen through both.
       if (own is PanelActivity || undecided || now < coveredUntil) return Mode.SOLID
+      if (!bar && barSeen) unlists = true
       if (!bar || listedAnyway) return Mode.CLEAR
       OwnScreens.bars(own)
       if (overOwnSince == 0L) overOwnSince = now
-      // One that a swipe brought back is gone again after a few seconds.
-      if (now - overOwnSince > LISTED_MS && !OwnScreens.asksForBar(own)) {
+      // One that a swipe brought back is gone again after a few seconds; a banner keeps it up as long as it rings.
+      if (!unlists && now - overOwnSince > LISTED_MS && !OwnScreens.asksForBar(own)) {
         listedAnyway = true
         Log.w(TAG, "Status bar: this phone lists its own bar where it is hidden")
         return Mode.CLEAR

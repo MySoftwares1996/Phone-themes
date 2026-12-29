@@ -1,0 +1,8 @@
+apply plugin: 'com.android.library'
+android {
+  compileSdkVersion rootProject.ext.compileSdkVersion
+  namespace "com.eightbitlab.blurview"
+  compileOptions { sourceCompatibility JavaVersion.VERSION_11; targetCompatibility JavaVersion.VERSION_11 }
+  defaultConfig { minSdkVersion rootProject.ext.minSdkVersion }
+}
+dependencies { implementation 'androidx.annotation:annotation:1.9.1' }
