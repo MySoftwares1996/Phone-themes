@@ -87,8 +87,8 @@
      "what": "“Close all” at the bottom closes all but the locked ones",
      "how": "`t_rec.py cards`",
      "state": "run",
-     "note": "",
-     "at": "30 Dec, 01:15 AM"
+     "note": "Close all works; tried again with a locked app in the list",
+     "at": "30 Dec, 01:58 AM"
     },
     {
      "id": "R7",

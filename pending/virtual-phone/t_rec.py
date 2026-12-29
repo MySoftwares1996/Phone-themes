@@ -102,6 +102,16 @@ def ways_out():
     edge(); sh('input keyevent KEYCODE_SLEEP; sleep 3; input keyevent KEYCODE_WAKEUP; sleep 3'); says(not ours(),'screen off: gone'); b.add(look(),'screen off and on'); sh('wm dismiss-keyguard; input keyevent KEYCODE_HOME'); time.sleep(5)
     note('a flick'); up_hold(560,120); up(); r=changes(8,2.5); [b.add(im,f'flick {t:.1f}s') for t,im in pick(r,5)]; until(lambda: not ours(),25); says(not ours(),'a flick leaves the home screen alone',windows()); said(n=6)
     im=edge(); tap(X,PILL); r=changes(12,2.5); [b.add(im,f'Close all {t:.1f}s') for t,im in pick(r,5)]; until(lambda: not ours(),25); said(n=8); b.save(); says(not ours(),'Close all: home again',list((listed('recentsClosedAt') or {}).keys()))
+def keeps():
+    """Close all with a locked app in the list: that one stays, the others go."""
+    b=Sheet('rec-keeps',6); setup_apps(); im=edge(); b.add(im,'open'); n=len(listed('recentsLocked') or []); drag(X,MID-60,X,MID+100,600,300)
+    l=until(lambda: (lambda l: len(l)>n and l)(listed('recentsLocked') or []),20) or []; b.add(still(),'the first one locked'); c0=dict(listed('recentsClosedAt') or {}); note('Close all'); tap(X,PILL); time.sleep(6); b.add(look(),'Close all')
+    gone=until(lambda: [k for k,v in (listed('recentsClosedAt') or {}).items() if v!=c0.get(k)],20) or []; says(l and gone and not set(l)&set(gone),'Close all leaves the locked one',f'locked {l}, closed {gone}'); said(n=6)
+    home(); im=edge(); b.add(im,'opened again'); drag(X,MID-60,X,MID+100,600,300); until(lambda: len(listed('recentsLocked') or [])==n); home(); b.save()
+def split():
+    """Split View alone: two apps, one above the other."""
+    b=Sheet('rec-split',6); setup_apps(); edge(); a=look(); tap(X+CW/2-14,TOPY-32); m=b.add(still(before=a),'menu'); y=menu_top(m)+8+50+25; tap(X,y); b.add(still(),'choose'); tap(X,MID); halves=lambda: int(sh("dumpsys activity activities | grep -c 'mode=multi-window'").strip() or 0)>1
+    ok=until(halves,60); time.sleep(8); b.add(look(),'the two'); said(n=8); says(ok,'Split View: two apps at once',top()); home(); b.add(still(),'home again'); b.save()
 def from_app():
     b=Sheet('rec-app',8); setup_apps(); sh('cmd activity start-activity -n com.example.pillbox/.Front >/dev/null'); front('.Front'); time.sleep(4); note('from another app'); up_hold(560,500); r=changes(12,3); up(); [b.add(im,f'{t:.1f}s') for t,im in pick(r+changes(9,3),13)]
     im=opened(); b.add(im,'at rest'); said(); says(ours() and pill(im),'over another app: the list takes the place of the phone’s own',windows())
@@ -153,7 +163,7 @@ def running():
     """Something that runs with a whole picture for its sign and a long sentence for its name."""
     b=Strips('rec-solid',4,700); home(); box('clear'); time.sleep(2); box('solid',47); time.sleep(6); b.add('pill'); tap(X,24); time.sleep(4); b.add('its card'); tap(X,500); time.sleep(3); im=centre('notes')[-1][1]; time.sleep(3); b.add('in the centre'); a=look(); tap(328,NOTE); time.sleep(4); b.add('opened by its arrow'); says(far(a,look()),'the arrow shows more'); home(); box('clear'); b.save()
 NOTE=262
-PARTS=(setup,recents,cards,menu,ways_out,from_app,opening,centres,switch,buttons,signs,running)
+PARTS=(setup,recents,cards,menu,ways_out,keeps,split,from_app,opening,centres,switch,buttons,signs,running)
 if __name__=='__main__':
     want=sys.argv[1:] or [p.__name__ for p in PARTS]
     for p in PARTS:

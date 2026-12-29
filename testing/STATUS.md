@@ -1,6 +1,6 @@
 # Testing status
 
-**30 Dec, 01:57 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
+**30 Dec, 01:58 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
 **15 of 41 passed**, 0 failed, 13 repaired and to be tried again, 10 being tested, 3 waiting.
 
@@ -32,7 +32,7 @@
 | R3 | The list opens again straight after it was closed | ✅ passed |  (30 Dec, 01:39 AM) |
 | R4 | Swipe a card up: closed | ✅ passed |  (30 Dec, 01:40 AM) |
 | R5 | Swipe a card down: locked, once more: unlocked; a locked one can’t be closed | ✅ passed |  (30 Dec, 01:40 AM) |
-| R6 | “Close all” at the bottom closes all but the locked ones | 🔵 being tested |  (30 Dec, 01:15 AM) |
+| R6 | “Close all” at the bottom closes all but the locked ones | 🔵 being tested | Close all works; tried again with a locked app in the list (30 Dec, 01:58 AM) |
 | R7 | Touch and hold, three dots: the menu; Back shuts only the menu | ✅ passed |  (30 Dec, 01:43 AM) |
 | R8 | Menu: Lock, Hide content, App info, Manage | ✅ passed |  (30 Dec, 01:53 AM) |
 | R9 | Menu: Floating window, Split View | 🔵 being tested | Your phone's own floating windows can't be tried here; split view needs a longer wait there (30 Dec, 01:50 AM) |
@@ -114,6 +114,7 @@ Seconds since its start, result, what was asked:
 1223s PASS beside: home again com.phonethemes.launcher/com.phonethemes.launcher.MainActivity
 1273s PASS screen off: gone
 1331s FAIL a flick leaves the home screen alone ['5', 'PhoneThemesRecents', '5', 'PhoneThemesStatusBar']
+1414s PASS Close all: home again ['com.google.android.documentsui', 'com.android.settings', 'com.example.pillbox', 'launcherkit.dialer']
 ```
 
 ## The bulk run on virtual phone 2 is going on
