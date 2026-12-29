@@ -1,6 +1,6 @@
 # Testing status
 
-**30 Dec, 04:49 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
+**30 Dec, 04:50 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
 **31 of 43 passed**, 0 failed, 8 repaired and to be tried again, 2 being tested, 2 waiting.
 
@@ -9,8 +9,8 @@
 
 ## Next steps
 
-1. Results of rec7; repair only what truly fails
-2. Build rec8 with mk.sh, run: half.sh 5556 rec8.apk again, then stress.py 7 12
+1. Results of rec7
+2. Build rec8 with mk.sh (has the two new openings and the card that stays), run: half.sh 5556 rec8.apk recents again from_app opening, then stress.py 7 12
 3. No crash and no failure left: start android-apk.yml on this branch and send the owner its link at once
 
 ## Computer checks
@@ -35,7 +35,7 @@
 | R8 | Menu: Lock, Hide content, App info, Manage | ✅ passed |  (30 Dec, 01:53 AM) |
 | R9 | Menu: Floating window, Split View | ✅ passed | Split View opens two apps; Floating window can only show on a real OPPO phone, there the phone's own is used (30 Dec, 04:16 AM) |
 | R10 | Back, Home, a tap beside the cards, screen off: the list goes | ✅ passed | Back, Home, beside and screen off all passed (30 Dec, 01:56 AM) |
-| R11 | The list from inside another app | 🟡 repaired, try again | works; bar has the app's own colour now from the first moment (30 Dec, 04:16 AM) |
+| R11 | The list from inside another app | 🟡 repaired, try again | rec7: works, bar right; Android's own list showed for a moment before the app: the card stays longer now (30 Dec, 04:49 AM) |
 
 ## Opening apps
 
@@ -130,4 +130,6 @@ Seconds since its start, result, what was asked:
 506s PASS Close all leaves the locked one locked ['com.google.android.documentsui'], closed ['com.android.settings', 'com.example.pillbox', 'launcherk
 777s PASS over another app: the list takes the place of the phone’s own ['5', 'PhoneThemesRecents', '5', 'PhoneThemesStatusBar']
 792s PASS a card opens its app com.example.pillbox/com.example.pillbox.Front
+852s PASS phone app opens com.phonethemes.launcher/com.mysoftwares.dialer.DialerActivity
+852s PASS the phone app is light, as the phone is 215
 ```

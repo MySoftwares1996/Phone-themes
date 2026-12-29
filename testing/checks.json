@@ -2,8 +2,8 @@
  "now": "Run rec7 on the virtual phone; then rec8 (rec7 and the new App Library opening): the second swipe and random use",
  "build": "rec7 (code of 30 Dec, 4:15 am), on one virtual phone",
  "next": [
-  "Results of rec7; repair only what truly fails",
-  "Build rec8 with mk.sh, run: half.sh 5556 rec8.apk again, then stress.py 7 12",
+  "Results of rec7",
+  "Build rec8 with mk.sh (has the two new openings and the card that stays), run: half.sh 5556 rec8.apk recents again from_app opening, then stress.py 7 12",
   "No crash and no failure left: start android-apk.yml on this branch and send the owner its link at once"
  ],
  "groups": [
@@ -125,8 +125,8 @@
      "what": "The list from inside another app",
      "how": "`t_rec.py from_app`",
      "state": "fixed",
-     "at": "30 Dec, 04:16 AM",
-     "note": "works; bar has the app's own colour now from the first moment"
+     "at": "30 Dec, 04:49 AM",
+     "note": "rec7: works, bar right; Android's own list showed for a moment before the app: the card stays longer now"
     }
    ]
   },
