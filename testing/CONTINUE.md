@@ -12,7 +12,7 @@ Branch: claude/bold-mendel-844xd7
 Fetch and check out this branch. Commit and push on this same branch only. No pull request.
 
 State of 30 Dec, 04:48 AM (India time):
-- 30 of 43 tests passed, 0 failed, 9 repaired and to be tried again, 2 being tested, 2 waiting.
+- 31 of 43 tests passed, 0 failed, 8 repaired and to be tried again, 2 being tested, 2 waiting.
 - Last work: Run rec7 on the virtual phone; then rec8 (rec7 and the new App Library opening): the second swipe and random use
 - Test version: rec7 (code of 30 Dec, 4:15 am), on one virtual phone
 - APK: not started; it starts when every test has passed (workflow android-apk.yml, by hand, see testing/PLAN.md)
@@ -26,7 +26,6 @@ Do these steps next:
 
 Still to test (never repeat a test that has passed):
 - R2: No disturbance between the swipe and the list: the home screen goes back with the finger (The slow phone was still going home and lost the swipe; repeated alone with a fair pause)
-- R6: “Close all” at the bottom closes all but the locked ones (Close all works; once more with a locked app in the list)
 - R11: The list from inside another app (works; bar has the app's own colour now from the first moment)
 - O1: An app grows out of its icon, no black in between (Android's own slide was to be seen under the growing icon: the app starts now behind the picture of the home screen)
 - N3: The phone’s own panel is never left open, hotspot button says how it stands (the test's finger was at fault)

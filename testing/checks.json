@@ -84,9 +84,9 @@
      "id": "R6",
      "what": "“Close all” at the bottom closes all but the locked ones",
      "how": "`t_rec.py cards`",
-     "state": "fixed",
-     "note": "Close all works; once more with a locked app in the list",
-     "at": "30 Dec, 04:16 AM"
+     "state": "pass",
+     "note": "The locked one stays, all others closed",
+     "at": "30 Dec, 04:48 AM"
     },
     {
      "id": "R7",
@@ -94,7 +94,7 @@
      "how": "`t_rec.py menu`",
      "state": "pass",
      "at": "30 Dec, 04:48 AM",
-     "note": "rec7: Close all leaves the locked one"
+     "note": ""
     },
     {
      "id": "R8",

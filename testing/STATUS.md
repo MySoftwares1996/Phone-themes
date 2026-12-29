@@ -2,7 +2,7 @@
 
 **30 Dec, 04:48 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
-**30 of 43 passed**, 0 failed, 9 repaired and to be tried again, 2 being tested, 2 waiting.
+**31 of 43 passed**, 0 failed, 8 repaired and to be tried again, 2 being tested, 2 waiting.
 
 - Now: Run rec7 on the virtual phone; then rec8 (rec7 and the new App Library opening): the second swipe and random use
 - Test version: rec7 (code of 30 Dec, 4:15 am), on one virtual phone
@@ -30,8 +30,8 @@
 | R3 | The list opens again straight after it was closed | ✅ passed |  (30 Dec, 04:16 AM) |
 | R4 | Swipe a card up: closed | ✅ passed |  (30 Dec, 01:40 AM) |
 | R5 | Swipe a card down: locked, once more: unlocked; a locked one can’t be closed | ✅ passed |  (30 Dec, 01:40 AM) |
-| R6 | “Close all” at the bottom closes all but the locked ones | 🟡 repaired, try again | Close all works; once more with a locked app in the list (30 Dec, 04:16 AM) |
-| R7 | Touch and hold, three dots: the menu; Back shuts only the menu | ✅ passed | rec7: Close all leaves the locked one (30 Dec, 04:48 AM) |
+| R6 | “Close all” at the bottom closes all but the locked ones | ✅ passed | The locked one stays, all others closed (30 Dec, 04:48 AM) |
+| R7 | Touch and hold, three dots: the menu; Back shuts only the menu | ✅ passed |  (30 Dec, 04:48 AM) |
 | R8 | Menu: Lock, Hide content, App info, Manage | ✅ passed |  (30 Dec, 01:53 AM) |
 | R9 | Menu: Floating window, Split View | ✅ passed | Split View opens two apps; Floating window can only show on a real OPPO phone, there the phone's own is used (30 Dec, 04:16 AM) |
 | R10 | Back, Home, a tap beside the cards, screen off: the list goes | ✅ passed | Back, Home, beside and screen off all passed (30 Dec, 01:56 AM) |
