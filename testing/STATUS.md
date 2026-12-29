@@ -1,6 +1,6 @@
 # Testing status
 
-**30 Dec, 02:36 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
+**30 Dec, 02:38 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
 **15 of 41 passed**, 0 failed, 13 repaired and to be tried again, 10 being tested, 3 waiting.
 
@@ -119,7 +119,7 @@ Seconds since its start, result, what was asked:
 1569s PASS a card opens its app com.example.pillbox/com.example.pillbox.Front
 ```
 
-## The bulk run on virtual phone 2 is going on
+## The bulk run on virtual phone 2 has ended
 
 Seconds since its start, result, what was asked:
 
@@ -145,4 +145,5 @@ Seconds since its start, result, what was asked:
 1347s FAIL the centre is in front again ttings.Settings$NetworkDashboardActivity
 1427s FAIL the calculator opens com.phonethemes.launcher/expo.modules.launcherkit.PanelActivity
 1495s PASS a message moves nothing
+1844s PASS the arrow shows more
 ```
