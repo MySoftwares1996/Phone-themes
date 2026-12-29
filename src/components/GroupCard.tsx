@@ -17,6 +17,9 @@ const MINI_GAP = 5;
 /** A box is no wider than this, on a wide or turned screen. */
 const MAX_SIDE = 220;
 
+/** How high a box is with its name, in a list this wide. */
+export const groupCell = (width: number) => Math.min(MAX_SIDE, (width - appGrid.pad * 2) / 2 - space.sm * 2) + 32 + space.sm;
+
 /** How big the icons of a box are: two by two, the same in every box however few apps it has. */
 export const iconSide = (inner: number) => Math.floor((inner - GAP) / 2);
 
@@ -86,7 +89,7 @@ export const GroupCard = memo(function GroupCard({ group, onOpenGroup, onOpened 
 }, same);
 
 const styles = StyleSheet.create({
-  cell: { width: '50%', alignItems: 'center', paddingHorizontal: space.sm, paddingBottom: space.sm },
+  cell: { alignItems: 'center', paddingHorizontal: space.sm, paddingBottom: space.sm },
   card: { alignItems: 'center', justifyContent: 'center', borderRadius: 30, backgroundColor: 'rgba(255,255,255,0.16)' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'flex-start', gap: GAP },
   cluster: { flexDirection: 'row', flexWrap: 'wrap', gap: MINI_GAP },

@@ -9,6 +9,7 @@ import {
   PanResponder,
   StyleSheet,
   View,
+  useWindowDimensions,
   type GestureResponderHandlers,
 } from 'react-native';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
@@ -27,13 +28,14 @@ import { usePowerSave } from '../hooks/powerSave';
 import { byUse, getOpenedApps } from '../openedApps';
 import { recentlyAdded } from '../recentlyAdded';
 import type { SheetController } from '../hooks/useHomeSheets';
+import { LIP, useUnfold } from '../hooks/useUnfold';
 import { md, ink } from '../pixel/md';
 import { useLightScheme } from '../pixel/scheme';
 import { ICON_DP } from '../settings/homeOptions';
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import { ThemeProvider, useTheme } from '../theme/ThemeContext';
 import type { Glow } from '../wallpaper/wallpapers';
-import { GroupCard } from './GroupCard';
+import { GroupCard, groupCell } from './GroupCard';
 import { GroupPopup } from './GroupPopup';
 import { InstalledAppIcon } from './InstalledAppIcon';
 import { SearchBar } from './SearchBar';
@@ -152,6 +154,7 @@ export const AppDrawer = memo(function AppDrawer({ open, controller, blurTarget,
   // The light one keeps its strip behind the clock, whose figures are always white.
   const seamless = !light;
   const insets = useSafeAreaInsets();
+  const window = useWindowDimensions();
   const hasSearch = available && settings.searchBar;
   // The App Library's search sits at its top, as on an iPhone; the plain grid keeps the small button at the foot.
   const searchOnTop = library && hasSearch;
@@ -234,18 +237,27 @@ export const AppDrawer = memo(function AppDrawer({ open, controller, blurTarget,
     },
     [topGesture],
   );
-  const cell = settings.columns;
+  // Dark, it is a round-cornered sheet as it rises, and fills the screen to its edges once it is up.
+  const lip = seamless ? LIP : 0;
+  const fade = searchOnTop ? insets.top : insets.top + space.xl;
+  const unfold = useUnfold(controller.translateY, {
+    columns,
+    rowHeight: showGroups ? groupCell(width || window.width) : rowHeight,
+    top: insets.top + (searchOnTop ? SEARCH_ROOM : space.md),
+  });
   const renderItem = useCallback(
-    ({ item }: { item: Entry }) =>
+    ({ item, index }: { item: Entry; index: number }) =>
       'packageName' in item ? (
-        <View style={{ width: `${100 / cell}%`, height: rowHeight }}>
+        <Animated.View style={[{ width: `${100 / columns}%`, height: rowHeight }, unfold.cell(index)]}>
           {/* Opening an app hides the drawer, so Home returns to the home screen. */}
           <InstalledAppIcon app={item} width="100%" tileSize={tile} onOpened={onClose} />
-        </View>
+        </Animated.View>
       ) : (
-        <GroupCard group={item} onOpenGroup={goTo} onOpened={onClose} />
+        <Animated.View style={[styles.half, unfold.cell(index)]}>
+          <GroupCard group={item} onOpenGroup={goTo} onOpened={onClose} />
+        </Animated.View>
       ),
-    [cell, rowHeight, tile, onClose, goTo],
+    [columns, rowHeight, tile, onClose, goTo, unfold],
   );
   useBackLayer(open && !!group, () => goTo(null));
   useEffect(() => topGesture.setOnLeftTop(() => setAtTop(false)), [topGesture]);
@@ -258,7 +270,7 @@ export const AppDrawer = memo(function AppDrawer({ open, controller, blurTarget,
   return (
     <ThemeProvider value={theme}>
       <Animated.View
-        style={[StyleSheet.absoluteFill, { transform: [{ translateY: controller.translateY }] }]}
+        style={[StyleSheet.absoluteFill, seamless ? [{ top: -lip }, unfold.sheet] : { transform: [{ translateY: controller.translateY }] }]}
         pointerEvents={open ? 'auto' : 'none'}
         accessibilityElementsHidden={!open || covered}
         importantForAccessibility={open && !covered ? 'auto' : 'no-hide-descendants'}
@@ -273,23 +285,24 @@ export const AppDrawer = memo(function AppDrawer({ open, controller, blurTarget,
           blurMethod={glass ? 'dimezisBlurViewSdk31Plus' : 'none'}
           intensity={80}
           tint={light ? 'light' : 'dark'}
-          style={[styles.sheet, !seamless && styles.rounded, { backgroundColor: glass ? (light ? 'rgba(255,255,255,0.4)' : SHEET_RGBA) : library ? '#1D2233' : md.surface }]}
+          style={[styles.sheet, seamless ? styles.lip : styles.rounded, { backgroundColor: glass ? (light ? 'rgba(255,255,255,0.4)' : SHEET_RGBA) : library ? '#1D2233' : md.surface }]}
         >
           {library && <LinearGradient pointerEvents="none" colors={glow} style={StyleSheet.absoluteFill} />}
           {library && <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.darker]} />}
-          <Clear style={styles.fill} edges={seamless ? ['left', 'right'] : ['left', 'right', 'bottom']}>
+          {seamless && <View pointerEvents="none" style={styles.rim} />}
+          <Clear style={[styles.fill, { marginTop: lip }]} edges={seamless ? ['left', 'right'] : ['left', 'right', 'bottom']}>
             {!seamless && (
               <View style={styles.handleArea}>
                 <View style={[styles.handle, { backgroundColor: theme.colors.textMuted }]} />
               </View>
             )}
             {searchOnTop && (
-              <View style={{ paddingTop: insets.top + space.sm, paddingHorizontal: space.lg }}>
+              <Animated.View style={[{ paddingTop: insets.top + space.sm, paddingHorizontal: space.lg }, unfold.search]}>
                 <Pressable accessibilityRole="search" accessibilityLabel="Search apps and web" onPress={onSearch} style={styles.libraryPill}>
                   <Ionicons name="search" size={18} color="rgba(255,255,255,0.7)" />
                   <Text style={styles.libraryText}>App Library</Text>
                 </Pressable>
-              </View>
+              </Animated.View>
             )}
             {available ? (
               <View style={styles.fill}>
@@ -329,8 +342,8 @@ export const AppDrawer = memo(function AppDrawer({ open, controller, blurTarget,
                 <LinearGradient
                   pointerEvents="none"
                   colors={[edge(0, 0.97), edge(0, 0.85), edge(0, 0)]}
-                  locations={[0, 0.55, 1]}
-                  style={[styles.fadeTop, { height: searchOnTop ? insets.top : insets.top + space.xl }]}
+                  locations={[0, (lip + fade * 0.55) / (lip + fade), 1]}
+                  style={[styles.fadeTop, { top: -lip, height: lip + fade }]}
                 />
                 {!popup && (
                   <LinearGradient pointerEvents="none" colors={[edge(2, 0), edge(2, 0.95), edge(2, 1)]} locations={[0, 0.4, 1]} style={[styles.fadeBottom, { height: bottomPad + space.sm }]} />
@@ -358,7 +371,11 @@ const styles = StyleSheet.create({
   libraryText: { color: 'rgba(255,255,255,0.75)', fontSize: 18 },
   sheet: { flex: 1, overflow: 'hidden' },
   rounded: { borderTopLeftRadius: radius.large, borderTopRightRadius: radius.large },
-  fadeTop: { position: 'absolute', top: 0, left: 0, right: 0 },
+  // A fine light line along its edge, like glass; above the screen once the sheet is up.
+  lip: { borderTopLeftRadius: LIP, borderTopRightRadius: LIP },
+  rim: { position: 'absolute', top: 0, left: 0, right: 0, height: LIP * 2, borderTopLeftRadius: LIP, borderTopRightRadius: LIP, borderTopWidth: 1, borderColor: 'rgba(255,255,255,0.28)' },
+  half: { width: '50%' },
+  fadeTop: { position: 'absolute', left: 0, right: 0 },
   fadeBottom: { position: 'absolute', bottom: 0, left: 0, right: 0 },
   floating: { position: 'absolute', left: 0, right: 0 },
   handleArea: { alignItems: 'center', paddingTop: space.sm },

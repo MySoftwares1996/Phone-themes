@@ -1,7 +1,7 @@
 import { openAndroidPanel } from './src/systemPanels';
 import { BlurTargetView } from 'expo-blur';
 import { type ComponentRef, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, BackHandler, Dimensions, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, AppState, BackHandler, Dimensions, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './src/design/systemFont';
 import { Clear, SafeArea } from './src/design/SafeArea';
 import { BarWords } from './src/design/BarWords';
@@ -20,6 +20,7 @@ import { SearchScreen } from './src/components/SearchScreen';
 import { SetupCard, SwipeOffCard } from './src/components/SetupCard';
 import { UpdateCard } from './src/components/UpdateCard';
 import { useHomeSheets } from './src/hooks/useHomeSheets';
+import { useStepBack } from './src/hooks/useUnfold';
 import { useInstalledApps } from './src/hooks/useInstalledApps';
 import { useIconPreload } from './src/components/InstalledAppIcon';
 import { useLauncherSetup } from './src/hooks/useLauncherSetup';
@@ -115,6 +116,7 @@ function HomeScreen() {
     onDrawerOpened: settings.swipeHintSeen ? undefined : markSwipeHintSeen,
   });
   const { controller: drawerController, hide: hideDrawer } = drawer;
+  const stepBack = useStepBack(drawerController.translateY);
   // Covered widgets stop their timers. A moment later than the app drawer opens: it comes first.
   const widgetsShown = useDeferredValue(!drawer.open);
 
@@ -203,11 +205,14 @@ function HomeScreen() {
       {/* White: every wallpaper is dark at its top, and the light sheets put a dark strip behind the status bar (StatusBarBand). */}
       <BarWords />
       <BlurTargetView ref={homeRef} style={styles.fill}>
-        <HomeBackdrop picture={picture} photo={photo} />
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, stepBack.wallpaper]}>
+          <HomeBackdrop picture={picture} photo={photo} />
+        </Animated.View>
         {/* Touch and hold on the empty space around the Search button and the bottom icons opens Settings too. */}
         {/* collapsable: without it Android drops this view (it draws nothing) and the taps with it. */}
         {/* Hidden from screen readers, which have "Open Settings": to them this would be a button with no name. */}
         <Pressable accessible={false} importantForAccessibility="no" collapsable={false} style={StyleSheet.absoluteFill} onLongPress={openHelp} />
+        <Animated.View pointerEvents="box-none" style={[styles.fill, stepBack.icons]}>
         <Clear
           style={styles.fill}
           pointerEvents="box-none"
@@ -242,7 +247,9 @@ function HomeScreen() {
           )}
           <Dock shortcuts={dockShortcuts} defaults={defaults} apps={apps} />
         </Clear>
+        </Animated.View>
       </BlurTargetView>
+      {stepBack.shade && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.shade, stepBack.shade]} />}
 
       <AppDrawer
         open={drawer.open}
@@ -291,6 +298,7 @@ export default function App() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  shade: { backgroundColor: '#000000' },
   // Straight on the wallpaper, which may be pale just there.
   lifted: { color: '#FFFFFF', textAlign: 'center', marginBottom: 10, textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 6 },
   greeting: { fontSize: 22, fontWeight: '700' },
