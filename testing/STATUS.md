@@ -1,16 +1,16 @@
 # Testing status
 
-**30 Dec, 01:55 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
+**30 Dec, 01:56 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
-**14 of 41 passed**, 0 failed, 13 repaired and to be tried again, 11 being tested, 3 waiting.
+**15 of 41 passed**, 0 failed, 13 repaired and to be tried again, 10 being tested, 3 waiting.
 
-- Now: Bulk run of rec5 on two virtual phones; repairs for the next test version (rec6) are already in the code: home screen picture first, Android's own bar hidden earlier
-- Test version: rec5 (code of 30 Dec, 1:25 am)
+- Now: rec6 is built; from here on ONE virtual phone at a time: with two, everything came up to a minute late and the results were worth nothing
+- Test version: rec6 (code of 30 Dec, 2:00 am) is being built
 
 ## Next steps
 
-1. Let the bulk run of rec5 end and look at each result and picture
-2. Build rec6 and run only what failed or was not proven, one phone at a time for the opening of apps: t_rec.py setup recents opening, Split View in menu, and what else fails
+1. One virtual phone alone, rec6: t_rec.py setup recents opening centres switch buttons signs running, then Split View (menu) and from_app if not passed yet
+2. Look at each picture; repair what fails, build once, run only those parts again
 3. Random use for some minutes: stress.py
 4. bash scripts/check.sh, commit, push
 5. Start the APK build and send its link
@@ -36,7 +36,7 @@
 | R7 | Touch and hold, three dots: the menu; Back shuts only the menu | ✅ passed |  (30 Dec, 01:43 AM) |
 | R8 | Menu: Lock, Hide content, App info, Manage | ✅ passed |  (30 Dec, 01:53 AM) |
 | R9 | Menu: Floating window, Split View | 🔵 being tested | Your phone's own floating windows can't be tried here; split view needs a longer wait there (30 Dec, 01:50 AM) |
-| R10 | Back, Home, a tap beside the cards, screen off: the list goes | 🔵 being tested |  (30 Dec, 01:15 AM) |
+| R10 | Back, Home, a tap beside the cards, screen off: the list goes | ✅ passed | Back, Home, beside and screen off all passed (30 Dec, 01:56 AM) |
 | R11 | The list from inside another app | 🔵 being tested |  (30 Dec, 01:15 AM) |
 
 ## Opening apps
@@ -113,6 +113,7 @@ Seconds since its start, result, what was asked:
 1081s PASS Home: home again com.phonethemes.launcher/com.phonethemes.launcher.MainActivity
 1223s PASS beside: home again com.phonethemes.launcher/com.phonethemes.launcher.MainActivity
 1273s PASS screen off: gone
+1331s FAIL a flick leaves the home screen alone ['5', 'PhoneThemesRecents', '5', 'PhoneThemesStatusBar']
 ```
 
 ## The bulk run on virtual phone 2 is going on
@@ -126,4 +127,5 @@ Seconds since its start, result, what was asked:
 540s FAIL an app opens out of the App Library com.example.pillbox/com.example.pillbox.Front
 588s PASS notes: the bar is one with the page 5
 634s PASS controls: the bar is one with the page 2
+650s PASS after the phone’s own panel: no band 2
 ```

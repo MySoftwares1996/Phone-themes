@@ -1,6 +1,6 @@
 # Go on in another session
 
-Renewed every 2 minutes while a session works. Last time: **30 Dec, 01:55 AM** (India time).
+Renewed every 2 minutes while a session works. Last time: **30 Dec, 01:56 AM** (India time).
 
 Copy all of the text in the box into a new Claude Code session whose GitHub account may write to this repository.
 
@@ -11,17 +11,17 @@ Repository: MySoftwares1996/Phone-themes
 Branch: claude/bold-mendel-844xd7
 Fetch and check out this branch. Commit and push on this same branch only. No pull request.
 
-State of 30 Dec, 01:55 AM (India time):
-- 14 of 41 tests passed, 0 failed, 13 repaired and to be tried again, 11 being tested, 3 waiting.
-- Last work: Bulk run of rec5 on two virtual phones; repairs for the next test version (rec6) are already in the code: home screen picture first, Android's own bar hidden earlier
-- Test version: rec5 (code of 30 Dec, 1:25 am)
+State of 30 Dec, 01:56 AM (India time):
+- 15 of 41 tests passed, 0 failed, 13 repaired and to be tried again, 10 being tested, 3 waiting.
+- Last work: rec6 is built; from here on ONE virtual phone at a time: with two, everything came up to a minute late and the results were worth nothing
+- Test version: rec6 (code of 30 Dec, 2:00 am) is being built
 - APK: not started; it starts when every test has passed (workflow android-apk.yml, by hand, see testing/PLAN.md)
 
 Read first, in this order: testing/STATUS.md, testing/PLAN.md, AGENTS.md, pending/HANDOVER.md, pending/README.md.
 
 Do these steps next:
-1. Let the bulk run of rec5 end and look at each result and picture
-2. Build rec6 and run only what failed or was not proven, one phone at a time for the opening of apps: t_rec.py setup recents opening, Split View in menu, and what else fails
+1. One virtual phone alone, rec6: t_rec.py setup recents opening centres switch buttons signs running, then Split View (menu) and from_app if not passed yet
+2. Look at each picture; repair what fails, build once, run only those parts again
 3. Random use for some minutes: stress.py
 4. bash scripts/check.sh, commit, push
 5. Start the APK build and send its link
@@ -30,7 +30,6 @@ Still to test (never repeat a test that has passed):
 - R2: No disturbance between the swipe and the list: the home screen goes back with the finger
 - R6: “Close all” at the bottom closes all but the locked ones
 - R9: Menu: Floating window, Split View (Your phone's own floating windows can't be tried here; split view needs a longer wait there)
-- R10: Back, Home, a tap beside the cards, screen off: the list goes
 - R11: The list from inside another app
 - O1: An app grows out of its icon, no black in between (tried again with one phone alone)
 - O2: The phone app opens in its own colour, not black (only too slow with two phones at once; tried again with one phone alone)

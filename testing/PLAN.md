@@ -10,6 +10,7 @@ that page is renewed every 2 minutes while a session works.
 - Code first, then one test: write everything that belongs together, with a second way ready where the first may fail, build once,
   try it all in one bulk run. Keep the way that works, delete the others. Never repeat a test that has passed.
 - Test on the session's own machine, never with GitHub's `emulator-test.yml`. Never ask the owner to test.
+- One virtual phone at a time. With two on four processors everything came up to a minute late: neither PASS nor FAIL meant anything.
 - Commit and push only on `claude/bold-mendel-844xd7`, no pull request. No air update unless the owner asks for one.
 - The repository is public: no picture, film, name or number of the owner goes into it.
 

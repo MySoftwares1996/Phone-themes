@@ -1,9 +1,9 @@
 {
- "now": "Bulk run of rec5 on two virtual phones; repairs for the next test version (rec6) are already in the code: home screen picture first, Android's own bar hidden earlier",
- "build": "rec5 (code of 30 Dec, 1:25 am)",
+ "now": "rec6 is built; from here on ONE virtual phone at a time: with two, everything came up to a minute late and the results were worth nothing",
+ "build": "rec6 (code of 30 Dec, 2:00 am) is being built",
  "next": [
-  "Let the bulk run of rec5 end and look at each result and picture",
-  "Build rec6 and run only what failed or was not proven, one phone at a time for the opening of apps: t_rec.py setup recents opening, Split View in menu, and what else fails",
+  "One virtual phone alone, rec6: t_rec.py setup recents opening centres switch buttons signs running, then Split View (menu) and from_app if not passed yet",
+  "Look at each picture; repair what fails, build once, run only those parts again",
   "Random use for some minutes: stress.py",
   "bash scripts/check.sh, commit, push",
   "Start the APK build and send its link"
@@ -118,9 +118,9 @@
      "id": "R10",
      "what": "Back, Home, a tap beside the cards, screen off: the list goes",
      "how": "`t_rec.py ways_out`",
-     "state": "run",
-     "note": "",
-     "at": "30 Dec, 01:15 AM"
+     "state": "pass",
+     "note": "Back, Home, beside and screen off all passed",
+     "at": "30 Dec, 01:56 AM"
     },
     {
      "id": "R11",
