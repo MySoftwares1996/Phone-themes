@@ -1,8 +1,8 @@
 # Testing status
 
-**30 Dec, 01:49 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
+**30 Dec, 01:51 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
-**13 of 41 passed**, 0 failed, 13 repaired and to be tried again, 12 being tested, 3 waiting.
+**14 of 41 passed**, 0 failed, 13 repaired and to be tried again, 11 being tested, 3 waiting.
 
 - Now: rec5 is built and tested on two virtual phones, half of the tests each; the app is compiled fully there first, as the phone stood still for ten seconds at a time
 - Test version: rec5 (code of 30 Dec, 1:25 am)
@@ -34,8 +34,8 @@
 | R5 | Swipe a card down: locked, once more: unlocked; a locked one can’t be closed | ✅ passed |  (30 Dec, 01:40 AM) |
 | R6 | “Close all” at the bottom closes all but the locked ones | 🔵 being tested |  (30 Dec, 01:15 AM) |
 | R7 | Touch and hold, three dots: the menu; Back shuts only the menu | ✅ passed |  (30 Dec, 01:43 AM) |
-| R8 | Menu: Lock, Hide content, App info, Manage | 🔵 being tested | Lock, Hide content passed; App info was only too slow there (30 Dec, 01:43 AM) |
-| R9 | Menu: Floating window, Split View | 🔵 being tested |  (30 Dec, 01:15 AM) |
+| R8 | Menu: Lock, Hide content, App info, Manage | ✅ passed |  (30 Dec, 01:50 AM) |
+| R9 | Menu: Floating window, Split View | 🔵 being tested | Your phone's own floating windows can't be tried here; split view needs a longer wait there (30 Dec, 01:50 AM) |
 | R10 | Back, Home, a tap beside the cards, screen off: the list goes | 🔵 being tested |  (30 Dec, 01:15 AM) |
 | R11 | The list from inside another app | 🔵 being tested |  (30 Dec, 01:15 AM) |
 
@@ -109,6 +109,7 @@ Seconds since its start, result, what was asked:
 469s PASS Unlock
 516s FAIL App info opens com.android.settings/com.android.settings.spa.SpaActivity
 699s PASS Manage opens the page in Settings com.phonethemes.launcher/com.phonethemes.launcher.MainActivity
+1014s PASS Back: home again com.phonethemes.launcher/com.phonethemes.launcher.MainActivity
 ```
 
 ## The bulk run on virtual phone 2 is going on

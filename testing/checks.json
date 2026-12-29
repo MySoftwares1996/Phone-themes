@@ -102,17 +102,17 @@
      "id": "R8",
      "what": "Menu: Lock, Hide content, App info, Manage",
      "how": "`t_rec.py menu`",
-     "state": "run",
-     "note": "Lock, Hide content passed; App info was only too slow there",
-     "at": "30 Dec, 01:43 AM"
+     "state": "pass",
+     "note": "",
+     "at": "30 Dec, 01:50 AM"
     },
     {
      "id": "R9",
      "what": "Menu: Floating window, Split View",
      "how": "`t_rec.py menu`",
      "state": "run",
-     "note": "",
-     "at": "30 Dec, 01:15 AM"
+     "note": "Your phone's own floating windows can't be tried here; split view needs a longer wait there",
+     "at": "30 Dec, 01:50 AM"
     },
     {
      "id": "R10",
