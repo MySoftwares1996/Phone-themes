@@ -138,9 +138,9 @@
      "id": "O1",
      "what": "An app grows out of its icon, no black in between",
      "how": "`t_rec.py opening`, filmed",
-     "state": "fixed",
-     "at": "30 Dec, 04:16 AM",
-     "note": "Android's own slide was to be seen under the growing icon: the app starts now behind the picture of the home screen"
+     "state": "pass",
+     "at": "30 Dec, 04:53 AM",
+     "note": "rec7: the phone app grows out of its icon, nothing slides, nothing black"
     },
     {
      "id": "O2",
@@ -157,6 +157,14 @@
      "state": "pass",
      "at": "30 Dec, 04:43 AM",
      "note": "Air update sent 4:42 am without phone tests, as ordered; pictures in the browser fine"
+    },
+    {
+     "id": "O4",
+     "what": "The tapped icon comes up, the home screen steps back, and returns softly (owner, 30 Dec)",
+     "how": "film in the browser; the way back on the virtual phone with rec8",
+     "state": "run",
+     "at": "30 Dec, 04:53 AM",
+     "note": "Sent by air without phone tests, as ordered; film in the browser fine; the APK's own way is tried with rec8"
     }
    ]
   },
@@ -314,8 +322,8 @@
      "id": "V9",
      "what": "Apps slide in from the right with a black gap (phone, camera, Chrome, Photos)",
      "how": "O1, O2",
-     "state": "fixed",
-     "at": "30 Dec, 04:16 AM",
+     "state": "pass",
+     "at": "30 Dec, 04:53 AM",
      "note": "see O1"
     },
     {
@@ -323,8 +331,8 @@
      "what": "An app opened from the App Library slides in from the right",
      "how": "`t_rec.py opening`",
      "state": "fixed",
-     "at": "30 Dec, 04:16 AM",
-     "note": "see O1"
+     "at": "30 Dec, 04:53 AM",
+     "note": "the slow phone took the test's swipe for a long press; repeated with rec8"
     },
     {
      "id": "V11",

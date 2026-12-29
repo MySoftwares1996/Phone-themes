@@ -7,6 +7,7 @@ import { openShortcut, type Shortcut } from '../apps';
 import { CORNER } from '../settings/homeOptions';
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import { placeOf } from '../startApp';
+import { takeOff } from '../takeOff';
 import { Press } from './Press';
 
 const SYMBOLS = { phone: 'call', messages: 'chatbubble', browser: 'globe', camera: 'camera' } as const;
@@ -15,14 +16,22 @@ const SYMBOLS = { phone: 'call', messages: 'chatbubble', browser: 'globe', camer
 export function AppIcon({ shortcut, tileSize: tile }: { shortcut: Shortcut; tileSize: number }) {
   const corner = CORNER[useLauncherSettings().settings.iconShape];
   const picture = useRef<ComponentRef<typeof View>>(null);
-  const open = () => openShortcut(shortcut, placeOf(picture.current));
-  if (shortcut.key === 'phone') {
+  const phone = shortcut.key === 'phone' && (
+    <LinearGradient colors={['#7BF47C', '#0DBB34']} style={[styles.glass, { width: tile, height: tile, borderRadius: tile * corner }]}>
+      <Ionicons name="call" size={tile * 0.62} color="#FFFFFF" />
+    </LinearGradient>
+  );
+  const open = () => {
+    const from = placeOf(picture.current);
+    const start = () => void openShortcut(shortcut, from);
+    if (phone && from) takeOff(start, { place: from, node: phone });
+    else start();
+  };
+  if (phone) {
     return (
       <Press accessibilityLabel={shortcut.label} onPress={open} style={styles.full}>
         <View ref={picture} collapsable={false}>
-          <LinearGradient colors={['#7BF47C', '#0DBB34']} style={[styles.glass, { width: tile, height: tile, borderRadius: tile * corner }]}>
-            <Ionicons name="call" size={tile * 0.62} color="#FFFFFF" />
-          </LinearGradient>
+          {phone}
         </View>
       </Press>
     );

@@ -18,6 +18,8 @@ import { requestWidgets } from './src/widgets/widgetLayout';
 import { SearchBar } from './src/components/SearchBar';
 import { SearchScreen } from './src/components/SearchScreen';
 import { SetupCard, SwipeOffCard } from './src/components/SetupCard';
+import { TakeOff } from './src/components/TakeOff';
+import { stepped } from './src/takeOff';
 import { UpdateCard } from './src/components/UpdateCard';
 import { useHomeSheets } from './src/hooks/useHomeSheets';
 import { useStepBack } from './src/hooks/useUnfold';
@@ -205,13 +207,16 @@ function HomeScreen() {
       {/* White: every wallpaper is dark at its top, and the light sheets put a dark strip behind the status bar (StatusBarBand). */}
       <BarWords />
       <BlurTargetView ref={homeRef} style={styles.fill}>
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, stepBack.wallpaper]}>
-          <HomeBackdrop picture={picture} photo={photo} />
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, stepped.wallpaper]}>
+          <Animated.View style={[StyleSheet.absoluteFill, stepBack.wallpaper]}>
+            <HomeBackdrop picture={picture} photo={photo} />
+          </Animated.View>
         </Animated.View>
         {/* Touch and hold on the empty space around the Search button and the bottom icons opens Settings too. */}
         {/* collapsable: without it Android drops this view (it draws nothing) and the taps with it. */}
         {/* Hidden from screen readers, which have "Open Settings": to them this would be a button with no name. */}
         <Pressable accessible={false} importantForAccessibility="no" collapsable={false} style={StyleSheet.absoluteFill} onLongPress={openHelp} />
+        <Animated.View pointerEvents="box-none" style={[styles.fill, stepped.icons]}>
         <Animated.View pointerEvents="box-none" style={[styles.fill, stepBack.icons]}>
         <Clear
           style={styles.fill}
@@ -248,6 +253,7 @@ function HomeScreen() {
           <Dock shortcuts={dockShortcuts} defaults={defaults} apps={apps} />
         </Clear>
         </Animated.View>
+        </Animated.View>
       </BlurTargetView>
       {stepBack.shade && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.shade, stepBack.shade]} />}
 
@@ -269,6 +275,7 @@ function HomeScreen() {
           onOpened={clearHome}
         />
       )}
+      <TakeOff />
       {panel && <Panel key={panel} kind={panel} onClose={closePanel} />}
       <Recents apps={shownApps} backdrop={backdrop} />
       <AppMenu />

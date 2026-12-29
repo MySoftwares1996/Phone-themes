@@ -2,7 +2,7 @@
 
 **30 Dec, 04:53 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
-**31 of 43 passed**, 0 failed, 8 repaired and to be tried again, 2 being tested, 2 waiting.
+**33 of 44 passed**, 0 failed, 6 repaired and to be tried again, 3 being tested, 2 waiting.
 
 - Now: Run rec7 on the virtual phone; then rec8 (rec7 and the new App Library opening): the second swipe and random use
 - Test version: rec7 (code of 30 Dec, 4:15 am), on one virtual phone
@@ -41,9 +41,10 @@
 
 | | Test | Result | Last word |
 |---|---|---|---|
-| O1 | An app grows out of its icon, no black in between | 🟡 repaired, try again | Android's own slide was to be seen under the growing icon: the app starts now behind the picture of the home screen (30 Dec, 04:16 AM) |
+| O1 | An app grows out of its icon, no black in between | ✅ passed | rec7: the phone app grows out of its icon, nothing slides, nothing black (30 Dec, 04:53 AM) |
 | O2 | The phone app opens in its own colour, not black | ✅ passed | light, as the phone is (30 Dec, 04:16 AM) |
 | O3 | The App Library opens softly: home screen steps back, round glass sheet, boxes gather row by row (owner, 30 Dec 4:31 am) | ✅ passed | Air update sent 4:42 am without phone tests, as ordered; pictures in the browser fine (30 Dec, 04:43 AM) |
+| O4 | The tapped icon comes up, the home screen steps back, and returns softly (owner, 30 Dec) | 🔵 being tested | Sent by air without phone tests, as ordered; film in the browser fine; the APK's own way is tried with rec8 (30 Dec, 04:53 AM) |
 
 ## Notification Center and Control Center
 
@@ -76,8 +77,8 @@
 | V6 | Dark band behind the status bar over the Control Center | ✅ passed |  (30 Dec, 04:16 AM) |
 | V7 | Going to recent apps: bare wallpaper, then two pages through each other | ✅ passed |  (30 Dec, 04:16 AM) |
 | V8 | Centres open in two steps: first blurred and bright, then dark | ✅ passed |  (30 Dec, 04:16 AM) |
-| V9 | Apps slide in from the right with a black gap (phone, camera, Chrome, Photos) | 🟡 repaired, try again | see O1 (30 Dec, 04:16 AM) |
-| V10 | An app opened from the App Library slides in from the right | 🟡 repaired, try again | see O1 (30 Dec, 04:16 AM) |
+| V9 | Apps slide in from the right with a black gap (phone, camera, Chrome, Photos) | ✅ passed | see O1 (30 Dec, 04:53 AM) |
+| V10 | An app opened from the App Library slides in from the right | 🟡 repaired, try again | the slow phone took the test's swipe for a long press; repeated with rec8 (30 Dec, 04:53 AM) |
 | V11 | Lock screen, clock “Middle” or “Lower”: hidden behind the wallpaper | ✅ passed | seen right in the browser version (30 Dec, 01:43 AM) |
 | V12 | Lock screen, clock at the top: almost half of the numbers behind the wallpaper | ✅ passed | seen right in the browser version (30 Dec, 01:43 AM) |
 | V13 | Lock screen editor: the chosen style and colour are out of sight when their page opens | ✅ passed | seen right in the browser version (30 Dec, 01:43 AM) |
@@ -133,4 +134,7 @@ Seconds since its start, result, what was asked:
 852s PASS phone app opens com.phonethemes.launcher/com.mysoftwares.dialer.DialerActivity
 852s PASS the phone app is light, as the phone is 215
 980s FAIL an app opens out of the App Library com.phonethemes.launcher/com.phonethemes.launcher.MainActivity
+1067s PASS flight mode on 1
+1068s PASS the phone’s own panel is never seen 0
+1075s PASS the centre is in front again r/expo.modules.launcherkit.PanelActivity
 ```

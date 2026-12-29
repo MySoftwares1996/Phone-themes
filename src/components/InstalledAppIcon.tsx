@@ -11,6 +11,7 @@ import { showAppMenu } from '../appMenu';
 import { askToConfirm } from '../confirm';
 import { restOf, untilWords, useResting } from '../rest';
 import { placeOf, startApp, type Place } from '../startApp';
+import { takeOff, type Lifted } from '../takeOff';
 import { useTheme } from '../theme/ThemeContext';
 import { Press } from './Press';
 import { noted } from '../support/errorLog';
@@ -22,28 +23,32 @@ const lastIcons = new Map<string, string>();
 /**
  * Opens an app. One that was set aside for a while is asked about first; `anyway` skips the question. `onOpened`
  * runs once it was opened (or tried), so that whatever it was tapped in stays put if the answer is Cancel. `from`: the
- * icon it comes out of, else the place the finger came down.
+ * icon it comes out of, else the place the finger came down. `lifted`: that icon, which comes up as the app opens.
  */
-export function openApp(packageName: string, { anyway = false, onOpened, from }: { anyway?: boolean; onOpened?: () => void; from?: Place } = {}) {
+export function openApp(packageName: string, { anyway = false, onOpened, from, lifted }: { anyway?: boolean; onOpened?: () => void; from?: Place; lifted?: Lifted } = {}) {
   const rest = anyway ? undefined : restOf(packageName);
   if (rest) {
     askToConfirm({
       title: `${rest.label} is resting`,
       body: `You set it aside until ${untilWords(rest.until, new Date())}.`,
       action: 'Open anyway',
-      onYes: () => openApp(packageName, { anyway: true, onOpened, from }),
+      onYes: () => openApp(packageName, { anyway: true, onOpened, from, lifted }),
     });
     return;
   }
-  try {
-    startApp(packageName, from);
-    recordAppOpened(packageName);
-  } catch (e) {
-    // Uninstalled since the list was loaded, or a work app that is paused.
-    noted('openApp')(e);
-    if (Platform.OS === 'android') ToastAndroid.show('Could not open this app', ToastAndroid.SHORT);
-  }
-  onOpened?.();
+  const start = () => {
+    try {
+      startApp(packageName, from);
+      recordAppOpened(packageName);
+    } catch (e) {
+      // Uninstalled since the list was loaded, or a work app that is paused.
+      noted('openApp')(e);
+      if (Platform.OS === 'android') ToastAndroid.show('Could not open this app', ToastAndroid.SHORT);
+    }
+    onOpened?.();
+  };
+  if (lifted) takeOff(start, lifted);
+  else start();
 }
 
 /** Icons are remembered by app and corner shape (only old square icons are cut to it). */
@@ -178,7 +183,8 @@ export const InstalledAppIcon = memo(function InstalledAppIcon({
     <Press
       accessibilityLabel={resting ? `${app.label}, resting` : app.label}
       onPress={() => {
-        openApp(app.packageName, { onOpened, from: placeOf(picture.current) });
+        const from = placeOf(picture.current);
+        openApp(app.packageName, { onOpened, from, lifted: from && icon ? { place: from, node: <IconImage uri={icon} size={tile} corner={corner} /> } : undefined });
       }}
       onLongPress={onLongPress ?? (() => showAppMenu(app))}
       style={{ width }}
