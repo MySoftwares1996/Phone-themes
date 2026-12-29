@@ -70,8 +70,7 @@ Set `S` to a folder outside the project, copy `pending/virtual-phone/` into it a
 - `boot.sh` starts `t0`, `fork.sh <n> <port>` makes a copy `t<n>` of it that runs beside it, `up.sh <n> <port>` starts a phone
   that is there already, `ready.sh <port> [apk]` installs the app and gives it its accesses. All of them give Android's own
   watchdog more time (`ro.hw_timeout_multiplier 30`) before the system starts; without that it starts again by itself.
-- **Quick start:** `adb emu avd snapshot save ready` keeps a phone that is ready (11 s); started with `-snapshot ready` in the
-  place of `-no-snapshot` it is there in seconds, not in ten minutes.
+- A snapshot of a running phone can be saved but not loaded again without `/dev/kvm`: every start takes 8 to 10 minutes.
 - **Memory:** after a build stop the Gradle and Kotlin helpers, or the phone beside them stalls.
 - **No more than two at once on a machine with 16 GB** (each grows to 4.7 GB), and only one while an APK is being built.
 - `setup.sh` makes it like the owner's phone (360 dp wide, a hole in the middle; `wm size` or `wm density` later on moves the

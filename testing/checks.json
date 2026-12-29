@@ -1,5 +1,5 @@
 {
- "now": "every repair is in the code and saved; test version rec4 is being built",
+ "now": "rec4 is tested on two virtual phones, half of the tests each",
  "build": "rec4 (code of 30 Dec, 1:15 am)",
  "next": [
   "One bulk run of rec4: t_rec.py, all parts",
@@ -51,36 +51,41 @@
      "id": "R2",
      "what": "No disturbance between the swipe and the list: the home screen goes back with the finger",
      "how": "`t_rec.py recents`, filmed",
-     "state": "wait",
-     "note": "needs a longer wait for its picture on the slow virtual phone"
+     "state": "run",
+     "note": "",
+     "at": "30 Dec, 01:15 AM"
     },
     {
      "id": "R3",
      "what": "The list opens again straight after it was closed",
      "how": "`t_rec.py recents`",
-     "state": "fixed",
-     "note": "was refused while the last list still closed"
+     "state": "run",
+     "note": "",
+     "at": "30 Dec, 01:15 AM"
     },
     {
      "id": "R4",
      "what": "Swipe a card up: closed",
      "how": "`t_rec.py cards`",
-     "state": "wait",
-     "note": "first try hit R3’s fault"
+     "state": "run",
+     "note": "",
+     "at": "30 Dec, 01:15 AM"
     },
     {
      "id": "R5",
      "what": "Swipe a card down: locked, once more: unlocked; a locked one can’t be closed",
      "how": "`t_rec.py cards`",
-     "state": "wait",
-     "note": "first try hit R3’s fault"
+     "state": "run",
+     "note": "",
+     "at": "30 Dec, 01:15 AM"
     },
     {
      "id": "R6",
      "what": "“Close all” at the bottom closes all but the locked ones",
      "how": "`t_rec.py cards`",
-     "state": "wait",
-     "note": "first try hit R3’s fault"
+     "state": "run",
+     "note": "",
+     "at": "30 Dec, 01:15 AM"
     },
     {
      "id": "R7",
@@ -92,28 +97,33 @@
      "id": "R8",
      "what": "Menu: Lock, Hide content, App info, Manage",
      "how": "`t_rec.py menu`",
-     "state": "wait",
-     "note": "first try hit R3’s fault"
+     "state": "run",
+     "note": "",
+     "at": "30 Dec, 01:15 AM"
     },
     {
      "id": "R9",
      "what": "Menu: Floating window, Split View",
      "how": "`t_rec.py menu`",
-     "state": "wait",
-     "note": "Android on the virtual phone has no floating windows; the owner’s phone has"
+     "state": "run",
+     "note": "",
+     "at": "30 Dec, 01:15 AM"
     },
     {
      "id": "R10",
      "what": "Back, Home, a tap beside the cards, screen off: the list goes",
      "how": "`t_rec.py ways_out`",
-     "state": "wait",
-     "note": "Back and screen off work; Home and beside need a longer wait"
+     "state": "run",
+     "note": "",
+     "at": "30 Dec, 01:15 AM"
     },
     {
      "id": "R11",
      "what": "The list from inside another app",
      "how": "`t_rec.py from_app`",
-     "state": "run"
+     "state": "run",
+     "at": "30 Dec, 01:15 AM",
+     "note": ""
     }
    ]
   },
@@ -125,13 +135,17 @@
      "id": "O1",
      "what": "An app grows out of its icon, no black in between",
      "how": "`t_rec.py opening`, filmed",
-     "state": "run"
+     "state": "run",
+     "at": "30 Dec, 01:15 AM",
+     "note": ""
     },
     {
      "id": "O2",
      "what": "The phone app opens in its own colour, not black",
      "how": "`t_rec.py opening`",
-     "state": "run"
+     "state": "run",
+     "at": "30 Dec, 01:15 AM",
+     "note": ""
     }
    ]
   },
@@ -143,25 +157,33 @@
      "id": "N1",
      "what": "Right to left goes to the Control Center, left to right goes back, no loop",
      "how": "`t_rec.py centres`",
-     "state": "run"
+     "state": "run",
+     "at": "30 Dec, 01:15 AM",
+     "note": ""
     },
     {
      "id": "N2",
      "what": "Darkness and blur come together, in one soft movement",
      "how": "`t_rec.py centres`, filmed",
-     "state": "run"
+     "state": "run",
+     "at": "30 Dec, 01:15 AM",
+     "note": ""
     },
     {
      "id": "N3",
      "what": "The phone’s own panel is never left open, hotspot button says how it stands",
      "how": "`t_rec.py switch`",
-     "state": "run"
+     "state": "run",
+     "at": "30 Dec, 01:15 AM",
+     "note": ""
     },
     {
      "id": "N4",
      "what": "Names under every button of the Control Center, on the phone",
      "how": "`t_rec.py centres`",
-     "state": "wait"
+     "state": "run",
+     "at": "30 Dec, 01:15 AM",
+     "note": ""
     }
    ]
   },

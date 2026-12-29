@@ -1,10 +1,10 @@
 # Testing status
 
-**30 Dec, 01:13 AM** (India time), renewed every 5 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
+**30 Dec, 01:15 AM** (India time), renewed every 5 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
-**7 of 41 passed**, 0 failed, 17 repaired and to be tried again, 6 being tested, 11 waiting.
+**7 of 41 passed**, 0 failed, 16 repaired and to be tried again, 15 being tested, 3 waiting.
 
-- Now: every repair is in the code and saved; test version rec4 is being built
+- Now: rec4 is tested on two virtual phones, half of the tests each
 - Test version: rec4 (code of 30 Dec, 1:15 am)
 
 ## Next steps
@@ -27,32 +27,32 @@
 | | Test | Result | Last word |
 |---|---|---|---|
 | R1 | Swipe up and hold opens the list | ✅ passed |  |
-| R2 | No disturbance between the swipe and the list: the home screen goes back with the finger | ⬜ waiting | needs a longer wait for its picture on the slow virtual phone |
-| R3 | The list opens again straight after it was closed | 🟡 repaired, try again | was refused while the last list still closed |
-| R4 | Swipe a card up: closed | ⬜ waiting | first try hit R3’s fault |
-| R5 | Swipe a card down: locked, once more: unlocked; a locked one can’t be closed | ⬜ waiting | first try hit R3’s fault |
-| R6 | “Close all” at the bottom closes all but the locked ones | ⬜ waiting | first try hit R3’s fault |
+| R2 | No disturbance between the swipe and the list: the home screen goes back with the finger | 🔵 being tested |  (30 Dec, 01:15 AM) |
+| R3 | The list opens again straight after it was closed | 🔵 being tested |  (30 Dec, 01:15 AM) |
+| R4 | Swipe a card up: closed | 🔵 being tested |  (30 Dec, 01:15 AM) |
+| R5 | Swipe a card down: locked, once more: unlocked; a locked one can’t be closed | 🔵 being tested |  (30 Dec, 01:15 AM) |
+| R6 | “Close all” at the bottom closes all but the locked ones | 🔵 being tested |  (30 Dec, 01:15 AM) |
 | R7 | Touch and hold, three dots: the menu; Back shuts only the menu | ✅ passed |  |
-| R8 | Menu: Lock, Hide content, App info, Manage | ⬜ waiting | first try hit R3’s fault |
-| R9 | Menu: Floating window, Split View | ⬜ waiting | Android on the virtual phone has no floating windows; the owner’s phone has |
-| R10 | Back, Home, a tap beside the cards, screen off: the list goes | ⬜ waiting | Back and screen off work; Home and beside need a longer wait |
-| R11 | The list from inside another app | 🔵 being tested |  |
+| R8 | Menu: Lock, Hide content, App info, Manage | 🔵 being tested |  (30 Dec, 01:15 AM) |
+| R9 | Menu: Floating window, Split View | 🔵 being tested |  (30 Dec, 01:15 AM) |
+| R10 | Back, Home, a tap beside the cards, screen off: the list goes | 🔵 being tested |  (30 Dec, 01:15 AM) |
+| R11 | The list from inside another app | 🔵 being tested |  (30 Dec, 01:15 AM) |
 
 ## Opening apps
 
 | | Test | Result | Last word |
 |---|---|---|---|
-| O1 | An app grows out of its icon, no black in between | 🔵 being tested |  |
-| O2 | The phone app opens in its own colour, not black | 🔵 being tested |  |
+| O1 | An app grows out of its icon, no black in between | 🔵 being tested |  (30 Dec, 01:15 AM) |
+| O2 | The phone app opens in its own colour, not black | 🔵 being tested |  (30 Dec, 01:15 AM) |
 
 ## Notification Center and Control Center
 
 | | Test | Result | Last word |
 |---|---|---|---|
-| N1 | Right to left goes to the Control Center, left to right goes back, no loop | 🔵 being tested |  |
-| N2 | Darkness and blur come together, in one soft movement | 🔵 being tested |  |
-| N3 | The phone’s own panel is never left open, hotspot button says how it stands | 🔵 being tested |  |
-| N4 | Names under every button of the Control Center, on the phone | ⬜ waiting |  |
+| N1 | Right to left goes to the Control Center, left to right goes back, no loop | 🔵 being tested |  (30 Dec, 01:15 AM) |
+| N2 | Darkness and blur come together, in one soft movement | 🔵 being tested |  (30 Dec, 01:15 AM) |
+| N3 | The phone’s own panel is never left open, hotspot button says how it stands | 🔵 being tested |  (30 Dec, 01:15 AM) |
+| N4 | Names under every button of the Control Center, on the phone | 🔵 being tested |  (30 Dec, 01:15 AM) |
 
 ## Status bar and pill
 

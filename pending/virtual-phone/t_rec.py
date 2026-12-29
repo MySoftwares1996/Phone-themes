@@ -16,14 +16,14 @@ def tune(**k):
     """What the list reads anew each time it opens: longer waits for a phone this slow. And the list in the place of the phone's own."""
     import json, html
     esc=lambda v: html.escape(json.dumps(v),quote=True).replace("'",'&apos;')
-    sh(f'am force-stop {P}'); f=S+'/host/prefs.xml'; subprocess.run(ADB+['pull',XML,f],capture_output=True); s=open(f).read()
+    sh(f'am force-stop {P}'); f=SHOTS+'/prefs.xml'; subprocess.run(ADB+['pull',XML,f],capture_output=True); s=open(f).read()
     s=re.sub(r'\s*<string name="setting:recentsTune">[^<]*</string>','',s); m=re.search(r'(<string name="setting:launcherSettings">)([^<]*)',s); own=json.loads(html.unescape(m.group(2))) if m else {}
     own.update(replaceRecents=True,recentApps=True,appsOpen='icon')
     if m: s=s[:m.start(2)]+esc(own)+s[m.end(2):]
     else: s=s.replace('</map>',f'    <string name="setting:launcherSettings">{esc(own)}</string>\n</map>')
     s=s.replace('</map>',f'    <string name="setting:recentsTune">{esc(k)}</string>\n</map>'); open(f,'w').write(s)
-    g=f'/data/data/{P}/shared_prefs/launcherkit_recents.xml'; open(S+'/host/on.xml','w').write("<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n    <boolean name=\"on\" value=\"true\" />\n</map>\n")
-    subprocess.run(ADB+['push',f,XML],capture_output=True); subprocess.run(ADB+['push',S+'/host/on.xml',g],capture_output=True)
+    g=f'/data/data/{P}/shared_prefs/launcherkit_recents.xml'; open(SHOTS+'/on.xml','w').write("<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n    <boolean name=\"on\" value=\"true\" />\n</map>\n")
+    subprocess.run(ADB+['push',f,XML],capture_output=True); subprocess.run(ADB+['push',SHOTS+'/on.xml',g],capture_output=True)
     sh(f'u=$(stat -c %u:%g /data/data/{P}); chown $u {XML} {g}; chmod 660 {XML} {g}; restorecon {XML} {g}')
 def setup():
     """The list in the place of the phone's own, slower for this phone, some apps used, its accesses on."""
@@ -96,22 +96,24 @@ def menu_top(im):
 def ways_out():
     b=Sheet('rec-out',8)
     for name,do in (('Back',lambda: sh('input keyevent KEYCODE_BACK')),('Home',lambda: sh('input keyevent KEYCODE_HOME')),('beside',lambda: tap(X,TOPY-70))):
-        edge(); a=look(); do(); r=changes(10,2.5); [b.add(im,f'{name} {t:.1f}s') for t,im in pick(r,4)]; says(not ours() and 'MainActivity' in top(),f'{name}: home again',top())
+        edge(); a=look(); do(); r=changes(10,2.5); [b.add(im,f'{name} {t:.1f}s') for t,im in pick(r,4)]; until(lambda: not ours(),25); says(not ours() and 'MainActivity' in top(),f'{name}: home again',top())
     edge(); sh('input keyevent KEYCODE_SLEEP; sleep 3; input keyevent KEYCODE_WAKEUP; sleep 3'); says(not ours(),'screen off: gone'); b.add(look(),'screen off and on'); sh('wm dismiss-keyguard; input keyevent KEYCODE_HOME'); time.sleep(5)
-    note('a flick'); up_hold(560,120); up(); r=changes(8,2.5); [b.add(im,f'flick {t:.1f}s') for t,im in pick(r,5)]; time.sleep(2); says(not ours(),'a flick leaves the home screen alone',windows()); said(n=6)
-    im=edge(); tap(X,PILL); r=changes(12,2.5); [b.add(im,f'Close all {t:.1f}s') for t,im in pick(r,5)]; time.sleep(2); said(n=8); b.save(); says(not ours(),'Close all: home again',list((listed('recentsClosedAt') or {}).keys()))
+    note('a flick'); up_hold(560,120); up(); r=changes(8,2.5); [b.add(im,f'flick {t:.1f}s') for t,im in pick(r,5)]; until(lambda: not ours(),25); says(not ours(),'a flick leaves the home screen alone',windows()); said(n=6)
+    im=edge(); tap(X,PILL); r=changes(12,2.5); [b.add(im,f'Close all {t:.1f}s') for t,im in pick(r,5)]; until(lambda: not ours(),25); said(n=8); b.save(); says(not ours(),'Close all: home again',list((listed('recentsClosedAt') or {}).keys()))
 def from_app():
     b=Sheet('rec-app',8); setup_apps(); sh('cmd activity start-activity -n com.example.pillbox/.Front >/dev/null'); front('.Front'); time.sleep(4); note('from another app'); up_hold(560,500); r=changes(12,3); up(); [b.add(im,f'{t:.1f}s') for t,im in pick(r+changes(9,3),13)]
     im=opened(); b.add(im,'at rest'); said(); says(ours() and pill(im),'over another app: the list takes the place of the phone’s own',windows())
-    a=look(); tap(X,MID); r=changes(14,3); [b.add(im,f'tap {t:.1f}s') for t,im in pick(r,8)]; time.sleep(2); said(); says(not ours(),'a card opens its app',top()); b.save()
+    a=look(); tap(X,MID); r=changes(14,3); [b.add(im,f'tap {t:.1f}s') for t,im in pick(r,8)]; until(lambda: not ours(),25); said(); says(not ours(),'a card opens its app',top()); b.save()
 def setup_apps():
     for a in ('com.android.settings/.Settings','com.google.android.documentsui/com.android.documentsui.LauncherActivity'): sh(f'cmd activity start-activity -n {a} >/dev/null'); front(a.split('/')[0]); time.sleep(4)
 def opening():
     """An app out of its icon, filmed; the launcher's own phone app; and the bar on the way."""
     b=Sheet('rec-grow',9)
-    for name,x,y,who in (('phone app',52,745,'DialerActivity'),('camera or last one',308,745,'')):
-        home(); time.sleep(1.5); note(name); tap(x,y); r=changes(26,4); [b.add(im,f'{name} {t:.1f}s') for t,im in pick(r,13)]; said(); says(who in top() and not ours(),f'{name} opens',top())
+    for name,x,y,who in (('phone app',52,745,'DialerActivity'),('last one',308,745,'')):
+        home(); time.sleep(1.5); note(name); tap(x,y); r=changes(26,4); [b.add(im,f'{name} {t:.1f}s') for t,im in pick(r,13)]; until(lambda: who in top() and 'MainActivity' not in top() and not ours(),25); said(); says(who in top() and 'MainActivity' not in top() and not ours(),f'{name} opens',top())
         if who: im=look(); says(light(im,X,420,20)>150,'the phone app is light, as the phone is',round(light(im,X,420,20)))
+    # Out of the App Library.
+    home(); time.sleep(1); a=look(); move(60,500,300,320,500); up(); im=b.add(still(20,1.5,a),'App Library'); note('App Library'); a=look(); tap(75,230); r=changes(26,4); [b.add(im,f'library {t:.1f}s') for t,im in pick(r,9)]; until(lambda: 'MainActivity' not in top() and not ours(),25); said(); says('MainActivity' not in top() and not ours(),'an app opens out of the App Library',top())
     home(); b.save()
 def centres():
     b=Sheet('rec-centre',9); home(); time.sleep(1); note('centres')
@@ -122,15 +124,34 @@ def centres():
         home(); time.sleep(1)
     said('PhoneThemes',8); b.save()
 def switch():
-    """A switch pressed in the phone's own panel: the panel closes under the picture, and the button says how it stands."""
-    b=Sheet('rec-switch',8); home(); centre('controls'); time.sleep(3); note('switch'); sh('dumpsys wifi | grep -i -m2 softap | cut -c1-120')
-    im=look(); b.add(im,'open'); tap(*HOTSPOT); r=changes(26,5); [b.add(im,f'{t:.1f}s') for t,im in pick(r,13)]; said('Quick tap',10); time.sleep(3); f=sh('dumpsys window | grep -m1 mCurrentFocus'); says('PanelActivity' in f,'the centre is in front again',f[-60:]); b.add(look(),'at rest'); home(); b.save()
-HOTSPOT=(66,250)
+    """Flight mode, pressed in the phone's own panel under a picture of the page: that panel is never seen, the button is lit at once and says how it stands."""
+    b=Sheet('rec-switch',9); home(); centre('controls'); im=still(8,1.5); b.add(im,'open'); on=lambda: sh('settings get global airplane_mode_on').strip()
+    for name,want in (('on','1'),('off','0')):
+        note('flight mode '+name); a=look(); tap(*FLIGHT); r=changes(26,6); [b.add(im,f'{name} {t:.1f}s') for t,im in pick(r,12)]
+        says(until(lambda: on()==want,20),f'flight mode {name}',on()); said('Quick tap',12)
+        # The lower half of the page never changes: the panel under the picture would show there.
+        low=lambda im: im.crop((60,1900,1020,2200)).resize((48,15)).convert('L'); worst=max((max(ImageChops.difference(low(a),low(im)).getdata()) for _,im in r),default=0); says(worst<40,'the phone’s own panel is never seen',worst)
+        says('PanelActivity' in top(),'the centre is in front again',top()[-40:]); b.add(look(),'at rest')
+    home(); b.save()
+FLIGHT=(52,133); CALC=(283,572)
+def buttons():
+    """The calculator without its category; a message over the page, which stays where it is."""
+    b=Sheet('rec-buttons',7); home(); centre('controls'); a=still(8,1.5); b.add(a,'open'); note('calculator'); tap(*CALC); ok=until(lambda: 'calculator' in top(),25); time.sleep(3); m=b.add(look(),'Calculator'); says(ok,'the calculator opens',top()); home()
+    subprocess.run(ADB+['uninstall','com.coloros.calculator'],capture_output=True); centre('controls'); a=still(8,1.5); tap(*CALC); r=changes(9,2.5); [b.add(im,f'none: {t:.1f}s') for t,im in pick(r,4)]; m=r[-1][1] if r else look()
+    low=lambda im: im.crop((0,900,1080,2200)).resize((108,130)).convert('L'); says(max(ImageChops.difference(low(a),low(m)).getdata())<30,'a message moves nothing'); time.sleep(6); b.add(look(),'later'); home(); b.save()
+Q='com.example.quiet'
+def quiet(cmd,n=0): sh(f'cmd activity start-foreground-service -n {Q}/com.example.pillbox.Box --es do {cmd} --es n {n} >/dev/null 2>&1')
+def signs():
+    """An app without an icon on the home screen that tells something, with every kind of sign; also after the launcher started anew."""
+    b=Strips('rec-signs',4,700); home()
+    for kind in ('blank','colour','none'): quiet('clear'); time.sleep(1); quiet(kind,40); time.sleep(7); b.add(f'{kind}: bar and pill'); tap(X,24); time.sleep(4); b.add(f'{kind}: its card'); tap(X,500); time.sleep(3)
+    quiet('blank',40); quiet('colour',40); time.sleep(4); c=Sheet('rec-signs-nc',4); centre('notes'); c.add(still(8,1.5),'Notification Center'); home(); sh(f'am force-stop {P}'); subprocess.run(['bash',S+'/on.sh'],capture_output=True); time.sleep(8); b.add('launcher started anew'); centre('notes'); c.add(still(8,1.5),'and the centre'); home()
+    sh('input keyevent KEYCODE_SLEEP; sleep 3; input keyevent KEYCODE_WAKEUP; sleep 6'); c.add(look(),'lock screen'); sh('wm dismiss-keyguard'); home(); quiet('clear'); c.save(); b.save()
 def running():
     """Something that runs with a whole picture for its sign and a long sentence for its name."""
     b=Strips('rec-solid',4,700); home(); box('clear'); time.sleep(2); box('solid',47); time.sleep(6); b.add('pill'); tap(X,24); time.sleep(4); b.add('its card'); tap(X,500); time.sleep(3); im=centre('notes')[-1][1]; time.sleep(3); b.add('in the centre'); a=look(); tap(328,NOTE); time.sleep(4); b.add('opened by its arrow'); says(far(a,look()),'the arrow shows more'); home(); box('clear'); b.save()
 NOTE=262
-PARTS=(setup,recents,cards,menu,ways_out,from_app,opening,centres,switch,running)
+PARTS=(setup,recents,cards,menu,ways_out,from_app,opening,centres,switch,buttons,signs,running)
 if __name__=='__main__':
     want=sys.argv[1:] or [p.__name__ for p in PARTS]
     for p in PARTS:
