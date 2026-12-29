@@ -1,11 +1,22 @@
-import { StyleSheet, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { Animated, StyleSheet, View } from 'react-native';
 
 import { showAppMenu } from '../../appMenu';
 import { InstalledAppIcon } from '../../components/InstalledAppIcon';
 import { ICON_DP } from '../../settings/homeOptions';
 import { useLauncherSettings } from '../../settings/LauncherSettings';
+import { useLanding } from '../justAdded';
 import { ICONS_IN_ROW } from '../widgetLayout';
 import type { WidgetProps } from './shared';
+
+function Place({ packageName, width, children }: { packageName: string; width: number; children: ReactNode }) {
+  const at = useLanding(packageName);
+  return (
+    <Animated.View style={{ width, opacity: at, transform: [{ scale: at.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }] }} pointerEvents="box-none">
+      {children}
+    </Animated.View>
+  );
+}
 
 /** A row of app icons on the home screen: no card, only the icons. Holding one shows the app's menu. */
 export function ShortcutsWidget({ widget, width, height, apps, editing }: WidgetProps) {
@@ -17,9 +28,9 @@ export function ShortcutsWidget({ widget, width, height, apps, editing }: Widget
     // Taps beside the icons still reach the home screen under the row.
     <View pointerEvents={editing ? 'none' : 'box-none'} style={[styles.row, { width, height }, editing && styles.outline]}>
       {pinned.map((app) => (
-        <View key={app.packageName} style={{ width: slot }} pointerEvents="box-none">
+        <Place key={app.packageName} packageName={app.packageName} width={slot}>
           <InstalledAppIcon app={app} width="100%" tileSize={tile} onLongPress={() => showAppMenu(app, widget.id)} />
-        </View>
+        </Place>
       ))}
     </View>
   );

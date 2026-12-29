@@ -8,9 +8,10 @@ import {
 } from 'react-native';
 
 import { reduceMotion } from '../design/motionPrefs';
+import { popupOpen } from '../design/Popup';
 import { motion } from '../design/tokens';
 import { hapticLong } from '../haptics';
-import { showRecents } from '../recents';
+import { readAhead, showRecents } from '../recents';
 import { pullDown } from '../systemPanels';
 import { isWidgetEditing } from '../widgets/editState';
 
@@ -33,6 +34,8 @@ const HOLD_PULL = 60;
 const HOLD_MS = 400;
 /** A finger this close (dp) to where it paused counts as still. */
 const HOLD_STILL = 8;
+/** Still for this long (ms), it rests: what Android is asked now, no movement feels. */
+const REST_MS = 150;
 
 /**
  * A full-screen sheet from the bottom that follows the finger (the app drawer: swipe up to open, down to close),
@@ -134,12 +137,17 @@ class HomeGestures {
     if (this.hold && Math.abs(dy - this.pausedAt) < HOLD_STILL) return;
     this.stopHold();
     this.pausedAt = dy;
-    this.hold = setTimeout(() => {
+    const since = Date.now();
+    const open = () => {
       this.mode = null;
       drawer.settle(false);
       hapticLong();
       showRecents();
-    }, HOLD_MS);
+    };
+    this.hold = setTimeout(() => {
+      readAhead();
+      this.hold = setTimeout(open, Math.max(0, HOLD_MS - (Date.now() - since)));
+    }, REST_MS);
   }
 
   constructor(drawer: SheetController) {
@@ -147,7 +155,7 @@ class HomeGestures {
       // Capture phase: wins even when the swipe starts on an app icon.
       // The direction is decided here: PanResponder resets dx/dy to 0 at grant.
       onMoveShouldSetPanResponderCapture: (_, g) => {
-        if (isWidgetEditing() || drawer.isOpen || !isVertical(g)) return false;
+        if (isWidgetEditing() || popupOpen() || drawer.isOpen || !isVertical(g)) return false;
         // g.x0 is only filled in at grant (it is 0 here), so the start point
         // is worked out from where the finger is now minus how far it moved.
         const startX = g.moveX - g.dx;

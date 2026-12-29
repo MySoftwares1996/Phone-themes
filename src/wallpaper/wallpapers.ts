@@ -5,7 +5,7 @@
 export type Wallpaper = {
   id: string;
   name: string;
-  family: 'glass' | 'petals';
+  family: 'glass' | 'petals' | 'waves';
   /** Its colours from the top down: there before the picture is, and where a picture will not do. */
   colors: readonly [string, string, string];
   back: number;
@@ -26,6 +26,110 @@ export type Wallpaper = {
 export const PICTURE_TALL = 2.6;
 
 export const WALLPAPERS: Wallpaper[] = [
+  {
+    id: 'waves-dusk',
+    name: 'Dusk',
+    family: 'waves',
+    colors: ['#2D0F3B', '#8A3754', '#D2A159'],
+    back: require('../../assets/wallpapers/dusk-back.webp'),
+    front: require('../../assets/wallpapers/dusk-front.webp'),
+    small: require('../../assets/wallpapers/dusk-small.webp'),
+    cut: 0.0389,
+    crest: 0.8398,
+    over: 0.3,
+    shade: 0.14,
+  },
+  {
+    id: 'waves-lagoon',
+    name: 'Lagoon',
+    family: 'waves',
+    colors: ['#0A2B39', '#37908B', '#658EE3'],
+    back: require('../../assets/wallpapers/lagoon-back.webp'),
+    front: require('../../assets/wallpapers/lagoon-front.webp'),
+    small: require('../../assets/wallpapers/lagoon-small.webp'),
+    cut: 0.2704,
+    crest: 0.9435,
+    over: 0.3,
+    shade: 0.12,
+  },
+  {
+    id: 'waves-berry',
+    name: 'Berry',
+    family: 'waves',
+    colors: ['#1C1647', '#8A3C98', '#E57381'],
+    back: require('../../assets/wallpapers/berry-back.webp'),
+    front: require('../../assets/wallpapers/berry-front.webp'),
+    small: require('../../assets/wallpapers/berry-small.webp'),
+    cut: 0.2704,
+    crest: 0.9435,
+    over: 0.3,
+    shade: 0.12,
+  },
+  {
+    id: 'waves-moonlight',
+    name: 'Moonlight',
+    family: 'waves',
+    colors: ['#060B1B', '#223A66', '#6599C9'],
+    back: require('../../assets/wallpapers/moonlight-back.webp'),
+    front: require('../../assets/wallpapers/moonlight-front.webp'),
+    small: require('../../assets/wallpapers/moonlight-small.webp'),
+    cut: 0.2852,
+    crest: 0.9472,
+    over: 0.3,
+    shade: 0.1,
+  },
+  {
+    id: 'petals-rose',
+    name: 'Rose',
+    family: 'petals',
+    colors: ['#2D0819', '#B66985', '#D0648C'],
+    back: require('../../assets/wallpapers/rose-back.webp'),
+    front: require('../../assets/wallpapers/rose-front.webp'),
+    small: require('../../assets/wallpapers/rose-small.webp'),
+    cut: 0.3704,
+    crest: 0.7926,
+    over: 0.32,
+    shade: 0.14,
+  },
+  {
+    id: 'petals-marigold',
+    name: 'Marigold',
+    family: 'petals',
+    colors: ['#2E1A05', '#C5A955', '#CE8421'],
+    back: require('../../assets/wallpapers/marigold-back.webp'),
+    front: require('../../assets/wallpapers/marigold-front.webp'),
+    small: require('../../assets/wallpapers/marigold-small.webp'),
+    cut: 0.2185,
+    crest: 0.8926,
+    over: 0.32,
+    shade: 0.18,
+  },
+  {
+    id: 'glass-emerald',
+    name: 'Emerald',
+    family: 'glass',
+    colors: ['#022417', '#277F5A', '#021E13'],
+    back: require('../../assets/wallpapers/emerald-back.webp'),
+    front: require('../../assets/wallpapers/emerald-front.webp'),
+    small: require('../../assets/wallpapers/emerald-small.webp'),
+    cut: 0.2889,
+    crest: 0.7278,
+    over: 0.36,
+    shade: 0.04,
+  },
+  {
+    id: 'glass-copper',
+    name: 'Copper',
+    family: 'glass',
+    colors: ['#54240C', '#984F24', '#381606'],
+    back: require('../../assets/wallpapers/copper-back.webp'),
+    front: require('../../assets/wallpapers/copper-front.webp'),
+    small: require('../../assets/wallpapers/copper-small.webp'),
+    cut: 0.4722,
+    crest: 0.8157,
+    over: 0.36,
+    shade: 0.04,
+  },
   {
     id: 'glass-burgundy',
     name: 'Burgundy',
@@ -159,6 +263,8 @@ export const WALLPAPERS: Wallpaper[] = [
 ];
 
 export const wallpaperById = (id: string): Wallpaper | undefined => WALLPAPERS.find((w) => w.id === id);
+/** The one the app comes with. */
+const FIRST = wallpaperById('glass-burgundy')!;
 
 /** Choices that are not one picture: another one each hour, or one for each part of the day. */
 export const CHANGING = [
@@ -197,7 +303,7 @@ const THROUGH_THE_DAY: Record<DayPart, string> = { morning: 'petals-dawn', day: 
 /** The picture a choice stands for now. */
 export function pictureOf(choice: string, now: Date = new Date()): Wallpaper {
   if (choice === 'shuffle') return WALLPAPERS[Math.floor(now.getTime() / 3_600_000) % WALLPAPERS.length];
-  return wallpaperById(choice === 'day' ? THROUGH_THE_DAY[dayPart(now)] : choice) ?? WALLPAPERS[0];
+  return wallpaperById(choice === 'day' ? THROUGH_THE_DAY[dayPart(now)] : choice) ?? FIRST;
 }
 
 /** A little more than the screen, so that the edges stay out of sight while the picture drifts. */

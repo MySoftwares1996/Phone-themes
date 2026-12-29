@@ -1,5 +1,5 @@
 import { registerRootComponent } from 'expo';
-import { AppRegistry } from 'react-native';
+import { AppRegistry, StatusBar } from 'react-native';
 
 import App from './App';
 import LockScreen, { lockFallback } from './src/lockscreen/LockScreen';
@@ -8,6 +8,10 @@ import { guarded, homeFallback } from './src/support/ErrorBoundary';
 
 // Keep recent JavaScript errors for the problem report (Updates & help > Send report to Claude).
 recordJsErrors();
+
+// As it starts, React Native asks Android to show its status bar, which then lies under the launcher's own for a moment.
+// It is told that this was done: Android shows its bar by itself where it is wanted.
+(StatusBar as unknown as { _currentValues: unknown })._currentValues ??= { hidden: { value: false } };
 
 // The app is one screen: the home screen (registered as 'main').
 registerRootComponent(guarded(App, 'Home screen', homeFallback));

@@ -49,6 +49,7 @@ import { addScreen, chooseScreen, loadScreens, removeScreen, DEFAULT_LOCK, edito
 import { LockEditor } from '../src/lockscreen/LockEditor';
 import { LockScreen } from '../src/lockscreen/LockScreen';
 import { SavedScreens } from '../src/lockscreen/SavedScreens';
+import { CHOICES, nameOf } from '../src/wallpaper/tiles';
 import { WALLPAPERS } from '../src/wallpaper/wallpapers';
 
 beforeEach(() => mockFake.store.clear());
@@ -109,6 +110,19 @@ test('Clear all clears on the phone, and the torch button lights the torch', asy
   expect(mockTorch).toHaveBeenCalled();
   act(() => button(tree, 'Clear all notifications').props.onPress());
   expect(LauncherKit.dismissNotification).toHaveBeenCalledWith('a');
+});
+
+test('the editor has every wallpaper in sight at once, with the name of the one in use', async () => {
+  saveLock(DEFAULT_LOCK);
+  const tree = await draw(createElement(LockEditor, { onClose: () => {} }));
+  await tap(tree, 'Wallpaper');
+  for (const choice of CHOICES) expect(button(tree, nameOf(choice))).toBeTruthy();
+  expect(tree.root.findAll((n) => n.props.horizontal === true)).toHaveLength(0);
+  const named = () => CHOICES.map(nameOf).filter((name) => tree.root.findAll((n) => typeof n.type === 'string' && n.props.children === name).length > 0);
+  expect(named()).toEqual(['Burgundy']);
+  await tap(tree, 'Marigold');
+  expect(loadLock().wallpaper).toBe('petals-marigold');
+  expect(named()).toEqual(['Marigold']);
 });
 
 test('the editor saves each choice at once', async () => {

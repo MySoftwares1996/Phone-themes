@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 
-import { SOFT_SCROLL } from '../../design/softScroll';
 import { SoftPressable as Pressable } from '../../design/SoftPressable';
 import { Text } from '../../design/systemFont';
 import { Mini } from '../../lockscreen/LockEditor';
@@ -12,15 +11,26 @@ import { themed } from '../../pixel/md';
 import { backdropOf } from '../../scenery';
 import { useLauncherSettings } from '../../settings/LauncherSettings';
 import { hang, hangPhoto } from '../../wallpaper/choose';
-import { FAMILIES, nameOf, Tile } from '../../wallpaper/tiles';
+import { CHOICES, nameOf, Tile } from '../../wallpaper/tiles';
 import { Segments } from '../Segments';
 import { HomeMini } from './minis';
 import { ACCENT, Card, DIM, Heading, INK, SwitchRow, TINTS } from './ui';
 
 const WHERE = ['both', 'home', 'lock'] as const;
 const WHERE_NAMES: Record<Where, string> = { both: 'Both', home: 'Home', lock: 'Lock' };
-const SCALE = 0.36;
-const TILE = { width: 92, height: 172 };
+const SCALE = 0.3;
+/** The room between two pictures. */
+const GAP = 8;
+/** What the ring round the one in use takes on each side: its line, and the room inside it. */
+const RING = 5;
+
+/** As many pictures side by side as fit, four at least: all of them are on the page, none past its edge. */
+export function gridOf(width: number) {
+  const across = Math.max(4, Math.floor(width / 100));
+  const cell = Math.floor((width - 32 - GAP * (across - 1)) / across);
+  const wide = cell - RING * 2;
+  return { cell, tile: { width: wide, height: Math.round(wide * 1.8) } };
+}
 
 /** Settings → Wallpaper: how both screens look now, and a tap on a picture to change them. */
 export function WallpaperSettings() {
@@ -29,6 +39,7 @@ export function WallpaperSettings() {
   const hasLock = !!LauncherKit?.supportsLockScreen?.();
   const [where, setWhere] = useState<Where>(hasLock ? 'both' : 'home');
   const [now] = useState(() => new Date());
+  const { cell, tile } = gridOf(useWindowDimensions().width);
   const home = backdropOf(settings, now);
   const homeChoice = home.photo ? 'photo' : settings.wallpaper || home.picture.id;
   const lockChoice = lock.wallpaper === 'same' ? homeChoice : lock.wallpaper;
@@ -68,23 +79,21 @@ export function WallpaperSettings() {
           </View>
         </Card>
       )}
-      {FAMILIES.map(({ title, ids }) => (
-        <View key={title} style={styles.family}>
-          <Heading>{title}</Heading>
-          <ScrollView {...SOFT_SCROLL} horizontal showsHorizontalScrollIndicator={false} style={styles.strip} contentContainerStyle={styles.stripIn}>
-            {ids.map((id) => (
-              <Pressable key={id} accessibilityRole="button" accessibilityLabel={`${nameOf(id)} wallpaper`} accessibilityState={{ selected: inUse === id }} onPress={() => pick(id)} style={styles.cell}>
-                <View style={[styles.ring, inUse === id && styles.on]}>
-                  <View style={styles.tile}>
-                    <Tile id={id} {...TILE} />
-                  </View>
+      <View style={styles.all}>
+        <Heading>All wallpapers</Heading>
+        <View style={styles.grid}>
+          {CHOICES.map((id) => (
+            <Pressable key={id} accessibilityRole="button" accessibilityLabel={`${nameOf(id)} wallpaper`} accessibilityState={{ selected: inUse === id }} onPress={() => pick(id)} style={[styles.cell, { width: cell }]}>
+              <View style={[styles.ring, inUse === id && styles.on]}>
+                <View style={styles.tile}>
+                  <Tile id={id} {...tile} />
                 </View>
-                <Text numberOfLines={1} style={[styles.name, inUse === id && styles.nameOn]}>{nameOf(id)}</Text>
-              </Pressable>
-            ))}
-          </ScrollView>
+              </View>
+              <Text numberOfLines={2} style={[styles.name, inUse === id && styles.nameOn]}>{nameOf(id)}</Text>
+            </Pressable>
+          ))}
         </View>
-      ))}
+      </View>
       <Card icons>
         <SwitchRow title="Festival looks" subtitle="A greeting and wallpaper on festival days" icon="sparkles" tint={TINTS.purple} value={settings.festivals} onValueChange={(festivals) => update({ festivals })} />
       </Card>
@@ -98,14 +107,13 @@ const styles = themed(() => ({
   // The one that stays as it is steps back.
   aside: { opacity: 0.35 },
   caption: { color: DIM, fontSize: 14, fontWeight: '600' },
-  family: { gap: 10 },
-  strip: { marginHorizontal: -16, marginTop: 8 },
-  stripIn: { paddingHorizontal: 14, gap: 6 },
-  cell: { alignItems: 'center', gap: 6 },
-  ring: { padding: 3, borderRadius: 25, borderWidth: 2.5, borderColor: 'transparent' },
+  all: { gap: 12 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: GAP, rowGap: 14 },
+  cell: { alignItems: 'center', gap: 5 },
+  ring: { padding: RING - 2.5, borderRadius: 21, borderWidth: 2.5, borderColor: 'transparent' },
   on: { borderColor: ACCENT },
-  tile: { borderRadius: 19, overflow: 'hidden' },
-  name: { color: DIM, fontSize: 13.5, maxWidth: 100, textAlign: 'center' },
+  tile: { borderRadius: 16, overflow: 'hidden' },
+  name: { color: DIM, fontSize: 13, lineHeight: 16, textAlign: 'center' },
   nameOn: { color: INK, fontWeight: '700' },
   photo: { marginHorizontal: -8 },
   photoRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },

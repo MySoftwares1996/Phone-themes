@@ -72,11 +72,12 @@ jest.mock('react-native-safe-area-context', () => {
 });
 
 import { act } from 'react-test-renderer';
-import { ToastAndroid } from 'react-native';
+import { ScrollView, ToastAndroid } from 'react-native';
 
 import { runBackLayer } from '../src/backStack';
 import { loadNc } from '../src/controlcenter/NcLook';
-import { loadScreens } from '../src/lockscreen/config';
+import { loadLock, loadScreens } from '../src/lockscreen/config';
+import { CHOICES, nameOf } from '../src/wallpaper/tiles';
 
 const saved = (jest.requireMock('../src/controlcenter/native') as { saved: Map<string, unknown> }).saved;
 let s: Tree;
@@ -142,6 +143,18 @@ test('the home screen choices are saved', async () => {
     iconShape: 'circle', iconSize: 'large', themedIcons: true, font: 'classic', searchBar: false, workScreen: true, workSaturday: true, workFrom: 8,
     suggestions: true, drawerView: 'all', rows: 5, hidden: ['q'], askBeforeCalling: false,
   });
+});
+
+test('every wallpaper is on its page at once, with nothing to swipe for, and a tap puts it up', async () => {
+  await s.go('Wallpaper');
+  for (const choice of CHOICES) expect(s.named(`${nameOf(choice)} wallpaper`)).toBeTruthy();
+  expect(s.root.findAllByType(ScrollView).filter((list) => list.props.horizontal)).toHaveLength(0);
+  await s.tap('Moonlight wallpaper');
+  expect([settings().wallpaper, loadLock().wallpaper]).toEqual(['waves-moonlight', 'waves-moonlight']);
+  await s.go('Home', 'Rose wallpaper');
+  expect([settings().wallpaper, loadLock().wallpaper]).toEqual(['petals-rose', 'waves-moonlight']);
+  await s.go('Lock', 'Copper wallpaper');
+  expect([settings().wallpaper, loadLock().wallpaper]).toEqual(['petals-rose', 'glass-copper']);
 });
 
 test('a bottom icon takes another app, and the phone’s own again', async () => {

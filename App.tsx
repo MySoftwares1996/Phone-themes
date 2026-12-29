@@ -31,7 +31,7 @@ import { closeConfirm } from './src/confirm';
 import { Panel, type PanelKind } from './src/controlcenter/Panel';
 import { closeAppMenu } from './src/appMenu';
 import { Recents } from './src/components/Recents';
-import { hideRecentsForHome, showRecentsForPhone, useRecentsAsked, useRecentsOpen } from './src/recents';
+import { hideRecentsForHome, showRecentsForPhone, useRecentsOpen } from './src/recents';
 import { runBackLayer } from './src/backStack';
 import { front } from './src/dialer/native';
 import { LauncherSettingsProvider, useLauncherSettings } from './src/settings/LauncherSettings';
@@ -78,6 +78,7 @@ function HomeScreen() {
   const now = useNow();
   const { picture, photo, greeting } = useScenery(settings, now);
   const glow = useMemo(() => (photo ? PHOTO_GLOW : glowOf(picture)), [photo, picture]);
+  const backdrop = useMemo(() => ({ picture, photo }), [picture, photo]);
   const markSwipeHintSeen = useCallback(() => update({ swipeHintSeen: true }), [update]);
   // The hint teaches once: gone after the first swipe up, or after a while on the home screen (a person who has
   // not swiped up by then has read it).
@@ -97,7 +98,6 @@ function HomeScreen() {
   const closePanel = useCallback(() => setPanel(null), []);
   const dismissHomeCard = useCallback(() => update({ homeCardDismissed: true }), [update]);
   const recentsOpen = useRecentsOpen();
-  const recentsAsked = useRecentsAsked();
   useEffect(() => {
     LauncherKit?.setRecentsOverride?.(settings.replaceRecents);
   }, [settings.replaceRecents]);
@@ -114,7 +114,8 @@ function HomeScreen() {
   // Covered widgets stop their timers. A moment later than the app drawer opens: it comes first.
   const widgetsShown = useDeferredValue(!drawer.open);
 
-  const openedFromSearch = useCallback(() => {
+  /** Search and the App Library go: an app was opened from Search, or something was put on the home screen behind them. */
+  const clearHome = useCallback(() => {
     closeSearch();
     hideDrawer();
   }, [closeSearch, hideDrawer]);
@@ -207,7 +208,7 @@ function HomeScreen() {
           )}
           {status === 'ready' && <SwipeOffCard />}
           <View style={styles.fill}>
-            <WidgetsPage apps={shownApps} active={widgetsShown} onOpenSettings={openHelp} startPage={isWorkTime(settings, now) ? 1 : 0} />
+            <WidgetsPage apps={shownApps} active={widgetsShown} onOpenSettings={openHelp} onAdded={clearHome} startPage={isWorkTime(settings, now) ? 1 : 0} />
           </View>
           {/* A View lets a tap on the hint through to Settings: Android ignores pointerEvents on text itself. */}
           {!settings.swipeHintSeen && (
@@ -246,11 +247,11 @@ function HomeScreen() {
         <SearchScreen
           apps={shownApps}
           onClose={closeSearch}
-          onOpened={openedFromSearch}
+          onOpened={clearHome}
         />
       )}
       {panel && <Panel key={panel} kind={panel} onClose={closePanel} />}
-      {recentsOpen && <Recents key={recentsAsked} apps={shownApps} backdrop={{ picture, photo }} />}
+      <Recents apps={shownApps} backdrop={backdrop} />
       <AppMenu />
       <ConfirmDialog />
       <HelpSheet

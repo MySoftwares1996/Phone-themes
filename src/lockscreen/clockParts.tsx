@@ -30,8 +30,8 @@ export function Strip({ children, style }: { children: ReactNode; style?: StyleP
   );
 }
 
-/** One picture to pick, with its name under it; the one in use has a white ring. */
-export function Pick({ name, on, onPress, children, round = 20 }: { name: string; on: boolean; onPress: () => void; children: ReactNode; round?: number }) {
+/** One picture to pick, with its name under it unless [bare]; the one in use has a white ring. */
+export function Pick({ name, on, onPress, children, round = 20, bare }: { name: string; on: boolean; onPress: () => void; children: ReactNode; round?: number; bare?: boolean }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -46,9 +46,11 @@ export function Pick({ name, on, onPress, children, round = 20 }: { name: string
       <View style={[styles.ring, { borderRadius: round + 4 }, on && styles.ringOn]}>
         <View style={{ borderRadius: round, overflow: 'hidden' }}>{children}</View>
       </View>
-      <Text numberOfLines={1} style={[styles.pickName, on && styles.pickNameOn]}>
-        {name}
-      </Text>
+      {!bare && (
+        <Text numberOfLines={1} style={[styles.pickName, on && styles.pickNameOn]}>
+          {name}
+        </Text>
+      )}
     </Pressable>
   );
 }

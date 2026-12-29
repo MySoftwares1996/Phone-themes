@@ -1,17 +1,31 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useState, type ComponentProps } from 'react';
-import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useEffect, useState, type ComponentProps } from 'react';
+import { Animated, Easing, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { InstalledApp } from '../../modules/launcher-kit';
 import { useBackLayer } from '../backStack';
 import { openDialer } from '../dialer/native';
+import { reduceMotion } from '../design/motionPrefs';
 import { PopIn } from '../design/PopIn';
 import { SOFT_SCROLL } from '../design/softScroll';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { Text } from '../design/systemFont';
 import { launchIntent } from '../launch';
-import { closeAllRecents, closeRecent, DIALER_ID, hideRecents, lockedRecents, recentPackages, toggleLocked } from '../recents';
+import {
+  askedByPhoneNow,
+  closeAllRecents,
+  closeRecent,
+  DIALER_ID,
+  hideRecents,
+  leaveForApp,
+  lockedRecents,
+  recentPackages,
+  recentsGone,
+  toggleLocked,
+  useRecentsAsked,
+  useRecentsPhase,
+} from '../recents';
 import { CORNER } from '../settings/homeOptions';
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import type { Backdrop } from '../scenery';
@@ -36,49 +50,104 @@ function Choice({ icon, label, onPress }: { icon: ComponentProps<typeof Ionicons
 
 /** As many as a phone's own list keeps. */
 const MOST = 20;
+/** What is in sight at first. The other cards come once the screen has, so that it comes without a hitch. */
+const FIRST = 4;
+
+type Props = { apps: InstalledApp[]; backdrop: Backdrop };
 
 /** Recent apps as cards to swipe through, over the home screen's own background. */
-export function Recents({ apps, backdrop }: { apps: InstalledApp[]; backdrop: Backdrop }) {
+export function Recents(props: Props) {
+  const phase = useRecentsPhase();
+  const asked = useRecentsAsked();
+  return phase === 'closed' ? null : <Cards key={asked} {...props} closing={phase === 'closing'} still={phase === 'leaving'} />;
+}
+
+/** The screen fades in while the cards rise into place, and goes the same way. */
+function useComing(closing: boolean) {
+  // In place of the phone's own screen it is there at once: only the cards move.
+  const [ground] = useState(() => new Animated.Value(askedByPhoneNow() ? 1 : 0));
+  const [cards] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const to = closing ? 0 : 1;
+    if (reduceMotion()) {
+      ground.setValue(to);
+      cards.setValue(to);
+      if (closing) recentsGone();
+      return;
+    }
+    const fade = Animated.timing(ground, { toValue: to, duration: closing ? 240 : 200, easing: Easing.inOut(Easing.quad), useNativeDriver: true });
+    const rise = Animated.spring(cards, { toValue: to, stiffness: 150, damping: 24.5, mass: 1, overshootClamping: true, useNativeDriver: true });
+    rise.start();
+    fade.start(({ finished }) => finished && closing && recentsGone());
+    return () => {
+      fade.stop();
+      rise.stop();
+    };
+  }, [closing, ground, cards]);
+  return { ground, cards };
+}
+
+function Cards({ apps, backdrop, closing, still }: Props & { closing: boolean; still: boolean }) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [listed, setListed] = useState(recentPackages);
   const [locked, setLocked] = useState(lockedRecents);
   const [at, setAt] = useState(0);
   const [menu, setMenu] = useState(false);
-  useBackLayer(true, () => (menu ? setMenu(false) : hideRecents()));
+  const { ground, cards } = useComing(closing);
+  useBackLayer(!closing, () => (menu ? setMenu(false) : hideRecents()));
+  const [most, setMost] = useState(FIRST);
+  useEffect(() => {
+    const later = setTimeout(() => setMost(MOST), 450);
+    return () => clearTimeout(later);
+  }, []);
 
   const known = [...apps, { packageName: DIALER_ID, label: 'Dialer' }];
-  const shown = listed.flatMap((p) => known.find((a) => a.packageName === p) ?? []).slice(0, MOST);
+  const shown = listed.flatMap((p) => known.find((a) => a.packageName === p) ?? []).slice(0, most);
   const index = Math.min(at, Math.max(0, shown.length - 1));
   const current = shown[index];
   const cardWidth = width * 0.62;
   const cardHeight = height * 0.55;
   const step = cardWidth + 16;
   const open = (app: InstalledApp) => {
-    if (app.packageName !== DIALER_ID) return openApp(app.packageName, { onOpened: hideRecents });
-    hideRecents();
+    if (app.packageName !== DIALER_ID) return openApp(app.packageName, { onOpened: leaveForApp });
     openDialer();
+    leaveForApp();
   };
-  // Nothing left to show: back to the home screen, as the phone's own screen does.
+  // Nothing left to show: back to the home screen, as the phone's own screen does. The cards go with it.
   const stayOrLeave = () => {
     const left = recentPackages();
-    setListed(left);
-    if (!left.some((p) => known.some((a) => a.packageName === p))) hideRecents();
+    if (left.some((p) => known.some((a) => a.packageName === p))) setListed(left);
+    else hideRecents();
   };
   const choose = (action: () => void) => () => {
     setMenu(false);
     action();
   };
   const settingsScreen = (action: string, data?: string) => {
-    hideRecents();
+    leaveForApp();
     launchIntent(action, data ? { data } : undefined).catch(noted('Recents'));
   };
 
   return (
-    <View style={StyleSheet.absoluteFill}>
+    <Animated.View
+      // As one picture: else the background shows through the cards while it fades.
+      needsOffscreenAlphaCompositing
+      // On its way out it is in nobody's way. With an app on its way in, a second tap must do nothing, not even behind it.
+      pointerEvents={closing ? 'none' : 'auto'}
+      onStartShouldSetResponderCapture={() => still}
+      style={[StyleSheet.absoluteFill, { opacity: ground }]}
+    >
       <HomeBackdrop {...backdrop} />
       <Pressable accessibilityRole="button" accessibilityLabel="Back to home screen" onPress={hideRecents} style={[StyleSheet.absoluteFill, styles.dim]} />
-      <View style={[styles.page, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16 }]} pointerEvents="box-none">
+      <Animated.View
+        style={[
+          styles.page,
+          { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16 },
+          { transform: [{ translateY: cards.interpolate({ inputRange: [0, 1], outputRange: [height * 0.09, 0] }) }, { scale: cards.interpolate({ inputRange: [0, 1], outputRange: [0.93, 1] }) }] },
+        ]}
+        pointerEvents="box-none"
+      >
         <View style={styles.top} pointerEvents="box-none">
           {shown.some((a) => !locked.includes(a.packageName)) && (
             <Pressable
@@ -175,8 +244,8 @@ export function Recents({ apps, backdrop }: { apps: InstalledApp[]; backdrop: Ba
             <View />
           </>
         )}
-      </View>
-    </View>
+      </Animated.View>
+    </Animated.View>
   );
 }
 

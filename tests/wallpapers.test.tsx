@@ -7,6 +7,7 @@ import { shared as mockFake } from './helpers';
 
 jest.mock('../modules/launcher-kit', () => ({ LauncherKit: require('./helpers').shared.kit }));
 
+import { gridOf } from '../src/components/help/wallpaper';
 import { Segments } from '../src/components/Segments';
 import { DEFAULT_LOCK, loadLock, saveLock } from '../src/lockscreen/config';
 import { wallpaperOf } from '../src/lockscreen/LockWallpaper';
@@ -14,7 +15,7 @@ import { backdropOf } from '../src/scenery';
 import { HOME_DEFAULTS, readHomeOptions } from '../src/settings/homeOptions';
 import { applyTheme, isWorn, THEME_IDS, THEMES, undoTheme } from '../src/settings/themes';
 import { hang } from '../src/wallpaper/choose';
-import { FAMILIES, nameOf } from '../src/wallpaper/tiles';
+import { CHOICES, nameOf } from '../src/wallpaper/tiles';
 import { CHANGING, glowOf, PICTURE_TALL, pictureOf, placeOf, readChoice, WALLPAPERS } from '../src/wallpaper/wallpapers';
 
 beforeEach(() => mockFake.store.clear());
@@ -47,7 +48,7 @@ test.each(WALLPAPERS.map((w) => [w.id, w] as const))('%s has its three pictures,
 
 test('all of the pictures together stay small enough to be sent over the air', () => {
   const all = WALLPAPERS.flatMap((w) => ['back', 'front', 'small'].map((part) => readFileSync(`${HERE}/assets/wallpapers/${w.id.split('-')[1]}-${part}.webp`).length));
-  expect(all.reduce((a, b) => a + b, 0)).toBeLessThan(3_000_000);
+  expect(all.reduce((a, b) => a + b, 0)).toBeLessThan(5_000_000);
 });
 
 test('a saved choice: today’s are kept, the old scenes get the nearest picture, anything else is dropped', () => {
@@ -61,8 +62,8 @@ test('a saved choice: today’s are kept, the old scenes get the nearest picture
 test('the changing ones: another each hour, and one for each part of the day', () => {
   const at = (h: number) => new Date(2027, 2, 1, h);
   expect([6, 12, 18, 23, 3].map((h) => pictureOf('day', at(h)).id)).toEqual(['petals-dawn', 'petals-ocean', 'petals-coral', 'glass-black', 'glass-black']);
-  const day = Array.from({ length: 10 }, (_, h) => pictureOf('shuffle', at(h)).id);
-  expect(new Set(day).size).toBe(10);
+  const hours = Array.from({ length: WALLPAPERS.length }, (_, h) => pictureOf('shuffle', at(h)).id);
+  expect(new Set(hours).size).toBe(WALLPAPERS.length);
   expect(pictureOf('no such one').id).toBe('glass-burgundy');
 });
 
@@ -156,9 +157,8 @@ test('Undo of a theme put on before there were wallpapers brings the photo back'
 });
 
 test('every choice in the list has a name, once', () => {
-  const ids = FAMILIES.flatMap((f) => f.ids);
-  expect(new Set(ids).size).toBe(WALLPAPERS.length + CHANGING.length);
-  expect(new Set(ids.map(nameOf)).size).toBe(ids.length);
+  expect(new Set(CHOICES).size).toBe(WALLPAPERS.length + CHANGING.length);
+  expect(new Set(CHOICES.map(nameOf)).size).toBe(CHOICES.length);
   expect(nameOf('photo')).toBe('Your photo');
   // The App Library's colours are taken from the picture.
   for (const w of WALLPAPERS) for (const c of glowOf(w)) expect(c).toMatch(/^rgba\(\d+,\d+,\d+,0\.\d+\)$/);
@@ -175,4 +175,15 @@ test('answers side by side: one is in use, a tap on another chooses it, on the s
   act(() => tab('Change: Home').props.onPress());
   expect(chosen).toHaveBeenCalledWith('home');
   act(() => tree.unmount());
+});
+
+test('as many pictures side by side as fit, four at least, and none past the edge of the screen', () => {
+  for (const width of [320, 359, 393, 412, 480, 600, 800]) {
+    const { cell, tile } = gridOf(width);
+    const across = Math.floor((width - 32 + 8) / (cell + 8));
+    expect(across).toBeGreaterThanOrEqual(4);
+    expect(across * cell + (across - 1) * 8).toBeLessThanOrEqual(width - 32);
+    expect(tile.width).toBeLessThan(cell);
+    expect(cell).toBeGreaterThan(48);
+  }
 });

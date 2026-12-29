@@ -2,8 +2,9 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { SOFT_SCROLL } from '../design/softScroll';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { PopIn } from '../design/PopIn';
+import { Popup } from '../design/Popup';
 import { useMemo, useState, type ComponentProps, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 
 import { LauncherKit, type InstalledApp, type WidgetProvider } from '../../modules/launcher-kit';
 import { ProviderCard } from '../widgets/AppWidgetPicker';
@@ -82,7 +83,7 @@ function NameField({ initial, action, allowed, onSave }: { initial: string; acti
 function Dialog({ title, onClose, onBack, children }: { title: string; onClose: () => void; onBack?: () => void; children: ReactNode }) {
   useLightScheme(); // redraw when the light or dark scheme changes
   return (
-    <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onBack ?? onClose}>
+    <Popup animationType="fade" onRequestClose={onBack ?? onClose}>
       <Pressable style={[StyleSheet.absoluteFill, ui.scrim]} onPress={onClose} accessibilityLabel="Close" />
       <KeyboardAvoidingView behavior="padding" style={styles.wrap} pointerEvents="box-none">
         <PopIn style={[ui.dialog, styles.menu]}>
@@ -92,7 +93,7 @@ function Dialog({ title, onClose, onBack, children }: { title: string; onClose: 
           {children}
         </PopIn>
       </KeyboardAvoidingView>
-    </Modal>
+    </Popup>
   );
 }
 

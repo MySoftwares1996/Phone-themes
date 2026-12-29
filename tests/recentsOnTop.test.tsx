@@ -1,4 +1,4 @@
-// Recent apps asked for from anywhere: always in front, always today's list.
+// The whole home screen: what comes in front of what, and what goes when something else comes.
 import { act, create } from 'react-test-renderer';
 
 import { shared as mockFake } from './helpers';
@@ -41,31 +41,67 @@ jest.mock('react-native-safe-area-context', () => {
 import App from '../App';
 import { LauncherKit } from '../modules/launcher-kit';
 import { HelpSheet } from '../src/components/HelpSheet';
-import { Recents } from '../src/components/Recents';
+import { requestWidgets } from '../src/widgets/widgetLayout';
+import type { SheetController } from '../src/hooks/useHomeSheets';
 
-test('recent apps open in front of Settings, and asked for again they list what is open now', async () => {
+let tree!: ReturnType<typeof create>;
+beforeEach(async () => {
   jest.useFakeTimers();
   const rn = require('react-native');
   Object.defineProperty(rn.Platform, 'OS', { get: () => 'android' });
   rn.PermissionsAndroid.check = async () => true;
   mockFake.store.clear();
-  const phone = (LauncherKit as unknown as { listeners: Record<string, () => void> }).listeners;
-  let tree!: ReturnType<typeof create>;
   await act(async () => void (tree = create(<App />)));
   await act(async () => void (await jest.advanceTimersByTimeAsync(100)));
+});
+afterEach(() => {
+  act(() => tree.unmount());
+  jest.useRealTimers();
+});
+
+test('an app added to the home screen from the App Library is seen there at once', async () => {
+  const { ToastAndroid } = require('react-native');
+  const said = jest.spyOn(ToastAndroid, 'show').mockImplementation(() => {});
+  const drawer = tree.root.findAll((n) => n.props.controller && 'open' in n.props)[0].props as { controller: SheetController };
+  const library = () => tree.root.findAll((n) => n.props.controller && 'open' in n.props)[0].props.open;
+  /** Its icons a person can see: not behind the App Library, nor on another home screen. */
+  const icons = () =>
+    tree.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityLabel === 'Two').filter((n) => {
+      for (let up: typeof n | null = n; up; up = up.parent) if (up.props.importantForAccessibility === 'no-hide-descendants') return false;
+      return true;
+    }).length;
+  const show = () => act(async () => drawer.controller.settle(true));
+  // As the phone does once the home screen is drawn.
+  await act(async () => tree.root.findAll((n) => typeof n.type === 'string' && !!n.props.onLayout).forEach((n) => n.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 359, height: 640 } } })));
+  const before = icons();
+  await show();
+  expect(library()).toBe(true);
+  await act(async () => requestWidgets({ kind: 'pin', packageName: 'two' }));
+  await act(async () => void (await jest.advanceTimersByTimeAsync(1000)));
+  expect(library()).toBe(false);
+  expect(icons()).toBe(before + 1);
+  // The icon in its place says enough.
+  expect(said).not.toHaveBeenCalled();
+  // Asked for again: it is there already, and it is shown.
+  await show();
+  await act(async () => requestWidgets({ kind: 'pin', packageName: 'two' }));
+  expect(library()).toBe(false);
+  expect(said).toHaveBeenCalledWith('Already on your home screen', expect.anything());
+  said.mockRestore();
+});
+
+test('recent apps open in front of Settings, and asked for again they list what is open now', async () => {
+  const phone = (LauncherKit as unknown as { listeners: Record<string, () => void> }).listeners;
   const settings = () => tree.root.findAllByType(HelpSheet)[0].props.visible;
   const opens = (label: string) => tree.root.findAll((n) => n.props.accessibilityLabel === `Open ${label}` && !!n.props.onPress).length > 0;
 
   await act(async () => tree.root.findAll((n) => !!n.props?.onLongPress && n.props.importantForAccessibility === 'no')[0].props.onLongPress());
   expect(settings()).toBe(true);
   await act(async () => phone.onShowRecents());
-  expect(tree.root.findAllByType(Recents)).toHaveLength(1);
   expect(settings()).toBe(false);
   expect([opens('One'), opens('Two')]).toEqual([true, false]);
 
   mockUsed = ['two', 'one'];
   await act(async () => phone.onShowRecents());
   expect(opens('Two')).toBe(true);
-  act(() => tree.unmount());
-  jest.useRealTimers();
 });

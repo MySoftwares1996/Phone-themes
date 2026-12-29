@@ -1,8 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { SoftPressable as Pressable } from '../../design/SoftPressable';
 import { PopIn } from '../../design/PopIn';
+import { Popup } from '../../design/Popup';
 import { type ComponentProps, type ReactNode } from 'react';
-import { Modal, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { CARD_TEXT_CAP, Text, TextCap } from '../../design/systemFont';
 import { type InstalledApp } from '../../../modules/launcher-kit';
 import { ui } from '../../design/controls';
@@ -210,7 +211,7 @@ export function EditorModal({
 }) {
   useLightScheme(); // redraw when the light or dark scheme changes
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+    <Popup visible={visible} animationType="fade" onRequestClose={onClose}>
       <View style={[styles.editorWrap, ui.scrim]}>
         <Pressable accessibilityLabel="Close" style={StyleSheet.absoluteFill} onPress={onClose} />
         <PopIn style={[ui.dialog, styles.editor]}>
@@ -223,7 +224,7 @@ export function EditorModal({
           {children}
         </PopIn>
       </View>
-    </Modal>
+    </Popup>
   );
 }
 

@@ -44,15 +44,11 @@ export const Tile = memo(function Tile({ id, photo, width, height }: Size & { id
   );
 });
 
-/** Every choice, in the order shown: the pictures by family, then those that change. */
-export const FAMILIES = [
-  { title: 'Glass', ids: WALLPAPERS.filter((w) => w.family === 'glass').map((w) => w.id) },
-  { title: 'Petals', ids: WALLPAPERS.filter((w) => w.family === 'petals').map((w) => w.id) },
-  { title: 'Always new', ids: CHANGING.map((c) => c.id as string) },
-];
+/** Every choice, in the order shown: the pictures, then those that change. */
+export const CHOICES: string[] = [...WALLPAPERS.map((w) => w.id), ...CHANGING.map((c) => c.id)];
 
-export const nameOf = (choice: string) =>
-  choice === 'photo' ? 'Your photo' : (CHANGING.find((c) => c.id === choice)?.name ?? pictureOf(choice).name);
+/** What a choice is called. */
+export const nameOf = (choice: string) => (choice === 'photo' ? 'Your photo' : (CHANGING.find((c) => c.id === choice) ?? pictureOf(choice)).name);
 
 const styles = StyleSheet.create({
   empty: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#3A3F4C' },

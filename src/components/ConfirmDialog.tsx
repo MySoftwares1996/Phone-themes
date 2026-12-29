@@ -1,6 +1,7 @@
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { PopIn } from '../design/PopIn';
-import { Modal, StyleSheet, View } from 'react-native';
+import { Popup } from '../design/Popup';
+import { StyleSheet, View } from 'react-native';
 
 import { closeConfirm, useQuestion } from '../confirm';
 import { ui } from '../design/controls';
@@ -13,7 +14,7 @@ export function ConfirmDialog() {
   useLightScheme(); // redraw when the light or dark scheme changes
   if (!q) return null;
   return (
-    <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={closeConfirm}>
+    <Popup animationType="fade" onRequestClose={closeConfirm}>
       <Pressable style={[StyleSheet.absoluteFill, ui.scrim]} onPress={closeConfirm} accessibilityLabel="Close" />
       <View style={styles.wrap} pointerEvents="box-none">
         <PopIn style={[ui.dialog, styles.card]}>
@@ -42,7 +43,7 @@ export function ConfirmDialog() {
           </View>
         </PopIn>
       </View>
-    </Modal>
+    </Popup>
   );
 }
 

@@ -12,7 +12,7 @@ import { SOFT_SCROLL } from '../design/softScroll';
 import { Text } from '../design/systemFont';
 import { noted } from '../support/errorLog';
 import { findDepth, hangPhoto } from '../wallpaper/choose';
-import { FAMILIES, nameOf, Tile } from '../wallpaper/tiles';
+import { CHOICES, nameOf, Tile } from '../wallpaper/tiles';
 import { CITIES } from '../widgets/parts/clock';
 import { FontPicks, GlassLine, Line, Pick, StylePicks, stretched, Strip, Swatches, tap, ThicknessLine, type Setting } from './clockParts';
 import { BUTTONS, CLOCK_MAX, CLOCK_MIN, MAX_WIDGETS, WIDGETS, type ClockPlace, type DatePlace, type InfoLine, type LockButton, type LockWidget, type WidgetPlace } from './config';
@@ -22,7 +22,7 @@ import { wallpaperOf } from './LockWallpaper';
 export type Part = 'clock' | 'date' | 'wall' | 'widgets' | 'buttons';
 
 /** The small panel at the foot of the lock screen being edited: one subject, no taller than it must be. */
-function Panel({ title, onBack, onClose, children }: { title: string; onBack?: () => void; onClose: () => void; children: ReactNode }) {
+function Panel({ title, note, onBack, onClose, children }: { title: string; note?: string; onBack?: () => void; onClose: () => void; children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const [at] = useState(() => new Animated.Value(0));
   const leaving = useRef(false);
@@ -45,9 +45,12 @@ function Panel({ title, onBack, onClose, children }: { title: string; onBack?: (
       >
         <View style={styles.head}>
           {onBack ? <Round icon="chevron-back" label="Back" onPress={onBack} /> : <View style={styles.round} />}
-          <Text accessibilityRole="header" numberOfLines={1} style={styles.title}>
-            {title}
-          </Text>
+          <View style={styles.fill}>
+            <Text accessibilityRole="header" numberOfLines={1} style={styles.title}>
+              {title}
+            </Text>
+            {!!note && <Text style={styles.current}>{note}</Text>}
+          </View>
           <Round icon="checkmark" label="Done" onPress={close} />
         </View>
         {children}
@@ -138,10 +141,13 @@ function ClockPanel({ lock, set, onClose, start }: Setting & { onClose: () => vo
   );
 }
 
-const TILE = { width: 78, height: 150 };
-const CHOICES = FAMILIES.flatMap((f) => f.ids);
+const ACROSS = 7;
+const GAP = 4;
+/** Every picture at once in three low rows, with nothing past an edge, and the clock above them in sight. */
+const tileOf = (screen: number) => ({ width: Math.floor((Math.min(screen, 480) - 52 - GAP * (ACROSS - 1)) / ACROSS) - 8, height: 50 });
 
 function WallPanel({ lock, set, onClose, reread }: Setting & { onClose: () => void; reread: () => void }) {
+  const tile = tileOf(useWindowDimensions().width);
   // Why the last look for depth in a photo gave nothing.
   const [why, setWhy] = useState('');
   const own = lock.wallpaper === 'photo';
@@ -163,19 +169,19 @@ function WallPanel({ lock, set, onClose, reread }: Setting & { onClose: () => vo
       });
   };
   return (
-    <Panel title="Wallpaper" onClose={onClose}>
-      <Strip>
+    <Panel title="Wallpaper" note={shown && nameOf(shown)} onClose={onClose}>
+      <View style={styles.pictures}>
         {!!LauncherKit?.pickLockPhotoAsync && (
-          <Pick name={lock.photo && !own ? 'Your photo' : 'Choose photo'} on={own} onPress={() => (lock.photo && !own ? set({ wallpaper: 'photo' }) : photo())} round={16}>
-            <Tile id="photo" photo={lock.photo} {...TILE} />
+          <Pick bare name={lock.photo && !own ? 'Your photo' : 'Choose photo'} on={own} onPress={() => (lock.photo && !own ? set({ wallpaper: 'photo' }) : photo())} round={11}>
+            <Tile id="photo" photo={lock.photo} {...tile} />
           </Pick>
         )}
         {CHOICES.map((id) => (
-          <Pick key={id} name={nameOf(id)} on={shown === id} onPress={() => set({ wallpaper: id })} round={16}>
-            <Tile id={id} {...TILE} />
+          <Pick key={id} bare name={nameOf(id)} on={shown === id} onPress={() => set({ wallpaper: id })} round={11}>
+            <Tile id={id} {...tile} />
           </Pick>
         ))}
-      </Strip>
+      </View>
       <OnOff name="Depth" note={why || (own ? 'The person or thing before the clock' : 'The picture before the clock')} value={lock.depth} onChange={depth} />
       {!own && <OnOff name="Slow movement" value={lock.live} onChange={(live) => set({ live })} />}
       <Line name="Darker" value={lock.dim / 0.45} onChange={(v) => set({ dim: Math.round(v * 9) * 0.05 })} />
@@ -304,9 +310,11 @@ export function EditorPanel({ part, side = 'left', reread, ...rest }: Setting & 
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  pictures: { flexDirection: 'row', flexWrap: 'wrap', gap: GAP },
   panel: { marginHorizontal: 10, padding: 16, gap: 14, borderRadius: 34, overflow: 'hidden', backgroundColor: 'rgba(30,30,34,0.97)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
   head: { flexDirection: 'row', alignItems: 'center' },
-  title: { flex: 1, color: '#FFFFFF', fontSize: 18, fontWeight: '700', textAlign: 'center' },
+  title: { color: '#FFFFFF', fontSize: 18, fontWeight: '700', textAlign: 'center' },
+  current: { color: 'rgba(255,255,255,0.7)', fontSize: 13, textAlign: 'center' },
   round: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   roundOn: { backgroundColor: 'rgba(255,255,255,0.14)' },
   pressed: { opacity: 0.6 },

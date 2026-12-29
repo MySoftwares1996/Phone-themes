@@ -2,13 +2,13 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { SOFT_SCROLL } from '../design/softScroll';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { PopIn } from '../design/PopIn';
+import { Popup, popupOpen } from '../design/Popup';
 import { WIDGET_STYLES } from '../settings/homeOptions';
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import { type ComponentProps, memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
-  Modal,
   PanResponder,
   ScrollView,
   Platform,
@@ -64,6 +64,7 @@ import { CityChoices } from './parts/clock';
 import { useBackLayer } from '../backStack';
 import { hapticLong } from '../haptics';
 import { setWidgetEditing } from './editState';
+import { noteAdded } from './justAdded';
 import { EditBar, Pill } from '../components/editParts';
 import { reduceMotion } from '../design/motionPrefs';
 import { LauncherKit } from '../../modules/launcher-kit';
@@ -190,8 +191,8 @@ class Pages {
   constructor() {
     this.handlers = PanResponder.create({
       // Before the widgets and their buttons see it; while editing, only where no widget takes the drag.
-      onMoveShouldSetPanResponderCapture: (_, g) => !this.editing && sideways(g),
-      onMoveShouldSetPanResponder: (_, g) => sideways(g),
+      onMoveShouldSetPanResponderCapture: (_, g) => !this.editing && !popupOpen() && sideways(g),
+      onMoveShouldSetPanResponder: (_, g) => !popupOpen() && sideways(g),
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => this.slide.stopAnimation(),
       onPanResponderMove: (_, g) => this.slide.setValue(this.pull(g.dx)),
@@ -525,7 +526,7 @@ function WidgetMenu({
     </Pressable>
   );
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+    <Popup animationType="fade" onRequestClose={onClose}>
       <Pressable style={[StyleSheet.absoluteFill, ui.scrim]} onPress={onClose} accessibilityLabel="Close" />
       <View style={styles.menuWrap} pointerEvents="box-none">
         <PopIn style={[ui.dialog, styles.menu]}>
@@ -594,7 +595,7 @@ function WidgetMenu({
           </View>
         </PopIn>
       </View>
-    </Modal>
+    </Popup>
   );
 }
 
@@ -696,7 +697,7 @@ function WidgetGallery({
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+    <Popup visible={visible} animationType="slide" onRequestClose={onClose}>
       <View style={[pageStyles.gallery, { paddingTop: insets.top + 12 }]}>
         <View style={styles.galleryHeader}>
           <Text style={ui.largeTitle}>Widgets</Text>
@@ -734,7 +735,7 @@ function WidgetGallery({
           />
         </ScrollView>
       </View>
-    </Modal>
+    </Popup>
   );
 }
 
@@ -752,10 +753,13 @@ export const WidgetsPage = memo(function WidgetsPage({
   apps,
   active,
   onOpenSettings,
+  onAdded,
   startPage = 0,
 }: {
   apps: InstalledApp[];
   active: boolean;
+  /** An app's menu put something on a home screen: what lies over that screen goes, so that it is seen. */
+  onAdded?: () => void;
   /** Touch and hold on empty space. A plain tap does nothing (the owner asked). */
   onOpenSettings: () => void;
   /** The home screen to show: Home goes to it, and a change of it turns to it (the work screen). */
@@ -1008,12 +1012,16 @@ export const WidgetsPage = memo(function WidgetsPage({
         return say('No room on your home screens');
       }
       layout.addHosted(r.hostId, r.provider, r.label, r.size, free);
+      onAdded?.();
       return showAdded(free);
     }
     const result = addIcon(layout.widgets, r.packageName, fitsList, (p) => apps.some((a) => a.packageName === p));
     if (!result) return say('No room on your home screens');
+    if (result.already) say('Already on your home screen');
+    else noteAdded(r.packageName);
     layout.change(() => result.list);
-    say(`${result.already ? 'Already on' : 'Added to'} home screen ${result.page + 1}`);
+    setPage(result.page);
+    onAdded?.();
   };
   const request = useRef(onRequest);
   useEffect(() => {

@@ -1,17 +1,25 @@
+import { AppState } from 'react-native';
 import { act, create } from 'react-test-renderer';
 import { shared as mockFake } from './helpers';
 
 jest.mock('../modules/launcher-kit', () => ({ LauncherKit: require('./helpers').shared.kit }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
+const mockOpened = jest.fn();
+jest.mock('expo-intent-launcher', () => ({ openApplication: (p: string) => mockOpened(p), startActivityAsync: async () => ({}) }));
 
 import { Recents } from '../src/components/Recents';
 import { getOpenedApps, recordAppOpened } from '../src/openedApps';
 import { LauncherKit } from '../modules/launcher-kit';
 import { WALLPAPERS } from '../src/wallpaper/wallpapers';
-import { closeAllRecents, closeRecent, hideRecents, hideRecentsForHome, recentPackages, showRecentsForPhone, toggleLocked, useRecentsOpen } from '../src/recents';
+import { closeAllRecents, closeRecent, hideRecents, hideRecentsForHome, readAhead, recentPackages, recentsGone, showRecents, showRecentsForPhone, toggleLocked, useRecentsOpen } from '../src/recents';
 
 Object.assign(mockFake.kit, { getAppIconAsync: () => Promise.resolve('') });
 beforeEach(() => mockFake.store.clear());
+afterEach(() => {
+  hideRecents();
+  recentsGone();
+});
+const backdrop = { picture: WALLPAPERS[0], photo: '' };
 
 test('closing takes an app off the list only, locked ones stay, and opening brings it back', () => {
   for (const p of ['a', 'b', 'c']) recordAppOpened(p);
@@ -31,7 +39,8 @@ test('the screen lists recent apps newest first and Close removes the one in fro
   ];
   for (const a of apps) recordAppOpened(a.packageName);
   let tree!: ReturnType<typeof create>;
-  await act(async () => void (tree = create(<Recents apps={apps} backdrop={{ picture: WALLPAPERS[0], photo: '' }} />)));
+  await act(async () => void (tree = create(<Recents apps={apps} backdrop={backdrop} />)));
+  act(() => showRecents());
   const named = (label: string) => tree.root.findAll((n) => n.props.accessibilityLabel === label && typeof n.props.onPress === 'function')[0];
   act(() => named('App options').props.onPress());
   for (const label of ['Lock', 'App info', 'Manage']) expect(named(label)).toBeTruthy();
@@ -78,7 +87,8 @@ test('the built-in Dialer is listed with the apps used anywhere', async () => {
   kit.hasUsageAccess = () => true;
   kit.getUsedApps = () => [{ packageName: 'launcherkit.dialer', at: 1000 }];
   let screen!: ReturnType<typeof create>;
-  await act(async () => void (screen = create(<Recents apps={[]} backdrop={{ picture: WALLPAPERS[0], photo: '' }} />)));
+  await act(async () => void (screen = create(<Recents apps={[]} backdrop={backdrop} />)));
+  act(() => showRecents());
   expect(screen.root.findAll((n) => n.props.accessibilityLabel === 'Open Dialer').length).toBeGreaterThan(0);
   act(() => screen.unmount());
   delete kit.hasUsageAccess;
@@ -95,7 +105,7 @@ test('Close all goes back to the home screen, and an empty screen lets a tap thr
   };
   let tree!: ReturnType<typeof create>;
   act(() => void create(<Probe />));
-  await act(async () => void (tree = create(<Recents apps={apps} backdrop={{ picture: WALLPAPERS[0], photo: '' }} />)));
+  await act(async () => void (tree = create(<Recents apps={apps} backdrop={backdrop} />)));
   act(() => showRecentsForPhone());
   const closeAll = tree.root.findAll((n) => n.props.accessibilityLabel === 'Close all' && typeof n.props.onPress === 'function')[0];
   await act(async () => closeAll.props.onPress());
@@ -104,4 +114,88 @@ test('Close all goes back to the home screen, and an empty screen lets a tap thr
   act(() => tree.unmount());
   // The two frames showRecentsForPhone waits for.
   await new Promise((done) => setTimeout(done, 50));
+});
+
+/** The screen with two apps on it, opened. */
+async function opened() {
+  const apps = [
+    { packageName: 'one', label: 'One' },
+    { packageName: 'two', label: 'Two' },
+  ];
+  for (const a of apps) recordAppOpened(a.packageName);
+  let tree!: ReturnType<typeof create>;
+  await act(async () => void (tree = create(<Recents apps={apps} backdrop={backdrop} />)));
+  expect(tree.toJSON()).toBeNull();
+  act(() => showRecents());
+  const named = (label: string) => tree.root.findAll((n) => n.props.accessibilityLabel === label && typeof n.props.onPress === 'function')[0];
+  /** The screen as a whole. */
+  const page = () => tree.root.findAll((n) => n.props.needsOffscreenAlphaCompositing && typeof n.type === 'string')[0];
+  return { tree, named, page };
+}
+
+test('it goes softly: still drawn while it fades, and in nobody’s way', async () => {
+  jest.useFakeTimers();
+  const { tree, named, page } = await opened();
+  act(() => named('Back to home screen').props.onPress());
+  expect(page().props.pointerEvents).toBe('none');
+  act(() => jest.advanceTimersByTime(1000));
+  expect(tree.toJSON()).toBeNull();
+  // Opened again while it goes: it stays.
+  act(() => showRecents());
+  act(() => hideRecents());
+  act(() => showRecents());
+  act(() => jest.advanceTimersByTime(1000));
+  expect(page().props.pointerEvents).toBe('auto');
+  act(() => tree.unmount());
+  jest.useRealTimers();
+});
+
+test('an app opened from it lies over it, and the home screen is not seen in between', async () => {
+  jest.useFakeTimers();
+  let change!: (state: string) => void;
+  const remove = jest.fn();
+  jest.mocked(AppState.addEventListener).mockImplementation((_, f) => {
+    change = f as typeof change;
+    return { remove } as never;
+  });
+  const { tree, named, page } = await opened();
+  act(() => named('Open One').props.onPress());
+  expect(mockOpened).toHaveBeenLastCalledWith('one');
+  // Still there, and a second tap does nothing.
+  expect(named('Open One')).toBeTruthy();
+  expect(page().props.onStartShouldSetResponderCapture()).toBe(true);
+  act(() => change('background'));
+  expect(tree.toJSON()).toBeNull();
+  expect(remove).toHaveBeenCalled();
+  // An app that never comes: it goes by itself.
+  act(() => showRecents());
+  act(() => named('Open Two').props.onPress());
+  act(() => jest.advanceTimersByTime(600));
+  expect(named('Open Two')).toBeTruthy();
+  act(() => jest.advanceTimersByTime(400));
+  expect(page().props.pointerEvents).toBe('none');
+  act(() => jest.advanceTimersByTime(1000));
+  expect(tree.toJSON()).toBeNull();
+  act(() => tree.unmount());
+  jest.useRealTimers();
+});
+
+test('Android is asked what was used while the finger rests, and not again as the list opens', () => {
+  const kit = LauncherKit as unknown as { hasUsageAccess?: () => boolean; getUsedApps?: () => { packageName: string; at: number }[] };
+  const ask = jest.fn(() => [{ packageName: 'com.seen', at: 5 }]);
+  kit.hasUsageAccess = () => true;
+  kit.getUsedApps = ask;
+  const now = jest.spyOn(Date, 'now');
+  now.mockReturnValue(1_000_000);
+  readAhead();
+  now.mockReturnValue(1_000_300);
+  expect(recentPackages()).toEqual(['com.seen']);
+  expect(ask).toHaveBeenCalledTimes(1);
+  // Read long ago: asked again.
+  now.mockReturnValue(1_009_000);
+  recentPackages();
+  expect(ask).toHaveBeenCalledTimes(2);
+  now.mockRestore();
+  delete kit.hasUsageAccess;
+  delete kit.getUsedApps;
 });

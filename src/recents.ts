@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
 
 import { LauncherKit } from '../modules/launcher-kit';
 import { getOpenedApps } from './openedApps';
@@ -33,10 +34,19 @@ function read(key: string): string[] {
 }
 const write = (key: string, list: string[]) => LauncherKit?.setSetting(key, JSON.stringify(list));
 
+type Used = { packageName: string; at: number };
+/** What Android said of the last day, asked for while the finger rested, just before the list opens: its answer takes a moment. */
+let ahead: { used: Used[]; at: number } | null = null;
+const FRESH_MS = 2000;
+// With Usage access: everything used lately, wherever it was opened from.
+const askPhone = (): Used[] => (LauncherKit?.hasUsageAccess?.() ? (LauncherKit.getUsedApps?.() ?? []) : []);
+export function readAhead() {
+  ahead = { used: askPhone(), at: Date.now() };
+}
+
 /** What the screen lists. Closed ones stay out until opened again; the app suggestions still count them. */
 export function recentPackages(): string[] {
-  // With Usage access: everything used lately, wherever it was opened from.
-  const used = LauncherKit?.hasUsageAccess?.() ? (LauncherKit.getUsedApps?.() ?? []) : [];
+  const used = ahead && Date.now() - ahead.at < FRESH_MS ? ahead.used : askPhone();
   if (used.length) {
     const at = closedAt();
     return used.filter((u) => u.at > (at[u.packageName] ?? 0)).map((u) => u.packageName);
@@ -76,15 +86,41 @@ export function reopenRecent(packageName: string) {
   if (closed.includes(packageName)) write(CLOSED, closed.filter((p) => p !== packageName));
 }
 
-let open = false;
+/** Leaving: an app was tapped and is on its way over it. Closing: it goes softly, back to the home screen. */
+type Phase = 'closed' | 'open' | 'leaving' | 'closing';
+let phase: Phase = 'closed';
+let stopWaiting = () => {};
 const listeners = new Set<() => void>();
-function setOpen(next: boolean) {
-  if (open === next) return;
-  open = next;
-  listeners.forEach((l) => l());
+const tell = () => listeners.forEach((l) => l());
+function turn(next: Phase) {
+  stopWaiting();
+  stopWaiting = () => {};
+  if (phase === next) return;
+  phase = next;
+  tell();
 }
-export const showRecents = () => setOpen(true);
-export const hideRecents = () => setOpen(false);
+export const showRecents = () => turn('open');
+export function hideRecents() {
+  if (phase !== 'closed') turn('closing');
+}
+/** It is out of sight. */
+export function recentsGone() {
+  if (phase === 'closing') turn('closed');
+}
+
+/** An app that never comes to the front does not keep the list up for longer than this. */
+const COVERED_MS = 900;
+/** An app was opened from the list, which stays in sight until that app lies over it: the home screen would show for a moment. */
+export function leaveForApp() {
+  if (phase !== 'open') return;
+  turn('leaving');
+  const sub = AppState.addEventListener('change', (s) => s !== 'active' && turn('closed'));
+  const timer = setTimeout(hideRecents, COVERED_MS);
+  stopWaiting = () => {
+    sub.remove();
+    clearTimeout(timer);
+  };
+}
 
 let askedByPhone = 0;
 let asked = 0;
@@ -94,21 +130,25 @@ export function showRecentsForPhone() {
   // Kept in the problem report: without it there is no telling whether the phone's screen was noticed.
   noted('Recents')(new Error('asked to show in place of the phone screen'));
   asked += 1;
+  ahead = null;
   // Already open (an app was opened from a notification meanwhile): shown afresh, with the list as it is now.
-  if (open) listeners.forEach((l) => l());
-  else setOpen(true);
+  if (phase === 'open') tell();
+  else turn('open');
   // Two frames on, ours is on screen.
   requestAnimationFrame(() => requestAnimationFrame(() => LauncherKit?.recentsShown?.()));
 }
+/** Whether the phone asked just now: its own screen is being covered, so that ours has to be there at once. */
+export const askedByPhoneNow = () => Date.now() - askedByPhone < 400;
 /** Home pressed. Closing the phone's screen sends one of its own just after: that one must not close ours. */
 export function hideRecentsForHome() {
   if (Date.now() - askedByPhone < 1500) return noted('Recents')(new Error('kept open through a Home press'));
-  setOpen(false);
+  hideRecents();
 }
 const subscribe = (l: () => void) => {
   listeners.add(l);
   return () => void listeners.delete(l);
 };
-export const useRecentsOpen = () => useSyncExternalStore(subscribe, () => open);
+export const useRecentsPhase = () => useSyncExternalStore(subscribe, () => phase);
+export const useRecentsOpen = () => useSyncExternalStore(subscribe, () => phase === 'open' || phase === 'leaving');
 /** How many times the phone asked for the screen: a new number, a new list. */
 export const useRecentsAsked = () => useSyncExternalStore(subscribe, () => asked);
