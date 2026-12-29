@@ -8,6 +8,9 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 - `round-under-card.patch`: on a phone whose status bar is much taller than the owner's (90 dp on the virtual phone; the
   owner's is 40 dp), the small round ones under the open music card were cut off at the bottom. The owner's phone has the
   room, so this waits for the next APK.
+- `pill-after-switching.patch`: with the status bar switched off and on again, the pill and the apps' icons may stop
+  following what runs: `Running.stop()` drops the waiting refresh but leaves its time, so `soon()` never asks for another.
+  Found by reading the code; neither the fault nor the fix has been tried on a phone or the virtual phone yet.
 
 ## In the APK the owner asked for on 29 Dec (the second that day)
 
