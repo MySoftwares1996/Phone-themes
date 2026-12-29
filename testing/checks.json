@@ -45,7 +45,9 @@
      "id": "R1",
      "what": "Swipe up and hold opens the list",
      "how": "`t_rec.py recents`",
-     "state": "pass"
+     "state": "pass",
+     "at": "30 Dec, 01:39 AM",
+     "note": ""
     },
     {
      "id": "R2",
@@ -59,9 +61,9 @@
      "id": "R3",
      "what": "The list opens again straight after it was closed",
      "how": "`t_rec.py recents`",
-     "state": "run",
+     "state": "pass",
      "note": "",
-     "at": "30 Dec, 01:15 AM"
+     "at": "30 Dec, 01:39 AM"
     },
     {
      "id": "R4",
