@@ -1,9 +1,9 @@
 name: Emulator test
 
 # Runs the launcher on Android emulators and drives it like a person (home screen, Android's own panels, Updates &
-# help), saving a screenshot of every step and a PASS/FAIL report. It is not the APK for the phone. Runs when started
-# by hand, or for a push whose commit message contains [emulator-test] (every part) or [emulator-test: panels] (only
-# that part; see .github/emulator/run.sh).
+# help), saving a screenshot of every step and a PASS/FAIL report. It is not the APK for the phone. Runs only when
+# started by hand (every part, or those named; see .github/emulator/run.sh). A push must not start it: that put a
+# second, skipped run beside every real one.
 #
 # Fast: one short job gets the test APK ready (cached by the native fingerprint; when only JavaScript changed,
 # this commit's bundle, Hermes bytecode as in a real build, goes into the cached APK instead of building again)
@@ -11,8 +11,6 @@ name: Emulator test
 # as its slowest part, not all of them added up.
 
 on:
-  push:
-    branches-ignore: [main, master]
   workflow_dispatch:
     inputs:
       api:
@@ -37,8 +35,8 @@ env:
 
 jobs:
   prepare:
-    if: (github.event_name == 'workflow_dispatch' && inputs.parts != 'newkey') || contains(github.event.head_commit.message, '[emulator-test')
-    # Only test runs queue here (a push that runs no test never cancels one that is running).
+    if: inputs.parts != 'newkey'
+    # A new run takes the place of one that is still getting ready.
     concurrency:
       group: emulator-${{ github.ref }}
       cancel-in-progress: true
@@ -52,14 +50,9 @@ jobs:
       - name: Which parts to test (each on its own emulator)
         id: parts
         env:
-          MSG: ${{ github.event.head_commit.message }}
           INPUT: ${{ inputs.parts }}
         run: |
-          only="$INPUT"
-          if [ -z "$only" ]; then
-            only=$(printf '%s' "$MSG" | grep -oE '\[emulator-test:[^]]*\]' | head -1 | sed -E 's/^\[emulator-test:[[:space:]]*//; s/\]$//')
-          fi
-          only=$(printf '%s' "$only" | tr -cd 'a-z ')
+          only=$(printf '%s' "$INPUT" | tr -cd 'a-z ')
           python3 - "$only" >>"$GITHUB_OUTPUT" <<'PY'
           import json, sys
           named = sys.argv[1].split()
@@ -261,7 +254,7 @@ jobs:
   # Does an APK signed with the private key install over the phone's one and keep its data? Re-signs a finished
   # APK build; builds nothing, and the re-signed APK is never uploaded.
   newkey:
-    if: github.event_name == 'workflow_dispatch' && inputs.parts == 'newkey'
+    if: inputs.parts == 'newkey'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:

@@ -115,7 +115,7 @@ trap print_results EXIT
 W=$(sh_ wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | cut -dx -f1)
 H=$(sh_ wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | cut -dx -f2)
 note "Screen ${W}x${H}, Android $(sh_ getprop ro.build.version.release) (API $(sh_ getprop ro.build.version.sdk))"
-# Which parts run: all of them, or only those named in the commit message, e.g. [emulator-test: panels].
+# Which parts run: all of them, or only those named in ONLY, e.g. ONLY="panels owner".
 # Parts: panels centres settings lockscreen themes newapk crawlhome, crawllibrary, crawlwidgets, crawlsettings, crawlpickers, crawleditor, crawleditormore, owner, debug and recents (only when named) (setup always runs).
 ONLY=${ONLY:-}
 want() { [ -z "$ONLY" ] || [[ " $ONLY " == *" $1 "* ]]; }
