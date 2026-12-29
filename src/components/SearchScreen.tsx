@@ -3,7 +3,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as IntentLauncher from 'expo-intent-launcher';
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Keyboard, KeyboardAvoidingView, Linking, ScrollView, StyleSheet, ToastAndroid, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Clear } from '../design/SafeArea';
 
 import { SOFT_SCROLL } from '../design/softScroll';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
@@ -140,7 +140,7 @@ export function SearchScreen({ apps, onClose, onOpened }: Props) {
 
   return (
     <Appear style={styles.screen}>
-      <SafeAreaView style={styles.flex}>
+      <Clear style={styles.flex}>
         <KeyboardAvoidingView style={styles.flex} behavior="padding">
           <ScrollView {...SOFT_SCROLL} style={styles.flex} contentContainerStyle={styles.results} keyboardShouldPersistTaps="handled">
             {!q && settings.suggestions && suggested.length > 0 && (
@@ -211,7 +211,7 @@ export function SearchScreen({ apps, onClose, onOpened }: Props) {
             </Pressable>
           </View>
         </KeyboardAvoidingView>
-      </SafeAreaView>
+      </Clear>
     </Appear>
   );
 }

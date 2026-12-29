@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { Text } from '../../design/systemFont';
 import { useSteps } from '../useWidgetData';
 import { Ring } from './device';
-import { LineWidget, Shell, TEXT, MUTED, scaleOf, styles, type WidgetProps } from './shared';
+import { Beside, LineWidget, LOW, NARROW, padOf, Shell, TEXT, MUTED, scaleOf, styles, type WidgetProps } from './shared';
 
 /** A day's goal; the ring fills as the count nears it. */
 const GOAL = 10000;
@@ -28,7 +28,9 @@ export function StepsWidget({ widget, width, height, line, active, editing, onLo
           : `${(GOAL - count).toLocaleString()} to go`;
   const label = `Steps today: ${count == null ? 'not known' : text}. ${note}`;
   const onPress = steps.supported && steps.needsPermission ? steps.requestAccess : undefined;
-  const ring = (medium ? 70 : 54) * s;
+  const low = !medium && height < LOW;
+  const room = height - padOf(width) * 2;
+  const ring = Math.min(low ? 44 : (medium ? 70 : 54) * s, room);
   const stroke = Math.max(4, ring * 0.1);
   const icon = <Ionicons name="footsteps" size={ring * 0.38} color={TEXT} />;
 
@@ -49,6 +51,20 @@ export function StepsWidget({ widget, width, height, line, active, editing, onLo
   }
 
   const pct = count == null ? 0 : count / GOAL;
+  if (low) {
+    const narrow = width < NARROW;
+    return (
+      <Shell onLongPress={onHold} onPress={onPress} width={width} height={height} label={label} editing={editing} style={[styles.low, narrow && styles.centerBoth]}>
+        <Beside
+          sign={<Ring size={ring} stroke={stroke} pct={pct} color={GREEN}>{icon}</Ring>}
+          title={narrow ? undefined : text}
+          big
+          text={narrow ? undefined : note}
+          room={room}
+        />
+      </Shell>
+    );
+  }
   return (
     <Shell onLongPress={onHold} onPress={onPress} width={width} height={height} label={label} editing={editing} style={medium ? styles.rowCenter : styles.between}>
       <Ring size={ring} stroke={stroke} pct={pct} color={GREEN}>

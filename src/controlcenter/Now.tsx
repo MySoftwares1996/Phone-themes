@@ -356,7 +356,7 @@ export function Now({ items: all, onOpened, shown: onShow = true }: { items: App
 
 const styles = themed(() => ({
   page: { flexGrow: 1, gap: space.md },
-  date: { color: '#FFFFFF', fontSize: 18, fontWeight: '700', textAlign: 'center', marginTop: space.sm },
+  date: { color: '#FFFFFF', fontSize: 18, fontWeight: '700', textAlign: 'center', marginTop: space.sm, marginBottom: space.sm },
   close: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   count: { position: 'absolute', top: -7, right: -7, minWidth: 19, height: 19, paddingHorizontal: 4, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E8E8EE' },
   countText: { color: '#222222', fontSize: 11, fontWeight: '700' },

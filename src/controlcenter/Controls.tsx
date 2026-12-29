@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { themed } from '../pixel/md';
 import { useCallback, useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
-import { PermissionsAndroid, Pressable, ToastAndroid, useWindowDimensions, View } from 'react-native';
+import { PermissionsAndroid, Pressable, type StyleProp, ToastAndroid, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
 import { LauncherKit } from '../../modules/launcher-kit';
 import { Card, FILL, Heading, INK, PAGE, Row } from '../components/help/ui';
@@ -20,6 +20,7 @@ import { gigabytes, readCcSettings, TIMEOUTS, timeoutName } from './logic';
 import { controlCenter, readSaved, writeSaved, type PhoneState } from './native';
 import { MusicCard } from './MusicCard';
 import { Button, local, Note, Pills } from './parts';
+import { EditBar } from '../components/editParts';
 import { LinkTile, MusicPage, Rail, type Face } from './CcFaces';
 import { readPhone as read, usePhoneState } from './phoneState';
 import { Row as SwipeRow } from './row';
@@ -54,6 +55,8 @@ const ASK: Record<Ask, string> = {
 
 /** Shortcuts per page: four columns of four rows, as it fits the screen above the home bar. The rest go on further pages. */
 const PER_PAGE = 16;
+/** The space between everything on the page, across and down. */
+const GRID_GAP = 14;
 /** Everyday shortcuts, put after one's own chosen ones once (the owner asked); taken off again with + like any other. */
 const MORE_SHORTCUTS = ['ringer', 'camera', 'calculator', 'alarms', 'screenshot', 'lockNow', 'location', 'dnd'];
 /** Those on the small icon pages as they were shown to the owner. */
@@ -351,7 +354,7 @@ export function Controls({ cc, onClose, row: given, shown = true }: {
   };
 
   const pane = glass(strengthOfGlass);
-  const tile = (id: string, style?: typeof pane, badge?: string) => <PillTile tile={look(id, state, appName)} look={style} badge={badge} onPress={() => press(id)} onLongPress={() => hold(id)} />;
+  const tile = (id: string, style?: StyleProp<ViewStyle>, badge?: string) => <PillTile tile={look(id, state, appName)} look={style} badge={badge} onPress={() => press(id)} onLongPress={() => hold(id)} />;
   const round = (id: string, size?: number, colored?: boolean) => (
     <RoundTile key={id} tile={look(id, state, appName)} look={pane} size={size} colored={colored} onPress={() => press(id)} onLongPress={() => hold(id)} />
   );
@@ -410,6 +413,13 @@ export function Controls({ cc, onClose, row: given, shown = true }: {
   if (editing) {
     return (
       <View style={styles.sheet}>
+        <EditBar
+          onCancel={() => {
+            save(tilesBefore);
+            setEditing(false);
+          }}
+          onDone={() => setEditing(false)}
+        />
         {/* Above the long list: pressed from under it, the further settings opened scrolled to their end. */}
         <Button title="More settings" quiet onPress={() => { setEditing(false); showMore(); }} />
         <Card>
@@ -433,11 +443,6 @@ export function Controls({ cc, onClose, row: given, shown = true }: {
           tiles={settings.tiles}
           look={(id) => look(id, state, appName)}
           onChange={save}
-          onCancel={() => {
-            save(tilesBefore);
-            setEditing(false);
-          }}
-          onDone={() => setEditing(false)}
         />
       </View>
     );
@@ -556,16 +561,15 @@ export function Controls({ cc, onClose, row: given, shown = true }: {
     ) : null;
 
   const others = CONTROLS.filter((c) => !settings.tiles.includes(c.id));
-  const half = (wide - 14) / 2;
-  // The height of the two boxes and the two bars, and the size of a button in each place.
-  const tall = Math.round(Math.min(158, Math.max(128, half)));
-  const sizes = {
-    box: Math.min(62, Math.floor(half / 2) - 12),
-    pair: Math.min(70, Math.floor(half / 2) - 10),
-    grid: Math.min(70, Math.floor(wide / 4) - 8),
-    bar: Math.min(70, Math.floor(half / 2) - 10),
-  };
-  const bars = [styles.bar, { width: sizes.bar, height: tall, borderRadius: sizes.bar / 2 }, pane];
+  // One grid for the whole page: four columns, the same space between them everywhere. A button and a tall bar fill one
+  // column, a box two of them, so every edge stands in line. (A hair less than a quarter: rounded up, the fourth would not fit.)
+  const column = (wide - 3 * GRID_GAP) / 4 - 0.02;
+  const size = Math.min(84, column);
+  const tall = Math.round(Math.min(168, Math.max(128, column * 2 + GRID_GAP)));
+  /** A button in the connections box, which has the same space round and between its four. */
+  const inBox = Math.min(72, Math.floor((Math.min(tall, column * 2 + GRID_GAP) - 3 * 8) / 2));
+  const bars = [{ width: size, height: tall, borderRadius: size / 2 }, pane];
+  const cellOf = { width: column, alignItems: 'center' } as const;
 
   // Further settings are a view of their own: under the tiles they opened out of sight.
   if (more) {
@@ -663,13 +667,13 @@ export function Controls({ cc, onClose, row: given, shown = true }: {
           <>
             <View style={styles.row}>
               <View style={[styles.box, { height: tall }, pane]}>
-                {connections.map((id) => round(id, sizes.box, true))}
-                <Soft accessibilityRole="button" accessibilityLabel="More connections" onPress={() => turn('links')} onLongPress={() => turn('links')} style={[styles.cluster, { width: sizes.box, height: sizes.box }]}>
+                {connections.map((id) => round(id, inBox, true))}
+                <Soft accessibilityRole="button" accessibilityLabel="More connections" onPress={() => turn('links')} onLongPress={() => turn('links')} style={[styles.cluster, { width: inBox, height: inBox }]}>
                   {small.map((id) => {
                     const t = look(id, state, appName);
                     return (
-                      <View key={id} style={[styles.dot, { width: sizes.box / 2 - 5, height: sizes.box / 2 - 5 }, t.on && styles.dotOn]}>
-                        <Picture tile={t} size={Math.round(sizes.box / 5)} color="#FFFFFF" />
+                      <View key={id} style={[styles.dot, { width: inBox / 2 - 5, height: inBox / 2 - 5 }, t.on && styles.dotOn]}>
+                        <Picture tile={t} size={Math.round(inBox / 5)} color="#FFFFFF" />
                       </View>
                     );
                   })}
@@ -680,42 +684,47 @@ export function Controls({ cc, onClose, row: given, shown = true }: {
             <View style={styles.row}>
               <View style={styles.column}>
                 <View style={styles.pair}>
-                  {beside.filter((id) => id === 'rotation').map((id) => round(id, sizes.pair))}
                   {/* The bell is always there, as on an iPhone. */}
-                  {round('ringer', sizes.pair)}
+                  {[...beside.filter((id) => id === 'rotation'), 'ringer'].map((id) => (
+                    <View key={id} style={cellOf}>{round(id, size)}</View>
+                  ))}
                 </View>
-                {beside.includes('dnd') && <View style={styles.ring}>{tile('dnd', pane, '#5E5CE6')}</View>}
+                {beside.includes('dnd') && tile('dnd', [pane, { height: Math.min(size, tall - size - GRID_GAP), borderRadius: size / 2 }], '#5E5CE6')}
               </View>
               <View style={styles.bars}>
-                <Slider
-                  accessibilityLabel="Brightness"
-                  orientation="vertical"
-                  value={state.brightness}
-                  onChange={(v) => drag('brightness', v)}
-                  onEnd={read}
-                  onLongPress={() => setHeld('brightness')}
-                  icon={() => <Ionicons name="sunny" size={28} color="#E6A400" />}
-                  trackColor={pane.backgroundColor}
-                  fillColor={LIT}
-                  style={bars}
-                />
-                {media && (
+                <View style={cellOf}>
                   <Slider
-                    accessibilityLabel="Media volume"
+                    accessibilityLabel="Brightness"
                     orientation="vertical"
-                    value={volumeOf(media)}
-                    onChange={setMedia}
+                    value={state.brightness}
+                    onChange={(v) => drag('brightness', v)}
                     onEnd={read}
-                    onLongPress={() => setHeld('volume')}
-                    icon={() => <Ionicons name={media.level > media.min ? 'volume-high' : 'volume-mute'} size={28} color="#0A84FF" />}
+                    onLongPress={() => setHeld('brightness')}
+                    icon={() => <Ionicons name="sunny" size={28} color="#E6A400" />}
                     trackColor={pane.backgroundColor}
                     fillColor={LIT}
                     style={bars}
                   />
+                </View>
+                {media && (
+                  <View style={cellOf}>
+                    <Slider
+                      accessibilityLabel="Media volume"
+                      orientation="vertical"
+                      value={volumeOf(media)}
+                      onChange={setMedia}
+                      onEnd={read}
+                      onLongPress={() => setHeld('volume')}
+                      icon={() => <Ionicons name={media.level > media.min ? 'volume-high' : 'volume-mute'} size={28} color="#0A84FF" />}
+                      trackColor={pane.backgroundColor}
+                      fillColor={LIT}
+                      style={bars}
+                    />
+                  </View>
                 )}
               </View>
             </View>
-            <Shortcuts row={row} pages={restPages} wide={wide} apart={window.width} page={Math.max(1, Math.min(restPages.length, at))} spot={(id) => round(id, sizes.grid)} />
+            <Shortcuts row={row} pages={restPages} wide={wide} column={column} gap={GRID_GAP} apart={window.width} page={Math.max(1, Math.min(restPages.length, at))} spot={(id) => round(id, size)} />
           </>
         )}
         {face === 'music' && (
@@ -739,15 +748,14 @@ export function Controls({ cc, onClose, row: given, shown = true }: {
 
 const styles = themed(() => ({
   // No side padding of its own: the centre around it already has one, and two left a wide empty strip.
-  page: { flexGrow: 1, gap: 14 },
+  page: { flexGrow: 1, gap: GRID_GAP },
   message: { color: '#FFFFFF', fontSize: 13, textAlign: 'center' },
   messageOnLight: { color: INK },
-  row: { flexDirection: 'row', justifyContent: 'space-between', gap: 14 },
+  row: { flexDirection: 'row', justifyContent: 'space-between', gap: GRID_GAP },
   box: { flex: 1, height: 158, borderRadius: 34, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'center', justifyContent: 'space-evenly', rowGap: 8 },
   cell: { width: '48%' },
-  column: { flex: 1, gap: 14, justifyContent: 'space-between' },
-  pair: { flexDirection: 'row', justifyContent: 'space-evenly' },
-  ring: { height: 72, justifyContent: 'center' },
+  column: { flex: 1, gap: GRID_GAP, justifyContent: 'space-between' },
+  pair: { flexDirection: 'row', gap: GRID_GAP },
   // The pages, and the small signs for them down the right edge.
   frame: { flexGrow: 1, flexDirection: 'row', gap: 6 },
   front: { flex: 1 },
@@ -756,10 +764,9 @@ const styles = themed(() => ({
   cluster: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'space-between', justifyContent: 'space-between', padding: 3 },
   dot: { borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)' },
   dotOn: { backgroundColor: '#2F95FF' },
-  links: { gap: 14 },
-  squares: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 14 },
-  bars: { flex: 1, flexDirection: 'row', justifyContent: 'space-evenly' },
-  bar: { width: 70, height: 158, borderRadius: 35 },
+  links: { gap: GRID_GAP },
+  squares: { flexDirection: 'row', flexWrap: 'wrap', gap: GRID_GAP },
+  bars: { flex: 1, flexDirection: 'row', gap: GRID_GAP },
   more: { alignSelf: 'center', minHeight: 40, justifyContent: 'center', paddingHorizontal: space.xl, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.14)' },
   moreText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
   sheet: { gap: space.md, padding: space.sm, borderRadius: 28, backgroundColor: PAGE },

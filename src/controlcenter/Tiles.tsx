@@ -2,7 +2,6 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { EditBar } from '../components/editParts';
 import { SearchBox, SmallIcon } from '../components/help/AppList';
 import { Card, Footer, Heading, Row } from '../components/help/ui';
 import { Text } from '../design/systemFont';
@@ -13,17 +12,8 @@ import { EditGrid } from './EditGrid';
 import type { TileLook } from './TileViews';
 import { CONTROLS, searchControls } from './tiles';
 
-/**
- * Take buttons off, put others on (apps as well) and change their order. In the Control Center itself Cancel and Done
- * stand over it; in Settings each change counts at once.
- */
-export function TileEditor({ tiles, look, onChange, onCancel, onDone }: {
-  tiles: string[];
-  look: (id: string) => TileLook;
-  onChange: (next: string[]) => void;
-  onCancel?: () => void;
-  onDone?: () => void;
-}) {
+/** Take buttons off, put others on (apps as well) and change their order. Each change counts at once. */
+export function TileEditor({ tiles, look, onChange }: { tiles: string[]; look: (id: string) => TileLook; onChange: (next: string[]) => void }) {
   const [query, setQuery] = useState('');
   const { apps } = useInstalledApps();
   const q = query.trim().toLowerCase();
@@ -54,7 +44,6 @@ export function TileEditor({ tiles, look, onChange, onCancel, onDone }: {
 
   return (
     <>
-      {onCancel && onDone && <EditBar onCancel={onCancel} onDone={onDone} />}
       {/* Above the grid, so that what is found is not under the keyboard. */}
       <SearchBox value={query} onChange={setQuery} label="Find a control or an app" />
       {!q && on.length > 0 && (

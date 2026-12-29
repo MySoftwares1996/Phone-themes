@@ -9,7 +9,7 @@ import { ink } from '../../pixel/md';
 import { useNow } from '../../scenery';
 import { daysUntil, isoDate, type Countdown, type Repeat } from '../countdown';
 import { noteKey, useStored } from '../personalData';
-import { Cap, EditorModal, MUTED, Shell, scaleOf, styles, type WidgetProps } from './shared';
+import { Beside, Cap, EditorModal, LOW, MUTED, NARROW, padOf, Shell, scaleOf, styles, type WidgetProps } from './shared';
 
 const EMPTY: Countdown = { title: '', date: '', repeat: 'none' };
 const REPEATS: { id: Repeat; label: string }[] = [
@@ -65,14 +65,33 @@ export function CountdownWidget({ widget, width, height, editing, onLongPress: o
   const days = countdown.date ? daysUntil(countdown, now) : null;
   const name = countdown.title.trim() || 'the day';
   const line = days === null ? 'Tap to set a date' : days === 0 ? `Today: ${name}` : days > 0 ? `${days === 1 ? 'day' : 'days'} to ${name}` : `${days === -1 ? 'day' : 'days'} since ${name}`;
+  const low = height < LOW;
+  const narrow = low && width < NARROW;
+  const sign = days === null ? <Ionicons name="hourglass" size={26} color="#D9A8FF" /> : <Text style={[styles.bigNumber, styles.bold, { fontSize: 32 }]}>{Math.abs(days)}</Text>;
   return (
     <>
-      <Shell onLongPress={onHold} width={width} height={height} onPress={() => setOpen(true)} label={days === null ? 'Countdown' : `${days} ${line}`} editing={editing} style={styles.between}>
-        <Cap text="Countdown" color="#D9A8FF" s={s} icon="hourglass" />
-        {days !== null && <Text style={[styles.bigNumber, styles.bold, { fontSize: 34 * s }]}>{Math.abs(days)}</Text>}
-        <Text numberOfLines={2} style={[days === null ? { color: MUTED } : styles.title, { fontSize: 13 * s }]}>
-          {line}
-        </Text>
+      <Shell
+        onLongPress={onHold}
+        width={width}
+        height={height}
+        onPress={() => setOpen(true)}
+        label={days === null ? 'Countdown' : `${days} ${line}`}
+        editing={editing}
+        style={narrow ? styles.centerBoth : low ? styles.low : styles.between}
+      >
+        {narrow ? (
+          sign
+        ) : low ? (
+          <Beside sign={sign} text={line} room={height - padOf(width) * 2} />
+        ) : (
+          <>
+            <Cap text="Countdown" color="#D9A8FF" s={s} icon="hourglass" />
+            {days !== null && <Text style={[styles.bigNumber, styles.bold, { fontSize: 34 * s }]}>{Math.abs(days)}</Text>}
+            <Text numberOfLines={2} style={[days === null ? { color: MUTED } : styles.title, { fontSize: 13 * s }]}>
+              {line}
+            </Text>
+          </>
+        )}
       </Shell>
       <EditorModal visible={open} title="Countdown" onClose={() => setOpen(false)}>
         <TextInput

@@ -17,9 +17,16 @@ const GLYPHS: Record<string, [number, number]> = {
   ':': [require('../../assets/lock/glass-colon-fill.png'), require('../../assets/lock/glass-colon-rim.png')],
 };
 
-/** The pictures' widths, for one shared height. */
+/** The pictures' size: one shared height, and one width for the digits. */
 const HEIGHT = 772;
-const widthOf = (ch: string) => (ch === ':' ? 210 : 449);
+const pictureWidth = (ch: string) => (ch === ':' ? 210 : 449);
+/** The clear space at the left and right of each picture. Drawn as it is, a 1 stands apart from its neighbours. */
+const CLEAR: Record<string, [number, number]> = {
+  '0': [62, 63], '1': [82, 172], '2': [57, 50], '3': [55, 65], '4': [43, 35], '5': [78, 52], '6': [66, 57], '7': [48, 56], '8': [58, 57], '9': [56, 67], ':': [67, 58],
+};
+/** What each figure gets instead, on both sides. */
+const SIDE = 56;
+const widthOf = (ch: string) => pictureWidth(ch) - CLEAR[ch][0] - CLEAR[ch][1] + 2 * SIDE;
 
 export const hasGlassDigits = (text: string) => [...text].every((ch) => ch in GLYPHS);
 
@@ -35,12 +42,13 @@ export function GlassDigits({ text, colors, clarity, maxWidth, height }: { text:
   return (
     <View style={[styles.row, { height }]}>
       {chars.map((ch, i) => {
-        const size = { width: widthOf(ch) * scale * squeeze, height };
+        const across = scale * squeeze;
+        const size = { width: pictureWidth(ch) * across, height, left: (SIDE - CLEAR[ch][0]) * across };
         const color = mix(colors, chars.length < 2 ? 0 : i / (chars.length - 1));
         return (
-          <View key={i} style={size}>
+          <View key={i} style={{ width: widthOf(ch) * across, height }}>
             <Image source={GLYPHS[ch][0]} resizeMode="stretch" fadeDuration={0} style={[size, { tintColor: color, opacity: Math.min(1, 0.45 + clarity) }]} />
-            <Image source={GLYPHS[ch][1]} resizeMode="stretch" fadeDuration={0} style={[styles.rim, size]} />
+            <Image source={GLYPHS[ch][1]} resizeMode="stretch" fadeDuration={0} style={[size, styles.rim]} />
           </View>
         );
       })}
@@ -50,5 +58,5 @@ export function GlassDigits({ text, colors, clarity, maxWidth, height }: { text:
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', justifyContent: 'center' },
-  rim: { position: 'absolute', left: 0, top: 0 },
+  rim: { position: 'absolute', top: 0 },
 });

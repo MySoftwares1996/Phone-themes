@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { StatusBar } from 'expo-status-bar';
 import { SOFT_SCROLL } from '../design/softScroll';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { PopIn } from '../design/PopIn';
@@ -693,11 +694,13 @@ function WidgetGallery({
   onAddHosted: (hostId: number, provider: string, label: string, size: WidgetSize) => void;
   onClose: () => void;
 }) {
-  useLightScheme(); // redraw when the light or dark scheme changes
+  const light = useLightScheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   return (
     <Popup visible={visible} animationType="slide" onRequestClose={onClose}>
+      {/* The time and the battery stand out from the page, light or dark. */}
+      {visible && <StatusBar style={light ? 'dark' : 'light'} />}
       <View style={[pageStyles.gallery, { paddingTop: insets.top + 12 }]}>
         <View style={styles.galleryHeader}>
           <Text style={ui.largeTitle}>Widgets</Text>

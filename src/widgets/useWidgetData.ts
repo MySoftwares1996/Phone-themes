@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, PermissionsAndroid, Platform, ToastAndroid } from 'react-native';
 
 import { LauncherKit, type CalendarEvent, type Contact, type NowPlaying, type PhoneStatus, type RecentCall } from '../../modules/launcher-kit';
+import type { RoughLocation } from '../../modules/launcher-kit/src/LauncherKit.types';
 import { noted } from '../support/errorLog';
 
 /** Re-run `load` every `ms` while `active`, and when the launcher comes back to the front. */
@@ -101,6 +102,31 @@ function cachedWeather(): Weather | null {
   }
 }
 
+/**
+ * Where the weather is read for, kept for a few hours: Android puts a blue dot beside the battery each time an app
+ * looks at the phone's location, and the lock screen did so nearly every time the phone was woken.
+ */
+const PLACE_KEY = 'weatherPlace';
+const PLACE_MAX_AGE = 3 * 3600_000;
+type KeptPlace = RoughLocation & { at: number };
+
+function keptPlace(): KeptPlace | null {
+  try {
+    return JSON.parse(LauncherKit?.getSetting(PLACE_KEY) || 'null') as KeptPlace | null;
+  } catch {
+    // Damaged: read anew.
+    return null;
+  }
+}
+
+async function placeNow(again: boolean): Promise<RoughLocation | null> {
+  const kept = keptPlace();
+  if (!again && kept && Math.abs(Date.now() - kept.at) < PLACE_MAX_AGE) return kept;
+  const found = (await LauncherKit?.getLocationAsync().catch(() => null)) ?? null;
+  if (found) LauncherKit?.setSetting(PLACE_KEY, JSON.stringify({ ...found, at: Date.now() }));
+  return found ?? kept;
+}
+
 export function useWeather(active: boolean) {
   const [state, setState] = useState<WeatherState>(() => {
     if (!LauncherKit) return { kind: 'unavailable' };
@@ -119,7 +145,7 @@ export function useWeather(active: boolean) {
       setState(cached ? { kind: 'ready', weather: cached } : { kind: 'needs-permission' });
       return;
     }
-    const loc = await LauncherKit.getLocationAsync().catch(() => null);
+    const loc = await placeNow(ask);
     if (!loc) {
       setState(cached ? { kind: 'ready', weather: cached } : { kind: 'no-location' });
       return;

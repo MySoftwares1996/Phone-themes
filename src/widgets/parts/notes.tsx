@@ -17,7 +17,7 @@ import {
 import { askToConfirm } from '../../confirm';
 import { ui } from '../../design/controls';
 import { ink } from '../../pixel/md';
-import { MUTED, TEXT, type WidgetProps, scaleOf, Shell, Cap, EditorModal, NOTE_ACCENT, styles } from './shared';
+import { LOW, MUTED, padOf, TEXT, type WidgetProps, scaleOf, Shell, Cap, EditorModal, NOTE_ACCENT, styles } from './shared';
 
 const CHECK = /^\s*(?:[-*]\s*)?(?:\[( |x|X)?\]|(☐|☑|✓))\s?(.*)$/;
 
@@ -46,7 +46,10 @@ export function NotesWidget({ widget, width, height, editing, onLongPress: onHol
   const [note, setNote] = useStored<string>(noteKey(widget.id), '');
   const [open, setOpen] = useState(false);
   const s = scaleOf(widget.size === 'large' ? 160 : height);
-  const maxLines = widget.size === 'large' ? 13 : 4;
+  // As many lines as there is room for. A low note leaves its own name out for one line more.
+  const low = height < LOW;
+  const room = height - padOf(width) * 2 - (low ? 0 : 15 * s + 6);
+  const maxLines = Math.max(1, Math.min(widget.size === 'large' ? 13 : 4, Math.floor((room + 1) / (17 * s + 1))));
   const lines = parseNote(note).filter((l) => l.text.trim() || l.check != null);
   // The first plain line is the title when more follows it.
   const title = lines.length > 1 && lines[0].check == null ? lines[0] : null;
@@ -61,13 +64,13 @@ export function NotesWidget({ widget, width, height, editing, onLongPress: onHol
         label="Notes"
         editing={editing}
       >
-        <Cap text="Notes" color={NOTE_ACCENT} s={s} />
+        {(!low || !note.trim()) && <Cap text="Notes" color={NOTE_ACCENT} s={s} />}
         {!note.trim() ? (
-          <Text style={[styles.noteText, { color: MUTED, fontSize: 13 * s }]}>Tap to write a note</Text>
+          <Text numberOfLines={low ? 1 : 2} style={[styles.noteText, low && styles.noteLow, { color: MUTED, fontSize: 13 * s }]}>Tap to write a note</Text>
         ) : (
-          <View style={styles.noteBody}>
+          <View style={[styles.noteBody, low && styles.noteLow]}>
             {title && (
-              <Text numberOfLines={1} style={[styles.noteTitle, { fontSize: 13.5 * s }]}>
+              <Text numberOfLines={1} style={[styles.noteTitle, { fontSize: 13.5 * s, lineHeight: 17 * s }]}>
                 {title.text}
               </Text>
             )}
@@ -190,7 +193,9 @@ export function WeightWidget({ widget, width, height, editing, onLongPress: onHo
   const sinceWeek = !!weekBase && weekBase !== last;
   const delta = last && base ? toDisplay(last.kg, pounds) - toDisplay(base.kg, pounds) : null;
   const recent = log.slice(-7);
-  const pad = Math.max(12, Math.min(15, width * 0.09));
+  const pad = padOf(width);
+  // A low one shows the number and the change; the line of the last days has no room.
+  const low = height < LOW;
 
   const openEditor = () => {
     setDraft(last ? formatWeight(last.kg, pounds) : '');
@@ -213,10 +218,10 @@ export function WeightWidget({ widget, width, height, editing, onLongPress: onHo
         onPress={openEditor}
         label={last ? `Weight ${formatWeight(last.kg, pounds)} ${unit}` : 'Weight tracker'}
         editing={editing}
-        style={medium ? styles.rowCenter : styles.between}
+        style={medium ? styles.rowCenter : low ? styles.lowColumn : styles.between}
       >
         <View style={medium ? styles.flex : undefined}>
-          <Cap text="Weight" color="#FF9F0A" s={s} icon="barbell" />
+          {!(low && last) && <Cap text="Weight" color="#FF9F0A" s={s} icon="barbell" />}
           {last ? (
             <>
               <Text style={[styles.bigNumber, styles.bold, { fontSize: 30 * s, marginTop: 2, letterSpacing: -0.5 }]}>
@@ -233,11 +238,11 @@ export function WeightWidget({ widget, width, height, editing, onLongPress: onHo
             <Text style={[styles.muted, { fontSize: 13 * s, marginTop: 8 }]}>Tap to log your weight</Text>
           )}
         </View>
-        {recent.length > 1 && (
+        {recent.length > 1 && (medium || !low) && (
           <TrendLine
             values={recent.map((e) => e.kg)}
             width={medium ? (width - pad * 2) * 0.45 : width - pad * 2}
-            height={(medium ? 54 : 28) * s}
+            height={Math.min((medium ? 54 : 28) * s, height - pad * 2)}
             color="#FF9F0A"
           />
         )}

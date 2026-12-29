@@ -81,7 +81,7 @@ jest.mock('../src/controlcenter/native', () => {
   };
 });
 
-import { ToastAndroid } from 'react-native';
+import { StyleSheet, ToastAndroid } from 'react-native';
 import { Controls } from '../src/controlcenter/Controls';
 import { controlCenter } from '../src/controlcenter/native';
 import { Panel } from '../src/controlcenter/Panel';
@@ -811,4 +811,42 @@ test('editing on the page: Cancel puts the shortcuts back, and a drag finds its 
   expect(dropIndex(1, 0, 95, cell, 14)).toBe(5);
   expect(dropIndex(13, 400, 400, cell, 14)).toBe(13);
   expect(moveTo(['a', 'b', 'c'], 0, 2)).toEqual(['b', 'c', 'a']);
+});
+
+test('editing begins with Cancel and Done, above everything else on the page', async () => {
+  await open();
+  await press('Edit controls');
+  const seen = JSON.stringify(r!.toJSON());
+  const places = ['"Cancel"', '"Done"', 'More settings', 'Glass strength:', 'Find a control or an app'].map((words) => seen.indexOf(words));
+  expect(Math.min(...places)).toBeGreaterThan(0);
+  expect(places).toEqual([...places].sort((a, b) => a - b));
+});
+
+test('Do not disturb has its violet sign only while it is on', async () => {
+  const violet = () => r!.root.findAll((n) => typeof n.type === 'string' && StyleSheet.flatten(n.props.style)?.backgroundColor === '#5E5CE6').length;
+  const get = controlCenter!.getState;
+  await open();
+  expect(violet()).toBe(0);
+  act(() => r!.unmount());
+  controlCenter!.getState = () => ({ ...get(), dnd: true });
+  try {
+    await open();
+    expect(violet()).toBe(1);
+  } finally {
+    controlCenter!.getState = get;
+  }
+});
+
+test('every button and box of the Control Center stands on one grid', async () => {
+  await open();
+  await act(async () => r!.root.findAllByProps({ testID: 'controls-page' })[0].props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 298, height: 700 } } }));
+  const width = (label: string) => {
+    const n = r!.root.findAll((c) => typeof c.type === 'string' && c.props.accessibilityLabel === label)[0];
+    return StyleSheet.flatten(n.props.style)?.width as number;
+  };
+  // Four columns with 14 between them; a tall bar and every round button are one column wide.
+  const column = (298 - 3 * 14) / 4;
+  for (const label of ['Brightness', 'Media volume']) expect(Math.abs(width(label) - column)).toBeLessThan(0.1);
+  const round = r!.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === 'button' && Math.abs((StyleSheet.flatten(n.props.style)?.width as number) - column) < 0.1);
+  expect(round.length).toBeGreaterThanOrEqual(8);
 });

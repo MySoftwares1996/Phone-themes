@@ -87,7 +87,7 @@ export function MusicPage({ look, level, onLevel, onLevelEnd, onOutput }: {
         </View>
       )}
       <View>
-        <Text numberOfLines={1} style={styles.title}>{playing ? playing.title : 'Not Playing'}</Text>
+        <Text numberOfLines={1} style={styles.title}>{playing ? playing.title : 'Not playing'}</Text>
         {playing?.artist ? <Text numberOfLines={1} style={styles.state}>{playing.artist}</Text> : null}
       </View>
       {access === false && (
@@ -122,7 +122,8 @@ const styles = StyleSheet.create({
   sign: { width: 22, height: 22, alignItems: 'center', justifyContent: 'center' },
   faint: { opacity: 0.45 },
   circle: { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)' },
-  square: { width: '47%', aspectRatio: 1, borderRadius: 40, padding: 16, justifyContent: 'space-between' },
+  // Two to a row, as wide as the boxes on the first page.
+  square: { flexGrow: 1, flexBasis: '40%', aspectRatio: 1, borderRadius: 40, padding: 16, justifyContent: 'space-between' },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 78, borderRadius: 39, paddingHorizontal: 14 },
   words: { flex: 1, minWidth: 0 },
   name: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },

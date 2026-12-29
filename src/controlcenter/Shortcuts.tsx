@@ -7,11 +7,14 @@ import { along, type Row } from './row';
  * The round shortcuts, sixteen to a page. Their pages come after Control Center in the same row, so the one swipe that
  * leads from centre to centre goes on to them; the controls above stay where they are. The dots say which page is on show.
  */
-export function Shortcuts({ row, pages, wide, apart, page, spot }: {
+export function Shortcuts({ row, pages, wide, column, gap, apart, page, spot }: {
   row: Row;
   pages: string[][];
   /** The width of a page. */
   wide: number;
+  /** The width of one of its four columns, and the space between them: the same as in the rows above. */
+  column: number;
+  gap: number;
   /** From one page to the next: the width of the screen, so that a page goes out of sight at its edge. */
   apart: number;
   /** The one on show, from 1. */
@@ -34,12 +37,12 @@ export function Shortcuts({ row, pages, wide, apart, page, spot }: {
           {pages.map((ids, i) => (
             <View
               key={i}
-              style={[styles.grid, { width: wide, marginRight: apart - wide }]}
+              style={[styles.grid, { width: wide, gap, marginRight: apart - wide }]}
               accessibilityElementsHidden={i + 1 !== page}
               importantForAccessibility={i + 1 === page ? 'auto' : 'no-hide-descendants'}
             >
               {ids.map((id) => (
-                <View key={id} style={styles.spot}>{spot(id)}</View>
+                <View key={id} style={[styles.spot, { width: column }]}>{spot(id)}</View>
               ))}
             </View>
           ))}
@@ -68,8 +71,8 @@ export function Shortcuts({ row, pages, wide, apart, page, spot }: {
 const styles = StyleSheet.create({
   rest: { flexGrow: 1 },
   strip: { flexDirection: 'row', alignItems: 'flex-start' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 16 },
-  spot: { width: '25%', alignItems: 'center' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap' },
+  spot: { alignItems: 'center' },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 4, paddingVertical: 4 },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.35)' },
   lit: { backgroundColor: '#FFFFFF' },

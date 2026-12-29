@@ -13,7 +13,8 @@ import {
 } from 'react-native';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { Text } from '../design/systemFont';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Clear } from '../design/SafeArea';
 
 import type { InstalledApp } from '../../modules/launcher-kit';
 import { groupApps, type AppGroup } from '../appGroups';
@@ -276,7 +277,7 @@ export const AppDrawer = memo(function AppDrawer({ open, controller, blurTarget,
         >
           {library && <LinearGradient pointerEvents="none" colors={glow} style={StyleSheet.absoluteFill} />}
           {library && <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.darker]} />}
-          <SafeAreaView style={styles.fill} edges={seamless ? ['left', 'right'] : ['left', 'right', 'bottom']}>
+          <Clear style={styles.fill} edges={seamless ? ['left', 'right'] : ['left', 'right', 'bottom']}>
             {!seamless && (
               <View style={styles.handleArea}>
                 <View style={[styles.handle, { backgroundColor: theme.colors.textMuted }]} />
@@ -342,7 +343,7 @@ export const AppDrawer = memo(function AppDrawer({ open, controller, blurTarget,
                 <SearchBar onPress={onSearch} />
               </View>
             )}
-          </SafeAreaView>
+          </Clear>
         </BlurView>
       </Animated.View>
     </ThemeProvider>

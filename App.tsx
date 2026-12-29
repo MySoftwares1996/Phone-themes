@@ -4,7 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { type ComponentRef, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, BackHandler, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './src/design/systemFont';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { Clear, SafeArea } from './src/design/SafeArea';
 
 import { LauncherKit } from './modules/launcher-kit';
 import { dockShortcuts } from './src/apps';
@@ -196,7 +196,7 @@ function HomeScreen() {
         {/* collapsable: without it Android drops this view (it draws nothing) and the taps with it. */}
         {/* Hidden from screen readers, which have "Open Settings": to them this would be a button with no name. */}
         <Pressable accessible={false} importantForAccessibility="no" collapsable={false} style={StyleSheet.absoluteFill} onLongPress={openHelp} />
-        <SafeAreaView
+        <Clear
           style={styles.fill}
           pointerEvents="box-none"
           // Behind Settings or the app drawer the home screen is covered: screen readers must not reach it.
@@ -229,7 +229,7 @@ function HomeScreen() {
             <SearchBar onPress={openSearch} />
           )}
           <Dock shortcuts={dockShortcuts} defaults={defaults} apps={apps} />
-        </SafeAreaView>
+        </Clear>
       </BlurTargetView>
 
       <AppDrawer
@@ -268,11 +268,11 @@ function HomeScreen() {
 
 export default function App() {
   return (
-    <SafeAreaProvider>
+    <SafeArea>
       <LauncherSettingsProvider>
         <HomeScreen />
       </LauncherSettingsProvider>
-    </SafeAreaProvider>
+    </SafeArea>
   );
 }
 

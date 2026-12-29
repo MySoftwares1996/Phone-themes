@@ -5,7 +5,7 @@ import { useMinute } from '../../hooks/useMinute';
 import { eventWhen } from '../../lockscreen/eventWhen';
 import { useNextEvent } from '../useWidgetData';
 import { noted } from '../../support/errorLog';
-import { RED_SOFT, type WidgetProps, scaleOf, Shell, Action, smallText, styles } from './shared';
+import { Beside, LOW, NARROW, padOf, RED_SOFT, type WidgetProps, scaleOf, Shell, Action, smallText, styles } from './shared';
 
 const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
@@ -111,8 +111,35 @@ export function CalendarWidget({ widget, width, height, active, editing, onLongP
       <Text style={[styles.pageNumber, { fontSize: big * s, letterSpacing: -1, lineHeight: big * 1.09 * s }]}>{now.getDate()}</Text>
     </>
   );
+  if (height < LOW) {
+    const room = height - padOf(width) * 2;
+    const sign = (
+      <View style={styles.dayCell}>
+        <Text numberOfLines={1} style={[styles.weekday, { color: RED_SOFT, fontSize: 11.5 }]}>
+          {now.toLocaleDateString([], { weekday: 'short' })}
+        </Text>
+        <Text style={[styles.pageNumber, { fontSize: 30, letterSpacing: -1, lineHeight: 33 }]}>{now.getDate()}</Text>
+      </View>
+    );
+    const next = event && !today ? `${eventDay?.weekday} · ${event.title || 'Event'}` : undefined;
+    const words =
+      width < NARROW
+        ? {}
+        : state.kind === 'needs-permission'
+          ? { text: 'Tap to show your events' }
+          : event && today
+            ? { title: event.title || 'Event', text: event.allDay ? 'All day' : timeOf(event.begin), lines: room >= 48 ? 2 : 1 }
+            : state.kind === 'ready'
+              ? { title: 'No more events', text: next, lines: widget.size === 'small' ? 2 : 1 }
+              : {};
+    return (
+      <Shell {...shell} style={[styles.low, width < NARROW && styles.centerBoth]}>
+        <Beside sign={sign} {...words} room={room} />
+      </Shell>
+    );
+  }
   if (widget.size === 'medium') {
-    const pad = Math.max(12, Math.min(15, width * 0.09));
+    const pad = padOf(width);
     const half = (width - pad * 2) / 2;
     return (
       <Shell {...shell} style={styles.row}>

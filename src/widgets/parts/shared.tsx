@@ -49,6 +49,36 @@ export const smallText = (s: number) => (s > 0.8 ? type.label.fontSize : 11.5);
 /** The width of the hairline around a widget. */
 export const OUTLINE = 1;
 
+/** The room left free inside a widget's edge. */
+export const padOf = (width: number) => Math.max(12, Math.min(15, width * 0.09));
+
+/** Below this height there is no room for one thing under the other: they go side by side. */
+export const LOW = 104;
+/** Below this width there is room for one thing only, without words. */
+export const NARROW = 104;
+
+/** What a low widget shows: a sign, and beside it one or two lines. */
+export function Beside({ sign, title, big, text, lines = 1, room }: { sign: ReactNode; title?: string; big?: boolean; text?: string; lines?: number; /** Inside height, for how many lines of text fit. */ room: number }) {
+  const left = Math.floor((room - (title ? (big ? 25 : 15.5 * lines) : 0)) / 13.6);
+  return (
+    <>
+      {sign}
+      <View style={styles.flex}>
+        {!!title && (
+          <Text numberOfLines={lines} adjustsFontSizeToFit={big} style={[styles.title, styles.bold, { fontSize: big ? 21 : 13 }]}>
+            {title}
+          </Text>
+        )}
+        {!!text && left > 0 && (
+          <Text numberOfLines={Math.min(3, left)} style={[styles.muted, { fontSize: 11.5 }]}>
+            {text}
+          </Text>
+        )}
+      </View>
+    </>
+  );
+}
+
 /**
  * The frame of every widget: faint glass. Almost see-through (a 5% white tint and a hairline outline, no blur and
  * no shadow), so the wallpaper shows through and the outline only marks where the widget ends.
@@ -78,7 +108,7 @@ export function Shell({
   fixed?: boolean;
   children: ReactNode;
 }) {
-  const pad = Math.max(12, Math.min(15, width * 0.09));
+  const pad = padOf(width);
   const corner = widgetRadius(height);
   const { widgetStyle, widgetShade } = useLauncherSettings().settings;
   const surface = widgetStyle === 'solid' ? styles.glassSolid : widgetStyle === 'clear' ? styles.glassClear : { backgroundColor: `rgba(18,22,34,${widgetShade})` };
@@ -174,9 +204,9 @@ export function LineWidget({
 }
 
 /** The small title line on top of a widget. */
-export function Cap({ text, color = TEXT, s, icon }: { text: string; color?: string; s: number; icon?: IconName }) {
+export function Cap({ text, color = TEXT, s, icon, clear = 0 }: { text: string; color?: string; s: number; icon?: IconName; /** Kept free at its right end, for what is drawn in the corner. */ clear?: number }) {
   return (
-    <View style={styles.capRow}>
+    <View style={[styles.capRow, clear > 0 && { paddingRight: clear }]}>
       {icon && <Ionicons name={icon} size={smallText(s)} color={color} />}
       <Text numberOfLines={1} style={[styles.cap, { color, fontSize: smallText(s) }]}>
         {text}
@@ -262,6 +292,7 @@ export const styles = StyleSheet.create({
   hourCell: { alignItems: 'center', gap: 2 },
   hourText: { color: 'rgba(255,255,255,0.85)', fontWeight: '600' },
   pageNumber: { color: TEXT, fontWeight: '300' },
+  dayCell: { alignItems: 'center', minWidth: 34 },
   eventRow: { flexDirection: 'row', gap: 7, alignItems: 'stretch' },
   eventBar: { width: 3, borderRadius: 2, backgroundColor: '#5E5CE6' },
   eventTitle: { color: TEXT, fontWeight: '700' },
@@ -290,6 +321,8 @@ export const styles = StyleSheet.create({
   callName: { fontWeight: '700' },
   noteText: { marginTop: 8 },
   noteBody: { marginTop: 6, gap: 1 },
+  noteLow: { marginTop: 0 },
+  lowColumn: { justifyContent: 'center' },
   noteTitle: { color: TEXT, fontWeight: '800', marginBottom: 2 },
   noteLine: { color: TEXT },
   noteDone: { textDecorationLine: 'line-through', opacity: 0.6 },
@@ -307,6 +340,7 @@ export const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   flexEnd: { alignItems: 'flex-end', justifyContent: 'center', gap: 2 },
   between: { justifyContent: 'space-between' },
+  low: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   centerBoth: { alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', gap: 16 },
   rowCenter: { flexDirection: 'row', alignItems: 'center', gap: 14 },

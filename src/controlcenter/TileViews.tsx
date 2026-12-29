@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Image, StyleSheet, View, type ViewStyle } from 'react-native';
+import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { useAppIcon } from '../components/InstalledAppIcon';
@@ -78,14 +78,14 @@ export function RoundTile({ tile, onPress, onLongPress, look, size = 70, colored
 }
 
 /** A wide button: icon, name and how it stands. */
-export function PillTile({ tile, onPress, onLongPress, look, badge }: Props & { look?: ViewStyle; badge?: string }) {
+export function PillTile({ tile, onPress, onLongPress, look, badge }: Props & { look?: StyleProp<ViewStyle>; /** The sign in a circle, which takes this colour while the control is on. */ badge?: string }) {
   // "Open" and "Press" say nothing that the button does not.
   const state = tile.state === 'Open' || tile.state === 'Press' ? '' : tile.state;
   const ink = tile.on ? '#0D2440' : '#FFFFFF';
   return (
     <Soft {...spoken(tile, onPress, onLongPress)} style={[styles.pill, look, tile.on && styles.lit, tile.dim && styles.dim]}>
-      {badge && !tile.on ? (
-        <View style={[styles.badge, { backgroundColor: badge }]}>
+      {badge ? (
+        <View style={[styles.badge, tile.on && { backgroundColor: badge }]}>
           <Picture tile={tile} size={24} color="#FFFFFF" />
         </View>
       ) : (
@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
   round: { alignItems: 'center', justifyContent: 'center' },
   pill: { minHeight: 56, borderRadius: 31, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 4, backgroundColor: GLASS, ...SHINE },
   lit: { backgroundColor: LIT, borderColor: LIT },
-  badge: { width: 48, height: 48, borderRadius: 24, marginLeft: -6, alignItems: 'center', justifyContent: 'center' },
+  badge: { width: 48, height: 48, borderRadius: 24, marginLeft: -6, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)' },
   words: { flex: 1, minWidth: 0 },
   name: { fontSize: 13, fontWeight: '600' },
   state: { fontSize: 11, color: '#7FCBEA' },

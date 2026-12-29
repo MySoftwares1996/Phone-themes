@@ -3,8 +3,11 @@ import { View } from 'react-native';
 import { Text } from '../../design/systemFont';
 import { useMinute } from '../../hooks/useMinute';
 import { describeWeather, useWeather, weatherAge, type Weather } from '../useWidgetData';
-import { type IconName, TEXT, type WidgetProps, scaleOf, Shell, Cap, Action, LineWidget, smallText, styles } from './shared';
+import { type IconName, TEXT, type WidgetProps, Beside, LOW, NARROW, padOf, scaleOf, Shell, Cap, Action, LineWidget, smallText, styles } from './shared';
 import { useAskRow } from '../askRows';
+
+/** How far the sun or the moon in the corner reaches into the first line. */
+const skyRoom = (code: number, day: boolean, s: number) => (code > 2 ? 0 : (day ? 44 : 32) * s);
 
 function SkyDecor({ code, day, s }: { code: number; day: boolean; s: number }) {
   if (code > 2) return null;
@@ -78,6 +81,19 @@ export function WeatherWidget({ widget, width, height, line, active, editing, on
     const action = { 'needs-permission': 'Allow location', 'no-location': 'Try again', error: 'Try again' }[
       state.kind as 'needs-permission'
     ];
+    if (height < LOW) {
+      const narrow = width < NARROW;
+      return (
+        <Shell onLongPress={onHold} width={width} height={height} onPress={request} label="Weather" editing={editing} style={[styles.low, narrow && styles.centerBoth]}>
+          <Beside
+            sign={<Ionicons name="partly-sunny" size={30} color={TEXT} />}
+            title={narrow ? undefined : 'Weather'}
+            text={narrow ? undefined : state.kind === 'needs-permission' ? 'Tap to allow location' : state.kind === 'loading' ? 'Loading…' : 'Tap to try again'}
+            room={height - padOf(width) * 2}
+          />
+        </Shell>
+      );
+    }
     return (
       <Shell
         onLongPress={onHold}
@@ -123,6 +139,20 @@ export function WeatherWidget({ widget, width, height, line, active, editing, on
     editing,
   };
 
+  if (height < LOW) {
+    const narrow = width < NARROW;
+    return (
+      <Shell {...common} decor={undefined} style={[styles.low, narrow && styles.centerBoth]}>
+        <Beside
+          sign={<Text style={[styles.bigNumber, { fontSize: 32 }]}>{w.temp}°</Text>}
+          title={narrow ? undefined : place}
+          text={narrow ? undefined : `${words}\n${w.high}° / ${w.low}°`}
+          room={height - padOf(width) * 2}
+        />
+        {widget.size === 'medium' && !narrow && <Ionicons name={d.icon as IconName} size={30} color={TEXT} />}
+      </Shell>
+    );
+  }
   if (widget.size === 'medium' && hours.length >= 3) {
     return (
       <Shell {...common} style={styles.between}>
@@ -172,7 +202,8 @@ export function WeatherWidget({ widget, width, height, line, active, editing, on
   return (
     <Shell {...common} style={styles.between}>
       <View>
-        <Cap text={place} s={s} icon="navigate" />
+        {/* A long name ends before the sun. */}
+        <Cap text={place} s={s} icon="navigate" clear={skyRoom(w.code, day, s)} />
         <Text style={[styles.bigNumber, { fontSize: 44 * s, lineHeight: 48 * s }]}>{w.temp}°</Text>
       </View>
       {/* The words, then high and low: on one line when they fit, else high and low go under. */}

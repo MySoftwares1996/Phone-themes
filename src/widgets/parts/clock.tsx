@@ -7,7 +7,7 @@ import { openClockApp } from '../../launch';
 import { shortTime, useMinute } from '../../hooks/useMinute';
 import { ink, useLightScheme } from '../../pixel/md';
 import { useStored } from '../personalData';
-import { TEXT, INK, type WidgetProps, scaleOf, Shell, styles } from './shared';
+import { TEXT, INK, LOW, padOf, type WidgetProps, scaleOf, Shell, styles } from './shared';
 
 function DialHand({ size, length, thick, angle, color }: { size: number; length: number; thick: number; angle: number; color: string }) {
   return (
@@ -113,13 +113,15 @@ export function ClockWidget({ widget, width, height, active, editing, onLongPres
       >
         <Dial size={dial} hour={now.getHours()} minute={now.getMinutes()} numerals />
         <View style={styles.flex}>
-          <Text numberOfLines={1} style={[styles.weekday, { color: '#FF9F0A', fontSize: 12 * s }]}>
-            {weekday}
-          </Text>
+          {height >= 76 && (
+            <Text numberOfLines={1} style={[styles.weekday, { color: '#FF9F0A', fontSize: 12 * s }]}>
+              {weekday}
+            </Text>
+          )}
           <Text numberOfLines={1} style={[styles.title, { fontSize: 16 * s }]}>
             {date}
           </Text>
-          <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.clockBig, { fontSize: 40 * s, marginTop: 2 }]}>
+          <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.clockBig, { fontSize: Math.min(40 * s, (height - padOf(width) * 2) * 0.55), marginTop: 2 }]}>
             {shortTime(now)}
           </Text>
         </View>
@@ -250,10 +252,12 @@ export function WorldClockWidget({ widget, width, height, active, editing, onLon
   const { cities } = useWorldCities();
   const s = scaleOf(height);
   const wide = widget.size !== 'small';
-  const pad = Math.max(12, Math.min(15, width * 0.09));
-  const dial = wide
-    ? Math.min((width - pad * 2) / 4 - 14, height - pad * 2 - 34 * s)
-    : Math.min((width - pad * 2) / 2 - 16, (height - pad * 2) / 2 - 16 * s);
+  const pad = padOf(width);
+  // A low small one has room for one row: two cities.
+  const rows = wide || height < LOW ? 1 : 2;
+  const room = (height - pad * 2) / rows;
+  const offsets = wide && room >= 46;
+  const dial = Math.max(14, Math.min((width - pad * 2) / (wide ? 4 : 2) - (wide ? 14 : 16), room - (offsets ? 34 : 18) * s));
   return (
     <Shell
       width={width}
@@ -264,7 +268,7 @@ export function WorldClockWidget({ widget, width, height, active, editing, onLon
       onPress={() => openClockApp()}
       style={styles.worldGrid}
     >
-      {cities.map((c) => {
+      {cities.slice(0, wide ? 4 : rows * 2).map((c) => {
         const t = zoneClock(now, c.zone);
         return (
           <View key={c.name} style={[styles.worldCell, { width: wide ? '25%' : '50%' }]}>
@@ -272,7 +276,7 @@ export function WorldClockWidget({ widget, width, height, active, editing, onLon
             <Text numberOfLines={1} style={[styles.title, styles.bold, { fontSize: 11 * s, marginTop: 4 }]}>
               {c.name}
             </Text>
-            {wide && (
+            {offsets && (
               <Text numberOfLines={1} style={[styles.muted, { fontSize: 10 * s }]}>
                 {t?.offset ?? ''}
               </Text>
