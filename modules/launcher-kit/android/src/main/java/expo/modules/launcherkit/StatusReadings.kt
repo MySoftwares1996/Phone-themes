@@ -373,3 +373,13 @@ class StatusReadings(private val context: Context, private val changed: (StatusN
     }
   }
 }
+
+/** Whether the phone shares its internet just now; null where it does not say. Both are words Android leaves standing for whoever asks later. */
+internal fun hotspotOn(context: Context): Boolean? = runCatching {
+  val state = context.registerReceiver(null, IntentFilter(HOTSPOT_CHANGED))?.getIntExtra("wifi_state", -1) ?: -1
+  // Being switched on, or on; the other three are off, on the way there, and refused.
+  if (state >= 10) return state == 12 || state == 13
+  val shared = context.registerReceiver(null, IntentFilter("android.net.conn.TETHER_STATE_CHANGED")) ?: return null
+  shared.getStringArrayListExtra("tetherArray").orEmpty().any { Regex("^(wlan|ap|softap|swlan|wifi)").containsMatchIn(it) }
+}.getOrNull()
+internal const val HOTSPOT_CHANGED = "android.net.wifi.WIFI_AP_STATE_CHANGED"

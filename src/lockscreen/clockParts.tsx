@@ -1,5 +1,5 @@
-import { memo, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { createContext, memo, useContext, useState, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, View, type ScrollViewInstance, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 
 import { Slider } from '../components/Slider';
 import { feel } from '../design/feel';
@@ -15,19 +15,58 @@ export type Setting = { lock: LockConfig; set: (patch: Partial<LockConfig>) => v
 /** A tap felt in the hand. */
 export const tap = () => feel('tap');
 
-/** Choices side by side, to swipe through. */
+/** Told by the choice in use where it lies in its strip. */
+const Chosen = createContext<(x: number, wide: number) => void>(() => {});
+
+/** Brings the choice in use to the middle of its strip, once: later on the strip stays where the finger left it. */
+class Opening {
+  private wide = 0;
+  private at: { x: number; wide: number } | null = null;
+  private done = false;
+  private view: ScrollViewInstance | null = null;
+  readonly is = (view: ScrollViewInstance | null) => {
+    this.view = view;
+  };
+  readonly strip = (wide: number) => {
+    this.wide = wide;
+    this.look();
+  };
+  readonly chosen = (x: number, wide: number) => {
+    this.at = { x, wide };
+    this.look();
+  };
+  private look() {
+    if (this.done || !this.wide || !this.at) return;
+    this.done = true;
+    const x = this.at.x - (this.wide - this.at.wide) / 2;
+    if (x > 0) this.view?.scrollTo({ x, animated: false });
+  }
+}
+
+/** Choices side by side, to swipe through. It opens at the one in use. */
 export function Strip({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const [opening] = useState(() => new Opening());
   return (
-    <ScrollView {...SOFT_SCROLL} horizontal showsHorizontalScrollIndicator={false} style={[styles.strip, style]} contentContainerStyle={styles.stripIn}>
-      {children}
+    <ScrollView
+      ref={(view) => opening.is(view)}
+      {...SOFT_SCROLL}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      onLayout={(e) => opening.strip(e.nativeEvent.layout.width)}
+      style={[styles.strip, style]}
+      contentContainerStyle={styles.stripIn}
+    >
+      <Chosen.Provider value={opening.chosen}>{children}</Chosen.Provider>
     </ScrollView>
   );
 }
 
 /** One picture to pick, with its name under it unless [bare]; the one in use has a white ring. */
 export function Pick({ name, on, onPress, children, round = 20, bare }: { name: string; on: boolean; onPress: () => void; children: ReactNode; round?: number; bare?: boolean }) {
+  const chosen = useContext(Chosen);
   return (
     <Pressable
+      onLayout={on ? (e) => chosen(e.nativeEvent.layout.x, e.nativeEvent.layout.width) : undefined}
       accessibilityRole="button"
       accessibilityLabel={name}
       accessibilityState={{ selected: on }}

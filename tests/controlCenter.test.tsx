@@ -88,7 +88,7 @@ import { Panel } from '../src/controlcenter/Panel';
 import { pullDown } from '../src/systemPanels';
 import { byApp, isLive, Now } from '../src/controlcenter/Now';
 import { along, isAcross, pageAfter, Row } from '../src/controlcenter/row';
-import { DEFAULT_TILES, moveUp, searchControls } from '../src/controlcenter/tiles';
+import { CONTROLS, DEFAULT_TILES, moveUp, searchControls, under as underName } from '../src/controlcenter/tiles';
 import { qrRows } from '../src/controlcenter/ToolSheet';
 import {
   canSaveReminder, categoryOf, decorate, filterHistory, groupByApp, historyStats, readCcSettings, reminderTime, setOverride, statistics, whenText,
@@ -940,7 +940,7 @@ test('every button and box of the Control Center stands on one grid', async () =
   // Four columns with 14 between them; a tall bar and every round button are one column wide.
   const column = (298 - 3 * 14) / 4;
   for (const label of ['Brightness', 'Media volume']) expect(Math.abs(width(label) - column)).toBeLessThan(0.1);
-  const round = r!.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === 'button' && Math.abs((StyleSheet.flatten(n.props.style)?.width as number) - column) < 0.1);
+  const round = r!.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === 'button' && n.findAll((c) => typeof c.type === 'string' && Math.abs((StyleSheet.flatten(c.props.style)?.width as number) - column) < 0.1).length > 0);
   expect(round.length).toBeGreaterThanOrEqual(8);
 });
 
@@ -968,4 +968,66 @@ test('an app opened from a centre comes over it: the page closes by itself only 
   }
   AppState.currentState = before;
   kit.getNotifications = () => [];
+});
+
+test('the hotspot’s button says how it stands, where the phone tells', async () => {
+  const get = controlCenter!.getState;
+  const hint = () => r!.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityLabel === 'Hotspot')[0].props;
+  try {
+    for (const [hotspot, words, lit] of [[undefined, 'Tap to switch', false], [true, 'On', true], [false, 'Off', false]] as const) {
+      controlCenter!.getState = () => ({ ...get(), hotspot });
+      await open();
+      expect([hint().accessibilityHint, hint().accessibilityState.selected]).toEqual([words, lit]);
+      act(() => r!.unmount());
+    }
+  } finally {
+    controlCenter!.getState = get;
+  }
+});
+
+test('the arrow on something that runs on, with no button of its own, shows its whole name, Open and Clear', async () => {
+  const kit = jest.requireMock('../modules/launcher-kit').LauncherKit;
+  const opened = jest.fn(() => true);
+  const was = kit.openNotification;
+  kit.openNotification = opened;
+  const left = jest.fn();
+  const long = '“Screen recording” is running in the background';
+  await act(async () => {
+    r = create(<Now items={[{ key: 'k', packageName: 'a.recorder', appName: 'Recorder', title: long, text: 'Recording…', postTime: 1, secret: false, clearable: false }]} onOpened={left} />);
+  });
+  const lines = () => r!.root.findAll((n) => typeof n.type === 'string' && n.props.children === long)[0].props.numberOfLines;
+  expect(lines()).toBe(1);
+  await press(`Show details of ${long}`);
+  expect(lines()).toBeUndefined();
+  await press('Open');
+  expect(opened).toHaveBeenCalledWith('k');
+  expect(left).toHaveBeenCalled();
+  await press('Clear');
+  expect(mockCalls).toContainEqual(['snooze', 'k', 1440]);
+  kit.openNotification = was;
+});
+
+test('where the phone side darkens what is behind a centre, the page does not do it a second time', async () => {
+  const tints = jest.fn();
+  const kit = jest.requireMock('../modules/launcher-kit').LauncherKit;
+  const was = kit.panelTint;
+  kit.panelTint = tints;
+  const dark = () => r!.root.findAll((n) => typeof n.type === 'string' && String(StyleSheet.flatten(n.props.style)?.backgroundColor).startsWith('rgba(10,18,34,0.6')).length;
+  for (const ground of [false, true]) {
+    tints.mockClear();
+    await act(async () => void (r = create(<Panel kind="controls" onClose={() => {}} blurred ground={ground} />)));
+    expect([dark(), tints.mock.calls.length > 0]).toEqual(ground ? [0, false] : [1, true]);
+    act(() => r!.unmount());
+  }
+  kit.panelTint = was;
+});
+
+test('every button and both bars have their name under them, short enough for one line', async () => {
+  await open();
+  const under = r!.root.findAll((n) => typeof n.type === 'string' && StyleSheet.flatten(n.props.style)?.marginTop === 4 && typeof n.props.children === 'string').map((n) => n.props.children as string);
+  for (const name of ['Flight mode', 'Wi-Fi', 'More', 'Ring', 'Torch', 'Brightness', 'Volume']) expect(under).toContain(name);
+  // As many names as there are round buttons, the group of small signs and the two bars.
+  const rounds = r!.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === 'button' && n.findAll((c) => under.includes(c.props.children as string)).length > 0);
+  expect(under.length).toBe(rounds.length + 2);
+  for (const { id, name } of CONTROLS) expect([id, underName(id, name).length <= 14]).toEqual([id, true]);
 });

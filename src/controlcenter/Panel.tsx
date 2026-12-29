@@ -170,7 +170,7 @@ const Page = memo(function Page({ kind, row, list, shown, bottom, onClose, onOpe
  * `blurred`: the phone is blurring what is behind the window, so they are frosted clear glass. Where it isn't, the
  * background is hidden.
  */
-export function Panel({ kind: opened, onClose: closed, blurred }: { kind: PanelKind; onClose: () => void; blurred?: boolean }) {
+export function Panel({ kind: opened, onClose: closed, blurred, ground }: { kind: PanelKind; onClose: () => void; blurred?: boolean; ground?: boolean }) {
   const onClose = useLatest(closed);
   // Read as the panel opens: it may be over another app, outside the launcher's own settings.
   const [options] = useState(storedOptions);
@@ -203,13 +203,13 @@ export function Panel({ kind: opened, onClose: closed, blurred }: { kind: PanelK
   // While the whole page goes it is one picture for the phone, which is all that is moved. As it comes, each part moves by itself.
   const [flat, setFlat] = useState(false);
   useEffect(() => {
-    // (What is blurred behind it comes by itself, before anything is drawn here.)
-    LauncherKit?.panelTint?.(dark, lasting(motion.enter));
+    // What is blurred behind it comes by itself, before anything is drawn here; from newer apps on (`ground`) the darkness too.
+    if (!ground) LauncherKit?.panelTint?.(dark, lasting(motion.enter));
     slide(veil, 1);
     if (reduceMotion()) anim.setValue(1);
     // With a little of the speed of the finger that pulled it down.
     else Animated.spring(anim, { ...soft(COMES), ...RESTS_PART, toValue: 1, velocity: 3 }).start();
-  }, [anim, veil, dark]);
+  }, [anim, veil, dark, ground]);
   // How far it has been pushed up, in dp; pushed far enough, or flicked, it goes on by itself and closes.
   const [lift] = useState(() => new Animated.Value(0));
   const [closing] = useState(() => new Once());
@@ -350,10 +350,12 @@ export function Panel({ kind: opened, onClose: closed, blurred }: { kind: PanelK
   return (
     <View {...swipe.panHandlers} collapsable={false} style={StyleSheet.absoluteFill}>
       <BarWords of="over" />
-      <Animated.View
-        pointerEvents="none"
-        style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(10,18,34,${dark.toFixed(2)})` }, moves.tint]}
-      />
+      {!ground && (
+        <Animated.View
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(10,18,34,${dark.toFixed(2)})` }, moves.tint]}
+        />
+      )}
       <Animated.View renderToHardwareTextureAndroid={flat} style={[StyleSheet.absoluteFill, moves.page]}>
         {/* Clear of the clock and battery: a list scrolled up is cut off there. */}
         <View style={[styles.pages, { marginTop: insets.top }]}>

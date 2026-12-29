@@ -236,6 +236,13 @@ class ControlCenterModule : Module() {
       return "ok"
     }
     fun app(category: String) = start(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, category))
+    // Phone makers leave out the word by which Android finds such an app (seen on ColorOS): by its own name then.
+    fun named(part: String): String {
+      val manager = context.packageManager
+      val all = manager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+      val found = all.firstOrNull { it.activityInfo.packageName.contains(part, true) } ?: all.firstOrNull { it.loadLabel(manager).contains(part, true) }
+      return start(*listOfNotNull(found?.let { manager.getLaunchIntentForPackage(it.activityInfo.packageName) }).toTypedArray())
+    }
     return when (name) {
       // The panel closes first, so that the picture is of the screen behind it.
       "screenshot" -> global(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT, 900)
@@ -245,7 +252,7 @@ class ControlCenterModule : Module() {
         if (Build.VERSION.SDK_INT >= 34 && runCatching { android.media.MediaRouter2.getInstance(context).showSystemOutputSwitcher() }.getOrDefault(false)) "ok"
         else start(Intent("com.android.settings.panel.action.VOLUME"), Intent(Settings.ACTION_SOUND_SETTINGS))
       "camera" -> start(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))
-      "calculator" -> app(Intent.CATEGORY_APP_CALCULATOR)
+      "calculator" -> if (app(Intent.CATEGORY_APP_CALCULATOR) == "ok") "ok" else named("calculat")
       "calendar" -> app(Intent.CATEGORY_APP_CALENDAR)
       "alarms" -> start(Intent(AlarmClock.ACTION_SHOW_ALARMS))
       "timer" -> start(
@@ -403,6 +410,7 @@ class ControlCenterModule : Module() {
       }.getOrNull(),
       "darkMode" to (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES),
       "airplane" to (Settings.Global.getInt(resolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1),
+      "hotspot" to hotspotOn(context),
       "location" to runCatching {
         if (Build.VERSION.SDK_INT >= 28) context.getSystemService(LocationManager::class.java).isLocationEnabled else null
       }.getOrNull(),
