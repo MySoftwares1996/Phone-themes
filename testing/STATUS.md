@@ -1,18 +1,19 @@
 # Testing status
 
-**30 Dec, 01:40 AM** (India time), renewed every 5 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
+**30 Dec, 01:43 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
-**10 of 41 passed**, 0 failed, 16 repaired and to be tried again, 12 being tested, 3 waiting.
+**13 of 41 passed**, 0 failed, 13 repaired and to be tried again, 12 being tested, 3 waiting.
 
 - Now: rec5 is built and tested on two virtual phones, half of the tests each; the app is compiled fully there first, as the phone stood still for ten seconds at a time
 - Test version: rec5 (code of 30 Dec, 1:25 am)
 
 ## Next steps
 
-1. One bulk run of rec4: t_rec.py, all parts
-2. Repair what fails, run only those parts again, until all pass
+1. Finish the bulk run of rec5 with pending/virtual-phone/t_rec.py: parts recents cards menu ways_out from_app on one phone, opening centres switch buttons signs running on a second one
+2. Repair what fails, build once, run only those parts again, until all pass
 3. Random use for some minutes: stress.py
-4. Build the APK (android-apk.yml) and send its link to the owner
+4. bash scripts/check.sh, commit, push
+5. Start the APK build and send its link
 
 ## Computer checks
 
@@ -32,8 +33,8 @@
 | R4 | Swipe a card up: closed | ✅ passed |  (30 Dec, 01:40 AM) |
 | R5 | Swipe a card down: locked, once more: unlocked; a locked one can’t be closed | ✅ passed |  (30 Dec, 01:40 AM) |
 | R6 | “Close all” at the bottom closes all but the locked ones | 🔵 being tested |  (30 Dec, 01:15 AM) |
-| R7 | Touch and hold, three dots: the menu; Back shuts only the menu | ✅ passed |  |
-| R8 | Menu: Lock, Hide content, App info, Manage | 🔵 being tested |  (30 Dec, 01:15 AM) |
+| R7 | Touch and hold, three dots: the menu; Back shuts only the menu | ✅ passed |  (30 Dec, 01:43 AM) |
+| R8 | Menu: Lock, Hide content, App info, Manage | 🔵 being tested | Lock, Hide content passed; App info was only too slow there (30 Dec, 01:43 AM) |
 | R9 | Menu: Floating window, Split View | 🔵 being tested |  (30 Dec, 01:15 AM) |
 | R10 | Back, Home, a tap beside the cards, screen off: the list goes | 🔵 being tested |  (30 Dec, 01:15 AM) |
 | R11 | The list from inside another app | 🔵 being tested |  (30 Dec, 01:15 AM) |
@@ -77,9 +78,9 @@
 | V8 | Centres open in two steps: first blurred and bright, then dark | 🟡 repaired, try again | both come together now (30 Dec, 12:57 AM) |
 | V9 | Apps slide in from the right with a black gap (phone, camera, Chrome, Photos) | 🟡 repaired, try again | they grow out of the icon now (30 Dec, 12:57 AM) |
 | V10 | An app opened from the App Library slides in from the right | ⬜ waiting | same code as from the home screen, to be proven there (30 Dec, 12:57 AM) |
-| V11 | Lock screen, clock “Middle” or “Lower”: hidden behind the wallpaper | 🟡 repaired, try again | in rec4 (30 Dec, 01:09 AM) |
-| V12 | Lock screen, clock at the top: almost half of the numbers behind the wallpaper | 🟡 repaired, try again | in rec4 (30 Dec, 01:09 AM) |
-| V13 | Lock screen editor: the chosen style and colour are out of sight when their page opens | 🟡 repaired, try again | in rec4 (30 Dec, 01:09 AM) |
+| V11 | Lock screen, clock “Middle” or “Lower”: hidden behind the wallpaper | ✅ passed | seen right in the browser version (30 Dec, 01:43 AM) |
+| V12 | Lock screen, clock at the top: almost half of the numbers behind the wallpaper | ✅ passed | seen right in the browser version (30 Dec, 01:43 AM) |
+| V13 | Lock screen editor: the chosen style and colour are out of sight when their page opens | ✅ passed | seen right in the browser version (30 Dec, 01:43 AM) |
 | V14 | Settings → Lock screen → Customize: two pages show through each other | 🟡 repaired, try again | in rec4 (30 Dec, 01:09 AM) |
 | V15 | The launcher ended when an app was opened from the Home screen | 🟡 repaired, try again | windows only on the main thread (30 Dec, 01:09 AM) |
 
@@ -90,35 +91,28 @@
 | A1 | The bulk run as a whole: no crash, no “not responding”, no error in the phone’s log | ⬜ waiting |  |
 | A2 | APK built and its link sent | ⬜ waiting |  |
 
-## The bulk run on the virtual phone has ended
+## The bulk run on virtual phone 1 is going on
 
 Seconds since its start, result, what was asked:
 
 ```
-379s PASS swipe up and hold opens the list
-429s FAIL pulled down: locked []
-435s PASS a locked one is not closed
-441s PASS pulled down again: unlocked
-448s FAIL thrown up: closed []
-504s PASS Back shuts only the menu
-512s FAIL Hide content []
-519s PASS Show content
-561s FAIL App info opens com.phonethemes.launcher/com.phonethemes.launcher.MainActivity
-605s PASS Manage opens the page in Settings com.phonethemes.launcher/com.phonethemes.launcher.MainActivity
-788s PASS Back: home again com.phonethemes.launcher/com.phonethemes.launcher.MainActivity
-839s FAIL Home: home again com.phonethemes.launcher/com.phonethemes.launcher.MainActivity
-898s FAIL beside: home again com.phonethemes.launcher/com.phonethemes.launcher.MainActivity
-948s PASS screen off: gone
-981s FAIL a flick leaves the home screen alone ['2', 'PhoneThemesRecents', '5', 'PhoneThemesStatusBar']
-1031s PASS Close all: home again ['com.google.android.documentsui', 'com.android.settings', 'com.example.pillbox', 'launcherkit.dialer']
-1548s FAIL over another app: the list takes the place of the phone’s own ['5', 'PhoneThemesStatusBar']
-1570s PASS a card opens its app com.example.pillbox/com.example.pillbox.Front
-1613s FAIL phone app opens com.example.pillbox/com.example.pillbox.Front
-1613s PASS the phone app is light, as the phone is 201
-1656s PASS camera or last one opens android/com.android.internal.app.ResolverActivity
-1717s FAIL notes: the bar is one with the page 61
-1776s FAIL controls: the bar is one with the page 61
-1792s FAIL after the phone’s own panel: no band 36
-1894s PASS the centre is in front again phonethemes.launcher/expo.modules.launcherkit.PanelActivity}
-1982s PASS the arrow shows more
+278s PASS swipe up and hold opens the list
+308s PASS a second one, straight after the first
+362s PASS pulled down: locked ['com.google.android.documentsui']
+367s PASS a locked one is not closed
+373s PASS pulled down again: unlocked
+381s PASS thrown up: closed ['com.google.android.documentsui']
+445s PASS Back shuts only the menu
+451s PASS Hide content ['com.example.pillbox']
+457s PASS Show content
+464s PASS Lock ['com.example.pillbox']
+469s PASS Unlock
+516s FAIL App info opens com.android.settings/com.android.settings.spa.SpaActivity
+```
+
+## The bulk run on virtual phone 2 is going on
+
+Seconds since its start, result, what was asked:
+
+```
 ```

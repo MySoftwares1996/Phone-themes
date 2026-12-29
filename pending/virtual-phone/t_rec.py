@@ -88,7 +88,7 @@ def menu():
     tap(X,rows['hide']); h=until(lambda: listed('recentsHidden')) or []; b.add(still(),'Hide content'); says(len(h)==1,'Hide content',h)
     dots(); tap(X,rows['hide']); ok=until(lambda: not listed('recentsHidden')); b.add(still(),'Show content'); says(ok,'Show content')
     dots(); tap(X,rows['lock']); l=until(lambda: listed('recentsLocked')) or []; b.add(still(),'Lock'); says(len(l)==1,'Lock',l); dots(); tap(X,rows['lock']); says(until(lambda: not listed('recentsLocked')),'Unlock'); still()
-    dots(); tap(X,rows['info']); ok=front('ettings',30); time.sleep(4); b.add(look(),'App info'); says(ok and not ours(),'App info opens',top()); said(n=6)
+    dots(); tap(X,rows['info']); ok=front('SpaActivity',70); until(lambda: not ours(),20); time.sleep(4); b.add(look(),'App info'); says(ok and not ours(),'App info opens',top()); said(n=6)
     im=edge(); dots(); tap(X,rows['manage']); until(lambda: not ours()); time.sleep(6); m=b.add(still(),'Manage'); says(not ours() and 'MainActivity' in top() and far(m,HOME[0]),'Manage opens the page in Settings',top())
     home(); edge(); dots(); tap(X,rows['float']); time.sleep(7); b.add(look(),'Floating window'); time.sleep(8); b.add(look(),'8 s later'); said(n=8); print(sh("dumpsys activity activities | grep -E 'mode=freeform|windowingMode=5|mWindowingMode=freeform' | head -4"))
     home(); time.sleep(2); edge(); dots(); tap(X,rows['split']); b.add(still(),'Split View: choose'); tap(X,MID); time.sleep(12); b.add(look(),'the two'); said(n=8); print(sh("dumpsys activity activities | grep -oE 'mode=multi-window|split-screen[a-z-]*' | sort | uniq -c | head -4")); home(); b.save()

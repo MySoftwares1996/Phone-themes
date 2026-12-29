@@ -1,7 +1,8 @@
 # Testing plan
 
 For whoever tests this app next, also from another account. What has passed and what comes next is in [STATUS.md](STATUS.md);
-that page is renewed every 5 minutes while a session works.
+the prompt for a new session is in [CONTINUE.md](CONTINUE.md);
+that page is renewed every 2 minutes while a session works.
 
 ## Orders of the owner
 
@@ -18,7 +19,7 @@ that page is renewed every 5 minutes while a session works.
 2. `git fetch origin claude/bold-mendel-844xd7 && git checkout claude/bold-mendel-844xd7 && npm ci`.
 3. The newest native code is in the tree already; nothing is parked as a patch.
 4. Set up the virtual phone (below), build the test version, run only the tests that are not ✅ yet.
-5. Let `python3 testing/status.py keep &` run: it pushes the status every 5 minutes. Write each result down at once:
+5. Let `python3 testing/status.py keep &` run: it pushes the status every 2 minutes. Write each result down at once:
    `python3 testing/status.py set R4 pass "one or two words"`.
 
 ## The loop

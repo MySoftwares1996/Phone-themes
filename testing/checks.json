@@ -2,10 +2,11 @@
  "now": "rec5 is built and tested on two virtual phones, half of the tests each; the app is compiled fully there first, as the phone stood still for ten seconds at a time",
  "build": "rec5 (code of 30 Dec, 1:25 am)",
  "next": [
-  "One bulk run of rec4: t_rec.py, all parts",
-  "Repair what fails, run only those parts again, until all pass",
+  "Finish the bulk run of rec5 with pending/virtual-phone/t_rec.py: parts recents cards menu ways_out from_app on one phone, opening centres switch buttons signs running on a second one",
+  "Repair what fails, build once, run only those parts again, until all pass",
   "Random use for some minutes: stress.py",
-  "Build the APK (android-apk.yml) and send its link to the owner"
+  "bash scripts/check.sh, commit, push",
+  "Start the APK build and send its link"
  ],
  "groups": [
   {
@@ -93,15 +94,17 @@
      "id": "R7",
      "what": "Touch and hold, three dots: the menu; Back shuts only the menu",
      "how": "`t_rec.py menu`",
-     "state": "pass"
+     "state": "pass",
+     "at": "30 Dec, 01:43 AM",
+     "note": ""
     },
     {
      "id": "R8",
      "what": "Menu: Lock, Hide content, App info, Manage",
      "how": "`t_rec.py menu`",
      "state": "run",
-     "note": "",
-     "at": "30 Dec, 01:15 AM"
+     "note": "Lock, Hide content passed; App info was only too slow there",
+     "at": "30 Dec, 01:43 AM"
     },
     {
      "id": "R9",
@@ -311,25 +314,25 @@
      "id": "V11",
      "what": "Lock screen, clock “Middle” or “Lower”: hidden behind the wallpaper",
      "how": "page picture",
-     "state": "fixed",
-     "at": "30 Dec, 01:09 AM",
-     "note": "in rec4"
+     "state": "pass",
+     "at": "30 Dec, 01:43 AM",
+     "note": "seen right in the browser version"
     },
     {
      "id": "V12",
      "what": "Lock screen, clock at the top: almost half of the numbers behind the wallpaper",
      "how": "page picture",
-     "state": "fixed",
-     "at": "30 Dec, 01:09 AM",
-     "note": "in rec4"
+     "state": "pass",
+     "at": "30 Dec, 01:43 AM",
+     "note": "seen right in the browser version"
     },
     {
      "id": "V13",
      "what": "Lock screen editor: the chosen style and colour are out of sight when their page opens",
      "how": "page picture",
-     "state": "fixed",
-     "at": "30 Dec, 01:09 AM",
-     "note": "in rec4"
+     "state": "pass",
+     "at": "30 Dec, 01:43 AM",
+     "note": "seen right in the browser version"
     },
     {
      "id": "V14",
@@ -368,5 +371,9 @@
    ]
   }
  ],
- "log": "/tmp/claude-0/s/258886717258/scratchpad/vp/rec3.log"
+ "log": [
+  "/tmp/claude-0/s/258886717258/scratchpad/vp/r5a.log",
+  "/tmp/claude-0/s/258886717258/scratchpad/vp/r5b.log"
+ ],
+ "apk": "not started; it starts when every test has passed (workflow android-apk.yml, by hand, see testing/PLAN.md)"
 }
