@@ -66,6 +66,9 @@ internal object RecentApps : RecentsView.Owner {
   private var expected: String? = null
   private var arrived = false
   private var filled = false
+  /** When Android was asked for it, and whether its word that it comes was heard. */
+  private var askedAt = 0L
+  private var told = false
   /** Not the list, but an app on its way out of its icon. */
   private var growing = false
   /** Not to be opened until then: the phone's own list is needed. */
@@ -519,6 +522,8 @@ internal object RecentApps : RecentsView.Owner {
     state = State.LEAVES
     expected = name
     arrived = false
+    told = false
+    askedAt = 0L
     filled = false
     beneath = false
     began = SystemClock.uptimeMillis()
@@ -533,8 +538,9 @@ internal object RecentApps : RecentsView.Owner {
     val go = {
       if (!asked && at == turn) {
         asked = true
+        askedAt = SystemClock.uptimeMillis()
         val started = runCatching(start).onFailure { Log.w(TAG, "opening: ${it.javaClass.simpleName}") }.getOrDefault(false)
-        if (started) main.postDelayed(late, t.optLong("most", 1500)) else {
+        if (started) main.postDelayed(late, slowly(service, t.optLong("most", 1500))) else {
           v.goBack { if (at == turn) remove() }
           main.postDelayed({ if (at == turn) remove() }, 900)
         }
@@ -582,24 +588,38 @@ internal object RecentApps : RecentsView.Owner {
     state = State.LEAVES
     expected = app.name
     arrived = false
+    told = false
+    askedAt = 0L
     filled = false
     val at = turn
     still()
     v.fill(card) { if (at == turn) { filled = true; if (arrived) fade(150) } }
     // The bar is that of the app as its picture reaches it.
     main.postDelayed({ if (at == turn) runCatching { OwnScreens.strip?.lands(app.name, intent.component?.className) } }, 170)
-    val started = runCatching { own.startActivity(intent, ActivityOptions.makeCustomAnimation(own, 0, 0).toBundle()) }.onFailure { Log.w(TAG, "recents: not opened (${it.javaClass.simpleName})") }.isSuccess
-    main.postDelayed(late, if (started) 1300 else 200)
+    // All of the screen at once: asked for no movement at all, Android would play its own, a page from the right.
+    askedAt = SystemClock.uptimeMillis()
+    val started = runCatching { own.startActivity(intent, Launching.whole(v).toBundle()) }.onFailure { Log.w(TAG, "recents: not opened (${it.javaClass.simpleName})") }.isSuccess
+    main.postDelayed(late, if (started) slowly(own, 1300) else 200)
   }
 
   private fun came() {
-    if (state != State.LEAVES || arrived) return
-    arrived = true
+    if (state != State.LEAVES || arrived || told) return
+    told = true
     main.removeCallbacks(late)
     val at = turn
-    // Its first picture is on the screen a moment after its word.
-    main.postDelayed({ if (at == turn && filled) fade(150) }, 70)
+    // Its first picture is on the screen a moment after its word; an app's that Android opens, once it has moved it there. Gone
+    // sooner, this would let what lies behind be seen in between.
+    val stay = service?.takeIf { askedAt > 0 }?.let { askedAt + slowly(it, STAYS) - SystemClock.uptimeMillis() } ?: 0L
+    main.postDelayed({
+      if (at == turn && state == State.LEAVES) {
+        arrived = true
+        if (filled) fade(150)
+      }
+    }, maxOf(70L, stay))
   }
+
+  /** So long, and longer on a very slow phone (`patience`). */
+  private fun slowly(context: Context, time: Long) = (time * tune(context).optDouble("patience", 1.0)).toLong()
 
   /** Another window came to the front, says Android. */
   fun window(from: String, own: LockScreenService) {
@@ -685,11 +705,14 @@ internal object RecentApps : RecentsView.Owner {
     state = State.LEAVES
     expected = ""
     arrived = false
+    told = false
+    askedAt = SystemClock.uptimeMillis()
     filled = true
     still()
-    view?.sink()
-    runCatching { own.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), ActivityOptions.makeCustomAnimation(own, 0, 0).toBundle()) }
-    main.postDelayed(late, 1100)
+    val v = view ?: return
+    v.sink()
+    runCatching { own.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), Launching.whole(v).toBundle()) }
+    main.postDelayed(late, slowly(own, 1100))
   }
 
   private fun float(own: LockScreenService, app: Recent) {
@@ -744,6 +767,8 @@ internal object RecentApps : RecentsView.Owner {
     state = State.LEAVES
     expected = "/"
     arrived = false
+    told = false
+    askedAt = 0L
     filled = false
     still()
     pausedUntil = SystemClock.uptimeMillis() + 5000
@@ -763,6 +788,8 @@ internal object RecentApps : RecentsView.Owner {
   private const val REST = 260L
   /** A picture that comes later than this would only be seen to come. */
   private const val LATE = 110L
+  /** How long Android takes from being asked for an app until that is on the screen, in ms. */
+  private const val STAYS = 430L
   private const val SOFTLY = 130L
   private val KEEP = 620L..1700L
 }

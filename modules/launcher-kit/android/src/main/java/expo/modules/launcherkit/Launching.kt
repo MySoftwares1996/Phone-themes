@@ -65,7 +65,7 @@ object Launching {
   }.getOrNull()
 
   /** All of the screen from its first moment, only coming up out of nothing: Android asks no more than this of another app's page. */
-  private fun whole(page: View) = ActivityOptions.makeScaleUpAnimation(page, 0, 0, page.width, page.height)
+  fun whole(page: View) = ActivityOptions.makeScaleUpAnimation(page, 0, 0, page.width, page.height)
 
   /**
    * How anything else opened from a centre comes: out of where the finger was, over the page. Without this Android lets a
