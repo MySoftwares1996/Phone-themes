@@ -64,6 +64,9 @@ object Launching {
     else ActivityOptions.makeScaleUpAnimation(page, icon.left, icon.top, icon.width(), icon.height())
   }.getOrNull()
 
+  /** All of the screen from its first moment, only coming up out of nothing: Android asks no more than this of another app's page. */
+  private fun whole(page: View) = ActivityOptions.makeScaleUpAnimation(page, 0, 0, page.width, page.height)
+
   /**
    * How anything else opened from a centre comes: out of where the finger was, over the page. Without this Android lets a
    * see-through page, which the centres are, fall off the screen as something else comes. [card]: out of a whole card, not
@@ -106,7 +109,7 @@ object Launching {
     if (way == "icon" && screen != null && icon != null && OwnScreens.front === screen && screen.javaClass.simpleName == "MainActivity") {
       // Its place on the page is its place on the screen: that page reaches from edge to edge.
       RecentApps.grow(screen, name, name == OWN_PHONE, icon) {
-        start(context, screen, name, user, icon, ActivityOptions.makeCustomAnimation(screen, 0, 0).toBundle())
+        start(context, screen, name, user, icon, whole(page).toBundle())
       }?.let { return it }
     }
     return start(context, screen, name, user, icon, if (page != null && icon != null) how(page, icon, way)?.toBundle() else null)

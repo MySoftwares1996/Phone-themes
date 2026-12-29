@@ -1,6 +1,6 @@
 # Go on in another session
 
-Renewed every 2 minutes while a session works. Last time: **30 Dec, 04:14 AM** (India time).
+Renewed every 2 minutes while a session works. Last time: **30 Dec, 04:16 AM** (India time).
 
 Copy all of the text in the box into a new Claude Code session whose GitHub account may write to this repository.
 
@@ -11,46 +11,31 @@ Repository: MySoftwares1996/Phone-themes
 Branch: claude/bold-mendel-844xd7
 Fetch and check out this branch. Commit and push on this same branch only. No pull request.
 
-State of 30 Dec, 04:14 AM (India time):
-- 15 of 41 tests passed, 0 failed, 13 repaired and to be tried again, 10 being tested, 3 waiting.
-- Last work: Bulk run of rec6 with t_rec.py: setup recents from_app keeps split opening centres switch buttons signs running
-- Test version: rec6 (code of 30 Dec, 2:00 am), on one virtual phone
+State of 30 Dec, 04:16 AM (India time):
+- 29 of 41 tests passed, 0 failed, 9 repaired and to be tried again, 1 being tested, 2 waiting.
+- Last work: rec7 is being built: apps open behind the picture of the home screen, the phone icon grows from its own place, the bar has the app's colour at once
+- Test version: rec7 (code of 30 Dec, 4:15 am), on one virtual phone
 - APK: not started; it starts when every test has passed (workflow android-apk.yml, by hand, see testing/PLAN.md)
 
 Read first, in this order: testing/STATUS.md, testing/PLAN.md, AGENTS.md, pending/HANDOVER.md, pending/README.md.
 
 Do these steps next:
-1. One virtual phone alone, rec6: t_rec.py setup recents opening centres switch buttons signs running, then Split View (menu) and from_app if not passed yet
-2. Look at each picture; repair what fails, build once, run only those parts again
+1. rec7 on one virtual phone: t_rec.py setup recents keeps from_app opening switch buttons
+2. Look at each picture; repair what fails and run only that again
 3. Random use for some minutes: stress.py
-4. bash scripts/check.sh, commit, push
-5. Start the APK build and send its link
+4. Start the APK build and send its link
 
 Still to test (never repeat a test that has passed):
 - R2: No disturbance between the swipe and the list: the home screen goes back with the finger
-- R6: “Close all” at the bottom closes all but the locked ones (Close all works; tried again with a locked app in the list)
-- R9: Menu: Floating window, Split View (Your phone's own floating windows can't be tried here; split view needs a longer wait there)
-- R11: The list from inside another app (works; the bar was grey for a moment as a card opened its app: repaired)
-- O1: An app grows out of its icon, no black in between (tried again with one phone alone)
-- O2: The phone app opens in its own colour, not black (only too slow with two phones at once; tried again with one phone alone)
-- N1: Right to left goes to the Control Center, left to right goes back, no loop
-- N2: Darkness and blur come together, in one soft movement
-- N3: The phone’s own panel is never left open, hotspot button says how it stands
-- N4: Names under every button of the Control Center, on the phone
-- S1: Every running thing has its symbol: music, timer, call, recording, download, food, directions (white blocks and empty signs: one new source of symbols, not tried yet)
-- S2: An app without a Home screen icon has a symbol too: bar, pill, card, Notification Center, lock screen (not tried yet)
-- V1: White block instead of the recorder's symbol: pill, card, status bar (same repair as S1)
-- V2: The pill's card shows a cut title with quotation marks (called by its plain name)
-- V3: Calculator button: “The phone could not do that.” (in rec4)
-- V4: That message pushes the whole Control Center down (in rec4)
-- V5: Flight mode and hotspot: the phone's own panel is to be seen for two seconds (in rec4)
-- V6: Dark band behind the status bar over the Control Center (repaired after the film of 29 Dec)
-- V7: Going to recent apps: bare wallpaper, then two pages through each other (new recent apps)
-- V8: Centres open in two steps: first blurred and bright, then dark (both come together now)
-- V9: Apps slide in from the right with a black gap (phone, camera, Chrome, Photos) (they grow out of the icon now)
-- V10: An app opened from the App Library slides in from the right (same code as from the home screen, to be proven there)
-- V14: Settings → Lock screen → Customize: two pages show through each other (in rec4)
-- V15: The launcher ended when an app was opened from the Home screen (windows only on the main thread)
+- R6: “Close all” at the bottom closes all but the locked ones (Close all works; once more with a locked app in the list)
+- R11: The list from inside another app (works; bar has the app's own colour now from the first moment)
+- O1: An app grows out of its icon, no black in between (Android's own slide was to be seen under the growing icon: the app starts now behind the picture of the home screen)
+- N3: The phone’s own panel is never left open, hotspot button says how it stands (the test's finger was at fault)
+- V3: Calculator button: “The phone could not do that.” (the test tapped beside it)
+- V4: That message pushes the whole Control Center down (the test tapped beside it)
+- V5: Flight mode and hotspot: the phone's own panel is to be seen for two seconds (the test's finger was at fault)
+- V9: Apps slide in from the right with a black gap (phone, camera, Chrome, Photos) (see O1)
+- V10: An app opened from the App Library slides in from the right (see O1)
 - A1: The bulk run as a whole: no crash, no “not responding”, no error in the phone’s log
 - A2: APK built and its link sent
 

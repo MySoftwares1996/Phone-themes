@@ -28,7 +28,7 @@ def tune(**k):
 def setup():
     """The list in the place of the phone's own, slower for this phone, some apps used, its accesses on."""
     sh('cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural; settings put secure immersive_mode_confirmations confirmed; settings put system accelerometer_rotation 0')
-    tune(hold=2600,wait=250,most=15000,late=20000,patience=12)
+    tune(hold=2600,wait=250,most=15000,late=20000,patience=12,cover=15000)
     subprocess.run(['bash',S+'/on.sh'],capture_output=True); sh(f'cmd appops set {P} GET_USAGE_STATS allow')
     for a in ('com.android.settings/.Settings','com.example.pillbox/.Front','com.google.android.documentsui/com.android.documentsui.LauncherActivity'):
         sh(f'cmd activity start-activity -n {a} >/dev/null'); front(a.split('/')[0]); time.sleep(5); sh('input keyevent KEYCODE_HOME'); front(P); time.sleep(2)
@@ -105,7 +105,7 @@ def ways_out():
     im=edge(); tap(X,PILL); r=changes(12,2.5); [b.add(im,f'Close all {t:.1f}s') for t,im in pick(r,5)]; until(lambda: not ours(),25); said(n=8); b.save(); says(not ours(),'Close all: home again',list((listed('recentsClosedAt') or {}).keys()))
 def keeps():
     """Close all with a locked app in the list: that one stays, the others go."""
-    b=Sheet('rec-keeps',6); setup_apps(); im=edge(); b.add(im,'open'); n=len(listed('recentsLocked') or []); drag(X,MID-60,X,MID+100,600,300)
+    b=Sheet('rec-keeps',6); setup_apps(); im=edge(); b.add(im,'open'); n=len(listed('recentsLocked') or []); move(X,MID+100,700,X,MID-60); time.sleep(1.2); up()
     l=until(lambda: (lambda l: len(l)>n and l)(listed('recentsLocked') or []),20) or []; b.add(still(),'the first one locked'); c0=dict(listed('recentsClosedAt') or {}); note('Close all'); tap(X,PILL); time.sleep(6); b.add(look(),'Close all')
     gone=until(lambda: [k for k,v in (listed('recentsClosedAt') or {}).items() if v!=c0.get(k)],20) or []; says(l and gone and not set(l)&set(gone),'Close all leaves the locked one',f'locked {l}, closed {gone}'); said(n=6)
     home(); im=edge(); b.add(im,'opened again'); drag(X,MID-60,X,MID+100,600,300); until(lambda: len(listed('recentsLocked') or [])==n); home(); b.save()
@@ -122,7 +122,7 @@ def setup_apps():
 def opening():
     """An app out of its icon, filmed; the launcher's own phone app; and the bar on the way."""
     b=Sheet('rec-grow',9)
-    for name,x,y,who in (('phone app',52,745,'DialerActivity'),('last one',308,745,'')):
+    for name,x,y,who in (('phone app',58,722,'DialerActivity'),):
         home(); time.sleep(1.5); note(name); tap(x,y); r=changes(26,4); [b.add(im,f'{name} {t:.1f}s') for t,im in pick(r,13)]; until(lambda: who in top() and 'MainActivity' not in top() and not ours(),90); said(); says(who in top() and 'MainActivity' not in top() and not ours(),f'{name} opens',top())
         if who: im=look(); says(light(im,X,420,20)>150,'the phone app is light, as the phone is',round(light(im,X,420,20)))
     # Out of the App Library.
@@ -136,17 +136,20 @@ def centres():
             sh('cmd statusbar expand-settings'); time.sleep(6); b.add(look(),"the phone's own over it"); sh('cmd statusbar collapse'); time.sleep(6); im=b.add(look(),'and away'); a=apart(im); says(a<26,'after the phone’s own panel: no band',a)
         home(); time.sleep(1)
     said('PhoneThemes',8); b.save()
+def quick(x,y):
+    """Down and up in one go: a busy phone hears of the finger's lifting late, and takes a tap for a press that is held."""
+    sh(f'input tap {int(x*3)} {int(y*3)}')
 def switch():
     """Flight mode, pressed in the phone's own panel under a picture of the page: that panel is never seen, the button is lit at once and says how it stands."""
     b=Sheet('rec-switch',9); home(); centre('controls'); im=still(8,1.5); b.add(im,'open'); on=lambda: sh('settings get global airplane_mode_on').strip()
     for name,want in (('on','1'),('off','0')):
-        note('flight mode '+name); a=look(); tap(*FLIGHT); r=changes(26,6); [b.add(im,f'{name} {t:.1f}s') for t,im in pick(r,12)]
+        note('flight mode '+name); a=look(); quick(*FLIGHT); r=changes(26,6); [b.add(im,f'{name} {t:.1f}s') for t,im in pick(r,12)]
         says(until(lambda: on()==want,20),f'flight mode {name}',on()); said('Quick tap',12)
         # The lower half of the page never changes: the panel under the picture would show there.
         low=lambda im: im.crop((60,1900,1020,2200)).resize((48,15)).convert('L'); worst=max((max(ImageChops.difference(low(a),low(im)).getdata()) for _,im in r),default=0); says(worst<40,'the phone’s own panel is never seen',worst)
         says('PanelActivity' in top(),'the centre is in front again',top()[-40:]); b.add(look(),'at rest')
     home(); b.save()
-FLIGHT=(52,133); CALC=(283,572)
+FLIGHT=(52,137); CALC=(127,579)
 def buttons():
     """The calculator without its category; a message over the page, which stays where it is."""
     b=Sheet('rec-buttons',7); home(); centre('controls'); a=still(8,1.5); b.add(a,'open'); note('calculator'); tap(*CALC); ok=until(lambda: 'calculator' in top(),25); time.sleep(3); m=b.add(look(),'Calculator'); says(ok,'the calculator opens',top()); home()

@@ -190,8 +190,8 @@ internal object RecentApps : RecentsView.Owner {
     if (state == State.READY) remove()
   }
 
-  /** The page as it is on the screen, point for point. */
-  private fun picture(activity: Activity, at: Int) {
+  /** The page as it is on the screen, point for point. [then]: it lies over everything now. */
+  private fun picture(activity: Activity, at: Int, then: () -> Unit = {}) {
     val window = activity.window ?: return
     val page = window.peekDecorView() ?: return
     if (Build.VERSION.SDK_INT < 26 || page.width <= 0) return
@@ -202,7 +202,7 @@ internal object RecentApps : RecentsView.Owner {
           if (result == PixelCopy.SUCCESS && at == turn) painter.execute {
             // On the graphics chip before it is drawn: the first picture is then as quick as any other.
             val fast = runCatching { copy.copy(Bitmap.Config.HARDWARE, false) }.getOrNull() ?: copy
-            main.post { if (at == turn && (state == State.READY || (growing || state == State.PEEK) && SystemClock.uptimeMillis() - began < tune(activity).optLong("late", LATE))) view?.shows(fast) }
+            main.post { if (at == turn && (state == State.READY || (growing || state == State.PEEK) && SystemClock.uptimeMillis() - began < tune(activity).optLong("late", LATE))) { view?.shows(fast); then() } }
           }
         }, main)
       }
@@ -527,16 +527,23 @@ internal object RecentApps : RecentsView.Owner {
     v.line = null
     // The bar stays above it.
     OwnScreens.strip?.over()
-    picture(screen, at)
-    v.grow(app, RectF(icon.left / d, icon.top / d, icon.right / d, icon.bottom / d)) { if (at == turn) { filled = true; if (arrived) fade(170) } }
-    val started = runCatching(start).onFailure { Log.w(TAG, "opening: ${it.javaClass.simpleName}") }.getOrDefault(false)
-    if (!started) {
-      v.goBack { if (at == turn) remove() }
-      main.postDelayed({ if (at == turn) remove() }, 900)
-      return false
+    // Android lays its own movement under this, a page from the right, whatever it is asked for: not before the home screen's
+    // picture hides all of that. It takes a few hundredths of a second, and is not waited for much longer.
+    var asked = false
+    val go = {
+      if (!asked && at == turn) {
+        asked = true
+        val started = runCatching(start).onFailure { Log.w(TAG, "opening: ${it.javaClass.simpleName}") }.getOrDefault(false)
+        if (started) main.postDelayed(late, t.optLong("most", 1500)) else {
+          v.goBack { if (at == turn) remove() }
+          main.postDelayed({ if (at == turn) remove() }, 900)
+        }
+      }
     }
+    picture(screen, at) { v.postOnAnimation { main.post(go) } }
+    main.postDelayed(go, t.optLong("cover", 140))
+    v.grow(app, RectF(icon.left / d, icon.top / d, icon.right / d, icon.bottom / d)) { if (at == turn) { filled = true; if (arrived) fade(170) } }
     main.postDelayed({ if (at == turn) runCatching { OwnScreens.strip?.lands(name, null) } }, t.optLong("lands", 230))
-    main.postDelayed(late, t.optLong("most", 1500))
     return true
   }
 
