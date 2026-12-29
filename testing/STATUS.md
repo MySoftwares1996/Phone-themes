@@ -1,0 +1,92 @@
+# Testing status
+
+**30 Dec, 12:57 AM** (India time), renewed every 15 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
+
+**5 of 40 passed**, 7 failed, 9 repaired and to be tried again, 6 being tested, 13 waiting.
+
+- Now: going through the three films once more in close-up; the bulk test of the first version runs beside it
+- Test version: rec3 (code of 29 Dec, 11:45 pm); the next one, rec4, takes in every repair since then
+
+## Next steps
+
+1. Look through the three films, note every fault here as V1, V2, …
+2. Repair them all in the code, together with the repairs marked 🟡
+3. One new test version (`mk.sh rec4`) and one bulk run: `t_rec.py`
+4. Repair what fails, run only those parts again, until all pass
+5. `bash scripts/check.sh`, commit, push
+6. Build the APK (`android-apk.yml`) and send its link to the owner
+
+## Computer checks
+
+| | Test | Result | Last word |
+|---|---|---|---|
+| C1 | Types, lint, all logic and page tests, app bundle | ⬜ waiting | has to run again after the last change |
+| C2 | Native code compiles for the test version | ⬜ waiting |  |
+| C3 | Names under the Control Center’s buttons: none cut, every size | ✅ passed | seen with the owner’s buttons, with two pages, on a small screen |
+
+## Recent apps
+
+| | Test | Result | Last word |
+|---|---|---|---|
+| R1 | Swipe up and hold opens the list | ✅ passed |  |
+| R2 | No disturbance between the swipe and the list: the home screen goes back with the finger | ⬜ waiting | needs a longer wait for its picture on the slow virtual phone |
+| R3 | The list opens again straight after it was closed | 🟡 repaired, try again | was refused while the last list still closed |
+| R4 | Swipe a card up: closed | ⬜ waiting | first try hit R3’s fault |
+| R5 | Swipe a card down: locked, once more: unlocked; a locked one can’t be closed | ⬜ waiting | first try hit R3’s fault |
+| R6 | “Close all” at the bottom closes all but the locked ones | ⬜ waiting | first try hit R3’s fault |
+| R7 | Touch and hold, three dots: the menu; Back shuts only the menu | ✅ passed |  |
+| R8 | Menu: Lock, Hide content, App info, Manage | ⬜ waiting | first try hit R3’s fault |
+| R9 | Menu: Floating window, Split View | ⬜ waiting | Android on the virtual phone has no floating windows; the owner’s phone has |
+| R10 | Back, Home, a tap beside the cards, screen off: the list goes | ⬜ waiting | Back and screen off work; Home and beside need a longer wait |
+| R11 | The list from inside another app | 🔵 being tested |  |
+
+## Opening apps
+
+| | Test | Result | Last word |
+|---|---|---|---|
+| O1 | An app grows out of its icon, no black in between | 🔵 being tested |  |
+| O2 | The phone app opens in its own colour, not black | 🔵 being tested |  |
+
+## Notification Center and Control Center
+
+| | Test | Result | Last word |
+|---|---|---|---|
+| N1 | Right to left goes to the Control Center, left to right goes back, no loop | 🔵 being tested |  |
+| N2 | Darkness and blur come together, in one soft movement | 🔵 being tested |  |
+| N3 | The phone’s own panel is never left open, hotspot button says how it stands | 🔵 being tested |  |
+| N4 | Names under every button of the Control Center, on the phone | ⬜ waiting |  |
+
+## Status bar and pill
+
+| | Test | Result | Last word |
+|---|---|---|---|
+| S1 | Every running thing has its symbol: music, timer, call, recording, download, food, directions | 🟡 repaired, try again | white blocks and empty signs: one new source of symbols, not tried yet |
+| S2 | An app without a Home screen icon has a symbol too: bar, pill, card, Notification Center, lock screen | 🟡 repaired, try again | not tried yet |
+| S3 | The card of the pill and its buttons | ✅ passed |  |
+
+## Faults in the owner’s three films (30 Dec)
+
+| | Test | Result | Last word |
+|---|---|---|---|
+| V0 | All three films looked through, picture by picture | ✅ passed | 20 faults and improvements found, V1 to V20 (30 Dec, 12:56 AM) |
+| V1 | White block instead of the recorder's symbol: pill, card, status bar | 🟡 repaired, try again | same repair as S1 (30 Dec, 12:57 AM) |
+| V2 | The pill's card shows a cut title with quotation marks | 🟡 repaired, try again | called by its plain name (30 Dec, 12:57 AM) |
+| V3 | Calculator button: “The phone could not do that.” | ❌ failed | seen on the owner's phone (30 Dec, 12:57 AM) |
+| V4 | That message pushes the whole Control Center down | ❌ failed | it has to lie over the page (30 Dec, 12:57 AM) |
+| V5 | Flight mode and hotspot: the phone's own panel is to be seen for two seconds | ❌ failed | it needs a cover (30 Dec, 12:57 AM) |
+| V6 | Dark band behind the status bar over the Control Center | 🟡 repaired, try again | repaired after the film of 29 Dec (30 Dec, 12:57 AM) |
+| V7 | Going to recent apps: bare wallpaper, then two pages through each other | 🟡 repaired, try again | new recent apps (30 Dec, 12:57 AM) |
+| V8 | Centres open in two steps: first blurred and bright, then dark | 🟡 repaired, try again | both come together now (30 Dec, 12:57 AM) |
+| V9 | Apps slide in from the right with a black gap (phone, camera, Chrome, Photos) | 🟡 repaired, try again | they grow out of the icon now (30 Dec, 12:57 AM) |
+| V10 | An app opened from the App Library slides in from the right | ⬜ waiting | same code as from the home screen, to be proven there (30 Dec, 12:57 AM) |
+| V11 | Lock screen, clock “Middle” or “Lower”: hidden behind the wallpaper | ❌ failed | seen in the film (30 Dec, 12:57 AM) |
+| V12 | Lock screen, clock at the top: almost half of the numbers behind the wallpaper | ❌ failed | seen in the film (30 Dec, 12:57 AM) |
+| V13 | Lock screen editor: the chosen style and colour are out of sight when their page opens | ❌ failed | seen in the film (30 Dec, 12:57 AM) |
+| V14 | Settings → Lock screen → Customize: two pages show through each other | ❌ failed | seen in the film (30 Dec, 12:57 AM) |
+
+## The APK
+
+| | Test | Result | Last word |
+|---|---|---|---|
+| A1 | The bulk run as a whole: no crash, no “not responding”, no error in the phone’s log | ⬜ waiting |  |
+| A2 | APK built and its link sent | ⬜ waiting |  |

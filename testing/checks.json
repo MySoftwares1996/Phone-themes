@@ -1,0 +1,338 @@
+{
+ "now": "going through the three films once more in close-up; the bulk test of the first version runs beside it",
+ "build": "rec3 (code of 29 Dec, 11:45 pm); the next one, rec4, takes in every repair since then",
+ "next": [
+  "Look through the three films, note every fault here as V1, V2, …",
+  "Repair them all in the code, together with the repairs marked 🟡",
+  "One new test version (`mk.sh rec4`) and one bulk run: `t_rec.py`",
+  "Repair what fails, run only those parts again, until all pass",
+  "`bash scripts/check.sh`, commit, push",
+  "Build the APK (`android-apk.yml`) and send its link to the owner"
+ ],
+ "groups": [
+  {
+   "key": "C",
+   "name": "Computer checks",
+   "checks": [
+    {
+     "id": "C1",
+     "what": "Types, lint, all logic and page tests, app bundle",
+     "how": "`bash scripts/check.sh`",
+     "state": "wait",
+     "note": "has to run again after the last change"
+    },
+    {
+     "id": "C2",
+     "what": "Native code compiles for the test version",
+     "how": "`mk.sh`",
+     "state": "wait"
+    },
+    {
+     "id": "C3",
+     "what": "Names under the Control Center’s buttons: none cut, every size",
+     "how": "pictures of the pages at 359 x 789 and 320 x 640",
+     "state": "pass",
+     "note": "seen with the owner’s buttons, with two pages, on a small screen"
+    }
+   ]
+  },
+  {
+   "key": "R",
+   "name": "Recent apps",
+   "checks": [
+    {
+     "id": "R1",
+     "what": "Swipe up and hold opens the list",
+     "how": "`t_rec.py recents`",
+     "state": "pass"
+    },
+    {
+     "id": "R2",
+     "what": "No disturbance between the swipe and the list: the home screen goes back with the finger",
+     "how": "`t_rec.py recents`, filmed",
+     "state": "wait",
+     "note": "needs a longer wait for its picture on the slow virtual phone"
+    },
+    {
+     "id": "R3",
+     "what": "The list opens again straight after it was closed",
+     "how": "`t_rec.py recents`",
+     "state": "fixed",
+     "note": "was refused while the last list still closed"
+    },
+    {
+     "id": "R4",
+     "what": "Swipe a card up: closed",
+     "how": "`t_rec.py cards`",
+     "state": "wait",
+     "note": "first try hit R3’s fault"
+    },
+    {
+     "id": "R5",
+     "what": "Swipe a card down: locked, once more: unlocked; a locked one can’t be closed",
+     "how": "`t_rec.py cards`",
+     "state": "wait",
+     "note": "first try hit R3’s fault"
+    },
+    {
+     "id": "R6",
+     "what": "“Close all” at the bottom closes all but the locked ones",
+     "how": "`t_rec.py cards`",
+     "state": "wait",
+     "note": "first try hit R3’s fault"
+    },
+    {
+     "id": "R7",
+     "what": "Touch and hold, three dots: the menu; Back shuts only the menu",
+     "how": "`t_rec.py menu`",
+     "state": "pass"
+    },
+    {
+     "id": "R8",
+     "what": "Menu: Lock, Hide content, App info, Manage",
+     "how": "`t_rec.py menu`",
+     "state": "wait",
+     "note": "first try hit R3’s fault"
+    },
+    {
+     "id": "R9",
+     "what": "Menu: Floating window, Split View",
+     "how": "`t_rec.py menu`",
+     "state": "wait",
+     "note": "Android on the virtual phone has no floating windows; the owner’s phone has"
+    },
+    {
+     "id": "R10",
+     "what": "Back, Home, a tap beside the cards, screen off: the list goes",
+     "how": "`t_rec.py ways_out`",
+     "state": "wait",
+     "note": "Back and screen off work; Home and beside need a longer wait"
+    },
+    {
+     "id": "R11",
+     "what": "The list from inside another app",
+     "how": "`t_rec.py from_app`",
+     "state": "run"
+    }
+   ]
+  },
+  {
+   "key": "O",
+   "name": "Opening apps",
+   "checks": [
+    {
+     "id": "O1",
+     "what": "An app grows out of its icon, no black in between",
+     "how": "`t_rec.py opening`, filmed",
+     "state": "run"
+    },
+    {
+     "id": "O2",
+     "what": "The phone app opens in its own colour, not black",
+     "how": "`t_rec.py opening`",
+     "state": "run"
+    }
+   ]
+  },
+  {
+   "key": "N",
+   "name": "Notification Center and Control Center",
+   "checks": [
+    {
+     "id": "N1",
+     "what": "Right to left goes to the Control Center, left to right goes back, no loop",
+     "how": "`t_rec.py centres`",
+     "state": "run"
+    },
+    {
+     "id": "N2",
+     "what": "Darkness and blur come together, in one soft movement",
+     "how": "`t_rec.py centres`, filmed",
+     "state": "run"
+    },
+    {
+     "id": "N3",
+     "what": "The phone’s own panel is never left open, hotspot button says how it stands",
+     "how": "`t_rec.py switch`",
+     "state": "run"
+    },
+    {
+     "id": "N4",
+     "what": "Names under every button of the Control Center, on the phone",
+     "how": "`t_rec.py centres`",
+     "state": "wait"
+    }
+   ]
+  },
+  {
+   "key": "S",
+   "name": "Status bar and pill",
+   "checks": [
+    {
+     "id": "S1",
+     "what": "Every running thing has its symbol: music, timer, call, recording, download, food, directions",
+     "how": "`t_rec.py running`, `kinds.sh`",
+     "state": "fixed",
+     "note": "white blocks and empty signs: one new source of symbols, not tried yet"
+    },
+    {
+     "id": "S2",
+     "what": "An app without a Home screen icon has a symbol too: bar, pill, card, Notification Center, lock screen",
+     "how": "new helper app",
+     "state": "fixed",
+     "note": "not tried yet"
+    },
+    {
+     "id": "S3",
+     "what": "The card of the pill and its buttons",
+     "how": "`t_pill.py`",
+     "state": "pass"
+    }
+   ]
+  },
+  {
+   "key": "V",
+   "name": "Faults in the owner’s three films (30 Dec)",
+   "checks": [
+    {
+     "id": "V0",
+     "what": "All three films looked through, picture by picture",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 12:56 AM",
+     "note": "20 faults and improvements found, V1 to V20"
+    },
+    {
+     "id": "V1",
+     "what": "White block instead of the recorder's symbol: pill, card, status bar",
+     "how": "`t_rec.py running`",
+     "state": "fixed",
+     "at": "30 Dec, 12:57 AM",
+     "note": "same repair as S1"
+    },
+    {
+     "id": "V2",
+     "what": "The pill's card shows a cut title with quotation marks",
+     "how": "`t_rec.py running`",
+     "state": "fixed",
+     "at": "30 Dec, 12:57 AM",
+     "note": "called by its plain name"
+    },
+    {
+     "id": "V3",
+     "what": "Calculator button: “The phone could not do that.”",
+     "how": "`t_rec.py switch`",
+     "state": "fail",
+     "at": "30 Dec, 12:57 AM",
+     "note": "seen on the owner's phone"
+    },
+    {
+     "id": "V4",
+     "what": "That message pushes the whole Control Center down",
+     "how": "page picture",
+     "state": "fail",
+     "at": "30 Dec, 12:57 AM",
+     "note": "it has to lie over the page"
+    },
+    {
+     "id": "V5",
+     "what": "Flight mode and hotspot: the phone's own panel is to be seen for two seconds",
+     "how": "`t_rec.py switch`, filmed",
+     "state": "fail",
+     "at": "30 Dec, 12:57 AM",
+     "note": "it needs a cover"
+    },
+    {
+     "id": "V6",
+     "what": "Dark band behind the status bar over the Control Center",
+     "how": "`t_rec.py switch`",
+     "state": "fixed",
+     "at": "30 Dec, 12:57 AM",
+     "note": "repaired after the film of 29 Dec"
+    },
+    {
+     "id": "V7",
+     "what": "Going to recent apps: bare wallpaper, then two pages through each other",
+     "how": "R2",
+     "state": "fixed",
+     "at": "30 Dec, 12:57 AM",
+     "note": "new recent apps"
+    },
+    {
+     "id": "V8",
+     "what": "Centres open in two steps: first blurred and bright, then dark",
+     "how": "N2",
+     "state": "fixed",
+     "at": "30 Dec, 12:57 AM",
+     "note": "both come together now"
+    },
+    {
+     "id": "V9",
+     "what": "Apps slide in from the right with a black gap (phone, camera, Chrome, Photos)",
+     "how": "O1, O2",
+     "state": "fixed",
+     "at": "30 Dec, 12:57 AM",
+     "note": "they grow out of the icon now"
+    },
+    {
+     "id": "V10",
+     "what": "An app opened from the App Library slides in from the right",
+     "how": "`t_rec.py opening`",
+     "state": "wait",
+     "at": "30 Dec, 12:57 AM",
+     "note": "same code as from the home screen, to be proven there"
+    },
+    {
+     "id": "V11",
+     "what": "Lock screen, clock “Middle” or “Lower”: hidden behind the wallpaper",
+     "how": "page picture",
+     "state": "fail",
+     "at": "30 Dec, 12:57 AM",
+     "note": "seen in the film"
+    },
+    {
+     "id": "V12",
+     "what": "Lock screen, clock at the top: almost half of the numbers behind the wallpaper",
+     "how": "page picture",
+     "state": "fail",
+     "at": "30 Dec, 12:57 AM",
+     "note": "seen in the film"
+    },
+    {
+     "id": "V13",
+     "what": "Lock screen editor: the chosen style and colour are out of sight when their page opens",
+     "how": "page picture",
+     "state": "fail",
+     "at": "30 Dec, 12:57 AM",
+     "note": "seen in the film"
+    },
+    {
+     "id": "V14",
+     "what": "Settings → Lock screen → Customize: two pages show through each other",
+     "how": "page picture",
+     "state": "fail",
+     "at": "30 Dec, 12:57 AM",
+     "note": "seen in the film"
+    }
+   ]
+  },
+  {
+   "key": "A",
+   "name": "The APK",
+   "checks": [
+    {
+     "id": "A1",
+     "what": "The bulk run as a whole: no crash, no “not responding”, no error in the phone’s log",
+     "how": "`t_rec.py` and `stress.py`",
+     "state": "wait"
+    },
+    {
+     "id": "A2",
+     "what": "APK built and its link sent",
+     "how": "`android-apk.yml` (the owner allowed it: when all tests have passed)",
+     "state": "wait"
+    }
+   ]
+  }
+ ]
+}
