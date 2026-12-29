@@ -1,27 +1,15 @@
 package com.mysoftwares.dialer
 
 import android.content.Intent
-import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
-import androidx.appcompat.app.AppCompatDelegate
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
 import com.facebook.react.defaults.DefaultReactActivityDelegate
 import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnabled
 import com.mysoftwares.dialer.bridge.BridgeEvents
-import com.mysoftwares.dialer.data.AppPrefs
 
 class DialerActivity : ReactActivity() {
-
-    override fun onCreate(state: Bundle?) {
-        // The launcher around it is dark throughout, and Android would take this page for dark as well until its own
-        // settings are read: it opened black. As chosen here, or as the phone is.
-        val chosen = AppPrefs.themeMode(this)
-        val phoneIsDark = applicationContext.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-        delegate.localNightMode = if (chosen == 1 || chosen != 2 && phoneIsDark) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
-        super.onCreate(state)
-    }
 
     override fun onResume() {
         super.onResume()

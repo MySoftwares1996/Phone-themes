@@ -162,7 +162,6 @@ class NotificationCenterService : NotificationListenerService() {
             "packageName" to sbn.packageName,
             // For apps with no home screen icon (Android's own), which the launcher's app list does not name.
             "appName" to appLabel(context, sbn.packageName).takeIf { it != sbn.packageName },
-            "icon" to signOf(context, sbn),
             "title" to (if (blank) appLabel(context, sbn.packageName) else (title ?: "")),
             "text" to (if (blank) "Tap to open" else (text ?: "")),
             "postTime" to sbn.postTime.toDouble(),
@@ -244,24 +243,6 @@ class NotificationCenterService : NotificationListenerService() {
         service.currentRanking.getRanking(sbn.key, ranking) &&
           ranking.channel?.lockscreenVisibility == Notification.VISIBILITY_SECRET
       }.getOrDefault(false)
-    }
-
-    /** The picture for the card of an app without an icon on the home screen, the same as beside the time; null for all others. */
-    private fun signOf(context: Context, sbn: StatusBarNotification): String? {
-      if (AppIcons.isKnown(context, sbn.packageName)) return null
-      return runCatching {
-        val made = AppIcons.of(context, sbn.packageName, sbn.notification, (42 * context.resources.displayMetrics.density).toInt().coerceIn(84, 168))
-        synchronized(signs) {
-          signs.getOrPut(made) {
-            val out = ByteArrayOutputStream()
-            made.compress(Bitmap.CompressFormat.PNG, 100, out)
-            "data:image/png;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
-          }
-        }
-      }.getOrNull()
-    }
-    private val signs = object : LinkedHashMap<Bitmap, String>(16, 0.75f, true) {
-      override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Bitmap, String>?) = size > 24
     }
 
     private fun appLabel(context: Context, packageName: String): String = try {

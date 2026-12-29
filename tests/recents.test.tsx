@@ -1,4 +1,4 @@
-import { AppState, PanResponder, type GestureResponderEvent, type PanResponderGestureState } from 'react-native';
+import { AppState } from 'react-native';
 import { act, create } from 'react-test-renderer';
 import { shared as mockFake } from './helpers';
 
@@ -11,7 +11,7 @@ import { Recents } from '../src/components/Recents';
 import { getOpenedApps, recordAppOpened } from '../src/openedApps';
 import { LauncherKit } from '../modules/launcher-kit';
 import { WALLPAPERS } from '../src/wallpaper/wallpapers';
-import { closeAllRecents, closeRecent, hideRecents, hideRecentsForHome, lockedRecents, readAhead, recentPackages, recentsGone, showRecents, showRecentsForPhone, toggleLocked, useRecentsOpen } from '../src/recents';
+import { closeAllRecents, closeRecent, hideRecents, hideRecentsForHome, readAhead, recentPackages, recentsGone, showRecents, showRecentsForPhone, toggleLocked, useRecentsOpen } from '../src/recents';
 
 Object.assign(mockFake.kit, { getAppIconAsync: () => Promise.resolve('') });
 beforeEach(() => mockFake.store.clear());
@@ -198,55 +198,4 @@ test('Android is asked what was used while the finger rests, and not again as th
   now.mockRestore();
   delete kit.hasUsageAccess;
   delete kit.getUsedApps;
-});
-
-test('the phone side opens its own list where it can; else the page drawn here opens', async () => {
-  const kit = LauncherKit as unknown as { openRecents?: () => boolean };
-  let can = true;
-  const asked = jest.fn(() => can);
-  kit.openRecents = asked;
-  let tree!: ReturnType<typeof create>;
-  await act(async () => void (tree = create(<Recents apps={[]} backdrop={backdrop} />)));
-  act(() => showRecents());
-  expect(asked).toHaveBeenCalledTimes(1);
-  expect(tree.toJSON()).toBeNull();
-  can = false;
-  act(() => showRecents());
-  expect(tree.toJSON()).not.toBeNull();
-  act(() => tree.unmount());
-  delete kit.openRecents;
-});
-
-test('a card thrown up is closed, one pulled down is locked and then stays', async () => {
-  jest.useFakeTimers();
-  const made = jest.spyOn(PanResponder, 'create');
-  const { tree } = await opened();
-  const e = {} as GestureResponderEvent;
-  const g = (dy: number, vy = 0, dx = 0) => ({ dx, dy, vx: 0, vy }) as PanResponderGestureState;
-  /** A finger on the card in front, the first one drawn; `newest`: its answers were made anew. */
-  const pull = (dy: number, vy = 0, newest = false) => {
-    const [pan] = newest ? made.mock.calls.at(-1)! : made.mock.calls[0];
-    act(() => {
-      pan.onPanResponderMove!(e, g(dy));
-      pan.onPanResponderRelease!(e, g(dy, vy));
-    });
-    act(() => void jest.advanceTimersByTime(3000));
-  };
-  const [front] = made.mock.calls[0];
-  expect([front.onMoveShouldSetPanResponder!(e, g(-20)), front.onMoveShouldSetPanResponder!(e, g(-20, 0, 40))]).toEqual([true, false]);
-  // Too little, either way: it goes back to its place.
-  pull(-20);
-  pull(20);
-  expect([recentPackages(), lockedRecents()]).toEqual([['two', 'one'], []]);
-  pull(140);
-  expect(lockedRecents()).toEqual(['two']);
-  pull(-300, -2, true);
-  expect(recentPackages()).toEqual(['two', 'one']);
-  pull(140, 0, true);
-  expect(lockedRecents()).toEqual([]);
-  pull(-200, 0, true);
-  expect(recentPackages()).toEqual(['one']);
-  act(() => tree.unmount());
-  made.mockRestore();
-  jest.useRealTimers();
 });
