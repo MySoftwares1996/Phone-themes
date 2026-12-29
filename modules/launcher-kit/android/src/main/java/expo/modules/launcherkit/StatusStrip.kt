@@ -70,6 +70,7 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
   private val readings = StatusReadings(service) { view?.now = it }
   private val island = Island(service, this)
   private val running = Running(service, this)
+  private var look = BarLook()
   private var started = false
   private var view: StatusStripView? = null
   /** Bars that another has taken the place of, still up until that one is drawn. */
@@ -110,14 +111,27 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     // The strips at the top edge come and go with it, and what lies on top is touched first.
     if (key == "setting:${TopSwipe.SETTING}") main.postDelayed({ touchable(true) }, 100)
     if (key == "setting:pillHidden") running.read()
-    if (key == "setting:$DOWN") main.post {
-      view?.middle = middle(view?.hole)
-      posed()
-    }
+    if (key == "setting:${BarLook.SETTING}") main.post(::looks)
+  }
+
+  /** The person's own choices, as they are now. */
+  private fun looks() {
+    val next = BarLook.read(prefs)
+    if (next == look) return
+    look = next
+    island.look = next
+    running.look = next
+    running.read()
+    view?.look = next
+    view?.middle = middle(view?.hole)
+    posed()
+    refresh()
   }
 
   fun start() {
     started = true
+    looks()
+    island.settle()
     prefs.registerOnSharedPreferenceChangeListener(changed)
     OwnScreens.strip = this
     OwnScreens.install(service)
@@ -156,6 +170,8 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
       if (working) {
         keep(OWN_MS)
         watch(it)
+        // Begun again under an open centre: what is behind that is not known any more, and Android's bar is not to be seen.
+        if (it is PanelActivity && latest == null) latest = Look(null, Color.rgb(28, 26, 32), false)
       }
     }
     refresh()
@@ -214,6 +230,8 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     val made = StatusStripView(service, island)
     made.bar = size.bar
     made.now = readings.now
+    made.look = look
+    made.many = many
     made.apps = icons
     made.hole = camera()
     made.middle = middle(made.hole)
@@ -253,6 +271,7 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
   /** Everything that runs, and the icons of the apps with a notification. */
   private var all: List<Act> = emptyList()
   private var icons: List<Pic> = emptyList()
+  private var many = 0
   private var pad: Pad? = null
 
   /** The calls of the launcher's own phone app stand in the bar: no other pill for them is needed. */
@@ -271,9 +290,11 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     touchable()
   }
 
-  override fun waiting(icons: List<Pic>) {
+  override fun waiting(icons: List<Pic>, many: Int) {
     this.icons = icons
+    this.many = many
     view?.apps = icons
+    view?.many = many
   }
 
   override fun wake() {
@@ -354,7 +375,7 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
   /** Whether a finger came down on it. */
   fun press(x: Float, y: Float): Boolean {
     if (view == null || mode == Mode.AWAY || !island.covers(x, y)) return false
-    island.held(true)
+    island.held(true, x)
     return true
   }
 
@@ -870,7 +891,8 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
       }
       if (next == Mode.SOLID) look(0, 350)
     }
-    readings.awake(mode != Mode.AWAY)
+    // Nothing is counted for a speed nobody sees.
+    readings.awake(mode != Mode.AWAY && look.speed)
     // Nothing is told on the lock screen or beside a film, and there is no pill when the screen lies on its side.
     island.shy = mode == Mode.AWAY || !v.upright || locked()
     if (mode == Mode.AWAY || island.shy != wasShy) touchable()
@@ -1149,15 +1171,14 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
    * How far down the middle of the bar is, and of the pill round the camera, in pixels. The rectangle a phone gives for its
    * camera often begins at the screen's very edge, so the middle of that is above the camera's own, which then sticks out
    * under the pill: all of it goes a little lower, but stays in the bar. Where the phone tells the hole's real shape, no
-   * higher than that. A number of dp kept as "pillDown" goes before all this.
+   * higher than that. From there the person can move it ([BarLook.down]).
    */
   private fun middle(hole: RectF?): Float {
     val u = barUnit(size.bar, density)
     val said = hole?.centerY()?.takeIf { it > size.bar * 0.25f && it < size.bar * 0.75f } ?: (size.bar / 2f)
-    val own = prefs.getString("setting:$DOWN", null)?.toFloatOrNull()
-    if (own != null) return said + own.coerceIn(-8f, 16f) * u
     val low = minOf(said + DOWN_DP * u, maxOf(said, size.bar - (PILL_HALF + PILL_EDGE) * u))
-    return maxOf(low, hole?.let(::lens) ?: 0f)
+    val place = maxOf(low, hole?.let(::lens) ?: 0f)
+    return maxOf(place + look.down * u, minOf(place, (PILL_HALF + PILL_EDGE) * u))
   }
 
   /** The middle of the hole's real shape, where Android tells it and it does not hang on the screen's edge. */
@@ -1172,8 +1193,7 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
 
   companion object {
     const val SETTING = "statusBar"
-    /** How much lower than the middle of the camera's rectangle, in dp; without it [DOWN_DP]. */
-    private const val DOWN = "pillDown"
+    /** How much lower than the middle of the camera's rectangle, in dp. */
     private const val DOWN_DP = 4f
     private const val TAG = "PhoneThemes"
     /** Lighter than this: black words. */

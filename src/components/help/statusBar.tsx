@@ -1,0 +1,178 @@
+import { useMemo } from 'react';
+import { View } from 'react-native';
+
+import { Text } from '../../design/systemFont';
+import { useInstalledApps } from '../../hooks/useInstalledApps';
+import { themed } from '../../pixel/md';
+import { DIALER_ID } from '../../recents';
+import { BAR_CHOICES, PILL_KINDS, PLACES, showInPill, useBarLook, usePillApps, type BarLook, type PillKind } from '../../settings/barLook';
+import { useKept } from '../../settings/kept';
+import { SmallIcon } from './AppList';
+import { Choice } from './choice';
+import { Go } from './Go';
+import { OneMoreStep, StatusBarSwitch, useService } from './service';
+import { CARD, Card, Footer, Heading, Hero, INK, SwitchRow, TINTS, type IconName } from './ui';
+
+const PERCENT: Record<BarLook['percent'], string> = { off: 'Off', in: 'Inside', out: 'Outside' };
+const APPS: Record<BarLook['apps'], string> = { icons: 'Icons', count: 'Number only', off: 'Off' };
+const SIZE: Record<BarLook['size'], string> = { small: 'Small', normal: 'Normal', large: 'Large' };
+const PLACE: Record<number, string> = { [-4]: 'Highest', [-2]: 'Higher', 0: 'Normal', 2: 'Lower', 4: 'Lowest' };
+const PILL: Record<BarLook['pill'], string> = { always: 'Always', busy: 'When in use', off: 'Off' };
+const LENGTH: Record<BarLook['length'], string> = { short: 'Short', normal: 'Normal', long: 'Long' };
+const EDGE: Record<BarLook['edge'], string> = { off: 'None', thin: 'Thin', strong: 'Strong' };
+const TAP: Record<BarLook['tap'], string> = { card: 'Open the card', app: 'Open the app' };
+const KINDS: Record<PillKind, { title: string; icon: IconName; tint: string }> = {
+  music: { title: 'Music', icon: 'musical-notes', tint: TINTS.red },
+  calls: { title: 'Phone calls', icon: 'call', tint: TINTS.green },
+  timers: { title: 'Timers and recordings', icon: 'timer', tint: TINTS.orange },
+  downloads: { title: 'Downloads', icon: 'arrow-down-circle', tint: TINTS.blue },
+  directions: { title: 'Directions', icon: 'navigate', tint: TINTS.cyan },
+  live: { title: 'Food, cabs and scores', icon: 'fast-food', tint: TINTS.yellow },
+};
+
+/** The battery as each choice shows it. */
+function BatteryPicture({ percent }: { percent: BarLook['percent'] }) {
+  return (
+    <View style={styles.battery}>
+      {percent === 'out' && <Text style={styles.number}>80%</Text>}
+      <View style={styles.shape}>
+        <View style={styles.level} />
+        {percent === 'in' && <Text style={[styles.number, styles.inside]}>80</Text>}
+      </View>
+      <View style={styles.nub} />
+    </View>
+  );
+}
+
+/** Settings → iPhone status bar. The bar itself is at the top of the screen all the while and shows each choice. */
+export function StatusBarSettings() {
+  const on = useKept('statusBar') !== 'off';
+  const [allowed] = useService();
+  const [look, change] = useBarLook();
+  return (
+    <>
+      <Card icons>
+        <StatusBarSwitch />
+        {on && !allowed && <OneMoreStep />}
+      </Card>
+      {on && (
+        <>
+          <Card icons>
+            <Choice
+              title="Battery percentage"
+              icon="battery-half"
+              tint={TINTS.green}
+              options={BAR_CHOICES.percent}
+              value={look.percent}
+              name={(p) => PERCENT[p]}
+              picture={(p) => <BatteryPicture percent={p} />}
+              onChange={(percent) => change({ percent })}
+            />
+            <Choice title="Notification icons" icon="notifications" tint={TINTS.red} options={BAR_CHOICES.apps} value={look.apps} name={(a) => APPS[a]} onChange={(apps) => change({ apps })} />
+            <SwitchRow title="Internet speed" subtitle="KB/s beside the time" icon="speedometer" tint={TINTS.blue} value={look.speed} onValueChange={(speed) => change({ speed })} />
+            <SwitchRow title="Second SIM" subtitle="Shows its signal too" icon="cellular" tint={TINTS.teal} value={look.second} onValueChange={(second) => change({ second })} />
+          </Card>
+          <Card icons>
+            <Choice title="Size" icon="text" tint={TINTS.violet} options={BAR_CHOICES.size} value={look.size} name={(s) => SIZE[s]} onChange={(size) => change({ size })} />
+            <Choice
+              title="Height"
+              note="Choose a lower one if the front camera sticks out under the black pill."
+              icon="swap-vertical"
+              tint={TINTS.cyan}
+              options={PLACES}
+              value={look.down as (typeof PLACES)[number]}
+              name={(p) => PLACE[p]}
+              onChange={(down) => change({ down })}
+            />
+            <Go page="pill" title="Black pill" value={PILL[look.pill]} icon="ellipse" tint={TINTS.dark} />
+          </Card>
+          <Footer>The bar at the top of the screen shows each choice at once.</Footer>
+        </>
+      )}
+    </>
+  );
+}
+
+/** Settings → iPhone status bar → Black pill. */
+export function PillSettings() {
+  const [look, change] = useBarLook();
+  const { hidden } = usePillApps();
+  return (
+    <>
+      <Card icons>
+        <Choice
+          title="Show the pill"
+          note="“When in use”: it comes when something runs, such as music or a timer."
+          icon="eye"
+          tint={TINTS.blue}
+          options={BAR_CHOICES.pill}
+          value={look.pill}
+          name={(p) => PILL[p]}
+          onChange={(pill) => change({ pill })}
+        />
+        {look.pill !== 'off' && <Choice title="Length" icon="resize" tint={TINTS.violet} options={BAR_CHOICES.length} value={look.length} name={(l) => LENGTH[l]} onChange={(length) => change({ length })} />}
+        {look.pill !== 'off' && <Choice title="Light edge" icon="ellipse-outline" tint={TINTS.grey} options={BAR_CHOICES.edge} value={look.edge} name={(e) => EDGE[e]} onChange={(edge) => change({ edge })} />}
+        {look.pill !== 'off' && (
+          <Choice
+            title="When you tap it"
+            note="With “Open the app”, touch and hold opens the card."
+            icon="finger-print"
+            tint={TINTS.orange}
+            options={BAR_CHOICES.tap}
+            value={look.tap}
+            name={(t) => TAP[t]}
+            onChange={(tap) => change({ tap })}
+          />
+        )}
+        {look.pill !== 'off' && <SwitchRow title="Say what starts" subtitle="The pill grows for a moment" icon="chatbubble" tint={TINTS.green} value={look.tells} onValueChange={(tells) => change({ tells })} />}
+      </Card>
+      {look.pill !== 'off' && (
+        <>
+          <Heading>What it shows</Heading>
+          <Card icons>
+            {PILL_KINDS.map((kind) => (
+              <SwitchRow
+                key={kind}
+                {...KINDS[kind]}
+                value={!look.hides.includes(kind)}
+                onValueChange={(shown) => change({ hides: PILL_KINDS.filter((k) => (k === kind ? !shown : look.hides.includes(k))) })}
+              />
+            ))}
+          </Card>
+          <Card icons>
+            <Go page="pillApps" title="Apps" value={hidden.length ? `${hidden.length} off` : 'All'} icon="apps" tint={TINTS.cyan} />
+          </Card>
+        </>
+      )}
+    </>
+  );
+}
+
+/** Settings → iPhone status bar → Black pill → Apps: those that were in it so far, each with a switch. */
+export function PillApps() {
+  const { seen, hidden } = usePillApps();
+  const { apps } = useInstalledApps();
+  const names = useMemo(() => new Map([...apps.map((a) => [a.packageName, a.label] as const), [DIALER_ID, 'Phone']]), [apps]);
+  // The one that was in it last comes first. An app that is gone from the phone has no name.
+  const listed = [...new Set([...[...seen].reverse(), ...hidden])].filter((p) => names.has(p));
+  if (!listed.length) return <Hero icon="apps" tint={TINTS.cyan} title="No app yet" note="Every app that has been in the pill is listed here." />;
+  return (
+    <>
+      <Card icons>
+        {listed.map((p) => (
+          <SwitchRow key={p} title={names.get(p)!} left={<SmallIcon packageName={p} />} value={!hidden.includes(p)} onValueChange={(on) => showInPill(p, on)} />
+        ))}
+      </Card>
+      <Footer>Apps are listed here once they have been in the pill.</Footer>
+    </>
+  );
+}
+
+const styles = themed(() => ({
+  battery: { width: 74, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 3 },
+  shape: { width: 34, height: 18, borderRadius: 6, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: `${INK}55` },
+  level: { position: 'absolute', left: 0, top: 0, bottom: 0, width: '80%', backgroundColor: INK },
+  nub: { width: 3, height: 7, marginLeft: -1, borderTopRightRadius: 3, borderBottomRightRadius: 3, backgroundColor: `${INK}55` },
+  number: { color: INK, fontSize: 14, fontWeight: '600' },
+  inside: { color: CARD, fontSize: 13, lineHeight: 17, fontWeight: '700' },
+}));

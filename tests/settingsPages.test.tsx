@@ -212,11 +212,14 @@ test('one centre switched off leaves the swipe to the other; both off give it ba
   expect(swipe()).toBe('on');
 });
 
-test('the switches of the first page: the status bar, and Bank mode', async () => {
-  expect(s.isOn('iPhone status bar')).toBe(true);
-  await s.tap('iPhone status bar');
+test('the status bar: on or off on a page of its own, and Bank mode on the first one', async () => {
+  await s.go('iPhone status bar', 'iPhone status bar');
+  expect(s.isOn('iPhone status bar')).toBe(false);
   expect(mockFake.store.get('statusBar')).toBe('off');
+  // Switched off, there is nothing to choose about it.
+  expect(s.named('Battery percentage')).toBeUndefined();
   expect(mockCalls).toEqual([]);
+  await s.tap('Back');
   const said = jest.spyOn(ToastAndroid, 'show').mockImplementation(() => {});
   await s.tap('Bank mode');
   expect(said).toHaveBeenCalledWith(expect.stringContaining('Bank mode on'), expect.anything());
@@ -227,8 +230,55 @@ test('the switches of the first page: the status bar, and Bank mode', async () =
   // Off on purpose: nothing for the first page to complain about.
   expect(s.named('Finish setup')).toBeUndefined();
   // Turning something on that needs the service leads to Android's page for it.
-  await s.tap('iPhone status bar');
+  await s.go('iPhone status bar', 'iPhone status bar');
   expect(mockCalls).toEqual(['off', 'service']);
+});
+
+const barLook = () => JSON.parse(mockFake.store.get('barLook') ?? '{}');
+
+test('the status bar: the battery’s number, the icons, the speed, the second SIM, size and height', async () => {
+  await s.tap('iPhone status bar');
+  // Nothing chosen: nothing kept, and it is as it comes.
+  expect(mockFake.store.get('barLook')).toBeUndefined();
+  expect(s.shows('Off')).toBe(true);
+  await s.go('Battery percentage', 'Inside');
+  expect(barLook().percent).toBe('in');
+  await s.go('Battery percentage', 'Outside');
+  expect(barLook().percent).toBe('out');
+  await s.go('Battery percentage', 'Off', 'Notification icons', 'Number only', 'Size', 'Large', 'Height', 'Lower', 'Internet speed', 'Second SIM');
+  expect(barLook()).toMatchObject({ percent: 'off', apps: 'count', size: 'large', down: 2, speed: false, second: false });
+  expect(s.isOn('Internet speed')).toBe(false);
+});
+
+test('the pill: when it is there, how it looks, what a tap does and what it shows', async () => {
+  await s.go('iPhone status bar', 'Black pill', 'Show the pill', 'When in use', 'Length', 'Long', 'Light edge', 'Strong', 'When you tap it', 'Open the app', 'Say what starts', 'Downloads');
+  expect(s.title()).toBe('Black pill');
+  expect(barLook()).toMatchObject({ pill: 'busy', length: 'long', edge: 'strong', tap: 'app', tells: false, hides: ['downloads'] });
+  await s.go('Music', 'Downloads');
+  expect(barLook().hides).toEqual(['music']);
+  // Without a pill there is nothing more to choose.
+  await s.go('Show the pill', 'Off');
+  expect(barLook().pill).toBe('off');
+  expect(s.named('Length')).toBeUndefined();
+  expect(s.named('Music')).toBeUndefined();
+});
+
+test('the pill: each app that was in it can be left out', async () => {
+  await s.go('iPhone status bar', 'Black pill', 'Apps');
+  expect(s.shows('No app yet')).toBe(true);
+  await s.go('Back', 'Back', 'Back');
+  // The Android side writes the apps it has shown; one that is gone from the phone is not listed.
+  mockFake.store.set('pillSeen', 'p,gone.from.phone,q,launcherkit.dialer');
+  await s.go('iPhone status bar', 'Black pill', 'Apps');
+  expect([s.isOn('Chat'), s.isOn('Notes'), s.isOn('Phone')]).toEqual([true, true, true]);
+  expect(s.shows('gone.from.phone')).toBe(false);
+  await s.tap('Chat');
+  expect(JSON.parse(mockFake.store.get('pillHidden')!)).toEqual(['p']);
+  expect(s.isOn('Chat')).toBe(false);
+  await s.tap('Back');
+  expect(s.shows('1 off')).toBe(true);
+  await s.go('Apps', 'Chat');
+  expect(JSON.parse(mockFake.store.get('pillHidden')!)).toEqual([]);
 });
 
 test('the lock screen: what is chosen here counts for every saved one', async () => {

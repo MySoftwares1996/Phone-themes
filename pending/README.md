@@ -7,14 +7,22 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 
 Nothing.
 
+## In the APK the owner asked for on 29 Dec (the fourth that day)
+
+OTA updates from this code reach only that APK (fingerprint `b4385aef94891e74c85628199b01a669e021614b`).
+- Choices for the status bar and the pill, in Settings → iPhone status bar (and Black pill, and Apps there). They are kept
+  as one text, `setting:barLook`, which `BarLook.kt` reads; `src/settings/barLook.ts` writes it. Nothing chosen is the look
+  the owner approved. A later choice of the same kind can be added by an air update only where `BarLook.kt` knows its word.
+- `setting:pillDown` is gone: the height is one of the choices (`down`).
+- Begun again under an open Notification Center or Control Center, the bar no longer lets Android's show through.
+
 ## In the APK the owner asked for on 29 Dec (the third that day)
 
-OTA updates from this code reach only that APK (fingerprint `c5d05234430fda54baa64815ea8b25d1366ec482`). The owner approved the look on the page "Black pill preview":
+That APK has the fingerprint `c5d05234430fda54baa64815ea8b25d1366ec482`. The owner approved the look on the page "Black pill preview":
 - A thin light line goes round the black pill, the round one beside it, the open card and the round ones under it: black on
   the dark wallpapers could not be told from them.
 - The whole bar (time, icons and pill) sits 4 dp lower, so that the camera no longer sticks out under the pill; where the
-  phone tells the hole's real shape and that is lower still, as low as that. `setting:pillDown` (dp, not in Settings yet)
-  goes before it: an air update can set another height or bring a switch for it.
+  phone tells the hole's real shape and that is lower still, as low as that.
 - With the status bar switched off and on again, the pill and the apps' icons could stop following what runs (`Running.kt`).
 - The small round ones under the open music card are no longer cut off on a phone with a much taller status bar.
 - Timers, stopwatches and recorders of any clock app show in the pill (`Running.kt`). Google's Clock does not mark its timer

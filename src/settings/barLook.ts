@@ -1,0 +1,95 @@
+import { useCallback, useMemo } from 'react';
+
+import { readKept, setKept, useKept } from './kept';
+
+/**
+ * How a person wants the status bar and the black pill: one text, which the Android side (BarLook.kt) reads as well and
+ * shows at once. Each list is in the order it is offered in; how it comes is in DEFAULTS.
+ */
+export const BAR_CHOICES = {
+  /** The battery's number. */
+  percent: ['off', 'in', 'out'],
+  size: ['small', 'normal', 'large'],
+  /** The apps with a notification. */
+  apps: ['icons', 'count', 'off'],
+  pill: ['always', 'busy', 'off'],
+  length: ['short', 'normal', 'long'],
+  /** The pill's light line. */
+  edge: ['off', 'thin', 'strong'],
+  /** What a tap on the pill opens. */
+  tap: ['card', 'app'],
+} as const;
+
+/** What can be in the pill. */
+export const PILL_KINDS = ['music', 'calls', 'timers', 'downloads', 'directions', 'live'] as const;
+export type PillKind = (typeof PILL_KINDS)[number];
+
+/** So many dp lower than it comes; higher where it is less than 0. */
+export const PLACES = [-4, -2, 0, 2, 4] as const;
+
+type Choices = { [K in keyof typeof BAR_CHOICES]: (typeof BAR_CHOICES)[K][number] };
+export type BarLook = Choices & {
+  /** How fast the internet goes. */
+  speed: boolean;
+  /** The other SIM's signal. */
+  second: boolean;
+  /** The pill grows for a moment as something begins. */
+  tells: boolean;
+  down: number;
+  /** What is not to be in the pill. */
+  hides: PillKind[];
+};
+
+const DEFAULTS: BarLook = {
+  percent: 'off', size: 'normal', apps: 'icons', pill: 'always', length: 'normal', edge: 'thin', tap: 'card',
+  speed: true, second: true, tells: true, down: 0, hides: [],
+};
+
+const KEY = 'barLook';
+/** The apps that are not to be in the pill, and those that were in it so far (the Android side writes that one). */
+const HIDDEN = 'pillHidden';
+const SEEN = 'pillSeen';
+
+/** Anything damaged or unknown in it counts as not chosen. */
+export function readBarLook(text: string): BarLook {
+  let said: Record<string, unknown> = {};
+  try {
+    said = (JSON.parse(text || '{}') as Record<string, unknown> | null) ?? {};
+  } catch {
+    // As it comes.
+  }
+  const look: Record<string, unknown> = { ...DEFAULTS };
+  for (const [name, all] of Object.entries(BAR_CHOICES)) if ((all as readonly unknown[]).includes(said[name])) look[name] = said[name];
+  for (const name of ['speed', 'second', 'tells']) if (typeof said[name] === 'boolean') look[name] = said[name];
+  if ((PLACES as readonly unknown[]).includes(said.down)) look.down = said.down;
+  if (Array.isArray(said.hides)) look.hides = PILL_KINDS.filter((k) => (said.hides as unknown[]).includes(k));
+  return look as BarLook;
+}
+
+export function useBarLook() {
+  const text = useKept(KEY);
+  const look = useMemo(() => readBarLook(text), [text]);
+  const change = useCallback((patch: Partial<BarLook>) => setKept(KEY, JSON.stringify({ ...readBarLook(readKept(KEY)), ...patch })), []);
+  return [look, change] as const;
+}
+
+function listOf(text: string): string[] {
+  try {
+    const list: unknown = JSON.parse(text || '[]');
+    return Array.isArray(list) ? list.filter((p) => typeof p === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/** The apps seen in the pill so far, and which of them are not wanted there. */
+export function usePillApps() {
+  const seen = useKept(SEEN);
+  const hidden = useKept(HIDDEN);
+  return useMemo(() => ({ seen: seen.split(',').filter(Boolean), hidden: listOf(hidden) }), [seen, hidden]);
+}
+
+export function showInPill(packageName: string, on: boolean) {
+  const others = listOf(readKept(HIDDEN)).filter((p) => p !== packageName);
+  setKept(HIDDEN, JSON.stringify(on ? others : [...others, packageName]));
+}

@@ -31,6 +31,7 @@ import { SaveRestore } from './help/saveRestore';
 import { SettingsFound } from './help/search';
 import { About } from './help/sections';
 import { SetupCheck } from './help/setupCheck';
+import { PillApps, PillSettings, StatusBarSettings } from './help/statusBar';
 import { ThemeSettings } from './help/themes';
 import { INK, PAGE, styles } from './help/ui';
 import { WallpaperSettings } from './help/wallpaper';
@@ -57,6 +58,9 @@ const PAGES: Record<SettingsPage, Page> = {
   recents: { title: 'Recent apps', draw: () => <RecentsSettings /> },
   work: { title: 'Work screen', draw: () => <WorkSettings /> },
   widgets: { title: 'Widgets', draw: (_, { onAddWidgets }) => <WidgetSettings onAdd={onAddWidgets} /> },
+  statusBar: { title: 'iPhone status bar', draw: () => <StatusBarSettings /> },
+  pill: { title: 'Black pill', draw: () => <PillSettings /> },
+  pillApps: { title: 'Apps in the pill', draw: () => <PillApps /> },
   lock: { title: 'Lock screen', draw: () => <LockScreenSettings /> },
   lockNotes: { title: 'Notifications', draw: () => <LockNotes /> },
   emergency: { title: 'Emergency card', draw: () => <EmergencySettings /> },

@@ -46,8 +46,8 @@ internal class Running(private val context: Context, private val told: Told) {
   interface Told {
     /** Everything that runs now, the oldest first. [quiet]: it ran before anyone looked. */
     fun running(acts: List<Act>, quiet: Boolean)
-    /** The icons of the apps with a notification, the newest first. */
-    fun waiting(icons: List<Pic>)
+    /** The icons of the apps with a notification, the newest first, and how many notifications that are. */
+    fun waiting(icons: List<Pic>, many: Int)
   }
 
   /** One notification, as far as the bar needs it. */
@@ -57,6 +57,8 @@ internal class Running(private val context: Context, private val told: Told) {
     /** Android would show an icon for it too. */
     val seen: Boolean,
     val at: Long,
+    /** Only the head of a group: what is in it comes by itself. */
+    val head: Boolean,
     val media: Boolean,
     val cover: Bitmap?,
     val icon: Pic?,
@@ -118,7 +120,7 @@ internal class Running(private val context: Context, private val told: Told) {
     thread = null
     main.post {
       told.running(emptyList(), true)
-      told.waiting(emptyList())
+      told.waiting(emptyList(), 0)
     }
   }
 
@@ -172,7 +174,8 @@ internal class Running(private val context: Context, private val told: Told) {
     // The same thing goes on: it does not begin anew with every word its app changes.
     val since = before?.takeIf { it.act?.id == act?.id }?.since ?: SystemClock.elapsedRealtime()
     notes[sbn.key] = Note(
-      app, sbn.isOngoing, seen && (sbn.packageName != context.packageName || !sbn.isOngoing), sbn.postTime, media,
+      app, sbn.isOngoing, seen && (sbn.packageName != context.packageName || !sbn.isOngoing), sbn.postTime,
+      sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0, media,
       if (media) runCatching { pictureOf(sbn.notification) }.getOrNull() else null,
       if (seen) small(app, sbn.notification) else null, act, since,
     )
@@ -293,6 +296,13 @@ internal class Running(private val context: Context, private val told: Told) {
     val kind = ongoing && (guides || n.category in KINDS || (clock && TIMERS.containsMatchIn(all)))
     if (!(call || recording || a.timed || a.part >= 0 || a.busy || a.value.isNotEmpty() || live || kind)) return null
 
+    a.kind = when {
+      call -> "calls"
+      recording || a.timed -> "timers"
+      guides -> "directions"
+      a.steps == 0 && !live && (a.part >= 0 || a.busy) -> "downloads"
+      else -> "live"
+    }
     // One of each kind for an app: ten downloads are one ring.
     a.id = app + when {
       recording -> "/recording"
@@ -610,6 +620,7 @@ internal class Running(private val context: Context, private val told: Told) {
 
     val a = Act("music/$app")
     a.app = app
+    a.kind = "music"
     a.title = title.ifEmpty { label(app) }
     a.text = meta.text(MediaMetadata.METADATA_KEY_ARTIST, MediaMetadata.METADATA_KEY_ALBUM_ARTIST, MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)
     a.icon = p.pic
@@ -681,10 +692,11 @@ internal class Running(private val context: Context, private val told: Told) {
     due = Long.MAX_VALUE
     val now = SystemClock.elapsedRealtime()
     val hidden = hidden()
+    val look = look
     val byId = LinkedHashMap<String, Act>()
     for ((_, note) in notes.entries.sortedBy { it.value.since }) {
       val a = note.act ?: continue
-      if (a.app in hidden) continue
+      if (a.app in hidden || !look.shows(a.kind)) continue
       a.since = note.since
       // The app writes this clock itself and has stopped doing so: it stands still where it was last seen.
       if (a.written > 0 && a.clock != 0L) {
@@ -703,29 +715,33 @@ internal class Running(private val context: Context, private val told: Told) {
       } - (now - note.since)
       if (wait > 0) again(wait) else byId[a.id] = a.also { byId[a.id]?.let { before -> it.since = before.since } }
     }
-    val song = music()?.takeIf { it.app !in hidden }
+    val song = if (look.shows("music")) music()?.takeIf { it.app !in hidden } else null
     val acts = (byId.values + listOfNotNull(song)).sortedBy { it.since }
     remember(acts)
 
     val shown = byId.keys
-    val waiting = notes.values.filter { it.seen && it.icon != null && (it.act == null || it.act.id !in shown) && !(it.media && song?.app == it.app) }
-      .sortedWith(compareBy<Note> { it.ongoing }.thenByDescending { it.at }).distinctBy { it.app }.take(12).mapNotNull { it.icon }
+    val rest = notes.values.filter { it.seen && it.icon != null && (it.act == null || it.act.id !in shown) && !(it.media && song?.app == it.app) }
+    val waiting = rest.sortedWith(compareBy<Note> { it.ongoing }.thenByDescending { it.at }).distinctBy { it.app }.take(12).mapNotNull { it.icon }
+    val many = rest.groupBy { it.app }.values.sumOf { of -> of.count { !it.head }.coerceAtLeast(1) }
     val first = quiet
     quiet = false
     main.post {
       if (current !== this) return@post
       told.running(acts, first)
-      told.waiting(waiting)
+      told.waiting(waiting, many)
     }
   }
 
-  // ---- Apps the person does not want in the pill (no switch for it yet: an air update can bring one) ----
+  // ---- What the person does not want in the pill ----
+
+  /** Set on the main thread; followed by a [read]. */
+  @Volatile var look = BarLook()
 
   private val prefs = context.getSharedPreferences("launcher_kit", Context.MODE_PRIVATE)
   private val known = LinkedHashSet<String>(prefs.getString(SEEN, null)?.split(',')?.filter { it.isNotEmpty() }.orEmpty())
 
-  /** Whether what runs in this app is to be seen in the pill. */
-  fun sees(app: String) = NotificationCenterService.instance != null && app !in hidden()
+  /** Whether the calls of this app are to be seen in the pill. */
+  fun sees(app: String) = NotificationCenterService.instance != null && look.shows("calls") && app !in hidden()
 
   private fun hidden() = prefs.getString("setting:pillHidden", null)?.split(',')?.map { it.trim(' ', '"', '[', ']') }?.toSet().orEmpty()
 
@@ -735,8 +751,8 @@ internal class Running(private val context: Context, private val told: Told) {
 
   companion object {
     private const val TAG = "PhoneThemes"
-    /** The apps that were in the pill so far. */
-    const val SEEN = "pillSeen"
+    /** The apps that were in the pill so far: Settings lists them. */
+    const val SEEN = "setting:pillSeen"
     private const val CALL_GOES_ON = 2
     private const val PAUSED_MS = 180_000L
     private const val COVER_MS = 900L

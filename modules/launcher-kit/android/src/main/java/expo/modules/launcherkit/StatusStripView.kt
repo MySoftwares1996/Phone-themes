@@ -114,6 +114,22 @@ internal class StatusStripView(context: Context, private val island: Island) : V
       invalidate()
     }
 
+  /** The person's own choices. */
+  var look = BarLook()
+    set(value) {
+      if (field == value) return
+      field = value
+      invalidate()
+    }
+
+  /** How many notifications wait. */
+  var many = 0
+    set(value) {
+      if (field == value) return
+      field = value
+      invalidate()
+    }
+
   /** The icons of the apps with a notification, the newest first. New ones come in softly over those before. */
   var apps: List<Pic> = emptyList()
     set(value) {
@@ -131,6 +147,8 @@ internal class StatusStripView(context: Context, private val island: Island) : V
   /** Where the speed is: 0 beside the time, 1 beside the signal. */
   private val side = Spring(0f, 11f)
   private var sideKnown = false
+  /** How much of the battery's number is there beside it: it makes room for a wide pill. */
+  private val numbered = Spring(1f, 13f)
 
   // ---- What it lies on ----
 
@@ -216,10 +234,13 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     hole = other.hole
     middle = other.middle
     shade = other.shade
+    look = other.look
+    many = other.many
     apps = other.apps
     come.put(1f)
     side.put(other.side.goal)
     sideKnown = other.sideKnown
+    numbered.put(other.numbered.goal)
     ground = other.ground
     solid = if (other.solid > 0f) 1f else 0f
     veil = other.veilGoal
@@ -284,7 +305,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     val mid = (if (upright && middle > 0f) middle else h / 2) / u
     val wide = width / u
     val cx = (camera?.centerX() ?: (width / 2f)) / u
-    val ink = if (dark && Color.alpha(shade) < 110) Color.rgb(11, 13, 16) else Color.WHITE
+    val ink = if (dark && Color.alpha(shade) < 110) DARK else Color.WHITE
 
     val calm = calm()
     val time = AnimationUtils.currentAnimationTimeMillis()
@@ -293,6 +314,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     var moving = upright && island.step(time, calm)
     if (come.step(dt, calm)) moving = true else gone = emptyList()
     side.step(dt, calm)
+    numbered.step(dt, calm)
     canvas.save()
     canvas.scale(u, u)
     if (words(canvas, wide, mid, cx, u, ink)) moving = true
@@ -319,9 +341,11 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     canvas.drawBitmap(picture, from, whole, photo)
   }
 
+  private val dotted get() = now.mic || now.camera
+
   /** As on Android: with both in use, the camera's dot. */
   private fun dot(canvas: Canvas, cx: Float, mid: Float) {
-    if (!now.mic && !now.camera) return
+    if (!dotted) return
     fill.color = soft(if (now.camera) Color.rgb(48, 209, 88) else Color.rgb(255, 159, 10), island.rest)
     canvas.drawCircle(if (island.empty) cx + 23 else cx - 17.5f, mid, 2.9f, fill)
   }
@@ -344,16 +368,21 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     put(canvas, now.unit, x + SPEED / 2, mid + 7, 7.1f, words, soft(ink, part), Paint.Align.CENTER)
   }
 
-  private val widths = FloatArray(4)
-  private val shares = FloatArray(4)
+  /** The other one of black and white: what is written on a solid shape of that ink. */
+  private fun on(ink: Int) = if (ink == Color.WHITE) DARK else Color.WHITE
 
-  /** Everything beside the pill. True while the speed is on its way from one side to the other. */
+  /** Everything beside the pill. True while something of it is on its way from one place to another. */
   private fun words(canvas: Canvas, wide: Float, mid: Float, cx: Float, u: Float, ink: Int): Boolean {
     val al = if (upright) island.rest else 1f
     val pill = if (upright) island.wide else PILL
     val round = if (upright) island.beside else 0f
     val edge = pill / 2
-    val hasSpeed = now.speed.isNotEmpty()
+    // As small or large as the person wants it: all lengths here are before that, only the edges and the pill stay.
+    val k = look.size
+    val margin = SIDE / k
+    val hasSpeed = look.speed && now.speed.isNotEmpty()
+    // Without a pill the dot for the microphone or the camera stands free, and the signal keeps clear of it.
+    val spot = if (upright && dotted) 12 * (1 - island.shown) else 0f
 
     words.textSize = TIME
     val clock = words.measureText(now.time)
@@ -361,37 +390,72 @@ internal class StatusStripView(context: Context, private val island: Island) : V
       words.textSize = MOBILE
       words.measureText(now.mobile)
     }
-    val signs = SIGNAL + BATTERY + kind
+    val number = if (look.percent != "out") 0f else {
+      words.textSize = MOBILE
+      words.measureText("${now.battery}%") + BESIDE
+    }
+    val least = SIGNAL + batteryWide + kind
     val count = if (kind > 0) 3 else 2
+    val soon = (if (upright) island.wideSoon else PILL) / 2
+    val roomRight = (wide - END - (cx + soon + 5 + spot)) / k
+    val roomNumber = if (upright && island.besideSoon) roomRight - 34 / k else roomRight
+    numbered.go(if (number > 0 && (roomNumber - 4 * (count - 1)) / (least + number) >= 0.84f) 1f else 0f)
+    val signs = least + number * numbered.goal
     // Where the speed goes: beside the time as long as every app's icon fits there too, else beside the signal.
-    val room = cx - (if (upright) island.wideSoon else PILL) / 2 - 4.2f - SIDE - clock
-    fun need(n: Int) = if (n == 0) 0f else 5.5f + ICON + 8.6f * (n - 1)
-    val roomRight = wide - END - (cx + (if (upright) island.wideSoon else PILL) / 2 + 5)
-    val left = !hasSpeed || (upright && island.besideSoon) || apps.isEmpty() ||
-      5.5f + SPEED + need(min(apps.size, MOST) + (if (side.goal == 1f) 1 else 0)) <= room + 0.2f ||
+    val room = (cx - soon - 4.2f) / k - margin - clock
+    val icons = if (look.apps == "icons") min(apps.size, MOST) else 0
+    fun need(n: Int) = if (look.apps == "count" && many > 0) 5.5f + countWide() else if (n == 0) 0f else 5.5f + ICON + 8.6f * (n - 1)
+    val left = !hasSpeed || (upright && island.besideSoon) || need(icons) == 0f ||
+      5.5f + SPEED + need(if (icons > 0 && side.goal == 1f) icons + 1 else icons) <= room + 0.2f ||
       (roomRight - 4 * count) / (signs + SPEED) < 0.8f
     val goal = if (left) 0f else 1f
     if (!sideKnown) {
       side.put(goal)
+      numbered.put(numbered.goal)
       sideKnown = true
     } else side.go(goal)
     val go = part(side.x)
 
     if (al > 0.004f) {
-      var x = SIDE
+      canvas.save()
+      canvas.scale(k, k, 0f, mid)
+      var x = margin
       put(canvas, now.time, x, foot(mid, TIME), TIME, words, soft(ink, al))
       x += clock
       if (hasSpeed && go < 1) {
         speed(canvas, x + 5.5f, mid, ink, al * part(1 - go * 2))
         x += (5.5f + SPEED) * (1 - go)
       }
-      val end = cx - edge - 4.2f
+      val end = (cx - edge - 4.2f) / k
       val q = part(come.x)
-      if (q < 1) stack(canvas, gone, x + 5.5f, end, mid, u, al * (1 - q))
-      stack(canvas, apps, x + 5.5f, end, mid, u, al * q)
-      right(canvas, cx + edge + 5 + 34 * round, wide - END, mid, ink, al, if (hasSpeed) go else 0f, kind, signs, count)
+      if (look.apps == "icons") {
+        if (q < 1) stack(canvas, gone, x + 5.5f, end, mid, u * k, al * (1 - q))
+        stack(canvas, apps, x + 5.5f, end, mid, u * k, al * q)
+      } else if (look.apps == "count" && many > 0) count(canvas, x + 5.5f, end, mid, ink, if (gone.isEmpty()) al * q else al)
+      canvas.restore()
+      val to = wide - END
+      canvas.save()
+      canvas.scale(k, k, to, mid)
+      right(canvas, to - (to - (cx + edge + 5 + spot + 34 * round)) / k, to, mid, ink, al, if (hasSpeed) go else 0f, kind, number, count)
+      canvas.restore()
     }
-    return side.x != side.goal
+    return side.x != side.goal || numbered.x != numbered.goal
+  }
+
+  private fun manyWords() = if (many > 99) "99+" else many.toString()
+
+  private fun countWide(): Float {
+    figures.textSize = COUNT
+    return max(15f, figures.measureText(manyWords()) + 8.6f)
+  }
+
+  /** Only how many notifications there are, in a small solid shape. */
+  private fun count(canvas: Canvas, x: Float, end: Float, mid: Float, ink: Int, part: Float) {
+    val wide = countWide()
+    if (x + wide > end + 0.2f || part <= 0.004f) return
+    fill.color = soft(ink, part)
+    canvas.drawRoundRect(x, mid - 7.5f, x + wide, mid + 7.5f, 7.5f, 7.5f, fill)
+    put(canvas, manyWords(), x + wide / 2, foot(mid, COUNT), COUNT, figures, soft(on(ink), part), Paint.Align.CENTER)
   }
 
   /** The apps with a notification, one behind the other, the newest in front. Each has a clear rim, so that all are told apart. */
@@ -414,10 +478,11 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     }
   }
 
-  /** (The speed,) the signal, Wi-Fi or 4G, and the battery, spread over all the room there is. */
-  private fun right(canvas: Canvas, from: Float, to: Float, mid: Float, ink: Int, al: Float, go: Float, kind: Float, signs: Float, count: Int) {
+  /** (The speed,) the signal, Wi-Fi or 4G, (the number) and the battery, spread over all the room there is. */
+  private fun right(canvas: Canvas, from: Float, to: Float, mid: Float, ink: Int, al: Float, go: Float, kind: Float, number: Float, count: Int) {
     val n = count - 1 + go
-    val all = signs + SPEED * go
+    val more = number * part(numbered.x)
+    val all = SIGNAL + kind + batteryWide + more + SPEED * go
     val gap = min(12f, (to - from - all) / n)
     canvas.save()
     // Hardly any room (the round one is there): all of them a little smaller rather than one against the other.
@@ -428,8 +493,13 @@ internal class StatusStripView(context: Context, private val island: Island) : V
       canvas.scale(k, k, to, mid)
       between = min(12f, ((to - from) / k - all) / n)
     }
-    end -= BATTERY
+    end -= batteryWide
     battery(canvas, end, mid, ink, al)
+    if (more > 0) {
+      // There once its place is.
+      put(canvas, "${now.battery}%", end - BESIDE, foot(mid, MOBILE), MOBILE, words, soft(ink, al * part(numbered.x * 2 - 1)), Paint.Align.RIGHT)
+      end -= more
+    }
     if (kind > 0) {
       end -= between + kind
       if (now.wifi > 0) wifi(canvas, end + WIFI / 2, mid, ink, al)
@@ -454,7 +524,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
       canvas.drawPath(path, fill)
       return
     }
-    val two = now.second >= 0
+    val two = now.second >= 0 && look.second
     val foot = if (two) mid + 2.4f else mid + 5.8f
     (if (two) LOW_BARS else BARS).forEachIndexed { i, tall ->
       val x = left + i * 4.7f
@@ -481,9 +551,12 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     canvas.drawArc(box, 225f, 90f, true, fill)
   }
 
+  /** With its nub; a little longer with the number in it. */
+  private val batteryWide get() = if (look.percent == "in") BATTERY + INSIDE else BATTERY
+
   /** iOS 27's battery: one solid shape without an outline. The empty part is the rest of the same shape, see-through. */
   private fun battery(canvas: Canvas, left: Float, mid: Float, ink: Int, al: Float) {
-    val wide = 24.5f
+    val wide = batteryWide - 2.6f
     val tall = 12.6f
     val top = mid - tall / 2
     val colour = when {
@@ -509,6 +582,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     fill.color = soft(colour, al)
     canvas.drawRoundRect(left, top, left + wide, top + tall, 4.1f, 4.1f, fill)
     canvas.restore()
+    if (look.percent == "in") return number(canvas, left, left + wide, level, mid, ink, if (colour == ink) on(ink) else if (now.battery <= 20 && !now.charging && !now.saver) Color.WHITE else DARK, al)
     if (!now.charging) return
     // The bolt, cut out of the solid part and drawn in the words' colour over the empty one.
     shape(BOLT, left + wide / 2, mid, 0.74f)
@@ -519,6 +593,37 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     fill.color = soft(if (now.saver) Color.rgb(27, 27, 31) else Color.WHITE, al)
     canvas.drawPath(path, fill)
     canvas.restore()
+  }
+
+  /**
+   * The number in the battery, and a small bolt after it while it charges: cut out of the solid part ([over]), and in the
+   * words' colour on the empty one.
+   */
+  private fun number(canvas: Canvas, left: Float, right: Float, level: Float, mid: Float, ink: Int, over: Int, al: Float) {
+    val text = now.battery.toString()
+    var size = INNER
+    figures.textSize = size
+    val bolt = if (now.charging) 5.8f else 0f
+    // Three figures and a bolt are a little smaller than two alone.
+    val k = min(1f, (right - left - 3.6f) / (figures.measureText(text) + bolt))
+    size *= k
+    figures.textSize = size
+    val long = figures.measureText(text)
+    val x = left + (right - left - long - bolt * k) / 2
+    fun draw(from: Float, to: Float, colour: Int) {
+      if (to <= from) return
+      canvas.save()
+      canvas.clipRect(from, mid - 7, to, mid + 7)
+      put(canvas, text, x, foot(mid, size), size, figures, soft(colour, al))
+      if (bolt > 0) {
+        shape(BOLT, x + long + 3.5f * k, mid, 0.5f * k)
+        fill.color = soft(colour, al)
+        canvas.drawPath(path, fill)
+      }
+      canvas.restore()
+    }
+    draw(left, level, over)
+    draw(level, right, ink)
   }
 
   private companion object {
@@ -539,6 +644,13 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     const val WIFI = 16.4f
     const val MOBILE = 12.5f
     const val BATTERY = 27.1f
+    /** How much longer the battery is with its number inside, how large that is, and how far it stands from the battery outside. */
+    const val INSIDE = 2.5f
+    const val INNER = 10.8f
+    const val BESIDE = 3.4f
+    /** The number of notifications. */
+    const val COUNT = 10.5f
+    val DARK = Color.rgb(11, 13, 16)
     const val FAINT = 0.32f
     const val EMPTY = 0.38f
     const val MIX_MS = 180L

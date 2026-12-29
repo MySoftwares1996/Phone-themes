@@ -12,7 +12,7 @@ import { Choice } from './choice';
 import { Go } from './Go';
 import { savedWords } from './saveRestore';
 import { UpdatesRow } from './sections';
-import { BankSwitch, OneMoreStep, StatusBarSwitch, useService } from './service';
+import { BankSwitch, OneMoreStep, useService } from './service';
 import { stepsLeft } from './setupCheck';
 import { useOpenPage } from './nav';
 import { Card, TINTS } from './ui';
@@ -50,6 +50,7 @@ export function FirstPage({ updates }: { updates: ReturnType<typeof useOtaUpdate
   const steps = stepsLeft(calls.allowed);
   const lock = !!LauncherKit?.supportsLockScreen?.();
   const lockOn = useKept('lockScreenOn') === 'on';
+  const barOn = useKept('statusBar') !== 'off';
   useKept('lastSaved');
   return (
     <>
@@ -68,7 +69,7 @@ export function FirstPage({ updates }: { updates: ReturnType<typeof useOtaUpdate
         <Go page="home" title="Home screen" icon="home" tint={TINTS.blue} />
         <Go page="widgets" title="Widgets" icon="grid" tint={TINTS.orange} />
         {lock && <Go page="lock" title="Lock screen" value={onOff(lockOn)} icon="lock-closed" tint={TINTS.violet} />}
-        {!!LauncherKit?.statusBarHeight && <StatusBarSwitch />}
+        {!!LauncherKit?.statusBarHeight && <Go page="statusBar" title="iPhone status bar" value={onOff(barOn)} icon="battery-half" tint={TINTS.dark} />}
       </Card>
       {controlCenter && (
         <Card icons>

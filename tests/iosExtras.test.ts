@@ -13,9 +13,19 @@ test('settings search needs every typed word', () => {
 });
 
 test('settings search puts what is called that before what only has to do with it', () => {
-  expect(found('notification')).toEqual(['Lock screen notifications', 'Notification Center', 'Notification history']);
+  expect(found('notification')).toEqual(['Lock screen notifications', 'Notification Center', 'Notification history', 'Notification icons']);
   expect(found('wallpaper')).toEqual(['Wallpaper', 'Lock screen']);
-  expect(found('battery')).toEqual(['iPhone status bar', 'Charging', 'Phone check']);
+  expect(found('battery')).toEqual(['Battery percentage', 'iPhone status bar', 'Charging', 'Phone check']);
+});
+
+test('settings search finds each choice for the status bar and the pill, where there is that bar', () => {
+  expect(found('%')).toEqual(['Battery percentage', 'Charging']);
+  expect(found('battery inside')).toEqual(['Battery percentage']);
+  expect(found('speed')).toEqual(['Internet speed']);
+  expect(found('dynamic island')).toEqual(['Black pill', 'Apps in the pill']);
+  expect(found('timer')).toEqual(['Black pill']);
+  expect(found('pill')).toEqual(['Black pill', 'Apps in the pill']);
+  expect(found('pill', { statusBar: false })).toEqual([]);
 });
 
 test('see-through stays within its limits', () => {

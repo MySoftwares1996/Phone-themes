@@ -5,6 +5,7 @@ export type SettingsPage =
   | 'wallpaper' | 'themes'
   | 'home' | 'dock' | 'dockApp' | 'drawer' | 'hidden' | 'recents' | 'work'
   | 'widgets'
+  | 'statusBar' | 'pill' | 'pillApps'
   | 'lock' | 'lockNotes' | 'emergency'
   | 'alerts' | 'words' | 'blocked' | 'history' | 'entry' | 'stats' | 'rules' | 'rule' | 'historyOptions' | 'reminders' | 'reminder'
   | 'control' | 'buttons'

@@ -4,7 +4,7 @@ import { LauncherKit } from '../../../modules/launcher-kit';
 import { controlCenter } from '../../controlcenter/native';
 import { LightOrDark } from './FirstPage';
 import { useOpenPage, type SettingsPage } from './nav';
-import { BankSwitch, StatusBarSwitch } from './service';
+import { BankSwitch } from './service';
 import { Card, Footer, Row, TINTS, type IconName } from './ui';
 
 type Needs = 'lock' | 'control' | 'charging' | 'statusBar';
@@ -26,6 +26,7 @@ const HOME = 'Home screen';
 const LOCK = 'Lock screen';
 const NOTES = 'Notification Center';
 const CONTROL = 'Control Center';
+const BAR = 'iPhone status bar';
 
 /** What Settings holds and the words a person might type for it. */
 const ENTRIES: (Entry | Here)[] = [
@@ -43,11 +44,16 @@ const ENTRIES: (Entry | Here)[] = [
   { title: 'Lock screen', words: 'clock font colour color wallpaper shuffle torch camera customize', page: 'lock', icon: 'lock-closed', tint: TINTS.violet, needs: 'lock' },
   { title: 'Lock screen notifications', words: 'privacy hide words music player', page: 'lockNotes', icon: 'notifications', tint: TINTS.red, where: LOCK, needs: 'lock' },
   { title: 'Emergency card', words: 'sos blood contact', page: 'emergency', icon: 'medkit', tint: TINTS.red, where: LOCK, needs: 'lock' },
-  { title: 'iPhone status bar', words: 'time battery signal wifi top', here: () => <StatusBarSwitch />, needs: 'statusBar' },
+  { title: BAR, words: 'time battery signal wifi top size small large customize', page: 'statusBar', icon: 'battery-half', tint: TINTS.dark, needs: 'statusBar' },
+  { title: 'Battery percentage', words: '% percent number inside outside beside', page: 'statusBar', icon: 'battery-half', tint: TINTS.green, where: BAR, needs: 'statusBar' },
+  { title: 'Internet speed', words: 'kb/s network data', page: 'statusBar', icon: 'speedometer', tint: TINTS.blue, where: BAR, needs: 'statusBar' },
+  { title: 'Black pill', words: 'dynamic island camera timer music live edge length customize', page: 'pill', icon: 'ellipse', tint: TINTS.dark, where: BAR, needs: 'statusBar' },
+  { title: 'Apps in the pill', words: 'hide block show dynamic island', page: 'pillApps', icon: 'apps', tint: TINTS.cyan, where: 'Black pill', needs: 'statusBar' },
   { title: 'Notification Center', words: 'large clock stack group swipe top down', page: 'alerts', icon: 'notifications', tint: TINTS.red, needs: 'control' },
   { title: 'Hide message words', words: 'private privacy', page: 'words', icon: 'eye-off', tint: TINTS.dark, where: NOTES, needs: 'control' },
   { title: 'Blocked apps', words: 'muted mute block', page: 'blocked', icon: 'remove-circle', tint: TINTS.red, where: NOTES, needs: 'control' },
   { title: 'Notification history', words: 'past old notifications', page: 'history', icon: 'time', tint: TINTS.violet, where: NOTES, needs: 'control' },
+  { title: 'Notification icons', words: 'status bar count number how many', page: 'statusBar', icon: 'notifications', tint: TINTS.red, where: BAR, needs: 'statusBar' },
   { title: 'Reminders', words: 'remind reminder alarm', page: 'reminders', icon: 'alarm', tint: TINTS.blue, where: NOTES, needs: 'control' },
   { title: 'Control Center', words: 'quick settings swipe top blur glass see-through transparent', page: 'control', icon: 'options', tint: TINTS.grey, needs: 'control' },
   { title: 'Control Center buttons', words: 'switches tiles shortcuts', page: 'buttons', icon: 'grid', tint: TINTS.blue, where: CONTROL, needs: 'control' },
