@@ -26,10 +26,11 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
 1. The pill's other choices: off; a tap opens the app and touch and hold the card; "Say what starts"; each kind of thing
    but music off; an app off under "Apps".
 2. The last fix in `StatusStrip.kt` (`unlists`): a banner longer than ten seconds over a page of the launcher.
+   For it: `kinds.sh`'s helper app with `--es do ring` (a banner that stays) and `ringoff`.
 3. `pt.py` parts `apps`, `switch` (the switch now lies on its own page), `lock`, `alive`, `swipeclear` (its swipe to the left).
-4. At a battery level of 15 % (`dumpsys battery set level 15`) the virtual phone's screen went dark: the phone or the app?
-5. The number in the battery at 15 %, and while charging at 47 %.
-6. The rest of the paused full test (`.github/emulator/run.sh`), then improvements; the owner wants all testing done by the
+4. The number in the battery at 15 %, and while charging at 47 %. At 15 % the virtual phone puts its own screen to sleep
+   (a system app of it asks for that, not the launcher): wake it with `input keyevent KEYCODE_WAKEUP` before the picture.
+5. The rest of the paused full test (`.github/emulator/run.sh`), then improvements; the owner wants all testing done by the
    session itself, without being asked to test.
 
 Cannot be tried here: the owner's own phone (ColorOS). If the timer of its Clock still does not show in the pill, the

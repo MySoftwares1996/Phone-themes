@@ -24,6 +24,7 @@ public class Box extends Service {
     nm().createNotificationChannel(new NotificationChannel("low", "Low", NotificationManager.IMPORTANCE_LOW));
     nm().createNotificationChannel(new NotificationChannel("mid", "Mid", NotificationManager.IMPORTANCE_DEFAULT));
     nm().createNotificationChannel(new NotificationChannel("min", "Min", NotificationManager.IMPORTANCE_MIN));
+    nm().createNotificationChannel(new NotificationChannel("high", "High", NotificationManager.IMPORTANCE_HIGH));
     s = new MediaSession(this, "box");
     s.setCallback(new MediaSession.Callback() {
       @Override public void onPlay() { say("play"); on = true; tell(); }
@@ -78,6 +79,10 @@ public class Box extends Service {
       case "call": { Person who = new Person.Builder().setName("Asha").build();
         nm().notify(10, new Notification.Builder(this, "mid").setSmallIcon(android.R.drawable.sym_action_call).setOngoing(true).setCategory(Notification.CATEGORY_CALL).setContentTitle("Asha").setContentText("Ongoing call")
           .setWhen(System.currentTimeMillis() - n * 1000L).setShowWhen(true).setUsesChronometer(true).addAction(act("Hang up", "stop")).build()); break; }
+      // A banner that stays, as while a call rings.
+      case "ring": nm().notify(14, new Notification.Builder(this, "high").setSmallIcon(android.R.drawable.sym_action_call).setOngoing(true).setCategory(Notification.CATEGORY_CALL).setContentTitle("Asha").setContentText("Incoming call")
+          .setFullScreenIntent(PendingIntent.getActivity(this, 5, new Intent(this, Front.class), PendingIntent.FLAG_IMMUTABLE), true).addAction(act("Answer", "ringoff")).build()); break;
+      case "ringoff": nm().cancel(14); break;
       case "plain": nm().notify(6, note("Hello", "A message").build()); break;
       case "clear": runs = false; nm().cancelAll(); on = false; s.setActive(false); stopForeground(true); stopSelf(); break;
     }
