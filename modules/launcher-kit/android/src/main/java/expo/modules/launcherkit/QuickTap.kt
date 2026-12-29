@@ -67,6 +67,8 @@ object QuickTap {
   private var bare = false
   /** Laid again over Android's panel. */
   private var raised = false
+  /** Android's panel was there: gone after that, the person closed it. A busy phone opens it late. */
+  private var opened = false
   /** Quick looks while the panel is still arriving, before the slower search of its pages begins. */
   private const val EARLY_LOOKS = 8
   private const val DRAW_MS = 100L
@@ -100,6 +102,7 @@ object QuickTap {
     picture(service, screen) { shot ->
       picture = shot
       raised = false
+      opened = false
       show(service, shot)
       TopSwipe.allowSystem()
       // Opened once the picture is on the screen: a busy phone takes a few frames to draw it.
@@ -267,6 +270,8 @@ object QuickTap {
         across = true
         picture?.let { show(service, it) }
       }
+      val up = early == 0 && open(service)
+      if (up) opened = true
       // In aeroplane mode the Internet tile says "Aeroplane mode" too, and only the real switch shows as on. It may be on
       // a further page, so one that shows as off is passed over until the pages have been looked through.
       val tile = find(service, names, early == 0 || early % 4 == 0)?.takeUnless { id == "airplane" && tries < LAST_PAGE_TRY && airplaneOn(service) && !it.isChecked }
@@ -276,7 +281,7 @@ object QuickTap {
         main.postDelayed({ finish(service) }, 150)
       } else if (early > 0) {
         main.postDelayed({ look(service, id, names, tries, early - 1) }, 50)
-      } else if (tries > 2 && !open(service)) {
+      } else if (tries > 2 && opened && !up) {
         // Closed by the person: nothing more is pressed or said.
         finish(service)
         return

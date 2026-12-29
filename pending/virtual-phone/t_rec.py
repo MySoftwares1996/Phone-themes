@@ -173,7 +173,27 @@ def running():
     """Something that runs with a whole picture for its sign and a long sentence for its name."""
     b=Strips('rec-solid',4,700); home(); box('clear'); time.sleep(2); box('solid',47); time.sleep(6); b.add('pill'); tap(X,24); time.sleep(4); b.add('its card'); tap(X,500); time.sleep(3); im=centre('notes')[-1][1]; time.sleep(3); b.add('in the centre'); a=look(); tap(328,NOTE); time.sleep(4); b.add('opened by its arrow'); says(far(a,look()),'the arrow shows more'); home(); box('clear'); b.save()
 NOTE=262
-PARTS=(setup,recents,again,cards,menu,ways_out,keeps,split,from_app,opening,centres,switch,buttons,signs,signs_in,running)
+def soft():
+    """Search, a group, an app's menu and Settings: each opens, and closes to the very same home screen."""
+    b=Sheet('rec-soft',9); a0=home(); time.sleep(1); a0=look(); bk=lambda: sh('input keyevent KEYCODE_BACK')
+    def there_and_back(name,go,out=bk,back=a0,first=None):
+        a=look(); go(); r=changes(24,2.5); [b.add(im,f'{name} {t:.1f}s') for t,im in pick(r,6)]; says(far(a,r[-1][1]),name+' opens'); out(); im=still(20,2,r[-1][1]); b.add(im,name+' closed'); says(not far(back,im),name+' closes to what was there before')
+    there_and_back('Search',lambda: tap(180,658),lambda: (bk(),time.sleep(3),far(a0,look()) and bk()))
+    there_and_back('app menu',lambda: hold(300,722)); there_and_back('Settings',lambda: hold(180,560))
+    sh(f'input swipe {180*3} {600*3} {180*3} {200*3} 300'); im=b.add(still(20,2,a0),'App Library'); there_and_back('group',lambda: tap(95,290),back=im)
+    im=home(); time.sleep(4); im=b.add(look(),'home again'); says(not far(a0,im),'home is as it was'); b.save()
+def lock():
+    """The launcher's own lock screen on a phone with a PIN: it lights up part by part, and the home screen comes forward after the PIN."""
+    b=Sheet('rec-lock',9); a0=home(); time.sleep(2); a0=look(); sh(f'am force-stop {P}'); f=SHOTS+'/prefs.xml'; subprocess.run(ADB+['pull',XML,f],capture_output=True); s=open(f).read()
+    s=re.sub(r'\s*<string name="setting:lockScreenOn">[^<]*</string>','',s).replace('</map>','    <string name="setting:lockScreenOn">on</string>\n</map>'); open(f,'w').write(s); subprocess.run(ADB+['push',f,XML],capture_output=True)
+    sh(f'u=$(stat -c %u:%g /data/data/{P}); chown $u {XML}; chmod 660 {XML}; restorecon {XML}; locksettings set-pin 1234'); subprocess.run(['bash',S+'/on.sh'],capture_output=True); home(); time.sleep(6)
+    try:
+        for turn in (1,2):
+            sh('input keyevent KEYCODE_SLEEP'); time.sleep(12); sh('input keyevent KEYCODE_WAKEUP'); r=changes(30,4); [b.add(im,f'{turn}. wake {t:.1f}s') for t,im in pick(r,7)]; says('LockScreenActivity' in top(),f'{turn}. the lock screen is in front',top()); im=r[-1][1]; says(light(im,X,130,60)>8,'its clock is there',round(light(im,X,130,60)))
+            sh(f'input swipe {X*3} {650*3} {X*3} {200*3} 250'); time.sleep(9); b.add(look(),'swiped up'); sh('input text 1234; input keyevent KEYCODE_ENTER'); r=changes(26,5); [b.add(im,f'unlocked {t:.1f}s') for t,im in pick(r,6)]
+            until(lambda: 'MainActivity' in top(),25); time.sleep(6); im=b.add(look(),'home'); says('MainActivity' in top() and not far(a0,im),f'{turn}. home comes forward, as bright as before',top())
+    finally: sh('locksettings clear --old 1234; wm dismiss-keyguard'); b.save()
+PARTS=(setup,soft,lock,recents,again,cards,menu,ways_out,keeps,split,from_app,opening,centres,switch,buttons,signs,signs_in,running)
 if __name__=='__main__':
     want=sys.argv[1:] or [p.__name__ for p in PARTS]
     for p in PARTS:
