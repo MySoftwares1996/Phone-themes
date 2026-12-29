@@ -1,10 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useRef, type ComponentRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { openShortcut, type Shortcut } from '../apps';
 import { CORNER } from '../settings/homeOptions';
 import { useLauncherSettings } from '../settings/LauncherSettings';
+import { placeOf } from '../startApp';
 import { Press } from './Press';
 
 const SYMBOLS = { phone: 'call', messages: 'chatbubble', browser: 'globe', camera: 'camera' } as const;
@@ -12,18 +14,22 @@ const SYMBOLS = { phone: 'call', messages: 'chatbubble', browser: 'globe', camer
 /** A dock icon drawn here: the Phone's as on an iPhone, and a plain symbol for the others until their app is known. */
 export function AppIcon({ shortcut, tileSize: tile }: { shortcut: Shortcut; tileSize: number }) {
   const corner = CORNER[useLauncherSettings().settings.iconShape];
+  const picture = useRef<ComponentRef<typeof View>>(null);
+  const open = () => openShortcut(shortcut, placeOf(picture.current));
   if (shortcut.key === 'phone') {
     return (
-      <Press accessibilityLabel={shortcut.label} onPress={() => openShortcut(shortcut)} style={styles.full}>
-        <LinearGradient colors={['#7BF47C', '#0DBB34']} style={[styles.glass, { width: tile, height: tile, borderRadius: tile * corner }]}>
-          <Ionicons name="call" size={tile * 0.62} color="#FFFFFF" />
-        </LinearGradient>
+      <Press accessibilityLabel={shortcut.label} onPress={open} style={styles.full}>
+        <View ref={picture} collapsable={false}>
+          <LinearGradient colors={['#7BF47C', '#0DBB34']} style={[styles.glass, { width: tile, height: tile, borderRadius: tile * corner }]}>
+            <Ionicons name="call" size={tile * 0.62} color="#FFFFFF" />
+          </LinearGradient>
+        </View>
       </Press>
     );
   }
   return (
-    <Press accessibilityLabel={shortcut.label} onPress={() => openShortcut(shortcut)} style={styles.full}>
-      <View style={[styles.tile, { width: tile, height: tile, borderRadius: tile / 2 }]}>
+    <Press accessibilityLabel={shortcut.label} onPress={open} style={styles.full}>
+      <View ref={picture} collapsable={false} style={[styles.tile, { width: tile, height: tile, borderRadius: tile / 2 }]}>
         <Ionicons name={SYMBOLS[shortcut.key]} size={tile * 0.5} color="#FFFFFF" />
       </View>
     </Press>

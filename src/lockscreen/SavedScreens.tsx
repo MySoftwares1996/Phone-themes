@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useEffect, useRef, useState } from 'react';
-import { Animated, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
+import { useEffect, useRef, useState, type Ref } from 'react';
+import { Animated, View, useWindowDimensions, type ScrollViewInstance, type ViewInstance } from 'react-native';
 
 import { reduceMotion } from '../design/motionPrefs';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
@@ -17,7 +17,7 @@ const SCALE = 0.42;
 const GAP = 18;
 
 /** Every lock screen made so far, side by side: the one in the middle is the one in use. A tap on it opens the editor. */
-export function SavedScreens({ onEdit }: { onEdit: () => void }) {
+export function SavedScreens({ onEdit, small }: { onEdit: () => void; small?: Ref<ViewInstance> }) {
   const { width, height } = useWindowDimensions();
   const { screens, at } = useScreens();
   const list = useRef<ScrollViewInstance>(null);
@@ -69,7 +69,9 @@ export function SavedScreens({ onEdit }: { onEdit: () => void }) {
                 use(i);
               }}
             >
-              <Mini lock={screen} scale={SCALE} />
+              <View ref={i === at ? small : undefined} collapsable={false}>
+                <Mini lock={screen} scale={SCALE} />
+              </View>
             </Pressable>
           </Animated.View>
         ))}

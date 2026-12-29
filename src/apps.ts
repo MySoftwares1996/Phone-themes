@@ -2,7 +2,7 @@ import { Linking, Platform } from 'react-native';
 
 import { launchIntent } from './launch';
 import { openPhoneApp } from './phoneApp';
-import { startApp } from './startApp';
+import { startApp, type Place } from './startApp';
 
 export type Shortcut = {
   key: 'phone' | 'messages' | 'browser' | 'camera';
@@ -24,18 +24,18 @@ export const dockShortcuts: Shortcut[] = [
 
 /**
  * Opens a generic shortcut. The package named is the stock Android or Google app, which many phones (an OPPO
- * among them) don't have: then whichever app the phone has for the job opens instead.
+ * among them) don't have: then whichever app the phone has for the job opens instead. `from`: the icon it comes out of.
  */
-export async function openShortcut(shortcut: Shortcut): Promise<void> {
+export async function openShortcut(shortcut: Shortcut, from?: Place): Promise<void> {
   if (Platform.OS === 'android' && shortcut.androidPackage) {
     try {
-      startApp(shortcut.androidPackage);
+      startApp(shortcut.androidPackage, from);
       return;
     } catch {
       // App not installed — fall through to the phone's own app for the job.
     }
   }
-  if (Platform.OS === 'android' && shortcut.key === 'phone') return openPhoneApp();
+  if (Platform.OS === 'android' && shortcut.key === 'phone') return openPhoneApp(from);
   if (Platform.OS === 'android' && shortcut.intent) {
     try {
       await launchIntent(shortcut.intent);
