@@ -45,7 +45,7 @@ jobs:
     outputs:
       parts: ${{ steps.parts.outputs.parts }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Which parts to test (each on its own emulator)
         id: parts
@@ -62,9 +62,9 @@ jobs:
           PY
           cat "$GITHUB_OUTPUT"
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
 
       - name: The parked native changes
@@ -87,18 +87,18 @@ jobs:
 
       - name: Test APK from the cache
         id: apk
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: cached-apk
           key: ${{ steps.key.outputs.key }}
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         if: steps.apk.outputs.cache-hit != 'true'
         with:
           distribution: temurin
           java-version: 21
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         if: steps.apk.outputs.cache-hit != 'true'
         # By default only the default branch may save Gradle's cache, so a work branch compiled everything from
         # nothing each time. The tests run on the APK exactly as before.
@@ -122,7 +122,7 @@ jobs:
 
       - name: Keep the test APK for the next runs
         if: steps.apk.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: cached-apk
           key: ${{ steps.key.outputs.key }}
@@ -140,7 +140,7 @@ jobs:
           "$BT/apksigner" sign --ks t.jks --ks-pass pass:android --key-pass pass:android --out app.apk aligned.apk
           "$BT/apksigner" verify app.apk && echo "Repacked APK verified"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: apks
           path: app.apk
@@ -148,7 +148,7 @@ jobs:
 
       - name: Emulator snapshot from the cache
         id: avd
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.android/avd/*
@@ -190,9 +190,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 55
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: apks
 
@@ -209,7 +209,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Emulator snapshot
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: |
             ~/.android/avd/*
@@ -241,7 +241,7 @@ jobs:
 
       - name: Upload screenshots and report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.name.outputs.name }}
           path: out/
@@ -261,11 +261,11 @@ jobs:
       contents: read
       actions: read
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
 
       - name: The APK as the phone has it, and the public key it was signed with

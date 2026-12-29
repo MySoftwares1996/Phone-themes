@@ -1,6 +1,4 @@
-// expo-file-system comes inside expo itself, so it is already in the installed APK. Listing it in package.json would
-// move it, change the native fingerprint and cut the phone off from over-the-air updates: import it where it is.
-import { Directory, File } from 'expo/node_modules/expo-file-system';
+import { Directory, File } from 'expo-file-system';
 
 /** A tree address ends in "primary%3ADocuments": the folder's own name is the last part of it. */
 function folderName(uri: string) {
