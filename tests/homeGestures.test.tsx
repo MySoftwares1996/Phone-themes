@@ -7,7 +7,6 @@ jest.mock('../modules/launcher-kit', () => ({ LauncherKit: require('./helpers').
 const mockShow = jest.fn();
 const mockRead = jest.fn();
 jest.mock('../src/recents', () => ({ showRecents: () => mockShow(), readAhead: () => mockRead() }));
-jest.mock('../src/haptics', () => ({ hapticLong: () => {} }));
 
 import { Popup, popupOpen } from '../src/design/Popup';
 import { useHomeSheets } from '../src/hooks/useHomeSheets';

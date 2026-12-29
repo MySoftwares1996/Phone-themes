@@ -1,0 +1,34 @@
+import * as IntentLauncher from 'expo-intent-launcher';
+import type { ComponentRef } from 'react';
+import type { View } from 'react-native';
+
+import { LauncherKit } from '../modules/launcher-kit';
+import { openDialer } from './dialer/native';
+import { DIALER_ID } from './recents';
+import { storedOptions } from './settings/stored';
+
+/** Left, top, width and height on the screen, in dp. */
+export type Place = readonly [number, number, number, number];
+
+/** Where something lies just now: what a finger tapped (`event.currentTarget`), or what a ref holds. */
+export function placeOf(view: ComponentRef<typeof View> | number | null): Place | undefined {
+  let place: Place | undefined;
+  // Told at once, not later.
+  if (view && typeof view === 'object') view.measureInWindow?.((x, y, width, height) => (place = [x, y, width, height]));
+  return place;
+}
+
+/**
+ * Starts an app, a cloned or a work one ("<package>@<profile>") or the launcher's own phone app (`DIALER_ID`) too. It
+ * comes out of the place it was touched at: `from`, or where the finger came down. Throws when there is no such app.
+ */
+export function startApp(id: string, from?: Place) {
+  const way = storedOptions().appsOpen;
+  if (LauncherKit?.openAppFrom && way !== 'phone') {
+    if (!LauncherKit.openAppFrom(id, from ?? [], way)) throw new Error('there is no such app now');
+  } else if (id === DIALER_ID) openDialer();
+  else if (id.includes('@')) {
+    // It opens in its own profile.
+    if (LauncherKit?.launchProfileApp(id) === false) throw new Error('the profile has no such app now');
+  } else IntentLauncher.openApplication(id);
+}

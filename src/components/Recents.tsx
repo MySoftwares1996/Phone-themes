@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { InstalledApp } from '../../modules/launcher-kit';
 import { useBackLayer } from '../backStack';
-import { openDialer } from '../dialer/native';
+import { atPace, paced } from '../design/pace';
 import { reduceMotion } from '../design/motionPrefs';
 import { PopIn } from '../design/PopIn';
 import { SOFT_SCROLL } from '../design/softScroll';
@@ -29,6 +29,7 @@ import {
 } from '../recents';
 import { CORNER } from '../settings/homeOptions';
 import { useLauncherSettings } from '../settings/LauncherSettings';
+import { placeOf, startApp } from '../startApp';
 import type { Backdrop } from '../scenery';
 import { noted } from '../support/errorLog';
 import { HomeBackdrop } from './HomeBackdrop';
@@ -76,8 +77,8 @@ function useComing(closing: boolean) {
       if (closing) recentsGone();
       return;
     }
-    const fade = Animated.timing(ground, { toValue: to, duration: closing ? 240 : 200, easing: Easing.inOut(Easing.quad), useNativeDriver: true });
-    const rise = Animated.spring(cards, { toValue: to, stiffness: 150, damping: 24.5, mass: 1, overshootClamping: true, useNativeDriver: true });
+    const fade = Animated.timing(ground, { toValue: to, duration: paced(closing ? 240 : 200), easing: Easing.inOut(Easing.quad), useNativeDriver: true });
+    const rise = Animated.spring(cards, { ...atPace({ stiffness: 150, damping: 24.5 }), mass: 1, toValue: to, overshootClamping: true, useNativeDriver: true });
     rise.start();
     fade.start(({ finished }) => finished && closing && recentsGone());
     return () => {
@@ -110,9 +111,11 @@ function Cards({ apps, backdrop, closing, still }: Props & { closing: boolean; s
   const cardWidth = width * 0.62;
   const cardHeight = height * 0.55;
   const step = cardWidth + 16;
-  const open = (app: InstalledApp) => {
-    if (app.packageName !== DIALER_ID) return openApp(app.packageName, { onOpened: leaveForApp });
-    openDialer();
+  // Out of its card.
+  const open = (app: InstalledApp, card: Parameters<typeof placeOf>[0]) => {
+    const from = placeOf(card);
+    if (app.packageName !== DIALER_ID) return openApp(app.packageName, { onOpened: leaveForApp, from });
+    startApp(DIALER_ID, from);
     leaveForApp();
   };
   // Nothing left to show: back to the home screen, as the phone's own screen does. The cards go with it.
@@ -204,7 +207,7 @@ function Cards({ apps, backdrop, closing, still }: Props & { closing: boolean; s
                     key={app.packageName}
                     accessibilityRole="button"
                     accessibilityLabel={`Open ${app.label}`}
-                    onPress={() => open(app)}
+                    onPress={(e) => open(app, e.currentTarget)}
                     style={[styles.card, { width: cardWidth, height: cardHeight }]}
                   >
                     <AppPicture app={app} size={96} />

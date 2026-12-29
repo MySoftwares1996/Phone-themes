@@ -1,7 +1,9 @@
 import { useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Animated, PanResponder, useWindowDimensions } from 'react-native';
 
+import { feel } from '../design/feel';
 import { reduceMotion } from '../design/motionPrefs';
+import { firm } from '../design/pace';
 import { RESTS, soft } from '../design/soft';
 import { TextInput } from '../design/systemFont';
 import { useLatest } from '../hooks/useLatest';
@@ -26,7 +28,7 @@ const RETURNS = 12;
 /** Back to its place from `at`, with the speed the finger had, but no more than it can lose on the way: it never swings past. */
 const back = (x: Animated.Value, at = 0, speed = 0) => {
   if (reduceMotion()) return x.setValue(0);
-  const velocity = speed * at < 0 ? Math.sign(speed) * Math.min(Math.abs(speed), RETURNS * Math.abs(at)) : speed;
+  const velocity = speed * at < 0 ? Math.sign(speed) * Math.min(Math.abs(speed), firm(RETURNS) * Math.abs(at)) : speed;
   Animated.spring(x, { ...soft(RETURNS), ...RESTS, toValue: 0, velocity }).start();
 };
 
@@ -36,6 +38,12 @@ function swiping(x: Animated.Value, width: number, off: () => void) {
   let side = 1;
   let movedAt = 0;
   let native = false;
+  // Far enough to be cleared: felt in the hand, and again when it is taken back.
+  let past = false;
+  const goes = (far: boolean) => {
+    if (far !== past) feel(far ? 'past' : 'back');
+    past = far;
+  };
   return PanResponder.create({
     onStartShouldSetPanResponderCapture: ({ nativeEvent }) => {
       onCard.now = true;
@@ -51,6 +59,7 @@ function swiping(x: Animated.Value, width: number, off: () => void) {
     onPanResponderTerminationRequest: () => false,
     onPanResponderGrant: () => {
       movedAt = Date.now();
+      past = false;
       if (reduceMotion()) return;
       x.stopAnimation();
       // From here on the phone itself moves it, under the finger too: nothing is drawn again for that.
@@ -63,6 +72,7 @@ function swiping(x: Animated.Value, width: number, off: () => void) {
       movedAt = Date.now();
       // Only to the side it began to.
       x.setValue(side * Math.max(0, side * g.dx));
+      goes(side * g.dx > width * FAR);
     },
     onPanResponderRelease: ({ nativeEvent }, g) => {
       const far = side * (nativeEvent.pageX - down.x);
@@ -73,6 +83,7 @@ function swiping(x: Animated.Value, width: number, off: () => void) {
       if (reduceMotion()) x.setValue(side * width);
       // On with the finger's own speed, and softly away. The gap closes meanwhile.
       else Animated.spring(x, { ...soft(GOES), restDisplacementThreshold: 8, restSpeedThreshold: 40, toValue: side * width * 1.08, velocity: side * Math.max(0, speed) * 1000 }).start();
+      goes(true);
       off();
     },
     onPanResponderTerminate: () => {

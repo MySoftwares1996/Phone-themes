@@ -26,6 +26,7 @@ import { FirstPage } from './help/FirstPage';
 import { DockApp, DockSettings, dockTitle, DrawerSettings, HiddenApps, HomeSettings, RecentsSettings, WidgetSettings, WorkSettings } from './help/homeScreen';
 import { Level } from './help/Level';
 import { LockNotes, LockScreenSettings } from './help/lockScreen';
+import { MovementSettings } from './help/movement';
 import { PagesContext, type SettingsPage } from './help/nav';
 import { SaveRestore } from './help/saveRestore';
 import { SettingsFound } from './help/search';
@@ -50,6 +51,7 @@ type Page = {
 const PAGES: Record<SettingsPage, Page> = {
   wallpaper: { title: 'Wallpaper', draw: () => <WallpaperSettings /> },
   themes: { title: 'Themes', draw: () => <ThemeSettings /> },
+  movement: { title: 'Movement and touch', draw: () => <MovementSettings /> },
   home: { title: 'Home screen', draw: () => <HomeSettings /> },
   dock: { title: 'Bottom icons', draw: () => <DockSettings /> },
   dockApp: { title: dockTitle, draw: (at) => <DockApp at={at} />, list: true },

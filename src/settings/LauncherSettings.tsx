@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 
 import { LauncherKit } from '../../modules/launcher-kit';
+import { setVibration } from '../design/feel';
+import { setPace } from '../design/pace';
 import { setAppFont } from '../design/systemFont';
 import { noted } from '../support/errorLog';
 import { HOME_DEFAULTS, readHomeOptions, type HomeOptions } from './homeOptions';
@@ -67,6 +69,8 @@ const SettingsContext = createContext<ContextValue>({ settings: DEFAULTS, update
 export function LauncherSettingsProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState(load);
   useEffect(() => setAppFont(settings.font), [settings.font]);
+  useEffect(() => setPace(settings.movement), [settings.movement]);
+  useEffect(() => setVibration(settings.vibration), [settings.vibration]);
 
   const update = useCallback((patch: Partial<LauncherSettings>) => {
     setSettings((prev) => {

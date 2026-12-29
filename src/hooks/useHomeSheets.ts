@@ -9,8 +9,9 @@ import {
 
 import { reduceMotion } from '../design/motionPrefs';
 import { popupOpen } from '../design/Popup';
+import { feel } from '../design/feel';
+import { atPace } from '../design/pace';
 import { motion } from '../design/tokens';
-import { hapticLong } from '../haptics';
 import { readAhead, showRecents } from '../recents';
 import { pullDown } from '../systemPanels';
 import { isWidgetEditing } from '../widgets/editState';
@@ -103,7 +104,7 @@ export class SheetController {
       toValue: open ? 0 : this.height,
       velocity,
       overshootClamping: true,
-      ...motion.sheet,
+      ...atPace(motion.sheet),
       useNativeDriver: true,
     }).start();
   }
@@ -141,7 +142,7 @@ class HomeGestures {
     const open = () => {
       this.mode = null;
       drawer.settle(false);
-      hapticLong();
+      feel('hold');
       showRecents();
     };
     this.hold = setTimeout(() => {

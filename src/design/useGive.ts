@@ -3,6 +3,7 @@ import { Animated } from 'react-native';
 
 import { glide } from './glide';
 import { reduceMotion } from './motionPrefs';
+import { paced } from './pace';
 import { motion } from './tokens';
 
 /** How a button gives under the finger and settles back. Still, with Android's "Remove animations". */
@@ -17,7 +18,7 @@ export function useGive(depth = 0.93) {
       scale,
       /** Down at once under the finger (`by` for a button that gives more or less than `depth`), back slowly. */
       onPressIn: (by?: number) => to(typeof by === 'number' ? by : depth, motion.press / 2),
-      onPressOut: () => to(1, motion.press),
+      onPressOut: () => to(1, paced(motion.press)),
     };
   }, [scale, depth]);
 }

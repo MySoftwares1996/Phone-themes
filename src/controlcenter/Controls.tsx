@@ -8,6 +8,7 @@ import { Card, FILL, Heading, INK, PAGE, Row } from '../components/help/ui';
 import { openApp } from '../components/InstalledAppIcon';
 import { Slider } from '../components/Slider';
 import { Rising } from '../design/Fading';
+import { feel } from '../design/feel';
 import { Text } from '../design/systemFont';
 import { space } from '../design/tokens';
 import { useInstalledApps } from '../hooks/useInstalledApps';
@@ -210,11 +211,16 @@ export function Controls({ cc, onClose, row: given, shown = true }: {
   const [strengthOfGlass, setGlass] = useState(() => readGlass(readSaved('glass')));
   const save = (tiles: string[]) => setSettings(saveTiles(tiles));
 
+  /** Why something could not be done ('': it was): said on the page, and felt. */
+  const say = useCallback((why: string) => {
+    if (why) feel('no');
+    setMessage(why);
+  }, []);
   const set = useCallback(
     (name: string, value: number) => {
       const result = cc.set(name, value);
       setAsk(result === 'needs_write' ? 'write' : result === 'needs_dnd' ? 'dnd' : null);
-      setMessage(
+      say(
         result === 'failed' ? 'The phone did not allow that change.'
         : result === 'dnd_elsewhere' ? 'Do not disturb was switched on somewhere else. Switch it off there, or in the phone’s settings.'
         : '',
@@ -222,7 +228,7 @@ export function Controls({ cc, onClose, row: given, shown = true }: {
       read();
       return result;
     },
-    [cc],
+    [cc, say],
   );
   /** While a slider is dragged: only the change itself. The phone is read once the finger lifts. */
   const drag = (name: string, value: number) => {
@@ -233,12 +239,12 @@ export function Controls({ cc, onClose, row: given, shown = true }: {
     if (result === 'needs_write' || result === 'needs_dnd') setHeld(null);
   };
   const open = (page: string) => {
-    if (!cc.openPage(page)) setMessage('This phone has no such settings page.');
+    if (!cc.openPage(page)) say('This phone has no such settings page.');
   };
   const act = (name: string, value = 0, after?: () => void) => {
     const result = cc.action(name, value);
     setAsk(result === 'needs_service' ? 'service' : null);
-    setMessage(result === 'failed' ? 'The phone could not do that.' : result === 'unsupported' ? 'This phone cannot do that.' : '');
+    say(result === 'failed' ? 'The phone could not do that.' : result === 'unsupported' ? 'This phone cannot do that.' : '');
     if (result === 'ok') after?.();
     read();
     return result;
@@ -250,7 +256,7 @@ export function Controls({ cc, onClose, row: given, shown = true }: {
     // An older app that has no button for this one opens its settings page instead.
     if (result === undefined || result === 'unsupported') return open(CONTROLS.find((c) => c.id === id)?.page ?? id);
     setAsk(result === 'needs_service' ? 'service' : null);
-    if (result === 'failed') setMessage('The phone could not do that.');
+    if (result === 'failed') say('The phone could not do that.');
   };
 
   const bluetooth = () => {

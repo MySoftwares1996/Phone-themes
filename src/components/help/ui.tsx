@@ -2,8 +2,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Children, Fragment, isValidElement, useMemo, useState, type ComponentProps, type ReactNode } from 'react';
 import { Animated, Pressable, StyleSheet, View } from 'react-native';
 
-import { LauncherKit } from '../../../modules/launcher-kit';
 import { Folding } from '../../design/Folding';
+import { feel } from '../../design/feel';
 import { lasting } from '../../design/motionPrefs';
 import { Text } from '../../design/systemFont';
 import { space } from '../../design/tokens';
@@ -38,7 +38,7 @@ subscribe(paint);
 /** The colours of the small icons before the rows. */
 export const TINTS = {
   blue: '#0A84FF', cyan: '#1B9ED6', teal: '#0C8A8A', green: '#30B352', yellow: '#E8A200', orange: '#F07A13', red: '#FF453A',
-  purple: '#AF52DE', violet: '#5E5CE6', grey: '#8E8E93', dark: '#48484A',
+  purple: '#AF52DE', violet: '#5E5CE6', pink: '#FF3D77', grey: '#8E8E93', dark: '#48484A',
 } as const;
 /** A white round or capsule button lifted off the page. */
 export const LIFT = '0px 2px 10px rgba(0,0,0,0.07)';
@@ -173,7 +173,7 @@ export function SwitchRow({ title, subtitle, icon, tint, left, value, onValueCha
       accessibilityState={{ checked: value }}
       accessibilityHint={subtitle}
       onPress={() => {
-        LauncherKit?.haptic?.();
+        feel(value ? 'off' : 'on');
         onValueChange(!value);
       }}
       unstable_pressDelay={50}

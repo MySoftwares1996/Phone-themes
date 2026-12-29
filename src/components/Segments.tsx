@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Animated, Pressable, View } from 'react-native';
 
-import { LauncherKit } from '../../modules/launcher-kit';
+import { feel } from '../design/feel';
 import { reduceMotion } from '../design/motionPrefs';
+import { atPace } from '../design/pace';
 import { Text } from '../design/systemFont';
 import { isLightScheme } from '../pixel/scheme';
 
@@ -21,7 +22,7 @@ export function Segments<T extends string>({ options, value, name, onChange, dar
   const [at] = useState(() => new Animated.Value(index));
   useEffect(() => {
     if (reduceMotion()) at.setValue(index);
-    else Animated.spring(at, { toValue: index, stiffness: 300, damping: 30, mass: 1, useNativeDriver: true }).start();
+    else Animated.spring(at, { ...atPace({ stiffness: 300, damping: 30 }), mass: 1, toValue: index, useNativeDriver: true }).start();
   }, [at, index]);
   const one = Math.max(0, width - PAD * 2) / options.length;
   const light = !dark && isLightScheme();
@@ -56,7 +57,7 @@ export function Segments<T extends string>({ options, value, name, onChange, dar
           accessibilityState={{ selected: o === value }}
           onPress={() => {
             if (o === value) return;
-            LauncherKit?.haptic?.();
+            feel('tick');
             onChange(o);
           }}
           style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}

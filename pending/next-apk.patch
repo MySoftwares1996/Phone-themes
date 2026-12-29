@@ -1,3 +1,32 @@
+diff --git a/app.json b/app.json
+index b5896fa..f831a57 100644
+--- a/app.json
++++ b/app.json
+@@ -46,6 +46,24 @@
+     },
+     "plugins": [
+       "expo-updates",
++      [
++        "expo-font",
++        {
++          "android": {
++            "fonts": [
++              {
++                "fontFamily": "ionicons",
++                "fontDefinitions": [
++                  {
++                    "path": "./node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/Ionicons.ttf",
++                    "weight": 400
++                  }
++                ]
++              }
++            ]
++          }
++        }
++      ],
+       "./plugins/with-launcher-window",
+       "./plugins/with-safe-pause",
+       "./plugins/with-target-sdk"
 diff --git a/modules/dialer/android/src/main/res/values-v35/dialer_styles.xml b/modules/dialer/android/src/main/res/values-v35/dialer_styles.xml
 deleted file mode 100644
 index bb0ad78..0000000
@@ -20,6 +49,60 @@ index bb0ad78..0000000
 -        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
 -    </style>
 -</resources>
+diff --git a/modules/launcher-kit/android/build.gradle b/modules/launcher-kit/android/build.gradle
+index 7857b65..d8eb600 100644
+--- a/modules/launcher-kit/android/build.gradle
++++ b/modules/launcher-kit/android/build.gradle
+@@ -22,6 +22,8 @@ android {
+ dependencies {
+   // React Native views: the hosted widget view (WidgetHost.kt) is one.
+   implementation 'com.facebook.react:react-android'
++  // How far a swipe back has come (the centres go along with it). The version the app has already.
++  implementation 'androidx.activity:activity:1.8.0'
+   // The Control Center's QR scanner: Google's own scanning screen, no camera permission.
+   implementation 'com.google.android.gms:play-services-code-scanner:16.1.0'
+   // The lock screen photo's depth effect: cuts the person or thing out on the phone (model from Play services).
+diff --git a/modules/launcher-kit/android/src/main/AndroidManifest.xml b/modules/launcher-kit/android/src/main/AndroidManifest.xml
+index 8450c90..1d6629a 100644
+--- a/modules/launcher-kit/android/src/main/AndroidManifest.xml
++++ b/modules/launcher-kit/android/src/main/AndroidManifest.xml
+@@ -75,6 +75,7 @@
+       android:taskAffinity="${applicationId}.panel"
+       android:launchMode="singleTask"
+       android:excludeFromRecents="true"
++      android:enableOnBackInvokedCallback="true"
+       android:exported="false"
+       android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode"
+       android:windowSoftInputMode="adjustResize" />
+diff --git a/modules/launcher-kit/android/src/main/baseline-prof.txt b/modules/launcher-kit/android/src/main/baseline-prof.txt
+new file mode 100644
+index 0000000..a1ac152
+--- /dev/null
++++ b/modules/launcher-kit/android/src/main/baseline-prof.txt
+@@ -0,0 +1,23 @@
++# Read by Android as the app is installed: these are made ready for the processor then, not while they are used for the
++# first time. Without it the first swipes and pages after every new version stutter.
++HSPLexpo/modules/launcherkit/**->**(**)**
++Lexpo/modules/launcherkit/**;
++HSPLcom/mysoftwares/dialer/**->**(**)**
++HSPLcom/phonethemes/launcher/**->**(**)**
++Lcom/phonethemes/launcher/**;
++HSPLcom/facebook/react/**->**(**)**
++Lcom/facebook/react/**;
++HSPLcom/facebook/yoga/**->**(**)**
++HSPLcom/facebook/jni/**->**(**)**
++HSPLcom/facebook/soloader/**->**(**)**
++HSPLcom/facebook/fresco/**->**(**)**
++HSPLcom/facebook/drawee/**->**(**)**
++HSPLcom/facebook/imagepipeline/**->**(**)**
++HSPLexpo/modules/kotlin/**->**(**)**
++HSPLexpo/modules/core/**->**(**)**
++HSPLexpo/modules/adapters/**->**(**)**
++HSPLexpo/modules/lineargradient/**->**(**)**
++HSPLexpo/modules/font/**->**(**)**
++HSPLcom/horcrux/svg/**->**(**)**
++HSPLcom/th3rdwave/safeareacontext/**->**(**)**
++HSPLkotlinx/coroutines/**->**(**)**
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ChargingOverlay.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ChargingOverlay.kt
 index 7ab7ab0..aafd701 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ChargingOverlay.kt
@@ -62,6 +145,107 @@ index 7ab7ab0..aafd701 100644
        paint.isFakeBoldText = false
        paint.textSize = 15 * dp
        paint.alpha = (190 * fade).toInt()
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterModule.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterModule.kt
+index 2df6b8d..9d5f5af 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterModule.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterModule.kt
+@@ -102,7 +102,10 @@ class ControlCenterModule : Module() {
+     }
+ 
+     /** Whether Back has somewhere to go inside the panel before closing it. */
+-    Function("setPanelBack") { value: Boolean -> PanelActivity.stepsBack = value }
++    Function("setPanelBack") { value: Boolean ->
++      PanelActivity.stepsBack = value
++      PanelActivity.answered()
++    }
+ 
+     Function("getBluetoothDevices") {
+       runCatching { context.getSystemService(BluetoothManager::class.java)?.adapter?.bondedDevices?.mapNotNull { it.name }?.sorted() }.getOrNull()
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Feel.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Feel.kt
+new file mode 100644
+index 0000000..e9d7a99
+--- /dev/null
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Feel.kt
+@@ -0,0 +1,79 @@
++package expo.modules.launcherkit
++
++import android.content.Context
++import android.os.Build
++import android.os.VibrationAttributes
++import android.os.VibrationEffect
++import android.os.VibrationEffect.Composition
++import android.os.VibratorManager
++import android.view.HapticFeedbackConstants
++import android.view.View
++import androidx.annotation.RequiresApi
++
++/**
++ * What a touch feels like: a small tick, a different one for each thing that happens, soft or strong as chosen. Where the
++ * phone's motor can play the finest ones they are put together here; anywhere else the phone plays its own for the same
++ * thing. Either way the phone's own "Touch feedback" has the last word. (Android's leave to vibrate comes with the phone
++ * app's module.)
++ */
++object Feel {
++  /** One of the motor's own ticks, how strong it is in both choices, and how long after the one before it (ms). */
++  private class Tick(val which: Int, val soft: Float, val strong: Float, val after: Int = 0)
++
++  @RequiresApi(33)
++  private fun ticks(kind: String) = when (kind) {
++    // One step further: a list, a wheel, a notch of a bar.
++    "tick" -> listOf(Tick(Composition.PRIMITIVE_LOW_TICK, 0.5f, 1f))
++    "on" -> listOf(Tick(Composition.PRIMITIVE_TICK, 0.3f, 0.6f), Tick(Composition.PRIMITIVE_CLICK, 0.45f, 0.9f, 30))
++    "off" -> listOf(Tick(Composition.PRIMITIVE_CLICK, 0.35f, 0.7f), Tick(Composition.PRIMITIVE_TICK, 0.2f, 0.4f, 30))
++    // Held long enough: lifted, or its menu opens.
++    "hold" -> listOf(Tick(Composition.PRIMITIVE_CLICK, 0.6f, 1f))
++    // Pulled far enough to do what it does when it is let go, and back again.
++    "past" -> listOf(Tick(Composition.PRIMITIVE_TICK, 0.7f, 1f))
++    "back" -> listOf(Tick(Composition.PRIMITIVE_LOW_TICK, 0.4f, 0.8f))
++    "done" -> listOf(Tick(Composition.PRIMITIVE_TICK, 0.4f, 0.8f), Tick(Composition.PRIMITIVE_CLICK, 0.6f, 1f, 60))
++    "no" -> listOf(Tick(Composition.PRIMITIVE_TICK, 0.7f, 1f), Tick(Composition.PRIMITIVE_TICK, 0.7f, 1f, 70))
++    // A button.
++    else -> listOf(Tick(Composition.PRIMITIVE_TICK, 0.5f, 1f))
++  }
++
++  /** The phone's own for the same thing. */
++  private fun own(kind: String): Int {
++    val sdk = Build.VERSION.SDK_INT
++    return when (kind) {
++      "tick" -> if (sdk >= 34) HapticFeedbackConstants.SEGMENT_FREQUENT_TICK else HapticFeedbackConstants.CLOCK_TICK
++      "on" -> if (sdk >= 34) HapticFeedbackConstants.TOGGLE_ON else HapticFeedbackConstants.CONTEXT_CLICK
++      "off" -> if (sdk >= 34) HapticFeedbackConstants.TOGGLE_OFF else HapticFeedbackConstants.CLOCK_TICK
++      "hold" -> HapticFeedbackConstants.LONG_PRESS
++      "past" -> if (sdk >= 34) HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE else HapticFeedbackConstants.CLOCK_TICK
++      "back" -> if (sdk >= 34) HapticFeedbackConstants.GESTURE_THRESHOLD_DEACTIVATE else HapticFeedbackConstants.CLOCK_TICK
++      "done" -> if (sdk >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.CONTEXT_CLICK
++      "no" -> if (sdk >= 30) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.LONG_PRESS
++      else -> HapticFeedbackConstants.CONTEXT_CLICK
++    }
++  }
++
++  /** Whether this phone's motor has the fine ones. Asked once. */
++  @Volatile private var fine: Boolean? = null
++
++  @RequiresApi(33)
++  private fun composed(context: Context, kind: String, strong: Boolean): Boolean {
++    val motor = context.getSystemService(VibratorManager::class.java)?.defaultVibrator ?: return false
++    val has = fine ?: motor.areAllPrimitivesSupported(Composition.PRIMITIVE_TICK, Composition.PRIMITIVE_LOW_TICK, Composition.PRIMITIVE_CLICK).also { fine = it }
++    if (!has) return false
++    val all = VibrationEffect.startComposition()
++    ticks(kind).forEach { all.addPrimitive(it.which, if (strong) it.strong else it.soft, it.after) }
++    motor.vibrate(all.compose(), VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH))
++    return true
++  }
++
++  /** [page]: any view on screen, for a phone that plays its own. */
++  fun play(context: Context, page: View?, kind: String, strong: Boolean): Boolean {
++    if (Build.VERSION.SDK_INT >= 33 && runCatching { composed(context, kind, strong) }.getOrDefault(false)) return true
++    if (page == null) return false
++    // Its own cannot be made stronger, but touch and hold's is the strongest of them.
++    val which = if (strong && kind != "tick" && kind != "back") HapticFeedbackConstants.LONG_PRESS else own(kind)
++    page.post { page.performHapticFeedback(which) }
++    return true
++  }
++}
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Island.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Island.kt
 index fac9700..ac394ff 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Island.kt
@@ -90,11 +274,179 @@ index fac9700..ac394ff 100644
      return moving || drag >= 0
    }
  
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
+index aa909fe..1e59828 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
+@@ -160,7 +160,7 @@ class LauncherKitModule : Module() {
+   override fun definition() = ModuleDefinition {
+     Name("LauncherKit")
+ 
+-    Events("onHomePress", "onShowRecents", "onNotificationsChanged", "onStatusChanged")
++    Events("onHomePress", "onShowRecents", "onNotificationsChanged", "onStatusChanged", "onPanelBack")
+ 
+     /** The battery (0..100) of a connected Bluetooth headset or earbuds that report it, or -1. */
+     Function("getBudsBattery") {
+@@ -195,6 +195,17 @@ class LauncherKitModule : Module() {
+       true
+     }
+ 
++    /** What a touch feels like ([Feel]): "tick", "tap", "on", "off", "hold", "past", "back", "done", "no". */
++    Function("feel") { kind: String, strong: Boolean -> Feel.play(context, appContext.currentActivity?.window?.peekDecorView(), kind, strong) }
++
++    /** The highest speed of this screen in pictures a second, 0 when it does not say. */
++    Function("screenSpeed") { appContext.currentActivity?.let { runCatching { Launching.most(it) }.getOrNull() }?.toDouble() ?: 0.0 }
++    // "fastScreen" was changed under Settings: at once, not only on the next screen.
++    Function("applyScreenSpeed") {
++      changes.post { OwnScreens.speed() }
++      Unit
++    }
++
+     // Opens another app's screen without waiting for it to report back. A launch that waits for a result can be
+     // left waiting, and every later one is then refused ("App info" doing nothing until the app restarts).
+     Function("startScreen") { action: String, data: String?, category: String?, flags: Int ->
+@@ -233,6 +244,11 @@ class LauncherKitModule : Module() {
+       changes.post { OwnScreens.strip?.tint(part.toFloat(), time.toLong()) }
+       Unit
+     }
++    // What is behind a centre is blurred this much (a part of its full strength) in this many milliseconds: with the page.
++    Function("panelBlur") { part: Double, time: Double ->
++      changes.post { PanelActivity.front?.get()?.blur(part.toFloat(), time.toLong(), true) }
++      Unit
++    }
+     Function("unlockLockScreen") {
+       val lock = LockScreenActivity.current ?: return@Function false
+       lock.runOnUiThread { lock.unlock() }
+@@ -288,6 +304,7 @@ class LauncherKitModule : Module() {
+ 
+     OnCreate {
+       appContext.reactContext?.let { CrashLog.install(it) }
++      PanelActivity.onBack = { part -> runCatching { sendEvent("onPanelBack", mapOf("part" to part.toDouble())) } }
+       // Which of the launcher's own screens is in front, for its status bar.
+       val here = appContext.currentActivity
+       Handler(Looper.getMainLooper()).post { runCatching { OwnScreens.install(context, here) } }
+@@ -326,6 +343,7 @@ class LauncherKitModule : Module() {
+     }
+ 
+     OnDestroy {
++      PanelActivity.onBack = null
+       NotificationCenterService.listeners.remove(notesListener)
+       torchCallback?.let { callback ->
+         runCatching { context.getSystemService(android.hardware.camera2.CameraManager::class.java)?.unregisterTorchCallback(callback) }
+@@ -769,6 +787,16 @@ class LauncherKitModule : Module() {
+       true
+     }
+ 
++    /**
++     * Opens an app, a cloned or a work one too, out of the icon that was touched. [place]: its left, top, width and height
++     * in dp on the screen in front; left empty, the finger's place is taken. [way]: "icon", it grows out of it, or "reveal", it is
++     * uncovered from there. False when there is no such app.
++     */
++    Function("openAppFrom") { id: String, place: List<Double>, way: String ->
++      val (name, user) = splitAppId(id)
++      if (user == null && '@' in id) false else Launching.open(context, appContext.currentActivity, name, user, place, way)
++    }
++
+     /**
+      * Starts one of an app's own shortcuts (those shown on a long press of its icon), found by a word in its name,
+      * such as a payment app's "Scan". False when this is not the home app or the app offers no such shortcut.
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Launching.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Launching.kt
+new file mode 100644
+index 0000000..99567ab
+--- /dev/null
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Launching.kt
+@@ -0,0 +1,86 @@
++package expo.modules.launcherkit
++
++import android.app.Activity
++import android.app.ActivityOptions
++import android.content.Context
++import android.content.Intent
++import android.content.pm.LauncherApps
++import android.graphics.Rect
++import android.os.Build
++import android.os.Bundle
++import android.os.SystemClock
++import android.os.UserHandle
++import android.view.MotionEvent
++import android.view.View
++import kotlin.math.roundToInt
++
++/** Opens an app out of the icon that was touched: its window grows from there, as on an iPhone, and does not just appear. */
++object Launching {
++  /** The launcher's own phone app, by the name it has in JavaScript (src/recents.ts). */
++  private const val OWN_PHONE = "launcherkit.dialer"
++  /** An icon's size in dp, where only the finger's place is known. */
++  private const val ICON = 60f
++  /** A touch longer ago than this (ms) has nothing to do with the app that opens now. */
++  private const val JUST_NOW = 1500L
++
++  private var x = 0f
++  private var y = 0f
++  private var at = 0L
++
++  /** Where a finger came down on one of the launcher's own screens. */
++  fun touched(event: MotionEvent) {
++    if (event.actionMasked != MotionEvent.ACTION_DOWN) return
++    x = event.rawX
++    y = event.rawY
++    at = SystemClock.uptimeMillis()
++  }
++
++  /** [place]: left, top, width and height in dp on the screen; nothing when only the finger is to go by. */
++  private fun from(page: View, place: List<Double>): Rect? {
++    val density = page.resources.displayMetrics.density
++    val finger = if (SystemClock.uptimeMillis() - at > JUST_NOW) null else {
++      val corner = IntArray(2).also { page.getLocationOnScreen(it) }
++      val (across, down, half) = Triple(x.roundToInt() - corner[0], y.roundToInt() - corner[1], (ICON * density / 2).roundToInt())
++      Rect(across - half, down - half, across + half, down + half)
++    }
++    val icon = if (place.size == 4 && place[2] > 0 && place[3] > 0) {
++      val (left, top, wide, tall) = place.map { (it * density).roundToInt() }
++      Rect(left, top, left + wide, top + tall)
++    } else null
++    // Told wrong (the page was still moving), it lies nowhere near the finger: then the finger is right.
++    val best = if (icon != null && (finger == null || Rect.intersects(icon, finger))) icon else finger
++    return best?.takeIf { it.intersect(0, 0, page.width, page.height) }
++  }
++
++  private fun how(page: View, icon: Rect, way: String): Bundle? = runCatching {
++    if (way == "reveal") ActivityOptions.makeClipRevealAnimation(page, icon.left, icon.top, icon.width(), icon.height())
++    else ActivityOptions.makeScaleUpAnimation(page, icon.left, icon.top, icon.width(), icon.height())
++  }.getOrNull()?.toBundle()
++
++  /** [user]: another profile's, for a cloned or a work app. False when there is no such app. */
++  fun open(context: Context, screen: Activity?, name: String, user: UserHandle?, place: List<Double>, way: String): Boolean {
++    val page = screen?.window?.peekDecorView()
++    val icon = page?.let { from(it, place) }
++    val options = if (page != null && icon != null) how(page, icon, way) else null
++    if (user != null) {
++      val apps = context.getSystemService(LauncherApps::class.java)
++      val first = apps.getActivityList(name, user).firstOrNull() ?: return false
++      apps.startMainActivity(first.componentName, user, icon, options)
++      return true
++    }
++    val intent = if (name == OWN_PHONE) Intent().setClassName(context, "com.mysoftwares.dialer.DialerActivity")
++    else context.packageManager.getLaunchIntentForPackage(name) ?: return false
++    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
++    intent.sourceBounds = icon
++    (screen ?: context).startActivity(intent, options)
++    return true
++  }
++
++  /** The highest speed this screen has at the size it runs in, in pictures a second; 0 when it does not say. */
++  fun most(screen: Activity): Float {
++    if (Build.VERSION.SDK_INT < 30) return 0f
++    val display = screen.display ?: return 0f
++    val now = display.mode
++    return display.supportedModes.filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight }.maxOfOrNull { it.refreshRate } ?: 0f
++  }
++}
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/OwnScreens.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/OwnScreens.kt
-index 937a0fc..a5250c2 100644
+index 937a0fc..f3d3246 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/OwnScreens.kt
 +++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/OwnScreens.kt
-@@ -8,6 +8,7 @@ import android.os.Bundle
+@@ -8,14 +8,17 @@ import android.os.Bundle
  import android.os.Handler
  import android.os.Looper
  import android.os.SystemClock
@@ -102,7 +454,9 @@ index 937a0fc..a5250c2 100644
  import android.view.KeyboardShortcutGroup
  import android.view.Menu
  import android.view.MotionEvent
-@@ -16,6 +17,7 @@ import android.view.Window
+ import android.view.View
++import android.view.ViewGroup
+ import android.view.Window
  import android.view.WindowInsets
  import android.view.WindowInsetsController
  import android.view.WindowManager
@@ -110,7 +464,7 @@ index 937a0fc..a5250c2 100644
  import java.lang.ref.WeakReference
  
  /**
-@@ -28,6 +30,7 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
+@@ -28,6 +31,7 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
    private val NAMES = setOf("MainActivity", "LockScreenActivity", "PanelActivity", "DialerActivity", "InCallActivity")
    /** Android's bar slides away in a third of a second. */
    private const val SLIDE_MS = 600L
@@ -118,7 +472,7 @@ index 937a0fc..a5250c2 100644
  
    private val main = Handler(Looper.getMainLooper())
    private var installed = false
-@@ -40,19 +43,36 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
+@@ -40,23 +44,65 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
  
    val front: Activity? get() = shown?.get()
  
@@ -155,8 +509,49 @@ index 937a0fc..a5250c2 100644
 +    seen(activity, true)
      follow(activity)
      bars(activity)
++    speed(activity)
++  }
++
++  /**
++   * As many pictures a second as this screen can show, for the launcher's own screens: a phone may keep an app it does not
++   * know at 60. Only while something moves on them, so at rest it costs nothing. Off under Settings → Movement and touch.
++   */
++  fun speed(activity: Activity) {
++    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
++    runCatching {
++      val full = activity.getSharedPreferences("launcher_kit", Context.MODE_PRIVATE).getString("setting:fastScreen", "on") != "off"
++      val wanted = if (full) Launching.most(activity) else 0f
++      val at = activity.window.attributes
++      if (at.preferredRefreshRate != wanted) {
++        at.preferredRefreshRate = wanted
++        activity.window.attributes = at
++      }
++      if (Build.VERSION.SDK_INT >= 35) {
++        val rate = if (full) View.REQUESTED_FRAME_RATE_CATEGORY_HIGH else View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT
++        (activity.window.decorView as? ViewGroup)?.propagateRequestedFrameRate(rate, true)
++      }
++    }
    }
-@@ -113,6 +133,13 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
+ 
++  /** Chosen just now: for every screen that can be seen. */
++  fun speed() = up.toList().forEach { it.get()?.let(::speed) }
++
+   /**
+    * How Android's bar goes is settled as this screen gets the say over it, which is with the focus: it slides away at
+    * once, or fades out over a second and a half (two bars) if it may come back for a moment only. So that is asked for
+@@ -81,7 +127,10 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
+   /** Sees a finger that comes down from the top edge, where Android may answer with its own bar. It changes nothing. */
+   private class Look(private val own: Window.Callback) : Window.Callback by own {
+     override fun dispatchTouchEvent(event: MotionEvent?): Boolean {
+-      if (event != null) runCatching { strip?.finger(event) }
++      if (event != null) runCatching {
++        Launching.touched(event)
++        strip?.finger(event)
++      }
+       return own.dispatchTouchEvent(event)
+     }
+ 
+@@ -113,6 +162,13 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
  
    override fun onActivityResumed(activity: Activity) {
      if (!ours(activity)) return
@@ -170,7 +565,7 @@ index 937a0fc..a5250c2 100644
      shown = WeakReference(activity)
      since = SystemClock.uptimeMillis()
      bars(activity)
-@@ -120,7 +147,17 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
+@@ -120,7 +176,17 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
    }
  
    override fun onActivityPaused(activity: Activity) {
@@ -189,7 +584,7 @@ index 937a0fc..a5250c2 100644
      shown = null
      since = SystemClock.uptimeMillis()
      strip?.ownLeft(activity)
-@@ -182,7 +219,7 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
+@@ -182,7 +248,7 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
    }.getOrDefault(false)
  
    override fun onActivityCreated(activity: Activity, state: Bundle?) {}
@@ -199,11 +594,197 @@ index 937a0fc..a5250c2 100644
 -  override fun onActivityDestroyed(activity: Activity) {}
 +  override fun onActivityDestroyed(activity: Activity) = onActivityPaused(activity)
  }
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/PanelActivity.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/PanelActivity.kt
+index db0b853..12ecf25 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/PanelActivity.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/PanelActivity.kt
+@@ -1,5 +1,6 @@
+ package expo.modules.launcherkit
+ 
++import android.animation.ValueAnimator
+ import android.app.KeyguardManager
+ import android.content.Context
+ import android.content.Intent
+@@ -7,11 +8,16 @@ import android.os.Bundle
+ import android.os.Build
+ import android.os.SystemClock
+ import android.view.WindowManager
++import androidx.activity.BackEventCompat
++import androidx.activity.OnBackPressedCallback
++import androidx.annotation.RequiresApi
+ import com.facebook.react.ReactActivity
+ import com.facebook.react.ReactActivityDelegate
+ import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnabled
+ import com.facebook.react.defaults.DefaultReactActivityDelegate
+ import java.lang.ref.WeakReference
++import kotlin.math.abs
++import kotlin.math.roundToInt
+ import org.json.JSONObject
+ 
+ /** Where the launcher's settings are kept (LauncherKitModule). */
+@@ -35,9 +41,13 @@ class PanelActivity : ReactActivity() {
+     blurred = radius > 0
+     super.onCreate(null)
+     if (radius > 0 && Build.VERSION.SDK_INT >= 31) {
++      // It comes as the page does (onAttachedToWindow). Turned to the other centre while open, it is there already.
++      blurNow = if (turned) radius.toFloat() else 0f
+       window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+-      window.attributes = window.attributes.also { it.blurBehindRadius = radius }
++      window.attributes = window.attributes.also { it.blurBehindRadius = blurNow.roundToInt() }
+     }
++    turned = false
++    followBack()
+     openedAt = SystemClock.uptimeMillis()
+     stepsBack = false
+     waiting = false
+@@ -76,11 +86,50 @@ class PanelActivity : ReactActivity() {
+     return (dp * resources.displayMetrics.density).toInt()
+   }
+ 
++  // ---- What is behind it is blurred as the page comes, and clear again as it goes: never at one stroke ----
++
++  /** How far, in pixels, at this moment. */
++  private var blurNow = 0f
++  private var blurring: ValueAnimator? = null
++
++  override fun onAttachedToWindow() {
++    super.onAttachedToWindow()
++    // At once, not with the first words of the page: the pull is answered before those are there.
++    blur(1f, COMES_MS, false)
++  }
++
++  /** To this [part] of its full strength in [time] ms. [leaves]: as the page is pushed up and away. */
++  fun blur(part: Float, time: Long, leaves: Boolean) {
++    if (radius == 0 || Build.VERSION.SDK_INT < 31) return
++    blurring?.cancel()
++    blurring = null
++    val to = radius * part.coerceIn(0f, 1f)
++    if (time <= 0) return blurTo(to)
++    blurring = ValueAnimator.ofFloat(blurNow, to).apply {
++      duration = time
++      interpolator = if (leaves && to < blurNow) TINT_LEAVES else TINT_COMES
++      addUpdateListener { blurTo(it.animatedValue as Float) }
++      start()
++    }
++  }
++
++  /** In small steps: Android is told of each one, and one of a pixel or two is not seen while everything moves. */
++  @RequiresApi(31)
++  private fun blurTo(to: Float) {
++    blurNow = to
++    val pixels = to.roundToInt()
++    val shown = window.attributes.blurBehindRadius
++    val end = pixels == 0 || pixels == radius
++    if (isDestroyed || shown == pixels || (!end && abs(pixels - shown) < radius / BLUR_STEPS)) return
++    window.attributes = window.attributes.also { it.blurBehindRadius = pixels }
++  }
++
+   /** Pulled again while open: show the side that was pulled now. */
+   override fun onNewIntent(intent: Intent) {
+     super.onNewIntent(intent)
+     // One pull can be reported twice (the strip, then Android's panel it set off).
+     if (SystemClock.uptimeMillis() - openedAt < 600) return
++    turned = true
+     recreate()
+   }
+ 
+@@ -109,22 +158,71 @@ class PanelActivity : ReactActivity() {
+     }
+   }
+ 
++  /** When Back was handed to the page, 0 once that has done something about it. */
++  private var asked = 0L
++  private var handing = false
++
+   /**
+    * Back closes the panel, whatever the home screen behind it would do with Back (its JavaScript shares the panel's).
+-   * Only while the panel says it has a step of its own to go back (the tile editor, History) is Back handed to it.
++   * Only while the panel says it has a step of its own to go back (the tile editor, or going away softly) is Back handed
++   * to it. A page too busy to answer is closed by the next one.
+    */
+   @Deprecated("Back is handled here on purpose")
+   override fun onBackPressed() {
++    val now = SystemClock.uptimeMillis()
++    // `handing`: there was nobody to hand it to, and it came straight back here.
++    if (handing || !stepsBack || (asked > 0 && now - asked > UNANSWERED_MS)) return finish()
++    asked = now
++    handing = true
+     @Suppress("DEPRECATION")
+-    if (stepsBack) super.onBackPressed() else finish()
++    super.onBackPressed()
++    handing = false
+   }
+ 
++  /** The page had no step to go back after all. */
++  override fun invokeDefaultOnBackPressed() = finish()
++
++  /**
++   * The swipe back from the side of the screen (Android 14 and later tell how far it has come): the page goes along with
++   * the finger, and all the way when it is let go. Below that, and with three buttons, Back is Back.
++   */
++  private fun followBack() = onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
++    override fun handleOnBackStarted(backEvent: BackEventCompat) = tell(0f)
++    override fun handleOnBackProgressed(backEvent: BackEventCompat) = tell(backEvent.progress)
++    override fun handleOnBackCancelled() = tell(-1f)
++
++    override fun handleOnBackPressed() {
++      @Suppress("DEPRECATION")
++      onBackPressed()
++    }
++
++    private fun tell(part: Float) {
++      if (stepsBack) onBack?.invoke(part)
++    }
++  })
++
+   override fun finish() {
+     super.finish()
+     overridePendingTransition(0, 0)
+   }
+ 
+   companion object {
++    private const val COMES_MS = 420L
++    private const val BLUR_STEPS = 24
++    /** A page that has done nothing about Back for this long is stuck. */
++    private const val UNANSWERED_MS = 700L
++
++    /** Tells the page how far a swipe back has come, 0 to 1; -1 when it was taken back. */
++    @Volatile var onBack: ((Float) -> Unit)? = null
++
++    /** The page did something about Back. */
++    fun answered() {
++      front?.get()?.asked = 0L
++    }
++
++    /** Pulled down the other centre while this one was open: that one takes its place as it is. */
++    private var turned = false
++
+     /** The panel last in front, for a picture of it. */
+     @Volatile var front: WeakReference<PanelActivity>? = null
+ 
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusParts.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusParts.kt
-index 60fca69..df3942c 100644
+index 60fca69..867d4dc 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusParts.kt
 +++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusParts.kt
-@@ -62,6 +62,9 @@ internal class Spring(var x: Float, private var quick: Float = 15f, private val
+@@ -1,5 +1,6 @@
+ package expo.modules.launcherkit
+ 
++import android.animation.TimeInterpolator
+ import android.content.ComponentName
+ import android.content.Context
+ import android.graphics.Bitmap
+@@ -19,8 +20,10 @@ import android.graphics.fonts.FontFamily
+ import android.graphics.fonts.FontStyle
+ import android.os.Build
+ import android.util.Log
++import android.view.animation.PathInterpolator
+ import kotlin.math.abs
+ import kotlin.math.ceil
++import kotlin.math.exp
+ import kotlin.math.max
+ import kotlin.math.min
+ 
+@@ -62,7 +65,19 @@ internal class Spring(var x: Float, private var quick: Float = 15f, private val
    }
  }
  
@@ -211,8 +792,18 @@ index 60fca69..df3942c 100644
 +internal const val MOST_STEP = 0.25f
 +
  internal fun part(v: Float) = v.coerceIn(0f, 1f)
++
++/** As the tint of a centre comes, with what is blurred behind it (`slide` in the design folder), and as both go when it is pushed up. */
++internal val TINT_COMES: TimeInterpolator = PathInterpolator(0.16f, 1f, 0.3f, 1f)
++internal val TINT_LEAVES = TimeInterpolator { t ->
++  // A spring without swing takes the page away; the tint is gone at seven tenths of the way (Panel.tsx).
++  val x = t * 2.44f
++  part((1 - (1 + x) * exp(-x)) / 0.7f)
++}
++
  internal fun between(a: Float, b: Float, t: Float) = a + (b - a) * t
  
+ /** The letters of the approved preview, the same on every phone whatever font it is set to. */
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusReadings.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusReadings.kt
 index 1c28922..8f7d40c 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusReadings.kt
@@ -572,10 +1163,18 @@ index c545c9d..cff2ee5 100644
      private const val OWN_LATER_MS = 10_000L
      private const val LISTED_MS = 8000L
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStripView.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStripView.kt
-index a68c922..c276e5f 100644
+index a68c922..6207a35 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStripView.kt
 +++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStripView.kt
-@@ -75,13 +75,14 @@ internal class StatusStripView(context: Context, private val island: Island) : V
+@@ -16,7 +16,6 @@ import android.graphics.Shader
+ import android.os.Build
+ import android.view.View
+ import android.view.animation.AnimationUtils
+-import android.view.animation.PathInterpolator
+ import kotlin.math.floor
+ import kotlin.math.max
+ import kotlin.math.min
+@@ -75,13 +74,14 @@ internal class StatusStripView(context: Context, private val island: Island) : V
        invalidate()
      }
  
@@ -591,7 +1190,7 @@ index a68c922..c276e5f 100644
  
    /** The pill round the camera. Not when the screen lies on its side, where the camera is not at the top. */
    var upright = true
-@@ -164,6 +165,8 @@ internal class StatusStripView(context: Context, private val island: Island) : V
+@@ -164,6 +164,8 @@ internal class StatusStripView(context: Context, private val island: Island) : V
    private var veil = 0f
    private var veilGoal = 0f
    private var veiling: ValueAnimator? = null
@@ -600,7 +1199,16 @@ index a68c922..c276e5f 100644
  
    fun ground(next: Ground, soft: Boolean) {
      if (soft || mix >= 1f) {
-@@ -230,6 +233,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
+@@ -211,7 +213,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
+       veil = part
+       return invalidate()
+     }
+-    veiling = run(veil, part, 0, time, if (leaves) LEAVES else COMES) { veil = it }
++    veiling = run(veil, part, 0, time, if (leaves) TINT_LEAVES else TINT_COMES) { veil = it }
+   }
+ 
+   private fun run(from: Float, to: Float, wait: Long, time: Long, way: TimeInterpolator? = null, step: (Float) -> Unit) = ValueAnimator.ofFloat(from, to).apply {
+@@ -230,6 +232,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
      bar = other.bar
      now = other.now
      dark = other.dark
@@ -608,7 +1216,7 @@ index a68c922..c276e5f 100644
      upright = other.upright
      hole = other.hole
      middle = other.middle
-@@ -263,6 +267,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
+@@ -263,6 +266,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
  
    override fun onVisibilityChanged(changedView: View, visibility: Int) {
      super.onVisibilityChanged(changedView, visibility)
@@ -616,7 +1224,7 @@ index a68c922..c276e5f 100644
      if (visibility == VISIBLE) invalidate() else removeCallbacks(still)
    }
  
-@@ -305,14 +310,20 @@ internal class StatusStripView(context: Context, private val island: Island) : V
+@@ -305,14 +309,20 @@ internal class StatusStripView(context: Context, private val island: Island) : V
      val mid = (if (upright && middle > 0f) middle else h / 2) / u
      val wide = width / u
      val cx = (camera?.centerX() ?: (width / 2f)) / u
@@ -639,7 +1247,7 @@ index a68c922..c276e5f 100644
      side.step(dt, calm)
      numbered.step(dt, calm)
      canvas.save()
-@@ -323,10 +334,14 @@ internal class StatusStripView(context: Context, private val island: Island) : V
+@@ -323,10 +333,14 @@ internal class StatusStripView(context: Context, private val island: Island) : V
        dot(canvas, cx, mid)
      }
      canvas.restore()
@@ -654,7 +1262,7 @@ index a68c922..c276e5f 100644
  
    private fun lay(canvas: Canvas, what: Ground, part: Float) {
      val alpha = (255 * part).toInt()
-@@ -368,8 +383,15 @@ internal class StatusStripView(context: Context, private val island: Island) : V
+@@ -368,8 +382,15 @@ internal class StatusStripView(context: Context, private val island: Island) : V
      put(canvas, now.unit, x + SPEED / 2, mid + 7, 7.1f, words, soft(ink, part), Paint.Align.CENTER)
    }
  
@@ -672,7 +1280,7 @@ index a68c922..c276e5f 100644
  
    /** Everything beside the pill. True while something of it is on its way from one place to another. */
    private fun words(canvas: Canvas, wide: Float, mid: Float, cx: Float, u: Float, ink: Int): Boolean {
-@@ -455,7 +477,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
+@@ -455,7 +476,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
      if (x + wide > end + 0.2f || part <= 0.004f) return
      fill.color = soft(ink, part)
      canvas.drawRoundRect(x, mid - 7.5f, x + wide, mid + 7.5f, 7.5f, 7.5f, fill)
@@ -681,7 +1289,7 @@ index a68c922..c276e5f 100644
    }
  
    /** The apps with a notification, one behind the other, the newest in front. Each has a clear rim, so that all are told apart. */
-@@ -582,7 +604,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
+@@ -582,7 +603,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
      fill.color = soft(colour, al)
      canvas.drawRoundRect(left, top, left + wide, top + tall, 4.1f, 4.1f, fill)
      canvas.restore()
@@ -690,3 +1298,17 @@ index a68c922..c276e5f 100644
      if (!now.charging) return
      // The bolt, cut out of the solid part and drawn in the words' colour over the empty one.
      shape(BOLT, left + wide / 2, mid, 0.74f)
+@@ -654,13 +675,6 @@ internal class StatusStripView(context: Context, private val island: Island) : V
+     const val FAINT = 0.32f
+     const val EMPTY = 0.38f
+     const val MIX_MS = 180L
+-    /** As the centres' tint comes (`slide` in the design folder), and as it goes when they are pushed up. */
+-    val COMES = PathInterpolator(0.16f, 1f, 0.3f, 1f)
+-    val LEAVES = TimeInterpolator { t ->
+-      // A spring without swing takes the page away; the tint is gone at seven tenths of the way (Panel.tsx).
+-      val x = t * 2.44f
+-      part((1 - (1 + x) * kotlin.math.exp(-x)) / 0.7f)
+-    }
+     val BARS = floatArrayOf(4.4f, 6.6f, 9f, 11.6f)
+     /** Lower, with the other SIM's dots under them. */
+     val LOW_BARS = floatArrayOf(3.2f, 5f, 6.8f, 8.7f)

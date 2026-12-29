@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Animated, Pressable, StyleSheet } from 'react-native';
 
-import { LauncherKit } from '../../modules/launcher-kit';
+import { feel } from '../design/feel';
 import { reduceMotion } from '../design/motionPrefs';
+import { atPace } from '../design/pace';
 
 const WIDTH = 62;
 const HEIGHT = 28;
@@ -13,7 +14,7 @@ export function ToggleFace({ value }: { value: boolean }) {
   const [at] = useState(() => new Animated.Value(value ? 1 : 0));
   useEffect(() => {
     if (reduceMotion()) at.setValue(value ? 1 : 0);
-    else Animated.spring(at, { toValue: value ? 1 : 0, stiffness: 260, damping: 24, mass: 1, useNativeDriver: true }).start();
+    else Animated.spring(at, { ...atPace({ stiffness: 260, damping: 24 }), mass: 1, toValue: value ? 1 : 0, useNativeDriver: true }).start();
   }, [at, value]);
   return (
     <Animated.View pointerEvents="none" style={styles.track}>
@@ -32,7 +33,7 @@ export function Toggle({ value, onValueChange, label }: { value: boolean; onValu
       accessibilityState={{ checked: value }}
       hitSlop={12}
       onPress={() => {
-        LauncherKit?.haptic?.();
+        feel(value ? 'off' : 'on');
         onValueChange(!value);
       }}
     >

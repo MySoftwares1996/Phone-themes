@@ -21,6 +21,7 @@ jest.mock('../modules/launcher-kit', () => {
     },
     getAppIconAsync: async () => '',
     getAppIcon: () => null,
+    openAppFrom: undefined,
   };
   return { LauncherKit: new Proxy(base, { get: (t, n: string) => (n in t ? t[n] : () => null) }) };
 });

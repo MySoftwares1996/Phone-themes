@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { Animated, PanResponder, PixelRatio, StyleSheet, View } from 'react-native';
 
-import { LauncherKit } from '../../modules/launcher-kit';
 import { Minus } from '../components/editParts';
 import { reduceMotion } from '../design/motionPrefs';
+import { paced } from '../design/pace';
 import { usePageHold } from '../design/PageScroll';
+import { feel } from '../design/feel';
 import { Glide, RESTS_PART, soft, Tall } from '../design/soft';
 import { Text } from '../design/systemFont';
 import { useLatest } from '../hooks/useLatest';
@@ -121,7 +122,7 @@ class Cells {
   order(ids: string[]) {
     const fewer = ids.length < this.ids.length;
     this.ids = ids;
-    this.place(ids, false, fewer ? AFTER : 0);
+    this.place(ids, false, fewer ? paced(AFTER) : 0);
   }
 
   take(id: string) {
@@ -155,7 +156,7 @@ class Cells {
     const { width, height } = this.size;
     if (!width || !height) return;
     let turn = 0;
-    const opens = rowsOf(ids.length) > this.rows ? ROOM_MS : 0;
+    const opens = rowsOf(ids.length) > this.rows ? paced(ROOM_MS) : 0;
     ids.forEach((id, i) => {
       const cell = this.cells.get(id);
       if (!cell || id === this.carried?.id) return;
@@ -166,7 +167,7 @@ class Cells {
         cell.show(true, !this.shown || reduceMotion(), opens);
       } else if (atOnce || reduceMotion()) cell.put(x, y);
       else if (cell.x.goal !== x || cell.y.goal !== y) {
-        const after = wait && wait + Math.min(turn++, 12) * NEXT;
+        const after = wait && wait + paced(Math.min(turn++, 12) * NEXT);
         cell.x.to(x, after);
         cell.y.to(y, after);
       }
@@ -319,7 +320,7 @@ export function EditGrid({ tiles, onChange }: { tiles: TileLook[]; onChange: (id
   useEffect(() => {
     if (!gone) return;
     const those = gone.split('\n');
-    const id = setTimeout(() => setLeaving((now) => now.filter((t) => !those.includes(t.id))), GONE_MS);
+    const id = setTimeout(() => setLeaving((now) => now.filter((t) => !those.includes(t.id))), paced(GONE_MS));
     return () => clearTimeout(id);
   }, [gone]);
 
@@ -339,7 +340,7 @@ export function EditGrid({ tiles, onChange }: { tiles: TileLook[]; onChange: (id
           onRemove={() => onChange(ids.filter((id) => id !== tile.id))}
           onTake={() => {
             hold(true);
-            LauncherKit?.haptic?.();
+            feel('hold');
             setTop(tile.id);
           }}
           onDrop={(next) => {

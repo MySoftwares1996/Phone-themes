@@ -2,6 +2,7 @@ import { createContext, useEffect, useLayoutEffect, useState, type ReactNode } f
 import { Animated, StyleSheet } from 'react-native';
 
 import { reduceMotion } from '../design/motionPrefs';
+import { paced } from '../design/pace';
 import { Glide, RESTS, RESTS_PART, soft, Tall } from '../design/soft';
 
 /** How a row goes: a finger has thrown it off, it is swept off to the right after those above it, or it only fades. */
@@ -69,7 +70,7 @@ class Spot {
   go(way: Going, turn: number, width: number) {
     this.going = way;
     if (way === 'thrown') return;
-    const delay = way === 'swept' ? Math.min(turn, MOST_TURNS) * SWEEP : 0;
+    const delay = way === 'swept' ? paced(Math.min(turn, MOST_TURNS) * SWEEP) : 0;
     if (way === 'swept') Animated.spring(this.x, { ...soft(GOES), ...RESTS, toValue: width * SWEPT_FAR, delay }).start();
     Animated.spring(this.seen, { ...soft(way === 'swept' ? GOES : COMES), ...RESTS_PART, toValue: 0, delay }).start();
   }
@@ -154,11 +155,11 @@ class Spots {
     for (const { row, spot, tall } of here) {
       const at = goals.get(row.key)!;
       if (tall === 0) spot.empty();
-      else if (!spot.placed) spot.show(at, from.get(row.key), !this.shown, makesRoom && row.under === undefined ? ROOM_MS : 0);
+      else if (!spot.placed) spot.show(at, from.get(row.key), !this.shown, makesRoom && row.under === undefined ? paced(ROOM_MS) : 0);
       else if (reduceMotion()) spot.y.put(at);
       else if (spot.y.goal !== at) {
         if (turn < 0 || row.gap !== 0) turn++;
-        spot.y.to(at, (this.went ? AFTER[this.went] : 0) + Math.min(turn, MOST_TURNS) * NEXT);
+        spot.y.to(at, paced((this.went ? AFTER[this.went] : 0) + Math.min(turn, MOST_TURNS) * NEXT));
       }
     }
     for (const row of this.rows) {
@@ -246,7 +247,7 @@ export function SoftList({ entries, ways = NONE, gap }: { entries: SoftEntry[]; 
   useEffect(() => {
     if (!leaving) return;
     const keys = new Set(leaving.split('\n'));
-    const id = setTimeout(() => setRows((now) => now.filter((row) => !(row.going && keys.has(row.key)))), GONE_MS);
+    const id = setTimeout(() => setRows((now) => now.filter((row) => !(row.going && keys.has(row.key)))), paced(GONE_MS));
     return () => clearTimeout(id);
   }, [leaving]);
   return (

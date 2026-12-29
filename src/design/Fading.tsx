@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useState, type ReactNode } fro
 import { Animated, type StyleProp, type ViewStyle } from 'react-native';
 
 import { reduceMotion } from './motionPrefs';
+import { paced } from './pace';
 import { RESTS_PART, soft } from './soft';
 
 /** Comes and goes softly in the place it has, instead of being there and not there. It keeps that place. */
@@ -63,7 +64,7 @@ export function useSwap() {
   const swap = useCallback(
     (change: () => void) => {
       if (reduceMotion()) return change();
-      Animated.timing(seen, { toValue: 0, duration: 90, useNativeDriver: true }).start(() => {
+      Animated.timing(seen, { toValue: 0, duration: paced(90), useNativeDriver: true }).start(() => {
         change();
         Animated.spring(seen, { ...soft(12), ...RESTS_PART, toValue: 1 }).start();
       });

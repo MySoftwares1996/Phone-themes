@@ -25,7 +25,9 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BarWords } from '../design/BarWords';
+import { feel } from '../design/feel';
 import { SafeArea } from '../design/SafeArea';
+import { RESTS, soft } from '../design/soft';
 
 import { usePowerSave } from '../hooks/powerSave';
 
@@ -100,7 +102,7 @@ function unlock() {
 function customize() {
   try {
     askForEditor();
-    LauncherKit?.haptic();
+    feel('hold');
   } catch (e) {
     noted('LockScreen')(e);
   }
@@ -109,14 +111,7 @@ function customize() {
   unlock();
 }
 
-/** A tap felt in the hand. */
-function tap() {
-  try {
-    LauncherKit?.haptic();
-  } catch {
-    // no window to tap from
-  }
-}
+const tap = () => feel('tap');
 
 function readTorch() {
   try {
@@ -458,7 +453,7 @@ function WidgetRow({ ids, ctx, dark, edit }: { ids: LockWidget[]; ctx: WidgetCtx
 function MovableWidgets({ place, onMove, children }: { place: WidgetPlace; onMove: (place: WidgetPlace) => void; children: ReactNode }) {
   const [y] = useState(() => new Animated.Value(0));
   const pan = useMemo(() => {
-    const back = () => Animated.spring(y, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
+    const back = () => Animated.spring(y, { ...soft(12), ...RESTS, toValue: 0 }).start();
     return PanResponder.create({
       onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dy) > 8 && Math.abs(g.dy) > Math.abs(g.dx),
       onPanResponderMove: (_e, g) => y.setValue(g.dy),
@@ -581,7 +576,7 @@ function NowPlayingCard({ music, dark, big }: { music: ReturnType<typeof useNowP
 function SwipeAway({ children, onClear, enabled }: { children: ReactNode; onClear: () => void; enabled: boolean }) {
   const { width } = useWindowDimensions();
   const [x] = useState(() => new Animated.Value(0));
-  const back = useCallback(() => Animated.spring(x, { toValue: 0, useNativeDriver: true, bounciness: 6 }).start(), [x]);
+  const back = useCallback(() => Animated.spring(x, { ...soft(12), ...RESTS, toValue: 0 }).start(), [x]);
   // The lock screen redraws while a finger is down.
   const cleared = useLatest(onClear);
   const pan = useMemo(() => {
@@ -591,8 +586,10 @@ function SwipeAway({ children, onClear, enabled }: { children: ReactNode; onClea
       onPanResponderMove: (_e, g) => x.setValue(g.dx),
       onPanResponderRelease: (_e, g) => {
         if (Math.abs(g.dx) > width * 0.3 || Math.abs(g.vx) > 0.9) {
-          tap();
-          Animated.timing(x, { toValue: (g.dx < 0 ? -1 : 1) * width, duration: 150, useNativeDriver: true }).start(() => cleared());
+          feel('past');
+          const side = g.dx < 0 ? -1 : 1;
+          // On with the finger's own speed; cleared as it is out of sight, not when the last pixel has come to rest.
+          Animated.spring(x, { ...soft(10), restDisplacementThreshold: width * 0.12, restSpeedThreshold: 1e6, toValue: side * width * 1.1, velocity: side * Math.max(0, side * g.vx) * 1000 }).start(() => cleared());
         } else back();
       },
       onPanResponderTerminate: back,
@@ -1068,7 +1065,7 @@ function LockPage({
   const [more, setMore] = useState(0);
   const settleBack = useCallback(() => {
     gesture.reset();
-    Animated.spring(lift, { toValue: 0, useNativeDriver: true, bounciness: 6 }).start();
+    Animated.spring(lift, { ...soft(11), ...RESTS, toValue: 0 }).start();
   }, [lift, gesture]);
   const threshold = height * 0.18;
   const pan = useMemo(
@@ -1079,7 +1076,7 @@ function LockPage({
         onPanResponderMove: (_e, g) => {
           if (Math.abs(g.dx) > Math.abs(g.dy)) return;
           lift.setValue(Math.min(0, g.dy));
-          if (gesture.cross(g.dy < -threshold)) tap();
+          if (gesture.cross(g.dy < -threshold)) feel('past');
         },
         onPanResponderRelease: (_e, g) => {
           if (Math.abs(g.dx) > Math.abs(g.dy) && g.dx < -width * 0.25) {
@@ -1089,7 +1086,7 @@ function LockPage({
             return;
           }
           if (g.dy < -threshold || g.vy < -0.6) {
-            Animated.timing(lift, { toValue: -height * 0.35, duration: 160, useNativeDriver: true }).start();
+            Animated.spring(lift, { ...soft(14), ...RESTS, toValue: -height * 0.35, velocity: Math.min(0, g.vy) * 1000, overshootClamping: true }).start();
             unlock();
             // Back down if the fingerprint, face or PIN prompt was cancelled (the page stays then).
             setTimeout(settleBack, 900);

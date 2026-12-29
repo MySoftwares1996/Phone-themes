@@ -21,7 +21,8 @@ test('settings search puts what is called that before what only has to do with i
 test('settings search finds each choice for the status bar and the pill, where there is that bar', () => {
   expect(found('%')).toEqual(['Battery percentage', 'Charging']);
   expect(found('battery inside')).toEqual(['Battery percentage']);
-  expect(found('speed')).toEqual(['Internet speed']);
+  expect(found('speed')).toEqual(['Highest screen speed', 'Internet speed', 'Movement and touch']);
+  expect(found('speed', { screenSpeed: false })).toEqual(['Internet speed', 'Movement and touch']);
   expect(found('dynamic island')).toEqual(['Black pill', 'Apps in the pill']);
   expect(found('timer')).toEqual(['Black pill']);
   expect(found('pill')).toEqual(['Black pill', 'Apps in the pill']);

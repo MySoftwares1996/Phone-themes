@@ -5,7 +5,7 @@ import { useLatest } from '../hooks/useLatest';
 import { controlCenter } from './native';
 
 /** How many have a step to go back; the last to come goes first. */
-const steps = { now: 0 };
+export const steps = { now: 0 };
 
 /** While `active`, Back runs `back` instead of closing the panel at once. */
 export function useStepBack(active: boolean, back: () => void) {
@@ -14,7 +14,12 @@ export function useStepBack(active: boolean, back: () => void) {
     if (!active) return;
     steps.now += 1;
     controlCenter?.setPanelBack?.(true);
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => (newest(), true));
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      newest();
+      // Said again: a Back nobody does anything about lets the next one close the panel.
+      controlCenter?.setPanelBack?.(true);
+      return true;
+    });
     return () => {
       sub.remove();
       steps.now -= 1;

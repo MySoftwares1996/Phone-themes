@@ -1,14 +1,17 @@
 import { Animated } from 'react-native';
 
 import { reduceMotion } from './motionPrefs';
+import { firm, paced } from './pace';
 
 /**
  * How things move here: drawn to their place by a spring that never swings past it. It gathers speed and loses it again,
  * where a timed movement sets off at full speed; and the phone works it out for every single picture it shows (120 a
- * second), a timed one only for 60. `pull` is how firmly: 14 is there in a third of a second, 10 in half a second.
+ * second), a timed one only for 60. `pull` is how firmly: 14 is there in a third of a second, 10 in half a second (with
+ * the speed chosen under Settings → Movement and touch, more or less than that).
  */
 export function soft(pull: number) {
-  return { stiffness: pull * pull, damping: pull * 2, mass: 1, useNativeDriver: true } as const;
+  const draws = firm(pull);
+  return { stiffness: draws * draws, damping: draws * 2, mass: 1, useNativeDriver: true } as const;
 }
 
 /** Near enough to its place: for something counted in dp, and for something that goes from 0 to 1. */
@@ -26,6 +29,8 @@ export class Glide {
   private from: number;
   private speed = 0;
   private began = 0;
+  /** How firmly it is drawn on the way it is on. */
+  private draws = 0;
   /** The phone moves it by itself from then on. */
   private moved = false;
 
@@ -54,6 +59,7 @@ export class Glide {
     this.speed = speed;
     this.goal = goal;
     this.pull = pull;
+    this.draws = firm(pull);
     this.began = now + delay;
     this.moved = true;
     // Stopped first: started over a spring that still runs, the new one takes that one's first speed and not this.
@@ -70,9 +76,9 @@ export class Glide {
     const t = (time - this.began) / 1000;
     if (t <= 0) return [this.from, this.speed];
     const a = this.from - this.goal;
-    const b = this.speed + this.pull * a;
-    const left = Math.exp(-this.pull * t);
-    return [this.goal + (a + b * t) * left, (b - this.pull * (a + b * t)) * left];
+    const b = this.speed + this.draws * a;
+    const left = Math.exp(-this.draws * t);
+    return [this.goal + (a + b * t) * left, (b - this.draws * (a + b * t)) * left];
   }
 }
 
@@ -111,7 +117,7 @@ export class Tall {
     clearTimeout(this.shorter);
     // Sent on while it still shrinks, it goes on with the speed it has.
     const go = () => Animated.spring(this.value, { ...soft(11), ...RESTS, useNativeDriver: false, toValue: goal }).start();
-    if (shorter && !reduceMotion()) this.shorter = setTimeout(go, SHORTER_MS);
+    if (shorter && !reduceMotion()) this.shorter = setTimeout(go, paced(SHORTER_MS));
     else if (grows && !first && !reduceMotion()) go();
     else this.value.stopAnimation((at) => (at > goal && !reduceMotion() ? go() : this.value.setValue(goal)));
   }

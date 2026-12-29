@@ -10,6 +10,7 @@ import { useLauncherSettings } from '../../settings/LauncherSettings';
 import { THEMES } from '../../settings/themes';
 import { Choice } from './choice';
 import { Go } from './Go';
+import { MOVES } from './movement';
 import { savedWords } from './saveRestore';
 import { UpdatesRow } from './sections';
 import { BankSwitch, OneMoreStep, useService } from './service';
@@ -64,6 +65,7 @@ export function FirstPage({ updates }: { updates: ReturnType<typeof useOtaUpdate
         <Go page="wallpaper" title="Wallpaper" icon="image" tint={TINTS.cyan} />
         <Go page="themes" title="Themes" value={THEMES[settings.theme].name} icon="color-palette" tint={TINTS.purple} />
         <LightOrDark />
+        <Go page="movement" title="Movement and touch" value={MOVES[settings.movement]} icon="sparkles" tint={TINTS.pink} />
       </Card>
       <Card icons>
         <Go page="home" title="Home screen" icon="home" tint={TINTS.blue} />

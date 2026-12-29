@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react';
+import { feel } from '../design/feel';
 import { Animated, Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 
 import { reduceMotion } from '../design/motionPrefs';
 import { useGive } from '../design/useGive';
-import { hapticLong } from '../haptics';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -45,7 +45,7 @@ export function Press({
       onLongPress={
         onLongPress &&
         (() => {
-          hapticLong();
+          feel('hold');
           onLongPress();
         })
       }

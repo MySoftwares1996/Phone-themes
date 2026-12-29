@@ -1,9 +1,9 @@
 import React, {useEffect, useRef, useState} from 'react';
 import { Animated, PanResponder, View, useWindowDimensions } from 'react-native';
+import { feel } from '../../design/feel';
 import { SoftPressable as Pressable } from '../../design/SoftPressable';
 import {Text} from '../../design/systemFont';
 import {Icon, IconName} from './Icon';
-import {Native} from '../native';
 
 export interface SwipeAction {
   icon: IconName;
@@ -89,7 +89,7 @@ export function SwipeRow({
         },
         onPanResponderMove: (_e, g) => x.setValue(at(g.dx)),
         onPanResponderRelease: (_e, g) => {
-          if (latest.current.start && at(g.dx) >= threshold()) Native.haptic().catch(() => {});
+          if (latest.current.start && at(g.dx) >= threshold()) feel('past');
           release(g.dx);
         },
         onPanResponderTerminate: () => row.current!.close(),

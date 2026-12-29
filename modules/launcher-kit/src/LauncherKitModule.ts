@@ -21,6 +21,8 @@ declare class LauncherKitModule extends NativeModule<{
   onNotificationsChanged(): void;
   /** The battery level, charging or Battery saver changed. */
   onStatusChanged(): void;
+  /** How far a swipe back over a centre has come, from 0 to 1; -1 when it was taken back. */
+  onPanelBack(event: { part: number }): void;
 }> {
   // The home app
   isDefaultLauncher(): boolean;
@@ -34,6 +36,11 @@ declare class LauncherKitModule extends NativeModule<{
   getDefaultAppsAsync(): Promise<DefaultApps>;
   /** Opens a cloned or work app. */
   launchProfileApp(id: string): boolean;
+  /**
+   * Opens an app, a cloned or a work one too, out of the icon that was touched. `place`: its left, top, width and height
+   * in dp; empty, where the finger came down. False when there is no such app. Missing in older builds.
+   */
+  openAppFrom?(id: string, place: readonly number[], way: string): boolean;
   /** Starts an app's own shortcut whose name has this word; false when it has none. */
   openShortcut?(packageName: string, word: string): boolean;
 
@@ -49,6 +56,12 @@ declare class LauncherKitModule extends NativeModule<{
   expandSystemShade(quick: boolean): boolean;
   /** A short tap felt in the hand; follows the phone's own touch-feedback setting. */
   haptic(): boolean;
+  /** What a touch feels like, one for each thing that happens. Missing in older builds. */
+  feel?(kind: string, strong: boolean): boolean;
+  /** The highest speed of this screen in pictures a second, 0 when it does not say. Missing in older builds. */
+  screenSpeed?(): number;
+  /** "fastScreen" was changed: takes it over at once. Missing in older builds. */
+  applyScreenSpeed?(): void;
   /** The battery of connected Bluetooth earbuds or headphones (0..100), or -1 when none report it. */
   getBudsBattery(): number;
   /** Steps taken today from the phone's step counter; -1 when it has none or may not be read yet. */
@@ -105,6 +118,8 @@ declare class LauncherKitModule extends NativeModule<{
   callInBar?(): boolean;
   /** The dark tint of the centre in front goes to this strength (0 to 1) in this many milliseconds. */
   panelTint?(part: number, time: number): void;
+  /** What lies behind a centre is blurred this much (0 to 1) in this many milliseconds. Absent from older apps. */
+  panelBlur?(part: number, time: number): void;
   /** Switches the accessibility service off (only Android's Settings switches it on). Absent from older apps. */
   turnOffLockService?(): boolean;
   /** Android's own unlock (fingerprint, face or PIN), then the lock screen goes. */

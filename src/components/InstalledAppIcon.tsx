@@ -1,5 +1,4 @@
-import * as IntentLauncher from 'expo-intent-launcher';
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { AppState, Image, Platform, StyleSheet, ToastAndroid, View } from 'react-native';
 import { Text } from '../design/systemFont';
 
@@ -11,6 +10,7 @@ import { recordAppOpened } from '../openedApps';
 import { showAppMenu } from '../appMenu';
 import { askToConfirm } from '../confirm';
 import { restOf, untilWords, useResting } from '../rest';
+import { placeOf, startApp, type Place } from '../startApp';
 import { useTheme } from '../theme/ThemeContext';
 import { Press } from './Press';
 import { noted } from '../support/errorLog';
@@ -21,24 +21,22 @@ const lastIcons = new Map<string, string>();
 
 /**
  * Opens an app. One that was set aside for a while is asked about first; `anyway` skips the question. `onOpened`
- * runs once it was opened (or tried), so that whatever it was tapped in stays put if the answer is Cancel.
+ * runs once it was opened (or tried), so that whatever it was tapped in stays put if the answer is Cancel. `from`: the
+ * icon it comes out of, else the place the finger came down.
  */
-export function openApp(packageName: string, { anyway = false, onOpened }: { anyway?: boolean; onOpened?: () => void } = {}) {
+export function openApp(packageName: string, { anyway = false, onOpened, from }: { anyway?: boolean; onOpened?: () => void; from?: Place } = {}) {
   const rest = anyway ? undefined : restOf(packageName);
   if (rest) {
     askToConfirm({
       title: `${rest.label} is resting`,
       body: `You set it aside until ${untilWords(rest.until, new Date())}.`,
       action: 'Open anyway',
-      onYes: () => openApp(packageName, { anyway: true, onOpened }),
+      onYes: () => openApp(packageName, { anyway: true, onOpened, from }),
     });
     return;
   }
   try {
-    // A cloned or work app ("<package>@<profile>") opens in its own profile.
-    if (packageName.includes('@')) {
-      if (LauncherKit?.launchProfileApp(packageName) === false) throw new Error('the profile has no such app now');
-    } else IntentLauncher.openApplication(packageName);
+    startApp(packageName, from);
     recordAppOpened(packageName);
   } catch (e) {
     // Uninstalled since the list was loaded, or a work app that is paused.
@@ -174,17 +172,18 @@ export const InstalledAppIcon = memo(function InstalledAppIcon({
   const corner = CORNER[settings.iconShape];
   const icon = useAppIcon(app.packageName, corner);
   const resting = useResting(app.packageName);
+  const picture = useRef<ComponentRef<typeof View>>(null);
 
   return (
     <Press
       accessibilityLabel={resting ? `${app.label}, resting` : app.label}
       onPress={() => {
-        openApp(app.packageName, { onOpened });
+        openApp(app.packageName, { onOpened, from: placeOf(picture.current) });
       }}
       onLongPress={onLongPress ?? (() => showAppMenu(app))}
       style={{ width }}
     >
-      <View style={[styles.tile, { width: tile, height: tile }, resting && styles.resting]}>
+      <View ref={picture} collapsable={false} style={[styles.tile, { width: tile, height: tile }, resting && styles.resting]}>
         {icon ? (
           <IconImage uri={icon} size={tile} corner={corner} />
         ) : (

@@ -1,6 +1,7 @@
 import { Animated } from 'react-native';
 
 import { glide } from './glide';
+import { paced } from './pace';
 import { motion } from './tokens';
 import { reduceMotion } from './motionPrefs';
 
@@ -16,7 +17,7 @@ export function slide(value: Animated.Value, to: 0 | 1, done?: () => void, delay
     done?.();
     return;
   }
-  Animated.timing(value, { toValue: to, duration: to ? motion.enter : motion.base, delay, easing: glide, useNativeDriver: true }).start(
+  Animated.timing(value, { toValue: to, duration: paced(to ? motion.enter : motion.base), delay, easing: glide, useNativeDriver: true }).start(
     ({ finished }) => finished && done?.(),
   );
 }

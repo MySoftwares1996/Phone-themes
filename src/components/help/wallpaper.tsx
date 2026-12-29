@@ -6,6 +6,7 @@ import { Text } from '../../design/systemFont';
 import { Mini } from '../../lockscreen/LockEditor';
 import { useLock } from '../../lockscreen/useLock';
 import { LauncherKit } from '../../../modules/launcher-kit';
+import { feel } from '../../design/feel';
 import { canUsePhoto, type Where } from '../../photoWallpaper';
 import { themed } from '../../pixel/md';
 import { backdropOf } from '../../scenery';
@@ -46,7 +47,7 @@ export function WallpaperSettings() {
   // A ring marks what the screen being changed shows now; with both, only what is on both.
   const inUse = where === 'lock' ? lockChoice : where === 'home' || homeChoice === lockChoice ? homeChoice : '';
   const pick = (choice: string) => {
-    LauncherKit?.haptic?.();
+    feel('tap');
     hang(choice, where, update);
   };
   const photo = where === 'lock' ? lock.photo : settings.photo;

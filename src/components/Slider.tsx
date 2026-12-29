@@ -11,7 +11,7 @@ import {
 
 import { LinearGradient } from 'expo-linear-gradient';
 
-import { LauncherKit } from '../../modules/launcher-kit';
+import { feel } from '../design/feel';
 import { Text } from '../design/systemFont';
 
 type Orientation = 'horizontal' | 'vertical';
@@ -189,7 +189,7 @@ export function Slider({
       onChange: (v) => {
         // A light tick at every tenth of the way, as the iPhone's sliders give.
         const tenth = Math.round(clamp(v) * 10);
-        if (step.current !== -1 && tenth !== step.current) LauncherKit?.haptic?.();
+        if (step.current !== -1 && tenth !== step.current) feel('tick');
         step.current = tenth;
         setDragValue(v);
         onChange(v);

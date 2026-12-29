@@ -5,8 +5,11 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 
 ## Parked now
 
-`status-bar.patch` (29 Dec): faults the owner showed that day. Tried on the virtual phone, not in an APK yet.
-- The bar takes the colour of the home screen as soon as that is there, also after a light app or a centre over one: it
+`next-apk.patch` (29 Dec): faults the owner showed that day, and "use all advanced Android features to complete this app
+smoother and softer". Not in an APK yet.
+
+The status bar:
+- It takes the colour of the home screen as soon as that is there, also after a light app or a centre over one: it
   remembers how the top of each screen of the launcher looked last. A picture that never came no longer holds up the next.
 - Its letters are black or white by what is really behind them, not only by what the page asks for. A screen that comes
   before the one it follows has gone (the swipe home does that) no longer mixes the two up (`OwnScreens.kt`).
@@ -15,6 +18,19 @@ the owner approves them for an APK build. Apply with `git apply pending/<name>.p
 - Letters and pill move by the time that went, not by the number of pictures: on a busy phone they were late.
 - The phone app fills its whole window on Android 15 too, as Android 16 and later force it to anyway: there its page moved
   down by the height of the status bar while a centre lay over it.
+
+Smoother and softer (Settings → Movement and touch shows what is there; without this APK it shows only Movement and
+Vibration Off/On):
+- An app opens out of the icon that was touched, in a circle, or as the phone does it (`Launching.kt`, `openAppFrom`);
+  cloned and work apps and the launcher's own phone app too. A place that is not near the finger is not believed.
+- What is behind a centre is blurred little by little as the page comes, and clears as it goes (`PanelActivity.blur`).
+- The swipe back from the side takes a centre along with the finger (Android 14 and later, `onPanelBack`); taken back, the
+  page comes back. A page that did nothing about Back for 700 ms is closed by the next one.
+- A light tick of its own for each thing that happens, soft or strong (`Feel.kt`); without a motor that can do that, the
+  phone's own touch feedback.
+- The launcher's own screens ask for the screen's highest speed (`fastScreen`, `OwnScreens.speed`).
+- `baseline-prof.txt`: Android compiles the launcher's own code and its start before the first use.
+- The icon font is part of the APK (`expo-font` in `app.json`), so the icons are there in the first picture.
 
 ## In the APK the owner asked for on 29 Dec (the fourth that day)
 

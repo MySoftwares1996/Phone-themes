@@ -63,12 +63,13 @@ import {
 import { askToConfirm } from '../confirm';
 import { CityChoices } from './parts/clock';
 import { useBackLayer } from '../backStack';
-import { hapticLong } from '../haptics';
 import { setWidgetEditing } from './editState';
 import { noteAdded } from './justAdded';
 import { EditBar, Pill } from '../components/editParts';
 import { reduceMotion } from '../design/motionPrefs';
 import { LauncherKit } from '../../modules/launcher-kit';
+import { feel } from '../design/feel';
+import { atPace } from '../design/pace';
 import { useAskingWidgets } from './askRows';
 import { WidgetView } from './widgets';
 import { AppWidgetPicker } from './AppWidgetPicker';
@@ -169,7 +170,7 @@ const sideways = (g: { dx: number; dy: number }) => Math.abs(g.dx) > 8 && Math.a
 /** A soft glide to rest, carrying on at the finger's speed. */
 function glide(value: Animated.Value, velocity = 0) {
   if (reduceMotion()) return value.setValue(0);
-  Animated.spring(value, { toValue: 0, velocity, stiffness: 120, damping: 22, mass: 1, overshootClamping: true, useNativeDriver: true }).start(
+  Animated.spring(value, { ...atPace({ stiffness: 120, damping: 22 }), mass: 1, toValue: 0, velocity, overshootClamping: true, useNativeDriver: true }).start(
     // Once at rest, told again from here, so that touches land where the widgets are drawn.
     ({ finished }) => finished && value.setValue(0),
   );
@@ -927,7 +928,7 @@ export const WidgetsPage = memo(function WidgetsPage({
   };
   const onMoving = useCallback((x: number) => pages.dragAt(x), [pages]);
   const onHold = useCallback((id: string) => {
-    hapticLong();
+    feel('hold');
     setMenuFor(id);
   }, []);
 
@@ -987,7 +988,7 @@ export const WidgetsPage = memo(function WidgetsPage({
   let index = 0;
 
   const startEditing = () => {
-    hapticLong();
+    feel('hold');
     setEditing(true);
   };
 

@@ -7,7 +7,8 @@ import { LauncherKit } from '../../modules/launcher-kit';
 import { BarWords } from '../design/BarWords';
 import { PageScroll } from '../design/PageScroll';
 import { styles as ui } from '../components/help/ui';
-import { reduceMotion } from '../design/motionPrefs';
+import { lasting, reduceMotion } from '../design/motionPrefs';
+import { paced } from '../design/pace';
 import { slide } from '../design/slide';
 import { RESTS_PART, soft } from '../design/soft';
 import { motion, space } from '../design/tokens';
@@ -19,7 +20,7 @@ import { controlCenter } from './native';
 import { Now } from './Now';
 import { along, isAcross, Row, turning } from './row';
 import { onCard } from './SwipeAway';
-import { useStepBack } from './useStepBack';
+import { steps, useStepBack } from './useStepBack';
 import { storedOptions } from '../settings/stored';
 
 export type PanelKind = 'notifications' | 'controls';
@@ -89,13 +90,15 @@ const FROM = 64;
 /** How long the tint takes to go when the page goes by itself (the status bar does the same), and its way back, in ms. */
 const LEAVES_MS = Math.round(2440 / GOES);
 const BACK_MS = 300;
+/** How far up a swipe back from the side of the screen takes the page while the finger is down, in screen heights. */
+const BACK_FAR = 0.12;
 /** The page a swipe leaves behind sinks a little and fades, the one it brings rises: how small and how faint. */
 const SINKS = 0.92;
 const FAINT = 0.25;
 
 /** A centre closes once, whatever asked for it. */
 class Once {
-  private done = false;
+  done = false;
   first() {
     const first = !this.done;
     this.done = true;
@@ -184,7 +187,7 @@ export function Panel({ kind: opened, onClose: closed, blurred }: { kind: PanelK
   const [ready, setReady] = useState(false);
   useEffect(() => {
     if (!both) return;
-    const soon = setTimeout(() => startTransition(() => setReady(true)), motion.enter);
+    const soon = setTimeout(() => startTransition(() => setReady(true)), paced(motion.enter));
     return () => clearTimeout(soon);
   }, [both]);
 
@@ -195,34 +198,64 @@ export function Panel({ kind: opened, onClose: closed, blurred }: { kind: PanelK
   // While the whole page moves it is one picture for the phone, which is all that is moved.
   const [flat, setFlat] = useState(true);
   useEffect(() => {
-    LauncherKit?.panelTint?.(dark, reduceMotion() ? 0 : motion.enter);
+    // (What is blurred behind it comes by itself, before anything is drawn here.)
+    LauncherKit?.panelTint?.(dark, lasting(motion.enter));
     slide(veil, 1);
     if (reduceMotion()) anim.setValue(1);
     // With a little of the speed of the finger that pulled it down.
     else Animated.spring(anim, { ...soft(COMES), ...RESTS_PART, toValue: 1, velocity: 3 }).start();
-    const there = setTimeout(() => setFlat(false), 700);
+    const there = setTimeout(() => setFlat(false), paced(700));
     return () => clearTimeout(there);
   }, [anim, veil, dark]);
   // How far it has been pushed up, in dp; pushed far enough, or flicked, it goes on by itself and closes.
   const [lift] = useState(() => new Animated.Value(0));
   const [closing] = useState(() => new Once());
+  /** How much of the tint and of the blur behind the page is there. */
+  const behind = useCallback(
+    (part: number, time: number) => {
+      LauncherKit?.panelTint?.(dark * part, time);
+      LauncherKit?.panelBlur?.(part, time);
+    },
+    [dark],
+  );
+  const push = useCallback(
+    (up: number) => {
+      lift.setValue(up);
+      behind(Math.max(0, 1 + up / (Dimensions.get('window').height * TINT_FAR)), 0);
+    },
+    [lift, behind],
+  );
+  const settle = useCallback(() => {
+    behind(1, paced(BACK_MS));
+    Animated.spring(lift, { ...soft(RETURNS), ...RESTS_PART, toValue: 0 }).start();
+  }, [lift, behind]);
   const leave = useCallback(
     (vy = 0) => {
       if (!closing.first()) return;
       if (reduceMotion()) return onClose();
       const tall = Dimensions.get('window').height;
       setFlat(true);
-      LauncherKit?.panelTint?.(0, LEAVES_MS);
+      behind(0, paced(LEAVES_MS));
       // Closed once it is out of sight, not when the last pixel has come to rest.
       Animated.spring(lift, {
         ...soft(GOES), toValue: -tall, velocity: Math.max(-tall * 8, Math.min(0, vy * 1000)), overshootClamping: true,
         restDisplacementThreshold: tall * 0.3, restSpeedThreshold: 1e6,
       }).start(() => onClose());
     },
-    [closing, lift, onClose],
+    [closing, lift, onClose, behind],
   );
   // Back puts it away as softly as a swipe does. What is open in it comes first.
   useStepBack(true, leave);
+  // Swiped back from the side of the screen, it comes along with the finger already, where Android tells how far that is.
+  useEffect(() => {
+    if (!LauncherKit?.panelBlur) return;
+    const sub = LauncherKit.addListener('onPanelBack', ({ part }) => {
+      if (steps.now > 1 || closing.done || reduceMotion()) return;
+      if (part < 0) settle();
+      else push(-part * BACK_FAR * Dimensions.get('window').height);
+    });
+    return () => sub.remove();
+  }, [closing, push, settle]);
 
   // Not from the editor or a tool: these have the page to themselves.
   const past = useCallback(() => {
@@ -234,10 +267,6 @@ export function Panel({ kind: opened, onClose: closed, blurred }: { kind: PanelK
     // Where and when the finger came down. A busy phone tells of a quick flick in a single step, and that one is spent on
     // taking it: how long and how fast it was is then only known from here.
     let down = { x: 0, at: 0 };
-    const settle = () => {
-      LauncherKit?.panelTint?.(dark, BACK_MS);
-      Animated.spring(lift, { ...soft(RETURNS), ...RESTS_PART, toValue: 0 }).start();
-    };
     return PanResponder.create({
       onStartShouldSetPanResponderCapture: ({ nativeEvent }) => {
         down = { x: nativeEvent.pageX, at: nativeEvent.timestamp };
@@ -265,9 +294,7 @@ export function Panel({ kind: opened, onClose: closed, blurred }: { kind: PanelK
       onPanResponderMove: (_, g) => {
         if (way === 'across') return row.follow(g.dx);
         if (reduceMotion()) return;
-        const up = Math.min(0, g.dy);
-        lift.setValue(up);
-        LauncherKit?.panelTint?.(dark * Math.max(0, 1 + up / (Dimensions.get('window').height * TINT_FAR)), 0);
+        push(Math.min(0, g.dy));
       },
       onPanResponderTerminate: () => {
         if (way === 'across') row.release(0, 0);

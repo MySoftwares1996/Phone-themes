@@ -7,7 +7,7 @@ import { useOpenPage, type SettingsPage } from './nav';
 import { BankSwitch } from './service';
 import { Card, Footer, Row, TINTS, type IconName } from './ui';
 
-type Needs = 'lock' | 'control' | 'charging' | 'statusBar';
+type Needs = 'lock' | 'control' | 'charging' | 'statusBar' | 'appsOpen' | 'screenSpeed';
 type Entry = {
   title: string;
   /** Other words a person might type for it. */
@@ -27,12 +27,17 @@ const LOCK = 'Lock screen';
 const NOTES = 'Notification Center';
 const CONTROL = 'Control Center';
 const BAR = 'iPhone status bar';
+const MOVEMENT = 'Movement and touch';
 
 /** What Settings holds and the words a person might type for it. */
 const ENTRIES: (Entry | Here)[] = [
   { title: 'Wallpaper', words: 'background photo picture day night festival', page: 'wallpaper', icon: 'image', tint: TINTS.cyan },
   { title: 'Themes', words: 'colours colors style look', page: 'themes', icon: 'color-palette', tint: TINTS.purple },
   { title: 'Light or dark', words: 'appearance mode automatic', here: () => <LightOrDark /> },
+  { title: 'Movement and touch', words: 'animation smooth soft slow fast speed quick', page: 'movement', icon: 'sparkles', tint: TINTS.pink },
+  { title: 'Vibration', words: 'haptic feel tick feedback', page: 'movement', icon: 'radio', tint: TINTS.orange, where: MOVEMENT },
+  { title: 'Apps open', words: 'animation icon opening start', page: 'movement', icon: 'expand', tint: TINTS.blue, where: MOVEMENT, needs: 'appsOpen' },
+  { title: 'Highest screen speed', words: '120 hz refresh rate smooth', page: 'movement', icon: 'speedometer', tint: TINTS.green, where: MOVEMENT, needs: 'screenSpeed' },
   { title: 'Home screen', words: 'icons shape size colour color font', page: 'home', icon: 'home', tint: TINTS.blue },
   { title: 'Bottom icons', words: 'dock apps', page: 'dock', icon: 'ellipsis-horizontal', tint: TINTS.green, where: HOME },
   { title: 'Search bar', words: 'button', page: 'home', icon: 'search', tint: TINTS.grey, where: HOME },
@@ -84,6 +89,8 @@ export function SettingsFound({ query }: { query: string }) {
     control: !!controlCenter,
     charging: !!LauncherKit?.supportsChargingAnimation?.(),
     statusBar: !!LauncherKit?.statusBarHeight,
+    appsOpen: !!LauncherKit?.openAppFrom,
+    screenSpeed: !!LauncherKit?.applyScreenSpeed,
   });
   if (!found.length) return <Footer>Nothing found. Try another word.</Footer>;
   return (

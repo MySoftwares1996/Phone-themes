@@ -1,6 +1,7 @@
 import { Animated, Dimensions, Keyboard } from 'react-native';
 
 import { reduceMotion } from '../design/motionPrefs';
+import { firm } from '../design/pace';
 import { soft } from '../design/soft';
 
 /** A clearly sideways drag, told early: a little later Android's list has taken the finger for scrolling. */
@@ -25,7 +26,7 @@ export const turning = { now: false };
 
 /** How firmly a page let go is drawn to its place. It slows down all the way and never swings past. */
 const PULL = 10;
-const SETTLE = { ...soft(PULL), overshootClamping: true, restDisplacementThreshold: 0.0006, restSpeedThreshold: 0.01 } as const;
+const SETTLE = { overshootClamping: true, restDisplacementThreshold: 0.0006, restSpeedThreshold: 0.01 } as const;
 /** A finger that lay still this long (ms) before it was lifted has thrown nothing. */
 const RESTED = 60;
 
@@ -146,8 +147,8 @@ export class Row {
     if (reduceMotion()) return this.jump(to);
     const way = to - now;
     // Its own speed is kept, but no more than it can lose on the way.
-    const velocity = speed * way > 0 ? Math.sign(way) * Math.min(Math.abs(speed), PULL * Math.abs(way)) : 0;
-    Animated.spring(this.at, { ...SETTLE, toValue: to, velocity }).start(({ finished }) => finished && this.jump(to));
+    const velocity = speed * way > 0 ? Math.sign(way) * Math.min(Math.abs(speed), firm(PULL) * Math.abs(way)) : 0;
+    Animated.spring(this.at, { ...soft(PULL), ...SETTLE, toValue: to, velocity }).start(({ finished }) => finished && this.jump(to));
   }
 
   /** At rest on a page. Said in JavaScript too, which does not know how far the phone's own animation has come. */

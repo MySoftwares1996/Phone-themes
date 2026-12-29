@@ -1,5 +1,7 @@
 import { AccessibilityInfo } from 'react-native';
 
+import { paced } from './pace';
+
 /**
  * Whether the person asked the phone for less motion (Android's "Remove animations", or a zero animation scale).
  * Read once, then kept up to date; until the first answer arrives animations play as usual.
@@ -29,5 +31,5 @@ export function reduceMotion(): boolean {
   return reduced;
 }
 
-/** How long a movement takes: no time at all with "Remove animations". */
-export const lasting = (ms: number) => (reduceMotion() ? 0 : ms);
+/** How long a movement takes, at the speed chosen: no time at all with "Remove animations". */
+export const lasting = (ms: number) => (reduceMotion() ? 0 : paced(ms));

@@ -11,13 +11,12 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
   are always those of the screen that is on show (`BarWords`); clearing notifications and the swipes of both centres go
   softly, driven by springs (`src/design/soft.ts`, `SoftList.tsx`); the Control Center closes the gaps by itself when
   shortcuts are put on or taken off (`arrange.ts`), and touch and hold moves one; full battery is called full; the
-  battery widget keeps step with the bar; the apps' icons are there at once.
-- **Waits for the next APK** (`pending/status-bar.patch`, see `pending/README.md`): the bar takes the wallpaper's colour at
-  once, no grey band over an app, no charging sign in the bar at 100 %. Ask the owner before building.
-- **Asked for, not written yet:** "Use all advance android features to complete this app smoother and softer with
-  including of all customization thinks" (owner, 29 Dec 2:32 pm). Mostly native, so for the same APK: blur that comes and
-  goes with the tint, light vibrations with a choice, the highest screen speed, the back gesture followed by the centres,
-  a baseline profile, a settings page "Movement and touch".
+  battery widget keeps step with the bar; the apps' icons are there at once. Settings → Movement and touch with how fast
+  everything moves (`src/design/pace.ts`) and vibration off or on (`src/design/feel.ts`); softer lock screen swipes.
+- **Waits for the next APK** (`pending/next-apk.patch`, see `pending/README.md`): the bar takes the wallpaper's colour at
+  once, no grey band over an app, no charging sign in the bar at 100 %; and the advanced Android features (apps open out of
+  their icon, blur that comes and goes, the swipe back followed by the centres, ticks of the motor, the highest screen
+  speed). Ask the owner before building.
 - **On hold until the above is done:** one preview of all screens, three times softer; nothing of it ships before the
   owner's yes.
 

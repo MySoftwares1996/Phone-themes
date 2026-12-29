@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Animated, FlatList, Pressable, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 
-import { LauncherKit } from '../../../modules/launcher-kit';
+import { feel } from '../../design/feel';
 import { Text } from '../../design/systemFont';
 import { themed } from '../../pixel/md';
 import { FILL, INK } from './ui';
@@ -43,7 +43,7 @@ export function Wheel({ label, count, at, show, onChange, wide }: {
   const choose = (i: number) => {
     const next = Math.min(count - 1, Math.max(0, i));
     if (next === at) return;
-    LauncherKit?.haptic?.();
+    feel('tick');
     onChange(next);
   };
   const goTo = (i: number) => {

@@ -141,7 +141,6 @@ export const Native = {
   openUrl: (u: string) => N.openUrl(u) as Promise<boolean>,
   playTone: (d: string) => N.playTone(d) as Promise<boolean>,
   vibrate: (ms = 160) => { try { N.vibrate(ms).catch(() => {}); } catch {} },
-  haptic: () => N.haptic() as Promise<boolean>,
   copyText: (text: string) => yes(N.copyText(text)),
   isLocked: () => yes(N.isLocked()),
   remindLater: (number: string, name: string | null, minutes: number) => N.remindLater(number, name, minutes) as Promise<boolean>,

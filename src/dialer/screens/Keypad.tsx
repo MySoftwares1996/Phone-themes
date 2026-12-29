@@ -1,5 +1,6 @@
 import {memo, useEffect, useMemo, useRef, useState} from 'react';
 import { ScrollView, View, useWindowDimensions } from 'react-native';
+import { feel } from '../../design/feel';
 import { SOFT_SCROLL } from '../../design/softScroll';
 import { SoftPressable as Pressable } from '../../design/SoftPressable';
 import {Text, TextInput} from '../../design/systemFont';
@@ -96,7 +97,7 @@ export function KeypadScreen({request}: {request?: {number: string; seq: number}
   const press = useMemo(
     () => (d: string) => {
       if (getPref('dial_tones')) Native.playTone(d).catch(() => {});
-      if (getPref('dial_vibrate')) Native.haptic().catch(() => {});
+      if (getPref('dial_vibrate')) feel('tap');
       setNumber(n => (n.length >= 32 ? n : n + d));
     },
     [],

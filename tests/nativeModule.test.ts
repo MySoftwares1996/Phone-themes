@@ -19,15 +19,24 @@ const manifest = readFileSync(join(android, 'AndroidManifest.xml'), 'utf8');
 const declared = readFileSync(join(root, 'modules/launcher-kit/src/LauncherKitModule.ts'), 'utf8');
 
 const all = (text: string, pattern: RegExp) => [...text.matchAll(pattern)].map((m) => m[1]).sort();
+const functions = (code: string) => all(code, /\b(?:Async)?Function\("(\w+)"\)/g);
+const native = functions(launcherKotlin);
+// Native code that waits in pending/ for the next APK. The app knows its functions already.
+const parked = readdirSync(join(root, 'pending')).filter((f) => f.endsWith('.patch')).map((f) => readFileSync(join(root, 'pending', f), 'utf8')).join('\n');
+const waiting = functions(parked.replace(/^[^+].*$/gm, '')).filter((name) => !functions(kotlin).includes(name));
 
 test('the app declares exactly the functions the Android code has', () => {
-  const native = all(launcherKotlin, /\b(?:Async)?Function\("(\w+)"\)/g);
   expect(native.length).toBeGreaterThan(20);
-  expect(all(declared, /^ {2}(\w+)\??\(/gm).filter((n) => !n.startsWith('on'))).toEqual(native);
+  expect(all(declared, /^ {2}(\w+)\??\(/gm).filter((n) => !n.startsWith('on') && !waiting.includes(n))).toEqual(native);
+});
+
+test('what waits for the next APK is declared as something that can be missing', () => {
+  const maybe = all(declared, /^ {2}(\w+)\?\(/gm);
+  expect(waiting.filter((name) => !maybe.includes(name))).toEqual([]);
 });
 
 test('the Control Center declares exactly the functions its Android code has', () => {
-  const native = all(controlKotlin, /\b(?:Async)?Function\("(\w+)"\)/g);
+  const native = functions(controlKotlin);
   expect(native.length).toBeGreaterThan(10);
   expect(all(controlDeclared, /^ {2}(\w+)\(/gm)).toEqual(native);
 });

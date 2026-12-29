@@ -1,8 +1,8 @@
-import * as IntentLauncher from 'expo-intent-launcher';
 import { Linking, Platform } from 'react-native';
 
 import { launchIntent } from './launch';
 import { openPhoneApp } from './phoneApp';
+import { startApp } from './startApp';
 
 export type Shortcut = {
   key: 'phone' | 'messages' | 'browser' | 'camera';
@@ -29,7 +29,7 @@ export const dockShortcuts: Shortcut[] = [
 export async function openShortcut(shortcut: Shortcut): Promise<void> {
   if (Platform.OS === 'android' && shortcut.androidPackage) {
     try {
-      IntentLauncher.openApplication(shortcut.androidPackage);
+      startApp(shortcut.androidPackage);
       return;
     } catch {
       // App not installed — fall through to the phone's own app for the job.

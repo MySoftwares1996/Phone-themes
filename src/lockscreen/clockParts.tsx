@@ -1,8 +1,8 @@
 import { memo, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 
-import { LauncherKit } from '../../modules/launcher-kit';
 import { Slider } from '../components/Slider';
+import { feel } from '../design/feel';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { SOFT_SCROLL } from '../design/softScroll';
 import { Text } from '../design/systemFont';
@@ -13,13 +13,7 @@ import { LockClock } from './LockClock';
 export type Setting = { lock: LockConfig; set: (patch: Partial<LockConfig>) => void };
 
 /** A tap felt in the hand. */
-export function tap() {
-  try {
-    LauncherKit?.haptic();
-  } catch {
-    // no window to tap from
-  }
-}
+export const tap = () => feel('tap');
 
 /** Choices side by side, to swipe through. */
 export function Strip({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {

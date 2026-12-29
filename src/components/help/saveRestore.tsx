@@ -2,6 +2,7 @@ import * as Updates from 'expo-updates';
 import { useRef, useState } from 'react';
 
 import { askToConfirm } from '../../confirm';
+import { feel } from '../../design/feel';
 import { allowCalls, dialOf, loadEmergency } from '../../emergency';
 import {
   applyBackup,
@@ -50,6 +51,7 @@ export function SaveRestore() {
       const done = await saveTextFile(name, JSON.stringify(file));
       if (!done) return;
       markSaved(file.savedAt);
+      feel('done');
       const left = file.left ? `\nLeft out, as it is damaged: ${partNames(file.left)}` : '';
       setSaid({ title: 'Saved', detail: `${name}\nin ${done.folder}${left}`, ok: !file.left });
     }, 'Could not save there');

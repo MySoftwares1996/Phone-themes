@@ -1,7 +1,7 @@
 import { type ReactNode } from 'react';
 import { Animated, Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 
-import { LauncherKit } from '../../modules/launcher-kit';
+import { feel } from '../design/feel';
 import { useGive } from '../design/useGive';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -19,7 +19,7 @@ export function Soft({ style, children, onPress, onLongPress, ...props }: Props)
       onPress={
         onPress &&
         ((e) => {
-          LauncherKit?.haptic?.();
+          feel('tap');
           onPress(e);
         })
       }

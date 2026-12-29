@@ -14,6 +14,12 @@ export const FONT_CHOICES = ['phone', 'narrow', 'classic', 'typewriter', 'casual
 export const PANEL_CLEAR_MAX = 0.5;
 /** How much the home screen is blurred behind Control Center and Notifications. */
 export const PANEL_BLURS = ['light', 'medium', 'strong'] as const;
+/** How fast everything moves. */
+export const MOVEMENTS = ['softest', 'soft', 'quick'] as const;
+/** How an app comes: it grows out of its icon, is uncovered from there, or as the phone itself does it. */
+export const APP_OPENINGS = ['icon', 'reveal', 'phone'] as const;
+/** What is felt under the finger. */
+export const VIBRATIONS = ['off', 'soft', 'strong'] as const;
 /** The icons in the bottom row. */
 export const DOCK_SLOTS = 4;
 export const WORK_FROM = [7, 8, 9, 10] as const;
@@ -68,6 +74,9 @@ export type HomeOptions = {
   font: (typeof FONT_CHOICES)[number];
   /** A tap on a contact or a recent call asks first, so a brush of the screen calls nobody. */
   askBeforeCalling: boolean;
+  movement: (typeof MOVEMENTS)[number];
+  appsOpen: (typeof APP_OPENINGS)[number];
+  vibration: (typeof VIBRATIONS)[number];
 };
 
 export const HOME_DEFAULTS: HomeOptions = {
@@ -101,6 +110,9 @@ export const HOME_DEFAULTS: HomeOptions = {
   panelBlur: 'medium',
   font: 'phone',
   askBeforeCalling: true,
+  movement: 'soft',
+  appsOpen: 'icon',
+  vibration: 'soft',
 };
 
 /** How round each shape's corners are, as a share of the icon's size (0.5 is a circle).
@@ -146,5 +158,8 @@ export function readHomeOptions(saved: Record<string, unknown>): HomeOptions {
     panelBlur: one(saved.panelBlur, PANEL_BLURS, d.panelBlur),
     font: one(saved.font, FONT_CHOICES, d.font),
     askBeforeCalling: flag(saved.askBeforeCalling, d.askBeforeCalling),
+    movement: one(saved.movement, MOVEMENTS, d.movement),
+    appsOpen: one(saved.appsOpen, APP_OPENINGS, d.appsOpen),
+    vibration: one(saved.vibration, VIBRATIONS, d.vibration),
   };
 }

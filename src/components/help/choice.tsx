@@ -3,8 +3,8 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Re
 import { Animated, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { LauncherKit } from '../../../modules/launcher-kit';
 import { useBackLayer } from '../../backStack';
+import { feel } from '../../design/feel';
 import { slide } from '../../design/slide';
 import { SOFT_SCROLL } from '../../design/softScroll';
 import { Text } from '../../design/systemFont';
@@ -58,9 +58,9 @@ function Sheet({ question: q }: { question: Question }) {
   useBackLayer(true, close);
   const pick = (i: number) => {
     if (leaving.current) return;
-    LauncherKit?.haptic?.();
     setPicked(i);
     if (i !== picked) q.onPick(i);
+    feel('tap');
     clearTimeout(timer.current);
     timer.current = setTimeout(close, SEEN_MS);
   };

@@ -159,7 +159,7 @@ test('an app opened from it lies over it, and the home screen is not seen in bet
     return { remove } as never;
   });
   const { tree, named, page } = await opened();
-  act(() => named('Open One').props.onPress());
+  act(() => named('Open One').props.onPress({ currentTarget: null }));
   expect(mockOpened).toHaveBeenLastCalledWith('one');
   // Still there, and a second tap does nothing.
   expect(named('Open One')).toBeTruthy();
@@ -169,7 +169,7 @@ test('an app opened from it lies over it, and the home screen is not seen in bet
   expect(remove).toHaveBeenCalled();
   // An app that never comes: it goes by itself.
   act(() => showRecents());
-  act(() => named('Open Two').props.onPress());
+  act(() => named('Open Two').props.onPress({ currentTarget: null }));
   act(() => jest.advanceTimersByTime(600));
   expect(named('Open Two')).toBeTruthy();
   act(() => jest.advanceTimersByTime(400));
