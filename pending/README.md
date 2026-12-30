@@ -5,6 +5,34 @@ patches: `git apply pending/<name>.patch`, then delete the file.
 
 Nothing is parked at the moment.
 
+## Mended in the complete test of the app (owner, 30 Dec: "Start the complete App testing from Scratch with emulator ... If any errors or bugs found we need to reapeat loop until all succes") - needs an APK
+
+Tried on two virtual phones (Android 16, 360 x 791 dp) at the same time; the tools are in `pending/virtual-phone/`.
+
+- **A finger that is taken away** (`src/design/dragging.ts`, `tests/hand.ts`, `tests/fingers.test.tsx`): when Android refuses a gesture that has begun, or another one takes it over, it ends with neither "let go" nor "taken away". A widget whose corner was
+  pulled stayed 6 % too large, a slider of the centres stayed swollen, a notification's card half way out. Whatever was held now goes back by itself.
+- **The status bar's words over the launcher's own light and dark pages** (`StatusStrip.kt`, `watch`, `follow`, `peek`): white on white over the page "Widgets", black on the dark home picture after it. What pops up over a page is a window of its own, and
+  the page does not draw again for it: it is followed as the page is, and looked at again after 0.4, 0.9 and 2 s where the look does not match what the page asks for.
+- **Android's own bar above the pill's large card** (`choose`, `watch`): in a call or under a banner Android keeps its bar up over a page that hides it; on a phone that was once slow to say so the strip believed that it was gone. The page itself is told (`asksForBar`).
+- **Editor of the Control Center** (`EditGrid.tsx`): a screen reader was told the wrong place for every button outside the first column (Android cuts a view's place to each of its parents; the view that moves lay beside its narrow parent). A finger always hit the right one.
+- **Small things:** "Try again" of a low weather widget was cut off (`weather.tsx`); a button for an app that the phone does not have says which one ("No calculator app was found on this phone.", `Controls.tsx`); Settings, Bottom icons: white signs on white; long names of
+  cities in a small world clock shrink a little before they are cut (`clock.tsx`).
+
+## The pill stays small (owner, 30 Dec: "This marked large bar no need, normal pill is fine. This large pill should show only if I click small pill bar only.") - needs an APK
+
+Commit `b8223b9`. `Island.kt` had a long pill that told for a moment what had begun ("Incoming call", "Recording"), over other apps and over the Notification Center (the owner's picture). It is gone, with its switch "Say
+what starts". What runs stands small beside the camera; a tap opens the large card. One exception, asked for by the owner earlier that day: a ringing alarm or timer opens its card by itself (`Running.kt`, `begin`).
+
+## New: Photos widget, move and zoom, Hidden folder, double tap to lock (owner, 30 Dec: "If any new features idea's, Enhancements, Upgraded do those first ... For all you can do with Approval") - needs an APK
+
+Commit `5133f48`. `tests/photosWidget.test.tsx`, `framing.test.ts`, `moveAndZoom.test.tsx`, `hiddenFolder.test.tsx`.
+
+- **Photos widget** (`src/widgets/parts/photos.tsx`): the owner's photos in turn, out of the gallery apps; copies are kept in the app (`photoWallpaper.ts`, `pickWidgetPhotos`), what is taken out is deleted there only. A tap shows them whole.
+- **Move and zoom** (`src/wallpaper/MoveAndZoom.tsx`, `framing.ts`, `PhotoFrame.kt`): one photo for a wallpaper is first laid under two fingers on the whole screen, for the home screen blurred if wanted. Several at once are cut round the
+  faces in them (Android's own `FaceDetector`: on the phone, no service, upright faces only).
+- **Hidden folder** (`src/hiddenApps.ts`): the last group of the App Library, there only while apps are hidden. It opens with the phone's own question for finger, face or PIN and closes with the drawer. Hidden apps stay out of search and suggestions.
+- **Double tap to lock** (`src/doubleTap.ts`; Settings, Home screen; off at first): needs the accessibility service, which the row says.
+
 ## Own photos out of the gallery (owner, 30 Dec: "if click add your own photos it should open the gallery or You should give the multiple galary apps"; previewed, "Add it and build APK")
 
 Fingerprint `ee85e947...`. `PhotoApps.kt`, `src/wallpaper/photoApps.tsx`, `tests/photoApps.test.tsx`.

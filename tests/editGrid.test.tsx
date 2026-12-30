@@ -49,7 +49,8 @@ const grid = () => (
 );
 const draw = () => act(async () => { if (tree?.root) tree.update(grid()); else tree = create(grid()); });
 const views = () => {
-  const found = tree.root.findAll((n) => typeof n.type === 'string' && flat(n.props.style).width === '25%');
+  const cells = tree.root.findByType(EditGrid).findAll((n) => typeof n.type === 'string');
+  const found = cells.filter((n) => flat(n.props.style).position === 'absolute' && n.findAll((m) => typeof m.type === 'string' && flat(m.props.style).width === '25%').length === 1);
   return new Map(found.map((v) => [v.findAll((n) => n.props.accessible === true)[0].props.accessibilityLabel as string, v] as const));
 };
 /** Where one is seen: every movement on the views it lies on, taken together. */
@@ -87,6 +88,20 @@ test('they lie in rows of four, there at once as the editor opens', async () => 
   await begin(SEVEN);
   expect(SEVEN.map(at)).toEqual([[0, 0], [80, 0], [160, 0], [240, 0], [0, 90], [80, 90], [160, 90]]);
   expect(height()).toBe(180);
+});
+
+// Android cuts a view's place for a screen reader to the edges of each view round it: beside a parent as wide as one button,
+// all but the first column were said to be further left, and "Remove Cast" stood on the camera's.
+test('a screen reader is told where each of them really is', async () => {
+  await begin(SEVEN);
+  for (const id of SEVEN) {
+    const row = views().get(id)!;
+    expect(flat(row.props.style)).toMatchObject({ left: 0, right: 0 });
+    expect(flat(row.props.style).width).toBeUndefined();
+    const part = row.findAll((n) => typeof n.type === 'string' && flat(n.props.style).width === '25%');
+    expect(part).toHaveLength(1);
+    expect(at(id)[0]).toBeLessThanOrEqual(WIDE * 3);
+  }
 });
 
 test('one is taken off: it fades where it was, the others close the gap without a jump, and an empty row goes', async () => {

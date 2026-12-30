@@ -270,7 +270,7 @@ function Item({ tile, cells, going, depth, onRemove, onTake, onDrop, onMove }: {
       onLayout={(e) => cells.measured(0, e.nativeEvent.layout.height)}
       style={[styles.place, { zIndex: depth }, looks.down]}
     >
-      <Animated.View pointerEvents="box-none" style={looks.across}>
+      <Animated.View pointerEvents="box-none" style={[styles.part, looks.across]}>
         <Animated.View pointerEvents="box-none" style={looks.held}>
           <Animated.View {...pan.panHandlers} style={[styles.cell, looks.seen]}>
             <View>
@@ -356,7 +356,9 @@ export function EditGrid({ tiles, onChange }: { tiles: TileLook[]; onChange: (id
 }
 
 const styles = StyleSheet.create({
-  place: { position: 'absolute', left: 0, top: 0, width: '25%' },
+  // As wide as the grid: a screen reader takes what lies beside its row for hidden, and showed it a button further left.
+  place: { position: 'absolute', left: 0, right: 0, top: 0 },
+  part: { width: '25%' },
   cell: { alignItems: 'center', paddingVertical: 8, gap: 4 },
   round: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)', boxShadow: 'inset 0px 2px 3px -1.5px rgba(255,255,255,0.27)' },
   name: { color: '#fff', fontSize: 13, maxWidth: 76, textAlign: 'center' },

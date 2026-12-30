@@ -168,6 +168,12 @@ const PAGE_FLICK = 0.3;
 const EDGE = 40;
 const EDGE_WAIT = 500;
 
+/**
+ * A finger has hold of a widget, or of its corner: nothing round it asks for that finger. The widget did as its corner was
+ * pulled, was lifted for it, and stayed a little too large.
+ */
+const grip = { on: false };
+
 const sideways = (g: { dx: number; dy: number }) => Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy) * 1.2;
 
 /** A soft glide to rest, carrying on at the finger's speed. */
@@ -195,9 +201,13 @@ class Pages {
 
   constructor() {
     this.handlers = dragging({
+      onStartShouldSetPanResponderCapture: () => {
+        grip.on = false;
+        return false;
+      },
       // Before the widgets and their buttons see it; while editing, only where no widget takes the drag.
       onMoveShouldSetPanResponderCapture: (_, g) => !this.editing && !popupOpen() && sideways(g),
-      onMoveShouldSetPanResponder: (_, g) => !popupOpen() && sideways(g),
+      onMoveShouldSetPanResponder: (_, g) => !grip.on && !popupOpen() && sideways(g),
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => this.slide.stopAnimation(),
       onPanResponderMove: (_, g) => this.slide.setValue(this.pull(g.dx)),
@@ -272,9 +282,10 @@ class WidgetDrag {
 
   constructor() {
     this.body = dragging({
-      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 6 || Math.abs(g.dy) > 6,
+      onMoveShouldSetPanResponder: (_, g) => !grip.on && (Math.abs(g.dx) > 6 || Math.abs(g.dy) > 6),
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {
+        grip.on = true;
         this.onDragging(true);
         Animated.spring(this.lift, { toValue: 1, useNativeDriver: true }).start();
       },
@@ -289,20 +300,24 @@ class WidgetDrag {
     this.corner = dragging({
       onStartShouldSetPanResponder: () => true,
       onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: () => this.onDragging(true),
+      onPanResponderGrant: () => {
+        grip.on = true;
+        this.onDragging(true);
+      },
       onPanResponderMove: (_, g) => this.h.onResizing(g.dx, g.dy),
-      onPanResponderRelease: (_, g) => {
-        this.onDragging(false);
-        this.h.onResizeEnd(g.dx, g.dy);
-      },
-      onPanResponderTerminate: () => {
-        this.onDragging(false);
-        this.h.onResizeEnd(0, 0);
-      },
+      onPanResponderRelease: (_, g) => this.endSize(g.dx, g.dy),
+      onPanResponderTerminate: () => this.endSize(0, 0),
     }).panHandlers;
   }
 
+  private endSize(dx: number, dy: number) {
+    grip.on = false;
+    this.onDragging(false);
+    this.h.onResizeEnd(dx, dy);
+  }
+
   private endMove(dx: number, dy: number) {
+    grip.on = false;
     this.h.onMoveEnd(dx, dy);
     this.pan.setValue({ x: 0, y: 0 });
     this.lift.setValue(0);

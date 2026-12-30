@@ -7,7 +7,7 @@ import { openClockApp } from '../../launch';
 import { shortTime, useMinute } from '../../hooks/useMinute';
 import { ink, useLightScheme } from '../../pixel/md';
 import { useStored } from '../personalData';
-import { TEXT, INK, LOW, padOf, type WidgetProps, scaleOf, Shell, styles, easy } from './shared';
+import { TEXT, INK, LOW, NARROW, padOf, type WidgetProps, scaleOf, Shell, styles, easy } from './shared';
 
 function DialHand({ size, length, thick, angle, color }: { size: number; length: number; thick: number; angle: number; color: string }) {
   return (
@@ -253,11 +253,12 @@ export function WorldClockWidget({ widget, width, height, active, editing, onLon
   const s = scaleOf(height);
   const wide = widget.size !== 'small';
   const pad = padOf(width);
-  // A low small one has room for one row: two cities.
+  // A low small one has room for one row, a narrow one for one name in it.
   const rows = wide || height < LOW ? 1 : 2;
+  const across = wide ? 4 : width < NARROW ? 1 : 2;
   const room = (height - pad * 2) / rows;
   const offsets = wide && room >= 46;
-  const dial = Math.max(14, Math.min((width - pad * 2) / (wide ? 4 : 2) - (wide ? 14 : 16), room - (offsets ? 34 : 18) * s));
+  const dial = Math.max(14, Math.min((width - pad * 2) / across - (wide ? 14 : 16), room - (offsets ? 34 : 18) * s));
   return (
     <Shell
       width={width}
@@ -268,12 +269,12 @@ export function WorldClockWidget({ widget, width, height, active, editing, onLon
       onPress={() => openClockApp()}
       style={styles.worldGrid}
     >
-      {cities.slice(0, wide ? 4 : rows * 2).map((c) => {
+      {cities.slice(0, across * rows).map((c) => {
         const t = zoneClock(now, c.zone);
         return (
-          <View key={c.name} style={[styles.worldCell, { width: wide ? '25%' : '50%' }]}>
+          <View key={c.name} style={[styles.worldCell, { width: `${100 / across}%` }]}>
             <Dial size={dial} hour={t?.hour ?? 0} minute={t?.minute ?? 0} dark={t?.night} />
-            <Text numberOfLines={1} style={[styles.title, styles.bold, { fontSize: easy(11 * s), marginTop: 4 }]}>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.title, styles.bold, { fontSize: easy(11 * s), marginTop: 4 }]}>
               {c.name}
             </Text>
             {offsets && (

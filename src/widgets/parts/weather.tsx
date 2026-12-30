@@ -71,12 +71,14 @@ export function WeatherWidget({ widget, width, height, line, active, editing, on
     );
   }
   if (state.kind !== 'ready') {
+    // One line then, as while widgets are moved: the button under two would be cut off.
+    const tight = height < 120;
     const sub = {
       unavailable: 'Works in the Android app',
       'needs-permission': 'See the weather where you are',
       loading: 'Loading…',
-      'no-location': "Location isn't found yet",
-      error: "Couldn't load the weather",
+      'no-location': tight ? 'No location yet' : "Location isn't found yet",
+      error: tight ? 'Not loaded yet' : "Couldn't load the weather",
     }[state.kind];
     const action = { 'needs-permission': 'Allow location', 'no-location': 'Try again', error: 'Try again' }[
       state.kind as 'needs-permission'
@@ -110,7 +112,7 @@ export function WeatherWidget({ widget, width, height, line, active, editing, on
           <Text numberOfLines={1} style={[styles.title, { fontSize: easy(14 * s), marginTop: 4 }]}>
             Local weather
           </Text>
-          <Text numberOfLines={2} style={[styles.muted, { fontSize: easy(12 * s) }]}>
+          <Text numberOfLines={tight ? 1 : 2} style={[styles.muted, { fontSize: easy(12 * s) }]}>
             {sub}
           </Text>
         </View>

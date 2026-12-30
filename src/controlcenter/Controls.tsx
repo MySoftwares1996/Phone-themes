@@ -53,6 +53,8 @@ const HAS_POPUP = ['torch', 'wifi', 'bluetooth', 'mobileData'] as const;
 type Held = 'brightness' | 'volume' | (typeof HAS_POPUP)[number];
 const HELD_TITLES: Record<Held, string> = { brightness: 'Brightness', volume: 'Sound', torch: 'Torch', wifi: 'Wi-Fi', bluetooth: 'Bluetooth', mobileData: 'Mobile data' };
 const NEEDS_SERVICE = ['lockNow', 'screenshot', 'powerMenu'];
+/** The app a button opens, by its name: said where the phone has none. */
+const APP_FOR: Record<string, string> = { calculator: 'calculator', camera: 'camera', alarms: 'clock', timer: 'clock', calendar: 'calendar' };
 const ASK: Record<Exclude<Ask, 'names'>, string> = {
   write: 'For brightness, rotation, screen timeout, text size and touch sounds, Android needs you to allow “Modify system settings” for Phone Themes.',
   dnd: 'For Do not disturb and silent, Android needs you to allow “Do Not Disturb access” for Phone Themes.',
@@ -313,7 +315,12 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
   const act = (name: string, value = 0, after?: () => void) => {
     const result = cc.action(name, value);
     setAsk(result === 'needs_service' ? 'service' : null);
-    say(result === 'failed' ? 'The phone could not do that.' : result === 'unsupported' ? 'This phone cannot do that.' : '');
+    const app = APP_FOR[name];
+    say(
+      result === 'failed' ? (app ? `No ${app} app was found on this phone.` : 'The phone could not do that.')
+      : result === 'unsupported' ? 'This phone cannot do that.'
+      : '',
+    );
     if (result === 'ok') after?.();
     read();
     return result;

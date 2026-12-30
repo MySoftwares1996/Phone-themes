@@ -12,9 +12,10 @@ import { RowLeaves } from './SoftList';
 
 /**
  * Whether the finger came down on a notification. The panel says no as every touch begins and the notification, asked
- * after it, says yes: on the first page a swipe to the right leads nowhere, so there it is the notification's own.
+ * after it, says yes: on the first page a swipe to the right leads nowhere, so there it is the notification's own. `goes`: it
+ * moves with the finger, and keeps it whichever way that goes on.
  */
-export const onCard = { now: false };
+export const onCard = { now: false, goes: false };
 
 /** Let go beyond this part of the screen's width it is cleared, or sooner when flicked (in dp a millisecond). */
 const FAR = 0.24;
@@ -58,6 +59,7 @@ function swiping(x: Animated.Value, width: number, off: () => void) {
     },
     onPanResponderTerminationRequest: () => false,
     onPanResponderGrant: () => {
+      onCard.goes = true;
       movedAt = Date.now();
       past = false;
       if (reduceMotion()) return;
@@ -75,6 +77,7 @@ function swiping(x: Animated.Value, width: number, off: () => void) {
       goes(side * g.dx > width * FAR);
     },
     onPanResponderRelease: ({ nativeEvent }, g) => {
+      onCard.goes = false;
       const far = side * (nativeEvent.pageX - down.x);
       x.flattenOffset();
       // A busy phone tells of a quick flick in a single step, spent on taking it: how fast it was is then only known here.
@@ -87,6 +90,7 @@ function swiping(x: Animated.Value, width: number, off: () => void) {
       off();
     },
     onPanResponderTerminate: () => {
+      onCard.goes = false;
       x.flattenOffset();
       back(x);
     },

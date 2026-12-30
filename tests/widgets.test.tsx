@@ -80,6 +80,21 @@ test('the suggested apps fit side by side inside the outline and padding of thei
   act(() => tree.unmount());
 });
 
+test.each([
+  ['small', 150, 150, ['New York', 'London', 'Dubai', 'Tokyo']],
+  ['small', 116, 90, ['New York', 'London']],
+  ['small', 93, 93, ['New York']],
+  ['medium', 340, 93, ['New York', 'London', 'Dubai', 'Tokyo']],
+] as const)('the world clock (%s, %d x %d) names only as many cities as have room for their names', (size, width, height, cities) => {
+  let tree!: ReturnType<typeof create>;
+  act(() => {
+    tree = create(<WidgetView widget={{ id: 'c1', type: 'worldclock', size }} width={width} height={height} active apps={[]} />);
+  });
+  const words = tree.root.findAll((n) => (n.type as unknown) === 'Text').map((n) => n.props.children);
+  expect(words.filter((w) => /^(New York|London|Dubai|Tokyo)$/.test(w))).toEqual(cities);
+  act(() => tree.unmount());
+});
+
 test('holding empty space, not tapping it, opens Settings; holding a widget offers to move widgets', () => {
   const opened = jest.fn();
   let tree!: ReturnType<typeof create>;

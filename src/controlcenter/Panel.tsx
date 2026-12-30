@@ -7,6 +7,7 @@ import { LauncherKit } from '../../modules/launcher-kit';
 import { BarWords } from '../design/BarWords';
 import { PageScroll } from '../design/PageScroll';
 import { styles as ui } from '../components/help/ui';
+import { sliding } from '../components/Slider';
 import { lasting, reduceMotion } from '../design/motionPrefs';
 import { paced } from '../design/pace';
 import { slide } from '../design/slide';
@@ -288,14 +289,19 @@ export function Panel({ kind: opened, onClose: closed, blurred, ground }: { kind
     // Where and when the finger came down. A busy phone tells of a quick flick in a single step, and that one is spent on
     // taking it: how long and how fast it was is then only known from here.
     let down = { x: 0, y: 0, at: 0 };
+    const lost = () => {
+      if (way === 'across') row.release(0, 0);
+      else settle();
+    };
     return PanResponder.create({
       onStartShouldSetPanResponderCapture: ({ nativeEvent }) => {
         down = { x: nativeEvent.pageX, y: nativeEvent.pageY, at: nativeEvent.timestamp };
-        onCard.now = false;
+        onCard.now = onCard.goes = false;
         return false;
       },
       onMoveShouldSetPanResponderCapture: (_, g) => {
-        if (holding.now || row.still) return false;
+        // Asked for, the page is told that it has the finger before the one under it says no: it stood as if turning then.
+        if (holding.now || onCard.goes || sliding() || row.still) return false;
         if (isAcross(g.dx, g.dy)) {
           // To the right of the first page there is nothing: there a notification under the finger is swiped off.
           if (onCard.now && row.page === 0 && !turning.now && (g.dx > 0 || row.last === 0)) return false;
@@ -317,10 +323,8 @@ export function Panel({ kind: opened, onClose: closed, blurred, ground }: { kind
         if (reduceMotion()) return;
         push(Math.min(0, g.dy));
       },
-      onPanResponderTerminate: () => {
-        if (way === 'across') row.release(0, 0);
-        else settle();
-      },
+      onPanResponderTerminate: lost,
+      onPanResponderReject: lost,
       onPanResponderRelease: ({ nativeEvent }, g) => {
         const far = nativeEvent.pageX - down.x;
         if (way === 'across') row.release(g.dx, g.dx === 0 ? far / Math.max(1, nativeEvent.timestamp - down.at) : g.vx, far);

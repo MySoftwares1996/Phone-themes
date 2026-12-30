@@ -14,6 +14,9 @@ const spotOf = ({ nativeEvent: n }: GestureResponderEvent): Spot | null =>
  * where the finger came down. A busy phone, as one that has just been woken, tells of a quick swipe in one or two steps:
  * the first is spent on taking it, and the swipe then seemed not to have been made. Here all of its way counts, its speed is
  * known, and a finger that came to rest before it was lifted throws nothing.
+ *
+ * And React Native gives a gesture to whoever asks before it asks the one that has it: where that one keeps it, what was
+ * begun with it is ended here as if it had been taken away (`onPanResponderTerminate`). It stayed begun for good before.
  */
 export function dragging(config: PanResponderCallbacks) {
   let down: Spot | null = null;
@@ -51,5 +54,6 @@ export function dragging(config: PanResponderCallbacks) {
       config.onPanResponderRelease?.(e, end);
     },
     onPanResponderTerminate: (e, g) => config.onPanResponderTerminate?.(e, whole(g)),
+    onPanResponderReject: (e, g) => (config.onPanResponderReject ?? config.onPanResponderTerminate)?.(e, whole(g)),
   });
 }

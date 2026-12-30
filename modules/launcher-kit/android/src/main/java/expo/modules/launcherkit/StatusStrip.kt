@@ -700,32 +700,79 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     }
   }
 
-  private var watched: Pair<Activity, ViewTreeObserver.OnPreDrawListener>? = null
+  /** Ends the watching of the screen in front. */
+  private var watched: (() -> Unit)? = null
   private var askedAt = 0L
 
   /** A page of the launcher's can turn light or dark while it is in front: the words turn with it, in the same frame. */
   private fun watch(activity: Activity) {
     unwatch()
+    var up = false
     val listener = ViewTreeObserver.OnPreDrawListener {
-      if (mode == Mode.CLEAR && !curtain) {
-        view?.dark = black(activity)
-        gaze()
-      } else if (mode == Mode.SOLID && !pageDue && activity !is PanelActivity) {
-        pageDue = true
-        main.post(paged)
-      }
-      val now = SystemClock.uptimeMillis()
-      if (activity !is PanelActivity && now - askedAt > ASK_MS && OwnScreens.asksForBar(activity)) {
-        askedAt = now
-        keep(GOES_MS)
-        main.post { if (OwnScreens.front === activity) OwnScreens.bars(activity) }
+      drawn(activity)
+      if (activity !is PanelActivity) {
+        val was = up
+        up = OwnScreens.asksForBar(activity)
+        val now = SystemClock.uptimeMillis()
+        if (up && now - askedAt > ASK_MS) {
+          askedAt = now
+          keep(GOES_MS)
+          main.post { if (OwnScreens.front === activity) OwnScreens.bars(activity) }
+        }
+        // Android's own bar has come over the page or gone again: it is covered from then on, or no longer.
+        if (up != was) main.post { refresh() }
       }
       true
     }
+    // Something pops up over it, or has gone again.
+    val focus = ViewTreeObserver.OnWindowFocusChangeListener { drawn(activity) }
     runCatching {
-      activity.window.decorView.viewTreeObserver.addOnPreDrawListener(listener)
-      watched = activity to listener
+      val page = activity.window.decorView
+      page.viewTreeObserver.addOnPreDrawListener(listener)
+      page.viewTreeObserver.addOnWindowFocusChangeListener(focus)
+      watched = {
+        page.viewTreeObserver.removeOnPreDrawListener(listener)
+        page.viewTreeObserver.removeOnWindowFocusChangeListener(focus)
+      }
     }
+  }
+
+  private fun drawn(activity: Activity) {
+    if (mode == Mode.CLEAR && !curtain) {
+      view?.dark = black(activity)
+      gaze()
+    } else if (mode == Mode.SOLID && !pageDue && activity !is PanelActivity) {
+      pageDue = true
+      main.post(paged)
+    }
+  }
+
+  private var above: Pair<View, ViewTreeObserver.OnPreDrawListener>? = null
+
+  /**
+   * What pops up over the page is a window of its own, and the page does not draw again for it: looked at before that had
+   * drawn anything, a light one kept the white words of the wallpaper behind it. It is followed as the page is. Whether
+   * there is one.
+   */
+  private fun follow(activity: Activity): Boolean {
+    val over = activity.window?.peekDecorView()?.let(::popups)?.lastOrNull()?.first
+    if (above?.first !== over) {
+      leave()
+      above = over?.let { v ->
+        val listener = ViewTreeObserver.OnPreDrawListener {
+          if (OwnScreens.front === activity) drawn(activity)
+          true
+        }
+        runCatching { v.viewTreeObserver.addOnPreDrawListener(listener) }
+        v to listener
+      }
+    }
+    return over != null
+  }
+
+  private fun leave() {
+    above?.let { (v, listener) -> runCatching { v.viewTreeObserver.removeOnPreDrawListener(listener) } }
+    above = null
   }
 
   /**
@@ -734,6 +781,8 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
    */
   private var behind: Pair<Boolean, Boolean>? = null
   private var gazeBy = 0L
+  /** How often it was looked again by itself. */
+  private var again = 0
 
   private fun black(own: Activity): Boolean {
     val asks = OwnScreens.wantsDark(own)
@@ -744,17 +793,28 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
   private fun gaze() {
     val now = SystemClock.uptimeMillis()
     if (gazeBy == 0L) gazeBy = now + GAZE_BY_MS
+    again = 0
     main.removeCallbacks(gazing)
     main.postAtTime(gazing, minOf(now + GAZE_MS, gazeBy))
   }
 
-  private val gazing = Runnable {
+  private val gazing = Runnable(::peek)
+
+  private fun peek() {
     gazeBy = 0L
     val own = OwnScreens.front
-    if (own == null || own is PanelActivity || mode != Mode.CLEAR) return@Runnable
+    if (own == null || own is PanelActivity || mode != Mode.CLEAR) return
     val asks = OwnScreens.wantsDark(own)
+    // Before Android 14 a pop-up is not in the picture: then what it asked for stands.
+    if (follow(own) && Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+      behind = null
+      view?.dark = !curtain && asks
+      return
+    }
     pageOf(own, false, 2) { look ->
       if (look == null || OwnScreens.front !== own || mode != Mode.CLEAR) return@pageOf
+      // Not what was asked for: something may still be on its way there or off again, and once it rests nothing tells of it.
+      if (look.light != asks && again < LOOKS.size) main.postDelayed(gazing, LOOKS[again++])
       // Where the bar has to be solid again (Android's comes back under a pop-up), it begins with this, not with an older page.
       latest = look
       val now = asks to look.light
@@ -765,8 +825,9 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
   }
 
   private fun unwatch() {
-    watched?.let { (activity, listener) -> runCatching { activity.window.decorView.viewTreeObserver.removeOnPreDrawListener(listener) } }
+    watched?.let { runCatching(it) }
     watched = null
+    leave()
   }
 
   // While Android's bar may still be there, the page itself is drawn under the words: a picture of its top, again and
@@ -797,6 +858,7 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     }
     paging = now
     pagedAt = now
+    follow(own)
     val asks = OwnScreens.wantsDark(own)
     pageOf(own, false, 1) { look ->
       if (paging != now) return@pageOf
@@ -842,8 +904,8 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
   }
 
   /** Sheets and questions over a page of the launcher's: windows of the same screen that reach its top. */
-  @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
   private fun popups(page: View): List<Pair<View, Float>> = runCatching {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return emptyList()
     val token = (page.layoutParams as? WindowManager.LayoutParams)?.token
     val at = IntArray(2)
     WindowInspector.getGlobalWindowViews().mapNotNull { v ->
@@ -1083,7 +1145,8 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
       // A centre is see-through itself: what is behind it, with Android's bar, would be seen through both.
       if (own is PanelActivity || undecided || now < coveredUntil) return Mode.SOLID
       if (!bar && barSeen) unlists = true
-      if (!bar || listedAnyway) return Mode.CLEAR
+      // In a call or under a banner Android may keep its bar up whatever the page asks for. The page itself is told of that.
+      if ((!bar || listedAnyway) && !OwnScreens.asksForBar(own)) return Mode.CLEAR
       OwnScreens.bars(own)
       if (overOwnSince == 0L) overOwnSince = now
       // One that a swipe brought back is gone again after a few seconds; a banner keeps it up as long as it rings.
@@ -1503,6 +1566,8 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     /** What a centre lies over is looked at no more often than this. */
     private const val REAR_MS = 900L
     private const val GAZE_BY_MS = 2500L
+    /** Looked again so long after a look that did not match what the page asked for. */
+    private val LOOKS = longArrayOf(400, 900, 2000)
     private const val EARLY_MS = 2500L
     private const val OWN_LEAVES_MS = 60L
     /** The longest that a centre is taken to be still seen after something was opened from it: Android says when it is not. */

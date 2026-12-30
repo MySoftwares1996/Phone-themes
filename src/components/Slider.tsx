@@ -37,6 +37,11 @@ const SIDEWAYS = 5;
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 
+/** The slider under the finger. */
+let mine: SliderGesture | null = null;
+/** A slider has the finger and keeps it: the page round it does not ask for it then. */
+export const sliding = () => mine?.keeps() ?? false;
+
 /** Drag state kept outside rendering so the gesture handlers stay stable. */
 class SliderGesture {
   readonly handlers: GestureResponderHandlers;
@@ -59,12 +64,10 @@ class SliderGesture {
     this.handlers = PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
-      // Keep the drag even if it wanders (don't let the sheet take it). An upright bar that has not been moved yet lets
-      // a swipe across it go on to the page.
-      onPanResponderTerminationRequest: () =>
-        !this.moved && (this.slim || (this.orientation === 'vertical' && !!this.callbacks.onLongPress && !this.held)),
+      onPanResponderTerminationRequest: () => !this.keeps(),
       onShouldBlockNativeResponder: () => !this.slim,
       onPanResponderGrant: (e) => {
+        mine = this;
         this.callbacks.onGrip?.();
         if (this.slim) {
           this.start = this.now;
@@ -121,8 +124,22 @@ class SliderGesture {
     }).panHandlers;
   }
 
-  private finish(released: boolean) {
+  /**
+   * Keep the drag even if it wanders (don't let the sheet take it). An upright bar that has not been moved yet lets a swipe
+   * across it go on to the page.
+   */
+  keeps() {
+    return this.moved || !(this.slim || (this.orientation === 'vertical' && !!this.callbacks.onLongPress && !this.held));
+  }
+
+  /** Off the screen, or let go. */
+  leave() {
     clearTimeout(this.timer);
+    if (mine === this) mine = null;
+  }
+
+  private finish(released: boolean) {
+    this.leave();
     // A quick tap: set the value where it was touched.
     if (released && this.callbacks.onLongPress && !this.moved && !this.held && !this.strayed) this.callbacks.onChange(this.start);
     this.callbacks.onEnd();
@@ -215,6 +232,7 @@ export function Slider({
   const shown = dragValue ?? clamp(value);
   const vertical = orientation === 'vertical';
   useEffect(() => gesture.setSlim(!!slim, shown), [gesture, slim, shown]);
+  useEffect(() => () => gesture.leave(), [gesture]);
 
   return (
     <Animated.View
