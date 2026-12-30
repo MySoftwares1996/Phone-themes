@@ -5,7 +5,14 @@ patches: `git apply pending/<name>.patch`, then delete the file.
 
 Nothing is parked at the moment.
 
-## The phone's own recent apps still came first (the owner's film of 30 Dec, 2:00 pm; in the APK after that of run 52712876248)
+## Names in the Control Center (30 Dec; in the APK of run 52716731643)
+
+`Names.kt` reads them, `src/controlcenter/names.ts` asks for what Android wants allowed. The network's name is read once for each network
+(`WifiManager.connectionInfo`, and where that says nothing a `NetworkCallback` with `FLAG_INCLUDE_LOCATION_INFO`), the Bluetooth device every two seconds
+(the bonded one that is connected; without "Nearby devices", or where none says so, the name of what plays the sound). If a name is missing on the
+phone: Location switched off, "approximate" chosen instead of "precise", or ColorOS keeps it to itself.
+
+## The phone's own recent apps still came first (the owner's film of 30 Dec, 2:00 pm; in the APK of run 52716731643)
 
 What the film shows, on ColorOS with gestures (`navigation_mode` is 2: the theme's own line at the foot is drawn): neither the home screen nor the
 strip at the foot (`HomeEdge`) follows the finger, not once in four tries. The phone's list fades in as the finger rests and stood there for 0.1 to
@@ -21,7 +28,7 @@ switch the phone's list off. **Not tried on a phone:**
   screen went without a finger on it: …`. They tell which of the two it is, and which sign comes first.
 - Also in the film, open: on the way home out of the phone's Settings an empty blue screen stood for 1.7 seconds, while the old Stop was still busy.
 
-## In the APK of 30 Dec, about 3 pm (approved by the owner: "if apk is required you should start apk build")
+## Also in the APK of run 52716731643 (30 Dec, 2:40 pm; approved by the owner: "if apk is required you should start apk build")
 
 Checked by the computer alone (types, lint, tests, bundle, Kotlin compiled, `RecorderCard` tried with the places of the film). **None of it was
 tried on a phone or on ColorOS.** A problem report has the lines `recorder: …`, `Quick tap: …` and `Lock screen put back …`.

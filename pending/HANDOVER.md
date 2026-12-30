@@ -5,13 +5,13 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
 
 ## Where it stands
 
-- **Built, but overtaken before it was given out** (30 Dec, 2:27 pm): run 52714647993 (`49df220`, fingerprint `bfc64fd9…`, artifact 18225832800): Stop and
-  Pause of the phone's recorder, Screen record and every switch of the Control Center, the phone's lock screen, the phone's own recent apps coming first. All
-  about them stands at the top of `pending/README.md`.
-- **Being built** (30 Dec, 2:35 pm; "Yes, add the names and build the APK"): all of that, and the names of the Wi-Fi network, the Bluetooth device and the mobile
-  operator in the Control Center, as in the preview the owner confirmed. Fingerprint `2467b278…`. This is the one to give to the owner; air updates from this
-  branch then reach only a phone that has it. Not tried on a phone: whether ColorOS tells the network's name (two ways, `Names.kt`) and the battery.
-- **Newest of all** (30 Dec, about 11 am): the owner's two wishes of the film of 8:29 am, only the theme's recent apps and Pause and
+- **Newest APK** (30 Dec, 2:40 pm; "Yes, add the names and build the APK"): run 52716731643 (`dbe938c`), artifact 18227551547, fingerprint `2467b278…`:
+  https://github.com/MySoftwares1996/Phone-themes/actions/runs/52716731643/artifacts/18227551547 . In it: Stop and Pause of the phone's recorder, Screen
+  record and every switch of the Control Center, the phone's lock screen, the phone's own recent apps coming first, and the names of the Wi-Fi network, the
+  Bluetooth device and the mobile operator. All about them stands at the top of `pending/README.md`. Air updates from this branch reach only a phone that has it.
+  Computer checks only. Least certain on the owner's phone: Pause, the recent apps, and whether ColorOS tells the network's name and the battery.
+  The two builds before it (52712876248 and 52714647993) were never given out.
+- **The one before** (30 Dec, about 11 am): the owner's two wishes of the film of 8:29 am, only the theme's recent apps and Pause and
   Stop for the recorder. All about them, and what could not be tried, stands at the top of `pending/README.md`. **The newest APK**: run 52692000081,
   built from `51a0857`, fingerprint `e81400cb…`, https://github.com/MySoftwares1996/Phone-themes/actions/runs/52692000081/artifacts/18215969752. Air updates from this
   branch now reach only a phone that has it. Before it: the
@@ -25,7 +25,7 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
     once the phone has said that there is no call, and an order that comes late is taken back (`closeCallScreen`). `tests/dialer/callScreen.test.tsx`.
   - Wi-Fi is switched at a press like Hotspot (`QuickTap`), no pop-up. If it did not switch within six seconds, Android's small pop-up opens as before:
     a phone may call that switch by the network's name once it is on. Not tried on ColorOS. Mobile data and NFC still open the pop-up.
-  - **Open:** Stop in the recorder's card did not stop ColorOS's recorder ("Your phone's recorder didn't stop"); the pill stood still, half open, for
+  - **Mended in the newest APK, not yet seen on the phone:** Stop in the recorder's card did not stop ColorOS's recorder ("Your phone's recorder didn't stop"); the pill stood still, half open, for
     three seconds meanwhile. A problem report made after such a try has the lines `recorder: …` with the names of its buttons.
 - **The air update before that** (30 Dec, 1:24 pm): run 52706481835, commit `cd217bf`, fingerprint `e81400cb…`, for the newest APK only: the nine
   changes of the softer look, one notification for one missed call, the Phone app clear of the clock. Not tried on a phone: the missed call.
