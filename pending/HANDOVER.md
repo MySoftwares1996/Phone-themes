@@ -5,13 +5,14 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
 
 ## Where it stands
 
-- **The newest APK** (fingerprint `e40f353d…`, "Go" from the owner on 29 Dec at 10:28 pm): GitHub run 52569836373, built from
-  `e775a99`, https://github.com/MySoftwares1996/Phone-themes/actions/runs/52569836373/artifacts/18165958775 (kept until 28 Jan
-  2027). Air updates from this branch reach only a phone that has it. The one before it: fingerprint `5a85ca68…`, run
-  52477108216 on `935a5f6`; for an air update to that one, the native part would have to be out of the code again.
-- **In the code, not in that APK** (told in `pending/README.md`): recent apps drawn by the launcher itself, apps that open out
-  of their icon on a layer of our own, and the faults of four films. The owner allowed the APK for it as soon as every test
-  has passed: `testing/STATUS.md` says which have. An air update from this branch no longer reaches the APK above.
+- **The newest APK** (30 Dec, 7:37 am, asked for by the owner): GitHub run 52658896758, built from `60ca5a7`, fingerprint
+  `06d51865…`, https://github.com/MySoftwares1996/Phone-themes/actions/runs/52658896758/artifacts/18202454839. Air updates
+  from this branch reach only a phone that has it. The one before it: fingerprint `e40f353d…`, run 52569836373 on `e775a99`.
+- **In it for the first time:** recent apps drawn by the launcher itself, apps that open out of their icon, the faults of
+  four films, the softer look (6 changes), and the notification icons in a glass capsule (`StatusStripView.capsule`) or
+  stacked, by choice. The last two were not tried on the virtual phone: the owner did not want that.
+- **Waits for the owner's yes:** a volume screen in iOS 27 style, `pending/preview/volume` (four sliders, a slim bar beside
+  the volume keys). The keys can only be heard by the accessibility service: native code, so it needs an APK.
 - **New in its JavaScript:** the letters of the status bar
   are always those of the screen that is on show (`BarWords`); clearing notifications and the swipes of both centres go
   softly, driven by springs (`src/design/soft.ts`, `SoftList.tsx`); the Control Center closes the gaps by itself when

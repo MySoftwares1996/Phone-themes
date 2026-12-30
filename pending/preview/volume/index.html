@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Volume screen preview</title>
+<meta name="claude:search" content="A touchable preview of a volume screen for an Android launcher in iOS 27 style. The volume keys bring a slim glass bar at the edge; its dots open the whole screen with four glass sliders (Media, Ring, Notification, Speaker) and a Settings button. The screen behind can be changed.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&display=swap">
+<style>
+@font-face{font-family:Ico;src:url(icons.woff2)}
+:root{--page:#f1eef4;--ink:#1c1622;--soft:#62596c;--key:#fff;--go:#2f6bff}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--page);color:var(--ink);color-scheme:light;font:16px/1.45 Roboto,system-ui,sans-serif;overflow-x:clip}
+header,.under{max-width:440px;margin:0 auto;padding:20px 16px 12px}h1{font-size:28px;line-height:1.1;margin:0 0 6px;letter-spacing:-.01em}p{margin:0;color:var(--soft)}
+#keys{position:sticky;top:0;z-index:5;background:var(--page);padding:8px 16px 14px}#keys>div{max-width:408px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr 1.35fr;gap:8px}
+button{font:500 15.5px Roboto,system-ui,sans-serif;color:inherit;border:0;background:none;cursor:pointer;padding:0;touch-action:manipulation}
+#keys button{height:48px;border-radius:15px;background:var(--key);box-shadow:0 1px 2px #1c162214;transition:transform .2s}#keys button:active{transform:scale(.96)}#keys #all{background:var(--go);color:#fff;font-weight:600}
+button:focus-visible{outline:2.5px solid var(--go);outline-offset:2px}
+#frame{position:relative;margin:0 auto;border-radius:46px;background:#000;box-shadow:0 0 0 6px #17121c,0 24px 50px #1c162240}
+#clip{position:absolute;inset:0;border-radius:inherit;overflow:hidden}
+#phone{position:absolute;left:0;top:0;width:359px;height:789px;transform-origin:0 0;color:#fff;user-select:none;-webkit-user-select:none;overflow:hidden;touch-action:none}
+#behind{position:absolute;inset:0;background:#000}#behind>*{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .35s}#behind .on{opacity:1}
+#chat{background:#fff;color:#16181d}#chat header{background:#0b6b5d;color:#fff;padding:58px 18px 16px;font:600 22px Roboto,sans-serif;max-width:none;margin:0}
+#chat div{display:flex;gap:12px;align-items:center;padding:13px 16px}#chat i{width:46px;height:46px;border-radius:50%;flex:none}#chat b{display:block;font-weight:600}#chat small{color:#667;font-size:14px}
+#blur{position:absolute;inset:0;pointer-events:none}
+#bar{position:absolute;left:0;top:0;width:359px;height:40.1px;pointer-events:none;z-index:9}
+#open{position:absolute;inset:0;visibility:hidden}
+.top{position:absolute;left:0;right:0;top:104px;text-align:center}.top strong{display:block;font:600 22px/28px Roboto,sans-serif;margin-top:8px}.top span{display:block;font:500 15px/22px Roboto,sans-serif;color:#ffffffbd;font-variant-numeric:tabular-nums}.top span.ico{font:400 60px/62px Ico;color:#fff}
+.ico{font-family:Ico;font-weight:400;font-style:normal}
+.vol{position:absolute;touch-action:none;outline:0;cursor:grab}.vol:active{cursor:grabbing}
+.glass{position:absolute;inset:0;overflow:hidden;background:rgba(255,255,255,.17);box-shadow:0 14px 34px rgba(0,0,0,.24);will-change:transform}
+.glass::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 1.2px 1px rgba(255,255,255,.55),inset 0 -1px 1px rgba(255,255,255,.2),inset 0 0 0 .8px rgba(255,255,255,.2),inset 0 14px 22px -14px rgba(255,255,255,.28)}
+.fill{position:absolute;left:0;right:0;bottom:0;overflow:hidden;background:rgba(255,255,255,.96)}
+.sign{position:absolute;left:0;right:0;text-align:center;line-height:1;pointer-events:none}
+.vol:focus-visible .glass{outline:2.5px solid #fff;outline-offset:3px}
+.name{position:absolute;text-align:center;font:500 14.5px/20px Roboto,sans-serif;pointer-events:none}
+.round{position:absolute;color:#fff;display:grid;place-items:center;border-radius:50%;background:rgba(255,255,255,.17);box-shadow:inset 0 1.2px 1px rgba(255,255,255,.5),inset 0 0 0 .8px rgba(255,255,255,.2),0 10px 26px rgba(0,0,0,.2);transition:background .2s}.round:active{background:rgba(255,255,255,.34)}
+#set{left:148.5px;top:604px;width:62px;height:62px;font-size:28px}#setname{left:90px;width:179px;top:674px}
+#hud{position:absolute;inset:0;pointer-events:none}#hud>*{pointer-events:auto}#hud .glass,#more{backdrop-filter:blur(22px) saturate(1.5) brightness(.8);-webkit-backdrop-filter:blur(22px) saturate(1.5) brightness(.8)}
+#hud .glass{background:rgba(48,42,58,.46)}#more{background:rgba(48,42,58,.5)}
+#more{width:44px;height:44px;font-size:22px}
+#say{position:absolute;left:50%;top:712px;transform:translateX(-50%);white-space:nowrap;background:rgba(20,18,26,.82);border-radius:19px;padding:8px 16px;font:500 14px/20px Roboto,sans-serif;opacity:0;transition:opacity .25s;pointer-events:none}
+.side{position:absolute;right:-9px;width:5px;border-radius:0 3px 3px 0;background:#2c2433}
+.under{padding-top:22px;padding-bottom:40px}.seg{display:grid;grid-template-columns:1fr 1fr;background:#e2dde8;border-radius:15px;padding:3px;margin:0 0 24px}.seg button{height:44px;border-radius:12px}.seg [aria-pressed=true]{background:#fff;font-weight:600;box-shadow:0 1px 3px #0002}
+h2{font-size:20px;margin:0 0 8px}ul{margin:0;padding:0;list-style:none}li{padding:11px 0;border-top:1px solid #dcd5e3}li b{font-weight:600}
+</style></head><body>
+<header><h1>Volume, in iOS 27 style</h1><p>Press the volume keys here, or open the whole screen.</p></header>
+<div id="keys"><div><button id="less" aria-label="Volume down">Volume −</button><button id="plus" aria-label="Volume up">Volume +</button><button id="all">Open full screen</button></div></div>
+<div id="frame"><i class="side" style="top:27%;height:9%"></i><i class="side" style="top:38%;height:6%"></i><div id="clip"><div id="phone">
+<div id="behind"><img src="home.webp" alt="" id="b-home" class="on"><div id="chat"><header>Chats</header><div><i style="background:#f3b79c"></i><span><b>Family</b><small>See you in the evening</small></span></div><div><i style="background:#9cc3e6"></i><span><b>Office group</b><small>Meeting at 4 pm</small></span></div><div><i style="background:#bfd9a0"></i><span><b>Cricket team</b><small>Sunday, 7 am</small></span></div><div><i style="background:#e6b5d6"></i><span><b>Book club</b><small>The new one is good</small></span></div><div><i style="background:#f1d58a"></i><span><b>Neighbours</b><small>Water comes back at 5</small></span></div></div></div>
+<div id="blur"></div>
+<div id="hud" hidden></div>
+<div id="open"><div class="top"><span class="ico" id="big"></span><strong>System volume</strong><span id="now" aria-live="polite"></span></div></div>
+<canvas id="bar"></canvas><div id="say" role="status"></div>
+</div></div></div>
+<div class="under">
+<div class="seg" role="group" aria-label="Screen behind"><button data-b="home" aria-pressed="true">Over Home</button><button data-b="chat" aria-pressed="false">Over another app</button></div>
+<h2>How it works</h2>
+<ul><li><b>Volume keys:</b> a slim glass bar comes in beside them. Slide on it, or tap the dots to open the whole screen.</li><li><b>Sliders:</b> slide up or down anywhere on one. Tap its symbol for silent, and again to bring the sound back.</li><li><b>Close:</b> tap beside the sliders, or swipe up from the bottom.</li><li><b>Settings:</b> opens your phone’s sound settings.</li></ul>
+</div>
+<script src="bar.js"></script><script src="looks.js"></script>
+<script>{
+const G={"volume-high": "\uf613", "volume-medium": "\uf619", "volume-low": "\uf616", "volume-mute": "\uf61c", "musical-notes": "\uf469", "notifications": "\uf475", "notifications-off": "\uf479", "call": "\uf1d8", "settings-sharp": "\uf56d", "ellipsis-horizontal": "\uf2ce"},$=i=>document.getElementById(i),W=359,H=789,calm=matchMedia('(prefers-reduced-motion:reduce)');
+const part=v=>Math.max(0,Math.min(1,v)),mix=(a,b,k)=>a+(b-a)*k;
+class Spring{constructor(x,q,d=1){this.x=this.goal=x;this.q=q;this.d=d;this.v=0}go(g){this.goal=g;wake()}put(x){this.x=this.goal=x;this.v=0;wake()}step(dt){if(this.x===this.goal&&!this.v)return false;if(!calm.matches){for(let t=dt;t>0;t-=.004){this.v+=(-this.q*this.q*(this.x-this.goal)-2*this.d*this.q*this.v)*.004;this.x+=this.v*.004}if(Math.abs(this.x-this.goal)>.0008||Math.abs(this.v)>.006)return true}this.x=this.goal;this.v=0;return false}}
+const VOLS=[['Media','#0a84ff',v=>v<=0?'volume-mute':v<.34?'volume-low':v<.67?'volume-medium':'volume-high',.4],['Ring','#ff375f',()=>'musical-notes',.5],['Notification','#ff9f0a',v=>v<=0?'notifications-off':'notifications',.44],['Speaker','#30b352',()=>'call',.62]].map(([name,ink,sign,level],i)=>({name,ink,sign,level,kept:level,i,at:new Spring(level,17),press:new Spring(0,22,.7),pull:new Spring(0,17,.72),come:new Spring(0,13-.5*i,.86)}));
+const show=new Spring(0,11.5),hud=new Spring(0,15,.82),fast=new Spring(0,24,.6);let open=false,hudOn=false,said='Media',timer=0,saying=0;
+const TOP=272,TALL=246,WIDE=66,STEP=80,LEFT=(W-WIDE-3*STEP)/2,HUD={x:W-60,y:232,w:48,h:170};
+const make=(v,where)=>{const e=document.createElement('div');e.className='vol';e.tabIndex=0;e.setAttribute('role','slider');e.setAttribute('aria-orientation','vertical');e.setAttribute('aria-label',v.name+' volume');e.setAttribute('aria-valuemin',0);e.setAttribute('aria-valuemax',100);
+ e.innerHTML='<div class="glass"><span class="ico sign"></span><div class="fill"><span class="ico sign" style="color:'+v.ink+'"></span></div></div>';where.append(e);
+ let d=null;e.addEventListener('pointerdown',p=>{p.stopPropagation();p.preventDefault();e.focus({preventScroll:true});e.setPointerCapture(p.pointerId);d={y:p.clientY,from:v.level,moved:false,low:(p.clientY-e.getBoundingClientRect().top)/e.getBoundingClientRect().height>.68};v.press.go(1);said=v.name;stay(where===$('hud'))});
+ e.addEventListener('pointermove',p=>{if(!d)return;const h=e.getBoundingClientRect().height,dy=(d.y-p.clientY);if(Math.abs(dy)>5)d.moved=true;if(!d.moved)return;const to=d.from+dy/h;v.level=part(to);v.at.put(v.level);const over=to-v.level;v.pull.put(over?Math.sign(over)*.09*(1-1/(Math.abs(over)*5+1)):0);stay(where===$('hud'))});
+ const up=p=>{if(!d)return;if(!d.moved&&p.type==='pointerup'&&d.low){if(v.level>0){v.kept=v.level;v.level=0}else v.level=v.kept||.3;v.at.go(v.level)}else if(v.level>0)v.kept=v.level;d=null;v.press.go(0);v.pull.go(0)};e.addEventListener('pointerup',up);e.addEventListener('pointercancel',up);
+ e.addEventListener('keydown',k=>{const s={ArrowUp:.0625,ArrowDown:-.0625}[k.key];if(s){k.preventDefault();said=v.name;v.level=part(v.level+s);v.at.go(v.level);stay(where===$('hud'))}});
+ return{e,glass:e.firstChild,a:e.querySelector('.sign'),fill:e.querySelector('.fill'),b:e.querySelector('.fill .sign')}};
+const shut0=$('open');for(const v of VOLS){v.ui=make(v,shut0);if(!v.i)v.ui.e.style.zIndex=2;v.label=Object.assign(document.createElement('div'),{className:'name',textContent:v.name});shut0.append(v.label)}
+const slim=make(VOLS[0],$('hud'));$('hud').insertAdjacentHTML('beforeend','<button id="more" class="round ico" aria-label="All volumes">'+G['ellipsis-horizontal']+'</button>');
+shut0.insertAdjacentHTML('beforeend','<button id="set" class="round ico" aria-label="Sound settings">'+G['settings-sharp']+'</button><div class="name" id="setname">Settings</div>');
+const lay=(u,v,x,y,w,h,a)=>{const s=1+.045*v.press.x,p=v.pull.x;Object.assign(u.e.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px',opacity:a});u.glass.style.borderRadius=w/2+'px';u.glass.style.transformOrigin=p>=0?'50% 100%':'50% 0%';u.glass.style.transform=`scale(${s*(1-Math.abs(p)*.45)},${s*(1+Math.abs(p))})`;const at=part(v.at.x),f=at*h,size=w*.42,g=G[v.sign(v.level)];u.fill.style.height=f+'px';for(const i of[u.a,u.b]){i.style.fontSize=size+'px';i.style.bottom=w*.29+'px';if(i.textContent!==g)i.textContent=g}u.e.setAttribute('aria-valuenow',Math.round(at*100))};
+let run=0,last=0;const wake=()=>{if(!run){last=performance.now();run=requestAnimationFrame(frame)}};
+function draw(){const k=part(show.x);$('behind').style.filter=k>.004?`blur(${(26*k).toFixed(1)}px) saturate(${1+.5*k}) brightness(${1-.4*k})`:'none';$('behind').style.transform=`scale(${1+.14*k})`;$('blur').style.background=`rgba(14,8,20,${.3*k})`;
+ shut0.style.visibility=k>.01?'visible':'hidden';const top=shut0.firstElementChild;top.style.opacity=k;top.style.transform=`translateY(${-16*(1-k)}px) scale(${.94+.06*k})`;
+ const m=VOLS.find(v=>v.name===said);$('now').textContent=`${m.name} ${Math.round(part(m.at.x)*100)}%`;const g=G[m.sign(m.level)];if($('big').textContent!==g)$('big').textContent=g;
+ for(const v of VOLS){const c=v.come.x,x=LEFT+v.i*STEP,a=part(c*1.6);if(v.i===0&&fromHud){const q=c;lay(v.ui,v,mix(HUD.x,x,q),mix(HUD.y,TOP,q),mix(HUD.w,WIDE,q),mix(HUD.h,TALL,q),open?1:a)}else lay(v.ui,v,x,TOP+54*(1-c),WIDE,TALL,a);v.label.style.cssText=`left:${x-12}px;width:${WIDE+24}px;top:${TOP+TALL+12}px;opacity:${part(c*2-1)}`}
+ const s=part(VOLS[3].come.x);$('set').style.opacity=$('setname').style.opacity=s;$('set').style.transform=`translateY(${40*(1-VOLS[3].come.x)}px)`;
+ const h=hud.x;$('hud').hidden=h<.01;if(h>=.01){const p=fast.x;lay(slim,VOLS[0],HUD.x+70*(1-h),HUD.y-3*p,HUD.w,HUD.h+3*p,part(h*1.4));Object.assign($('more').style,{left:HUD.x+2+70*(1-h)+'px',top:HUD.y+HUD.h+12+'px',opacity:part(h*1.4)})}}
+let fromHud=false;
+function frame(now){const dt=Math.min(.05,(now-last)/1000||.016);last=now;let more=false;for(const s of[show,hud,fast,...VOLS.flatMap(v=>[v.at,v.press,v.pull,v.come])])if(s.step(dt))more=true;draw();run=more?requestAnimationFrame(frame):0}
+const stay=on=>{if(!on)return;clearTimeout(timer);timer=setTimeout(()=>{hudOn=false;hud.go(0)},2600)};
+const key=d=>{said='Media';const v=VOLS[0];v.level=part(Math.round((v.level+d/15)*15)/15);if(v.level>0)v.kept=v.level;v.at.go(v.level);if(open)return;fast.v=d*5;hudOn=true;hud.go(1);stay(true)};
+const enter=()=>{if(open)return;open=true;fromHud=hud.x>.5;clearTimeout(timer);hudOn=false;if(fromHud){hud.put(0);VOLS[0].come.put(0)}said='Media';show.go(1);VOLS.forEach((v,i)=>setTimeout(()=>open&&v.come.go(1),i*38+(fromHud&&i?110:0)))};
+const leave=()=>{if(!open)return;open=false;show.go(0);fromHud=false;VOLS.forEach(v=>v.come.go(0))};
+const tell=t=>{$('say').textContent=t;$('say').style.opacity=1;clearTimeout(saying);saying=setTimeout(()=>$('say').style.opacity=0,1900)};
+$('less').onclick=()=>key(-1);$('plus').onclick=()=>key(1);$('all').onclick=()=>{open?leave():enter()};
+$('more').addEventListener('pointerdown',e=>e.stopPropagation());$('more').onclick=enter;$('set').addEventListener('pointerdown',e=>e.stopPropagation());$('set').onclick=()=>tell('Opens your phone’s sound settings');
+let begun=null;$('phone').addEventListener('pointerdown',e=>{begun={x:e.clientX,y:e.clientY};$('phone').setPointerCapture(e.pointerId)});$('phone').addEventListener('pointerup',e=>{if(!begun)return;const dx=e.clientX-begun.x,dy=e.clientY-begun.y;begun=null;if(open&&(Math.hypot(dx,dy)<10||Math.abs(dy)>50))leave();else if(hudOn&&Math.hypot(dx,dy)<10){hudOn=false;clearTimeout(timer);hud.go(0)}});
+const nameAll=()=>{$('all').textContent=open?'Close':'Open full screen'};for(const f of['click','pointerup'])document.addEventListener(f,()=>setTimeout(nameAll));
+document.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-b]').forEach(o=>o.setAttribute('aria-pressed',o===b));$('b-home').classList.toggle('on',b.dataset.b==='home');$('chat').classList.toggle('on',b.dataset.b==='chat')});
+const cv=$('bar'),g=cv.getContext('2d'),spare=document.createElement('canvas');let Q=3;
+const bar=()=>{const d=new Date(),t=(d.getHours()%12||12)+':'+String(d.getMinutes()).padStart(2,'0');drawBar(g,spare,Q,{time:t,right:0,speed:1.24*1048576,mobile:'5G',wifi:0,bars:4,sim2:3,battery:94,draw:LOOKS.glass.draw([0,1,2],1),dark:false});g.setTransform(Q,0,0,Q,0,0);g.fillStyle='#000';g.beginPath();g.roundRect(W/2-54,5.5,108,29,14.5);g.fill();g.fillStyle='#10131f';g.beginPath();g.arc(W/2,20,6,0,7);g.fill();g.fillStyle='#27315c';g.beginPath();g.arc(W/2,20,2.6,0,7);g.fill()};
+const fit=()=>{const w=Math.min(328,document.documentElement.clientWidth-44),k=w/W;$('frame').style.width=w+'px';$('frame').style.height=H*k+'px';$('phone').style.transform=`scale(${k})`;Q=Math.min(4,Math.max(2,devicePixelRatio));cv.width=spare.width=Math.round(W*Q);cv.height=spare.height=Math.round(40.1*Q);bar()};
+addEventListener('resize',fit);fit();draw();Promise.all([500,600,700].map(w=>document.fonts.load(w+' 16px Roboto'))).then(bar,bar);setInterval(bar,10000);
+}</script></body></html>
