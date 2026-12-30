@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 import { LauncherKit, type AppNotification } from '../../modules/launcher-kit';
 import { onNotificationsChanged } from './changeEvents';
 import { withoutHeaders } from './groupHeaders';
+import { missedOnce } from './missedCalls';
 
 /** A slow safety net: changes are pushed by the Android code. */
 const CHECK_MS = 10000;
@@ -18,7 +19,7 @@ function read(prev: State = NONE): State {
     const version = LauncherKit.getNotificationsVersion();
     // An empty list is always re-read: the listener may have reconnected without a change.
     if (prev.version === version && prev.items.length > 0) return prev;
-    return { items: withoutHeaders(LauncherKit.getNotifications()), version };
+    return { items: missedOnce(withoutHeaders(LauncherKit.getNotifications())), version };
   } catch {
     // The listener is reconnecting: keep what is shown and try again on the next tick.
     return prev;

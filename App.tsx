@@ -23,6 +23,7 @@ import { noteTouch } from './src/design/lastTouch';
 import { TakeOff } from './src/components/TakeOff';
 import { stepped } from './src/takeOff';
 import { UpdateCard } from './src/components/UpdateCard';
+import { keepMissedOnce } from './src/hooks/missedCalls';
 import { useHomeSheets } from './src/hooks/useHomeSheets';
 import { useStepBack } from './src/hooks/useUnfold';
 import { useInstalledApps } from './src/hooks/useInstalledApps';
@@ -84,6 +85,7 @@ function HomeScreen() {
   const homeRef = useRef<ComponentRef<typeof View>>(null);
 
   useEffect(makeDialerReady, []);
+  useEffect(keepMissedOnce, []);
 
   const [searchOpen, setSearchOpen] = useState(false);
   const search = useComing(searchOpen);
