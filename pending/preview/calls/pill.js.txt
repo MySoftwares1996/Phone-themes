@@ -1,0 +1,107 @@
+// The pill round the camera, for everything that is running. Sizes in dp. One engine draws every app: the same
+// drawing goes into IslandView.kt.
+const CX=179.5,TOP=5.55,PW=108,PH=29,CARD=343;
+const lerp=(a,b,t)=>a+(b-a)*t,unit=v=>Math.max(0,Math.min(1,v)),late=v=>{const x=unit((v-.42)/.58);return x*x*(3-2*x)},base=(mid,s)=>mid+(.927734-.244141)*s/2;
+const clock=s=>{s=Math.max(0,Math.floor(s));const h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=String(s%60).padStart(2,'0');return h?h+':'+String(m).padStart(2,'0')+':'+x:m+':'+x};
+// ---- glyphs, in a square of 20 ----
+const P=d=>new Path2D(d);
+const G={
+ timer:g=>{g.lineWidth=1.7;g.lineCap='round';g.beginPath();g.arc(10,10.8,5,0,7);g.stroke();g.beginPath();g.moveTo(10,10.8);g.lineTo(10,8);g.moveTo(8.6,3.9);g.lineTo(11.4,3.9);g.stroke()},
+ bag:g=>{g.fill(P('M5.2 7.6h9.6l.8 7.2a1.4 1.4 0 0 1-1.4 1.6H5.800a1.4 1.4 0 0 1-1.4-1.600z'));g.lineWidth=1.5;g.lineCap='round';g.stroke(P('M7.400 7.400V6.300a2.600 2.600 0 0 1 5.200 0v1.100'))},
+ car:g=>{g.fill(P('M4 11.200l.5-1.200 1.300-3.100A1.900 1.900 0 0 1 7.600 5.700h4.800a1.900 1.900 0 0 1 1.800 1.200l1.300 3.100.5 1.200v3.100a.8.8 0 0 1-.8.8h-1.100a.8.8 0 0 1-.8-.8v-.6H6.700v.6a.8.8 0 0 1-.8.8H4.800a.8.8 0 0 1-.8-.8zM6.300 9.700h7.400l-.9-2.200a.7.7 0 0 0-.6-.4H7.800a.7.7 0 0 0-.6.4z'),'evenodd')},
+ turn:g=>{g.lineWidth=2.1;g.lineCap=g.lineJoin='round';g.stroke(P('M13.600 15.400V10.200a2 2 0 0 0-2-2H6.400M9 5.200L6 8.200l3 3'))},
+ phone:g=>g.fill(P('M6.600 4.500l1.500-.4a.9.9 0 0 1 1.050.55l.7 1.750a.9.9 0 0 1-.25 1l-.95.85a8 8 0 0 0 3.100 3.100l.85-.95a.9.9 0 0 1 1-.25l1.750.7a.9.9 0 0 1 .55 1.050l-.4 1.500a1.300 1.300 0 0 1-1.300 1A9.500 9.500 0 0 1 5.600 5.800a1.300 1.300 0 0 1 1-1.300z')),
+ down:g=>{g.lineWidth=1.900;g.lineCap=g.lineJoin='round';g.stroke(P('M10 4.700v7M6.900 8.900L10 12l3.100-3.100M5.400 15.200h9.200'))},
+ mic:g=>{g.beginPath();g.roundRect(7.8,3.700,4.400,7.400,2.200);g.fill();g.lineWidth=1.600;g.lineCap='round';g.stroke(P('M5.600 9.400a4.400 4.400 0 0 0 8.800 0M10 13.800v2.200'))},
+ ball:g=>{g.beginPath();g.arc(10,10,5.6,0,7);g.fill();g.save();g.strokeStyle='#1c7a4d';g.lineWidth=1.200;g.lineCap='round';g.stroke(P('M6.800 5.900a6 6 0 0 1 0 8.200M13.200 5.900a6 6 0 0 0 0 8.200'));g.restore()},
+ note:g=>{g.lineWidth=1.400;g.lineJoin='round';g.stroke(P('M8.300 13.400V6.500l5.400-1.250v6.800'));g.beginPath();g.ellipse(6.900,13.500,1.700,1.450,0,0,7);g.ellipse(12.300,12.150,1.700,1.450,0,0,7);g.fill()},
+ scooter:g=>{g.lineWidth=1.700;g.lineCap=g.lineJoin='round';g.stroke(P('M12.300 5.500h1.700l1.500 7M3.800 12.600h6.400c.3-2.300 1.500-3.700 3.900-3.800M4.200 9.200h4.200'));g.beginPath();g.arc(5.600,13.900,1.800,0,7);g.moveTo(16.800,13.900);g.arc(15,13.900,1.800,0,7);g.fill()},
+ home:g=>g.fill(P('M10 4.200l6.200 5.300a.7.7 0 0 1-.45 1.200H14.700v4a.9.9 0 0 1-.9.9h-2.400v-3.300H8.600v3.300H6.200a.9.9 0 0 1-.9-.9v-4H4.250a.7.7 0 0 1-.45-1.200z')),
+ pin:g=>g.fill(P('M10 3.800a4.700 4.700 0 0 1 4.700 4.700c0 3.200-3.300 6.300-4.700 7.700-1.400-1.400-4.700-4.500-4.700-7.700A4.700 4.700 0 0 1 10 3.800zm0 3a1.750 1.750 0 1 0 0 3.500 1.750 1.750 0 0 0 0-3.500z'),'evenodd')};
+/** An app's icon: its own tile, corner 5.6 of 20 as on the home screen. */
+function tile(g,a,x,y,s,al=1){g.save();g.globalAlpha*=al;g.translate(x,y);g.scale(s/20,s/20);const l=g.createLinearGradient(0,0,0,20);l.addColorStop(0,a.from);l.addColorStop(1,a.to);g.fillStyle=l;g.beginPath();g.roundRect(0,0,20,20,5.6);g.fill();g.fillStyle=g.strokeStyle='#fff';G[a.glyph](g);g.restore()}
+// ---- the call, as it rings and as it goes on ----
+const CALL={id:'call',name:'Phone',from:'#5fe07d',to:'#1fae45',glyph:'phone',c:'#30d158',title:'Priya',text:'Incoming call',value:'Ringing',big:24,buttons:['Decline','Answer'],red:0,green:1,first:true,run:true};
+const words=a=>a.time!=null?clock(a.time):a.mins!=null?a.mins+' min':a.part!=null?Math.round(a.part*100)+'%':a.value||'';
+const cardHeight=a=>a.music?186:a.steps?(a.buttons?162:114):a.part!=null?(a.buttons?154:108):a.buttons?134:86;
+const SONGS=[];
+// ---- springs: every size, place and strength goes to its goal on its own and can be turned round at any moment ----
+class Springs{
+ constructor(){this.all={}}
+ add(n,x,w=15,z=.88){this.all[n]={x,v:0,t:x,w,z};return this}
+ x(n){return this.all[n].x}
+ to(n,t,w){const s=this.all[n];s.t=t;if(w)s.w=w}
+ set(n,x){const s=this.all[n];s.x=s.t=x;s.v=0}
+ step(dt,calm){let moving=false;for(const n in this.all){const s=this.all[n];if(calm){s.x=s.t;s.v=0;continue}
+  const m=Math.ceil(dt/.004),d=dt/m;for(let i=0;i<m;i++){s.v+=(-s.w*s.w*(s.x-s.t)-2*s.z*s.w*s.v)*d;s.x+=s.v*d}
+  if(Math.abs(s.x-s.t)>.002||Math.abs(s.v)>.01)moving=true;else{s.x=s.t;s.v=0}}return moving}}
+class Island{
+ constructor(){this.list=[];this.main=null;this.old=null;this.second=null;this.card=null;this.pose='idle';this.song=0;this.playing=true;this.hi=[.2,.2,.2,.2,.2];this.press=-1;this.drag=false;this.t=0;
+  this.s=new Springs().add('w',PW,16,.84).add('h',PH,14.5,.88).add('r',14.5,16,1).add('ix',7.5,15.5,.9).add('iy',4.8,15.5,.9).add('is',19.4,15.5,.9).add('ic',5.6,15.5,.9)
+   .add('big',0,15.5,.9).add('name',0,16,1).add('card',0,13,1).add('on',0,14,1).add('swap',1,13,1).add('bar',1,16,1).add('puff',0,17,.55).add('bub',0,13.5,.74).add('bubSwap',1,14,1).add('row',0,14,.9).add('small',PW,15,1)}
+ font(g,s,w=600){g.font=`${w} ${s}px Roboto,sans-serif`}
+ /** How wide the small pill is for what it shows: words longer than the room beside the camera make it a little wider, on both sides alike. */
+ smallWidth(g,a){if(!a||a.music||a.part!=null)return PW;this.font(g,12.5);const w=g.measureText(words(a).replace(/\d/g,'0')).width;return PW+2*Math.max(0,w-34.5)}
+ /** Calls first, then what began last. */
+ order(){this.list.sort((a,b)=>(b.first?1:0)-(a.first?1:0)||b.began-a.began)}
+ start(a){if(this.list.includes(a))return;a.began=++this.t;this.list.push(a);this.order();this.show(this.pose!=='card'&&this.list[0]===a)}
+ stop(a){this.list=this.list.filter(x=>x!==a);if(this.card===a){this.card=null;this.go(this.list.length?'small':'idle')}this.show(false)}
+ /** Puts the first in the pill and the next in the round one beside it. */
+ show(tell){const a=this.list[0]||null,b=this.list[1]||null;if(a!==this.main){if(this.main&&a){this.old=this.main;this.s.set('swap',0);this.s.to('swap',1)}if(a)this.main=a}this.s.to('on',a?1:0,a?14:26);
+  if(b!==this.second){if(b){if(this.second){this.s.set('bubSwap',0);this.s.to('bubSwap',1)}this.second=b}}this.s.to('bub',b?1:0,b?13.5:19);
+  clearTimeout(this.fold);if(tell&&a){this.s.all.puff.v=9;this.go('name');this.fold=setTimeout(()=>{if(this.pose==='name')this.go('small')},2600)}else if(this.pose!=='card')this.go(this.pose==='name'&&a?'name':a?'small':'idle');else this.go('card');this.wake?.()}
+ go(p){this.pose=p;const s=this.s,a=p==='card'?this.card:this.main,m=a?.music;
+  const q=p==='card'?{w:CARD,h:cardHeight(a),r:40,ix:m?18:16,iy:m?20:22,is:m?62:42,ic:m?14:11.4,big:1}:p==='name'?{w:m?236:272,h:66,r:30,ix:12,iy:12,is:42,ic:m?11:11.4,big:.5}:{w:p==='small'?this.wide||PW:PW,h:PH,r:14.5,ix:7.5,iy:4.8,is:19.4,ic:5.6,big:0};
+  for(const k in q)s.to(k,q[k]);s.to('name',p==='name'?1:0,p==='name'?13:34);s.to('card',p==='card'?1:0,p==='card'?12:34);s.to('bar',p==='name'||p==='card'?0:1,p==='name'||p==='card'?26:13);s.to('row',p==='card'&&this.list.length>1?1:0,p==='card'?11:30);this.wake?.()}
+ open(a){clearTimeout(this.fold);if(!a)return;if(this.card&&this.pose==='card'&&a!==this.card){this.was=this.card;this.s.set('swap',0);this.s.to('swap',1);this.s.set('card',.3)}else this.s.set('swap',1);
+  if(a!==this.main&&this.pose!=='card'){this.s.set('swap',0);this.s.to('swap',1);this.old=this.main}this.card=a;this.go('card')}
+ close(){if(this.pose!=='card')return;const a=this.card;this.card=null;if(a!==this.main){this.old=a;this.s.set('swap',0);this.s.to('swap',1)}this.go(this.list.length?'small':'idle')}
+ /** What goes on by itself: clocks, the way, the load, the sound. */
+ tick(dt){for(const a of this.list){if(!a.run)continue;if(a.time!=null)a.time=Math.max(0,a.time+(a.down?-dt:dt));if(a.mins!=null){a.at=Math.min(.97,a.at+dt*.006);a.left=(a.left??0)+dt;if(a.left>9&&a.mins>1){a.left=0;a.mins--}}if(a.part!=null){a.part=Math.min(1,a.part+dt*.012);a.text=a.part>=1?'Done':a.part>.8?'A few seconds left':'1 min left'}}
+  const m=this.list.find(a=>a.music);if(m&&this.playing){const s=SONGS[this.song];s.at+=dt;if(s.at>=s.s)this.turn(1)}
+  const n=performance.now()/1000;this.hi=this.hi.map((h,i)=>{const goal=m&&this.playing?.28+.72*Math.abs(Math.sin(n*(3.1+i*.83)+i*1.7)*Math.cos(n*(1.7+i*.41)+i)):.17;return h+(goal-h)*Math.min(1,dt*13)})}
+ turn(d){this.song=(this.song+d+SONGS.length)%SONGS.length;SONGS[this.song].at=0;this.playing=true;this.wake?.()}
+ cut(g,t,w){if(g.measureText(t).width<=w)return t;let n=t.length;while(n>1&&g.measureText(t.slice(0,n).trimEnd()+'…').width>w)n--;return t.slice(0,n).trimEnd()+'…'}
+ icon(g,a,x,y,s,c,al){if(al<=.01)return;if(!a.music)return tile(g,a,x,y,s,al);g.save();g.globalAlpha*=al;g.beginPath();g.roundRect(x,y,s,s,c);g.clip();const i=SONGS[this.song].img;if(i.complete)g.drawImage(i,x,y,s,s);g.restore()}
+ /** The sign at the right: the sound's bars, a ring for a load, else the app's own few words. big 0: in the pill, .5: as it begins, 1: on the card. */
+ sign(g,a,w,al){if(al<=.01)return;const b=this.s.x('big');g.save();g.globalAlpha*=al;
+  if(a.music){const at=b<.5?[lerp(w-25,w-38,b*2),lerp(7.4,36,b*2),lerp(.7,.86,b*2)]:[lerp(w-38,w-45,b*2-1),lerp(36,44,b*2-1),lerp(.86,1,b*2-1)];g.translate(at[0],at[1]);g.scale(at[2],at[2]);g.fillStyle=SONGS[this.song].c;this.hi.forEach((h,i)=>{const t=20*Math.max(.17,h);g.beginPath();g.roundRect(i*5.65,10-t/2,3.4,t,1.7);g.fill()})}
+  else if(a.part!=null&&b<.99){const k=unit(b*2),x=lerp(w-16.8,w-31,k),y=lerp(14.5,36.500,k),r=lerp(7.2,12,k);const f=1-unit(b*2-1);g.globalAlpha*=f;g.lineCap='round';g.lineWidth=lerp(2.7,3.8,k);g.strokeStyle='#ffffff42';g.beginPath();g.arc(x,y,r,0,7);g.stroke();g.strokeStyle=a.c;g.beginPath();g.arc(x,y,r,-Math.PI/2,-Math.PI/2+Math.PI*2*a.part);g.stroke()}
+  if(!a.music&&(a.part==null||b>.5)){const s=b<.5?lerp(12.5,17,b*2):lerp(17,a.big,b*2-1),y=b<.5?lerp(14.5,36.500,b*2):lerp(36.500,43,b*2-1),x=w-(b<.5?lerp(9,18,b*2):lerp(18,20,b*2-1));if(a.part!=null)g.globalAlpha*=unit(b*2-1);this.font(g,s,b>.5?500:600);g.textAlign='right';g.fillStyle=a.c;g.fontVariantNumeric='tabular-nums';g.fillText(words(a),x,base(y,s))}
+  g.restore()}
+ /** The way to go, in steps, with the one who is on it; or a plain line. */
+ way(g,a,y,al){const l=18,r=CARD-18;g.save();g.globalAlpha*=al;const e=a.steps?r-30:r,n=a.steps||1,gap=n>1?4:0,p=a.part??a.at,one=(e-l-gap*(n-1))/n;
+  for(let i=0;i<n;i++){const x=l+i*(one+gap),f=unit(p*n-i);g.fillStyle='#ffffff38';g.beginPath();g.roundRect(x,y-2.5,one,5,2.5);g.fill();if(f>.01){g.save();g.beginPath();g.rect(x,y-3,one*f,6);g.clip();g.fillStyle=a.c;g.beginPath();g.roundRect(x,y-2.5,one,5,2.5);g.fill();g.restore()}}
+  if(a.steps){const x=l+(e-l)*p;g.fillStyle='#000';g.beginPath();g.arc(x,y,14.5,0,7);g.fill();g.fillStyle=a.c;g.beginPath();g.arc(x,y,12,0,7);g.fill();g.save();g.translate(x-8.5,y-8.5);g.scale(.85,.85);g.fillStyle=g.strokeStyle='#141008';G[a.who](g);g.restore();
+   g.save();g.translate(r-20,y-10);g.fillStyle=g.strokeStyle='#ffffffb8';G[a.end](g);g.restore()}g.restore()}
+ buttons(a){const n=a.buttons?.length||0,y=cardHeight(a)-16-38,w=(CARD-32-8*(n-1))/n;return(a.buttons||[]).map((t,i)=>({t:t==='Mute'&&a.mute?'Unmute':t,x:16+i*(w+8),y,w,h:38,i}))}
+ body(g,a,al){if(al<=.01)return;g.save();g.globalAlpha*=al;g.fillStyle='#fff';g.textAlign='left';
+  if(a.music){const s=SONGS[this.song];this.font(g,16);g.fillText(this.cut(g,s.a,196),94,50.5);g.globalAlpha=al*.62;this.font(g,14,400);g.fillText(this.cut(g,s.b,196),94,68.8);
+   g.globalAlpha=al*.65;this.font(g,11.5,500);g.fillText(clock(s.at),14,107.9);g.textAlign='right';g.fillText('-'+clock(s.s-s.at),329,107.9);g.globalAlpha=al;const h=this.drag?9:5;g.fillStyle='#ffffff38';g.beginPath();g.roundRect(56,104-h/2,231,h,h/2);g.fill();g.save();g.clip();g.fillStyle='#fff';g.fillRect(56,104-h/2,231*unit(s.at/s.s),h);g.restore();
+   const at=(x,i,f)=>{g.save();const k=this.press===i?.86:1;g.translate(x,148);g.scale(k,k);g.fillStyle=g.strokeStyle='#fff';g.lineJoin='round';f();g.restore()};
+   at(36,0,()=>tile(g,ACTS.music,-13.5,-13.5,27));at(107,1,()=>{g.lineWidth=1.8;const p=P('M-.6-6.600V6.600L-10.800 0zM11-6.600V6.600L.8 0z');g.fill(p);g.stroke(p)});
+   at(171.5,2,()=>{if(this.playing){g.beginPath();g.roundRect(-9.6,-12,7,24,2.2);g.roundRect(2.6,-12,7,24,2.2);g.fill()}else{g.lineWidth=2.4;const p=P('M-7-10.800V10.800L11 0z');g.fill(p);g.stroke(p)}});
+   at(236,3,()=>{g.lineWidth=1.8;const p=P('M.6-6.600V6.600L10.800 0zM-11-6.600V6.600L-.8 0z');g.fill(p);g.stroke(p)});
+   at(307,4,()=>{g.globalAlpha*=.85;g.lineWidth=1.8;g.lineCap='round';g.stroke(P('M-7.100 6.100a9.600 9.600 0 1 1 14.200 0M-4.100 3.100a5.400 5.400 0 1 1 8.200 0'));g.lineWidth=1.4;const p=P('M0 3.900l4.600 5.400H-4.600z');g.fill(p);g.stroke(p)})}
+  else{this.font(g,a.big,500);const v=g.measureText(words(a).replace(/\d/g,'0')).width,w=CARD-20-v-14-70;this.font(g,16);g.fillText(this.cut(g,a.title,w),70,39.5);g.globalAlpha=al*.62;this.font(g,14,400);g.fillText(this.cut(g,a.text,w),70,58.5);g.globalAlpha=al;
+   if(a.steps||a.part!=null)this.way(g,a,83,1);
+   for(const b of this.buttons(a)){g.save();const k=this.press===b.i?.95:1;g.translate(b.x+b.w/2,b.y+19);g.scale(k,k);g.fillStyle=a.red===b.i?'#ff453a':a.green===b.i?'#28b24c':this.press===b.i?'#ffffff40':'#ffffff26';g.beginPath();g.roundRect(-b.w/2,-19,b.w,38,19);g.fill();g.fillStyle='#fff';g.textAlign='center';this.font(g,14.5,600);g.fillText(b.t,0,base(0,14.5));g.restore()}}
+  g.restore()}
+ draw(g,Q,H){const s=this.s,X=n=>s.x(n);g.setTransform(Q,0,0,Q,0,0);g.clearRect(0,0,359,H);g.textBaseline='alphabetic';
+  this.wide=this.smallWidth(g,this.main);if(this.pose==='small'&&s.all.w.t!==this.wide)s.to('w',this.wide);s.to('small',this.list.length?this.wide:PW);
+  const puff=X('puff'),w=X('w')+puff*7,h=X('h')+puff*2.4,r=Math.min(X('r'),h/2),x=CX-w/2,y=TOP-puff*1.2,on=unit(X('on'));
+  // the round one beside it comes out from under the pill
+  const b=X('bub');if(b>.01&&this.second&&this.pose!=='card'){const c=CX+X('small')/2+lerp(-12,19.5,b),k=lerp(.55,1,unit(b))*unit(s.x('bar')*1.6);if(k>.02){g.save();g.translate(c,TOP+14.5);g.scale(k,k);g.fillStyle='#000';g.beginPath();g.arc(0,0,14.5,0,7);g.fill();const a=this.second,q=unit(X('bubSwap'))*unit(b*1.5-.5);if(a.part!=null||a.steps){g.lineWidth=2;g.lineCap='round';g.globalAlpha=q*.3;g.strokeStyle='#fff';g.beginPath();g.arc(0,0,12.2,0,7);g.stroke();g.globalAlpha=q;g.strokeStyle=a.c;g.beginPath();g.arc(0,0,12.2,-Math.PI/2,-Math.PI/2+Math.PI*2*(a.part??a.at));g.stroke();this.icon(g,a,-7.4,-7.4,14.800,4.3,q)}else this.icon(g,a,-9.1,-9.1,18.2,5.2,q);g.restore()}}
+  g.save();g.translate(x,y);g.fillStyle='#000';g.beginPath();g.roundRect(0,0,w,h,r);g.fill();g.clip();
+  const open=this.pose==='card'||X('card')>.02,a=this.pose==='card'?this.card:this.main,q=unit(X('swap')),old=this.pose==='card'?(this.was||this.old):this.old;
+  if(a){const f=on*(q<1?unit(q*1.6-.6):1);if(q<1&&old&&old!==a){const o=on*unit(1-q*2);this.icon(g,old,X('ix'),X('iy'),X('is'),X('ic'),o);this.sign(g,old,w,o)}
+   this.icon(g,a,X('ix'),X('iy'),X('is'),X('ic'),f);this.sign(g,a,w,f);
+   const n=late(X('name'));if(n>.01){g.save();g.translate(0,(1-n)*-5);g.globalAlpha=n;g.fillStyle='#fff';g.textAlign='left';const m=a.music,S=SONGS[this.song],tw=m?126:110;this.font(g,14);g.fillText(this.cut(g,m?S.a:a.title,tw+(m?0:14)),66,m?40.4:34.6);g.globalAlpha=n*.62;this.font(g,12.5,400);g.fillText(this.cut(g,m?S.b:a.text,tw+(m?0:14)),66,m?55.9:50.2);g.restore()}
+   const c=late(X('card'));if(open&&c>.01){g.save();g.translate(w/2,(1-c)*-10);const k=.9+.1*c;g.scale(k,k);g.translate(-CARD/2,0);this.body(g,a,c);g.restore()}}
+  g.restore();
+  // the camera
+  const cy=TOP+14.5;let l=g.createRadialGradient(CX-1,cy-1,0,CX,cy,6.5);l.addColorStop(0,'#4a5aa8');l.addColorStop(.17,'#141a33');l.addColorStop(.62,'#0b0c12');l.addColorStop(1,'#0b0c12');g.fillStyle=l;g.beginPath();g.arc(CX,cy,6.5,0,7);g.fill();
+  // the others that are running, under the open card
+  const o=X('row');if(o>.01&&this.card){const rest=this.others(),y=TOP+cardHeight(this.card)+10+19;rest.forEach((a,i)=>{const c=CX+(i-(rest.length-1)/2)*46;g.save();g.globalAlpha=unit(o);g.translate(c,y-(1-o)*16);const k=lerp(.6,1,o);g.scale(k,k);g.fillStyle='#000';g.beginPath();g.arc(0,0,19,0,7);g.fill();this.icon(g,a,-12,-12,24,6.8,1);g.restore()})}}
+ others(){return this.list.filter(a=>a!==this.card)}
+}

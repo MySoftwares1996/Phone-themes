@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Calls preview</title>
+<meta name="claude:search" content="A touchable phone mock-up that shows how a call looks while the phone is used for something else: it rings in the black pill at the top, opens into a card with Decline and Answer, and stands as a card in the Notification Center. After answering, the pill shows the running time with Mute, Speaker and End. The caller and messages are samples.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&display=swap">
+<style>
+@font-face{font-family:ion;src:url(ion.woff2)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1524);--ink:light-dark(#0c1a2e,#f2f6fb);--soft:light-dark(#4d5a6b,#a9b6c8);--key:light-dark(#e9eef5,#1b2a40);--on:light-dark(#0c1a2e,#f2f6fb);--onink:light-dark(#fff,#0c1a2e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Roboto,system-ui,sans-serif;overflow-x:clip}
+main{max-width:800px;margin:0 auto}
+#talk{padding:16px}h1{font-size:24px;line-height:1.1;margin:0 0 6px}p{margin:0;color:var(--soft)}#tip{min-height:46px}
+#go{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+#go button{min-height:46px;border:0;border-radius:14px;background:var(--key);color:var(--ink);font:500 15px Roboto,system-ui,sans-serif;cursor:pointer;transition:transform .25s cubic-bezier(.2,.9,.3,1)}
+#go button:active{transform:scale(.96)}#go [aria-pressed=true]{background:var(--on);color:var(--onink)}#ring{grid-column:1/-1;background:#1f9a42!important;color:#fff!important}
+button:focus-visible{outline:2.5px solid #2f7cf6;outline-offset:2px}
+#room{position:relative;width:100%;max-width:359px;margin:0 auto;overflow:hidden;background:#000;user-select:none;-webkit-user-select:none}
+#stage{position:absolute;left:0;top:0;width:359px;height:789px;transform-origin:0 0;color:#fff}
+.s{position:absolute;inset:0;opacity:0;pointer-events:none;transform:scale(1.03);transition:opacity .34s,transform .5s cubic-bezier(.2,.9,.3,1)}
+.s.on{opacity:1;pointer-events:auto;transform:none}.s>img{position:absolute;inset:0;width:359px;height:789px}
+#s-app{background:#fff;color:#16181d}#s-app header{background:#0b6b5d;color:#fff;padding:56px 18px 16px;font-weight:600;font-size:21px}
+#s-app div{display:flex;gap:13px;align-items:center;padding:13px 16px;border-bottom:1px solid #0001}#s-app i{width:46px;height:46px;border-radius:50%;flex:none}#s-app b{display:block;font-weight:600}#s-app small{color:#5c6470;font-size:14px}
+#stage button{position:absolute;border:0;padding:0;margin:0;background:none;color:#fff;cursor:pointer;touch-action:none}
+canvas{position:absolute;left:0;top:0;pointer-events:none}#bar{width:359px;height:40.1px}#isle{width:359px;height:252px}
+#card{position:absolute;left:16px;top:251px;width:327px;height:133px;padding:16px;border-radius:30px;background:rgba(22,26,44,.82);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 0 0 1px rgba(255,255,255,.22);transition:opacity .3s,transform .45s cubic-bezier(.2,.9,.3,1)}
+#card.gone{opacity:0;transform:scale(.94);pointer-events:none}#state{color:#7dffa0;font-size:12px;line-height:15px;font-weight:700}#who{font-size:17px;line-height:20px;font-weight:700;margin-top:2px}
+#keys{display:flex;justify-content:space-evenly;margin-top:12px}#keys button{position:static;width:52px;height:52px;border-radius:26px;background:rgba(255,255,255,.16);font:21px/52px ion;transition:transform .3s cubic-bezier(.2,.9,.3,1),background .2s}
+#keys button:active{transform:scale(.9)}#keys .red{background:#ff453a}#keys .red span{display:block;transform:rotate(135deg)}#keys .green{background:#28b24c}#keys [aria-pressed=true]{background:#fff;color:#000}
+#knob{left:29px;top:661px;width:64px;height:64px;border-radius:32px;background:linear-gradient(#4be07a,#1fa347)!important;font:29px/64px ion}
+#clock{position:absolute;left:140px;top:331px;font-weight:600;font-size:14px;line-height:16px;font-variant-numeric:tabular-nums}
+#hand{left:100px;bottom:0;width:159px;height:26px}#hand::after{content:"";position:absolute;left:14px;right:14px;bottom:8px;height:4.5px;border-radius:3px;background:currentColor;opacity:.85}#stage.pale #hand{color:#111}
+@media(min-width:720px){main{display:grid;grid-template-columns:minmax(0,1fr) 359px;gap:32px;padding:24px;align-items:start}#talk{padding:0;position:sticky;top:24px}h1{font-size:34px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body><main>
+<section id="talk"><h1>Calls while you use the phone</h1><p id="tip"></p>
+<div id="go"><button id="ring">Ring again</button><button id="go-app">Other app</button><button id="go-home">Home screen</button><button id="go-nc">Notification Center</button><button id="go-call">Call screen</button></div></section>
+<div id="room"><div id="stage">
+<div class="s" id="s-home"><img src="home.webp" alt="Home screen"></div>
+<div class="s" id="s-app"><header>Chats</header><div><i style="background:#f3b79c"></i><span><b>Family</b><small>See you in the evening</small></span></div><div><i style="background:#9cc3e6"></i><span><b>Office group</b><small>Meeting at 4 pm</small></span></div><div><i style="background:#bfd9a0"></i><span><b>Cricket team</b><small>Sunday, 7 am</small></span></div><div><i style="background:#d6b6e6"></i><span><b>Ravi</b><small>Can you call me back?</small></span></div><div><i style="background:#f1d38a"></i><span><b>Neighbours</b><small>Water comes at 6 pm today</small></span></div><div><i style="background:#a5d8cf"></i><span><b>School</b><small>Holiday until Friday</small></span></div></div>
+<div class="s" id="s-nc"><img src="nc.webp" alt="Notification Center"><div id="card"><div id="state"></div><div id="who">Priya</div><div id="keys"></div></div><button id="x" aria-label="Close" style="left:305px;top:203px;width:36px;height:36px"></button></div>
+<div class="s" id="s-ring"><img src="ring.webp" alt="Incoming call from Priya"><button id="knob" aria-label="Slide to answer">&#xf1d8;</button><button id="no" aria-label="Decline" style="left:248px;top:550px;width:56px;height:76px"></button></div>
+<div class="s" id="s-talk"><img src="talk.webp" alt="Call with Priya"><span id="clock"></span><button id="end" aria-label="End call" style="left:27px;top:683px;width:304px;height:60px"></button></div>
+<canvas id="bar"></canvas><canvas id="isle"></canvas><button id="pill" aria-label="The pill round the camera"></button><div id="hits"></div><button id="hand" aria-label="Swipe up to go home"></button>
+</div></div></main>
+<script src="bar.js"></script><script src="pill.js"></script>
+<script>{
+const $=i=>document.getElementById(i),room=$('room'),stage=$('stage'),TALL=252,calm=matchMedia('(prefers-reduced-motion: reduce)'),isle=new Island();
+const RED={red:0,green:1},I={call:'\uf1d8',mic:'\uf454',off:'\uf458',loud:'\uf613',pad:'\uf3a6'};
+let call='ring',at='app',before='app',began=0,mute=false,loud=false,Q=4,run=0,last=0,touch=null,sig='',told='';
+const bar=$('bar').getContext('2d'),ig=$('isle').getContext('2d'),spare=document.createElement('canvas');
+const secs=()=>Math.floor((Date.now()-began)/1000);
+// ---- the call ----
+const show=()=>{const on=call&&at!=='call',has=isle.list.includes(CALL);if(on&&!has)isle.start(CALL);else if(!on&&has)isle.stop(CALL)};
+function ring(){call='ring';mute=loud=false;Object.assign(CALL,RED,{text:'Incoming call',value:'Ringing',time:undefined,buttons:['Decline','Answer'],mute:false});go(at==='call'?before:at)}
+function answer(){if(call!=='ring')return;call='talk';began=Date.now();if(isle.pose==='card')isle.close();delete CALL.green;Object.assign(CALL,{text:'Ongoing call',value:'',time:0,buttons:['Mute','Speaker','End'],red:2});go('call')}
+function end(){if(!call)return;call=null;if(isle.pose==='card')isle.close();if(at==='call')go(before);else go(at)}
+function go(to){if(to==='call'&&!call)to=before;if(to==='call'&&at!=='call')before=at==='nc'?before:at;if(to==='home'||to==='app')before=to;at=to;
+ for(const n of['home','app','nc','ring','talk'])$('s-'+n).classList.toggle('on',n===(at==='call'?call:at));stage.classList.toggle('pale',at==='app');
+ for(const n of['app','home','nc','call'])$('go-'+n).setAttribute('aria-pressed',n===at);show();text();wake()}
+function text(){const pill=isle.pose==='card';$('tip').textContent=!call?'The call has ended. Tap “Ring again”.':at==='call'?(call==='ring'?'It rings. Leave it and do something else: tap “Other app”.':'You are talking. Tap “Other app” to use the phone meanwhile.'):at==='nc'?'The call is the first card here, with its buttons.':pill?(call==='ring'?'Decline or answer from here. Tap beside the card to close it.':'Mute, Speaker and End, without going back to the call.'):call==='ring'?'It still rings while you use the phone. Tap the black pill.':'The time of the call runs in the black pill. Tap it.';
+ $('ring').textContent=call?'Ring from the start':'Ring again';cards()}
+function cards(){$('card').classList.toggle('gone',!call);if(!call)return;const key=call+mute+loud;if(key!==told){told=key;$('keys').innerHTML='';
+ for(const[n,i,f,c,p]of call==='ring'?[['Decline call',I.call,end,'red'],['Answer call',I.call,answer,'green']]:[['Mute call',mute?I.off:I.mic,()=>{mute=CALL.mute=!mute;cards();wake()},'',mute],['Speaker',I.loud,()=>{loud=!loud;cards()},'',loud],['Keypad',I.pad,()=>go('call'),''],['End call',I.call,end,'red']]){const b=document.createElement('button'),s=document.createElement('span');s.textContent=i;b.append(s);b.className=c;b.setAttribute('aria-label',n);if(p!=null)b.setAttribute('aria-pressed',p);b.onclick=f;$('keys').append(b)}}
+ $('state').textContent=call==='ring'?'● Incoming call':'● Ongoing call · '+clock(secs())}
+// ---- each frame ----
+const box=(e,x,y,w,h)=>{e.style.left=x+'px';e.style.top=y+'px';e.style.width=w+'px';e.style.height=h+'px'};
+function put(){if(call==='talk'){CALL.time=secs();$('clock').textContent=clock(secs());$('state').textContent='● Ongoing call · '+clock(secs())}
+ isle.draw(ig,Q,TALL);const x=isle.s;drawBar(bar,spare,Q,{time:'9:41',pill:x.x('small'),round:0,right:1,speed:1.24*1048576,mobile:'5G',wifi:0,bars:4,sim2:3,battery:78,apps:0,dark:false,alpha:unit(x.x('bar'))});
+ const w=x.x('w'),h=x.x('h');box($('pill'),CX-w/2,isle.pose==='card'?TOP:0,w,isle.pose==='card'?h:Math.max(44,TOP+h));hits()}
+function hits(){const a=isle.pose==='card'?isle.card:null,key=a?isle.buttons(a).map(b=>b.t)+'':'';if(key===sig)return;sig=key;$('hits').textContent='';text();if(!a)return;
+ for(const b of isle.buttons(a)){const e=document.createElement('button');e.setAttribute('aria-label',b.t);box(e,CX-CARD/2+b.x,TOP+b.y-3,b.w,44);e.onpointerdown=()=>{isle.press=b.i;wake()};e.onpointerup=e.onpointerleave=()=>{isle.press=-1;wake()};
+  e.onclick=()=>{if(b.t==='Answer')answer();else if(b.t==='Decline'||b.t==='End')end();else if(b.t==='Speaker')loud=!loud;else mute=CALL.mute=!mute;cards();wake()};$('hits').append(e)}}
+function step(n){const dt=Math.min(.04,(n-last)/1000||.016);last=n;const m=isle.s.step(dt,calm.matches);put();run=m||touch?requestAnimationFrame(step):0}
+const wake=()=>{if(!run){last=performance.now();run=requestAnimationFrame(step)}};isle.wake=wake;
+// ---- touch ----
+const k=()=>room.clientWidth/359,pill=$('pill');
+pill.onpointerdown=e=>{touch={y:e.clientY};pill.setPointerCapture(e.pointerId);if(isle.pose!=='card')isle.s.to('puff',-.35);wake()};
+pill.onpointerup=pill.onpointercancel=e=>{if(!touch)return;const dy=(e.clientY-touch.y)/k();touch=null;isle.s.to('puff',0);if(isle.pose==='card'){if(dy<-30)isle.close();else if(Math.abs(dy)<8)go('call')}else if(isle.list.length)isle.open(CALL);text();wake()};
+pill.onkeydown=e=>{if(e.key==='Enter'){isle.pose==='card'?isle.close():isle.list.length&&isle.open(CALL);text()}};
+room.addEventListener('pointerdown',e=>{if(isle.pose==='card'&&!e.target.closest('#pill,#hits')){isle.close();text()}});
+const knob=$('knob');let from=null;knob.onpointerdown=e=>{from=e.clientX;knob.setPointerCapture(e.pointerId);knob.style.transition=''};knob.onpointermove=e=>{if(from!=null)knob.style.transform=`translateX(${Math.max(0,Math.min(239,(e.clientX-from)/k()))}px)`};
+knob.onpointerup=knob.onpointercancel=e=>{const d=(e.clientX-from)/k();from=null;knob.style.transition='transform .4s cubic-bezier(.2,.9,.3,1)';knob.style.transform='';if(d>195)answer()};knob.onkeydown=e=>{if(e.key==='Enter')answer()};
+$('no').onclick=$('end').onclick=end;$('x').onclick=()=>go(before);$('hand').onclick=()=>go('home');$('ring').onclick=ring;for(const n of['app','home','nc','call'])$('go-'+n).onclick=()=>{if(isle.pose==='card')isle.close();go(n)};
+const fit=()=>{const s=k();stage.style.transform=`scale(${s})`;room.style.height=789*s+'px';Q=Math.min(4.5,Math.max(2,devicePixelRatio)*s*1.1);for(const c of[$('bar'),spare])c.width=Math.round(359*Q),c.height=Math.round(40.1*Q);$('isle').width=Math.round(359*Q);$('isle').height=Math.round(TALL*Q);put()};
+const ro=new ResizeObserver(fit);fit();ro.observe(room);ring();setInterval(()=>{if(!run)put()},500);document.fonts?.ready.then(put);window.demo={go,answer,end,ring,isle};
+}</script></body></html>

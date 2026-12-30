@@ -107,3 +107,9 @@ Set `S` to a folder outside the project, copy `pending/virtual-phone/` into it a
 - `input swipe` shorter than about a second sends no movement there at all, and counts as a tap: use 1200 ms.
   `uiautomator dump` ends the accessibility service for a moment. Keep the screen on: `settings put system
   screen_off_timeout 86400000`.
+
+## Waiting for the owner (30 Dec, about 8:35 am)
+
+- **Calls** (`pending/preview/calls`, https://claude.ai/artifact/3hJeRVpiUzsyjwXRdNsxRQ): the code is written. The owner wants to see the look first; on their yes the APK is built with everything pending (allowed at 8:20 am).
+- **"Swipe up to unlock"** at the bottom of the lock screen every time, with a symbol: six styles, A to F, in `pending/preview/swipe-up`. The owner picks one. Not yet in the code: now `useUnlockHint` in `src/lockscreen/LockScreen.tsx` stops it after 8 times. "2 more" must keep its place beside it.
+- **Look of the whole app** (small words, small touch targets, soft give everywhere): the preview is still to be made; nothing ships before the owner's yes.

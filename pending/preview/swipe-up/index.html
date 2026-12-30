@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Swipe up styles</title>
+<meta name="claude:search" content="Six moving styles for the words Swipe up to unlock and their symbol at the bottom of a phone's lock screen, shown one under the other: two arrows, glass capsule, light through the words, round button, moving light and opening padlock. Tap a style to try it on the whole lock screen below and swipe up. Messages and values are samples.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#160b05);--ink:light-dark(#24120a,#fff3ea);--soft:light-dark(#6a5548,#cdb5a5);--key:light-dark(#f4ebe4,#33200f);--on:light-dark(#b4480f,#ff9a4d);--onink:light-dark(#fff,#24120a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Roboto,system-ui,sans-serif;overflow-x:clip}
+main{max-width:800px;margin:0 auto;padding:16px 0 32px}header,.in{padding:0 16px}h1{font-size:25px;line-height:1.1;margin:0 0 6px}h2{font-size:20px;line-height:1.2;margin:28px 0 4px}p{margin:0;color:var(--soft)}
+#seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 14px}#seg button{min-height:46px;border:0;border-radius:14px;background:var(--key);color:var(--ink);font:500 15px Roboto,system-ui,sans-serif;cursor:pointer}#seg [aria-pressed=true]{background:var(--on);color:var(--onink)}
+#list{display:grid;gap:12px;justify-content:center;grid-template-columns:minmax(0,359px)}
+.one{position:relative;display:block;width:100%;height:142px;border:0;padding:0;overflow:hidden;border-radius:22px;background:#1a0a04;color:#fff;cursor:pointer;font:inherit;text-align:left}
+.one[aria-pressed=true]{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--on)}
+.cut{position:absolute;left:50%;bottom:0;width:359px;height:789px;margin-left:-179.5px}.cut img{position:absolute;inset:0;width:359px;height:789px}
+.one b{position:absolute;left:12px;top:10px;z-index:2;font-weight:600;font-size:14px;background:rgba(20,8,2,.72);border-radius:12px;padding:4px 10px}
+button:focus-visible{outline:2.5px solid #2f7cf6;outline-offset:3px}
+#room{position:relative;width:100%;max-width:359px;margin:12px auto 0;overflow:hidden;background:#000;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+#stage{position:absolute;left:0;top:0;width:359px;height:789px;transform-origin:0 0;color:#fff}#stage img{position:absolute;inset:0;width:359px;height:789px;pointer-events:none}
+#page{position:absolute;inset:0;will-change:transform,opacity}#bar{position:absolute;left:0;top:0;width:359px;height:40.1px}#cam{position:absolute;left:125.5px;top:5.55px;width:108px;height:29px;border-radius:15px;background:#000}
+/* ---- the styles; sizes are the phone's own ---- */
+.h{position:absolute;left:0;right:0;bottom:30px;display:flex;flex-direction:column;align-items:center;pointer-events:none;--p:0;color:#fff;font-weight:600;font-size:14px;line-height:18px;text-shadow:0 0 4px rgba(0,0,0,.4),0 1px 2px rgba(0,0,0,.3)}
+.h svg{display:block;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35))}
+.glass{background:rgba(40,22,14,.42);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 0 0 1px rgba(255,255,255,.22)}
+.A svg{margin-bottom:-5px;animation:climb 2s infinite cubic-bezier(.35,0,.25,1)}.A svg:nth-child(1){animation-delay:.22s}.A span{margin-top:9px}
+@keyframes climb{0%,100%{opacity:.3;transform:translateY(3px)}45%{opacity:1;transform:translateY(-3px)}}
+.B .glass{display:flex;align-items:center;gap:7px;height:42px;border-radius:21px;padding:0 15px 0 11px;font-size:13.5px;animation:float 2.6s infinite ease-in-out}.B i{display:grid;place-items:center;width:22px;height:22px;border-radius:11px;background:rgba(255,255,255,.24)}
+@keyframes float{0%,100%{transform:translateY(2px)}50%{transform:translateY(-4px)}}
+.C{font-size:17px;font-weight:500;line-height:22px}.C svg{margin-bottom:5px;opacity:.9}.C em{font-style:normal;opacity:.45;white-space:pre;animation:light 2.8s infinite linear;animation-delay:calc(var(--i)*.07s)}
+@keyframes light{0%,34%,100%{opacity:.45}16%{opacity:1}}
+.D .glass{position:relative;width:46px;height:46px;border-radius:23px;display:grid;place-items:center;margin-bottom:7px}.D .glass::after{content:"";position:absolute;inset:0;border-radius:50%;border:1.5px solid #fff;animation:ring 2.4s infinite cubic-bezier(.2,.6,.3,1)}.D svg{animation:float 2.4s infinite ease-in-out}
+@keyframes ring{0%{transform:scale(1);opacity:.7}70%,100%{transform:scale(1.5);opacity:0}}
+.E div{position:relative;width:5px;height:42px;border-radius:3px;background:linear-gradient(rgba(255,255,255,.5),rgba(255,255,255,.08));margin-bottom:8px}.E div::after{content:"";position:absolute;left:-5.5px;bottom:-3px;width:16px;height:16px;border-radius:8px;background:#fff;box-shadow:0 0 10px rgba(255,255,255,.8);animation:rise 2.2s infinite cubic-bezier(.4,0,.2,1)}
+@keyframes rise{0%{transform:translateY(0);opacity:0}18%{opacity:1}70%{transform:translateY(-31px);opacity:1}100%{transform:translateY(-37px);opacity:0}}
+.F svg{fill:#fff;stroke:none;margin-bottom:6px;animation:float 2.6s infinite ease-in-out}.F .arc{fill:none;stroke:#fff;stroke-width:2.6;transform:translateY(calc(var(--p)*-5px)) rotate(calc(var(--p)*-22deg));transform-origin:18px 12px}.F u{display:block;width:120px;height:4.5px;border-radius:3px;background:#fff;opacity:.85;margin-top:9px;text-decoration:none}.F{bottom:14px}
+.corner .B .glass{font-size:13px;padding:0 11px 0 9px;gap:5px}.corner .B i{width:19px;height:19px}.corner .B{bottom:43px}.corner .C{font-size:15.5px}
+.pull .h *{animation-play-state:paused}
+@media(min-width:760px){#list{grid-template-columns:359px 359px;gap:16px 24px}h1{font-size:34px}}
+@media(prefers-reduced-motion:reduce){.h *,.h *::after{animation:none!important}.C em{opacity:.95}}
+</style></head><body><main>
+<header><h1>Swipe up to unlock: pick one</h1><p>It stands at the bottom of the lock screen every time. Tap a style, then try it on the phone below.</p>
+<div id="seg"><button id="v-plain">As on your phone</button><button id="v-buttons">With round buttons</button></div></header>
+<div id="list"></div>
+<div class="in"><h2 id="name"></h2><p id="tip">Swipe up on the phone.</p></div>
+<div id="room"><div id="stage"><img src="home.webp" alt=""><div id="page"><img id="back" src="plain.webp" alt="Lock screen"><div id="hint"></div></div><canvas id="bar"></canvas><div id="cam"></div></div></div>
+</main>
+<script src="bar.js"></script>
+<script>{
+const $=i=>document.getElementById(i),up='<svg width="22" height="11" viewBox="0 0 22 11"><path d="M3 8.500l8-6 8 6"/></svg>',W='<span class="w">Swipe up to unlock</span>';
+const STYLES=[['A','Two arrows',up+up+W],
+['B','Glass capsule','<div class="glass"><i><svg width="12" height="12" viewBox="0 0 12 12"><path d="M6 10.500V1.800M2.300 5.400L6 1.700l3.700 3.700" stroke-width="1.900"/></svg></i>'+W+'</div>'],
+['C','Light through the words',up+'<span class="w">'+[...'Swipe up to unlock'].map((c,i)=>`<em style="--i:${i}">${c}</em>`).join('')+'</span>'],
+['D','Round glass button','<div class="glass"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M10 17V3.500M4.200 9.200L10 3.400l5.800 5.800"/></svg></div>'+W],
+['E','Moving light','<div></div>'+W],
+['F','Opening padlock','<svg width="24" height="27" viewBox="0 0 24 27" overflow="visible"><path class="arc" d="M7 13V8.500a5 5 0 0 1 10 0V13"/><rect x="3" y="12" width="18" height="14" rx="4"/></svg>'+W+'<u></u>']];
+const draw=s=>`<div class="h ${s[0]}">${s[2]}</div>`;let now='A',view='plain';
+$('list').innerHTML=STYLES.map(s=>`<button class="one" id="s-${s[0]}"><b>${s[0]}. ${s[1]}</b><span class="cut"><img src="plain.webp" alt="">${draw(s)}</span></button>`).join('');
+const pick=(k,go)=>{now=k;const s=STYLES.find(s=>s[0]===k);$('hint').innerHTML=draw(s);$('name').textContent=k+'. '+s[1];for(const t of STYLES)$('s-'+t[0]).setAttribute('aria-pressed',t[0]===k);if(go)$('name').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})};
+const look=v=>{view=v;for(const i of document.querySelectorAll('.cut img,#back'))i.src=v+'.webp';document.body.classList.toggle('corner',v==='buttons');for(const n of['plain','buttons'])$('v-'+n).setAttribute('aria-pressed',n===v)};
+for(const s of STYLES)$('s-'+s[0]).onclick=()=>pick(s[0],true);for(const n of['plain','buttons'])$('v-'+n).onclick=()=>look(n);
+// ---- the swipe up, as the lock screen does it ----
+const room=$('room'),page=$('page'),k=()=>room.clientWidth/359,END=142;let from=null,d=0,back=0;
+const move=(y,ms)=>{const p=Math.min(1,-y/END),h=$('hint').firstElementChild,t=ms?`transform ${ms}ms cubic-bezier(.2,.8,.2,1),opacity ${ms}ms`:'';page.style.transition=t;page.style.transform=`translateY(${y}px)`;page.style.opacity=1-Math.min(1,Math.max(0,(-y-90)/300));h.style.setProperty('--p',p);const w=h.querySelector('.w');if(now!=='C')w.textContent=p>=1&&from!=null?'Let go to unlock':'Swipe up to unlock'};
+room.onpointerdown=e=>{clearTimeout(back);from=e.clientY;room.setPointerCapture(e.pointerId);room.classList.add('pull')};
+room.onpointermove=e=>{if(from==null)return;d=Math.min(0,(e.clientY-from)/k());move(d)};
+room.onpointerup=room.onpointercancel=()=>{if(from==null)return;from=null;room.classList.remove('pull');if(d<-END){move(-600,420);$('tip').textContent='Unlocked. It locks again by itself.';back=setTimeout(()=>{move(0,520);$('tip').textContent='Swipe up on the phone.'},1700)}else move(0,420);d=0};
+const fit=()=>{const s=k(),Q=Math.min(4.5,Math.max(2,devicePixelRatio)*s);$('stage').style.transform=`scale(${s})`;room.style.height=789*s+'px';const c=$('bar'),x=document.createElement('canvas');c.width=x.width=Math.round(359*Q);c.height=x.height=Math.round(40.1*Q);drawBar(c.getContext('2d'),x,Q,{time:'9:41',pill:108,round:0,right:1,speed:1.24*1048576,mobile:'5G',wifi:0,bars:4,sim2:3,battery:78,apps:0,dark:false,alpha:1})};
+const ro=new ResizeObserver(fit);look('plain');pick('A');fit();ro.observe(room);document.fonts?.ready.then(fit);
+}</script></body></html>
