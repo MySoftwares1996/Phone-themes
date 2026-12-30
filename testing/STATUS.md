@@ -1,17 +1,16 @@
 # Testing status
 
-**30 Dec, 07:54 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
+**30 Dec, 07:56 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
-**43 of 49 passed**, 0 failed, 5 repaired and to be tried again, 0 being tested, 1 waiting.
+**44 of 49 passed**, 0 failed, 5 repaired and to be tried again, 0 being tested, 0 waiting.
 
-- Now: The APK is out. 12 min random use (rec13) runs. New wish: volume screen in iOS 27 style, preview first.
+- Now: Volume screen sent as an air update. Tap on the icons, battery number and volume keys: written, parked in pending/, waits for the owner’s yes to an APK.
 - Test version: rec13 was the last one on the virtual phone; the look and the glass capsule came after it
 
 ## Next steps
 
-1. Result of the random use (stress9.log)
-2. Owner’s yes on the volume screen preview (pending/preview/volume), then build it
-3. Send the file TESTING.md
+1. Owner’s yes to an APK with pending/keys-icons-battery.patch
+2. Send the file TESTING.md
 
 ## Computer checks
 
@@ -94,7 +93,7 @@
 
 | | Test | Result | Last word |
 |---|---|---|---|
-| A1 | The bulk run as a whole: no crash, no “not responding”, no error in the phone’s log | ⬜ waiting | 12 min of random use run on rec13, beside the APK build |
+| A1 | The bulk run as a whole: no crash, no “not responding”, no error in the phone’s log | ✅ passed | 12.8 min, 13 steps, no crash and no freeze. The colour comparison did not count: the test was started without the bar’s height |
 | A2 | APK built and its link sent | ✅ passed | Run 52658896758, commit 60ca5a7, fingerprint 06d51865; link sent 7:40 am |
 
 ## The bulk run on virtual phone 1 has ended
