@@ -5,8 +5,10 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
 
 ## Where it stands
 
-- **Next wish** (30 Dec, 3:30 pm): "Also I need option Select Multiple Wallpapers, those selected wallpapers should change in home screen & lockscreen with selected
-  frequnecy seted." A preview comes first, then the owner's yes; it can go out as an air update.
+- **Waits for the owner's answer** (30 Dec, 3:35 pm): the preview of several wallpapers that take turns. The wish: "Also I need option Select Multiple Wallpapers, those selected
+  wallpapers should change in home screen & lockscreen with selected frequnecy seted." Shown: Settings, Wallpaper has "One / Several" under "Both / Home / Lock"; with Several a card
+  with "Change" (every unlock, 15 or 30 minutes, hour, 3 or 6 hours, day; hour from the start) and "Mixed order" (off: as numbered), "Add your own photos", and the wallpapers with a
+  round tick that shows their number. With Both, the two screens always show the same one. No native code needed as far as seen: an air update can carry it. Nothing is written yet.
 - **Newest APK** (30 Dec, 3:13 pm; "Yes, build the APK and give me the download link"): run 52721754623 (`59b9822`), artifact 18230070274, fingerprint `23eb5e8e…`:
   https://github.com/MySoftwares1996/Phone-themes/actions/runs/52721754623/artifacts/18230070274 . New in it: the empty blue screen on the way home (top of
   `pending/README.md`); all else as in the one below. Air updates from this branch reach only a phone that has it. Computer checks only.
