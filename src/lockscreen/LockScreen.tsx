@@ -69,6 +69,7 @@ import {
   type LockWidget,
   type WidgetPlace,
 } from './config';
+import { tellLockPicture } from '../wallpaper/phone';
 import { countUnlock, useUnlocks } from '../wallpaper/turns';
 import { LockBackdrop, LockFront, useHang, wallpaperOf } from './LockWallpaper';
 import { LockClock, type ClockLook } from './LockClock';
@@ -1143,6 +1144,17 @@ function LockPage({
   const stretchedClock = look.style === 'tallGlass' || look.style === 'tall';
   const clockAt = seen ?? { top: about, foot: about + Math.min(clockMost, stretchedClock ? Math.max(120, look.size * 2.2) : look.size * 1.05) };
   const hang = useHang(picture, { width, height }, depth && config.style !== 'compact' ? clockAt : null, { moving, still: preview });
+  // Told once it hangs still: what hides the phone's own lock screen for as long as this one is not there yet.
+  const { photo } = background;
+  const place = hang?.place ?? null;
+  const own = !preview && !edit && width < height;
+  useEffect(() => {
+    if (!own) return;
+    const id = setTimeout(() => tellLockPicture({ picture, photo }, place, Math.min(0.7, dim)), 1200);
+    return () => clearTimeout(id);
+    // The place is made anew with each drawing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [own, picture?.id, photo, place?.left, place?.top, place?.width, dim]);
   // The clock rises a little faster than the page on the swipe up, for depth.
   const clockLift = lift.interpolate({ inputRange: [-height, 0], outputRange: [reduce ? 0 : -height * 0.15, 0], extrapolate: 'clamp' });
   const infoLine = (

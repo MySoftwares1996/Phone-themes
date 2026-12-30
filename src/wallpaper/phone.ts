@@ -2,18 +2,31 @@ import { Image } from 'react-native';
 
 import { LauncherKit } from '../../modules/launcher-kit';
 import { shadeOf, type Backdrop } from '../scenery';
-import { PICTURE_TALL, placeOf } from './wallpapers';
+import type { Place } from './Picture';
+import { PICTURE_TALL, placeOf, type Wallpaper } from './wallpapers';
 
 /**
  * What hangs behind the home screen, as the phone's side draws it: "address|left|top|width|height" in dp for each picture, only
  * the address of a photo, which fills the screen.
  */
 export function layersOf({ picture, photo }: Backdrop, width: number, height: number): string[] {
-  if (photo) return [photo];
-  const at = placeOf(picture, width, height);
+  return photo ? [photo] : layersAt(picture, placeOf(picture, width, height));
+}
+
+/** The two pictures of a wallpaper that hangs there. */
+function layersAt(picture: Wallpaper, at: Pick<Place, 'left' | 'top' | 'width'>): string[] {
   const layer = (source: number, from: number) =>
     [Image.resolveAssetSource(source)?.uri ?? '', at.left, at.top + from * at.width, at.width, (PICTURE_TALL - from) * at.width].join('|');
   return [layer(picture.back, 0), layer(picture.front, picture.cut)];
+}
+
+/**
+ * How the lock screen's wallpaper hangs just now, `dark` as it is there. Woken before the lock screen is ready, the phone shows its
+ * own one: this picture lies over that until then.
+ */
+export function tellLockPicture({ picture, photo }: { picture: Wallpaper | null; photo: string }, place: Place | null, dark: number) {
+  const layers = photo ? [photo] : picture && place ? layersAt(picture, place) : [];
+  if (layers.length) LauncherKit?.setLockPicture?.(layers, dark);
 }
 
 const HOUR = 3_600_000;

@@ -1,0 +1,978 @@
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Island.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Island.kt
+index cf2d0c4..4d40e3a 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Island.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Island.kt
+@@ -42,6 +42,8 @@ internal class Act(var id: String) {
+   var call = false
+   /** That call is not answered yet. */
+   var rings = false
++  /** An alarm or a timer that rings now: its card opens by itself. */
++  var alarm = false
+   /** Says its name as it begins; what runs quietly by itself only takes its place in the pill. */
+   var loud = true
+   var icon: Pic? = null
+@@ -92,6 +94,7 @@ internal class Act(var id: String) {
+     kind = new.kind
+     call = new.call
+     rings = new.rings
++    alarm = new.alarm
+     icon = new.icon ?: icon
+     colour = new.colour
+     title = new.title
+@@ -246,8 +249,8 @@ internal class Island(private val context: Context, private val home: Home) {
+ 
+   // ---- What runs ----
+ 
+-  /** Calls first, then what began last. */
+-  private val order = compareByDescending<Act> { it.call }.thenByDescending { it.began }
++  /** Calls first, then an alarm, then what began last. */
++  private val order = compareByDescending<Act> { it.call }.thenByDescending { it.alarm }.thenByDescending { it.began }
+ 
+   /** Everything that runs now, the oldest first. [quiet]: it ran before anyone looked, so none of it is told. */
+   fun set(now: List<Act>, quiet: Boolean) {
+@@ -265,7 +268,10 @@ internal class Island(private val context: Context, private val home: Home) {
+     a.began = ++turns
+     list.add(a)
+     list.sortWith(order)
+-    show(!quiet && a.loud && look.tells && !shy && !opened && list[0] === a)
++    val tells = !quiet && a.loud && look.tells && !shy && list[0] === a
++    // It rings: its buttons are what is wanted, not its name.
++    show(tells && !a.alarm && !opened)
++    if (tells && a.alarm) open(a)
+   }
+ 
+   private fun end(a: Act) {
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
+index ccd4160..2be0d7a 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
+@@ -611,6 +611,11 @@ class LauncherKitModule : Module() {
+       HomeWallpaper.want(context, key, layers, dark)
+     }
+ 
++    /** How the wallpaper hangs on the lock screen: it hides the phone's own lock screen until the launcher's is there. */
++    Function("setLockPicture") { layers: List<String>, dark: Double ->
++      LockCover.setPicture(context, layers, dark)
++    }
++
+     Function("recentsShown") {
+       RecentsOverride.uncover()
+     }
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockCover.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockCover.kt
+new file mode 100644
+index 0000000..9e43c29
+--- /dev/null
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockCover.kt
+@@ -0,0 +1,224 @@
++package expo.modules.launcherkit
++
++import android.content.Context
++import android.graphics.Bitmap
++import android.graphics.PixelFormat
++import android.graphics.drawable.BitmapDrawable
++import android.graphics.drawable.GradientDrawable
++import android.hardware.display.DisplayManager
++import android.os.Build
++import android.os.Handler
++import android.os.Looper
++import android.os.SystemClock
++import android.util.Log
++import android.view.Display
++import android.view.View
++import android.view.WindowManager
++import java.util.concurrent.Executors
++
++/**
++ * The lock screen's own wallpaper over everything, for as long as the launcher's lock screen is not there yet. Android lets no
++ * app switch its secure lock off, and shows it whenever the phone is woken before ours has come up (the owner's film of
++ * 30 Dec: off and on again within a second). This lies over it, takes no touches, and goes softly once ours is drawn.
++ *
++ * Android's own message that the screen went off comes late on a busy phone, there after the phone had been woken again. The
++ * display itself is listened to, which tells at once.
++ */
++internal class LockCover(private val service: LockScreenService, private val turned: (dark: Boolean) -> Unit) {
++  private val main = Handler(Looper.getMainLooper())
++  private val displays = service.getSystemService(DisplayManager::class.java)
++  private val display: Display? get() = displays?.getDisplay(Display.DEFAULT_DISPLAY)
++  private var view: View? = null
++  private var goes = false
++  private var since = 0L
++  /** Since when the phone is awake with this on it, when what lies under it is asked for next, and when ours last did not come. */
++  private var litAt = 0L
++  private var askAt = 0L
++  private var failedAt = 0L
++  private var state = Display.STATE_UNKNOWN
++
++  private val listener = object : DisplayManager.DisplayListener {
++    override fun onDisplayAdded(id: Int) {}
++    override fun onDisplayRemoved(id: Int) {}
++    override fun onDisplayChanged(id: Int) {
++      if (id != Display.DEFAULT_DISPLAY) return
++      val now = display?.state ?: return
++      if (now == state) return
++      state = now
++      // Dark at the ear in a call, the phone stays awake; and the always-on picture may use the lit display.
++      val awake = awake()
++      if (now == Display.STATE_ON && awake) turned(false) else if (now != Display.STATE_ON && !awake) turned(true)
++      see()
++    }
++  }
++
++  fun start() {
++    state = display?.state ?: Display.STATE_UNKNOWN
++    runCatching { displays?.registerDisplayListener(listener, main) }
++    ready(service)
++  }
++
++  fun stop() {
++    runCatching { displays?.unregisterDisplayListener(listener) }
++    main.removeCallbacks(late)
++    remove()
++  }
++
++  private fun awake() = LockScreenActivity.awake(service)
++
++  /** The screen has gone off. With ours drawn already there is nothing to hide. */
++  fun dark() {
++    main.removeCallbacks(late)
++    if (!LockScreenActivity.settled && LockScreenActivity.wanted(service)) put()
++  }
++
++  /** The phone is woken. Ours is there as a rule, or comes in this very moment. */
++  fun lit() {
++    main.removeCallbacks(late)
++    if (view != null) return see()
++    if (LockScreenActivity.settled) main.postDelayed(late, COMES_MS) else if (hides()) put()
++  }
++
++  private val late = Runnable {
++    if (view != null || !hides()) return@Runnable
++    // The camera or an alarm may have been what woke the phone.
++    LockScreenActivity.look(service) { other -> if (!other && view == null && hides()) put() }
++  }
++
++  private fun hides() = awake() && LockScreenActivity.locked(service) && !LockScreenActivity.up && !LockScreenActivity.unlocks &&
++    !Ringing.on && LockScreenActivity.wanted(service)
++
++  fun put() {
++    if (view != null && !goes) return
++    if (failedAt != 0L && SystemClock.uptimeMillis() - failedAt < REST_MS) return
++    remove()
++    runCatching {
++      val made = View(service)
++      made.background = picture?.let { BitmapDrawable(service.resources, it).apply { isFilterBitmap = true } }
++        ?: GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, RecentsOverride.colours(service))
++      val params = WindowManager.LayoutParams(
++        WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
++        WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
++        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
++          WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
++        // Not solid: it fades.
++        PixelFormat.TRANSLUCENT,
++      )
++      params.windowAnimations = 0
++      params.title = "PhoneThemesLock"
++      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
++        params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
++        params.fitInsetsTypes = 0
++      }
++      since = SystemClock.uptimeMillis()
++      litAt = 0L
++      askAt = 0L
++      goes = false
++      view = made
++      see()
++      windows().addView(made, params)
++      // The time and the battery go on above it.
++      OwnScreens.strip?.over()
++      main.postDelayed(tick, TICK_MS)
++    }.onFailure {
++      view = null
++      Log.w(TAG, "Lock screen not covered: ${it.javaClass.simpleName}")
++    }
++  }
++
++  /** Not over the always-on picture, which is part of the dark screen. */
++  private fun see() {
++    val now = display?.state
++    view?.visibility = if (now == Display.STATE_OFF || (now == Display.STATE_ON && awake())) View.VISIBLE else View.INVISIBLE
++  }
++
++  private val tick = object : Runnable {
++    override fun run() {
++      if (view == null || goes) return
++      val now = SystemClock.uptimeMillis()
++      val on = awake()
++      if (!on) litAt = 0L else if (litAt == 0L) litAt = now
++      see()
++      when {
++        !LockScreenActivity.wanted(service) || Ringing.on -> remove()
++        // Dark: gone as soon as ours has had the time to come up behind it, or does not come at all.
++        !on -> if (LockScreenActivity.settled || now - since > DARK_MS) return remove()
++        LockScreenActivity.up || LockScreenActivity.unlocks || !LockScreenActivity.locked(service) -> {
++          if (LockScreenActivity.up) failedAt = 0L
++          away()
++        }
++        now - litAt > MOST_MS -> {
++          Log.w(TAG, "Lock screen did not come, the phone's own is let through")
++          failedAt = now
++          away()
++        }
++        // The camera, or the phone's own page for the PIN.
++        now - litAt > ASKS_MS && now > askAt -> {
++          askAt = now + ASKS_MS
++          LockScreenActivity.look(service) { other -> if (other) away() }
++        }
++      }
++      if (view != null && !goes) main.postDelayed(this, TICK_MS)
++    }
++  }
++
++  /** Softly: what comes after it is under it by now. */
++  fun away() {
++    val v = view ?: return
++    if (goes) return
++    goes = true
++    main.removeCallbacks(tick)
++    if (litAt != 0L) Log.w(TAG, "Lock screen: covered for ${SystemClock.uptimeMillis() - litAt} ms")
++    v.animate().alpha(0f).setDuration(FADE_MS).withEndAction { if (view === v) remove() }
++    // Should the fade never end (animations are off with the screen), it is taken away all the same.
++    main.postDelayed({ if (view === v) remove() }, FADE_MS * 3)
++  }
++
++  private fun remove() {
++    main.removeCallbacks(tick)
++    goes = false
++    view?.let { v -> runCatching { windows().removeViewImmediate(v) } }
++    view = null
++  }
++
++  private fun windows() = service.getSystemService(Context.WINDOW_SERVICE) as WindowManager
++
++  companion object {
++    private const val TAG = "PhoneThemes"
++    private const val TICK_MS = 50L
++    private const val FADE_MS = 170L
++    /** So long ours may take to come forward as the phone wakes. */
++    private const val COMES_MS = 120L
++    /** Then, and as often again, it is asked whether something else is in front. */
++    private const val ASKS_MS = 260L
++    /** Nobody is kept from the phone's own lock by a fault here. */
++    private const val MOST_MS = 2500L
++    private const val REST_MS = 30_000L
++    private const val DARK_MS = 6000L
++
++    // ---- The lock screen's wallpaper, read ahead ----
++
++    @Volatile private var picture: Bitmap? = null
++    @Volatile private var pictureOf: String? = null
++    private val worker by lazy { Executors.newSingleThreadExecutor() }
++
++    private fun prefs(context: Context) = context.getSharedPreferences("launcherkit_lock", Context.MODE_PRIVATE)
++
++    /** As in [RecentsOverride.setPicture]: how the wallpaper hangs on the lock screen, and how dark it is there. */
++    fun setPicture(context: Context, layers: List<String>, dark: Double) {
++      prefs(context).edit().putString("picture", (listOf(dark.toString()) + layers).joinToString("\n")).apply()
++      ready(context)
++    }
++
++    private fun ready(context: Context) {
++      val of = prefs(context).getString("picture", null) ?: return
++      if (of == pictureOf) return
++      pictureOf = of
++      worker.execute {
++        val made = runCatching { RecentsOverride.drawn(context, of.lines(), 2) }.onFailure { Log.w(TAG, "Lock screen: no picture (${it.javaClass.simpleName})") }.getOrNull()
++        // One that is on the screen just now is still being drawn: it is left to the system to let go of.
++        if (pictureOf == of) if (made != null) picture = made else pictureOf = null
++      }
++    }
++  }
++}
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenActivity.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenActivity.kt
+index 6017f09..3e6fdf6 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenActivity.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenActivity.kt
+@@ -19,6 +19,8 @@ import android.os.Looper
+ import android.os.PowerManager
+ import android.os.SystemClock
+ import android.view.View
++import android.view.ViewGroup
++import android.view.ViewTreeObserver
+ import android.view.WindowInsets
+ import android.view.WindowInsetsController
+ import android.view.accessibility.AccessibilityNodeInfo
+@@ -41,6 +43,9 @@ class LockScreenActivity : ReactActivity() {
+   private var watching = false
+   /** Android's own unlock was asked for: its PIN pad stops this screen, and must not be covered again. */
+   private var unlocking = false
++  private val made = SystemClock.uptimeMillis()
++  /** When its page was first drawn, 0 before that. */
++  private var drawnAt = 0L
+   private val unlocked = object : BroadcastReceiver() {
+     override fun onReceive(context: Context?, intent: Intent?) = leave()
+   }
+@@ -74,9 +79,29 @@ class LockScreenActivity : ReactActivity() {
+     overridePendingTransition(0, 0)
+     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) setShowWhenLocked(true)
+     current = this
++    val page = window.decorView
++    page.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
++      override fun onPreDraw(): Boolean {
++        if (views(page) < PAGE_VIEWS) return true
++        drawnAt = SystemClock.uptimeMillis()
++        page.viewTreeObserver.removeOnPreDrawListener(this)
++        return true
++      }
++    })
+     watching = runCatching { registerReceiver(unlocked, IntentFilter(Intent.ACTION_USER_PRESENT)) }.isSuccess
+   }
+ 
++  /** How many views there are, counted no further than needed: the empty window has a few of its own. */
++  private fun views(of: View): Int {
++    if (of !is ViewGroup) return 1
++    var n = 1
++    for (i in 0 until of.childCount) {
++      n += views(of.getChildAt(i))
++      if (n >= PAGE_VIEWS) break
++    }
++    return n
++  }
++
+   override fun getMainComponentName(): String = "lockscreen"
+ 
+   override fun createReactActivityDelegate(): ReactActivityDelegate =
+@@ -202,6 +227,31 @@ class LockScreenActivity : ReactActivity() {
+     private val main = Handler(Looper.getMainLooper())
+ 
+     private const val FADE_MS = 240L
++    private const val PAGE_VIEWS = 16
++    /** Its pictures follow its words by a moment. */
++    private const val PICTURES_MS = 90L
++    /** By then one that was started in the dark waits behind the dark screen. */
++    private const val SETTLED_MS = 2500L
++
++    /** It is in front, and there is something to be seen on it. */
++    val up get() = current?.let { it.resumed && !it.left && it.drawnAt != 0L && SystemClock.uptimeMillis() - it.drawnAt > PICTURES_MS } == true
++    /** It is there, in front or about to be. */
++    val settled get() = current?.let { !it.left && !it.isFinishing && (it.drawnAt != 0L || SystemClock.uptimeMillis() - it.made > SETTLED_MS) } == true
++    val unlocks get() = current?.unlocking == true
++
++    fun awake(context: Context) = context.getSystemService(PowerManager::class.java)?.isInteractive == true
++    fun locked(context: Context) = context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
++
++    /** The lock screen is switched on, and nobody is on the phone. */
++    fun wanted(context: Context) = enabled(context) && !rings(context) && !(inCall(context) && !callLeft())
++
++    /** Tells, a moment later, whether something else than a lock screen is in front, or the page for the PIN. */
++    fun look(service: LockScreenService, tell: (Boolean) -> Unit) {
++      eyes.execute {
++        val front = inFront(service)
++        main.post { tell(front.stays && front.name != service.packageName) }
++      }
++    }
+     private val returns = ArrayDeque<Long>()
+ 
+     /** From the moment the screen goes off until the phone is unlocked: the phone's own lock screen is not to be seen. */
+@@ -335,7 +385,9 @@ class LockScreenActivity : ReactActivity() {
+       if (returns.size >= 4) return
+       returns.addLast(now)
+       android.util.Log.w("PhoneThemes", "Lock screen put back, the phone showed ${front ?: "its own"}${if (inCall(app)) ", in a call" else ""}")
+-      if (enabled(app)) open(service)
++      if (!enabled(app)) return
++      service.coverLock()
++      open(service)
+     }
+ 
+     /** Somebody is calling, and it has not been answered yet. */
+@@ -363,7 +415,7 @@ class LockScreenActivity : ReactActivity() {
+      * call's own screen was left: the screen also goes off when the phone is held to the ear.
+      */
+     fun show(context: Context) {
+-      if (!enabled(context) || current?.resumed == true || rings(context) || (inCall(context) && !callLeft())) return
++      if (current?.resumed == true || !wanted(context)) return
+       open(context)
+     }
+ 
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenService.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenService.kt
+index 43df2a3..cb04b08 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenService.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenService.kt
+@@ -8,6 +8,7 @@ import android.content.Intent
+ import android.content.IntentFilter
+ import android.content.res.Configuration
+ import android.os.Build
++import android.os.SystemClock
+ import android.provider.Settings
+ import android.util.Log
+ import android.view.InputDevice
+@@ -27,25 +28,22 @@ class LockScreenService : AccessibilityService() {
+   private var strip: StatusStrip? = null
+   private var volume: VolumeKeys? = null
+   private var reminder: ChargeReminder? = null
++  private var cover: LockCover? = null
++  /** The screen went dark, and nothing said yet that it is lit again; and when that was last told. */
++  private var isDark = false
++  private var darkAt = 0L
+   private val screen = object : BroadcastReceiver() {
+     override fun onReceive(context: Context?, intent: Intent?) {
+       when (intent?.action) {
+-        Intent.ACTION_SCREEN_OFF -> {
+-          charging.remove()
+-          runCatching { RecentApps.drop() }
+-          runCatching { strip?.screen(awake = false) }
+-          volume?.stop()
+-          topSwipe?.sync(off = true)
+-          LockScreenActivity.screenOff(this@LockScreenService)
+-        }
++        // These two may come late, when the phone has been woken, or put away, again: the display told of it before (`LockCover`).
++        Intent.ACTION_SCREEN_OFF -> dark()
+         Intent.ACTION_SCREEN_ON -> {
+-          runCatching { strip?.screen(awake = true) }
+-          topSwipe?.sync()
+-          // Woken to the phone's own lock screen, the launcher's having been closed meanwhile.
+-          LockScreenActivity.comeBack(this@LockScreenService)
++          lit()
++          if (!isDark) topSwipe?.sync()
+         }
+         Intent.ACTION_USER_PRESENT -> {
+           LockScreenActivity.unlockedNow()
++          cover?.away()
+           topSwipe?.sync()
+           runCatching { strip?.unlocked() }
+           HomeEdge.soon()
+@@ -56,9 +54,46 @@ class LockScreenService : AccessibilityService() {
+     }
+   }
+ 
++  private fun dark() {
++    if (isDark) return
++    if (LockScreenActivity.awake(this)) {
++      // Woken again since. Unless the display told in time, the lock screen was not even asked for.
++      if (SystemClock.uptimeMillis() - darkAt < LATE_MS || !LockScreenActivity.locked(this)) return
++      LockScreenActivity.screenOff(this)
++      LockScreenActivity.comeBack(this)
++      cover?.lit()
++      return
++    }
++    isDark = true
++    darkAt = SystemClock.uptimeMillis()
++    charging.remove()
++    runCatching { RecentApps.drop() }
++    runCatching { strip?.screen(awake = false) }
++    volume?.stop()
++    topSwipe?.sync(off = true)
++    LockScreenActivity.screenOff(this)
++    cover?.dark()
++  }
++
++  private fun lit() {
++    if (!isDark || !LockScreenActivity.awake(this)) return
++    isDark = false
++    cover?.lit()
++    runCatching { strip?.screen(awake = true) }
++    topSwipe?.sync()
++    // Woken to the phone's own lock screen, the launcher's having been closed meanwhile.
++    LockScreenActivity.comeBack(this)
++  }
++
++  /** The phone's own lock screen is in front: hidden until the launcher's has come over it. */
++  fun coverLock() {
++    cover?.put()
++  }
++
+   override fun onServiceConnected() {
+     CrashLog.install(this)
+     instance = this
++    isDark = !LockScreenActivity.awake(this)
+     if (!watching) watching = runCatching {
+       val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
+       filter.addAction(Intent.ACTION_POWER_CONNECTED)
+@@ -71,6 +106,7 @@ class LockScreenService : AccessibilityService() {
+     if (strip == null) strip = StatusStrip(this).also { made ->
+       runCatching { made.start() }.onFailure { Log.w("PhoneThemes", "Status bar couldn't start: ${it.javaClass.simpleName}") }
+     }
++    if (cover == null) cover = LockCover(this) { dark -> if (dark) dark() else lit() }.also { it.start() }
+     if (reminder == null) reminder = ChargeReminder(this).also { runCatching { it.register() } }
+     runCatching { RecentsOverride.ready(this) }
+     HomeEdge.soon()
+@@ -100,6 +136,8 @@ class LockScreenService : AccessibilityService() {
+     volume = null
+     runCatching { strip?.stop() }
+     strip = null
++    cover?.stop()
++    cover = null
+     charging.remove()
+     reminder?.let { runCatching { unregisterReceiver(it) } }
+     reminder = null
+@@ -144,6 +182,9 @@ class LockScreenService : AccessibilityService() {
+     var instance: LockScreenService? = null
+       private set
+ 
++    /** A message about the screen may be this old. */
++    private const val LATE_MS = 10_000L
++
+     fun isOn(context: Context): Boolean {
+       val enabled = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
+       val me = ComponentName(context, LockScreenService::class.java)
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt
+index dfe73e7..3386c08 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt
+@@ -27,6 +27,9 @@ class NotificationCenterService : NotificationListenerService() {
+     instance = this
+     // What is already showing; anything saved before is skipped.
+     runCatching { activeNotifications }.getOrNull()?.forEach { ControlCenterStore.posted(this, it) }
++    Ringing.watch(this)
++    // Those that were hidden for a day by a swipe, before this version.
++    Ringing.bringBack()
+     Running.current?.read()
+     version++ // the list was empty while we were disconnected: have callers read it again
+     changed()
+@@ -34,6 +37,7 @@ class NotificationCenterService : NotificationListenerService() {
+ 
+   override fun onListenerDisconnected() {
+     if (instance === this) instance = null
++    Ringing.leave()
+     version++
+     Running.current?.read()
+     // Some phones unbind listeners of apps in the background: ask to be bound again.
+@@ -71,7 +75,7 @@ class NotificationCenterService : NotificationListenerService() {
+     changed()
+   }
+ 
+-  private fun changed() {
++  internal fun changed() {
+     for (l in listeners) {
+       try {
+         l()
+@@ -90,6 +94,12 @@ class NotificationCenterService : NotificationListenerService() {
+     var version = 0
+       private set
+ 
++    /** Something about them has changed that no notification tells: an alarm begins to sound, or ends. */
++    fun again() {
++      version++
++      instance?.changed()
++    }
++
+     /** Told at once when a notification arrives or goes (the app's screens then read instead of checking on a timer). */
+     val listeners = java.util.concurrent.CopyOnWriteArraySet<() -> Unit>()
+ 
+@@ -131,7 +141,9 @@ class NotificationCenterService : NotificationListenerService() {
+         .filter { it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
+         .map { it.packageName + "|" + it.notification.group }
+         .toSet()
+-      return active
++      val rings = active.filter { Ringing.isIt(it) }.map { it.key }.toSet()
++      val unseen = if (rings.isEmpty() && Ringing.on && Ringing.alone) listOf(unseen(context)) else emptyList()
++      return unseen + active
+         .filter { sbn ->
+           val n = sbn.notification
+           val summaryShown = n.flags and Notification.FLAG_GROUP_SUMMARY != 0 &&
+@@ -168,6 +180,7 @@ class NotificationCenterService : NotificationListenerService() {
+             "postTime" to sbn.postTime.toDouble(),
+             "secret" to isSecret(service, sbn),
+             "clearable" to sbn.isClearable,
++            "rings" to (sbn.key in rings),
+             // The sending app's own buttons; "reply" marks one that takes typed text.
+             "actions" to (sbn.notification.actions?.mapIndexedNotNull { i, a ->
+               val label = a.title?.toString()
+@@ -179,6 +192,23 @@ class NotificationCenterService : NotificationListenerService() {
+         .sortedByDescending { it["postTime"] as Double }
+     }
+ 
++    /** An alarm sounds, and nothing on the phone says whose it is. */
++    private fun unseen(context: Context): Map<String, Any?> {
++      val clock = Ringing.clock(context)
++      return mapOf(
++        "key" to Ringing.KEY,
++        "packageName" to clock,
++        "appName" to (if (clock.isEmpty()) "Clock" else appLabel(context, clock)),
++        "title" to "An alarm is ringing",
++        "text" to "Tap to open the clock",
++        "postTime" to System.currentTimeMillis().toDouble(),
++        "secret" to false,
++        "clearable" to false,
++        "rings" to true,
++        "actions" to (if (Ringing.mayStop(context)) listOf(mapOf("index" to 0, "title" to "Stop", "reply" to false)) else emptyList()),
++      )
++    }
++
+     /** Clears it from the phone, as swiping it away in Android's own panel does. */
+     fun dismiss(key: String): Boolean {
+       val service = instance ?: return false
+@@ -187,6 +217,7 @@ class NotificationCenterService : NotificationListenerService() {
+ 
+     /** Presses one of the notification's own buttons; [reply] is the typed answer for one that takes text. */
+     fun act(context: Context, key: String, index: Int, reply: String): Boolean {
++      if (key == Ringing.KEY) return true.also { Ringing.stop(context) }
+       val service = instance ?: return false
+       val sbn = runCatching { service.activeNotifications.firstOrNull { it.key == key } }.getOrNull() ?: return false
+       val action = sbn.notification.actions?.getOrNull(index) ?: return false
+@@ -216,6 +247,7 @@ class NotificationCenterService : NotificationListenerService() {
+ 
+     /** What tapping it would do, or its app when it has no tap of its own; null when there is neither. */
+     fun opener(context: Context, key: String): ((Context) -> Unit)? {
++      if (key == Ringing.KEY) return { from -> Ringing.open(from) }
+       val service = instance ?: return null
+       val sbn = runCatching { service.activeNotifications.firstOrNull { it.key == key } }.getOrNull() ?: return null
+       val tap = sbn.notification.contentIntent
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/PanelActivity.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/PanelActivity.kt
+index 07775ed..3838f76 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/PanelActivity.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/PanelActivity.kt
+@@ -313,7 +313,8 @@ class PanelActivity : ReactActivity() {
+     const val VOLUME = "volume"
+     /** What the one in front shows. */
+     val shows get() = wanted
+-    private const val BLUR_STEPS = 24
++    /** Each one is a call to the system on the thread that draws, in the very moment the page comes in: more of them made it stutter. */
++    private const val BLUR_STEPS = 8
+     /** When it is said again: each so long after the one before (`settle`). */
+     private val AGAIN_AFTER_MS = longArrayOf(180, 200, 900, 300, 2000, 300, 4000, 300)
+     /** One that was asked for and has still not come after this long does not come any more. */
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Ringing.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Ringing.kt
+new file mode 100644
+index 0000000..7f58ac3
+--- /dev/null
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Ringing.kt
+@@ -0,0 +1,165 @@
++package expo.modules.launcherkit
++
++import android.app.Notification
++import android.content.Context
++import android.content.Intent
++import android.media.AudioAttributes
++import android.media.AudioManager
++import android.media.AudioPlaybackConfiguration
++import android.os.Build
++import android.os.Handler
++import android.os.Looper
++import android.provider.AlarmClock
++import android.service.notification.StatusBarNotification
++import android.util.Log
++import kotlin.math.abs
++
++/**
++ * Whether an alarm or a timer rings at this moment, and which notification is its own. Android tells every app what kind of sound
++ * is being played, though not by whom: that is worked out from the notifications. One that rings without any notification is
++ * told of all the same, so that it can be found and stopped (the owner, 30 Dec: "alarm is ringing but it is not showing").
++ */
++internal object Ringing {
++  private const val TAG = "PhoneThemes"
++  /** For the one that is made up where the phone has none. */
++  const val KEY = "launcherkit.ringing"
++  /** An app that plays its sound over and over stops for a moment in between. */
++  private const val PAUSE_MS = 1600L
++  /** So long its app may take to put up its notification. */
++  private const val ALONE_MS = 1500L
++  private const val TOGETHER_MS = 5000L
++  private const val STILL_MS = 2500L
++  private val CLOCK = Regex("clock|alarm|timer", RegexOption.IGNORE_CASE)
++  val ENDS = Regex("\\b(dismiss|stop|silence|turn off|i.?m up)\\b", RegexOption.IGNORE_CASE)
++
++  private val main = Handler(Looper.getMainLooper())
++  private var audio: AudioManager? = null
++  private var hears: AudioManager.AudioPlaybackCallback? = null
++
++  /** An alarm sounds. */
++  @Volatile var on = false
++    private set
++  /** It has done so for a moment: a notification would be there by now. */
++  @Volatile var alone = false
++    private set
++  /** When it began, by the clock on the wall. */
++  @Volatile private var began = 0L
++
++  fun watch(context: Context) {
++    if (hears != null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
++    val manager = context.applicationContext.getSystemService(AudioManager::class.java) ?: return
++    val callback = object : AudioManager.AudioPlaybackCallback() {
++      override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) = heard(configs.orEmpty())
++    }
++    runCatching {
++      manager.registerAudioPlaybackCallback(callback, main)
++      audio = manager
++      hears = callback
++      main.post { runCatching { heard(manager.activePlaybackConfigurations) } }
++    }
++  }
++
++  fun leave() {
++    hears?.let { runCatching { audio?.unregisterAudioPlaybackCallback(it) } }
++    hears = null
++    main.removeCallbacks(ended)
++    main.removeCallbacks(nobody)
++    on = false
++    alone = false
++  }
++
++  private fun heard(configs: List<AudioPlaybackConfiguration>) {
++    val sounds = configs.any { it.audioAttributes.usage == AudioAttributes.USAGE_ALARM }
++    if (!sounds) {
++      if (on) main.postDelayed(ended, PAUSE_MS)
++      return
++    }
++    main.removeCallbacks(ended)
++    if (on) return
++    on = true
++    began = System.currentTimeMillis()
++    main.postDelayed(nobody, ALONE_MS)
++    bringBack()
++    changed()
++  }
++
++  private val ended = Runnable {
++    on = false
++    alone = false
++    main.removeCallbacks(nobody)
++    changed()
++  }
++
++  private val nobody = Runnable {
++    alone = true
++    changed()
++  }
++
++  private fun changed() {
++    Running.current?.read()
++    NotificationCenterService.again()
++  }
++
++  /** What belongs to an alarm by the look of it, whether it rings or not. */
++  private fun isAlarm(sbn: StatusBarNotification): Boolean {
++    val n = sbn.notification
++    if (n.category == Notification.CATEGORY_CALL || n.category == Notification.CATEGORY_TRANSPORT) return false
++    return n.category == Notification.CATEGORY_ALARM || n.flags and Notification.FLAG_INSISTENT != 0 ||
++      (!sbn.isClearable && (n.fullScreenIntent != null || CLOCK.containsMatchIn(sbn.packageName)))
++  }
++
++  private fun ends(n: Notification) = n.actions.orEmpty().any { it.title != null && ENDS.containsMatchIn(it.title) }
++
++  /** The notification of what rings now. */
++  fun isIt(sbn: StatusBarNotification): Boolean {
++    val n = sbn.notification
++    if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0 || !isAlarm(sbn) && !(on && abs(sbn.postTime - began) < TOGETHER_MS)) return false
++    if (n.category == Notification.CATEGORY_CALL || n.category == Notification.CATEGORY_TRANSPORT) return false
++    val screen = n.fullScreenIntent != null
++    val alarm = n.category == Notification.CATEGORY_ALARM
++    // It may only shake the phone: then it says so itself, with a screen of its own and a button that ends it.
++    if (alarm && screen && !sbn.isClearable && ends(n)) return true
++    if (!on) return false
++    // One that still counts down is another one.
++    if (n.extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN) && n.`when` > System.currentTimeMillis() + 1000) return false
++    if (n.flags and Notification.FLAG_INSISTENT != 0 || (screen && isAlarm(sbn))) return true
++    if (ends(n) && (alarm || (!sbn.isClearable && CLOCK.containsMatchIn(sbn.packageName)))) return true
++    return abs(sbn.postTime - began) < TOGETHER_MS && (screen || alarm || (!sbn.isClearable && ends(n)))
++  }
++
++  /**
++   * As long as one is hidden for a while, Android passes over everything its app posts under the same number: the next alarm rang
++   * unseen. The launcher hid some for a day when they were swiped away. They come back with what they say now; one whose app
++   * has taken it away in the meantime does not.
++   */
++  fun bringBack() {
++    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
++    val service = NotificationCenterService.instance ?: return
++    runCatching {
++      val hidden = service.snoozedNotifications.orEmpty().filter { !it.isClearable && isAlarm(it) }
++      hidden.forEach { service.snoozeNotification(it.key, 100L) }
++      if (hidden.isNotEmpty()) Log.w(TAG, "Alarm: ${hidden.size} hidden brought back")
++    }.onFailure { Log.w(TAG, "Alarm: none brought back (${it.javaClass.simpleName})") }
++  }
++
++  // ---- One without a notification ----
++
++  private fun shows() = Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
++  private fun stops() = Intent(AlarmClock.ACTION_DISMISS_ALARM).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
++
++  /** The phone's clock. */
++  fun clock(context: Context): String =
++    runCatching { shows().resolveActivity(context.packageManager)?.packageName }.getOrNull()?.takeIf { it != "android" }.orEmpty()
++
++  fun mayStop(context: Context) = Build.VERSION.SDK_INT >= 23 && runCatching { stops().resolveActivity(context.packageManager) != null }.getOrDefault(false)
++
++  fun open(context: Context) {
++    runCatching { context.startActivity(shows()) }.onFailure { Log.w(TAG, "Alarm: no clock to open (${it.javaClass.simpleName})") }
++  }
++
++  /** Android's own way to ask the clock. Rings it on after that, the clock is opened, to be stopped there. */
++  fun stop(context: Context) {
++    runCatching { context.startActivity(stops()) }
++    main.postDelayed({ if (on) open(context) }, STILL_MS)
++  }
++}
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Running.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Running.kt
+index d387d1e..bf4aa09 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Running.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Running.kt
+@@ -170,8 +170,9 @@ internal class Running(private val context: Context, private val told: Told) {
+     // A timer is wanted in the pill also where the clock keeps it out of the status bar.
+     val clock = isClock(sbn)
+     unread = ""
+-    val act = if ((seen || (clock && weight == NotificationManager.IMPORTANCE_MIN)) && !media) runCatching { actOf(sbn, app, weight) }
+-      .onFailure { Log.w(TAG, "Pill: ${sbn.packageName} not read (${it.javaClass.simpleName})") }.getOrNull()?.takeIf { seen || it.timed } else null
++    val alarm = Ringing.isIt(sbn)
++    val act = if ((seen || alarm || (clock && weight == NotificationManager.IMPORTANCE_MIN)) && !media) runCatching { actOf(sbn, app, weight) }
++      .onFailure { Log.w(TAG, "Pill: ${sbn.packageName} not read (${it.javaClass.simpleName})") }.getOrNull()?.takeIf { seen || it.timed || it.alarm } else null
+     if (clock) tellOfClock(sbn, act)
+     // The same thing goes on: it does not begin anew with every word its app changes.
+     val since = before?.takeIf { it.act?.id == act?.id }?.since ?: SystemClock.elapsedRealtime()
+@@ -249,6 +250,7 @@ internal class Running(private val context: Context, private val told: Told) {
+     if (call && !rings && (x.getBoolean("pt.ringing") || x.getBoolean("pt.screenShowing") || (callType == 0 && n.fullScreenIntent != null))) return null
+     val recording = own && channel in RECORDINGS
+     val talk = call || rings
++    val alarm = !talk && Ringing.isIt(sbn)
+     if (own && !talk && !recording) return null
+ 
+     val live = Build.VERSION.SDK_INT >= 36 && ongoing && (n.flags and Notification.FLAG_PROMOTED_ONGOING != 0 || x.getBoolean("android.requestPromotedOngoing"))
+@@ -256,13 +258,14 @@ internal class Running(private val context: Context, private val told: Told) {
+     a.app = app
+     a.call = talk
+     a.rings = rings
+-    if (rings) a.value = "Ringing"
++    a.alarm = alarm
++    if (rings || alarm) a.value = "Ringing"
+     a.title = line(x, Notification.EXTRA_TITLE, Notification.EXTRA_TITLE_BIG)
+     a.text = line(x, Notification.EXTRA_TEXT, Notification.EXTRA_BIG_TEXT, Notification.EXTRA_SUB_TEXT)
+     if (Build.VERSION.SDK_INT >= 36 && ongoing) Newest.read(context, n, a)
+ 
+-    // A clock Android counts by itself.
+-    if (!a.timed && !rings && (ongoing || clock) && x.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER) && n.`when` > 0) {
++    // A clock Android counts by itself. That of an alarm says how long it has been ringing at most: that it rings is what counts.
++    if (!a.timed && !rings && !alarm && (ongoing || clock) && x.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER) && n.`when` > 0) {
+       a.clock = SystemClock.elapsedRealtime() + n.`when` - System.currentTimeMillis()
+       a.down = x.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN)
+     }
+@@ -273,7 +276,7 @@ internal class Running(private val context: Context, private val told: Told) {
+       else if (most > 0 && at in 0 until most) a.part = at / most.toFloat()
+     }
+     // Drawn by the app itself: its clock, its bar and its words are in its own little page.
+-    val drawn = if (!rings && (ongoing || clock) && !a.timed && a.part < 0) drawn(sbn) else null
++    val drawn = if (!rings && !alarm && (ongoing || clock) && !a.timed && a.part < 0) drawn(sbn) else null
+     if (drawn != null) {
+       if (drawn.clock != 0L) {
+         a.down = drawn.down
+@@ -293,18 +296,18 @@ internal class Running(private val context: Context, private val told: Told) {
+     val guides = ongoing && n.category == Notification.CATEGORY_NAVIGATION
+     // The score is what counts in a match, not how long it has been played, and on the way how long it still takes.
+     val other = guides || PLAYED.containsMatchIn(all) || ON_THE_WAY.containsMatchIn(all)
+-    if (!a.timed && !talk && (clock || (ongoing && a.part < 0 && !other))) read(sbn, said, a)
++    if (!a.timed && !talk && !alarm && (clock || (ongoing && a.part < 0 && !other))) read(sbn, said, a)
+     if (head && !a.timed) return null
+     // How many steps were walked today is no load that will be done.
+     if (!a.timed && a.steps == 0 && !live && a.part >= 0 && STEPS_WALKED.containsMatchIn(all)) return null
+ 
+     if (a.value.isEmpty() && !a.timed && !talk && ongoing && (a.part < 0 || a.steps > 0)) a.value = valueIn(said, all, guides || live || a.steps > 0)
+     val kind = ongoing && (guides || n.category in KINDS || (clock && TIMERS.containsMatchIn(all)))
+-    if (!(talk || recording || a.timed || a.part >= 0 || a.busy || a.value.isNotEmpty() || live || kind)) return null
++    if (!(talk || alarm || recording || a.timed || a.part >= 0 || a.busy || a.value.isNotEmpty() || live || kind)) return null
+ 
+     a.kind = when {
+       talk -> "calls"
+-      recording || a.timed -> "timers"
++      recording || alarm || a.timed -> "timers"
+       guides -> "directions"
+       a.steps == 0 && !live && (a.part >= 0 || a.busy) -> "downloads"
+       else -> "live"
+@@ -313,10 +316,11 @@ internal class Running(private val context: Context, private val told: Told) {
+     a.id = app + when {
+       recording -> "/recording"
+       talk -> "/call"
++      alarm -> "/alarm"
+       a.timed -> if (a.down) "/timer" else "/clock"
+       else -> ""
+     }
+-    a.loud = weight >= NotificationManager.IMPORTANCE_DEFAULT || talk || a.timed || live || a.steps > 0
++    a.loud = weight >= NotificationManager.IMPORTANCE_DEFAULT || talk || alarm || a.timed || live || a.steps > 0
+     // "200 m" is what the pill says already: what is to be done there is the title then.
+     if (a.value.isNotEmpty() && a.title.equals(a.value, true)) {
+       a.title = a.text
+@@ -336,7 +340,7 @@ internal class Running(private val context: Context, private val told: Told) {
+     a.colour = if (recording) AppIcons.onBlack(RED) else if (rings) GREEN else colourOf(app, n)
+     if (a.steps > 0 && a.who == null) a.who = n.smallIcon?.loadDrawable(context)?.takeIf { AppIcons.look(it).kind == AppIcons.Kind.SHAPE }?.let { Pic(AppIcons.silhouette(it, (17 * density).toInt())) }
+     a.keys = if (recording && channel == "screen-recording") listOf(Act.Key("Stop", true) { ScreenRecordService.stop(context) })
+-    else if (rings) ringKeys(n) else keysOf(n, call).ifEmpty { if (ongoing && recorder(sbn.packageName)) recorderKeys(sbn, a) else emptyList() }
++    else if (rings) ringKeys(n) else if (alarm) alarmKeys(n) else keysOf(n, call).ifEmpty { if (ongoing && recorder(sbn.packageName)) recorderKeys(sbn, a) else emptyList() }
+     // A tap on the launcher's own recording stops it: only its button may.
+     a.open = if (recording) null else ({ open(n, sbn.packageName) })
+     return a
+@@ -505,6 +509,37 @@ internal class Running(private val context: Context, private val told: Told) {
+     return listOfNotNull(no?.let { key("Decline", true, it) }, yes?.let { Act.Key("Answer", green = true) { send(it) } })
+   }
+ 
++  /** Snooze, and at the end the one that stops it, red. */
++  private fun alarmKeys(n: Notification): List<Act.Key> {
++    val all = n.actions.orEmpty().filter { !it.title.isNullOrBlank() && it.actionIntent != null && it.remoteInputs.isNullOrEmpty() }
++    val end = all.firstOrNull { Ringing.ENDS.containsMatchIn(it.title) }
++    return all.filter { it !== end }.take(2).map { key(it.title.toString(), false, it.actionIntent) } + listOfNotNull(end?.let { key(it.title.toString(), true, it.actionIntent) })
++  }
++
++  /** An alarm sounds, and no notification says whose it is. */
++  private fun unseenAlarm(): Act {
++    val app = Ringing.clock(context)
++    val a = Act("$app/alarm")
++    a.app = app
++    a.kind = "timers"
++    a.alarm = true
++    a.value = "Ringing"
++    a.title = "An alarm is ringing"
++    a.text = "Tap to open the clock"
++    if (app.isNotEmpty()) a.icon = tileOf(app)
++    a.colour = colours.getOrPut(app) { AppIcons.onBlack((if (app.isNotEmpty() && AppIcons.isKnown(context, app)) AppIcons.of(context, app, smallSize) else null)?.let(AppIcons::vivid) ?: Color.WHITE) }
++    a.keys = if (Ringing.mayStop(context)) listOf(Act.Key("Stop", true) {
++      OwnScreens.strip?.fold()
++      Ringing.stop(context)
++    }) else emptyList()
++    a.open = {
++      OwnScreens.strip?.fold()
++      Ringing.open(context)
++    }
++    a.since = SystemClock.elapsedRealtime()
++    return a
++  }
++
+   private fun key(words: String, red: Boolean, press: PendingIntent) = Act.Key(words, red) { send(press) }
+ 
+   /** The phone's own screen recorder. */
+@@ -723,7 +758,7 @@ internal class Running(private val context: Context, private val told: Told) {
+     val byId = LinkedHashMap<String, Act>()
+     for ((_, note) in notes.entries.sortedBy { it.value.since }) {
+       val a = note.act ?: continue
+-      if (a.app in hidden || !look.shows(a.kind)) continue
++      if (a.app in hidden || (!look.shows(a.kind) && !a.alarm)) continue
+       a.since = note.since
+       // The app writes this clock itself and has stopped doing so: it stands still where it was last seen.
+       if (a.written > 0 && a.clock != 0L) {
+@@ -737,13 +772,14 @@ internal class Running(private val context: Context, private val told: Told) {
+       // Over again in a moment: not worth a look.
+       val wait = when {
+         // Another app's banner has it for the first moments.
+-        a.rings && a.app != RecentsOverride.DIALER -> BANNER_MS
++        (a.rings && a.app != RecentsOverride.DIALER) || a.alarm -> BANNER_MS
+         quiet || a.call || a.timed || a.value.isNotEmpty() -> 0L
+         a.busy && a.part < 0 -> 2000L
+         else -> 400L
+       } - (now - note.since)
+       if (wait > 0) again(wait) else byId[a.id] = a.also { byId[a.id]?.let { before -> it.since = before.since } }
+     }
++    if (Ringing.on && Ringing.alone && notes.values.none { it.act?.alarm == true }) unseenAlarm().let { if (it.app !in hidden) byId[it.id] = it }
+     val song = if (look.shows("music")) music()?.takeIf { it.app !in hidden } else null
+     val acts = (byId.values + listOfNotNull(song)).sortedBy { it.since }
+     remember(acts)
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
+index 8b633de..764308c 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
+@@ -293,9 +293,9 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+     show(quiet)
+   }
+ 
+-  /** A call whose own app is in front fills the screen there already. */
++  /** A call or an alarm whose own app is in front fills the screen there already. */
+   private fun show(quiet: Boolean) {
+-    island.set(all.filter { !(it.call && it.app == app) }, quiet)
++    island.set(all.filter { !((it.call || it.alarm) && it.app == app) }, quiet)
+     touchable()
+   }
+ 

@@ -3,7 +3,16 @@
 Native changes need a new APK (they change the runtime fingerprint). Until the owner approves a build they are kept here as
 patches: `git apply pending/<name>.patch`, then delete the file.
 
-Nothing is parked at the moment.
+**Parked now: `lock-cover-and-alarm.patch`** (compiled, never tried on a phone; the owner has been asked for the build). Its JavaScript is in the code already and does nothing without it.
+
+- **Android's own lock screen** (owner, films 8602 and 8603: "this android default lockscreen is coming some times ... must"). No app can switch a secure lock off. In the film the screen is off for less than a second,
+  the phone's own lock screen is there at 2.94 s and still at the end, 4.0 s, and the launcher's status bar came over it only at 3.69 s: Android's messages that the screen went off and on
+  came that late, and the lock screen is only started by the first. `LockCover.kt` listens to the display itself, which tells at once, and lays the lock screen's wallpaper over everything until
+  `LockScreenActivity` has drawn itself (`up`), then fades. Not on the always-on picture, not in calls, not while an alarm sounds, not over the camera or the PIN page; 2.5 s at most, then not again for 30 s. It takes no touches.
+  Least certain: a fingerprint read through the glass needs a bright spot, which the cover may hide for the moment it is there. The report has `Lock screen: covered for ... ms`.
+- **A ringing alarm** (`Ringing.kt`): Android tells that an alarm sounds, not whose. `rings` in the list of notifications; in the pill a card that opens by itself five seconds in (Android's own banner has the first moments), with
+  the alarm's Snooze and its stop button in red; one without any notification is made up ("An alarm is ringing", Stop, a tap opens the clock). What an earlier swipe hid for a day is brought back at once.
+- **Centres:** the blur behind them comes in 8 steps, not 24; each is a call to the system on the drawing thread.
 
 ## Openings that lag, an alarm nobody sees, the lock screen's look (30 Dec, 4:33 to 4:50 pm) - air update for the APK with `675f2186`
 

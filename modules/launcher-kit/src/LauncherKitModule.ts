@@ -87,6 +87,8 @@ declare class LauncherKitModule extends NativeModule<{
    * each `key`. An empty key leaves the phone's wallpaper alone. `layers` and `dark` as in setRecentsPicture.
    */
   setPhoneWallpaper?(key: string, layers: string[], dark: number): void;
+  /** How the wallpaper hangs on the lock screen, `layers` and `dark` as in setRecentsPicture: it hides the phone's own lock screen until this one is there. */
+  setLockPicture?(layers: string[], dark: number): void;
   /** The launcher's recent apps are drawn: lifts the cover that hid the change. */
   recentsShown?(): void;
   hasUsageAccess?(): boolean;

@@ -2,15 +2,19 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 
 import { shadeOf } from '../src/scenery';
-import { layersOf, tellPhoneWallpaper } from '../src/wallpaper/phone';
+import { layersOf, tellLockPicture, tellPhoneWallpaper } from '../src/wallpaper/phone';
 import { placeOf, wallpaperById } from '../src/wallpaper/wallpapers';
 
 const mockSet = jest.fn();
+const mockLock = jest.fn();
 let mockHas = true;
 jest.mock('../modules/launcher-kit', () => ({
   LauncherKit: {
     get setPhoneWallpaper() {
       return mockHas ? mockSet : undefined;
+    },
+    get setLockPicture() {
+      return mockHas ? mockLock : undefined;
     },
   },
 }));
@@ -20,6 +24,7 @@ const screen = { width: 360, height: 791 };
 
 beforeEach(() => {
   mockSet.mockClear();
+  mockLock.mockClear();
   mockHas = true;
 });
 
@@ -51,6 +56,24 @@ test('switched off, the phone’s wallpaper is left alone; an older APK is not a
   expect(mockSet).toHaveBeenCalledWith('', [], 0);
   mockHas = false;
   expect(() => tellPhoneWallpaper({ picture: copper, photo: '' }, screen)).not.toThrow();
+});
+
+test('what hides the phone’s own lock screen hangs just where this one’s wallpaper does', () => {
+  // Lower than on the home screen: it meets the clock.
+  const place = { ...placeOf(copper, 360, 791, { top: 120, foot: 300 }) };
+  tellLockPicture({ picture: copper, photo: '' }, place, 0.2);
+  const [layers, dark] = mockLock.mock.calls[0];
+  expect(dark).toBe(0.2);
+  expect((layers as string[])[0].split('|').slice(1).map(Number)).toEqual([place.left, place.top, place.width, place.height]);
+  expect(layers).toHaveLength(2);
+  tellLockPicture({ picture: null, photo: 'file:///app/lock-1' }, null, 0);
+  expect(mockLock).toHaveBeenLastCalledWith(['file:///app/lock-1'], 0);
+  // Not laid out yet, or an older APK.
+  mockLock.mockClear();
+  tellLockPicture({ picture: copper, photo: '' }, null, 0);
+  mockHas = false;
+  tellLockPicture({ picture: copper, photo: '' }, place, 0);
+  expect(mockLock).not.toHaveBeenCalled();
 });
 
 test('no page of the launcher starts anew as the phone takes its colours from another wallpaper', () => {
