@@ -1,16 +1,17 @@
 # Testing status
 
-**30 Dec, 08:34 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
+**30 Dec, 11:12 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
-**44 of 49 passed**, 0 failed, 5 repaired and to be tried again, 0 being tested, 0 waiting.
+**45 of 51 passed**, 0 failed, 5 repaired and to be tried again, 0 being tested, 1 waiting.
 
-- Now: Recording button and recent apps: air update of 8:04 am. Notification window (3 ways), battery number, volume keys and the flash before recent apps: written, waits for the owner's yes to an APK.
-- Test version: rec13 was the last one on the virtual phone; the look and the glass capsule came after it
+- Now: The owner’s two wishes of the film of 8:29 am: only the theme’s recent apps, and Pause and Stop for the recorder. The final test runs on two virtual phones, then the APK (approved).
+- Test version: final code of 30 Dec, 11 am (foot-7), on two virtual phones with Android 15 and Android’s own launcher switched on
 
 ## Next steps
 
-1. Owner’s yes to an APK with pending/keys-icons-battery-recents.patch
-2. Send the file TESTING.md
+1. Final test on both virtual phones
+2. Commit, push, start the APK build (approved by the owner) and give the link
+3. Preview of the softer look of the whole app; nothing ships before the owner’s yes
 
 ## Computer checks
 
@@ -38,6 +39,7 @@
 | R9 | Menu: Floating window, Split View | ✅ passed | Split View opens two apps; Floating window can only show on a real OPPO phone, there the phone's own is used (30 Dec, 04:16 AM) |
 | R10 | Back, Home, a tap beside the cards, screen off: the list goes | ✅ passed | Back, Home, beside and screen off all passed (30 Dec, 01:56 AM) |
 | R11 | The list from inside another app | 🟡 repaired, try again | rec7: works, bar right; Android's own list showed for a moment before the app: the card stays longer now (30 Dec, 04:49 AM) |
+| R12 | Only the theme’s recent apps, from the home screen and out of any app: Android’s own launcher never gets the finger | ⬜ waiting |  |
 
 ## Opening apps
 
@@ -67,6 +69,7 @@
 | S1 | Every running thing has its symbol: music, timer, call, recording, download, food, directions | ✅ passed |  (30 Dec, 04:16 AM) |
 | S2 | An app without a Home screen icon has a symbol too: bar, pill, card, Notification Center, lock screen | ✅ passed | rec11: symbol on the lock screen too (30 Dec, 06:54 AM) |
 | S3 | The card of the pill and its buttons | ✅ passed |  |
+| S4 | The recorder’s card: Pause, Resume and Stop | ✅ passed | Pause, Resume and Stop reach the stand-in recorder; not tried with ColorOS’s own (30 Dec, 11:12 AM) |
 
 ## Faults in the owner’s three films (30 Dec)
 
@@ -95,55 +98,3 @@
 |---|---|---|---|
 | A1 | The bulk run as a whole: no crash, no “not responding”, no error in the phone’s log | ✅ passed | 12.8 min, 13 steps, no crash and no freeze. The colour comparison did not count: the test was started without the bar’s height |
 | A2 | APK built and its link sent | ✅ passed | Run 52658896758, commit 60ca5a7, fingerprint 06d51865; link sent 7:40 am |
-
-## The bulk run on virtual phone 1 has ended
-
-Seconds since its start, result, what was asked:
-
-```
-242s PASS swipe up and hold opens the list
-270s FAIL a second one, straight after the first
-377s FAIL Close all leaves the locked one locked [], closed ['com.google.android.documentsui', 'com.android.settings', 'com.example.pillbox']
-704s PASS Split View: two apps at once com.google.android.documentsui/com.android.documentsui.files.FilesActivity
-813s PASS over another app: the list takes the place of the phone’s own ['5', 'PhoneThemesRecents', '5', 'PhoneThemesStatusBar']
-836s PASS a card opens its app com.example.pillbox/com.example.pillbox.Front
-902s PASS phone app opens com.phonethemes.launcher/com.mysoftwares.dialer.DialerActivity
-902s PASS the phone app is light, as the phone is 215
-1027s FAIL last one opens com.phonethemes.launcher/com.phonethemes.launcher.MainActivity
-1082s PASS an app opens out of the App Library com.example.pillbox/com.example.pillbox.Front
-1132s PASS notes: the bar is one with the page 3
-1189s PASS controls: the bar is one with the page 3
-1204s PASS after the phone’s own panel: no band 3
-1305s FAIL flight mode on 0
-1307s PASS the phone’s own panel is never seen 0
-1314s FAIL the centre is in front again ttings.Settings$NetworkDashboardActivity
-1344s PASS flight mode off 0
-1345s PASS the phone’s own panel is never seen 0
-1347s FAIL the centre is in front again ttings.Settings$NetworkDashboardActivity
-1427s FAIL the calculator opens com.phonethemes.launcher/expo.modules.launcherkit.PanelActivity
-1495s PASS a message moves nothing
-1844s PASS the arrow shows more
-```
-
-## The bulk run on virtual phone 2 has ended
-
-Seconds since its start, result, what was asked:
-
-```
-388s PASS swipe up and hold opens the list
-413s FAIL a second one, straight after the first
-506s PASS Close all leaves the locked one locked ['com.google.android.documentsui'], closed ['com.android.settings', 'com.example.pillbox', 'launcherk
-777s PASS over another app: the list takes the place of the phone’s own ['5', 'PhoneThemesRecents', '5', 'PhoneThemesStatusBar']
-792s PASS a card opens its app com.example.pillbox/com.example.pillbox.Front
-852s PASS phone app opens com.phonethemes.launcher/com.mysoftwares.dialer.DialerActivity
-852s PASS the phone app is light, as the phone is 215
-980s FAIL an app opens out of the App Library com.phonethemes.launcher/com.phonethemes.launcher.MainActivity
-1067s PASS flight mode on 1
-1068s PASS the phone’s own panel is never seen 0
-1075s PASS the centre is in front again r/expo.modules.launcherkit.PanelActivity
-1114s FAIL flight mode off 1
-1116s PASS the phone’s own panel is never seen 0
-1119s PASS the centre is in front again r/expo.modules.launcherkit.PanelActivity
-1207s PASS the calculator opens com.coloros.calculator/com.example.pillbox.Front
-1287s FAIL a message moves nothing
-```

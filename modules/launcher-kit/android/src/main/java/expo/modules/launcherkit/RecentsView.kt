@@ -90,7 +90,9 @@ internal class RecentsView(context: Context, private val owner: Owner, private v
   private val grow = Spring(0f, 12.5f * pace)
   private val menuOpen = Spring(0f, 17f * pace, 0.84f)
   private val said = Spring(0f, 14f * pace)
-  private val springs = listOf(scroll, back, veil, foot, press, grow, menuOpen, said)
+  /** How far an app has gone on its way home: 1 is small and gone. */
+  private val away = Spring(0f, 11f * pace)
+  private val springs = listOf(scroll, back, veil, foot, press, grow, menuOpen, said, away)
 
   /** The home screen as it was when the finger came down. */
   private var home: Bitmap? = null
@@ -141,6 +143,52 @@ internal class RecentsView(context: Context, private val owner: Owner, private v
   }
   val hasHome get() = home != null
 
+  /** The app in front as it is on the screen: a finger pushes it up from the foot, and it becomes the first card. */
+  private var pushed = false
+  /** Under the finger it is the app itself, not yet a card of a list: its name comes with Close all, and never at a flick home. */
+  private var unnamed: Card? = null
+
+  /** [picture]: that app, point for point; none where Android gives none, or where it is not to be shown. */
+  fun holds(app: Recent, picture: Bitmap?) {
+    val card = Card(app)
+    card.come.put(1f)
+    if (picture != null) card.face = Face(picture)
+    cards += card
+    grown = card
+    unnamed = card
+    pushed = true
+    grow.put(1f)
+    veil.put(1f)
+    back.put(1f)
+    wake()
+  }
+
+  /** The finger is this far up, in dp. */
+  fun follow(up: Float) {
+    if (!pushed || leaving) return
+    grow.go(1 - part((up - 6) / (tall * 0.3f)), 24f * pace)
+    wake()
+  }
+
+  /** Not far enough: the app fills its screen again. */
+  fun fillsAgain(then: () -> Unit) {
+    leaving = true
+    grow.go(1f, 17f * pace)
+    whenAt({ grow.x > 0.99f }, then)
+    wake()
+  }
+
+  /** A flick: the app grows small and goes, and the home screen comes from behind it. */
+  fun goesHome() {
+    leaving = true
+    shut()
+    away.go(1f)
+    grown?.come?.go(0f, 9f * pace)
+    cards.forEach { if (it !== grown) it.come.go(0f, 13f * pace) }
+    foot.go(0f)
+    wake()
+  }
+
   /** The home screen begins to go back. */
   fun recede(to: Float = 1f) {
     if (home == null) veil.go(1f)
@@ -162,11 +210,27 @@ internal class RecentsView(context: Context, private val owner: Owner, private v
   /** [rise]: they come up one after the other; else they are there at once, over the phone's own ones. */
   fun list(apps: List<Recent>, rise: Boolean) {
     loaded = true
-    apps.forEachIndexed { i, app ->
+    // The one that the finger has pushed up is there already, and goes to its place as the first.
+    val before = grown?.takeIf { pushed }
+    before?.let { cards.remove(it) }
+    val same = before?.let { b -> apps.firstOrNull { it.name == b.app.name } }
+    (listOfNotNull(same) + apps.filter { it !== same }).forEachIndexed { i, app ->
       val card = Card(app)
       card.slot.put(i * step)
       if (!rise) card.come.put(1f)
+      if (app === same) {
+        card.come.put(1f)
+        before?.face?.let { if (!app.hidden) card.face = it }
+        grown = card
+        if (unnamed === before) unnamed = card
+      }
       cards += card
+    }
+    if (before != null) {
+      // No app of the list (a page of the phone's own): its picture goes.
+      if (same == null) { before.gone = true; before.come.go(0f, 12f * pace); cards += before }
+      grow.go(0f, 13f * pace)
+      whenAt({ grow.x < 0.006f }) { if (grow.goal == 0f) { grown = null; pushed = false } }
     }
     if (rise) {
       veil.go(1f)
@@ -334,7 +398,7 @@ internal class RecentsView(context: Context, private val owner: Owner, private v
     var moves = false
     for (s in springs) if (s.step(dt, calm)) moves = true
     for (c in cards) for (s in c.springs) if (s.step(dt, calm)) moves = true
-    cards.removeAll { it.gone && it !== picking && it.lift.x < -(top + cardH) }
+    cards.removeAll { it.gone && it !== picking && (it.lift.x < -(top + cardH) || it.come.goal == 0f && it.come.x < 0.01f && it !== grown) }
     if (home != null && back.x > 0.995f) home = null
     invalidate()
     val met = waits.filter { !moves || it.met() }
@@ -721,14 +785,19 @@ internal class RecentsView(context: Context, private val owner: Owner, private v
     if (loaded && here.isEmpty() && picking == null) drawNone(canvas, part(foot.x))
     drawPill(canvas, 1 - part(g * 2))
     drawSaid(canvas)
-    line?.let {
-      plain.color = ink(Color.WHITE, 0.92f * (if (home != null) 1f else part(veil.x)) * (1 - g))
-      canvas.drawRoundRect(it, it.height() / 2, it.height() / 2, plain)
-    }
+    if (!pushed) drawLine(canvas, Color.WHITE, 1 - g)
     grown?.let { drawCard(canvas, it, 1f) }
+    // Over a light page the phone's line is dark.
+    if (pushed) drawLine(canvas, if (g > 0.86f && light(page)) 0xFF1B1B1F.toInt() else Color.WHITE, 1 - part(away.x * 2))
     menu?.let { drawMenu(canvas, it) }
     canvas.restore()
   }
+
+  private fun drawLine(canvas: Canvas, colour: Int, strength: Float) = line?.let {
+    plain.color = ink(colour, 0.92f * (if (home != null) 1f else part(veil.x)) * strength)
+    canvas.drawRoundRect(it, it.height() / 2, it.height() / 2, plain)
+  }
+  private fun light(c: Int) = if (c == 0) !night else (Color.red(c) * 299 + Color.green(c) * 587 + Color.blue(c) * 114) / 1000 > 140
 
   /** The home screen goes back a little and melts into the soft picture of its wallpaper. */
   private fun drawHome(canvas: Canvas, picture: Bitmap) {
@@ -781,7 +850,7 @@ internal class RecentsView(context: Context, private val owner: Owner, private v
       round = between(ROUND, 18f, g)
     } else if (g > 0f) {
       at.set(between(at.left, 0f, g), between(at.top, 0f, g), between(at.right, wide, g), between(at.bottom, tall, g))
-      round = between(ROUND, 0f, part((g - 0.55f) / 0.45f))
+      round = if (pushed) between(ROUND, 0f, part((g - 0.93f) / 0.07f)) else between(ROUND, 0f, part((g - 0.55f) / 0.45f))
     }
     val icon = origin
     // As the icon itself: its own shape, and nothing around it.
@@ -789,6 +858,13 @@ internal class RecentsView(context: Context, private val owner: Owner, private v
       at.set(between(icon.left, 0f, g), between(icon.top, 0f, g), between(icon.right, wide, g), between(icon.bottom, tall, g))
       round = between(icon.width() * corner, 34f, part(g * 1.6f)) * (1 - part((g - 0.72f) / 0.28f))
       a *= part(g * 14)
+    }
+    if (c === grown && away.x > 0f) {
+      val k = 1 - 0.62f * part(away.x)
+      val (mx, my) = at.centerX() to at.centerY() + 40 * part(away.x)
+      val (hw, hh) = at.width() / 2 * k to at.height() / 2 * k
+      at.set(mx - hw, my - hh, mx + hw, my + hh)
+      round = max(round, 30f * part(away.x * 4))
     }
     // Its shadow.
     paint.shader = null
@@ -828,7 +904,9 @@ internal class RecentsView(context: Context, private val owner: Owner, private v
       canvas.drawRoundRect(at, round, round, plain)
     }
     // Over it, where the name stays while the card is pulled down: the lock that this closes or opens.
-    val head = a0 * (1 - part(near * 2.3f)) * (1 - part(g * 2.4f)) * if (up < 0) 1 - part(-up / 150f) else 1f
+    val head = a0 * (1 - part(near * 2.3f)) * (1 - part(g * 2.4f)) * (if (up < 0) 1 - part(-up / 150f) else 1f) *
+      if (c === unnamed) part(foot.x) else 1f
+    if (c === unnamed && foot.x > 0.98f) unnamed = null
     if (up > 2 && c === held || up > 8) drawLock(canvas, c, x0, up, a0 * (1 - g))
     if (head > 0.01f) drawHead(canvas, c, x0, (if (up < 0) up else 0f) + (1 - come) * RISE, head)
   }

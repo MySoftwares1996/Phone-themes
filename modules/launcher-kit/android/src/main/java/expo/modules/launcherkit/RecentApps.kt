@@ -47,7 +47,7 @@ internal object RecentApps : RecentsView.Owner {
   private val worker by lazy { Executors.newSingleThreadExecutor() }
   /** The picture of the home screen has a thread of its own: behind the reading of the apps it came too late for the finger. */
   private val painter by lazy { Executors.newSingleThreadExecutor { Thread(it, "recents-picture").apply { priority = Thread.MAX_PRIORITY } } }
-  private var state = State.AWAY
+  @Volatile private var state = State.AWAY
   private var view: RecentsView? = null
   private var service: LockScreenService? = null
   /** Counts the times it was opened: an answer for the time before is not for this one. */
@@ -72,7 +72,13 @@ internal object RecentApps : RecentsView.Owner {
   /** Not the list, but an app on its way out of its icon. */
   private var growing = false
   /** Not to be opened until then: the phone's own list is needed. */
-  private var pausedUntil = 0L
+  @Volatile private var pausedUntil = 0L
+
+  /** The app that a finger pushes up from the foot of its own screen, or was pushed up. */
+  private var over: String? = null
+  /** It came by a finger that the phone knew nothing of (HomeEdge.taken): its own list is not open. */
+  private var quietly = false
+  private var summoned = 0L
 
   val isUp get() = state == State.PEEK || state == State.OPEN
 
@@ -85,6 +91,8 @@ internal object RecentApps : RecentsView.Owner {
 
   private class Watch(val x: Float, val y: Float, val wide: Int, val tall: Int) {
     var ours = false
+    /** It goes along the edge, and the phone may know nothing of it. */
+    var along = false
     var still = 0f
     var stillSince = 0L
   }
@@ -138,7 +146,12 @@ internal object RecentApps : RecentsView.Owner {
         val aside = abs(e.rawX - w.x) / d
         if (!w.ours) {
           // Along the edge the phone goes from app to app.
-          if (aside > up && aside > START) { forget(); return false }
+          if (w.along) return false
+          if (aside > up && aside > START) {
+            forget()
+            watch = w.also { it.along = true }
+            return false
+          }
           if (up < START) return false
           w.ours = true
           stop()
@@ -157,6 +170,7 @@ internal object RecentApps : RecentsView.Owner {
       MotionEvent.ACTION_CANCEL -> {
         val w = watch ?: return false
         watch = null
+        if (w.along) return false
         if (w.ours) return true
         val up = (w.y - e.rawY) / d
         if (up > 1.5f && abs(e.rawX - w.x) / d <= up) peek() else forget()
@@ -165,9 +179,17 @@ internal object RecentApps : RecentsView.Owner {
       MotionEvent.ACTION_UP -> {
         val w = watch ?: return false
         watch = null
+        if (w.along) {
+          if (HomeEdge.taken && (e.rawX - w.x) / d > 60) LockScreenService.instance?.let { before(it, false) }
+          return false
+        }
         if (!w.ours) { forget(); return false }
         main.removeCallbacks(rested)
-        if (state == State.PEEK) giveUp()
+        if (state == State.PEEK) {
+          giveUp()
+          // The phone has heard nothing of this flick: the home screen is told of it here, as by its Home button.
+          if (HomeEdge.taken) goHome(quiet = false)
+        }
         return true
       }
     }
@@ -175,6 +197,239 @@ internal object RecentApps : RecentsView.Owner {
   }
 
   private val rested = Runnable { if (state == State.PEEK) rise() }
+
+  // ---- The finger at the foot of any other app ----
+
+  private class Push(val x: Float, val y: Float) {
+    var ours = false
+    /** Not for this list: it goes sideways, or something else is up. */
+    var not = false
+    /** The phone has the finger now: nothing more is heard of it. */
+    var blind = false
+    var up = 0f
+    var still = 0f
+    var stillSince = 0L
+    var speed = 0f
+    val tracker: android.view.VelocityTracker = android.view.VelocityTracker.obtain()
+  }
+  private var push: Push? = null
+  private var whole: Bitmap? = null
+  private var shownAt = 0L
+
+  /** Asked on the thread of the strip at the foot: whether a finger that comes down now may become the list. */
+  fun willing() = SystemClock.uptimeMillis() >= pausedUntil && (state == State.AWAY || state == State.READY || state == State.LEAVES)
+
+  /**
+   * How long the finger may lie there before it is taken from the phone: not at all. Taken only once it goes up, a fast flick
+   * was lost to the phone's launcher now and then (tried on two phones side by side). Less than nothing: only as it goes up.
+   */
+  fun haste(own: Context): Long = tune(own).optLong("ahead", 0L)
+
+  /** Every touch on the strip at the foot, while another app is in front. */
+  fun foot(e: MotionEvent) {
+    val own = LockScreenService.instance ?: return
+    val d = own.resources.displayMetrics.density
+    when (e.actionMasked) {
+      MotionEvent.ACTION_DOWN -> {
+        val p = Push(e.rawX, e.rawY)
+        push = p
+        p.tracker.addMovement(e)
+        // Back so soon: the one that goes makes room for this one.
+        if (state == State.LEAVES || state == State.READY) remove()
+        if (state != State.AWAY || SystemClock.uptimeMillis() < pausedUntil || !tune(own).optBoolean("own", true)) {
+          Log.w(TAG, "recents: a finger at the foot, but still $state")
+          p.not = true
+          return
+        }
+        prepareApp(own)
+      }
+      MotionEvent.ACTION_POINTER_DOWN -> push?.let { if (!it.ours) { it.not = true; forget() } }
+      MotionEvent.ACTION_MOVE -> {
+        val p = push ?: return
+        p.tracker.addMovement(e)
+        if (p.not) return
+        val up = (p.y - e.rawY) / d
+        val aside = abs(e.rawX - p.x) / d
+        p.up = up
+        if (!p.ours) {
+          if (aside > up && aside > START) { p.not = true; forget(); return }
+          if (up < START) return
+          p.ours = true
+          peekApp(own)
+        }
+        if (state != State.PEEK) return
+        view?.follow(up)
+        if (up > 48) {
+          val now = SystemClock.uptimeMillis()
+          if (abs(up - p.still) > 7) { p.still = up; p.stillSince = now }
+          main.removeCallbacks(rested)
+          main.postDelayed(rested, REST - (now - p.stillSince).coerceIn(0, REST))
+        } else main.removeCallbacks(rested)
+      }
+      MotionEvent.ACTION_CANCEL -> {
+        val p = push ?: return
+        speedOf(p, d)
+        if (p.not) return done(p)
+        if (!p.ours) {
+          if (p.up < TAKE) { forget(); return done(p) }
+          p.ours = true
+          peekApp(own)
+        }
+        if (state == State.PEEK) alone(own, p) else done(p)
+      }
+      MotionEvent.ACTION_UP -> {
+        val p = push ?: return
+        p.tracker.addMovement(e)
+        speedOf(p, d)
+        val dx = (e.rawX - p.x) / d
+        done(p)
+        if (p.not) { if (HomeEdge.taken && (dx > 60 || dx < -60 && SystemClock.uptimeMillis() - switched < 10_000)) before(own, dx < 0); return }
+        if (!p.ours) {
+          forget()
+          if (HomeEdge.isTap(e, p.x, p.y, d)) HomeEdge.pass(p.x, p.y)
+          return
+        }
+        main.removeCallbacks(rested)
+        if (state != State.PEEK) return
+        // Pushed back down, or hardly up at all: it stays where it was. All else is the way home.
+        if (p.speed > 250 || p.up < 40 && p.speed > -350) stays() else homeward()
+      }
+    }
+  }
+
+  /** Upwards is less than nothing, in dp a second. */
+  private fun speedOf(p: Push, d: Float) { p.tracker.computeCurrentVelocity(1000); p.speed = p.tracker.yVelocity / d }
+  private fun done(p: Push) { p.tracker.recycle(); if (push === p) push = null }
+
+  /** The finger on the first millimetre: the window is made, the app pictured, the list read. */
+  private fun prepareApp(own: LockScreenService) {
+    if (!add(own)) return
+    state = State.READY
+    val at = turn
+    beneath = false
+    fromHome = false
+    whole = null
+    shownAt = 0L
+    over = if (OwnScreens.front?.javaClass?.simpleName == "DialerActivity") RecentsOverride.DIALER else OwnScreens.strip?.inFront
+    view?.page = over?.let { OwnScreens.strip?.colourOf(it) } ?: 0
+    OwnScreens.strip?.whole({ picture -> if (at == turn) { whole = picture; if (state == State.PEEK) shows(own) } })
+    read(own, at)
+    main.postDelayed(unused, 1600)
+  }
+
+  private fun peekApp(own: LockScreenService) {
+    if (state == State.AWAY) prepareApp(own)
+    if (state != State.READY) return
+    state = State.PEEK
+    began = SystemClock.uptimeMillis()
+    guessed = true
+    main.removeCallbacks(unused)
+    val at = turn
+    if (whole != null) shows(own) else main.postDelayed({ if (at == turn && state == State.PEEK) shows(own) }, 170)
+    Log.w(TAG, "recents: up from the foot of ${over ?: "an app"}, picture ${whole != null}")
+  }
+
+  /** The app's picture lies over the app from now on, and goes with the finger. */
+  private fun shows(own: LockScreenService) {
+    val v = view ?: return
+    if (shownAt != 0L) return
+    shownAt = SystemClock.uptimeMillis()
+    val name = over ?: ""
+    val known = RecentList.one(own, name)
+    val hidden = RecentList.isHidden(own, name)
+    val picture = if (hidden) null else whole ?: known?.face
+    // Without its picture it comes softly: it is only its colour and its icon.
+    if (picture == null) { v.alpha = 0f; v.animate().alpha(1f).setDuration(90).start() }
+    v.holds(known ?: Recent(name, "", null, null, locked = false, hidden = false), picture)
+    push?.let { v.follow(it.up) }
+    OwnScreens.strip?.curtain(true)
+  }
+
+  /** The tap has landed: from here on only the finger says what happens. */
+  fun taken() {
+    if (state == State.PEEK && push != null) main.removeCallbacks(rested)
+  }
+
+  /** The phone's launcher has the finger. Under this picture it does what it does, and its word or the time tells what it was. */
+  private fun alone(own: LockScreenService, p: Push) {
+    done(p)
+    p.blind = true
+    push = p
+    Log.w(TAG, "recents: the phone took the finger, ${p.speed.toInt()} dp/s")
+    view?.follow(tall(own) * 0.24f)
+    main.postDelayed(rested, tune(own).optLong("holdApp", if (p.speed < FAST) 900 else 560))
+  }
+  private fun tall(own: Context) = own.resources.displayMetrics.let { it.heightPixels / it.density }
+
+  /** The tap came just after the phone had taken the finger: nobody tells any more how it goes on. */
+  fun takenLate() {
+    val p = push?.takeIf { it.blind } ?: return
+    if (state == State.PEEK && p.speed < FAST) homeward()
+  }
+
+  private fun stays() {
+    state = State.LEAVES
+    expected = null
+    waiting = false
+    main.removeCallbacks(rested)
+    val at = turn
+    view?.fillsAgain { if (at == turn) remove() }
+    main.postDelayed({ if (at == turn) remove() }, 700)
+    if (shownAt == 0L) remove()
+  }
+
+  private fun homeward() {
+    if (state != State.PEEK) return
+    state = State.LEAVES
+    waiting = false
+    main.removeCallbacks(rested)
+    view?.goesHome()
+    expected = HOME
+    if (atHome()) return ownCame()
+    goHome(quiet = false)
+    val at = turn
+    // Not there yet: asked for once more, by the phone's own Home button. The app is not to be seen again in between.
+    val own = service ?: return
+    main.postDelayed({ if (at == turn && state == State.LEAVES && !atHome()) runCatching { own.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME) } }, slowly(own, 900))
+    main.postDelayed(late, slowly(own, 3000))
+  }
+
+  private var switched = 0L
+
+  /** Along the line, of which the phone was not told: the app before this one, and [back] again to where that began. */
+  private fun before(own: LockScreenService, back: Boolean) = worker.execute {
+    val front = OwnScreens.strip?.inFront
+    val next = runCatching { RecentList.read(own, 3) }.getOrDefault(emptyList()).firstOrNull { it.name != front } ?: return@execute
+    main.post {
+      val intent = RecentList.opener(own, next.name) ?: return@post
+      switched = SystemClock.uptimeMillis()
+      val how = if (back) ActivityOptions.makeCustomAnimation(own, R.anim.launcherkit_from_right, R.anim.launcherkit_to_left)
+        else ActivityOptions.makeCustomAnimation(own, android.R.anim.slide_in_left, android.R.anim.slide_out_right)
+      runCatching { own.startActivity(intent, how.toBundle()) }
+    }
+  }
+
+  /**
+   * The phone's own list opens under this one, unseen: only there can an app really be closed, locked or put into a window.
+   * It also gives the app that was in front its rest.
+   */
+  private val summon = Runnable { calls() }
+  private fun calls(): Boolean {
+    val own = service ?: return false
+    if (state != State.OPEN || beneath || !quietly || !tune(own).optBoolean("beneath", true)) return false
+    beneath = true
+    summoned = SystemClock.uptimeMillis()
+    return runCatching { own.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_RECENTS) }.getOrDefault(false)
+  }
+
+  /** What is to be done on the phone's own list, which may have to open for it first. */
+  private fun phones(what: () -> Unit) {
+    main.removeCallbacks(summon)
+    calls()
+    if (!beneath) return
+    val wait = summoned + 900 - SystemClock.uptimeMillis()
+    PhoneList.run { if (summoned != 0L && wait > 0) SystemClock.sleep(wait); what() }
+  }
 
   /** While the finger is still on its first millimetre: the window is made, the page is pictured, the apps are read. */
   private fun prepare(own: LockScreenService, activity: Activity) {
@@ -241,6 +496,7 @@ internal object RecentApps : RecentsView.Owner {
 
   /** Lifted before it had rested. */
   private fun giveUp() {
+    if (!fromHome && over != null) return homeward()
     state = State.LEAVES
     // The apps may only be read by now: they are not to come up any more.
     waiting = false
@@ -261,7 +517,16 @@ internal object RecentApps : RecentsView.Owner {
     opened = SystemClock.uptimeMillis()
     Log.w(TAG, "recents: ${apps.size} cards ${opened - began} ms after the finger, home screen behind them ${view?.hasHome}")
     main.removeCallbacks(goesBack)
+    if (over != null && shownAt == 0L) service?.let(::shows)
     view?.list(apps, rise = true)
+    quietly = HomeEdge.taken
+    if (quietly) {
+      // The phone knows of no finger: nothing of its own will come in between.
+      guessed = false
+      touchable(true)
+      main.postDelayed(summon, 750)
+      return
+    }
     touchable(false)
     val at = turn
     // The phone has done by then what it does with the finger: Back is for this list now.
@@ -279,6 +544,7 @@ internal object RecentApps : RecentsView.Owner {
       beneath = true
       guessed = false
       main.removeCallbacks(nothing)
+      main.removeCallbacks(noList)
       if (state == State.PEEK) { main.removeCallbacks(rested); rise() }
       touchable(true)
       return true
@@ -471,9 +737,13 @@ internal object RecentApps : RecentsView.Owner {
   }
 
   private fun remove() {
-    listOf(unused, goesBack, rested, late, nothing).forEach(main::removeCallbacks)
+    listOf(unused, goesBack, rested, late, nothing, summon, noList).forEach(main::removeCallbacks)
     turn++
     waiting = false
+    over = null
+    whole = null
+    quietly = false
+    summoned = 0L
     val v = view
     val was = state
     view = null
@@ -532,6 +802,12 @@ internal object RecentApps : RecentsView.Owner {
   fun ownCame() {
     val screen = OwnScreens.front ?: return
     if (atHome()) HomeEdge.on(screen)
+    if (state == State.PEEK && over != null && atHome()) {
+      // The phone went home with the finger that it took. It shows the home screen for a moment on the way to its list too.
+      main.removeCallbacks(noList)
+      main.postDelayed(noList, if ((push?.speed ?: 0f) < FAST) 0 else 280)
+      return
+    }
     if (state == State.LEAVES && expected == HOME && atHome()) {
       expected = null
       val at = turn
@@ -542,6 +818,8 @@ internal object RecentApps : RecentsView.Owner {
     } else if (growing && atHome()) fade(140) // back already, before the app was there
     else if (state == State.OPEN && !atHome()) other()
   }
+
+  private val noList = Runnable { homeward() }
 
   /** The phone app of the launcher draws its page a moment after its window is there. */
   private fun filledIn(screen: Activity, at: Int, looks: Int = 0) {
@@ -647,6 +925,14 @@ internal object RecentApps : RecentsView.Owner {
     filled = false
     val at = turn
     still()
+    if (app.name == over && quietly && !beneath) {
+      // It is still there, just under this: nothing has to be opened.
+      main.removeCallbacks(summon)
+      v.fill(card) { if (at == turn) fade(90) }
+      main.postDelayed({ if (at == turn) runCatching { OwnScreens.strip?.curtain(false) } }, 170)
+      main.postDelayed({ if (at == turn) remove() }, slowly(own, 1300))
+      return
+    }
     v.fill(card) { if (at == turn) { filled = true; if (arrived) fade(150) } }
     // The bar is that of the app as its picture reaches it.
     main.postDelayed({ if (at == turn) runCatching { OwnScreens.strip?.lands(app.name, intent.component?.className) } }, 170)
@@ -683,6 +969,8 @@ internal object RecentApps : RecentsView.Owner {
     }
     if (state != State.OPEN && state != State.PEEK) return
     if (from == own.packageName || from == "android" || from == "com.android.systemui" || from == PhoneList.name) return
+    // The phone's own list on its way, that this one has asked for.
+    if (summoned != 0L && SystemClock.uptimeMillis() - summoned < 2500 && (from.contains("launcher") || from.contains("recents"))) return
     // Its own page, or only something of an app that lies behind?
     val at = turn
     main.postDelayed({
@@ -728,14 +1016,14 @@ internal object RecentApps : RecentsView.Owner {
     val v = view
     val all = v != null && v.cards.none { !it.gone && it.app !in apps }
     worker.execute { RecentList.close(own, apps.map { it.name }) }
-    if (beneath) PhoneList.run { if (all && apps.size > 1 && PhoneList.closeAll(own)) return@run; apps.take(6).forEach { PhoneList.close(own, it.label) } }
+    phones { if (all && apps.size > 1 && PhoneList.closeAll(own)) return@phones; apps.take(6).forEach { PhoneList.close(own, it.label) } }
   }
 
   override fun locked(app: Recent, on: Boolean) {
     val own = service ?: return
     worker.execute { RecentList.lock(own, app.name, on) }
     // The phone's cleaner only heeds its own lock.
-    if (beneath) PhoneList.run { PhoneList.menu(own, app.label, if (on) "Lock" else "Unlock") }
+    phones { PhoneList.menu(own, app.label, if (on) "Lock" else "Unlock") }
   }
 
   override fun chosen(app: Recent, deed: Deed) {
@@ -743,7 +1031,7 @@ internal object RecentApps : RecentsView.Owner {
     when (deed) {
       Deed.HIDE -> {
         worker.execute { RecentList.hide(own, app.name, app.hidden) }
-        if (beneath) PhoneList.run { PhoneList.menu(own, app.label, if (app.hidden) "Hide content" else "Show content") }
+        phones { PhoneList.menu(own, app.label, if (app.hidden) "Hide content" else "Show content") }
       }
       Deed.INFO -> page(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", if (app.name == RecentsOverride.DIALER) own.packageName else app.name, null)))
       Deed.MANAGE -> leaveTo("recents")
@@ -775,6 +1063,7 @@ internal object RecentApps : RecentsView.Owner {
     val card = v.cardOf(app) ?: return
     val at = turn
     v.shrink(card)
+    phones {}
     AppWindows.float(own, app, beneath) { ok ->
       if (at != turn) return@float
       if (ok) {
@@ -793,6 +1082,7 @@ internal object RecentApps : RecentsView.Owner {
     val v = view ?: return
     val at = turn
     // The phone's own way first: it opens its own page for the other half, which is not to be covered.
+    phones {}
     if (beneath) return PhoneList.run {
       pausedUntil = SystemClock.uptimeMillis() + 1500
       val ok = PhoneList.menu(own, app.label, "Split")
@@ -841,6 +1131,10 @@ internal object RecentApps : RecentsView.Owner {
   /** This far up (dp), and it is on its way. The phone takes the finger a little later. */
   private const val START = 5f
   private const val REST = 260L
+  /** The finger is taken from the phone as soon as it goes up at all: its launcher takes it for itself after some 11 dp. */
+  private const val TAKE = 1.4f
+  /** As fast as this (dp a second, upwards) it is a flick home. */
+  private const val FAST = -1100f
   /** A picture that comes later than this would only be seen to come. */
   private const val LATE = 110L
   /** How long Android takes from being asked for an app until that is on the screen, in ms. */

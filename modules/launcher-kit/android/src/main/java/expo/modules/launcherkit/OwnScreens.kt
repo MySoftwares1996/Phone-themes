@@ -199,6 +199,7 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
     bars(activity)
     strip?.ownCame(activity)
     RecentApps.ownCame()
+    HomeEdge.soon()
   }
 
   override fun onActivityPaused(activity: Activity) {
@@ -206,6 +207,7 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
     if (activity.javaClass.simpleName == "DialerActivity") pictureOwn(activity)
     left(activity)
     if (activity.javaClass.simpleName == "MainActivity") runCatching { RecentApps.homeLeft(activity) }
+    HomeEdge.soon()
     passOn(activity)
   }
 

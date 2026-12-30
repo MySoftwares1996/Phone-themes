@@ -1,9 +1,10 @@
 {
- "now": "Recording button and recent apps: air update of 8:04 am. Notification window (3 ways), battery number, volume keys and the flash before recent apps: written, waits for the owner's yes to an APK.",
- "build": "rec13 was the last one on the virtual phone; the look and the glass capsule came after it",
+ "now": "The owner’s two wishes of the film of 8:29 am: only the theme’s recent apps, and Pause and Stop for the recorder. The final test runs on two virtual phones, then the APK (approved).",
+ "build": "final code of 30 Dec, 11 am (foot-7), on two virtual phones with Android 15 and Android’s own launcher switched on",
  "next": [
-  "Owner’s yes to an APK with pending/keys-icons-battery-recents.patch",
-  "Send the file TESTING.md"
+  "Final test on both virtual phones",
+  "Commit, push, start the APK build (approved by the owner) and give the link",
+  "Preview of the softer look of the whole app; nothing ships before the owner’s yes"
  ],
  "groups": [
   {
@@ -147,6 +148,12 @@
      "state": "fixed",
      "at": "30 Dec, 04:49 AM",
      "note": "rec7: works, bar right; Android's own list showed for a moment before the app: the card stays longer now"
+    },
+    {
+     "id": "R12",
+     "what": "Only the theme’s recent apps, from the home screen and out of any app: Android’s own launcher never gets the finger",
+     "how": "t_foot.py app flick again2 homefoot",
+     "state": "wait"
     }
    ]
   },
@@ -275,6 +282,14 @@
      "what": "The card of the pill and its buttons",
      "how": "`t_pill.py`",
      "state": "pass"
+    },
+    {
+     "id": "S4",
+     "what": "The recorder’s card: Pause, Resume and Stop",
+     "how": "t_foot.py record, with the stand-in recorder",
+     "state": "pass",
+     "at": "30 Dec, 11:12 AM",
+     "note": "Pause, Resume and Stop reach the stand-in recorder; not tried with ColorOS’s own"
     }
    ]
   },

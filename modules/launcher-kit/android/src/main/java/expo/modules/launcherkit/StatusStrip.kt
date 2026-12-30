@@ -399,6 +399,40 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     return x >= v.iconsFrom - 7 * density && x <= v.iconsEnd + 5 * density
   }
 
+  /** Android's own panel, its PIN pad or its power menu lies over the app. */
+  val covered: Boolean get() = panel
+  /** The other app in front, as far as it is known. */
+  val inFront: String? get() = app
+
+  /**
+   * The app in front, whole and as sharp as it is, for the moment a finger pushes it up into recent apps. [then] on the main
+   * thread, with no picture where Android gives none. Not the window of half a screen.
+   */
+  fun whole(then: (Bitmap?) -> Unit, tries: Int = 0) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return then(null)
+    val at = Rect()
+    val window = runCatching {
+      service.windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }.sortedByDescending { it.layer }.firstOrNull {
+        it.getBoundsInScreen(at)
+        at.top <= 0 && at.width() >= size.wide * 0.9 && at.height() >= size.tall * 0.9
+      }?.id
+    }.getOrNull() ?: return then(null)
+    runCatching {
+      service.takeScreenshotOfWindow(window, worker, object : AccessibilityService.TakeScreenshotCallback {
+        override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
+          val picture = runCatching { result.hardwareBuffer.use { Bitmap.wrapHardwareBuffer(it, result.colorSpace) } }.getOrNull()
+          main.post { then(picture) }
+        }
+
+        override fun onFailure(error: Int) {
+          // Asked twice within a third of a second, as the bar has just looked too.
+          if (error == AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT && tries < 3) main.postDelayed({ whole(then, tries + 1) }, 90)
+          else main.post { then(null) }
+        }
+      })
+    }.onFailure { then(null) }
+  }
+
   /** A camera is in front: there the volume keys take the picture. */
   val camera: Boolean get() = app?.contains("camera", true) == true
 

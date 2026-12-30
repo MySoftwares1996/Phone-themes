@@ -5,6 +5,32 @@ patches: `git apply pending/<name>.patch`, then delete the file.
 
 Nothing is parked at the moment.
 
+## In the APK of 30 Dec, about 11 am (approved by the owner: "Once complete all Start APK build")
+
+From the owner's film of 30 Dec, 8:29 am:
+- **Only the theme's recent apps, from the home screen and out of any app.** The phone's own launcher listens along with every
+  touch. A strip at the foot of the screen (`HomeEdge.kt`, a window of the accessibility service, on a thread of its own) hears
+  the finger; as it comes down, the service taps on a window of five pixels in the corner (`PhoneThemesSpot`): a tap of
+  another "device", for which Android takes the finger away from everyone but the strip. The phone's launcher hears nothing more
+  of it. Android 14 and later; proved on 15 against Android's own launcher. Not tried on ColorOS, 16 and 17.
+- `RecentApps.foot` follows the finger over any app: the app's picture goes with it (`RecentsView.follow`), held = the cards,
+  a flick = home, pushed back = the app stays, a tap goes on to the app (`HomeEdge.pass`).
+- The finger is taken the moment it touches the line. Taken only once it went up (the first way), a fast flick was lost to the
+  phone's launcher now and then; tried side by side on two virtual phones, and the first way deleted. Where it is lost all the
+  same, the app's picture covers what the phone does. What this costs: a swipe along the line opens the app before (and back
+  within ten seconds) by `RecentApps.before`, not under the finger; and the phone's own long press on the line (search by
+  circling, assistant) hears nothing any more. `{"ahead":-1}` brings the first way back, a number waits that many milliseconds.
+- 0.75 s after our list is open the phone's own is called up beneath it, unseen: only there can an app be closed for good,
+  locked, or put into a window (`summon`, `phones`).
+- Android 14.0 also takes the finger from the strip: the service hears it itself then (`LockScreenService.hear`). Not tried.
+- `recentsTune` for all of it, without a new APK: `take` (false: never), `apps` (false: only on the home screen), `ahead` (ms),
+  `holdApp` (ms), `beneath` (false: the phone's list is not called up).
+- **Pause / Resume and Stop for the phone's own screen recorder** in the pill's card (`PhoneRecorder.kt`): its notification has no
+  buttons, so the buttons of its own small toolbar are pressed, a capsule is opened first. Stop is over when its notification or
+  its toolbar is gone; only where the toolbar was not found the switch in the quick settings is pressed, as before. Tried with a
+  stand-in (`virtual-phone/recorder`), not with ColorOS's recorder. The problem report lists its buttons if they are not found
+  (`recorder: … buttons`); `recentsTune` can then name them by their place: `recorderPause`, `recorderStop` (1 is the first).
+
 ## In the APK of 30 Dec, about 8:45 am (asked for by the owner: "including of all pending items")
 
 Compiles; not tried on a phone (the owner wants none of it tested on the virtual phone).

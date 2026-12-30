@@ -106,6 +106,8 @@ internal object PhoneList {
       }
     }
     Log.w(TAG, "recents: \"$what\" not found in the phone's own menu (${near.size} buttons)")
+    // A menu that was opened for nothing is closed again. Without one, Back would close the whole list.
+    if (all(service).any { n -> !place(n).isEmpty && Regex("^(app info|split|lock|unlock)", RegexOption.IGNORE_CASE).containsMatchIn(words(n)) }) near.firstOrNull()?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
     return false
   }
 }

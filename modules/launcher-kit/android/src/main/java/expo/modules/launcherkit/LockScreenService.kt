@@ -7,9 +7,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
+import android.os.Build
 import android.provider.Settings
 import android.util.Log
+import android.view.InputDevice
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.accessibility.AccessibilityEvent
 
 /**
@@ -44,6 +47,7 @@ class LockScreenService : AccessibilityService() {
         Intent.ACTION_USER_PRESENT -> {
           topSwipe?.sync()
           runCatching { strip?.unlocked() }
+          HomeEdge.soon()
         }
         Intent.ACTION_POWER_CONNECTED -> charging.show(true)
         Intent.ACTION_POWER_DISCONNECTED -> charging.show(false)
@@ -109,12 +113,23 @@ class LockScreenService : AccessibilityService() {
     if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED || event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) return
     runCatching { topSwipe?.onEvent(event) }
     runCatching { RecentsOverride.onEvent(this, event) }
+    HomeEdge.soon()
   }
 
   /** Only the volume keys are looked at; every other one goes on at once. */
   override fun onKeyEvent(event: KeyEvent?): Boolean {
     if (event == null) return false
     return runCatching { (volume ?: VolumeKeys(this).also { volume = it }).key(event) }.getOrDefault(false)
+  }
+
+  /** Only for the finger that goes up from the foot of the screen, and only on the first Android 14 ([HomeEdge]). */
+  fun hear(on: Boolean) {
+    if (Build.VERSION.SDK_INT != 34) return
+    runCatching { serviceInfo = serviceInfo?.apply { motionEventSources = if (on) InputDevice.SOURCE_TOUCHSCREEN else 0 } }
+  }
+
+  override fun onMotionEvent(event: MotionEvent) {
+    runCatching { HomeEdge.heard(event) }
   }
 
   override fun onInterrupt() {}

@@ -155,6 +155,7 @@ internal class Running(private val context: Context, private val told: Told) {
 
   fun removed(sbn: StatusBarNotification) = later {
     notes.remove(sbn.key)
+    if (recorder(sbn.packageName)) PhoneRecorder.ended()
     written.remove(sbn.key)
     soon()
   }
@@ -336,7 +337,7 @@ internal class Running(private val context: Context, private val told: Told) {
     a.colour = if (recording) AppIcons.onBlack(RED) else if (rings) GREEN else colourOf(app, n)
     if (a.steps > 0 && a.who == null) a.who = n.smallIcon?.loadDrawable(context)?.takeIf { AppIcons.look(it).kind == AppIcons.Kind.SHAPE }?.let { Pic(AppIcons.silhouette(it, (17 * density).toInt())) }
     a.keys = if (recording && channel == "screen-recording") listOf(Act.Key("Stop", true) { ScreenRecordService.stop(context) })
-    else if (rings) ringKeys(n) else keysOf(n, call).ifEmpty { if (ongoing && recorder(sbn.packageName)) listOf(Act.Key("Stop", true, press = ::stopRecorder)) else emptyList() }
+    else if (rings) ringKeys(n) else keysOf(n, call).ifEmpty { if (ongoing && recorder(sbn.packageName)) recorderKeys(sbn, a) else emptyList() }
     // A tap on the launcher's own recording stops it: only its button may.
     a.open = if (recording) null else ({ open(n, sbn.packageName) })
     return a
@@ -508,14 +509,20 @@ internal class Running(private val context: Context, private val told: Told) {
   private fun key(words: String, red: Boolean, press: PendingIntent) = Act.Key(words, red) { send(press) }
 
   /** The phone's own screen recorder. */
-  private fun recorder(app: String) = SCREEN.containsMatchIn(app) &&
+  private fun recorder(app: String) = app == RecentList.tune(context).optString("recorder") || SCREEN.containsMatchIn(app) &&
     runCatching { pm.getApplicationInfo(app, 0).flags and ApplicationInfo.FLAG_SYSTEM != 0 }.getOrDefault(false)
 
-  /** It gives its notification no button. Its switch in the phone's quick settings ends the recording, and is pressed there. */
-  private fun stopRecorder() {
-    OwnScreens.strip?.fold()
-    val service = context as? AccessibilityService ?: return
-    main.postDelayed({ QuickTap.press(service, "record", null) }, 380)
+  /** It gives its notification no buttons of its own: Pause, and Stop, which saves the film. */
+  private fun recorderKeys(sbn: StatusBarNotification, a: Act): List<Act.Key> {
+    val own = context as? AccessibilityService ?: return emptyList()
+    if (PhoneRecorder.paused) a.text = "Paused"
+    // Where the recorder writes its time itself, it stands still by itself.
+    if (a.clock != 0L && a.written == 0L) { if (PhoneRecorder.paused) a.held = PhoneRecorder.stands(a.clock) else a.clock += PhoneRecorder.behind }
+    val runs = { runCatching { NotificationCenterService.instance?.activeNotifications?.any { it.key == sbn.key } }.getOrNull() == true }
+    return listOf(
+      Act.Key(if (PhoneRecorder.paused) "Resume" else "Pause") { PhoneRecorder.pause(own, sbn.packageName, sbn.notification) { read() } },
+      Act.Key("Stop", true) { PhoneRecorder.stop(own, sbn.packageName, sbn.notification, runs) },
+    )
   }
 
   private fun send(what: PendingIntent?) {
