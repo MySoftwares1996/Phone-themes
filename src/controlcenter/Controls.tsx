@@ -158,6 +158,9 @@ export function look(id: string, state: PhoneState, appName: (pkg: string) => st
   return { ...base, on: false, state: control.kind === 'page' ? 'Settings ›' : 'Open' };
 }
 
+/** The phone's own screen recorder is at work: it says so in a notification for as long as it is. */
+export const phoneRecords = () => !!LauncherKit?.getNotifications?.().some((n) => /screen_?record/i.test(n.packageName) && !n.clearable);
+
 export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
   cc: Cc;
   /** Closes the panel, so that a screenshot is of the screen behind it. */
@@ -350,9 +353,16 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
         return quick(id);
       case 'record':
         if (state.recording) return void act('recordStop');
-        // This app's own recorder, which Android asks about first. The phone's was tried through its quick settings before: where
-        // the switch is not among them (seen on ColorOS) nothing happened, and nothing said so.
-        return void act('recordStart', 0, onOpened);
+        // Running already, started elsewhere: a press would do nothing, and nothing would say so.
+        if (phoneRecords()) return say('Your phone is recording already. Stop that one first.');
+        // The phone's own recorder, by its switch in the quick settings. Never this app's instead: Android asks for that one
+        // whether to share the screen, which reads like casting (the owner wants none of it, 30 Dec).
+        {
+          const result = cc.quickTap?.('record');
+          if (result === undefined || result === 'unsupported') return void act('recordStart', 0, onOpened);
+          setAsk(result === 'needs_service' ? 'service' : null);
+          return say(result === 'failed' ? 'The phone could not do that.' : '');
+        }
       case 'screenshot':
         return void act('screenshot', 0, onClose);
       case 'bankMode': {

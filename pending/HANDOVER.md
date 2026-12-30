@@ -13,7 +13,9 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
   stacked, by choice. The last two were not tried on the virtual phone: the owner did not want that.
 - **Air update of 30 Dec, 7:50 am** (runtime `06d51865…`, commit `f621825`): the volume screen in iOS 27 style
   (`VolumeStage.tsx`), opened by touching and holding Volume in the Control Center.
-- **Air update of 30 Dec, 8:04 am** (commit `0701ec9`): Screen record uses this app's own recorder; the phone's own recent apps no
+- **Screen record** presses the phone's own recorder in the quick settings (owner, 30 Dec: never Android's "share your screen"); while
+  that one runs already it says so.
+- **Air update of 30 Dec, 8:04 am** (commit `0701ec9`): the phone's own recent apps no
   longer stay in front (`src/phoneRecents.ts`). Neither was tried on a phone (owner's wish).
 - **Waits for the owner's yes to an APK:** `keys-icons-battery-recents.patch` (see `pending/README.md`).
 - **New in its JavaScript:** the letters of the status bar
