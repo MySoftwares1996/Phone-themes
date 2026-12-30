@@ -7,7 +7,7 @@ import { openClockApp } from '../../launch';
 import { shortTime, useMinute } from '../../hooks/useMinute';
 import { ink, useLightScheme } from '../../pixel/md';
 import { useStored } from '../personalData';
-import { TEXT, INK, LOW, NARROW, padOf, type WidgetProps, scaleOf, Shell, styles, easy } from './shared';
+import { TEXT, INK, BOLD_LINE, fitsIn, grown, LINE, LOW, NARROW, padOf, roomOf, type WidgetProps, scaleOf, Shell, styles, easy, wordsWidth } from './shared';
 
 function DialHand({ size, length, thick, angle, color }: { size: number; length: number; thick: number; angle: number; color: string }) {
   return (
@@ -98,8 +98,9 @@ export function ClockWidget({ widget, width, height, active, editing, onLongPres
   const s = scaleOf(height);
   const openClock = () => openClockApp();
   const weekday = now.toLocaleDateString([], { weekday: 'long' });
-  const date = now.toLocaleDateString([], { day: 'numeric', month: 'long' });
   const dial = Math.min(height, width) - 26;
+  const long = now.toLocaleDateString([], { day: 'numeric', month: 'long' });
+  const date = fitsIn(long, width - padOf(width) * 2 - dial - 12, false, easy(16 * s)) ? long : now.toLocaleDateString([], { day: 'numeric', month: 'short' });
   if (widget.size === 'medium') {
     return (
       <Shell
@@ -241,7 +242,8 @@ function zoneClock(now: Date, zone: string) {
           : diff === 0
             ? 'Today'
             : `${diff < 0 ? '−' : '+'}${Math.floor(abs / 60)}:${String(abs % 60).padStart(2, '0')}`;
-    return { hour, minute: min, offset, night: hour < 6 || hour >= 18 };
+    const day = new Date(y, m - 1, d).toLocaleDateString([], { weekday: 'short' });
+    return { hour, minute: min, offset, day, time: shortTime(new Date(y, m - 1, d, hour, min)), night: hour < 6 || hour >= 18 };
   } catch {
     return null;
   }
@@ -253,12 +255,21 @@ export function WorldClockWidget({ widget, width, height, active, editing, onLon
   const s = scaleOf(height);
   const wide = widget.size !== 'small';
   const pad = padOf(width);
-  // A low small one has room for one row, a narrow one for one name in it.
-  const rows = wide || height < LOW ? 1 : 2;
-  const across = wide ? 4 : width < NARROW ? 1 : 2;
-  const room = (height - pad * 2) / rows;
-  const offsets = wide && room >= 46;
-  const dial = Math.max(14, Math.min((width - pad * 2) / across - (wide ? 14 : 16), room - (offsets ? 34 : 18) * s));
+  // A low small one has room for one row, a narrow one for one name in it; a short row for three cities.
+  const low = height < LOW;
+  const rows = wide || low ? 1 : 2;
+  const across = wide ? (width < 200 ? 3 : 4) : width < NARROW ? 1 : 2;
+  const cell = (width - pad * 2) / across;
+  const room = (low ? roomOf(width, height) : height - pad * 2) / rows;
+  // Under the dial stands the name, and how far away its time is where a dial is still to be read above both.
+  const words = Math.max(18 * s, 2 + BOLD_LINE * grown());
+  const offsets = wide && room - words - LINE * grown() >= 26;
+  const dial = Math.max(14, Math.min(cell - (wide ? 14 : 16), room - words - (offsets ? Math.max(16 * s, LINE * grown()) : 0)));
+  const shown = cities.slice(0, across * rows);
+  // Where a dial would be too small to read, the time stands there in digits.
+  const digits = dial < 18;
+  // A long name makes all of them smaller, but never too small to read.
+  const nameSize = Math.max(10, Math.min(...shown.map((c) => easy(11 * s) * Math.min(1, (cell - 4) / wordsWidth(c.name, easy(11 * s), true)))));
   return (
     <Shell
       width={width}
@@ -267,19 +278,25 @@ export function WorldClockWidget({ widget, width, height, active, editing, onLon
       editing={editing}
       onLongPress={onHold}
       onPress={() => openClockApp()}
-      style={styles.worldGrid}
+      style={[styles.worldGrid, low && styles.noFoot]}
     >
-      {cities.slice(0, across * rows).map((c) => {
+      {shown.map((c) => {
         const t = zoneClock(now, c.zone);
         return (
           <View key={c.name} style={[styles.worldCell, { width: `${100 / across}%` }]}>
-            <Dial size={dial} hour={t?.hour ?? 0} minute={t?.minute ?? 0} dark={t?.night} />
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.title, styles.bold, { fontSize: easy(11 * s), marginTop: 4 }]}>
+            {digits ? (
+              <Text numberOfLines={1} style={[styles.title, { fontSize: 13 }]}>
+                {t?.time ?? ''}
+              </Text>
+            ) : (
+              <Dial size={dial} hour={t?.hour ?? 0} minute={t?.minute ?? 0} dark={t?.night} />
+            )}
+            <Text numberOfLines={1} style={[styles.title, styles.bold, { fontSize: nameSize, marginTop: digits ? 0 : room - dial - words >= 2 ? 4 : 2 }]}>
               {c.name}
             </Text>
             {offsets && (
               <Text numberOfLines={1} style={[styles.muted, { fontSize: easy(10 * s) }]}>
-                {t?.offset ?? ''}
+                {!t ? '' : fitsIn(t.offset, cell - 4) ? t.offset : t.day}
               </Text>
             )}
           </View>

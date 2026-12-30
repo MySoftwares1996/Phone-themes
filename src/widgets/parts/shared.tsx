@@ -3,7 +3,7 @@ import { SoftPressable as Pressable } from '../../design/SoftPressable';
 import { PopIn } from '../../design/PopIn';
 import { Popup } from '../../design/Popup';
 import { type ComponentProps, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { PixelRatio, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { CARD_TEXT_CAP, ON_GLASS, Text, TextCap, TextShade } from '../../design/systemFont';
 import { type InstalledApp } from '../../../modules/launcher-kit';
 import { ui } from '../../design/controls';
@@ -60,24 +60,54 @@ export const LOW = 104;
 /** Below this width there is room for one thing only, without words. */
 export const NARROW = 104;
 
+/** The room of a low card from top to bottom: words may come nearer to its edge there than on a large one. */
+export const roomOf = (width: number, height: number) => height - 2 * Math.min(padOf(width), Math.max(6, height * 0.13));
+
+/** How large a sign (a ring, a cover, an app's icon) stands on a low card. */
+export const signOf = (height: number) => Math.min(44, height - 18);
+
+/** How much larger than usual words are drawn on a card (the phone's own setting). */
+export const grown = () => Math.min(CARD_TEXT_CAP, Math.max(1, PixelRatio.getFontScale()));
+
+/** How high one line of small words is, and a bold one. */
+export const LINE = 15.4;
+export const BOLD_LINE = 16.5;
+
+/** About how wide words are (rather too wide than too narrow), in letters of `size`. */
+export function wordsWidth(words: string, size = 13, bold = false) {
+  let w = 0;
+  for (const c of words) w += /[iljI.,:;'!|]/.test(c) ? 0.26 : /[ ftr()/°·-]/.test(c) ? 0.35 : /[mwMW%]/.test(c) ? 0.86 : /[A-Z]/.test(c) ? 0.66 : 0.565;
+  return w * size * (bold ? 1.05 : 1) * grown();
+}
+
+/** Whether these words stand on one line of that width. */
+export const fitsIn = (words: string, width: number, bold = false, size = 13) => wordsWidth(words, size, bold) <= width;
+
 /** What a low widget shows: a sign, and beside it one or two lines. */
-export function Beside({ sign, title, big, text, lines = 1, room }: { sign: ReactNode; title?: string; big?: boolean; text?: string; lines?: number; /** Inside height, for how many lines of text fit. */ room: number }) {
-  const left = Math.floor((room - (title ? (big ? 25 : 16.5 * lines) : 0)) / 15.4);
+export function Beside({ sign, title, big, text, lines = 1, room }: { sign: ReactNode; title?: string; /** A number, as large as there is room for it. */ big?: boolean; text?: string; lines?: number; /** Inside height, for how many lines of text fit. */ room: number }) {
+  const r = room / grown();
+  const size = big ? Math.max(15, Math.min(21, (r - (text ? LINE : 0)) / 1.19)) : 13;
+  const rows = Math.max(1, Math.min(lines, Math.floor(r / BOLD_LINE)));
+  const left = Math.floor((r - (title ? (big ? size * 1.19 : BOLD_LINE * rows) : 0)) / LINE);
   return (
     <>
       {sign}
-      <View style={styles.flex}>
-        {!!title && (
-          <Text numberOfLines={lines} adjustsFontSizeToFit={big || lines === 1} minimumFontScale={big ? undefined : 0.85} style={[styles.title, styles.bold, { fontSize: big ? 21 : 13 }]}>
-            {title}
-          </Text>
-        )}
-        {!!text && left > 0 && (
-          <Text numberOfLines={Math.min(3, left)} style={[styles.muted, { fontSize: 13 }]}>
-            {text}
-          </Text>
-        )}
-      </View>
+      {/* A sign alone stands in the middle: no room is held for words. */}
+      {(!!title || (!!text && left > 0)) && (
+        <View style={styles.flex}>
+          {!!title && (
+            // Only a number is made smaller to fit: a name would end up too small to read, so it ends in dots.
+            <Text numberOfLines={rows} adjustsFontSizeToFit={big} style={[styles.title, styles.bold, { fontSize: size }]}>
+              {title}
+            </Text>
+          )}
+          {!!text && left > 0 && (
+            <Text numberOfLines={Math.min(3, left)} style={[styles.muted, { fontSize: 13 }]}>
+              {text}
+            </Text>
+          )}
+        </View>
+      )}
     </>
   );
 }
@@ -106,7 +136,7 @@ export function Shell({
   label: string;
   editing?: boolean;
   onLongPress?: () => void;
-  style?: object;
+  style?: StyleProp<ViewStyle>;
   /** Without the dark tint (the music player has its own dark card). */
   fixed?: boolean;
   children: ReactNode;
@@ -181,6 +211,11 @@ export function LineWidget({
   onLongPress?: () => void;
   editing?: boolean;
 }) {
+  // On a very full home screen the line is short: the button takes the place of the words then, whose icon says the same.
+  const short = !!action && width < 250;
+  // The quieter words stand there whole or not at all: half of them say nothing.
+  const room = width - padOf(width) * 2 - 42 - (trailing ? 64 : 0);
+  const more = !!detail && (width >= 250 || fitsIn(`${text} · ${detail}`, room, true, type.item.fontSize));
   return (
     <Shell
       width={width}
@@ -189,16 +224,18 @@ export function LineWidget({
       onPress={onPress}
       onLongPress={onLongPress}
       editing={editing}
-      style={styles.line}
+      style={[styles.line, width < 250 && styles.tight]}
     >
       {icon}
-      <Text numberOfLines={1} style={[styles.flex, styles.lineText]}>
-        {text}
-        {!!detail && <Text style={styles.lineDetail}> · {detail}</Text>}
-      </Text>
+      {!short && (
+        <Text numberOfLines={1} style={[styles.flex, styles.lineText]}>
+          {text}
+          {more && <Text style={styles.lineDetail}> · {detail}</Text>}
+        </Text>
+      )}
       {!!action && (
-        <View style={styles.lineAction}>
-          <Text numberOfLines={1} style={styles.lineActionText}>
+        <View style={[styles.lineAction, short && styles.lineActionShort]}>
+          <Text numberOfLines={1} adjustsFontSizeToFit={short} minimumFontScale={0.8} style={styles.lineActionText}>
             {action}
           </Text>
         </View>
@@ -280,6 +317,7 @@ export const styles = StyleSheet.create({
   lineText: { color: TEXT, fontSize: type.item.fontSize, fontWeight: '600' },
   lineDetail: { color: MUTED, fontWeight: '400' },
   lineAction: { backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: radius.pill, paddingHorizontal: 16, paddingVertical: 9 },
+  lineActionShort: { flex: 1, minWidth: 0, alignItems: 'center', paddingHorizontal: 8 },
   lineActionText: { color: TEXT, fontSize: type.button.fontSize, fontWeight: '600' },
   lineIcon: { width: 34, height: 34, borderRadius: radius.small, alignItems: 'center', justifyContent: 'center' },
   wrapRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 6 },
@@ -302,7 +340,7 @@ export const styles = StyleSheet.create({
   eventBar: { width: 3, borderRadius: 2, backgroundColor: '#5E5CE6' },
   eventTitle: { color: TEXT, fontWeight: '700' },
   inkMuted: { color: MUTED },
-  monthGrid: { flexDirection: 'row', flexWrap: 'wrap' },
+  monthRow: { flexDirection: 'row' },
   monthHead: { color: MUTED, fontWeight: '700', textAlign: 'center' },
   monthDay: { color: TEXT, fontWeight: '500' },
   todayDot: { backgroundColor: RED, alignItems: 'center', justifyContent: 'center' },
@@ -314,11 +352,14 @@ export const styles = StyleSheet.create({
   musicCol: { alignSelf: 'stretch', justifyContent: 'space-between', paddingVertical: 2 },
   bold: { fontWeight: '700' },
   right: { textAlign: 'right' },
+  mid: { textAlign: 'center' },
   ringClip: { position: 'absolute', top: 0, overflow: 'hidden' },
   ringRow: { flexDirection: 'row' },
   ringCell: { alignItems: 'center' },
   worldGrid: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'space-around' },
   worldCell: { alignItems: 'center' },
+  noFoot: { paddingVertical: 0 },
+  under: { flexDirection: 'column', gap: 2 },
   favGrid: { rowGap: 6 },
   avatarShadow: { boxShadow: '0px 4px 10px rgba(0,0,0,0.3)' },
   avatarText: { color: TEXT, fontWeight: '700' },
@@ -346,6 +387,7 @@ export const styles = StyleSheet.create({
   flexEnd: { alignItems: 'flex-end', justifyContent: 'center', gap: 2 },
   between: { justifyContent: 'space-between' },
   low: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  tight: { gap: 8 },
   centerBoth: { alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', gap: 16 },
   rowCenter: { flexDirection: 'row', alignItems: 'center', gap: 14 },

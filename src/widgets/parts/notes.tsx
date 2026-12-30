@@ -17,7 +17,7 @@ import {
 import { askToConfirm } from '../../confirm';
 import { ui } from '../../design/controls';
 import { ink } from '../../pixel/md';
-import { LOW, MUTED, padOf, TEXT, type WidgetProps, scaleOf, Shell, Cap, EditorModal, NOTE_ACCENT, styles, easy } from './shared';
+import { Beside, BOLD_LINE, fitsIn, grown, LINE, LOW, MUTED, NARROW, padOf, roomOf, TEXT, type WidgetProps, scaleOf, Shell, Cap, EditorModal, NOTE_ACCENT, styles, easy } from './shared';
 
 const CHECK = /^\s*(?:[-*]\s*)?(?:\[( |x|X)?\]|(☐|☑|✓))\s?(.*)$/;
 
@@ -48,12 +48,15 @@ export function NotesWidget({ widget, width, height, editing, onLongPress: onHol
   const s = scaleOf(widget.size === 'large' ? 160 : height);
   // As many lines as there is room for. A low note leaves its own name out for one line more.
   const low = height < LOW;
-  const room = height - padOf(width) * 2 - (low ? 0 : 15 * s + 6);
-  const maxLines = Math.max(1, Math.min(widget.size === 'large' ? 13 : 4, Math.floor((room + 1) / (17 * s + 1))));
+  const lineH = Math.max(16, 17 * s);
+  const room = (low ? roomOf(width, height) : height - padOf(width) * 2 - (15 * s + 6)) / grown();
+  const maxLines = Math.max(1, Math.min(widget.size === 'large' ? 13 : 4, Math.floor((room + 1) / (lineH + 1))));
   const lines = parseNote(note).filter((l) => l.text.trim() || l.check != null);
   // The first plain line is the title when more follows it.
   const title = lines.length > 1 && lines[0].check == null ? lines[0] : null;
   const body = (title ? lines.slice(1) : lines).slice(0, maxLines - (title ? 1 : 0));
+  // On the lowest there is room for one line: the thing to do.
+  const named = low ? !note.trim() && room >= BOLD_LINE + LINE : true;
   return (
     <>
       <Shell
@@ -63,10 +66,13 @@ export function NotesWidget({ widget, width, height, editing, onLongPress: onHol
         onPress={() => setOpen(true)}
         label="Notes"
         editing={editing}
+        style={low && styles.lowColumn}
       >
-        {(!low || !note.trim()) && <Cap text="Notes" color={NOTE_ACCENT} s={s} />}
+        {named && <Cap text="Notes" color={NOTE_ACCENT} s={s} />}
         {!note.trim() ? (
-          <Text numberOfLines={low ? 1 : 2} style={[styles.noteText, low && styles.noteLow, { color: MUTED, fontSize: easy(13 * s) }]}>Tap to write a note</Text>
+          <Text numberOfLines={low ? 1 : 2} style={[styles.noteText, low && styles.noteLow, { color: MUTED, fontSize: easy(13 * s) }]}>
+            {!low || fitsIn('Tap to write a note', width - padOf(width) * 2) ? 'Tap to write a note' : fitsIn('Add note', width - padOf(width) * 2) ? 'Add note' : 'Write'}
+          </Text>
         ) : (
           <View style={[styles.noteBody, low && styles.noteLow]}>
             {title && (
@@ -76,7 +82,7 @@ export function NotesWidget({ widget, width, height, editing, onLongPress: onHol
             )}
             {body.map((l) =>
               l.check == null ? (
-                <Text key={l.index} numberOfLines={1} style={[styles.noteLine, { fontSize: easy(12.5 * s), lineHeight: 17 * s }]}>
+                <Text key={l.index} numberOfLines={1} style={[styles.noteLine, { fontSize: easy(12.5 * s), lineHeight: lineH }]}>
                   {l.text}
                 </Text>
               ) : (
@@ -94,7 +100,7 @@ export function NotesWidget({ widget, width, height, editing, onLongPress: onHol
                   <Ionicons name={l.check ? 'checkbox' : 'square-outline'} size={14 * s} color={l.check ? NOTE_ACCENT : TEXT} />
                   <Text
                     numberOfLines={1}
-                    style={[styles.noteLine, styles.flex, l.check && styles.noteDone, { fontSize: easy(12.5 * s), lineHeight: 17 * s }]}
+                    style={[styles.noteLine, styles.flex, l.check && styles.noteDone, { fontSize: easy(12.5 * s), lineHeight: lineH }]}
                   >
                     {l.text}
                   </Text>
@@ -196,6 +202,16 @@ export function WeightWidget({ widget, width, height, editing, onLongPress: onHo
   const pad = padOf(width);
   // A low one shows the number and the change; the line of the last days has no room.
   const low = height < LOW;
+  const narrow = width < NARROW;
+  const room = low ? roomOf(width, height) : height - pad * 2;
+  const line = medium ? (width - pad * 2) * (width < 230 ? 0.36 : 0.45) : width - pad * 2;
+  const drawn = recent.length > 1 && (medium || !low);
+  /** The room for the words beside the line of the last days. */
+  const across = width - pad * 2 - (medium && drawn ? line + 14 : 0);
+  const moved = delta != null && Math.abs(delta) >= 0.05 ? `${delta > 0 ? '▲' : '▼'} ${Math.abs(delta).toFixed(1)}` : '';
+  const change = `${moved} ${sinceWeek ? 'this week' : 'since last'}`;
+  const under = !moved ? (fitsIn('Tap to update', across) ? 'Tap to update' : '') : fitsIn(change, across) ? change : fitsIn(`${moved} ${unit}`, across) ? `${moved} ${unit}` : moved;
+  const number = Math.min(30 * s, (room / grown() - (low ? 0 : BOLD_LINE) - LINE) / 1.19);
 
   const openEditor = () => {
     setDraft(last ? formatWeight(last.kg, pounds) : '');
@@ -218,33 +234,36 @@ export function WeightWidget({ widget, width, height, editing, onLongPress: onHo
         onPress={openEditor}
         label={last ? `Weight ${formatWeight(last.kg, pounds)} ${unit}` : 'Weight tracker'}
         editing={editing}
-        style={medium ? styles.rowCenter : low ? styles.lowColumn : styles.between}
+        style={!last && low ? [styles.low, narrow && styles.centerBoth] : medium ? styles.rowCenter : low ? styles.lowColumn : styles.between}
       >
-        <View style={medium ? styles.flex : undefined}>
-          {!(low && last) && <Cap text="Weight" color="#FF9F0A" s={s} icon="barbell" />}
-          {last ? (
-            <>
-              <Text style={[styles.bigNumber, styles.bold, { fontSize: 30 * s, marginTop: 2, letterSpacing: -0.5 }]}>
-                {formatWeight(last.kg, pounds)}
-                <Text style={[styles.muted, { fontSize: easy(13 * s), fontWeight: '400' }]}> {unit}</Text>
-              </Text>
-              <Text style={[{ fontSize: easy(12 * s), color: delta != null && delta > 0.05 ? '#FF9F0A' : delta != null && delta < -0.05 ? '#30D158' : MUTED }]}>
-                {delta == null || Math.abs(delta) < 0.05
-                  ? 'Tap to update'
-                  : `${delta > 0 ? '▲' : '▼'} ${Math.abs(delta).toFixed(1)} ${sinceWeek ? 'this week' : 'since last'}`}
-              </Text>
-            </>
+        {!last && low ? (
+          narrow ? (
+            <Ionicons name="barbell" size={28} color="#FF9F0A" />
           ) : (
-            <Text style={[styles.muted, { fontSize: easy(13 * s), marginTop: 8 }]}>Tap to log your weight</Text>
-          )}
-        </View>
-        {recent.length > 1 && (medium || !low) && (
-          <TrendLine
-            values={recent.map((e) => e.kg)}
-            width={medium ? (width - pad * 2) * 0.45 : width - pad * 2}
-            height={Math.min((medium ? 54 : 28) * s, height - pad * 2)}
-            color="#FF9F0A"
-          />
+            <Beside sign={<Ionicons name="barbell" size={28} color="#FF9F0A" />} title="Weight" text={fitsIn('Tap to log your weight', across - 38) ? 'Tap to log your weight' : 'Tap to log'} room={room} />
+          )
+        ) : (
+          <View style={medium ? styles.flex : undefined}>
+            {!low && <Cap text="Weight" color="#FF9F0A" s={s} icon="barbell" />}
+            {last ? (
+              <>
+                <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.bigNumber, styles.bold, narrow && styles.mid, { fontSize: number, marginTop: low ? 0 : 2, letterSpacing: -0.5 }]}>
+                  {formatWeight(last.kg, pounds)}
+                  {!narrow && <Text style={[styles.muted, { fontSize: easy(13 * s), fontWeight: '400' }]}> {unit}</Text>}
+                </Text>
+                {!!(under || narrow) && (
+                  <Text numberOfLines={1} style={[narrow && styles.mid, { fontSize: easy(12 * s), color: !moved ? MUTED : moved.startsWith('▲') ? '#FF9F0A' : '#30D158' }]}>
+                    {narrow && !moved ? unit : under}
+                  </Text>
+                )}
+              </>
+            ) : (
+              <Text numberOfLines={2} style={[styles.muted, { fontSize: easy(13 * s), marginTop: 8 }]}>Tap to log your weight</Text>
+            )}
+          </View>
+        )}
+        {drawn && (
+          <TrendLine values={recent.map((e) => e.kg)} width={line} height={Math.min((medium ? 54 : 28) * s, medium && !low ? height - pad * 2 : medium ? height - 24 : room - BOLD_LINE - number * 1.19 - LINE - 8)} color="#FF9F0A" />
         )}
       </Shell>
       <EditorModal visible={open} title="Weight" onClose={() => setOpen(false)}>

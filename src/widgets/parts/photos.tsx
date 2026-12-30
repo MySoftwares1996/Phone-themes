@@ -18,7 +18,7 @@ import { Swap, useReady } from '../../wallpaper/Swap';
 import { changeTurns, NO_TURNS, PACE_NAMES, PACES, readTurns, turnOf, useTurnTime, useUnlocks, type Turns } from '../../wallpaper/turns';
 import { WALLPAPERS } from '../../wallpaper/wallpapers';
 import { noteKey, useStored } from '../personalData';
-import { Beside, Cap, easy, LOW, MUTED, NARROW, padOf, scaleOf, Shell, styles, type WidgetProps } from './shared';
+import { Beside, Cap, easy, LOW, MUTED, NARROW, roomOf, scaleOf, Shell, styles, type WidgetProps } from './shared';
 
 const TINT = '#7FE3DD';
 
@@ -63,7 +63,7 @@ export function PhotosWidget({ widget, width, height, editing, onLongPress }: Wi
           {narrow ? (
             icon
           ) : low ? (
-            <Beside sign={icon} title="Photos" text="Tap to choose" room={height - padOf(width) * 2} />
+            <Beside sign={icon} title="Photos" text="Tap to choose" room={roomOf(width, height)} />
           ) : (
             <>
               <Cap text="Photos" color={TINT} s={s} icon="images" />

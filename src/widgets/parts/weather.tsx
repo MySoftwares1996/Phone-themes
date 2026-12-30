@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { Text } from '../../design/systemFont';
 import { useMinute } from '../../hooks/useMinute';
 import { describeWeather, useWeather, weatherAge, type Weather } from '../useWidgetData';
-import { type IconName, TEXT, type WidgetProps, Beside, LOW, NARROW, padOf, scaleOf, Shell, Cap, Action, LineWidget, smallText, styles, easy } from './shared';
+import { type IconName, TEXT, type WidgetProps, Beside, BOLD_LINE, fitsIn, grown, LINE, LOW, NARROW, padOf, roomOf, scaleOf, Shell, Cap, Action, LineWidget, smallText, styles, easy, wordsWidth } from './shared';
 import { useAskRow } from '../askRows';
 
 /** How far the sun or the moon in the corner reaches into the first line. */
@@ -70,6 +70,8 @@ export function WeatherWidget({ widget, width, height, line, active, editing, on
       />
     );
   }
+  const medium = widget.size === 'medium';
+  const narrow = width < NARROW;
   if (state.kind !== 'ready') {
     // One line then, as while widgets are moved: the button under two would be cut off.
     const tight = height < 120;
@@ -83,16 +85,26 @@ export function WeatherWidget({ widget, width, height, line, active, editing, on
     const action = { 'needs-permission': 'Allow location', 'no-location': 'Try again', error: 'Try again' }[
       state.kind as 'needs-permission'
     ];
-    if (height < LOW) {
-      const narrow = width < NARROW;
+    // A small one has room for the button under the words only a little higher up.
+    if (height < (medium ? LOW : 120)) {
+      const sign = <Ionicons name="partly-sunny" size={Math.min(30, height - 18)} color={TEXT} />;
+      const frame = { onLongPress: onHold, width, height, onPress: request, label: 'Weather', editing };
+      const todo = state.kind === 'needs-permission' ? 'Tap to allow' : state.kind === 'loading' ? 'Loading…' : state.kind === 'unavailable' ? sub : 'Try again';
+      if (!medium && !narrow)
+        return (
+          <Shell {...frame} style={styles.between}>
+            {sign}
+            <View>
+              {height >= 96 && <Text style={[styles.title, { fontSize: 13 }]}>Weather</Text>}
+              <Text numberOfLines={2} style={[styles.muted, { fontSize: 13 }]}>
+                {todo}
+              </Text>
+            </View>
+          </Shell>
+        );
       return (
-        <Shell onLongPress={onHold} width={width} height={height} onPress={request} label="Weather" editing={editing} style={[styles.low, narrow && styles.centerBoth]}>
-          <Beside
-            sign={<Ionicons name="partly-sunny" size={width < 120 ? 24 : 30} color={TEXT} />}
-            title={narrow ? undefined : 'Weather'}
-            text={narrow ? undefined : state.kind === 'needs-permission' ? 'Tap to allow location' : state.kind === 'loading' ? 'Loading…' : 'Tap to try again'}
-            room={height - padOf(width) * 2}
-          />
+        <Shell {...frame} style={[styles.low, narrow && styles.centerBoth]}>
+          <Beside sign={sign} title={narrow ? undefined : 'Weather'} text={narrow ? undefined : state.kind === 'needs-permission' && width >= 230 ? 'Tap to allow location' : todo} room={roomOf(width, height)} />
         </Shell>
       );
     }
@@ -141,21 +153,31 @@ export function WeatherWidget({ widget, width, height, line, active, editing, on
     editing,
   };
 
-  if (height < LOW) {
-    const narrow = width < NARROW;
+  const range = `${w.high}° / ${w.low}°`;
+  if (height < LOW && (medium || narrow)) {
+    // The number alone may reach nearer to the edge.
+    const room = narrow ? height - 10 : roomOf(width, height);
+    const size = Math.min(32, room / grown() / 1.19);
+    const number = `${w.temp}°`;
+    const icon = medium && width >= 200;
+    const across = width - padOf(width) * 2 - wordsWidth(number, size) - (icon ? 50 : 10);
+    // Under the place: the words and then high and low, as far as there is room for them.
+    const lines = Math.floor((room / grown() - BOLD_LINE) / LINE);
+    const say = age && !fitsIn(words, across) ? age : words;
+    const both = lines > (fitsIn(say, across) ? 1 : 2);
     return (
       <Shell {...common} decor={undefined} style={[styles.low, narrow && styles.centerBoth]}>
         <Beside
-          sign={<Text style={[styles.bigNumber, { fontSize: 32 }]}>{w.temp}°</Text>}
+          sign={<Text style={[styles.bigNumber, { fontSize: size }]}>{number}</Text>}
           title={narrow ? undefined : place}
-          text={narrow ? undefined : `${words}\n${w.high}° / ${w.low}°`}
-          room={height - padOf(width) * 2}
+          text={narrow ? undefined : both ? `${say}\n${range}` : age ? say : range}
+          room={room}
         />
-        {widget.size === 'medium' && !narrow && <Ionicons name={d.icon as IconName} size={30} color={TEXT} />}
+        {icon && <Ionicons name={d.icon as IconName} size={Math.min(30, height - 18)} color={TEXT} />}
       </Shell>
     );
   }
-  if (widget.size === 'medium' && hours.length >= 3) {
+  if (medium && hours.length >= 3) {
     return (
       <Shell {...common} style={styles.between}>
         <View style={styles.rowEnd}>
@@ -184,7 +206,7 @@ export function WeatherWidget({ widget, width, height, line, active, editing, on
       </Shell>
     );
   }
-  if (widget.size === 'medium') {
+  if (medium) {
     return (
       <Shell {...common} style={styles.rowCenter}>
         <View style={[styles.flex, styles.between]}>
@@ -201,21 +223,33 @@ export function WeatherWidget({ widget, width, height, line, active, editing, on
       </Shell>
     );
   }
+  // The words, then high and low: on one line when they fit, else high and low go under. Where there is no room for a
+  // second line, high and low alone (or how old they are).
+  const inside = width - padOf(width) * 2;
+  const r = (height - padOf(width) * 2) / grown();
+  const one = fitsIn(`${words} ${range}`, inside);
+  const both = one || r >= BOLD_LINE + 2 * LINE + 30;
+  const big = Math.min(44 * s, (r - BOLD_LINE - (both && !one ? 2 : 1) * LINE) / 1.09);
+  // On the smallest the sun would leave no room for the place's name.
+  const sky = width >= 125;
   return (
-    <Shell {...common} style={styles.between}>
+    <Shell {...common} decor={sky ? common.decor : undefined} style={styles.between}>
       <View>
         {/* A long name ends before the sun. */}
-        <Cap text={place} s={s} icon="navigate" clear={skyRoom(w.code, day, s)} />
-        <Text style={[styles.bigNumber, { fontSize: 44 * s, lineHeight: 48 * s }]}>{w.temp}°</Text>
+        <Cap text={place} s={s} icon="navigate" clear={sky ? skyRoom(w.code, day, s) : 0} />
+        <Text style={[styles.bigNumber, { fontSize: big, lineHeight: big * 1.09 }]}>{w.temp}°</Text>
       </View>
-      {/* The words, then high and low: on one line when they fit, else high and low go under. */}
       <View style={styles.wrapRow}>
-        <Text numberOfLines={1} style={[styles.title, { fontSize: smallText(s) }]}>
-          {words}
-        </Text>
-        <Text accessibilityLabel={`High ${w.high}, low ${w.low}`} style={[styles.muted, { fontSize: smallText(s) }]}>
-          {w.high}° / {w.low}°
-        </Text>
+        {(both || !!age) && (
+          <Text numberOfLines={1} style={[styles.title, { fontSize: smallText(s) }]}>
+            {both || fitsIn(words, inside) ? words : age}
+          </Text>
+        )}
+        {(both || !age) && (
+          <Text accessibilityLabel={`High ${w.high}, low ${w.low}`} style={[styles.muted, { fontSize: smallText(s) }]}>
+            {range}
+          </Text>
+        )}
       </View>
     </Shell>
   );

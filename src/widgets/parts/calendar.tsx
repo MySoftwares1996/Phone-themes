@@ -5,47 +5,52 @@ import { useMinute } from '../../hooks/useMinute';
 import { eventWhen } from '../../lockscreen/eventWhen';
 import { useNextEvent } from '../useWidgetData';
 import { noted } from '../../support/errorLog';
-import { Beside, LOW, NARROW, padOf, RED_SOFT, type WidgetProps, scaleOf, Shell, Action, smallText, styles, easy } from './shared';
+import { Beside, BOLD_LINE, easy, fitsIn, grown, LINE, LOW, NARROW, padOf, RED_SOFT, roomOf, type WidgetProps, scaleOf, Shell, Action, smallText, styles } from './shared';
 
 const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
-/** This month as a small grid, today in a red circle. */
+/** This month as a small grid, today in a red circle. A row for each week, so that a day never slips under another weekday. */
 function MiniMonth({ now, width, height, s }: { now: Date; width: number; height: number; s: number }) {
   const year = now.getFullYear();
   const month = now.getMonth();
   const first = new Date(year, month, 1).getDay();
   const days = new Date(year, month + 1, 0).getDate();
-  const cells: (number | null)[] = [...Array.from({ length: first }, () => null), ...Array.from({ length: days }, (_, i) => i + 1)];
-  const rows = Math.ceil(cells.length / 7);
-  const cellW = width / 7;
+  const weeks = Array.from({ length: Math.ceil((first + days) / 7) }, (_, w) => Array.from({ length: 7 }, (_, d) => w * 7 + d - first + 1));
   const head = 14 * s;
-  const cellH = Math.min(16 * s, (height - head * 2) / rows);
-  const font = Math.min(9.5 * s, cellH * 0.62);
+  // Where the days would get too small, the month's name gives way to them.
+  const name = height >= 92 ? Math.max(head, 17 * grown()) : 0;
+  const cellH = Math.min(16 * s, (height - name - head) / weeks.length);
+  const font = Math.min(Math.max(9.5, 9.5 * s), cellH * 0.66);
   const today = now.getDate();
   return (
     <View style={{ width }}>
-      <Text numberOfLines={1} style={[styles.weekday, { color: RED_SOFT, fontSize: easy(10 * s), height: head }]}>
-        {now.toLocaleDateString([], { month: 'long' })}
-      </Text>
-      <View style={styles.monthGrid}>
+      {name > 0 && (
+        <Text numberOfLines={1} style={[styles.weekday, { color: RED_SOFT, fontSize: easy(10 * s), height: name }]}>
+          {now.toLocaleDateString([], { month: 'long' })}
+        </Text>
+      )}
+      <View style={styles.monthRow}>
         {DAY_LETTERS.map((l, i) => (
-          <Text key={`h${i}`} style={[styles.monthHead, { width: cellW, height: head, fontSize: font }]}>
+          <Text key={i} style={[styles.monthHead, styles.flex, { height: head, fontSize: font }]}>
             {l}
           </Text>
         ))}
-        {cells.map((n, i) => (
-          <View key={i} style={[styles.centerBoth, { width: cellW, height: cellH }]}>
-            {n != null &&
-              (n === today ? (
+      </View>
+      {weeks.map((week) => (
+        <View key={week[0]} style={styles.monthRow}>
+          {week.map((n) => (
+            <View key={n} style={[styles.flex, styles.centerBoth, { height: cellH }]}>
+              {n === today ? (
                 <View style={[styles.todayDot, { width: cellH * 0.95, height: cellH * 0.95, borderRadius: cellH }]}>
                   <Text style={[styles.todayText, { fontSize: font }]}>{n}</Text>
                 </View>
               ) : (
-                <Text style={[styles.monthDay, { fontSize: font }]}>{n}</Text>
-              ))}
-          </View>
-        ))}
-      </View>
+                n >= 1 && n <= days && <Text style={[styles.monthDay, { fontSize: font }]}>{n}</Text>
+              )}
+            </View>
+          ))}
+        </View>
+      ))}
     </View>
   );
 }
@@ -60,91 +65,119 @@ export function CalendarWidget({ widget, width, height, active, editing, onLongP
     launchIntent('android.intent.action.VIEW', {
       data: `content://com.android.calendar/time/${now.getTime()}`,
     }).catch(noted('widgets'));
+  const asks = state.kind === 'needs-permission';
   const event = state.kind === 'ready' ? state.event : null;
   const eventDay = event && eventWhen(event, now);
   // One that started on an earlier day and is still on belongs to today too.
   const today = !!eventDay && !eventDay.day;
-  const when = event ? (event.allDay ? 'All day' : event.end > event.begin && today ? `${timeOf(event.begin)} – ${timeOf(event.end)}` : timeOf(event.begin)) : '';
+  const next = event && !today ? `${eventDay?.weekday} · ${event.title || 'Event'}` : undefined;
+  /** When it is, its end too where there is room for it. */
+  const whenIn = (across: number) => {
+    if (!event) return '';
+    if (event.allDay) return 'All day';
+    const span = `${timeOf(event.begin)} – ${timeOf(event.end)}`;
+    return event.end > event.begin && today && fitsIn(span, across) ? span : timeOf(event.begin);
+  };
 
-  const eventView =
-    state.kind === 'needs-permission' ? (
-      <Action text="Show events" color={RED_SOFT} s={s} />
-    ) : event && today ? (
-      <View style={styles.eventRow}>
-        <View style={styles.eventBar} />
-        <View style={styles.flex}>
-          <Text numberOfLines={widget.size === 'medium' ? 2 : 1} style={[styles.eventTitle, { fontSize: smallText(s) }]}>
-            {event.title || 'Event'}
-          </Text>
-          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={[styles.inkMuted, { fontSize: smallText(s) }]}>
-            {when}
-          </Text>
-        </View>
-      </View>
-    ) : state.kind === 'ready' ? (
-      <View>
-        <Text numberOfLines={1} style={[styles.inkMuted, { fontSize: smallText(s) }]}>
-          No more events
-        </Text>
-        {event && (
-          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={[styles.inkMuted, { fontSize: smallText(s) }]}>
-            {eventDay?.weekday} · {event.title || 'Event'}
-          </Text>
-        )}
-      </View>
-    ) : null;
-
-  const onPress = state.kind === 'needs-permission' ? request : openCalendar;
+  const medium = widget.size === 'medium';
+  const pad = padOf(width);
   const shell = {
     onLongPress: onHold,
     width,
     height,
-    onPress,
+    onPress: asks ? request : openCalendar,
     label: 'Calendar',
     editing,
   };
-  const page = (big: number) => (
-    <>
-      <Text numberOfLines={1} style={[styles.weekday, { color: RED_SOFT, fontSize: smallText(s) }]}>
-        {now.toLocaleDateString([], { weekday: 'long' })}
-      </Text>
-      <Text style={[styles.pageNumber, { fontSize: big * s, letterSpacing: -1, lineHeight: big * 1.09 * s }]}>{now.getDate()}</Text>
-    </>
-  );
-  if (height < LOW) {
-    const room = height - padOf(width) * 2;
-    const sign = (
-      <View style={styles.dayCell}>
-        <Text numberOfLines={1} style={[styles.weekday, { color: RED_SOFT, fontSize: 13 }]}>
-          {now.toLocaleDateString([], { weekday: 'short' })}
-        </Text>
-        <Text style={[styles.pageNumber, { fontSize: 30, letterSpacing: -1, lineHeight: 33 }]}>{now.getDate()}</Text>
-      </View>
-    );
-    const next = event && !today ? `${eventDay?.weekday} · ${event.title || 'Event'}` : undefined;
-    const words =
-      width < NARROW
-        ? {}
-        : state.kind === 'needs-permission'
-          ? { text: 'Tap to show your events' }
-          : event && today
-            ? { title: event.title || 'Event', text: event.allDay ? 'All day' : timeOf(event.begin), lines: room >= 48 ? 2 : 1 }
-            : state.kind === 'ready'
-              ? { title: 'No more events', text: next, lines: widget.size !== 'small' ? 1 : room >= 50 ? 3 : 2 }
-              : {};
+  const weekday = now.toLocaleDateString([], { weekday: 'short' });
+
+  const narrow = width < NARROW;
+  if (height < LOW && (medium || narrow)) {
+    // The day alone may reach nearer to the edge.
+    const room = narrow ? height - 10 : roomOf(width, height);
+    const day = Math.min(30, (room / grown() - BOLD_LINE) / 1.1);
+    const across = width - pad * 2 - 44;
+    const words = narrow
+      ? {}
+      : asks
+        ? { title: 'Show events' }
+        : event && today
+          ? { title: event.title || 'Event', text: whenIn(across), lines: room / grown() >= 2 * BOLD_LINE + LINE - 1 ? 2 : 1 }
+          : state.kind === 'ready'
+            ? { title: fitsIn('No more events', across, true) ? 'No more events' : 'No events', text: next }
+            : {};
     return (
-      <Shell {...shell} style={[styles.low, width < NARROW && styles.centerBoth]}>
-        <Beside sign={sign} {...words} room={room} />
+      <Shell {...shell} style={[styles.low, narrow && styles.centerBoth]}>
+        <Beside
+          sign={
+            <View style={styles.dayCell}>
+              <Text numberOfLines={1} style={[styles.weekday, { color: RED_SOFT, fontSize: 13 }]}>
+                {weekday}
+              </Text>
+              <Text style={[styles.pageNumber, { fontSize: day, letterSpacing: -1, lineHeight: day * 1.1 }]}>{now.getDate()}</Text>
+            </View>
+          }
+          {...words}
+          room={room}
+        />
       </Shell>
     );
   }
-  if (widget.size === 'medium') {
-    const pad = padOf(width);
-    const half = (width - pad * 2) / 2;
+
+  const half = (width - pad * 2) / 2;
+  const column = medium ? half - 8 : width - pad * 2;
+  const r = (height - pad * 2) / grown();
+  // The number gives way to what stands under it; where little would be left of it, day and number share one line.
+  const under = asks ? 30 : event && today ? BOLD_LINE + LINE : event ? 2 * LINE : LINE;
+  const day = Math.min((medium ? 38 : 44) * s, (r - under - 4 - BOLD_LINE) / 1.09);
+  const flat = day < 24;
+  const titleLines = medium && r - (flat ? 24 : BOLD_LINE + day * 1.09) - LINE >= 2 * BOLD_LINE - 2 ? 2 : 1;
+
+  const page = flat ? (
+    <Text numberOfLines={1} style={[styles.weekday, { color: RED_SOFT, fontSize: 15 }]}>
+      {weekday} <Text style={[styles.pageNumber, { fontSize: 20 }]}>{now.getDate()}</Text>
+    </Text>
+  ) : (
+    <View>
+      <Text numberOfLines={1} style={[styles.weekday, { color: RED_SOFT, fontSize: smallText(s) }]}>
+        {now.toLocaleDateString([], { weekday: 'long' })}
+      </Text>
+      <Text style={[styles.pageNumber, { fontSize: day, letterSpacing: -1, lineHeight: day * 1.09 }]}>{now.getDate()}</Text>
+    </View>
+  );
+
+  const eventView = asks ? (
+    <Action text="Show events" color={RED_SOFT} s={s} />
+  ) : event && today ? (
+    <View style={styles.eventRow}>
+      <View style={styles.eventBar} />
+      <View style={styles.flex}>
+        <Text numberOfLines={titleLines} style={[styles.eventTitle, { fontSize: smallText(s) }]}>
+          {event.title || 'Event'}
+        </Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.inkMuted, { fontSize: smallText(s) }]}>
+          {whenIn((column - 10) * 1.2)}
+        </Text>
+      </View>
+    </View>
+  ) : state.kind === 'ready' ? (
+    <View>
+      <Text numberOfLines={1} style={[styles.inkMuted, { fontSize: smallText(s) }]}>
+        {fitsIn('No more events', column) ? 'No more events' : 'No events'}
+      </Text>
+      {event && (
+        <Text numberOfLines={1} style={[styles.inkMuted, { fontSize: smallText(s) }]}>
+          {next}
+        </Text>
+      )}
+    </View>
+  ) : null;
+
+  if (medium) {
     return (
       <Shell {...shell} style={styles.row}>
         <View style={[styles.flex, styles.between]}>
-          <View>{page(38)}</View>
+          {page}
           {eventView}
         </View>
         <MiniMonth now={now} width={half - 8} height={height - pad * 2} s={s} />
@@ -153,7 +186,7 @@ export function CalendarWidget({ widget, width, height, active, editing, onLongP
   }
   return (
     <Shell {...shell} style={styles.between}>
-      <View>{page(44)}</View>
+      {page}
       {eventView}
     </Shell>
   );

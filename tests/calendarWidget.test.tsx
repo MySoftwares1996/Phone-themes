@@ -51,5 +51,5 @@ test('an event of several days that began yesterday is still today', async () =>
 test('a later day is named, and is not shown as today', async () => {
   const begin = Date.UTC(2026, 11, 26);
   const words = await wordsFor({ title: 'Wedding', begin, end: begin + DAY, allDay: true });
-  expect(words).toContain('No more events|Sat| · |Wedding');
+  expect(words).toContain('No more events|Sat · Wedding');
 });

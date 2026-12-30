@@ -12,7 +12,7 @@ import { useLauncherSettings } from '../../settings/LauncherSettings';
 import { askToConfirm } from '../../confirm';
 import { avatarColors, formatWhen, initials, placeCall } from '../people';
 import { lastMusic, useBattery, useFavourites, useNowPlaying, useRecentCalls } from '../useWidgetData';
-import { type IconName, TEXT, MUTED, INK, type WidgetProps, scaleOf, padOf, LOW, NARROW, Beside, Shell, Cap, Action, LineWidget, OUTLINE, styles, easy } from './shared';
+import { type IconName, TEXT, MUTED, INK, type WidgetProps, scaleOf, padOf, roomOf, signOf, fitsIn, grown, BOLD_LINE, LINE, LOW, NARROW, Beside, Shell, Cap, Action, LineWidget, OUTLINE, styles, easy } from './shared';
 import { useAskRow } from '../askRows';
 
 export function MusicWidget({ widget, width, height, line, active, apps, editing, onLongPress: onHold }: WidgetProps) {
@@ -21,10 +21,14 @@ export function MusicWidget({ widget, width, height, line, active, apps, editing
   const s = scaleOf(height);
   const p = music.playing;
   const medium = widget.size === 'medium';
+  const narrow = width < NARROW;
   const low = !medium && height < LOW;
   const room = height - padOf(width) * 2;
+  const lowRoom = roomOf(width, height);
   // On a card of half the width the cover gives way to the two lines under it.
-  const artSize = medium ? height - 26 : low ? Math.min(44, room) : Math.min(54 * s, Math.max(40, room - 37));
+  const artSize = medium ? height - 26 : low ? signOf(height) : Math.min(54 * s, Math.max(40, room - 37));
+  // The button is never higher than the card.
+  const play = Math.min(46 * s, height - 14);
   const radius = artSize * 0.16;
   const appLabel = (pkg?: string) => apps.find((a) => a.packageName === pkg)?.label;
 
@@ -47,9 +51,9 @@ export function MusicWidget({ widget, width, height, line, active, apps, editing
       disabled={editing}
       onPress={onPress}
       onLongPress={onHold}
-      style={({ pressed }) => [styles.playCircle, { width: 46 * s, height: 46 * s, borderRadius: 23 * s }, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.playCircle, { width: play, height: play, borderRadius: play / 2 }, pressed && styles.pressed]}
     >
-      <Ionicons name={playing ? 'pause' : 'play'} size={21 * s} color={INK} style={!playing && styles.playNudge} />
+      <Ionicons name={playing ? 'pause' : 'play'} size={play * 0.456} color={INK} style={!playing && styles.playNudge} />
     </Pressable>
   );
 
@@ -74,10 +78,11 @@ export function MusicWidget({ widget, width, height, line, active, apps, editing
     );
   }
 
-  if (music.access === false && low) {
+  // The words and the button under them need 51, and two lines more where the words are as wide as the card.
+  if (music.access === false && (low || (medium && (height < 84 || (width < 230 && height < 100))))) {
     return (
-      <Shell onLongPress={onHold} width={width} height={height} onPress={music.requestAccess} label="Music" editing={editing} style={styles.low}>
-        <Beside sign={artTile(null)} title={width < NARROW ? undefined : 'Music'} text={width < NARROW ? undefined : 'Tap to allow'} room={room} />
+      <Shell onLongPress={onHold} width={width} height={height} onPress={music.requestAccess} label="Music" editing={editing} style={[styles.low, narrow && styles.centerBoth]}>
+        <Beside sign={artTile(null)} title={narrow ? undefined : 'Music'} text={narrow ? undefined : 'Tap to allow'} room={lowRoom} />
       </Shell>
     );
   }
@@ -109,13 +114,14 @@ export function MusicWidget({ widget, width, height, line, active, apps, editing
     const name = appLabel(last?.packageName);
     const resume = () => (last?.packageName ? openApp(last.packageName) : undefined);
     // Three lines are 55 high. The button goes under them where there is room for both, and else to the right of them.
-    const under = medium && room >= 63 + 46 * s;
+    const under = medium && room >= 63 + play;
     const three = medium || room - artSize >= 55;
-    if (low) {
-      const words = width < NARROW ? {} : name ? { title: 'Resume', text: last?.title || name } : { title: 'Music', text: 'Nothing playing' };
+    if (low || (medium && (height < 66 || (!!name && width < 240)))) {
+      const words = narrow ? {} : name ? { title: 'Resume', text: last?.title || name } : { title: 'Music', text: 'Nothing playing' };
       return (
-        <Shell onLongPress={onHold} width={width} height={height} onPress={resume} label="Music" editing={editing} style={styles.low}>
-          <Beside sign={artTile(null)} {...words} room={room} />
+        <Shell onLongPress={onHold} width={width} height={height} onPress={resume} label="Music" editing={editing} style={[styles.low, narrow && styles.centerBoth]}>
+          <Beside sign={artTile(null)} {...words} room={lowRoom} />
+          {medium && !!name && playCircle(false, resume)}
         </Shell>
       );
     }
@@ -144,7 +150,7 @@ export function MusicWidget({ widget, width, height, line, active, apps, editing
           </Text>
           {(!name || !!last?.title) && (
             <Text numberOfLines={1} style={[styles.muted, { fontSize: easy(12 * s) }]}>
-              {name ? `Last played: ${last?.title}` : 'Play music in any app'}
+              {name ? `Last played: ${last?.title}` : fitsIn('Play music in any app', width - padOf(width) * 2 - (medium ? artSize + 14 : 0)) ? 'Play music in any app' : 'Play any song'}
             </Text>
           )}
           {under && name && <View style={styles.mt8}>{playCircle(false, resume)}</View>}
@@ -185,11 +191,11 @@ export function MusicWidget({ widget, width, height, line, active, apps, editing
   );
   if (medium) {
     // The buttons come first; then the song, the band and the app's name, as far as there is room.
-    const spare = room - 4 - 46 * s;
+    const spare = room - 4 - play;
     return (
       <Shell {...shell} style={styles.rowCenter}>
         {artTile(p.art)}
-        <View style={[styles.flex, styles.musicCol]}>
+        <View style={[styles.flex, spare >= 18 * s ? styles.musicCol : styles.lowColumn]}>
           {spare >= 18 * s && (
             <View>
               {spare >= 19 + 33 * s && <Cap text={caption} color="rgba(255,255,255,0.75)" s={s} icon={p.playing ? 'play' : 'pause'} />}
@@ -198,11 +204,11 @@ export function MusicWidget({ widget, width, height, line, active, apps, editing
           )}
           <View style={styles.transport}>
             <Pressable accessibilityLabel="Previous" hitSlop={10} disabled={editing} onPress={() => music.control('previous')} onLongPress={onHold}>
-              <Ionicons name="play-skip-back" size={27 * s} color={TEXT} />
+              <Ionicons name="play-skip-back" size={Math.min(27 * s, play)} color={TEXT} />
             </Pressable>
             {playCircle(p.playing, toggle)}
             <Pressable accessibilityLabel="Next" hitSlop={10} disabled={editing} onPress={() => music.control('next')} onLongPress={onHold}>
-              <Ionicons name="play-skip-forward" size={27 * s} color={TEXT} />
+              <Ionicons name="play-skip-forward" size={Math.min(27 * s, play)} color={TEXT} />
             </Pressable>
           </View>
         </View>
@@ -218,8 +224,8 @@ export function MusicWidget({ widget, width, height, line, active, apps, editing
       </View>
     );
     return (
-      <Shell {...shell} style={styles.low}>
-        <Beside sign={button} title={width < NARROW ? undefined : p.title || 'Unknown'} text={width < NARROW ? undefined : p.artist} room={room} />
+      <Shell {...shell} style={[styles.low, narrow && styles.centerBoth]}>
+        <Beside sign={button} title={narrow ? undefined : p.title || 'Unknown'} text={narrow ? undefined : p.artist} room={lowRoom} />
       </Shell>
     );
   }
@@ -302,6 +308,10 @@ export function BatteryWidget({ widget, width, height, line, active, editing, on
     { key: 'phone', icon: filling ? 'flash' : 'phone-portrait', name: 'Phone', level, charging: battery?.charging },
   ];
   if (buds != null) devices.push({ key: 'buds', icon: 'headset', name: 'Earbuds', level: buds });
+  const hours = battery?.hoursLeft;
+  /** The status in a word or two, for where there is room for no more. */
+  const brief = battery?.charging ? (level === 100 ? 'Full' : 'Charging') : hours != null ? (hours >= 1 ? `${hours} h left` : 'Under 1 h') : level != null && level <= 20 ? 'Low' : 'Phone';
+  const levelOf = (n: number | null) => (n != null ? `${n}%` : '–');
   const label = `Battery ${level ?? '–'}%${buds != null ? `, earbuds ${buds}%` : ''}. ${status}`;
 
   if (line) {
@@ -313,7 +323,7 @@ export function BatteryWidget({ widget, width, height, line, active, editing, on
           </Ring>
         }
         text={level != null ? `${level}%` : 'Battery'}
-        detail={status}
+        detail={width >= 250 ? status : buds != null ? undefined : brief}
         trailing={
           buds != null && (
             <View style={styles.rowCenterTight}>
@@ -332,26 +342,56 @@ export function BatteryWidget({ widget, width, height, line, active, editing, on
   }
 
   if (devices.length === 1 && !medium && low) {
-    const size = Math.min(44, room);
-    const narrow = width < NARROW;
-    const hours = battery?.hoursLeft;
-    const short = battery?.charging ? (level === 100 ? 'Full' : 'Charging') : hours != null ? (hours >= 1 ? `${hours} h left` : 'Under 1 h') : level != null && level <= 20 ? 'Low' : 'Phone';
+    // Beside the ring there has to be room for the level.
+    const alone = width < 118;
+    const size = alone ? Math.min(60, height - 18) : signOf(height);
     return (
-      <Shell onLongPress={onHold} width={width} height={height} label={label} editing={editing} style={[styles.low, narrow && styles.centerBoth]}>
+      <Shell onLongPress={onHold} width={width} height={height} label={label} editing={editing} style={[styles.low, alone && styles.centerBoth]}>
         <Beside
           sign={
             <Ring size={size} stroke={Math.max(4, size * 0.1)} pct={(level ?? 0) / 100} color={ringColor(level, battery?.charging)}>
-              {narrow ? <Text style={[styles.title, styles.bold, { fontSize: size * 0.32 }]}>{level ?? '–'}</Text> : <Ionicons name={devices[0].icon} size={size * 0.36} color={TEXT} />}
+              {alone ? <Text style={[styles.title, styles.bold, { fontSize: size * 0.32 }]}>{level ?? '–'}</Text> : <Ionicons name={devices[0].icon} size={size * 0.36} color={TEXT} />}
             </Ring>
           }
-          title={narrow ? undefined : level != null ? `${level}%` : '–'}
+          title={alone ? undefined : levelOf(level)}
           big
-          text={narrow ? undefined : short}
-          room={room}
+          text={alone || !fitsIn(brief, width - padOf(width) * 2 - size - 10) ? undefined : brief}
+          room={roomOf(width, height)}
         />
       </Shell>
     );
   }
+  const two = devices.length > 1;
+  if (medium ? height < 84 : two && ring < 24) {
+    // No room for the level under a ring: beside it then, and where there is no room for that either, in words alone.
+    const cell = (width - padOf(width) * 2 - 14 * (devices.length - 1)) / devices.length;
+    const size = Math.min(signOf(height), cell - 46);
+    const rings = medium && size >= 26;
+    const across = rings ? cell - size - 8 : width - padOf(width) * 2 - 56;
+    const about = (d: (typeof devices)[number]) => (d.key !== 'phone' ? d.name : fitsIn(status, across) ? status : brief);
+    return (
+      <Shell onLongPress={onHold} width={width} height={height} label={label} editing={editing} style={rings ? styles.rowCenter : styles.lowColumn}>
+        {devices.map((d) =>
+          rings ? (
+            <View key={d.key} style={[styles.flex, styles.low, styles.tight]}>
+              <Ring size={size} stroke={Math.max(3.5, size * 0.1)} pct={(d.level ?? 0) / 100} color={ringColor(d.level, d.charging)}>
+                <Ionicons name={d.icon} size={size * 0.4} color={TEXT} />
+              </Ring>
+              <Beside sign={null} title={levelOf(d.level)} big={across >= 56} text={fitsIn(about(d), across) ? about(d) : undefined} room={roomOf(width, height)} />
+            </View>
+          ) : (
+            <View key={d.key} style={styles.rowCenterTight}>
+              <Ionicons name={d.icon} size={14} color={ringColor(d.level, d.charging)} />
+              <Text style={[styles.title, styles.bold, { fontSize: 13 }]}>{levelOf(d.level)}</Text>
+              {medium && <Text style={[styles.muted, { fontSize: 13 }]}>{about(d)}</Text>}
+            </View>
+          ),
+        )}
+      </Shell>
+    );
+  }
+  // Two rings on a short row leave no room for the large number, which only says the first level again.
+  const small = medium && two && width < 230;
   if (devices.length === 1 && !medium) {
     return (
       <Shell onLongPress={onHold} width={width} height={height} label={label} editing={editing} style={styles.between}>
@@ -361,7 +401,7 @@ export function BatteryWidget({ widget, width, height, line, active, editing, on
           </Ring>
         </View>
         <View>
-          <Text style={[styles.bigNumber, styles.bold, { fontSize: 30 * s }]}>{level != null ? `${level}%` : '–'}</Text>
+          <Text style={[styles.bigNumber, styles.bold, { fontSize: 30 * s }]}>{levelOf(level)}</Text>
           <Text numberOfLines={1} style={[styles.muted, { fontSize: easy(11.5 * s) }]}>
             {status}
           </Text>
@@ -377,16 +417,16 @@ export function BatteryWidget({ widget, width, height, line, active, editing, on
             <Ring size={ring} stroke={stroke} pct={(d.level ?? 0) / 100} color={ringColor(d.level, d.charging)}>
               <Ionicons name={d.icon} size={ring * 0.36} color={TEXT} />
             </Ring>
-            <Text style={[styles.title, styles.bold, { fontSize: easy(15 * s), marginTop: 5 }]}>{d.level != null ? `${d.level}%` : '–'}</Text>
+            <Text style={[styles.title, styles.bold, { fontSize: easy(15 * s), marginTop: 5 }]}>{levelOf(d.level)}</Text>
             {medium && !low && <Text style={[styles.muted, { fontSize: easy(11 * s) }]}>{d.name}</Text>}
           </View>
         ))}
       </View>
       {medium ? (
         <View style={[styles.flex, styles.flexEnd]}>
-          <Text style={[styles.bigNumber, { fontSize: 34 * s }]}>{level != null ? `${level}%` : '–'}</Text>
+          {!small && <Text style={[styles.bigNumber, { fontSize: 34 * s }]}>{levelOf(level)}</Text>}
           <Text numberOfLines={2} style={[styles.muted, styles.right, { fontSize: easy(12 * s) }]}>
-            {status}
+            {small ? brief : status}
           </Text>
         </View>
       ) : !low ? (
@@ -428,7 +468,8 @@ export function SuggestedWidget({ widget, width, height, apps, editing, onLongPr
   const header = low ? 0 : 18;
   const cellW = (width - pad * 2) / cols;
   const cellH = (height - pad * 2 - header) / rows;
-  const showLabels = widget.size !== 'small' && cellH >= 70;
+  // Names only where most of them stand whole.
+  const showLabels = widget.size !== 'small' && cellH >= 70 && cellW >= 52;
   const tile = Math.max(24, Math.min(cellW - (low ? 6 : 14), cellH - (showLabels ? 26 : low ? 0 : 8), 60));
 
   return (
@@ -447,7 +488,7 @@ export function SuggestedWidget({ widget, width, height, apps, editing, onLongPr
       )}
       <View style={styles.grid} pointerEvents={editing ? 'none' : 'auto'}>
         {suggested.slice(0, rows * cols).map((a) => (
-          <View key={a.packageName} style={{ width: cellW, height: cellH, justifyContent: 'center' }}>
+          <View key={a.packageName} style={{ width: cellW, height: cellH, paddingHorizontal: 2, justifyContent: 'center' }}>
             <InstalledAppIcon app={a} width="100%" tileSize={tile} showLabel={showLabels} onLongPress={onHold} />
           </View>
         ))}
@@ -463,25 +504,32 @@ export function AppWidget({ widget, width, height, active, apps, editing, onLong
   const app = apps.find((a) => a.packageName === widget.app);
   const items = useNotifications(active);
   if (!app) {
+    const icon = <Ionicons name="grid" size={26} color={MUTED} />;
+    const tight = height < LOW || width < NARROW;
     return (
-      <Shell width={width} height={height} label="App" editing={editing} onLongPress={onHold}>
-        <View style={styles.hint}>
-          <Ionicons name="grid" size={26} color={MUTED} />
-          <Text style={styles.hintText}>App not installed</Text>
-        </View>
+      <Shell width={width} height={height} label="App not installed" editing={editing} onLongPress={onHold} style={tight && (width < NARROW ? styles.centerBoth : styles.low)}>
+        {!tight ? (
+          <View style={styles.hint}>
+            {icon}
+            <Text style={styles.hintText}>App not installed</Text>
+          </View>
+        ) : width < NARROW ? (
+          <Text style={[styles.hintText, styles.mid, { fontSize: 13 }]}>App not installed</Text>
+        ) : (
+          <Beside sign={icon} title={height >= 54 || fitsIn('App not installed', width - padOf(width) * 2 - 36, true) ? 'App not installed' : 'Not installed'} lines={2} room={roomOf(width, height)} />
+        )}
       </Shell>
     );
   }
   const mine = items.filter((n) => n.packageName === app.packageName).sort((a, b) => b.postTime - a.postTime);
   const latest = mine[0];
   const wide = widget.size !== 'small';
-  const room = height - padOf(width) * 2;
   const low = height < LOW;
-  const tile = low ? Math.min(44, room) : Math.min(64, height - 40);
+  const tile = low ? signOf(height) : Math.min(64, height - 40);
   if (low) {
     const narrow = width < NARROW;
     // The icon says which app it is; the words are for its newest notification.
-    const words = narrow ? {} : wide && latest ? { title: latest.title || app.label, text: latest.text } : { title: app.label, text: wide ? 'No new notifications' : mine.length > 0 ? `${mine.length} new` : 'Tap to open' };
+    const words = narrow ? {} : wide && latest ? { title: latest.title || app.label, text: latest.text } : { title: app.label, text: wide ? (fitsIn('No new notifications', width - padOf(width) * 2 - tile - 10) ? 'No new notifications' : 'Nothing new') : mine.length > 0 ? `${mine.length} new` : 'Tap to open' };
     return (
       <Shell width={width} height={height} label={app.label} editing={editing} onLongPress={onHold} onPress={() => openApp(app.packageName)} style={[styles.low, narrow && styles.centerBoth]}>
         <Beside
@@ -491,7 +539,7 @@ export function AppWidget({ widget, width, height, active, apps, editing, onLong
             </View>
           }
           {...words}
-          room={room}
+          room={roomOf(width, height)}
         />
       </Shell>
     );
@@ -559,12 +607,22 @@ export function FavouritesWidget({ widget, width, height, active, editing, onLon
   const { people, request } = useFavourites(active);
   const s = scaleOf(height);
   const wide = widget.size !== 'small';
-  const cols = wide ? 4 : 2;
   const pad = padOf(width);
-  // A low small one has room for one row: two people.
+  // A low small one has room for one row: two people. On a short row three have room for their names, four have not.
   const low = height < LOW;
+  const cols = wide ? (width < 200 ? 3 : 4) : 2;
   const rows = wide || low ? 1 : 2;
-  const size = Math.max(24, Math.min(wide ? 58 : 44, (width - pad * 2) / cols - (low ? 6 : 12), (height - pad * 2) / rows - (wide ? 22 : low ? 0 : 8)));
+  const room = low ? roomOf(width, height) : height - pad * 2;
+  const names = wide && room >= 28 + 4 + LINE * grown();
+  const size = Math.max(24, Math.min(wide ? 58 : 44, (width - pad * 2) / cols - (low ? 6 : 12), room / rows - (names ? 6 + LINE * grown() : low ? 0 : 8)));
+  if (!people?.length && low) {
+    const narrow = width < NARROW;
+    return (
+      <Shell width={width} height={height} label={people ? 'Favourites. No contacts with a number yet' : 'Favourites. Tap to allow'} editing={editing} onLongPress={onHold} onPress={people === null ? request : undefined} style={[styles.low, narrow && styles.centerBoth]}>
+        <Beside sign={<Ionicons name="star" size={26} color="#FFD60A" />} title={narrow ? undefined : 'Favourites'} text={narrow ? undefined : people ? (fitsIn('No numbers yet', width - padOf(width) * 2 - 36) ? 'No numbers yet' : 'None yet') : 'Tap to allow'} room={room} />
+      </Shell>
+    );
+  }
   return (
     <Shell width={width} height={height} label="Favourites" editing={editing} onLongPress={onHold} onPress={people === null ? request : undefined}>
       {!people?.length ? (
@@ -596,8 +654,8 @@ export function FavouritesWidget({ widget, width, height, active, editing, onLon
                     <Text style={[styles.avatarText, { fontSize: size * 0.38 }]}>{initials(c.name)}</Text>
                   </LinearGradient>
                 </View>
-                {wide && (
-                  <Text numberOfLines={1} style={[styles.title, { fontSize: easy(11 * s), fontWeight: '500' }]}>
+                {names && (
+                  <Text numberOfLines={1} style={[styles.title, styles.mid, { fontSize: easy(11 * s), fontWeight: '500', paddingHorizontal: 2 }]}>
                     {c.name.split(' ')[0]}
                   </Text>
                 )}
@@ -623,26 +681,42 @@ export function CallsWidget({ widget, width, height, active, editing, onLongPres
   const { calls, request } = useRecentCalls(active);
   const s = scaleOf(widget.size === 'large' ? 160 : height);
   const twoLine = widget.size !== 'medium';
-  // As many as there is room for under the head.
-  const rows = Math.max(1, Math.min(widget.size === 'large' ? 7 : 4, Math.floor((height - padOf(width) * 2 - 17) / ((twoLine ? 33 : 18) * s))));
+  const low = height < LOW;
+  const room = (low ? roomOf(width, height) : height - padOf(width) * 2) / grown();
+  const lineH = twoLine ? 33 * s : Math.max(BOLD_LINE, 18 * s);
+  // The head gives way where it would leave room for one call only.
+  const head = !low || room >= 17 + 2 * lineH;
+  // As many as there is room for under it.
+  const rows = Math.max(1, Math.min(widget.size === 'large' ? 7 : 4, Math.floor((room - (head ? 17 : 0) + 0.5) / lineH)));
   const missed = calls?.filter((c) => c.type === 'missed').length ?? 0;
+  // On a short row the red cross alone says that it was missed: the name needs the room.
+  const mark = (c: RecentCall) => (twoLine || width >= 250 || !/^✕/.test(CALL_MARK[c.type]) ? CALL_MARK[c.type] : '✕');
+  if (!calls?.length && height < 84) {
+    return (
+      <Shell width={width} height={height} label="Recent calls" editing={editing} onLongPress={onHold} onPress={calls === null ? request : undefined} style={styles.low}>
+        <Beside sign={<Ionicons name="call" size={26} color="#30D158" />} title="Recents" text={calls ? 'No calls yet' : 'Tap to allow'} room={roomOf(width, height)} />
+      </Shell>
+    );
+  }
   return (
-    <Shell width={width} height={height} label="Recent calls" editing={editing} onLongPress={onHold} onPress={calls === null ? request : undefined}>
-      <View style={styles.rowBetween}>
-        <Cap text="Recents" color="#30D158" s={s} icon="call" />
-        {missed > 0 && <Text style={[styles.title, { fontSize: easy(11 * s), color: '#FF453A' }]}>{missed} missed</Text>}
-      </View>
+    <Shell width={width} height={height} label="Recent calls" editing={editing} onLongPress={onHold} onPress={calls === null ? request : undefined} style={low && styles.lowColumn}>
+      {head && (
+        <View style={styles.rowBetween}>
+          <Cap text="Recents" color="#30D158" s={s} icon="call" />
+          {missed > 0 && <Text style={[styles.title, { fontSize: easy(11 * s), color: '#FF453A' }]}>{missed} missed</Text>}
+        </View>
+      )}
       {!calls?.length ? (
         <View style={styles.hint}>
           {calls === null && <Action text="Show calls" s={s} />}
           {calls && <Text style={[styles.muted, { fontSize: easy(12.5 * s) }]}>No calls yet</Text>}
         </View>
       ) : (
-        <View style={styles.callList} pointerEvents={editing ? 'none' : 'auto'}>
+        <View style={head && styles.callList} pointerEvents={editing ? 'none' : 'auto'}>
           {calls.slice(0, rows).map((c) => {
             const bad = c.type === 'missed' || c.type === 'declined';
             const name = c.name || c.number || 'Unknown';
-            const when = `${CALL_MARK[c.type]} ${formatWhen(c.date)}`;
+            const when = `${mark(c)} ${formatWhen(c.date)}`;
             return (
               <Pressable
                 key={c.id}
@@ -652,7 +726,8 @@ export function CallsWidget({ widget, width, height, active, editing, onLongPres
                 onLongPress={onHold}
                 style={({ pressed }) => [twoLine ? undefined : styles.rowCenter, pressed && styles.pressed]}
               >
-                <Text numberOfLines={1} style={[twoLine ? undefined : styles.flex, styles.callName, { color: bad ? '#FF453A' : TEXT, fontSize: easy(13 * s) }]}>
+                {/* Of a number the last digits tell more than the first. */}
+                <Text numberOfLines={1} ellipsizeMode={c.name ? 'tail' : 'head'} style={[twoLine ? undefined : styles.flex, styles.callName, { color: bad ? '#FF453A' : TEXT, fontSize: easy(13 * s) }]}>
                   {name}
                 </Text>
                 <Text numberOfLines={1} style={[styles.muted, { fontSize: easy(10.5 * s) }]}>

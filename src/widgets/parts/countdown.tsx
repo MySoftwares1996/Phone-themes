@@ -9,7 +9,7 @@ import { ink } from '../../pixel/md';
 import { useNow } from '../../scenery';
 import { daysUntil, isoDate, type Countdown, type Repeat } from '../countdown';
 import { noteKey, useStored } from '../personalData';
-import { Beside, Cap, EditorModal, LOW, MUTED, NARROW, padOf, Shell, scaleOf, styles, type WidgetProps, easy } from './shared';
+import { Beside, Cap, EditorModal, LOW, MUTED, NARROW, padOf, roomOf, fitsIn, grown, wordsWidth, Shell, scaleOf, styles, type WidgetProps, easy } from './shared';
 
 const EMPTY: Countdown = { title: '', date: '', repeat: 'none' };
 const REPEATS: { id: Repeat; label: string }[] = [
@@ -67,7 +67,9 @@ export function CountdownWidget({ widget, width, height, editing, onLongPress: o
   const line = days === null ? 'Tap to set a date' : days === 0 ? `Today: ${name}` : days > 0 ? `${days === 1 ? 'day' : 'days'} to ${name}` : `${days === -1 ? 'day' : 'days'} since ${name}`;
   const low = height < LOW;
   const narrow = low && width < NARROW;
-  const sign = days === null ? <Ionicons name="hourglass" size={26} color="#D9A8FF" /> : <Text style={[styles.bigNumber, styles.bold, { fontSize: 32 }]}>{Math.abs(days)}</Text>;
+  // As large as the card and its own digits allow.
+  const number = Math.min(32, (height - 10) / 1.19 / grown(), narrow ? ((width - 16) * 32) / wordsWidth(`${Math.abs(days ?? 0)}`, 32, true) : 32);
+  const sign = days === null ? <Ionicons name="hourglass" size={26} color="#D9A8FF" /> : <Text style={[styles.bigNumber, styles.bold, { fontSize: number }]}>{Math.abs(days)}</Text>;
   return (
     <>
       <Shell
@@ -82,7 +84,7 @@ export function CountdownWidget({ widget, width, height, editing, onLongPress: o
         {narrow ? (
           sign
         ) : low ? (
-          <Beside sign={sign} text={line} room={height - padOf(width) * 2} />
+          <Beside sign={sign} text={days === null && !fitsIn(line, width - padOf(width) * 2 - 36) ? 'Set a date' : line} room={roomOf(width, height)} />
         ) : (
           <>
             <Cap text="Countdown" color="#D9A8FF" s={s} icon="hourglass" />
