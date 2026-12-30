@@ -110,6 +110,6 @@ Set `S` to a folder outside the project, copy `pending/virtual-phone/` into it a
 
 ## Waiting for the owner (30 Dec, about 8:35 am)
 
-- **Calls** (`pending/preview/calls`, https://claude.ai/artifact/3hJeRVpiUzsyjwXRdNsxRQ): the code is written. The owner wants to see the look first; on their yes the APK is built with everything pending (allowed at 8:20 am).
-- **"Swipe up to unlock"** at the bottom of the lock screen every time, with a symbol: six styles, A to F, in `pending/preview/swipe-up`. The owner picks one. Not yet in the code: now `useUnlockHint` in `src/lockscreen/LockScreen.tsx` stops it after 8 times. "2 more" must keep its place beside it.
+- **Calls**: the owner said yes to the preview (`pending/preview/calls`). The APK with everything pending is run 52667002171, fingerprint `67708db945187486cdca77d42dee8c4edb444c50`. From the time the owner has installed it, air updates go to that one.
+- **"Swipe up to unlock"**: the owner chose A, two arrows (`src/lockscreen/SwipeHint.tsx`). It is in the code, but not in that APK: it goes out with the next air update, on the owner's word.
 - **Look of the whole app** (small words, small touch targets, soft give everywhere): the preview is still to be made; nothing ships before the owner's yes.

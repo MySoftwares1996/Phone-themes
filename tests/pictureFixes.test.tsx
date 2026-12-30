@@ -154,8 +154,6 @@ const measure = async (t: Tree, view: number, card: number) => {
 
 test('notifications there is no room for are counted at the foot, without a scroll bar', async () => {
   mockNotes = ['a', 'b', 'c', 'd', 'e'].map((app) => note(app, `app.${app}`));
-  // "Swipe up to unlock" has that place the first few times.
-  mockFake.store.set('lockHintCount', '99');
   const t = await draw(createElement(LockScreen, { config: lock() }));
   const { list, cards } = await measure(t, 240, 70);
   expect(cards).toHaveLength(5);
@@ -164,6 +162,15 @@ test('notifications there is no room for are counted at the foot, without a scro
   expect(t.root.findAll((n) => n.props.accessibilityLabel === '2 more notifications. Show them').length).toBeGreaterThan(0);
   await measure(t, 500, 70);
   expect(words(t)).not.toContain('Show them');
+});
+
+test('"Swipe up to unlock" is there every time, also with notifications that wait and with the round buttons', async () => {
+  mockFake.store.set('lockHintCount', '99');
+  mockNotes = ['a', 'b', 'c', 'd', 'e'].map((app) => note(app, `app.${app}`));
+  const t = await draw(createElement(LockScreen, { config: lock({ left: 'torch', right: 'camera' }) }));
+  await measure(t, 240, 70);
+  expect(words(t)).toContain('Swipe up to unlock');
+  expect(words(t)).toContain('Show them');
 });
 
 test('"Darker cards" makes the notifications darker too', async () => {

@@ -71,6 +71,7 @@ import {
 import { HungLayer, LockBackdrop, useHang, wallpaperOf } from './LockWallpaper';
 import { LockClock, type ClockLook } from './LockClock';
 import { front } from '../dialer/native';
+import { Crossing, SwipeHint } from './SwipeHint';
 
 /**
  * The theme's lock screen. Anyone holding the phone can see it, so by default notifications show only their app and
@@ -939,37 +940,6 @@ function Padlock({ onPress }: { onPress?: () => void }) {
 }
 
 /**
- * The "Swipe up to unlock" hint, for the first few times the lock screen is shown (a count kept in the settings),
- * then never again.
- */
-const HINT_TIMES = 8;
-function useUnlockHint(enabled: boolean): boolean {
-  const [count, setCount] = useState(() => {
-    try {
-      return Number(LauncherKit?.getSetting('lockHintCount') ?? 0) || 0;
-    } catch {
-      return HINT_TIMES;
-    }
-  });
-  useEffect(() => {
-    if (!enabled) return;
-    const bump = () => {
-      try {
-        const n = (Number(LauncherKit?.getSetting('lockHintCount') ?? 0) || 0) + 1;
-        LauncherKit?.setSetting('lockHintCount', String(n));
-        setCount(n);
-      } catch {
-        // older build: no hint
-      }
-    };
-    bump();
-    const sub = AppState.addEventListener('change', (s) => s === 'active' && bump());
-    return () => sub.remove();
-  }, [enabled]);
-  return enabled && count <= HINT_TIMES;
-}
-
-/**
  * How far the lock screen has come in, 0 to 1: the light comes on, the clock comes down to its place and the cards rise to
  * theirs, each time the screen is woken. It is put back in the dark, so that nothing is ever seen to vanish first.
  */
@@ -991,19 +961,6 @@ function useArrival(on: boolean) {
     };
   }, [on, come]);
   return come;
-}
-
-/** Whether the finger has just gone past the unlock point (one haptic tap each time it does). */
-class Crossing {
-  private over = false;
-  cross(over: boolean): boolean {
-    const now = over && !this.over;
-    this.over = over;
-    return now;
-  }
-  reset() {
-    this.over = false;
-  }
 }
 
 function camera() {
@@ -1068,7 +1025,6 @@ function LockPage({
   // Music or notifications waiting: the Tall clock makes room for them, as there is not space for both.
   const busy = !preview && ((config.media && worthACard(music.playing)) || (config.privacy !== 'none' && items.length > 0));
   const reduce = reduceMotion();
-  const hintShown = useUnlockHint(!preview);
   const background = wallpaperOf(config, now);
   const { picture } = background;
   // Your own photo's person or thing, when it was cut out.
@@ -1315,8 +1271,10 @@ function LockPage({
       {edit && config[side] !== 'none' && <Minus label={`${side} button`} onPress={() => edit.onRemoveButton(side)} />}
     </View>
   );
-  // Without the two buttons their room is the notifications', but for the line at the foot.
-  const foot = edit || config.left !== 'none' || config.right !== 'none' ? BUTTONS_HEIGHT : hintShown ? HINT_HEIGHT : LINE_HEIGHT;
+  // Without the two buttons their room is the notifications', but for the words at the foot. "2 more" stands over those:
+  // its room is kept from the fourth card on, whether it shows or not, so that the list never jumps under the finger.
+  const long = !preview && config.privacy !== 'none' && items.length > 3;
+  const foot = long ? MORE_HEIGHT : edit || config.left !== 'none' || config.right !== 'none' ? BUTTONS_HEIGHT : HINT_HEIGHT;
 
   return (
     <Arrival value={preview ? null : arrival}>
@@ -1433,25 +1391,24 @@ function LockPage({
             <Arrives order={4} side={-1} up>
               {corner('left')}
             </Arrives>
-            {more > 0 && !hintShown && (
-              <Animated.View style={{ opacity: fade }}>
-                <Press onPress={() => finger.next()} accessibilityLabel={`${more} more ${more === 1 ? 'notification' : 'notifications'}. Show them`} style={styles.moreLine}>
-                  <Text style={styles.moreText}>{more} more</Text>
-                  <Ionicons name="chevron-down" size={15} color="#fff" style={styles.moreText} />
-                </Press>
-              </Animated.View>
-            )}
             <Arrives order={4} side={1} up>
               {corner('right')}
             </Arrives>
           </View>
         </Region>
       </View>
-      {hintShown && (
-        <View pointerEvents="none" style={[styles.hint, { bottom: Math.max(insets.bottom, 12) + 20 }]}>
-          <Ionicons name="chevron-up" size={16} color="rgba(255,255,255,0.92)" />
-          <Text style={styles.hintText}>Swipe up to unlock</Text>
-        </View>
+      {!preview && more > 0 && (
+        <Animated.View pointerEvents="box-none" style={[styles.atFoot, { bottom: Math.max(insets.bottom, 12) + HINT_TOP, opacity: fade }]}>
+          <Press onPress={() => finger.next()} accessibilityLabel={`${more} more ${more === 1 ? 'notification' : 'notifications'}. Show them`} style={styles.moreLine}>
+            <Text style={styles.moreText}>{more} more</Text>
+            <Ionicons name="chevron-down" size={15} color="#fff" style={styles.moreText} />
+          </Press>
+        </Animated.View>
+      )}
+      {!preview && (
+        <Arrives order={4} up style={[styles.atFoot, { bottom: Math.max(insets.bottom, 12) + 10 }]}>
+          <SwipeHint lift={lift} crossing={gesture} still={reduce || saver} />
+        </Arrives>
       )}
       {!preview && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.dark, { opacity: shade }]} />}
       {!preview && <EmergencyCard top={insets.top + 2} onDialPad={unlock} />}
@@ -1492,9 +1449,10 @@ export const lockFallback = () => (
 
 /** The corner buttons with the space round them, which the page stays clear of. */
 const BUTTONS_HEIGHT = 80;
-/** The same without the buttons: room for "2 more", or for "Swipe up to unlock". */
-const LINE_HEIGHT = 44;
+/** The same without the buttons: room for "Swipe up to unlock", which ends HINT_TOP over the foot, and for "2 more" on it. */
 const HINT_HEIGHT = 62;
+const HINT_TOP = 52;
+const MORE_HEIGHT = 88;
 /** The editor’s four buttons, over the round ones: the widgets at the foot stay clear of them. */
 const EDIT_BAR_HEIGHT = 84;
 
@@ -1578,7 +1536,7 @@ const styles = StyleSheet.create({
   noteHeadText: { color: '#fff', fontSize: 12.5, fontWeight: '700', ...LIFT },
   clearChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 13, paddingVertical: 7, borderRadius: 16, ...CRYSTAL },
   clearChipText: { color: '#fff', fontSize: 12, fontWeight: '600', ...LIFT },
-  hint: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  atFoot: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   hintText: { color: 'rgba(255,255,255,0.92)', fontSize: 12, fontWeight: '600', textShadowColor: 'rgba(0,0,0,0.35)', textShadowRadius: 4 },
   glance: { color: 'rgba(255,255,255,0.9)', fontSize: 13, textAlign: 'center', marginTop: 8, marginBottom: 12 },
   // A little shade in the glass: the words must read where a bright line of the wallpaper runs behind them.
