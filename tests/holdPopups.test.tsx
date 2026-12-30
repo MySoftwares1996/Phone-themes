@@ -6,6 +6,7 @@ import { controlCenter } from '../src/controlcenter/native';
 import { shared as mockFake } from './helpers';
 
 jest.mock('../src/hooks/useInstalledApps', () => ({ useInstalledApps: () => ({ apps: [], defaults: {}, available: true }) }));
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('../modules/launcher-kit', () => ({
   get LauncherKit() {
     return require('./helpers').shared.kit;

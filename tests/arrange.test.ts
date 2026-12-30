@@ -1,5 +1,5 @@
 // The Control Center closes its own gaps: whatever is put on it or taken off, the others move up and no place stays empty.
-import { arrange, fitRows, PER_PAGE, ROW_GAP } from '../src/controlcenter/arrange';
+import { arrange, fitAcross, fitRows, PER_PAGE, ROW_GAP } from '../src/controlcenter/arrange';
 import { CONTROLS, DEFAULT_TILES } from '../src/controlcenter/tiles';
 
 const LINKS = ['airplane', 'hotspot', 'wifi', 'mobileData', 'bluetooth', 'vpn', 'location'];
@@ -95,4 +95,14 @@ test('fewer to a page: the rest go on further ones, none is lost', () => {
   const { beside, pages } = arrange(['rotation', ...tiles], [], 4);
   expect(pages.map((p) => p.length)).toEqual([4, 4]);
   expect([...beside.flat().slice(2), ...pages.flat()]).toEqual(tiles);
+});
+
+test('on a screen that lies on its side both halves stay on it, whatever the phone', () => {
+  for (let height = 150; height < 420; height += 7) for (const box of [132, 140, 152]) for (const column of [64.2, 78, 90]) for (const count of [0, 4, 5, 12, 30]) {
+    const { size, rows } = fitAcross({ box, height, column, name: 17, count });
+    // The two rows beside the bars are as tall as the box above them.
+    expect(2 * (size + 17) + ROW_GAP).toBeLessThanOrEqual(box + 1);
+    if (rows > 1) expect(rows * (size + 17 + ROW_GAP) - ROW_GAP).toBeLessThanOrEqual(height + 1);
+    expect(rows).toBeGreaterThanOrEqual(1);
+  }
 });

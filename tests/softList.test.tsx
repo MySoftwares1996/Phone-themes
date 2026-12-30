@@ -2,6 +2,7 @@
 import { Animated, PanResponder, Text, type GestureResponderEvent, type PanResponderGestureState } from 'react-native';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 
+import { COLUMN } from '../src/controlcenter/lying';
 import { SoftList, type Going, type SoftEntry } from '../src/controlcenter/SoftList';
 import { SwipeAway } from '../src/controlcenter/SwipeAway';
 import { Glide, soft } from '../src/design/soft';
@@ -228,7 +229,8 @@ test('one a finger has thrown off never comes back while it is only waiting to b
   await show([card('b')], new Map([['a', 'thrown']]));
   const springs = jest.spyOn(Animated, 'spring');
   await wait(900);
-  expect(across('a')).toBeGreaterThan(500);
+  // Beyond its own width (the test's screen is wider than the column that the cards stand in), where nothing of it is seen any more.
+  expect(across('a')).toBeGreaterThan(COLUMN);
   // A phone so busy that it runs everything that was due in one go, before anything is drawn.
   await wait(3000);
   expect([[...views().keys()], springs.mock.calls.filter(([, to]) => (to as { toValue: number }).toValue === 0)]).toEqual([['b'], []]);
@@ -236,7 +238,7 @@ test('one a finger has thrown off never comes back while it is only waiting to b
   // The phone kept this one: it stays in the list, and is seen again.
   await throwOff(pans[1]);
   await wait(900);
-  expect(across('b')).toBeGreaterThan(500);
+  expect(across('b')).toBeGreaterThan(COLUMN);
   await wait(2500);
   expect([cleared, Math.round(across('b'))]).toEqual([['a', 'b'], 0]);
   spy.mockRestore();

@@ -3,6 +3,7 @@ package expo.modules.launcherkit
 import android.accessibilityservice.AccessibilityService
 import android.app.ActivityOptions
 import android.content.Intent
+import android.content.res.Resources
 import android.graphics.Rect
 import android.os.Build
 import android.os.Handler
@@ -22,8 +23,11 @@ import kotlin.math.abs
  */
 internal object PhoneList {
   private const val TAG = "PhoneThemes"
-  /** Whose list it is, as it told when it opened. */
+  /** Whose list it is, as it told when it opened, and as Android itself has been told by the phone's maker. */
   @Volatile var name: String? = null
+  val known: String? by lazy {
+    runCatching { Resources.getSystem().run { getString(getIdentifier("config_recentsComponentName", "string", "android")) }.substringBefore('/') }.getOrNull()?.takeIf { it.contains('.') }
+  }
   private val worker by lazy { Executors.newSingleThreadExecutor() }
 
   fun run(what: () -> Unit) = worker.execute { runCatching(what).onFailure { Log.w(TAG, "recents: the phone's own list (${it.javaClass.simpleName})") } }
@@ -52,6 +56,12 @@ internal object PhoneList {
     a.id == AccessibilityNodeInfo.ACTION_DISMISS || a.label?.let { Regex("^(close|dismiss|remove|clear)", RegexOption.IGNORE_CASE).containsMatchIn(it) } == true
   }
 
+  /** Waits until its cards are there, or for so long. */
+  fun laid(service: AccessibilityService, most: Long) {
+    val end = SystemClock.uptimeMillis() + most
+    while (SystemClock.uptimeMillis() < end && runCatching { all(service).none { closer(it) != null } }.getOrDefault(true)) SystemClock.sleep(70)
+  }
+
   /** Really closed: its card is taken off the phone's own list. */
   fun close(service: AccessibilityService, label: String): Boolean {
     // Never that of an app whose name only begins alike.
@@ -67,6 +77,16 @@ internal object PhoneList {
     val press = button?.let { b -> up(b, 3).firstOrNull { it.isClickable } }
     val ok = press?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
     Log.w(TAG, "recents: phone's own Close all ${if (ok) "pressed" else "not found"}")
+    return ok
+  }
+
+  /** A tap on that app's card on the phone's own list. */
+  fun press(service: AccessibilityService, label: String): Boolean {
+    val others = RecentList.longer(label)
+    val card = all(service).filter { n -> !place(n).isEmpty && words(n).let { w -> w.contains(label, true) && others.none { w.contains(it, true) } } }
+      .firstNotNullOfOrNull { n -> up(n, 5).firstOrNull { it.isClickable } }
+    val ok = card?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+    Log.w(TAG, "recents: phone's own card ${if (ok) "pressed" else if (card == null) "not found" else "not pressed"}")
     return ok
   }
 
@@ -166,26 +186,48 @@ internal object AppWindows {
     main.post { done(way != null) }
   }
 
-  /** [first] above, [second] below. */
-  fun pair(service: LockScreenService, first: Recent, second: Recent, done: (Boolean) -> Unit) = PhoneList.run {
+  /**
+   * [first] above, [second] below. Every phone has its own way there, and the one that has worked comes first the next time.
+   * [beneath]: the phone's own list is open. All of it goes on under a picture of [second].
+   */
+  fun pair(service: LockScreenService, first: Recent, second: Recent, beneath: Boolean, done: (Boolean) -> Unit) = PhoneList.run {
     patience(service)
     val a = packageOf(service, first)
     val b = packageOf(service, second)
-    val tall = service.resources.displayMetrics.heightPixels
-    fun both() = windowsOf(service, a).any { it.height() < tall * 8 / 10 } && windowsOf(service, b).any { it.height() < tall * 8 / 10 }
-    start(service, first, 0, null)
-    until(2500) { windowsOf(service, a).isNotEmpty() }
-    SystemClock.sleep(260)
-    start(service, second, 0, null, Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
-    var ok = until(2500, ::both)
-    if (!ok) {
-      // Android's own command, for the app in front; the other one goes into the half that is left.
-      service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN)
-      SystemClock.sleep(500)
-      start(service, second, 0, null, Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
-      ok = until(2000, ::both)
+    val screen = service.resources.displayMetrics
+    // Half of the screen each, above each other or side by side.
+    fun half(it: Rect) = it.height() in 1..(screen.heightPixels * 8 / 10) || it.width() in 1..(screen.widthPixels * 8 / 10)
+    fun both() = windowsOf(service, a).any(::half) && windowsOf(service, b).any(::half)
+    fun other() = start(service, second, 0, null, Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
+    fun full(): Boolean {
+      if (!start(service, first, 0, null)) return false
+      until(2500) { windowsOf(service, a).isNotEmpty() }
+      SystemClock.sleep(260)
+      return true
     }
-    Log.w(TAG, "recents: split screen ${if (ok) "is there" else "refused"}")
-    main.post { done(ok) }
+    var open = beneath
+    val ways = listOf<Pair<String, () -> Boolean>>(
+      "beside" to { full() && other() && until(2500, ::both) },
+      // As by hand: its menu, and then the other app's card.
+      "list" to {
+        if (!open) service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS)
+        PhoneList.laid(service, (2500 * patience).toLong())
+        SystemClock.sleep(200)
+        PhoneList.menu(service, first.label, "Split") && run {
+          SystemClock.sleep((700 * patience).toLong())
+          PhoneList.press(service, second.label) || other()
+        } && until(3500, ::both)
+      },
+      // Android's own command, for the app in front; the other one goes into the half that is left.
+      "command" to {
+        full() && service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN) && run { SystemClock.sleep(500); other() } && until(2000, ::both)
+      },
+    )
+    val kept = service.getSharedPreferences("launcherkit_recents", android.content.Context.MODE_PRIVATE)
+    val best = RecentList.tune(service).optString("split").ifEmpty { kept.getString("split", null) ?: "beside" }
+    val way = ways.sortedBy { it.first != best }.firstOrNull { (_, go) -> runCatching(go).getOrDefault(false).also { open = false } }
+    if (way != null) kept.edit().putString("split", way.first).apply()
+    Log.w(TAG, "recents: split screen ${way?.let { "by way of ${it.first}" } ?: "refused every way"}")
+    main.post { done(way != null) }
   }
 }

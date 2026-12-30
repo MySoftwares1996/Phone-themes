@@ -411,30 +411,33 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
 
   /**
    * The app in front, whole and as sharp as it is, for the moment a finger pushes it up into recent apps. [then] on the main
-   * thread, with no picture where Android gives none. Not the window of half a screen.
+   * thread, with no picture where Android gives none. Two halves of a screen, what is see-through ([all]), and older phones: the
+   * screen as it is, with everything on it.
    */
-  fun whole(then: (Bitmap?) -> Unit, tries: Int = 0) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return then(null)
+  fun whole(then: (Bitmap?) -> Unit, tries: Int = 0, all: Boolean = false) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return then(null)
     val at = Rect()
-    val window = runCatching {
+    val window = if (all || Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) null else runCatching {
       service.windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }.sortedByDescending { it.layer }.firstOrNull {
         it.getBoundsInScreen(at)
         at.top <= 0 && at.width() >= size.wide * 0.9 && at.height() >= size.tall * 0.9
       }?.id
-    }.getOrNull() ?: return then(null)
-    runCatching {
-      service.takeScreenshotOfWindow(window, worker, object : AccessibilityService.TakeScreenshotCallback {
-        override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
-          val picture = runCatching { result.hardwareBuffer.use { Bitmap.wrapHardwareBuffer(it, result.colorSpace) } }.getOrNull()
-          main.post { then(picture) }
-        }
+    }.getOrNull()
+    val shot = object : AccessibilityService.TakeScreenshotCallback {
+      override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
+        val picture = runCatching { result.hardwareBuffer.use { Bitmap.wrapHardwareBuffer(it, result.colorSpace) } }.getOrNull()
+        main.post { then(picture) }
+      }
 
-        override fun onFailure(error: Int) {
-          // Asked twice within a third of a second, as the bar has just looked too.
-          if (error == AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT && tries < 3) main.postDelayed({ whole(then, tries + 1) }, 90)
-          else main.post { then(null) }
-        }
-      })
+      override fun onFailure(error: Int) {
+        // Asked twice within a third of a second, as the bar has just looked too.
+        if (error == AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT && tries < 3) main.postDelayed({ whole(then, tries + 1, all) }, 90)
+        else main.post { then(null) }
+      }
+    }
+    runCatching {
+      if (window != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) service.takeScreenshotOfWindow(window, worker, shot)
+      else service.takeScreenshot(Display.DEFAULT_DISPLAY, worker, shot)
     }.onFailure { then(null) }
   }
 

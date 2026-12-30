@@ -3,6 +3,8 @@ import { themed } from '../pixel/md';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentRef } from 'react';
 import { Animated, Linking, PermissionsAndroid, Pressable, type StyleProp, ToastAndroid, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
 import { LauncherKit } from '../../modules/launcher-kit';
 import { Card, FILL, Heading, INK, PAGE, Row } from '../components/help/ui';
 import { openApp } from '../components/InstalledAppIcon';
@@ -15,11 +17,12 @@ import { useInstalledApps } from '../hooks/useInstalledApps';
 import { setKept } from '../settings/kept';
 import { noted } from '../support/errorLog';
 import { Arrives } from './Arrives';
-import { arrange, fitRows, ROW_GAP } from './arrange';
+import { arrange, fitAcross, fitRows, ROW_GAP } from './arrange';
 import { glass, readGlass } from './glass';
 import { HoldPopup, PopupLink, PopupSwitch } from './HoldPopup';
 import { HoldStage, StageBar, TorchStage } from './HoldStage';
 import { gigabytes, readCcSettings, TIMEOUTS, timeoutName } from './logic';
+import { ACROSS, COLUMN } from './lying';
 import { controlCenter, readSaved, writeSaved, type PhoneState } from './native';
 import { MusicCard } from './MusicCard';
 import { Button, local, Note, Pills } from './parts';
@@ -71,6 +74,16 @@ const BOX = 168;
 const BOX_EDGE = 10;
 /** What else stands on the page above and below: the clock, the two buttons at the top and the phone's own line. */
 const AROUND = 116;
+/** The round buttons at the top. */
+const CORNER = 46;
+/**
+ * On a screen that lies on its side (a film, a game): the space between the two halves, the page's own edges above and below,
+ * and the lowest its boxes get before the page is one to scroll.
+ */
+const HALVES = 26;
+const OVER = 8;
+const EDGES = 22;
+const LOW_BOX = 132;
 /** Everyday shortcuts, put after one's own chosen ones once (the owner asked); taken off again with + like any other. */
 const MORE_SHORTCUTS = ['ringer', 'camera', 'calculator', 'alarms', 'screenshot', 'lockNow', 'location', 'dnd'];
 /** Those on the small icon pages as they were shown to the owner. */
@@ -236,6 +249,7 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
   const [sheet, setSheet] = useState<Sheet | null>(null);
   // The width the page has: with a large display size there are fewer points across, and everything shrinks to fit.
   const window = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const [laid, setLaid] = useState(0);
   // Which of the three pages is on show.
   const [face, setFace] = useState<Face>('main');
@@ -523,13 +537,21 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
   // the rest round, in pages underneath. A button for something this phone says it does not have (NFC) is left off
   // rather than shown faded.
   const missing = state.nfc === null ? ['nfc'] : [];
-  const wide = laid || window.width - 60;
+  // On its side there is little height and much width: the boxes and the bars stand to the left, the shortcuts to the right.
+  const lies = window.width > window.height;
+  const all = laid || Math.min(window.width, lies ? ACROSS : COLUMN) - 60;
+  const wide = lies ? Math.floor((all - HALVES) / 2) : all;
+  const high = window.height - insets.top - insets.bottom - EDGES;
+  const boxH = lies ? Math.max(LOW_BOX, Math.min(BOX, Math.floor((high - GRID_GAP) / 2))) : BOX;
   // One grid for the whole page: four columns, the same space between them everywhere. A button and a tall bar fill one
   // column, a box two of them, so every edge stands in line. (A hair less than a quarter: rounded up, the fourth would not fit.)
   const column = (wide - 3 * GRID_GAP) / 4 - 0.02;
   // Every button has its name under it. What is left of the screen says how large they are, and how many go on a page.
   const name = nameRoom();
-  const { size, rows } = fitRows({ height: window.height - AROUND - BOX - 3 * GRID_GAP, column, name, count: arrange(settings.tiles, missing, 999).pages[0].length });
+  const count = arrange(settings.tiles, missing, 999).pages[0].length;
+  const { size, rows } = lies
+    ? fitAcross({ box: boxH, height: high - CORNER - GRID_GAP, column, name, count })
+    : fitRows({ height: window.height - AROUND - BOX - 3 * GRID_GAP, column, name, count });
   const places = arrange(settings.tiles, missing, rows * 4);
   // The music and the connections have one page each; only under the controls are there more to swipe to.
   const pages = face === 'main' ? places.pages.length : 1;
@@ -539,7 +561,7 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
 
   if (editing) {
     return (
-      <Rising key={view} style={styles.sheet}>
+      <Rising key={view} style={[styles.sheet, styles.single]}>
         <EditBar
           onCancel={() => {
             save(tilesBefore);
@@ -576,7 +598,7 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
   }
   if (sheet) {
     return (
-      <Rising key={view} style={styles.sheet}>
+      <Rising key={view} style={[styles.sheet, styles.single]}>
         <ToolSheet sheet={sheet} cc={cc} onClose={() => setSheet(null)} />
       </Rising>
     );
@@ -709,7 +731,7 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
   const cellH = size + name;
   const pair = 2 * cellH + ROW_GAP;
   /** One of the four in the connections box. */
-  const inBox = Math.floor((BOX - 2 * BOX_EDGE - ROW_GAP) / 2 - name);
+  const inBox = Math.floor((boxH - 2 * BOX_EDGE - ROW_GAP) / 2 - name);
   const boxRoom = Math.min(column + GRID_GAP / 2 - 7, 90);
   const bars = [{ width: size, height: pair - name, borderRadius: size / 2 }, pane];
   const cellOf = { width: column, alignItems: 'center' } as const;
@@ -717,7 +739,7 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
   // Further settings are a view of their own: under the tiles they opened out of sight.
   if (more) {
     return (
-      <Rising key={view} style={[styles.page, styles.sheet]}>
+      <Rising key={view} style={[styles.page, styles.sheet, styles.single]}>
         <Soft accessibilityRole="button" onPress={() => setMore(false)} style={styles.more}>
           <Text style={styles.moreText}>Close more settings</Text>
         </Soft>
@@ -790,122 +812,131 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
   }
 
   const link = (id: string, big?: boolean) => (
-    <LinkTile key={id} tile={look(id, state, appName)} look={pane} big={big} onPress={() => press(id)} onLongPress={() => hold(id)} />
+    <LinkTile key={id} tile={look(id, state, appName)} look={pane} big={big} low={lies} onPress={() => press(id)} onLongPress={() => hold(id)} />
   );
   const corner = (label: string, icon: 'add' | 'power', onPress: () => void) => (
     <Soft accessibilityRole="button" accessibilityLabel={label} hitSlop={10} onPress={onPress} style={[styles.corner, pane]}>
       <Ionicons name={icon} size={23} color="#FFFFFF" />
     </Soft>
   );
+  const corners = (
+    <Arrives order={0} style={styles.top}>
+      {corner('Edit controls', 'add', beginEditing)}
+      {corner('Power menu', 'power', () => press('powerMenu'))}
+    </Arrives>
+  );
   return (
     <Animated.View style={[styles.frame, goes]}>
       {/* Press and hold any empty space to edit, as well as the + at the top. */}
       <Pressable testID="controls-page" accessible={false} collapsable={false} onLongPress={beginEditing} onLayout={(e) => setLaid(e.nativeEvent.layout.width)} style={[styles.page, styles.front]}>
-        <Arrives order={0} style={styles.top}>
-          {corner('Edit controls', 'add', beginEditing)}
-          {corner('Power menu', 'power', () => press('powerMenu'))}
-        </Arrives>
+        {!lies && corners}
         {face === 'main' && (
-          <Rising key={view} still={!turned} style={styles.face}>
-            <View style={styles.row}>
-              <Arrives order={1} side={-1} style={styles.beside}>
-                <View style={[styles.box, pane]}>
-                {places.large.map((id) => (
-                  <View key={id} style={[styles.inBox, { width: boxRoom }]}>{round(id, inBox, boxRoom)}</View>
-                ))}
-                {/* The others as small signs, which open the page with all of them. */}
-                {places.large.length === 3 && (
-                  <Soft
-                    accessibilityRole="button"
-                    accessibilityLabel="More connections"
-                    onPress={() => setFace('links')}
-                    onLongPress={() => setFace('links')}
-                    style={[styles.inBox, { width: boxRoom }]}
-                  >
-                    <View style={[styles.cluster, { width: inBox, height: inBox }, places.small.length < 3 && styles.middle]}>
-                      {places.small.length === 0 && <Ionicons name="radio" size={Math.round(inBox * 0.4)} color="#FFFFFF" />}
-                      {places.small.map((id, i) => {
-                        const t = look(id, state, appName);
-                        return (
-                          <View key={id} style={[styles.dot, { width: inBox / 2 - 2, height: inBox / 2 - 2 }, t.on && styles.dotOn, i === 2 && places.small.length === 3 && styles.third]}>
-                            <Picture tile={t} size={Math.round(inBox * 0.23)} color="#FFFFFF" />
-                          </View>
-                        );
-                      })}
-                    </View>
-                    <NameUnder room={boxRoom}>More</NameUnder>
-                  </Soft>
-                )}
-                </View>
-              </Arrives>
-              <Arrives order={1} side={1} style={styles.beside}>
-                <MusicCard look={pane} height={BOX} shown={shown} onOpen={() => setFace('music')} />
-              </Arrives>
-            </View>
-            <View style={styles.row}>
-              {/* Two rows beside the bars. One alone in its row fills it, with its name in it. */}
-              <Arrives order={2} side={-1} style={[styles.column, places.beside.length === 1 && styles.centred]}>
-                {places.beside.map((ids) =>
-                  ids.length > 1 ? (
-                    <View key={ids[0]} style={styles.pair}>
-                      {ids.map((id) => (
-                        <View key={id} style={cellOf}>{round(id, size, room)}</View>
-                      ))}
-                    </View>
-                  ) : (
-                    <View key={ids[0]} style={{ height: cellH }}>{tile(ids[0], [pane, { height: size, borderRadius: size / 2 }], true)}</View>
-                  ),
-                )}
-              </Arrives>
-              <View style={styles.bars}>
-                <Arrives order={2} side={0.4} style={cellOf}>
-                  <Slider
-                    accessibilityLabel="Brightness"
-                    orientation="vertical"
-                    value={state.brightness}
-                    onChange={(v) => drag('brightness', v)}
-                    onEnd={lifted}
-                    onLongPress={() => setHeld('brightness')}
-                    icon={() => <Ionicons name="sunny" size={28} color="#E6A400" />}
-                    trackColor={pane.backgroundColor}
-                    fillColor={LIT}
-                    style={bars}
-                  />
-                  <NameUnder room={room}>Brightness</NameUnder>
+          <Rising key={view} still={!turned} style={[styles.face, lies && styles.halves]}>
+            <View style={lies ? styles.half : styles.upper}>
+              <View style={styles.row}>
+                <Arrives order={1} side={-1} style={styles.beside}>
+                  <View style={[styles.box, { height: boxH }, pane]}>
+                  {places.large.map((id) => (
+                    <View key={id} style={[styles.inBox, { width: boxRoom }]}>{round(id, inBox, boxRoom)}</View>
+                  ))}
+                  {/* The others as small signs, which open the page with all of them. */}
+                  {places.large.length === 3 && (
+                    <Soft
+                      accessibilityRole="button"
+                      accessibilityLabel="More connections"
+                      onPress={() => setFace('links')}
+                      onLongPress={() => setFace('links')}
+                      style={[styles.inBox, { width: boxRoom }]}
+                    >
+                      <View style={[styles.cluster, { width: inBox, height: inBox }, places.small.length < 3 && styles.middle]}>
+                        {places.small.length === 0 && <Ionicons name="radio" size={Math.round(inBox * 0.4)} color="#FFFFFF" />}
+                        {places.small.map((id, i) => {
+                          const t = look(id, state, appName);
+                          return (
+                            <View key={id} style={[styles.dot, { width: inBox / 2 - 2, height: inBox / 2 - 2 }, t.on && styles.dotOn, i === 2 && places.small.length === 3 && styles.third]}>
+                              <Picture tile={t} size={Math.round(inBox * 0.23)} color="#FFFFFF" />
+                            </View>
+                          );
+                        })}
+                      </View>
+                      <NameUnder room={boxRoom}>More</NameUnder>
+                    </Soft>
+                  )}
+                  </View>
                 </Arrives>
-                {media && (
-                  <Arrives order={2} side={1} style={cellOf}>
-                    <View ref={volumeBar} collapsable={false}>
-                      <Slider
-                        accessibilityLabel="Media volume"
-                        orientation="vertical"
-                        value={partOf(media)}
-                        onChange={setMedia}
-                        onEnd={lifted}
-                        onLongPress={openVolume}
-                        icon={() => <Ionicons name={media.level > media.min ? 'volume-high' : 'volume-mute'} size={28} color="#0A84FF" />}
-                        trackColor={pane.backgroundColor}
-                        fillColor={LIT}
-                        style={bars}
-                      />
-                    </View>
-                    <NameUnder room={room}>Volume</NameUnder>
+                <Arrives order={1} side={1} style={styles.beside}>
+                  <MusicCard look={pane} height={boxH} shown={shown} onOpen={() => setFace('music')} />
+                </Arrives>
+              </View>
+              <View style={styles.row}>
+                {/* Two rows beside the bars. One alone in its row fills it, with its name in it. */}
+                <Arrives order={2} side={-1} style={[styles.column, places.beside.length === 1 && styles.centred]}>
+                  {places.beside.map((ids) =>
+                    ids.length > 1 ? (
+                      <View key={ids[0]} style={styles.pair}>
+                        {ids.map((id) => (
+                          <View key={id} style={cellOf}>{round(id, size, room)}</View>
+                        ))}
+                      </View>
+                    ) : (
+                      <View key={ids[0]} style={{ height: cellH }}>{tile(ids[0], [pane, { height: size, borderRadius: size / 2 }], true)}</View>
+                    ),
+                  )}
+                </Arrives>
+                <View style={styles.bars}>
+                  <Arrives order={2} side={0.4} style={cellOf}>
+                    <Slider
+                      accessibilityLabel="Brightness"
+                      orientation="vertical"
+                      value={state.brightness}
+                      onChange={(v) => drag('brightness', v)}
+                      onEnd={lifted}
+                      onLongPress={() => setHeld('brightness')}
+                      icon={() => <Ionicons name="sunny" size={28} color="#E6A400" />}
+                      trackColor={pane.backgroundColor}
+                      fillColor={LIT}
+                      style={bars}
+                    />
+                    <NameUnder room={room}>Brightness</NameUnder>
                   </Arrives>
-                )}
+                  {media && (
+                    <Arrives order={2} side={1} style={cellOf}>
+                      <View ref={volumeBar} collapsable={false}>
+                        <Slider
+                          accessibilityLabel="Media volume"
+                          orientation="vertical"
+                          value={partOf(media)}
+                          onChange={setMedia}
+                          onEnd={lifted}
+                          onLongPress={openVolume}
+                          icon={() => <Ionicons name={media.level > media.min ? 'volume-high' : 'volume-mute'} size={28} color="#0A84FF" />}
+                          trackColor={pane.backgroundColor}
+                          fillColor={LIT}
+                          style={bars}
+                        />
+                      </View>
+                      <NameUnder room={room}>Volume</NameUnder>
+                    </Arrives>
+                  )}
+                </View>
               </View>
             </View>
-            <Shortcuts row={row} pages={places.pages} wide={wide} column={column} gap={GRID_GAP} down={ROW_GAP} apart={window.width} page={Math.max(1, Math.min(places.pages.length, at))} spot={(id) => round(id, size, room)} />
+            <View style={lies ? styles.side : styles.lower}>
+              {lies && corners}
+              <Shortcuts row={row} pages={places.pages} wide={wide} column={column} gap={GRID_GAP} down={ROW_GAP} apart={lies ? wide + HALVES : window.width} page={Math.max(1, Math.min(places.pages.length, at))} spot={(id) => round(id, size, room)} />
+            </View>
           </Rising>
         )}
         {face === 'music' && (
-          <Rising key={view} style={styles.face}>
-            <MusicPage look={pane} level={media ? partOf(media) : null} onLevel={setMedia} onLevelEnd={lifted} onOutput={() => press('output')} />
+          <Rising key={view} style={[styles.face, lies ? styles.wide : styles.single]}>
+            <MusicPage look={pane} low={lies} level={media ? partOf(media) : null} onLevel={setMedia} onLevelEnd={lifted} onOutput={() => press('output')} />
           </Rising>
         )}
         {face === 'links' && (
-          <Rising key={view} style={styles.links}>
-            {link('airplane')}
-            <View style={styles.squares}>{['wifi', 'hotspot', 'mobileData', 'bluetooth'].map((id) => link(id, true))}</View>
+          <Rising key={view} style={lies ? styles.flat : [styles.links, styles.single]}>
+            {!lies && link('airplane')}
+            <View style={[styles.squares, lies && styles.across]}>{['wifi', 'hotspot', 'mobileData', 'bluetooth'].map((id) => link(id, true))}</View>
+            {lies && link('airplane')}
             {link('location')}
             {link('vpn')}
             {state.nfc !== null && link('nfc')}
@@ -917,7 +948,7 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
         {asked && <Rising style={styles.said}>{asked}</Rising>}
       </Pressable>
       <Arrives order={2} side={1}>
-        <Rail face={face} onChange={setFace} />
+        <Rail face={face} onChange={setFace} low={lies} />
       </Arrives>
     </Animated.View>
   );
@@ -949,10 +980,20 @@ const styles = themed(() => ({
   // No side padding of its own: the centre around it already has one, and two left a wide empty strip.
   page: { flexGrow: 1, gap: GRID_GAP },
   face: { flexGrow: 1, gap: GRID_GAP },
+  upper: { gap: GRID_GAP },
+  lower: { flexGrow: 1, gap: GRID_GAP },
+  // On a screen that lies on its side. A page of shortcuts on its way goes out of sight at the edge of its half.
+  halves: { flexDirection: 'row', gap: HALVES },
+  half: { flex: 1, minWidth: 0, gap: GRID_GAP },
+  // The names under the outer buttons are a little wider than those.
+  side: { flex: 1, minWidth: 0, gap: GRID_GAP, overflow: 'hidden', marginHorizontal: -OVER, paddingHorizontal: OVER },
+  wide: { width: '100%', maxWidth: 560, alignSelf: 'center', justifyContent: 'center' },
+  // What stands in one column is never wider than a phone held upright.
+  single: { width: '100%', maxWidth: COLUMN, alignSelf: 'center' },
   message: { color: '#FFFFFF', fontSize: 13, textAlign: 'center' },
   messageOnLight: { color: INK },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: GRID_GAP },
-  box: { flex: 1, height: BOX, borderRadius: 42, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'center', justifyContent: 'center', rowGap: ROW_GAP },
+  box: { flex: 1, borderRadius: 42, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'center', justifyContent: 'center', rowGap: ROW_GAP },
   inBox: { alignItems: 'center' },
   cell: { width: '48%' },
   column: { flex: 1, gap: ROW_GAP, justifyContent: 'space-between' },
@@ -962,7 +1003,7 @@ const styles = themed(() => ({
   frame: { flexGrow: 1, flexDirection: 'row', gap: 6 },
   front: { flex: 1 },
   top: { flexDirection: 'row', justifyContent: 'space-between' },
-  corner: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
+  corner: { width: CORNER, height: CORNER, borderRadius: CORNER / 2, alignItems: 'center', justifyContent: 'center' },
   cluster: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'space-between', justifyContent: 'space-between' },
   middle: { alignContent: 'center', alignItems: 'center', justifyContent: 'space-evenly' },
   // Alone in the second row: in its middle.
@@ -971,6 +1012,8 @@ const styles = themed(() => ({
   dotOn: { backgroundColor: '#2F95FF' },
   links: { gap: GRID_GAP },
   squares: { flexDirection: 'row', flexWrap: 'wrap', gap: GRID_GAP },
+  across: { flexGrow: 1, flexBasis: '100%' },
+  flat: { flexDirection: 'row', flexWrap: 'wrap', gap: GRID_GAP },
   beside: { flex: 1, minWidth: 0, flexDirection: 'row' },
   bars: { flex: 1, flexDirection: 'row', gap: GRID_GAP },
   more: { alignSelf: 'center', minHeight: 46, justifyContent: 'center', paddingHorizontal: space.xl, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.14)' },

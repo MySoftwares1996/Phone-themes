@@ -7,6 +7,7 @@ import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { Toggle } from '../components/Toggle';
 import { Text } from '../design/systemFont';
 import { space } from '../design/tokens';
+import { COLUMN } from './lying';
 
 /** True while something pressed and held is open: the panel behind it takes no swipes. */
 export const holding = { now: false };
@@ -84,7 +85,7 @@ export function PopupLink({ title, onPress }: { title: string; onPress: () => vo
 const styles = StyleSheet.create({
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.55)' },
   wrap: { flex: 1, justifyContent: 'center', padding: space.xxl },
-  box: { maxHeight: '85%', padding: space.lg, gap: space.md, borderRadius: 28, backgroundColor: '#2B4A61', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
+  box: { width: '100%', maxWidth: COLUMN, alignSelf: 'center', maxHeight: '85%', padding: space.lg, gap: space.md, borderRadius: 28, backgroundColor: '#2B4A61', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
   title: { color: '#FFFFFF', fontSize: 18, fontWeight: '700' },
   scroll: { flexGrow: 0 },
   body: { gap: space.sm },

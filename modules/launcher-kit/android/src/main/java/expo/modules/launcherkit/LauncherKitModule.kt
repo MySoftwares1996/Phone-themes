@@ -159,6 +159,20 @@ class LauncherKitModule : Module() {
     runCatching { sendEvent("onNotificationsChanged") }
   }
   private val sendStatus = Runnable { runCatching { sendEvent("onStatusChanged") } }
+  /** Light or dark while the launcher is in front (by the clock, or the switch in its own Control Center): nothing else tells its pages. */
+  private val looks = object : android.content.ComponentCallbacks {
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+      val dark = newConfig.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
+      if (dark == darkness) return
+      darkness = dark
+      changes.removeCallbacks(sendStatus)
+      changes.postDelayed(sendStatus, 50)
+    }
+
+    @Deprecated("Android asks for it")
+    override fun onLowMemory() = Unit
+  }
+  private var darkness = 0
   private var lastBattery = -1
   private var statusWatching = false
 
@@ -365,7 +379,7 @@ class LauncherKitModule : Module() {
       if (intent.getBooleanExtra(RecentsOverride.EXTRA, false)) sendEvent("onShowRecents")
       else if (page != null) sendEvent("onOpenSettings", mapOf("page" to page))
       else if (intent.hasCategory(Intent.CATEGORY_HOME) && !intent.getBooleanExtra(RecentApps.QUIET, false)) {
-        runCatching { RecentApps.homePressed() }
+        if (!intent.getBooleanExtra(RecentApps.UNSEEN, false)) runCatching { RecentApps.homePressed() }
         sendEvent("onHomePress")
       }
     }
@@ -390,6 +404,8 @@ class LauncherKitModule : Module() {
         cameras.registerTorchCallback(callback, Handler(Looper.getMainLooper()))
       }
       NotificationCenterService.listeners.add(notesListener)
+      darkness = context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
+      context.applicationContext.registerComponentCallbacks(looks)
       try {
         val filter = IntentFilter().apply {
           addAction(Intent.ACTION_BATTERY_CHANGED)
@@ -414,6 +430,7 @@ class LauncherKitModule : Module() {
     OnDestroy {
       PanelActivity.onBack = null
       NotificationCenterService.listeners.remove(notesListener)
+      runCatching { context.applicationContext.unregisterComponentCallbacks(looks) }
       torchCallback?.let { callback ->
         runCatching { context.getSystemService(android.hardware.camera2.CameraManager::class.java)?.unregisterTorchCallback(callback) }
       }
@@ -524,7 +541,8 @@ class LauncherKitModule : Module() {
           ""
         }
         val tail = out.takeLast(if (own.isBlank()) 20_000 else 14_000)
-        (if (own.isBlank()) tail else "Launcher notes:\n$own\n\nEverything recent:\n$tail").ifBlank { null }
+        val recents = LockScreenService.instance?.let { runCatching { "Recent apps: ${HomeEdge.says(it)}\n\n" }.getOrNull() }.orEmpty()
+        (recents + if (own.isBlank()) tail else "Launcher notes:\n$own\n\nEverything recent:\n$tail").ifBlank { null }
       } catch (e: Exception) {
         null
       }

@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.content.Context
 import android.content.SharedPreferences
+import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.os.Build
@@ -60,21 +61,66 @@ class TopSwipe(private val service: AccessibilityService) {
     val metrics = service.resources.displayMetrics
     val id = service.resources.getIdentifier("status_bar_height", "dimen", "android")
     val height = maxOf(if (id > 0) service.resources.getDimensionPixelSize(id) else 0, (24 * metrics.density).toInt())
-    val half = metrics.widthPixels / 2
+    // Of the whole screen: the service's own measure leaves out the side of the camera on a phone that lies on its side. There the two
+    // did not meet in the middle, and a swipe between them opened the phone's own panel (the owner: "some times it is open notification,
+    // some times it is open notification center").
+    val wide = if (Build.VERSION.SDK_INT >= 30) wm.maximumWindowMetrics.bounds.width() else metrics.widthPixels
+    val half = wide / 2
     runCatching {
       add(wm, Gravity.TOP or Gravity.LEFT, half, height, NOTIFICATIONS)
-      add(wm, Gravity.TOP or Gravity.RIGHT, metrics.widthPixels - half, height, CONTROLS)
+      add(wm, Gravity.TOP or Gravity.RIGHT, wide - half, height, CONTROLS)
     }.onFailure { Log.w(TAG, "Top swipe couldn't start: ${it.javaClass.simpleName}") }
+    ahead = null
     sync()
+    if (lies()) ask("", anew = true)
+  }
+
+  // ---- A film on a phone that lies on its side ----
+
+  private fun lies() = service.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+  /** The app in front, while the phone lies on its side. */
+  private var ahead: String? = null
+  /** Apps whose film went into a small window all the same as a centre opened over it. */
+  private fun shrinks(app: String?) = app != null && prefs.getStringSet(FILMS, null)?.contains(app) == true
+  /** Over such a film the phone's own panel is left alone: that lies over everything and moves nothing. */
+  private fun leaves() = ahead != null && lies() && shrinks(ahead)
+
+  /** On [eyes]: the window of an app that is on top, without those of the launcher and the small ones. */
+  private fun inFront(): String? = runCatching {
+    service.windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && !(Build.VERSION.SDK_INT >= 26 && it.isInPictureInPictureMode) }
+      .sortedByDescending { it.layer }.firstNotNullOfOrNull { w -> w.root?.packageName?.toString()?.takeIf { it != service.packageName } }
+  }.getOrNull()
+
+  private fun small() = Build.VERSION.SDK_INT >= 26 && runCatching { service.windows.any { it.isInPictureInPictureMode } }.getOrDefault(false)
+
+  /**
+   * A centre opens over [ahead]. An app is not told that the person leaves it, so its film stays as large as it is; should it go
+   * into a small window all the same, the phone's own panel is left to this app from then on.
+   */
+  private fun watch() {
+    val app = ahead?.takeIf { lies() } ?: return
+    if (small()) return
+    var seen = false
+    FILM_MS.forEach { late ->
+      main.postDelayed({
+        if (!seen && PanelActivity.visible && small()) {
+          seen = true
+          Log.w(TAG, "Film: $app went into a small window under the centre, the phone's own panel is left to it on its side")
+          prefs.edit().putStringSet(FILMS, prefs.getStringSet(FILMS, null).orEmpty() + app).apply()
+        }
+      }, late)
+    }
   }
 
   /** The strips let touches through on the lock screen. */
   fun sync(off: Boolean = locked()) {
     if (off) lockSeenAt = SystemClock.uptimeMillis()
     val wm = service.getSystemService(WindowManager::class.java)
+    val leaves = leaves()
     for (zone in zones) {
       val p = zone.layoutParams as? WindowManager.LayoutParams ?: continue
-      val flags = if (off) p.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+      val flags = if (off || leaves) p.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
       else p.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
       if (flags != p.flags) {
         p.flags = flags
@@ -168,6 +214,7 @@ class TopSwipe(private val service: AccessibilityService) {
   /** A swipe from a strip: the launcher's panel opens, and the phone's is kept shut behind it. */
   private fun pulled(panel: String) {
     lastTakeover = SystemClock.uptimeMillis()
+    watch()
     PanelActivity.open(service, panel)
     putAway()
   }
@@ -183,7 +230,7 @@ class TopSwipe(private val service: AccessibilityService) {
     PUT_AWAY_MS.forEach { main.postDelayed(closeAgain, it) }
   }
 
-  private val closeAgain = Runnable { if (!allowed()) close() }
+  private val closeAgain = Runnable { if (!allowed() && !leaves()) close() }
 
   /** Android's own panel opened anyway: put it away and open the launcher's. */
   fun onEvent(event: AccessibilityEvent) {
@@ -219,10 +266,17 @@ class TopSwipe(private val service: AccessibilityService) {
     asking = true
     val at = SystemClock.uptimeMillis()
     val meant = allowed(at)
+    val side = lies()
     eyes.execute {
       val open = shadeOpen()
+      val app = if (side) inFront() else null
       main.post {
         asking = false
+        // While a panel lies over it the app beneath is still the one in front.
+        if (app != ahead && (app != null || !side)) {
+          ahead = app
+          sync()
+        }
         answered(open, words, anew, at, meant)
         next?.let { next = null; ask(it.first, it.second) }
       }
@@ -238,6 +292,7 @@ class TopSwipe(private val service: AccessibilityService) {
       return
     }
     if (allowed(now)) return
+    if (open && leaves()) return
     if (open) {
       // An answer that was long in coming may tell of a panel that is shut by now.
       if (now - at < STALE_MS || largeSystem().any()) takeOver(words)
@@ -259,7 +314,10 @@ class TopSwipe(private val service: AccessibilityService) {
     lastTakeover = now
     val panel = if ("quick setting" in words || "control cent" in words) CONTROLS else NOTIFICATIONS
     close()
-    if (!PanelActivity.visible) main.postDelayed({ PanelActivity.open(service, panel) }, 120)
+    if (!PanelActivity.visible) main.postDelayed({
+      watch()
+      PanelActivity.open(service, panel)
+    }, 120)
   }
 
   /**
@@ -306,6 +364,9 @@ class TopSwipe(private val service: AccessibilityService) {
     const val CONTROLS = "controls"
     private const val TAG = "PhoneThemes"
     private const val UNLOCK_GRACE_MS = 1500L
+    /** Where the apps are kept whose film shrinks under a centre. */
+    private const val FILMS = "filmsThatShrink"
+    private val FILM_MS = longArrayOf(500, 900, 1400, 2200)
     /** Where the questions to other apps' windows are asked: never where the launcher is drawn. */
     private val eyes: ExecutorService by lazy { Executors.newSingleThreadExecutor() }
     private const val STALE_MS = 700L

@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Path
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
@@ -26,6 +27,7 @@ import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityWindowInfo
 import java.lang.ref.WeakReference
+import java.util.concurrent.Executors
 import kotlin.math.abs
 
 /**
@@ -40,9 +42,13 @@ import kotlin.math.abs
  *
  * It is a race with that launcher, so strip and spot live on a thread of their own ([quick]): nothing that the app is busy with
  * holds the tap up. All else is told to the main thread, movement by movement.
+ *
+ * Where the race is lost, or the strip hears nothing at all, the service listens to the screen itself for the rest of that finger
+ * ([hear]): this comes before every window and before the phone's launcher.
  */
 internal object HomeEdge {
   private const val TAG = "PhoneThemes"
+  private const val SYSTEM = "com.android.systemui"
   private val main = Handler(Looper.getMainLooper())
   private val quick by lazy { Handler(HandlerThread("foot", Process.THREAD_PRIORITY_URGENT_DISPLAY).apply { start() }.looper) }
   private var strip: View? = null
@@ -57,8 +63,22 @@ internal object HomeEdge {
   @Volatile private var lastDown = 0L
 
   private fun wm(own: Context) = own.getSystemService(WindowManager::class.java)
-  private fun swipes(own: Context) = Settings.Secure.getInt(own.contentResolver, "navigation_mode", 0) == 2
-  private fun may(own: LockScreenService) = Build.VERSION.SDK_INT >= 30 && RecentsOverride.isOn(own) && RecentApps.works(own) && swipes(own)
+
+  /**
+   * Swipes from the edges, and no buttons at the foot. A phone may keep a setting of its own for that: the bar at the foot tells
+   * then, which is low without buttons, and the sides, where Back begins.
+   */
+  fun swipes(own: Context): Boolean {
+    if (Settings.Secure.getInt(own.contentResolver, "navigation_mode", 0) == 2) return true
+    if (Build.VERSION.SDK_INT < 30) return false
+    val seen = runCatching { wm(own).maximumWindowMetrics.windowInsets }.getOrNull() ?: return false
+    val bar = seen.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars())
+    val sides = seen.getInsetsIgnoringVisibility(WindowInsets.Type.systemGestures())
+    return maxOf(bar.bottom, bar.left, bar.right) < 34 * own.resources.displayMetrics.density && sides.left > 0 && sides.right > 0
+  }
+
+  private fun on(own: LockScreenService) = Build.VERSION.SDK_INT >= 30 && RecentsOverride.isOn(own) && RecentApps.works(own)
+  private fun may(own: LockScreenService) = on(own) && swipes(own)
 
   // ---- Taking the finger away from the phone ----
 
@@ -72,16 +92,24 @@ internal object HomeEdge {
   private var x0 = 0f
   private var y0 = 0f
   private var never = true
+  /** It may become the list; and it goes along the line instead. */
+  private var mine = false
+  private var along = false
   private val rests = Runnable(::taps)
 
-  /** From now on the phone itself hears no more of the finger. */
-  private fun taps() {
+  /** From now on the phone itself hears no more of the finger. [anew]: it was taken away here, and is followed all the same. */
+  private fun taps() = taps(anew = false)
+  private fun taps(anew: Boolean) {
     val own = LockScreenService.instance ?: return
-    if (wanted || got || never || spot == null) return
+    if (anew) { wanted = false; unheard = true }
+    if (wanted || got || never && !anew || spot == null) return
     wanted = true
     tries = 0
     tap(own)
   }
+
+  /** Whether it landed is not told by [spot] where the foot is deaf: there Android's own word counts. */
+  @Volatile private var unheard = false
 
   /** It is over, or came too late: no further tap. */
   private fun enough() {
@@ -96,6 +124,7 @@ internal object HomeEdge {
       own.dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 1)).build(), object : AccessibilityService.GestureResultCallback() {
         // The finger's next movement pushes a tap aside that was still on its way: once more.
         override fun onCancelled(gesture: GestureDescription?) { if (wanted && !got && tries++ < MOST_TRIES) tap(own) }
+        override fun onCompleted(gesture: GestureDescription?) { if (wanted && unheard) { got = true; enough() } }
       }, quick)
     }.getOrDefault(false)
     if (!asked) Log.w(TAG, "recents: the tap at the foot was refused")
@@ -107,10 +136,13 @@ internal object HomeEdge {
     when (e.actionMasked) {
       MotionEvent.ACTION_DOWN -> {
         got = false
+        unheard = false
+        along = false
         enough()
         x0 = e.rawX
         y0 = e.rawY
-        never = Build.VERSION.SDK_INT < 34 || !RecentList.tune(own).optBoolean("take", true) || !RecentApps.willing()
+        mine = RecentApps.willing()
+        never = Build.VERSION.SDK_INT < 34 || !RecentList.tune(own).optBoolean("take", true) || !mine
         if (never) return
         when (val rest = RecentApps.haste(own)) {
           0L -> taps()
@@ -123,7 +155,7 @@ internal object HomeEdge {
         val up = (y0 - e.rawY) / d
         val aside = abs(e.rawX - x0) / d
         // Along the line the phone goes from app to app.
-        if (aside > up && aside > ASIDE) { never = true; quick.removeCallbacks(rests) } else if (up >= TAKE && up > aside) taps()
+        if (aside > up && aside > ASIDE) { never = true; along = true; quick.removeCallbacks(rests) } else if (up >= TAKE && up > aside) taps()
       }
       MotionEvent.ACTION_POINTER_DOWN -> { never = true; quick.removeCallbacks(rests) }
       else -> { never = true; enough() }
@@ -154,15 +186,12 @@ internal object HomeEdge {
     val view = View(own)
     hears = heard
     view.setOnTouchListener { _, e ->
-      if (e.actionMasked == MotionEvent.ACTION_CANCEL && Build.VERSION.SDK_INT == 34 && (got || wanted)) {
-        // The first Android 14 lets go of the finger for this strip too: it is heard by the service itself then.
-        val end = MotionEvent.obtain(e)
-        quick.postDelayed({ if (got) main.post { taken = true; listen(true) } else { enough(); tell(end) }; end.recycle() }, 30)
-        return@setOnTouchListener true
-      }
+      if (e.actionMasked == MotionEvent.ACTION_CANCEL && chase(own, e)) return@setOnTouchListener true
       if (e.actionMasked == MotionEvent.ACTION_DOWN) {
         held = true
         lastDown = e.downTime
+        heardAt = SystemClock.uptimeMillis()
+        fingers++
         // Every movement at once, not only with the next picture.
         if (Build.VERSION.SDK_INT >= 30) view.requestUnbufferedDispatch(e)
       }
@@ -182,6 +211,7 @@ internal object HomeEdge {
         val after = tries + 1
         main.post {
           taken = true
+          landed++
           Log.i(TAG, "recents: the finger is ours after $after tap(s)")
           RecentApps.taken()
         }
@@ -221,27 +251,143 @@ internal object HomeEdge {
     }
   }
 
-  /** To whom it belongs; and with its last word the strip is free again. */
-  private fun over(e: MotionEvent) {
-    runCatching { hears?.invoke(e) }.onFailure { Log.w(TAG, "recents: at the foot (${it.javaClass.simpleName})") }
-    if (e.actionMasked != MotionEvent.ACTION_UP && e.actionMasked != MotionEvent.ACTION_CANCEL) return
+  /** To whom it belongs; and with its last word the strip is free again. [ends] not: it is still down, though the phone took it away. */
+  private fun over(e: MotionEvent, ends: Boolean = true) {
+    runCatching { hears?.invoke(e) }.onFailure { Log.w(TAG, "recents: at the foot (${it.javaClass.simpleName}: ${it.message})") }
+    if (!ends || !ends(e)) return
     // The next finger may be down already, before the main thread has heard the end of this one.
     if (e.downTime >= lastDown) held = false
     soon()
   }
 
-  // Android 14 as it first came: every touch goes to the service alone while it listens. Never for longer than this finger.
-  private var listens = false
-  private fun listen(on: Boolean) {
-    main.removeCallbacks(silent)
-    if (on == listens) return
-    listens = on
-    if (on) main.postDelayed(silent, SILENT_MS)
-    LockScreenService.instance?.hear(on)
+  // ---- The service hears the screen itself ----
+
+  /**
+   * A phone may take the finger for itself as soon as it comes down, or never tell the strip of it at all. Android 14 and later let
+   * the service listen to the screen itself: every touch goes to it alone then, and neither a window nor the phone's launcher hears
+   * more of it. So only for the rest of this one finger, and never for long. It can only be switched over in the middle of a finger
+   * if the service listens already: to a kind of thing that no phone has ([LockScreenService.hear]), from the first time on that a
+   * finger was taken away on this phone.
+   */
+  @Volatile var listens = false
+    private set
+  private var ready = false
+  /** Something of the finger that is down was heard this way. */
+  @Volatile private var follows = false
+  /** The next one that was down already: a tap for what is on the screen by now. */
+  private var next: Pair<Float, Float>? = null
+
+  private fun kept(own: Context) = own.getSharedPreferences("launcherkit_recents", Context.MODE_PRIVATE)
+  private fun ears(own: Context) = Build.VERSION.SDK_INT >= 34 && RecentList.tune(own).optBoolean("listen", true)
+
+  /** A new service listens to nothing yet, and nothing of the one before lies on the screen. */
+  fun born() {
+    ready = false
+    listens = false
+    key = null
+    keyAt = null
   }
+
+  /** A finger at the foot that the page heard without the strip. */
+  fun noted() {
+    heardAt = SystemClock.uptimeMillis()
+    fingers++
+  }
+
+  /** The service is there, or may be needed: it listens to nothing, but is ready to. */
+  fun prepare(own: LockScreenService) {
+    val wanted = ears(own) && may(own) && (Build.VERSION.SDK_INT == 34 || RecentList.tune(own).optBoolean("ears", false) || kept(own).getBoolean("ears", false))
+    if (wanted == ready || listens) return
+    ready = wanted
+    own.hear(false, ready)
+    Log.w(TAG, "recents: ${if (ready) "ready to follow a finger that the phone takes" else "no ears of its own"}")
+  }
+
+  /** This phone takes the finger away: from the next one on it is followed. */
+  private fun learn(own: LockScreenService) {
+    if (ready || !ears(own) || kept(own).getBoolean("ears", false)) return
+    kept(own).edit().putBoolean("ears", true).apply()
+    // Not under a finger: what is still to come of that would be lost.
+    main.postDelayed({ prepare(own) }, 1500)
+  }
+
+  /** On the quick thread, as the strip hears that the finger was taken from it. True: its end is not told yet, for it may go on. */
+  private fun chase(own: LockScreenService, e: MotionEvent): Boolean {
+    if (along || !mine) return false
+    lost++
+    if (!ready) { main.post { learn(own) }; return false }
+    if (!ears(own)) return false
+    listen(own)
+    val end = MotionEvent.obtain(e)
+    if (!got) quick.postDelayed(takes, FIRST_MS)
+    quick.postDelayed({
+      if (!follows) main.post { taken = got; over(end, ends = !listens); end.recycle() } else end.recycle()
+    }, slowly(own, HEARD_MS))
+    return true
+  }
+
+  /**
+   * The phone's launcher says that it follows a finger, and none was heard here: the foot is deaf on this phone. True: from now on
+   * the finger is followed here.
+   */
+  fun deaf(own: LockScreenService): Boolean {
+    // Where no strip lies, nothing could end the phone's own following of it.
+    if (held || SystemClock.uptimeMillis() - heardAt < 1200 || hears == null || spot == null || !swipes(own)) return false
+    unheardOf++
+    taken = false
+    quick.post { got = false }
+    if (!ready) { learn(own); return false }
+    if (!ears(own) || listens) return false
+    listen(own)
+    adopts = true
+    quick.postDelayed(takes, FIRST_MS)
+    return true
+  }
+  /** The phone's launcher loses it only once it is heard here: a flick that ended in between would be nobody's. */
+  private val takes = Runnable { if (listens) taps(anew = true) }
+  /** What is heard first of such a finger has no beginning. */
+  private var adopts = false
+
+  private fun listen(own: LockScreenService) {
+    listens = true
+    follows = false
+    listenedAt = SystemClock.uptimeMillis()
+    own.hear(true, true)
+    main.removeCallbacks(silent)
+    // Nothing at all heard of it for this long, and it is over.
+    main.postDelayed(silent, slowly(own, DEAF_MS))
+    quick.removeCallbacks(guard)
+    quick.postDelayed(guard, GUARD_MS)
+  }
+  private fun slowly(own: Context, time: Long) = (time * RecentList.tune(own).optDouble("patience", 1.0)).toLong()
+
+  /** While the service listens nothing else on the phone can be touched: that ends in time, however busy the main thread is. */
+  @Volatile private var listenedAt = 0L
+  private val guard: Runnable = object : Runnable {
+    override fun run() {
+      if (!listens) return
+      if (SystemClock.uptimeMillis() - listenedAt < GUARD_MS) { quick.postDelayed(this, 1000); return }
+      Log.w(TAG, "recents: listened for too long")
+      listens = false
+      LockScreenService.instance?.hear(false, ready)
+    }
+  }
+
+  private fun deafen() {
+    main.removeCallbacks(silent)
+    adopts = false
+    next = null
+    if (!listens) return
+    listens = false
+    follows = false
+    LockScreenService.instance?.hear(false, ready)
+  }
+
   private val silent = Runnable {
     if (!listens) return@Runnable
-    listen(false)
+    val had = follows
+    deafen()
+    if (!had && !held) return@Runnable
     val now = SystemClock.uptimeMillis()
     MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0f, 0f, 0).let { over(it); it.recycle() }
   }
@@ -249,14 +395,62 @@ internal object HomeEdge {
   /** What the service hears, while it is asked to. */
   fun heard(e: MotionEvent) {
     if (!listens) return
+    listenedAt = SystemClock.uptimeMillis()
     main.removeCallbacks(silent)
-    val last = e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL || e.actionMasked == MotionEvent.ACTION_DOWN
-    if (last) listen(false) else main.postDelayed(silent, SILENT_MS)
-    if (e.actionMasked != MotionEvent.ACTION_DOWN) over(e)
+    main.postDelayed(silent, SILENT_MS)
+    if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+      // The end of the one before was not heard. This one is for what is on the screen, which would not be told of it.
+      held = false
+      follows = true
+      next = e.rawX to e.rawY
+    }
+    val tapped = next
+    if (tapped != null) {
+      if (RecentApps.touch(e)) { if (ends(e)) deafen(); return }
+      if (!ends(e)) return
+      val tap = e.actionMasked == MotionEvent.ACTION_UP && isTap(e, tapped.first, tapped.second, density())
+      deafen()
+      if (tap) pass(tapped.first, tapped.second)
+      return
+    }
+    follows = true
+    taken = true
+    heardAt = SystemClock.uptimeMillis()
+    if (adopts) { adopts = false; RecentApps.adopt(e) }
+    if (ends(e)) { over(e); deafen() } else over(e, ends = false)
+  }
+
+  private fun ends(e: MotionEvent) = e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL
+  private fun density() = LockScreenService.instance?.resources?.displayMetrics?.density ?: 3f
+
+  /** The list has come: a finger of which nothing was heard is of no more use, and the screen is everyone's again. */
+  fun risen() {
+    if (listens && !follows) { held = false; deafen() }
+  }
+
+  // ---- For the problem report ----
+
+  /** When a finger at the foot was last heard. */
+  @Volatile var heardAt = 0L
+    private set
+  private var fingers = 0
+  private var landed = 0
+  private var lost = 0
+  private var unheardOf = 0
+
+  fun says(own: LockScreenService): String {
+    val d = own.resources.displayMetrics.density
+    val seen = if (Build.VERSION.SDK_INT >= 30) runCatching { wm(own).maximumWindowMetrics.windowInsets }.getOrNull() else null
+    fun part(type: Int) = seen?.getInsetsIgnoringVisibility(type)?.let { (it.bottom / d).toInt() }
+    return "Android ${Build.VERSION.SDK_INT}, navigation_mode ${Settings.Secure.getInt(own.contentResolver, "navigation_mode", -1)}, swipes ${swipes(own)}, " +
+      "foot ${part(WindowInsets.Type.navigationBars())} dp, phone's part ${part(WindowInsets.Type.mandatorySystemGestures())} dp, strip ${laid?.height?.let { (it / d).toInt() }} dp, " +
+      "fingers heard $fingers, made ours $landed, taken by the phone $lost, not heard of $unheardOf, ears $ready"
   }
 
   /** Over the home screen. */
   fun on(home: Activity) {
+    // It has come back while a finger from there is still followed.
+    if (strip != null && page.get() === home && (held || listens)) return
     off()
     val own = LockScreenService.instance ?: return
     if (!may(own) || !RecentList.tune(own).optBoolean("strip", true)) return
@@ -271,6 +465,7 @@ internal object HomeEdge {
       same.recycle()
     }
     Log.i(TAG, "recents: the strip lies over the home screen")
+    prepare(own)
     page = WeakReference(home)
     layout = ViewTreeObserver.OnGlobalLayoutListener { heed(home) }.also(foot.viewTreeObserver::addOnGlobalLayoutListener)
     focus = ViewTreeObserver.OnWindowFocusChangeListener { heed(home) }.also(foot.viewTreeObserver::addOnWindowFocusChangeListener)
@@ -303,7 +498,7 @@ internal object HomeEdge {
     page.clear()
     held = false
     hears = null
-    listen(false)
+    deafen()
     laid = null
     val gone = listOfNotNull(strip, spot)
     strip = null
@@ -333,8 +528,11 @@ internal object HomeEdge {
 
   private fun look() {
     val own = LockScreenService.instance ?: return off()
-    // The home screen looks after its own.
-    if (page.get() != null || held) return
+    prepare(own)
+    button(own)
+    if (held || listens || RecentApps.isUp) return
+    // The home screen looks after its own; but it has gone while a finger was still followed there.
+    page.get()?.let { if (OwnScreens.front === it) return else off() }
     // It was there before this service was: after a restart, or as its access is switched on.
     OwnScreens.front?.takeIf { it.javaClass.simpleName == "MainActivity" }?.let { return on(it) }
     val tall = height(own)
@@ -358,19 +556,87 @@ internal object HomeEdge {
 
   /** How tall the strip is to be over the app in front; 0 where there is to be none. */
   private fun height(own: LockScreenService): Int {
-    // Only where the finger can be taken: two lists would come one after the other else, as before.
-    if (Build.VERSION.SDK_INT < 34 || !may(own) || !RecentList.tune(own).optBoolean("apps", true)) return 0
-    if (own.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) return 0
+    // Before Android 14 the finger can't be taken from the phone: there the app's picture goes along with it until it is, and lies
+    // over what the phone does with it from then on.
+    if (Build.VERSION.SDK_INT < RecentList.tune(own).optInt("appsFrom", 30) || !may(own) || !RecentList.tune(own).optBoolean("apps", true)) return 0
+    if (lies(own) && !RecentList.tune(own).optBoolean("lying", true)) return 0
     if (own.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true || own.getSystemService(PowerManager::class.java)?.isInteractive != true) return 0
     val front = OwnScreens.front
     if (front != null && front.javaClass.simpleName != "DialerActivity") return 0
-    if (OwnScreens.strip?.let { !it.working || it.covered } != false) return 0
+    if (OwnScreens.strip?.let { it.working && it.covered } != false) return 0
     val seen = runCatching { wm(own).currentWindowMetrics.windowInsets }.getOrNull() ?: return 0
-    // A film or a game has put the line at the foot away: there the phone wants two swipes, and nothing is to be in the way.
-    if (!seen.isVisible(WindowInsets.Type.navigationBars())) return 0
     val d = own.resources.displayMetrics.density
     val zone = seen.getInsetsIgnoringVisibility(WindowInsets.Type.mandatorySystemGestures()).bottom
-    return zone.coerceIn((14 * d).toInt(), (32 * d).toInt())
+    // A film or a game has put the line at the foot away: there the phone wants two swipes, and nothing is to be in the way of the
+    // first. That brings the line back for a few seconds, and the second one is this strip's.
+    if (!seen.isVisible(WindowInsets.Type.navigationBars()) && !returns(own)) return 0
+    return maxOf(zone.coerceIn((14 * d).toInt(), (32 * d).toInt()), (RecentApps.higher(own).coerceAtMost(38f) * d).toInt())
+  }
+
+  private fun lies(own: Context) = own.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+  /** The app that hides the line, once the line was really seen to be gone there: some phones list it even then. */
+  private var bare: String? = null
+
+  /** Whether the line has come back over an app that hides it. */
+  private fun returns(own: LockScreenService): Boolean {
+    val metrics = wm(own).maximumWindowMetrics.bounds
+    val at = Rect()
+    val listed = runCatching {
+      own.windows.any {
+        it.getBoundsInScreen(at)
+        it.type == AccessibilityWindowInfo.TYPE_SYSTEM && at.bottom >= metrics.bottom - 2 && at.height() in 1..(64 * density()).toInt() && at.width() >= metrics.width() / 3
+      }
+    }.getOrDefault(false)
+    val app = OwnScreens.strip?.inFront
+    if (!listed) { bare = app; return false }
+    return app != null && bare == app
+  }
+
+  // ---- Buttons at the foot in place of swipes ----
+
+  private val eyes by lazy { Executors.newSingleThreadExecutor() }
+  private var key: View? = null
+  private var keyAt: Rect? = null
+
+  /** With three buttons a see-through window lies over the one for recent apps: a tap there opens this list, never the phone's. */
+  private fun button(own: LockScreenService) {
+    if (Build.VERSION.SDK_INT < 28 || !RecentsOverride.isOn(own) || !RecentApps.works(own) || !RecentList.tune(own).optBoolean("key", true) || swipes(own) ||
+      own.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true) return keyOff()
+    eyes.execute {
+      val at = runCatching {
+        own.windows.filter { it.type == AccessibilityWindowInfo.TYPE_SYSTEM }.mapNotNull { it.root }.filter { it.packageName == SYSTEM }
+          .flatMap { it.findAccessibilityNodeInfosByViewId("$SYSTEM:id/recent_apps") }.firstOrNull { it.isVisibleToUser }?.let { Rect().also(it::getBoundsInScreen) }
+      }.getOrNull()?.takeUnless { it.isEmpty }
+      main.post { if (LockScreenService.instance === own) runCatching { over(own, at) } }
+    }
+  }
+
+  @SuppressLint("ClickableViewAccessibility", "RtlHardcoded")
+  private fun over(own: LockScreenService, at: Rect?) {
+    if (at == keyAt) return
+    keyOff()
+    if (at == null) return
+    val view = View(own)
+    val d = own.resources.displayMetrics.density
+    var x = 0f
+    var y = 0f
+    view.contentDescription = "Recent apps"
+    view.setOnTouchListener { _, e ->
+      if (e.actionMasked == MotionEvent.ACTION_DOWN) { x = e.rawX; y = e.rawY; heardAt = SystemClock.uptimeMillis() }
+      if (e.actionMasked == MotionEvent.ACTION_UP && abs(e.rawX - x) < 24 * d && abs(e.rawY - y) < 24 * d) view.performClick()
+      true
+    }
+    view.setOnClickListener { RecentApps.pressed(own) }
+    val where = params(at.width(), at.height(), Gravity.TOP or Gravity.LEFT, "PhoneThemesKey").apply { this.x = at.left; this.y = at.top }
+    runCatching { wm(own).addView(view, where); key = view; keyAt = at }.onFailure { Log.w(TAG, "recents: nothing over the phone's button (${it.javaClass.simpleName})") }
+    Log.i(TAG, "recents: over the phone's button at $at")
+  }
+
+  private fun keyOff() {
+    key?.let { runCatching { wm(it.context).removeViewImmediate(it) } }
+    key = null
+    keyAt = null
   }
 
   /** A tap that the strip has swallowed goes on to what lies under it. */
@@ -402,5 +668,11 @@ internal object HomeEdge {
   /** In dp: so far up it is taken from the phone, and so far along the edge it is not. */
   private const val TAKE = 1.4f
   private const val ASIDE = 5f
+  /** So long the service is given to hear the finger before that is taken from the phone. */
+  private const val FIRST_MS = 40L
   private const val SILENT_MS = 3000L
+  private const val DEAF_MS = 1300L
+  private const val GUARD_MS = 4500L
+  /** So long it takes at most until the service hears the finger, while that moves. */
+  private const val HEARD_MS = 70L
 }

@@ -7,6 +7,7 @@ import { firm } from '../design/pace';
 import { RESTS, soft } from '../design/soft';
 import { TextInput } from '../design/systemFont';
 import { useLatest } from '../hooks/useLatest';
+import { columnOf } from './lying';
 import { isAcross } from './row';
 import { RowLeaves } from './SoftList';
 
@@ -17,7 +18,7 @@ import { RowLeaves } from './SoftList';
  */
 export const onCard = { now: false, goes: false };
 
-/** Let go beyond this part of the screen's width it is cleared, or sooner when flicked (in dp a millisecond). */
+/** Let go beyond this part of its width it is cleared, or sooner when flicked (in dp a millisecond). */
 const FAR = 0.24;
 const FLICK = 0.4;
 /** A finger that lay still this long (ms) before it was lifted has thrown nothing. */
@@ -99,7 +100,7 @@ function swiping(x: Animated.Value, width: number, off: () => void) {
 
 /** Slides with the finger and, pushed far or fast enough, off the side: `onClear` is called as it is let go. */
 export function SwipeAway({ children, onClear }: { children: ReactNode; onClear: () => void }) {
-  const { width } = useWindowDimensions();
+  const width = columnOf(useWindowDimensions().width);
   const [x] = useState(() => new Animated.Value(0));
   // Counts the times it was thrown off, so that one the phone would not let go comes back into view: one that is still in
   // the list then, never one that is only waiting to be left out (a busy phone takes its time for that).

@@ -548,7 +548,13 @@ internal class Running(private val context: Context, private val told: Told) {
   private fun recorderKeys(sbn: StatusBarNotification, a: Act): List<Act.Key> {
     val own = context as? AccessibilityService ?: return emptyList()
     val began = a.clock
-    if (PhoneRecorder.stopping) a.text = "Saving…" else if (PhoneRecorder.paused) a.text = "Paused"
+    if (PhoneRecorder.stopping) {
+      // In the place of the time, on the small pill too: it ran on there, and Stop was pressed a second time (the owner's film of 30 Dec).
+      a.text = ""
+      a.value = "Saving…"
+      a.clock = 0L
+      a.held = -1L
+    } else if (PhoneRecorder.paused) a.text = "Paused"
     // Where the recorder writes its time itself, it stands still by itself.
     if (a.clock != 0L && a.written == 0L) { if (PhoneRecorder.paused) a.held = PhoneRecorder.stands(a.clock) else a.clock += PhoneRecorder.behind }
     val runs = { PhoneRecorder.runs(sbn) }
@@ -768,6 +774,15 @@ internal class Running(private val context: Context, private val told: Told) {
           a.clock = 0
         } else again(most - quietFor + 50)
       }
+      // A countdown that is over has nothing more to say, and what rings then comes by itself. (A timer missed in the phone's clock stood at 0:00 for good.)
+      if (a.down && !a.call && !a.alarm) {
+        if (a.held == 0L) continue
+        if (a.clock != 0L) {
+          val left = a.clock + OVER_MS - now
+          if (left <= 0) continue
+          again(left + 50)
+        }
+      }
       // Over again in a moment: not worth a look.
       val wait = when {
         // Another app's banner has it for the first moments.
@@ -820,6 +835,7 @@ internal class Running(private val context: Context, private val told: Told) {
     private const val CALL_RINGS = 1
     private const val CALL_GOES_ON = 2
     private const val BANNER_MS = 5000L
+    private const val OVER_MS = 3000L
     private const val PAUSED_MS = 180_000L
     private const val COVER_MS = 900L
     private val RED = Color.rgb(255, 69, 58)

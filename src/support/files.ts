@@ -9,11 +9,17 @@ function folderName(uri: string) {
   }
 }
 
-/** Android asks for a folder and the text is written there. Null when the person backed out. */
-export async function saveTextFile(name: string, text: string): Promise<{ folder: string } | null> {
+/** The phone's Documents. Android begins at the top of its memory by itself, where its "Use this folder" stays grey. */
+const DOCUMENTS = 'content://com.android.externalstorage.documents/document/primary%3ADocuments';
+
+/**
+ * Android asks for a folder and the text is written there. Null when the person backed out. `first`: nothing was ever saved, so
+ * it begins in Documents; after that Android begins where the last one went.
+ */
+export async function saveTextFile(name: string, text: string, first = false): Promise<{ folder: string } | null> {
   let folder: Directory;
   try {
-    folder = await Directory.pickDirectoryAsync();
+    folder = await Directory.pickDirectoryAsync(first ? DOCUMENTS : undefined);
   } catch (e) {
     if (/cancel/i.test(String((e as Error)?.message ?? e))) return null;
     throw e;

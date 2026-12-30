@@ -360,7 +360,9 @@ class PanelActivity : ReactActivity() {
       runCatching {
         context.startActivity(
           Intent(context, PanelActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION),
+            // Nobody is leaving the app beneath: told so, one that plays a film went into a small window of its own (the owner's film of
+            // 30 Dec, 11:13 pm).
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_NO_USER_ACTION),
         )
       }.onFailure { android.util.Log.w("PhoneThemes", "Panel couldn't open: ${it.javaClass.simpleName}") }
     }

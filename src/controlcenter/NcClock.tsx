@@ -6,6 +6,7 @@ import { FontPicks, GlassLine, stretched, StylePicks, Swatches, ThicknessLine } 
 import { DEFAULT_LOCK, type LockConfig } from '../lockscreen/config';
 import { LockClock } from '../lockscreen/LockClock';
 import { HoldPopup } from './HoldPopup';
+import { columnOf } from './lying';
 import { ClockFace, type NcFace } from './NcLook';
 
 /** The Notification Center's large clock. A tap on it opens its glass, font and colour. */
@@ -27,7 +28,7 @@ export function NcClock({ now, size, face, onChange }: { now: number; size: numb
             now={new Date(now)}
             format={(d) => d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]\.?M\.?$/i, '')}
             look={{ ...face, size }}
-            maxWidth={width - 60}
+            maxWidth={columnOf(width) - 60}
             maxHeight={Math.round(size * 1.75)}
           />
         )}

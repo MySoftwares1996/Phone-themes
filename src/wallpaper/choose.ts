@@ -1,4 +1,4 @@
-import { ToastAndroid, Platform } from 'react-native';
+import { AppState, ToastAndroid, Platform } from 'react-native';
 
 import { loadLock, saveLock, shareCutout, sharePhoto } from '../lockscreen/config';
 import { rereadLock } from '../lockscreen/useLock';
@@ -44,7 +44,7 @@ export async function joinPhoto(from: string): Promise<string | null> {
 }
 
 /** More photos for those that take turns, out of a gallery: their addresses, none when nothing was chosen. */
-export const addPhotos = () => morePhotos((app) => pickTurnPhotos(app, askCut));
+export const addPhotos = () => morePhotos((app) => soon('Adding your photos…', pickTurnPhotos(app, askCut)));
 /** The same for a widget. */
 export const addWidgetPhotos = (id: string) => morePhotos((app) => pickWidgetPhotos(id, app));
 /** What the widget `id` does not show any more goes from the phone's memory (the gallery keeps its own). */
@@ -61,6 +61,25 @@ async function morePhotos(pick: (app: string) => Promise<string[]>): Promise<str
     // The lock screen's photo may have got another name meanwhile.
     rereadLock();
   }
+}
+
+/** Back from the gallery for this long (ms), with nothing to see yet. */
+const SOON_MS = 350;
+
+/**
+ * Says that the photos are on their way: large ones take a moment, and the page stood there meanwhile as if nothing had been
+ * chosen. Closed without a choice, `work` is done at once and nothing is said.
+ */
+function soon<T>(words: string, work: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const back = AppState.addEventListener('change', (now) => {
+    clearTimeout(timer);
+    if (now === 'active') timer = setTimeout(() => say(words), SOON_MS);
+  });
+  return work.finally(() => {
+    clearTimeout(timer);
+    back?.remove();
+  });
 }
 
 const say = (words: string) => void (Platform.OS === 'android' && ToastAndroid.show(words, ToastAndroid.SHORT));
@@ -104,7 +123,7 @@ export async function hangPhoto(where: Where, old: string, update: Update): Prom
     const app = await askPhotoApp(false);
     if (app == null) return false;
     const blur = where === 'both' ? 'Blur on home screen' : where === 'home' ? 'Blur' : undefined;
-    const got = await pickPhoto(where, old, app, (photo) => askCut(photo, blur));
+    const got = await soon('Getting your photo ready…', pickPhoto(where, old, app, (photo) => askCut(photo, blur)));
     putUp(got, update);
     return !!got;
   } catch (e) {

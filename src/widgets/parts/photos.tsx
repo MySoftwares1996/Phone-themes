@@ -158,6 +158,8 @@ function PhotosPage({ id, turns, up, onChange, onClose }: { id: string; turns: T
             <Text style={local.emptyText}>{busy ? 'Adding your photos…' : 'Choose photos'}</Text>
           </Pressable>
         )}
+        {/* The words and buttons over a bright photo stand on a soft shade. */}
+        {ids.length > 0 && <View pointerEvents="none" style={[StyleSheet.absoluteFill, local.shade]} />}
         <View style={[local.top, { top: insets.top + 8 }]} pointerEvents="box-none">
           <Text style={local.count}>{ids.length ? `${page + 1} of ${ids.length}` : ''}</Text>
           <Pill title="Done" onPress={onClose} solid />
@@ -191,6 +193,7 @@ function PhotosPage({ id, turns, up, onChange, onClose }: { id: string; turns: T
 
 const local = StyleSheet.create({
   page: { flex: 1, backgroundColor: '#000000' },
+  shade: { experimental_backgroundImage: 'linear-gradient(180deg, rgba(0,0,0,0.4) 0%, rgba(0,0,0,0) 18%, rgba(0,0,0,0) 78%, rgba(0,0,0,0.4) 100%)' },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14 },
   emptyText: { color: '#FFFFFF', fontSize: 18, fontWeight: '600' },
   top: { position: 'absolute', left: 20, right: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

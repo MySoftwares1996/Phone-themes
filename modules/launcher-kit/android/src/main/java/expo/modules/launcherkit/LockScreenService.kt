@@ -54,6 +54,14 @@ class LockScreenService : AccessibilityService() {
     }
   }
 
+  /** Android says that its panels are to close, and why: the phone's launcher does as its list of recent apps begins to open. */
+  private var hearing = false
+  private val dialogs = object : BroadcastReceiver() {
+    override fun onReceive(context: Context?, intent: Intent?) {
+      runCatching { RecentApps.sign(this@LockScreenService, intent?.getStringExtra("reason")) }
+    }
+  }
+
   private fun dark() {
     if (isDark) return
     if (LockScreenActivity.awake(this)) {
@@ -94,6 +102,12 @@ class LockScreenService : AccessibilityService() {
     CrashLog.install(this)
     instance = this
     isDark = !LockScreenActivity.awake(this)
+    HomeEdge.born()
+    runCatching { RecentApps.turned(resources.configuration) }
+    if (!hearing) hearing = runCatching {
+      val filter = IntentFilter(@Suppress("DEPRECATION") Intent.ACTION_CLOSE_SYSTEM_DIALOGS)
+      if (Build.VERSION.SDK_INT >= 33) registerReceiver(dialogs, filter, RECEIVER_EXPORTED) else registerReceiver(dialogs, filter)
+    }.isSuccess
     if (!watching) watching = runCatching {
       val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
       filter.addAction(Intent.ACTION_POWER_CONNECTED)
@@ -115,7 +129,7 @@ class LockScreenService : AccessibilityService() {
   /** The screen turned or changed size: the strips are made again to fit. */
   override fun onConfigurationChanged(newConfig: Configuration) {
     super.onConfigurationChanged(newConfig)
-    runCatching { RecentApps.drop() }
+    runCatching { RecentApps.turned(newConfig) }
     topSwipe?.restart()
     volume?.stop()
     runCatching { strip?.configured() }
@@ -143,6 +157,8 @@ class LockScreenService : AccessibilityService() {
     reminder = null
     if (watching) runCatching { unregisterReceiver(screen) }
     watching = false
+    if (hearing) runCatching { unregisterReceiver(dialogs) }
+    hearing = false
     super.onDestroy()
   }
 
@@ -151,6 +167,7 @@ class LockScreenService : AccessibilityService() {
     if (event == null) return
     runCatching { strip?.onEvent(event) }
     // Taps and scrolling only tell the status bar that the page behind it may have changed.
+    if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) RecentApps.clicked()
     if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED || event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) return
     runCatching { topSwipe?.onEvent(event) }
     runCatching { RecentsOverride.onEvent(this, event) }
@@ -161,14 +178,31 @@ class LockScreenService : AccessibilityService() {
   /** Only the volume keys are looked at; every other one goes on at once. */
   override fun onKeyEvent(event: KeyEvent?): Boolean {
     if (event == null) return false
+    // A key for recent apps: this list opens, not the phone's.
+    if (event.keyCode == KeyEvent.KEYCODE_APP_SWITCH && RecentsOverride.isOn(this) && RecentApps.works(this)) {
+      if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) runCatching { RecentApps.pressed(this) }
+      return true
+    }
     return runCatching { (volume ?: VolumeKeys(this).also { volume = it }).key(event) }.getOrDefault(false)
   }
 
-  /** Only for the finger that goes up from the foot of the screen, and only on the first Android 14 ([HomeEdge]). */
-  fun hear(on: Boolean) {
-    if (Build.VERSION.SDK_INT != 34) return
-    runCatching { serviceInfo = serviceInfo?.apply { motionEventSources = if (on) InputDevice.SOURCE_TOUCHSCREEN else 0 } }
+  /**
+   * Only for the finger that goes up from the foot of the screen ([HomeEdge]). [on]: every touch goes to this service alone.
+   * [ready]: it listens to a kind of thing that no phone has, so that it can be switched over while a finger is down. Any thread.
+   */
+  @Synchronized
+  fun hear(on: Boolean, ready: Boolean, tries: Int = 0) {
+    if (Build.VERSION.SDK_INT < 34) return
+    val sources = (if (on) InputDevice.SOURCE_TOUCHSCREEN else 0) or (if (ready) InputDevice.SOURCE_SENSOR else 0)
+    if (tries > 0 && sources != ears) return
+    ears = sources
+    val told = runCatching { serviceInfo = serviceInfo!!.apply { motionEventSources = sources } }
+    if (told.isSuccess) return
+    Log.w("PhoneThemes", "recents: can't listen to $sources (${told.exceptionOrNull()?.javaClass?.simpleName})")
+    // The screen is not to stay untouchable.
+    if (!on && tries < 12) mainExecutor.execute { android.os.Handler(mainLooper).postDelayed({ hear(false, ready, tries + 1) }, 400) }
   }
+  private var ears = 0
 
   override fun onMotionEvent(event: MotionEvent) {
     runCatching { HomeEdge.heard(event) }

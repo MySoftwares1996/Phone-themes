@@ -18,6 +18,7 @@ import { useNotifications } from '../hooks/useNotifications';
 import { Arrival, AsPictures } from './Arrives';
 import { Controls } from './Controls';
 import { holding } from './HoldPopup';
+import { ACROSS, COLUMN } from './lying';
 import { controlCenter } from './native';
 import { Now } from './Now';
 import { along, isAcross, Row, turning } from './row';
@@ -120,12 +121,14 @@ function Notes({ shown, onOpened, list }: { shown: boolean; onOpened: () => void
 }
 
 /** One centre, whole. The row only shifts it: nothing in here is drawn again while it moves. */
-const Page = memo(function Page({ kind, row, list, shown, bottom, onClose, onOpened, onPast }: {
+const Page = memo(function Page({ kind, row, list, shown, bottom, side, onClose, onOpened, onPast }: {
   kind: PanelKind;
   row: Row;
   list: ListState;
   shown: boolean;
   bottom: number;
+  /** What a camera hole takes at the side, on a screen that lies on its side: kept free on both, so that all stays in the middle. */
+  side: number;
   onClose: () => void;
   /** An app was opened from it. */
   onOpened: () => void;
@@ -137,11 +140,12 @@ const Page = memo(function Page({ kind, row, list, shown, bottom, onClose, onOpe
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   useEffect(() => list.scrolledBy((y) => scroller.current?.scrollTo({ y, animated: !reduceMotion() })), [list]);
   const measure = () => setLong(list.content > list.view + 1);
+  const { width, height } = useWindowDimensions();
   return (
     <PageScroll
       ref={scroller}
       style={styles.fill}
-      contentContainerStyle={[ui.content, styles.tall, { paddingTop: 10, paddingBottom: bottom + (kind === 'controls' ? 12 : 32) }]}
+      contentContainerStyle={[ui.content, styles.tall, { paddingTop: 10, paddingBottom: bottom + (kind === 'controls' ? 12 : 32), paddingHorizontal: Math.max(space.lg, side) }]}
       keyboardShouldPersistTaps="handled"
       scrollEnabled={long}
       scrollEventThrottle={16}
@@ -159,7 +163,7 @@ const Page = memo(function Page({ kind, row, list, shown, bottom, onClose, onOpe
       onScrollEndDrag={(e) => list.pulledPast(e.nativeEvent.contentOffset.y) && onPast()}
       showsVerticalScrollIndicator={false}
     >
-      <View style={styles.page}>
+      <View style={[styles.page, { maxWidth: kind === 'controls' && width > height ? ACROSS : COLUMN }]}>
         {kind === 'controls' ? <Controls cc={controlCenter!} row={row} shown={shown} onClose={onClose} onOpened={onOpened} /> : <Notes shown={shown} onOpened={onOpened} list={list} />}
       </View>
     </PageScroll>
@@ -385,7 +389,7 @@ export function Panel({ kind: opened, onClose: closed, blurred, ground }: { kind
             >
               <Arrival value={anim}>
                 <AsPictures value={coming}>
-                  <Page kind={page} row={row} list={lists[page]} shown={page === kind} bottom={insets.bottom} onClose={onClose} onOpened={covered} onPast={past} />
+                  <Page kind={page} row={row} list={lists[page]} shown={page === kind} bottom={insets.bottom} side={Math.max(insets.left, insets.right)} onClose={onClose} onOpened={covered} onPast={past} />
                 </AsPictures>
               </Arrival>
             </Animated.View>
@@ -400,5 +404,5 @@ const styles = themed(() => ({
   fill: { flex: 1 },
   pages: { flex: 1, overflow: 'hidden' },
   tall: { flexGrow: 1 },
-  page: { flexGrow: 1, gap: space.md },
+  page: { flexGrow: 1, gap: space.md, width: '100%', alignSelf: 'center' },
 }));

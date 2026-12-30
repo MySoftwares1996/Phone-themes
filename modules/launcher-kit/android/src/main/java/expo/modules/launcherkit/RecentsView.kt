@@ -53,6 +53,10 @@ internal class RecentsView(context: Context, private val owner: Owner, private v
     fun feel(kind: String)
     /** The first touch: it is really looked at. */
     fun touched()
+    /** A card is pulled up or down, or its menu opens: soon something is to be done with that app. */
+    fun nears()
+    /** A tap on the home screen's picture, before the home screen itself is there: in pixels of the screen. */
+    fun tapped(x: Float, y: Float)
   }
 
   inner class Card(val app: Recent) {
@@ -64,7 +68,14 @@ internal class RecentsView(context: Context, private val owner: Owner, private v
     /** On its way off the list. */
     var gone = false
     var face = app.face?.let(::Face)
-    val title: CharSequence by lazy { TextUtils.ellipsize(app.label, name, cardW - 118, TextUtils.TruncateAt.END) }
+    private var fits = 0f
+    /** Its name, as much of it as there is room for. */
+    var title: CharSequence = ""
+      get() {
+        if (fits != cardW) { fits = cardW; field = TextUtils.ellipsize(app.label, name, cardW - 118, TextUtils.TruncateAt.END) }
+        return field
+      }
+      private set
     val springs = listOf(slot, lift, come, lock)
   }
 
@@ -73,9 +84,12 @@ internal class RecentsView(context: Context, private val owner: Owner, private v
   private val letters = min(1.2f, resources.configuration.fontScale)
   private var wide = resources.displayMetrics.widthPixels / d
   private var tall = resources.displayMetrics.heightPixels / d
-  private val cardW get() = wide * PART
-  private val cardH get() = tall * PART
-  private val top get() = tall * 0.134f
+  /** The screen lies on its side: smaller cards, or their names and Close all would have no room. */
+  private val lies get() = wide > tall
+  private val share get() = if (lies) PART_LYING else PART
+  private val cardW get() = wide * share
+  private val cardH get() = tall * share
+  private val top get() = max(tall * 0.134f, 52f)
   private val step get() = cardW + GAP
   private val pillY get() = top + cardH + (tall - top - cardH) * 0.44f
 
@@ -276,6 +290,22 @@ internal class RecentsView(context: Context, private val owner: Owner, private v
     wake()
   }
 
+  /** The way home while something is still being closed under this: a picture of the home screen comes forward. */
+  fun showsHome(picture: Bitmap) {
+    leaving = true
+    showsHomeAgain = true
+    shut()
+    cards.forEach { if (!it.gone) it.come.go(0f, 13f * pace) }
+    foot.go(0f, 16f * pace)
+    said.go(0f)
+    home = picture
+    back.put(0.84f)
+    back.go(0f, 11f * pace)
+    wake()
+  }
+  var showsHomeAgain = false
+    private set
+
   /** The dark behind goes too. */
   fun clear(then: () -> Unit) {
     home = null
@@ -395,7 +425,13 @@ internal class RecentsView(context: Context, private val owner: Owner, private v
     val was = step
     wide = w / d
     tall = h / d
-    if (was != step) cards.filter { !it.gone }.forEachIndexed { i, c -> c.slot.put(i * step) }
+    if (was == step) return
+    // The screen turned: the same cards, laid anew.
+    val at = scroll.goal / was
+    cards.filter { !it.gone }.forEachIndexed { i, c -> c.slot.put(i * step) }
+    scroll.put(at * step)
+    if (oldw > 0) menuOpen.put(0f)
+    wake()
   }
 
   override fun doFrame(now: Long) {
@@ -486,17 +522,19 @@ internal class RecentsView(context: Context, private val owner: Owner, private v
     }
   }
   private val menuW = 232f
-  private val rowH = 50f
-  private val menuH = 6 * rowH + 25f
+  private val rowH get() = min(50f, (tall - 65) / 6)
+  private val menuH get() = 6 * rowH + 25f
   private fun menuAt(card: Card): RectF {
     val right = min(wide - 14, placeOf(card).first + cardW / 2)
-    return RectF(right - menuW, top + 2, right, top + 2 + menuH)
+    val from = min(top + 2, tall - menuH - 16)
+    return RectF(right - menuW, from, right, from + menuH)
   }
   /** The top of a row, after the line below the first two. */
   private fun rowTop(i: Int) = 8f + i * rowH + if (i > 1) 9f else 0f
 
   private fun show(card: Card) {
     if (leaving || picking != null) return
+    owner.nears()
     menu = card
     menuOpen.go(1f)
     wake()
@@ -592,6 +630,7 @@ internal class RecentsView(context: Context, private val owner: Owner, private v
 
   @SuppressLint("ClickableViewAccessibility")
   override fun onTouchEvent(e: MotionEvent): Boolean {
+    if (leaving && showsHomeAgain && e.actionMasked == MotionEvent.ACTION_UP && e.eventTime - e.downTime < 350) owner.tapped(e.rawX, e.rawY)
     if (leaving || !loaded) return true
     val x = e.x / d
     val y = e.y / d
@@ -623,7 +662,7 @@ internal class RecentsView(context: Context, private val owner: Owner, private v
         middle = centre()
         held = cardAt(x, y)
         onPill = pillHit(x, y)
-        if (onPill) { press.go(0.94f); wake() }
+        if (onPill) { press.go(0.94f); owner.nears(); wake() }
         else if (held != null) postDelayed(holding, HOLD_MS)
       }
       MotionEvent.ACTION_MOVE -> {
@@ -639,6 +678,7 @@ internal class RecentsView(context: Context, private val owner: Owner, private v
           removeCallbacks(holding)
           if (onPill) { onPill = false; press.go(1f) }
           way = if (abs(dy) > abs(dx) * 1.15f && held != null && placeOf(held!!).second < 0.6f && picking == null) Way.CARD else Way.ROW
+          if (way == Way.CARD) owner.nears()
           // From where it is now: no jump by the way the finger had to go first.
           downX = x
           downY = y
@@ -757,9 +797,12 @@ internal class RecentsView(context: Context, private val owner: Owner, private v
 
   // ---- What is drawn ----
 
-  private val shade: Bitmap by lazy {
+  private var shadeOf = 0f
+  private var shaded: Bitmap? = null
+  private val shade: Bitmap get() = shaded?.takeIf { shadeOf == cardW } ?: cast().also { shaded = it; shadeOf = cardW }
+  private fun cast(): Bitmap {
     val k = 0.25f
-    Bitmap.createBitmap(((cardW + 80) * k).toInt().coerceAtLeast(1), ((cardH + 80) * k).toInt().coerceAtLeast(1), Bitmap.Config.ALPHA_8).also {
+    return Bitmap.createBitmap(((cardW + 80) * k).toInt().coerceAtLeast(1), ((cardH + 80) * k).toInt().coerceAtLeast(1), Bitmap.Config.ALPHA_8).also {
       Canvas(it).drawRoundRect(40 * k, 40 * k, (40 + cardW) * k, (40 + cardH) * k, ROUND * k, ROUND * k, Paint(Paint.ANTI_ALIAS_FLAG).apply { maskFilter = BlurMaskFilter(20 * k, BlurMaskFilter.Blur.NORMAL) })
     }
   }
@@ -1196,6 +1239,7 @@ internal class RecentsView(context: Context, private val owner: Owner, private v
   companion object {
     /** A card's part of the screen, as on the phone's own list. */
     const val PART = 0.68f
+    private const val PART_LYING = 0.6f
     private const val GAP = 18f
     private const val ROUND = 28f
     /** How much smaller those beside the middle one are. */

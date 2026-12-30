@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.graphics.Bitmap
 import android.graphics.Path
 import android.graphics.Rect
 import android.os.Build
@@ -15,10 +16,15 @@ import android.os.Looper
 import android.os.SystemClock
 import android.service.notification.StatusBarNotification
 import android.util.Log
+import android.view.Display
 import android.view.Window
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
+import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import kotlin.math.abs
 
 /**
  * Pause and Stop for the phone's own screen recorder, from the pill's card. That recorder gives its notification no buttons
@@ -115,9 +121,7 @@ internal object PhoneRecorder {
     val button = generateSequence(n) { it.parent }.take(4).firstOrNull { it.isClickable }
     if (button?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return true
     val at = place(n)
-    if (at.isEmpty) return false
-    val path = Path().apply { moveTo(at.exactCenterX(), at.exactCenterY()) }
-    return service.dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 60)).build(), null, null)
+    return !at.isEmpty && tap(service, at.exactCenterX(), at.exactCenterY())
   }
 
   private fun its(n: AccessibilityNodeInfo, app: String) = n.packageName?.toString().let { it == app || it != null && ITS_OWN.containsMatchIn(it) }
@@ -192,21 +196,32 @@ internal object PhoneRecorder {
    * The card is there but tells the service nothing of what is in it: the finger's way, on the places it has in the owner's film.
    * Only where a window of the phone that is no app and no taller than such a card lies there.
    */
-  private fun onItsPlace(service: AccessibilityService, app: String, wanted: Regex): Boolean {
-    if (!oplus(app) || wanted === GOES_ON && !paused) return false
-    val screen = service.resources.displayMetrics
-    val x = (screen.widthPixels - (if (wanted === STOPS) 53 else 110) * screen.density).toInt()
-    val y = (122 * screen.density).toInt()
+  private fun onItsPlace(service: AccessibilityService, app: String, wanted: Regex, called: Boolean = false): Boolean {
+    if (!oplus(app)) return false
+    val dp = service.resources.displayMetrics.density
+    val screen = wholeScreen(service)
+    // Where the owner's finger pressed Stop, at the end of three films: 41 to 53 dp from the right edge, 115 to 121 from the top.
+    val x = (screen.width() - (if (wanted === STOPS) 48 else 105) * dp).toInt()
+    val y = (118 * dp).toInt()
     val at = Rect()
     val there = service.windows.any { w ->
       w.getBoundsInScreen(at)
-      w.type == AccessibilityWindowInfo.TYPE_SYSTEM && at.contains(x, y) && at.height() in (90 * screen.density).toInt()..(screen.heightPixels * 2 / 5)
+      w.type == AccessibilityWindowInfo.TYPE_SYSTEM && at.contains(x, y) && at.height() in (90 * dp).toInt()..(screen.height() * 2 / 5)
     }
-    if (!there) return false
-    Log.w(TAG, "recorder: its card is pressed by place")
-    val path = Path().apply { moveTo(x.toFloat(), y.toFloat()) }
+    // Its sign in the side bar was pressed just now, which brings the card for certain; its window need not say that it is there.
+    if (!there && !(called && screen.height() > screen.width())) return false
+    Log.w(TAG, "recorder: its card is pressed by place${if (there) "" else ", unseen"}")
+    return tap(service, x.toFloat(), y.toFloat())
+  }
+
+  private fun tap(service: AccessibilityService, x: Float, y: Float): Boolean {
+    val path = Path().apply { moveTo(x, y) }
     return service.dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 60)).build(), null, null)
   }
+
+  /** The whole screen: the service's own measure leaves out the side of the camera on a phone that lies on its side. */
+  private fun wholeScreen(service: AccessibilityService): Rect = if (Build.VERSION.SDK_INT >= 30) service.getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds
+  else service.resources.displayMetrics.let { Rect(0, 0, it.widthPixels, it.heightPixels) }
 
   /** Calls its card up as a tap on it would, and presses what is [wanted] on it. */
   private fun calledUp(service: AccessibilityService, app: String, n: Notification, began: Long, wanted: Regex): Boolean {
@@ -226,42 +241,130 @@ internal object PhoneRecorder {
   // ---- ColorOS: the side bar at the edge of the screen ----
 
   private val SIDE = Regex("side_?bar|edge_?panel", RegexOption.IGNORE_CASE)
+  /** The makers whose phones have ColorOS, under this name or another. An air update can say "sideBar" for a phone of another one. */
+  private val OPPO = Regex("oppo|oplus|oneplus|realme", RegexOption.IGNORE_CASE).containsMatchIn(Build.MANUFACTURER + " " + Build.BRAND)
+  private fun hasBar(context: Context) = RecentList.tune(context).optBoolean("sideBar", OPPO)
+
+  /** The screen as it is now, for finding by its look what tells nothing of itself. */
+  private fun look(service: AccessibilityService): SideLook? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+    val per = 2f
+    val scale = per / service.resources.displayMetrics.density
+    for (k in 0..4) {
+      val got = ArrayBlockingQueue<Any>(1)
+      runCatching {
+        service.takeScreenshot(Display.DEFAULT_DISPLAY, { it.run() }, object : AccessibilityService.TakeScreenshotCallback {
+          override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
+            got.offer(runCatching { result.hardwareBuffer.use { Bitmap.wrapHardwareBuffer(it, result.colorSpace)?.copy(Bitmap.Config.ARGB_8888, false) } }.getOrNull() ?: false)
+          }
+
+          // Asked twice within a third of a second, as the bar has just looked too.
+          override fun onFailure(error: Int) { got.offer(error == AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT) }
+        })
+      }.onFailure { return null }
+      when (val shot = got.poll(1500, TimeUnit.MILLISECONDS)) {
+        is Bitmap -> {
+          val small = Bitmap.createScaledBitmap(shot, (shot.width * scale).toInt(), (shot.height * scale).toInt(), true)
+          val px = IntArray(small.width * small.height)
+          small.getPixels(px, 0, small.width, 0, 0, small.width, small.height)
+          return SideLook(px, small.width, small.height, per)
+        }
+        true -> SystemClock.sleep(150)
+        else -> return null
+      }
+    }
+    return null
+  }
 
   /**
    * As the person does it: the side bar is pulled out by its handle and "Screen recording" pressed. That starts the recorder, and
-   * calls up its card while it is at work.
+   * calls up its card while it is at work. Where its windows tell nothing (the owner's film of 30 Dec, 11:13 pm: the handle was at
+   * the edge and not found), both are looked for in a picture of the screen.
    */
   private fun bySideBar(service: AccessibilityService): Boolean {
     val dp = service.resources.displayMetrics.density
-    val wide = service.resources.displayMetrics.widthPixels
+    val screen = wholeScreen(service)
+    val seeks = hasBar(service)
+    fun bounds(w: AccessibilityWindowInfo) = Rect().also(w::getBoundsInScreen)
     fun its() = service.windows.filter { w -> w.type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY && w.root?.packageName?.let { SIDE.containsMatchIn(it) } == true }
     fun entry() = its().firstNotNullOfOrNull { w -> w.root?.findAccessibilityNodeInfosByText("screen rec")?.firstOrNull { it.isVisibleToUser && !place(it).isEmpty } }
-    fun handle(): Rect? = its().map { w -> Rect().also(w::getBoundsInScreen) }.firstOrNull { it.width() in 1..(60 * dp).toInt() && it.height() < 260 * dp }
-    if (entry() == null) {
-      // The Control Center has no handle at its edge: it makes way first.
-      if (handle() == null) PanelActivity.front?.get()?.takeIf { PanelActivity.visible }?.let { panel ->
+    fun isOut() = its().any { bounds(it).width() > 60 * dp }
+    entry()?.let { return press(service, it) }
+
+    // Where the handle may stand, the surest place first; the next one is asked for only when that one led to nothing.
+    fun named() = its().map(::bounds).firstOrNull { it.width() in 1..(60 * dp).toInt() && it.height() < 260 * dp }
+    fun seen() = (if (seeks) look(service)?.handle() else null)?.let { h ->
+      Log.w(TAG, "recorder: the side bar's handle is seen at ${h.x.toInt()}, ${h.y.toInt()}")
+      Rect(((h.x - 2) * dp).toInt(), ((h.y - 30) * dp).toInt(), ((h.x + 2) * dp).toInt(), ((h.y + 30) * dp).toInt())
+    }
+    // A slim window at the edge that does not say whose it is.
+    fun slim() = if (!seeks) null else service.windows.filter { it.type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY && it.root?.packageName == null }.map(::bounds).firstOrNull {
+      it.width() in 1..(44 * dp).toInt() && it.height() in (60 * dp).toInt()..(260 * dp).toInt() && it.height() >= 2 * it.width() &&
+        (it.left <= screen.left + 2 * dp || it.right >= screen.right - 2 * dp)
+    }
+    val places = sequence {
+      yield(named())
+      yield(seen())
+      yield(slim())
+      // A page of the launcher's own may have no handle at its edge: it makes way.
+      val panel = PanelActivity.front?.get()?.takeIf { PanelActivity.visible }
+      if (panel != null) {
         main.post { panel.finish() }
-        until(1500) { handle() != null }
+        until(700) { !PanelActivity.visible }
+        SystemClock.sleep(250)
+        yield(named())
+        yield(seen())
       }
-      val at = handle() ?: return false
-      val right = at.centerX() > wide / 2
-      val from = at.centerX().coerceIn((3 * dp).toInt(), wide - (3 * dp).toInt()).toFloat()
-      val path = Path().apply { moveTo(from, at.exactCenterY()); lineTo(from + (if (right) -150 else 150) * dp, at.exactCenterY()) }
-      if (!service.dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 170)).build(), null, null)) return false
-      if (!until(1800) { entry() != null }) {
-        // Out, but without the recorder in it: put away again.
-        if (its().any { w -> Rect().also(w::getBoundsInScreen).width() > 60 * dp }) service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+      // Over the launcher's own pages a finger at the edge does nothing else: there it is tried where the handle stands on this phone.
+      if (seeks && OwnScreens.front != null && screen.height() > screen.width()) yield(Rect(screen.right - (8 * dp).toInt(), (88 * dp).toInt(), screen.right, (148 * dp).toInt()))
+    }
+
+    var before: Rect? = null
+    for (at in places.filterNotNull().take(4)) {
+      val right = at.centerX() > screen.width() / 2
+      // Pulled there a moment ago, and nothing else is in front now.
+      if (before != null && abs(at.exactCenterY() - before.exactCenterY()) < 14 * dp && right == before.centerX() > screen.width() / 2 && !PanelActivity.visible) continue
+      before = at
+      val x = at.centerX().coerceIn((3 * dp).toInt(), screen.width() - (3 * dp).toInt()).toFloat()
+      val path = Path().apply { moveTo(x, at.exactCenterY()); lineTo(x + (if (right) -160 else 160) * dp, at.exactCenterY()) }
+      if (!service.dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 190)).build(), null, null)) return false
+      // By its words where the bar has any for the service, by its sign otherwise.
+      val end = SystemClock.uptimeMillis() + 2000
+      var seen: Pair<Float, Float>? = null
+      while (SystemClock.uptimeMillis() < end) {
+        if (until(if (seen == null) 420 else 120) { entry() != null }) {
+          // It is still sliding in.
+          SystemClock.sleep(260)
+          return entry()?.let { press(service, it) } == true
+        }
+        val now = if (seeks) look(service)?.sign(right) else null
+        val last = seen
+        // Twice at the same place: it has arrived.
+        if (now != null && last != null && abs(now.first - last.first) < 3 && abs(now.second - last.second) < 3) {
+          Log.w(TAG, "recorder: its sign in the side bar is seen at ${now.first.toInt()}, ${now.second.toInt()}")
+          return tap(service, now.first * dp, now.second * dp)
+        }
+        seen = now
+      }
+      // Out, but without the recorder in it: put away again.
+      if (isOut()) {
+        service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
         return false
       }
-      // It is still sliding in.
-      SystemClock.sleep(260)
     }
-    return entry()?.let { press(service, it) } == true
+    return false
   }
+
+  /** Its card, called up from the side bar, and what is [wanted] pressed on it. */
+  private fun bySideBarCard(service: AccessibilityService, app: String, began: Long, wanted: Regex, runs: () -> Boolean): Boolean =
+    // Not while the film may be on its way already: its sign would start a new one.
+    oplus(app) && runs() && bySideBar(service) && (until(1100) { !runs() || onCard(service, app, began, wanted) } || onItsPlace(service, app, wanted, called = true))
 
   /** What has worked on this phone is tried first the next time. */
   private fun way(context: Context) = context.getSharedPreferences("launcher_kit", Context.MODE_PRIVATE)
   private const val WAY = "recorderStart"
+  /** The side bar has stopped it before: then nothing else is waited for. */
+  private const val STOPPED = "recorderStop"
 
   /** Its switch in the quick settings. True as soon as [met]; [meanwhile] is done until then. */
   private fun byTile(service: AccessibilityService, screen: Window?, meanwhile: () -> Unit = {}, met: () -> Boolean): Boolean {
@@ -320,7 +423,7 @@ internal object PhoneRecorder {
         byNotification(n, wanted) || onToolbar(service, app, wanted) ||
           // One button for both, with one name; or it was paused on the toolbar itself, before this card knew.
           (if (on) find(service, app, GOES_ON) != null else onToolbar(service, app, PAUSES)) ||
-          onCard(service, app, began, wanted) || calledUp(service, app, n, began, wanted)
+          onCard(service, app, began, wanted) || calledUp(service, app, n, began, wanted) || bySideBarCard(service, app, began, wanted) { going(service) != null }
       }.getOrDefault(false)
       Log.w(TAG, "recorder: ${if (on) "pause" else "resume"} ${if (ok) "pressed" else "not found"}")
       if (!ok) report(service, app)
@@ -361,7 +464,9 @@ internal object PhoneRecorder {
       }
       fun side() = bySideBar(service) && until(4000) { runs() || run { begin(); false } }
       fun tile() = byTile(service, screen, ::begin, ::runs)
-      val ways = listOf("side bar" to ::side, "quick settings" to ::tile).let { if (way(service).getString(WAY, null) == "side bar") it else it.reversed() }
+      // What has worked here before comes first; on ColorOS its switch never did (the owner's films).
+      val best = way(service).getString(WAY, null) ?: if (hasBar(service)) "side bar" else "quick settings"
+      val ways = listOf("side bar" to ::side, "quick settings" to ::tile).let { if (best == "side bar") it else it.reversed() }
       val how = runCatching { ways.firstOrNull { it.second() } }.getOrNull()?.first
       Log.w(TAG, "recorder: ${how?.let { "started by the $it" } ?: "did not start"}")
       if (how != null) way(service).edit().putString(WAY, how).apply() else {
@@ -385,24 +490,25 @@ internal object PhoneRecorder {
       // The film is written to the end first: with its toolbar gone it has heard, however long that takes.
       fun gone() = until(5000) { !runs() || nodes(service, app).none { its(it, app) } && find(service, app, STOPS) == null }
       fun over(time: Long = 5000) = until(time) { !runs() }
+      val known = way(service).getString(STOPPED, null) != null
+      fun side() = (bySideBarCard(service, app, began, STOPS, runs) && over(6000)).also { if (it) way(service).edit().putString(STOPPED, "side bar").apply() }
       val way = runCatching {
         when {
           byNotification(n, STOPS) && gone() -> "its notification"
-          byMessage(service, app) && over(2500) -> "its message"
+          known && side() -> "its card from the side bar"
+          byMessage(service, app) && over(1500) -> "its message"
           onToolbar(service, app, STOPS) && gone() -> "its toolbar"
           onCard(service, app, began, STOPS) && over() -> "its card"
           !runs() -> "itself"
           calledUp(service, app, n, began, STOPS) && over() -> "its card, called up"
+          !known && side() -> "its card from the side bar"
           // Its switch in the phone's quick settings: never while the film may be on its way already, it would start a new one.
           over(5000 - (SystemClock.uptimeMillis() - pressed)) -> "itself, late"
           else -> {
             report(service, app)
-            if (oplus(app) && bySideBar(service) && (until(2500) { !runs() || onCard(service, app, began, STOPS) } || onItsPlace(service, app, STOPS)) && over()) "its card from the side bar"
-            else {
-              // There it may only call up its card.
-              var card = false
-              if (byTile(service, null, { if (!card) card = onCard(service, app, began, STOPS) }) { !runs() }) "the quick settings" else null
-            }
+            // There it may only call up its card.
+            var card = false
+            if (byTile(service, null, { if (!card) card = onCard(service, app, began, STOPS) }) { !runs() }) "the quick settings" else null
           }
         }
       }.getOrNull()

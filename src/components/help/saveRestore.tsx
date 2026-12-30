@@ -48,7 +48,7 @@ export function SaveRestore() {
       const file = makeBackup(now);
       const two = (n: number) => String(n).padStart(2, '0');
       const name = `Phone Themes ${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}.json`;
-      const done = await saveTextFile(name, JSON.stringify(file));
+      const done = await saveTextFile(name, JSON.stringify(file), !lastSaved());
       if (!done) return;
       markSaved(file.savedAt);
       feel('done');

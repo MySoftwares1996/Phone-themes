@@ -24,6 +24,16 @@ export function fitRows({ height, column, name, count }: { height: number; colum
 }
 const DOTS = 30;
 
+/**
+ * The same on a screen that lies on its side: the two rows beside the bars are together as tall as the `box` above them, and
+ * the shortcuts stand beside it all. `height`: what there is for those.
+ */
+export function fitAcross({ box, height, column, name, count }: { box: number; height: number; column: number; name: number; count: number }) {
+  const size = Math.max(38, Math.min(column, 84, (box - ROW_GAP) / 2 - name));
+  const fit = (room: number) => Math.max(1, Math.min(4, Math.floor((room + ROW_GAP) / (size + name + ROW_GAP))));
+  return { size, rows: Math.ceil(count / 4) > fit(height) ? fit(height - DOTS) : fit(height) };
+}
+
 /** The connections, the one most often wanted first. */
 const LINKS = ['airplane', 'hotspot', 'wifi', 'mobileData', 'bluetooth', 'vpn', 'location'];
 /** These two show how the phone stands, whether chosen or not. */

@@ -100,7 +100,9 @@ class SliderGesture {
           if (!this.moved) {
             if (Math.abs(g.dx) < SIDEWAYS || Math.abs(g.dx) < Math.abs(g.dy)) return;
             this.moved = true;
-            this.from = g.dx;
+            // It goes on from where the finger was taken for a drag, not from where a busy phone first told of it: after a quick
+            // pull that was a good way on, and the knob stayed behind by as much.
+            this.from = Math.sign(g.dx) * SIDEWAYS;
           }
           this.callbacks.onChange(clamp(this.start + (g.dx - this.from) / Math.max(1, this.width - KNOB)));
           return;
