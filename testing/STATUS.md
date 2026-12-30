@@ -1,10 +1,10 @@
 # Testing status
 
-**30 Dec, 07:19 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
+**30 Dec, 07:21 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
 **41 of 49 passed**, 0 failed, 5 repaired and to be tried again, 0 being tested, 3 waiting.
 
-- Now: rec13 is built (two repairs: a tile press is never cut short by our own guard; Back closes a centre at once after the app came back), then flight mode and 12 minutes of random use (r13.log)
+- Now: Owner chose the glass capsule with full icons: Android code being written, no phone test wanted for it. rec13 still running.
 - Test version: rec13 (code of 30 Dec, 7:15 am), on one virtual phone
 
 ## Next steps
