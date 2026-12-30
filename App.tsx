@@ -41,6 +41,7 @@ import { makeDialerReady } from './src/dialer/ready';
 import { hideRecentsForHome, showRecentsForPhone, tellRecentsGround, useRecentsOpen } from './src/recents';
 import { runBackLayer } from './src/backStack';
 import { front } from './src/dialer/native';
+import { steps } from './src/controlcenter/useStepBack';
 import { LauncherSettingsProvider, useLauncherSettings } from './src/settings/LauncherSettings';
 import { isWorkTime, useNow, useScenery } from './src/scenery';
 import { glowOf, PHOTO_GLOW } from './src/wallpaper/wallpapers';
@@ -176,6 +177,8 @@ function HomeScreen() {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       // One JavaScript serves every screen: the phone app's Back is its own.
       if (front()) return false;
+      // Nor is it this screen's while a centre lies over it in its own window: that one came first, so it is asked next.
+      if (!panel && steps.now > 0) return false;
       if (panel) {
         // Inside the history's rules or settings, Back returns to the list first.
         if (!runBackLayer()) setPanel(null);

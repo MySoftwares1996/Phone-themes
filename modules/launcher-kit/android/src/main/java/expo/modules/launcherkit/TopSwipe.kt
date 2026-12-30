@@ -173,7 +173,7 @@ class TopSwipe(private val service: AccessibilityService) {
     PUT_AWAY_MS.forEach { main.postDelayed(closeAgain, it) }
   }
 
-  private val closeAgain = Runnable { if (SystemClock.uptimeMillis() >= allowSystemUntil) close() }
+  private val closeAgain = Runnable { if (!allowed()) close() }
 
   /** Android's own panel opened anyway: put it away and open the launcher's. */
   fun onEvent(event: AccessibilityEvent) {
@@ -186,7 +186,7 @@ class TopSwipe(private val service: AccessibilityService) {
     sync(off = false)
     if (!on) return
     val now = SystemClock.uptimeMillis()
-    if (now < allowSystemUntil) {
+    if (allowed(now)) {
       // Still open, on purpose: allowed until a moment after it closes.
       if (shadeOpen()) allowSystemUntil = now + 1500
       return
@@ -200,7 +200,7 @@ class TopSwipe(private val service: AccessibilityService) {
     takeOver((event.text.joinToString(" ") + " " + (event.contentDescription ?: "")).lowercase())
   }
 
-  private val again = Runnable { if (on && !locked() && SystemClock.uptimeMillis() >= allowSystemUntil && shadeOpen()) takeOver("") }
+  private val again = Runnable { if (on && !locked() && !allowed() && shadeOpen()) takeOver("") }
   private var unknownSaidAt = 0L
 
   private fun takeOver(words: String) {
@@ -261,6 +261,12 @@ class TopSwipe(private val service: AccessibilityService) {
 
     @Volatile private var allowSystemUntil = 0L
 
+    /**
+     * Android's panel may be open now. For as long as a switch is being pressed in it, however long that takes: a phone
+     * that stood still in the middle had it shut under the press, and the Notification Center opened instead.
+     */
+    private fun allowed(now: Long = SystemClock.uptimeMillis()) = QuickTap.busy || now < allowSystemUntil
+
     /** The person asked for Android's own panel: leave it alone until it closes. */
     fun allowSystem() {
       allowSystemUntil = SystemClock.uptimeMillis() + 2500
@@ -268,7 +274,7 @@ class TopSwipe(private val service: AccessibilityService) {
 
     /** The switch has been pressed and the panel put away: from a moment on, it is taken over again. */
     fun stopAllowingSystem() {
-      allowSystemUntil = SystemClock.uptimeMillis() + 600
+      allowSystemUntil = SystemClock.uptimeMillis() + 1000
     }
   }
 }

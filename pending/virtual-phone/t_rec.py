@@ -152,13 +152,13 @@ def covered():
     return sh('dumpsys window windows | grep "Window #"').count('u0 com.phonethemes.launcher}')>2
 def switch():
     """Flight mode, pressed in the phone's own panel under a picture of the page: that panel is never seen, the button is lit at once and says how it stands."""
-    b=Sheet('rec-switch',9); home(); a=look(); centre('controls'); until(lambda: 'PanelActivity' in top(),30); until(lambda: light(look(),204,375)>180,60); im=still(30,2.5); b.add(im,'open'); on=lambda: sh('settings get global airplane_mode_on').strip()
+    b=Sheet('rec-switch',9); home(); until(lambda: not covered(),60,2); sh('cmd connectivity airplane-mode disable'); time.sleep(8); home(); a=look(); centre('controls'); until(lambda: 'PanelActivity' in top(),30); until(lambda: light(look(),204,375)>180,60); im=still(30,2.5); b.add(im,'open'); on=lambda: sh('settings get global airplane_mode_on').strip()
     for name,want in (('on','1'),('off','0')):
         note('flight mode '+name); a=look(); quick(*FLIGHT); r=changes(26,6); [b.add(im,f'{name} {t:.1f}s') for t,im in pick(r,12)]
         says(until(lambda: on()==want,45),f'flight mode {name}',on()); said('Quick tap',12)
         # The lower half of the page never changes: the panel under the picture would show there.
         low=lambda im: im.crop((60,1900,1020,2200)).resize((48,15)).convert('L'); worst=max((max(ImageChops.difference(low(a),low(im)).getdata()) for _,im in r),default=0); says(worst<40,'the phone’s own panel is never seen',worst)
-        until(lambda: not covered(),90,2); says(until(lambda: 'PanelActivity' in top(),30),'the centre is in front again',top()[-40:]); b.add(look(),'at rest')
+        until(lambda: not covered(),90,2); says(until(lambda: 'PanelActivity' in top(),30),'the centre is in front again',top()[-40:]); says(until(lambda: light(look(),204,375)>180,40),'it is still the Control Center'); b.add(look(),'at rest')
     note('two presses one after the other'); quick(*FLIGHT); time.sleep(.4); quick(*FLIGHT); r=changes(40,8); [b.add(im,f'twice {t:.1f}s') for t,im in pick(r,8)]; said('Quick tap',12)
     says(until(lambda: 'PanelActivity' in top(),45),'after two quick presses the centre is in front',top()[-40:]); print('    flight mode is now',on()); time.sleep(4); until(lambda: not covered(),90,2); b.add(look(),'after two')
     # Nothing is left over the screen: Back closes the centre.

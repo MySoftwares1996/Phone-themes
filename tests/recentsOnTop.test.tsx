@@ -42,6 +42,7 @@ jest.mock('react-native-safe-area-context', () => {
 import App from '../App';
 import { LauncherKit } from '../modules/launcher-kit';
 import { HelpSheet } from '../src/components/HelpSheet';
+import { useStepBack } from '../src/controlcenter/useStepBack';
 import { requestWidgets } from '../src/widgets/widgetLayout';
 import type { SheetController } from '../src/hooks/useHomeSheets';
 
@@ -105,4 +106,38 @@ test('recent apps open in front of Settings, and asked for again they list what 
   mockUsed = ['two', 'one'];
   await act(async () => phone.onShowRecents());
   expect(opens('Two')).toBe(true);
+});
+
+test('Back closes a centre that lies over the home screen at once, also after the app came to the front again', async () => {
+  const { AppState, BackHandler } = require('react-native');
+  const asked: (() => boolean)[] = [];
+  const told: ((s: string) => void)[] = [];
+  jest.spyOn(BackHandler, 'addEventListener').mockImplementation((...args: unknown[]) => {
+    const fn = args[1] as () => boolean;
+    asked.push(fn);
+    return { remove: () => void asked.splice(asked.indexOf(fn), 1) };
+  });
+  jest.spyOn(AppState, 'addEventListener').mockImplementation((...args: unknown[]) => {
+    const fn = args[1] as (s: string) => void;
+    told.push(fn);
+    return { remove: () => void told.splice(told.indexOf(fn), 1) };
+  });
+  // The phone asks the one added last first.
+  const back = () => [...asked].reverse().some((fn) => fn());
+  act(() => tree.unmount());
+  await act(async () => void (tree = create(<App />)));
+  const closed = jest.fn();
+  const Centre = () => (useStepBack(true, closed), null);
+  let centre!: ReturnType<typeof create>;
+  act(() => void (centre = create(<Centre />)));
+  await act(async () => [...told].forEach((fn) => fn('active')));
+  expect(back()).toBe(true);
+  expect(closed).toHaveBeenCalledTimes(1);
+  // Gone again: Back is the home screen's, which stays.
+  act(() => centre.unmount());
+  let kept = false;
+  act(() => void (kept = back()));
+  expect(kept).toBe(true);
+  expect(closed).toHaveBeenCalledTimes(1);
+  jest.restoreAllMocks();
 });

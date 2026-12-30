@@ -1,6 +1,6 @@
 {
- "now": "rec11 is built, then runs: lock, opening, switch, then 12 minutes of random use (r11.log). Passed already on rec9/rec10: search, app menu, settings, groups, recent apps, list over another app, phone app",
- "build": "rec11 (code of 30 Dec, 6:40 am), on one virtual phone",
+ "now": "rec13 is built (two repairs: a tile press is never cut short by our own guard; Back closes a centre at once after the app came back), then flight mode and 12 minutes of random use (r13.log)",
+ "build": "rec13 (code of 30 Dec, 7:15 am), on one virtual phone",
  "next": [
   "Results of rec11 (r11.log, stress9.log)",
   "All passed: bash scripts/check.sh, start android-apk.yml on this branch, send the owner its link at once",

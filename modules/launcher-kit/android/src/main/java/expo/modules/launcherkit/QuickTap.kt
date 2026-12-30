@@ -101,7 +101,8 @@ object QuickTap {
    * One is being pressed. The next has to wait: Android's panel is still open under the picture then, and would be seen as
    * that is taken away, or stand in the new one.
    */
-  private var busy = false
+  @Volatile var busy = false
+    private set
   private val waiting = ArrayDeque<() -> Unit>()
 
   /** The mark of what is to be done if a press gets lost. */
@@ -164,7 +165,6 @@ object QuickTap {
       Log.w(TAG, "Quick tap: given up")
       // Android's panel is not left standing in front of the theme's.
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) runCatching { service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE) }
-      TopSwipe.stopAllowingSystem()
       end(service)
     }, LOST, SystemClock.uptimeMillis() + most)
   }
@@ -286,6 +286,7 @@ object QuickTap {
     // No step of this one is left to be done without its picture.
     main.removeCallbacksAndMessages(null)
     uncover(service)
+    TopSwipe.stopAllowingSystem()
     busy = false
     asks.post { if (!busy) waiting.removeFirstOrNull()?.invoke() }
   }
@@ -341,7 +342,9 @@ object QuickTap {
       if (up) opened = true
       // In aeroplane mode the Internet tile says "Aeroplane mode" too, and only the real switch shows as on. It may be on
       // a further page, so one that shows as off is passed over until the pages have been looked through.
-      val tile = find(service, names, early == 0 || early % 4 == 0)?.takeUnless { id == "airplane" && tries < LAST_PAGE_TRY && airplaneOn(service) && !it.isChecked }
+      val lit = id == "airplane" && airplaneOn(service)
+      val found = find(service, names, early == 0 || early % 4 == 0, lit)
+      val tile = found?.takeUnless { lit && tries < LAST_PAGE_TRY && !it.isChecked }
       if (tile != null && tile.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
         // For the problem report: what was pressed, when a press brings up a page instead of switching.
         Log.w(TAG, "Quick tap: pressed ${nameOf(tile, 0)?.take(24)} (${tile.className}, checkable ${tile.isCheckable})")
@@ -419,7 +422,6 @@ object QuickTap {
       if (turn > 0 && (!up || turn >= CLOSES)) {
         // Uncovered once Android's panel has slid away; a question the switch asked is then there to answer.
         main.postDelayed({ end(service) }, if (up) 0L else 360L)
-        TopSwipe.stopAllowingSystem()
         if (turn > 1) Log.w(TAG, "Quick tap: the panel ${if (up) "stays open" else "closed at the $turn. time of asking"}")
         return
       }
@@ -447,7 +449,7 @@ object QuickTap {
    * The thing to press for the tile with one of these names, in Android's own panel. A tile is known by its own name,
    * not by any line on it: in aeroplane mode the Internet tile says "Aeroplane mode" too.
    */
-  private fun find(service: AccessibilityService, names: List<String>, thorough: Boolean): AccessibilityNodeInfo? {
+  private fun find(service: AccessibilityService, names: List<String>, thorough: Boolean, lit: Boolean): AccessibilityNodeInfo? {
     fun fits(node: AccessibilityNodeInfo): Boolean {
       val name = if (node.isVisibleToUser && node.isClickable && node.viewIdResourceName?.contains("privacy") != true) nameOf(node, 0) else null
       return name != null && name.length < 60 && names.any { name.startsWith(it) }
@@ -455,8 +457,11 @@ object QuickTap {
     val matches = called(service, names).filter(::fits).ifEmpty { if (thorough) nodes(service).filter(::fits).toList() else emptyList() }
     // In aeroplane mode the Internet tile, which comes first, goes by the same name and only asks a question. The
     // real switch is one that says it is a switch, and failing that the later tile.
-    val best = matches.lastOrNull { it.isCheckable && it.className?.contains("Switch") == true } ?: matches.lastOrNull()
-    if (matches.size > 1) Log.i(TAG, "Quick tap: ${matches.size} called ${names.first()}: " + matches.joinToString { "${nameOf(it, 0)}/${it.className}/${it.isCheckable}" })
+    val switches = matches.filter { it.isCheckable && it.className?.contains("Switch") == true }
+    // Read anew: a panel that is just opening may still tell how the switch stood when it was last seen.
+    if (lit) switches.forEach { runCatching { it.refresh() } }
+    val best = switches.takeIf { lit }?.lastOrNull { it.isChecked } ?: switches.lastOrNull() ?: matches.lastOrNull()
+    if (matches.size > 1) Log.i(TAG, "Quick tap: ${matches.size} called ${names.first()}: " + matches.joinToString { "${nameOf(it, 0)}/${it.className}/${it.isCheckable}/${it.isChecked}" })
     return best
   }
 
