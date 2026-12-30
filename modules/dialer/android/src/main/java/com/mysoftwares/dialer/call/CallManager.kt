@@ -20,6 +20,7 @@ import com.mysoftwares.dialer.data.has
 import com.mysoftwares.dialer.recording.CallRecorder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -203,6 +204,7 @@ object CallManager {
                 Log.i(TAG, "dropping ${stale.size} stale call(s)")
                 stale.forEach { it.unregisterCallback(callback) }
                 calls.removeAll(stale.toSet())
+                stale.forEach { names -= it; simLabels -= it; connectedAt -= it }
             }
         }
         calls.forEach { c -> c.details?.connectTimeMillis?.takeIf { it > 0 }?.let { connectedAt[c] = it } }
@@ -319,9 +321,16 @@ object CallManager {
         service?.setAudioRoute(route)
     }
 
+    private var toneEnds: Job? = null
+
+    /** Each digit sounds for its full time. The end of the one before must not cut it off, or a menu misses fast typed digits. */
     fun sendDtmf(digit: Char) {
         val c = primary() ?: return
+        if (toneEnds?.isActive == true) {
+            toneEnds?.cancel()
+            c.stopDtmfTone()
+        }
         c.playDtmfTone(digit)
-        scope.launch { delay(150); c.stopDtmfTone() }
+        toneEnds = scope.launch { delay(150); c.stopDtmfTone() }
     }
 }

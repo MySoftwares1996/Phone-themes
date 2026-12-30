@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { themed } from '../pixel/md';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { AppState, View } from 'react-native';
 
 import { Fading, Rising } from '../design/Fading';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
@@ -127,7 +127,7 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
   const [ways, setWays] = useState<ReadonlyMap<string, Going>>(NO_WAYS);
   useEffect(() => {
     const timer = setInterval(() => {
-      if (turning.now) return;
+      if (turning.now || AppState.currentState === 'background') return;
       // The page says nothing finer than minutes: between them it is left as it is.
       setNow((was) => (Math.floor(was / 60_000) === Math.floor(Date.now() / 60_000) ? was : Date.now()));
       setAccess(!!LauncherKit?.hasNotificationAccess());

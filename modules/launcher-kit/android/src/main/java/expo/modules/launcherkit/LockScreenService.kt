@@ -9,6 +9,7 @@ import android.content.IntentFilter
 import android.content.res.Configuration
 import android.provider.Settings
 import android.util.Log
+import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 
 /**
@@ -21,6 +22,7 @@ class LockScreenService : AccessibilityService() {
   private val charging by lazy { ChargingOverlay(this) }
   private var topSwipe: TopSwipe? = null
   private var strip: StatusStrip? = null
+  private var volume: VolumeKeys? = null
   private var reminder: ChargeReminder? = null
   private val screen = object : BroadcastReceiver() {
     override fun onReceive(context: Context?, intent: Intent?) {
@@ -29,6 +31,7 @@ class LockScreenService : AccessibilityService() {
           charging.remove()
           runCatching { RecentApps.drop() }
           runCatching { strip?.screen(awake = false) }
+          volume?.stop()
           topSwipe?.sync(off = true)
           LockScreenActivity.show(this@LockScreenService)
         }
@@ -72,6 +75,7 @@ class LockScreenService : AccessibilityService() {
     super.onConfigurationChanged(newConfig)
     runCatching { RecentApps.drop() }
     topSwipe?.restart()
+    volume?.stop()
     runCatching { strip?.configured() }
   }
 
@@ -85,6 +89,8 @@ class LockScreenService : AccessibilityService() {
     if (instance === this) instance = null
     topSwipe?.stop()
     topSwipe = null
+    volume?.stop()
+    volume = null
     runCatching { strip?.stop() }
     strip = null
     charging.remove()
@@ -103,6 +109,12 @@ class LockScreenService : AccessibilityService() {
     if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED || event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) return
     runCatching { topSwipe?.onEvent(event) }
     runCatching { RecentsOverride.onEvent(this, event) }
+  }
+
+  /** Only the volume keys are looked at; every other one goes on at once. */
+  override fun onKeyEvent(event: KeyEvent?): Boolean {
+    if (event == null) return false
+    return runCatching { (volume ?: VolumeKeys(this).also { volume = it }).key(event) }.getOrDefault(false)
   }
 
   override fun onInterrupt() {}

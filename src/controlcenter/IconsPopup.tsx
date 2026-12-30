@@ -236,7 +236,7 @@ function Apps({ items, now, hidden, open }: Shown) {
   const list = apps.find((a) => a[0].packageName === of) ?? apps[0] ?? [];
   return (
     <View style={styles.apps}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.scroll} contentContainerStyle={styles.appRow}>
+      <ScrollView {...SOFT_SCROLL} horizontal showsHorizontalScrollIndicator={false} style={styles.scroll} contentContainerStyle={styles.appRow}>
         {apps.map((a, i) => (
           <AppIcon key={a[0].packageName} list={a} i={i} chosen={a === list} onPress={() => setOf(a[0].packageName)} />
         ))}

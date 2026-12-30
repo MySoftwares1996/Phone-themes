@@ -16,11 +16,17 @@ function emit() {
   listeners.forEach(l => l());
 }
 
+/** Chosen here while the phone was being read: what was read is older than that. */
+let since: Raw = {};
+
 export async function loadPrefs(): Promise<void> {
+  since = {};
   try {
-    raw = await Native.prefs();
+    const read = await Native.prefs();
+    raw = {...read, ...since};
+    for (const key of Object.keys(since)) if (since[key] === null) delete raw[key];
   } catch {
-    raw = {};
+    // What is known already stays: a failed read once put every setting back to how it came.
   }
   loaded = true;
   emit();
@@ -35,6 +41,7 @@ export function getPref(key: string): unknown {
 }
 
 export function setPref(key: string, value: boolean | number | string | null): void {
+  since[key] = value;
   if (value === null) {
     delete raw[key];
     Native.setString(key, null).catch(quiet);

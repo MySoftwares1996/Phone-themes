@@ -25,7 +25,7 @@ import kotlin.math.sin
 /** One thing that is running, as the pill round the camera shows it. All of it comes from the app's own notification. */
 internal class Act(var id: String) {
   /** One of the card's buttons. */
-  class Key(val words: String, val red: Boolean = false, val faint: Boolean = false, val press: () -> Unit)
+  class Key(val words: String, val red: Boolean = false, val faint: Boolean = false, val green: Boolean = false, val press: () -> Unit)
 
   /** The song that is on. Times in thousandths of a second. */
   class Song(val on: Boolean, val at: Long, val since: Long, val rate: Float, val long: Long, val move: ((Long) -> Unit)?) {
@@ -40,6 +40,8 @@ internal class Act(var id: String) {
   var kind = "live"
   /** A call comes before everything else. */
   var call = false
+  /** That call is not answered yet. */
+  var rings = false
   /** Says its name as it begins; what runs quietly by itself only takes its place in the pill. */
   var loud = true
   var icon: Pic? = null
@@ -89,6 +91,7 @@ internal class Act(var id: String) {
     app = new.app
     kind = new.kind
     call = new.call
+    rings = new.rings
     icon = new.icon ?: icon
     colour = new.colour
     title = new.title
@@ -635,7 +638,7 @@ internal class Island(private val context: Context, private val home: Home) {
       c.save()
       c.translate(at.x + at.wide / 2, at.y + 19)
       c.scale(k, k)
-      rounded(c, -at.wide / 2, -19f, at.wide, 38f, 19f, ink(if (key.red) RED else if (press == i) PRESSED else KEY, strength))
+      rounded(c, -at.wide / 2, -19f, at.wide, 38f, 19f, ink(if (key.red) RED else if (key.green) GREEN else if (press == i) PRESSED else KEY, strength))
       var size = 14.5f
       while (size > 12f && pen(600, size).measureText(key.words) > at.wide - 20) size -= 0.5f
       words(c, key.words, 0f, foot(0f, size), size, 600, strength, side = Paint.Align.CENTER, room = at.wide - 16)
@@ -1030,5 +1033,6 @@ internal class Island(private val context: Context, private val home: Home) {
     val KEY = Color.argb(38, 255, 255, 255)
     val PRESSED = Color.argb(64, 255, 255, 255)
     val RED = Color.rgb(255, 69, 58)
+    val GREEN = Color.rgb(40, 178, 76)
   }
 }

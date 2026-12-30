@@ -22,7 +22,10 @@ class CallService : InCallService() {
         warmUpReact()
         // Before the call is noted, so that its notification goes up quietly, with no banner.
         val show = call.state == Call.STATE_DIALING || call.state == Call.STATE_CONNECTING || call.state == Call.STATE_RINGING
-        if (show) CallNotifier.fullScreen = true
+        if (show) {
+            CallNotifier.fullScreen = true
+            CallNotifier.left = false
+        }
         CallManager.onCallAdded(this, call)
         // Every call opens the call screen at once: over the lock screen, and over whatever app is in use.
         // (Android shows only a small banner for a ringing call when the phone is unlocked and in use, so the
@@ -34,6 +37,7 @@ class CallService : InCallService() {
                 if (!CallNotifier.screenShowing && CallManager.ui.value?.state == Call.STATE_RINGING) {
                     com.mysoftwares.dialer.diag.AppLog.log("call", "the call screen did not open; showing the banner")
                     CallNotifier.fullScreen = false
+                    CallNotifier.left = true
                     CallNotifier.update(this)
                     openCallScreen()
                 }

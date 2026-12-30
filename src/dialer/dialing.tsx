@@ -41,7 +41,9 @@ export function DialProvider({children}: {children: React.ReactNode}) {
   const call = useCallback(async (number: string) => {
     if (!number.trim()) return;
     try {
-      const sims = simsCache ?? (await refreshSims());
+      // Read before the permission was given, or before the phone knew its SIMs, there are none: asked again, or the first
+      // call goes out on a SIM nobody chose.
+      const sims = simsCache?.length ? simsCache : await refreshSims();
       refreshSims(); // keep the copy fresh for the next call
       if (sims.length < 2) {
         await Native.placeCall(number, null);

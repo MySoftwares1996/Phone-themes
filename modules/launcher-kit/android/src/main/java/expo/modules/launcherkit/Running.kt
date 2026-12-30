@@ -243,22 +243,26 @@ internal class Running(private val context: Context, private val told: Told) {
     val ongoing = sbn.isOngoing || n.flags and Notification.FLAG_FOREGROUND_SERVICE != 0
     val callType = x.getInt("android.callType", 0)
     val call = callType == CALL_GOES_ON || (callType == 0 && n.category == Notification.CATEGORY_CALL && ongoing)
-    // It rings: that has a screen or a banner of its own.
-    if (callType != 0 && !call) return null
-    if (call && (x.getBoolean("pt.ringing") || x.getBoolean("pt.screenShowing") || (callType == 0 && n.fullScreenIntent != null))) return null
+    // It rings, and is not answered yet: the phone app's own once its screen was left, another app's after its banner had time.
+    val rings = if (own) x.getBoolean("pt.ringing") && x.getBoolean("pt.left") else callType == CALL_RINGS
+    if (callType != 0 && !call && !rings) return null
+    if (call && !rings && (x.getBoolean("pt.ringing") || x.getBoolean("pt.screenShowing") || (callType == 0 && n.fullScreenIntent != null))) return null
     val recording = own && channel in RECORDINGS
-    if (own && !call && !recording) return null
+    val talk = call || rings
+    if (own && !talk && !recording) return null
 
     val live = Build.VERSION.SDK_INT >= 36 && ongoing && (n.flags and Notification.FLAG_PROMOTED_ONGOING != 0 || x.getBoolean("android.requestPromotedOngoing"))
     val a = Act("")
     a.app = app
-    a.call = call
+    a.call = talk
+    a.rings = rings
+    if (rings) a.value = "Ringing"
     a.title = line(x, Notification.EXTRA_TITLE, Notification.EXTRA_TITLE_BIG)
     a.text = line(x, Notification.EXTRA_TEXT, Notification.EXTRA_BIG_TEXT, Notification.EXTRA_SUB_TEXT)
     if (Build.VERSION.SDK_INT >= 36 && ongoing) Newest.read(context, n, a)
 
     // A clock Android counts by itself.
-    if (!a.timed && (ongoing || clock) && x.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER) && n.`when` > 0) {
+    if (!a.timed && !rings && (ongoing || clock) && x.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER) && n.`when` > 0) {
       a.clock = SystemClock.elapsedRealtime() + n.`when` - System.currentTimeMillis()
       a.down = x.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN)
     }
@@ -269,7 +273,7 @@ internal class Running(private val context: Context, private val told: Told) {
       else if (most > 0 && at in 0 until most) a.part = at / most.toFloat()
     }
     // Drawn by the app itself: its clock, its bar and its words are in its own little page.
-    val drawn = if ((ongoing || clock) && !a.timed && a.part < 0) drawn(sbn) else null
+    val drawn = if (!rings && (ongoing || clock) && !a.timed && a.part < 0) drawn(sbn) else null
     if (drawn != null) {
       if (drawn.clock != 0L) {
         a.down = drawn.down
@@ -289,17 +293,17 @@ internal class Running(private val context: Context, private val told: Told) {
     val guides = ongoing && n.category == Notification.CATEGORY_NAVIGATION
     // The score is what counts in a match, not how long it has been played, and on the way how long it still takes.
     val other = guides || PLAYED.containsMatchIn(all) || ON_THE_WAY.containsMatchIn(all)
-    if (!a.timed && !call && (clock || (ongoing && a.part < 0 && !other))) read(sbn, said, a)
+    if (!a.timed && !talk && (clock || (ongoing && a.part < 0 && !other))) read(sbn, said, a)
     if (head && !a.timed) return null
     // How many steps were walked today is no load that will be done.
     if (!a.timed && a.steps == 0 && !live && a.part >= 0 && STEPS_WALKED.containsMatchIn(all)) return null
 
-    if (a.value.isEmpty() && !a.timed && !call && ongoing && (a.part < 0 || a.steps > 0)) a.value = valueIn(said, all, guides || live || a.steps > 0)
+    if (a.value.isEmpty() && !a.timed && !talk && ongoing && (a.part < 0 || a.steps > 0)) a.value = valueIn(said, all, guides || live || a.steps > 0)
     val kind = ongoing && (guides || n.category in KINDS || (clock && TIMERS.containsMatchIn(all)))
-    if (!(call || recording || a.timed || a.part >= 0 || a.busy || a.value.isNotEmpty() || live || kind)) return null
+    if (!(talk || recording || a.timed || a.part >= 0 || a.busy || a.value.isNotEmpty() || live || kind)) return null
 
     a.kind = when {
-      call -> "calls"
+      talk -> "calls"
       recording || a.timed -> "timers"
       guides -> "directions"
       a.steps == 0 && !live && (a.part >= 0 || a.busy) -> "downloads"
@@ -308,11 +312,11 @@ internal class Running(private val context: Context, private val told: Told) {
     // One of each kind for an app: ten downloads are one ring.
     a.id = app + when {
       recording -> "/recording"
-      call -> "/call"
+      talk -> "/call"
       a.timed -> if (a.down) "/timer" else "/clock"
       else -> ""
     }
-    a.loud = weight >= NotificationManager.IMPORTANCE_DEFAULT || call || a.timed || live || a.steps > 0
+    a.loud = weight >= NotificationManager.IMPORTANCE_DEFAULT || talk || a.timed || live || a.steps > 0
     // "200 m" is what the pill says already: what is to be done there is the title then.
     if (a.value.isNotEmpty() && a.title.equals(a.value, true)) {
       a.title = a.text
@@ -329,10 +333,10 @@ internal class Running(private val context: Context, private val told: Told) {
       recording -> pic(AppIcons.recording(bigSize, RED))
       else -> pic(AppIcons.of(context, app, n, bigSize))
     }
-    a.colour = if (recording) AppIcons.onBlack(RED) else colourOf(app, n)
+    a.colour = if (recording) AppIcons.onBlack(RED) else if (rings) GREEN else colourOf(app, n)
     if (a.steps > 0 && a.who == null) a.who = n.smallIcon?.loadDrawable(context)?.takeIf { AppIcons.look(it).kind == AppIcons.Kind.SHAPE }?.let { Pic(AppIcons.silhouette(it, (17 * density).toInt())) }
     a.keys = if (recording && channel == "screen-recording") listOf(Act.Key("Stop", true) { ScreenRecordService.stop(context) })
-    else keysOf(n, call).ifEmpty { if (ongoing && recorder(sbn.packageName)) listOf(Act.Key("Stop", true, press = ::stopRecorder)) else emptyList() }
+    else if (rings) ringKeys(n) else keysOf(n, call).ifEmpty { if (ongoing && recorder(sbn.packageName)) listOf(Act.Key("Stop", true, press = ::stopRecorder)) else emptyList() }
     // A tap on the launcher's own recording stops it: only its button may.
     a.open = if (recording) null else ({ open(n, sbn.packageName) })
     return a
@@ -490,6 +494,15 @@ internal class Running(private val context: Context, private val told: Told) {
     // The Dialer's own come as "Speaker, Mute"; the one that is used most stands first.
     val sorted = if (n.extras.containsKey("pt.ringing")) others.reversed() else others
     return sorted.map { key(it.title.toString(), false, it.actionIntent) } + listOfNotNull(end?.let { key("End", true, it) })
+  }
+
+  /** Decline and Answer, whatever the phone's language: where the app says which is which, that is believed. */
+  @Suppress("DEPRECATION")
+  private fun ringKeys(n: Notification): List<Act.Key> {
+    val all = n.actions.orEmpty().filter { !it.title.isNullOrBlank() && it.actionIntent != null && it.remoteInputs.isNullOrEmpty() }
+    val no = n.extras.getParcelable<PendingIntent>("android.declineIntent") ?: all.firstOrNull { DECLINES.containsMatchIn(it.title) }?.actionIntent
+    val yes = n.extras.getParcelable<PendingIntent>("android.answerIntent") ?: all.firstOrNull { ANSWERS.containsMatchIn(it.title) }?.actionIntent
+    return listOfNotNull(no?.let { key("Decline", true, it) }, yes?.let { Act.Key("Answer", green = true) { send(it) } })
   }
 
   private fun key(words: String, red: Boolean, press: PendingIntent) = Act.Key(words, red) { send(press) }
@@ -717,6 +730,8 @@ internal class Running(private val context: Context, private val told: Told) {
       }
       // Over again in a moment: not worth a look.
       val wait = when {
+        // Another app's banner has it for the first moments.
+        a.rings && a.app != RecentsOverride.DIALER -> BANNER_MS
         quiet || a.call || a.timed || a.value.isNotEmpty() -> 0L
         a.busy && a.part < 0 -> 2000L
         else -> 400L
@@ -761,10 +776,13 @@ internal class Running(private val context: Context, private val told: Told) {
     private const val TAG = "PhoneThemes"
     /** The apps that were in the pill so far: Settings lists them. */
     const val SEEN = "setting:pillSeen"
+    private const val CALL_RINGS = 1
     private const val CALL_GOES_ON = 2
+    private const val BANNER_MS = 5000L
     private const val PAUSED_MS = 180_000L
     private const val COVER_MS = 900L
     private val RED = Color.rgb(255, 69, 58)
+    private val GREEN = Color.rgb(48, 209, 88)
     private val RECORDINGS = setOf("screen-recording", "recording")
     private val DIALER_CHANNELS = setOf("incoming_call", "ongoing_call", "recording", "missed_calls", "reminders", "digest")
     private val PLAYS = setOf(PlaybackState.STATE_PLAYING, PlaybackState.STATE_BUFFERING, PlaybackState.STATE_CONNECTING, PlaybackState.STATE_FAST_FORWARDING,
@@ -782,6 +800,8 @@ internal class Running(private val context: Context, private val told: Told) {
 
     private val SPACES = Regex("\\s+")
     private val ENDS = Regex("\\b(hang ?up|end|end call|leave|disconnect)\\b", RegexOption.IGNORE_CASE)
+    private val DECLINES = Regex("\\b(decline|reject|dismiss|ignore|hang ?up)\\b", RegexOption.IGNORE_CASE)
+    private val ANSWERS = Regex("\\b(answer|accept|pick ?up)\\b", RegexOption.IGNORE_CASE)
     private val RUNS = Regex("^[\"“”'‘’«](.{2,40}?)[\"“”'‘’»] is (?:still )?(?:running|active|recording|in use)\\b.*", RegexOption.IGNORE_CASE)
     private val SCREEN = Regex("screen.?rec", RegexOption.IGNORE_CASE)
     private val STEPS_WALKED = Regex("\\bsteps?\\b|\\bkcal\\b|\\bcalories\\b", RegexOption.IGNORE_CASE)

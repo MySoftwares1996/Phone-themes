@@ -392,6 +392,16 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
 
   fun tap(x: Float) = island.tap(x)
 
+  /** Whether a finger came down on the icons of the apps with a notification, or just beside them. */
+  fun onIcons(x: Float): Boolean {
+    val v = view ?: return false
+    if (mode == Mode.AWAY || v.iconsEnd <= v.iconsFrom) return false
+    return x >= v.iconsFrom - 7 * density && x <= v.iconsEnd + 5 * density
+  }
+
+  /** A camera is in front: there the volume keys take the picture. */
+  val camera: Boolean get() = app?.contains("camera", true) == true
+
   // ---- Sheets of the launcher's own that lie over everything ----
 
   private var curtain = false

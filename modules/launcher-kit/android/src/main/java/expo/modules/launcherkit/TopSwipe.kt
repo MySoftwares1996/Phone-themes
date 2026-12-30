@@ -98,14 +98,18 @@ class TopSwipe(private val service: AccessibilityService) {
     // The finger came down on the black pill, and whether it has moved: a tap there opens what runs.
     var pill = false
     var still = true
+    // The same for the icons of the apps with a notification.
+    var icons = false
     view.setOnTouchListener { _, e ->
       when (e.actionMasked) {
         MotionEvent.ACTION_DOWN -> {
           startX = e.rawX
           startY = e.rawY
+          RecentApps.noteTouch()
           fired = false
           still = true
           pill = runCatching { OwnScreens.strip?.press(e.rawX, e.rawY) }.getOrNull() == true
+          icons = !pill && runCatching { OwnScreens.strip?.onIcons(e.rawX) }.getOrNull() == true
           Log.i(TAG, "Touch on the $panel strip")
         }
         MotionEvent.ACTION_MOVE -> {
@@ -132,6 +136,10 @@ class TopSwipe(private val service: AccessibilityService) {
         }
         // The phone's panel may only have followed the finger out by now.
         MotionEvent.ACTION_UP -> if (fired) putAway() else if (pill && still) runCatching { OwnScreens.strip?.tap(e.rawX) }
+        else if (icons && still && !locked()) {
+          runCatching { OwnScreens.strip?.felt() }
+          PanelActivity.open(service, PanelActivity.ICONS)
+        }
       }
       true
     }

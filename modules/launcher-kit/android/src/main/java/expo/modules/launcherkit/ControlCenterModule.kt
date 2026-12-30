@@ -298,6 +298,7 @@ class ControlCenterModule : Module() {
     "ring" -> AudioManager.STREAM_RING
     "notification" -> AudioManager.STREAM_NOTIFICATION
     "alarm" -> AudioManager.STREAM_ALARM
+    "call" -> AudioManager.STREAM_VOICE_CALL
     else -> null
   }
 
@@ -426,7 +427,7 @@ class ControlCenterModule : Module() {
       "brightness" to sqrt((brightness - min).coerceAtLeast(0).toDouble() / (max - min)).coerceIn(0.0, 1.0),
       "autoBrightness" to (system(Settings.System.SCREEN_BRIGHTNESS_MODE, 0) == 1),
       "timeout" to system(Settings.System.SCREEN_OFF_TIMEOUT, 0),
-      "volumes" to listOf("media", "ring", "notification", "alarm").map {
+      "volumes" to listOf("media", "ring", "notification", "alarm", "call").map {
         val s = stream(it)!!
         mapOf("name" to it, "level" to audio.getStreamVolume(s), "min" to if (Build.VERSION.SDK_INT >= 28) audio.getStreamMinVolume(s) else 0, "max" to audio.getStreamMaxVolume(s))
       },

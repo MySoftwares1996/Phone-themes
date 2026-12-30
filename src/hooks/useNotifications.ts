@@ -39,7 +39,7 @@ export function useNotifications(active: boolean): AppNotification[] {
 
   useEffect(() => {
     if (!active) return;
-    const id = setInterval(refresh, CHECK_MS);
+    const id = setInterval(() => AppState.currentState !== 'background' && refresh(), CHECK_MS);
     const off = onNotificationsChanged(refresh);
     // Coming back from the "Notification access" settings page.
     const sub = AppState.addEventListener('change', (s) => s === 'active' && refresh());

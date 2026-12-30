@@ -1,5 +1,6 @@
 import React, {memo, useEffect, useRef, useState} from 'react';
 import {CRYSTAL} from '../../design/crystal';
+import {reduceMotion} from '../../design/motionPrefs';
 import { ActivityIndicator, Animated, Easing, Image, StyleProp, StyleSheet, TextInputInstance, TextStyle, View, ViewStyle } from 'react-native';
 import { SoftPressable as Pressable } from '../../design/SoftPressable';
 import {Text, TextInput} from '../../design/systemFont';
@@ -148,7 +149,8 @@ export function Switch({value, onValueChange, disabled, label}: {value: boolean;
   const t = useTheme();
   const a = useRef(new Animated.Value(value ? 1 : 0)).current;
   useEffect(() => {
-    Animated.spring(a, {toValue: value ? 1 : 0, useNativeDriver: false, speed: 20, bounciness: 5}).start();
+    if (reduceMotion()) return a.setValue(value ? 1 : 0);
+    Animated.spring(a, {toValue: value ? 1 : 0, useNativeDriver: true, speed: 20, bounciness: 5}).start();
   }, [value, a]);
   return (
     <Pressable
@@ -159,14 +161,16 @@ export function Switch({value, onValueChange, disabled, label}: {value: boolean;
       hitSlop={8}
       onPress={() => onValueChange(!value)}
       style={{opacity: disabled ? 0.4 : 1}}>
-      <Animated.View style={{width: 52, height: 32, borderRadius: 16, padding: 2, backgroundColor: a.interpolate({inputRange: [0, 1], outputRange: [t.fillStrong, t.green]})}}>
+      <View style={{width: 52, height: 32, borderRadius: 16, padding: 2, backgroundColor: t.fillStrong}}>
+        {/* The green comes in over the grey: a colour cannot move by itself on the phone's side, how much is seen of it can. */}
+        <Animated.View style={{position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderRadius: 16, backgroundColor: t.green, opacity: a.interpolate({inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp'})}} />
         <Animated.View
           style={{
             width: 28, height: 28, borderRadius: 14, backgroundColor: '#fff', elevation: 3, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 4,
             transform: [{translateX: a.interpolate({inputRange: [0, 1], outputRange: [0, 20]})}],
           }}
         />
-      </Animated.View>
+      </View>
     </Pressable>
   );
 }

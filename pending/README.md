@@ -3,10 +3,16 @@
 Native changes need a new APK (they change the runtime fingerprint). Until the owner approves a build they are kept here as
 patches: `git apply pending/<name>.patch`, then delete the file.
 
-## Parked: `keys-icons-battery-recents.patch` (30 Dec, waits for the owner's yes to an APK)
+Nothing is parked at the moment.
 
-Compiles; not tried on a phone (the owner wants none of it tested on the virtual phone). Its JavaScript is in the tree already
-and does nothing until this is in: `IconsPopup.tsx`, `VolumePanel.tsx`, the switch "Volume keys" in Settings → Control Center.
+## In the APK of 30 Dec, about 8:45 am (asked for by the owner: "including of all pending items")
+
+Compiles; not tried on a phone (the owner wants none of it tested on the virtual phone).
+- A call that rings on after its screen was left for something else: in the status bar's pill over every screen ("Ringing", its
+  card with Decline and Answer), in the Notification Center and on the home screen (`pt.left` in `CallNotifier`, `Running.actOf`,
+  `ringKeys`, `CallIsland`; JavaScript `CallIsland.tsx`, `CallCard.tsx`). Another app's ringing call after five seconds.
+- Digits typed quickly in a call each sound for their full time (`CallManager.sendDtmf`); a notification that changes all the
+  time (a download) no longer keeps the app from being told of the others (`LauncherKitModule.notesListener`).
 - A tap on the apps' icons in the status bar opens a small window with their notifications (`TopSwipe`, `StatusStrip.onIcons`,
   `PanelActivity.ICONS`). Three ways to look at them: list, cards, by app (the setting `iconsView`).
 - The number in the battery is whole and in one colour; it was cut in two where the solid part ends (`StatusStripView.number`).

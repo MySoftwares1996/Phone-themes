@@ -91,6 +91,13 @@ internal class StatusStripView(context: Context, private val island: Island) : V
       invalidate()
     }
 
+  /** From where to where the icons of the apps with a notification lie, in pixels; the same twice where there are none. */
+  var iconsFrom = 0f
+    private set
+  var iconsEnd = 0f
+    private set
+  private var iconsWide = 0f
+
   /** The camera's hole near the middle of the top edge, if the phone has one there. */
   var hole: RectF? = null
     set(value) {
@@ -474,12 +481,16 @@ internal class StatusStripView(context: Context, private val island: Island) : V
       }
       val end = (cx - edge - 4.2f) / k
       val q = part(come.x)
+      iconsWide = 0f
+      val iconsAt = x + 5.5f
       if (look.apps == "capsule") {
         moves = capsule(canvas, x + 5.5f, end, mid, u * k, ink, al)
       } else if (look.apps == "stacked") {
         if (q < 1) stack(canvas, gone, x + 5.5f, end, mid, u * k, al * (1 - q))
         stack(canvas, apps, x + 5.5f, end, mid, u * k, al * q)
       } else if (look.apps == "count" && many > 0) count(canvas, x + 5.5f, end, mid, ink, if (gone.isEmpty()) al * q else al)
+      iconsFrom = iconsAt * k * u
+      iconsEnd = iconsFrom + iconsWide * k * u
       canvas.restore()
       val to = wide - END
       canvas.save()
@@ -501,6 +512,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
   private fun count(canvas: Canvas, x: Float, end: Float, mid: Float, ink: Int, part: Float) {
     val wide = countWide()
     if (x + wide > end + 0.2f || part <= 0.004f) return
+    iconsWide = wide
     fill.color = soft(ink, part)
     canvas.drawRoundRect(x, mid - 7.5f, x + wide, mid + 7.5f, 7.5f, 7.5f, fill)
     put(canvas, manyWords(), x + wide / 2, foot(mid, COUNT), COUNT, figures, soft(on(), part), Paint.Align.CENTER)
@@ -536,6 +548,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     tiles.removeAll { it.come.goal == 0f && it.come.x < 0.01f }
     capsule.go(if (n > 0) 1f else 0f)
     if (n > 0) capsuleWide.go(capsuleWide(n, more))
+    iconsWide = if (n > 0) capsuleWide.goal else 0f
     // The first icon after none: the capsule is as wide as it needs to be at once, and only comes in.
     if (!tilesKnown) capsule.put(capsule.goal)
     if (!tilesKnown || capsule.x < 0.01f) capsuleWide.put(capsuleWide.goal)
@@ -576,6 +589,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     if (icons.isEmpty() || room < -0.2f || part <= 0.004f) return
     val n = min(min(icons.size, STACKED), floor((room + 0.2f) / 8.6f).toInt() + 1)
     val step = if (n > 1) min(9.4f, room / (n - 1)) else 0f
+    if (part > 0.5f) iconsWide = BEHIND + step * (n - 1)
     val y = mid - BEHIND / 2
     for (i in n - 1 downTo 0) {
       canvas.save()
@@ -689,7 +703,11 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     canvas.drawOval(box, fill)
     canvas.restore()
 
-    fill.color = soft(ink, al * EMPTY)
+    // With the number in it, the empty part is as light or dark as the solid one, near enough: the number lies on both, whole
+    // and in one colour. Cut in two colours where the solid part ended, it could not be read (the owner's picture at 34%).
+    val inside = look.percent == "in"
+    val empty = if (!inside) EMPTY else if (colour == ink) INKED else between(INKED, PALE, black.x)
+    fill.color = soft(ink, al * empty)
     canvas.drawRoundRect(left, top, left + wide, top + tall, 4.1f, 4.1f, fill)
     // Never quite empty: a sliver says the battery is low, nothing at all says nothing.
     val level = left + wide * max(now.battery, 7) / 100f
@@ -698,7 +716,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     fill.color = soft(colour, al)
     canvas.drawRoundRect(left, top, left + wide, top + tall, 4.1f, 4.1f, fill)
     canvas.restore()
-    if (look.percent == "in") return number(canvas, left, left + wide, level, mid, ink, if (colour == ink) on() else if (now.battery <= 20 && !now.charging && !now.saver) Color.WHITE else DARK, al)
+    if (inside) return number(canvas, left, left + wide, mid, if (colour == ink) on() else DARK, al)
     if (!now.charging) return
     // The bolt, cut out of the solid part and drawn in the words' colour over the empty one.
     shape(BOLT, left + wide / 2, mid, 0.74f)
@@ -711,11 +729,8 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     canvas.restore()
   }
 
-  /**
-   * The number in the battery, and a small bolt after it while it charges: cut out of the solid part ([over]), and in the
-   * words' colour on the empty one.
-   */
-  private fun number(canvas: Canvas, left: Float, right: Float, level: Float, mid: Float, ink: Int, over: Int, al: Float) {
+  /** The number in the battery, and a small bolt after it while it charges, in one [colour]. */
+  private fun number(canvas: Canvas, left: Float, right: Float, mid: Float, colour: Int, al: Float) {
     val text = now.battery.toString()
     var size = INNER
     figures.textSize = size
@@ -726,20 +741,12 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     figures.textSize = size
     val long = figures.measureText(text)
     val x = left + (right - left - long - bolt * k) / 2
-    fun draw(from: Float, to: Float, colour: Int) {
-      if (to <= from) return
-      canvas.save()
-      canvas.clipRect(from, mid - 7, to, mid + 7)
-      put(canvas, text, x, foot(mid, size), size, figures, soft(colour, al))
-      if (bolt > 0) {
-        shape(BOLT, x + long + 3.5f * k, mid, 0.5f * k)
-        fill.color = soft(colour, al)
-        canvas.drawPath(path, fill)
-      }
-      canvas.restore()
+    put(canvas, text, x, foot(mid, size), size, figures, soft(colour, al))
+    if (bolt > 0) {
+      shape(BOLT, x + long + 3.5f * k, mid, 0.5f * k)
+      fill.color = soft(colour, al)
+      canvas.drawPath(path, fill)
     }
-    draw(left, level, over)
-    draw(level, right, ink)
   }
 
   private companion object {
@@ -776,6 +783,9 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     val DARK = Color.rgb(11, 13, 16)
     const val FAINT = 0.32f
     const val EMPTY = 0.38f
+    /** The same with a number on it: under a dark one on a dark page, and under a dark one on a light page. */
+    const val INKED = 0.62f
+    const val PALE = 0.2f
     const val MIX_MS = 180L
     val BARS = floatArrayOf(4.4f, 6.6f, 9f, 11.6f)
     /** Lower, with the other SIM's dots under them. */

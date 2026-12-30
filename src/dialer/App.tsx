@@ -97,6 +97,8 @@ function Main({dial, tab}: LaunchProps) {
   const fade = useRef(new Animated.Value(1)).current;
   const slide = useRef(new Animated.Value(initialSettings ? 0 : 1)).current;
 
+  const leaving = useRef(false);
+
   const go = (id: number) => {
     if (id === current) return;
     setVisited(v => (v.has(id) ? v : new Set(v).add(id)));
@@ -107,13 +109,20 @@ function Main({dial, tab}: LaunchProps) {
   const openSettings = (page: SettingsPage | 'root') => {
     const wasClosed = settings === null;
     setSettings(page);
-    if (wasClosed) {
-      slide.setValue(1);
+    // Also while it is on its way out: it turns round and comes back.
+    if (wasClosed || leaving.current) {
+      leaving.current = false;
+      if (wasClosed) slide.setValue(1);
       Animated.timing(slide, {toValue: 0, duration: lasting(motion.enter), easing: glide, useNativeDriver: true}).start();
     }
   };
   const closeSettings = () => {
-    Animated.timing(slide, {toValue: 1, duration: lasting(200), easing: Easing.in(Easing.cubic), useNativeDriver: true}).start(() => setSettings(null));
+    leaving.current = true;
+    Animated.timing(slide, {toValue: 1, duration: lasting(200), easing: Easing.in(Easing.cubic), useNativeDriver: true}).start(({finished}) => {
+      if (!finished || !leaving.current) return;
+      leaving.current = false;
+      setSettings(null);
+    });
   };
   const back = () => {
     if (settings && settings !== 'root') setSettings('root');

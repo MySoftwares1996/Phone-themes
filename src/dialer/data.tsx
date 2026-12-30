@@ -9,7 +9,7 @@ interface DataCtx {
   recents: CallEntry[];
   contacts: ContactEntry[];
   index: ContactIndex;
-  reload: () => void;
+  reload: (wait?: number) => void;
   /** False until the first load of the call log and contacts has finished (so screens don't flash "No Recents"). */
   ready: boolean;
 }
@@ -50,19 +50,25 @@ export function DataProvider({children}: {children: React.ReactNode}) {
   }, []);
 
   // Debounce bursts of change notifications; after a call ends give the system a moment to log it.
-  const reload = useCallback(() => {
+  const reload = useCallback((wait = 400) => {
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(load, 400);
+    timer.current = setTimeout(() => {
+      timer.current = null;
+      load();
+    }, wait);
   }, [load]);
 
   useEffect(() => {
     load();
     Native.watchData().catch(quiet);
-    const off = onNativeRaw('dataChanged', reload);
+    // Out of sight it waits for the last of them: a sync of a few hundred contacts had the whole address book read
+    // again and again behind the home screen.
+    const off = onNativeRaw('dataChanged', () => reload(front() ? 400 : 2500));
     // Coming back to the phone app, perhaps from Android's Settings with a permission given. The home screen shares
     // this JavaScript: every Home press read the whole address book again, just as the home screen came up.
     const sub = AppState.addEventListener('change', s => s === 'active' && front() && reload());
-    const shownAgain = onFront(screen => screen && reload());
+    // Something changed meanwhile and is not read yet: at once then, so that a missed call is in the list as it opens.
+    const shownAgain = onFront(screen => screen && reload(timer.current ? 0 : 400));
     return () => {
       off();
       sub.remove();

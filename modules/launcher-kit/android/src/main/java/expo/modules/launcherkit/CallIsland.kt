@@ -60,10 +60,10 @@ object CallIsland {
         last = null
         return@post hide()
       }
-      // Not while it rings, nor while the call screen itself is in front.
+      // Not while the call screen itself is in front, or about to be: ringing on, once that was left.
       val extras = sbn.notification.extras
       // The kept one goes too, or a pill that had stepped aside came back over the ringing or call screen.
-      if (extras.getBoolean("pt.ringing") || extras.getBoolean("pt.screenShowing")) {
+      if ((extras.getBoolean("pt.ringing") && !extras.getBoolean("pt.left")) || extras.getBoolean("pt.screenShowing")) {
         last = null
         hide()
       } else show(sbn.notification)
@@ -92,20 +92,21 @@ object CallIsland {
         maxLines = 1
       }
       val green = Color.rgb(48, 209, 88)
+      val rings = call.extras.getBoolean("pt.ringing")
       val timer = Chronometer(service).apply {
         setTextColor(green)
         textSize = 13f
         if (call.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)) {
           base = SystemClock.elapsedRealtime() - (System.currentTimeMillis() - call.`when`)
           start()
-        }
+        } else if (rings) text = "Ringing"
       }
       val pill = LinearLayout(service).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
         background = round(Color.BLACK, if (open) 32 else 18)
         setPadding(dp(18), dp(8), dp(18), dp(8))
-        contentDescription = "Ongoing call. Tap to return, touch and hold for buttons"
+        contentDescription = "${if (rings) "Incoming" else "Ongoing"} call. Tap to return, touch and hold for buttons"
         val top = LinearLayout(service).apply {
           gravity = Gravity.CENTER_VERTICAL
           addView(words("✆  ", green, 14f))
@@ -117,7 +118,7 @@ object CallIsland {
           val row = LinearLayout(service)
           for (action in call.actions.orEmpty()) {
             row.addView(words(action.title, Color.WHITE, 13f).apply {
-              background = round(if (action == call.actions[0]) Color.rgb(255, 69, 58) else Color.argb(48, 255, 255, 255), 18)
+              background = round(if (action == call.actions[0]) Color.rgb(255, 69, 58) else if (rings) green else Color.argb(48, 255, 255, 255), 18)
               setPadding(dp(16), dp(10), dp(16), dp(10))
               setOnClickListener { send(action.actionIntent) }
             }, LinearLayout.LayoutParams(-2, -2).apply { setMargins(dp(4), dp(10), dp(4), dp(2)) })

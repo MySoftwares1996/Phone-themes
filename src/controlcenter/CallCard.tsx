@@ -6,14 +6,14 @@ import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { Text } from '../design/systemFont';
 import { Native, quiet } from '../dialer/native';
 
-/** The ongoing call as a card of liquid glass at the top of the Notification Center. */
+/** The call that rings or goes on as a card of liquid glass at the top of the Notification Center. */
 export function CallCard() {
   const call = useOngoingCall();
   if (!call) return null;
   return (
     <View style={styles.card}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Return to the call with ${call.who}`} onPress={() => void Native.openInCall().catch(quiet)}>
-        <Text style={styles.state}>● Ongoing call · {call.time}</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel={call.ringing ? `Incoming call from ${call.who}. Open the call` : `Return to the call with ${call.who}`} onPress={() => void Native.openInCall().catch(quiet)}>
+        <Text style={styles.state}>{call.ringing ? '● Incoming call' : `● Ongoing call · ${call.time}`}</Text>
         <Text style={styles.who} numberOfLines={1}>{call.who}</Text>
       </Pressable>
       <CallButtons call={call} />

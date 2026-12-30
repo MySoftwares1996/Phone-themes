@@ -127,6 +127,8 @@ declare class LauncherKitModule extends NativeModule<{
   callIslandShowing?(): boolean;
   /** Whether the launcher's calls stand in the black pill of its own status bar. */
   callInBar?(): boolean;
+  /** Whether those pills also show a call that still rings. Absent from older apps, where only the home screen can. */
+  ringsInPill?(): boolean;
   /** The dark tint of the centre in front goes to this strength (0 to 1) in this many milliseconds. */
   panelTint?(part: number, time: number): void;
   /** What lies behind a centre is blurred this much (0 to 1) in this many milliseconds. Absent from older apps. */

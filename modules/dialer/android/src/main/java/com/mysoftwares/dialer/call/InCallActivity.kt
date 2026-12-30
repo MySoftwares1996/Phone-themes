@@ -27,6 +27,7 @@ class InCallActivity : ReactActivity() {
         super.onResume()
         com.mysoftwares.dialer.diag.StallWatch.start()
         CallNotifier.screenShowing = true
+        CallNotifier.left = false
         com.mysoftwares.dialer.DialerFront.show("incall")
         CallNotifier.update(this) // the banner goes away: the call screen is already showing
     }
@@ -34,6 +35,7 @@ class InCallActivity : ReactActivity() {
     override fun onPause() {
         com.mysoftwares.dialer.diag.StallWatch.stop()
         CallNotifier.screenShowing = false
+        CallNotifier.left = CallManager.ui.value?.state == Call.STATE_RINGING
         com.mysoftwares.dialer.DialerFront.leave("incall")
         CallNotifier.update(this) // if the call is still ringing, the notification is the way back to it
         // Android may pause this screen after the home screen has already taken over. React Native stops the whole app

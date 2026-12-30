@@ -133,15 +133,24 @@ class LauncherKitModule : Module() {
   // ---- Change events: the app reads when something changed instead of checking every second or two ----
 
   private val changes = Handler(Looper.getMainLooper())
-  private val sendNotes = Runnable { runCatching { sendEvent("onNotificationsChanged") } }
+  @Volatile
+  private var notesWait = false
+  private val sendNotes = Runnable {
+    notesWait = false
+    runCatching { sendEvent("onNotificationsChanged") }
+  }
   private val sendStatus = Runnable { runCatching { sendEvent("onStatusChanged") } }
   private var lastBattery = -1
   private var statusWatching = false
 
   /** A burst of changes (an app posting several notifications) is sent as one event. */
   private val notesListener: () -> Unit = {
-    changes.removeCallbacks(sendNotes)
-    changes.postDelayed(sendNotes, 150)
+    // The first of them starts the wait. Begun anew with each one, a download that counts up quickly kept every other
+    // notification from being told of until it was done.
+    if (!notesWait) {
+      notesWait = true
+      changes.postDelayed(sendNotes, 150)
+    }
   }
 
   private val statusReceiver = object : android.content.BroadcastReceiver() {
@@ -222,6 +231,7 @@ class LauncherKitModule : Module() {
     Function("supportsChargingAnimation") { true }
     Function("supportsChargeReminder") { true }
     Function("supportsBatterySize") { true }
+    Function("supportsVolumeKeys") { true }
     // How tall the status bar is, in dp. Pages keep this much room when the launcher draws it and Android's is away.
     Function("statusBarHeight") { StatusStrip.heightOf(context) / context.resources.displayMetrics.density.toDouble() }
     Function("isLockServiceOn") { LockScreenService.isOn(context) }
@@ -240,6 +250,9 @@ class LauncherKitModule : Module() {
     Function("callIslandShowing") { CallIsland.showing }
     // The launcher's own calls stand in the black pill of its status bar: no other pill, and no room for one.
     Function("callInBar") { OwnScreens.strip?.takesCalls == true }
+
+    /** Whether that pill, and the one over other screens, also shows a call that still rings. */
+    Function("ringsInPill") { true }
     // The dark tint of a centre goes to this strength in this many milliseconds: the status bar over it goes along.
     Function("panelTint") { part: Double, time: Double ->
       changes.post { OwnScreens.strip?.tint(part.toFloat(), time.toLong()) }
@@ -362,6 +375,7 @@ class LauncherKitModule : Module() {
       }
       torchCallback = null
       changes.removeCallbacksAndMessages(null)
+      notesWait = false
       if (statusWatching) {
         try {
           context.unregisterReceiver(statusReceiver)

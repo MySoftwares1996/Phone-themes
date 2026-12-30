@@ -21,6 +21,9 @@ object CallNotifier {
     /** True while the call screen is being opened, or has been on show for this call: no banner is wanted then. */
     @Volatile var fullScreen = false
 
+    /** True when it rings on with no screen for it: the person went on with something else, or the screen could not be opened. */
+    @Volatile var left = false
+
     const val ACTION_ANSWER = "com.mysoftwares.dialer.ANSWER"
     const val ACTION_HANGUP = "com.mysoftwares.dialer.HANGUP"
     const val ACTION_SPEAKER = "com.mysoftwares.dialer.SPEAKER"
@@ -29,7 +32,7 @@ object CallNotifier {
     fun update(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         val ui = CallManager.ui.value
-        if (ui == null) { fullScreen = false; nm.cancel(ID); return }
+        if (ui == null) { fullScreen = false; left = false; nm.cancel(ID); return }
 
         // Telecom plays the ringtone itself, so the incoming channel must be silent.
         nm.createNotificationChannel(
@@ -59,9 +62,10 @@ object CallNotifier {
             .setOngoing(true)
             .setContentIntent(open)
             .setPriority(if (loud) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_LOW)
-        // For the launcher's call pill: it stays away while ringing and while the call screen is in front.
+        // For the launcher's call pill: it stays away while the call screen is in front, or about to be.
         b.addExtras(android.os.Bundle().apply {
             putBoolean("pt.ringing", ringing)
+            putBoolean("pt.left", ringing && left)
             putBoolean("pt.screenShowing", screenShowing)
         })
         if (ringing) {

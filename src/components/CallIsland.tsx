@@ -5,16 +5,19 @@ import { Pressable as Plain, StyleSheet, View } from 'react-native';
 import { LauncherKit } from '../../modules/launcher-kit';
 import { useCallState } from '../dialer/calls';
 import { CALL_STATE, Native, quiet, ROUTE } from '../dialer/native';
+import { PopIn } from '../design/PopIn';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { Text } from '../design/systemFont';
 
-/** The call that is going on: who, how long, and the few buttons one needs without going back to it. */
+/** The call that rings or is going on: who, how long, and the few buttons one needs without going back to it. */
 export function useOngoingCall() {
   const { ui, audio } = useCallState();
-  const live = !!ui && ui.state !== CALL_STATE.RINGING && ui.state !== CALL_STATE.DISCONNECTED;
+  const live = !!ui && ui.state !== CALL_STATE.DISCONNECTED;
+  const ringing = live && ui.state === CALL_STATE.RINGING;
+  const counts = live && !ringing;
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    if (!live) return;
+    if (!counts) return;
     const tick = () => setNow(Date.now());
     // At once too: the clock read when this screen was drawn can be hours old.
     const first = setTimeout(tick, 0);
@@ -23,13 +26,16 @@ export function useOngoingCall() {
       clearTimeout(first);
       clearInterval(id);
     };
-  }, [live]);
+  }, [counts]);
   if (!ui || !live) return null;
   const seconds = ui.connectTimeMs > 0 ? Math.max(0, Math.floor((now - ui.connectTimeMs) / 1000)) : 0;
   return {
     who: ui.name || ui.number || 'Unknown number',
+    ringing,
     time:
-      ui.state === CALL_STATE.HOLDING
+      ringing
+        ? 'Ringing'
+        : ui.state === CALL_STATE.HOLDING
         ? 'On hold'
         : ui.connectTimeMs > 0
           ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
@@ -53,16 +59,28 @@ function Wave() {
   );
 }
 
-function Round({ label, icon, on, red, onPress }: { label: string; icon: ComponentProps<typeof Ionicons>['name']; on?: boolean; red?: boolean; onPress: () => void }) {
+function Round({ label, icon, on, red, green, onPress }: { label: string; icon: ComponentProps<typeof Ionicons>['name']; on?: boolean; red?: boolean; green?: boolean; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: !!on }} onPress={onPress} style={[styles.round, on && styles.roundOn, red && styles.red]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: !!on }} onPress={onPress} style={[styles.round, on && styles.roundOn, red && styles.red, green && styles.green]}>
       <Ionicons name={icon} size={21} color={on ? '#000' : '#fff'} style={red ? styles.down : undefined} />
     </Pressable>
   );
 }
 
-/** Mute, speaker, keypad and end. */
+const decline = () => void Native.hangUp().catch(quiet);
+/** Answered from here, the call has its screen: that is where one speaks from. */
+const answer = () => void Native.answer().then(() => Native.openInCall()).catch(quiet);
+
+/** Mute, speaker, keypad and end; while it rings, decline and answer. */
 export function CallButtons({ call }: { call: Call }) {
+  if (call.ringing) {
+    return (
+      <View style={styles.buttons}>
+        <Round label="Decline call" icon="call" red onPress={decline} />
+        <Round label="Answer call" icon="call" green onPress={answer} />
+      </View>
+    );
+  }
   return (
     <View style={styles.buttons}>
       <Round label="Mute call" icon={call.muted ? 'mic-off' : 'mic'} on={call.muted} onPress={() => void Native.setMuted(!call.muted).catch(quiet)} />
@@ -70,6 +88,34 @@ export function CallButtons({ call }: { call: Call }) {
       <Round label="Keypad" icon="keypad" onPress={() => void Native.openKeypad().catch(quiet)} />
       <Round label="End call" icon="call" red onPress={() => void Native.hangUp().catch(quiet)} />
     </View>
+  );
+}
+
+/** The call screen comes up by itself first: a pill that is there for a moment before it would only flash. */
+const SCREEN_FIRST_MS = 1200;
+
+/**
+ * It rings on, but its screen was left for something else: who calls, and the two buttons, in one black line at the top
+ * of the home screen.
+ */
+function RingingPill({ who }: { who: string }) {
+  const [due, setDue] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setDue(true), SCREEN_FIRST_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  if (!due) return null;
+  return (
+    <PopIn rise={-30} style={styles.holder}>
+      <View style={styles.ringing}>
+        <Plain accessibilityRole="button" accessibilityLabel={`Incoming call from ${who}. Open the call`} onPress={open} style={styles.words}>
+          <Text style={styles.who} numberOfLines={1}>{who}</Text>
+          <Text style={styles.time}>Incoming call</Text>
+        </Plain>
+        <Round label="Decline call" icon="call" red onPress={decline} />
+        <Round label="Answer call" icon="call" green onPress={answer} />
+      </View>
+    </PopIn>
   );
 }
 
@@ -81,9 +127,11 @@ export function CallIsland() {
   const call = useOngoingCall();
   const [wide, setWide] = useState(false);
   // It stands in the status bar itself: neither a second pill nor room for one is needed.
-  if (!call || LauncherKit?.callInBar?.()) return null;
+  const native = !call?.ringing || !!LauncherKit?.ringsInPill?.();
+  if (!call || (native && LauncherKit?.callInBar?.())) return null;
   // The native pill lies over this screen: leave its room, so that it covers no widget.
-  if (LauncherKit?.callIslandShowing?.()) return <View testID="pill-room" style={styles.room} />;
+  if (native && LauncherKit?.callIslandShowing?.()) return <View testID="pill-room" style={styles.room} />;
+  if (call.ringing) return <RingingPill who={call.who} />;
   if (!wide) {
     return (
       <View style={styles.holder}>
@@ -131,5 +179,7 @@ const styles = StyleSheet.create({
   round: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)' },
   roundOn: { backgroundColor: '#fff' },
   red: { backgroundColor: '#FF453A' },
+  green: { backgroundColor: '#28B24C' },
+  ringing: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingLeft: 22, paddingRight: 10, borderRadius: 36, backgroundColor: '#000' },
   down: { transform: [{ rotate: '135deg' }] },
 });

@@ -91,11 +91,13 @@ internal object RecentApps : RecentsView.Owner {
   private var watch: Watch? = null
 
   /** The part of the screen at its foot where the phone waits for its own swipe. */
-  private fun zone(activity: Activity): Float {
+  fun zone(activity: Activity): Float {
     val d = activity.resources.displayMetrics.density
     val own = if (Build.VERSION.SDK_INT >= 30) activity.window.peekDecorView()?.rootWindowInsets?.getInsetsIgnoringVisibility(WindowInsets.Type.mandatorySystemGestures())?.bottom ?: 0 else 0
     return maxOf(own.toFloat(), ZONE * d) + 2 * d
   }
+
+  fun atEdge(activity: Activity, e: MotionEvent) = (activity.window?.peekDecorView()?.height ?: 0).let { it > 0 && e.rawY >= it - zone(activity) }
 
   /**
    * Every touch on the home screen comes by here first. True: it belongs to the list now, and [stop] was called, so that
@@ -276,15 +278,64 @@ internal object RecentApps : RecentsView.Owner {
       Log.w(TAG, "recents: the phone's own is open too, ${SystemClock.uptimeMillis() - began} ms after the finger")
       beneath = true
       guessed = false
+      main.removeCallbacks(nothing)
       if (state == State.PEEK) { main.removeCallbacks(rested); rise() }
       touchable(true)
       return true
     }
     if (growing) remove()
     // The phone's own tells of itself once more as this one goes.
-    if (state == State.LEAVES || SystemClock.uptimeMillis() - goneAt < 450) return true
+    if (state == State.LEAVES || SystemClock.uptimeMillis() - goneAt < 450) { lookAgain(own); return true }
     if (state == State.READY) remove()
     return open(own, home = false)
+  }
+
+  /** When the launcher itself last had a finger on it: what comes after that was asked for there. */
+  private var asked = 0L
+  fun noteTouch() { asked = SystemClock.uptimeMillis() }
+
+  /**
+   * The home screen goes, and no finger was seen on it: as a rule the phone's own list is on its way. A picture of the home
+   * screen lies over everything from this moment, so that nothing is seen of the phone's cards until ours rise out of it.
+   * Where something else came after all, the picture goes softly after a third of a second.
+   */
+  fun homeLeft(activity: Activity) {
+    HomeEdge.off()
+    val own = LockScreenService.instance ?: return
+    val now = SystemClock.uptimeMillis()
+    if (state != State.AWAY || now < pausedUntil || now - asked < 1200) return
+    if (!RecentsOverride.isOn(own) || !tune(own).optBoolean("own", true) || !tune(own).optBoolean("cover", true)) return
+    if (locked(own) || own.getSystemService(android.os.PowerManager::class.java)?.isInteractive != true) return
+    val page = activity.window?.peekDecorView() ?: return
+    if (page.height < page.width) return
+    prepare(own, activity)
+    if (state != State.READY) return
+    main.removeCallbacks(unused)
+    state = State.PEEK
+    began = now
+    guessed = true
+    OwnScreens.strip?.curtain(true)
+    Log.w(TAG, "recents: the home screen went without a finger on it")
+    main.postDelayed(nothing, tune(own).optLong("look", 340))
+  }
+
+  private val nothing = Runnable { if (state == State.PEEK) { state = State.LEAVES; waiting = false; fade(120) } }
+
+  /**
+   * The phone's list says that it opens while ours is on its way out, or has just gone: mostly the one that goes. Wanted
+   * again at once it is a new one, and would stay in front.
+   */
+  private var doubts = 0
+  private fun lookAgain(own: LockScreenService, looks: Int = 0, mine: Int = ++doubts) {
+    main.postDelayed({
+      if (mine != doubts) return@postDelayed
+      if (state == State.LEAVES && looks < 8) return@postDelayed lookAgain(own, looks + 1, mine)
+      if (state != State.AWAY || OwnScreens.front != null || locked(own)) return@postDelayed
+      val front = runCatching { own.windows.filter { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }.maxByOrNull { it.layer }?.root?.packageName?.toString() }.getOrNull()
+      if (front == null || front != PhoneList.name) return@postDelayed
+      Log.w(TAG, "recents: the phone's own is still there")
+      open(own, home = false)
+    }, 180)
   }
 
   /** Asked for on the home screen, by a swipe up that rests or by its button. */
@@ -420,7 +471,7 @@ internal object RecentApps : RecentsView.Owner {
   }
 
   private fun remove() {
-    listOf(unused, goesBack, rested, late).forEach(main::removeCallbacks)
+    listOf(unused, goesBack, rested, late, nothing).forEach(main::removeCallbacks)
     turn++
     waiting = false
     val v = view
@@ -480,6 +531,7 @@ internal object RecentApps : RecentsView.Owner {
   /** The home screen is in front again. */
   fun ownCame() {
     val screen = OwnScreens.front ?: return
+    if (atHome()) HomeEdge.on(screen)
     if (state == State.LEAVES && expected == HOME && atHome()) {
       expected = null
       val at = turn
@@ -651,6 +703,7 @@ internal object RecentApps : RecentsView.Owner {
 
   /** The screen goes off, or turns: gone at once, and nothing of the phone's own is left open. */
   fun drop() {
+    HomeEdge.off()
     if (state == State.AWAY) return
     if (state == State.OPEN && !atHome()) goHome()
     remove()

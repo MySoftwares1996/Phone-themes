@@ -146,10 +146,11 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
 
     override fun dispatchTouchEvent(event: MotionEvent?): Boolean {
       if (event != null) runCatching {
+        val screen = page.get()
         if (event.actionMasked == MotionEvent.ACTION_DOWN) over = false
         Launching.touched(event)
+        if (event.actionMasked == MotionEvent.ACTION_DOWN && screen != null && !RecentApps.atEdge(screen, event)) RecentApps.noteTouch()
         strip?.finger(event)
-        val screen = page.get()
         if (home && screen != null) RecentApps.finger(screen, event) { stop(event) }
         // A centre was pulled down with a second finger while this one rested on the page: lifted, it would still press what
         // it began on, and an app would open under the centre.
@@ -204,6 +205,7 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
     if (front !== activity) return
     if (activity.javaClass.simpleName == "DialerActivity") pictureOwn(activity)
     left(activity)
+    if (activity.javaClass.simpleName == "MainActivity") runCatching { RecentApps.homeLeft(activity) }
     passOn(activity)
   }
 

@@ -3,7 +3,7 @@ import { AppState, PermissionsAndroid, Platform, ToastAndroid } from 'react-nati
 
 import { LauncherKit, type CalendarEvent, type Contact, type NowPlaying, type PhoneStatus, type RecentCall } from '../../modules/launcher-kit';
 import type { RoughLocation } from '../../modules/launcher-kit/src/LauncherKit.types';
-import { onStatusChanged } from '../hooks/changeEvents';
+import { onNotificationsChanged, onStatusChanged } from '../hooks/changeEvents';
 import { noted } from '../support/errorLog';
 
 /** Re-run `load` every `ms` while `active`, and when the launcher comes back to the front. */
@@ -325,7 +325,7 @@ type LastMusic = { packageName: string; title: string };
 const LAST_MUSIC_KEY = 'lastMusic';
 let lastMusicMemo: string | null = null;
 
-/** Saved only when it changes, so the 2-second poll doesn't write to storage each time. */
+/** Saved only when it changes, so the poll doesn't write to storage each time. */
 function rememberMusic(p: NowPlaying) {
   const value = JSON.stringify({ packageName: p.packageName, title: p.title ?? '' });
   if (value === lastMusicMemo) return;
@@ -362,7 +362,7 @@ export function useNowPlaying(active: boolean, ahead = false) {
       // An app can leave an empty player behind (Google's voice search does): paused with no song is nothing playing.
       const playing = found && (found.playing || found.title?.trim()) ? found : null;
       if (playing?.packageName) rememberMusic(playing);
-      // The same song in the same state: keep what is there, so nothing redraws every two seconds.
+      // The same song in the same state: keep what is there, so nothing redraws at every look.
       const { last } = music;
       if (last.access !== access || JSON.stringify(last.playing) !== JSON.stringify(playing)) music.last = { access, playing };
       setState(music.last);
@@ -370,7 +370,9 @@ export function useNowPlaying(active: boolean, ahead = false) {
       // The notification listener is reconnecting: keep what is shown.
     }
   }, []);
-  usePoll(active, 2000, load);
+  // A player's own notification changes with every song and every pause: that is heard at once, the timer is for the rest.
+  usePoll(active, 4000, load);
+  useEffect(() => (active ? onNotificationsChanged(load) : undefined), [active, load]);
   const early = ahead && !active;
   useEffect(() => {
     if (!early) return;

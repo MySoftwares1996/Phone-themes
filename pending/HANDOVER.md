@@ -17,7 +17,7 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
   that one runs already it says so.
 - **Air update of 30 Dec, 8:04 am** (commit `0701ec9`): the phone's own recent apps no
   longer stay in front (`src/phoneRecents.ts`). Neither was tried on a phone (owner's wish).
-- **Waits for the owner's yes to an APK:** `keys-icons-battery-recents.patch` (see `pending/README.md`).
+- **The next APK** was asked for by the owner on 30 Dec, 8:30 am, with everything that was parked (see `pending/README.md`).
 - **New in its JavaScript:** the letters of the status bar
   are always those of the screen that is on show (`BarWords`); clearing notifications and the swipes of both centres go
   softly, driven by springs (`src/design/soft.ts`, `SoftList.tsx`); the Control Center closes the gaps by itself when
@@ -62,7 +62,6 @@ problem report made while the timer runs has a line "Pill: <the clock's package>
 
 ## Known, not changed
 
-- README, lock screen: it says a right swipe opens a notification; the code clears on either side.
 - Kept back: TypeScript 7 and ESLint 10 (their plugins do not take them yet), React Native 0.88 and React 19.3 (what Expo
   58 expects), Expo 59 (only on "next").
 

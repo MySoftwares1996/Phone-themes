@@ -118,6 +118,8 @@ class PanelActivity : ReactActivity() {
     val clear = runCatching {
       JSONObject(getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("setting:launcherSettings", null) ?: "{}").optDouble("panelClear", 0.0)
     }.getOrDefault(0.0)
+    // Only a small window lies on the page then: that stays to be seen.
+    if (wanted == ICONS) return 0.3f
     return (if (blurred) 0.65f else 0.97f) * (1 - clear.toFloat().coerceIn(0f, 1f))
   }
 
@@ -306,6 +308,11 @@ class PanelActivity : ReactActivity() {
 
   companion object {
     private const val COMES_MS = 460L
+    /** Besides the two centres: the window with the notifications of the status bar's icons, and the screen with all volumes. */
+    const val ICONS = "icons"
+    const val VOLUME = "volume"
+    /** What the one in front shows. */
+    val shows get() = wanted
     private const val BLUR_STEPS = 24
     /** When it is said again: each so long after the one before (`settle`). */
     private val AGAIN_AFTER_MS = longArrayOf(180, 200, 900, 300, 2000, 300, 4000, 300)
@@ -346,6 +353,7 @@ class PanelActivity : ReactActivity() {
     fun open(context: Context, panel: String) {
       if (context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true) return
       wanted = panel
+      RecentApps.noteTouch()
       pulledAt = SystemClock.uptimeMillis()
       android.util.Log.i("PhoneThemes", "Opening the $panel centre")
       runCatching {
