@@ -1338,8 +1338,6 @@ function LockPage({
           onLayout={(e) => measure({ page: e.nativeEvent.layout.y })}
           onLongPress={preview ? undefined : customize}
           delayLongPress={600}
-          // Android marks what a key could press with a pale box: here it lay behind the clock.
-          focusable={false}
           // In the editor's picture it does nothing: to a screen reader it was a button with no name.
           accessible={!preview}
           accessibilityHint="Touch and hold to customize the lock screen"

@@ -1,11 +1,15 @@
 package expo.modules.launcherkit
 
+import android.animation.ValueAnimator
 import android.app.KeyguardManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.graphics.drawable.ColorDrawable
 import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
@@ -37,10 +41,28 @@ class LockScreenActivity : ReactActivity() {
     override fun onReceive(context: Context?, intent: Intent?) = leave()
   }
 
-  private fun leave() {
+  /**
+   * Makes way for what is under it, which is seen through it from now on. Android would push the page away to the side, over
+   * a pale sheet; a page that nothing is to be seen of any more has nothing to push. [softly]: it is on the screen, and goes
+   * like a breath; else it has been covered, as by the PIN page, and is not to be seen once more.
+   */
+  private fun leave(softly: Boolean = resumed) {
     if (left) return
     left = true
-    finish()
+    val page = window.decorView
+    val clear = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && runCatching {
+      window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+      window.setFormat(PixelFormat.TRANSLUCENT)
+      setTranslucent(true)
+    }.getOrDefault(false)
+    if (!clear) return finish()
+    if (!softly || !ValueAnimator.areAnimatorsEnabled()) {
+      page.alpha = 0f
+      return finish()
+    }
+    page.animate().alpha(0f).setDuration(FADE_MS).withEndAction { finish() }
+    // Should the screen go dark on the way: an animation may not come to its end then.
+    handler.postDelayed({ if (!isFinishing) finish() }, FADE_MS * 3)
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -89,7 +111,7 @@ class LockScreenActivity : ReactActivity() {
     // after the screen goes dark. Never in the way of a call.
     val awake = getSystemService(PowerManager::class.java)?.isInteractive == true
     val locked = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
-    if ((awake && !locked) || inCall(this)) leave()
+    if ((awake && !locked) || inCall(this)) leave(softly = false)
   }
 
   override fun onPause() {
@@ -173,6 +195,8 @@ class LockScreenActivity : ReactActivity() {
       private set
 
     private val main = Handler(Looper.getMainLooper())
+
+    private const val FADE_MS = 240L
     private val returns = ArrayDeque<Long>()
 
     /**

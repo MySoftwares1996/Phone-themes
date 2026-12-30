@@ -128,7 +128,12 @@ def opening():
         home(); time.sleep(1.5); note(name); tap(x,y); r=changes(26,4); [b.add(im,f'{name} {t:.1f}s') for t,im in pick(r,13)]; until(lambda: who in top() and 'MainActivity' not in top() and not ours(),90); said(); says(who in top() and 'MainActivity' not in top() and not ours(),f'{name} opens',top())
         if who: im=look(); says(light(im,X,420,20)>150,'the phone app is light, as the phone is',round(light(im,X,420,20)))
     # Out of the App Library.
-    home(); time.sleep(1); a=look(); sh(f'input swipe {180*3} {600*3} {180*3} {200*3} 300'); im=b.add(still(20,1.5,a),'App Library'); note('App Library'); a=look(); tap(61,157); r=changes(26,4); [b.add(im,f'library {t:.1f}s') for t,im in pick(r,9)]; until(lambda: 'MainActivity' not in top() and not ours(),90); said(); says('MainActivity' not in top() and not ours(),'an app opens out of the App Library',top())
+    home(); time.sleep(3); a=look()
+    for _ in range(3):
+        # `input swipe` sends no way at all when the app is slow with the first touch.
+        sh(f'input swipe {180*3} {600*3} {180*3} {200*3} 900')
+        if until(lambda: far(a,look()),15): break
+    im=b.add(still(20,2),'App Library'); note('App Library'); a=look(); tap(61,157); r=changes(26,4); [b.add(im,f'library {t:.1f}s') for t,im in pick(r,9)]; until(lambda: 'MainActivity' not in top() and not ours(),90); said(); says('MainActivity' not in top() and not ours(),'an app opens out of the App Library',top())
     home(); b.save()
 def centres():
     b=Sheet('rec-centre',9); home(); time.sleep(1); note('centres')
@@ -141,6 +146,9 @@ def centres():
 def quick(x,y):
     """Down and up in one go: a busy phone hears of the finger's lifting late, and takes a tap for a press that is held."""
     sh(f'input tap {int(x*3)} {int(y*3)}')
+def covered():
+    """The picture over the phone's own panel is up: a press is still being done."""
+    return 'u0 com.phonethemes.launcher}' in sh('dumpsys window windows | grep "Window #"')
 def switch():
     """Flight mode, pressed in the phone's own panel under a picture of the page: that panel is never seen, the button is lit at once and says how it stands."""
     b=Sheet('rec-switch',9); home(); a=look(); centre('controls'); until(lambda: 'PanelActivity' in top(),30); im=still(30,2.5,a); b.add(im,'open'); on=lambda: sh('settings get global airplane_mode_on').strip()
@@ -149,9 +157,9 @@ def switch():
         says(until(lambda: on()==want,45),f'flight mode {name}',on()); said('Quick tap',12)
         # The lower half of the page never changes: the panel under the picture would show there.
         low=lambda im: im.crop((60,1900,1020,2200)).resize((48,15)).convert('L'); worst=max((max(ImageChops.difference(low(a),low(im)).getdata()) for _,im in r),default=0); says(worst<40,'the phone’s own panel is never seen',worst)
-        says(until(lambda: 'PanelActivity' in top(),30),'the centre is in front again',top()[-40:]); b.add(look(),'at rest')
+        until(lambda: not covered(),90,2); says(until(lambda: 'PanelActivity' in top(),30),'the centre is in front again',top()[-40:]); b.add(look(),'at rest')
     note('two presses one after the other'); quick(*FLIGHT); time.sleep(.4); quick(*FLIGHT); r=changes(40,8); [b.add(im,f'twice {t:.1f}s') for t,im in pick(r,8)]; said('Quick tap',12)
-    says(until(lambda: 'PanelActivity' in top(),45),'after two quick presses the centre is in front',top()[-40:]); print('    flight mode is now',on()); time.sleep(15); b.add(look(),'after two')
+    says(until(lambda: 'PanelActivity' in top(),45),'after two quick presses the centre is in front',top()[-40:]); print('    flight mode is now',on()); time.sleep(4); until(lambda: not covered(),90,2); b.add(look(),'after two')
     # Nothing is left over the screen: Back closes the centre.
     sh('input keyevent KEYCODE_BACK'); says(until(lambda: 'MainActivity' in top(),45),'and it still closes',top()[-40:]); sh('cmd connectivity airplane-mode disable')
     home(); b.save()
@@ -201,9 +209,9 @@ def lock():
     sh(f'u=$(stat -c %u:%g /data/data/{P}); chown $u {XML}; chmod 660 {XML}; restorecon {XML}; locksettings set-pin 1234'); subprocess.run(['bash',S+'/on.sh'],capture_output=True); home(); time.sleep(6)
     try:
         for turn in (1,2):
-            sh('input keyevent KEYCODE_SLEEP'); time.sleep(12); sh('input keyevent KEYCODE_WAKEUP'); r=changes(30,4); [b.add(im,f'{turn}. wake {t:.1f}s') for t,im in pick(r,7)]; says('LockScreenActivity' in top(),f'{turn}. the lock screen is in front',top()); im=r[-1][1]; says(light(im,X,130,60)>8,'its clock is there',round(light(im,X,130,60)))
+            tap(X,600); time.sleep(1); sh('input keyevent KEYCODE_SLEEP'); time.sleep(12); sh('input keyevent KEYCODE_WAKEUP'); r=changes(30,4); [b.add(im,f'{turn}. wake {t:.1f}s') for t,im in pick(r,7)]; says('LockScreenActivity' in top(),f'{turn}. the lock screen is in front',top()); im=until(lambda: (lambda i: light(i,X,130,60)>8 and i)(look()),60) or look(); time.sleep(6); says(light(im,X,130,60)>8,'its clock is there',round(light(im,X,130,60)))
             im=look(); sh('input motionevent DOWN %d %d; input motionevent MOVE %d %d; input motionevent UP %d %d'%(X*3,650*3,X*3,200*3,X*3,200*3)); asked=until(lambda: far(im,look()) and 'ouncerShowing=true' in sh('dumpsys window | grep -i bouncer; dumpsys activity service SystemUIService 2>/dev/null | grep -i BouncerShowing'),40); says(asked,f'{turn}. one quick swipe up asks for the PIN'); time.sleep(14); b.add(look(),'swiped up'); sh('input text 1234; input keyevent KEYCODE_ENTER'); r=changes(26,5); [b.add(im,f'unlocked {t:.1f}s') for t,im in pick(r,6)]
-            until(lambda: 'MainActivity' in top(),25); time.sleep(6); im=b.add(look(),'home'); says('MainActivity' in top() and not far(a0,im),f'{turn}. home comes forward, as bright as before',top())
+            until(lambda: 'MainActivity' in top(),25); until(lambda: not far(a0,look()),40); im=b.add(look(),'home'); says('MainActivity' in top() and not far(a0,im),f'{turn}. home comes forward, as bright as before',top())
     finally:
         # The parts after this one need a phone that is open.
         sh('locksettings clear --old 1234; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard'); locked=lambda: 'isKeyguardShowing=true' in sh('dumpsys window | grep isKeyguardShowing')

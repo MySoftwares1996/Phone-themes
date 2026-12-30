@@ -90,7 +90,7 @@ object QuickTap {
   /** Android has given its picture of the screen by then, or the window's own is taken. */
   private const val ANSWER_MS = 3000L
   /** So long after its last step a press is taken for lost. A busy phone may need long for all of them. */
-  private const val LOST_MS = 5000L
+  private const val LOST_MS = 8000L
   /** By this look every page has been seen, and the first one is back: whatever goes by the name there is pressed. */
   private const val LAST_PAGE_TRY = 12
 
@@ -134,7 +134,6 @@ object QuickTap {
     fun go(shot: Bitmap) {
       if (answered || at != turn) return
       answered = true
-      goesOn(service)
       picture = shot
       raised = false
       opened = false
@@ -147,7 +146,9 @@ object QuickTap {
         } else {
           end(service)
         }
+        goesOn(service)
       }, DRAW_MS)
+      goesOn(service)
     }
     goesOn(service, ANSWER_MS + LOST_MS)
     main.postDelayed({ if (!answered && at == turn) copy(service, screen, ::go) }, ANSWER_MS)
