@@ -164,7 +164,7 @@ export function DockSettings() {
             at={i}
             title={`${PLACES[i]} icon`}
             value={name}
-            left={app ? <SmallIcon packageName={app.packageName} /> : <View pointerEvents="none" style={local.small}><AppIcon shortcut={shortcut} tileSize={36} /></View>}
+            left={app ? <SmallIcon packageName={app.packageName} /> : <View pointerEvents="none" importantForAccessibility="no-hide-descendants" style={[local.small, shortcut.key !== 'phone' && local.sign]}><AppIcon shortcut={shortcut} tileSize={36} /></View>}
           />
         ))}
       </Card>
@@ -382,6 +382,8 @@ const local = themed(() => ({
   label: { color: '#FFFFFF', fontSize: 13, maxWidth: 80, textAlign: 'center' },
   shape: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', backgroundColor: TINTS.grey },
   small: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  // Under the white signs of the places whose app is not known: they are made for the wallpaper, not for a pale page.
+  sign: { borderRadius: 18, backgroundColor: TINTS.grey },
   widget: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20 },
   widgetBig: { color: '#FFFFFF', fontSize: 34, fontWeight: '300' },
   widgetSmall: { color: 'rgba(255,255,255,0.8)', fontSize: 14 },

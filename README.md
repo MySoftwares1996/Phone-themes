@@ -5,39 +5,29 @@ over-the-air (OTA) updates through EAS Update.
 
 ## What's here
 
-- **One look, nothing to set up**: widgets and a dock on a slate background (`src/theme/themes.ts`), Material You colours
-  that follow the phone's light or dark theme (`src/pixel/md.ts`), five icons per row (`appGrid` in
-  `src/design/tokens.ts`) and every app's own icon. The theme, wallpaper, layout, clock, badge, icon style, animation
-  and widget look choices were removed. The home picture is the phone's own wallpaper too, set while the screen is off
-  (`HomeWallpaper.kt`, a switch under Settings → Wallpaper). Several wallpapers can take turns on the home and lock screen
-  (`src/wallpaper/turns.ts`); the phone's lock screen wallpaper is left to Android.
-- **Launcher registration**: `app.json` adds a `MAIN` + `HOME` + `DEFAULT`
-  intent filter, so Android offers the app as the home screen.
-  On first launch a card asks to make it the default and opens Android's "Default home app" dialog (Settings on older
-  phones).
-- **App list**: **swipe up** on the home screen for every app, A to Z; it follows your finger. Swipe down (from the top
-  of the list) or press Back to close it. The groups, search and touch-and-hold menu were removed.
-- **Notifications, quick settings and status bar** are Android's own. Swiping down on the home screen pulls down
-  Android's panel (left half: notifications, right half: quick settings).
-- **Widgets** are the home screen. Weather (Open-Meteo, from your rough
-  location; asks once), calendar with your next event (asks once), music
-  now playing with controls, phone battery, suggested apps from what you
-  open most recently, Notes (tap to write; saved on the phone) and a Weight
-  tracker (tap to log today's weight; kg or lb by region; recent entries
-  shown, delete any entry).
-- **Edit widgets like iOS 26**: touch and hold a widget (or empty space on
-  the widgets page). Widgets jiggle; drag a widget to move it, drag its
-  ⌟ corner to resize it (an outline shows the size it will snap to); − removes
-  one, tapping one opens its
-  menu (Small / Medium / Large where the widget supports it, move earlier or
-  later, remove), + opens the widget gallery with live previews (Clock,
-  Weather, Calendar, Music, Battery, Suggested apps). Done or tapping empty
-  space finishes. Widgets flow like iOS: small ones two to a row, medium and
-  large take the full width, all sized to fit without scrolling.
-- **Settings** (the gear button at the top of the home screen): the running version, updates and the problem report.
-- **Dock**: the phone's own default phone, messages, browser and camera apps.
-- **OTA updates**: `expo-updates` checks for a new bundle on launch and on
-  resume and downloads it; a card on the home screen then offers **Restart**.
+Everything looks like one theme and works without setting anything up; each part can be switched off or changed in **Settings**
+(touch and hold an empty place on the home screen).
+
+- **Home screen**: widgets on as many home screens as wanted, the Search button and four bottom icons. Touch and hold a widget
+  to change its size or place, take it away or add more (`src/widgets/`: clock, weather, calendar, music, photos, battery,
+  suggested apps, notes, weight, world clock, favourites, recent calls, countdown, steps, app icons and the widgets of other
+  apps). Two taps on an empty place can lock the phone (`src/doubleTap.ts`, off at first).
+- **Wallpaper and themes**: the launcher's own pictures, one's own photos out of the phone's gallery apps (moved and zoomed under the
+  finger, faces kept in view, blurred if wanted: `src/wallpaper/`, `PhotoApps.kt`, `PhotoFrame.kt`), or several that take turns
+  (`turns.ts`). Home and lock screen the same or each its own. The home picture is the phone's own wallpaper too
+  (`HomeWallpaper.kt`, a switch); the phone's lock screen wallpaper is left to Android.
+- **App drawer**: swipe up. Groups like the App Library or a plain list, suggestions, search, groups of one's own, and a menu
+  on touch and hold. Hidden apps can stand in a folder that opens with the phone's own lock (`src/hiddenApps.ts`).
+- **Status bar**: the launcher's own over every app (`StatusStrip.kt`): time, signal, battery, internet speed, notification icons,
+  with a ground like the screen's or always black. In the black pill round the camera stands what runs now: calls, music, timers,
+  recordings, downloads, directions, orders (`Island.kt`, `Running.kt`). It stays small; a tap opens the card with the
+  app's own buttons. Only a ringing alarm or timer opens its card by itself.
+- **Notification Center and Control Center**: swipe down on the left or the right, over any app (`src/controlcenter/`,
+  `PanelActivity.kt`, `TopSwipe.kt`). With history, rules and reminders.
+- **Lock screen**: see below. **Recent apps**: swipe up and hold (`RecentsView.kt`), in the place of the phone's own if wanted.
+- **Phone app** with call screen, contacts, recents and spam check (`src/dialer/`, `modules/dialer`), if it is made the phone app.
+- **OTA updates**: `expo-updates` checks for a new bundle on launch and on resume and downloads it; a card on the home screen
+  then offers **Restart**.
 
 ## Run it
 
@@ -75,7 +65,7 @@ channel `production`):
   minutes) and downloads in the background. The launcher does not restart by
   itself: an "Update ready" card on the home screen has a **Restart** button
   (an update also starts the next time Android starts the app afresh).
-  **Settings** (the gear button) shows the running
+  **Settings → About and updates** shows the running
   version and has a **Check for updates** button.
 - `runtimeVersion` uses the `fingerprint` policy: a phone only receives
   updates built for the same native code. JavaScript and theme changes go out
@@ -99,13 +89,15 @@ From a computer instead: `npx eas-cli@latest update --channel production --platf
 
 ## Native code
 
-Everything native is one small Expo module, `modules/launcher-kit/android` (Kotlin). It lists and opens the apps and
-their icons, hosts other apps' widgets, reads what the widgets show (battery, calendar, rough location, contacts, recent
-calls, notifications and music) and pulls down Android's own panel. It draws nothing over other apps.
+Everything native is in two Expo modules (Kotlin): `modules/launcher-kit` for the launcher and `modules/dialer` for the phone
+app. The first lists and opens the apps and their icons, hosts other apps' widgets, reads what the widgets show (battery,
+calendar, rough location, contacts, recent calls, notifications and music) and draws what lies over other apps: the status bar
+with the pill, the two centres, the recent apps, the lock screen and the charging picture. That needs the accessibility service
+"Phone Themes lock screen" (`LockScreenService.kt`), which is explained and asked for once.
 
 The lock screen (Settings → Lock screen: Glass Glance, Big clock, Stacked, Corner, Analog, each edited on its own on a full-size preview, with 12 clock styles in a Contrast or Texture finish) is shown over
-Android's own lock as the screen goes off; the PIN or fingerprint stays Android's. It needs the accessibility service
-"Phone Themes lock screen", which only notices the screen turning off and reads nothing on it. It lists every notification by app and sender; the message stays hidden. Swipe one to either side to clear it, or tap it to open it after unlocking. Notifications can be grouped by app, and the lock screen can show your own note, a "day ring" clock and a background that follows the time and weather. Settings has one-tap Themes and a Phone check. There is a Clear all button, a tap opens a notification, the screen dims from 10 pm to 6 am and fades in on waking. The same service shows the charging animation (a ring with liquid inside) on every screen when the charger goes in or out; Settings has its switch.
+Android's own lock as the screen goes off; the PIN or fingerprint stays Android's. It is started by the same
+accessibility service. It lists every notification by app and sender; the message stays hidden. Swipe one to either side to clear it, or tap it to open it after unlocking. Notifications can be grouped by app, and the lock screen can show your own note, a "day ring" clock and a background that follows the time and weather. Settings has one-tap Themes and a Phone check. There is a Clear all button, a tap opens a notification, the screen dims from 10 pm to 6 am and fades in on waking. The same service shows the charging animation (a ring with liquid inside) on every screen when the charger goes in or out; Settings has its switch.
 
 The buttons of the Control Center say what the phone is joined to (`Names.kt`, `src/controlcenter/names.ts`): the Wi-Fi
 network, the Bluetooth device with its battery, the mobile operator. Android tells the network's name only to an app that

@@ -286,9 +286,9 @@ test('the status bar: the battery’s number, the icons, the speed, the second S
 });
 
 test('the pill: when it is there, how it looks, what a tap does and what it shows', async () => {
-  await s.go('iPhone status bar', 'Black pill', 'Show the pill', 'When in use', 'Length', 'Long', 'Light edge', 'Strong', 'A tap opens', 'The app', 'Say what starts', 'Downloads');
+  await s.go('iPhone status bar', 'Black pill', 'Show the pill', 'When in use', 'Length', 'Long', 'Light edge', 'Strong', 'A tap opens', 'The app', 'Downloads');
   expect(s.title()).toBe('Black pill');
-  expect(barLook()).toMatchObject({ pill: 'busy', length: 'long', edge: 'strong', tap: 'app', tells: false, hides: ['downloads'] });
+  expect(barLook()).toMatchObject({ pill: 'busy', length: 'long', edge: 'strong', tap: 'app', hides: ['downloads'] });
   await s.go('Music', 'Downloads');
   expect(barLook().hides).toEqual(['music']);
   // Without a pill there is nothing more to choose.

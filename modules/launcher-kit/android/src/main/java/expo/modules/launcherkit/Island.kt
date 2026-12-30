@@ -44,8 +44,6 @@ internal class Act(var id: String) {
   var rings = false
   /** An alarm or a timer that rings now: its card opens by itself. */
   var alarm = false
-  /** Says its name as it begins; what runs quietly by itself only takes its place in the pill. */
-  var loud = true
   var icon: Pic? = null
   var colour = Color.WHITE
   var title = ""
@@ -144,20 +142,21 @@ internal const val PILL_EDGE = 1.25f
 
 /**
  * The black pill round the camera with everything that is running in it, as the owner approved it: small round the
- * camera, longer for a moment as something begins, a card with the app's own buttons after a tap. One engine draws every
- * app. All sizes are in dp; the canvas it is given is scaled to them.
+ * camera, and a card with the app's own buttons after a tap. It does not grow by itself (the owner, 30 Dec: "This large
+ * pill should show only if I click small pill bar only"); only what rings opens its card. One engine draws every app.
+ * All sizes are in dp; the canvas it is given is scaled to them.
  */
 internal class Island(private val context: Context, private val home: Home) {
   interface Home {
     /** Something moves: another frame is wanted. */
     fun wake()
-    /** It is small, long or open now: the windows it is drawn in and touched through follow. */
+    /** It is small or open now: the windows it is drawn in and touched through follow. */
     fun posed()
     /** A touch that did something is felt. */
     fun felt()
   }
 
-  enum class Pose { IDLE, SMALL, NAME, CARD }
+  enum class Pose { IDLE, SMALL, CARD }
 
   var pose = Pose.IDLE
     private set
@@ -170,8 +169,6 @@ internal class Island(private val context: Context, private val home: Home) {
   /** Those before them, which go as the others come. */
   private var old: Act? = null
   private var was: Act? = null
-  /** Its name is being told. */
-  private var told: Act? = null
   private var turns = 0L
 
   private val w = Spring(PILL, 16f, 0.84f)
@@ -182,7 +179,6 @@ internal class Island(private val context: Context, private val home: Home) {
   private val size = Spring(19.4f, 15.5f, 0.9f)
   private val corner = Spring(5.6f, 15.5f, 0.9f)
   private val big = Spring(0f, 15.5f, 0.9f)
-  private val name = Spring(0f, 16f)
   private val body = Spring(0f, 13f)
   private val on = Spring(0f, 14f)
   private val swap = Spring(1f, 13f)
@@ -194,7 +190,7 @@ internal class Island(private val context: Context, private val home: Home) {
   private val small = Spring(PILL, 15f)
   /** Whether the pill is there at all. */
   private val there = Spring(1f, 24f)
-  private val springs = listOf(w, h, r, ix, iy, size, corner, big, name, body, on, swap, bar, puff, round, roundSwap, row, small, there)
+  private val springs = listOf(w, h, r, ix, iy, size, corner, big, body, on, swap, bar, puff, round, roundSwap, row, small, there)
 
   /** For the bar beside it: how wide the pill is, how far the round one is out, and how much of the bar shows. */
   val wide get() = small.x
@@ -210,10 +206,10 @@ internal class Island(private val context: Context, private val home: Home) {
   val calls get() = list.firstOrNull()?.call == true
   val opened get() = pose == Pose.CARD
   /** Reaches out of the bar, or is on its way back into it. */
-  val large get() = pose == Pose.NAME || opened || h.x > TALL + 6 || row.x > 0.02f
+  val large get() = opened || h.x > TALL + 6 || row.x > 0.02f
   private var wasLarge = false
 
-  /** Locked, or no pill on the screen: nothing is told, and nothing opens. */
+  /** Locked, or no pill on the screen: nothing opens. */
   var shy = false
     set(value) {
       if (field == value) return
@@ -226,7 +222,7 @@ internal class Island(private val context: Context, private val home: Home) {
     set(value) {
       if (field == value) return
       field = value
-      if (!opened && pose != Pose.NAME) go(pose)
+      if (!opened) go(pose)
       home.wake()
     }
 
@@ -252,7 +248,7 @@ internal class Island(private val context: Context, private val home: Home) {
   /** Calls first, then an alarm, then what began last. */
   private val order = compareByDescending<Act> { it.call }.thenByDescending { it.alarm }.thenByDescending { it.began }
 
-  /** Everything that runs now, the oldest first. [quiet]: it ran before anyone looked, so none of it is told. */
+  /** Everything that runs now, the oldest first. [quiet]: it ran before anyone looked, so it opens nothing. */
   fun set(now: List<Act>, quiet: Boolean) {
     list.filter { a -> now.none { it.id == a.id } }.forEach(::end)
     for (a in now) {
@@ -268,10 +264,9 @@ internal class Island(private val context: Context, private val home: Home) {
     a.began = ++turns
     list.add(a)
     list.sortWith(order)
-    val tells = !quiet && a.loud && look.tells && !shy && list[0] === a
-    // It rings: its buttons are what is wanted, not its name.
-    show(tells && !a.alarm && !opened)
-    if (tells && a.alarm) open(a)
+    show()
+    // What rings is the only one that opens by itself: its buttons are wanted now.
+    if (a.alarm && !quiet && list[0] === a) open(a)
   }
 
   private fun end(a: Act) {
@@ -281,11 +276,11 @@ internal class Island(private val context: Context, private val home: Home) {
       was = null
       go(if (list.isEmpty()) Pose.IDLE else Pose.SMALL)
     }
-    show(false)
+    show()
   }
 
   /** Puts the first in the pill and the next in the round one beside it. */
-  private fun show(tell: Boolean) {
+  private fun show() {
     val a = list.getOrNull(0)
     val b = list.getOrNull(1)
     if (a != null && a !== first) {
@@ -301,15 +296,7 @@ internal class Island(private val context: Context, private val home: Home) {
       second = b
     }
     round.go(if (b == null) 0f else 1f, if (b == null) 19f else 13.5f)
-    if (tell) {
-      told = a
-      puff.speed = 9f
-      go(Pose.NAME)
-      main.removeCallbacks(fold)
-      main.postDelayed(fold, NAME_MS)
-    } else if (!opened && (pose != Pose.NAME || a == null || a !== told)) {
-      go(if (a == null) Pose.IDLE else Pose.SMALL)
-    }
+    if (!opened) go(if (a == null) Pose.IDLE else Pose.SMALL)
   }
 
   /** The one before goes as the other comes. */
@@ -318,8 +305,6 @@ internal class Island(private val context: Context, private val home: Home) {
     swap.put(0f)
     swap.go(1f)
   }
-
-  private val fold = Runnable { if (pose == Pose.NAME) go(if (list.isEmpty()) Pose.IDLE else Pose.SMALL) }
 
   private fun go(next: Pose) {
     pose = next
@@ -337,17 +322,14 @@ internal class Island(private val context: Context, private val home: Home) {
     }
     when (next) {
       Pose.CARD -> to(full, tall(a), 40f, if (m) 18f else 16f, if (m) 20f else 22f, if (m) 62f else 42f, if (m) 14f else 11.4f, 1f)
-      Pose.NAME -> to(if (m) 236f else 272f, 66f, 30f, 12f, 12f, 42f, if (m) 11f else 11.4f, 0.5f)
       else -> to(if (next == Pose.SMALL) smallWidth(first) else idle, TALL, 14.5f, 7.5f, 4.8f, 19.4f, 5.6f, 0f)
     }
     // It comes at once, and goes when it has drawn itself together round the camera.
     small.go(if (list.isEmpty()) idle else smallWidth(first))
     there.go(if (stays) 1f else 0f, if (stays) 34f else 11f)
-    val long = next == Pose.NAME || next == Pose.CARD
-    name.go(if (next == Pose.NAME) 1f else 0f, if (next == Pose.NAME) 13f else 34f)
-    body.go(if (next == Pose.CARD) 1f else 0f, if (next == Pose.CARD) 12f else 34f)
-    bar.go(if (long) 0f else 1f, if (long) 26f else 13f)
-    val others = next == Pose.CARD && list.size > 1
+    body.go(if (opened) 1f else 0f, if (opened) 12f else 34f)
+    bar.go(if (opened) 0f else 1f, if (opened) 26f else 13f)
+    val others = opened && list.size > 1
     row.go(if (others) 1f else 0f, if (others) 11f else 30f)
     home.posed()
     home.wake()
@@ -355,7 +337,6 @@ internal class Island(private val context: Context, private val home: Home) {
 
   fun open(a: Act? = first) {
     if (a == null || shy || a !in list) return
-    main.removeCallbacks(fold)
     if (opened && card != null && a !== card) {
       was = card
       swap.put(0f)
@@ -380,9 +361,7 @@ internal class Island(private val context: Context, private val home: Home) {
 
   /** At once, unseen. */
   private fun shut() {
-    main.removeCallbacks(fold)
     main.removeCallbacks(hold)
-    told = null
     finger = null
     press = -1
     drag = -1f
@@ -530,8 +509,8 @@ internal class Island(private val context: Context, private val home: Home) {
   private fun sign(c: Canvas, a: Act, w: Float, strength: Float) {
     if (strength <= 0.01f) return
     val b = big.x
-    // From the pill to the name (0 to a half), and on to the card (to 1).
-    fun at(pill: Float, name: Float, card: Float) = if (b < 0.5f) between(pill, name, b * 2) else between(name, card, b * 2 - 1)
+    // From the pill to its place half way (0 to a half), and on to the card (to 1).
+    fun at(pill: Float, half: Float, card: Float) = if (b < 0.5f) between(pill, half, b * 2) else between(half, card, b * 2 - 1)
     if (a.music) {
       val k = at(0.7f, 0.86f, 1f)
       c.save()
@@ -766,15 +745,6 @@ internal class Island(private val context: Context, private val home: Home) {
       val come = on * if (q < 1f) part(q * 1.6f - 0.6f) else 1f
       icon(c, a, ix.x, iy.x, size.x, corner.x, come)
       sign(c, a, w, come)
-      val n = late(name.x)
-      if (n > 0.01f) {
-        val m = a.music
-        val room = if (m) 126f else 124f
-        val alone = a.text.isBlank()
-        val lift = (1 - n) * -5
-        words(c, a.title, 66f, (if (alone) foot(if (m) 33f else 36.5f, 14f) else if (m) 40.4f else 34.6f) + lift, 14f, 600, n, room = room)
-        words(c, a.text, 66f, (if (m) 55.9f else 50.2f) + lift, 12.5f, 400, n * 0.62f, room = room)
-      }
       val k = late(body.x)
       if (k > 0.01f && (opened || body.x > 0.02f)) {
         c.save()
@@ -897,7 +867,7 @@ internal class Island(private val context: Context, private val home: Home) {
   }
 
   /** What is under the finger: the one in the pill, or the one beside it. */
-  private fun under(x: Float) = if (list.size > 1 && x / u - cx > small.x / 2 + 2 && pose != Pose.NAME) second else first
+  private fun under(x: Float) = if (list.size > 1 && x / u - cx > small.x / 2 + 2) second else first
 
   /** A tap on the small pill, or on the round one beside it. */
   fun tap(x: Float) {
@@ -917,7 +887,7 @@ internal class Island(private val context: Context, private val home: Home) {
   /** The part of the screen it is to be touched in now, in pixels; null: all of it. */
   fun area(): RectF? {
     if (opened) return null
-    val right = if (pose != Pose.NAME && list.size > 1) small.goal / 2 + 38 else w.goal / 2
+    val right = if (list.size > 1) small.goal / 2 + 38 else w.goal / 2
     return RectF((cx - w.goal / 2) * u, 0f, (cx + right) * u, (top + h.goal + 4) * u)
   }
 
@@ -1031,8 +1001,6 @@ internal class Island(private val context: Context, private val home: Home) {
     const val CARD = 343f
     /** How long another song's cover takes to come. */
     const val TURN_MS = 260L
-    /** How long the name of what began is told. */
-    const val NAME_MS = 2600L
     const val HOLD_MS = 380L
     val FAINT = Color.argb(56, 255, 255, 255)
     val RING = Color.argb(66, 255, 255, 255)

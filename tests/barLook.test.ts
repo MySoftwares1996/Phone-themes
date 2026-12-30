@@ -17,7 +17,7 @@ const NONE = readBarLook('');
 test('nothing chosen is the look the owner approved', () => {
   expect(NONE).toEqual({
     ground: 'screen', percent: 'off', size: 'normal', battery: 'normal', apps: 'capsule', pill: 'always', length: 'normal', edge: 'thin', tap: 'card',
-    speed: true, second: true, tells: true, down: 0, hides: [],
+    speed: true, second: true, down: 0, hides: [],
   });
 });
 
@@ -37,7 +37,7 @@ test('the Android side knows every choice by the same word, and has the same fir
   }
   // The battery on the page is as large as the one in the bar.
   for (const [name, size] of Object.entries(BATTERY_SIZES)) if (size !== 1) expect(code).toMatch(new RegExp(`one\\("battery".*"${name}" -> ${size}f`));
-  for (const name of ['speed', 'second', 'tells']) expect(code).toContain(`said.optBoolean("${name}", true)`);
+  for (const name of ['speed', 'second']) expect(code).toContain(`said.optBoolean("${name}", true)`);
   const [low, high] = code.match(/"down".*coerceIn\((-?\d+)f, (-?\d+)f\)/)!.slice(1).map(Number);
   expect(Math.min(...PLACES)).toBeGreaterThanOrEqual(low);
   expect(Math.max(...PLACES)).toBeLessThanOrEqual(high);

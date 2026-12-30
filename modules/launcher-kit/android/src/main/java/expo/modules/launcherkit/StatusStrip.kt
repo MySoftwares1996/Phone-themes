@@ -349,15 +349,15 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
   }
 
   /**
-   * Where the pill is touched: its own size while it tells a name, the whole screen while a card is open (a tap beside it
-   * closes it), and nothing else. Round the small pill the strips of [TopSwipe] tell of the taps; without them it has its
-   * own window then too. [anew]: put on top of what has come since.
+   * Where the pill is touched: the whole screen while a card is open (a tap beside it closes it), and nothing else. Round
+   * the small pill the strips of [TopSwipe] tell of the taps; without them it has its own window then too. [anew]: put on
+   * top of what has come since.
    */
   private fun touchable(anew: Boolean = false) {
     val strips = prefs.getString("setting:${TopSwipe.SETTING}", "on") != "off"
     val v = view
     // On the lock screen only a call can be touched: that leads back to it.
-    val here = if (island.shy) v?.upright == true && island.calls else island.opened || island.pose == Island.Pose.NAME || !strips
+    val here = if (island.shy) v?.upright == true && island.calls else island.opened || !strips
     val on = v != null && mode != Mode.AWAY && !island.empty && here
     if (!on || anew) {
       pad?.let { runCatching { windows.removeViewImmediate(it) } }
@@ -1147,7 +1147,7 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     }
     // Nothing is counted for a speed nobody sees.
     readings.awake(mode != Mode.AWAY && look.speed)
-    // Nothing is told on the lock screen or beside a film, and there is no pill when the screen lies on its side.
+    // Nothing opens on the lock screen or beside a film, and there is no pill when the screen lies on its side.
     island.shy = mode == Mode.AWAY || !v.upright || locked()
     if (mode == Mode.AWAY || island.shy != wasShy) touchable()
     wasShy = island.shy

@@ -172,7 +172,6 @@ export function PillSettings() {
             onChange={(tap) => change({ tap })}
           />
         )}
-        {look.pill !== 'off' && <SwitchRow title="Say what starts" subtitle="The pill grows for a moment" icon="chatbubble" tint={TINTS.green} value={look.tells} onValueChange={(tells) => change({ tells })} />}
       </Card>
       {look.pill !== 'off' && (
         <>

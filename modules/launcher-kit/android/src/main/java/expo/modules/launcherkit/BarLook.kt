@@ -34,8 +34,6 @@ internal data class BarLook(
   val edge: String = "thin",
   /** What a tap opens: the "card" or the "app". */
   val tap: String = "card",
-  /** Grows for a moment and says its name as something begins. */
-  val tells: Boolean = true,
   /** The kinds ([Act.kind]) that are not to be in it. */
   val hides: Set<String> = emptySet(),
 ) {
@@ -62,7 +60,6 @@ internal data class BarLook(
         long = when (one("length", "normal", "short", "long")) { "short" -> 92f; "long" -> 126f; else -> 108f },
         edge = one("edge", "thin", "off", "strong"),
         tap = one("tap", "card", "app"),
-        tells = said.optBoolean("tells", true),
         hides = if (hides == null) emptySet() else (0 until hides.length()).map { hides.optString(it) }.toSet(),
       )
     }

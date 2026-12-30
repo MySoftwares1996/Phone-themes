@@ -320,7 +320,6 @@ internal class Running(private val context: Context, private val told: Told) {
       a.timed -> if (a.down) "/timer" else "/clock"
       else -> ""
     }
-    a.loud = weight >= NotificationManager.IMPORTANCE_DEFAULT || talk || alarm || a.timed || live || a.steps > 0
     // "200 m" is what the pill says already: what is to be done there is the title then.
     if (a.value.isNotEmpty() && a.title.equals(a.value, true)) {
       a.title = a.text
