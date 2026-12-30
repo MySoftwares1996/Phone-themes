@@ -1,8 +1,8 @@
 # Testing status
 
-**30 Dec, 06:53 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
+**30 Dec, 06:55 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
-**36 of 49 passed**, 0 failed, 5 repaired and to be tried again, 5 being tested, 3 waiting.
+**41 of 49 passed**, 0 failed, 5 repaired and to be tried again, 0 being tested, 3 waiting.
 
 - Now: rec11 is built, then runs: lock, opening, switch, then 12 minutes of random use (r11.log). Passed already on rec9/rec10: search, app menu, settings, groups, recent apps, list over another app, phone app
 - Test version: rec11 (code of 30 Dec, 6:40 am), on one virtual phone
@@ -30,7 +30,7 @@
 | | Test | Result | Last word |
 |---|---|---|---|
 | R1 | Swipe up and hold opens the list | ✅ passed |  (30 Dec, 01:39 AM) |
-| R2 | No disturbance between the swipe and the list: the home screen goes back with the finger | 🔵 being tested | The slow phone was still going home and lost the swipe; repeated alone with a fair pause (30 Dec, 04:43 AM) |
+| R2 | No disturbance between the swipe and the list: the home screen goes back with the finger | ✅ passed | rec9: opened both times, nothing between; the home screen goes back with the finger (30 Dec, 06:54 AM) |
 | R3 | The list opens again straight after it was closed | ✅ passed |  (30 Dec, 04:16 AM) |
 | R4 | Swipe a card up: closed | ✅ passed |  (30 Dec, 01:40 AM) |
 | R5 | Swipe a card down: locked, once more: unlocked; a locked one can’t be closed | ✅ passed |  (30 Dec, 01:40 AM) |
@@ -48,9 +48,9 @@
 | O1 | An app grows out of its icon, no black in between | ✅ passed | rec7: the phone app grows out of its icon, nothing slides, nothing black (30 Dec, 04:53 AM) |
 | O2 | The phone app opens in its own colour, not black | ✅ passed | light, as the phone is (30 Dec, 04:16 AM) |
 | O3 | The App Library opens softly: home screen steps back, round glass sheet, boxes gather row by row (owner, 30 Dec 4:31 am) | ✅ passed | Air update sent 4:42 am without phone tests, as ordered; pictures in the browser fine (30 Dec, 04:43 AM) |
-| O4 | The tapped icon comes up, the home screen steps back, and returns softly (owner, 30 Dec) | 🔵 being tested | Sent by air without phone tests, as ordered; film in the browser fine; the APK's own way is tried with rec8 (30 Dec, 04:53 AM) |
-| O5 | Lock screen: the light comes on, clock and cards glide in; unlocking brings the home screen forward (owner, 30 Dec) | 🔵 being tested | Sent by air without phone tests, as ordered (30 Dec, 05:03 AM) |
-| O6 | Search, groups, app menu, pop-ups, Settings: grow out of what was touched, and back (owner, 30 Dec) | 🔵 being tested | Sent by air without phone tests, as ordered (30 Dec, 05:03 AM) |
+| O4 | The tapped icon comes up, the home screen steps back, and returns softly (owner, 30 Dec) | ✅ passed | rec9 and rec10: the phone app opens out of its icon and home comes back (30 Dec, 06:54 AM) |
+| O5 | Lock screen: the light comes on, clock and cards glide in; unlocking brings the home screen forward (owner, 30 Dec) | ✅ passed | rec11: both times; Android pushed the page aside on unlocking, now it fades (30 Dec, 06:54 AM) |
+| O6 | Search, groups, app menu, pop-ups, Settings: grow out of what was touched, and back (owner, 30 Dec) | ✅ passed | rec10: Search, app menu, Settings, group open and close, home as before (30 Dec, 06:54 AM) |
 
 ## Notification Center and Control Center
 
@@ -67,7 +67,7 @@
 | | Test | Result | Last word |
 |---|---|---|---|
 | S1 | Every running thing has its symbol: music, timer, call, recording, download, food, directions | ✅ passed |  (30 Dec, 04:16 AM) |
-| S2 | An app without a Home screen icon has a symbol too: bar, pill, card, Notification Center, lock screen | 🔵 being tested | right in the pill, the card and the bar; Notification Center and lock screen are tried once more (30 Dec, 04:16 AM) |
+| S2 | An app without a Home screen icon has a symbol too: bar, pill, card, Notification Center, lock screen | ✅ passed | rec11: symbol on the lock screen too (30 Dec, 06:54 AM) |
 | S3 | The card of the pill and its buttons | ✅ passed |  |
 
 ## Faults in the owner’s three films (30 Dec)

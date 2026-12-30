@@ -74,9 +74,9 @@
      "id": "R2",
      "what": "No disturbance between the swipe and the list: the home screen goes back with the finger",
      "how": "`t_rec.py recents`, filmed",
-     "state": "run",
-     "note": "The slow phone was still going home and lost the swipe; repeated alone with a fair pause",
-     "at": "30 Dec, 04:43 AM"
+     "state": "pass",
+     "note": "rec9: opened both times, nothing between; the home screen goes back with the finger",
+     "at": "30 Dec, 06:54 AM"
     },
     {
      "id": "R3",
@@ -184,25 +184,25 @@
      "id": "O4",
      "what": "The tapped icon comes up, the home screen steps back, and returns softly (owner, 30 Dec)",
      "how": "film in the browser; the way back on the virtual phone with rec8",
-     "state": "run",
-     "at": "30 Dec, 04:53 AM",
-     "note": "Sent by air without phone tests, as ordered; film in the browser fine; the APK's own way is tried with rec8"
+     "state": "pass",
+     "at": "30 Dec, 06:54 AM",
+     "note": "rec9 and rec10: the phone app opens out of its icon and home comes back"
     },
     {
      "id": "O5",
      "what": "Lock screen: the light comes on, clock and cards glide in; unlocking brings the home screen forward (owner, 30 Dec)",
      "how": "film in the browser; on the virtual phone with rec8",
-     "state": "run",
-     "at": "30 Dec, 05:03 AM",
-     "note": "Sent by air without phone tests, as ordered"
+     "state": "pass",
+     "at": "30 Dec, 06:54 AM",
+     "note": "rec11: both times; Android pushed the page aside on unlocking, now it fades"
     },
     {
      "id": "O6",
      "what": "Search, groups, app menu, pop-ups, Settings: grow out of what was touched, and back (owner, 30 Dec)",
      "how": "film in the browser; on the virtual phone with rec8",
-     "state": "run",
-     "at": "30 Dec, 05:03 AM",
-     "note": "Sent by air without phone tests, as ordered"
+     "state": "pass",
+     "at": "30 Dec, 06:54 AM",
+     "note": "rec10: Search, app menu, Settings, group open and close, home as before"
     }
    ]
   },
@@ -268,9 +268,9 @@
      "id": "S2",
      "what": "An app without a Home screen icon has a symbol too: bar, pill, card, Notification Center, lock screen",
      "how": "new helper app",
-     "state": "run",
-     "note": "right in the pill, the card and the bar; Notification Center and lock screen are tried once more",
-     "at": "30 Dec, 04:16 AM"
+     "state": "pass",
+     "note": "rec11: symbol on the lock screen too",
+     "at": "30 Dec, 06:54 AM"
     },
     {
      "id": "S3",

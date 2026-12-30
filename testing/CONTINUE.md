@@ -1,6 +1,6 @@
 # Go on in another session
 
-Renewed every 2 minutes while a session works. Last time: **30 Dec, 06:53 AM** (India time).
+Renewed every 2 minutes while a session works. Last time: **30 Dec, 06:55 AM** (India time).
 
 Copy all of the text in the box into a new Claude Code session whose GitHub account may write to this repository.
 
@@ -11,8 +11,8 @@ Repository: MySoftwares1996/Phone-themes
 Branch: claude/bold-mendel-844xd7
 Fetch and check out this branch. Commit and push on this same branch only. No pull request.
 
-State of 30 Dec, 06:53 AM (India time):
-- 36 of 49 tests passed, 0 failed, 5 repaired and to be tried again, 5 being tested, 3 waiting.
+State of 30 Dec, 06:55 AM (India time):
+- 41 of 49 tests passed, 0 failed, 5 repaired and to be tried again, 0 being tested, 3 waiting.
 - Last work: rec11 is built, then runs: lock, opening, switch, then 12 minutes of random use (r11.log). Passed already on rec9/rec10: search, app menu, settings, groups, recent apps, list over another app, phone app
 - Test version: rec11 (code of 30 Dec, 6:40 am), on one virtual phone
 - APK: not started; it starts when every test has passed (workflow android-apk.yml, by hand, see testing/PLAN.md)
@@ -28,12 +28,7 @@ Do these steps next:
 Still to test (never repeat a test that has passed):
 - C5: Whole code read line by line; every fault found is repaired (14 faults repaired, among them quick swipes lost on a busy phone. Not read: StatusParts.kt)
 - C6: Softer look (app menu, Search, widget menu, dock, glass edges) (Waits for the owner’s yes on the touchable preview)
-- R2: No disturbance between the swipe and the list: the home screen goes back with the finger (The slow phone was still going home and lost the swipe; repeated alone with a fair pause)
 - R11: The list from inside another app (rec7: works, bar right; Android's own list showed for a moment before the app: the card stays longer now)
-- O4: The tapped icon comes up, the home screen steps back, and returns softly (owner, 30 Dec) (Sent by air without phone tests, as ordered; film in the browser fine; the APK's own way is tried with rec8)
-- O5: Lock screen: the light comes on, clock and cards glide in; unlocking brings the home screen forward (owner, 30 Dec) (Sent by air without phone tests, as ordered)
-- O6: Search, groups, app menu, pop-ups, Settings: grow out of what was touched, and back (owner, 30 Dec) (Sent by air without phone tests, as ordered)
-- S2: An app without a Home screen icon has a symbol too: bar, pill, card, Notification Center, lock screen (right in the pill, the card and the bar; Notification Center and lock screen are tried once more)
 - V3: Calculator button: “The phone could not do that.” (the test tapped beside it)
 - V4: That message pushes the whole Control Center down (the test tapped beside it)
 - V10: An app opened from the App Library slides in from the right (the slow phone took the test's swipe for a long press; repeated with rec8)
