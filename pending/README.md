@@ -21,7 +21,7 @@ and does nothing until this is in: `IconsPopup.tsx`, `VolumePanel.tsx`, the swit
   Keep the one that works and delete the other.
 - Asked for again within 0.45 s of being closed, the phone's own list stayed in front: looked at once more
   (`RecentApps.lookAgain`). Until then `src/phoneRecents.ts` covers it from JavaScript, about 0.2 s later.
-- The question before a recording comes over the app it is asked in, not over the home screen (`taskAffinity`).
+- Screen record without a switch in the quick settings says so, in place of Android's "share your screen" (`QuickTap.kt`).
 
 ## In the APK of 30 Dec, 7:37 am (fingerprint 06d51865)
 

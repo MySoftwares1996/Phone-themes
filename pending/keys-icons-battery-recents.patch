@@ -260,6 +260,26 @@ index 1f57806..07775ed 100644
        pulledAt = SystemClock.uptimeMillis()
        android.util.Log.i("PhoneThemes", "Opening the $panel centre")
        runCatching {
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/QuickTap.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/QuickTap.kt
+index 1fc3cbc..4d806d3 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/QuickTap.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/QuickTap.kt
+@@ -373,13 +373,8 @@ object QuickTap {
+         Log.w(TAG, "Quick tap: no switch called ${names.first()} among: ${seen.take(30).joinToString(" | ")}")
+         // Android's panel is not left standing in front of the theme's.
+         finish(service)
+-        if (id == "record") {
+-          // No recorder switch: the app's own recorder, which Android asks about first.
+-          runCatching { service.startActivity(Intent(service, RecordConsentActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+-        } else {
+-          // Said, so that it does not look like a press that did nothing.
+-          Toast.makeText(service, "Switch not found here. Add it to the phone's quick settings.", Toast.LENGTH_SHORT).show()
+-        }
++        // Said, so that it does not look like a press that did nothing.
++        Toast.makeText(service, if (id == "record") "Add “Screen recording” to the phone’s quick settings first." else "Switch not found here. Add it to the phone's quick settings.", Toast.LENGTH_LONG).show()
+       }
+     }.onFailure {
+       end(service)
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentApps.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentApps.kt
 index b664dfe..aa2d286 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentApps.kt
