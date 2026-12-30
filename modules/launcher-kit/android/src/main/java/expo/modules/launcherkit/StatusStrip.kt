@@ -333,6 +333,8 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
   @SuppressLint("ViewConstructor")
   private inner class Pad : View(service) {
     override fun onTouchEvent(e: MotionEvent): Boolean {
+      // What this may open is no list of recent apps.
+      RecentApps.noteTouch()
       if (e.actionMasked == MotionEvent.ACTION_UP) performClick()
       island.touch(e)
       return true

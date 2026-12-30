@@ -173,6 +173,8 @@ class VolumeKeys(private val service: AccessibilityService) {
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
+      // What this may open is no list of recent apps.
+      RecentApps.noteTouch()
       when (e.actionMasked) {
         MotionEvent.ACTION_OUTSIDE -> {
           main.removeCallbacks(hide)

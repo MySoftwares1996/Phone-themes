@@ -5,6 +5,22 @@ patches: `git apply pending/<name>.patch`, then delete the file.
 
 Nothing is parked at the moment.
 
+## The phone's own recent apps still came first (the owner's film of 30 Dec, 2:00 pm; in the APK after that of run 52712876248)
+
+What the film shows, on ColorOS with gestures (`navigation_mode` is 2: the theme's own line at the foot is drawn): neither the home screen nor the
+strip at the foot (`HomeEdge`) follows the finger, not once in four tries. The phone's list fades in as the finger rests and stood there for 0.1 to
+0.4 seconds before ours came. So the phone keeps the finger to itself, or takes it as it comes down; which of the two is not known. Android lets no app
+switch the phone's list off. **Not tried on a phone:**
+- The home screen's picture and the newest apps are made ready while it rests (`RecentApps.rests`).
+- At the first sign that the home screen goes (it loses the focus, it pauses, a window comes over it, the phone names its list) that
+  picture lies over everything at once (`cover`), looks like the home screen itself, and our cards rise out of it. If something else came, it goes.
+- Out of an app our list covers the phone's within 60 ms, no longer only after the apps were read.
+- A finger that the phone takes as it comes down is no longer forgotten: what was made ready for it stays for 2.6 seconds (`lost`).
+- `recentsTune` by air update: `focus`, `cover`, `ready` (false: without it), `look` (ms until the picture goes if nothing is known).
+- In a problem report: `recents: the strip at the foot hears a finger`, `the phone took the finger … ms after it came down`, `the home
+  screen went without a finger on it: …`. They tell which of the two it is, and which sign comes first.
+- Also in the film, open: on the way home out of the phone's Settings an empty blue screen stood for 1.7 seconds, while the old Stop was still busy.
+
 ## In the APK of 30 Dec, about 3 pm (approved by the owner: "if apk is required you should start apk build")
 
 Checked by the computer alone (types, lint, tests, bundle, Kotlin compiled, `RecorderCard` tried with the places of the film). **None of it was

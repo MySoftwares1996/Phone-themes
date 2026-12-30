@@ -270,6 +270,7 @@ internal object HomeEdge {
       runCatching { to.dispatchTouchEvent(same) }
       same.recycle()
     }
+    Log.i(TAG, "recents: the strip lies over the home screen")
     page = WeakReference(home)
     layout = ViewTreeObserver.OnGlobalLayoutListener { heed(home) }.also(foot.viewTreeObserver::addOnGlobalLayoutListener)
     focus = ViewTreeObserver.OnWindowFocusChangeListener { heed(home) }.also(foot.viewTreeObserver::addOnWindowFocusChangeListener)

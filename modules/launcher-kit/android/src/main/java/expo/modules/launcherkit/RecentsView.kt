@@ -196,6 +196,13 @@ internal class RecentsView(context: Context, private val owner: Owner, private v
     wake()
   }
 
+  /** Nothing is to be seen of what lies under it, from the first moment. */
+  fun hides() {
+    veil.put(1f)
+    back.put(1f)
+    wake()
+  }
+
   /** The finger was lifted before it had rested: all is as it was. */
   fun comeBack(then: () -> Unit) {
     leaving = true

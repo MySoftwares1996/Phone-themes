@@ -62,6 +62,7 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
 
   /** The home screen. It lies behind everything, so Android hardly ever lets it go. */
   private var home: WeakReference<Activity>? = null
+  val homePage: Activity? get() = home?.get()?.takeUnless { it.isFinishing || it.isDestroyed }
 
   private fun seen(activity: Activity, now: Boolean) {
     up.removeAll { it.get().let { own -> own == null || own === activity } }
@@ -131,7 +132,10 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
     page.setTag(R.id.launcherkit_bar_followed, true)
     activity.window.callback?.let { activity.window.callback = Look(it, WeakReference(activity), activity.javaClass.simpleName == "MainActivity") }
     if (activity is PanelActivity) return
-    page.viewTreeObserver.addOnWindowFocusChangeListener { if (strip?.working == true) settle(activity) }
+    page.viewTreeObserver.addOnWindowFocusChangeListener {
+      if (strip?.working == true) settle(activity)
+      if (activity.javaClass.simpleName == "MainActivity") runCatching { RecentApps.homeFocus(activity, it) }
+    }
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
     val screen = WeakReference(activity)
     runCatching {
@@ -163,6 +167,7 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) over = false
         Launching.touched(event)
         if (event.actionMasked == MotionEvent.ACTION_DOWN && screen != null && !RecentApps.atEdge(screen, event)) RecentApps.noteTouch()
+        if (home && (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL)) RecentApps.rests()
         strip?.finger(event)
         if (home && screen != null) RecentApps.finger(screen, event) { stop(event) }
         // A centre was pulled down with a second finger while this one rested on the page: lifted, it would still press what

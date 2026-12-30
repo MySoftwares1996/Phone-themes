@@ -258,6 +258,7 @@ object RecentsOverride {
   }
 
   fun onEvent(context: LockScreenService, event: AccessibilityEvent) {
+    if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) return RecentApps.windowCame(context)
     if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
     val from = event.packageName?.toString() ?: return
     if (from == context.packageName) return
