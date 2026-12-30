@@ -4,16 +4,15 @@
 
 **36 of 49 passed**, 0 failed, 5 repaired and to be tried again, 5 being tested, 3 waiting.
 
-- Now: Bulk run of rec9 on the virtual phone: soft, lock, recents, again, from_app, opening, switch, then 12 minutes of random use
-- Test version: rec9 (code of 30 Dec, 5:25 am), on one virtual phone
+- Now: rec10 is built and runs: soft, switch, lock, opening, then 12 minutes of random use (r10.log). rec9 found one real fault: a flight mode press given up too early on a slow phone; repaired
+- Test version: rec10 (code of 30 Dec, 6:05 am), on one virtual phone
 
 ## Next steps
 
-1. Results of rec9 (r9.log): recents, from_app, opening, switch, then random use
-2. By itself after that: build rec10 (last repair), then soft and lock once more (r10.log)
-3. All passed: bash scripts/check.sh, start android-apk.yml on this branch, send the owner its link at once
-4. Owner’s yes on the softer look: git apply pending/softer-look.patch, check, send by air update once the new APK is installed
-5. Send the file TESTING.md
+1. Results of rec10 (r10.log, stress9.log)
+2. All passed: bash scripts/check.sh, start android-apk.yml on this branch, send the owner its link at once
+3. Owner’s yes on the softer look: git apply pending/softer-look.patch, check, send by air update once the new APK is installed
+4. Send the file TESTING.md
 
 ## Computer checks
 

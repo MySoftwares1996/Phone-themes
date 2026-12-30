@@ -128,7 +128,7 @@ def opening():
         home(); time.sleep(1.5); note(name); tap(x,y); r=changes(26,4); [b.add(im,f'{name} {t:.1f}s') for t,im in pick(r,13)]; until(lambda: who in top() and 'MainActivity' not in top() and not ours(),90); said(); says(who in top() and 'MainActivity' not in top() and not ours(),f'{name} opens',top())
         if who: im=look(); says(light(im,X,420,20)>150,'the phone app is light, as the phone is',round(light(im,X,420,20)))
     # Out of the App Library.
-    home(); time.sleep(1); a=look(); sh(f'input swipe {180*3} {600*3} {180*3} {200*3} 300'); im=b.add(still(20,1.5,a),'App Library'); note('App Library'); a=look(); tap(75,230); r=changes(26,4); [b.add(im,f'library {t:.1f}s') for t,im in pick(r,9)]; until(lambda: 'MainActivity' not in top() and not ours(),90); said(); says('MainActivity' not in top() and not ours(),'an app opens out of the App Library',top())
+    home(); time.sleep(1); a=look(); sh(f'input swipe {180*3} {600*3} {180*3} {200*3} 300'); im=b.add(still(20,1.5,a),'App Library'); note('App Library'); a=look(); tap(61,157); r=changes(26,4); [b.add(im,f'library {t:.1f}s') for t,im in pick(r,9)]; until(lambda: 'MainActivity' not in top() and not ours(),90); said(); says('MainActivity' not in top() and not ours(),'an app opens out of the App Library',top())
     home(); b.save()
 def centres():
     b=Sheet('rec-centre',9); home(); time.sleep(1); note('centres')
@@ -143,17 +143,17 @@ def quick(x,y):
     sh(f'input tap {int(x*3)} {int(y*3)}')
 def switch():
     """Flight mode, pressed in the phone's own panel under a picture of the page: that panel is never seen, the button is lit at once and says how it stands."""
-    b=Sheet('rec-switch',9); home(); centre('controls'); im=still(8,1.5); b.add(im,'open'); on=lambda: sh('settings get global airplane_mode_on').strip()
+    b=Sheet('rec-switch',9); home(); a=look(); centre('controls'); until(lambda: 'PanelActivity' in top(),30); im=still(30,2.5,a); b.add(im,'open'); on=lambda: sh('settings get global airplane_mode_on').strip()
     for name,want in (('on','1'),('off','0')):
         note('flight mode '+name); a=look(); quick(*FLIGHT); r=changes(26,6); [b.add(im,f'{name} {t:.1f}s') for t,im in pick(r,12)]
-        says(until(lambda: on()==want,20),f'flight mode {name}',on()); said('Quick tap',12)
+        says(until(lambda: on()==want,45),f'flight mode {name}',on()); said('Quick tap',12)
         # The lower half of the page never changes: the panel under the picture would show there.
         low=lambda im: im.crop((60,1900,1020,2200)).resize((48,15)).convert('L'); worst=max((max(ImageChops.difference(low(a),low(im)).getdata()) for _,im in r),default=0); says(worst<40,'the phone’s own panel is never seen',worst)
-        says('PanelActivity' in top(),'the centre is in front again',top()[-40:]); b.add(look(),'at rest')
+        says(until(lambda: 'PanelActivity' in top(),30),'the centre is in front again',top()[-40:]); b.add(look(),'at rest')
     note('two presses one after the other'); quick(*FLIGHT); time.sleep(.4); quick(*FLIGHT); r=changes(40,8); [b.add(im,f'twice {t:.1f}s') for t,im in pick(r,8)]; said('Quick tap',12)
-    says('PanelActivity' in top(),'after two quick presses the centre is in front',top()[-40:]); print('    flight mode is now',on()); b.add(look(),'after two')
+    says(until(lambda: 'PanelActivity' in top(),45),'after two quick presses the centre is in front',top()[-40:]); print('    flight mode is now',on()); time.sleep(15); b.add(look(),'after two')
     # Nothing is left over the screen: Back closes the centre.
-    sh('input keyevent KEYCODE_BACK'); says(until(lambda: 'MainActivity' in top(),20),'and it still closes',top()[-40:]); sh('cmd connectivity airplane-mode disable')
+    sh('input keyevent KEYCODE_BACK'); says(until(lambda: 'MainActivity' in top(),45),'and it still closes',top()[-40:]); sh('cmd connectivity airplane-mode disable')
     home(); b.save()
 FLIGHT=(52,137); CALC=(127,579)
 def buttons():

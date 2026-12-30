@@ -11,6 +11,7 @@ import android.graphics.Rect
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import android.view.Display
@@ -86,9 +87,10 @@ object QuickTap {
   private const val CLOSES = 5
   /** So many presses are remembered while one is being done. */
   private const val MOST_WAITING = 4
-  /** Android has given its picture of the screen by then, and the whole of it is over by [ALL_MS]. */
+  /** Android has given its picture of the screen by then, or the window's own is taken. */
   private const val ANSWER_MS = 3000L
-  private const val ALL_MS = 9000L
+  /** So long after its last step a press is taken for lost. A busy phone may need long for all of them. */
+  private const val LOST_MS = 5000L
   /** By this look every page has been seen, and the first one is back: whatever goes by the name there is pressed. */
   private const val LAST_PAGE_TRY = 12
 
@@ -101,6 +103,9 @@ object QuickTap {
    */
   private var busy = false
   private val waiting = ArrayDeque<() -> Unit>()
+
+  /** The mark of what is to be done if a press gets lost. */
+  private val LOST = Any()
 
   /** Counts the presses: what comes too late for one is not for the next. */
   private var turn = 0
@@ -125,14 +130,11 @@ object QuickTap {
     // A cover from the press before has just lost its timer with the rest.
     uncover(service)
     val at = ++turn
-    // Should Android never answer: the next press is not to wait for ever.
-    val unanswered = Runnable { end(service) }
-    main.postDelayed(unanswered, ANSWER_MS)
-    picture(service, screen) { shot ->
-      if (at != turn) return@picture
-      main.removeCallbacks(unanswered)
-      // It never stays longer than this, whatever happens.
-      main.postDelayed({ if (at == turn) end(service) }, ALL_MS)
+    var answered = false
+    fun go(shot: Bitmap) {
+      if (answered || at != turn) return
+      answered = true
+      goesOn(service)
       picture = shot
       raised = false
       opened = false
@@ -147,6 +149,23 @@ object QuickTap {
         }
       }, DRAW_MS)
     }
+    goesOn(service, ANSWER_MS + LOST_MS)
+    main.postDelayed({ if (!answered && at == turn) copy(service, screen, ::go) }, ANSWER_MS)
+    picture(service, screen, ::go)
+  }
+
+  /** One step further. Should the next one never come, the picture is not to stay, nor the next press to wait, for ever. */
+  private fun goesOn(service: AccessibilityService, most: Long = LOST_MS) {
+    // Over already: there is nothing to wait for.
+    if (!busy) return
+    main.removeCallbacksAndMessages(LOST)
+    main.postAtTime({
+      Log.w(TAG, "Quick tap: given up")
+      // Android's panel is not left standing in front of the theme's.
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) runCatching { service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE) }
+      TopSwipe.stopAllowingSystem()
+      end(service)
+    }, LOST, SystemClock.uptimeMillis() + most)
   }
 
   /** One page along in Android's panel, over the switches and well below its sliders. */
@@ -263,6 +282,8 @@ object QuickTap {
   /** Done, or given up: the picture goes, and the next press has its turn. */
   private fun end(service: AccessibilityService) {
     turn++
+    // No step of this one is left to be done without its picture.
+    main.removeCallbacksAndMessages(null)
     uncover(service)
     busy = false
     asks.post { if (!busy) waiting.removeFirstOrNull()?.invoke() }
@@ -295,6 +316,11 @@ object QuickTap {
   }
 
   private fun look(service: AccessibilityService, id: String, names: List<String>, tries: Int, early: Int = 0) {
+    lookOnce(service, id, names, tries, early)
+    goesOn(service)
+  }
+
+  private fun lookOnce(service: AccessibilityService, id: String, names: List<String>, tries: Int, early: Int) {
     runCatching {
       TopSwipe.allowSystem()
       if (!raised && roots(service).isNotEmpty()) raise(service)
@@ -382,6 +408,11 @@ object QuickTap {
    * the switch did (seen on ColorOS with the hotspot): it is asked again until the panel has gone, under the picture.
    */
   private fun finish(service: AccessibilityService, turn: Int = 0) {
+    putAway(service, turn)
+    goesOn(service)
+  }
+
+  private fun putAway(service: AccessibilityService, turn: Int) {
     runCatching {
       val up = open(service)
       if (turn > 0 && (!up || turn >= CLOSES)) {
