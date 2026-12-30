@@ -1,0 +1,91 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { registerRootComponent } from 'expo';
+import { useState } from "react";
+import { useInstalledApps } from "./src/hooks/useInstalledApps";
+import { AppRegistry, Pressable, Text, View } from 'react-native';
+import { LauncherSettingsProvider } from './src/settings/LauncherSettings';
+import { Fake } from './src/widgets/fake';
+import { WidgetView } from './src/widgets/widgets';
+import { GAP, heightFactor, ICON_ROW, stepsFor, WIDGET_INFO } from './src/widgets/widgetLayout';
+
+Ionicons.loadFont?.().catch(() => {});
+const now = Date.now(); const H = 3600e3; const day = (n: number) => new Date(now + n * 24 * H).toISOString().slice(0, 10);
+const APP = 'com.google.android.deskclock';
+const hours = [0, 1, 2, 3, 4].map((h) => ({ hour: (15 + h) % 24, temp: 31 - h, code: h, day: h < 3 }));
+const call = (i: number, name: string | null, type: string) => ({ id: `${i}`, number: '+91 5555 01234' + i, name, type, date: now - i * 5 * H });
+const person = (i: number, name: string) => ({ id: `${i}`, name, starred: true, number: '555 012' + i });
+const CASES: [string, string, any, any?][] = [
+  ['clock', 'clock', {}],
+  ['weather loading', 'weather', { weather: { kind: 'loading' } }],
+  ['weather permission', 'weather', { weather: { kind: 'needs-permission' } }],
+  ['weather no location', 'weather', { weather: { kind: 'no-location' } }],
+  ['weather error', 'weather', { weather: { kind: 'error' } }],
+  ['weather', 'weather', { weather: { kind: 'ready', weather: { place: 'Visakhapatnam', temp: 31, high: 33, low: 24, code: 2, at: now, day: true, hours, tomorrow: 32 } } }],
+  ['weather, old, cold', 'weather', { weather: { kind: 'ready', weather: { place: 'San Francisco International', temp: -12, high: -8, low: -21, code: 85, at: now - 5 * H, day: false, hours, tomorrow: -10 } } }],
+  ['calendar permission', 'calendar', { calendar: { kind: 'needs-permission' } }],
+  ['calendar none', 'calendar', { calendar: { kind: 'ready', event: null } }],
+  ['calendar today', 'calendar', { calendar: { kind: 'ready', event: { title: 'Team meeting with the whole group', begin: now + H, end: now + 2 * H, allDay: false } } }],
+  ['calendar tomorrow', 'calendar', { calendar: { kind: 'ready', event: { title: 'Birthday of Ramesh', begin: now + 24 * H, end: now + 48 * H, allDay: true } } }],
+  ['music access', 'music', { music: { access: false, playing: null } }],
+  ['music nothing', 'music', { music: { access: true, playing: null }, last: null }],
+  ['music resume', 'music', { music: { access: true, playing: null }, last: { packageName: APP, title: 'Song 1 with a rather long name' } }],
+  ['music playing', 'music', { music: { access: true, playing: { packageName: APP, title: 'Naatu Naatu (From “RRR”)', artist: 'Rahul Sipligunj, Kaala Bhairava', playing: true, art: null } } }],
+  ['battery', 'battery', { battery: { batteryLevel: 64, charging: false, buds: null, hoursLeft: 9 } }],
+  ['battery, buds', 'battery', { battery: { batteryLevel: 100, charging: true, buds: 55, hoursLeft: null } }],
+  ['suggested', 'suggested', {}],
+  ['notes empty', 'notes', { stored: '' }],
+  ['notes', 'notes', { stored: 'Milk and curd\n[ ] Eggs\n[x] Bread\nCall the plumber about the kitchen tap before Friday\nPay the electricity bill\nBook the train tickets\nWater the plants' }],
+  ['weight none', 'weight', { stored: [] }],
+  ['weight', 'weight', { stored: [7, 6, 5, 4, 3, 2, 1, 0].map((n) => ({ day: day(-n), kg: 78 - n * 0.3 })) }],
+  ['app', 'app', {}, { app: APP }],
+  ['app gone', 'app', {}, { app: 'com.none' }],
+  ['worldclock', 'worldclock', {}],
+  ['photos none', 'photos', {}],
+  ['favourites permission', 'favourites', { people: null }],
+  ['favourites none', 'favourites', { people: [] }],
+  ['favourites', 'favourites', { people: [person(1, 'Lakshmi Narayana'), person(2, 'Amma'), person(3, 'Venkata Subrahmanyam'), person(4, 'Ravi')] }],
+  ['calls permission', 'calls', { calls: null }],
+  ['calls none', 'calls', { calls: [] }],
+  ['calls', 'calls', { calls: [call(1, 'Amma', 'missed'), call(2, null, 'incoming'), call(3, 'Venkata Subrahmanyam', 'outgoing'), call(4, 'Ravi', 'declined'), call(5, 'Office reception desk', 'missed'), call(6, 'Amma', 'incoming'), call(7, null, 'missed')] }],
+  ['countdown none', 'countdown', { stored: { title: '', date: '', repeat: 'none' } }],
+  ['countdown', 'countdown', { stored: { title: 'Sankranti holidays at home', date: day(125), repeat: 'year' } }],
+  ['countdown today', 'countdown', { stored: { title: 'Exam', date: day(0), repeat: 'none' } }],
+  ['steps permission', 'steps', { steps: { count: null, supported: true, needsPermission: true } }],
+  ['steps counting', 'steps', { steps: { count: null, supported: true, needsPermission: false } }],
+  ['steps', 'steps', { steps: { count: 6234, supported: true, needsPermission: false } }],
+  ['steps goal', 'steps', { steps: { count: 14321, supported: true, needsPermission: false } }],
+  ['shortcuts', 'shortcuts', {}],
+];
+const UNITS = [70, 84, 100, 125, 155];
+
+function Sheet() {
+  const [at, setAt] = useState(0); const { apps } = useInstalledApps() as any;
+  const [name, type, fake, more] = CASES[at] as any; const info = (WIDGET_INFO as any)[type]; const steps = stepsFor(type) as string[];
+  const cards: any[] = [];
+  for (const size of info.sizes) for (const step of size === 'large' ? [undefined] : [undefined, ...steps.filter((x) => x === 'short')]) for (const u of UNITS) {
+    const f = heightFactor(type, size, step as any); const w = size === 'small' ? u : u * 2 + GAP; const h = type === 'shortcuts' ? ICON_ROW : f >= 2 ? u * 2 + GAP : u * f;
+    cards.push({ key: `${size}${step}${u}`, size, step, w, h, name: `${size[0]} ${u}${step ? ' ' + step : ''}` });
+  }
+  if (['music', 'battery', 'weather', 'calendar', 'steps', 'favourites', 'calls'].includes(type)) for (const u of [84, 155]) cards.push({ key: `line${u}`, size: 'medium', line: true, w: u * 2 + GAP, h: 60, name: `line ${u}` });
+  const pack = apps.slice(0, 4).map((a) => a.packageName);
+  return (
+    <Pressable accessibilityLabel={`sheet ${at + 1} of ${CASES.length}: ${name}`} onPress={() => setAt((n) => (n + 1) % CASES.length)} onLongPress={() => setAt(0)} style={{ flex: 1, backgroundColor: '#4a1620' }}>
+      <View pointerEvents="none" style={{ width: 720, height: 1580, transform: [{ scale: 0.5 }], transformOrigin: 'top left', paddingTop: 96, paddingLeft: 14 }}>
+        <Text style={{ color: '#fff', fontSize: 24, fontWeight: '700' }}>{`${at + 1}/${CASES.length} ${name}`}</Text>
+        <Fake.Provider value={fake} key={at}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignItems: 'flex-start' }}>
+            {cards.map((c) => (
+              <View key={c.key}>
+                <Text style={{ color: '#ffb', fontSize: 13 }}>{c.name}</Text>
+                <WidgetView widget={{ id: `sheet-${c.key}`, type, size: c.size, step: c.step, apps: pack, ...more } as any} width={c.w} height={c.h} line={c.line} active apps={apps} />
+              </View>
+            ))}
+          </View>
+        </Fake.Provider>
+      </View>
+    </Pressable>
+  );
+}
+const Root = () => (<LauncherSettingsProvider><Sheet /></LauncherSettingsProvider>);
+registerRootComponent(Root);
+for (const n of ['lockscreen', 'panel', 'Dialer', 'InCall']) AppRegistry.registerComponent(n, () => () => null);

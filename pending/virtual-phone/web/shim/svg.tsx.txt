@@ -1,0 +1,10 @@
+import { createElement } from 'react';
+import { StyleSheet } from 'react-native-web';
+const tag = (t: string) => ({ children, style, onPress, ...p }: any) => createElement(t, { ...p, style: style ? StyleSheet.flatten(style) : undefined }, children);
+const Svg = ({ children, style, width, height, ...p }: any) => { const { transform, ...f }: any = StyleSheet.flatten(style) ?? {}; return createElement('svg', { ...p, width: width ?? f.width, height: height ?? f.height, style: { display: 'block', flexShrink: 0, ...f } }, children); };
+export default Svg;
+export { Svg };
+// A path may be moved by x and y on the phone; the browser knows only `transform` for it.
+const Drawn = tag('path');
+export const Path = ({ x, y, ...p }: any) => createElement(Drawn as any, x || y ? { ...p, transform: `translate(${x ?? 0} ${y ?? 0})` } : p);
+export const Circle = tag('circle'), Rect = tag('rect'), Defs = tag('defs'), LinearGradient = tag('linearGradient'), RadialGradient = tag('radialGradient'), Stop = tag('stop'), G = tag('g'), Mask = tag('mask'), Line = tag('line'), Ellipse = tag('ellipse'), ClipPath = tag('clipPath'), Text = tag('text');

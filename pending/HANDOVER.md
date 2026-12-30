@@ -73,6 +73,25 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
   speed).
 - **Rule of the owner since 30 December:** every change first as a preview, then their yes, then the code. No virtual phone unless the owner asks for it, as for the complete test of 30 Dec (see `AGENTS.md`).
 
+## The complete test
+
+The owner's job of 30 Dec ("Start the complete App testing from Scratch with emulator ... repeat loop until all succes", "start the 2 phones at a time", "speed up testing process but result should Quality only"), **paused by the owner
+at 9:20 pm** ("Start apk as of now complete with completed as of now items. After some time I will send continue then you should start where we stopped."). Then: "If I missed you should start continue testing 11:32pm today." (a reminder to this session is set for that). At "continue", or then: go on here, without new questions.
+
+- **How it runs.** Two virtual phones side by side (Android 16, 360 x 791 dp; ports 5556 = phone 1, 5558 = phone 2), no `/dev/kvm`, about 60 times slower than a real phone. Tools: `pending/virtual-phone/` (files ending in `.txt` lose that ending). `queue.sh <1|2>`
+  takes the lines of `$S/q-1.txt`, `$S/q-2.txt` one after the other: `log script.py part ...`, `fit <apk>`, `stop`. What was still waiting stands in `queue-1.txt` and `queue-2.txt`. Every part prints PASS or FAIL and leaves a sheet of pictures in `$S/snap/`.
+  `mk.sh <name>` is a full build, `js.sh <from.apk> <name>` a quick one (15 s) for repairs in TypeScript only. `web/allw.sh` draws every widget in every state and size in the browser (30 s) and lists what is cut; `allw/index.sheet.tsx` does the same on the phone.
+  `report/make.py` writes the owner's report page (a private page; its link is not in this repository) out of the logs.
+- **Passed:** first start and all permissions; every page and nearly every switch of Settings; all 15 widgets added, corner, moving, taking away, widgets of other apps; Control Center buttons, sliders, editor; Notification Center (group, swipe, Clear all, hidden words, blocked app, history,
+  rules, reminders); the pill (7 kinds stay small, a tap opens); the status bar's words on every page; wallpapers for home and lock screen each their own; own photo: the question which gallery, closed without a choice, a broken photo.
+- **Still to run:** the two queue files. Then `hist.py letin` (is in it), `w1.py photos` again with 110 s for "Photo 1 of 3", `w1.py quick unhost`, `wall.py zoom` again: **the photo stayed black for 40 s on the page "Move and zoom"** while the computer was busy with other work; the part that was cut
+  out of it was right, and the wallpaper came. See whether it is only slowness (`MoveAndZoom.tsx`; between the choice and the page nothing tells that it works either: a small sign would help). With one phone alone: `cc2.py opens` (Scan QR, Cast), `cc2.py switches record volume`, `lockt.py lockphoto`,
+  movements with `fit <apk> 1` (`t_rec.py`, `turns.py`, `renew.py`), then random use on both (`stress.py <seed> <minutes>`). The mended widgets once on the phone's sheet (`allwfast.py`), the small world clock and the Music widget on a full home screen.
+- **Mended so far:** top of `pending/README.md`.
+- **Cannot be tried here:** ColorOS itself (its recent apps, lock screen, recorder, galleries), a real Bluetooth device, real weather, smoothness.
+- **A wish that waits for the owner's answer:** Bluetooth sign with the device's battery in the status bar. The preview with three looks was sent (9 pm, `pending/preview/bluetooth-battery/`), asked: "which look do you want, 1, 2 or 3?" No code before the answer. `Names.bluetooth(context)` already gives
+  name and battery; `StatusReadings.kt` and `StatusStripView.right()` would draw it, with a switch "Bluetooth battery" in Settings, iPhone status bar. Native: needs an APK.
+
 ## Checked
 
 - `scripts/check.sh`: types, lint, all tests, bundle.

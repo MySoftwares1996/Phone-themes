@@ -1,0 +1,98 @@
+// All widgets in all states and sizes on one long page, and what of it is cut off or lies over something else.
+import './native';
+import { createRoot } from 'react-dom/client';
+import { Text, View } from 'react-native-web';
+import { CASES, UNITS } from './cases';
+const { WidgetView } = require('@app/src/widgets/widgets');
+const { Fake } = require('@app/src/widgets/fake');
+const { LauncherSettingsProvider } = require('@app/src/settings/LauncherSettings');
+const { GAP, heightFactor, ICON_ROW, stepsFor, WIDGET_INFO } = require('@app/src/widgets/widgetLayout');
+const w = window as any;
+const units: number[] = w.__units ?? UNITS;
+const only: RegExp | undefined = w.__pick && new RegExp(w.__pick);
+const apps = (w.__only ?? ['Clock']).slice(0, 8).map((label: string, i: number) => ({ packageName: i ? 'app.' + i : 'com.google.android.deskclock', label: i ? label : 'Clock', icon: null }));
+
+function Page({ at }: { at: number }) {
+  const [name, type, fake, more] = CASES[at] as any;
+  const info = WIDGET_INFO[type];
+  const steps = stepsFor(type) as string[];
+  const cards: any[] = [];
+  for (const size of info.sizes)
+    for (const step of size === 'large' ? [undefined] : [undefined, ...steps.filter((x) => x === 'short' || w.__steps)])
+      for (const u of units) {
+        const f = heightFactor(type, size, step as any);
+        const wide = size === 'small' ? u : u * 2 + GAP;
+        const h = type === 'shortcuts' ? ICON_ROW : f >= 2 ? u * 2 + GAP : u * f;
+        cards.push({ key: `${size}${step}${u}`, size, step, w: wide, h, name: `${size[0]} ${u}${step ? ' ' + step : ''}` });
+      }
+  if (['music', 'battery', 'weather', 'steps'].includes(type)) for (const u of [84, 155]) cards.push({ key: `line${u}`, size: 'medium', line: true, w: u * 2 + GAP, h: 60, name: `line ${u}` });
+  return (
+    <div data-page={name} style={{ width: 720, padding: 14, boxSizing: 'border-box', background: '#4a1620' }}>
+      <Text style={{ color: '#fff', fontSize: 24, fontWeight: '700' }}>{`${at + 1} ${name}`}</Text>
+      <Fake.Provider value={fake}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignItems: 'flex-start' }}>
+          {cards.map((c) => (
+            <View key={c.key}>
+              <Text style={{ color: '#ffb', fontSize: 13 }}>{c.name}</Text>
+              <div data-card={c.name} style={{ width: c.w, height: c.h, display: 'flex', flexDirection: 'column' }}>
+                <WidgetView widget={{ id: `sheet-${at}-${c.key}`, type, size: c.size, step: c.step, apps: apps.slice(0, 4).map((a: any) => a.packageName), ...more } as any} width={c.w} height={c.h} line={c.line} active apps={apps} />
+              </div>
+            </View>
+          ))}
+        </View>
+      </Fake.Provider>
+    </div>
+  );
+}
+
+createRoot(document.getElementById('root')!).render(
+  <LauncherSettingsProvider>
+    <div style={{ display: 'block' }}>{CASES.map((c, i) => (!only || only.test(c[0]) ? <Page key={i} at={i} /> : null))}</div>
+  </LauncherSettingsProvider>,
+);
+
+/** Every word that is not whole: cut with dots, over the card's edge, or over other words. */
+w.__look = () => {
+  const out: string[] = [];
+  for (const page of document.querySelectorAll('[data-page]'))
+    for (const card of page.querySelectorAll('[data-card]')) {
+      const box = card.getBoundingClientRect();
+      const said = (s: string) => out.push(`${page.getAttribute('data-page')} | ${card.getAttribute('data-card')} | ${s}`);
+      const leaves = [...card.querySelectorAll('div,span')].filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())) as HTMLElement[];
+      const rects = leaves.map((e) => {
+        const r = document.createRange();
+        r.selectNodeContents(e);
+        const q = r.getBoundingClientRect();
+        const o = e.getBoundingClientRect();
+        return { e, l: Math.max(q.left, o.left), t: Math.max(q.top, o.top), r: Math.min(q.right, o.right), b: Math.min(q.bottom, o.bottom), txt: e.textContent!.trim().slice(0, 34) };
+      });
+      for (const q of rects) {
+        const own = q.e.getBoundingClientRect();
+        const font = parseFloat(getComputedStyle(q.e).fontSize);
+        const slack = Math.max(2, font * 0.18);
+        if (q.e.scrollWidth > q.e.clientWidth + 1 && getComputedStyle(q.e).textOverflow === 'ellipsis') said(`"${q.txt}" cut with dots`);
+        else if (q.e.scrollHeight > q.e.clientHeight + 3) said(`"${q.txt}" more lines than fit`);
+        const far = [own.top - box.top, box.bottom - own.bottom, own.left - box.left, box.right - own.right];
+        if (far[0] < 4 || far[1] < 4 - slack || far[2] < 3 || far[3] < 2) said(`"${q.txt}" over the edge (${far.map((x) => x.toFixed(0)).join(' ')})`);
+        for (let p = q.e.parentElement; p && p !== card; p = p.parentElement) {
+          const s = getComputedStyle(p);
+          if (s.overflow !== 'hidden' && s.overflowY !== 'hidden') continue;
+          const o = p.getBoundingClientRect();
+          if (own.top < o.top - slack || own.bottom > o.bottom + slack) {
+            said(`"${q.txt}" cut by its frame`);
+            break;
+          }
+        }
+      }
+      for (let i = 0; i < rects.length; i++)
+        for (let j = i + 1; j < rects.length; j++) {
+          const a = rects[i];
+          const b = rects[j];
+          if (a.e.contains(b.e) || b.e.contains(a.e)) continue;
+          const x = Math.min(a.r, b.r) - Math.max(a.l, b.l);
+          const y = Math.min(a.b, b.b) - Math.max(a.t, b.t);
+          if (x > 2 && y > 4) said(`"${a.txt}" over "${b.txt}"`);
+        }
+    }
+  return out;
+};

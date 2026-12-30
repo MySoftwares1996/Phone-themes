@@ -1,0 +1,1 @@
+{"name":"web","private":true,"dependencies":{"@fontsource/comic-neue":"^6.0.0","@fontsource/roboto":"^6.0.1","@fontsource/roboto-condensed":"^6.0.1","esbuild":"^0.28.2","react-native-web":"^0.21.4"}}

@@ -15,6 +15,8 @@ class Reader:
     p=None; got=b''
     def start(s):
         if s.p: s.p.kill()
+        # One that was left behind holds the only place there is.
+        sh("pkill -f 'process / Eye[s]'",20)
         s.p=subprocess.Popen(ADB+['shell','CLASSPATH=/data/local/tmp/eyes.dex app_process / Eyes 2>/dev/null'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,bufsize=0); s.got=b''; s.line(60)
     def line(s,most):
         """The next line. (Read by hand: what lies in Python's own buffer, `select` does not see.)"""
@@ -26,17 +28,33 @@ class Reader:
             s.got+=more
         r,s.got=s.got.split(b'\n',1); return r.decode(errors='replace').rstrip('\r')
     def read(s,which='all'):
-        for go in range(3):
+        t0=time.time()
+        for go in range(8):
+            # A phone that is busy lets nobody in at first: later it does.
+            if go: time.sleep(min(2+3*go,15))
             try:
                 if not s.p or s.p.poll() is not None: s.start()
                 s.p.stdin.write((which+'\n').encode()); w,n=[],[]
                 while True:
                     f=s.line(60).split('\t')
-                    if f[0]=='end': return w,n
+                    if f[0]=='end':
+                        # A reader that has only just begun does not know the windows yet, nor does a busy phone.
+                        if w or time.time()-t0>25: return w,n
+                        time.sleep(.5); w,n=[],[]; s.p.stdin.write((which+'\n').encode()); s.p.stdin.flush(); continue
                     if f[0]=='w': w.append(f[1:])
                     elif f[0]=='n' and len(f)>=10: n.append(Node(f))
             except (TimeoutError,EOFError,BrokenPipeError,ValueError) as e: print('eye:',e,flush=True); s.p.kill(); s.p=None
         return [],[]
+    def tap(s,x,y):
+        """A tap in dp: down and up in one go."""
+        for go in range(6):
+            if go: time.sleep(min(2+3*go,15))
+            try:
+                if not s.p or s.p.poll() is not None: s.start()
+                s.p.stdin.write(f'tap {x*D} {y*D}\n'.encode()); s.p.stdin.flush()
+                while not s.line(60).startswith('end'): pass
+                return
+            except (TimeoutError,EOFError,BrokenPipeError) as e: print('eye:',e,flush=True); s.p.kill(); s.p=None
 R=Reader()
 def names(which='all'): return R.read(which)[1]
 def is_it(n,what):
@@ -77,7 +95,7 @@ def press(what,then=None,most=40,tries=3):
     n=rested(what,most)
     if not n: raise LookupError(f'not there: {what}')
     for go in range(tries):
-        tap(min(max(n.x,2),358),min(max(n.y,2),788))
+        R.tap(min(max(n.x,2),358),min(max(n.y,2),788))
         if then is None: return n
         g=wait(then,18)
         if g: return g
@@ -97,13 +115,16 @@ def scroll_to(what,turns=10,y0=600,y1=250,top=90,foot=700):
     for k in range(turns):
         n=find(what)
         if n and top<n.y<foot: return n
-        drag(180,y0,180,y1,700,250); time.sleep(1.2)
+        drag(180,y0,180,y1,500,200); time.sleep(.9)
     return find(what)
 def go_to(*way,most=40):
     """Rows of the pages of Settings one after another, wherever they stand on the page."""
     for w in way:
-        if not wait(w,6): scroll_to(w)
-        n=scroll_to(w); press(w,most=most); time.sleep(1.2)
+        wait(w,4); scroll_to(w); press(w,most=most)
+        # The page is there when its name stands at the top, beside the arrow.
+        there=lambda: any((n.text==w or n.text.startswith(w+' ')) and n.t<100*D and n.l>50*D and n.cls!='EditText' for n in names())
+        if not until(there,9,.2): press(w,most=most); until(there,9,.2)
+        time.sleep(.6)
 def back(): sh('input keyevent KEYCODE_BACK')
 def go_home(): sh('input keyevent KEYCODE_WAKEUP; input keyevent KEYCODE_HOME')
 def says(ok,what,more=''): print(f'{time.time()-T0:5.0f}s','PASS' if ok else 'FAIL',what,more,flush=True); FAILS.append(what) if not ok else None; return ok

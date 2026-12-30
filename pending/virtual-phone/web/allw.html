@@ -1,0 +1,9 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#4a1620}#root{display:block}:where(div[dir="auto"],span){flex-shrink:0}*{-webkit-font-smoothing:antialiased}</style></head><body><div id="root"></div><script>
+document.head.append(Object.assign(document.createElement('style'), { textContent: `@font-face{font-family:Ionicons;src:url(ion.ttf)}` + [300, 400, 500, 600, 700].map((w) => `@font-face{font-family:Roboto;font-weight:${w === 300 ? '100 300' : w};src:url(r${w}.woff2)}`).join('') }));
+const q = new URLSearchParams(location.search); window.__pick = q.get('pick'); if (q.get('units')) window.__units = q.get('units').split(',').map(Number); if (q.get('steps')) window.__steps = true;
+window.__phone = { dark: false, place: { latitude: 17.4, longitude: 78.5, place: 'My town' }, song: null, event: null }; window.__insets = { top: 40, bottom: 16, left: 0, right: 0 };
+window.__settings = { screen: 'home', themeMode: 'light', statusBar: 'off', launcherSettings: JSON.stringify({ version: 13, systemIcons: true, swipeHintSeen: true, wallpaper: 'glass-copper', homeCardDismissed: true }) };
+window.__only = ['Clock', 'Videos', 'Messages', 'Contacts', 'Phone', 'Mail', 'Friends', 'Calculator'];
+window.fetch = async () => ({ ok: false, json: async () => ({}) });
+const s = document.createElement('script'); s.src = 'allw.js'; document.body.append(s);
+</script></body></html>

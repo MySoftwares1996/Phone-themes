@@ -1,0 +1,5 @@
+import { View } from 'react-native-web';
+export const LinearGradient = ({ colors, locations, start = { x: 0.5, y: 0 }, end = { x: 0.5, y: 1 }, style, ...p }: any) => {
+  const a = (Math.atan2(end.y - start.y, end.x - start.x) * 180) / Math.PI + 90;
+  return <View {...p} style={[style, { backgroundImage: `linear-gradient(${a}deg, ${colors.map((c: any, i: number) => `${typeof c === 'string' ? c : '#888'} ${(locations ? locations[i] : i / (colors.length - 1)) * 100}%`).join(', ')})` } as any]} />;
+};

@@ -68,7 +68,7 @@ def lock():
     sh('input keyevent KEYCODE_SLEEP; sleep 5; input keyevent KEYCODE_WAKEUP; sleep 3'); im,m=shot('lock',3); say('     ',json.dumps(m)); ok(100<=m.get('wide',0)<=112,'The pill is on the lock screen',m); ok(edge(m,35),'With its light edge',m)
     sh(f'wm dismiss-keyguard; input swipe {W//2} {round(H*.93)} {W//2} {round(H*.25)} 300; sleep 3'); home()
 def swipes():
-    sh('for k in 1 2 3; do cmd notification post -t "Letter $k" tag$k "Words $k" >/dev/null; done; sleep 2'); home(3); swipe(70,3,90,420,300,6); im,m=shot('nc'); d=dump(); say('     ',[v[0][:30] for v in d][:24])
+    sh('for k in 1 2 3; do su 2000 cmd notification post -t "Letter $k" tag$k "Words $k" >/dev/null; done; sleep 2'); home(3); swipe(70,3,90,420,300,6); im,m=shot('nc'); d=dump(); say('     ',[v[0][:30] for v in d][:24])
     L=[v for v in d if re.search(r'Letter \d',v[0])]; ok(bool(L),'Notification Center opens and lists them',len(d))
     return d
 def there(): return sorted(set(re.findall(r'pkg=(\S+) user=\S+ id=(-?\d+)',sh('dumpsys notification | grep -oE "NotificationRecord\\(0x[0-9a-f]+: pkg=[^ ]+ user=[^ ]+ id=-?[0-9]+"'))))

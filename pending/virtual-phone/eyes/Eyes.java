@@ -3,6 +3,9 @@ import android.app.UiAutomation;
 import android.graphics.Rect;
 import android.os.HandlerThread;
 import android.os.Looper;
+import android.os.SystemClock;
+import android.view.InputDevice;
+import android.view.MotionEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
 import java.io.BufferedReader;
@@ -36,6 +39,16 @@ public class Eyes {
     for (int i = 0, m = n.getChildCount(); i < m; i++) walk(n.getChild(i), depth + 1);
   }
 
+  static void finger(UiAutomation ui, float x, float y) {
+    long t = SystemClock.uptimeMillis();
+    for (int k = 0; k < 2; k++) {
+      MotionEvent e = MotionEvent.obtain(t, t + 40 * k, k == 0 ? MotionEvent.ACTION_DOWN : MotionEvent.ACTION_UP, x, y, 1, 1, 0, 1, 1, 0, 0);
+      e.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+      ui.injectInputEvent(e, false);
+      e.recycle();
+    }
+  }
+
   public static void main(String[] args) throws Exception {
     Looper.prepareMainLooper();
     HandlerThread thread = new HandlerThread("eyes");
@@ -44,6 +57,8 @@ public class Eyes {
     UiAutomation ui = (UiAutomation) UiAutomation.class.getDeclaredConstructor(Looper.class, Class.forName("android.app.IUiAutomationConnection")).newInstance(thread.getLooper(), link);
     UiAutomation.class.getDeclaredMethod("connect", int.class).invoke(ui, UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
     AccessibilityServiceInfo info = ui.getServiceInfo();
+    // As a screen reader sees it: not what is hidden from those (the home screen behind Settings).
+    info.flags &= ~AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS;
     info.flags |= AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS | AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;
     ui.setServiceInfo(info);
     System.out.println("ready");
@@ -52,6 +67,14 @@ public class Eyes {
       long t0 = System.currentTimeMillis();
       out = new StringBuilder();
       count = 0;
+      if (line.startsWith("tap ") || line.startsWith("type ")) {
+        // Down and up in one go: a busy phone hears of a real finger's lifting late, and takes a tap for a press that is held.
+        String[] a = line.split(" ", 3);
+        if (a[0].equals("tap")) finger(ui, Float.parseFloat(a[1]), Float.parseFloat(a[2]));
+        System.out.println("end\t0 ms\t0 nodes");
+        System.out.flush();
+        continue;
+      }
       try {
         UiAutomation.class.getMethod("clearCache").invoke(ui);
       } catch (Throwable e) { /* not there */ }

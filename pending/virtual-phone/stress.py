@@ -35,6 +35,8 @@ def act():
     if k<.86: sh('input keyevent KEYCODE_APP_SWITCH; sleep 3; input keyevent KEYCODE_HOME'); return 'recents, home'
     if k<.93: sh('dumpsys battery set ac 1; dumpsys battery set status 2; sleep 2; dumpsys battery unplug; dumpsys battery set status 3'); return 'charger in and out'
     sh('input keyevent KEYCODE_SLEEP; sleep 2; input keyevent KEYCODE_WAKEUP'); return 'off and on'
+def crashes(): return int(sh("logcat -b crash -d | grep -c 'Process: com.phonethemes'") or 0)
+CR=crashes()
 bar=BAR
 say('bar',bar,'seed',seed); bad=0; n=0
 while time.time()-T<minutes*60:
@@ -53,4 +55,6 @@ while time.time()-T<minutes*60:
         say(f'#{n} {what} -> {t.split("/")[-1][-28:]} OFF by {d}: bar {a[0]} {a[2]} page {b[0]} {b[2]}')
         print(sh("logcat -d -s PhoneThemes | tail -6"),flush=True)
     elif n%8==0: say(f'#{n} fine so far, last {what}')
+gone=crashes()-CR
 say(f'{n} steps, {bad} wrong')
+print(f'{time.time()-T:5.0f}s','PASS' if not bad and not gone else 'FAIL',f'random: {n} steps, {bad} wrong, {gone} crashes',flush=True); print('done',[] if not bad and not gone else ['random'])

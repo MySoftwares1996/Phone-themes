@@ -1,0 +1,68 @@
+<!DOCTYPE html><meta charset="utf-8"><style>
+@font-face{font-family:Roboto;font-weight:400;src:url(outb/r400.woff2)}@font-face{font-family:Roboto;font-weight:500;src:url(outb/r500.woff2)}@font-face{font-family:Roboto;font-weight:600;src:url(outb/r600.woff2)}@font-face{font-family:Roboto;font-weight:700;src:url(outb/r700.woff2)}
+body{margin:0;width:800px;background:#F1EFF4;color:#1b1a20;font-family:Roboto;padding:30px 30px 36px;box-sizing:border-box}
+h1{font-size:33px;margin:0 0 4px;letter-spacing:-.4px}h2{font-size:25px;margin:34px 0 3px}p{font-size:19px;margin:0;color:#5b5866;line-height:1.4}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:16px 20px;margin-top:20px}
+.h{font-weight:700;font-size:22px}.h small{display:block;font-weight:400;font-size:17px;color:#5b5866;margin-top:1px}
+.s{position:relative;height:216px;border-radius:26px 26px 0 0;overflow:hidden;background:#000}.s img{width:360px;display:block}.s canvas{position:absolute;left:0;top:0;width:360px;height:40px}
+.c{font-size:18px;margin:4px 0 6px 2px;color:#3b3945}
+.look{display:grid;grid-template-columns:210px 1fr;gap:14px;align-items:center;margin-top:14px}.look b{font-size:21px;display:block}.look span{font-size:17px;color:#5b5866;line-height:1.35;display:block;margin-top:2px}
+.look i{font-style:normal;display:inline-block;background:#1f7a3f;color:#fff;font-size:14px;font-weight:600;border-radius:9px;padding:2px 9px;margin-top:6px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.two canvas{width:254px;height:76px;border-radius:18px;display:block}
+.st{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-top:16px}.st div{font-size:16px;text-align:center;color:#3b3945;line-height:1.3}.st canvas{width:138px;height:64px;border-radius:16px;display:block;margin-bottom:7px}
+.p{height:560px;width:360px;border-radius:26px;overflow:hidden;position:relative;margin-top:16px}.p img{width:360px;display:block}.p canvas{position:absolute;left:0;top:0;width:360px;height:40px}
+.w{display:grid;grid-template-columns:360px 1fr;gap:26px}.w ul{margin:22px 0 0;padding-left:22px;font-size:19px;line-height:1.45;color:#2c2a33}.w li{margin-bottom:12px}
+</style>
+<h1>Status bar: Bluetooth with its battery</h1><p>It shows only while a Bluetooth device is connected. Names and numbers are made up.</p>
+<div class="g"><div class="h">Now</div><div class="h">New<small style="display:inline;margin-left:8px">earbuds connected</small></div>
+<div><div class="c">Home screen</div><div class="s"><img src="bt/home.png"><canvas data-bar="light"></canvas></div></div>
+<div><div class="c">Home screen</div><div class="s"><img src="bt/home.png"><canvas data-bar="light" data-look="a"></canvas></div></div>
+<div><div class="c">A light app</div><div class="s" style="height:150px"><img src="bt/settings.png"><canvas data-bar="dark"></canvas></div></div>
+<div><div class="c">A light app</div><div class="s" style="height:150px"><img src="bt/settings.png"><canvas data-bar="dark" data-look="a"></canvas></div></div>
+<div><div class="c">Lock screen</div><div class="s"><img src="bt/lock.png"><canvas data-bar="light" data-lock="1"></canvas></div></div>
+<div><div class="c">Lock screen</div><div class="s"><img src="bt/lock.png"><canvas data-bar="light" data-lock="1" data-look="a"></canvas></div></div></div>
+<h2>Three looks to choose from</h2><p>The right side of the bar, enlarged.</p>
+<div class="look"><div><b>1. Small battery</b><span>The sign, and a small battery beside it that empties</span><i>My advice</i></div><div class="two"><canvas data-big="a"></canvas><canvas data-big="a" data-ink="dark"></canvas></div></div>
+<div class="look"><div><b>2. Number</b><span>The sign and the percent; everything else a little smaller</span></div><div class="two"><canvas data-big="b"></canvas><canvas data-big="b" data-ink="dark"></canvas></div></div>
+<div class="look"><div><b>3. Picture of the device</b><span>Headphones, watch or car in place of the sign</span></div><div class="two"><canvas data-big="c"></canvas><canvas data-big="c" data-ink="dark"></canvas></div></div>
+<h2>What it tells you</h2>
+<div class="st"><div><canvas data-state="90"></canvas>Full</div><div><canvas data-state="50"></canvas>Half</div><div><canvas data-state="15"></canvas>Low: red at 20% or less</div><div><canvas data-state="none"></canvas>Device does not tell its battery</div><div><canvas data-state="off"></canvas>Nothing connected: as now</div></div>
+<h2>Where you switch it off</h2><p>Settings, iPhone status bar, Bluetooth battery.</p>
+<div class="w"><div class="p"><img src="bt/page.png"><canvas data-bar="dark" data-look="a"></canvas></div><ul><li>It is on from the start.</li><li>With earbuds and a watch at once, it shows the one that plays the sound.</li><li>In a call or a timer the pill gets wide. Bluetooth makes room then and comes back after it.</li></ul></div>
+<script>
+const INK = { light: '#fff', dark: '#111114' }, FAINT = .32, EMPTY = .38, BARS = [4.4, 6.6, 9, 11.6];
+const RUNE = new Path2D('M17.71 7.71 12 2h-1v7.59L6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 11 14.41V22h1l5.71-5.71-4.3-4.29 4.3-4.29zM13 5.83l1.88 1.88L13 9.59V5.83zm1.88 10.46L13 18.17v-3.76l1.88 1.88z');
+const PHONES = new Path2D('M12 3a9 9 0 0 0-9 9v7c0 1.1.9 2 2 2h4v-8H5v-1c0-3.87 3.13-7 7-7s7 3.13 7 7v1h-4v8h4c1.1 0 2-.9 2-2v-7a9 9 0 0 0-9-9z');
+const round = (c, x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); };
+const al = (c, a, f) => { c.save(); c.globalAlpha *= a; f(); c.restore(); };
+const text = (c, t, x, y, size, w, align = 'left') => { c.font = `${w} ${size}px Roboto`; c.textAlign = align; c.textBaseline = 'alphabetic'; c.fillText(t, x, y + size * .355); };
+const wide = (c, t, size, w) => { c.font = `${w} ${size}px Roboto`; return c.measureText(t).width; };
+function signal(c, x, mid) { BARS.forEach((t, i) => round(c, x + i * 4.7, mid + 5.8 - t, 3.2, t, 1)); }
+function wifi(c, cx, mid) { const foot = mid + 6.2; c.lineWidth = 2.5; c.strokeStyle = c.fillStyle; for (const r of [6.4, 10.3]) { c.beginPath(); c.arc(cx, foot, r, Math.PI * 1.25, Math.PI * 1.75); c.stroke(); } c.beginPath(); c.moveTo(cx, foot); c.arc(cx, foot, 3.8, Math.PI * 1.25, Math.PI * 1.75); c.fill(); }
+function battery(c, x, mid, ink, n) { const w = 27, h = 12.6, top = mid - h / 2; al(c, EMPTY, () => { c.save(); c.beginPath(); c.rect(x + w + 1.1, top, 2, h); c.clip(); c.beginPath(); c.ellipse(x + w + 1.1, mid, 1.5, 2.2, 0, 0, 7); c.fill(); c.restore(); }); al(c, .62, () => round(c, x, top, w, h, 4.1)); c.save(); c.beginPath(); c.rect(x, top, w * n / 100, h); c.clip(); round(c, x, top, w, h, 4.1); c.restore(); c.save(); c.fillStyle = ink === INK.dark ? '#fff' : '#0b0d10'; text(c, String(n), x + w / 2, mid, 10.8, 700, 'center'); c.restore(); }
+/** The device's own small battery, standing: solid as far as it is full, red when low. */
+function small(c, x, mid, n) { const w = 5.2, h = 10.6, top = mid - h / 2 + .7; c.save(); if (n <= 20) c.fillStyle = '#ff3b30'; al(c, EMPTY, () => { round(c, x, top, w, h, 1.5); round(c, x + 1.4, top - 1.7, 2.4, 1.1, .5); }); if (n >= 99) round(c, x + 1.4, top - 1.7, 2.4, 1.1, .5); c.beginPath(); c.rect(x, top + h * (1 - Math.max(n, 12) / 100), w, h); c.clip(); round(c, x, top, w, h, 1.5); c.restore(); }
+const drawing = (c, path, x, mid, size, left) => { c.save(); c.translate(x - left * size / 24, mid - size / 2); c.scale(size / 24, size / 24); c.fill(path); c.restore(); };
+/** Its width, and how it is drawn. */
+function device(c, look, n) {
+  if (n === 'off' || !look) return [0, () => {}];
+  if (look === 'b') { const w = wide(c, String(n), 11.5, 600); return [8.2 + 2.2 + w, (x, mid) => { drawing(c, RUNE, x, mid, 14.6, 5); text(c, String(n), x + 10.4, mid, 11.5, 600); }]; }
+  const sign = look === 'c' ? 12.4 : 7.9, more = n === 'none' ? 0 : 2.4 + 5.2;
+  return [sign + more, (x, mid) => { if (look === 'c') drawing(c, PHONES, x, mid, 16.4, 3); else drawing(c, RUNE, x, mid, 14.6, 5); if (more) small(c, x + sign + 2.4, mid, n); }];
+}
+function right(c, from, to, mid, ink, look, n) {
+  const [bw, bt] = device(c, look, n), many = bw ? 4 : 3; const all = 17.3 + 16.4 + 29.6 + bw; let gap = Math.min(12, (to - from - all) / (many - 1)), k = 1;
+  if (gap < 4) { k = (to - from - 4 * (many - 1)) / all; gap = ((to - from) / k - all) / (many - 1); }
+  c.save(); c.translate(to, mid); c.scale(k, k); c.translate(-to, -mid); let x = to - 29.6; battery(c, x, mid, ink, 82); x -= gap + 16.4; wifi(c, x + 8.2, mid); x -= gap + 17.3; signal(c, x, mid); if (bw) { x -= gap + bw; bt(x, mid); } c.restore();
+}
+function bar(c, ink, look, lock) { const mid = 20; c.fillStyle = ink; text(c, '4:33', 16, mid, 16.5, 600); let x = 16 + wide(c, '4:33', 16.5, 600) + 5.5; text(c, '2.1', x + 9.75, mid - 3.6, 8.4, 700, 'center'); text(c, 'KB/s', x + 9.75, mid + 4.4, 7, 700, 'center'); x += 19.5 + 5.5;
+  c.save(); c.globalAlpha = ink === INK.light ? .22 : .1; round(c, x, mid - 10.5, 8 + 26 + 2.4, 21, 10.5); c.restore(); ['#1f8fe5', '#25b866'].forEach((f, i) => { c.fillStyle = f; round(c, x + 4 + i * 15.4, mid - 6.5, 13, 13, 3.9); });
+  c.fillStyle = '#000'; round(c, 126, mid - 14.5, 108, 29, 14.5); if (ink === INK.light) { c.strokeStyle = 'rgba(255,255,255,.3)'; c.lineWidth = .8; c.beginPath(); c.roundRect(126, mid - 14.5, 108, 29, 14.5); c.stroke(); } c.fillStyle = '#12162a'; c.beginPath(); c.arc(180, mid, 4, 0, 7); c.fill(); c.fillStyle = ink; right(c, 239, 334.5, mid, ink, look, 80); }
+const setup = (cv, w, h) => { const k = 4; cv.width = w * k; cv.height = h * k; const c = cv.getContext('2d'); c.scale(k, k); return c; };
+document.fonts.load('600 16px Roboto').then(() => Promise.all(['400', '500', '700'].map((w) => document.fonts.load(w + ' 16px Roboto')))).then(() => {
+  for (const cv of document.querySelectorAll('[data-bar]')) bar(setup(cv, 360, 40), INK[cv.dataset.bar], cv.dataset.look, cv.dataset.lock);
+  for (const cv of document.querySelectorAll('[data-big]')) { const c = setup(cv, 254, 76), dark = cv.dataset.ink === 'dark'; c.fillStyle = dark ? '#fff' : '#2a1410'; c.fillRect(0, 0, 254, 76); c.scale(2, 2); c.fillStyle = dark ? INK.dark : INK.light; right(c, 14, 113, 19, c.fillStyle === '#ffffff' ? INK.light : INK.dark, cv.dataset.big, 80); }
+  for (const cv of document.querySelectorAll('[data-state]')) { const c = setup(cv, 138, 64), s = cv.dataset.state; c.fillStyle = '#2a1410'; c.fillRect(0, 0, 138, 64); c.scale(2.3, 2.3); c.fillStyle = INK.light; const mid = 13.9; if (s === 'off') { signal(c, 11, mid); wifi(c, 43, mid); } else { const n = s === 'none' ? 'none' : +s, [w, f] = device(c, 'a', n); f(12, mid); signal(c, 34, mid); } }
+  document.title = 'ready';
+});
+</script>

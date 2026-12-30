@@ -1,0 +1,48 @@
+const now = Date.now(); const H = 3600e3; const day = (n: number) => new Date(now + n * 24 * H).toISOString().slice(0, 10);
+const APP = 'com.google.android.deskclock';
+const hours = [0, 1, 2, 3, 4].map((h) => ({ hour: (15 + h) % 24, temp: 31 - h, code: h, day: h < 3 }));
+const call = (i: number, name: string | null, type: string) => ({ id: `${i}`, number: '+91 5555 01234' + i, name, type, date: now - i * 5 * H });
+const person = (i: number, name: string) => ({ id: `${i}`, name, starred: true, number: '555 012' + i });
+export const CASES: [string, string, any, any?][] = [
+  ['clock', 'clock', {}],
+  ['weather loading', 'weather', { weather: { kind: 'loading' } }],
+  ['weather permission', 'weather', { weather: { kind: 'needs-permission' } }],
+  ['weather no location', 'weather', { weather: { kind: 'no-location' } }],
+  ['weather error', 'weather', { weather: { kind: 'error' } }],
+  ['weather', 'weather', { weather: { kind: 'ready', weather: { place: 'Visakhapatnam', temp: 31, high: 33, low: 24, code: 2, at: now, day: true, hours, tomorrow: 32 } } }],
+  ['weather, old, cold', 'weather', { weather: { kind: 'ready', weather: { place: 'San Francisco International', temp: -12, high: -8, low: -21, code: 85, at: now - 5 * H, day: false, hours, tomorrow: -10 } } }],
+  ['calendar permission', 'calendar', { calendar: { kind: 'needs-permission' } }],
+  ['calendar none', 'calendar', { calendar: { kind: 'ready', event: null } }],
+  ['calendar today', 'calendar', { calendar: { kind: 'ready', event: { title: 'Team meeting with the whole group', begin: now + H, end: now + 2 * H, allDay: false } } }],
+  ['calendar tomorrow', 'calendar', { calendar: { kind: 'ready', event: { title: 'Birthday of Ramesh', begin: now + 24 * H, end: now + 48 * H, allDay: true } } }],
+  ['music access', 'music', { music: { access: false, playing: null } }],
+  ['music nothing', 'music', { music: { access: true, playing: null }, last: null }],
+  ['music resume', 'music', { music: { access: true, playing: null }, last: { packageName: APP, title: 'Song 1 with a rather long name' } }],
+  ['music playing', 'music', { music: { access: true, playing: { packageName: APP, title: 'Naatu Naatu (From “RRR”)', artist: 'Rahul Sipligunj, Kaala Bhairava', playing: true, art: null } } }],
+  ['battery', 'battery', { battery: { batteryLevel: 64, charging: false, buds: null, hoursLeft: 9 } }],
+  ['battery, buds', 'battery', { battery: { batteryLevel: 100, charging: true, buds: 55, hoursLeft: null } }],
+  ['suggested', 'suggested', {}],
+  ['notes empty', 'notes', { stored: '' }],
+  ['notes', 'notes', { stored: 'Milk and curd\n[ ] Eggs\n[x] Bread\nCall the plumber about the kitchen tap before Friday\nPay the electricity bill\nBook the train tickets\nWater the plants' }],
+  ['weight none', 'weight', { stored: [] }],
+  ['weight', 'weight', { stored: [7, 6, 5, 4, 3, 2, 1, 0].map((n) => ({ day: day(-n), kg: 78 - n * 0.3 })) }],
+  ['app', 'app', {}, { app: APP }],
+  ['app gone', 'app', {}, { app: 'com.none' }],
+  ['worldclock', 'worldclock', {}],
+  ['photos none', 'photos', {}],
+  ['favourites permission', 'favourites', { people: null }],
+  ['favourites none', 'favourites', { people: [] }],
+  ['favourites', 'favourites', { people: [person(1, 'Lakshmi Narayana'), person(2, 'Amma'), person(3, 'Venkata Subrahmanyam'), person(4, 'Ravi')] }],
+  ['calls permission', 'calls', { calls: null }],
+  ['calls none', 'calls', { calls: [] }],
+  ['calls', 'calls', { calls: [call(1, 'Amma', 'missed'), call(2, null, 'incoming'), call(3, 'Venkata Subrahmanyam', 'outgoing'), call(4, 'Ravi', 'declined'), call(5, 'Office reception desk', 'missed'), call(6, 'Amma', 'incoming'), call(7, null, 'missed')] }],
+  ['countdown none', 'countdown', { stored: { title: '', date: '', repeat: 'none' } }],
+  ['countdown', 'countdown', { stored: { title: 'Sankranti holidays at home', date: day(125), repeat: 'year' } }],
+  ['countdown today', 'countdown', { stored: { title: 'Exam', date: day(0), repeat: 'none' } }],
+  ['steps permission', 'steps', { steps: { count: null, supported: true, needsPermission: true } }],
+  ['steps counting', 'steps', { steps: { count: null, supported: true, needsPermission: false } }],
+  ['steps', 'steps', { steps: { count: 6234, supported: true, needsPermission: false } }],
+  ['steps goal', 'steps', { steps: { count: 14321, supported: true, needsPermission: false } }],
+  ['shortcuts', 'shortcuts', {}],
+];
+export const UNITS = [70, 84, 100, 125, 155];
