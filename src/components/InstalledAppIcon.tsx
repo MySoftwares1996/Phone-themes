@@ -217,5 +217,5 @@ const styles = StyleSheet.create({
   grey: { filter: [{ grayscale: 1 }] },
   tint: { position: 'absolute', top: 0, left: 0, opacity: 0.55 },
   waiting: { backgroundColor: 'rgba(255,255,255,0.10)' },
-  label: { fontSize: 12, marginTop: 6, textAlign: 'center' },
+  label: { fontSize: 13, marginTop: 6, textAlign: 'center' },
 });

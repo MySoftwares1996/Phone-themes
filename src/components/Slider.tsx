@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
+  Animated,
   PanResponder,
   StyleSheet,
   View,
@@ -13,12 +14,15 @@ import { LinearGradient } from 'expo-linear-gradient';
 
 import { feel } from '../design/feel';
 import { Text } from '../design/systemFont';
+import { useGive } from '../design/useGive';
 
 type Orientation = 'horizontal' | 'vertical';
 
 type Callbacks = {
   onChange: (value: number) => void;
   onEnd: () => void;
+  /** The finger lies on it. */
+  onGrip?: () => void;
   /** Touch and hold without moving. When given, a plain tap sets the value on release, not on touch. */
   onLongPress?: () => void;
 };
@@ -61,6 +65,7 @@ class SliderGesture {
         !this.moved && (this.slim || (this.orientation === 'vertical' && !!this.callbacks.onLongPress && !this.held)),
       onShouldBlockNativeResponder: () => !this.slim,
       onPanResponderGrant: (e) => {
+        this.callbacks.onGrip?.();
         if (this.slim) {
           this.start = this.now;
           this.moved = false;
@@ -183,9 +188,12 @@ export function Slider({
   const [gesture] = useState(() => new SliderGesture());
   const [dragValue, setDragValue] = useState<number | null>(null);
   const step = useRef(-1);
+  // Under the finger it swells a little, as a soft thing does.
+  const { scale, onPressIn, onPressOut } = useGive(slim ? 1.16 : 1.025);
 
   useEffect(() => {
     gesture.setCallbacks({
+      onGrip: () => onPressIn(),
       onChange: (v) => {
         // A light tick at every tenth of the way, as the iPhone's sliders give.
         const tenth = Math.round(clamp(v) * 10);
@@ -197,18 +205,19 @@ export function Slider({
       onEnd: () => {
         step.current = -1;
         setDragValue(null);
+        onPressOut();
         onEnd?.();
       },
       onLongPress,
     });
-  }, [gesture, onChange, onEnd, onLongPress]);
+  }, [gesture, onChange, onEnd, onLongPress, onPressIn, onPressOut]);
 
   const shown = dragValue ?? clamp(value);
   const vertical = orientation === 'vertical';
   useEffect(() => gesture.setSlim(!!slim, shown), [gesture, slim, shown]);
 
   return (
-    <View
+    <Animated.View
       accessible
       accessibilityRole="adjustable"
       accessibilityLabel={accessibilityLabel}
@@ -223,7 +232,7 @@ export function Slider({
         const { width, height } = e.nativeEvent.layout;
         gesture.setLayout(width, height, orientation);
       }}
-      style={slim ? [styles.slim, style] : [styles.track, { backgroundColor: trackColor }, style]}
+      style={slim ? [styles.slim, style] : [styles.track, { backgroundColor: trackColor }, style, { transform: [{ scale }] }]}
       {...gesture.handlers}
     >
       {slim && (
@@ -231,7 +240,7 @@ export function Slider({
           <View style={[styles.line, { backgroundColor: trackColor }]}>
             <View style={[styles.lineFill, { width: `${shown * 100}%`, backgroundColor: fillColor }]} />
           </View>
-          <View style={[styles.knob, { left: `${shown * 100}%` }]} />
+          <Animated.View style={[styles.knob, { left: `${shown * 100}%`, transform: [{ scale }] }]} />
         </View>
       )}
       {gloss && (
@@ -259,7 +268,7 @@ export function Slider({
           <Text style={[styles.value, { color: shown > (vertical ? 0.85 : 0.8) ? '#FFFFFF' : valueColor }]}>{Math.round(shown * 100)}%</Text>
         </View>
       )}
-    </View>
+    </Animated.View>
   );
 }
 

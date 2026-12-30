@@ -79,5 +79,5 @@ const styles = StyleSheet.create({
   button: { marginTop: 28, paddingHorizontal: 28, paddingVertical: 14, borderRadius: 26, backgroundColor: '#FFFFFF' },
   buttonText: { color: '#000000', fontSize: 16, fontWeight: '600' },
   widget: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 24, backgroundColor: 'rgba(255,255,255,0.12)', padding: 12 },
-  widgetText: { color: 'rgba(255,255,255,0.7)', fontSize: 12 },
+  widgetText: { color: 'rgba(255,255,255,0.7)', fontSize: 13 },
 });

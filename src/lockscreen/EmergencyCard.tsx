@@ -79,7 +79,7 @@ const styles = StyleSheet.create({
     borderRadius: 13,
     backgroundColor: 'rgba(200,30,30,0.75)',
   },
-  pillText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+  pillText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
   cover: { ...StyleSheet.absoluteFill, justifyContent: 'center', padding: 24, backgroundColor: 'rgba(0,0,0,0.7)' },
   card: { borderRadius: 24, padding: 22, gap: 8, backgroundColor: '#FFFFFF' },
   head: { color: '#C0261F', fontSize: 14, fontWeight: '800' },

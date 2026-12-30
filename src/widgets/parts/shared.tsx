@@ -44,7 +44,10 @@ export type WidgetProps = {
 export const scaleOf = (unit: number) => Math.max(0.8, Math.min(1.1, unit / 160));
 
 /** Small text on a widget: the type scale's label size, a little less only on the shortest cards. */
-export const smallText = (s: number) => (s > 0.8 ? type.label.fontSize : 11.5);
+export const smallText = (_s: number) => type.label.fontSize;
+
+/** Words on a widget, whatever its size: never smaller than is easily read. */
+export const easy = (size: number) => Math.max(13, size);
 
 /** The width of the hairline around a widget. */
 export const OUTLINE = 1;
@@ -59,7 +62,7 @@ export const NARROW = 104;
 
 /** What a low widget shows: a sign, and beside it one or two lines. */
 export function Beside({ sign, title, big, text, lines = 1, room }: { sign: ReactNode; title?: string; big?: boolean; text?: string; lines?: number; /** Inside height, for how many lines of text fit. */ room: number }) {
-  const left = Math.floor((room - (title ? (big ? 25 : 15.5 * lines) : 0)) / 13.6);
+  const left = Math.floor((room - (title ? (big ? 25 : 16.5 * lines) : 0)) / 15.4);
   return (
     <>
       {sign}
@@ -70,7 +73,7 @@ export function Beside({ sign, title, big, text, lines = 1, room }: { sign: Reac
           </Text>
         )}
         {!!text && left > 0 && (
-          <Text numberOfLines={Math.min(3, left)} style={[styles.muted, { fontSize: 11.5 }]}>
+          <Text numberOfLines={Math.min(3, left)} style={[styles.muted, { fontSize: 13 }]}>
             {text}
           </Text>
         )}
@@ -111,7 +114,7 @@ export function Shell({
   const pad = padOf(width);
   const corner = widgetRadius(height);
   const { widgetStyle, widgetShade } = useLauncherSettings().settings;
-  const surface = widgetStyle === 'solid' ? styles.glassSolid : widgetStyle === 'clear' ? styles.glassClear : { backgroundColor: `rgba(18,22,34,${widgetShade})` };
+  const surface = widgetStyle === 'solid' ? styles.glassSolid : widgetStyle === 'clear' ? styles.glassClear : { backgroundColor: `rgba(30,20,28,${(widgetShade * 0.88).toFixed(2)})` };
   const body = (
     <View
       style={[
@@ -221,7 +224,7 @@ export function Cap({ text, color = TEXT, s, icon, clear = 0 }: { text: string; 
 export function Action({ text, color = TEXT, s }: { text: string; color?: string; s: number }) {
   return (
     <View style={[styles.action, { paddingVertical: 7 * s, borderRadius: 12 * s }]}>
-      <Text numberOfLines={1} style={[styles.actionText, { color, fontSize: 12.5 * s }]}>
+      <Text numberOfLines={1} style={[styles.actionText, { color, fontSize: easy(12.5 * s) }]}>
         {text}
       </Text>
     </View>
@@ -266,9 +269,9 @@ export function EditorModal({
 export const NOTE_ACCENT = '#FFE680';
 
 export const styles = StyleSheet.create({
-  glass: { overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: OUTLINE, borderColor: 'rgba(255,255,255,0.18)' },
-  glassSoft: { backgroundColor: 'rgba(18,22,34,0.46)', borderColor: 'rgba(255,255,255,0.15)', boxShadow: 'inset 0px 1px 1px rgba(255,255,255,0.22), 0px 8px 22px rgba(0,0,0,0.12)' },
-  glassSolid: { backgroundColor: '#1B2234' },
+  glass: { overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: OUTLINE, borderColor: 'rgba(255,255,255,0.1)' },
+  glassSoft: { backgroundColor: 'rgba(30,20,28,0.42)', borderColor: 'transparent', experimental_backgroundImage: 'linear-gradient(168deg, rgba(255,255,255,0.17) 0%, rgba(255,255,255,0.05) 52%, rgba(255,255,255,0.09) 100%)', boxShadow: 'inset 0px 2px 3px -1.5px rgba(255,255,255,0.31), 0px 14px 38px rgba(0,0,0,0.13)' },
+  glassSolid: { backgroundColor: '#2A2230' },
   // A breath of shade, so that white words stay readable over a pale wallpaper.
   glassClear: { backgroundColor: 'rgba(18,22,34,0.16)' },
   capRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
@@ -276,11 +279,11 @@ export const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 0, borderRadius: radius.medium },
   lineText: { color: TEXT, fontSize: type.item.fontSize, fontWeight: '600' },
   lineDetail: { color: MUTED, fontWeight: '400' },
-  lineAction: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.45)', borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 7 },
+  lineAction: { backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: radius.pill, paddingHorizontal: 16, paddingVertical: 9 },
   lineActionText: { color: TEXT, fontSize: type.button.fontSize, fontWeight: '600' },
   lineIcon: { width: 34, height: 34, borderRadius: radius.small, alignItems: 'center', justifyContent: 'center' },
   wrapRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 6 },
-  action: { backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.3)', alignItems: 'center', alignSelf: 'stretch' },
+  action: { backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', alignSelf: 'stretch' },
   actionText: { fontWeight: '700' },
   dial: { borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(0,0,0,0.12)', boxShadow: '0px 3px 8px rgba(0,0,0,0.25)' },
   dialDark: { borderColor: 'rgba(255,255,255,0.18)' },

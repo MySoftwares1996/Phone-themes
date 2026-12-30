@@ -61,7 +61,7 @@ const ASK: Record<Ask, string> = {
 /** The space between everything on the page, across and down; between two rows with names it is less (ROW_GAP). */
 const GRID_GAP = 14;
 /** The connections and the music: how tall their boxes are, and the space round and between the buttons in the first. */
-const BOX = 152;
+const BOX = 168;
 const BOX_EDGE = 10;
 /** What else stands on the page above and below: the clock, the two buttons at the top and the phone's own line. */
 const AROUND = 116;
@@ -630,7 +630,7 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
   const pair = 2 * cellH + ROW_GAP;
   /** One of the four in the connections box. */
   const inBox = Math.floor((BOX - 2 * BOX_EDGE - ROW_GAP) / 2 - name);
-  const boxRoom = Math.min(column + GRID_GAP / 2 - 2, 90);
+  const boxRoom = Math.min(column + GRID_GAP / 2 - 7, 90);
   const bars = [{ width: size, height: pair - name, borderRadius: size / 2 }, pane];
   const cellOf = { width: column, alignItems: 'center' } as const;
 
@@ -714,7 +714,7 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
   );
   const corner = (label: string, icon: 'add' | 'power', onPress: () => void) => (
     <Soft accessibilityRole="button" accessibilityLabel={label} hitSlop={10} onPress={onPress} style={[styles.corner, pane]}>
-      <Ionicons name={icon} size={20} color="#FFFFFF" />
+      <Ionicons name={icon} size={23} color="#FFFFFF" />
     </Soft>
   );
   return (
@@ -866,7 +866,7 @@ const styles = themed(() => ({
   message: { color: '#FFFFFF', fontSize: 13, textAlign: 'center' },
   messageOnLight: { color: INK },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: GRID_GAP },
-  box: { flex: 1, height: BOX, borderRadius: 34, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'center', justifyContent: 'center', rowGap: ROW_GAP },
+  box: { flex: 1, height: BOX, borderRadius: 42, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'center', justifyContent: 'center', rowGap: ROW_GAP },
   inBox: { alignItems: 'center' },
   cell: { width: '48%' },
   column: { flex: 1, gap: ROW_GAP, justifyContent: 'space-between' },
@@ -876,7 +876,7 @@ const styles = themed(() => ({
   frame: { flexGrow: 1, flexDirection: 'row', gap: 6 },
   front: { flex: 1 },
   top: { flexDirection: 'row', justifyContent: 'space-between' },
-  corner: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  corner: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
   cluster: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'space-between', justifyContent: 'space-between' },
   middle: { alignContent: 'center', alignItems: 'center', justifyContent: 'space-evenly' },
   // Alone in the second row: in its middle.
@@ -887,11 +887,11 @@ const styles = themed(() => ({
   squares: { flexDirection: 'row', flexWrap: 'wrap', gap: GRID_GAP },
   beside: { flex: 1, minWidth: 0, flexDirection: 'row' },
   bars: { flex: 1, flexDirection: 'row', gap: GRID_GAP },
-  more: { alignSelf: 'center', minHeight: 40, justifyContent: 'center', paddingHorizontal: space.xl, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.14)' },
+  more: { alignSelf: 'center', minHeight: 46, justifyContent: 'center', paddingHorizontal: space.xl, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.14)' },
   moreText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
   sheet: { gap: space.md, padding: space.sm, borderRadius: 28, backgroundColor: PAGE },
   others: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: space.sm, paddingVertical: space.sm },
-  dark: { paddingHorizontal: space.sm, borderRadius: 24, backgroundColor: '#13293C' },
+  dark: { paddingHorizontal: space.sm, borderRadius: 30, backgroundColor: '#3A2A38' },
   slider: { height: 44, borderRadius: 22 },
   sliderRow: { marginTop: space.sm },
 }));

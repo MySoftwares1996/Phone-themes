@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Animated, Pressable, StyleSheet, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 
 import { useGive } from './useGive';
+import { useReach } from './useReach';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -11,9 +12,9 @@ const BUTTON_MAX_HEIGHT = 160;
 const WIDE = 200;
 
 /** Pressable, giving softly under the finger. */
-export function SoftPressable({ style, onPressIn, onPressOut, onLayout, ...props }: PressableProps) {
+export function SoftPressable({ style, onPressIn, onPressOut, onLayout, hitSlop: given, ...props }: PressableProps) {
   // Looked at only when a finger comes down, so being measured does not draw the button (and all in it) again.
-  const size = useRef({ width: 0, height: 0 });
+  const { size, measured, hitSlop } = useReach(given, !!(props.onPress || props.onLongPress));
   // Only a style that asks about it is worked out again while pressed.
   const asks = typeof style === 'function';
   const [pressed, setPressed] = useState(false);
@@ -23,8 +24,9 @@ export function SoftPressable({ style, onPressIn, onPressOut, onLayout, ...props
   return (
     <AnimatedPressable
       {...props}
+      hitSlop={hitSlop}
       onLayout={(e) => {
-        size.current = e.nativeEvent.layout;
+        measured(e);
         onLayout?.(e);
       }}
       onPressIn={(e) => {

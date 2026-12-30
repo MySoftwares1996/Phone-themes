@@ -78,6 +78,6 @@ export function TileEditor({ tiles, look, onChange }: { tiles: string[]; look: (
 }
 
 const styles = themed(() => ({
-  dark: { borderRadius: 26, padding: 10, backgroundColor: '#13293C' },
+  dark: { borderRadius: 32, padding: 10, backgroundColor: '#3B2D3A' },
   hint: { color: 'rgba(255,255,255,0.75)', fontSize: 13.5, textAlign: 'center', marginTop: 4, marginBottom: 6 },
 }));

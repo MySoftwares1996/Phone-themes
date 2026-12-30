@@ -279,7 +279,7 @@ export function ContactEditor({
 
           {!isNew && form.sources.length > 0 ? (
             <>
-              <Text style={{color: t.sub, fontSize: 12.5, fontWeight: '700', letterSpacing: 0.6, marginLeft: 22, marginTop: 16, marginBottom: 7}}>SAVED IN</Text>
+              <Text style={{color: t.sub, fontSize: 13, fontWeight: '700', letterSpacing: 0.6, marginLeft: 22, marginTop: 16, marginBottom: 7}}>SAVED IN</Text>
               <Glass radius={22} style={{marginHorizontal: 16}}>
                 {form.sources.map((s, i) => (
                   <View key={`${s.label}${s.name}${i}`} style={{flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 11, borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderColor: t.line}}>

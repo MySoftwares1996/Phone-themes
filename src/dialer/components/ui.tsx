@@ -49,7 +49,7 @@ export function Button({
   disabled?: boolean; loading?: boolean; style?: StyleProp<ViewStyle>; accessibilityLabel?: string;
 }) {
   const t = useTheme();
-  const h = size === 'small' ? 34 : size === 'large' ? 54 : 44;
+  const h = size === 'small' ? 42 : size === 'large' ? 56 : 48;
   const fs = size === 'small' ? 14.5 : size === 'large' ? 17 : 16;
   const fg =
     kind === 'filled' || kind === 'green' || kind === 'red' ? '#fff'
@@ -92,22 +92,22 @@ export function Button({
 export function Chip({label, selected, onPress, icon, count}: {label: string; selected?: boolean; onPress: () => void; icon?: IconName; count?: number}) {
   const t = useTheme();
   const on = !!selected;
-  const fg = on ? (t.dark ? '#000' : '#fff') : t.text;
+  const fg = on ? t.primary : t.text;
   const inner = (
     <>
       {icon ? <Icon name={icon} size={15} color={fg} /> : null}
-      <Text style={{color: fg, fontSize: 14, fontWeight: '600', marginLeft: icon ? 6 : 0}}>{label}</Text>
+      <Text style={{color: fg, fontSize: 15, fontWeight: '600', marginLeft: icon ? 7 : 0}}>{label}</Text>
       {count ? (
-        <View style={{marginLeft: 6, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 5, backgroundColor: on ? 'rgba(255,255,255,0.25)' : t.red, alignItems: 'center', justifyContent: 'center'}}>
-          <Text style={{color: '#fff', fontSize: 11, fontWeight: '700'}}>{count > 99 ? '99+' : count}</Text>
+        <View style={{marginLeft: 6, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 5, backgroundColor: t.red, alignItems: 'center', justifyContent: 'center'}}>
+          <Text style={{color: '#fff', fontSize: 12, fontWeight: '700'}}>{count > 99 ? '99+' : count}</Text>
         </View>
       ) : null}
     </>
   );
-  const box: ViewStyle = {height: 36, borderRadius: 18, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center'};
+  const box: ViewStyle = {height: 46, borderRadius: 23, paddingHorizontal: 17, flexDirection: 'row', alignItems: 'center'};
   return (
     <Tap accessibilityRole="button" accessibilityState={{selected: on}} accessibilityLabel={label} onPress={onPress} scaleTo={0.94} style={{marginRight: 8}}>
-      {on ? <View style={[box, {backgroundColor: t.dark ? '#fff' : '#0B0B12'}]}>{inner}</View> : <Glass radius={18} style={box}>{inner}</Glass>}
+      {on ? <View style={[box, {backgroundColor: t.tint}]}>{inner}</View> : <Glass radius={23} style={box}>{inner}</Glass>}
     </Tap>
   );
 }
@@ -124,12 +124,12 @@ export function Segmented({options, selected, onSelect, style}: {options: string
   return (
     <View
       onLayout={e => setW(e.nativeEvent.layout.width)}
-      style={[{height: 36, borderRadius: 18, backgroundColor: t.fill, flexDirection: 'row', padding: 2}, style]}>
+      style={[{height: 46, borderRadius: 23, backgroundColor: t.fill, flexDirection: 'row', padding: 2}, style]}>
       {w > 0 ? (
         <Animated.View
           pointerEvents="none"
           style={{
-            position: 'absolute', top: 2, left: 2, width: cell, height: 32, borderRadius: 16,
+            position: 'absolute', top: 2, left: 2, width: cell, height: 42, borderRadius: 21,
             backgroundColor: t.dark ? '#5A5A64' : '#fff', elevation: 2, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 4,
             transform: [{translateX: x.interpolate({inputRange: [0, Math.max(1, options.length - 1)], outputRange: [0, cell * Math.max(1, options.length - 1)]})}],
           }}
@@ -225,8 +225,8 @@ export function Group({children, header, footer, style, inset = 16}: {children: 
   const rows = React.Children.toArray(children).filter(Boolean);
   return (
     <View style={[{marginHorizontal: 16, marginBottom: 8, marginTop: header ? 0 : 14}, style]}>
-      {header ? <Text style={{color: t.sub, fontSize: 12.5, fontWeight: '700', letterSpacing: 0.6, marginLeft: 6, marginTop: 14, marginBottom: 7}}>{header.toUpperCase()}</Text> : null}
-      <Glass radius={22}>
+      {header ? <Text style={{color: t.sub, fontSize: 13, fontWeight: '700', letterSpacing: 0.6, marginLeft: 6, marginTop: 14, marginBottom: 7}}>{header.toUpperCase()}</Text> : null}
+      <Glass radius={30}>
         {rows.map((r, i) => (
           <View key={i}>
             {i > 0 ? <View style={{height: hairline, backgroundColor: t.line, marginLeft: inset}} /> : null}
@@ -234,7 +234,7 @@ export function Group({children, header, footer, style, inset = 16}: {children: 
           </View>
         ))}
       </Glass>
-      {footer ? <Text style={{color: t.sub, fontSize: 12.5, marginHorizontal: 8, marginTop: 7, lineHeight: 17}}>{footer}</Text> : null}
+      {footer ? <Text style={{color: t.sub, fontSize: 13, marginHorizontal: 8, marginTop: 7, lineHeight: 18}}>{footer}</Text> : null}
     </View>
   );
 }
@@ -265,11 +265,11 @@ export function Cell({
       disabled={!onPress && !onLongPress}
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={title}
-      style={({pressed}) => ({flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: pressed ? t.fill : 'transparent'})}>
+      style={({pressed}) => ({flexDirection: 'row', alignItems: 'center', minHeight: 60, paddingHorizontal: 18, paddingVertical: 11, backgroundColor: pressed ? t.fill : 'transparent'})}>
       {left ?? (icon ? <View style={{marginRight: 13}}><IconTile icon={icon} color={color ?? t.primary} /></View> : null)}
       <View style={{flex: 1, alignItems: center ? 'center' : 'flex-start'}}>
         <Text numberOfLines={numberOfLines} style={{color: destructive ? t.red : titleColor ?? t.text, fontSize: 16.5, fontWeight: center ? '600' : '400'}}>{title}</Text>
-        {subtitle ? <Text numberOfLines={2} style={{color: t.sub, fontSize: 13, marginTop: 2}}>{subtitle}</Text> : null}
+        {subtitle ? <Text numberOfLines={2} style={{color: t.sub, fontSize: 14, marginTop: 2}}>{subtitle}</Text> : null}
       </View>
       {value ? <Text numberOfLines={1} style={{color: t.sub, fontSize: 15.5, marginLeft: 8, maxWidth: '45%'}}>{value}</Text> : null}
       {right}
@@ -280,7 +280,7 @@ export function Cell({
 
 /** Icon button; `glass` gives it the round glass background used in headers. */
 export function IconBtn({
-  icon, label, onPress, color, size = 22, glass, box = 44, disabled,
+  icon, label, onPress, color, size = 23, glass, box = 48, disabled,
 }: {
   icon: IconName; label: string; onPress: () => void; color?: string; size?: number; glass?: boolean; box?: number; disabled?: boolean;
 }) {
@@ -327,7 +327,7 @@ export function RoundBtn({
           </View>
         )}
       </Tap>
-      {caption ? <Text numberOfLines={1} style={{color: captionColor ?? t.text, fontSize: 12.5, fontWeight: '500', marginTop: 6, maxWidth: size + 28, textAlign: 'center'}}>{label}</Text> : null}
+      {caption ? <Text numberOfLines={1} style={{color: captionColor ?? t.text, fontSize: 13, fontWeight: '500', marginTop: 6, maxWidth: size + 28, textAlign: 'center'}}>{label}</Text> : null}
     </View>
   );
 }
@@ -336,7 +336,7 @@ export function RoundBtn({
 export function SearchField({value, onChange, placeholder, inputRef, style}: {value: string; onChange: (v: string) => void; placeholder: string; inputRef?: React.Ref<TextInputInstance>; style?: StyleProp<ViewStyle>}) {
   const t = useTheme();
   return (
-    <Glass radius={22} style={[{flexDirection: 'row', alignItems: 'center', marginHorizontal: 16, marginVertical: 6, paddingLeft: 14, height: 44}, style]}>
+    <Glass radius={26} style={[{flexDirection: 'row', alignItems: 'center', marginHorizontal: 16, marginVertical: 6, paddingLeft: 17, height: 52}, style]}>
       <Icon name="search" size={19} color={t.sub} />
       <TextInput
         ref={inputRef}

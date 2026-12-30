@@ -54,7 +54,7 @@ export const local = themed(() => ({
   quiet: { backgroundColor: CARD, boxShadow: LIFT },
   buttonText: { color: '#FFFFFF', fontSize: 17, fontWeight: '600' },
   quietText: { color: INK },
-  note: { color: DIM, fontSize: 12, lineHeight: 17, marginHorizontal: space.lg },
+  note: { color: DIM, fontSize: 13, lineHeight: 18, marginHorizontal: space.lg },
   field: { color: INK, fontSize: 16, backgroundColor: CARD, borderRadius: 16, paddingHorizontal: space.lg, paddingVertical: space.md },
   line: { color: INK, fontSize: 17, minHeight: 56, paddingVertical: space.md },
   block: { paddingVertical: space.md, gap: space.sm },

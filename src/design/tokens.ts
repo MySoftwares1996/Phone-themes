@@ -8,7 +8,7 @@
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, huge: 32 } as const;
 
 /** Corner sizes: chips and fields, cards and tiles, sheets and panels, and fully round. */
-export const radius = { small: 12, medium: 20, large: 28, pill: 999 } as const;
+export const radius = { small: 14, medium: 24, large: 34, pill: 999 } as const;
 
 /** Type scale (sp). Nothing is smaller than `label`: it stays readable at the phone's own font size. */
 export const type = {
@@ -25,7 +25,7 @@ export const type = {
   /** The explanation under something. */
   body: { fontSize: 14, lineHeight: 20, fontWeight: '400' },
   /** App names and small captions. */
-  label: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
+  label: { fontSize: 13, lineHeight: 17, fontWeight: '600' },
 } as const;
 
 /** The app grid (dp): icons per row, the icon itself, and the space beside the grid and between its rows. */

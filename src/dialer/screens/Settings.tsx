@@ -358,7 +358,7 @@ function AboutPage({ver}: {ver: VersionInfo | null}) {
         {crash ? <Cell title="Clear" destructive onPress={async () => { await Native.clearCrash().catch(quiet); setCrash(null); }} /> : null}
       </Group>
       <Group header="Diagnostics" footer="Stays on this phone. Share it only if you want help with a problem. Nothing is uploaded.">
-        <Text style={{color: t.sub, fontSize: 11.5, padding: 14, fontFamily: 'monospace'}} numberOfLines={8}>{activity ? activity.split('\n').slice(-8).join('\n') : 'Nothing recorded yet.'}</Text>
+        <Text style={{color: t.sub, fontSize: 12.5, padding: 14, fontFamily: 'monospace'}} numberOfLines={8}>{activity ? activity.split('\n').slice(-8).join('\n') : 'Nothing recorded yet.'}</Text>
         <Cell title="Share Activity Log" titleColor={t.primary} onPress={() => Native.shareActivityLog().then(ok => !ok && toast('Nothing to share yet'))} />
         <Cell title="Clear" destructive onPress={async () => { await Native.clearActivityLog().catch(quiet); setActivity(null); }} />
       </Group>

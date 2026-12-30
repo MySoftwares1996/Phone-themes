@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { Text } from '../../design/systemFont';
 import { useMinute } from '../../hooks/useMinute';
 import { describeWeather, useWeather, weatherAge, type Weather } from '../useWidgetData';
-import { type IconName, TEXT, type WidgetProps, Beside, LOW, NARROW, padOf, scaleOf, Shell, Cap, Action, LineWidget, smallText, styles } from './shared';
+import { type IconName, TEXT, type WidgetProps, Beside, LOW, NARROW, padOf, scaleOf, Shell, Cap, Action, LineWidget, smallText, styles, easy } from './shared';
 import { useAskRow } from '../askRows';
 
 /** How far the sun or the moon in the corner reaches into the first line. */
@@ -110,7 +110,7 @@ export function WeatherWidget({ widget, width, height, line, active, editing, on
           <Text numberOfLines={1} style={[styles.title, { fontSize: 14 * s, marginTop: 4 }]}>
             Local weather
           </Text>
-          <Text numberOfLines={2} style={[styles.muted, { fontSize: 12 * s }]}>
+          <Text numberOfLines={2} style={[styles.muted, { fontSize: easy(12 * s) }]}>
             {sub}
           </Text>
         </View>
@@ -162,10 +162,10 @@ export function WeatherWidget({ widget, width, height, line, active, editing, on
             <Text style={[styles.bigNumber, { fontSize: 36 * s, lineHeight: 40 * s }]}>{w.temp}°</Text>
           </View>
           <View style={styles.weatherSide}>
-            <Text numberOfLines={1} style={[styles.title, { fontSize: 12.5 * s }]}>
+            <Text numberOfLines={1} style={[styles.title, { fontSize: easy(12.5 * s) }]}>
               {words}
             </Text>
-            <Text style={[styles.muted, { fontSize: 12 * s }]}>
+            <Text style={[styles.muted, { fontSize: easy(12 * s) }]}>
               H:{w.high}° L:{w.low}°
             </Text>
           </View>
@@ -173,9 +173,9 @@ export function WeatherWidget({ widget, width, height, line, active, editing, on
         <View style={styles.hours}>
           {hours.map((h, i) => (
             <View key={`${h.hour}-${i}`} style={styles.hourCell}>
-              <Text style={[styles.hourText, { fontSize: 11 * s }]}>{i === 0 ? 'Now' : hourLabel(h.hour)}</Text>
+              <Text style={[styles.hourText, { fontSize: easy(11 * s) }]}>{i === 0 ? 'Now' : hourLabel(h.hour)}</Text>
               <Ionicons name={describeWeather(h.code, h.day).icon as IconName} size={17 * s} color={TEXT} />
-              <Text style={[styles.title, { fontSize: 12.5 * s }]}>{h.temp}°</Text>
+              <Text style={[styles.title, { fontSize: easy(12.5 * s) }]}>{h.temp}°</Text>
             </View>
           ))}
         </View>
@@ -192,7 +192,7 @@ export function WeatherWidget({ widget, width, height, line, active, editing, on
         <View style={styles.flexEnd}>
           <Ionicons name={d.icon as IconName} size={34 * s} color={TEXT} />
           <Text style={[styles.title, { fontSize: 14 * s }]}>{words}</Text>
-          <Text style={[styles.muted, { fontSize: 12.5 * s }]}>
+          <Text style={[styles.muted, { fontSize: easy(12.5 * s) }]}>
             H:{w.high}° L:{w.low}°
           </Text>
         </View>

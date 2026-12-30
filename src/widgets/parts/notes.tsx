@@ -17,7 +17,7 @@ import {
 import { askToConfirm } from '../../confirm';
 import { ui } from '../../design/controls';
 import { ink } from '../../pixel/md';
-import { LOW, MUTED, padOf, TEXT, type WidgetProps, scaleOf, Shell, Cap, EditorModal, NOTE_ACCENT, styles } from './shared';
+import { LOW, MUTED, padOf, TEXT, type WidgetProps, scaleOf, Shell, Cap, EditorModal, NOTE_ACCENT, styles, easy } from './shared';
 
 const CHECK = /^\s*(?:[-*]\s*)?(?:\[( |x|X)?\]|(☐|☑|✓))\s?(.*)$/;
 
@@ -76,7 +76,7 @@ export function NotesWidget({ widget, width, height, editing, onLongPress: onHol
             )}
             {body.map((l) =>
               l.check == null ? (
-                <Text key={l.index} numberOfLines={1} style={[styles.noteLine, { fontSize: 12.5 * s, lineHeight: 17 * s }]}>
+                <Text key={l.index} numberOfLines={1} style={[styles.noteLine, { fontSize: easy(12.5 * s), lineHeight: 17 * s }]}>
                   {l.text}
                 </Text>
               ) : (
@@ -94,7 +94,7 @@ export function NotesWidget({ widget, width, height, editing, onLongPress: onHol
                   <Ionicons name={l.check ? 'checkbox' : 'square-outline'} size={14 * s} color={l.check ? NOTE_ACCENT : TEXT} />
                   <Text
                     numberOfLines={1}
-                    style={[styles.noteLine, styles.flex, l.check && styles.noteDone, { fontSize: 12.5 * s, lineHeight: 17 * s }]}
+                    style={[styles.noteLine, styles.flex, l.check && styles.noteDone, { fontSize: easy(12.5 * s), lineHeight: 17 * s }]}
                   >
                     {l.text}
                   </Text>
@@ -228,7 +228,7 @@ export function WeightWidget({ widget, width, height, editing, onLongPress: onHo
                 {formatWeight(last.kg, pounds)}
                 <Text style={[styles.muted, { fontSize: 13 * s, fontWeight: '400' }]}> {unit}</Text>
               </Text>
-              <Text style={[{ fontSize: 11 * s, color: delta != null && delta > 0.05 ? '#FF9F0A' : delta != null && delta < -0.05 ? '#30D158' : MUTED }]}>
+              <Text style={[{ fontSize: 12 * s, color: delta != null && delta > 0.05 ? '#FF9F0A' : delta != null && delta < -0.05 ? '#30D158' : MUTED }]}>
                 {delta == null || Math.abs(delta) < 0.05
                   ? 'Tap to update'
                   : `${delta > 0 ? '▲' : '▼'} ${Math.abs(delta).toFixed(1)} ${sinceWeek ? 'this week' : 'since last'}`}

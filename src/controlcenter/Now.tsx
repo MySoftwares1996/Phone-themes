@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { themed } from '../pixel/md';
-import { useEffect, useState } from 'react';
-import { AppState, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Animated, AppState, Pressable as Plain, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Fading, Rising } from '../design/Fading';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
@@ -9,6 +9,7 @@ import { LauncherKit, type AppNotification } from '../../modules/launcher-kit';
 import { Card } from '../components/help/ui';
 import { Text, TextInput } from '../design/systemFont';
 import { space } from '../design/tokens';
+import { useGive } from '../design/useGive';
 import { AppBadge } from './AppBadge';
 import { Arrives } from './Arrives';
 import { CallCard } from './CallCard';
@@ -107,6 +108,14 @@ export function isLive(n: AppNotification, playing: string | undefined): boolean
   return n.packageName === playing || CALL_OR_ALARM.test(n.packageName) || !!n.actions?.some((a) => CALL.test(a.title.trim()));
 }
 
+type Gives = { onPressIn: () => void; onPressOut: () => void };
+
+/** A card that gives as a whole under the finger, not only the words on it. */
+function Giving({ style, children }: { style: StyleProp<ViewStyle>; children: (press: Gives) => ReactNode }) {
+  const { scale, onPressIn, onPressOut } = useGive(0.965);
+  return <Animated.View style={[style, { transform: [{ scale }] }]}>{children({ onPressIn: () => onPressIn(), onPressOut })}</Animated.View>;
+}
+
 /** The list the page is in: how far it is scrolled, and to scroll it. */
 export type Scrolls = { offset: number; to: (offset: number) => void };
 
@@ -179,7 +188,7 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
       <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.heading}>Notification Center</Text>
       <Fading shown={access && clearable.length > 0}>
         <Soft accessibilityRole="button" accessibilityLabel="Clear all" hitSlop={8} onPress={() => clear(clearable)} style={[styles.close, pane]}>
-          <Ionicons name="close" size={20} color="#FFFFFF" />
+          <Ionicons name="close" size={23} color="#FFFFFF" />
         </Soft>
       </Fading>
     </View>
@@ -201,7 +210,7 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
   );
 
   /** One notification inside a card. `behind` is the rest of a closed stack: it is opened, not the message. */
-  const entry = (n: AppNotification, behind: AppNotification[] = []) => {
+  const entry = (n: AppNotification, behind: AppNotification[] = [], press?: Gives) => {
     const name = n.appName ?? n.packageName;
     const stack = behind.length > 0;
     // Words hidden for this app, until the notification is opened in the app itself.
@@ -215,7 +224,8 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
       <View>
         <View style={styles.row}>
           {/* The whole card is touched, up to its edges: the room round the words belongs to this. */}
-          <Pressable
+          <Plain
+            {...press}
             accessibilityRole="button"
             accessibilityHint={stack ? 'Opens the stack. Touch and hold for more' : 'Touch and hold for more'}
             accessibilityActions={[{ name: 'clear', label: 'Clear' }]}
@@ -243,10 +253,10 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
               {/* Closed, the lines run on, so a short first one ("Hi,") does not use up the room. */}
               {n.text && !hidden ? <Text style={styles.text} numberOfLines={open ? undefined : 2}>{open ? n.text : n.text.replace(/\s*\n\s*/g, ' ')}</Text> : null}
             </View>
-          </Pressable>
+          </Plain>
           {/* The arrow opens the stack, or the whole message and its buttons. */}
           <Soft accessibilityRole="button" accessibilityLabel={stack ? `Show all ${behind.length + 1} from ${name}` : `${open ? 'Hide' : 'Show'} details of ${n.title || name}`} accessibilityState={{ expanded: open }} hitSlop={10} onPress={toggle} style={styles.arrow}>
-            <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={'#FFFFFF'} />
+            <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={19} color={'#FFFFFF'} />
           </Soft>
         </View>
         {/* As on an iPhone, the buttons stay out of sight until the notification is opened by its arrow. */}
@@ -263,7 +273,7 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
   const card = (n: AppNotification, behind?: AppNotification[]) => (
     // One that comes again after it was cleared is a new card; one that only says something new stays the same.
     <SwipeAway key={cleared.filter((was) => was.startsWith(`${n.key} `)).length} onClear={() => clear([n], 'thrown')}>
-      <View style={[styles.card, pane]}>{entry(n, behind)}</View>
+      <Giving style={[styles.card, pane]}>{(press) => entry(n, behind, press)}</Giving>
     </SwipeAway>
   );
 
@@ -303,7 +313,7 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
               <Text style={styles.actionText}>Show less</Text>
             </Soft>
             <Soft accessibilityRole="button" accessibilityLabel={`Clear ${name}`} hitSlop={8} onPress={() => clear(group)} style={[styles.close, pane]}>
-              <Ionicons name="close" size={20} color="#FFFFFF" />
+              <Ionicons name="close" size={23} color="#FFFFFF" />
             </Soft>
           </View>
         ),
@@ -407,18 +417,18 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
 const styles = themed(() => ({
   page: { flexGrow: 1, gap: space.md },
   date: { color: '#FFFFFF', fontSize: 18, fontWeight: '700', textAlign: 'center', marginTop: space.sm, marginBottom: space.sm },
-  close: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  close: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
   count: { position: 'absolute', top: -7, right: -7, minWidth: 19, height: 19, paddingHorizontal: 4, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E8E8EE' },
-  countText: { color: '#222222', fontSize: 11, fontWeight: '700' },
+  countText: { color: '#222222', fontSize: 12, fontWeight: '700' },
   bar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.xs, paddingTop: space.sm },
-  heading: { flex: 1, color: '#FFFFFF', fontSize: 24, fontWeight: '800' },
+  heading: { flex: 1, color: '#FFFFFF', fontSize: 24, fontWeight: '700' },
   clearAll: { minHeight: 36, justifyContent: 'center', paddingHorizontal: space.md, borderRadius: 18 },
   main: { backgroundColor: '#0A6FE8' },
   mainText: { color: '#FFFFFF' },
   empty: { color: '#FFFFFF', fontSize: 13, textAlign: 'center' },
-  history: { color: 'rgba(255,255,255,0.68)', fontSize: 11, textAlign: 'center' },
-  card: { borderRadius: 28 },
-  under: { height: 8, marginHorizontal: 16, borderBottomLeftRadius: 18, borderBottomRightRadius: 18 },
+  history: { color: 'rgba(255,255,255,0.68)', fontSize: 13, textAlign: 'center' },
+  card: { borderRadius: 34 },
+  under: { height: 8, marginHorizontal: 20, borderBottomLeftRadius: 20, borderBottomRightRadius: 20 },
   underEdge: { borderTopWidth: 0, boxShadow: '0px 5px 10px rgba(90,74,138,0.14)' },
   underTwo: { marginHorizontal: 32, opacity: 0.7 },
   // Pushed to the bottom when the list is short.
@@ -426,13 +436,13 @@ const styles = themed(() => ({
   appName: { flex: 1, color: '#FFFFFF', fontSize: 18, fontWeight: '700' },
   below: { marginTop: space.xs - space.md, paddingHorizontal: space.md, paddingBottom: space.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  press: { flex: 1, minWidth: 0, paddingVertical: space.md, paddingLeft: space.md },
-  arrow: { marginRight: space.md, width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
+  press: { flex: 1, minWidth: 0, paddingVertical: space.lg - 1, paddingLeft: space.lg - 1 },
+  arrow: { marginRight: space.md, width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
   words: { flex: 1, minWidth: 0 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  title: { flex: 1, color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
-  faint: { color: 'rgba(255,255,255,0.68)', fontSize: 11 },
-  text: { color: '#FFFFFF', fontSize: 12, lineHeight: 16 },
-  action: { alignSelf: 'flex-start', minHeight: 30, maxWidth: '100%', justifyContent: 'center', paddingHorizontal: space.md, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.14)' },
-  actionText: { color: '#FFFFFF', fontSize: 12, fontWeight: '600' },
+  title: { flex: 1, color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
+  faint: { color: 'rgba(255,255,255,0.68)', fontSize: 13 },
+  text: { color: 'rgba(255,255,255,0.9)', fontSize: 14, lineHeight: 19 },
+  action: { alignSelf: 'flex-start', minHeight: 44, maxWidth: '100%', justifyContent: 'center', paddingHorizontal: space.lg, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.14)' },
+  actionText: { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
 }));

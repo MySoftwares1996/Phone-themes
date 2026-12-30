@@ -90,7 +90,7 @@ const styles = StyleSheet.create({
   body: { gap: space.sm },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md, minHeight: 44 },
   text: { flex: 1, color: '#FFFFFF', fontSize: 15 },
-  label: { color: '#BCD6E8', fontSize: 12 },
+  label: { color: '#BCD6E8', fontSize: 13 },
   choices: { flexDirection: 'row', gap: 6 },
   choice: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: '#1C3649' },
   chosen: { backgroundColor: '#E8F8FF' },

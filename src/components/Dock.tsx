@@ -71,5 +71,5 @@ const styles = StyleSheet.create({
   },
   cell: { flex: 1 },
   // A tray of glass under the icons.
-  tray: { position: 'absolute', left: space.md, right: space.md, top: 0, bottom: 0, borderRadius: 34, backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', boxShadow: 'inset 0px 1px 1px rgba(255,255,255,0.3), 0px 8px 22px rgba(0,0,0,0.12)' },
+  tray: { position: 'absolute', left: space.md, right: space.md, top: 0, bottom: 0, borderRadius: 40, backgroundColor: 'rgba(255,255,255,0.17)', boxShadow: 'inset 0px 2px 3px -1.5px rgba(255,255,255,0.27), 0px 14px 38px rgba(0,0,0,0.12)' },
 });

@@ -240,7 +240,7 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
               style={{margin: 8}}>
               <View style={{width: keySize, height: keySize, borderRadius: keySize / 2, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center'}}>
                 <Text style={{color: INK, fontSize: keySize * 0.42, lineHeight: keySize * 0.5}}>{d}</Text>
-                <Text style={{color: DIM, fontSize: 11, fontWeight: '700', letterSpacing: 1.8, height: 12}}>{KEY_LETTERS[d]}</Text>
+                <Text style={{color: DIM, fontSize: 12, fontWeight: '700', letterSpacing: 1.8, height: 12}}>{KEY_LETTERS[d]}</Text>
               </View>
             </Tap>
           ))}

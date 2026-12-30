@@ -5,7 +5,7 @@ import { useMinute } from '../../hooks/useMinute';
 import { eventWhen } from '../../lockscreen/eventWhen';
 import { useNextEvent } from '../useWidgetData';
 import { noted } from '../../support/errorLog';
-import { Beside, LOW, NARROW, padOf, RED_SOFT, type WidgetProps, scaleOf, Shell, Action, smallText, styles } from './shared';
+import { Beside, LOW, NARROW, padOf, RED_SOFT, type WidgetProps, scaleOf, Shell, Action, smallText, styles, easy } from './shared';
 
 const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
@@ -24,7 +24,7 @@ function MiniMonth({ now, width, height, s }: { now: Date; width: number; height
   const today = now.getDate();
   return (
     <View style={{ width }}>
-      <Text numberOfLines={1} style={[styles.weekday, { color: RED_SOFT, fontSize: 10 * s, height: head }]}>
+      <Text numberOfLines={1} style={[styles.weekday, { color: RED_SOFT, fontSize: easy(10 * s), height: head }]}>
         {now.toLocaleDateString([], { month: 'long' })}
       </Text>
       <View style={styles.monthGrid}>
@@ -76,7 +76,7 @@ export function CalendarWidget({ widget, width, height, active, editing, onLongP
           <Text numberOfLines={widget.size === 'medium' ? 2 : 1} style={[styles.eventTitle, { fontSize: smallText(s) }]}>
             {event.title || 'Event'}
           </Text>
-          <Text numberOfLines={1} style={[styles.inkMuted, { fontSize: smallText(s) }]}>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={[styles.inkMuted, { fontSize: smallText(s) }]}>
             {when}
           </Text>
         </View>
@@ -87,7 +87,7 @@ export function CalendarWidget({ widget, width, height, active, editing, onLongP
           No more events
         </Text>
         {event && (
-          <Text numberOfLines={1} style={[styles.inkMuted, { fontSize: smallText(s) }]}>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={[styles.inkMuted, { fontSize: smallText(s) }]}>
             {eventDay?.weekday} · {event.title || 'Event'}
           </Text>
         )}
@@ -115,7 +115,7 @@ export function CalendarWidget({ widget, width, height, active, editing, onLongP
     const room = height - padOf(width) * 2;
     const sign = (
       <View style={styles.dayCell}>
-        <Text numberOfLines={1} style={[styles.weekday, { color: RED_SOFT, fontSize: 11.5 }]}>
+        <Text numberOfLines={1} style={[styles.weekday, { color: RED_SOFT, fontSize: 13 }]}>
           {now.toLocaleDateString([], { weekday: 'short' })}
         </Text>
         <Text style={[styles.pageNumber, { fontSize: 30, letterSpacing: -1, lineHeight: 33 }]}>{now.getDate()}</Text>

@@ -13,10 +13,10 @@ export const SearchBar = memo(function SearchBar({ onPress }: { onPress: () => v
       accessibilityRole="search"
       accessibilityLabel="Search apps and web"
       onPress={onPress}
-      hitSlop={hitSlopFor(30)}
+      hitSlop={hitSlopFor(44)}
       style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
     >
-      <Ionicons name="search" size={13} color="#FFFFFF" />
+      <Ionicons name="search" size={16} color="#FFFFFF" />
       <Text style={styles.text}>Search</Text>
     </Pressable>
   );
@@ -27,15 +27,14 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.xs,
-    minHeight: 30,
-    paddingHorizontal: space.md,
+    gap: space.sm,
+    minHeight: 44,
+    paddingHorizontal: space.xl,
     borderRadius: radius.pill,
     // Smoked glass: the white word on it is read as well over a pale petal as over a dark one.
-    backgroundColor: 'rgba(16,20,32,0.3)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.26)',
+    backgroundColor: 'rgba(34,20,28,0.34)',
+    boxShadow: 'inset 0px 2px 3px -1.5px rgba(255,255,255,0.34), 0px 10px 28px rgba(0,0,0,0.1)',
   },
   pressed: { opacity: 0.6 },
-  text: { ...type.button, fontSize: 13, color: '#FFFFFF' },
+  text: { ...type.button, fontSize: 15, color: '#FFFFFF' },
 });

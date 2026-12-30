@@ -109,7 +109,7 @@ export function FavouritesScreen({onOpenContacts}: {onOpenContacts: () => void})
                   <Text style={{color: '#fff', fontSize: 17, fontWeight: '800', letterSpacing: -0.3}} numberOfLines={1}>{p.name}</Text>
                   <View style={{flexDirection: 'row', alignItems: 'center', marginTop: 2}}>
                     <Icon name="phoneFill" size={12} color="rgba(255,255,255,0.85)" />
-                    <Text style={{color: 'rgba(255,255,255,0.85)', fontSize: 12.5, marginLeft: 4, flex: 1}} numberOfLines={1}>{k ? `Speed dial ${k}` : formatNumber(p.numbers[0])}</Text>
+                    <Text style={{color: 'rgba(255,255,255,0.85)', fontSize: 13, marginLeft: 4, flex: 1}} numberOfLines={1}>{k ? `Speed dial ${k}` : formatNumber(p.numbers[0])}</Text>
                   </View>
                 </View>
               </Tap>
@@ -137,7 +137,7 @@ export function FavouritesScreen({onOpenContacts}: {onOpenContacts: () => void})
                   <View style={{marginRight: 13}}>
                     <Avatar name={c?.name ?? null} uri={c?.photoUri} size={36} />
                     <View style={{position: 'absolute', right: -4, bottom: -4, width: 20, height: 20, borderRadius: 10, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: t.solid}}>
-                      <Text style={{color: '#fff', fontSize: 11.5, fontWeight: '800'}}>{s.digit}</Text>
+                      <Text style={{color: '#fff', fontSize: 12.5, fontWeight: '800'}}>{s.digit}</Text>
                     </View>
                   </View>
                 }

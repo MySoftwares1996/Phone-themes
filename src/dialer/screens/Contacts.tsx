@@ -244,7 +244,7 @@ function Scrubber({t, letters, onJump}: {t: Palette; letters: {letter: string; a
           {/* The letters take no touches, so a touch's height is measured from the strip itself. */}
           <View pointerEvents="none" style={{alignItems: 'center'}}>
           {letters.map((L, i) => (
-            <Text key={L.letter} style={{height: LETTER_H, lineHeight: LETTER_H, fontSize: 11.5, fontWeight: '700', color: active === i ? t.text : t.primary}}>
+            <Text key={L.letter} style={{height: LETTER_H, lineHeight: LETTER_H, fontSize: 12.5, fontWeight: '700', color: active === i ? t.text : t.primary}}>
               {L.letter}
             </Text>
           ))}

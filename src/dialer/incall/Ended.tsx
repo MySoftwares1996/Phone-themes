@@ -86,7 +86,7 @@ export function Ended({e, recorded}: {e: EndedCall; recorded: boolean}) {
   const stat = (value: string, label: string) => (
     <View style={[CRYSTAL, {flex: 1, alignItems: 'center', borderRadius: 16, paddingVertical: 12, marginHorizontal: 4}]}>
       <Text style={{color: INK, fontSize: 18, fontWeight: '800'}}>{value}</Text>
-      <Text style={{color: DIM, fontSize: 12, marginTop: 2}}>{label}</Text>
+      <Text style={{color: DIM, fontSize: 13, marginTop: 2}}>{label}</Text>
     </View>
   );
 
@@ -113,7 +113,7 @@ export function Ended({e, recorded}: {e: EndedCall; recorded: boolean}) {
               </View>
               <View style={{flex: 1, marginLeft: 12}}>
                 <Text style={{color: INK, fontSize: 15.5, fontWeight: '700'}}>Recording saved</Text>
-                <Text style={{color: DIM, fontSize: 12.5}}>Settings › Recordings</Text>
+                <Text style={{color: DIM, fontSize: 13}}>Settings › Recordings</Text>
               </View>
               {file && !locked ? (
                 <Tap onPress={() => { hold(); Native.openRecording(file, false).catch(quiet); }} accessibilityRole="button" accessibilityLabel="Play recording" style={{width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center'}}>

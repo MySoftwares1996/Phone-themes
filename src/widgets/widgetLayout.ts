@@ -462,4 +462,4 @@ export function unitFor(rows: Row[], width: number, height: number, lines: Row[]
 }
 
 /** The corner radius every widget shares (hosted Android widgets too). */
-export const widgetRadius = (height: number) => Math.min(26, height * 0.19);
+export const widgetRadius = (height: number) => Math.min(32, height * 0.23);

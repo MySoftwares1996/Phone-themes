@@ -123,14 +123,18 @@ test('swept off one after another to the right, fading', async () => {
   Object.assign(heights, { a: 50, b: 50, edge: 8, stays: 50 });
   await begin([row('a'), row('b'), row('edge', { gap: 0, under: 'b' }), row('stays')]);
   await show([row('stays')], new Map(['a', 'b', 'edge'].map((key) => [key, 'swept'])));
-  await wait(150);
-  const [a, b, edge] = ['a', 'b', 'edge'].map((key) => of(views().get(key)!, 'translateX'));
-  expect(a).toBeGreaterThan(b);
+  const across = (...keys: string[]) => keys.map((key) => of(views().get(key)!, 'translateX'));
+  // The first one is on its way before the next one sets off.
+  await wait(25);
+  const [first, next] = across('a', 'b');
+  expect([first > 0, next]).toEqual([true, 0]);
+  await wait(125);
+  const [b, edge] = across('b', 'edge');
   // The edge of a stack goes with its card.
   expect(edge).toBeCloseTo(b);
   expect(b).toBeGreaterThan(0);
   expect(seen('a')).toBeLessThan(1);
-  await wait(1300);
+  await wait(1500);
   expect([...views().keys()]).toEqual(['stays']);
   expect(places('stays')).toEqual([0]);
 });

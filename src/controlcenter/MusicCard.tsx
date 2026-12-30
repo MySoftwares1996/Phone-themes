@@ -34,7 +34,7 @@ export function MusicCard({ look, height, shown, onOpen }: { look: ViewStyle; he
       <View style={styles.buttons}>
         {buttons.map(([action, icon, label]) => (
           <Soft key={label} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !playing }} disabled={!playing} hitSlop={8} onPress={() => control(action)} style={!playing && styles.off}>
-            <Ionicons name={icon} size={action === 'previous' || action === 'next' ? 20 : 28} color="#FFFFFF" />
+            <Ionicons name={icon} size={action === 'previous' || action === 'next' ? 25 : 32} color="#FFFFFF" />
           </Soft>
         ))}
       </View>
@@ -44,12 +44,12 @@ export function MusicCard({ look, height, shown, onOpen }: { look: ViewStyle; he
 
 const styles = StyleSheet.create({
   // No side padding: it would be added to the shared-out width, and make the box beside it narrower.
-  card: { flex: 1, minWidth: 0, borderRadius: 34, alignItems: 'center', justifyContent: 'center', gap: 6 },
-  art: { width: 44, height: 44, borderRadius: 12 },
+  card: { flex: 1, minWidth: 0, borderRadius: 42, alignItems: 'center', justifyContent: 'center', gap: 6 },
+  art: { width: 48, height: 48, borderRadius: 16 },
   noArt: { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
-  title: { color: '#FFFFFF', fontSize: 13, fontWeight: '600', maxWidth: 130 },
+  title: { color: '#FFFFFF', fontSize: 14, fontWeight: '600', maxWidth: 130 },
   quiet: { fontWeight: '400', opacity: 0.75 },
-  artist: { color: '#FFFFFF', opacity: 0.7, fontSize: 11, maxWidth: 130 },
-  buttons: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  artist: { color: '#FFFFFF', opacity: 0.7, fontSize: 13, maxWidth: 130 },
+  buttons: { flexDirection: 'row', alignItems: 'center', gap: 18 },
   off: { opacity: 0.4 },
 });

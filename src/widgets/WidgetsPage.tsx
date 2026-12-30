@@ -1236,7 +1236,7 @@ const styles = StyleSheet.create({
   sheetRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   sheetName: { flex: 1, minHeight: 44, justifyContent: 'center' },
   sheetTitle: { color: '#fff', fontSize: 15, fontWeight: '700' },
-  sheetDetail: { color: 'rgba(255,255,255,0.65)', fontSize: 12 },
+  sheetDetail: { color: 'rgba(255,255,255,0.65)', fontSize: 13 },
   ghost: {
     position: 'absolute',
     left: 0,

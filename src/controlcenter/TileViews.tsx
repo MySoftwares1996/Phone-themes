@@ -16,7 +16,7 @@ type Props = { tile: TileLook; onPress: () => void; onLongPress?: () => void };
 export const GLASS = 'rgba(96,165,200,0.22)';
 export const RIM = 'rgba(160,222,245,0.45)';
 /** The edge of the glass: one colour all the way round. Sides in different colours break up on a rounded shape. */
-export const SHINE = { borderWidth: 1, borderColor: RIM };
+export const SHINE = { borderWidth: 1, borderColor: 'transparent' };
 export const LIT = '#E6FBFF';
 
 function AppPicture({ packageName, size }: { packageName: string; size: number }) {
@@ -62,12 +62,12 @@ const ON_FILL: Record<string, string> = { airplane: '#FF9F0A', wifi: '#0A84FF', 
 /** The phone's large letters make a name only a little larger: it has one line, as wide as its column. */
 const NAME_GROWS = 1.2;
 /** What a name needs under its button: a little space, and its line. */
-export const nameRoom = () => Math.ceil(4 + 13 * Math.min(NAME_GROWS, Math.max(1, PixelRatio.getFontScale())));
+export const nameRoom = () => Math.ceil(5 + 17 * Math.min(NAME_GROWS, Math.max(1, PixelRatio.getFontScale())));
 
 /** The name under a button or a bar. `room`: how wide it may be, which is more than the button itself. */
 export function NameUnder({ children, room }: { children: string; room: number }) {
   return (
-    <Text numberOfLines={1} maxFontSizeMultiplier={NAME_GROWS} style={[styles.under, { width: room }]}>
+    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.86} maxFontSizeMultiplier={NAME_GROWS} style={[styles.under, { width: room }]}>
       {children}
     </Text>
   );
@@ -120,13 +120,13 @@ export function PillTile({ tile, onPress, onLongPress, look, badge }: Props & { 
 const styles = StyleSheet.create({
   named: { alignItems: 'center' },
   round: { alignItems: 'center', justifyContent: 'center' },
-  under: { marginTop: 4, fontSize: 11, lineHeight: 13, fontWeight: '500', color: '#FFFFFF', textAlign: 'center' },
+  under: { marginTop: 5, fontSize: 13, lineHeight: 17, fontWeight: '500', color: '#FFFFFF', textAlign: 'center' },
   pill: { minHeight: 56, borderRadius: 31, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 4, backgroundColor: GLASS, ...SHINE },
   lit: { backgroundColor: LIT, borderColor: LIT },
   badge: { width: 48, height: 48, borderRadius: 24, marginLeft: -6, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)' },
   words: { flex: 1, minWidth: 0 },
   name: { fontSize: 13, fontWeight: '600' },
-  state: { fontSize: 11, color: '#7FCBEA' },
+  state: { fontSize: 13, color: '#7FCBEA' },
   stateOn: { color: '#3C6E8F' },
   dim: { opacity: 0.45 },
 });

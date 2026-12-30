@@ -131,7 +131,7 @@ const styles = StyleSheet.create({
   circle: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)' },
   circleOn: { backgroundColor: LIT },
   name: { color: '#FFFFFF', fontSize: 13, fontWeight: '700', textAlign: 'center' },
-  state: { color: 'rgba(255,255,255,0.75)', fontSize: 12, textAlign: 'center' },
+  state: { color: 'rgba(255,255,255,0.75)', fontSize: 13, textAlign: 'center' },
   card: { width: 290, alignItems: 'center', gap: 8, paddingVertical: 30, borderRadius: 56, backgroundColor: '#07070C' },
   arc: { alignSelf: 'stretch', alignItems: 'center', minHeight: 30, justifyContent: 'center' },
   line: { height: 6, borderRadius: 3, backgroundColor: '#FFFFFF' },

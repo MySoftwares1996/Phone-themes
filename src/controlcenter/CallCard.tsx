@@ -24,6 +24,6 @@ export function CallCard() {
 const styles = StyleSheet.create({
   // Dark glass: the page behind is light, and the buttons' words and pictures are white.
   card: { padding: 16, gap: 12, borderRadius: 30, backgroundColor: 'rgba(22,26,44,0.82)', boxShadow: EDGE },
-  state: { color: '#7DFFA0', fontSize: 12, fontWeight: '700' },
+  state: { color: '#7DFFA0', fontSize: 13, fontWeight: '700' },
   who: { color: '#fff', fontSize: 17, fontWeight: '700', marginTop: 2 },
 });

@@ -7,7 +7,7 @@ import { openClockApp } from '../../launch';
 import { shortTime, useMinute } from '../../hooks/useMinute';
 import { ink, useLightScheme } from '../../pixel/md';
 import { useStored } from '../personalData';
-import { TEXT, INK, LOW, padOf, type WidgetProps, scaleOf, Shell, styles } from './shared';
+import { TEXT, INK, LOW, padOf, type WidgetProps, scaleOf, Shell, styles, easy } from './shared';
 
 function DialHand({ size, length, thick, angle, color }: { size: number; length: number; thick: number; angle: number; color: string }) {
   return (
@@ -114,7 +114,7 @@ export function ClockWidget({ widget, width, height, active, editing, onLongPres
         <Dial size={dial} hour={now.getHours()} minute={now.getMinutes()} numerals />
         <View style={styles.flex}>
           {height >= 76 && (
-            <Text numberOfLines={1} style={[styles.weekday, { color: '#FF9F0A', fontSize: 12 * s }]}>
+            <Text numberOfLines={1} style={[styles.weekday, { color: '#FF9F0A', fontSize: easy(12 * s) }]}>
               {weekday}
             </Text>
           )}
@@ -273,11 +273,11 @@ export function WorldClockWidget({ widget, width, height, active, editing, onLon
         return (
           <View key={c.name} style={[styles.worldCell, { width: wide ? '25%' : '50%' }]}>
             <Dial size={dial} hour={t?.hour ?? 0} minute={t?.minute ?? 0} dark={t?.night} />
-            <Text numberOfLines={1} style={[styles.title, styles.bold, { fontSize: 11 * s, marginTop: 4 }]}>
+            <Text numberOfLines={1} style={[styles.title, styles.bold, { fontSize: easy(11 * s), marginTop: 4 }]}>
               {c.name}
             </Text>
             {offsets && (
-              <Text numberOfLines={1} style={[styles.muted, { fontSize: 10 * s }]}>
+              <Text numberOfLines={1} style={[styles.muted, { fontSize: easy(10 * s) }]}>
                 {t?.offset ?? ''}
               </Text>
             )}

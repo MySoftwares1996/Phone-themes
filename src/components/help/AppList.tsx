@@ -107,7 +107,7 @@ export function AppList({ chosen, onPress, ticks, note, before }: { chosen: read
 }
 
 const styles = themed(() => ({
-  box: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: CARD, borderRadius: 26, minHeight: 52, paddingHorizontal: 18 },
+  box: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: CARD, borderRadius: 28, minHeight: 56, paddingHorizontal: 20, boxShadow: '0px 10px 34px rgba(60,40,70,0.05)' },
   input: { flex: 1, color: INK, fontSize: 17, paddingVertical: 11 },
   list: { flex: 1, paddingHorizontal: space.lg },
   header: { gap: space.lg, paddingTop: space.sm, paddingBottom: space.lg },

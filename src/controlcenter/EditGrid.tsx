@@ -285,7 +285,7 @@ function Item({ tile, cells, going, depth, onRemove, onTake, onDrop, onMove }: {
               </View>
               <Minus label={tile.name} onPress={onRemove} />
             </View>
-            <Text style={styles.name} numberOfLines={1}>
+            <Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.86}>
               {under(tile.id, tile.name)}
             </Text>
           </Animated.View>
@@ -358,6 +358,6 @@ export function EditGrid({ tiles, onChange }: { tiles: TileLook[]; onChange: (id
 const styles = StyleSheet.create({
   place: { position: 'absolute', left: 0, top: 0, width: '25%' },
   cell: { alignItems: 'center', paddingVertical: 8, gap: 4 },
-  round: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(96,165,200,0.28)', borderWidth: 1, borderColor: 'rgba(160,222,245,0.45)' },
-  name: { color: '#fff', fontSize: 10.5, maxWidth: 76, textAlign: 'center' },
+  round: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)', boxShadow: 'inset 0px 2px 3px -1.5px rgba(255,255,255,0.27)' },
+  name: { color: '#fff', fontSize: 13, maxWidth: 76, textAlign: 'center' },
 });

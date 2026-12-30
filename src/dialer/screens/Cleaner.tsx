@@ -79,7 +79,7 @@ export function CleanerScreen() {
           <Text style={{color: t.text, fontSize: 18, fontWeight: '800', marginHorizontal: 22, marginTop: 20}}>{g.likely ? 'Likely duplicates' : 'Maybe the same person'}</Text>
         ) : null}
         <Glass radius={22} style={{marginHorizontal: 16, marginTop: 14, padding: 14}}>
-          <Text style={{color: t.sub, fontSize: 12.5, fontWeight: '700', letterSpacing: 0.4, marginBottom: 8}}>{REASONS[g.reason].toUpperCase()}</Text>
+          <Text style={{color: t.sub, fontSize: 13, fontWeight: '700', letterSpacing: 0.4, marginBottom: 8}}>{REASONS[g.reason].toUpperCase()}</Text>
           {g.people.map(p => (
             <View key={p.contactId} style={{flexDirection: 'row', alignItems: 'center', paddingVertical: 6}}>
               <Avatar name={p.name} uri={p.photoUri} size={40} />

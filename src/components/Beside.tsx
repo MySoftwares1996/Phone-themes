@@ -78,10 +78,10 @@ const look = themed(() => ({
   box: {
     position: 'absolute',
     overflow: 'hidden',
-    borderRadius: 28,
-    paddingVertical: space.xs,
+    borderRadius: 34,
+    paddingVertical: space.sm,
     backgroundColor: ink.pick('rgba(250,250,253,0.97)', 'rgba(42,43,50,0.97)'),
-    boxShadow: `0px 18px 44px rgba(0,0,0,0.3), inset 0px 1px 0px ${ink.pick('rgba(255,255,255,0.9)', 'rgba(255,255,255,0.22)')}`,
+    boxShadow: '0px 24px 70px rgba(0,0,0,0.24)',
   },
   title: { color: ink.muted, ...type.button, fontSize: 13, paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: space.xs },
 }));

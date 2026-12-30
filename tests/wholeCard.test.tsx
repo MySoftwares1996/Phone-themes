@@ -22,10 +22,10 @@ test('the room round the words belongs to what is touched, not to the card', asy
   let tree!: ReactTestRenderer;
   await act(async () => void (tree = create(<Now items={[note] as never} onOpened={() => {}} />)));
   const area = tree.root.findAll((n) => n.props.accessibilityHint === 'Touch and hold for more' && typeof n.props.onPress === 'function')[0];
-  expect(flat(area)).toMatchObject({ flex: 1, paddingVertical: space.md, paddingLeft: space.md });
+  expect(flat(area)).toMatchObject({ flex: 1, paddingVertical: space.lg - 1, paddingLeft: space.lg - 1 });
   // Up to the card itself, which is the one with the round corners, nothing in between keeps a finger away.
   let up = area.parent;
-  while (up && flat(up).borderRadius !== 28) {
+  while (up && flat(up).borderRadius !== 34) {
     for (const side of ['padding', 'paddingTop', 'paddingLeft', 'paddingVertical', 'paddingHorizontal', 'margin'] as const) expect(flat(up)[side] ?? 0).toBe(0);
     up = up.parent;
   }

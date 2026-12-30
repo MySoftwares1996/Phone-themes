@@ -12,7 +12,7 @@ import { useLauncherSettings } from '../../settings/LauncherSettings';
 import { askToConfirm } from '../../confirm';
 import { avatarColors, formatWhen, initials, placeCall } from '../people';
 import { lastMusic, useBattery, useFavourites, useNowPlaying, useRecentCalls } from '../useWidgetData';
-import { type IconName, TEXT, MUTED, INK, type WidgetProps, scaleOf, padOf, LOW, NARROW, Beside, Shell, Cap, Action, LineWidget, OUTLINE, styles } from './shared';
+import { type IconName, TEXT, MUTED, INK, type WidgetProps, scaleOf, padOf, LOW, NARROW, Beside, Shell, Cap, Action, LineWidget, OUTLINE, styles, easy } from './shared';
 import { useAskRow } from '../askRows';
 
 export function MusicWidget({ widget, width, height, line, active, apps, editing, onLongPress: onHold }: WidgetProps) {
@@ -46,9 +46,9 @@ export function MusicWidget({ widget, width, height, line, active, apps, editing
       disabled={editing}
       onPress={onPress}
       onLongPress={onHold}
-      style={({ pressed }) => [styles.playCircle, { width: 40 * s, height: 40 * s, borderRadius: 20 * s }, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.playCircle, { width: 46 * s, height: 46 * s, borderRadius: 23 * s }, pressed && styles.pressed]}
     >
-      <Ionicons name={playing ? 'pause' : 'play'} size={18 * s} color={INK} style={!playing && styles.playNudge} />
+      <Ionicons name={playing ? 'pause' : 'play'} size={21 * s} color={INK} style={!playing && styles.playNudge} />
     </Pressable>
   );
 
@@ -139,7 +139,7 @@ export function MusicWidget({ widget, width, height, line, active, apps, editing
             {name ? `Resume ${name}` : 'Nothing playing'}
           </Text>
           {(!name || !!last?.title) && (
-            <Text numberOfLines={1} style={[styles.muted, { fontSize: 12 * s }]}>
+            <Text numberOfLines={1} style={[styles.muted, { fontSize: easy(12 * s) }]}>
               {name ? `Last played: ${last?.title}` : 'Play music in any app'}
             </Text>
           )}
@@ -170,17 +170,17 @@ export function MusicWidget({ widget, width, height, line, active, apps, editing
   };
   const titles = (
     <>
-      <Text numberOfLines={1} style={[styles.title, styles.bold, { fontSize: 14.5 * s }]}>
+      <Text numberOfLines={1} style={[styles.title, styles.bold, { fontSize: Math.max(14.5, 15.5 * s) }]}>
         {p.title || 'Unknown'}
       </Text>
-      <Text numberOfLines={1} style={[styles.muted, { fontSize: 12 * s }]}>
+      <Text numberOfLines={1} style={[styles.muted, { fontSize: easy(12 * s) }]}>
         {p.artist}
       </Text>
     </>
   );
   if (medium) {
     // The buttons come first; then the song, the band and the app's name, as far as there is room.
-    const spare = room - 4 - 40 * s;
+    const spare = room - 4 - 46 * s;
     return (
       <Shell {...shell} style={styles.rowCenter}>
         {artTile(p.art)}
@@ -193,11 +193,11 @@ export function MusicWidget({ widget, width, height, line, active, apps, editing
           )}
           <View style={styles.transport}>
             <Pressable accessibilityLabel="Previous" hitSlop={10} disabled={editing} onPress={() => music.control('previous')} onLongPress={onHold}>
-              <Ionicons name="play-skip-back" size={21 * s} color={TEXT} />
+              <Ionicons name="play-skip-back" size={27 * s} color={TEXT} />
             </Pressable>
             {playCircle(p.playing, toggle)}
             <Pressable accessibilityLabel="Next" hitSlop={10} disabled={editing} onPress={() => music.control('next')} onLongPress={onHold}>
-              <Ionicons name="play-skip-forward" size={21 * s} color={TEXT} />
+              <Ionicons name="play-skip-forward" size={27 * s} color={TEXT} />
             </Pressable>
           </View>
         </View>
@@ -357,7 +357,7 @@ export function BatteryWidget({ widget, width, height, line, active, editing, on
         </View>
         <View>
           <Text style={[styles.bigNumber, styles.bold, { fontSize: 30 * s }]}>{level != null ? `${level}%` : '–'}</Text>
-          <Text numberOfLines={1} style={[styles.muted, { fontSize: 11.5 * s }]}>
+          <Text numberOfLines={1} style={[styles.muted, { fontSize: easy(11.5 * s) }]}>
             {status}
           </Text>
         </View>
@@ -373,19 +373,19 @@ export function BatteryWidget({ widget, width, height, line, active, editing, on
               <Ionicons name={d.icon} size={ring * 0.36} color={TEXT} />
             </Ring>
             <Text style={[styles.title, styles.bold, { fontSize: 15 * s, marginTop: 5 }]}>{d.level != null ? `${d.level}%` : '–'}</Text>
-            {medium && !low && <Text style={[styles.muted, { fontSize: 11 * s }]}>{d.name}</Text>}
+            {medium && !low && <Text style={[styles.muted, { fontSize: easy(11 * s) }]}>{d.name}</Text>}
           </View>
         ))}
       </View>
       {medium ? (
         <View style={[styles.flex, styles.flexEnd]}>
           <Text style={[styles.bigNumber, { fontSize: 34 * s }]}>{level != null ? `${level}%` : '–'}</Text>
-          <Text numberOfLines={2} style={[styles.muted, styles.right, { fontSize: 12 * s }]}>
+          <Text numberOfLines={2} style={[styles.muted, styles.right, { fontSize: easy(12 * s) }]}>
             {status}
           </Text>
         </View>
       ) : !low ? (
-        <Text numberOfLines={1} style={[styles.muted, { fontSize: 11 * s }]}>
+        <Text numberOfLines={1} style={[styles.muted, { fontSize: easy(11 * s) }]}>
           {status}
         </Text>
       ) : null}
@@ -528,7 +528,7 @@ export function AppWidget({ widget, width, height, active, apps, editing, onLong
             <Text numberOfLines={1} style={[styles.title, { fontSize: 14 }]}>
               {app.label}
             </Text>
-            <Text numberOfLines={1} style={[styles.muted, { fontSize: 12 }]}>
+            <Text numberOfLines={1} style={[styles.muted, { fontSize: 13 }]}>
               {mine.length > 0 ? `${mine.length} new` : 'Tap to open'}
             </Text>
           </View>
@@ -565,7 +565,7 @@ export function FavouritesWidget({ widget, width, height, active, editing, onLon
         <View style={styles.hint}>
           <Cap text="Favourites" color="#FFD60A" s={s} icon="star" />
           {people === null && <Action text="Show contacts" s={s} />}
-          {people && <Text style={[styles.muted, { fontSize: 12.5 * s }]}>No contacts with a number yet</Text>}
+          {people && <Text style={[styles.muted, { fontSize: easy(12.5 * s) }]}>No contacts with a number yet</Text>}
         </View>
       ) : (
         <View style={[styles.grid, styles.favGrid]} pointerEvents={editing ? 'none' : 'auto'}>
@@ -591,7 +591,7 @@ export function FavouritesWidget({ widget, width, height, active, editing, onLon
                   </LinearGradient>
                 </View>
                 {wide && (
-                  <Text numberOfLines={1} style={[styles.title, { fontSize: 11 * s, fontWeight: '500' }]}>
+                  <Text numberOfLines={1} style={[styles.title, { fontSize: easy(11 * s), fontWeight: '500' }]}>
                     {c.name.split(' ')[0]}
                   </Text>
                 )}
@@ -624,12 +624,12 @@ export function CallsWidget({ widget, width, height, active, editing, onLongPres
     <Shell width={width} height={height} label="Recent calls" editing={editing} onLongPress={onHold} onPress={calls === null ? request : undefined}>
       <View style={styles.rowBetween}>
         <Cap text="Recents" color="#30D158" s={s} icon="call" />
-        {missed > 0 && <Text style={[styles.title, { fontSize: 11 * s, color: '#FF453A' }]}>{missed} missed</Text>}
+        {missed > 0 && <Text style={[styles.title, { fontSize: easy(11 * s), color: '#FF453A' }]}>{missed} missed</Text>}
       </View>
       {!calls?.length ? (
         <View style={styles.hint}>
           {calls === null && <Action text="Show calls" s={s} />}
-          {calls && <Text style={[styles.muted, { fontSize: 12.5 * s }]}>No calls yet</Text>}
+          {calls && <Text style={[styles.muted, { fontSize: easy(12.5 * s) }]}>No calls yet</Text>}
         </View>
       ) : (
         <View style={styles.callList} pointerEvents={editing ? 'none' : 'auto'}>
@@ -649,7 +649,7 @@ export function CallsWidget({ widget, width, height, active, editing, onLongPres
                 <Text numberOfLines={1} style={[twoLine ? undefined : styles.flex, styles.callName, { color: bad ? '#FF453A' : TEXT, fontSize: 13 * s }]}>
                   {name}
                 </Text>
-                <Text numberOfLines={1} style={[styles.muted, { fontSize: 10.5 * s }]}>
+                <Text numberOfLines={1} style={[styles.muted, { fontSize: easy(10.5 * s) }]}>
                   {when}
                 </Text>
               </Pressable>

@@ -118,8 +118,8 @@ export function MusicPage({ look, level, onLevel, onLevelEnd, onOutput }: {
 }
 
 const styles = StyleSheet.create({
-  rail: { width: 22, alignSelf: 'stretch', alignItems: 'center', paddingTop: 210, gap: 18 },
-  sign: { width: 22, height: 22, alignItems: 'center', justifyContent: 'center' },
+  rail: { width: 24, alignSelf: 'stretch', alignItems: 'center', paddingTop: 214, gap: 8 },
+  sign: { width: 24, height: 40, alignItems: 'center', justifyContent: 'center' },
   faint: { opacity: 0.45 },
   circle: { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)' },
   // Two to a row, as wide as the boxes on the first page.
@@ -135,5 +135,5 @@ const styles = StyleSheet.create({
   buttons: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 44 },
   volume: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   track: { flex: 1, height: 8, borderRadius: 4 },
-  chip: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 18, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.16)' },
+  chip: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 46, paddingHorizontal: 20, borderRadius: 23, backgroundColor: 'rgba(255,255,255,0.16)' },
 });

@@ -197,7 +197,7 @@ export function Panel({ kind: opened, onClose: closed, blurred, ground }: { kind
   }, [both]);
 
   // How dark the page is behind. The status bar lies over it in a window of its own, and goes along with it.
-  const dark = (blurred ? 0.65 : 0.97) * (1 - options.panelClear);
+  const dark = (blurred ? 0.56 : 0.97) * (1 - options.panelClear);
   const [anim] = useState(() => new Animated.Value(0));
   const [veil] = useState(() => new Animated.Value(0));
   // While the whole page goes it is one picture for the phone, which is all that is moved. As it comes, each part moves by itself.
@@ -357,7 +357,7 @@ export function Panel({ kind: opened, onClose: closed, blurred, ground }: { kind
       {!ground && (
         <Animated.View
           pointerEvents="none"
-          style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(10,18,34,${dark.toFixed(2)})` }, moves.tint]}
+          style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(38,24,36,${dark.toFixed(2)})` }, moves.tint]}
         />
       )}
       <Animated.View renderToHardwareTextureAndroid={flat} style={[StyleSheet.absoluteFill, moves.page]}>

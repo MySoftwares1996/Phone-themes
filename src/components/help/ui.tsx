@@ -25,12 +25,12 @@ export let CARD = '';
 export let ACCENT = '';
 function paint() {
   const light = isLightScheme();
-  PAGE = light ? '#F2F2F7' : '#000000';
-  INK = light ? '#101013' : '#FFFFFF';
-  DIM = light ? '#6C6C70' : '#9A9AA1';
-  LINE = light ? '#E6E6EB' : '#2F2F33';
-  FILL = light ? '#EBEBF0' : '#2C2C2E';
-  CARD = light ? '#FFFFFF' : '#1C1C1E';
+  PAGE = light ? '#F6F4F8' : '#0B0A0D';
+  INK = light ? '#232128' : '#FFFFFF';
+  DIM = light ? '#6D6A74' : '#9A9AA1';
+  LINE = light ? '#F1EFF4' : '#26252B';
+  FILL = light ? '#F1EFF5' : '#2C2C2E';
+  CARD = light ? '#FFFFFF' : '#1D1C21';
   ACCENT = light ? '#0A6FE8' : '#0A84FF';
 }
 paint();
@@ -41,7 +41,7 @@ export const TINTS = {
   purple: '#AF52DE', violet: '#5E5CE6', pink: '#FF3D77', grey: '#8E8E93', dark: '#48484A',
 } as const;
 /** A white round or capsule button lifted off the page. */
-export const LIFT = '0px 2px 10px rgba(0,0,0,0.07)';
+export const LIFT = '0px 8px 26px rgba(60,40,70,0.07)';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -99,7 +99,7 @@ function useLit() {
   return useMemo(() => {
     const to = (toValue: number, duration: number) =>
       Animated.timing(lit, { toValue, duration: lasting(duration), useNativeDriver: true }).start();
-    return { lit, onPressIn: () => to(1, 80), onPressOut: () => to(0, 420) };
+    return { lit, onPressIn: () => to(1, 80), onPressOut: () => to(0, 700) };
   }, [lit]);
 }
 
@@ -186,7 +186,7 @@ export function SwitchRow({ title, subtitle, icon, tint, left, value, onValueCha
         <Text style={styles.rowTitle}>{title}</Text>
         {subtitle ? <Text style={styles.rowSubtitle}>{subtitle}</Text> : null}
       </View>
-      <ToggleFace value={value} />
+      <ToggleFace value={value} held={lit} />
     </Pressable>
   );
 }
@@ -196,10 +196,10 @@ export const styles = themed(() => ({
   grow: { flexGrow: 1, gap: space.lg },
   header: { height: 56, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg },
   // In the middle, clear of the button at the side.
-  barTitle: { flex: 1, marginRight: 44, textAlign: 'center', color: INK, fontSize: 18, fontWeight: '700' },
+  barTitle: { flex: 1, marginRight: 48, textAlign: 'center', color: INK, fontSize: 18, fontWeight: '700' },
   title: { color: INK, fontSize: 34, lineHeight: 42, fontWeight: '700', letterSpacing: -0.6, marginLeft: space.xs },
-  back: { width: 44, height: 44, borderRadius: 22, boxShadow: LIFT, backgroundColor: CARD, alignItems: 'center', justifyContent: 'center' },
-  doneButton: { minHeight: 44, minWidth: 44, boxShadow: LIFT, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg, borderRadius: 22, backgroundColor: CARD },
+  back: { width: 48, height: 48, borderRadius: 24, boxShadow: LIFT, backgroundColor: CARD, alignItems: 'center', justifyContent: 'center' },
+  doneButton: { minHeight: 48, minWidth: 48, boxShadow: LIFT, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xl, borderRadius: 24, backgroundColor: CARD },
   doneText: { color: INK, fontSize: 15, fontWeight: '600' },
   content: { paddingHorizontal: space.lg, paddingTop: space.sm, flexGrow: 1, gap: space.lg },
 
@@ -208,22 +208,22 @@ export const styles = themed(() => ({
   heroTitle: { color: INK, fontSize: 22, fontWeight: '700', textAlign: 'center' },
   heroNote: { color: DIM, fontSize: 15, lineHeight: 21, textAlign: 'center' },
 
-  card: { borderRadius: 26, backgroundColor: CARD, paddingHorizontal: space.lg, overflow: 'hidden' },
-  heading: { color: DIM, fontSize: 14, fontWeight: '600', marginLeft: space.lg, marginTop: space.sm, marginBottom: -space.sm },
-  footer: { color: DIM, fontSize: 13.5, lineHeight: 19, marginHorizontal: space.lg, marginTop: -space.sm },
+  card: { borderRadius: 32, boxShadow: '0px 10px 34px rgba(60,40,70,0.05)', backgroundColor: CARD, paddingHorizontal: space.lg, overflow: 'hidden' },
+  heading: { color: DIM, fontSize: 14.5, fontWeight: '600', marginLeft: space.lg, marginTop: space.sm, marginBottom: -space.sm },
+  footer: { color: DIM, fontSize: 14, lineHeight: 19, marginHorizontal: space.lg, marginTop: -space.sm },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: LINE, marginRight: -space.lg },
-  dividerInset: { marginLeft: 32 + 14 },
+  dividerInset: { marginLeft: 36 + 14 },
 
   // As wide as the card, so that a finger on it lights the whole line.
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 56, paddingVertical: 10, marginHorizontal: -space.lg, paddingHorizontal: space.lg },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 62, paddingVertical: 11, marginHorizontal: -space.lg, paddingHorizontal: space.lg },
   rowLit: { backgroundColor: FILL },
   rowPressed: { opacity: 0.55 },
   rowText: { flex: 1, minWidth: 0 },
-  iconBox: { width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  iconBox: { width: 36, height: 36, borderRadius: 18, experimental_backgroundImage: 'linear-gradient(180deg, rgba(255,255,255,0.3), rgba(255,255,255,0))', alignItems: 'center', justifyContent: 'center' },
   rowTitle: { color: INK, fontSize: 17, fontWeight: '500' },
-  rowSubtitle: { color: DIM, fontSize: 13.5, lineHeight: 18, marginTop: 2 },
+  rowSubtitle: { color: DIM, fontSize: 14, lineHeight: 19, marginTop: 2 },
   value: { color: DIM, fontSize: 16, maxWidth: '55%', flexShrink: 0 },
-  chevron: { color: isLightScheme() ? '#C2C2C8' : '#5C5C61' },
+  chevron: { color: isLightScheme() ? '#D2CFD8' : '#5C5C61' },
   danger: { color: isLightScheme() ? '#D92D20' : '#FF6961' },
   valueWarn: { color: isLightScheme() ? '#C93400' : '#FF9F6B', fontSize: 15, fontWeight: '600' },
 }));

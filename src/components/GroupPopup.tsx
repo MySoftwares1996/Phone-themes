@@ -103,12 +103,12 @@ const styles = StyleSheet.create({
   scrim: { backgroundColor: 'rgba(8,8,16,0.28)' },
   title: { ...type.title, color: '#FFFFFF', textAlign: 'center', marginBottom: space.md },
   // As tall as its apps need, up to the screen; only then does it scroll.
-  box: { flexShrink: 1, borderRadius: radius.large, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.17)', boxShadow: 'inset 0px 1px 1px rgba(255,255,255,0.28), 0px 18px 44px rgba(0,0,0,0.24)' },
+  box: { flexShrink: 1, borderRadius: radius.large, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.17)', boxShadow: 'inset 0px 2px 3px -1.5px rgba(255,255,255,0.31), 0px 22px 60px rgba(0,0,0,0.2)' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', paddingVertical: space.lg, paddingHorizontal: space.sm },
   item: { paddingVertical: space.sm },
   choices: { flexDirection: 'row', justifyContent: 'center', gap: space.sm, marginTop: space.md },
-  choice: { minHeight: 36, justifyContent: 'center', paddingHorizontal: space.md, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.16)' },
+  choice: { minHeight: 46, justifyContent: 'center', paddingHorizontal: space.lg, borderRadius: 23, backgroundColor: 'rgba(255,255,255,0.16)' },
   chosen: { backgroundColor: '#FFFFFF' },
-  choiceText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
+  choiceText: { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
   chosenText: { color: '#111111' },
 });

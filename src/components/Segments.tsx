@@ -4,6 +4,7 @@ import { Animated, Pressable, View } from 'react-native';
 import { feel } from '../design/feel';
 import { reduceMotion } from '../design/motionPrefs';
 import { atPace } from '../design/pace';
+import { useGive } from '../design/useGive';
 import { Text } from '../design/systemFont';
 import { isLightScheme } from '../pixel/scheme';
 
@@ -18,11 +19,12 @@ export function Segments<T extends string>({ options, value, name, onChange, dar
   label?: string;
 }) {
   const [width, setWidth] = useState(0);
+  const give = useGive(0.95);
   const index = Math.max(0, options.indexOf(value));
   const [at] = useState(() => new Animated.Value(index));
   useEffect(() => {
     if (reduceMotion()) at.setValue(index);
-    else Animated.spring(at, { ...atPace({ stiffness: 300, damping: 30 }), mass: 1, toValue: index, useNativeDriver: true }).start();
+    else Animated.spring(at, { ...atPace({ stiffness: 180, damping: 27 }), mass: 1, toValue: index, useNativeDriver: true }).start();
   }, [at, index]);
   const one = Math.max(0, width - PAD * 2) / options.length;
   const light = !dark && isLightScheme();
@@ -31,7 +33,7 @@ export function Segments<T extends string>({ options, value, name, onChange, dar
     <View
       accessibilityRole="tablist"
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-      style={{ flexDirection: 'row', height: 42, borderRadius: 21, padding: PAD, backgroundColor: light ? '#E4E4EA' : 'rgba(255,255,255,0.11)' }}
+      style={{ flexDirection: 'row', height: 48, borderRadius: 24, padding: PAD, backgroundColor: light ? '#EBEAF0' : 'rgba(255,255,255,0.11)' }}
     >
       {one > 0 && (
         <Animated.View
@@ -42,10 +44,10 @@ export function Segments<T extends string>({ options, value, name, onChange, dar
             top: PAD,
             bottom: PAD,
             width: one,
-            borderRadius: 18,
+            borderRadius: 21,
             backgroundColor: light ? '#FFFFFF' : 'rgba(255,255,255,0.24)',
-            boxShadow: '0px 2px 8px rgba(0,0,0,0.12)',
-            transform: [{ translateX: at.interpolate({ inputRange: [0, 1], outputRange: [0, one] }) }],
+            boxShadow: '0px 4px 14px rgba(0,0,0,0.09)',
+            transform: [{ translateX: at.interpolate({ inputRange: [0, 1], outputRange: [0, one] }) }, { scale: give.scale }],
           }}
         />
       )}
@@ -55,6 +57,8 @@ export function Segments<T extends string>({ options, value, name, onChange, dar
           accessibilityRole="tab"
           accessibilityLabel={label ? `${label}: ${name(o)}` : name(o)}
           accessibilityState={{ selected: o === value }}
+          onPressIn={() => give.onPressIn()}
+          onPressOut={give.onPressOut}
           onPress={() => {
             if (o === value) return;
             feel('tick');
@@ -62,7 +66,7 @@ export function Segments<T extends string>({ options, value, name, onChange, dar
           }}
           style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}
         >
-          <Text numberOfLines={1} style={{ color: ink, fontSize: 15, fontWeight: o === value ? '700' : '500', opacity: o === value ? 1 : 0.72 }}>
+          <Text numberOfLines={1} style={{ color: ink, fontSize: 15, fontWeight: o === value ? '600' : '500', opacity: o === value ? 1 : 0.72 }}>
             {name(o)}
           </Text>
         </Pressable>

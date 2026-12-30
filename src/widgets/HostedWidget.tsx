@@ -68,7 +68,7 @@ export function HostedWidget({ widget, width, height, editing, onLongPress }: Wi
 
 const styles = StyleSheet.create({
   frame: { boxShadow: '0px 8px 20px rgba(0,0,0,0.26)' },
-  solid: { backgroundColor: '#1C2030' },
+  solid: { backgroundColor: '#2A2230' },
   light: { backgroundColor: 'rgba(255,255,255,0.72)' },
   rim: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' },
   missing: { alignItems: 'center', justifyContent: 'center', gap: 6, padding: 12 },

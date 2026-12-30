@@ -59,14 +59,16 @@ afterEach(() => {
 });
 
 test('every movement goes at the speed chosen, with the same swing', () => {
-  expect(soft(10)).toMatchObject({ stiffness: 100, damping: 20 });
-  expect(paced(420)).toBe(420);
+  const usual = soft(10);
+  expect(usual.stiffness).toBeCloseTo(72.25);
+  expect(usual.damping).toBeCloseTo(17);
+  expect(paced(420)).toBe(494);
   setPace('softest');
-  expect(paced(420)).toBe(583);
+  expect(paced(420)).toBe(656);
   const slow = soft(10);
   // Critically damped still: never past its place.
   expect(slow.damping / (2 * Math.sqrt(slow.stiffness))).toBeCloseTo(1);
-  expect(slow.stiffness).toBeLessThan(100);
+  expect(slow.stiffness).toBeLessThan(usual.stiffness);
   setPace('quick');
   expect(paced(420)).toBe(300);
   const sheet = atPace({ stiffness: 140, damping: 25 });
@@ -210,7 +212,7 @@ describe('a swipe back over a centre', () => {
     expect(part).toBeLessThan(1);
     expect(time).toBe(0);
     back(-1);
-    expect(blur).toHaveBeenLastCalledWith(1, 300);
+    expect(blur).toHaveBeenLastCalledWith(1, paced(300));
   });
 
   test('takes nothing along while something is open in it: that goes first', () => {

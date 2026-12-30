@@ -131,7 +131,7 @@ export function SwipeRow({
               }}
               style={{flex: 1, backgroundColor: a.color, alignItems: 'center', justifyContent: 'center'}}>
               <Icon name={a.icon} size={22} color="#fff" />
-              <Text style={{color: '#fff', fontSize: 12.5, fontWeight: '600', marginTop: 3}}>{a.label}</Text>
+              <Text style={{color: '#fff', fontSize: 13, fontWeight: '600', marginTop: 3}}>{a.label}</Text>
             </Pressable>
           ))}
         </Animated.View>

@@ -369,7 +369,7 @@ function Card({title, children}: {title?: string; children: React.ReactNode}) {
   if (rows.length === 0) return null;
   return (
     <View style={{marginHorizontal: 16, marginTop: 16}}>
-      {title ? <Text style={{color: t.sub, fontSize: 12.5, fontWeight: '700', letterSpacing: 0.6, marginLeft: 6, marginBottom: 7}}>{title.toUpperCase()}</Text> : null}
+      {title ? <Text style={{color: t.sub, fontSize: 13, fontWeight: '700', letterSpacing: 0.6, marginLeft: 6, marginBottom: 7}}>{title.toUpperCase()}</Text> : null}
       <Glass radius={22}>{rows}</Glass>
     </View>
   );
@@ -419,7 +419,7 @@ function Stat({value, label}: {value: string; label: string}) {
   return (
     <View style={{flex: 1, alignItems: 'center'}}>
       <Text style={{color: t.text, fontSize: 20, fontWeight: '700', fontVariant: ['tabular-nums']}} numberOfLines={1}>{value}</Text>
-      <Text style={{color: t.sub, fontSize: 12.5, marginTop: 2}}>{label}</Text>
+      <Text style={{color: t.sub, fontSize: 13, marginTop: 2}}>{label}</Text>
     </View>
   );
 }

@@ -267,7 +267,7 @@ test('lock screen: every app gets a card, and a long list scrolls without unlock
   expect(list().props.scrollEnabled).toBe(true);
 
   // A card the bottom edge would cut in half is not drawn until it is scrolled to.
-  const slots = () => list().findAll((n) => typeof n.type === 'string' && typeof n.props.onLayout === 'function' && n.props.style?.opacity !== undefined);
+  const slots = () => list().findAll((n) => typeof n.type === 'string' && typeof n.props.onLayout === 'function' && n.props.accessibilityRole !== 'button' && n.props.style?.opacity !== undefined);
   const place = (i: number, y: number) => slots()[i].props.onLayout({ nativeEvent: { layout: { y, height: 80 } } });
   await act(async () => slots().forEach((_, i) => place(i, i * 88)));
   expect(slots().map((n) => n.props.style.opacity)).toEqual([1, 1, 1, 0, 0, 0]);

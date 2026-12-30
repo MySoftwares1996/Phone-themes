@@ -700,19 +700,19 @@ test('one app\u2019s notifications can be cleared from its card', async () => {
   expect(shows('three')).toBe(true);
   expect(shows('two')).toBe(false);
   await press('Show all 2 from Water');
-  await settle(1000);
+  await settle(1200);
   expect(shows('two')).toBe(true);
   // The opened stack has the page to itself.
   expect(shows('three')).toBe(false);
   // Show less fans it shut again.
   await press('Show less from Water');
-  await settle(1000);
+  await settle(1200);
   expect([shows('two'), shows('three')]).toEqual([false, true]);
   await press('Show all 2 from Water');
-  await settle(1000);
+  await settle(1200);
   await press('Clear Water');
   expect(gone).toEqual(['one', 'two']);
-  await settle(1000);
+  await settle(1200);
   expect([shows('"one"'), shows('"two"'), shows('"three"')]).toEqual([false, false, true]);
 });
 
@@ -786,7 +786,7 @@ async function onNotification(index: number, dx: number, { dy = 0, steps = 10, r
     jest.advanceTimersByTime(rest);
     owner?.onResponderRelease(at(1));
   });
-  await settle(1000);
+  await settle(1200);
   return owner === undefined ? 'nobody' : owner === panel ? 'panel' : 'card';
 }
 
@@ -837,7 +837,7 @@ test('holding a notification can block its app here, and it can be shown again',
   });
   await act(async () => r!.root.findAll((x) => !!x.props?.onLongPress && typeof x.type !== 'string')[0].props.onLongPress());
   await press('Block Water here');
-  await settle(1000);
+  await settle(1200);
   expect(shows('first-glass')).toBe(false);
   expect(shows('three')).toBe(true);
   await press('Blocked apps');
@@ -1012,7 +1012,7 @@ test('where the phone side darkens what is behind a centre, the page does not do
   const kit = jest.requireMock('../modules/launcher-kit').LauncherKit;
   const was = kit.panelTint;
   kit.panelTint = tints;
-  const dark = () => r!.root.findAll((n) => typeof n.type === 'string' && String(StyleSheet.flatten(n.props.style)?.backgroundColor).startsWith('rgba(10,18,34,0.6')).length;
+  const dark = () => r!.root.findAll((n) => typeof n.type === 'string' && String(StyleSheet.flatten(n.props.style)?.backgroundColor).startsWith('rgba(38,24,36,0.5')).length;
   for (const ground of [false, true]) {
     tints.mockClear();
     await act(async () => void (r = create(<Panel kind="controls" onClose={() => {}} blurred ground={ground} />)));
@@ -1024,7 +1024,7 @@ test('where the phone side darkens what is behind a centre, the page does not do
 
 test('every button and both bars have their name under them, short enough for one line', async () => {
   await open();
-  const under = r!.root.findAll((n) => typeof n.type === 'string' && StyleSheet.flatten(n.props.style)?.marginTop === 4 && typeof n.props.children === 'string').map((n) => n.props.children as string);
+  const under = r!.root.findAll((n) => typeof n.type === 'string' && StyleSheet.flatten(n.props.style)?.marginTop === 5 && typeof n.props.children === 'string').map((n) => n.props.children as string);
   for (const name of ['Flight mode', 'Wi-Fi', 'More', 'Ring', 'Torch', 'Brightness', 'Volume']) expect(under).toContain(name);
   // As many names as there are round buttons, the group of small signs and the two bars.
   const rounds = r!.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === 'button' && n.findAll((c) => under.includes(c.props.children as string)).length > 0);

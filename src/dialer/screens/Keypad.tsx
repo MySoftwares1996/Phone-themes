@@ -38,7 +38,7 @@ const Key = memo(function Key({t, d, letters, size, onPress, onLongPress}: {t: P
       style={{marginHorizontal: size * 0.14}}>
       <Glass radius={size / 2} style={{width: size, height: size, alignItems: 'center', justifyContent: 'center'}}>
         <Text style={{color: t.text, fontSize: size * 0.43, lineHeight: size * 0.5, fontWeight: '400'}}>{d}</Text>
-        <Text style={{color: t.sub, fontSize: 11, fontWeight: '700', letterSpacing: 1.8, lineHeight: 16, height: 16}}>{d === '1' ? '' : letters}</Text>
+        <Text style={{color: t.sub, fontSize: 12, fontWeight: '700', letterSpacing: 1.8, lineHeight: 16, height: 16}}>{d === '1' ? '' : letters}</Text>
         {d === '1' ? <View style={{position: 'absolute', bottom: size * 0.14}}><Icon name="voicemail" size={12} color={t.sub} /></View> : null}
       </Glass>
     </Tap>
@@ -116,7 +116,7 @@ export function KeypadScreen({request}: {request?: {number: string; seq: number}
     [call, voicemail],
   );
 
-  const size = landscape ? Math.min(58, (height - 110) / 5) : Math.min(78, (width - 60) / 3.6, (height - 330) / 6.1);
+  const size = landscape ? Math.min(58, (height - 110) / 5) : Math.min(78, (width - 60) / 3.6, (height - 360) / 6.1);
   const callSize = size * 0.98;
   const pad = (
     <View style={{alignItems: 'center'}}>
@@ -173,14 +173,14 @@ export function KeypadScreen({request}: {request?: {number: string; seq: number}
   const display = (
     <View style={{flex: 1, justifyContent: 'flex-end', paddingBottom: 8}}>
       {matchesList.length > 0 ? (
-        <ScrollView {...SOFT_SCROLL} horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal: 16, gap: 10}} style={{flexGrow: 0, marginBottom: 10}}>
+        <ScrollView {...SOFT_SCROLL} horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal: 16, gap: 10}} style={{flexGrow: 0, flexShrink: 0, marginBottom: 6}}>
           {matchesList.map(c => (
             <Tap key={`${c.id}`} onPress={() => setNumber(digitsOnly(c.number))} onLongPress={() => contactUI.openContact(c.contactId)} scaleTo={0.96} accessibilityRole="button" accessibilityLabel={`${c.name}, ${formatNumber(c.number)}. Tap to use this number.`}>
               <Glass radius={20} style={{width: 206, flexDirection: 'row', alignItems: 'center', paddingLeft: 10, paddingRight: 6, paddingVertical: 9}}>
                 <Avatar name={c.name} uri={c.photoUri} size={38} />
                 <View style={{flex: 1, marginLeft: 10}}>
                   <Highlighted text={c.name} range={t9Range(number, c.name)} strong={t.primary} style={{color: t.text, fontSize: 15, fontWeight: '600'}} />
-                  <Highlighted text={formatNumber(c.number)} range={digitRange(number, formatNumber(c.number))} strong={t.primary} style={{color: t.sub, fontSize: 12.5, marginTop: 1}} />
+                  <Highlighted text={formatNumber(c.number)} range={digitRange(number, formatNumber(c.number))} strong={t.primary} style={{color: t.sub, fontSize: 13, marginTop: 1}} />
                 </View>
                 <Tap onPress={() => call(c.number)} accessibilityRole="button" accessibilityLabel={`Call ${c.name}`} hitSlop={6} style={{width: 36, height: 36, borderRadius: 18, backgroundColor: t.green, alignItems: 'center', justifyContent: 'center'}}>
                   <Icon name="phoneFill" size={17} color="#fff" />
@@ -215,7 +215,7 @@ export function KeypadScreen({request}: {request?: {number: string; seq: number}
   );
 
   return (
-    <View style={{flex: 1, flexDirection: landscape ? 'row' : 'column', paddingBottom: BAR_SPACE - 6}}>
+    <View style={{flex: 1, flexDirection: landscape ? 'row' : 'column', paddingBottom: BAR_SPACE - (landscape ? 6 : 36)}}>
       {display}
       <View style={{justifyContent: 'center', paddingHorizontal: 8}}>{pad}</View>
       <Confirm visible={speedAsk !== null} title={`Speed dial ${speedAsk ?? ''}`} message="No one is on this key yet. On Favourites, press and hold someone, then choose Speed Dial Key." onCancel={() => setSpeedAsk(null)} cancel="OK" />

@@ -4,7 +4,7 @@ import { storedOptions } from '../settings/stored';
 type Movement = HomeOptions['movement'];
 
 /** Settings → Movement and touch → Movement: how fast everything goes, against the way it was made. */
-const PACE: Record<Movement, number> = { softest: 0.72, soft: 1, quick: 1.4 };
+const PACE: Record<Movement, number> = { softest: 0.64, soft: 0.85, quick: 1.4 };
 let now: number | undefined;
 
 /** Read once, then told of every change: it is asked for with each movement. */

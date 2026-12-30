@@ -251,7 +251,7 @@ function TodayCard({t, calls, missed, talk, hours}: {t: Palette; calls: number; 
   return (
     <Glass radius={26} style={{marginHorizontal: 16, marginBottom: 4, padding: 16, flexDirection: 'row', alignItems: 'flex-end'}} accessible accessibilityLabel={`Today: ${calls} calls, ${missed} missed, talk time ${formatDuration(talk)}`}>
       <View>
-        <Text style={{color: t.sub, fontSize: 11.5, fontWeight: '700', letterSpacing: 1}}>TODAY</Text>
+        <Text style={{color: t.sub, fontSize: 13, fontWeight: '700', letterSpacing: 1}}>TODAY</Text>
         <View style={{flexDirection: 'row', alignItems: 'flex-end'}}>
           <Text style={{color: t.text, fontSize: 40, fontWeight: '800', letterSpacing: -1.2, fontVariant: ['tabular-nums']}}>{big}</Text>
           <Text style={{color: t.sub, fontSize: 18, fontWeight: '600', marginBottom: 7, marginLeft: 2}}>{unit}</Text>
@@ -414,7 +414,7 @@ function HistoryStats({t, number}: {t: Palette; number: string}) {
       {cells.map(([v, l]) => (
         <View key={l} style={{flex: 1, backgroundColor: t.fill, borderRadius: 14, paddingVertical: 8, alignItems: 'center'}}>
           <Text style={{color: l === 'missed' && h.missed > 0 ? t.red : t.text, fontSize: 17, fontWeight: '800'}}>{v}</Text>
-          <Text style={{color: t.sub, fontSize: 11.5, marginTop: 1}}>{l}</Text>
+          <Text style={{color: t.sub, fontSize: 13, marginTop: 1}}>{l}</Text>
         </View>
       ))}
     </View>

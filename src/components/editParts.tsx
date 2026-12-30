@@ -8,7 +8,7 @@ import { Text } from '../design/systemFont';
 /** The parts every "edit on the screen itself" page is made of, the same everywhere. */
 
 /** The lit edge of liquid glass. */
-export const EDGE = 'inset 0px 1px 0px rgba(255,255,255,0.55), inset 0px 0px 0px 1px rgba(255,255,255,0.22)';
+export const EDGE = 'inset 0px 2px 3px -1.5px rgba(255,255,255,0.4), 0px 10px 28px rgba(0,0,0,0.12)';
 
 /** A glass pill: white when it is the one to press. */
 export function Pill({ title, label, onPress, solid }: { title: string; label?: string; onPress: () => void; solid?: boolean }) {
@@ -93,7 +93,7 @@ export function Grip({ label, value, min, max, per, onChange }: { label: string;
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  pill: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 20, backgroundColor: 'rgba(20,22,34,0.55)', boxShadow: EDGE },
+  pill: { minHeight: 46, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 23, backgroundColor: 'rgba(34,24,32,0.55)', boxShadow: EDGE },
   pillText: { color: '#fff', fontSize: 14, fontWeight: '700' },
   solid: { backgroundColor: '#fff' },
   solidText: { color: '#000' },

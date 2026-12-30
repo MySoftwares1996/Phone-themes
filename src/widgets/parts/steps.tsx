@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { Text } from '../../design/systemFont';
 import { useSteps } from '../useWidgetData';
 import { Ring } from './device';
-import { Beside, LineWidget, LOW, NARROW, padOf, Shell, TEXT, MUTED, scaleOf, styles, type WidgetProps } from './shared';
+import { Beside, LineWidget, LOW, NARROW, padOf, Shell, TEXT, MUTED, scaleOf, styles, type WidgetProps, easy } from './shared';
 
 /** A day's goal; the ring fills as the count nears it. */
 const GOAL = 10000;
@@ -74,7 +74,7 @@ export function StepsWidget({ widget, width, height, line, active, editing, onLo
         <Text style={[styles.bigNumber, medium && styles.right, { fontSize: (medium ? 34 : 26) * s }]} numberOfLines={1} adjustsFontSizeToFit>
           {text}
         </Text>
-        <Text numberOfLines={medium ? 2 : 1} style={[styles.muted, medium && styles.right, { fontSize: 11.5 * s, color: MUTED }]}>
+        <Text numberOfLines={medium ? 2 : 1} style={[styles.muted, medium && styles.right, { fontSize: easy(11.5 * s), color: MUTED }]}>
           {note}
         </Text>
       </View>

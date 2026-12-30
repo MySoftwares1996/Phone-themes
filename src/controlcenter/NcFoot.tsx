@@ -14,7 +14,7 @@ export function NcFoot({ look, onOpened }: { look: ViewStyle; onOpened: () => vo
   if (!cc || !state) return null;
   const round = (label: string, icon: IconName, on: boolean, onPress: () => void) => (
     <Soft accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: on }} hitSlop={8} onPress={onPress} style={[styles.round, look, on && styles.lit]}>
-      <Ionicons name={icon} size={22} color={on ? '#0D2440' : '#FFFFFF'} />
+      <Ionicons name={icon} size={24} color={on ? '#0D2440' : '#FFFFFF'} />
     </Soft>
   );
   const dnd = !!state.dnd;
@@ -39,7 +39,7 @@ export function NcFoot({ look, onOpened }: { look: ViewStyle; onOpened: () => vo
         }}
         style={[styles.focus, dnd && styles.lit]}
       >
-        <Ionicons name="moon" size={15} color={dnd ? '#0D2440' : '#FFFFFF'} />
+        <Ionicons name="moon" size={17} color={dnd ? '#0D2440' : '#FFFFFF'} />
         <Text style={[styles.words, dnd && styles.ink]}>Do not disturb</Text>
       </Soft>
       {round('Camera', 'camera', false, () => {
@@ -51,9 +51,9 @@ export function NcFoot({ look, onOpened }: { look: ViewStyle; onOpened: () => vo
 
 const styles = StyleSheet.create({
   foot: { paddingTop: 12, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  round: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
+  round: { width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center' },
   lit: { backgroundColor: '#E6FBFF' },
-  focus: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 14, borderRadius: 18 },
-  words: { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
+  focus: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 46, paddingHorizontal: 18, borderRadius: 23, backgroundColor: 'rgba(255,255,255,0.1)' },
+  words: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
   ink: { color: '#0D2440' },
 });

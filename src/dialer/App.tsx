@@ -284,7 +284,7 @@ function LiveCall({ui}: {ui: CallUi}) {
         </View>
         <View style={{flex: 1, marginLeft: 10}}>
           <Text style={{color: '#fff', fontWeight: '700', fontSize: 15}} numberOfLines={1}>{who}</Text>
-          <Text style={{color: ringing ? '#7DB8FF' : '#6EE39A', fontSize: 12.5, fontVariant: ['tabular-nums']}}>{status}</Text>
+          <Text style={{color: ringing ? '#7DB8FF' : '#6EE39A', fontSize: 13, fontVariant: ['tabular-nums']}}>{status}</Text>
         </View>
         <Tap
           onPress={() => {
