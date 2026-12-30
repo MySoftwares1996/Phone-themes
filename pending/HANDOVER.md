@@ -13,7 +13,7 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
 - **The newest APK of all** (30 Dec, 1:36 pm, asked for by the owner "with including all pending items"; nothing was parked): run 52707353412 on
   `0e943a0`, the same fingerprint `e81400cb…`, https://github.com/MySoftwares1996/Phone-themes/actions/runs/52707353412/artifacts/18221989258. The air updates
   reach it and the one of run 52692000081 alike.
-- **From the owner's film of 30 Dec, 1:31 pm** (on the APK of run 52692000081, before the softer look), in the air update after that APK:
+- **From the owner's film of 30 Dec, 1:31 pm** (on the APK of run 52692000081, before the softer look), in the newest air update (1:45 pm, run 52709668886, commit `ae9b69e`), not in that APK:
   - A live call lost its screen and lived on in the pill. The call screen closed itself after 0.6 s with nothing to show, and the phone's answer
     which call is on took 0.77 s (all native calls of all modules wait in one line). `src/dialer/calls.ts` now listens from the start, the screen goes only
     once the phone has said that there is no call, and an order that comes late is taken back (`closeCallScreen`). `tests/dialer/callScreen.test.tsx`.
