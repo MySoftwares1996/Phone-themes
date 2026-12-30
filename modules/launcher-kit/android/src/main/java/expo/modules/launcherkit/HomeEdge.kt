@@ -334,7 +334,8 @@ internal object HomeEdge {
     val own = LockScreenService.instance ?: return off()
     // The home screen looks after its own.
     if (page.get() != null || held) return
-    if (OwnScreens.front?.javaClass?.simpleName == "MainActivity") return
+    // It was there before this service was: after a restart, or as its access is switched on.
+    OwnScreens.front?.takeIf { it.javaClass.simpleName == "MainActivity" }?.let { return on(it) }
     val tall = height(own)
     if (tall <= 0) return off()
     if (strip == null || laid?.height != tall) {

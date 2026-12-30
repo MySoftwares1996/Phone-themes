@@ -380,6 +380,8 @@ internal object RecentApps : RecentsView.Owner {
 
   private fun homeward() {
     if (state != State.PEEK) return
+    // Quicker than its picture: it is laid over all the same, or nothing would hide how Android changes from one to the other.
+    if (shownAt == 0L) service?.let(::shows)
     state = State.LEAVES
     waiting = false
     main.removeCallbacks(rested)
@@ -811,7 +813,8 @@ internal object RecentApps : RecentsView.Owner {
     if (state == State.LEAVES && expected == HOME && atHome()) {
       expected = null
       val at = turn
-      whenDrawn(screen) { if (at == turn) clear() }
+      // Drawn is not yet seen: out of an app the home screen needs a few pictures more, and is black until then.
+      whenDrawn(screen) { if (fromHome) { if (at == turn) clear() } else main.postDelayed({ if (at == turn) clear() }, slowly(screen, 50)) }
     } else if (state == State.LEAVES && expected == RecentsOverride.DIALER && screen.javaClass.simpleName == "DialerActivity") {
       val at = turn
       whenDrawn(screen) { if (at == turn) filledIn(screen, at) }

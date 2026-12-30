@@ -72,6 +72,7 @@ class LockScreenService : AccessibilityService() {
     }
     if (reminder == null) reminder = ChargeReminder(this).also { runCatching { it.register() } }
     runCatching { RecentsOverride.ready(this) }
+    HomeEdge.soon()
   }
 
   /** The screen turned or changed size: the strips are made again to fit. */
@@ -81,6 +82,7 @@ class LockScreenService : AccessibilityService() {
     topSwipe?.restart()
     volume?.stop()
     runCatching { strip?.configured() }
+    HomeEdge.soon()
   }
 
   override fun onTrimMemory(level: Int) {

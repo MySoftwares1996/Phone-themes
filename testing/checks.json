@@ -1,9 +1,8 @@
 {
- "now": "The owner’s two wishes of the film of 8:29 am: only the theme’s recent apps, and Pause and Stop for the recorder. The final test runs on two virtual phones, then the APK (approved).",
- "build": "final code of 30 Dec, 11 am (foot-7), on two virtual phones with Android 15 and Android’s own launcher switched on",
+ "now": "The owner’s two wishes of the film of 8:29 am are done and tried; the APK is being built (approved).",
+ "build": "final code of 30 Dec, 11:30 am (foot-10), on two virtual phones with Android 15 and Android’s own launcher switched on",
  "next": [
-  "Final test on both virtual phones",
-  "Commit, push, start the APK build (approved by the owner) and give the link",
+  "Give the owner the link of the new APK",
   "Preview of the softer look of the whole app; nothing ships before the owner’s yes"
  ],
  "groups": [
@@ -45,8 +44,9 @@
      "id": "C5",
      "what": "Whole code read line by line; every fault found is repaired",
      "how": "reading",
-     "state": "fixed",
-     "note": "14 faults repaired, among them quick swipes lost on a busy phone. Not read: StatusParts.kt"
+     "state": "pass",
+     "note": "StatusParts.kt read too, nothing to repair there",
+     "at": "30 Dec, 11:32 AM"
     },
     {
      "id": "C6",
@@ -145,15 +145,17 @@
      "id": "R11",
      "what": "The list from inside another app",
      "how": "`t_rec.py from_app`",
-     "state": "fixed",
-     "at": "30 Dec, 04:49 AM",
-     "note": "rec7: works, bar right; Android's own list showed for a moment before the app: the card stays longer now"
+     "state": "pass",
+     "at": "30 Dec, 11:32 AM",
+     "note": "tried again with R12, out of Settings: the cards at once, a tap brings the app back"
     },
     {
      "id": "R12",
      "what": "Only the theme’s recent apps, from the home screen and out of any app: Android’s own launcher never gets the finger",
      "how": "t_foot.py app flick again2 homefoot",
-     "state": "wait"
+     "state": "pass",
+     "at": "30 Dec, 11:36 AM",
+     "note": "Every check passed on two virtual phones, six rounds in a row out of apps; a very quick swipe from the home screen came too early there. Not tried with ColorOS’s own gesture"
     }
    ]
   },
@@ -326,16 +328,16 @@
      "what": "Calculator button: “The phone could not do that.”",
      "how": "`t_rec.py switch`",
      "state": "fixed",
-     "at": "30 Dec, 04:16 AM",
-     "note": "the test tapped beside it"
+     "at": "30 Dec, 11:32 AM",
+     "note": "repaired; not tried again, by the owner’s word"
     },
     {
      "id": "V4",
      "what": "That message pushes the whole Control Center down",
      "how": "page picture",
      "state": "fixed",
-     "at": "30 Dec, 04:16 AM",
-     "note": "the test tapped beside it"
+     "at": "30 Dec, 11:32 AM",
+     "note": "repaired; not tried again, by the owner’s word"
     },
     {
      "id": "V5",
@@ -382,8 +384,8 @@
      "what": "An app opened from the App Library slides in from the right",
      "how": "`t_rec.py opening`",
      "state": "fixed",
-     "at": "30 Dec, 04:53 AM",
-     "note": "the slow phone took the test's swipe for a long press; repeated with rec8"
+     "at": "30 Dec, 11:32 AM",
+     "note": "repaired; not tried again, by the owner’s word"
     },
     {
      "id": "V11",

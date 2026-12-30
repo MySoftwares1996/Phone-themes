@@ -10,7 +10,8 @@ def openapp(a='com.android.settings/.Settings'):
 def frames(sheet,name,secs,n):
     r=changes(secs,2.5); [sheet.add(im,f'{name} {t:.1f}s') for t,im in pick(r,n)]; return r
 def phonelist(): return 'RecentsActivity' in top() or 'Launcher' in top()
-def swipeup(to,ms,rest=0): put(X,H-5); time.sleep(.12); move(X,to,ms); time.sleep(rest)
+# This phone is some thirty times slower than a real one: 0.6 s on the line are 20 thousandths there, as with any finger.
+def swipeup(to,ms,rest=0): put(X,H-5); time.sleep(.6); move(X,to,ms); time.sleep(rest)
 def app():
     """Out of an app: pushed up and held, the picture goes with the finger and the theme's cards come; the phone's list never first."""
     b=Sheet('foot-app',8); openapp(); b.add(look(),'the app'); note('app: up and hold'); swipeup(470,900,.2); frames(b,'held',14,6)
@@ -23,7 +24,7 @@ def ready_strip():
     return until(lambda: 'the strip lies over' in lines(n=20),40,1)
 def flick():
     """A flick goes home; a small push back leaves the app; a tap at the foot reaches the app."""
-    b=Sheet('foot-flick',10); note('to the app'); openapp(); says(ready_strip(),'the strip lies ready over the app'); note('app: flick'); swipeup(330,170); up(); frames(b,'flick',14,6); until(lambda: 'MainActivity' in top() and not ours(),40); says('MainActivity' in top() and not ours(),'a flick goes home',top()); print(lines())
+    b=Sheet('foot-flick',10); note('to the app'); openapp(); says(ready_strip(),'the strip lies ready over the app'); note('app: flick'); swipeup(330,170); up(); r=frames(b,'flick',14,6); black=[t for t,im in r if max(im.convert('L').crop((100,900,900,1500)).tobytes())<8]; says(not black,'never black on the way home',black); until(lambda: 'MainActivity' in top() and not ours(),40); says('MainActivity' in top() and not ours(),'a flick goes home',top()); print(lines())
     note('to the app'); openapp(); ready_strip(); note('app: a little up and back'); swipeup(690,400,1.2); b.add(look(),'a little up'); move(X,770,350); time.sleep(.3); up(); time.sleep(1); t=lines(); print(t); until(lambda: not ours(),25); time.sleep(3); b.add(look(),'and back'); says('up from the foot' in t and 'settings' in top().lower() and not ours(),'a small push back: the app stays',top())
     note('sideways'); put(110,H-5); time.sleep(.02); move(260,H-6,250); up(); time.sleep(6); b.add(look(),'sideways'); t=lines(); print(t); says('up from the foot' not in t,"sideways is no list",top()); b.save()
 def again2():

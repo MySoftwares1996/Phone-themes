@@ -18,6 +18,8 @@ import android.view.Window
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import com.facebook.react.ReactApplication
 import java.lang.ref.WeakReference
 
@@ -71,7 +73,8 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
     }
     if (now != null && front == null && !now.isFinishing && !now.isDestroyed && now.window?.peekDecorView()?.windowVisibility == View.VISIBLE) {
       seen(now, true)
-      onActivityResumed(now)
+      // Something else may have been opened over it while the launcher was still starting.
+      if ((now as? LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) != false) onActivityResumed(now)
     }
   }
 

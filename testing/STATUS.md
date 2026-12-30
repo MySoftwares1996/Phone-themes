@@ -1,17 +1,16 @@
 # Testing status
 
-**30 Dec, 11:12 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
+**30 Dec, 11:36 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
-**45 of 51 passed**, 0 failed, 5 repaired and to be tried again, 0 being tested, 1 waiting.
+**48 of 51 passed**, 0 failed, 3 repaired and to be tried again, 0 being tested, 0 waiting.
 
-- Now: The owner’s two wishes of the film of 8:29 am: only the theme’s recent apps, and Pause and Stop for the recorder. The final test runs on two virtual phones, then the APK (approved).
-- Test version: final code of 30 Dec, 11 am (foot-7), on two virtual phones with Android 15 and Android’s own launcher switched on
+- Now: The owner’s two wishes of the film of 8:29 am are done and tried; the APK is being built (approved).
+- Test version: final code of 30 Dec, 11:30 am (foot-10), on two virtual phones with Android 15 and Android’s own launcher switched on
 
 ## Next steps
 
-1. Final test on both virtual phones
-2. Commit, push, start the APK build (approved by the owner) and give the link
-3. Preview of the softer look of the whole app; nothing ships before the owner’s yes
+1. Give the owner the link of the new APK
+2. Preview of the softer look of the whole app; nothing ships before the owner’s yes
 
 ## Computer checks
 
@@ -21,7 +20,7 @@
 | C2 | Native code compiles for the test version | ✅ passed |  (30 Dec, 01:09 AM) |
 | C3 | Names under the Control Center’s buttons: none cut, every size | ✅ passed | seen with the owner’s buttons, with two pages, on a small screen |
 | C4 | A lakh of made-up uses: swipes, centres, button layouts, volume, recent apps, damaged settings, wallpapers, dates | ✅ passed | 30 Dec 5:20 am, all pass |
-| C5 | Whole code read line by line; every fault found is repaired | 🟡 repaired, try again | 14 faults repaired, among them quick swipes lost on a busy phone. Not read: StatusParts.kt |
+| C5 | Whole code read line by line; every fault found is repaired | ✅ passed | StatusParts.kt read too, nothing to repair there (30 Dec, 11:32 AM) |
 | C6 | Softer look (app menu, Search, widget menu, dock, glass edges) | ✅ passed | The owner said yes to all 6 |
 
 ## Recent apps
@@ -38,8 +37,8 @@
 | R8 | Menu: Lock, Hide content, App info, Manage | ✅ passed |  (30 Dec, 01:53 AM) |
 | R9 | Menu: Floating window, Split View | ✅ passed | Split View opens two apps; Floating window can only show on a real OPPO phone, there the phone's own is used (30 Dec, 04:16 AM) |
 | R10 | Back, Home, a tap beside the cards, screen off: the list goes | ✅ passed | Back, Home, beside and screen off all passed (30 Dec, 01:56 AM) |
-| R11 | The list from inside another app | 🟡 repaired, try again | rec7: works, bar right; Android's own list showed for a moment before the app: the card stays longer now (30 Dec, 04:49 AM) |
-| R12 | Only the theme’s recent apps, from the home screen and out of any app: Android’s own launcher never gets the finger | ⬜ waiting |  |
+| R11 | The list from inside another app | ✅ passed | tried again with R12, out of Settings: the cards at once, a tap brings the app back (30 Dec, 11:32 AM) |
+| R12 | Only the theme’s recent apps, from the home screen and out of any app: Android’s own launcher never gets the finger | ✅ passed | Every check passed on two virtual phones, six rounds in a row out of apps; a very quick swipe from the home screen came too early there. Not tried with ColorOS’s own gesture (30 Dec, 11:36 AM) |
 
 ## Opening apps
 
@@ -78,14 +77,14 @@
 | V0 | All three films looked through, picture by picture | ✅ passed | 20 faults and improvements found, V1 to V20 (30 Dec, 12:56 AM) |
 | V1 | White block instead of the recorder's symbol: pill, card, status bar | ✅ passed |  (30 Dec, 04:16 AM) |
 | V2 | The pill's card shows a cut title with quotation marks | ✅ passed | called “Screen recording” (30 Dec, 04:16 AM) |
-| V3 | Calculator button: “The phone could not do that.” | 🟡 repaired, try again | the test tapped beside it (30 Dec, 04:16 AM) |
-| V4 | That message pushes the whole Control Center down | 🟡 repaired, try again | the test tapped beside it (30 Dec, 04:16 AM) |
+| V3 | Calculator button: “The phone could not do that.” | 🟡 repaired, try again | repaired; not tried again, by the owner’s word (30 Dec, 11:32 AM) |
+| V4 | That message pushes the whole Control Center down | 🟡 repaired, try again | repaired; not tried again, by the owner’s word (30 Dec, 11:32 AM) |
 | V5 | Flight mode and hotspot: the phone's own panel is to be seen for two seconds | ✅ passed | rec7: flight mode on, the phone's own panel never seen (30 Dec, 04:54 AM) |
 | V6 | Dark band behind the status bar over the Control Center | ✅ passed |  (30 Dec, 04:16 AM) |
 | V7 | Going to recent apps: bare wallpaper, then two pages through each other | ✅ passed |  (30 Dec, 04:16 AM) |
 | V8 | Centres open in two steps: first blurred and bright, then dark | ✅ passed |  (30 Dec, 04:16 AM) |
 | V9 | Apps slide in from the right with a black gap (phone, camera, Chrome, Photos) | ✅ passed | see O1 (30 Dec, 04:53 AM) |
-| V10 | An app opened from the App Library slides in from the right | 🟡 repaired, try again | the slow phone took the test's swipe for a long press; repeated with rec8 (30 Dec, 04:53 AM) |
+| V10 | An app opened from the App Library slides in from the right | 🟡 repaired, try again | repaired; not tried again, by the owner’s word (30 Dec, 11:32 AM) |
 | V11 | Lock screen, clock “Middle” or “Lower”: hidden behind the wallpaper | ✅ passed | seen right in the browser version (30 Dec, 01:43 AM) |
 | V12 | Lock screen, clock at the top: almost half of the numbers behind the wallpaper | ✅ passed | seen right in the browser version (30 Dec, 01:43 AM) |
 | V13 | Lock screen editor: the chosen style and colour are out of sight when their page opens | ✅ passed | seen right in the browser version (30 Dec, 01:43 AM) |

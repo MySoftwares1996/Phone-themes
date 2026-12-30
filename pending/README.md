@@ -20,6 +20,13 @@ From the owner's film of 30 Dec, 8:29 am:
   same, the app's picture covers what the phone does. What this costs: a swipe along the line opens the app before (and back
   within ten seconds) by `RecentApps.before`, not under the finger; and the phone's own long press on the line (search by
   circling, assistant) hears nothing any more. `{"ahead":-1}` brings the first way back, a number waits that many milliseconds.
+- **What the virtual phones showed** (Android 15, two at once, `virtual-phone/t_foot.py`). They are far slower than a real phone. With
+  the finger 0.6 s on the line before it goes up, every check passed. With only 0.12 s the finger from the home screen came
+  too early for the tap in all 3 tries: in 2 of them the phone's own list opened first and the theme's cards came over it. So on
+  a real phone a very quick swipe, or a moment in which the phone is busy, may still show the phone's own list briefly. The
+  log says which it was: `the finger is ours`, or only `the phone's own is open too`.
+- The strip is laid at once after a fresh start of the launcher or of its access (`HomeEdge.look`), and a flick quicker than the
+  app's picture is covered too: it was black for a moment.
 - 0.75 s after our list is open the phone's own is called up beneath it, unseen: only there can an app be closed for good,
   locked, or put into a window (`summon`, `phones`).
 - Android 14.0 also takes the finger from the strip: the service hears it itself then (`LockScreenService.hear`). Not tried.
