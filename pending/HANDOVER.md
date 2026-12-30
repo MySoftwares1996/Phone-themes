@@ -11,8 +11,9 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
 - **In it for the first time:** recent apps drawn by the launcher itself, apps that open out of their icon, the faults of
   four films, the softer look (6 changes), and the notification icons in a glass capsule (`StatusStripView.capsule`) or
   stacked, by choice. The last two were not tried on the virtual phone: the owner did not want that.
-- **Waits for the owner's yes:** a volume screen in iOS 27 style, `pending/preview/volume` (four sliders, a slim bar beside
-  the volume keys). The keys can only be heard by the accessibility service: native code, so it needs an APK.
+- **Air update of 30 Dec, 7:50 am** (runtime `06d51865…`, commit `f621825`): the volume screen in iOS 27 style
+  (`VolumeStage.tsx`), opened by touching and holding Volume in the Control Center.
+- **Waits for the owner's yes to an APK:** `keys-icons-battery.patch` (see `pending/README.md`).
 - **New in its JavaScript:** the letters of the status bar
   are always those of the screen that is on show (`BarWords`); clearing notifications and the swipes of both centres go
   softly, driven by springs (`src/design/soft.ts`, `SoftList.tsx`); the Control Center closes the gaps by itself when

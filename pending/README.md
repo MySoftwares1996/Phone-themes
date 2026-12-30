@@ -3,9 +3,19 @@
 Native changes need a new APK (they change the runtime fingerprint). Until the owner approves a build they are kept here as
 patches: `git apply pending/<name>.patch`, then delete the file.
 
-## In the code for the next APK (30 Dec; the owner allowed it as soon as every test has passed)
+## Parked: `keys-icons-battery.patch` (30 Dec, waits for the owner's yes to an APK)
 
-No patch is parked: all of it is in the tree, and air updates from this branch reach only an APK built from it.
+Compiles; not tried on a phone (the owner wants none of it tested on the virtual phone). Its JavaScript is in the tree already
+and does nothing until this is in: `IconsPopup.tsx`, `VolumePanel.tsx`, the switch "Volume keys" in Settings → Control Center.
+- A tap on the apps' icons in the status bar opens a small window with their notifications (`TopSwipe`, `StatusStrip.onIcons`,
+  `PanelActivity.ICONS`).
+- The number in the battery is whole and in one colour; it was cut in two where the solid part ends (`StatusStripView.number`).
+- The volume keys bring a slim glass bar, its dots the screen with all volumes (`VolumeKeys.kt`). The service asks to hear keys
+  for it (`canRequestFilterKeyEvents`). Not with a call, a ringing phone or alarm, a locked screen or a camera in front.
+- How loud calls are ("Speaker"), in the place where the volume screen shows the alarm until then.
+
+## In the APK of 30 Dec, 7:37 am (fingerprint 06d51865)
+
 Recent apps drawn by the launcher itself, and the faults of the owner's films of 29 Dec, 10:57 pm, and of 30 Dec. With an
 APK that lacks the native part the JavaScript keeps its own page of recent apps.
 

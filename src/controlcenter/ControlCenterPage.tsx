@@ -1,8 +1,10 @@
 import { useState } from 'react';
 
+import { LauncherKit } from '../../modules/launcher-kit';
 import { AnywhereSwitch, CentreSwitch } from '../components/help/alerts';
 import { Choice } from '../components/help/choice';
 import { Go } from '../components/help/Go';
+import { KeptSwitch } from '../components/help/service';
 import { SlideRow } from '../components/help/SlideRow';
 import { Card, Footer, TINTS } from '../components/help/ui';
 import { useInstalledApps } from '../hooks/useInstalledApps';
@@ -29,6 +31,7 @@ export function ControlCenterPage() {
       {!settings.controlCenter && <Footer>Your phone’s own quick settings open instead.</Footer>}
       <Card icons>
         <Go page="buttons" title="Buttons" subtitle="Add, move or remove" icon="grid" tint={TINTS.blue} />
+        {LauncherKit?.supportsVolumeKeys?.() && <KeptSwitch name="volumeKeys" service title="Volume keys" subtitle="A glass bar instead of the phone’s own" icon="volume-high" tint={TINTS.red} />}
       </Card>
       <Card>
         <SlideRow title="Frosted glass" value={frost} onChange={setFrost} onEnd={() => writeSaved('glass', frost)} />

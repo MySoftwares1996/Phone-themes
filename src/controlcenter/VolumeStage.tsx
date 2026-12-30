@@ -362,13 +362,15 @@ const GAP = 14;
  * Every loudness of the phone on one screen, over the centre's own glass: the volume bar that was held grows into the
  * first of four, the others come up beside it. `away`: how far it is there, by which the page under it goes.
  */
-export function VolumeStage({ volumes, from, away, onChange, onEnd, onSettings, onClose }: {
+export function VolumeStage({ volumes, from, away, onChange, onEnd, onLeave, onSettings, onClose }: {
   volumes: Volume[];
   /** Where the bar is that was held. */
   from?: Place;
   away: Animated.Value;
   onChange: (volume: Volume, part: number) => void;
   onEnd: () => void;
+  /** It begins to go. */
+  onLeave?: () => void;
   onSettings: () => void;
   onClose: () => void;
 }) {
@@ -413,6 +415,7 @@ export function VolumeStage({ volumes, from, away, onChange, onEnd, onSettings, 
   const leave = (then: () => void) => {
     if (closing.current) return;
     closing.current = true;
+    onLeave?.();
     if (reduceMotion()) return then();
     Animated.spring(away, { ...soft(14), ...RESTS_PART, toValue: 0 }).start();
     Animated.parallel(bars.map((bar) => Animated.spring(bar.come, { ...soft(14), ...RESTS_PART, restDisplacementThreshold: 0.02, restSpeedThreshold: 0.4, toValue: 0 }))).start(() => then());

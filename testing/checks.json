@@ -1,9 +1,8 @@
 {
- "now": "The APK is out. 12 min random use (rec13) runs. New wish: volume screen in iOS 27 style, preview first.",
+ "now": "Volume screen sent as an air update. Tap on the icons, battery number and volume keys: written, parked in pending/, waits for the owner’s yes to an APK.",
  "build": "rec13 was the last one on the virtual phone; the look and the glass capsule came after it",
  "next": [
-  "Result of the random use (stress9.log)",
-  "Owner’s yes on the volume screen preview (pending/preview/volume), then build it",
+  "Owner’s yes to an APK with pending/keys-icons-battery.patch",
   "Send the file TESTING.md"
  ],
  "groups": [
@@ -421,8 +420,8 @@
      "id": "A1",
      "what": "The bulk run as a whole: no crash, no “not responding”, no error in the phone’s log",
      "how": "`t_rec.py` and `stress.py`",
-     "state": "wait",
-     "note": "12 min of random use run on rec13, beside the APK build"
+     "state": "pass",
+     "note": "12.8 min, 13 steps, no crash and no freeze. The colour comparison did not count: the test was started without the bar’s height"
     },
     {
      "id": "A2",
