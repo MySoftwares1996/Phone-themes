@@ -3,16 +3,25 @@
 Native changes need a new APK (they change the runtime fingerprint). Until the owner approves a build they are kept here as
 patches: `git apply pending/<name>.patch`, then delete the file.
 
-## Parked: `keys-icons-battery.patch` (30 Dec, waits for the owner's yes to an APK)
+## Parked: `keys-icons-battery-recents.patch` (30 Dec, waits for the owner's yes to an APK)
 
 Compiles; not tried on a phone (the owner wants none of it tested on the virtual phone). Its JavaScript is in the tree already
 and does nothing until this is in: `IconsPopup.tsx`, `VolumePanel.tsx`, the switch "Volume keys" in Settings → Control Center.
 - A tap on the apps' icons in the status bar opens a small window with their notifications (`TopSwipe`, `StatusStrip.onIcons`,
-  `PanelActivity.ICONS`).
+  `PanelActivity.ICONS`). Three ways to look at them: list, cards, by app (the setting `iconsView`).
 - The number in the battery is whole and in one colour; it was cut in two where the solid part ends (`StatusStripView.number`).
 - The volume keys bring a slim glass bar, its dots the screen with all volumes (`VolumeKeys.kt`). The service asks to hear keys
   for it (`canRequestFilterKeyEvents`). Not with a call, a ringing phone or alarm, a locked screen or a camera in front.
 - How loud calls are ("Speaker"), in the place where the volume screen shows the alarm until then.
+
+- Recent apps, from the owner's film of 30 Dec, 7:47 am. On that phone the page is never told of a finger at its foot: our list
+  came 0.1 s after the phone's own, which was seen (the "disturbance"). Two ways, each may be switched off by `recentsTune`:
+  a see-through strip at the foot of the home screen that hears the finger first (`HomeEdge.kt`, `strip`), and a picture of the
+  home screen over everything from the moment that goes without a finger on it (`RecentApps.homeLeft`, `cover`, `look`).
+  Keep the one that works and delete the other.
+- Asked for again within 0.45 s of being closed, the phone's own list stayed in front: looked at once more
+  (`RecentApps.lookAgain`). Until then `src/phoneRecents.ts` covers it from JavaScript, about 0.2 s later.
+- The question before a recording comes over the app it is asked in, not over the home screen (`taskAffinity`).
 
 ## In the APK of 30 Dec, 7:37 am (fingerprint 06d51865)
 

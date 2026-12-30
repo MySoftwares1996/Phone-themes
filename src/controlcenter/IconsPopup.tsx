@@ -136,6 +136,7 @@ function Card({ n, i, wide, along, now, hidden, open }: { n: AppNotification; i:
       transform: [
         { perspective: 900 },
         { translateX: come.interpolate({ inputRange: [0, 1], outputRange: [70, 0] }) },
+        { translateX: at([-34, 0, 34]) },
         { scale: at([0.88, 1, 0.88]) },
         { rotateY: at(['-16deg', '0deg', '16deg']) as unknown as string },
       ],

@@ -1,10 +1,10 @@
 # Testing status
 
-**30 Dec, 08:04 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
+**30 Dec, 08:05 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
 **44 of 49 passed**, 0 failed, 5 repaired and to be tried again, 0 being tested, 0 waiting.
 
-- Now: Recording button and recent apps: air update of 8:15 am. Notification window (3 ways), battery number, volume keys and the flash before recent apps: written, waits for the owner's yes to an APK.
+- Now: Recording button and recent apps: air update of 8:04 am. Notification window (3 ways), battery number, volume keys and the flash before recent apps: written, waits for the owner's yes to an APK.
 - Test version: rec13 was the last one on the virtual phone; the look and the glass capsule came after it
 
 ## Next steps

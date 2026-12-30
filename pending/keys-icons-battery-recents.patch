@@ -1,3 +1,15 @@
+diff --git a/modules/launcher-kit/android/src/main/AndroidManifest.xml b/modules/launcher-kit/android/src/main/AndroidManifest.xml
+index 89906f2..cc48b53 100644
+--- a/modules/launcher-kit/android/src/main/AndroidManifest.xml
++++ b/modules/launcher-kit/android/src/main/AndroidManifest.xml
+@@ -64,6 +64,7 @@
+ 
+     <activity
+       android:name="expo.modules.launcherkit.RecordConsentActivity"
++      android:taskAffinity=""
+       android:theme="@android:style/Theme.Translucent.NoTitleBar"
+       android:excludeFromRecents="true"
+       android:exported="false" />
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterModule.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterModule.kt
 index 7105b6b..51c7cda 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterModule.kt
@@ -19,6 +31,107 @@ index 7105b6b..51c7cda 100644
          val s = stream(it)!!
          mapOf("name" to it, "level" to audio.getStreamVolume(s), "min" to if (Build.VERSION.SDK_INT >= 28) audio.getStreamMinVolume(s) else 0, "max" to audio.getStreamMaxVolume(s))
        },
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/HomeEdge.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/HomeEdge.kt
+new file mode 100644
+index 0000000..e596688
+--- /dev/null
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/HomeEdge.kt
+@@ -0,0 +1,95 @@
++package expo.modules.launcherkit
++
++import android.annotation.SuppressLint
++import android.app.Activity
++import android.graphics.PixelFormat
++import android.os.Build
++import android.provider.Settings
++import android.util.Log
++import android.view.Gravity
++import android.view.MotionEvent
++import android.view.View
++import android.view.ViewTreeObserver
++import android.view.WindowInsets
++import android.view.WindowManager
++import java.lang.ref.WeakReference
++
++/**
++ * The foot of the home screen, where a swipe up begins. A phone may keep that part for itself and never tell the page of a
++ * finger there (seen on ColorOS: the launcher's own list then came only after the phone's). A see-through strip over it, laid
++ * by the accessibility service, hears it first and hands everything on to the page, which does with it what it always does.
++ * Only while the home screen is in front, with no keyboard and nothing else of its own over it.
++ */
++internal object HomeEdge {
++  private var strip: View? = null
++  private var page = WeakReference<Activity>(null)
++  private var layout: ViewTreeObserver.OnGlobalLayoutListener? = null
++  private var focus: ViewTreeObserver.OnWindowFocusChangeListener? = null
++
++  private fun swipes(own: LockScreenService) = Settings.Secure.getInt(own.contentResolver, "navigation_mode", 0) == 2
++
++  @SuppressLint("ClickableViewAccessibility")
++  fun on(home: Activity) {
++    off()
++    val own = LockScreenService.instance ?: return
++    if (Build.VERSION.SDK_INT < 30 || !RecentsOverride.isOn(own) || !RecentApps.works(own) || !swipes(own)) return
++    if (!RecentList.tune(own).optBoolean("strip", true)) return
++    val foot = home.window?.peekDecorView() ?: return
++    if (foot.height < foot.width) return
++    val tall = RecentApps.zone(home).toInt()
++    val view = View(own)
++    view.setOnTouchListener { _, e ->
++      val to = page.get()?.window?.callback ?: return@setOnTouchListener false
++      if (e.actionMasked == MotionEvent.ACTION_DOWN) Log.i("PhoneThemes", "recents: the strip at the foot hears a finger")
++      // From this strip's own count to the page's, which fills the screen.
++      val same = MotionEvent.obtain(e).apply { offsetLocation(e.rawX - e.x, e.rawY - e.y) }
++      runCatching { to.dispatchTouchEvent(same) }
++      same.recycle()
++      true
++    }
++    val params = WindowManager.LayoutParams(
++      WindowManager.LayoutParams.MATCH_PARENT, tall, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
++      WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
++        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
++      PixelFormat.TRANSLUCENT,
++    )
++    params.gravity = Gravity.BOTTOM
++    params.title = "PhoneThemesFoot"
++    params.windowAnimations = 0
++    params.fitInsetsTypes = 0
++    params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
++    runCatching { own.getSystemService(WindowManager::class.java).addView(view, params) }
++      .onFailure { Log.w("PhoneThemes", "recents: no strip at the foot (${it.javaClass.simpleName})"); return }
++    strip = view
++    page = WeakReference(home)
++    layout = ViewTreeObserver.OnGlobalLayoutListener { heed(home) }.also(foot.viewTreeObserver::addOnGlobalLayoutListener)
++    focus = ViewTreeObserver.OnWindowFocusChangeListener { heed(home) }.also(foot.viewTreeObserver::addOnWindowFocusChangeListener)
++    heed(home)
++  }
++
++  /** The keyboard's lowest row lies there, and what a small window of the page has there is that window's. */
++  private fun heed(home: Activity) {
++    val view = strip ?: return
++    if (Build.VERSION.SDK_INT < 30) return
++    val p = view.layoutParams as? WindowManager.LayoutParams ?: return
++    val keys = home.window?.peekDecorView()?.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true
++    val not = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
++    val flags = if (keys || !home.hasWindowFocus()) p.flags or not else p.flags and not.inv()
++    if (flags == p.flags) return
++    p.flags = flags
++    runCatching { view.context.getSystemService(WindowManager::class.java).updateViewLayout(view, p) }
++  }
++
++  fun off() {
++    page.get()?.window?.peekDecorView()?.viewTreeObserver?.takeIf { it.isAlive }?.let { seen ->
++      layout?.let(seen::removeOnGlobalLayoutListener)
++      focus?.let(seen::removeOnWindowFocusChangeListener)
++    }
++    layout = null
++    focus = null
++    page.clear()
++    val view = strip ?: return
++    strip = null
++    runCatching { view.context.getSystemService(WindowManager::class.java).removeViewImmediate(view) }
++  }
++}
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
 index 62dfbef..1283eb8 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
@@ -89,8 +202,33 @@ index 2f67597..3bd8cdd 100644
    override fun onInterrupt() {}
  
    companion object {
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/OwnScreens.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/OwnScreens.kt
+index b10a177..d8b59e3 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/OwnScreens.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/OwnScreens.kt
+@@ -146,10 +146,11 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
+ 
+     override fun dispatchTouchEvent(event: MotionEvent?): Boolean {
+       if (event != null) runCatching {
++        val screen = page.get()
+         if (event.actionMasked == MotionEvent.ACTION_DOWN) over = false
+         Launching.touched(event)
++        if (event.actionMasked == MotionEvent.ACTION_DOWN && screen != null && !RecentApps.atEdge(screen, event)) RecentApps.noteTouch()
+         strip?.finger(event)
+-        val screen = page.get()
+         if (home && screen != null) RecentApps.finger(screen, event) { stop(event) }
+         // A centre was pulled down with a second finger while this one rested on the page: lifted, it would still press what
+         // it began on, and an app would open under the centre.
+@@ -204,6 +205,7 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
+     if (front !== activity) return
+     if (activity.javaClass.simpleName == "DialerActivity") pictureOwn(activity)
+     left(activity)
++    if (activity.javaClass.simpleName == "MainActivity") runCatching { RecentApps.homeLeft(activity) }
+     passOn(activity)
+   }
+ 
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/PanelActivity.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/PanelActivity.kt
-index 1f57806..a861353 100644
+index 1f57806..07775ed 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/PanelActivity.kt
 +++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/PanelActivity.kt
 @@ -118,6 +118,8 @@ class PanelActivity : ReactActivity() {
@@ -114,6 +252,127 @@ index 1f57806..a861353 100644
      private const val BLUR_STEPS = 24
      /** When it is said again: each so long after the one before (`settle`). */
      private val AGAIN_AFTER_MS = longArrayOf(180, 200, 900, 300, 2000, 300, 4000, 300)
+@@ -346,6 +353,7 @@ class PanelActivity : ReactActivity() {
+     fun open(context: Context, panel: String) {
+       if (context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true) return
+       wanted = panel
++      RecentApps.noteTouch()
+       pulledAt = SystemClock.uptimeMillis()
+       android.util.Log.i("PhoneThemes", "Opening the $panel centre")
+       runCatching {
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentApps.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentApps.kt
+index b664dfe..aa2d286 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentApps.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentApps.kt
+@@ -91,12 +91,14 @@ internal object RecentApps : RecentsView.Owner {
+   private var watch: Watch? = null
+ 
+   /** The part of the screen at its foot where the phone waits for its own swipe. */
+-  private fun zone(activity: Activity): Float {
++  fun zone(activity: Activity): Float {
+     val d = activity.resources.displayMetrics.density
+     val own = if (Build.VERSION.SDK_INT >= 30) activity.window.peekDecorView()?.rootWindowInsets?.getInsetsIgnoringVisibility(WindowInsets.Type.mandatorySystemGestures())?.bottom ?: 0 else 0
+     return maxOf(own.toFloat(), ZONE * d) + 2 * d
+   }
+ 
++  fun atEdge(activity: Activity, e: MotionEvent) = (activity.window?.peekDecorView()?.height ?: 0).let { it > 0 && e.rawY >= it - zone(activity) }
++
+   /**
+    * Every touch on the home screen comes by here first. True: it belongs to the list now, and [stop] was called, so that
+    * the page lets go of it. The phone takes the finger away from the page after a few millimetres (CANCEL); from then on only
+@@ -276,17 +278,66 @@ internal object RecentApps : RecentsView.Owner {
+       Log.w(TAG, "recents: the phone's own is open too, ${SystemClock.uptimeMillis() - began} ms after the finger")
+       beneath = true
+       guessed = false
++      main.removeCallbacks(nothing)
+       if (state == State.PEEK) { main.removeCallbacks(rested); rise() }
+       touchable(true)
+       return true
+     }
+     if (growing) remove()
+     // The phone's own tells of itself once more as this one goes.
+-    if (state == State.LEAVES || SystemClock.uptimeMillis() - goneAt < 450) return true
++    if (state == State.LEAVES || SystemClock.uptimeMillis() - goneAt < 450) { lookAgain(own); return true }
+     if (state == State.READY) remove()
+     return open(own, home = false)
+   }
+ 
++  /** When the launcher itself last had a finger on it: what comes after that was asked for there. */
++  private var asked = 0L
++  fun noteTouch() { asked = SystemClock.uptimeMillis() }
++
++  /**
++   * The home screen goes, and no finger was seen on it: as a rule the phone's own list is on its way. A picture of the home
++   * screen lies over everything from this moment, so that nothing is seen of the phone's cards until ours rise out of it.
++   * Where something else came after all, the picture goes softly after a third of a second.
++   */
++  fun homeLeft(activity: Activity) {
++    HomeEdge.off()
++    val own = LockScreenService.instance ?: return
++    val now = SystemClock.uptimeMillis()
++    if (state != State.AWAY || now < pausedUntil || now - asked < 1200) return
++    if (!RecentsOverride.isOn(own) || !tune(own).optBoolean("own", true) || !tune(own).optBoolean("cover", true)) return
++    if (locked(own) || own.getSystemService(android.os.PowerManager::class.java)?.isInteractive != true) return
++    val page = activity.window?.peekDecorView() ?: return
++    if (page.height < page.width) return
++    prepare(own, activity)
++    if (state != State.READY) return
++    main.removeCallbacks(unused)
++    state = State.PEEK
++    began = now
++    guessed = true
++    OwnScreens.strip?.curtain(true)
++    Log.w(TAG, "recents: the home screen went without a finger on it")
++    main.postDelayed(nothing, tune(own).optLong("look", 340))
++  }
++
++  private val nothing = Runnable { if (state == State.PEEK) { state = State.LEAVES; waiting = false; fade(120) } }
++
++  /**
++   * The phone's list says that it opens while ours is on its way out, or has just gone: mostly the one that goes. Wanted
++   * again at once it is a new one, and would stay in front.
++   */
++  private var doubts = 0
++  private fun lookAgain(own: LockScreenService, looks: Int = 0, mine: Int = ++doubts) {
++    main.postDelayed({
++      if (mine != doubts) return@postDelayed
++      if (state == State.LEAVES && looks < 8) return@postDelayed lookAgain(own, looks + 1, mine)
++      if (state != State.AWAY || OwnScreens.front != null || locked(own)) return@postDelayed
++      val front = runCatching { own.windows.filter { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }.maxByOrNull { it.layer }?.root?.packageName?.toString() }.getOrNull()
++      if (front == null || front != PhoneList.name) return@postDelayed
++      Log.w(TAG, "recents: the phone's own is still there")
++      open(own, home = false)
++    }, 180)
++  }
++
+   /** Asked for on the home screen, by a swipe up that rests or by its button. */
+   fun ask(): Boolean {
+     val own = LockScreenService.instance ?: return false
+@@ -420,7 +471,7 @@ internal object RecentApps : RecentsView.Owner {
+   }
+ 
+   private fun remove() {
+-    listOf(unused, goesBack, rested, late).forEach(main::removeCallbacks)
++    listOf(unused, goesBack, rested, late, nothing).forEach(main::removeCallbacks)
+     turn++
+     waiting = false
+     val v = view
+@@ -480,6 +531,7 @@ internal object RecentApps : RecentsView.Owner {
+   /** The home screen is in front again. */
+   fun ownCame() {
+     val screen = OwnScreens.front ?: return
++    if (atHome()) HomeEdge.on(screen)
+     if (state == State.LEAVES && expected == HOME && atHome()) {
+       expected = null
+       val at = turn
+@@ -651,6 +703,7 @@ internal object RecentApps : RecentsView.Owner {
+ 
+   /** The screen goes off, or turns: gone at once, and nothing of the phone's own is left open. */
+   fun drop() {
++    HomeEdge.off()
+     if (state == State.AWAY) return
+     if (state == State.OPEN && !atHome()) goHome()
+     remove()
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
 index fac52f2..2c05672 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
@@ -267,10 +526,10 @@ index 68721cd..5d3e577 100644
      val BARS = floatArrayOf(4.4f, 6.6f, 9f, 11.6f)
      /** Lower, with the other SIM's dots under them. */
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopSwipe.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopSwipe.kt
-index b19e00f..b123878 100644
+index b19e00f..22548ff 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopSwipe.kt
 +++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/TopSwipe.kt
-@@ -98,6 +98,8 @@ class TopSwipe(private val service: AccessibilityService) {
+@@ -98,14 +98,18 @@ class TopSwipe(private val service: AccessibilityService) {
      // The finger came down on the black pill, and whether it has moved: a tap there opens what runs.
      var pill = false
      var still = true
@@ -279,7 +538,9 @@ index b19e00f..b123878 100644
      view.setOnTouchListener { _, e ->
        when (e.actionMasked) {
          MotionEvent.ACTION_DOWN -> {
-@@ -106,6 +108,7 @@ class TopSwipe(private val service: AccessibilityService) {
+           startX = e.rawX
+           startY = e.rawY
++          RecentApps.noteTouch()
            fired = false
            still = true
            pill = runCatching { OwnScreens.strip?.press(e.rawX, e.rawY) }.getOrNull() == true
@@ -287,7 +548,7 @@ index b19e00f..b123878 100644
            Log.i(TAG, "Touch on the $panel strip")
          }
          MotionEvent.ACTION_MOVE -> {
-@@ -132,6 +135,10 @@ class TopSwipe(private val service: AccessibilityService) {
+@@ -132,6 +136,10 @@ class TopSwipe(private val service: AccessibilityService) {
          }
          // The phone's panel may only have followed the finger out by now.
          MotionEvent.ACTION_UP -> if (fired) putAway() else if (pill && still) runCatching { OwnScreens.strip?.tap(e.rawX) }
