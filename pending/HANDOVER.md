@@ -5,13 +5,16 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
 
 ## Where it stands
 
-- **Newest APK** (30 Dec, 6:19 pm; "Add it and build APK"): run 52751723283 (`8b75883`), artifact 18241966922, fingerprint `ee85e947…`:
+- **Newest APK** (30 Dec, 9:30 pm; "Start apk as of now complete with completed as of now items"): run 52784976126 (`05a9fc1`), artifact 18255674006, fingerprint `4c9bf0d67bb48d9fa0cc3c580c802926732fb2ac`:
+  https://github.com/MySoftwares1996/Phone-themes/actions/runs/52784976126/artifacts/18255674006 . New in it: Photos widget, move and zoom, Hidden folder, double tap to lock, the pill that stays small, and all mends of the complete test up to then (top of `pending/README.md`).
+  The complete test was about half done. Air updates from this branch now reach only a phone that has this APK, as long as the native code stays the same.
+- **The APK before it** (30 Dec, 6:19 pm; "Add it and build APK"): run 52751723283 (`8b75883`), artifact 18241966922, fingerprint `ee85e947…`:
   https://github.com/MySoftwares1996/Phone-themes/actions/runs/52751723283/artifacts/18241966922 . New in it: own photos out of the phone's gallery apps, several at once (top of `pending/README.md`).
 - **Asked for by the owner then** ("If any new features idea's, Enhancements, Upgraded do those first & Start the complete App testing from Scratch with emulator. For all you can do with Approval. If any errors or bugs found we need to reapeat loop
-  until all succes."): this lifted the rule "no emulator" for this one job. Done, all on this branch, **not yet in any APK given out** (native code changed: a new APK is needed, ask first):
+  until all succes."): this lifted the rule "no emulator" for this one job. Done, all on this branch and in the newest APK:
   - New (`5133f48`): Photos widget, move and zoom for one photo, Hidden folder, double tap to lock. The pill stays small and opens only at a tap (`b8223b9`). The mends of the test (`4b002d6` and after). All of it at the top of `pending/README.md`.
   - The complete test on two virtual phones side by side: see "The complete test" below.
-- **The APK before it** (30 Dec, 5:27 pm; "Add it and build APK"): run 52743280847 (`a290a87`), artifact 18237747833, fingerprint `a77a2dcd…`:
+- **The APK before that** (30 Dec, 5:27 pm; "Add it and build APK"): run 52743280847 (`a290a87`), artifact 18237747833, fingerprint `a77a2dcd…`:
   https://github.com/MySoftwares1996/Phone-themes/actions/runs/52743280847/artifacts/18237747833 . Air updates no longer reach it. Computer checks only. New in it: the cover over Android’s own lock screen, the ringing alarm in the pill, the black status bar (top of `pending/README.md`).
 - **The APK before that** (30 Dec, 3:39 pm; "Add it and build APK"): run 52726577584 (`d60dfc6`), artifact 18231865685, fingerprint `675f2186…`:
   https://github.com/MySoftwares1996/Phone-themes/actions/runs/52726577584/artifacts/18231865685 . New in it: the home picture as the phone's own wallpaper (top of
@@ -87,6 +90,7 @@ at 9:20 pm** ("Start apk as of now complete with completed as of now items. Afte
 - **Still to run:** the two queue files. Then `hist.py letin` (is in it), `w1.py photos` again with 110 s for "Photo 1 of 3", `w1.py quick unhost`, `wall.py zoom` again: **the photo stayed black for 40 s on the page "Move and zoom"** while the computer was busy with other work; the part that was cut
   out of it was right, and the wallpaper came. See whether it is only slowness (`MoveAndZoom.tsx`; between the choice and the page nothing tells that it works either: a small sign would help). With one phone alone: `cc2.py opens` (Scan QR, Cast), `cc2.py switches record volume`, `lockt.py lockphoto`,
   movements with `fit <apk> 1` (`t_rec.py`, `turns.py`, `renew.py`), then random use on both (`stress.py <seed> <minutes>`). The mended widgets once on the phone's sheet (`allwfast.py`), the small world clock and the Music widget on a full home screen.
+- **Failed and to be looked at again** (phone 1, 9:30 pm): "three photos at once" (only one had come when the test looked: slow, or two are lost?), the switch "Mixed order" (off, on, back). In `queue-1.txt` as `wall.py zoom several`.
 - **Mended so far:** top of `pending/README.md`.
 - **Cannot be tried here:** ColorOS itself (its recent apps, lock screen, recorder, galleries), a real Bluetooth device, real weather, smoothness.
 - **A wish that waits for the owner's answer:** Bluetooth sign with the device's battery in the status bar. The preview with three looks was sent (9 pm, `pending/preview/bluetooth-battery/`), asked: "which look do you want, 1, 2 or 3?" No code before the answer. `Names.bluetooth(context)` already gives
