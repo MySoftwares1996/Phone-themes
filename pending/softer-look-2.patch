@@ -1,0 +1,2241 @@
+diff --git a/src/components/Beside.tsx b/src/components/Beside.tsx
+index d546ce1..cce26fc 100644
+--- a/src/components/Beside.tsx
++++ b/src/components/Beside.tsx
+@@ -78,10 +78,10 @@ const look = themed(() => ({
+   box: {
+     position: 'absolute',
+     overflow: 'hidden',
+-    borderRadius: 28,
+-    paddingVertical: space.xs,
++    borderRadius: 34,
++    paddingVertical: space.sm,
+     backgroundColor: ink.pick('rgba(250,250,253,0.97)', 'rgba(42,43,50,0.97)'),
+-    boxShadow: `0px 18px 44px rgba(0,0,0,0.3), inset 0px 1px 0px ${ink.pick('rgba(255,255,255,0.9)', 'rgba(255,255,255,0.22)')}`,
++    boxShadow: '0px 24px 70px rgba(0,0,0,0.24)',
+   },
+   title: { color: ink.muted, ...type.button, fontSize: 13, paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: space.xs },
+ }));
+diff --git a/src/components/Dock.tsx b/src/components/Dock.tsx
+index 4333d63..5c942e6 100644
+--- a/src/components/Dock.tsx
++++ b/src/components/Dock.tsx
+@@ -71,5 +71,5 @@ const styles = StyleSheet.create({
+   },
+   cell: { flex: 1 },
+   // A tray of glass under the icons.
+-  tray: { position: 'absolute', left: space.md, right: space.md, top: 0, bottom: 0, borderRadius: 34, backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', boxShadow: 'inset 0px 1px 1px rgba(255,255,255,0.3), 0px 8px 22px rgba(0,0,0,0.12)' },
++  tray: { position: 'absolute', left: space.md, right: space.md, top: 0, bottom: 0, borderRadius: 40, backgroundColor: 'rgba(255,255,255,0.17)', boxShadow: 'inset 0px 2px 3px -1.5px rgba(255,255,255,0.27), 0px 14px 38px rgba(0,0,0,0.12)' },
+ });
+diff --git a/src/components/GroupPopup.tsx b/src/components/GroupPopup.tsx
+index 0f22147..ac168b8 100644
+--- a/src/components/GroupPopup.tsx
++++ b/src/components/GroupPopup.tsx
+@@ -103,12 +103,12 @@ const styles = StyleSheet.create({
+   scrim: { backgroundColor: 'rgba(8,8,16,0.28)' },
+   title: { ...type.title, color: '#FFFFFF', textAlign: 'center', marginBottom: space.md },
+   // As tall as its apps need, up to the screen; only then does it scroll.
+-  box: { flexShrink: 1, borderRadius: radius.large, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.17)', boxShadow: 'inset 0px 1px 1px rgba(255,255,255,0.28), 0px 18px 44px rgba(0,0,0,0.24)' },
++  box: { flexShrink: 1, borderRadius: radius.large, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.17)', boxShadow: 'inset 0px 2px 3px -1.5px rgba(255,255,255,0.31), 0px 22px 60px rgba(0,0,0,0.2)' },
+   grid: { flexDirection: 'row', flexWrap: 'wrap', paddingVertical: space.lg, paddingHorizontal: space.sm },
+   item: { paddingVertical: space.sm },
+   choices: { flexDirection: 'row', justifyContent: 'center', gap: space.sm, marginTop: space.md },
+-  choice: { minHeight: 36, justifyContent: 'center', paddingHorizontal: space.md, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.16)' },
++  choice: { minHeight: 46, justifyContent: 'center', paddingHorizontal: space.lg, borderRadius: 23, backgroundColor: 'rgba(255,255,255,0.16)' },
+   chosen: { backgroundColor: '#FFFFFF' },
+-  choiceText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
++  choiceText: { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
+   chosenText: { color: '#111111' },
+ });
+diff --git a/src/components/InstalledAppIcon.tsx b/src/components/InstalledAppIcon.tsx
+index 8fdd326..417e4b3 100644
+--- a/src/components/InstalledAppIcon.tsx
++++ b/src/components/InstalledAppIcon.tsx
+@@ -217,5 +217,5 @@ const styles = StyleSheet.create({
+   grey: { filter: [{ grayscale: 1 }] },
+   tint: { position: 'absolute', top: 0, left: 0, opacity: 0.55 },
+   waiting: { backgroundColor: 'rgba(255,255,255,0.10)' },
+-  label: { fontSize: 12, marginTop: 6, textAlign: 'center' },
++  label: { fontSize: 13, marginTop: 6, textAlign: 'center' },
+ });
+diff --git a/src/components/Press.tsx b/src/components/Press.tsx
+index 1a8130a..b1b90f3 100644
+--- a/src/components/Press.tsx
++++ b/src/components/Press.tsx
+@@ -4,11 +4,12 @@ import { Animated, Pressable, StyleSheet, type StyleProp, type ViewStyle } from
+ 
+ import { reduceMotion } from '../design/motionPrefs';
+ import { useGive } from '../design/useGive';
++import { useReach } from '../design/useReach';
+ 
+ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+ 
+ /** How see-through it is at rest and fully pressed (useGive's depth). */
+-const DIMMED = { inputRange: [0.93, 1], outputRange: [0.75, 1] };
++const DIMMED = { inputRange: [0.905, 1], outputRange: [0.82, 1] };
+ 
+ /** A button that gives softly under the finger, with a tick when it is held. */
+ export function Press({
+@@ -25,6 +26,7 @@ export function Press({
+   accessibilityLabel?: string;
+ }) {
+   const { scale, onPressIn, onPressOut } = useGive();
++  const { measured, hitSlop } = useReach(undefined, !!(onPress || onLongPress));
+   // With "Remove animations" on it does not move, so it dims at once instead.
+   const [held] = useState(() => new Animated.Value(1));
+   // It dims with the same movement, instead of being drawn again (an icon and its picture) for each touch.
+@@ -34,6 +36,8 @@ export function Press({
+       accessibilityRole="button"
+       accessibilityLabel={accessibilityLabel}
+       onPress={onPress}
++      hitSlop={hitSlop}
++      onLayout={measured}
+       onPressIn={() => {
+         if (reduceMotion()) held.setValue(DIMMED.outputRange[0]);
+         onPressIn();
+diff --git a/src/components/SearchBar.tsx b/src/components/SearchBar.tsx
+index 9a65e4e..84672d9 100644
+--- a/src/components/SearchBar.tsx
++++ b/src/components/SearchBar.tsx
+@@ -13,10 +13,10 @@ export const SearchBar = memo(function SearchBar({ onPress }: { onPress: () => v
+       accessibilityRole="search"
+       accessibilityLabel="Search apps and web"
+       onPress={onPress}
+-      hitSlop={hitSlopFor(30)}
++      hitSlop={hitSlopFor(44)}
+       style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
+     >
+-      <Ionicons name="search" size={13} color="#FFFFFF" />
++      <Ionicons name="search" size={16} color="#FFFFFF" />
+       <Text style={styles.text}>Search</Text>
+     </Pressable>
+   );
+@@ -27,15 +27,14 @@ const styles = StyleSheet.create({
+     alignSelf: 'center',
+     flexDirection: 'row',
+     alignItems: 'center',
+-    gap: space.xs,
+-    minHeight: 30,
+-    paddingHorizontal: space.md,
++    gap: space.sm,
++    minHeight: 44,
++    paddingHorizontal: space.xl,
+     borderRadius: radius.pill,
+     // Smoked glass: the white word on it is read as well over a pale petal as over a dark one.
+-    backgroundColor: 'rgba(16,20,32,0.3)',
+-    borderWidth: 1,
+-    borderColor: 'rgba(255,255,255,0.26)',
++    backgroundColor: 'rgba(34,20,28,0.34)',
++    boxShadow: 'inset 0px 2px 3px -1.5px rgba(255,255,255,0.34), 0px 10px 28px rgba(0,0,0,0.1)',
+   },
+   pressed: { opacity: 0.6 },
+-  text: { ...type.button, fontSize: 13, color: '#FFFFFF' },
++  text: { ...type.button, fontSize: 15, color: '#FFFFFF' },
+ });
+diff --git a/src/components/SearchScreen.tsx b/src/components/SearchScreen.tsx
+index f5bc2ad..efe5711 100644
+--- a/src/components/SearchScreen.tsx
++++ b/src/components/SearchScreen.tsx
+@@ -232,11 +232,11 @@ export function SearchScreen({ blurTarget, apps, onClose, onOpened }: Props) {
+ const styles = StyleSheet.create({
+   sum: { color: '#FFFFFF', fontSize: 34, fontWeight: '700' },
+   screen: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+-  frost: { backgroundColor: 'rgba(16,18,30,0.42)' },
++  frost: { backgroundColor: 'rgba(34,20,28,0.36)' },
+   plain: { backgroundColor: 'rgba(20,22,36,0.98)' },
+   flex: { flex: 1 },
+   results: { padding: space.lg, gap: space.md },
+-  card: { backgroundColor: 'rgba(255,255,255,0.13)', borderRadius: 26, boxShadow: 'inset 0px 1px 1px rgba(255,255,255,0.22)', padding: space.md, gap: space.sm },
++  card: { backgroundColor: 'rgba(255,255,255,0.13)', borderRadius: 32, boxShadow: 'inset 0px 2px 3px -1.5px rgba(255,255,255,0.26)', padding: space.md, gap: space.sm },
+   heading: { ...type.button, fontSize: 13, color: 'rgba(255,255,255,0.7)' },
+   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: space.md },
+   cell: { width: `${100 / COLUMNS}%` },
+@@ -254,7 +254,7 @@ const styles = StyleSheet.create({
+     paddingHorizontal: space.lg,
+     borderRadius: 999,
+     backgroundColor: 'rgba(255,255,255,0.18)',
+-    boxShadow: 'inset 0px 1px 1px rgba(255,255,255,0.3)',
++    boxShadow: 'inset 0px 2px 3px -1.5px rgba(255,255,255,0.31)',
+   },
+   input: { flex: 1, ...type.body, color: '#FFFFFF', paddingVertical: space.sm },
+   cancel: { minHeight: touch.min, justifyContent: 'center' },
+diff --git a/src/components/Segments.tsx b/src/components/Segments.tsx
+index 3d9dbc4..4ab198a 100644
+--- a/src/components/Segments.tsx
++++ b/src/components/Segments.tsx
+@@ -4,6 +4,7 @@ import { Animated, Pressable, View } from 'react-native';
+ import { feel } from '../design/feel';
+ import { reduceMotion } from '../design/motionPrefs';
+ import { atPace } from '../design/pace';
++import { useGive } from '../design/useGive';
+ import { Text } from '../design/systemFont';
+ import { isLightScheme } from '../pixel/scheme';
+ 
+@@ -18,11 +19,12 @@ export function Segments<T extends string>({ options, value, name, onChange, dar
+   label?: string;
+ }) {
+   const [width, setWidth] = useState(0);
++  const give = useGive(0.95);
+   const index = Math.max(0, options.indexOf(value));
+   const [at] = useState(() => new Animated.Value(index));
+   useEffect(() => {
+     if (reduceMotion()) at.setValue(index);
+-    else Animated.spring(at, { ...atPace({ stiffness: 300, damping: 30 }), mass: 1, toValue: index, useNativeDriver: true }).start();
++    else Animated.spring(at, { ...atPace({ stiffness: 180, damping: 27 }), mass: 1, toValue: index, useNativeDriver: true }).start();
+   }, [at, index]);
+   const one = Math.max(0, width - PAD * 2) / options.length;
+   const light = !dark && isLightScheme();
+@@ -31,7 +33,7 @@ export function Segments<T extends string>({ options, value, name, onChange, dar
+     <View
+       accessibilityRole="tablist"
+       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+-      style={{ flexDirection: 'row', height: 42, borderRadius: 21, padding: PAD, backgroundColor: light ? '#E4E4EA' : 'rgba(255,255,255,0.11)' }}
++      style={{ flexDirection: 'row', height: 48, borderRadius: 24, padding: PAD, backgroundColor: light ? '#EBEAF0' : 'rgba(255,255,255,0.11)' }}
+     >
+       {one > 0 && (
+         <Animated.View
+@@ -42,10 +44,10 @@ export function Segments<T extends string>({ options, value, name, onChange, dar
+             top: PAD,
+             bottom: PAD,
+             width: one,
+-            borderRadius: 18,
++            borderRadius: 21,
+             backgroundColor: light ? '#FFFFFF' : 'rgba(255,255,255,0.24)',
+-            boxShadow: '0px 2px 8px rgba(0,0,0,0.12)',
+-            transform: [{ translateX: at.interpolate({ inputRange: [0, 1], outputRange: [0, one] }) }],
++            boxShadow: '0px 4px 14px rgba(0,0,0,0.09)',
++            transform: [{ translateX: at.interpolate({ inputRange: [0, 1], outputRange: [0, one] }) }, { scale: give.scale }],
+           }}
+         />
+       )}
+@@ -55,6 +57,8 @@ export function Segments<T extends string>({ options, value, name, onChange, dar
+           accessibilityRole="tab"
+           accessibilityLabel={label ? `${label}: ${name(o)}` : name(o)}
+           accessibilityState={{ selected: o === value }}
++          onPressIn={() => give.onPressIn()}
++          onPressOut={give.onPressOut}
+           onPress={() => {
+             if (o === value) return;
+             feel('tick');
+@@ -62,7 +66,7 @@ export function Segments<T extends string>({ options, value, name, onChange, dar
+           }}
+           style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}
+         >
+-          <Text numberOfLines={1} style={{ color: ink, fontSize: 15, fontWeight: o === value ? '700' : '500', opacity: o === value ? 1 : 0.72 }}>
++          <Text numberOfLines={1} style={{ color: ink, fontSize: 15, fontWeight: o === value ? '600' : '500', opacity: o === value ? 1 : 0.72 }}>
+             {name(o)}
+           </Text>
+         </Pressable>
+diff --git a/src/components/Slider.tsx b/src/components/Slider.tsx
+index 2ac9d67..0eef9b8 100644
+--- a/src/components/Slider.tsx
++++ b/src/components/Slider.tsx
+@@ -1,5 +1,6 @@
+ import { useEffect, useRef, useState, type ReactNode } from 'react';
+ import {
++  Animated,
+   PanResponder,
+   StyleSheet,
+   View,
+@@ -13,12 +14,15 @@ import { LinearGradient } from 'expo-linear-gradient';
+ 
+ import { feel } from '../design/feel';
+ import { Text } from '../design/systemFont';
++import { useGive } from '../design/useGive';
+ 
+ type Orientation = 'horizontal' | 'vertical';
+ 
+ type Callbacks = {
+   onChange: (value: number) => void;
+   onEnd: () => void;
++  /** The finger lies on it. */
++  onGrip?: () => void;
+   /** Touch and hold without moving. When given, a plain tap sets the value on release, not on touch. */
+   onLongPress?: () => void;
+ };
+@@ -61,6 +65,7 @@ class SliderGesture {
+         !this.moved && (this.slim || (this.orientation === 'vertical' && !!this.callbacks.onLongPress && !this.held)),
+       onShouldBlockNativeResponder: () => !this.slim,
+       onPanResponderGrant: (e) => {
++        this.callbacks.onGrip?.();
+         if (this.slim) {
+           this.start = this.now;
+           this.moved = false;
+@@ -183,9 +188,12 @@ export function Slider({
+   const [gesture] = useState(() => new SliderGesture());
+   const [dragValue, setDragValue] = useState<number | null>(null);
+   const step = useRef(-1);
++  // Under the finger it swells a little, as a soft thing does.
++  const { scale, onPressIn, onPressOut } = useGive(slim ? 1.16 : 1.025);
+ 
+   useEffect(() => {
+     gesture.setCallbacks({
++      onGrip: () => onPressIn(),
+       onChange: (v) => {
+         // A light tick at every tenth of the way, as the iPhone's sliders give.
+         const tenth = Math.round(clamp(v) * 10);
+@@ -197,18 +205,19 @@ export function Slider({
+       onEnd: () => {
+         step.current = -1;
+         setDragValue(null);
++        onPressOut();
+         onEnd?.();
+       },
+       onLongPress,
+     });
+-  }, [gesture, onChange, onEnd, onLongPress]);
++  }, [gesture, onChange, onEnd, onLongPress, onPressIn, onPressOut]);
+ 
+   const shown = dragValue ?? clamp(value);
+   const vertical = orientation === 'vertical';
+   useEffect(() => gesture.setSlim(!!slim, shown), [gesture, slim, shown]);
+ 
+   return (
+-    <View
++    <Animated.View
+       accessible
+       accessibilityRole="adjustable"
+       accessibilityLabel={accessibilityLabel}
+@@ -223,7 +232,7 @@ export function Slider({
+         const { width, height } = e.nativeEvent.layout;
+         gesture.setLayout(width, height, orientation);
+       }}
+-      style={slim ? [styles.slim, style] : [styles.track, { backgroundColor: trackColor }, style]}
++      style={slim ? [styles.slim, style] : [styles.track, { backgroundColor: trackColor }, style, { transform: [{ scale }] }]}
+       {...gesture.handlers}
+     >
+       {slim && (
+@@ -231,7 +240,7 @@ export function Slider({
+           <View style={[styles.line, { backgroundColor: trackColor }]}>
+             <View style={[styles.lineFill, { width: `${shown * 100}%`, backgroundColor: fillColor }]} />
+           </View>
+-          <View style={[styles.knob, { left: `${shown * 100}%` }]} />
++          <Animated.View style={[styles.knob, { left: `${shown * 100}%`, transform: [{ scale }] }]} />
+         </View>
+       )}
+       {gloss && (
+@@ -259,7 +268,7 @@ export function Slider({
+           <Text style={[styles.value, { color: shown > (vertical ? 0.85 : 0.8) ? '#FFFFFF' : valueColor }]}>{Math.round(shown * 100)}%</Text>
+         </View>
+       )}
+-    </View>
++    </Animated.View>
+   );
+ }
+ 
+diff --git a/src/components/Toggle.tsx b/src/components/Toggle.tsx
+index 329352f..da8a348 100644
+--- a/src/components/Toggle.tsx
++++ b/src/components/Toggle.tsx
+@@ -5,21 +5,21 @@ import { feel } from '../design/feel';
+ import { reduceMotion } from '../design/motionPrefs';
+ import { atPace } from '../design/pace';
+ 
+-const WIDTH = 62;
+-const HEIGHT = 28;
+-const THUMB = 38;
++const WIDTH = 66;
++const HEIGHT = 32;
++const THUMB = 40;
+ 
+ /** The iPhone's wide switch as a picture: the green comes up softly as its long white thumb springs across. */
+-export function ToggleFace({ value }: { value: boolean }) {
++export function ToggleFace({ value, held }: { value: boolean; /** 0 to 1: a finger lies on it, and its thumb swells. */ held?: Animated.Value }) {
+   const [at] = useState(() => new Animated.Value(value ? 1 : 0));
+   useEffect(() => {
+     if (reduceMotion()) at.setValue(value ? 1 : 0);
+-    else Animated.spring(at, { ...atPace({ stiffness: 260, damping: 24 }), mass: 1, toValue: value ? 1 : 0, useNativeDriver: true }).start();
++    else Animated.spring(at, { ...atPace({ stiffness: 170, damping: 24 }), mass: 1, toValue: value ? 1 : 0, useNativeDriver: true }).start();
+   }, [at, value]);
+   return (
+     <Animated.View pointerEvents="none" style={styles.track}>
+       <Animated.View style={[StyleSheet.absoluteFill, styles.on, { opacity: at.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' }) }]} />
+-      <Animated.View style={[styles.thumb, { transform: [{ translateX: at.interpolate({ inputRange: [0, 1], outputRange: [0, WIDTH - THUMB - 4] }) }] }]} />
++      <Animated.View style={[styles.thumb, { transform: [{ translateX: at.interpolate({ inputRange: [0, 1], outputRange: [0, WIDTH - THUMB - 4] }) }, ...(held ? [{ scale: held.interpolate({ inputRange: [0, 1], outputRange: [1, 1.14] }) }] : [])] }]} />
+     </Animated.View>
+   );
+ }
+@@ -43,7 +43,7 @@ export function Toggle({ value, onValueChange, label }: { value: boolean; onValu
+ }
+ 
+ const styles = StyleSheet.create({
+-  track: { width: WIDTH, height: HEIGHT, borderRadius: HEIGHT / 2, padding: 2, backgroundColor: 'rgba(120,120,128,0.28)' },
+-  on: { borderRadius: HEIGHT / 2, backgroundColor: '#34C759' },
+-  thumb: { width: THUMB, height: HEIGHT - 4, borderRadius: (HEIGHT - 4) / 2, backgroundColor: '#FFFFFF', boxShadow: '0px 1px 5px rgba(0,0,0,0.16)' },
++  track: { width: WIDTH, height: HEIGHT, borderRadius: HEIGHT / 2, padding: 2, backgroundColor: 'rgba(120,120,128,0.2)' },
++  on: { borderRadius: HEIGHT / 2, backgroundColor: '#43CD67' },
++  thumb: { width: THUMB, height: HEIGHT - 4, borderRadius: (HEIGHT - 4) / 2, backgroundColor: '#FFFFFF', boxShadow: '0px 3px 10px rgba(0,0,0,0.14)' },
+ });
+diff --git a/src/components/editParts.tsx b/src/components/editParts.tsx
+index f47c36c..6baac7e 100644
+--- a/src/components/editParts.tsx
++++ b/src/components/editParts.tsx
+@@ -8,7 +8,7 @@ import { Text } from '../design/systemFont';
+ /** The parts every "edit on the screen itself" page is made of, the same everywhere. */
+ 
+ /** The lit edge of liquid glass. */
+-export const EDGE = 'inset 0px 1px 0px rgba(255,255,255,0.55), inset 0px 0px 0px 1px rgba(255,255,255,0.22)';
++export const EDGE = 'inset 0px 2px 3px -1.5px rgba(255,255,255,0.4), 0px 10px 28px rgba(0,0,0,0.12)';
+ 
+ /** A glass pill: white when it is the one to press. */
+ export function Pill({ title, label, onPress, solid }: { title: string; label?: string; onPress: () => void; solid?: boolean }) {
+@@ -93,7 +93,7 @@ export function Grip({ label, value, min, max, per, onChange }: { label: string;
+ 
+ const styles = StyleSheet.create({
+   bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+-  pill: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 20, backgroundColor: 'rgba(20,22,34,0.55)', boxShadow: EDGE },
++  pill: { minHeight: 46, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 23, backgroundColor: 'rgba(34,24,32,0.55)', boxShadow: EDGE },
+   pillText: { color: '#fff', fontSize: 14, fontWeight: '700' },
+   solid: { backgroundColor: '#fff' },
+   solidText: { color: '#000' },
+diff --git a/src/components/help/AppList.tsx b/src/components/help/AppList.tsx
+index a881a32..cf83848 100644
+--- a/src/components/help/AppList.tsx
++++ b/src/components/help/AppList.tsx
+@@ -107,7 +107,7 @@ export function AppList({ chosen, onPress, ticks, note, before }: { chosen: read
+ }
+ 
+ const styles = themed(() => ({
+-  box: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: CARD, borderRadius: 26, minHeight: 52, paddingHorizontal: 18 },
++  box: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: CARD, borderRadius: 28, minHeight: 56, paddingHorizontal: 20, boxShadow: '0px 10px 34px rgba(60,40,70,0.05)' },
+   input: { flex: 1, color: INK, fontSize: 17, paddingVertical: 11 },
+   list: { flex: 1, paddingHorizontal: space.lg },
+   header: { gap: space.lg, paddingTop: space.sm, paddingBottom: space.lg },
+diff --git a/src/components/help/ui.tsx b/src/components/help/ui.tsx
+index 8246f2d..3feb523 100644
+--- a/src/components/help/ui.tsx
++++ b/src/components/help/ui.tsx
+@@ -25,12 +25,12 @@ export let CARD = '';
+ export let ACCENT = '';
+ function paint() {
+   const light = isLightScheme();
+-  PAGE = light ? '#F2F2F7' : '#000000';
+-  INK = light ? '#101013' : '#FFFFFF';
+-  DIM = light ? '#6C6C70' : '#9A9AA1';
+-  LINE = light ? '#E6E6EB' : '#2F2F33';
+-  FILL = light ? '#EBEBF0' : '#2C2C2E';
+-  CARD = light ? '#FFFFFF' : '#1C1C1E';
++  PAGE = light ? '#F6F4F8' : '#0B0A0D';
++  INK = light ? '#232128' : '#FFFFFF';
++  DIM = light ? '#6D6A74' : '#9A9AA1';
++  LINE = light ? '#F1EFF4' : '#26252B';
++  FILL = light ? '#F1EFF5' : '#2C2C2E';
++  CARD = light ? '#FFFFFF' : '#1D1C21';
+   ACCENT = light ? '#0A6FE8' : '#0A84FF';
+ }
+ paint();
+@@ -41,7 +41,7 @@ export const TINTS = {
+   purple: '#AF52DE', violet: '#5E5CE6', pink: '#FF3D77', grey: '#8E8E93', dark: '#48484A',
+ } as const;
+ /** A white round or capsule button lifted off the page. */
+-export const LIFT = '0px 2px 10px rgba(0,0,0,0.07)';
++export const LIFT = '0px 8px 26px rgba(60,40,70,0.07)';
+ 
+ export type IconName = ComponentProps<typeof Ionicons>['name'];
+ 
+@@ -99,7 +99,7 @@ function useLit() {
+   return useMemo(() => {
+     const to = (toValue: number, duration: number) =>
+       Animated.timing(lit, { toValue, duration: lasting(duration), useNativeDriver: true }).start();
+-    return { lit, onPressIn: () => to(1, 80), onPressOut: () => to(0, 420) };
++    return { lit, onPressIn: () => to(1, 80), onPressOut: () => to(0, 700) };
+   }, [lit]);
+ }
+ 
+@@ -186,7 +186,7 @@ export function SwitchRow({ title, subtitle, icon, tint, left, value, onValueCha
+         <Text style={styles.rowTitle}>{title}</Text>
+         {subtitle ? <Text style={styles.rowSubtitle}>{subtitle}</Text> : null}
+       </View>
+-      <ToggleFace value={value} />
++      <ToggleFace value={value} held={lit} />
+     </Pressable>
+   );
+ }
+@@ -196,10 +196,10 @@ export const styles = themed(() => ({
+   grow: { flexGrow: 1, gap: space.lg },
+   header: { height: 56, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg },
+   // In the middle, clear of the button at the side.
+-  barTitle: { flex: 1, marginRight: 44, textAlign: 'center', color: INK, fontSize: 18, fontWeight: '700' },
++  barTitle: { flex: 1, marginRight: 48, textAlign: 'center', color: INK, fontSize: 18, fontWeight: '700' },
+   title: { color: INK, fontSize: 34, lineHeight: 42, fontWeight: '700', letterSpacing: -0.6, marginLeft: space.xs },
+-  back: { width: 44, height: 44, borderRadius: 22, boxShadow: LIFT, backgroundColor: CARD, alignItems: 'center', justifyContent: 'center' },
+-  doneButton: { minHeight: 44, minWidth: 44, boxShadow: LIFT, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg, borderRadius: 22, backgroundColor: CARD },
++  back: { width: 48, height: 48, borderRadius: 24, boxShadow: LIFT, backgroundColor: CARD, alignItems: 'center', justifyContent: 'center' },
++  doneButton: { minHeight: 48, minWidth: 48, boxShadow: LIFT, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xl, borderRadius: 24, backgroundColor: CARD },
+   doneText: { color: INK, fontSize: 15, fontWeight: '600' },
+   content: { paddingHorizontal: space.lg, paddingTop: space.sm, flexGrow: 1, gap: space.lg },
+ 
+@@ -208,22 +208,22 @@ export const styles = themed(() => ({
+   heroTitle: { color: INK, fontSize: 22, fontWeight: '700', textAlign: 'center' },
+   heroNote: { color: DIM, fontSize: 15, lineHeight: 21, textAlign: 'center' },
+ 
+-  card: { borderRadius: 26, backgroundColor: CARD, paddingHorizontal: space.lg, overflow: 'hidden' },
+-  heading: { color: DIM, fontSize: 14, fontWeight: '600', marginLeft: space.lg, marginTop: space.sm, marginBottom: -space.sm },
+-  footer: { color: DIM, fontSize: 13.5, lineHeight: 19, marginHorizontal: space.lg, marginTop: -space.sm },
++  card: { borderRadius: 32, boxShadow: '0px 10px 34px rgba(60,40,70,0.05)', backgroundColor: CARD, paddingHorizontal: space.lg, overflow: 'hidden' },
++  heading: { color: DIM, fontSize: 14.5, fontWeight: '600', marginLeft: space.lg, marginTop: space.sm, marginBottom: -space.sm },
++  footer: { color: DIM, fontSize: 14, lineHeight: 19, marginHorizontal: space.lg, marginTop: -space.sm },
+   divider: { height: StyleSheet.hairlineWidth, backgroundColor: LINE, marginRight: -space.lg },
+-  dividerInset: { marginLeft: 32 + 14 },
++  dividerInset: { marginLeft: 36 + 14 },
+ 
+   // As wide as the card, so that a finger on it lights the whole line.
+-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 56, paddingVertical: 10, marginHorizontal: -space.lg, paddingHorizontal: space.lg },
++  row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 62, paddingVertical: 11, marginHorizontal: -space.lg, paddingHorizontal: space.lg },
+   rowLit: { backgroundColor: FILL },
+   rowPressed: { opacity: 0.55 },
+   rowText: { flex: 1, minWidth: 0 },
+-  iconBox: { width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
++  iconBox: { width: 36, height: 36, borderRadius: 18, experimental_backgroundImage: 'linear-gradient(180deg, rgba(255,255,255,0.3), rgba(255,255,255,0))', alignItems: 'center', justifyContent: 'center' },
+   rowTitle: { color: INK, fontSize: 17, fontWeight: '500' },
+-  rowSubtitle: { color: DIM, fontSize: 13.5, lineHeight: 18, marginTop: 2 },
++  rowSubtitle: { color: DIM, fontSize: 14, lineHeight: 19, marginTop: 2 },
+   value: { color: DIM, fontSize: 16, maxWidth: '55%', flexShrink: 0 },
+-  chevron: { color: isLightScheme() ? '#C2C2C8' : '#5C5C61' },
++  chevron: { color: isLightScheme() ? '#D2CFD8' : '#5C5C61' },
+   danger: { color: isLightScheme() ? '#D92D20' : '#FF6961' },
+   valueWarn: { color: isLightScheme() ? '#C93400' : '#FF9F6B', fontSize: 15, fontWeight: '600' },
+ }));
+diff --git a/src/controlcenter/CallCard.tsx b/src/controlcenter/CallCard.tsx
+index 416c9b3..eb6e8fd 100644
+--- a/src/controlcenter/CallCard.tsx
++++ b/src/controlcenter/CallCard.tsx
+@@ -24,6 +24,6 @@ export function CallCard() {
+ const styles = StyleSheet.create({
+   // Dark glass: the page behind is light, and the buttons' words and pictures are white.
+   card: { padding: 16, gap: 12, borderRadius: 30, backgroundColor: 'rgba(22,26,44,0.82)', boxShadow: EDGE },
+-  state: { color: '#7DFFA0', fontSize: 12, fontWeight: '700' },
++  state: { color: '#7DFFA0', fontSize: 13, fontWeight: '700' },
+   who: { color: '#fff', fontSize: 17, fontWeight: '700', marginTop: 2 },
+ });
+diff --git a/src/controlcenter/CcFaces.tsx b/src/controlcenter/CcFaces.tsx
+index e08c6fe..ea522ac 100644
+--- a/src/controlcenter/CcFaces.tsx
++++ b/src/controlcenter/CcFaces.tsx
+@@ -118,8 +118,8 @@ export function MusicPage({ look, level, onLevel, onLevelEnd, onOutput }: {
+ }
+ 
+ const styles = StyleSheet.create({
+-  rail: { width: 22, alignSelf: 'stretch', alignItems: 'center', paddingTop: 210, gap: 18 },
+-  sign: { width: 22, height: 22, alignItems: 'center', justifyContent: 'center' },
++  rail: { width: 24, alignSelf: 'stretch', alignItems: 'center', paddingTop: 214, gap: 8 },
++  sign: { width: 24, height: 40, alignItems: 'center', justifyContent: 'center' },
+   faint: { opacity: 0.45 },
+   circle: { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)' },
+   // Two to a row, as wide as the boxes on the first page.
+@@ -135,5 +135,5 @@ const styles = StyleSheet.create({
+   buttons: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 44 },
+   volume: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+   track: { flex: 1, height: 8, borderRadius: 4 },
+-  chip: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 18, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.16)' },
++  chip: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 46, paddingHorizontal: 20, borderRadius: 23, backgroundColor: 'rgba(255,255,255,0.16)' },
+ });
+diff --git a/src/controlcenter/Controls.tsx b/src/controlcenter/Controls.tsx
+index 87d211b..1f479e7 100644
+--- a/src/controlcenter/Controls.tsx
++++ b/src/controlcenter/Controls.tsx
+@@ -61,7 +61,7 @@ const ASK: Record<Ask, string> = {
+ /** The space between everything on the page, across and down; between two rows with names it is less (ROW_GAP). */
+ const GRID_GAP = 14;
+ /** The connections and the music: how tall their boxes are, and the space round and between the buttons in the first. */
+-const BOX = 152;
++const BOX = 168;
+ const BOX_EDGE = 10;
+ /** What else stands on the page above and below: the clock, the two buttons at the top and the phone's own line. */
+ const AROUND = 116;
+@@ -630,7 +630,7 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
+   const pair = 2 * cellH + ROW_GAP;
+   /** One of the four in the connections box. */
+   const inBox = Math.floor((BOX - 2 * BOX_EDGE - ROW_GAP) / 2 - name);
+-  const boxRoom = Math.min(column + GRID_GAP / 2 - 2, 90);
++  const boxRoom = Math.min(column + GRID_GAP / 2 - 7, 90);
+   const bars = [{ width: size, height: pair - name, borderRadius: size / 2 }, pane];
+   const cellOf = { width: column, alignItems: 'center' } as const;
+ 
+@@ -714,7 +714,7 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
+   );
+   const corner = (label: string, icon: 'add' | 'power', onPress: () => void) => (
+     <Soft accessibilityRole="button" accessibilityLabel={label} hitSlop={10} onPress={onPress} style={[styles.corner, pane]}>
+-      <Ionicons name={icon} size={20} color="#FFFFFF" />
++      <Ionicons name={icon} size={23} color="#FFFFFF" />
+     </Soft>
+   );
+   return (
+@@ -866,7 +866,7 @@ const styles = themed(() => ({
+   message: { color: '#FFFFFF', fontSize: 13, textAlign: 'center' },
+   messageOnLight: { color: INK },
+   row: { flexDirection: 'row', justifyContent: 'space-between', gap: GRID_GAP },
+-  box: { flex: 1, height: BOX, borderRadius: 34, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'center', justifyContent: 'center', rowGap: ROW_GAP },
++  box: { flex: 1, height: BOX, borderRadius: 42, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'center', justifyContent: 'center', rowGap: ROW_GAP },
+   inBox: { alignItems: 'center' },
+   cell: { width: '48%' },
+   column: { flex: 1, gap: ROW_GAP, justifyContent: 'space-between' },
+@@ -876,7 +876,7 @@ const styles = themed(() => ({
+   frame: { flexGrow: 1, flexDirection: 'row', gap: 6 },
+   front: { flex: 1 },
+   top: { flexDirection: 'row', justifyContent: 'space-between' },
+-  corner: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
++  corner: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
+   cluster: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'space-between', justifyContent: 'space-between' },
+   middle: { alignContent: 'center', alignItems: 'center', justifyContent: 'space-evenly' },
+   // Alone in the second row: in its middle.
+@@ -887,11 +887,11 @@ const styles = themed(() => ({
+   squares: { flexDirection: 'row', flexWrap: 'wrap', gap: GRID_GAP },
+   beside: { flex: 1, minWidth: 0, flexDirection: 'row' },
+   bars: { flex: 1, flexDirection: 'row', gap: GRID_GAP },
+-  more: { alignSelf: 'center', minHeight: 40, justifyContent: 'center', paddingHorizontal: space.xl, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.14)' },
++  more: { alignSelf: 'center', minHeight: 46, justifyContent: 'center', paddingHorizontal: space.xl, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.14)' },
+   moreText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
+   sheet: { gap: space.md, padding: space.sm, borderRadius: 28, backgroundColor: PAGE },
+   others: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: space.sm, paddingVertical: space.sm },
+-  dark: { paddingHorizontal: space.sm, borderRadius: 24, backgroundColor: '#13293C' },
++  dark: { paddingHorizontal: space.sm, borderRadius: 30, backgroundColor: '#3A2A38' },
+   slider: { height: 44, borderRadius: 22 },
+   sliderRow: { marginTop: space.sm },
+ }));
+diff --git a/src/controlcenter/EditGrid.tsx b/src/controlcenter/EditGrid.tsx
+index 075fb8e..0302c38 100644
+--- a/src/controlcenter/EditGrid.tsx
++++ b/src/controlcenter/EditGrid.tsx
+@@ -285,7 +285,7 @@ function Item({ tile, cells, going, depth, onRemove, onTake, onDrop, onMove }: {
+               </View>
+               <Minus label={tile.name} onPress={onRemove} />
+             </View>
+-            <Text style={styles.name} numberOfLines={1}>
++            <Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.86}>
+               {under(tile.id, tile.name)}
+             </Text>
+           </Animated.View>
+@@ -358,6 +358,6 @@ export function EditGrid({ tiles, onChange }: { tiles: TileLook[]; onChange: (id
+ const styles = StyleSheet.create({
+   place: { position: 'absolute', left: 0, top: 0, width: '25%' },
+   cell: { alignItems: 'center', paddingVertical: 8, gap: 4 },
+-  round: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(96,165,200,0.28)', borderWidth: 1, borderColor: 'rgba(160,222,245,0.45)' },
+-  name: { color: '#fff', fontSize: 10.5, maxWidth: 76, textAlign: 'center' },
++  round: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)', boxShadow: 'inset 0px 2px 3px -1.5px rgba(255,255,255,0.27)' },
++  name: { color: '#fff', fontSize: 13, maxWidth: 76, textAlign: 'center' },
+ });
+diff --git a/src/controlcenter/HoldPopup.tsx b/src/controlcenter/HoldPopup.tsx
+index 0c512a5..1247771 100644
+--- a/src/controlcenter/HoldPopup.tsx
++++ b/src/controlcenter/HoldPopup.tsx
+@@ -90,7 +90,7 @@ const styles = StyleSheet.create({
+   body: { gap: space.sm },
+   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md, minHeight: 44 },
+   text: { flex: 1, color: '#FFFFFF', fontSize: 15 },
+-  label: { color: '#BCD6E8', fontSize: 12 },
++  label: { color: '#BCD6E8', fontSize: 13 },
+   choices: { flexDirection: 'row', gap: 6 },
+   choice: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: '#1C3649' },
+   chosen: { backgroundColor: '#E8F8FF' },
+diff --git a/src/controlcenter/HoldStage.tsx b/src/controlcenter/HoldStage.tsx
+index 647d538..72b2fa3 100644
+--- a/src/controlcenter/HoldStage.tsx
++++ b/src/controlcenter/HoldStage.tsx
+@@ -131,7 +131,7 @@ const styles = StyleSheet.create({
+   circle: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)' },
+   circleOn: { backgroundColor: LIT },
+   name: { color: '#FFFFFF', fontSize: 13, fontWeight: '700', textAlign: 'center' },
+-  state: { color: 'rgba(255,255,255,0.75)', fontSize: 12, textAlign: 'center' },
++  state: { color: 'rgba(255,255,255,0.75)', fontSize: 13, textAlign: 'center' },
+   card: { width: 290, alignItems: 'center', gap: 8, paddingVertical: 30, borderRadius: 56, backgroundColor: '#07070C' },
+   arc: { alignSelf: 'stretch', alignItems: 'center', minHeight: 30, justifyContent: 'center' },
+   line: { height: 6, borderRadius: 3, backgroundColor: '#FFFFFF' },
+diff --git a/src/controlcenter/IconsPopup.tsx b/src/controlcenter/IconsPopup.tsx
+index 7ec4dc6..a54e4f3 100644
+--- a/src/controlcenter/IconsPopup.tsx
++++ b/src/controlcenter/IconsPopup.tsx
+@@ -358,7 +358,7 @@ const styles = StyleSheet.create({
+   words: { flex: 1, minWidth: 0 },
+   first: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+   title: { flex: 1, color: '#FFFFFF', fontSize: 15, lineHeight: 20, fontWeight: '600' },
+-  time: { color: 'rgba(255,255,255,0.66)', fontSize: 12 },
++  time: { color: 'rgba(255,255,255,0.66)', fontSize: 13 },
+   text: { color: 'rgba(255,255,255,0.84)', fontSize: 14, lineHeight: 19 },
+   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#5EB0FF', alignSelf: 'center' },
+   ring: { position: 'absolute', left: 0, top: 0 },
+@@ -374,7 +374,7 @@ const styles = StyleSheet.create({
+   apps: { flexShrink: 1 },
+   appRow: { paddingHorizontal: 12, paddingTop: 16, paddingBottom: 6, gap: 6 },
+   app: { width: 70, alignItems: 'center', gap: 9 },
+-  appName: { color: 'rgba(255,255,255,0.84)', fontSize: 12, maxWidth: 68 },
++  appName: { color: 'rgba(255,255,255,0.84)', fontSize: 13, maxWidth: 68 },
+   halo: { position: 'absolute', left: -7, top: -7, right: -7, bottom: -7, borderRadius: 24, backgroundColor: 'rgba(255,255,255,0.2)' },
+   count: { position: 'absolute', right: -7, top: -6, minWidth: 21, height: 21, paddingHorizontal: 5, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FF3B30' },
+   countText: { color: '#FFFFFF', fontSize: 12, lineHeight: 15, fontWeight: '700' },
+diff --git a/src/controlcenter/MusicCard.tsx b/src/controlcenter/MusicCard.tsx
+index 167bdfa..7bf82c6 100644
+--- a/src/controlcenter/MusicCard.tsx
++++ b/src/controlcenter/MusicCard.tsx
+@@ -34,7 +34,7 @@ export function MusicCard({ look, height, shown, onOpen }: { look: ViewStyle; he
+       <View style={styles.buttons}>
+         {buttons.map(([action, icon, label]) => (
+           <Soft key={label} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !playing }} disabled={!playing} hitSlop={8} onPress={() => control(action)} style={!playing && styles.off}>
+-            <Ionicons name={icon} size={action === 'previous' || action === 'next' ? 20 : 28} color="#FFFFFF" />
++            <Ionicons name={icon} size={action === 'previous' || action === 'next' ? 25 : 32} color="#FFFFFF" />
+           </Soft>
+         ))}
+       </View>
+@@ -44,12 +44,12 @@ export function MusicCard({ look, height, shown, onOpen }: { look: ViewStyle; he
+ 
+ const styles = StyleSheet.create({
+   // No side padding: it would be added to the shared-out width, and make the box beside it narrower.
+-  card: { flex: 1, minWidth: 0, borderRadius: 34, alignItems: 'center', justifyContent: 'center', gap: 6 },
+-  art: { width: 44, height: 44, borderRadius: 12 },
++  card: { flex: 1, minWidth: 0, borderRadius: 42, alignItems: 'center', justifyContent: 'center', gap: 6 },
++  art: { width: 48, height: 48, borderRadius: 16 },
+   noArt: { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
+-  title: { color: '#FFFFFF', fontSize: 13, fontWeight: '600', maxWidth: 130 },
++  title: { color: '#FFFFFF', fontSize: 14, fontWeight: '600', maxWidth: 130 },
+   quiet: { fontWeight: '400', opacity: 0.75 },
+-  artist: { color: '#FFFFFF', opacity: 0.7, fontSize: 11, maxWidth: 130 },
+-  buttons: { flexDirection: 'row', alignItems: 'center', gap: 16 },
++  artist: { color: '#FFFFFF', opacity: 0.7, fontSize: 13, maxWidth: 130 },
++  buttons: { flexDirection: 'row', alignItems: 'center', gap: 18 },
+   off: { opacity: 0.4 },
+ });
+diff --git a/src/controlcenter/NcFoot.tsx b/src/controlcenter/NcFoot.tsx
+index 594d6f4..902afe9 100644
+--- a/src/controlcenter/NcFoot.tsx
++++ b/src/controlcenter/NcFoot.tsx
+@@ -14,7 +14,7 @@ export function NcFoot({ look, onOpened }: { look: ViewStyle; onOpened: () => vo
+   if (!cc || !state) return null;
+   const round = (label: string, icon: IconName, on: boolean, onPress: () => void) => (
+     <Soft accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: on }} hitSlop={8} onPress={onPress} style={[styles.round, look, on && styles.lit]}>
+-      <Ionicons name={icon} size={22} color={on ? '#0D2440' : '#FFFFFF'} />
++      <Ionicons name={icon} size={24} color={on ? '#0D2440' : '#FFFFFF'} />
+     </Soft>
+   );
+   const dnd = !!state.dnd;
+@@ -39,7 +39,7 @@ export function NcFoot({ look, onOpened }: { look: ViewStyle; onOpened: () => vo
+         }}
+         style={[styles.focus, dnd && styles.lit]}
+       >
+-        <Ionicons name="moon" size={15} color={dnd ? '#0D2440' : '#FFFFFF'} />
++        <Ionicons name="moon" size={17} color={dnd ? '#0D2440' : '#FFFFFF'} />
+         <Text style={[styles.words, dnd && styles.ink]}>Do not disturb</Text>
+       </Soft>
+       {round('Camera', 'camera', false, () => {
+@@ -51,9 +51,9 @@ export function NcFoot({ look, onOpened }: { look: ViewStyle; onOpened: () => vo
+ 
+ const styles = StyleSheet.create({
+   foot: { paddingTop: 12, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+-  round: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
++  round: { width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center' },
+   lit: { backgroundColor: '#E6FBFF' },
+-  focus: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 14, borderRadius: 18 },
+-  words: { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
++  focus: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 46, paddingHorizontal: 18, borderRadius: 23, backgroundColor: 'rgba(255,255,255,0.1)' },
++  words: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
+   ink: { color: '#0D2440' },
+ });
+diff --git a/src/controlcenter/Now.tsx b/src/controlcenter/Now.tsx
+index fecdb01..f52f5ec 100644
+--- a/src/controlcenter/Now.tsx
++++ b/src/controlcenter/Now.tsx
+@@ -1,7 +1,7 @@
+ import Ionicons from '@expo/vector-icons/Ionicons';
+ import { themed } from '../pixel/md';
+-import { useEffect, useState } from 'react';
+-import { AppState, View } from 'react-native';
++import { useEffect, useState, type ReactNode } from 'react';
++import { Animated, AppState, Pressable as Plain, View, type StyleProp, type ViewStyle } from 'react-native';
+ 
+ import { Fading, Rising } from '../design/Fading';
+ import { SoftPressable as Pressable } from '../design/SoftPressable';
+@@ -9,6 +9,7 @@ import { LauncherKit, type AppNotification } from '../../modules/launcher-kit';
+ import { Card } from '../components/help/ui';
+ import { Text, TextInput } from '../design/systemFont';
+ import { space } from '../design/tokens';
++import { useGive } from '../design/useGive';
+ import { AppBadge } from './AppBadge';
+ import { Arrives } from './Arrives';
+ import { CallCard } from './CallCard';
+@@ -107,6 +108,14 @@ export function isLive(n: AppNotification, playing: string | undefined): boolean
+   return n.packageName === playing || CALL_OR_ALARM.test(n.packageName) || !!n.actions?.some((a) => CALL.test(a.title.trim()));
+ }
+ 
++type Gives = { onPressIn: () => void; onPressOut: () => void };
++
++/** A card that gives as a whole under the finger, not only the words on it. */
++function Giving({ style, children }: { style: StyleProp<ViewStyle>; children: (press: Gives) => ReactNode }) {
++  const { scale, onPressIn, onPressOut } = useGive(0.965);
++  return <Animated.View style={[style, { transform: [{ scale }] }]}>{children({ onPressIn: () => onPressIn(), onPressOut })}</Animated.View>;
++}
++
+ /** The list the page is in: how far it is scrolled, and to scroll it. */
+ export type Scrolls = { offset: number; to: (offset: number) => void };
+ 
+@@ -179,7 +188,7 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
+       <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.heading}>Notification Center</Text>
+       <Fading shown={access && clearable.length > 0}>
+         <Soft accessibilityRole="button" accessibilityLabel="Clear all" hitSlop={8} onPress={() => clear(clearable)} style={[styles.close, pane]}>
+-          <Ionicons name="close" size={20} color="#FFFFFF" />
++          <Ionicons name="close" size={23} color="#FFFFFF" />
+         </Soft>
+       </Fading>
+     </View>
+@@ -201,7 +210,7 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
+   );
+ 
+   /** One notification inside a card. `behind` is the rest of a closed stack: it is opened, not the message. */
+-  const entry = (n: AppNotification, behind: AppNotification[] = []) => {
++  const entry = (n: AppNotification, behind: AppNotification[] = [], press?: Gives) => {
+     const name = n.appName ?? n.packageName;
+     const stack = behind.length > 0;
+     // Words hidden for this app, until the notification is opened in the app itself.
+@@ -215,7 +224,8 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
+       <View>
+         <View style={styles.row}>
+           {/* The whole card is touched, up to its edges: the room round the words belongs to this. */}
+-          <Pressable
++          <Plain
++            {...press}
+             accessibilityRole="button"
+             accessibilityHint={stack ? 'Opens the stack. Touch and hold for more' : 'Touch and hold for more'}
+             accessibilityActions={[{ name: 'clear', label: 'Clear' }]}
+@@ -243,10 +253,10 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
+               {/* Closed, the lines run on, so a short first one ("Hi,") does not use up the room. */}
+               {n.text && !hidden ? <Text style={styles.text} numberOfLines={open ? undefined : 2}>{open ? n.text : n.text.replace(/\s*\n\s*/g, ' ')}</Text> : null}
+             </View>
+-          </Pressable>
++          </Plain>
+           {/* The arrow opens the stack, or the whole message and its buttons. */}
+           <Soft accessibilityRole="button" accessibilityLabel={stack ? `Show all ${behind.length + 1} from ${name}` : `${open ? 'Hide' : 'Show'} details of ${n.title || name}`} accessibilityState={{ expanded: open }} hitSlop={10} onPress={toggle} style={styles.arrow}>
+-            <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={'#FFFFFF'} />
++            <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={19} color={'#FFFFFF'} />
+           </Soft>
+         </View>
+         {/* As on an iPhone, the buttons stay out of sight until the notification is opened by its arrow. */}
+@@ -263,7 +273,7 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
+   const card = (n: AppNotification, behind?: AppNotification[]) => (
+     // One that comes again after it was cleared is a new card; one that only says something new stays the same.
+     <SwipeAway key={cleared.filter((was) => was.startsWith(`${n.key} `)).length} onClear={() => clear([n], 'thrown')}>
+-      <View style={[styles.card, pane]}>{entry(n, behind)}</View>
++      <Giving style={[styles.card, pane]}>{(press) => entry(n, behind, press)}</Giving>
+     </SwipeAway>
+   );
+ 
+@@ -303,7 +313,7 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
+               <Text style={styles.actionText}>Show less</Text>
+             </Soft>
+             <Soft accessibilityRole="button" accessibilityLabel={`Clear ${name}`} hitSlop={8} onPress={() => clear(group)} style={[styles.close, pane]}>
+-              <Ionicons name="close" size={20} color="#FFFFFF" />
++              <Ionicons name="close" size={23} color="#FFFFFF" />
+             </Soft>
+           </View>
+         ),
+@@ -407,18 +417,18 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
+ const styles = themed(() => ({
+   page: { flexGrow: 1, gap: space.md },
+   date: { color: '#FFFFFF', fontSize: 18, fontWeight: '700', textAlign: 'center', marginTop: space.sm, marginBottom: space.sm },
+-  close: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
++  close: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
+   count: { position: 'absolute', top: -7, right: -7, minWidth: 19, height: 19, paddingHorizontal: 4, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E8E8EE' },
+-  countText: { color: '#222222', fontSize: 11, fontWeight: '700' },
++  countText: { color: '#222222', fontSize: 12, fontWeight: '700' },
+   bar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.xs, paddingTop: space.sm },
+-  heading: { flex: 1, color: '#FFFFFF', fontSize: 24, fontWeight: '800' },
++  heading: { flex: 1, color: '#FFFFFF', fontSize: 24, fontWeight: '700' },
+   clearAll: { minHeight: 36, justifyContent: 'center', paddingHorizontal: space.md, borderRadius: 18 },
+   main: { backgroundColor: '#0A6FE8' },
+   mainText: { color: '#FFFFFF' },
+   empty: { color: '#FFFFFF', fontSize: 13, textAlign: 'center' },
+-  history: { color: 'rgba(255,255,255,0.68)', fontSize: 11, textAlign: 'center' },
+-  card: { borderRadius: 28 },
+-  under: { height: 8, marginHorizontal: 16, borderBottomLeftRadius: 18, borderBottomRightRadius: 18 },
++  history: { color: 'rgba(255,255,255,0.68)', fontSize: 13, textAlign: 'center' },
++  card: { borderRadius: 34 },
++  under: { height: 8, marginHorizontal: 20, borderBottomLeftRadius: 20, borderBottomRightRadius: 20 },
+   underEdge: { borderTopWidth: 0, boxShadow: '0px 5px 10px rgba(90,74,138,0.14)' },
+   underTwo: { marginHorizontal: 32, opacity: 0.7 },
+   // Pushed to the bottom when the list is short.
+@@ -426,13 +436,13 @@ const styles = themed(() => ({
+   appName: { flex: 1, color: '#FFFFFF', fontSize: 18, fontWeight: '700' },
+   below: { marginTop: space.xs - space.md, paddingHorizontal: space.md, paddingBottom: space.md },
+   row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+-  press: { flex: 1, minWidth: 0, paddingVertical: space.md, paddingLeft: space.md },
+-  arrow: { marginRight: space.md, width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
++  press: { flex: 1, minWidth: 0, paddingVertical: space.lg - 1, paddingLeft: space.lg - 1 },
++  arrow: { marginRight: space.md, width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
+   words: { flex: 1, minWidth: 0 },
+   titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+-  title: { flex: 1, color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
+-  faint: { color: 'rgba(255,255,255,0.68)', fontSize: 11 },
+-  text: { color: '#FFFFFF', fontSize: 12, lineHeight: 16 },
+-  action: { alignSelf: 'flex-start', minHeight: 30, maxWidth: '100%', justifyContent: 'center', paddingHorizontal: space.md, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.14)' },
+-  actionText: { color: '#FFFFFF', fontSize: 12, fontWeight: '600' },
++  title: { flex: 1, color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
++  faint: { color: 'rgba(255,255,255,0.68)', fontSize: 13 },
++  text: { color: 'rgba(255,255,255,0.9)', fontSize: 14, lineHeight: 19 },
++  action: { alignSelf: 'flex-start', minHeight: 44, maxWidth: '100%', justifyContent: 'center', paddingHorizontal: space.lg, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.14)' },
++  actionText: { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
+ }));
+diff --git a/src/controlcenter/Panel.tsx b/src/controlcenter/Panel.tsx
+index d34ddd2..8434279 100644
+--- a/src/controlcenter/Panel.tsx
++++ b/src/controlcenter/Panel.tsx
+@@ -197,7 +197,7 @@ export function Panel({ kind: opened, onClose: closed, blurred, ground }: { kind
+   }, [both]);
+ 
+   // How dark the page is behind. The status bar lies over it in a window of its own, and goes along with it.
+-  const dark = (blurred ? 0.65 : 0.97) * (1 - options.panelClear);
++  const dark = (blurred ? 0.56 : 0.97) * (1 - options.panelClear);
+   const [anim] = useState(() => new Animated.Value(0));
+   const [veil] = useState(() => new Animated.Value(0));
+   // While the whole page goes it is one picture for the phone, which is all that is moved. As it comes, each part moves by itself.
+@@ -357,7 +357,7 @@ export function Panel({ kind: opened, onClose: closed, blurred, ground }: { kind
+       {!ground && (
+         <Animated.View
+           pointerEvents="none"
+-          style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(10,18,34,${dark.toFixed(2)})` }, moves.tint]}
++          style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(38,24,36,${dark.toFixed(2)})` }, moves.tint]}
+         />
+       )}
+       <Animated.View renderToHardwareTextureAndroid={flat} style={[StyleSheet.absoluteFill, moves.page]}>
+diff --git a/src/controlcenter/Soft.tsx b/src/controlcenter/Soft.tsx
+index c2ae479..b661d3e 100644
+--- a/src/controlcenter/Soft.tsx
++++ b/src/controlcenter/Soft.tsx
+@@ -3,17 +3,21 @@ import { Animated, Pressable, type PressableProps, type StyleProp, type ViewStyl
+ 
+ import { feel } from '../design/feel';
+ import { useGive } from '../design/useGive';
++import { useReach } from '../design/useReach';
+ 
+ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+ 
+ type Props = Omit<PressableProps, 'style' | 'children'> & { style?: StyleProp<ViewStyle>; children: ReactNode };
+ 
+ /** A button that gives under the finger, springs back, and ticks as it does its job. */
+-export function Soft({ style, children, onPress, onLongPress, ...props }: Props) {
+-  const { scale, onPressIn, onPressOut } = useGive(0.91);
++export function Soft({ style, children, onPress, onLongPress, hitSlop: given, ...props }: Props) {
++  const { scale, onPressIn, onPressOut } = useGive(0.92);
++  const { measured, hitSlop } = useReach(given, !!(onPress || onLongPress));
+   return (
+     <AnimatedPressable
+       {...props}
++      hitSlop={hitSlop}
++      onLayout={measured}
+       onPressIn={() => onPressIn()}
+       onPressOut={onPressOut}
+       onPress={
+diff --git a/src/controlcenter/TileViews.tsx b/src/controlcenter/TileViews.tsx
+index 87e6816..51fe396 100644
+--- a/src/controlcenter/TileViews.tsx
++++ b/src/controlcenter/TileViews.tsx
+@@ -16,7 +16,7 @@ type Props = { tile: TileLook; onPress: () => void; onLongPress?: () => void };
+ export const GLASS = 'rgba(96,165,200,0.22)';
+ export const RIM = 'rgba(160,222,245,0.45)';
+ /** The edge of the glass: one colour all the way round. Sides in different colours break up on a rounded shape. */
+-export const SHINE = { borderWidth: 1, borderColor: RIM };
++export const SHINE = { borderWidth: 1, borderColor: 'transparent' };
+ export const LIT = '#E6FBFF';
+ 
+ function AppPicture({ packageName, size }: { packageName: string; size: number }) {
+@@ -62,12 +62,12 @@ const ON_FILL: Record<string, string> = { airplane: '#FF9F0A', wifi: '#0A84FF',
+ /** The phone's large letters make a name only a little larger: it has one line, as wide as its column. */
+ const NAME_GROWS = 1.2;
+ /** What a name needs under its button: a little space, and its line. */
+-export const nameRoom = () => Math.ceil(4 + 13 * Math.min(NAME_GROWS, Math.max(1, PixelRatio.getFontScale())));
++export const nameRoom = () => Math.ceil(5 + 17 * Math.min(NAME_GROWS, Math.max(1, PixelRatio.getFontScale())));
+ 
+ /** The name under a button or a bar. `room`: how wide it may be, which is more than the button itself. */
+ export function NameUnder({ children, room }: { children: string; room: number }) {
+   return (
+-    <Text numberOfLines={1} maxFontSizeMultiplier={NAME_GROWS} style={[styles.under, { width: room }]}>
++    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.86} maxFontSizeMultiplier={NAME_GROWS} style={[styles.under, { width: room }]}>
+       {children}
+     </Text>
+   );
+@@ -120,13 +120,13 @@ export function PillTile({ tile, onPress, onLongPress, look, badge }: Props & {
+ const styles = StyleSheet.create({
+   named: { alignItems: 'center' },
+   round: { alignItems: 'center', justifyContent: 'center' },
+-  under: { marginTop: 4, fontSize: 11, lineHeight: 13, fontWeight: '500', color: '#FFFFFF', textAlign: 'center' },
++  under: { marginTop: 5, fontSize: 13, lineHeight: 17, fontWeight: '500', color: '#FFFFFF', textAlign: 'center' },
+   pill: { minHeight: 56, borderRadius: 31, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 4, backgroundColor: GLASS, ...SHINE },
+   lit: { backgroundColor: LIT, borderColor: LIT },
+   badge: { width: 48, height: 48, borderRadius: 24, marginLeft: -6, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)' },
+   words: { flex: 1, minWidth: 0 },
+   name: { fontSize: 13, fontWeight: '600' },
+-  state: { fontSize: 11, color: '#7FCBEA' },
++  state: { fontSize: 13, color: '#7FCBEA' },
+   stateOn: { color: '#3C6E8F' },
+   dim: { opacity: 0.45 },
+ });
+diff --git a/src/controlcenter/Tiles.tsx b/src/controlcenter/Tiles.tsx
+index e03e2b0..32e6880 100644
+--- a/src/controlcenter/Tiles.tsx
++++ b/src/controlcenter/Tiles.tsx
+@@ -78,6 +78,6 @@ export function TileEditor({ tiles, look, onChange }: { tiles: string[]; look: (
+ }
+ 
+ const styles = themed(() => ({
+-  dark: { borderRadius: 26, padding: 10, backgroundColor: '#13293C' },
++  dark: { borderRadius: 32, padding: 10, backgroundColor: '#3B2D3A' },
+   hint: { color: 'rgba(255,255,255,0.75)', fontSize: 13.5, textAlign: 'center', marginTop: 4, marginBottom: 6 },
+ }));
+diff --git a/src/controlcenter/glass.ts b/src/controlcenter/glass.ts
+index 1347e01..e4694e9 100644
+--- a/src/controlcenter/glass.ts
++++ b/src/controlcenter/glass.ts
+@@ -5,22 +5,18 @@ const white = (alpha: number) => `rgba(255,255,255,${alpha.toFixed(2)})`;
+ 
+ export const readGlass = (saved: unknown) => (typeof saved === 'number' && saved >= 0 && saved <= 1 ? saved : GLASS_DEFAULT);
+ 
+-/** A pane of glass: a milky fill, a thin edge and light caught along the top. */
++/** A pane of glass: a milky fill, and light that fades in along the top. No line round it. */
+ export function glass(strength: number) {
+   return {
+-    backgroundColor: white(0.04 + strength * 0.3),
+-    borderWidth: 1,
+-    borderColor: white(0.13),
+-    boxShadow: 'inset 0px 1px 1px rgba(255,255,255,0.32)',
++    backgroundColor: white(0.07 + strength * 0.3),
++    boxShadow: 'inset 0px 2px 3px -1.5px rgba(255,255,255,0.27)',
+   } as const;
+ }
+ 
+-/** Crystal glass, for the Notification Center's cards: smoked, with a lit edge and a soft shadow under them. */
++/** Crystal glass, for the Notification Center's cards: milky, lit softly from above, with a wide faint shadow under them. */
+ export function crystal(strength: number) {
+   return {
+-    backgroundColor: white(0.06 + strength * 0.2),
+-    borderWidth: 1,
+-    borderColor: white(0.14),
+-    boxShadow: '0px 8px 24px rgba(0,0,0,0.2), inset 0px 1px 1px rgba(255,255,255,0.3)',
++    backgroundColor: white(0.09 + strength * 0.2),
++    boxShadow: '0px 12px 34px rgba(0,0,0,0.12), inset 0px 2px 3px -1.5px rgba(255,255,255,0.24)',
+   } as const;
+ }
+diff --git a/src/controlcenter/parts.tsx b/src/controlcenter/parts.tsx
+index 7f33a8a..67f8d36 100644
+--- a/src/controlcenter/parts.tsx
++++ b/src/controlcenter/parts.tsx
+@@ -54,7 +54,7 @@ export const local = themed(() => ({
+   quiet: { backgroundColor: CARD, boxShadow: LIFT },
+   buttonText: { color: '#FFFFFF', fontSize: 17, fontWeight: '600' },
+   quietText: { color: INK },
+-  note: { color: DIM, fontSize: 12, lineHeight: 17, marginHorizontal: space.lg },
++  note: { color: DIM, fontSize: 13, lineHeight: 18, marginHorizontal: space.lg },
+   field: { color: INK, fontSize: 16, backgroundColor: CARD, borderRadius: 16, paddingHorizontal: space.lg, paddingVertical: space.md },
+   line: { color: INK, fontSize: 17, minHeight: 56, paddingVertical: space.md },
+   block: { paddingVertical: space.md, gap: space.sm },
+diff --git a/src/design/SoftPressable.tsx b/src/design/SoftPressable.tsx
+index 142bb1c..867595b 100644
+--- a/src/design/SoftPressable.tsx
++++ b/src/design/SoftPressable.tsx
+@@ -1,7 +1,8 @@
+-import { useRef, useState } from 'react';
++import { useState } from 'react';
+ import { Animated, Pressable, StyleSheet, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
+ 
+ import { useGive } from './useGive';
++import { useReach } from './useReach';
+ 
+ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+ 
+@@ -11,9 +12,9 @@ const BUTTON_MAX_HEIGHT = 160;
+ const WIDE = 200;
+ 
+ /** Pressable, giving softly under the finger. */
+-export function SoftPressable({ style, onPressIn, onPressOut, onLayout, ...props }: PressableProps) {
++export function SoftPressable({ style, onPressIn, onPressOut, onLayout, hitSlop: given, ...props }: PressableProps) {
+   // Looked at only when a finger comes down, so being measured does not draw the button (and all in it) again.
+-  const size = useRef({ width: 0, height: 0 });
++  const { size, measured, hitSlop } = useReach(given, !!(props.onPress || props.onLongPress));
+   // Only a style that asks about it is worked out again while pressed.
+   const asks = typeof style === 'function';
+   const [pressed, setPressed] = useState(false);
+@@ -23,8 +24,9 @@ export function SoftPressable({ style, onPressIn, onPressOut, onLayout, ...props
+   return (
+     <AnimatedPressable
+       {...props}
++      hitSlop={hitSlop}
+       onLayout={(e) => {
+-        size.current = e.nativeEvent.layout;
++        measured(e);
+         onLayout?.(e);
+       }}
+       onPressIn={(e) => {
+diff --git a/src/design/controls.ts b/src/design/controls.ts
+index e6b9c57..34eaa36 100644
+--- a/src/design/controls.ts
++++ b/src/design/controls.ts
+@@ -8,7 +8,7 @@ import { radius, space, touch, type } from './tokens';
+  * rows, texts and buttons. A component that uses them redraws on a scheme change through useLightScheme.
+  */
+ export const ui = themed(() => ({
+-  scrim: { backgroundColor: 'rgba(0,0,0,0.45)' },
++  scrim: { backgroundColor: 'rgba(16,8,14,0.36)' },
+   /** A menu or dialog. */
+   dialog: { backgroundColor: md.surfaceContainerHigh, borderRadius: radius.large, overflow: 'hidden' },
+   /** A group of rows, or one item of a list, on a page or in a dialog. */
+@@ -24,9 +24,9 @@ export const ui = themed(() => ({
+ 
+   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: touch.min, paddingHorizontal: space.lg },
+   pressed: { backgroundColor: ink.a(0.1) },
+-  divider: { height: StyleSheet.hairlineWidth, backgroundColor: ink.a(0.14) },
++  divider: { height: StyleSheet.hairlineWidth, backgroundColor: ink.a(0.08) },
+ 
+-  button: { minHeight: touch.min, paddingHorizontal: space.xxl, borderRadius: radius.pill, flexDirection: 'row', gap: space.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: ink.pick('#1C1C1E', '#FFFFFF') },
++  button: { minHeight: touch.min, paddingHorizontal: space.xxl, borderRadius: radius.pill, flexDirection: 'row', gap: space.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: ink.pick('#2C2A31', '#FFFFFF') },
+   buttonText: { color: ink.pick('#FFFFFF', '#000000'), ...type.button },
+   /** The other choice next to a main button. */
+   quietButton: { backgroundColor: ink.pick('#FFFFFF', 'rgba(255,255,255,0.14)'), boxShadow: '0px 2px 8px rgba(0,0,0,0.08)' },
+@@ -34,11 +34,11 @@ export const ui = themed(() => ({
+   link: { color: ink.text, ...type.button },
+ 
+   segmented: { flexDirection: 'row', borderRadius: radius.pill, padding: 3, backgroundColor: ink.a(0.1) },
+-  segment: { flex: 1, height: 42, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+-  segmentOn: { backgroundColor: ink.pick('#FFFFFF', '#636366'), boxShadow: '0px 1px 4px rgba(0,0,0,0.18)' },
++  segment: { flex: 1, height: 46, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
++  segmentOn: { backgroundColor: ink.pick('#FFFFFF', '#636366'), boxShadow: '0px 4px 14px rgba(0,0,0,0.1)' },
+   segmentOff: { opacity: 0.38 },
+   segmentText: { color: ink.text, ...type.button },
+-  segmentTextOn: { color: ink.text, fontWeight: '700' },
++  segmentTextOn: { color: ink.text, fontWeight: '600' },
+ }));
+ 
+ /** Colours that carry a meaning, dark enough to read on light surfaces and light enough on dark ones. */
+diff --git a/src/design/crystal.ts b/src/design/crystal.ts
+index 45e7d9a..8d92419 100644
+--- a/src/design/crystal.ts
++++ b/src/design/crystal.ts
+@@ -1,7 +1,7 @@
+-/** Clear crystal, the owner's pick for glass surfaces: see-through, with a bright thin edge and a soft glint. */
++/** Clear crystal, the owner's pick for glass surfaces: see-through, lit softly from above, with no line round it. */
+ export const CRYSTAL = {
+   backgroundColor: 'transparent',
+-  experimental_backgroundImage: 'linear-gradient(160deg, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0.04) 45%, rgba(255,255,255,0.1) 100%)',
++  experimental_backgroundImage: 'linear-gradient(168deg, rgba(255,255,255,0.17) 0%, rgba(255,255,255,0.05) 52%, rgba(255,255,255,0.09) 100%)',
+   boxShadow:
+-    'inset 0px 0px 0px 1px rgba(255,255,255,0.15), inset 0px 1px 1px rgba(255,255,255,0.4), 0px 8px 24px rgba(0,0,0,0.16)',
++    'inset 0px 2px 3px -1.5px rgba(255,255,255,0.37), 0px 14px 40px rgba(0,0,0,0.14)',
+ };
+diff --git a/src/design/pace.ts b/src/design/pace.ts
+index 2d52a0b..dacc07d 100644
+--- a/src/design/pace.ts
++++ b/src/design/pace.ts
+@@ -4,7 +4,7 @@ import { storedOptions } from '../settings/stored';
+ type Movement = HomeOptions['movement'];
+ 
+ /** Settings → Movement and touch → Movement: how fast everything goes, against the way it was made. */
+-const PACE: Record<Movement, number> = { softest: 0.72, soft: 1, quick: 1.4 };
++const PACE: Record<Movement, number> = { softest: 0.64, soft: 0.85, quick: 1.4 };
+ let now: number | undefined;
+ 
+ /** Read once, then told of every change: it is asked for with each movement. */
+diff --git a/src/design/tokens.ts b/src/design/tokens.ts
+index b72094b..1463a3e 100644
+--- a/src/design/tokens.ts
++++ b/src/design/tokens.ts
+@@ -8,7 +8,7 @@
+ export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, huge: 32 } as const;
+ 
+ /** Corner sizes: chips and fields, cards and tiles, sheets and panels, and fully round. */
+-export const radius = { small: 12, medium: 20, large: 28, pill: 999 } as const;
++export const radius = { small: 14, medium: 24, large: 34, pill: 999 } as const;
+ 
+ /** Type scale (sp). Nothing is smaller than `label`: it stays readable at the phone's own font size. */
+ export const type = {
+@@ -25,7 +25,7 @@ export const type = {
+   /** The explanation under something. */
+   body: { fontSize: 14, lineHeight: 20, fontWeight: '400' },
+   /** App names and small captions. */
+-  label: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
++  label: { fontSize: 13, lineHeight: 17, fontWeight: '600' },
+ } as const;
+ 
+ /** The app grid (dp): icons per row, the icon itself, and the space beside the grid and between its rows. */
+diff --git a/src/design/useGive.ts b/src/design/useGive.ts
+index fe482bd..7aeceac 100644
+--- a/src/design/useGive.ts
++++ b/src/design/useGive.ts
+@@ -1,24 +1,28 @@
+ import { useMemo, useState } from 'react';
+ import { Animated } from 'react-native';
+ 
+-import { glide } from './glide';
+ import { reduceMotion } from './motionPrefs';
+-import { paced } from './pace';
+-import { motion } from './tokens';
++import { RESTS_PART, soft } from './soft';
+ 
+-/** How a button gives under the finger and settles back. Still, with Android's "Remove animations". */
++/** How much further everything gives than it is asked to: a soft cushion, not a key. */
++const DEEP = 1.35;
++
++/**
++ * How a button gives under the finger and comes back: drawn by a spring that never swings past, quickly down and slowly
++ * up. Let go early it turns round where it is. Still, with Android's "Remove animations".
++ */
+ export function useGive(depth = 0.93) {
+   const [scale] = useState(() => new Animated.Value(1));
+   return useMemo(() => {
+-    const to = (value: number, duration: number) => {
++    const to = (value: number, pull: number) => {
+       if (reduceMotion()) return;
+-      Animated.timing(scale, { toValue: value, duration, easing: glide, useNativeDriver: true }).start();
++      Animated.spring(scale, { ...soft(pull), ...RESTS_PART, restDisplacementThreshold: 0.001, toValue: value }).start();
+     };
+     return {
+       scale,
+       /** Down at once under the finger (`by` for a button that gives more or less than `depth`), back slowly. */
+-      onPressIn: (by?: number) => to(typeof by === 'number' ? by : depth, motion.press / 2),
+-      onPressOut: () => to(1, paced(motion.press)),
++      onPressIn: (by?: number) => to(1 - (1 - (typeof by === 'number' ? by : depth)) * DEEP, 24),
++      onPressOut: () => to(1, 9),
+     };
+   }, [scale, depth]);
+ }
+diff --git a/src/design/useReach.ts b/src/design/useReach.ts
+new file mode 100644
+index 0000000..d719eee
+--- /dev/null
++++ b/src/design/useReach.ts
+@@ -0,0 +1,24 @@
++import { useRef, useState } from 'react';
++import type { Insets, LayoutChangeEvent, PressableProps } from 'react-native';
++
++import { touch } from './tokens';
++
++/** How far a place to touch reaches past what is drawn, at most: further, it would lie over its neighbour. */
++const MOST = 16;
++
++/**
++ * A button drawn smaller than a fingertip is as easy to hit as a large one: its place to touch grows to 48 dp each way.
++ * `given`: the button says itself how far it reaches. Only a small one is drawn a second time for it.
++ */
++export function useReach(given: PressableProps['hitSlop'], on: boolean) {
++  const size = useRef({ width: 0, height: 0 });
++  const [reach, setReach] = useState<Insets>();
++  const measured = (e: LayoutChangeEvent) => {
++    const { width, height } = (size.current = e.nativeEvent.layout);
++    if (given != null || !on || !width || !height) return;
++    const [across, down] = [width, height].map((n) => Math.min(MOST, Math.max(0, Math.ceil((touch.min - n) / 2))));
++    if (across === (reach?.left ?? 0) && down === (reach?.top ?? 0)) return;
++    setReach({ left: across, right: across, top: down, bottom: down });
++  };
++  return { size, measured, hitSlop: given ?? reach };
++}
+diff --git a/src/dialer/App.tsx b/src/dialer/App.tsx
+index dbe2e25..b9cd55e 100644
+--- a/src/dialer/App.tsx
++++ b/src/dialer/App.tsx
+@@ -284,7 +284,7 @@ function LiveCall({ui}: {ui: CallUi}) {
+         </View>
+         <View style={{flex: 1, marginLeft: 10}}>
+           <Text style={{color: '#fff', fontWeight: '700', fontSize: 15}} numberOfLines={1}>{who}</Text>
+-          <Text style={{color: ringing ? '#7DB8FF' : '#6EE39A', fontSize: 12.5, fontVariant: ['tabular-nums']}}>{status}</Text>
++          <Text style={{color: ringing ? '#7DB8FF' : '#6EE39A', fontSize: 13, fontVariant: ['tabular-nums']}}>{status}</Text>
+         </View>
+         <Tap
+           onPress={() => {
+diff --git a/src/dialer/components/Swipe.tsx b/src/dialer/components/Swipe.tsx
+index 45d108e..1135ea5 100644
+--- a/src/dialer/components/Swipe.tsx
++++ b/src/dialer/components/Swipe.tsx
+@@ -131,7 +131,7 @@ export function SwipeRow({
+               }}
+               style={{flex: 1, backgroundColor: a.color, alignItems: 'center', justifyContent: 'center'}}>
+               <Icon name={a.icon} size={22} color="#fff" />
+-              <Text style={{color: '#fff', fontSize: 12.5, fontWeight: '600', marginTop: 3}}>{a.label}</Text>
++              <Text style={{color: '#fff', fontSize: 13, fontWeight: '600', marginTop: 3}}>{a.label}</Text>
+             </Pressable>
+           ))}
+         </Animated.View>
+diff --git a/src/dialer/components/Tap.tsx b/src/dialer/components/Tap.tsx
+index fe36e74..7552ce7 100644
+--- a/src/dialer/components/Tap.tsx
++++ b/src/dialer/components/Tap.tsx
+@@ -1,30 +1,35 @@
+-import React, {useRef} from 'react';
++import React from 'react';
+ import { Animated, Pressable, PressableProps, StyleProp, ViewStyle } from 'react-native';
+ 
+-import { reduceMotion } from '../../design/motionPrefs';
++import { useGive } from '../../design/useGive';
++import { useReach } from '../../design/useReach';
+ 
+ /**
+  * Pressable with a quick spring "press" scale on the native driver (runs on the UI thread,
+  * so it stays smooth even while JavaScript is busy). A plain Pressable inside: the soft one shrinks by itself, and
+  * the two together made buttons give twice.
+  */
+-export function Tap({style, children, scaleTo = 0.94, ...rest}: PressableProps & {style?: StyleProp<ViewStyle>; scaleTo?: number; children: React.ReactNode}) {
+-  const scale = useRef(new Animated.Value(1)).current;
+-  const to = (v: number) => !reduceMotion() && Animated.spring(scale, {toValue: v, useNativeDriver: true, speed: 30, bounciness: 0}).start();
++export function Tap({style, children, scaleTo = 0.94, hitSlop: given, onLayout, ...rest}: PressableProps & {style?: StyleProp<ViewStyle>; scaleTo?: number; children: React.ReactNode}) {
++  const give = useGive(scaleTo);
++  const {measured, hitSlop} = useReach(given, true);
+   return (
+     <Pressable
+-      hitSlop={6}
++      hitSlop={hitSlop}
++      onLayout={e => {
++        measured(e);
++        onLayout?.(e);
++      }}
+       pressRetentionOffset={{top: 24, bottom: 24, left: 24, right: 24}}
+       {...rest}
+       onPressIn={e => {
+-        to(scaleTo);
++        give.onPressIn();
+         rest.onPressIn?.(e);
+       }}
+       onPressOut={e => {
+-        to(1);
++        give.onPressOut();
+         rest.onPressOut?.(e);
+       }}>
+-      <Animated.View style={[style, {transform: [{scale}]}]}>{children}</Animated.View>
++      <Animated.View style={[style, {transform: [{scale: give.scale}]}]}>{children}</Animated.View>
+     </Pressable>
+   );
+ }
+diff --git a/src/dialer/components/ui.tsx b/src/dialer/components/ui.tsx
+index 3073530..c7b06ce 100644
+--- a/src/dialer/components/ui.tsx
++++ b/src/dialer/components/ui.tsx
+@@ -49,7 +49,7 @@ export function Button({
+   disabled?: boolean; loading?: boolean; style?: StyleProp<ViewStyle>; accessibilityLabel?: string;
+ }) {
+   const t = useTheme();
+-  const h = size === 'small' ? 34 : size === 'large' ? 54 : 44;
++  const h = size === 'small' ? 42 : size === 'large' ? 56 : 48;
+   const fs = size === 'small' ? 14.5 : size === 'large' ? 17 : 16;
+   const fg =
+     kind === 'filled' || kind === 'green' || kind === 'red' ? '#fff'
+@@ -92,22 +92,22 @@ export function Button({
+ export function Chip({label, selected, onPress, icon, count}: {label: string; selected?: boolean; onPress: () => void; icon?: IconName; count?: number}) {
+   const t = useTheme();
+   const on = !!selected;
+-  const fg = on ? (t.dark ? '#000' : '#fff') : t.text;
++  const fg = on ? t.primary : t.text;
+   const inner = (
+     <>
+       {icon ? <Icon name={icon} size={15} color={fg} /> : null}
+-      <Text style={{color: fg, fontSize: 14, fontWeight: '600', marginLeft: icon ? 6 : 0}}>{label}</Text>
++      <Text style={{color: fg, fontSize: 15, fontWeight: '600', marginLeft: icon ? 7 : 0}}>{label}</Text>
+       {count ? (
+-        <View style={{marginLeft: 6, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 5, backgroundColor: on ? 'rgba(255,255,255,0.25)' : t.red, alignItems: 'center', justifyContent: 'center'}}>
+-          <Text style={{color: '#fff', fontSize: 11, fontWeight: '700'}}>{count > 99 ? '99+' : count}</Text>
++        <View style={{marginLeft: 6, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 5, backgroundColor: t.red, alignItems: 'center', justifyContent: 'center'}}>
++          <Text style={{color: '#fff', fontSize: 12, fontWeight: '700'}}>{count > 99 ? '99+' : count}</Text>
+         </View>
+       ) : null}
+     </>
+   );
+-  const box: ViewStyle = {height: 36, borderRadius: 18, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center'};
++  const box: ViewStyle = {height: 46, borderRadius: 23, paddingHorizontal: 17, flexDirection: 'row', alignItems: 'center'};
+   return (
+     <Tap accessibilityRole="button" accessibilityState={{selected: on}} accessibilityLabel={label} onPress={onPress} scaleTo={0.94} style={{marginRight: 8}}>
+-      {on ? <View style={[box, {backgroundColor: t.dark ? '#fff' : '#0B0B12'}]}>{inner}</View> : <Glass radius={18} style={box}>{inner}</Glass>}
++      {on ? <View style={[box, {backgroundColor: t.tint}]}>{inner}</View> : <Glass radius={23} style={box}>{inner}</Glass>}
+     </Tap>
+   );
+ }
+@@ -124,12 +124,12 @@ export function Segmented({options, selected, onSelect, style}: {options: string
+   return (
+     <View
+       onLayout={e => setW(e.nativeEvent.layout.width)}
+-      style={[{height: 36, borderRadius: 18, backgroundColor: t.fill, flexDirection: 'row', padding: 2}, style]}>
++      style={[{height: 46, borderRadius: 23, backgroundColor: t.fill, flexDirection: 'row', padding: 2}, style]}>
+       {w > 0 ? (
+         <Animated.View
+           pointerEvents="none"
+           style={{
+-            position: 'absolute', top: 2, left: 2, width: cell, height: 32, borderRadius: 16,
++            position: 'absolute', top: 2, left: 2, width: cell, height: 42, borderRadius: 21,
+             backgroundColor: t.dark ? '#5A5A64' : '#fff', elevation: 2, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 4,
+             transform: [{translateX: x.interpolate({inputRange: [0, Math.max(1, options.length - 1)], outputRange: [0, cell * Math.max(1, options.length - 1)]})}],
+           }}
+@@ -225,8 +225,8 @@ export function Group({children, header, footer, style, inset = 16}: {children:
+   const rows = React.Children.toArray(children).filter(Boolean);
+   return (
+     <View style={[{marginHorizontal: 16, marginBottom: 8, marginTop: header ? 0 : 14}, style]}>
+-      {header ? <Text style={{color: t.sub, fontSize: 12.5, fontWeight: '700', letterSpacing: 0.6, marginLeft: 6, marginTop: 14, marginBottom: 7}}>{header.toUpperCase()}</Text> : null}
+-      <Glass radius={22}>
++      {header ? <Text style={{color: t.sub, fontSize: 13, fontWeight: '700', letterSpacing: 0.6, marginLeft: 6, marginTop: 14, marginBottom: 7}}>{header.toUpperCase()}</Text> : null}
++      <Glass radius={30}>
+         {rows.map((r, i) => (
+           <View key={i}>
+             {i > 0 ? <View style={{height: hairline, backgroundColor: t.line, marginLeft: inset}} /> : null}
+@@ -234,7 +234,7 @@ export function Group({children, header, footer, style, inset = 16}: {children:
+           </View>
+         ))}
+       </Glass>
+-      {footer ? <Text style={{color: t.sub, fontSize: 12.5, marginHorizontal: 8, marginTop: 7, lineHeight: 17}}>{footer}</Text> : null}
++      {footer ? <Text style={{color: t.sub, fontSize: 13, marginHorizontal: 8, marginTop: 7, lineHeight: 18}}>{footer}</Text> : null}
+     </View>
+   );
+ }
+@@ -265,11 +265,11 @@ export function Cell({
+       disabled={!onPress && !onLongPress}
+       accessibilityRole={onPress ? 'button' : undefined}
+       accessibilityLabel={title}
+-      style={({pressed}) => ({flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: pressed ? t.fill : 'transparent'})}>
++      style={({pressed}) => ({flexDirection: 'row', alignItems: 'center', minHeight: 60, paddingHorizontal: 18, paddingVertical: 11, backgroundColor: pressed ? t.fill : 'transparent'})}>
+       {left ?? (icon ? <View style={{marginRight: 13}}><IconTile icon={icon} color={color ?? t.primary} /></View> : null)}
+       <View style={{flex: 1, alignItems: center ? 'center' : 'flex-start'}}>
+         <Text numberOfLines={numberOfLines} style={{color: destructive ? t.red : titleColor ?? t.text, fontSize: 16.5, fontWeight: center ? '600' : '400'}}>{title}</Text>
+-        {subtitle ? <Text numberOfLines={2} style={{color: t.sub, fontSize: 13, marginTop: 2}}>{subtitle}</Text> : null}
++        {subtitle ? <Text numberOfLines={2} style={{color: t.sub, fontSize: 14, marginTop: 2}}>{subtitle}</Text> : null}
+       </View>
+       {value ? <Text numberOfLines={1} style={{color: t.sub, fontSize: 15.5, marginLeft: 8, maxWidth: '45%'}}>{value}</Text> : null}
+       {right}
+@@ -280,7 +280,7 @@ export function Cell({
+ 
+ /** Icon button; `glass` gives it the round glass background used in headers. */
+ export function IconBtn({
+-  icon, label, onPress, color, size = 22, glass, box = 44, disabled,
++  icon, label, onPress, color, size = 23, glass, box = 48, disabled,
+ }: {
+   icon: IconName; label: string; onPress: () => void; color?: string; size?: number; glass?: boolean; box?: number; disabled?: boolean;
+ }) {
+@@ -327,7 +327,7 @@ export function RoundBtn({
+           </View>
+         )}
+       </Tap>
+-      {caption ? <Text numberOfLines={1} style={{color: captionColor ?? t.text, fontSize: 12.5, fontWeight: '500', marginTop: 6, maxWidth: size + 28, textAlign: 'center'}}>{label}</Text> : null}
++      {caption ? <Text numberOfLines={1} style={{color: captionColor ?? t.text, fontSize: 13, fontWeight: '500', marginTop: 6, maxWidth: size + 28, textAlign: 'center'}}>{label}</Text> : null}
+     </View>
+   );
+ }
+@@ -336,7 +336,7 @@ export function RoundBtn({
+ export function SearchField({value, onChange, placeholder, inputRef, style}: {value: string; onChange: (v: string) => void; placeholder: string; inputRef?: React.Ref<TextInputInstance>; style?: StyleProp<ViewStyle>}) {
+   const t = useTheme();
+   return (
+-    <Glass radius={22} style={[{flexDirection: 'row', alignItems: 'center', marginHorizontal: 16, marginVertical: 6, paddingLeft: 14, height: 44}, style]}>
++    <Glass radius={26} style={[{flexDirection: 'row', alignItems: 'center', marginHorizontal: 16, marginVertical: 6, paddingLeft: 17, height: 52}, style]}>
+       <Icon name="search" size={19} color={t.sub} />
+       <TextInput
+         ref={inputRef}
+diff --git a/src/dialer/contacts/ContactEditor.tsx b/src/dialer/contacts/ContactEditor.tsx
+index 39bae68..626dd5c 100644
+--- a/src/dialer/contacts/ContactEditor.tsx
++++ b/src/dialer/contacts/ContactEditor.tsx
+@@ -279,7 +279,7 @@ export function ContactEditor({
+ 
+           {!isNew && form.sources.length > 0 ? (
+             <>
+-              <Text style={{color: t.sub, fontSize: 12.5, fontWeight: '700', letterSpacing: 0.6, marginLeft: 22, marginTop: 16, marginBottom: 7}}>SAVED IN</Text>
++              <Text style={{color: t.sub, fontSize: 13, fontWeight: '700', letterSpacing: 0.6, marginLeft: 22, marginTop: 16, marginBottom: 7}}>SAVED IN</Text>
+               <Glass radius={22} style={{marginHorizontal: 16}}>
+                 {form.sources.map((s, i) => (
+                   <View key={`${s.label}${s.name}${i}`} style={{flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 11, borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderColor: t.line}}>
+diff --git a/src/dialer/contacts/ContactPage.tsx b/src/dialer/contacts/ContactPage.tsx
+index 2854116..609fbef 100644
+--- a/src/dialer/contacts/ContactPage.tsx
++++ b/src/dialer/contacts/ContactPage.tsx
+@@ -369,7 +369,7 @@ function Card({title, children}: {title?: string; children: React.ReactNode}) {
+   if (rows.length === 0) return null;
+   return (
+     <View style={{marginHorizontal: 16, marginTop: 16}}>
+-      {title ? <Text style={{color: t.sub, fontSize: 12.5, fontWeight: '700', letterSpacing: 0.6, marginLeft: 6, marginBottom: 7}}>{title.toUpperCase()}</Text> : null}
++      {title ? <Text style={{color: t.sub, fontSize: 13, fontWeight: '700', letterSpacing: 0.6, marginLeft: 6, marginBottom: 7}}>{title.toUpperCase()}</Text> : null}
+       <Glass radius={22}>{rows}</Glass>
+     </View>
+   );
+@@ -419,7 +419,7 @@ function Stat({value, label}: {value: string; label: string}) {
+   return (
+     <View style={{flex: 1, alignItems: 'center'}}>
+       <Text style={{color: t.text, fontSize: 20, fontWeight: '700', fontVariant: ['tabular-nums']}} numberOfLines={1}>{value}</Text>
+-      <Text style={{color: t.sub, fontSize: 12.5, marginTop: 2}}>{label}</Text>
++      <Text style={{color: t.sub, fontSize: 13, marginTop: 2}}>{label}</Text>
+     </View>
+   );
+ }
+diff --git a/src/dialer/incall/Ended.tsx b/src/dialer/incall/Ended.tsx
+index a6b9afc..053b124 100644
+--- a/src/dialer/incall/Ended.tsx
++++ b/src/dialer/incall/Ended.tsx
+@@ -86,7 +86,7 @@ export function Ended({e, recorded}: {e: EndedCall; recorded: boolean}) {
+   const stat = (value: string, label: string) => (
+     <View style={[CRYSTAL, {flex: 1, alignItems: 'center', borderRadius: 16, paddingVertical: 12, marginHorizontal: 4}]}>
+       <Text style={{color: INK, fontSize: 18, fontWeight: '800'}}>{value}</Text>
+-      <Text style={{color: DIM, fontSize: 12, marginTop: 2}}>{label}</Text>
++      <Text style={{color: DIM, fontSize: 13, marginTop: 2}}>{label}</Text>
+     </View>
+   );
+ 
+@@ -113,7 +113,7 @@ export function Ended({e, recorded}: {e: EndedCall; recorded: boolean}) {
+               </View>
+               <View style={{flex: 1, marginLeft: 12}}>
+                 <Text style={{color: INK, fontSize: 15.5, fontWeight: '700'}}>Recording saved</Text>
+-                <Text style={{color: DIM, fontSize: 12.5}}>Settings › Recordings</Text>
++                <Text style={{color: DIM, fontSize: 13}}>Settings › Recordings</Text>
+               </View>
+               {file && !locked ? (
+                 <Tap onPress={() => { hold(); Native.openRecording(file, false).catch(quiet); }} accessibilityRole="button" accessibilityLabel="Play recording" style={{width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center'}}>
+diff --git a/src/dialer/incall/InCall.tsx b/src/dialer/incall/InCall.tsx
+index c451607..7a6208c 100644
+--- a/src/dialer/incall/InCall.tsx
++++ b/src/dialer/incall/InCall.tsx
+@@ -240,7 +240,7 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
+               style={{margin: 8}}>
+               <View style={{width: keySize, height: keySize, borderRadius: keySize / 2, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center'}}>
+                 <Text style={{color: INK, fontSize: keySize * 0.42, lineHeight: keySize * 0.5}}>{d}</Text>
+-                <Text style={{color: DIM, fontSize: 11, fontWeight: '700', letterSpacing: 1.8, height: 12}}>{KEY_LETTERS[d]}</Text>
++                <Text style={{color: DIM, fontSize: 12, fontWeight: '700', letterSpacing: 1.8, height: 12}}>{KEY_LETTERS[d]}</Text>
+               </View>
+             </Tap>
+           ))}
+diff --git a/src/dialer/screens/Cleaner.tsx b/src/dialer/screens/Cleaner.tsx
+index a58c40d..9225fdd 100644
+--- a/src/dialer/screens/Cleaner.tsx
++++ b/src/dialer/screens/Cleaner.tsx
+@@ -79,7 +79,7 @@ export function CleanerScreen() {
+           <Text style={{color: t.text, fontSize: 18, fontWeight: '800', marginHorizontal: 22, marginTop: 20}}>{g.likely ? 'Likely duplicates' : 'Maybe the same person'}</Text>
+         ) : null}
+         <Glass radius={22} style={{marginHorizontal: 16, marginTop: 14, padding: 14}}>
+-          <Text style={{color: t.sub, fontSize: 12.5, fontWeight: '700', letterSpacing: 0.4, marginBottom: 8}}>{REASONS[g.reason].toUpperCase()}</Text>
++          <Text style={{color: t.sub, fontSize: 13, fontWeight: '700', letterSpacing: 0.4, marginBottom: 8}}>{REASONS[g.reason].toUpperCase()}</Text>
+           {g.people.map(p => (
+             <View key={p.contactId} style={{flexDirection: 'row', alignItems: 'center', paddingVertical: 6}}>
+               <Avatar name={p.name} uri={p.photoUri} size={40} />
+diff --git a/src/dialer/screens/Contacts.tsx b/src/dialer/screens/Contacts.tsx
+index 07efc21..f573261 100644
+--- a/src/dialer/screens/Contacts.tsx
++++ b/src/dialer/screens/Contacts.tsx
+@@ -244,7 +244,7 @@ function Scrubber({t, letters, onJump}: {t: Palette; letters: {letter: string; a
+           {/* The letters take no touches, so a touch's height is measured from the strip itself. */}
+           <View pointerEvents="none" style={{alignItems: 'center'}}>
+           {letters.map((L, i) => (
+-            <Text key={L.letter} style={{height: LETTER_H, lineHeight: LETTER_H, fontSize: 11.5, fontWeight: '700', color: active === i ? t.text : t.primary}}>
++            <Text key={L.letter} style={{height: LETTER_H, lineHeight: LETTER_H, fontSize: 12.5, fontWeight: '700', color: active === i ? t.text : t.primary}}>
+               {L.letter}
+             </Text>
+           ))}
+diff --git a/src/dialer/screens/Favourites.tsx b/src/dialer/screens/Favourites.tsx
+index 25cdea6..83727b3 100644
+--- a/src/dialer/screens/Favourites.tsx
++++ b/src/dialer/screens/Favourites.tsx
+@@ -109,7 +109,7 @@ export function FavouritesScreen({onOpenContacts}: {onOpenContacts: () => void})
+                   <Text style={{color: '#fff', fontSize: 17, fontWeight: '800', letterSpacing: -0.3}} numberOfLines={1}>{p.name}</Text>
+                   <View style={{flexDirection: 'row', alignItems: 'center', marginTop: 2}}>
+                     <Icon name="phoneFill" size={12} color="rgba(255,255,255,0.85)" />
+-                    <Text style={{color: 'rgba(255,255,255,0.85)', fontSize: 12.5, marginLeft: 4, flex: 1}} numberOfLines={1}>{k ? `Speed dial ${k}` : formatNumber(p.numbers[0])}</Text>
++                    <Text style={{color: 'rgba(255,255,255,0.85)', fontSize: 13, marginLeft: 4, flex: 1}} numberOfLines={1}>{k ? `Speed dial ${k}` : formatNumber(p.numbers[0])}</Text>
+                   </View>
+                 </View>
+               </Tap>
+@@ -137,7 +137,7 @@ export function FavouritesScreen({onOpenContacts}: {onOpenContacts: () => void})
+                   <View style={{marginRight: 13}}>
+                     <Avatar name={c?.name ?? null} uri={c?.photoUri} size={36} />
+                     <View style={{position: 'absolute', right: -4, bottom: -4, width: 20, height: 20, borderRadius: 10, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: t.solid}}>
+-                      <Text style={{color: '#fff', fontSize: 11.5, fontWeight: '800'}}>{s.digit}</Text>
++                      <Text style={{color: '#fff', fontSize: 12.5, fontWeight: '800'}}>{s.digit}</Text>
+                     </View>
+                   </View>
+                 }
+diff --git a/src/dialer/screens/Keypad.tsx b/src/dialer/screens/Keypad.tsx
+index c07b46d..41fb356 100644
+--- a/src/dialer/screens/Keypad.tsx
++++ b/src/dialer/screens/Keypad.tsx
+@@ -38,7 +38,7 @@ const Key = memo(function Key({t, d, letters, size, onPress, onLongPress}: {t: P
+       style={{marginHorizontal: size * 0.14}}>
+       <Glass radius={size / 2} style={{width: size, height: size, alignItems: 'center', justifyContent: 'center'}}>
+         <Text style={{color: t.text, fontSize: size * 0.43, lineHeight: size * 0.5, fontWeight: '400'}}>{d}</Text>
+-        <Text style={{color: t.sub, fontSize: 11, fontWeight: '700', letterSpacing: 1.8, lineHeight: 16, height: 16}}>{d === '1' ? '' : letters}</Text>
++        <Text style={{color: t.sub, fontSize: 12, fontWeight: '700', letterSpacing: 1.8, lineHeight: 16, height: 16}}>{d === '1' ? '' : letters}</Text>
+         {d === '1' ? <View style={{position: 'absolute', bottom: size * 0.14}}><Icon name="voicemail" size={12} color={t.sub} /></View> : null}
+       </Glass>
+     </Tap>
+@@ -116,7 +116,7 @@ export function KeypadScreen({request}: {request?: {number: string; seq: number}
+     [call, voicemail],
+   );
+ 
+-  const size = landscape ? Math.min(58, (height - 110) / 5) : Math.min(78, (width - 60) / 3.6, (height - 330) / 6.1);
++  const size = landscape ? Math.min(58, (height - 110) / 5) : Math.min(78, (width - 60) / 3.6, (height - 360) / 6.1);
+   const callSize = size * 0.98;
+   const pad = (
+     <View style={{alignItems: 'center'}}>
+@@ -173,14 +173,14 @@ export function KeypadScreen({request}: {request?: {number: string; seq: number}
+   const display = (
+     <View style={{flex: 1, justifyContent: 'flex-end', paddingBottom: 8}}>
+       {matchesList.length > 0 ? (
+-        <ScrollView {...SOFT_SCROLL} horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal: 16, gap: 10}} style={{flexGrow: 0, marginBottom: 10}}>
++        <ScrollView {...SOFT_SCROLL} horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal: 16, gap: 10}} style={{flexGrow: 0, flexShrink: 0, marginBottom: 6}}>
+           {matchesList.map(c => (
+             <Tap key={`${c.id}`} onPress={() => setNumber(digitsOnly(c.number))} onLongPress={() => contactUI.openContact(c.contactId)} scaleTo={0.96} accessibilityRole="button" accessibilityLabel={`${c.name}, ${formatNumber(c.number)}. Tap to use this number.`}>
+               <Glass radius={20} style={{width: 206, flexDirection: 'row', alignItems: 'center', paddingLeft: 10, paddingRight: 6, paddingVertical: 9}}>
+                 <Avatar name={c.name} uri={c.photoUri} size={38} />
+                 <View style={{flex: 1, marginLeft: 10}}>
+                   <Highlighted text={c.name} range={t9Range(number, c.name)} strong={t.primary} style={{color: t.text, fontSize: 15, fontWeight: '600'}} />
+-                  <Highlighted text={formatNumber(c.number)} range={digitRange(number, formatNumber(c.number))} strong={t.primary} style={{color: t.sub, fontSize: 12.5, marginTop: 1}} />
++                  <Highlighted text={formatNumber(c.number)} range={digitRange(number, formatNumber(c.number))} strong={t.primary} style={{color: t.sub, fontSize: 13, marginTop: 1}} />
+                 </View>
+                 <Tap onPress={() => call(c.number)} accessibilityRole="button" accessibilityLabel={`Call ${c.name}`} hitSlop={6} style={{width: 36, height: 36, borderRadius: 18, backgroundColor: t.green, alignItems: 'center', justifyContent: 'center'}}>
+                   <Icon name="phoneFill" size={17} color="#fff" />
+@@ -215,7 +215,7 @@ export function KeypadScreen({request}: {request?: {number: string; seq: number}
+   );
+ 
+   return (
+-    <View style={{flex: 1, flexDirection: landscape ? 'row' : 'column', paddingBottom: BAR_SPACE - 6}}>
++    <View style={{flex: 1, flexDirection: landscape ? 'row' : 'column', paddingBottom: BAR_SPACE - (landscape ? 6 : 36)}}>
+       {display}
+       <View style={{justifyContent: 'center', paddingHorizontal: 8}}>{pad}</View>
+       <Confirm visible={speedAsk !== null} title={`Speed dial ${speedAsk ?? ''}`} message="No one is on this key yet. On Favourites, press and hold someone, then choose Speed Dial Key." onCancel={() => setSpeedAsk(null)} cancel="OK" />
+diff --git a/src/dialer/screens/Recents.tsx b/src/dialer/screens/Recents.tsx
+index b004c96..bb75fa2 100644
+--- a/src/dialer/screens/Recents.tsx
++++ b/src/dialer/screens/Recents.tsx
+@@ -251,7 +251,7 @@ function TodayCard({t, calls, missed, talk, hours}: {t: Palette; calls: number;
+   return (
+     <Glass radius={26} style={{marginHorizontal: 16, marginBottom: 4, padding: 16, flexDirection: 'row', alignItems: 'flex-end'}} accessible accessibilityLabel={`Today: ${calls} calls, ${missed} missed, talk time ${formatDuration(talk)}`}>
+       <View>
+-        <Text style={{color: t.sub, fontSize: 11.5, fontWeight: '700', letterSpacing: 1}}>TODAY</Text>
++        <Text style={{color: t.sub, fontSize: 13, fontWeight: '700', letterSpacing: 1}}>TODAY</Text>
+         <View style={{flexDirection: 'row', alignItems: 'flex-end'}}>
+           <Text style={{color: t.text, fontSize: 40, fontWeight: '800', letterSpacing: -1.2, fontVariant: ['tabular-nums']}}>{big}</Text>
+           <Text style={{color: t.sub, fontSize: 18, fontWeight: '600', marginBottom: 7, marginLeft: 2}}>{unit}</Text>
+@@ -414,7 +414,7 @@ function HistoryStats({t, number}: {t: Palette; number: string}) {
+       {cells.map(([v, l]) => (
+         <View key={l} style={{flex: 1, backgroundColor: t.fill, borderRadius: 14, paddingVertical: 8, alignItems: 'center'}}>
+           <Text style={{color: l === 'missed' && h.missed > 0 ? t.red : t.text, fontSize: 17, fontWeight: '800'}}>{v}</Text>
+-          <Text style={{color: t.sub, fontSize: 11.5, marginTop: 1}}>{l}</Text>
++          <Text style={{color: t.sub, fontSize: 13, marginTop: 1}}>{l}</Text>
+         </View>
+       ))}
+     </View>
+diff --git a/src/dialer/screens/Settings.tsx b/src/dialer/screens/Settings.tsx
+index dce6b22..423ebb9 100644
+--- a/src/dialer/screens/Settings.tsx
++++ b/src/dialer/screens/Settings.tsx
+@@ -358,7 +358,7 @@ function AboutPage({ver}: {ver: VersionInfo | null}) {
+         {crash ? <Cell title="Clear" destructive onPress={async () => { await Native.clearCrash().catch(quiet); setCrash(null); }} /> : null}
+       </Group>
+       <Group header="Diagnostics" footer="Stays on this phone. Share it only if you want help with a problem. Nothing is uploaded.">
+-        <Text style={{color: t.sub, fontSize: 11.5, padding: 14, fontFamily: 'monospace'}} numberOfLines={8}>{activity ? activity.split('\n').slice(-8).join('\n') : 'Nothing recorded yet.'}</Text>
++        <Text style={{color: t.sub, fontSize: 12.5, padding: 14, fontFamily: 'monospace'}} numberOfLines={8}>{activity ? activity.split('\n').slice(-8).join('\n') : 'Nothing recorded yet.'}</Text>
+         <Cell title="Share Activity Log" titleColor={t.primary} onPress={() => Native.shareActivityLog().then(ok => !ok && toast('Nothing to share yet'))} />
+         <Cell title="Clear" destructive onPress={async () => { await Native.clearActivityLog().catch(quiet); setActivity(null); }} />
+       </Group>
+diff --git a/src/dialer/theme.ts b/src/dialer/theme.ts
+index aef6e10..c20ad26 100644
+--- a/src/dialer/theme.ts
++++ b/src/dialer/theme.ts
+@@ -66,22 +66,22 @@ const shared = {
+ export const LIGHT: Palette = {
+   ...shared,
+   dark: false,
+-  bg: '#FFFFFF',
+-  text: '#0B0B12',
++  bg: '#FBFAFD',
++  text: '#232128',
+   sub: '#6A6D7A',
+   faint: '#A4A8B8',
+   primary: '#0A7CFF',
+   onPrimary: '#FFFFFF',
+   tint: 'rgba(10,124,255,0.12)',
+-  line: 'rgba(20,25,45,0.08)',
+-  fill: '#EEF0F5',
++  line: 'rgba(40,25,55,0.05)',
++  fill: '#EFEDF4',
+   fillStrong: '#E1E4EB',
+-  card: '#F4F5F9',
+-  solid: '#F4F5F9',
+-  glassTop: '#F4F5F9',
+-  glassBottom: '#F4F5F9',
+-  rim: 'rgba(20,25,45,0.07)',
+-  rimSoft: 'rgba(20,25,45,0.07)',
++  card: '#F3F1F7',
++  solid: '#F3F1F7',
++  glassTop: '#F4F2F8',
++  glassBottom: '#F2F0F6',
++  rim: 'rgba(20,25,45,0)',
++  rimSoft: 'rgba(20,25,45,0)',
+   blurTint: 'rgba(255,255,255,0.88)',
+   sheet: '#FFFFFF',
+   scrim: 'rgba(12,16,34,0.34)',
+@@ -105,8 +105,8 @@ export const DARK: Palette = {
+   solid: '#17181F',
+   glassTop: '#1A1B23',
+   glassBottom: '#1A1B23',
+-  rim: 'rgba(255,255,255,0.08)',
+-  rimSoft: 'rgba(255,255,255,0.08)',
++  rim: 'rgba(255,255,255,0.03)',
++  rimSoft: 'rgba(255,255,255,0.03)',
+   blurTint: 'rgba(10,10,15,0.88)',
+   sheet: '#1C1D26',
+   scrim: 'rgba(0,0,0,0.55)',
+diff --git a/src/lockscreen/EmergencyCard.tsx b/src/lockscreen/EmergencyCard.tsx
+index d304401..9d55291 100644
+--- a/src/lockscreen/EmergencyCard.tsx
++++ b/src/lockscreen/EmergencyCard.tsx
+@@ -79,7 +79,7 @@ const styles = StyleSheet.create({
+     borderRadius: 13,
+     backgroundColor: 'rgba(200,30,30,0.75)',
+   },
+-  pillText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
++  pillText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
+   cover: { ...StyleSheet.absoluteFill, justifyContent: 'center', padding: 24, backgroundColor: 'rgba(0,0,0,0.7)' },
+   card: { borderRadius: 24, padding: 22, gap: 8, backgroundColor: '#FFFFFF' },
+   head: { color: '#C0261F', fontSize: 14, fontWeight: '800' },
+diff --git a/src/lockscreen/LockScreen.tsx b/src/lockscreen/LockScreen.tsx
+index 53a4927..b6186c7 100644
+--- a/src/lockscreen/LockScreen.tsx
++++ b/src/lockscreen/LockScreen.tsx
+@@ -1481,7 +1481,7 @@ const styles = StyleSheet.create({
+   tileSlot: { flex: 1, maxWidth: 76 },
+   tile: { height: 62, borderRadius: 20, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+   tileValue: { color: '#fff', fontSize: 17, fontWeight: '700', ...LIFT },
+-  tileLabel: { color: 'rgba(230,235,250,0.92)', fontSize: 10.5, marginTop: 1, ...LIFT },
++  tileLabel: { color: 'rgba(230,235,250,0.92)', fontSize: 13, marginTop: 1, ...LIFT },
+   addTile: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.7)' },
+   editBox: {
+     marginTop: 14,
+@@ -1497,13 +1497,13 @@ const styles = StyleSheet.create({
+   addBox: { height: 82, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+   dateEdit: { alignSelf: 'center', minWidth: 200, alignItems: 'center', marginVertical: 6, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 18, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.65)' },
+   tag: { position: 'absolute', top: -10, right: 10, zIndex: 1, backgroundColor: '#0A84FF', borderRadius: 9, paddingHorizontal: 8, paddingVertical: 2 },
+-  tagText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
++  tagText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
+   clockEdit: { alignSelf: 'stretch', alignItems: 'center', borderRadius: 20, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.65)', backgroundColor: 'rgba(255,255,255,0.07)', paddingVertical: 8 },
+   cornerAdd: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.7)', backgroundColor: 'transparent' },
+   moveChip: { flexDirection: 'row', alignSelf: 'center', alignItems: 'center', gap: 5, paddingTop: 8 },
+-  moveText: { color: '#fff', fontSize: 11.5 },
++  moveText: { color: '#fff', fontSize: 13 },
+   wallpaper: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' },
+-  card: { borderRadius: 24, ...CRYSTAL },
++  card: { borderRadius: 32, ...CRYSTAL },
+   // The "Darker cards" switch: smoked glass, the same edge.
+   cardDark: { backgroundColor: 'rgba(12,12,20,0.45)' },
+   region: { borderWidth: 2, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.55)', borderRadius: 18 },
+@@ -1511,7 +1511,7 @@ const styles = StyleSheet.create({
+   media: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, height: 76, marginBottom: 10, borderRadius: 26 },
+   art: { width: 50, height: 50, borderRadius: 10 },
+   artBig: { width: 60, height: 60, borderRadius: 14 },
+-  mediaBig: { padding: 14, gap: 10, marginBottom: 10, borderRadius: 30 },
++  mediaBig: { padding: 14, gap: 10, marginBottom: 10, borderRadius: 36 },
+   mediaAbout: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+   mediaControls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+   compact: {
+@@ -1526,8 +1526,8 @@ const styles = StyleSheet.create({
+   },
+   compactTime: { color: '#fff', fontSize: 17, fontWeight: '800' },
+   artEmpty: { backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
+-  liveTitle: { color: '#fff', fontSize: 14, fontWeight: '600', ...LIFT },
+-  liveSub: { color: 'rgba(200,210,235,0.9)', fontSize: 12, marginTop: 1, ...LIFT },
++  liveTitle: { color: '#fff', fontSize: 15, fontWeight: '600', ...LIFT },
++  liveSub: { color: 'rgba(200,210,235,0.9)', fontSize: 13, marginTop: 1, ...LIFT },
+   liveValue: { color: '#fff', fontSize: 20, fontWeight: '700' },
+   notes: { gap: 8, flexShrink: 1 },
+   shrink: { flexShrink: 1 },
+@@ -1536,22 +1536,22 @@ const styles = StyleSheet.create({
+   cards: { gap: 8, paddingHorizontal: 14 },
+   softCard: { alignItems: 'stretch' },
+   noteHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 6, marginBottom: 2 },
+-  noteHeadText: { color: '#fff', fontSize: 12.5, fontWeight: '700', ...LIFT },
+-  clearChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 13, paddingVertical: 7, borderRadius: 16, ...CRYSTAL },
+-  clearChipText: { color: '#fff', fontSize: 12, fontWeight: '600', ...LIFT },
++  noteHeadText: { color: '#fff', fontSize: 15, fontWeight: '600', ...LIFT },
++  clearChip: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 36, paddingHorizontal: 16, borderRadius: 18, ...CRYSTAL },
++  clearChipText: { color: '#fff', fontSize: 14, fontWeight: '600', ...LIFT },
+   atFoot: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+-  hintText: { color: 'rgba(255,255,255,0.92)', fontSize: 12, fontWeight: '600', textShadowColor: 'rgba(0,0,0,0.35)', textShadowRadius: 4 },
++  hintText: { color: 'rgba(255,255,255,0.92)', fontSize: 14, fontWeight: '600', textShadowColor: 'rgba(0,0,0,0.35)', textShadowRadius: 4 },
+   glance: { color: 'rgba(255,255,255,0.9)', fontSize: 13, textAlign: 'center', marginTop: 8, marginBottom: 12 },
+   // A little shade in the glass: the words must read where a bright line of the wallpaper runs behind them.
+-  note: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 13, paddingVertical: 11, backgroundColor: 'rgba(16,8,16,0.26)' },
++  note: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: 'rgba(38,20,30,0.3)' },
+   noteTop: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+-  noteTitle: { flex: 1, color: '#fff', fontSize: 14, fontWeight: '600', ...LIFT },
+-  noteSub: { color: 'rgba(240,244,252,0.96)', fontSize: 12.5, marginTop: 1, ...LIFT },
+-  noteWhen: { color: 'rgba(240,244,252,0.92)', fontSize: 11.5, ...LIFT },
++  noteTitle: { flex: 1, color: '#fff', fontSize: 15, fontWeight: '600', ...LIFT },
++  noteSub: { color: 'rgba(240,244,252,0.96)', fontSize: 13.5, marginTop: 1, ...LIFT },
++  noteWhen: { color: 'rgba(240,244,252,0.92)', fontSize: 13, ...LIFT },
+   // As narrow as where the front card's foot is straight, so that no gap shows at its round corners.
+   peek: { height: 8, marginHorizontal: 20, overflow: 'hidden' },
+   behind: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 57 },
+-  more: { color: 'rgba(255,255,255,0.75)', fontSize: 12, textAlign: 'center' },
++  more: { color: 'rgba(255,255,255,0.75)', fontSize: 13, textAlign: 'center' },
+   countPill: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 16, paddingVertical: 9, borderRadius: 20 },
+   countText: { color: '#fff', fontSize: 14, fontWeight: '600' },
+   moreLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 18, paddingVertical: 10 },
+diff --git a/src/support/ErrorBoundary.tsx b/src/support/ErrorBoundary.tsx
+index 6362fed..07f6388 100644
+--- a/src/support/ErrorBoundary.tsx
++++ b/src/support/ErrorBoundary.tsx
+@@ -79,5 +79,5 @@ const styles = StyleSheet.create({
+   button: { marginTop: 28, paddingHorizontal: 28, paddingVertical: 14, borderRadius: 26, backgroundColor: '#FFFFFF' },
+   buttonText: { color: '#000000', fontSize: 16, fontWeight: '600' },
+   widget: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 24, backgroundColor: 'rgba(255,255,255,0.12)', padding: 12 },
+-  widgetText: { color: 'rgba(255,255,255,0.7)', fontSize: 12 },
++  widgetText: { color: 'rgba(255,255,255,0.7)', fontSize: 13 },
+ });
+diff --git a/src/widgets/HostedWidget.tsx b/src/widgets/HostedWidget.tsx
+index 13c240c..3767c5f 100644
+--- a/src/widgets/HostedWidget.tsx
++++ b/src/widgets/HostedWidget.tsx
+@@ -68,7 +68,7 @@ export function HostedWidget({ widget, width, height, editing, onLongPress }: Wi
+ 
+ const styles = StyleSheet.create({
+   frame: { boxShadow: '0px 8px 20px rgba(0,0,0,0.26)' },
+-  solid: { backgroundColor: '#1C2030' },
++  solid: { backgroundColor: '#2A2230' },
+   light: { backgroundColor: 'rgba(255,255,255,0.72)' },
+   rim: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' },
+   missing: { alignItems: 'center', justifyContent: 'center', gap: 6, padding: 12 },
+diff --git a/src/widgets/WidgetsPage.tsx b/src/widgets/WidgetsPage.tsx
+index b2098dd..58d6059 100644
+--- a/src/widgets/WidgetsPage.tsx
++++ b/src/widgets/WidgetsPage.tsx
+@@ -1236,7 +1236,7 @@ const styles = StyleSheet.create({
+   sheetRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+   sheetName: { flex: 1, minHeight: 44, justifyContent: 'center' },
+   sheetTitle: { color: '#fff', fontSize: 15, fontWeight: '700' },
+-  sheetDetail: { color: 'rgba(255,255,255,0.65)', fontSize: 12 },
++  sheetDetail: { color: 'rgba(255,255,255,0.65)', fontSize: 13 },
+   ghost: {
+     position: 'absolute',
+     left: 0,
+diff --git a/src/widgets/parts/calendar.tsx b/src/widgets/parts/calendar.tsx
+index 2ce2915..bc0f6ec 100644
+--- a/src/widgets/parts/calendar.tsx
++++ b/src/widgets/parts/calendar.tsx
+@@ -5,7 +5,7 @@ import { useMinute } from '../../hooks/useMinute';
+ import { eventWhen } from '../../lockscreen/eventWhen';
+ import { useNextEvent } from '../useWidgetData';
+ import { noted } from '../../support/errorLog';
+-import { Beside, LOW, NARROW, padOf, RED_SOFT, type WidgetProps, scaleOf, Shell, Action, smallText, styles } from './shared';
++import { Beside, LOW, NARROW, padOf, RED_SOFT, type WidgetProps, scaleOf, Shell, Action, smallText, styles, easy } from './shared';
+ 
+ const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+ 
+@@ -24,7 +24,7 @@ function MiniMonth({ now, width, height, s }: { now: Date; width: number; height
+   const today = now.getDate();
+   return (
+     <View style={{ width }}>
+-      <Text numberOfLines={1} style={[styles.weekday, { color: RED_SOFT, fontSize: 10 * s, height: head }]}>
++      <Text numberOfLines={1} style={[styles.weekday, { color: RED_SOFT, fontSize: easy(10 * s), height: head }]}>
+         {now.toLocaleDateString([], { month: 'long' })}
+       </Text>
+       <View style={styles.monthGrid}>
+@@ -76,7 +76,7 @@ export function CalendarWidget({ widget, width, height, active, editing, onLongP
+           <Text numberOfLines={widget.size === 'medium' ? 2 : 1} style={[styles.eventTitle, { fontSize: smallText(s) }]}>
+             {event.title || 'Event'}
+           </Text>
+-          <Text numberOfLines={1} style={[styles.inkMuted, { fontSize: smallText(s) }]}>
++          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={[styles.inkMuted, { fontSize: smallText(s) }]}>
+             {when}
+           </Text>
+         </View>
+@@ -87,7 +87,7 @@ export function CalendarWidget({ widget, width, height, active, editing, onLongP
+           No more events
+         </Text>
+         {event && (
+-          <Text numberOfLines={1} style={[styles.inkMuted, { fontSize: smallText(s) }]}>
++          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={[styles.inkMuted, { fontSize: smallText(s) }]}>
+             {eventDay?.weekday} · {event.title || 'Event'}
+           </Text>
+         )}
+@@ -115,7 +115,7 @@ export function CalendarWidget({ widget, width, height, active, editing, onLongP
+     const room = height - padOf(width) * 2;
+     const sign = (
+       <View style={styles.dayCell}>
+-        <Text numberOfLines={1} style={[styles.weekday, { color: RED_SOFT, fontSize: 11.5 }]}>
++        <Text numberOfLines={1} style={[styles.weekday, { color: RED_SOFT, fontSize: 13 }]}>
+           {now.toLocaleDateString([], { weekday: 'short' })}
+         </Text>
+         <Text style={[styles.pageNumber, { fontSize: 30, letterSpacing: -1, lineHeight: 33 }]}>{now.getDate()}</Text>
+diff --git a/src/widgets/parts/clock.tsx b/src/widgets/parts/clock.tsx
+index 42a9eae..bdb871a 100644
+--- a/src/widgets/parts/clock.tsx
++++ b/src/widgets/parts/clock.tsx
+@@ -7,7 +7,7 @@ import { openClockApp } from '../../launch';
+ import { shortTime, useMinute } from '../../hooks/useMinute';
+ import { ink, useLightScheme } from '../../pixel/md';
+ import { useStored } from '../personalData';
+-import { TEXT, INK, LOW, padOf, type WidgetProps, scaleOf, Shell, styles } from './shared';
++import { TEXT, INK, LOW, padOf, type WidgetProps, scaleOf, Shell, styles, easy } from './shared';
+ 
+ function DialHand({ size, length, thick, angle, color }: { size: number; length: number; thick: number; angle: number; color: string }) {
+   return (
+@@ -114,7 +114,7 @@ export function ClockWidget({ widget, width, height, active, editing, onLongPres
+         <Dial size={dial} hour={now.getHours()} minute={now.getMinutes()} numerals />
+         <View style={styles.flex}>
+           {height >= 76 && (
+-            <Text numberOfLines={1} style={[styles.weekday, { color: '#FF9F0A', fontSize: 12 * s }]}>
++            <Text numberOfLines={1} style={[styles.weekday, { color: '#FF9F0A', fontSize: easy(12 * s) }]}>
+               {weekday}
+             </Text>
+           )}
+@@ -273,11 +273,11 @@ export function WorldClockWidget({ widget, width, height, active, editing, onLon
+         return (
+           <View key={c.name} style={[styles.worldCell, { width: wide ? '25%' : '50%' }]}>
+             <Dial size={dial} hour={t?.hour ?? 0} minute={t?.minute ?? 0} dark={t?.night} />
+-            <Text numberOfLines={1} style={[styles.title, styles.bold, { fontSize: 11 * s, marginTop: 4 }]}>
++            <Text numberOfLines={1} style={[styles.title, styles.bold, { fontSize: easy(11 * s), marginTop: 4 }]}>
+               {c.name}
+             </Text>
+             {offsets && (
+-              <Text numberOfLines={1} style={[styles.muted, { fontSize: 10 * s }]}>
++              <Text numberOfLines={1} style={[styles.muted, { fontSize: easy(10 * s) }]}>
+                 {t?.offset ?? ''}
+               </Text>
+             )}
+diff --git a/src/widgets/parts/device.tsx b/src/widgets/parts/device.tsx
+index 1bf8f0d..7079616 100644
+--- a/src/widgets/parts/device.tsx
++++ b/src/widgets/parts/device.tsx
+@@ -12,7 +12,7 @@ import { useLauncherSettings } from '../../settings/LauncherSettings';
+ import { askToConfirm } from '../../confirm';
+ import { avatarColors, formatWhen, initials, placeCall } from '../people';
+ import { lastMusic, useBattery, useFavourites, useNowPlaying, useRecentCalls } from '../useWidgetData';
+-import { type IconName, TEXT, MUTED, INK, type WidgetProps, scaleOf, padOf, LOW, NARROW, Beside, Shell, Cap, Action, LineWidget, OUTLINE, styles } from './shared';
++import { type IconName, TEXT, MUTED, INK, type WidgetProps, scaleOf, padOf, LOW, NARROW, Beside, Shell, Cap, Action, LineWidget, OUTLINE, styles, easy } from './shared';
+ import { useAskRow } from '../askRows';
+ 
+ export function MusicWidget({ widget, width, height, line, active, apps, editing, onLongPress: onHold }: WidgetProps) {
+@@ -46,9 +46,9 @@ export function MusicWidget({ widget, width, height, line, active, apps, editing
+       disabled={editing}
+       onPress={onPress}
+       onLongPress={onHold}
+-      style={({ pressed }) => [styles.playCircle, { width: 40 * s, height: 40 * s, borderRadius: 20 * s }, pressed && styles.pressed]}
++      style={({ pressed }) => [styles.playCircle, { width: 46 * s, height: 46 * s, borderRadius: 23 * s }, pressed && styles.pressed]}
+     >
+-      <Ionicons name={playing ? 'pause' : 'play'} size={18 * s} color={INK} style={!playing && styles.playNudge} />
++      <Ionicons name={playing ? 'pause' : 'play'} size={21 * s} color={INK} style={!playing && styles.playNudge} />
+     </Pressable>
+   );
+ 
+@@ -139,7 +139,7 @@ export function MusicWidget({ widget, width, height, line, active, apps, editing
+             {name ? `Resume ${name}` : 'Nothing playing'}
+           </Text>
+           {(!name || !!last?.title) && (
+-            <Text numberOfLines={1} style={[styles.muted, { fontSize: 12 * s }]}>
++            <Text numberOfLines={1} style={[styles.muted, { fontSize: easy(12 * s) }]}>
+               {name ? `Last played: ${last?.title}` : 'Play music in any app'}
+             </Text>
+           )}
+@@ -170,17 +170,17 @@ export function MusicWidget({ widget, width, height, line, active, apps, editing
+   };
+   const titles = (
+     <>
+-      <Text numberOfLines={1} style={[styles.title, styles.bold, { fontSize: 14.5 * s }]}>
++      <Text numberOfLines={1} style={[styles.title, styles.bold, { fontSize: Math.max(14.5, 15.5 * s) }]}>
+         {p.title || 'Unknown'}
+       </Text>
+-      <Text numberOfLines={1} style={[styles.muted, { fontSize: 12 * s }]}>
++      <Text numberOfLines={1} style={[styles.muted, { fontSize: easy(12 * s) }]}>
+         {p.artist}
+       </Text>
+     </>
+   );
+   if (medium) {
+     // The buttons come first; then the song, the band and the app's name, as far as there is room.
+-    const spare = room - 4 - 40 * s;
++    const spare = room - 4 - 46 * s;
+     return (
+       <Shell {...shell} style={styles.rowCenter}>
+         {artTile(p.art)}
+@@ -193,11 +193,11 @@ export function MusicWidget({ widget, width, height, line, active, apps, editing
+           )}
+           <View style={styles.transport}>
+             <Pressable accessibilityLabel="Previous" hitSlop={10} disabled={editing} onPress={() => music.control('previous')} onLongPress={onHold}>
+-              <Ionicons name="play-skip-back" size={21 * s} color={TEXT} />
++              <Ionicons name="play-skip-back" size={27 * s} color={TEXT} />
+             </Pressable>
+             {playCircle(p.playing, toggle)}
+             <Pressable accessibilityLabel="Next" hitSlop={10} disabled={editing} onPress={() => music.control('next')} onLongPress={onHold}>
+-              <Ionicons name="play-skip-forward" size={21 * s} color={TEXT} />
++              <Ionicons name="play-skip-forward" size={27 * s} color={TEXT} />
+             </Pressable>
+           </View>
+         </View>
+@@ -357,7 +357,7 @@ export function BatteryWidget({ widget, width, height, line, active, editing, on
+         </View>
+         <View>
+           <Text style={[styles.bigNumber, styles.bold, { fontSize: 30 * s }]}>{level != null ? `${level}%` : '–'}</Text>
+-          <Text numberOfLines={1} style={[styles.muted, { fontSize: 11.5 * s }]}>
++          <Text numberOfLines={1} style={[styles.muted, { fontSize: easy(11.5 * s) }]}>
+             {status}
+           </Text>
+         </View>
+@@ -373,19 +373,19 @@ export function BatteryWidget({ widget, width, height, line, active, editing, on
+               <Ionicons name={d.icon} size={ring * 0.36} color={TEXT} />
+             </Ring>
+             <Text style={[styles.title, styles.bold, { fontSize: 15 * s, marginTop: 5 }]}>{d.level != null ? `${d.level}%` : '–'}</Text>
+-            {medium && !low && <Text style={[styles.muted, { fontSize: 11 * s }]}>{d.name}</Text>}
++            {medium && !low && <Text style={[styles.muted, { fontSize: easy(11 * s) }]}>{d.name}</Text>}
+           </View>
+         ))}
+       </View>
+       {medium ? (
+         <View style={[styles.flex, styles.flexEnd]}>
+           <Text style={[styles.bigNumber, { fontSize: 34 * s }]}>{level != null ? `${level}%` : '–'}</Text>
+-          <Text numberOfLines={2} style={[styles.muted, styles.right, { fontSize: 12 * s }]}>
++          <Text numberOfLines={2} style={[styles.muted, styles.right, { fontSize: easy(12 * s) }]}>
+             {status}
+           </Text>
+         </View>
+       ) : !low ? (
+-        <Text numberOfLines={1} style={[styles.muted, { fontSize: 11 * s }]}>
++        <Text numberOfLines={1} style={[styles.muted, { fontSize: easy(11 * s) }]}>
+           {status}
+         </Text>
+       ) : null}
+@@ -528,7 +528,7 @@ export function AppWidget({ widget, width, height, active, apps, editing, onLong
+             <Text numberOfLines={1} style={[styles.title, { fontSize: 14 }]}>
+               {app.label}
+             </Text>
+-            <Text numberOfLines={1} style={[styles.muted, { fontSize: 12 }]}>
++            <Text numberOfLines={1} style={[styles.muted, { fontSize: 13 }]}>
+               {mine.length > 0 ? `${mine.length} new` : 'Tap to open'}
+             </Text>
+           </View>
+@@ -565,7 +565,7 @@ export function FavouritesWidget({ widget, width, height, active, editing, onLon
+         <View style={styles.hint}>
+           <Cap text="Favourites" color="#FFD60A" s={s} icon="star" />
+           {people === null && <Action text="Show contacts" s={s} />}
+-          {people && <Text style={[styles.muted, { fontSize: 12.5 * s }]}>No contacts with a number yet</Text>}
++          {people && <Text style={[styles.muted, { fontSize: easy(12.5 * s) }]}>No contacts with a number yet</Text>}
+         </View>
+       ) : (
+         <View style={[styles.grid, styles.favGrid]} pointerEvents={editing ? 'none' : 'auto'}>
+@@ -591,7 +591,7 @@ export function FavouritesWidget({ widget, width, height, active, editing, onLon
+                   </LinearGradient>
+                 </View>
+                 {wide && (
+-                  <Text numberOfLines={1} style={[styles.title, { fontSize: 11 * s, fontWeight: '500' }]}>
++                  <Text numberOfLines={1} style={[styles.title, { fontSize: easy(11 * s), fontWeight: '500' }]}>
+                     {c.name.split(' ')[0]}
+                   </Text>
+                 )}
+@@ -624,12 +624,12 @@ export function CallsWidget({ widget, width, height, active, editing, onLongPres
+     <Shell width={width} height={height} label="Recent calls" editing={editing} onLongPress={onHold} onPress={calls === null ? request : undefined}>
+       <View style={styles.rowBetween}>
+         <Cap text="Recents" color="#30D158" s={s} icon="call" />
+-        {missed > 0 && <Text style={[styles.title, { fontSize: 11 * s, color: '#FF453A' }]}>{missed} missed</Text>}
++        {missed > 0 && <Text style={[styles.title, { fontSize: easy(11 * s), color: '#FF453A' }]}>{missed} missed</Text>}
+       </View>
+       {!calls?.length ? (
+         <View style={styles.hint}>
+           {calls === null && <Action text="Show calls" s={s} />}
+-          {calls && <Text style={[styles.muted, { fontSize: 12.5 * s }]}>No calls yet</Text>}
++          {calls && <Text style={[styles.muted, { fontSize: easy(12.5 * s) }]}>No calls yet</Text>}
+         </View>
+       ) : (
+         <View style={styles.callList} pointerEvents={editing ? 'none' : 'auto'}>
+@@ -649,7 +649,7 @@ export function CallsWidget({ widget, width, height, active, editing, onLongPres
+                 <Text numberOfLines={1} style={[twoLine ? undefined : styles.flex, styles.callName, { color: bad ? '#FF453A' : TEXT, fontSize: 13 * s }]}>
+                   {name}
+                 </Text>
+-                <Text numberOfLines={1} style={[styles.muted, { fontSize: 10.5 * s }]}>
++                <Text numberOfLines={1} style={[styles.muted, { fontSize: easy(10.5 * s) }]}>
+                   {when}
+                 </Text>
+               </Pressable>
+diff --git a/src/widgets/parts/notes.tsx b/src/widgets/parts/notes.tsx
+index 973dbc4..d8da037 100644
+--- a/src/widgets/parts/notes.tsx
++++ b/src/widgets/parts/notes.tsx
+@@ -17,7 +17,7 @@ import {
+ import { askToConfirm } from '../../confirm';
+ import { ui } from '../../design/controls';
+ import { ink } from '../../pixel/md';
+-import { LOW, MUTED, padOf, TEXT, type WidgetProps, scaleOf, Shell, Cap, EditorModal, NOTE_ACCENT, styles } from './shared';
++import { LOW, MUTED, padOf, TEXT, type WidgetProps, scaleOf, Shell, Cap, EditorModal, NOTE_ACCENT, styles, easy } from './shared';
+ 
+ const CHECK = /^\s*(?:[-*]\s*)?(?:\[( |x|X)?\]|(☐|☑|✓))\s?(.*)$/;
+ 
+@@ -76,7 +76,7 @@ export function NotesWidget({ widget, width, height, editing, onLongPress: onHol
+             )}
+             {body.map((l) =>
+               l.check == null ? (
+-                <Text key={l.index} numberOfLines={1} style={[styles.noteLine, { fontSize: 12.5 * s, lineHeight: 17 * s }]}>
++                <Text key={l.index} numberOfLines={1} style={[styles.noteLine, { fontSize: easy(12.5 * s), lineHeight: 17 * s }]}>
+                   {l.text}
+                 </Text>
+               ) : (
+@@ -94,7 +94,7 @@ export function NotesWidget({ widget, width, height, editing, onLongPress: onHol
+                   <Ionicons name={l.check ? 'checkbox' : 'square-outline'} size={14 * s} color={l.check ? NOTE_ACCENT : TEXT} />
+                   <Text
+                     numberOfLines={1}
+-                    style={[styles.noteLine, styles.flex, l.check && styles.noteDone, { fontSize: 12.5 * s, lineHeight: 17 * s }]}
++                    style={[styles.noteLine, styles.flex, l.check && styles.noteDone, { fontSize: easy(12.5 * s), lineHeight: 17 * s }]}
+                   >
+                     {l.text}
+                   </Text>
+@@ -228,7 +228,7 @@ export function WeightWidget({ widget, width, height, editing, onLongPress: onHo
+                 {formatWeight(last.kg, pounds)}
+                 <Text style={[styles.muted, { fontSize: 13 * s, fontWeight: '400' }]}> {unit}</Text>
+               </Text>
+-              <Text style={[{ fontSize: 11 * s, color: delta != null && delta > 0.05 ? '#FF9F0A' : delta != null && delta < -0.05 ? '#30D158' : MUTED }]}>
++              <Text style={[{ fontSize: 12 * s, color: delta != null && delta > 0.05 ? '#FF9F0A' : delta != null && delta < -0.05 ? '#30D158' : MUTED }]}>
+                 {delta == null || Math.abs(delta) < 0.05
+                   ? 'Tap to update'
+                   : `${delta > 0 ? '▲' : '▼'} ${Math.abs(delta).toFixed(1)} ${sinceWeek ? 'this week' : 'since last'}`}
+diff --git a/src/widgets/parts/shared.tsx b/src/widgets/parts/shared.tsx
+index 2092525..bfd6b0a 100644
+--- a/src/widgets/parts/shared.tsx
++++ b/src/widgets/parts/shared.tsx
+@@ -44,7 +44,10 @@ export type WidgetProps = {
+ export const scaleOf = (unit: number) => Math.max(0.8, Math.min(1.1, unit / 160));
+ 
+ /** Small text on a widget: the type scale's label size, a little less only on the shortest cards. */
+-export const smallText = (s: number) => (s > 0.8 ? type.label.fontSize : 11.5);
++export const smallText = (_s: number) => type.label.fontSize;
++
++/** Words on a widget, whatever its size: never smaller than is easily read. */
++export const easy = (size: number) => Math.max(13, size);
+ 
+ /** The width of the hairline around a widget. */
+ export const OUTLINE = 1;
+@@ -59,7 +62,7 @@ export const NARROW = 104;
+ 
+ /** What a low widget shows: a sign, and beside it one or two lines. */
+ export function Beside({ sign, title, big, text, lines = 1, room }: { sign: ReactNode; title?: string; big?: boolean; text?: string; lines?: number; /** Inside height, for how many lines of text fit. */ room: number }) {
+-  const left = Math.floor((room - (title ? (big ? 25 : 15.5 * lines) : 0)) / 13.6);
++  const left = Math.floor((room - (title ? (big ? 25 : 16.5 * lines) : 0)) / 15.4);
+   return (
+     <>
+       {sign}
+@@ -70,7 +73,7 @@ export function Beside({ sign, title, big, text, lines = 1, room }: { sign: Reac
+           </Text>
+         )}
+         {!!text && left > 0 && (
+-          <Text numberOfLines={Math.min(3, left)} style={[styles.muted, { fontSize: 11.5 }]}>
++          <Text numberOfLines={Math.min(3, left)} style={[styles.muted, { fontSize: 13 }]}>
+             {text}
+           </Text>
+         )}
+@@ -111,7 +114,7 @@ export function Shell({
+   const pad = padOf(width);
+   const corner = widgetRadius(height);
+   const { widgetStyle, widgetShade } = useLauncherSettings().settings;
+-  const surface = widgetStyle === 'solid' ? styles.glassSolid : widgetStyle === 'clear' ? styles.glassClear : { backgroundColor: `rgba(18,22,34,${widgetShade})` };
++  const surface = widgetStyle === 'solid' ? styles.glassSolid : widgetStyle === 'clear' ? styles.glassClear : { backgroundColor: `rgba(30,20,28,${(widgetShade * 0.88).toFixed(2)})` };
+   const body = (
+     <View
+       style={[
+@@ -221,7 +224,7 @@ export function Cap({ text, color = TEXT, s, icon, clear = 0 }: { text: string;
+ export function Action({ text, color = TEXT, s }: { text: string; color?: string; s: number }) {
+   return (
+     <View style={[styles.action, { paddingVertical: 7 * s, borderRadius: 12 * s }]}>
+-      <Text numberOfLines={1} style={[styles.actionText, { color, fontSize: 12.5 * s }]}>
++      <Text numberOfLines={1} style={[styles.actionText, { color, fontSize: easy(12.5 * s) }]}>
+         {text}
+       </Text>
+     </View>
+@@ -266,9 +269,9 @@ export function EditorModal({
+ export const NOTE_ACCENT = '#FFE680';
+ 
+ export const styles = StyleSheet.create({
+-  glass: { overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: OUTLINE, borderColor: 'rgba(255,255,255,0.18)' },
+-  glassSoft: { backgroundColor: 'rgba(18,22,34,0.46)', borderColor: 'rgba(255,255,255,0.15)', boxShadow: 'inset 0px 1px 1px rgba(255,255,255,0.22), 0px 8px 22px rgba(0,0,0,0.12)' },
+-  glassSolid: { backgroundColor: '#1B2234' },
++  glass: { overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: OUTLINE, borderColor: 'rgba(255,255,255,0.1)' },
++  glassSoft: { backgroundColor: 'rgba(30,20,28,0.42)', borderColor: 'transparent', experimental_backgroundImage: 'linear-gradient(168deg, rgba(255,255,255,0.17) 0%, rgba(255,255,255,0.05) 52%, rgba(255,255,255,0.09) 100%)', boxShadow: 'inset 0px 2px 3px -1.5px rgba(255,255,255,0.31), 0px 14px 38px rgba(0,0,0,0.13)' },
++  glassSolid: { backgroundColor: '#2A2230' },
+   // A breath of shade, so that white words stay readable over a pale wallpaper.
+   glassClear: { backgroundColor: 'rgba(18,22,34,0.16)' },
+   capRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+@@ -276,11 +279,11 @@ export const styles = StyleSheet.create({
+   line: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 0, borderRadius: radius.medium },
+   lineText: { color: TEXT, fontSize: type.item.fontSize, fontWeight: '600' },
+   lineDetail: { color: MUTED, fontWeight: '400' },
+-  lineAction: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.45)', borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 7 },
++  lineAction: { backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: radius.pill, paddingHorizontal: 16, paddingVertical: 9 },
+   lineActionText: { color: TEXT, fontSize: type.button.fontSize, fontWeight: '600' },
+   lineIcon: { width: 34, height: 34, borderRadius: radius.small, alignItems: 'center', justifyContent: 'center' },
+   wrapRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 6 },
+-  action: { backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.3)', alignItems: 'center', alignSelf: 'stretch' },
++  action: { backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', alignSelf: 'stretch' },
+   actionText: { fontWeight: '700' },
+   dial: { borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(0,0,0,0.12)', boxShadow: '0px 3px 8px rgba(0,0,0,0.25)' },
+   dialDark: { borderColor: 'rgba(255,255,255,0.18)' },
+diff --git a/src/widgets/parts/steps.tsx b/src/widgets/parts/steps.tsx
+index c0b02d8..a734aa2 100644
+--- a/src/widgets/parts/steps.tsx
++++ b/src/widgets/parts/steps.tsx
+@@ -4,7 +4,7 @@ import { View } from 'react-native';
+ import { Text } from '../../design/systemFont';
+ import { useSteps } from '../useWidgetData';
+ import { Ring } from './device';
+-import { Beside, LineWidget, LOW, NARROW, padOf, Shell, TEXT, MUTED, scaleOf, styles, type WidgetProps } from './shared';
++import { Beside, LineWidget, LOW, NARROW, padOf, Shell, TEXT, MUTED, scaleOf, styles, type WidgetProps, easy } from './shared';
+ 
+ /** A day's goal; the ring fills as the count nears it. */
+ const GOAL = 10000;
+@@ -74,7 +74,7 @@ export function StepsWidget({ widget, width, height, line, active, editing, onLo
+         <Text style={[styles.bigNumber, medium && styles.right, { fontSize: (medium ? 34 : 26) * s }]} numberOfLines={1} adjustsFontSizeToFit>
+           {text}
+         </Text>
+-        <Text numberOfLines={medium ? 2 : 1} style={[styles.muted, medium && styles.right, { fontSize: 11.5 * s, color: MUTED }]}>
++        <Text numberOfLines={medium ? 2 : 1} style={[styles.muted, medium && styles.right, { fontSize: easy(11.5 * s), color: MUTED }]}>
+           {note}
+         </Text>
+       </View>
+diff --git a/src/widgets/parts/weather.tsx b/src/widgets/parts/weather.tsx
+index 8f59cf1..08493aa 100644
+--- a/src/widgets/parts/weather.tsx
++++ b/src/widgets/parts/weather.tsx
+@@ -3,7 +3,7 @@ import { View } from 'react-native';
+ import { Text } from '../../design/systemFont';
+ import { useMinute } from '../../hooks/useMinute';
+ import { describeWeather, useWeather, weatherAge, type Weather } from '../useWidgetData';
+-import { type IconName, TEXT, type WidgetProps, Beside, LOW, NARROW, padOf, scaleOf, Shell, Cap, Action, LineWidget, smallText, styles } from './shared';
++import { type IconName, TEXT, type WidgetProps, Beside, LOW, NARROW, padOf, scaleOf, Shell, Cap, Action, LineWidget, smallText, styles, easy } from './shared';
+ import { useAskRow } from '../askRows';
+ 
+ /** How far the sun or the moon in the corner reaches into the first line. */
+@@ -110,7 +110,7 @@ export function WeatherWidget({ widget, width, height, line, active, editing, on
+           <Text numberOfLines={1} style={[styles.title, { fontSize: 14 * s, marginTop: 4 }]}>
+             Local weather
+           </Text>
+-          <Text numberOfLines={2} style={[styles.muted, { fontSize: 12 * s }]}>
++          <Text numberOfLines={2} style={[styles.muted, { fontSize: easy(12 * s) }]}>
+             {sub}
+           </Text>
+         </View>
+@@ -162,10 +162,10 @@ export function WeatherWidget({ widget, width, height, line, active, editing, on
+             <Text style={[styles.bigNumber, { fontSize: 36 * s, lineHeight: 40 * s }]}>{w.temp}°</Text>
+           </View>
+           <View style={styles.weatherSide}>
+-            <Text numberOfLines={1} style={[styles.title, { fontSize: 12.5 * s }]}>
++            <Text numberOfLines={1} style={[styles.title, { fontSize: easy(12.5 * s) }]}>
+               {words}
+             </Text>
+-            <Text style={[styles.muted, { fontSize: 12 * s }]}>
++            <Text style={[styles.muted, { fontSize: easy(12 * s) }]}>
+               H:{w.high}° L:{w.low}°
+             </Text>
+           </View>
+@@ -173,9 +173,9 @@ export function WeatherWidget({ widget, width, height, line, active, editing, on
+         <View style={styles.hours}>
+           {hours.map((h, i) => (
+             <View key={`${h.hour}-${i}`} style={styles.hourCell}>
+-              <Text style={[styles.hourText, { fontSize: 11 * s }]}>{i === 0 ? 'Now' : hourLabel(h.hour)}</Text>
++              <Text style={[styles.hourText, { fontSize: easy(11 * s) }]}>{i === 0 ? 'Now' : hourLabel(h.hour)}</Text>
+               <Ionicons name={describeWeather(h.code, h.day).icon as IconName} size={17 * s} color={TEXT} />
+-              <Text style={[styles.title, { fontSize: 12.5 * s }]}>{h.temp}°</Text>
++              <Text style={[styles.title, { fontSize: easy(12.5 * s) }]}>{h.temp}°</Text>
+             </View>
+           ))}
+         </View>
+@@ -192,7 +192,7 @@ export function WeatherWidget({ widget, width, height, line, active, editing, on
+         <View style={styles.flexEnd}>
+           <Ionicons name={d.icon as IconName} size={34 * s} color={TEXT} />
+           <Text style={[styles.title, { fontSize: 14 * s }]}>{words}</Text>
+-          <Text style={[styles.muted, { fontSize: 12.5 * s }]}>
++          <Text style={[styles.muted, { fontSize: easy(12.5 * s) }]}>
+             H:{w.high}° L:{w.low}°
+           </Text>
+         </View>
+diff --git a/src/widgets/widgetLayout.ts b/src/widgets/widgetLayout.ts
+index 208ba29..0e71688 100644
+--- a/src/widgets/widgetLayout.ts
++++ b/src/widgets/widgetLayout.ts
+@@ -462,4 +462,4 @@ export function unitFor(rows: Row[], width: number, height: number, lines: Row[]
+ }
+ 
+ /** The corner radius every widget shares (hosted Android widgets too). */
+-export const widgetRadius = (height: number) => Math.min(26, height * 0.19);
++export const widgetRadius = (height: number) => Math.min(32, height * 0.23);

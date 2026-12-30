@@ -1,0 +1,20 @@
+// Made-up apps with made-up icons.
+const A: [string, string, string, string][] = [
+  ['Music', 'musical-notes', '#ff5a72', '#e3203f'], ['Videos', 'play', '#ff5148', '#c81e1e'], ['Messages', 'chatbubble', '#5be36f', '#12a63a'], ['Contacts', 'person', '#a9b1bd', '#6b7482'], ['Phone', 'call', '#5be36f', '#12a63a'], ['Mail', 'mail', '#58b2ff', '#1b6fe0'],
+  ['Friends', 'people', '#6c8cff', '#3a55e0'], ['Meet', 'videocam', '#4fd6b0', '#0f9b7a'], ['Family', 'heart', '#ff8fb0', '#e0426f'], ['Photos', 'images', '#ffd25e', '#f08a24'], ['Camera', 'camera', '#8b93a0', '#4a515d'], ['Gallery', 'image', '#7fd0ff', '#3088e8'],
+  ['Bank', 'business', '#3f6fd8', '#1d3f94'], ['Wallet', 'wallet', '#4b5563', '#1f2937'], ['Pay', 'cash', '#4fd6b0', '#0f9b7a'], ['Credit card', 'card', '#b18cff', '#6d3fe0'], ['Stocks', 'trending-up', '#374151', '#111827'], ['Shop', 'bag-handle', '#ffb14e', '#ee7a12'],
+  ['Food', 'restaurant', '#ff8a5c', '#e24e1b'], ['Maps', 'navigate', '#66d38a', '#1f9d57'], ['Train', 'train', '#58b2ff', '#1b6fe0'], ['Cab', 'car', '#ffd84d', '#e0a800'], ['Assistant', 'sparkles', '#c08cff', '#7a3fe0'], ['Notes', 'document-text', '#ffe07a', '#f0b429'],
+  ['Docs', 'document', '#6fb1ff', '#2f6fe4'], ['Browser', 'globe', '#5fc8ff', '#1f7fe8'], ['Calendar', 'calendar', '#ff7a70', '#e03a30'], ['Clock', 'time', '#4b5563', '#111827']];
+export const APPS = A.map(([label]) => ({ packageName: 'app.' + label.toLowerCase().replace(' ', ''), label }));
+import map from '@expo/vector-icons/build/vendor/react-native-vector-icons/glyphmaps/Ionicons.json';
+const drawn = new Map<string, string>();
+export async function iconOf(p: string) {
+  if (drawn.has(p)) return drawn.get(p)!;
+  const a = A.find(([l]) => 'app.' + l.toLowerCase().replace(' ', '') === p); if (!a) return '';
+  await document.fonts.load('60px Ionicons');
+  const c = document.createElement('canvas'); c.width = c.height = 144; const g = c.getContext('2d')!;
+  const f = g.createLinearGradient(0, 0, 0, 144); f.addColorStop(0, a[2]); f.addColorStop(1, a[3]);
+  g.fillStyle = f; g.beginPath(); g.roundRect(0, 0, 144, 144, 40); g.fill();
+  g.fillStyle = '#fff'; g.font = '78px Ionicons'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String.fromCodePoint((map as any)[a[1]] ?? 63), 72, 75);
+  const u = c.toDataURL('image/png'); drawn.set(p, u); return u;
+}

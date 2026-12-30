@@ -1,0 +1,13 @@
+(() => {
+  // What is in sight: words under 13, and buttons whose place to touch is under 44 (their hitSlop is not known here, so it is told apart).
+  const W = innerWidth, H = innerHeight, out = { words: {}, touch: [] };
+  const seen = (r) => r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < H && r.right > 0 && r.left < W;
+  for (const e of document.querySelectorAll('#root *')) {
+    const own = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+    const r = e.getBoundingClientRect(), c = getComputedStyle(e);
+    if (own && seen(r) && !/Ionicons/.test(c.fontFamily)) { const s = parseFloat(c.fontSize); if (s < 13) (out.words[s] ??= new Set()).add(e.textContent.trim().slice(0, 28)); }
+    if ((e.getAttribute('role') === 'button' || e.tagName === 'BUTTON' || e.tabIndex === 0) && seen(r) && (r.width < 44 || r.height < 44)) out.touch.push([e.getAttribute('aria-label') || e.textContent.trim().slice(0, 24) || '?', Math.round(r.width), Math.round(r.height)]);
+  }
+  for (const k in out.words) out.words[k] = [...out.words[k]];
+  return out;
+})()

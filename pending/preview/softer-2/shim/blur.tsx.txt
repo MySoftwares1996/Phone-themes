@@ -1,0 +1,3 @@
+import { View } from 'react-native-web';
+export const BlurView = ({ intensity = 50, tint, blurTarget, blurMethod, style, ...p }: any) => <View {...p} style={[style, { backdropFilter: `blur(${intensity * 0.3}px)`, backgroundColor: tint === 'dark' ? 'rgba(20,16,20,0.35)' : 'rgba(255,255,255,0.3)' } as any]} />;
+export const BlurTargetView = View;

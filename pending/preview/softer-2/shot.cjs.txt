@@ -1,0 +1,17 @@
+// node shot.cjs now|new name,name,… → pictures in shots/
+const { chromium } = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path');
+(async () => {
+  const [which, list, scale = '1'] = process.argv.slice(2); const root = path.join(__dirname, 'out'); fs.mkdirSync('shots', { recursive: true });
+  const T = { '.html': 'text/html', '.js': 'text/javascript', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.ttf': 'font/ttf' };
+  const srv = http.createServer((q, r) => { const f = path.join(root, decodeURI(q.url.split(/[?#]/)[0])); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': T[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); }).listen(0);
+  const port = await new Promise((r) => srv.on('listening', () => r(srv.address().port)));
+  const b = await chromium.launch(); const names = list.split(',');
+  const one = async (n) => { const p = await b.newPage({ viewport: { width: 360, height: 792 }, deviceScaleFactor: +scale }); const errs = [];
+    p.on('pageerror', (e) => errs.push(String(e).slice(0, 300))); p.on('console', (m) => m.type() === 'error' && errs.push(m.text().slice(0, 260)));
+    await p.goto(`http://localhost:${port}/app.html#${which}-${n}`); await p.evaluate(() => new Promise((r) => { addEventListener('message', r); setTimeout(r, 9000); })); await p.waitForTimeout(1500);
+    await p.screenshot({ path: `shots/${which}-${n}.png` });
+    if (process.env.MEASURE) fs.writeFileSync(`shots/${which}-${n}.json`, JSON.stringify(await p.evaluate(fs.readFileSync('measure.js', 'utf8'))));
+    if (errs.length) console.log(n, [...new Set(errs)].slice(0, 4)); await p.close(); };
+  while (names.length) await Promise.all(names.splice(0, 5).map(one));
+  await b.close(); srv.close();
+})();

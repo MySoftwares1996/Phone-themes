@@ -1,0 +1,60 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Phone screen</title><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+html,body,#root{height:100%;margin:0;overflow:hidden;background:#000}
+#root{display:flex;flex-direction:column}
+*{-webkit-font-smoothing:antialiased;scrollbar-width:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+input{user-select:text;-webkit-user-select:text}
+html{touch-action:none}
+svg,input{position:relative}
+#bar{position:fixed;inset:0 0 auto;height:40px;z-index:99999;pointer-events:none;display:flex;align-items:center;justify-content:space-between;padding:0 24px;color:#fff;font:600 14.5px Roboto,sans-serif;transition:color .3s}
+#bar i{position:absolute;left:50%;top:8px;width:92px;height:25px;margin-left:-46px;border-radius:13px;background:#000}
+#bar i::after{content:"";position:absolute;right:42px;top:9px;width:7px;height:7px;border-radius:50%;background:#1b2140}
+#bar span{display:flex;gap:5px;align-items:center}
+#bar b{display:inline-grid;place-items:center;min-width:27px;height:14px;border-radius:5px;background:currentColor;font-size:10.5px}
+#bar b em{font-style:normal;color:#111;mix-blend-mode:normal}
+</style></head><body><div id="root"></div>
+<div id="bar"><span id="t"></span><i></i><span>5G <svg width="16" height="11" viewBox="0 0 16 11" fill="currentColor"><rect y="7" width="3" height="4" rx="1"/><rect x="4.3" y="5" width="3" height="6" rx="1"/><rect x="8.6" y="2.6" width="3" height="8.4" rx="1"/><rect x="13" width="3" height="11" rx="1"/></svg><b><em>82</em></b></span></div>
+<script>
+{
+document.head.append(Object.assign(document.createElement('style'), { textContent: `@font-face{font-family:Ionicons;src:url(ion.ttf)}` + [300, 400, 500, 600, 700].map((w) => `@font-face{font-family:Roboto;font-weight:${w === 300 ? '100 300' : w};src:url(r${w}.woff2)}`).join('') }));
+const [which = 'new', what = 'home'] = location.hash.slice(1).split('-');
+const now = new Date(), pad = (n) => String(n).padStart(2, '0');
+document.getElementById('t').textContent = (now.getHours() % 12 || 12) + ':' + pad(now.getMinutes());
+// The bar's letters: dark over a light page.
+const tone = () => { let e = document.elementFromPoint(4, 60), c; while (e && !(c = getComputedStyle(e).backgroundColor.match(/[\d.]+/g)?.map(Number), c && (c[3] ?? 1) > 0.9)) e = e.parentElement; const light = !!e && e !== document.body && c[0] + c[1] + c[2] > 600; document.getElementById('bar').style.color = light ? '#111' : '#fff'; document.querySelector('#bar em').style.color = light ? '#fff' : '#111'; };
+setInterval(tone, 250);
+window.__insets = { top: 40, bottom: 16, left: 0, right: 0 };
+const at = { latitude: 17.4, longitude: 78.5, place: 'My town' };
+window.__phone = { dark: false, place: at, song: { packageName: 'app.music', title: 'Monsoon evening', artist: 'Demo artist', playing: true, art: null }, event: { title: 'Dentist', begin: Date.now() + 9e6, end: Date.now() + 12.6e6, allDay: false } };
+const SCREEN = { lock: 'lock', lockedit: 'lock', notes: 'panel', open: 'panel', history: 'panel', controls: 'panel', ccedit: 'panel', volume: 'panel', recentcalls: 'dialer', keypad: 'dialer', contacts: 'dialer', favourites: 'dialer', person: 'dialer', phonesettings: 'dialer', incall: 'call', ringing: 'call' };
+const TAB = { recentcalls: 1, keypad: 3, contacts: 2, favourites: 0, person: 2, phonesettings: 1 };
+const screen = SCREEN[what] || 'home';
+window.__settings = { screen, tab: TAB[what], call: SCREEN[what] === 'call' ? what : undefined, panel: what === 'notes' || what === 'open' || what === 'history' ? 'notifications' : 'controls', themeMode: 'light', statusBar: 'off',
+  openedApps: JSON.stringify(['app.music', 'app.maps', 'app.photos', 'app.notes', 'app.mail', 'app.shop', 'app.food', 'app.train']),
+  launcherSettings: JSON.stringify({ version: 13, systemIcons: true, swipeHintSeen: true, wallpaper: 'glass-burgundy', homeCardDismissed: true }) };
+window.__only = ['Music', 'Videos', 'Messages', 'Contacts', 'Phone', 'Mail', 'Friends', 'Meet', 'Family', 'Photos', 'Camera', 'Gallery', 'Bank', 'Wallet', 'Pay', 'Credit card', 'Stocks', 'Shop', 'Food', 'Maps', 'Train', 'Cab', 'Assistant', 'Notes', 'Docs', 'Browser'];
+window.__behind = 'behind.webp';
+// The weather of the preview: made up.
+window.fetch = async () => { const h = pad(now.getHours()), d = '2026-01-01T'; const hours = Array.from({ length: 48 }, (_, i) => (i < 24 ? '2026-01-01T' : '2026-01-02T') + pad(i % 24) + ':00');
+  return { ok: true, json: async () => ({ current: { time: d + h + ':10', temperature_2m: 27, weather_code: 1, is_day: 1 }, hourly: { time: hours, temperature_2m: hours.map((_, i) => 24 + (i % 6)), weather_code: hours.map(() => 1), is_day: hours.map(() => 1) }, daily: { temperature_2m_max: [31, 30], temperature_2m_min: [19, 18] } }) }; };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const send = (type, x, y, el) => (el || document.elementFromPoint(x, y) || document.body).dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window, button: 0, buttons: type === 'mouseup' ? 0 : 1, clientX: x, clientY: y, screenX: x, screenY: y }));
+const spot = (f) => { const el = [...document.querySelectorAll(f)].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.top >= 0 && r.top < innerHeight && r.left >= 0 && r.left < innerWidth; }).pop(); if (!el) return; const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+const named = (t) => { const el = [...document.querySelectorAll('div,span')].filter((e) => !e.children.length && e.textContent.trim() === t).find((e) => { const r = e.getBoundingClientRect(); return r.width && r.top > 0 && r.top < innerHeight; }); if (!el) return; const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+const press = async (p, ms = 60) => { if (!p) return; const el = document.elementFromPoint(...p); el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: p[0], clientY: p[1] })); send('mousedown', ...p, el); await wait(ms); send('mouseup', ...p, el); send('click', ...p, el); };
+const drag = async (x, y, y2) => { const el = document.elementFromPoint(x, y); send('mousedown', x, y, el); for (let i = 1; i <= 10; i++) { await wait(14); send('mousemove', x, y + (y2 - y) * i / 10, el); } send('mouseup', x, y2, el); };
+const ACTS = {
+  library: () => drag(180, 600, 260), menu: () => press(spot('[aria-label="Messages"]'), 700), widget: () => press(spot('[aria-label^="Battery"]'), 700),
+  search: () => press(spot('[aria-label="Search apps and web"]')), settings: () => press([30, 560], 700),
+  recents: async () => { while (!window.openRecents) await wait(50); await window.openRecents(); },
+  page: async () => { await ACTS.settings(); await wait(900); await press(spot('[aria-label^="Movement and touch"]') || named('Movement and touch')); },
+  person: async () => { await wait(300); await press(named('Priya')); }, ccedit: () => press(spot('[aria-label="Edit controls"]')), volume: () => press(spot('[aria-label="Media volume"]'), 700),
+  open: async () => { await press(spot('[aria-label^="Show details"]')); }, keypad: async () => { for (const d of ['9', '8', '4']) { await press(spot(`[aria-label^="${d}"]`) || named(d)); await wait(120); } },
+  group: async () => { await drag(180, 600, 260); await wait(900); await press(spot('[aria-label="All of Social"]')); },
+};
+const s = document.createElement('script'); s.src = which === 'now' ? 'cur.js' : 'new.js';
+window.__ACTS = ACTS; window.__T = { wait, press, drag, spot, named };
+s.onload = async () => { await wait(1100); await ACTS[what]?.(); parent.postMessage('there', '*'); };
+document.body.append(s);
+}
+</script></body></html>

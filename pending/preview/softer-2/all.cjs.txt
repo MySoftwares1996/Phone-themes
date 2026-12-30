@@ -1,0 +1,10 @@
+// Every screen in the page itself, at phone width: New first, then the switch to Now, as a person does it.
+const { chromium } = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path');
+(async () => { const root = path.join(__dirname, 'out'); const T = { '.html': 'text/html', '.js': 'text/javascript', '.webp': 'image/webp', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.png': 'image/png', '.jpg': 'image/jpeg' };
+  const srv = http.createServer((q, r) => { const f = path.join(root, decodeURI(q.url.split(/[?#]/)[0]).replace(/^\/$/, '/index.html')); if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': T[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); }).listen(0);
+  const port = await new Promise((r) => srv.on('listening', () => r(srv.address().port))); const b = await chromium.launch();
+  const names = 'home,lock,notes,open,controls,volume,ccedit,library,group,menu,widget,search,settings,page,recentcalls,favourites,contacts,person,keypad,incall,ringing'.split(',');
+  const work = async () => { const p = await b.newPage({ viewport: { width: 412, height: 920 } }); const errs = new Set(); p.on('pageerror', (e) => errs.add(String(e).slice(0, 160))); p.on('response', (r) => r.status() >= 400 && errs.add(r.status() + r.url()));
+    await p.goto(`http://localhost:${port}/`); let n; while ((n = names.shift())) { errs.clear(); await p.evaluate((x) => { document.querySelector(`#screens [data-s=${x}]`).click(); document.getElementById('new').click(); }, n); await p.waitForFunction(() => document.querySelectorAll('.stage.there').length === 2, null, { timeout: 20000 }).catch(() => errs.add('not ready')); await p.waitForTimeout(1300);
+      await p.locator('#f-new .stage').screenshot({ path: `shots/new-${n}.png` }); await p.click('#now'); await p.waitForTimeout(250); await p.locator('#f-now .stage').screenshot({ path: `shots/now-${n}.png` }); if (errs.size) console.log(n, [...errs]); } await p.close(); };
+  await Promise.all([work(), work(), work(), work()]); await b.close(); srv.close(); console.log('all seen'); })();

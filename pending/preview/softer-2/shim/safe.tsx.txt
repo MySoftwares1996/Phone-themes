@@ -1,0 +1,7 @@
+import { createContext, useContext } from 'react';
+import { View } from 'react-native-web';
+export const initialWindowMetrics: any = null;
+export const SafeAreaInsetsContext = createContext<any>((window as any).__insets);
+export const useSafeAreaInsets = () => useContext(SafeAreaInsetsContext) ?? (window as any).__insets;
+export const SafeAreaProvider = ({ children }: any) => <View style={{ flex: 1 }}>{children}</View>;
+export const SafeAreaView = View;

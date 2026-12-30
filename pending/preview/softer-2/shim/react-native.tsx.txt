@@ -1,0 +1,54 @@
+// react-native for the browser: react-native-web plus what the app also uses on Android.
+export * from 'react-native-web';
+import { Platform as P, Text as WebText, TextInput as WebInput, StyleSheet as SS } from 'react-native-web';
+import { createElement, useLayoutEffect, useRef } from 'react';
+const FACE: any = { 'sans-serif': 'Roboto', 'sans-serif-light': 'Roboto', 'sans-serif-medium': 'Roboto', 'sans-serif-thin': 'Roboto', 'sans-serif-condensed': 'Roboto Condensed, Arial Narrow, sans-serif-condensed', casual: 'Comic Neue, cursive' };
+const faced = (style: any) => { const f: any = SS.flatten(style) ?? {}; const out: any = { ...f }; if (!f.fontFamily) out.fontFamily = 'Roboto'; else if (FACE[f.fontFamily]) out.fontFamily = FACE[f.fontFamily]; if (typeof f.fontWeight === 'number') out.fontWeight = String(f.fontWeight); return out; };
+/** A word that shrinks to fit, as Android does it. */
+const Fitted = ({ least = 0.5, face, ...p }: any) => {
+  const ref = useRef<any>(null);
+  useLayoutEffect(() => {
+    const el = ref.current as HTMLElement | null; if (!el) return;
+    const full = Number(face.fontSize) || 14; el.style.fontSize = `${full}px`;
+    for (let s = full; s > full * least && el.scrollWidth > el.clientWidth + 0.5; s -= 0.5) el.style.fontSize = `${s}px`;
+  });
+  return createElement(WebText, { ...p, ref, style: face });
+};
+const Text = ({ style, adjustsFontSizeToFit, minimumFontScale, allowFontScaling, maxFontSizeMultiplier, ...p }: any) => adjustsFontSizeToFit && p.numberOfLines === 1 ? createElement(Fitted, { ...p, least: minimumFontScale, face: faced(style) }) : createElement(WebText, { ...p, style: faced(style) });
+export const TextInput = ({ style, maxFontSizeMultiplier, allowFontScaling, ...p }: any) => createElement(WebInput, { ...p, style: [faced(style), { outlineStyle: 'none' }] });
+TextInput.State = { currentlyFocusedInput: () => { const e = document.activeElement as any; return e && /INPUT|TEXTAREA/.test(e.tagName) ? e : null; }, blurTextInput: (e: any) => e?.blur?.(), focusTextInput: (e: any) => e?.focus?.() };
+export const Platform = { ...P, OS: 'android', Version: 36, select: (o: any) => ('android' in o ? o.android : 'native' in o ? o.native : o.default), constants: { Release: '16', Model: 'Preview' } };
+export const PermissionsAndroid = { request: async () => 'granted', check: async () => true, requestMultiple: async () => ({}), PERMISSIONS: new Proxy({}, { get: (_t, n) => String(n) }), RESULTS: { GRANTED: 'granted', DENIED: 'denied', NEVER_ASK_AGAIN: 'never_ask_again' } };
+export const ToastAndroid = { show: (m: string) => console.log('toast:', m), showWithGravity: () => {}, SHORT: 0, LONG: 1 };
+const HEX: Record<string, string> = {"system_surface_dark": "#111318", "system_surface_container_dark": "#1D2024", "system_surface_container_high_dark": "#282A2F", "system_primary_dark": "#A8C8FF", "system_on_primary_dark": "#07305F", "system_primary_container_dark": "#254777", "system_secondary_container_dark": "#3D4758", "system_on_secondary_container_dark": "#D9E3F8", "system_surface_light": "#F9F9FF", "system_surface_container_light": "#EDEDF4", "system_surface_container_high_light": "#E7E8EE", "system_primary_light": "#415F91", "system_on_primary_light": "#FFFFFF", "system_primary_container_light": "#D6E3FF", "system_secondary_container_light": "#DAE2F9", "system_on_secondary_container_light": "#131C2B"};
+export const PlatformColor = (...n: string[]) => (window as any).__platformColor?.(n) ?? HEX[n[0].split('/').pop()!] ?? '#888';
+export const DynamicColorIOS = (o: any) => o.light;
+export const TurboModuleRegistry = { get: () => null, getEnforcing: () => new Proxy({}, { get: () => () => null }) };
+export const requireNativeComponent = () => 'div';
+export { Text };
+
+export const StatusBar: any = Object.assign(() => null, { currentHeight: 44, setBarStyle() {}, setHidden() {} });
+import { Image as WebImage, StyleSheet as StyleSheetWeb } from 'react-native-web';
+const known = new Map<string, any>();
+/** Files come as an address here, not as a number with a size. */
+(WebImage as any).resolveAssetSource = (s: any) => { const uri = typeof s === 'string' ? s : s?.uri ?? s?.default ?? ''; return known.get(uri) ?? { uri, width: 1080, height: 2808, scale: 1 }; };
+// Pictures pulled to a size, and coloured ones: the page draws them itself (react-native-web gets both wrong).
+const Pulled = ({ source, style, resizeMode, ...rest }: any) => {
+  const { tintColor, ...flat }: any = StyleSheetWeb.flatten(style) ?? {};
+  const uri = (WebImage as any).resolveAssetSource(source).uri;
+  const px = Object.fromEntries(Object.entries(flat).filter(([, v]) => v !== undefined));
+  const fit = resizeMode === 'stretch' ? 'fill' : resizeMode === 'contain' ? 'contain' : 'cover';
+  const base: any = { position: 'relative', display: 'block', flexShrink: 0, ...px };
+  if (!tintColor) return <img alt="" draggable={false} src={uri} style={{ ...base, objectFit: fit }} />;
+  const m = `url("${uri}")`; const size = fit === 'fill' ? '100% 100%' : fit;
+  return <div style={{ ...base, backgroundColor: tintColor, WebkitMaskImage: m, maskImage: m, WebkitMaskSize: size, maskSize: size, WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat', WebkitMaskPosition: 'center', maskPosition: 'center' } as any} />;
+};
+const Picture: any = (props: any) => {
+  const flat: any = StyleSheetWeb.flatten(props.style) ?? {};
+  return flat.tintColor || props.resizeMode === 'stretch' ? <Pulled {...props} /> : <WebImage {...props} />;
+};
+Object.assign(Picture, WebImage);
+export const Image: any = Picture;
+const layers: (() => boolean)[] = [];
+(window as any).__back = () => [...layers].reverse().some((f) => f());
+export const BackHandler: any = { addEventListener: (_: string, f: () => boolean) => { layers.push(f); return { remove: () => { const i = layers.indexOf(f); if (i >= 0) layers.splice(i, 1); } }; }, exitApp() {} };
