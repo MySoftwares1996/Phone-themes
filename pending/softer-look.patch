@@ -565,7 +565,7 @@ index 24529cb..8f8dc79 100644
    Wrapped.displayName = `SansDefault(${(Base as { displayName?: string }).displayName ?? 'Text'})`;
    // Keep static helpers (TextInput.State), but none of React's own markers of a wrapped component.
 diff --git a/src/widgets/WidgetsPage.tsx b/src/widgets/WidgetsPage.tsx
-index 7f7533b..5b78efd 100644
+index 7f7533b..b2098dd 100644
 --- a/src/widgets/WidgetsPage.tsx
 +++ b/src/widgets/WidgetsPage.tsx
 @@ -6,7 +6,7 @@ import { PopIn } from '../design/PopIn';
@@ -595,9 +595,11 @@ index 7f7533b..5b78efd 100644
  function WidgetMenu({
    widget,
    first,
-@@ -506,6 +510,10 @@ function WidgetMenu({
+@@ -504,8 +508,11 @@ function WidgetMenu({
+ }) {
+   useLightScheme(); // redraw when the light or dark scheme changes
    const { settings, update } = useLauncherSettings();
-   const info = WIDGET_INFO[widget.type];
+-  const info = WIDGET_INFO[widget.type];
    const look = lookOf(widget);
 +  const insets = useSafeAreaInsets();
 +  const { height: tall } = useWindowDimensions();
@@ -606,7 +608,7 @@ index 7f7533b..5b78efd 100644
    /** Whether this widget can be that wide and tall, and the page has room for it. */
    const canBe = (l: Look) => {
      const shape = shapeFor(widget.type, l);
-@@ -515,85 +523,80 @@ function WidgetMenu({
+@@ -515,85 +522,80 @@ function WidgetMenu({
      const shape = shapeFor(widget.type, l);
      if (shape) onResize(shape);
    };
@@ -733,7 +735,7 @@ index 7f7533b..5b78efd 100644
            </View>
          </PopIn>
        </View>
-@@ -1272,13 +1275,12 @@ const styles = StyleSheet.create({
+@@ -1272,13 +1274,12 @@ const styles = StyleSheet.create({
    },
    emptyText: { color: TEXT, ...type.item },
  
@@ -753,7 +755,7 @@ index 7f7533b..5b78efd 100644
  
  
    galleryHeader: {
-@@ -1289,11 +1291,8 @@ const styles = StyleSheet.create({
+@@ -1289,11 +1290,8 @@ const styles = StyleSheet.create({
      paddingBottom: 12,
    },
    galleryList: { paddingHorizontal: 16, gap: 16 },

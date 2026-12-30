@@ -187,7 +187,7 @@ def at_rest(most=60):
     return was
 def soft():
     """Search, a group, an app's menu and Settings: each opens, and closes to the very same home screen."""
-    b=Sheet('rec-soft',9); home(); a0=at_rest(); bk=lambda: sh('input keyevent KEYCODE_BACK')
+    b=Sheet('rec-soft',9); home(); tap(180,600); a0=at_rest(); bk=lambda: sh('input keyevent KEYCODE_BACK')
     def there_and_back(name,go,out=bk,back=a0,first=None):
         a=look(); go(); r=changes(24,2.5); [b.add(im,f'{name} {t:.1f}s') for t,im in pick(r,6)]; says(far(a,r[-1][1]),name+' opens'); out(); im=still(20,2,r[-1][1]); b.add(im,name+' closed'); says(not far(back,im),name+' closes to what was there before')
     there_and_back('Search',lambda: tap(180,658),lambda: (bk(),time.sleep(3),far(a0,look()) and bk()))

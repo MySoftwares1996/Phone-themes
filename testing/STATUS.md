@@ -2,16 +2,17 @@
 
 **30 Dec, 05:45 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
-**35 of 49 passed**, 0 failed, 4 repaired and to be tried again, 5 being tested, 5 waiting.
+**36 of 49 passed**, 0 failed, 5 repaired and to be tried again, 5 being tested, 3 waiting.
 
-- Now: Run rec7 on the virtual phone; then rec8 (rec7 and the new App Library opening): the second swipe and random use
-- Test version: rec7 (code of 30 Dec, 4:15 am), on one virtual phone
+- Now: Bulk run of rec9 on the virtual phone: soft, lock, recents, again, from_app, opening, switch, then 12 minutes of random use
+- Test version: rec9 (code of 30 Dec, 5:25 am), on one virtual phone
 
 ## Next steps
 
-1. Results of rec7
-2. Build rec8 with mk.sh (has the two new openings and the card that stays), run: half.sh 5556 rec8.apk recents again from_app opening, then stress.py 7 12
-3. No crash and no failure left: start android-apk.yml on this branch and send the owner its link at once
+1. Results of rec9 (log in r9.log): soft passed
+2. All passed: bash scripts/check.sh, start android-apk.yml on this branch, send the owner its link at once
+3. Owner’s yes on the softer look: git apply pending/softer-look.patch, check, send by air update once the new APK is installed
+4. Send the file TESTING.md
 
 ## Computer checks
 
@@ -20,9 +21,9 @@
 | C1 | Types, lint, all logic and page tests, app bundle | ✅ passed | 4:36 am, with the new App Library opening (30 Dec, 04:43 AM) |
 | C2 | Native code compiles for the test version | ✅ passed |  (30 Dec, 01:09 AM) |
 | C3 | Names under the Control Center’s buttons: none cut, every size | ✅ passed | seen with the owner’s buttons, with two pages, on a small screen |
-| C | A lakh of made-up uses: swipes, centres, button layouts, volume, recent apps, damaged settings, wallpapers, dates | ⬜ waiting |  |
-| C | Whole code read line by line; every fault found is repaired | ⬜ waiting |  |
-| C | Softer look (app menu, Search, widget menu, dock, glass edges) | ⬜ waiting |  |
+| C4 | A lakh of made-up uses: swipes, centres, button layouts, volume, recent apps, damaged settings, wallpapers, dates | ✅ passed | 30 Dec 5:20 am, all pass |
+| C5 | Whole code read line by line; every fault found is repaired | 🟡 repaired, try again | 14 faults repaired, among them quick swipes lost on a busy phone. Not read: StatusParts.kt |
+| C6 | Softer look (app menu, Search, widget menu, dock, glass edges) | ⬜ waiting | Waits for the owner’s yes on the touchable preview |
 
 ## Recent apps
 

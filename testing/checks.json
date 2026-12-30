@@ -1,10 +1,11 @@
 {
- "now": "Run rec7 on the virtual phone; then rec8 (rec7 and the new App Library opening): the second swipe and random use",
- "build": "rec7 (code of 30 Dec, 4:15 am), on one virtual phone",
+ "now": "Bulk run of rec9 on the virtual phone: soft, lock, recents, again, from_app, opening, switch, then 12 minutes of random use",
+ "build": "rec9 (code of 30 Dec, 5:25 am), on one virtual phone",
  "next": [
-  "Results of rec7",
-  "Build rec8 with mk.sh (has the two new openings and the card that stays), run: half.sh 5556 rec8.apk recents again from_app opening, then stress.py 7 12",
-  "No crash and no failure left: start android-apk.yml on this branch and send the owner its link at once"
+  "Results of rec9 (log in r9.log): soft passed",
+  "All passed: bash scripts/check.sh, start android-apk.yml on this branch, send the owner its link at once",
+  "Owner’s yes on the softer look: git apply pending/softer-look.patch, check, send by air update once the new APK is installed",
+  "Send the file TESTING.md"
  ],
  "groups": [
   {
@@ -35,22 +36,25 @@
      "note": "seen with the owner’s buttons, with two pages, on a small screen"
     },
     {
-     "id": "C",
+     "id": "C4",
      "what": "A lakh of made-up uses: swipes, centres, button layouts, volume, recent apps, damaged settings, wallpapers, dates",
      "how": "`npx jest --ci tests/lakh.test.ts tests/lakhNew.test.ts`",
-     "state": "wait"
+     "state": "pass",
+     "note": "30 Dec 5:20 am, all pass"
     },
     {
-     "id": "C",
+     "id": "C5",
      "what": "Whole code read line by line; every fault found is repaired",
      "how": "reading",
-     "state": "wait"
+     "state": "fixed",
+     "note": "14 faults repaired, among them quick swipes lost on a busy phone. Not read: StatusParts.kt"
     },
     {
-     "id": "C",
+     "id": "C6",
      "what": "Softer look (app menu, Search, widget menu, dock, glass edges)",
      "how": "`pending/softer-look.patch`, all 590 checks pass with it",
-     "state": "wait"
+     "state": "wait",
+     "note": "Waits for the owner’s yes on the touchable preview"
     }
    ]
   },

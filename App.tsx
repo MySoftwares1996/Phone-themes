@@ -218,7 +218,7 @@ function HomeScreen() {
         {/* Touch and hold on the empty space around the Search button and the bottom icons opens Settings too. */}
         {/* collapsable: without it Android drops this view (it draws nothing) and the taps with it. */}
         {/* Hidden from screen readers, which have "Open Settings": to them this would be a button with no name. */}
-        <Pressable accessible={false} importantForAccessibility="no" collapsable={false} style={StyleSheet.absoluteFill} onLongPress={openHelp} />
+        <Pressable accessible={false} focusable={false} importantForAccessibility="no" collapsable={false} style={StyleSheet.absoluteFill} onLongPress={openHelp} />
         <Animated.View pointerEvents="box-none" style={[styles.fill, stepped.icons]}>
         <Animated.View pointerEvents="box-none" style={[styles.fill, stepBack.icons]}>
         <Clear
