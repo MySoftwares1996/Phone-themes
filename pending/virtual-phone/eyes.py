@@ -1,0 +1,142 @@
+"""Works the phone by the names on its screen (Eyes.java reads them, a second a time) with the finger and the eye of vp.py.
+eyes.py                      prints what is on the screen, one line each: place, what it is, its name
+eyes.py press:Name wait:Name hold:Name back home see:label …   does these steps, one picture after each step with a label"""
+import os, re, select, subprocess, sys, time
+import vp
+from vp import *
+P='com.phonethemes.launcher'
+class Node:
+    def __init__(s,f):
+        s.l,s.t,s.r,s.b=map(int,f[1:5]); s.flags,s.cls,s.state,s.desc,s.text=f[5:10]; s.x,s.y=(s.l+s.r)/2/D,(s.t+s.b)/2/D
+    name=property(lambda s: s.desc or s.text); on=property(lambda s: 'X' in s.flags or 'on' in s.state.lower().split()); can=property(lambda s: 'c' in s.flags or 'l' in s.flags or 'e' in s.flags)
+    off=property(lambda s: 'd' in s.flags)
+    def __repr__(s): return f"{s.l//3:4d} {s.t//3:4d} {s.r//3:4d} {s.b//3:4d} {s.flags} {s.cls:10.10s} {s.state} | {s.desc} | {s.text}"
+class Reader:
+    p=None; got=b''
+    def start(s):
+        if s.p: s.p.kill()
+        s.p=subprocess.Popen(ADB+['shell','CLASSPATH=/data/local/tmp/eyes.dex app_process / Eyes 2>/dev/null'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,bufsize=0); s.got=b''; s.line(60)
+    def line(s,most):
+        """The next line. (Read by hand: what lies in Python's own buffer, `select` does not see.)"""
+        end=time.time()+most
+        while b'\n' not in s.got:
+            if not select.select([s.p.stdout],[],[],max(0,end-time.time()))[0]: raise TimeoutError('the eye does not answer')
+            more=os.read(s.p.stdout.fileno(),65536)
+            if not more: raise EOFError('the eye is gone')
+            s.got+=more
+        r,s.got=s.got.split(b'\n',1); return r.decode(errors='replace').rstrip('\r')
+    def read(s,which='all'):
+        for go in range(3):
+            try:
+                if not s.p or s.p.poll() is not None: s.start()
+                s.p.stdin.write((which+'\n').encode()); w,n=[],[]
+                while True:
+                    f=s.line(60).split('\t')
+                    if f[0]=='end': return w,n
+                    if f[0]=='w': w.append(f[1:])
+                    elif f[0]=='n' and len(f)>=10: n.append(Node(f))
+            except (TimeoutError,EOFError,BrokenPipeError,ValueError) as e: print('eye:',e,flush=True); s.p.kill(); s.p=None
+        return [],[]
+R=Reader()
+def names(which='all'): return R.read(which)[1]
+def is_it(n,what):
+    """'Name': one of its names is that. '~words': a pattern somewhere in them."""
+    if what.startswith('~'): return any(re.search(what[1:],v) for v in (n.desc,n.text))
+    return what in (n.desc,n.text)
+def find(what,ns=None,last=True):
+    """The one that can be pressed before one that only says it, the topmost window first, the last drawn first."""
+    ns=names() if ns is None else ns; h=[n for n in ns if is_it(n,what) and n.r>n.l and n.b>n.t]; c=[n for n in h if n.can]
+    return (c or h)[-1 if last else 0] if h else None
+def wait(what,most=40):
+    """Until one of these names (a list, or one) is there: its node, else None."""
+    t=time.time(); w=[what] if isinstance(what,str) else what
+    while True:
+        ns=names()
+        for x in w:
+            n=find(x,ns)
+            if n: return n
+        if time.time()-t>most: return None
+        time.sleep(.3)
+def gone(what,most=25):
+    t=time.time()
+    while time.time()-t<most:
+        if not find(what): return True
+        time.sleep(.3)
+    return False
+def rested(what,most=40):
+    """As wait, but where it stands still."""
+    n=wait(what,most)
+    for _ in range(12):
+        if not n: return None
+        time.sleep(.25); m=find(what)
+        if m and (m.l,m.t)==(n.l,n.t): return m
+        n=m or wait(what,5)
+    return n
+def press(what,then=None,most=40,tries=3):
+    """A finger on the thing of that name; with `then`: until that is there (a busy phone misses a tap now and then)."""
+    n=rested(what,most)
+    if not n: raise LookupError(f'not there: {what}')
+    for go in range(tries):
+        tap(min(max(n.x,2),358),min(max(n.y,2),788))
+        if then is None: return n
+        g=wait(then,18)
+        if g: return g
+        n=find(what) or n
+    raise LookupError(f'{what} does not lead to {then}')
+def hold_on(what,then=None,most=40,tries=3):
+    n=rested(what,most)
+    if not n: raise LookupError(f'not there: {what}')
+    for go in range(tries):
+        put(n.x,n.y); time.sleep(3.2); up()
+        if then is None: return n
+        g=wait(then,18)
+        if g: return g
+    raise LookupError(f'{what} held does not lead to {then}')
+def scroll_to(what,turns=10,y0=600,y1=250,top=90,foot=700):
+    """Moves the page up until that is on it, clear of its edges."""
+    for k in range(turns):
+        n=find(what)
+        if n and top<n.y<foot: return n
+        drag(180,y0,180,y1,700,250); time.sleep(1.2)
+    return find(what)
+def go_to(*way,most=40):
+    """Rows of the pages of Settings one after another, wherever they stand on the page."""
+    for w in way:
+        if not wait(w,6): scroll_to(w)
+        n=scroll_to(w); press(w,most=most); time.sleep(1.2)
+def back(): sh('input keyevent KEYCODE_BACK')
+def go_home(): sh('input keyevent KEYCODE_WAKEUP; input keyevent KEYCODE_HOME')
+def says(ok,what,more=''): print(f'{time.time()-T0:5.0f}s','PASS' if ok else 'FAIL',what,more,flush=True); FAILS.append(what) if not ok else None; return ok
+FAILS=[]
+def top(): return sh('dumpsys window | grep -m1 mCurrentFocus').split('u0 ')[-1].rstrip('}')
+def kept(key):
+    """What the launcher has stored under that name."""
+    import html, json
+    m=re.search(rf'name="setting:{re.escape(key)}">([^<]*)<',sh(f'cat /data/data/{P}/shared_prefs/launcher_kit.xml'))
+    if not m: return None
+    v=html.unescape(m.group(1))
+    try: return json.loads(v)
+    except ValueError: return v
+def until(what,most=20,every=.5):
+    t=time.time()
+    while time.time()-t<most:
+        v=what()
+        if v: return v
+        time.sleep(every)
+    return what()
+if __name__=='__main__':
+    if len(sys.argv)<2:
+        w,ns=R.read(); [print('window',x) for x in w]; [print(n) for n in ns]; sys.exit()
+    b=Sheet('eyes',6)
+    for a in sys.argv[1:]:
+        k,_,v=a.partition(':')
+        if k=='press': press(v)
+        elif k=='hold': hold_on(v)
+        elif k=='wait': print(wait(v))
+        elif k=='go': go_to(*v.split('>'))
+        elif k=='back': back()
+        elif k=='home': go_home()
+        elif k=='see': b.add(still(),v)
+        elif k=='names': [print(n) for n in names() if n.name]
+        elif k=='sleep': time.sleep(float(v))
+    b.p and b.save()

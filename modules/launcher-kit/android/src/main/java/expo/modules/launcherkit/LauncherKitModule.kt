@@ -353,6 +353,12 @@ class LauncherKitModule : Module() {
       }
     }
 
+    /** The size of one of those copies, and where the faces in it are. */
+    AsyncFunction("lookAtPhotoAsync") { from: String -> PhotoFrame.look(Uri.parse(from)) }
+
+    /** A part of one (left, top, width, height as shares of it) as a file of its own, `most` pixels long at the most. */
+    AsyncFunction("cutPhotoAsync") { from: String, box: List<Double>, blur: Boolean, most: Int -> PhotoFrame.cut(context, Uri.parse(from), box, blur, most) }
+
     // Home button / gesture bar pressed: the home screen goes back to its first page.
     OnNewIntent { intent ->
       val page = intent.getStringExtra(RecentApps.PAGE)

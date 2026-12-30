@@ -7,6 +7,7 @@ export type WidgetType =
   | 'weather'
   | 'calendar'
   | 'music'
+  | 'photos'
   | 'battery'
   | 'suggested'
   | 'notes'
@@ -79,6 +80,13 @@ export const WIDGET_INFO: Record<
     icon: 'musical-notes',
     color: '#FF375F',
     sizes: ['small', 'medium'],
+  },
+  photos: {
+    name: 'Photos',
+    description: 'Your own photos, one after the other.',
+    icon: 'images',
+    color: '#00A79D',
+    sizes: ['small', 'medium', 'large'],
   },
   battery: {
     name: 'Battery',
@@ -303,13 +311,13 @@ export function removeIcon(list: PlacedWidget[], id: string, packageName: string
 
 const KEY = 'homeWidgets';
 
-/** Whether the widget holds something the person typed or picked (a note, a countdown), which removing it deletes. */
+/** Whether the widget holds something the person typed or picked (a note, a countdown, photos), which removing it deletes. */
 export function holdsWriting(id: string): boolean {
   try {
     const raw = LauncherKit?.getSetting(`note:${id}`);
     if (!raw) return false;
-    const saved = JSON.parse(raw) as string | { title?: string; date?: string };
-    return typeof saved === 'string' ? !!saved.trim() : !!(saved.title?.trim() || saved.date);
+    const saved = JSON.parse(raw) as string | { title?: string; date?: string; ids?: string[] };
+    return typeof saved === 'string' ? !!saved.trim() : !!(saved.title?.trim() || saved.date || saved.ids?.length);
   } catch {
     return false;
   }

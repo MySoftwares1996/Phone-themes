@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Animated, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -30,7 +30,10 @@ type Question = {
   onGone?: () => void;
 };
 
-let asked: (Question & { id: number }) | null = null;
+/** A whole page in a question's place, over everything there, until it calls `close`. */
+type Page = { draw: (close: () => void) => ReactNode; onGone: () => void };
+
+let asked: ((Question | Page) & { id: number }) | null = null;
 let count = 0;
 const listeners = new Set<() => void>();
 const subscribe = (l: () => void) => {
@@ -42,6 +45,11 @@ function put(next: typeof asked) {
   listeners.forEach((l) => l());
 }
 export const askChoice = (question: Question) => put({ ...question, id: ++count });
+export const askPage = (draw: Page['draw'], onGone: () => void) => {
+  // Everything it could be drawn in was left meanwhile.
+  if (places.length) put({ draw, onGone, id: ++count });
+  else onGone();
+};
 const closeChoice = () => {
   const was = asked;
   put(null);
@@ -125,7 +133,9 @@ export function ChoiceSheet() {
       closeChoice();
     };
   }, [me]);
-  return question ? <Sheet key={question.id} question={question} /> : null;
+  if (!question) return null;
+  if ('draw' in question) return <Fragment key={question.id}>{question.draw(closeChoice)}</Fragment>;
+  return <Sheet key={question.id} question={question} />;
 }
 
 /** A row that shows the choice in use; a tap brings up the others on a sheet. */

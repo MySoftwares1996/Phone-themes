@@ -2,12 +2,13 @@ import type { ReactNode } from 'react';
 
 import { LauncherKit } from '../../../modules/launcher-kit';
 import { controlCenter } from '../../controlcenter/native';
+import { canLock } from '../../doubleTap';
 import { LightOrDark } from './FirstPage';
 import { useOpenPage, type SettingsPage } from './nav';
 import { BankSwitch } from './service';
 import { Card, Footer, Row, TINTS, type IconName } from './ui';
 
-type Needs = 'lock' | 'control' | 'charging' | 'statusBar' | 'appsOpen' | 'screenSpeed' | 'batterySize' | 'blackBar';
+type Needs = 'lock' | 'control' | 'charging' | 'statusBar' | 'appsOpen' | 'screenSpeed' | 'batterySize' | 'blackBar' | 'canLock';
 type Entry = {
   title: string;
   /** Other words a person might type for it. */
@@ -41,11 +42,12 @@ const ENTRIES: (Entry | Here)[] = [
   { title: 'Home screen', words: 'icons shape size colour color font', page: 'home', icon: 'home', tint: TINTS.blue },
   { title: 'Bottom icons', words: 'dock apps', page: 'dock', icon: 'ellipsis-horizontal', tint: TINTS.green, where: HOME },
   { title: 'Search bar', words: 'button', page: 'home', icon: 'search', tint: TINTS.grey, where: HOME },
+  { title: 'Double tap to lock', words: 'sleep off twice', page: 'home', icon: 'lock-closed', tint: TINTS.dark, where: HOME, needs: 'canLock' },
   { title: 'App drawer', words: 'library all apps grid rows columns suggested suggestions', page: 'drawer', icon: 'apps', tint: TINTS.cyan, where: HOME },
-  { title: 'Hidden apps', words: 'hide secret', page: 'hidden', icon: 'eye-off', tint: TINTS.dark, where: 'App drawer' },
+  { title: 'Hidden apps', words: 'hide secret folder fingerprint lock', page: 'hidden', icon: 'eye-off', tint: TINTS.dark, where: 'App drawer' },
   { title: 'Recent apps', words: 'recents switcher lock hide content close all', page: 'recents', icon: 'copy', tint: TINTS.violet, where: HOME },
   { title: 'Work screen', words: 'office hours saturday', page: 'work', icon: 'briefcase', tint: TINTS.teal, where: HOME },
-  { title: 'Widgets', words: 'add glass style dark', page: 'widgets', icon: 'grid', tint: TINTS.orange },
+  { title: 'Widgets', words: 'add glass style dark photos', page: 'widgets', icon: 'grid', tint: TINTS.orange },
   { title: 'Lock screen', words: 'clock font colour color wallpaper shuffle torch camera customize', page: 'lock', icon: 'lock-closed', tint: TINTS.violet, needs: 'lock' },
   { title: 'Lock screen notifications', words: 'privacy hide words music player', page: 'lockNotes', icon: 'notifications', tint: TINTS.red, where: LOCK, needs: 'lock' },
   { title: 'Emergency card', words: 'sos blood contact', page: 'emergency', icon: 'medkit', tint: TINTS.red, where: LOCK, needs: 'lock' },
@@ -95,6 +97,7 @@ export function SettingsFound({ query }: { query: string }) {
     screenSpeed: !!LauncherKit?.applyScreenSpeed,
     batterySize: !!LauncherKit?.supportsBatterySize?.(),
     blackBar: !!LauncherKit?.supportsBlackBar?.(),
+    canLock: canLock(),
   });
   if (!found.length) return <Footer>Nothing found. Try another word.</Footer>;
   return (

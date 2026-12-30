@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { LauncherKit, type InstalledApp } from '../../../modules/launcher-kit';
 import { dockShortcuts } from '../../apps';
+import { canLock } from '../../doubleTap';
 import { Resizing } from '../../design/Fading';
 import { Text } from '../../design/systemFont';
 import { space } from '../../design/tokens';
@@ -27,7 +28,7 @@ import { AppList, SmallIcon } from './AppList';
 import { Choice } from './choice';
 import { Go } from './Go';
 import { useClosePage } from './nav';
-import { OneMoreStep, SERVICE, useService } from './service';
+import { OneMoreStep, openService, SERVICE, useService } from './service';
 import { SlideRow } from './SlideRow';
 import { Card, Footer, Row, SwitchRow, TINTS } from './ui';
 
@@ -88,6 +89,7 @@ function IconPreview() {
 /** Settings → Home screen. */
 export function HomeSettings() {
   const { settings, update } = useLauncherSettings();
+  const [service] = useService();
   const shape = (s: HomeOptions['iconShape']) => (
     <View style={[local.shape, { borderRadius: 36 * CORNER[s] }]}>{s === 'system' && <Ionicons name="logo-android" size={20} color="#FFFFFF" />}</View>
   );
@@ -126,6 +128,20 @@ export function HomeSettings() {
           value={settings.searchBar || !settings.appDrawer}
           onValueChange={(searchBar) => update({ searchBar })}
         />
+        {canLock() && (
+          <SwitchRow
+            title="Double tap to lock"
+            subtitle="Tap an empty place twice"
+            icon="lock-closed"
+            tint={TINTS.dark}
+            value={settings.doubleTapLock}
+            onValueChange={(doubleTapLock) => {
+              update({ doubleTapLock });
+              if (doubleTapLock && !service) openService();
+            }}
+          />
+        )}
+        {canLock() && settings.doubleTapLock && !service && <OneMoreStep />}
       </Card>
       <Card icons>
         <Go page="drawer" title="App drawer" value={onOff(settings.appDrawer)} icon="apps" tint={TINTS.cyan} />
@@ -219,6 +235,16 @@ export function HiddenApps() {
     <AppList
       ticks
       note="Ticked apps are left out of the app drawer and search. They stay on the phone."
+      before={
+        <Card>
+          <SwitchRow
+            title="Hidden folder"
+            subtitle="At the end of the app drawer. Opens with your fingerprint or screen lock"
+            value={settings.hiddenFolder}
+            onValueChange={(hiddenFolder) => update({ hiddenFolder })}
+          />
+        </Card>
+      }
       chosen={settings.hidden}
       onPress={(pkg) => update({ hidden: settings.hidden.includes(pkg) ? settings.hidden.filter((p) => p !== pkg) : [...settings.hidden, pkg] })}
     />

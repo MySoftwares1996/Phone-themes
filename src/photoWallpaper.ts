@@ -1,8 +1,10 @@
 import { requireOptionalNativeModule } from 'expo';
+import { Dimensions } from 'react-native';
 
 import { LauncherKit } from '../modules/launcher-kit';
 import { loadScreens, saveScreens } from './lockscreen/config';
 import { noted } from './support/errorLog';
+import { boxForFaces, WHOLE, type Box, type Cut } from './wallpaper/framing';
 
 type Files = {
   documentDirectory: string;
@@ -115,34 +117,48 @@ async function choose(fs: Files, app: string, many: boolean): Promise<string[]> 
 
 export type Where = 'both' | 'lock' | 'home';
 
+/** Asks what is to be seen of a photo: null when that was closed, undefined to use the photo as it is. */
+export type AskCut = (photo: string) => Promise<Cut | null | undefined>;
+
+/** The longest side of a photo that fills the screen, and of one on a widget (pixels). */
+const SCREEN = 2600;
+const WIDGET_SIDE = 1600;
+/** A part of a photo as a file of its own; the photo itself where the app cannot do that. */
+const part = async (photo: string, box: Box, blur: boolean, most = SCREEN) => (await LauncherKit?.cutPhotoAsync?.(photo, box, blur, most)) || photo;
+
 /**
  * Lets the person pick a photo for the home screen, the lock screen or both; null when nothing was picked. Each keeps
  * a file of its own. `old` (the home screen's until now) is removed when it gets another. `app`: the gallery to open.
  */
-export async function pickPhoto(where: Where, old: string, app = ''): Promise<{ home?: string; lock?: string } | null> {
+export async function pickPhoto(where: Where, old: string, app = '', ask?: AskCut): Promise<{ home?: string; lock?: string } | null> {
   const fs = files();
   if (!fs || !canUsePhoto()) return null;
   const [picked] = await choose(fs, app, false);
-  return picked ? copied(fs, picked, where, old) : null;
+  if (!picked) return null;
+  const cut = await ask?.(picked);
+  if (cut === null) return null;
+  if (!cut) return copied(fs, picked, picked, where, old);
+  const sharp = await part(picked, cut.box, false);
+  return copied(fs, cut.blur ? await part(picked, cut.box, true) : sharp, sharp, where, old);
 }
 
 /** The same for a photo that the launcher has already. */
 export async function copyPhoto(from: string, where: Where, old: string) {
   const fs = files();
-  return fs ? copied(fs, from, where, old) : null;
+  return fs ? copied(fs, from, from, where, old) : null;
 }
 
-async function copied(fs: Files, picked: string, where: Where, old: string) {
+async function copied(fs: Files, home: string, lock: string, where: Where, old: string) {
   // A new name each time, so the old picture is not shown from memory.
-  const copy = async (name: string) => {
+  const copy = async (from: string, name: string) => {
     const to = folderOf(fs) + name;
-    await fs.copyAsync({ from: picked, to });
+    await fs.copyAsync({ from, to });
     return to;
   };
   const got: { home?: string; lock?: string } = {};
-  if (where !== 'home') got.lock = picked.includes('/lock_photo') ? picked : await copy(`kept_${Date.now()}.jpg`);
+  if (where !== 'home') got.lock = lock.includes('/lock_photo') ? lock : await copy(lock, `kept_${Date.now()}.jpg`);
   if (where !== 'lock') {
-    got.home = await copy(`wallpaper-${Date.now()}`);
+    got.home = await copy(home, `wallpaper-${Date.now()}`);
     if (old) await fs.deleteAsync(old, { idempotent: true });
   }
   return got;
@@ -150,10 +166,12 @@ async function copied(fs: Files, picked: string, where: Where, old: string) {
 
 /** Photos among the wallpapers that take turns: files of their own, for the home and the lock screen alike. */
 const TURN = 'turn-';
+/** Those of a widget: its id follows. */
+const WIDGET = 'widget-';
 
-async function turnCopy(fs: Files, from: string) {
+async function ownCopy(fs: Files, kind: string, from: string) {
   newest = Math.max(Date.now(), newest + 1);
-  const to = `${folderOf(fs)}${TURN}${newest}`;
+  const to = `${folderOf(fs)}${kind}${newest}`;
   await fs.copyAsync({ from, to });
   return to;
 }
@@ -161,26 +179,61 @@ async function turnCopy(fs: Files, from: string) {
 /** One that is up already joins them. */
 export async function copyTurnPhoto(from: string): Promise<string | null> {
   const fs = files();
-  return fs ? turnCopy(fs, from) : null;
+  return fs ? ownCopy(fs, TURN, from) : null;
 }
 
-/** More photos for them, picked by the person in the gallery `app`, in that order; none when it was closed. */
-export async function pickTurnPhotos(app = ''): Promise<string[]> {
+/** A photo is wider than the phone: cut so that the faces in it are seen, where the middle alone would miss them. */
+async function facesInView(photo: string) {
+  try {
+    const look = await LauncherKit?.lookAtPhotoAsync?.(photo);
+    const box = look && boxForFaces(look, Dimensions.get('window'));
+    return box ? await part(photo, box, false) : photo;
+  } catch (e) {
+    noted('photo wallpaper')(e);
+    return photo;
+  }
+}
+
+/**
+ * More photos for them, picked by the person in the gallery `app`, in that order; none when it was closed. A single one is
+ * moved and zoomed by hand (`ask`).
+ */
+export async function pickTurnPhotos(app = '', ask?: AskCut): Promise<string[]> {
+  const fs = files();
+  if (!fs) return [];
+  const picked = await choose(fs, app, true);
+  const got: string[] = [];
+  if (picked.length === 1 && ask) {
+    const cut = await ask(picked[0]);
+    if (cut === null) return [];
+    if (cut) return [await ownCopy(fs, TURN, await part(picked[0], cut.box, false))];
+  }
+  for (const photo of picked) got.push(await ownCopy(fs, TURN, await facesInView(photo)));
+  return got;
+}
+
+/** Photos for the widget `id`, whole, no larger than a page shows them. */
+export async function pickWidgetPhotos(id: string, app = ''): Promise<string[]> {
   const fs = files();
   if (!fs) return [];
   const got: string[] = [];
-  for (const picked of await choose(fs, app, true)) got.push(await turnCopy(fs, picked));
+  for (const photo of await choose(fs, app, true)) got.push(await ownCopy(fs, `${WIDGET}${id}-`, await part(photo, WHOLE, false, WIDGET_SIDE)));
   return got;
 }
 
 /** Those that have no turn any more, on the home screen (`home`) or on any saved lock screen. */
-export async function clearTurnPhotos(home: string[]) {
+export const clearTurnPhotos = (home: string[]) => clear(TURN, () => [...home, ...loadScreens().screens.flatMap((s) => s.several.ids)]);
+
+/** Those of the widget `id` that it does not show any more. */
+export const clearWidgetPhotos = (id: string, inUse: string[] = []) => clear(`${WIDGET}${id}-`, () => inUse);
+
+async function clear(kind: string, used: () => string[]) {
   const fs = files();
   if (!fs?.readDirectoryAsync) return;
   const folder = folderOf(fs);
   const names = (await fs.readDirectoryAsync(folder)) ?? [];
-  const inUse = [...home, ...loadScreens().screens.flatMap((s) => s.several.ids)];
+  const inUse = used();
   for (const name of names) {
-    if (name.startsWith(TURN) && !inUse.some((f) => f.endsWith(`/${name}`))) await fs.deleteAsync(folder + name, { idempotent: true });
+    if (name.startsWith(kind) && !inUse.some((f) => f.endsWith(`/${name}`))) await fs.deleteAsync(folder + name, { idempotent: true });
   }
 }

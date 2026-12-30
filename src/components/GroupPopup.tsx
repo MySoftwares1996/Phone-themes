@@ -24,6 +24,7 @@ export function GroupPopup({
   onOpened,
   onScrolled,
   inset,
+  shade,
 }: {
   group: AppGroup;
   onClose: () => void;
@@ -31,11 +32,15 @@ export function GroupPopup({
   onScrolled: (y: number) => void;
   /** Room for the clock and the gesture bar, where the drawer reaches them. */
   inset?: { top: number; bottom: number };
+  /** Over a light page, which is darkened for it. */
+  shade?: boolean;
 }) {
   const { width } = useWindowDimensions();
   const { settings, update } = useLauncherSettings();
   const columns = settings.groupColumns;
   const tile = Math.min(ICON_DP[settings.iconSize], Math.floor((width - space.xl * 2) / columns) - space.lg);
+  const title = group.title ?? group.name;
+  const named = group.title !== undefined && !group.locked;
   // Where its group is; the same place on the way back.
   const [away] = useState(fingerAway);
   const come = use(Arrival);
@@ -47,18 +52,18 @@ export function GroupPopup({
   return (
     <View style={[styles.fill, inset && { paddingTop: inset.top + space.lg, paddingBottom: inset.bottom + space.lg }]}>
       {/* Over the search field and the clock as well: their edge would show. */}
-      <Animated.View style={[StyleSheet.absoluteFill, styles.above, styles.scrim, come && { opacity: come }]} />
+      <Animated.View style={[StyleSheet.absoluteFill, styles.above, shade ? styles.shade : styles.scrim, come && { opacity: come }]} />
       <Pressable accessibilityRole="button" accessibilityLabel="All groups" onPress={onClose} style={[StyleSheet.absoluteFill, styles.above]} />
       <Animated.View style={[styles.hold, grows]} pointerEvents="box-none">
       {/* Suggestions and Recently Added fill themselves: they keep their names. */}
       <Pressable
-        disabled={group.title === undefined}
+        disabled={!named}
         accessibilityRole="header"
-        accessibilityLabel={group.title === undefined ? group.name : `Rename ${group.title}`}
+        accessibilityLabel={named ? `Rename ${title}` : title}
         onPress={() => showRename(group.name)}
       >
         <Text numberOfLines={1} style={styles.title}>
-          {group.title === undefined ? group.name : `${group.title} ✎`}
+          {named ? `${title} ✎` : title}
         </Text>
       </Pressable>
       <View style={styles.box}>
@@ -101,6 +106,7 @@ const styles = StyleSheet.create({
   // Dark whatever the phone's theme: the app names are white.
   above: { top: -240 },
   scrim: { backgroundColor: 'rgba(8,8,16,0.28)' },
+  shade: { backgroundColor: 'rgba(8,8,16,0.8)' },
   title: { ...type.title, color: '#FFFFFF', textAlign: 'center', marginBottom: space.md },
   // As tall as its apps need, up to the screen; only then does it scroll.
   box: { flexShrink: 1, borderRadius: radius.large, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.17)', boxShadow: 'inset 0px 2px 3px -1.5px rgba(255,255,255,0.31), 0px 22px 60px rgba(0,0,0,0.2)' },

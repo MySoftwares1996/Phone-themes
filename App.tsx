@@ -8,6 +8,7 @@ import { BarWords } from './src/design/BarWords';
 
 import { LauncherKit } from './modules/launcher-kit';
 import { dockShortcuts } from './src/apps';
+import { useDoubleTap } from './src/doubleTap';
 import { editorAsked, editorPending } from './src/lockscreen/config';
 import { AppDrawer } from './src/components/AppDrawer';
 import { Dock } from './src/components/Dock';
@@ -63,6 +64,7 @@ function HomeScreen() {
   useIconPreload(apps);
   // Hidden apps are left out of the app drawer, search and the widgets; the bottom icons keep what was chosen for them.
   const shownApps = useMemo(() => apps.filter((a) => !settings.hidden.includes(a.packageName)), [apps, settings.hidden]);
+  const hiddenApps = useMemo(() => (settings.hiddenFolder ? apps.filter((a) => settings.hidden.includes(a.packageName)) : []), [apps, settings.hidden, settings.hiddenFolder]);
   const updates = useOtaUpdates();
   const [helpOpen, setHelpOpen] = useState(false);
   const openHelp = useCallback(() => setHelpOpen(true), []);
@@ -136,6 +138,7 @@ function HomeScreen() {
   });
   const { controller: drawerController, hide: hideDrawer } = drawer;
   const stepBack = useStepBack(drawerController.translateY);
+  const doubleTap = useDoubleTap();
   // Covered widgets stop their timers: once the app drawer is there, and until it has gone.
   const widgetsShown = !drawer.covers;
 
@@ -238,7 +241,7 @@ function HomeScreen() {
         {/* Touch and hold on the empty space around the Search button and the bottom icons opens Settings too. */}
         {/* collapsable: without it Android drops this view (it draws nothing) and the taps with it. */}
         {/* Hidden from screen readers, which have "Open Settings": to them this would be a button with no name. */}
-        <Pressable accessible={false} focusable={false} importantForAccessibility="no" collapsable={false} style={StyleSheet.absoluteFill} onLongPress={openHelp} />
+        <Pressable accessible={false} focusable={false} importantForAccessibility="no" collapsable={false} style={StyleSheet.absoluteFill} onPress={doubleTap} android_disableSound onLongPress={openHelp} />
         <Animated.View pointerEvents="box-none" style={[styles.fill, stepped.icons]}>
         <StepsBack sheet={drawerController} pointerEvents="box-none" style={[styles.fill, stepBack.icons]}>
         <Clear
@@ -286,6 +289,7 @@ function HomeScreen() {
         blurTarget={homeRef}
         glow={glow}
         apps={shownApps}
+        hidden={hiddenApps}
         available={available}
         onClose={drawer.hide}
         onSearch={openSearch}

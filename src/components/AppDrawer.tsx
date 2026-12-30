@@ -20,6 +20,7 @@ import { Clear } from '../design/SafeArea';
 import type { InstalledApp } from '../../modules/launcher-kit';
 import { groupApps, type AppGroup } from '../appGroups';
 import { groupTitle, useGroupConfig, useGroupMoves } from '../appMenu';
+import { HIDDEN, hiddenGroup, mayOpenHidden } from '../hiddenApps';
 import { useBackLayer } from '../backStack';
 import { over } from '../design/blend';
 import { SOFT_SCROLL } from '../design/softScroll';
@@ -52,6 +53,8 @@ type Props = {
   /** The App Library's colours over that, from the top down. */
   glow: Glow;
   apps: InstalledApp[];
+  /** Those kept out of it, for the locked folder at its end; none where there is to be no such folder. */
+  hidden: InstalledApp[];
   available: boolean;
   onClose: () => void;
   /** Opens the search screen. */
@@ -138,7 +141,7 @@ const GONE_MS = 900;
 type Entry = InstalledApp | AppGroup;
 
 /** Every app on the phone, as one A to Z grid or in App Library groups, with a way to search when that is on. */
-export const AppDrawer = memo(function AppDrawer({ open, controller, blurTarget, glow, apps, available, onClose, onSearch, covered }: Props) {
+export const AppDrawer = memo(function AppDrawer({ open, controller, blurTarget, glow, apps, hidden, available, onClose, onSearch, covered }: Props) {
   const { settings } = useLauncherSettings();
   const [groupName, setGroupName] = useState<string | null>(null);
   const [listHeight, setListHeight] = useState(0);
@@ -208,20 +211,23 @@ export const AppDrawer = memo(function AppDrawer({ open, controller, blurTarget,
       sub.remove();
     };
   }, [open, library]);
+  const secret = useMemo(() => hiddenGroup(hidden), [hidden]);
   const groups = useMemo(() => {
-    if (!library) return [];
+    const last = secret ? [secret] : [];
+    if (!library) return last;
     const special = [
       { name: 'Suggestions', apps: settings.suggestions ? appsOf(getOpenedApps(), apps).slice(0, 7) : [] },
       { name: 'Recently Added', apps: appsOf(recentlyAdded(apps), apps) },
     ];
     // In every box the most opened app comes first.
-    return [...special, ...groupApps(apps, moves, groupConfig.custom).map((g) => ({ ...g, title: groupTitle(g.name, groupConfig) }))].filter((g) => g.apps.length > 0).map((g) => ({ ...g, apps: byUse(g.apps) }));
+    const boxes = [...special, ...groupApps(apps, moves, groupConfig.custom).map((g) => ({ ...g, title: groupTitle(g.name, groupConfig) }))].filter((g) => g.apps.length > 0).map((g) => ({ ...g, apps: byUse(g.apps) }));
+    return [...boxes, ...last];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [library, apps, round, settings.suggestions, moves, groupConfig]);
+  }, [library, apps, secret, round, settings.suggestions, moves, groupConfig]);
   const group = groups.find((g) => g.name === groupName);
   // An open group is a box over the groups, which stay where they were.
   const showGroups = library;
-  const popup = showGroups ? group : undefined;
+  const popup = group;
   const box = useComing(!!popup);
   // On its way back into its place it is still drawn.
   const [drawn, setDrawn] = useState(popup);
@@ -232,8 +238,8 @@ export const AppDrawer = memo(function AppDrawer({ open, controller, blurTarget,
   }, [box.value]);
   // The clock's own strip goes while a group is open: it would lie lighter over the shade.
   const shown = useMemo(() => box.value.interpolate({ inputRange: [0, 1], outputRange: [1, 0], extrapolate: 'clamp' }), [box.value]);
-  // The last app of the open group was moved away: back to the groups.
-  if (groupName !== null && groups.length > 0 && !group) {
+  // The last app of the open group was moved away: back to the groups. (While the apps are still being read there are none.)
+  if (groupName !== null && !group && (groups.length > 0 || !library)) {
     setGroupName(null);
     setAtTop(false);
   }
@@ -252,6 +258,20 @@ export const AppDrawer = memo(function AppDrawer({ open, controller, blurTarget,
     },
     [topGesture],
   );
+  const openGroup = useCallback(
+    async (name: string) => {
+      // The drawer may have been closed while the phone asked.
+      if (name !== HIDDEN || ((await mayOpenHidden()) && controller.isOpen)) goTo(name);
+    },
+    [goTo, controller],
+  );
+  // Left open, it is locked again once something else is in front, or the phone is off.
+  const unlocked = groupName === HIDDEN;
+  useEffect(() => {
+    if (!unlocked) return;
+    const sub = AppState.addEventListener('change', (s) => s === 'background' && goTo(null));
+    return () => sub.remove();
+  }, [unlocked, goTo]);
   // Dark, it is a round-cornered sheet as it rises, and fills the screen to its edges once it is up.
   const lip = seamless ? LIP : 0;
   const fade = searchOnTop ? insets.top : insets.top + space.xl;
@@ -269,10 +289,10 @@ export const AppDrawer = memo(function AppDrawer({ open, controller, blurTarget,
         </Animated.View>
       ) : (
         <Animated.View style={[styles.half, unfold.cell(index)]}>
-          <GroupCard group={item} onOpenGroup={goTo} onOpened={onClose} />
+          <GroupCard group={item} onOpenGroup={openGroup} onOpened={onClose} />
         </Animated.View>
       ),
-    [columns, rowHeight, tile, onClose, goTo, unfold],
+    [columns, rowHeight, tile, onClose, openGroup, unfold],
   );
   useBackLayer(open && !!group, () => goTo(null));
   useEffect(() => topGesture.setOnLeftTop(() => setAtTop(false)), [topGesture]);
@@ -344,11 +364,24 @@ export const AppDrawer = memo(function AppDrawer({ open, controller, blurTarget,
                   onScrollEndDrag={(e) => onListSettled(e.nativeEvent.contentOffset.y)}
                   onMomentumScrollEnd={(e) => onListSettled(e.nativeEvent.contentOffset.y)}
                   renderItem={renderItem}
+                  ListFooterComponent={
+                    !library && secret ? (
+                      <Pressable accessibilityRole="button" accessibilityLabel="Unlock your hidden apps" onPress={() => openGroup(HIDDEN)} style={[styles.secret, { backgroundColor: light ? ink.a(0.08) : 'rgba(255,255,255,0.16)' }]}>
+                        <Ionicons name="lock-closed" size={17} color={theme.colors.text} />
+                        <Text style={[styles.secretText, { color: theme.colors.text }]}>Hidden apps</Text>
+                      </Pressable>
+                    ) : undefined
+                  }
                   contentContainerStyle={[styles.list, { paddingTop: topPad, paddingBottom: bottomPad }]}
                 />
               </Animated.View>
                 <Comes open={!!popup} of={box}>
-                  {drawn && <GroupPopup inset={seamless ? insets : undefined} group={drawn} onClose={() => goTo(null)} onOpened={onClose} onScrolled={onScrollSettled} />}
+                  {drawn && (
+                    // Its names are white, also over the light sheet.
+                    <ThemeProvider value={baseTheme}>
+                      <GroupPopup inset={seamless ? insets : undefined} shade={light} group={drawn} onClose={() => goTo(null)} onOpened={onClose} onScrolled={onScrollSettled} />
+                    </ThemeProvider>
+                  )}
                 </Comes>
               </View>
             ) : (
@@ -401,5 +434,7 @@ const styles = StyleSheet.create({
   handle: { width: 40, height: 4, borderRadius: 2, opacity: 0.6 },
   list: { flexGrow: 1, paddingHorizontal: appGrid.pad },
   search: { paddingVertical: space.sm },
+  secret: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 48, paddingHorizontal: space.xl, borderRadius: 24, marginTop: space.md },
+  secretText: { fontSize: 15, fontWeight: '600' },
   empty: { textAlign: 'center', marginTop: space.huge, paddingHorizontal: space.huge, ...type.body },
 });

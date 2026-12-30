@@ -109,7 +109,11 @@ export function makeBackup(now: Date): Backup {
   };
   Object.keys(KEYS).forEach(keep);
   const layout = layoutOf(data.homeWidgets);
-  for (const w of layout) keep(`note:${w.id}`);
+  for (const w of layout) {
+    const note = `note:${w.id}`;
+    keep(note);
+    if (w.type === 'photos' && data[note]) data[note] = JSON.stringify({ ...readTurns(json(data[note], {})), ids: [] });
+  }
   // Another app's widget is known to Android by a number that only means something on this install.
   if (data.homeWidgets) data.homeWidgets = JSON.stringify(closeEmptyPages(layout.filter((w) => w.type !== 'android')));
   // A chosen photo is a file of the launcher's own: its address is no use anywhere else. That the lock screen
@@ -200,7 +204,12 @@ export function applyBackup({ data, left = [] }: Backup) {
       write(key, JSON.stringify(next));
     } else write(key, data[key]);
   }
-  for (const key of Object.keys(data)) if (NOTE.test(key)) write(key, data[key]);
+  const photos = new Set(saved.filter((w) => w.type === 'photos').map((w) => `note:${w.id}`));
+  for (const key of Object.keys(data)) {
+    if (!NOTE.test(key)) continue;
+    // Those that this phone still has are shown again.
+    write(key, photos.has(key) ? JSON.stringify({ ...json<object>(data[key], {}), ids: readTurns(json(read(key), {})).ids }) : data[key]);
+  }
   // "Undo theme" remembers the look from before the restore: it no longer belongs to anything.
   write('beforeTheme', '');
 }

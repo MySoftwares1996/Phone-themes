@@ -74,6 +74,8 @@ import { atPace } from '../design/pace';
 import { useAskingWidgets } from './askRows';
 import { WidgetView } from './widgets';
 import { AppWidgetPicker } from './AppWidgetPicker';
+import { tidyWidgetPhotos } from '../wallpaper/choose';
+import { useDoubleTap } from '../doubleTap';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -772,6 +774,7 @@ export const WidgetsPage = memo(function WidgetsPage({
   startPage?: number;
 }) {
   const layout = useWidgetLayout();
+  const doubleTap = useDoubleTap();
   const [box, setBox] = useState({ width: 0, height: 0 });
   const [editing, setEditing] = useState(false);
   const [menuFor, setMenuFor] = useState<string | null>(null);
@@ -943,7 +946,9 @@ export const WidgetsPage = memo(function WidgetsPage({
     const timer = setTimeout(() => setRemoved(null), UNDO_MS);
     return () => {
       clearTimeout(timer);
-      if (undone.current !== removed.w.id) forget(removed.w);
+      if (undone.current === removed.w.id) return;
+      forget(removed.w);
+      if (removed.w.type === 'photos') tidyWidgetPhotos(removed.w.id);
     };
   }, [removed, forget]);
 
@@ -961,7 +966,7 @@ export const WidgetsPage = memo(function WidgetsPage({
     setMenuFor(null);
     askToConfirm({
       title: `Remove the ${WIDGET_INFO[w.type].name} widget?`,
-      body: 'What you wrote in it will be deleted.',
+      body: w.type === 'photos' ? 'Your photos stay in the gallery.' : 'What you wrote in it will be deleted.',
       action: 'Remove',
       onYes: remove,
     });
@@ -1041,11 +1046,12 @@ export const WidgetsPage = memo(function WidgetsPage({
       onLayout={onLayout}
       {...pages.handlers}
     >
-      {/* Empty space opens Settings, however long the touch; editing starts by holding a widget. While editing, a tap
-          on empty space finishes. */}
+      {/* Touch and hold on empty space opens Settings; editing starts by holding a widget. While editing, a tap on empty
+          space finishes. Else two taps lock the phone, where that is switched on. */}
       <Pressable
         style={StyleSheet.absoluteFill}
-        onPress={editing ? () => setEditing(false) : undefined}
+        onPress={editing ? () => setEditing(false) : doubleTap}
+        android_disableSound={!editing}
         onLongPress={editing ? undefined : onOpenSettings}
         accessibilityLabel={editing ? 'Finish editing widgets' : 'Open Settings'}
       />

@@ -157,6 +157,10 @@ declare class LauncherKitModule extends NativeModule<{
   getPhotoAppsAsync?(): Promise<{ packageName: string; label: string }[]>;
   /** Photos out of one of them, or of Android's file page (''): the addresses of copies that last until the next time, none when nothing was chosen. */
   pickPhotosAsync?(packageName: string, many: boolean): Promise<string[]>;
+  /** The size of one of those copies, and the middle of the `faces` in it as shares of it (its own middle for none). Missing in older builds. */
+  lookAtPhotoAsync?(from: string): Promise<{ width: number; height: number; x: number; y: number; faces: number } | null>;
+  /** The part `box` (left, top, width, height as shares) as a file of its own, `most` pixels long at the most. */
+  cutPhotoAsync?(from: string, box: readonly number[], blur: boolean, most: number): Promise<string | null>;
   /** The lock photo's subject as its own picture: its address, '' when nothing fits, null when it could not be done now. */
   cutOutLockPhotoAsync(): Promise<string | null>;
 

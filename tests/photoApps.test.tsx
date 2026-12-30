@@ -33,6 +33,9 @@ jest.mock('../modules/launcher-kit', () => {
     cutOutLockPhotoAsync: async () => null,
     getPhotoAppsAsync: async () => mockApps,
     pickPhotosAsync: (app: string, many: boolean) => mockPick(app, many),
+    // An app that cannot cut photos yet: `moveAndZoom.test.tsx` has the other.
+    lookAtPhotoAsync: undefined,
+    cutPhotoAsync: undefined,
   };
   return { LauncherKit: new Proxy(base, { get: (t, n: string) => (n in t ? t[n] : () => null) }) };
 });

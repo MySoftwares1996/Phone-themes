@@ -5,7 +5,8 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
 
 ## Where it stands
 
-- **Newest APK** (30 Dec, "Add it and build APK"): being built, fingerprint `ee85e947…`. New in it: own photos out of the phone's gallery apps, several at once (top of `pending/README.md`).
+- **Newest APK** (30 Dec, 6:19 pm; "Add it and build APK"): run 52751723283 (`8b75883`), artifact 18241966922, fingerprint `ee85e947…`:
+  https://github.com/MySoftwares1996/Phone-themes/actions/runs/52751723283/artifacts/18241966922 . New in it: own photos out of the phone's gallery apps, several at once (top of `pending/README.md`).
 - **Asked for by the owner then** ("If any new features idea's, Enhancements, Upgraded do those first & Start the complete App testing from Scratch with emulator. For all you can do with Approval. If any errors or bugs found we need to reapeat loop
   until all succes."): new ideas and upgrades first, then everything once on the virtual phone, mending and trying again until all passes. This lifts the rule "no emulator" for this one job.
 - **The APK before it** (30 Dec, 5:27 pm; "Add it and build APK"): run 52743280847 (`a290a87`), artifact 18237747833, fingerprint `a77a2dcd…`:

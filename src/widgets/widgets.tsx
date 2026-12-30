@@ -8,6 +8,7 @@ import { WeatherWidget } from './parts/weather';
 import { CalendarWidget } from './parts/calendar';
 import { MusicWidget, BatteryWidget, SuggestedWidget, AppWidget, FavouritesWidget, CallsWidget } from './parts/device';
 import { NotesWidget, WeightWidget } from './parts/notes';
+import { PhotosWidget } from './parts/photos';
 import { StepsWidget } from './parts/steps';
 import { CountdownWidget } from './parts/countdown';
 import { ShortcutsWidget } from './parts/shortcuts';
@@ -32,6 +33,8 @@ function Widget(props: WidgetProps) {
       return <CalendarWidget {...props} />;
     case 'music':
       return <MusicWidget {...props} />;
+    case 'photos':
+      return <PhotosWidget {...props} />;
     case 'battery':
       return <BatteryWidget {...props} />;
     case 'suggested':

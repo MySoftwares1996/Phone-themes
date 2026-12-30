@@ -49,6 +49,8 @@ export type AppGroup = {
   name: string;
   /** What it is called on screen, where that was changed. */
   title?: string;
+  /** What is in it is not shown before it has been unlocked. */
+  locked?: boolean;
   apps: InstalledApp[];
 };
 

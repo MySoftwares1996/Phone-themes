@@ -66,7 +66,7 @@ function widgetsOf(packageName: string): WidgetProvider[] {
 }
 
 /** Names no group may take: the boxes that fill themselves. */
-const TAKEN = ['suggestions', 'recently added'];
+const TAKEN = ['suggestions', 'recently added', 'hidden'];
 
 /** A name to type, and a button that takes it. */
 function NameField({ initial, action, allowed, onSave }: { initial: string; action: string; allowed: (name: string) => boolean; onSave: (name: string) => void }) {
@@ -136,6 +136,7 @@ function Menu({ app, pinnedIn, held, onDone }: { app: InstalledApp; pinnedIn?: s
   const resting = restOf(app.packageName);
   const automatic = groupName(app);
   const kept = moves[app.packageName];
+  const hidden = settings.hidden.includes(app.packageName);
   const current = !kept ? automatic : config.custom.includes(kept) ? kept : (SHOWN_AS[kept] ?? kept);
   // A cloned or work app: the phone's page would be the original app's, so it is not offered here.
   const own = !app.packageName.includes('@');
@@ -230,7 +231,7 @@ function Menu({ app, pinnedIn, held, onDone }: { app: InstalledApp; pinnedIn?: s
                 }}
               />
             </>
-          ) : (
+          ) : hidden ? null : (
             <Row
               icon="home-outline"
               label="Add to home screen"
@@ -256,16 +257,27 @@ function Menu({ app, pinnedIn, held, onDone }: { app: InstalledApp; pinnedIn?: s
           ) : (
             <Row icon="moon-outline" label="Rest this app" onPress={() => setView('rest')} />
           )}
-          <Row icon="folder-outline" label="Move to group" detail={`Now in ${groupTitle(current, config)}`} onPress={() => setView('groups')} />
-          <Row
-            icon="eye-off-outline"
-            label="Hide app"
-            onPress={() => {
-              onDone();
-              ToastAndroid.show('Hidden. Bring it back in Settings → Home screen → Hide apps', ToastAndroid.LONG);
-              update({ hidden: [...settings.hidden.filter((p) => p !== app.packageName), app.packageName] });
-            }}
-          />
+          {!hidden && <Row icon="folder-outline" label="Move to group" detail={`Now in ${groupTitle(current, config)}`} onPress={() => setView('groups')} />}
+          {hidden ? (
+            <Row
+              icon="eye-outline"
+              label="Show app again"
+              onPress={() => {
+                onDone();
+                update({ hidden: settings.hidden.filter((p) => p !== app.packageName) });
+              }}
+            />
+          ) : (
+            <Row
+              icon="eye-off-outline"
+              label="Hide app"
+              onPress={() => {
+                onDone();
+                ToastAndroid.show(settings.hiddenFolder ? 'Hidden. It is in the “Hidden” folder at the end of the app drawer.' : 'Hidden. Bring it back in Settings → Home screen → App drawer → Hidden apps.', ToastAndroid.LONG);
+                update({ hidden: [...settings.hidden, app.packageName] });
+              }}
+            />
+          )}
           {own && <Row icon="information-circle-outline" label="App info" onPress={appInfo} />}
           {own && <Row icon="trash-outline" label="Uninstall" danger onPress={uninstall} />}
         </ScrollView>

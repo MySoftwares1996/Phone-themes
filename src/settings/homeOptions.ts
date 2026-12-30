@@ -70,6 +70,10 @@ export type HomeOptions = {
   dock: string[];
   /** Apps kept out of the app drawer, search and suggestions. They stay installed. */
   hidden: string[];
+  /** They are in a folder of their own at the end of the app drawer, which asks for the fingerprint. */
+  hiddenFolder: boolean;
+  /** Two taps on an empty place of the home screen lock the phone. */
+  doubleTapLock: boolean;
   widgetStyle: (typeof WIDGET_STYLES)[number];
   /** How dark a glass widget is: 0 clear to 1 solid. */
   widgetShade: number;
@@ -111,6 +115,8 @@ export const HOME_DEFAULTS: HomeOptions = {
   workSaturday: false,
   dock: [],
   hidden: [],
+  hiddenFolder: true,
+  doubleTapLock: false,
   widgetStyle: 'glass',
   widgetShade: 0.46,
   panelClear: 0,
@@ -162,6 +168,8 @@ export function readHomeOptions(saved: Record<string, unknown>): HomeOptions {
     workSaturday: flag(saved.workSaturday, d.workSaturday),
     dock: Array.isArray(saved.dock) ? saved.dock.slice(0, DOCK_SLOTS).map((p) => (typeof p === 'string' ? p : '')) : d.dock,
     hidden: Array.isArray(saved.hidden) ? saved.hidden.filter((p): p is string => typeof p === 'string') : d.hidden,
+    hiddenFolder: flag(saved.hiddenFolder, d.hiddenFolder),
+    doubleTapLock: flag(saved.doubleTapLock, d.doubleTapLock),
     widgetStyle: one(saved.widgetStyle, WIDGET_STYLES, d.widgetStyle),
     widgetShade: typeof saved.widgetShade === 'number' && saved.widgetShade >= 0 && saved.widgetShade <= 1 ? saved.widgetShade : d.widgetShade,
     panelClear: typeof saved.panelClear === 'number' && saved.panelClear >= 0 && saved.panelClear <= PANEL_CLEAR_MAX ? saved.panelClear : d.panelClear,

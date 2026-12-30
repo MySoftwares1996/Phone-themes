@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { memo, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -44,6 +45,7 @@ const same = (a: Props, b: Props) =>
   a.onOpened === b.onOpened &&
   a.group.name === b.group.name &&
   a.group.title === b.group.title &&
+  a.group.locked === b.group.locked &&
   a.group.apps.length === b.group.apps.length &&
   a.group.apps.every((app, i) => app === b.group.apps[i]);
 
@@ -67,18 +69,24 @@ export const GroupCard = memo(function GroupCard({ group, onOpenGroup, onOpened 
   );
   return (
     <View style={styles.cell} onLayout={(e) => setCell(e.nativeEvent.layout.width)}>
-      <View style={[styles.card, { width: side, height: side }]}>
-        <View style={[styles.grid, { width: inner, height: inner }]}>
-          {big.map(icon)}
-          {more && (
-            <Pressable accessibilityRole="button" accessibilityLabel={`All of ${group.title ?? group.name}`} onPress={open} style={[styles.cluster, { width: mini * 2 + MINI_GAP, height: mini * 2 + MINI_GAP }]}>
-              {group.apps.slice(3, 7).map((app) => (
-                <MiniIcon key={app.packageName} packageName={app.packageName} size={mini} />
-              ))}
-            </Pressable>
-          )}
+      {group.locked ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Unlock your hidden apps" onPress={open} style={[styles.card, { width: side, height: side }]}>
+          <Ionicons name="lock-closed" size={size * 0.62} color="rgba(255,255,255,0.8)" />
+        </Pressable>
+      ) : (
+        <View style={[styles.card, { width: side, height: side }]}>
+          <View style={[styles.grid, { width: inner, height: inner }]}>
+            {big.map(icon)}
+            {more && (
+              <Pressable accessibilityRole="button" accessibilityLabel={`All of ${group.title ?? group.name}`} onPress={open} style={[styles.cluster, { width: mini * 2 + MINI_GAP, height: mini * 2 + MINI_GAP }]}>
+                {group.apps.slice(3, 7).map((app) => (
+                  <MiniIcon key={app.packageName} packageName={app.packageName} size={mini} />
+                ))}
+              </Pressable>
+            )}
+          </View>
         </View>
-      </View>
+      )}
       <Pressable accessibilityRole="button" onPress={open} style={styles.nameArea}>
         <Text numberOfLines={1} style={styles.name}>
           {group.title ?? group.name}

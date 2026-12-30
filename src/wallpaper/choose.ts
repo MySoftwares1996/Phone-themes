@@ -2,8 +2,9 @@ import { ToastAndroid, Platform } from 'react-native';
 
 import { loadLock, saveLock, shareCutout, sharePhoto } from '../lockscreen/config';
 import { rereadLock } from '../lockscreen/useLock';
-import { copyPhoto, copyTurnPhoto, cutOutLockPhoto, pickPhoto, pickTurnPhotos, type Where } from '../photoWallpaper';
+import { clearWidgetPhotos, copyPhoto, copyTurnPhoto, cutOutLockPhoto, pickPhoto, pickTurnPhotos, pickWidgetPhotos, type Where } from '../photoWallpaper';
 import { noted } from '../support/errorLog';
+import { askCut } from './MoveAndZoom';
 import { askPhotoApp } from './photoApps';
 import type { Turns } from './turns';
 
@@ -43,10 +44,16 @@ export async function joinPhoto(from: string): Promise<string | null> {
 }
 
 /** More photos for those that take turns, out of a gallery: their addresses, none when nothing was chosen. */
-export async function addPhotos(): Promise<string[]> {
+export const addPhotos = () => morePhotos((app) => pickTurnPhotos(app, askCut));
+/** The same for a widget. */
+export const addWidgetPhotos = (id: string) => morePhotos((app) => pickWidgetPhotos(id, app));
+/** What the widget `id` does not show any more goes from the phone's memory (the gallery keeps its own). */
+export const tidyWidgetPhotos = (id: string, inUse?: string[]) => void clearWidgetPhotos(id, inUse).catch(noted('widget photos'));
+
+async function morePhotos(pick: (app: string) => Promise<string[]>): Promise<string[]> {
   try {
     const app = await askPhotoApp(true);
-    return app == null ? [] : await pickTurnPhotos(app);
+    return app == null ? [] : await pick(app);
   } catch (e) {
     failed(e);
     return [];
@@ -96,7 +103,8 @@ export async function hangPhoto(where: Where, old: string, update: Update): Prom
   try {
     const app = await askPhotoApp(false);
     if (app == null) return false;
-    const got = await pickPhoto(where, old, app);
+    const blur = where === 'both' ? 'Blur on home screen' : where === 'home' ? 'Blur' : undefined;
+    const got = await pickPhoto(where, old, app, (photo) => askCut(photo, blur));
     putUp(got, update);
     return !!got;
   } catch (e) {
