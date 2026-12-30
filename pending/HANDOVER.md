@@ -5,11 +5,13 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
 
 ## Where it stands
 
-- **Parked, waits for the owner's word on an APK** (30 Dec): `pending/blue-screen.patch`, the empty blue screen on the way home (see `pending/README.md`).
-- **Newest APK** (30 Dec, 2:40 pm; "Yes, add the names and build the APK"): run 52716731643 (`dbe938c`), artifact 18227551547, fingerprint `2467b278…`:
+- **Newest APK** (30 Dec, 3:13 pm; "Yes, build the APK and give me the download link"): run 52721754623 (`59b9822`), artifact 18230070274, fingerprint `23eb5e8e…`:
+  https://github.com/MySoftwares1996/Phone-themes/actions/runs/52721754623/artifacts/18230070274 . New in it: the empty blue screen on the way home (top of
+  `pending/README.md`); all else as in the one below. Air updates from this branch reach only a phone that has it. Computer checks only.
+- **The APK before it** (30 Dec, 2:40 pm; "Yes, add the names and build the APK"): run 52716731643 (`dbe938c`), artifact 18227551547, fingerprint `2467b278…`:
   https://github.com/MySoftwares1996/Phone-themes/actions/runs/52716731643/artifacts/18227551547 . In it: Stop and Pause of the phone's recorder, Screen
   record and every switch of the Control Center, the phone's lock screen, the phone's own recent apps coming first, and the names of the Wi-Fi network, the
-  Bluetooth device and the mobile operator. All about them stands at the top of `pending/README.md`. Air updates from this branch reach only a phone that has it.
+  Bluetooth device and the mobile operator. All about them stands in `pending/README.md`.
   Computer checks only. Least certain on the owner's phone: Pause, the recent apps, and whether ColorOS tells the network's name and the battery.
   The two builds before it (52712876248 and 52714647993) were never given out.
 - **The one before** (30 Dec, about 11 am): the owner's two wishes of the film of 8:29 am, only the theme's recent apps and Pause and
