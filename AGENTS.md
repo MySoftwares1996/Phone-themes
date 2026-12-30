@@ -27,6 +27,8 @@ Never add or change `scripts` in `package.json`: they are part of the native fin
 
 Code first, then one test (owner's rule, 29 Dec): every repeated test costs the owner. Write all the code of a job first, with a second way ready where the first may fail (behind a constant or a setting), build once, and try everything in one bulk run. Keep the way that works and delete the others. Do not repeat a test that passed.
 
+New wishes while a test runs (owner's rule, 30 Dec): never stop a running test for them. Go on with the flow; only the newly wished feature goes in without a test on the virtual phone (the computer checks still run).
+
 Emulator tests (owner's rule, 29 Dec): run them on the session's own machine, never with GitHub's `emulator-test.yml` unless the owner asks for that. Without `/dev/kvm` the emulator starts with `-accel off` and `ANDROID_I_WANT_MY_TCG=yes`; set `ro.hw_timeout_multiplier` to 30 (`adb root`), and build with `assembleRelease -PreactNativeArchitectures=x86_64`. It is slow: check behaviour there, not smoothness.
 
 ## Navigation & Routing
