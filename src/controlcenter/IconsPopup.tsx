@@ -1,13 +1,15 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, AppState, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Animated, AppState, Easing, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LauncherKit, type AppNotification } from '../../modules/launcher-kit';
 import { reduceMotion } from '../design/motionPrefs';
 import { atPace, paced } from '../design/pace';
-import { RESTS_PART, soft } from '../design/soft';
+import { Glide, RESTS_PART, soft } from '../design/soft';
 import { SOFT_SCROLL } from '../design/softScroll';
 import { Text } from '../design/systemFont';
+import { setKept, useKept } from '../settings/kept';
 import { useNotifications } from '../hooks/useNotifications';
 import { AppBadge } from './AppBadge';
 import { ago } from './logic';
@@ -15,6 +17,7 @@ import { useMutedApps } from './muted';
 import { loadNc } from './NcLook';
 import { byApp } from './Now';
 import { Soft } from './Soft';
+import type { IconName } from './tiles';
 import { useStepBack } from './useStepBack';
 
 const LEAVES_MS = 220;
@@ -23,35 +26,239 @@ const NOTHING_CAME_MS = 900;
 /** Where the icons are in the bar, from the left edge: the window grows out of them. */
 const ICONS_AT = 78;
 
+const VIEW = 'iconsView';
+
 /** The same order as the icons in the bar: the app with the newest one first, and all of an app together. */
 export const inOrder = (items: AppNotification[]) => byApp([...items].sort((a, b) => b.postTime - a.postTime)).flat();
 
-/** Rows come one after another, the first few only: the others are out of sight. */
-const waits = (i: number) => paced(40 + Math.min(i, 7) * 38);
+/** The ways to look at them; the one chosen stays. */
+type ViewKind = 'list' | 'cards' | 'apps';
+const VIEWS: { id: ViewKind; name: string; icon: IconName }[] = [
+  { id: 'list', name: 'List', icon: 'list' },
+  { id: 'cards', name: 'Cards', icon: 'albums' },
+  { id: 'apps', name: 'By app', icon: 'grid' },
+];
+const TAB = 38;
 
-function Line({ n, i, now, hidden, onPress }: { n: AppNotification; i: number; now: number; hidden: boolean; onPress: () => void }) {
+const nameOf = (n: AppNotification) => n.appName ?? n.packageName;
+const said = (n: AppNotification) => n.text.replace(/\s*\n\s*/g, ' ');
+
+/** One after another, the first few only: the others are out of sight. */
+const waits = (i: number) => paced(40 + Math.min(i, 7) * 42);
+
+/** From 0 to 1 on a spring that swings a little, each one a moment after the one before. */
+function useComes(i: number, swing = 17) {
   const [come] = useState(() => new Animated.Value(reduceMotion() ? 1 : 0));
   useEffect(() => {
-    if (!reduceMotion()) Animated.spring(come, { ...soft(13), ...RESTS_PART, toValue: 1, delay: waits(i) }).start();
+    if (!reduceMotion()) Animated.spring(come, { ...atPace({ stiffness: 210, damping: swing }), mass: 1, ...RESTS_PART, toValue: 1, delay: waits(i), useNativeDriver: true }).start();
     // Only as it comes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [come]);
-  const [look] = useState(() => ({ opacity: come, transform: [{ translateY: come.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }] }));
-  const name = n.appName ?? n.packageName;
-  const title = hidden ? name : n.title || name;
+  return come;
+}
+
+/** To and fro between 0 and 1 for as long as it is seen. */
+function useBreath(ms: number, on = true) {
+  const [breath] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (!on || reduceMotion()) return;
+    const half = { duration: ms, easing: Easing.inOut(Easing.sin), useNativeDriver: true };
+    const run = Animated.loop(Animated.sequence([Animated.timing(breath, { ...half, toValue: 1 }), Animated.timing(breath, { ...half, toValue: 0 })]));
+    run.start();
+    return () => run.stop();
+  }, [breath, ms, on]);
+  return breath;
+}
+
+type Shown = { items: AppNotification[]; now: number; hidden: string[]; open: (n: AppNotification) => void };
+
+/** A live dot on the newest one. */
+function Newest() {
+  const breath = useBreath(900);
+  const [ring] = useState(() => ({ opacity: breath.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0] }), transform: [{ scale: breath.interpolate({ inputRange: [0, 1], outputRange: [1, 2.4] }) }] }));
+  return (
+    <View style={styles.dot}>
+      <Animated.View style={[styles.dot, styles.ring, ring]} />
+    </View>
+  );
+}
+
+function Line({ n, i, newest, now, hidden, open }: { n: AppNotification; i: number; newest: boolean; now: number; hidden: boolean; open: Shown['open'] }) {
+  const come = useComes(i);
+  const [look] = useState(() => ({
+    opacity: come.interpolate({ inputRange: [0, 0.6], outputRange: [0, 1], extrapolate: 'clamp' }),
+    transform: [{ translateX: come.interpolate({ inputRange: [0, 1], outputRange: [-26, 0] }) }, { translateY: come.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }],
+  }));
+  const [badge] = useState(() => ({ transform: [{ scale: come.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }] }));
+  const title = hidden ? nameOf(n) : n.title || nameOf(n);
   return (
     <Animated.View style={look}>
-      <Soft accessibilityRole="button" accessibilityLabel={`${title}. ${hidden ? '' : n.text}`} onPress={onPress} style={styles.line}>
-        <AppBadge packageName={n.packageName} sign={n.icon} size={42} />
+      <Soft accessibilityRole="button" accessibilityLabel={`${title}. ${hidden ? '' : n.text}`} onPress={() => open(n)} style={styles.line}>
+        <Animated.View style={badge}>
+          <AppBadge packageName={n.packageName} sign={n.icon} size={42} />
+        </Animated.View>
         <View style={styles.words}>
           <View style={styles.first}>
+            {newest && <Newest />}
             <Text numberOfLines={1} style={styles.title}>{title}</Text>
             <Text style={styles.time}>{ago(n.postTime, now)}</Text>
           </View>
-          {!!n.text && !hidden && <Text numberOfLines={2} style={styles.text}>{n.text.replace(/\s*\n\s*/g, ' ')}</Text>}
+          {!!n.text && !hidden && <Text numberOfLines={2} style={styles.text}>{said(n)}</Text>}
         </View>
       </Soft>
     </Animated.View>
+  );
+}
+
+function Lines({ items, now, hidden, open }: Shown) {
+  const newest = Math.max(...items.map((n) => n.postTime));
+  return (
+    <ScrollView {...SOFT_SCROLL} style={styles.scroll} contentContainerStyle={styles.list}>
+      {items.map((n, i) => (
+        <Line key={n.key} n={n} i={i} newest={items.length > 1 && n.postTime === newest} now={now} hidden={hidden.includes(n.packageName)} open={open} />
+      ))}
+    </ScrollView>
+  );
+}
+
+const CARD_TALL = 168;
+/** What a card leaves of the window's width, so that the next one is seen. */
+const PEEKS = 56;
+
+/** One large card, turned a little for as long as it is on its way to the middle. */
+function Card({ n, i, wide, along, now, hidden, open }: { n: AppNotification; i: number; wide: number; along: Animated.Value; now: number; hidden: boolean; open: Shown['open'] }) {
+  const come = useComes(i, 15);
+  const breath = useBreath(2300, i < 2);
+  const look = useMemo(() => {
+    const at = (values: (number | string)[]) => along.interpolate({ inputRange: [(i - 1) * wide, i * wide, (i + 1) * wide], outputRange: values as number[], extrapolate: 'clamp' });
+    return {
+      opacity: Animated.multiply(come.interpolate({ inputRange: [0, 0.6], outputRange: [0, 1], extrapolate: 'clamp' }), at([0.6, 1, 0.6])),
+      transform: [
+        { perspective: 900 },
+        { translateX: come.interpolate({ inputRange: [0, 1], outputRange: [70, 0] }) },
+        { scale: at([0.88, 1, 0.88]) },
+        { rotateY: at(['-16deg', '0deg', '16deg']) as unknown as string },
+      ],
+    };
+  }, [along, come, i, wide]);
+  const [floats] = useState(() => ({ transform: [{ translateY: breath.interpolate({ inputRange: [0, 1], outputRange: [1.5, -2.5] }) }] }));
+  const title = hidden ? nameOf(n) : n.title || nameOf(n);
+  return (
+    <Animated.View style={[{ width: wide }, look]}>
+      <Soft accessibilityRole="button" accessibilityLabel={`${title}. ${hidden ? '' : n.text}`} onPress={() => open(n)} style={styles.card}>
+        <View style={styles.cardHead}>
+          <Animated.View style={floats}>
+            <AppBadge packageName={n.packageName} sign={n.icon} size={46} />
+          </Animated.View>
+          <View style={styles.words}>
+            <Text numberOfLines={1} style={styles.small}>{nameOf(n)}</Text>
+            <Text style={styles.time}>{ago(n.postTime, now)}</Text>
+          </View>
+        </View>
+        {!hidden && <Text numberOfLines={1} style={styles.cardTitle}>{title}</Text>}
+        {!!n.text && !hidden && <Text numberOfLines={3} style={styles.text}>{said(n)}</Text>}
+      </Soft>
+    </Animated.View>
+  );
+}
+
+const DOTS = 8;
+
+function Cards({ items, now, hidden, open, wide: window }: Shown & { wide: number }) {
+  const wide = window - PEEKS;
+  const [along] = useState(() => new Animated.Value(0));
+  const [scrolls] = useState(() => Animated.event([{ nativeEvent: { contentOffset: { x: along } } }], { useNativeDriver: true }));
+  const dots = items.length > 1 && items.length <= DOTS;
+  return (
+    <View>
+      <Animated.ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        decelerationRate="fast"
+        snapToInterval={wide}
+        onScroll={scrolls}
+        scrollEventThrottle={16}
+        contentContainerStyle={{ paddingHorizontal: PEEKS / 2, paddingTop: 10, paddingBottom: dots ? 8 : 18 }}
+      >
+        {items.map((n, i) => (
+          <Card key={n.key} n={n} i={i} wide={wide} along={along} now={now} hidden={hidden.includes(n.packageName)} open={open} />
+        ))}
+      </Animated.ScrollView>
+      {dots && (
+        <View style={styles.dots}>
+          {items.map((n, i) => {
+            const at = (values: number[]) => along.interpolate({ inputRange: [(i - 1) * wide, i * wide, (i + 1) * wide], outputRange: values, extrapolate: 'clamp' });
+            return <Animated.View key={n.key} style={[styles.pageDot, { opacity: at([0.35, 1, 0.35]), transform: [{ scale: at([1, 1.35, 1]) }] }]} />;
+          })}
+        </View>
+      )}
+    </View>
+  );
+}
+
+/** An app's icon, large, with how many it has to say; it floats a little until it is chosen. */
+function AppIcon({ list, i, chosen, onPress }: { list: AppNotification[]; i: number; chosen: boolean; onPress: () => void }) {
+  const come = useComes(i, 13);
+  const breath = useBreath(1700 + (i % 3) * 260, !chosen);
+  const [picked] = useState(() => new Animated.Value(chosen ? 1 : 0));
+  useEffect(() => {
+    if (reduceMotion()) picked.setValue(chosen ? 1 : 0);
+    else Animated.spring(picked, { ...atPace({ stiffness: 260, damping: 17 }), mass: 1, ...RESTS_PART, toValue: chosen ? 1 : 0, useNativeDriver: true }).start();
+  }, [picked, chosen]);
+  const [look] = useState(() => ({
+    opacity: come.interpolate({ inputRange: [0, 0.4], outputRange: [0, 1], extrapolate: 'clamp' }),
+    transform: [
+      { translateY: Animated.add(come.interpolate({ inputRange: [0, 1], outputRange: [-34, 0] }), breath.interpolate({ inputRange: [0, 1], outputRange: [0, -3] })) },
+      { scale: Animated.multiply(come.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }), picked.interpolate({ inputRange: [0, 1], outputRange: [1, 1.12] })) },
+    ],
+  }));
+  const [halo] = useState(() => ({ opacity: picked, transform: [{ scale: picked.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] }) }] }));
+  return (
+    <Soft accessibilityRole="button" accessibilityState={{ selected: chosen }} accessibilityLabel={`${nameOf(list[0])}, ${list.length}`} onPress={onPress} style={styles.app}>
+      <Animated.View style={look}>
+        <Animated.View style={[styles.halo, halo]} />
+        <AppBadge packageName={list[0].packageName} sign={list[0].icon} size={50} />
+        {list.length > 1 && (
+          <View style={styles.count}>
+            <Text style={styles.countText}>{list.length > 99 ? '99+' : list.length}</Text>
+          </View>
+        )}
+      </Animated.View>
+      <Text numberOfLines={1} style={styles.appName}>{nameOf(list[0])}</Text>
+    </Soft>
+  );
+}
+
+function Apps({ items, now, hidden, open }: Shown) {
+  const apps = useMemo(() => byApp(items), [items]);
+  const [of, setOf] = useState(apps[0]?.[0].packageName);
+  const list = apps.find((a) => a[0].packageName === of) ?? apps[0] ?? [];
+  return (
+    <View style={styles.apps}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.scroll} contentContainerStyle={styles.appRow}>
+        {apps.map((a, i) => (
+          <AppIcon key={a[0].packageName} list={a} i={i} chosen={a === list} onPress={() => setOf(a[0].packageName)} />
+        ))}
+      </ScrollView>
+      {list.length > 0 && <Lines key={list[0].packageName} items={list} now={now} hidden={hidden} open={open} />}
+    </View>
+  );
+}
+
+/** Which way to look at them: the light patch glides to the one that is chosen. */
+function Ways({ view, onChange }: { view: ViewKind; onChange: (view: ViewKind) => void }) {
+  const at = VIEWS.findIndex((v) => v.id === view);
+  const [glide] = useState(() => new Glide(at * TAB, 16));
+  useEffect(() => glide.to(at * TAB), [glide, at]);
+  return (
+    <View accessibilityRole="tablist" style={styles.ways}>
+      <Animated.View style={[styles.patch, { transform: [{ translateX: glide.value }] }]} />
+      {VIEWS.map((v) => (
+        <Soft key={v.id} accessibilityRole="tab" accessibilityLabel={v.name} accessibilityState={{ selected: v.id === view }} hitSlop={{ top: 6, bottom: 6 }} onPress={() => onChange(v.id)} style={styles.way}>
+          <Ionicons name={v.icon} size={18} color="#FFFFFF" />
+        </Soft>
+      ))}
+    </View>
   );
 }
 
@@ -65,6 +272,8 @@ export function IconsPopup({ onClose }: { onClose: () => void }) {
   const [hidden] = useState(() => loadNc().hidden);
   const [now] = useState(() => Date.now());
   const items = useMemo(() => inOrder(all.filter((n) => !muted.some((m) => m.packageName === n.packageName))), [all, muted]);
+  const kept = useKept(VIEW);
+  const view = VIEWS.find((v) => v.id === kept)?.id ?? 'list';
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const wide = Math.min(360, width - 24);
@@ -98,6 +307,7 @@ export function IconsPopup({ onClose }: { onClose: () => void }) {
     late.current = setTimeout(() => AppState.currentState === 'active' && leave(), NOTHING_CAME_MS);
   };
 
+  const shown = { items, now, hidden, open };
   const look = useMemo(() => {
     const small = 0.24;
     const from = (first: number) => come.interpolate({ inputRange: [0, 1], outputRange: [first, 0] });
@@ -121,16 +331,12 @@ export function IconsPopup({ onClose }: { onClose: () => void }) {
       >
         <View style={styles.head}>
           <Text accessibilityRole="header" style={styles.heading}>Notifications</Text>
+          {items.length > 0 && <Ways view={view} onChange={(v) => setKept(VIEW, v)} />}
           <Soft accessibilityRole="button" hitSlop={8} onPress={() => LauncherKit?.openPanelWindow('notifications')} style={styles.all}>
             <Text style={styles.allText}>See all</Text>
           </Soft>
         </View>
-        <ScrollView {...SOFT_SCROLL} style={styles.scroll} contentContainerStyle={styles.list}>
-          {items.map((n, i) => (
-            <Line key={n.key} n={n} i={i} now={now} hidden={hidden.includes(n.packageName)} onPress={() => open(n)} />
-          ))}
-          {items.length === 0 && <Text style={styles.none}>Nothing new</Text>}
-        </ScrollView>
+        {items.length === 0 ? <Text style={styles.none}>Nothing new</Text> : view === 'cards' ? <Cards {...shown} wide={wide} /> : view === 'apps' ? <Apps {...shown} /> : <Lines {...shown} />}
       </Animated.View>
     </View>
   );
@@ -145,7 +351,7 @@ const styles = StyleSheet.create({
   heading: { color: '#FFFFFF', fontSize: 18, lineHeight: 24, fontWeight: '700' },
   all: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.14)' },
   allText: { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
-  scroll: { flexGrow: 0 },
+  scroll: { flexGrow: 0, flexShrink: 1 },
   list: { paddingHorizontal: 8, paddingTop: 6, paddingBottom: 12, gap: 2 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 24 },
   words: { flex: 1, minWidth: 0 },
@@ -153,5 +359,26 @@ const styles = StyleSheet.create({
   title: { flex: 1, color: '#FFFFFF', fontSize: 15, lineHeight: 20, fontWeight: '600' },
   time: { color: 'rgba(255,255,255,0.66)', fontSize: 12 },
   text: { color: 'rgba(255,255,255,0.84)', fontSize: 14, lineHeight: 19 },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#5EB0FF', alignSelf: 'center' },
+  ring: { position: 'absolute', left: 0, top: 0 },
+  card: {
+    minHeight: CARD_TALL, marginHorizontal: 6, padding: 16, gap: 6, borderRadius: 28, backgroundColor: 'rgba(255,255,255,0.13)', borderWidth: 0.8, borderColor: 'rgba(255,255,255,0.18)',
+    boxShadow: '0px 8px 20px rgba(0,0,0,0.2), inset 0px 1px 1px rgba(255,255,255,0.34)',
+  },
+  cardHead: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 4 },
+  cardTitle: { color: '#FFFFFF', fontSize: 17, lineHeight: 23, fontWeight: '700' },
+  small: { color: 'rgba(255,255,255,0.9)', fontSize: 14, lineHeight: 18, fontWeight: '600' },
+  dots: { flexDirection: 'row', justifyContent: 'center', gap: 8, paddingBottom: 14 },
+  pageDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#FFFFFF' },
+  apps: { flexShrink: 1 },
+  appRow: { paddingHorizontal: 12, paddingTop: 16, paddingBottom: 6, gap: 6 },
+  app: { width: 70, alignItems: 'center', gap: 9 },
+  appName: { color: 'rgba(255,255,255,0.84)', fontSize: 12, maxWidth: 68 },
+  halo: { position: 'absolute', left: -7, top: -7, right: -7, bottom: -7, borderRadius: 24, backgroundColor: 'rgba(255,255,255,0.2)' },
+  count: { position: 'absolute', right: -7, top: -6, minWidth: 21, height: 21, paddingHorizontal: 5, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FF3B30' },
+  countText: { color: '#FFFFFF', fontSize: 12, lineHeight: 15, fontWeight: '700' },
+  ways: { flexDirection: 'row', marginLeft: 'auto', marginRight: 8, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.1)' },
+  patch: { position: 'absolute', left: 0, top: 0, bottom: 0, width: TAB, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.24)' },
+  way: { width: TAB, height: 36, alignItems: 'center', justifyContent: 'center' },
   none: { color: 'rgba(255,255,255,0.84)', fontSize: 15, textAlign: 'center', paddingVertical: 24 },
 });

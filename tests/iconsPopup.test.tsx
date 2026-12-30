@@ -44,11 +44,22 @@ describe('the window', () => {
   });
 
   test('lists what the icons stand for; not of a blocked app, and no words that are to be hidden', () => {
-    const said = [...new Set(lines())];
+    const said = [...new Set(lines())].filter((l) => l.includes('.'));
     expect(said).toHaveLength(4);
     expect(said.join()).not.toContain('Title e');
     expect(said.join()).toContain('bank.');
     expect(said.join()).not.toContain('Text d');
+  });
+
+  test('as cards and by app the same ones are there', async () => {
+    await press('Cards');
+    expect(new Set(lines().filter((l) => l.startsWith('Title')))).toEqual(new Set(['Title c. Text c', 'Title a. Text a', 'Title b. Text b']));
+    await press('By app');
+    expect(lines()).toContain('mail, 2');
+    expect(lines()).not.toContain('Title b. Text b');
+    await press('chat, 1');
+    expect(lines()).toContain('Title b. Text b');
+    await press('List');
   });
 
   test('the one that is chosen opens, and only that', async () => {

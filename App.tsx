@@ -38,6 +38,7 @@ import { Panel, type PanelKind } from './src/controlcenter/Panel';
 import { closeAppMenu } from './src/appMenu';
 import { Recents } from './src/components/Recents';
 import { makeDialerReady } from './src/dialer/ready';
+import { watchPhoneRecents } from './src/phoneRecents';
 import { hideRecentsForHome, showRecentsForPhone, tellRecentsGround, useRecentsOpen } from './src/recents';
 import { runBackLayer } from './src/backStack';
 import { front } from './src/dialer/native';
@@ -114,6 +115,7 @@ function HomeScreen() {
   useEffect(() => {
     LauncherKit?.setRecentsOverride?.(settings.replaceRecents);
   }, [settings.replaceRecents]);
+  useEffect(() => watchPhoneRecents(settings.replaceRecents), [settings.replaceRecents]);
   useEffect(() => tellRecentsGround({ picture, photo }, Dimensions.get('window')), [picture, photo]);
   const { homeHandlers, drawer } = useHomeSheets({
     onPanel: openPanel,

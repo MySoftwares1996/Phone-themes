@@ -350,12 +350,9 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
         return quick(id);
       case 'record':
         if (state.recording) return void act('recordStop');
-        // The phone's own recorder, where its switch can be pressed; else this app's, which Android asks about first.
-        {
-          const result = cc.quickTap?.('record');
-          if (result === 'ok') return setAsk(null);
-          return void act('recordStart');
-        }
+        // This app's own recorder, which Android asks about first. The phone's was tried through its quick settings before: where
+        // the switch is not among them (seen on ColorOS) nothing happened, and nothing said so.
+        return void act('recordStart', 0, onOpened);
       case 'screenshot':
         return void act('screenshot', 0, onClose);
       case 'bankMode': {
