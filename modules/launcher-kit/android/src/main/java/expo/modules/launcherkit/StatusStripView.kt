@@ -11,12 +11,10 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
-import android.graphics.Region
 import android.graphics.Shader
 import android.os.Build
 import android.view.View
 import android.view.animation.AnimationUtils
-import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
@@ -130,7 +128,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
       invalidate()
     }
 
-  /** The icons of the apps with a notification, the newest first. New ones come in softly over those before. */
+  /** The icons of the apps with a notification, the newest first. They lie side by side in a small capsule of glass. */
   var apps: List<Pic> = emptyList()
     set(value) {
       if (field == value) return
@@ -144,6 +142,18 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     }
   private var gone: List<Pic> = emptyList()
   private val come = Spring(1f, 15f)
+
+  /** One icon in the capsule: which place it is on its way to, and how far it has come. */
+  private class Tile(val pic: Pic, place: Float, there: Float) {
+    val at = Spring(place, 14f)
+    val come = Spring(there, 14f)
+  }
+  private val tiles = ArrayList<Tile>()
+  /** The capsule itself: how much of it is there, and how wide it is. */
+  private val capsule = Spring(0f, 14f)
+  private val capsuleWide = Spring(0f, 14f)
+  /** Drawn before: from then on what changes in it moves. */
+  private var tilesKnown = false
   /** Where the speed is: 0 beside the time, 1 beside the signal. */
   private val side = Spring(0f, 11f)
   private var sideKnown = false
@@ -327,6 +337,12 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     fresh = false
     if (black.step(dt, calm)) moving = true
     val ink = tone(black.x)
+    if (capsule.step(dt, calm)) moving = true
+    if (capsuleWide.step(dt, calm)) moving = true
+    for (tile in tiles) {
+      if (tile.at.step(dt, calm)) moving = true
+      if (tile.come.step(dt, calm)) moving = true
+    }
     side.step(dt, calm)
     numbered.step(dt, calm)
     if (cell.step(dt, calm)) moving = true
@@ -431,7 +447,8 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     // Where the speed goes: beside the time as long as every app's icon fits there too, else beside the signal.
     val room = (cx - soon - 4.2f) / k - margin - clock
     val icons = if (look.apps == "icons") min(apps.size, MOST) else 0
-    fun need(n: Int) = if (look.apps == "count" && many > 0) 5.5f + countWide() else if (n == 0) 0f else 5.5f + ICON + 8.6f * (n - 1)
+    var moves = false
+    fun need(n: Int) = if (look.apps == "count" && many > 0) 5.5f + countWide() else if (n == 0) 0f else 5.5f + capsuleWide(n, 0)
     val left = !hasSpeed || (upright && island.besideSoon) || need(icons) == 0f ||
       5.5f + SPEED + need(if (icons > 0 && side.goal == 1f) icons + 1 else icons) <= room + 0.2f ||
       (roomRight - 4 * count) / (signs + SPEED) < 0.8f
@@ -456,8 +473,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
       val end = (cx - edge - 4.2f) / k
       val q = part(come.x)
       if (look.apps == "icons") {
-        if (q < 1) stack(canvas, gone, x + 5.5f, end, mid, u * k, al * (1 - q))
-        stack(canvas, apps, x + 5.5f, end, mid, u * k, al * q)
+        moves = capsule(canvas, x + 5.5f, end, mid, u * k, ink, al)
       } else if (look.apps == "count" && many > 0) count(canvas, x + 5.5f, end, mid, ink, if (gone.isEmpty()) al * q else al)
       canvas.restore()
       val to = wide - END
@@ -466,7 +482,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
       right(canvas, to - (to - (cx + edge + 5 + spot + 34 * round)) / k, to, mid, ink, al, if (hasSpeed) go else 0f, kind, number, count)
       canvas.restore()
     }
-    return side.x != side.goal || numbered.x != numbered.goal
+    return moves || side.x != side.goal || numbered.x != numbered.goal
   }
 
   private fun manyWords() = if (many > 99) "99+" else many.toString()
@@ -485,24 +501,68 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     put(canvas, manyWords(), x + wide / 2, foot(mid, COUNT), COUNT, figures, soft(on(), part), Paint.Align.CENTER)
   }
 
-  /** The apps with a notification, one behind the other, the newest in front. Each has a clear rim, so that all are told apart. */
-  private fun stack(canvas: Canvas, icons: List<Pic>, x: Float, end: Float, mid: Float, u: Float, part: Float) {
-    val room = end - x - ICON
-    if (icons.isEmpty() || room < -0.2f || part <= 0.004f) return
-    val n = min(min(icons.size, MOST), floor((room + 0.2f) / 8.6f).toInt() + 1)
-    val step = if (n > 1) min(9.4f, room / (n - 1)) else 0f
-    val y = mid - ICON / 2
-    for (i in n - 1 downTo 0) {
+  /** [n] whole icons side by side, and the number of those that do not fit. */
+  private fun capsuleWide(n: Int, more: Int): Float {
+    val icons = 2 * PAD + ICON * n + BETWEEN * (n - 1)
+    if (more == 0) return icons
+    figures.textSize = COUNT
+    return icons + BETWEEN + figures.measureText("+$more") + 1
+  }
+
+  /**
+   * The apps with a notification: every icon whole, side by side in one capsule of clear glass, the newest first. Where
+   * not all of them fit, the last place says how many more there are. True while something in it is on its way.
+   */
+  private fun capsule(canvas: Canvas, x: Float, end: Float, mid: Float, u: Float, ink: Int, al: Float): Boolean {
+    val room = end - x + 0.2f
+    var n = apps.size
+    while (n > 1 && capsuleWide(n, apps.size - n) > room) n--
+    // One app, and no room for the number of the others: the icon alone; no room for that either: nothing.
+    if (n > 0 && capsuleWide(n, 0) > room) n = 0
+    val more = if (n > 0 && capsuleWide(n, apps.size - n) <= room) apps.size - n else 0
+
+    val shown = apps.take(n)
+    for (tile in tiles) {
+      val place = shown.indexOf(tile.pic)
+      if (place >= 0) tile.at.go(place.toFloat()) else if (tile.pic in apps) tile.at.go(n.toFloat())
+      tile.come.go(if (place >= 0) 1f else 0f)
+    }
+    shown.forEachIndexed { i, pic -> if (tiles.none { it.pic == pic }) tiles.add(Tile(pic, i.toFloat(), if (tilesKnown) 0f else 1f).apply { come.go(1f) }) }
+    tiles.removeAll { it.come.goal == 0f && it.come.x < 0.01f }
+    capsule.go(if (n > 0) 1f else 0f)
+    if (n > 0) capsuleWide.go(capsuleWide(n, more))
+    // The first icon after none: the capsule is as wide as it needs to be at once, and only comes in.
+    if (!tilesKnown) capsule.put(capsule.goal)
+    if (!tilesKnown || capsule.x < 0.01f) capsuleWide.put(capsuleWide.goal)
+    tilesKnown = true
+
+    val there = al * part(capsule.x)
+    val wide = capsuleWide.x
+    if (there > 0.004f && wide > 0f) {
+      val half = CAPSULE / 2
       canvas.save()
-      if (i > 0) {
-        val over = x + (i - 1) * step - 1.2f
-        path.reset()
-        path.addRoundRect(over, y - 1.2f, over + ICON + 2.4f, y + ICON + 1.2f, 5.4f, 5.4f, Path.Direction.CW)
-        if (Build.VERSION.SDK_INT >= 26) canvas.clipOutPath(path) else @Suppress("DEPRECATION") canvas.clipPath(path, Region.Op.DIFFERENCE)
+      // It grows a little as it comes, from the side of the time.
+      val grown = 0.86f + 0.14f * part(capsule.x)
+      canvas.scale(grown, grown, x, mid)
+      fill.color = soft(ink, (0.17f - 0.07f * black.x) * there)
+      canvas.drawRoundRect(x, mid - half, x + wide, mid + half, half, half, fill)
+      path.reset()
+      path.addRoundRect(x, mid - half, x + wide, mid + half, half, half, Path.Direction.CW)
+      canvas.save()
+      canvas.clipPath(path)
+      for (tile in tiles) {
+        val size = ICON * (0.5f + 0.5f * tile.come.x)
+        val left = x + PAD + tile.at.x * (ICON + BETWEEN) + (ICON - size) / 2
+        tile.pic.draw(canvas, icon, left, mid - size / 2, size, size * 0.28f, u, there * part(tile.come.x))
       }
-      icons[i].draw(canvas, icon, x + i * step, y, ICON, ICON * 0.28f, u, part)
+      if (more > 0) put(canvas, "+$more", x + PAD + n * (ICON + BETWEEN), foot(mid, COUNT), COUNT, figures, soft(ink, there))
+      canvas.restore()
+      line.strokeWidth = 0.7f
+      line.color = soft(ink, (0.34f - 0.18f * black.x) * there)
+      canvas.drawRoundRect(x + 0.35f, mid - half + 0.35f, x + wide - 0.35f, mid + half - 0.35f, half, half, line)
       canvas.restore()
     }
+    return capsule.x != capsule.goal || capsuleWide.x != capsuleWide.goal || tiles.any { it.at.x != it.at.goal || it.come.x != it.come.goal }
   }
 
   /** (The speed,) the signal, Wi-Fi or 4G, (the number) and the battery, spread over all the room there is. */
@@ -668,9 +728,13 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     const val PILL = 108f
     const val TIME = 16.5f
     const val SPEED = 19.5f
-    const val ICON = 15f
-    /** As many apps as are told apart at a glance. */
-    const val MOST = 6
+    /** The apps' icons, the room between two of them and beside them, and how tall their capsule is. */
+    const val ICON = 13f
+    const val BETWEEN = 2.4f
+    const val PAD = 4f
+    const val CAPSULE = 21f
+    /** Beside the time and the speed there is never room for more of them. */
+    const val MOST = 4
     const val SIGNAL = 17.3f
     const val WIFI = 16.4f
     const val MOBILE = 12.5f

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Notification icons preview</title>
-<meta name="claude:search" content="Five ways to show the notification icons in a phone's status bar, at true size, on four screens and with 1 to 7 apps. A button lets a new message come in. All apps are made up.">
+<meta name="claude:search" content="The chosen glass capsule with full notification icons, beside today's look, in a phone's status bar, at true size, on four screens and with 1 to 7 apps. A button lets a new message come in. All apps are made up.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0e0f12);--ink:light-dark(#111318,#f3f4f6);--soft:light-dark(#5b626d,#a2a9b5);--key:light-dark(#eef0f3,#23262d)}
@@ -34,7 +34,7 @@ button:focus-visible{outline:2.5px solid #2f7cf6;outline-offset:2px}
 <script src="bar.js"></script><script src="looks.js"></script>
 <script>{
 const $=i=>document.getElementById(i),W=359,H=40.1,calm=matchMedia('(prefers-reduced-motion: reduce)');
-const TEXT=[['stack','Now: stacked','What your phone shows today.'],['signs','1. Clean signs (my choice)','No coloured tiles. Each app’s own sign in the colour of the time, side by side. When there is no room, it says how many more.'],['round','2. Round','The coloured icons as circles, the newest in front.'],['glass','3. Glass capsule','Small coloured icons together in one clear glass capsule.'],['newest','4. Newest and number','Only the newest app, larger, and how many apps are waiting.']];
+const TEXT=[['glass','Your choice: glass capsule','Every icon in full, side by side, the newest first. When there is no room for all, the last place says how many more.'],['stack','Now: stacked','What your phone shows today.']];
 let n=4,behind='home',first=70,f=1,v=0,run=0,last=0,Q=3;
 const spare=document.createElement('canvas');
 $('list').innerHTML=TEXT.map(([id,h,p])=>`<section><header><h2>${h}</h2><p>${p}</p></header><div class="strip" role="img" aria-label="${h}"><img src="home.webp" alt="" data-b="home"><img src="centre.webp" alt="" data-b="centre"><img src="light.webp" alt="" data-b="light"><div class="chat" data-b="chat"></div><canvas id="c-${id}"></canvas></div></section>`).join('');

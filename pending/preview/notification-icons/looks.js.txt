@@ -19,14 +19,17 @@ const behind=(g,ids,f,x,mid,s,step,rim,shape)=>{for(let i=ids.length-1;i>=0;i--)
 // ids hold one more than n: the last one is on its way out while the newest comes.
 const fits=(room,s,step,n)=>Math.min(n,Math.max(1,Math.floor((room-s+.2)/step)+1));
 const many=ids=>ids.length-1;
+/** Whole icons side by side, and the number of those that do not fit. */
+const glassWide=(n,more,g)=>8+13*n+2.4*(n-1)+(more?3.4+g.measureText('+'+more).width:0);
 const LOOKS={
  stack:{need:n=>15+8.6*(n-1),draw:(ids,f)=>(g,x,end,mid)=>{const n=fits(end-x,15,8.6,Math.min(6,many(ids))),step=n>1?Math.min(9.4,(end-x-15)/(n-1)):9.4;behind(g,ids.slice(0,n+1),f,x,mid,15,step,1.2)}},
  signs:{need:n=>Math.min(n,4)*13.4+(Math.min(n,4)-1)*3.6+(n>4?2:0),draw:(ids,f)=>(g,x,end,mid,ink)=>{const all=many(ids),fit=Math.max(1,Math.floor((end-x+3.8)/17)),n=all<=fit?all:Math.max(1,fit-1);
    for(let i=0;i<=n;i++){const a=i===0?f:i===n?1-f:1,k=i?1:.5+.5*f,px=x+Math.max(0,i-(1-f))*17;if(a>.01&&(i<n||all<=n))sign(g,ids[i],px+13.4*(1-k)/2,mid-6.7*k,13.4*k,ink,a)}
    if(all>n)word(g,'+'+(all-n),x+n*17-.6,mid,ink)}},
  round:{need:n=>16+9.6*(n-1),draw:(ids,f)=>(g,x,end,mid)=>{const n=fits(end-x,16,9.2,Math.min(5,many(ids))),step=n>1?Math.min(10.4,(end-x-16)/(n-1)):10.4;behind(g,ids.slice(0,n+1),f,x,mid,16,step,1.4,'round')}},
- glass:{need:n=>8+13+7.4*(n-1),draw:(ids,f)=>(g,x,end,mid,ink,dark)=>{const n=fits(end-x-8,13,7.2,Math.min(6,many(ids))),step=n>1?Math.min(8.6,(end-x-21)/(n-1)):8.6,w=21+step*(n-1);
-   behind(g,ids.slice(0,n+1),f,x+4,mid,13,step,1.1);g.save();g.globalCompositeOperation='destination-over';g.fillStyle=dark?'rgba(12,14,20,.10)':'rgba(255,255,255,.17)';g.beginPath();g.roundRect(x,mid-10.5,w,21,10.5);g.fill();g.restore();
-   g.lineWidth=.7;g.strokeStyle=dark?'rgba(12,14,20,.16)':'rgba(255,255,255,.34)';g.beginPath();g.roundRect(x+.35,mid-10.15,w-.7,20.3,10.15);g.stroke()}},
+ glass:{need:n=>glassWide(Math.min(n,4),0),draw:(ids,f)=>(g,x,end,mid,ink,dark)=>{const all=many(ids),room=end-x+.2;g.font='700 10.5px Roboto,sans-serif';let n=all;while(n>1&&glassWide(n,all-n,g)>room)n--;const more=glassWide(n,all-n,g)<=room?all-n:0,w=glassWide(n,more,g);
+   g.fillStyle=dark?'rgba(12,14,20,.10)':'rgba(255,255,255,.17)';g.beginPath();g.roundRect(x,mid-10.5,w,21,10.5);g.fill();g.save();g.beginPath();g.roundRect(x,mid-10.5,w,21,10.5);g.clip();
+   for(let i=n;i>=0;i--){const a=i===0?f:i===n?1-f:1,k=13*(.5+.5*a),at=Math.max(0,i-(1-f));if(a<=.01)continue;g.save();g.globalAlpha*=a;appIcon(g,ids[i],x+4+at*15.4+(13-k)/2,mid-k/2,k);g.restore()}
+   if(more)word(g,'+'+more,x+4+n*15.4,mid,ink,10.5);g.restore();g.lineWidth=.7;g.strokeStyle=dark?'rgba(12,14,20,.16)':'rgba(255,255,255,.34)';g.beginPath();g.roundRect(x+.35,mid-10.15,w-.7,20.3,10.15);g.stroke()}},
  newest:{need:n=>16+(n>1?17:0),draw:(ids,f)=>(g,x,end,mid,ink)=>{const n=many(ids);behind(g,ids.slice(0,2),f,x,mid,16,0,0);if(n>1){word(g,String(n),x+20,mid,ink,14.5)}}},
 };

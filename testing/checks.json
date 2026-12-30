@@ -1,5 +1,5 @@
 {
- "now": "Owner chose the glass capsule with full icons: Android code being written, no phone test wanted for it. rec13 still running.",
+ "now": "rec13: flight mode on and off PASS. Then two presses, Back, 12 min random use. Glass capsule for notification icons (owner's choice) is in StatusStripView.kt: compile, no phone test wanted; then scripts/check.sh and the APK.",
  "build": "rec13 (code of 30 Dec, 7:15 am), on one virtual phone",
  "next": [
   "Results of rec11 (r11.log, stress9.log)",

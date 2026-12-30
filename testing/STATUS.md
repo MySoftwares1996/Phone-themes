@@ -1,10 +1,10 @@
 # Testing status
 
-**30 Dec, 07:23 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
+**30 Dec, 07:24 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
 **41 of 49 passed**, 0 failed, 5 repaired and to be tried again, 0 being tested, 3 waiting.
 
-- Now: Owner chose the glass capsule with full icons: Android code being written, no phone test wanted for it. rec13 still running.
+- Now: rec13: flight mode on and off PASS. Then two presses, Back, 12 min random use. Glass capsule for notification icons (owner's choice) is in StatusStripView.kt: compile, no phone test wanted; then scripts/check.sh and the APK.
 - Test version: rec13 (code of 30 Dec, 7:15 am), on one virtual phone
 
 ## Next steps
