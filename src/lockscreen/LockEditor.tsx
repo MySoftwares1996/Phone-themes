@@ -4,6 +4,7 @@ import { Animated, Modal, StyleSheet, View, useWindowDimensions } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { runBackLayer } from '../backStack';
+import { ChoiceSheet } from '../components/help/choice';
 import { reduceMotion } from '../design/motionPrefs';
 import { RESTS_PART, soft } from '../design/soft';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
@@ -182,6 +183,7 @@ export function LockEditor({ from = null, find, onClose }: { from?: Small | null
           </Animated.View>
         )}
         {open && <EditorPanel key={open.part} {...open} lock={lock} set={set} reread={reread} onClose={() => setOpen(null)} />}
+        <ChoiceSheet />
       </Animated.View>
     </Modal>
   );

@@ -2,10 +2,10 @@
 // of names, with the picker clearing away `lock_photo…` files as the Android code does.
 import { LauncherKit } from '../modules/launcher-kit';
 import { DEFAULT_LOCK, loadLock, loadScreens, saveLock, saveScreens, sharePhoto } from '../src/lockscreen/config';
-import { clearKeptFiles, clearTurnPhotos, cutOutLockPhoto, pickPhoto, pickTurnPhoto, whereNow } from '../src/photoWallpaper';
+import { clearKeptFiles, clearTurnPhotos, cutOutLockPhoto, pickPhoto, whereNow } from '../src/photoWallpaper';
 import { applyTheme, undoTheme } from '../src/settings/themes';
 import { makeBackup } from '../src/support/backup';
-import { addPhoto, hangAlone, hangSeveral } from '../src/wallpaper/choose';
+import { addPhotos, hangAlone, hangSeveral, joinPhoto } from '../src/wallpaper/choose';
 import { NO_TURNS } from '../src/wallpaper/turns';
 
 const mockFolder = new Map<string, string>();
@@ -14,7 +14,7 @@ const mockCut = jest.fn();
 jest.mock('../modules/launcher-kit', () => {
   const store = new Map<string, string>();
   return {
-    LauncherKit: { store, getSetting: (k: string) => store.get(k) ?? null, setSetting: (k: string, v: string) => void store.set(k, v) },
+    LauncherKit: { store, addListener: () => ({ remove: () => {} }), getSetting: (k: string) => store.get(k) ?? null, setSetting: (k: string, v: string) => void store.set(k, v) },
   };
 });
 jest.mock('expo', () => ({
@@ -118,15 +118,15 @@ test('photos that take turns have files of their own, and go once no screen show
   const chosen: string[] = [];
   for (const picture of ['hills', 'river', 'city']) {
     pick(picture);
-    chosen.push((await addPhoto())!);
+    chosen.push((await addPhotos())[0]);
   }
   expect(chosen.map(seen)).toEqual(['hills', 'river', 'city']);
   // The lock screen's own photo went through it all.
   expect(seen(loadLock().photo)).toBe('beach');
   pick(null);
-  expect(await addPhoto()).toBeNull();
+  expect(await addPhotos()).toEqual([]);
   // One that is up already joins them, and stays where it is.
-  const beach = (await pickTurnPhoto(loadLock().photo))!;
+  const beach = (await joinPhoto(loadLock().photo))!;
   expect([seen(beach), seen(loadLock().photo)]).toEqual(['beach', 'beach']);
 
   hangSeveral({ ...NO_TURNS, ids: ['glass-copper', chosen[1]] }, 'lock', () => {});
@@ -137,7 +137,7 @@ test('photos that take turns have files of their own, and go once no screen show
 
 test('back to one wallpaper: the photo that is up stays, as a file that the turns do not take away', async () => {
   pick('hills');
-  const turn = (await addPhoto())!;
+  const turn = (await addPhotos())[0];
   const update = jest.fn();
   await hangAlone(turn, 'both', '', update);
   const home = update.mock.calls[0][0];
@@ -148,7 +148,7 @@ test('back to one wallpaper: the photo that is up stays, as a file that the turn
 
 test('a saved file holds the wallpapers that take turns, but no address of a photo', async () => {
   pick('hills');
-  const turn = (await addPhoto())!;
+  const turn = (await addPhotos())[0];
   const several = { ...NO_TURNS, ids: ['glass-copper', turn, 'petals-ocean'] };
   hangSeveral(several, 'lock', () => {});
   LauncherKit!.setSetting('launcherSettings', JSON.stringify({ version: 13, wallpaper: 'several', several }));

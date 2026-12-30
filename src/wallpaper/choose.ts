@@ -2,8 +2,9 @@ import { ToastAndroid, Platform } from 'react-native';
 
 import { loadLock, saveLock, shareCutout, sharePhoto } from '../lockscreen/config';
 import { rereadLock } from '../lockscreen/useLock';
-import { copyPhoto, cutOutLockPhoto, pickPhoto, pickTurnPhoto, type Where } from '../photoWallpaper';
+import { copyPhoto, copyTurnPhoto, cutOutLockPhoto, pickPhoto, pickTurnPhotos, type Where } from '../photoWallpaper';
 import { noted } from '../support/errorLog';
+import { askPhotoApp } from './photoApps';
 import type { Turns } from './turns';
 
 type Update = (patch: { wallpaper?: string; photo?: string; several?: Turns }) => void;
@@ -31,13 +32,24 @@ export async function hangAlone(photo: string, where: Where, old: string, update
   }
 }
 
-/** Another photo for those that take turns: its address, or null for none. */
-export async function addPhoto(from?: string): Promise<string | null> {
+/** The photo that is up joins those that take turns: its address there, or null. */
+export async function joinPhoto(from: string): Promise<string | null> {
   try {
-    return await pickTurnPhoto(from);
+    return await copyTurnPhoto(from);
   } catch (e) {
     failed(e);
     return null;
+  }
+}
+
+/** More photos for those that take turns, out of a gallery: their addresses, none when nothing was chosen. */
+export async function addPhotos(): Promise<string[]> {
+  try {
+    const app = await askPhotoApp(true);
+    return app == null ? [] : await pickTurnPhotos(app);
+  } catch (e) {
+    failed(e);
+    return [];
   } finally {
     // The lock screen's photo may have got another name meanwhile.
     rereadLock();
@@ -82,7 +94,9 @@ export async function findDepth(): Promise<'done' | 'none' | 'later'> {
 /** Lets the person pick a photo, puts it up, and then looks for its depth. `old` is the home screen's photo until now. */
 export async function hangPhoto(where: Where, old: string, update: Update): Promise<boolean> {
   try {
-    const got = await pickPhoto(where, old);
+    const app = await askPhotoApp(false);
+    if (app == null) return false;
+    const got = await pickPhoto(where, old, app);
     putUp(got, update);
     return !!got;
   } catch (e) {

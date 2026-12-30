@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 
 import { SoftPressable as Pressable } from '../../design/SoftPressable';
@@ -15,7 +15,7 @@ import { themed } from '../../pixel/md';
 import { backdropOf } from '../../scenery';
 import { useLauncherSettings } from '../../settings/LauncherSettings';
 import { noted } from '../../support/errorLog';
-import { addPhoto, hang, hangAlone, hangPhoto, hangSeveral, keepOne } from '../../wallpaper/choose';
+import { addPhotos, hang, hangAlone, hangPhoto, hangSeveral, joinPhoto, keepOne } from '../../wallpaper/choose';
 import { CHOICES, nameOf, Tile } from '../../wallpaper/tiles';
 import { changeTurns, isPhoto, PACE_NAMES, PACES, useUnlocks, type Turns } from '../../wallpaper/turns';
 import { WALLPAPERS } from '../../wallpaper/wallpapers';
@@ -88,13 +88,18 @@ export function WallpaperSettings() {
     if ((to === 'several') === several) return;
     const up = where === 'lock' ? wallpaperOf(lock, now) : home;
     if (to === 'one') return up.photo ? hangAlone(up.photo, where, settings.photo, update) : hang(up.picture!.id, where, update);
-    const id = ids.length ? ids[0] : up.photo ? await addPhoto(up.photo) : up.picture!.id;
+    const id = ids.length ? ids[0] : up.photo ? await joinPhoto(up.photo) : up.picture!.id;
     // Those chosen before take their turns again.
     if (id) hangSeveral(changeTurns({ ...turns, ids: [id] }, { ids: ids.length ? ids : [id] }, new Date()), where, update);
   };
-  const addOne = async () => {
-    const id = await addPhoto();
-    if (id) change({ ids: [...ids, id] });
+  // A moment passes until they are all there: added to those that are chosen by then.
+  const add = useRef<(more: string[]) => void>(undefined);
+  useEffect(() => {
+    add.current = (more) => change({ ids: [...ids, ...more] });
+  });
+  const addOwn = async () => {
+    const more = await addPhotos();
+    if (more.length) add.current?.(more);
   };
   const askPace = () => {
     // Without the launcher's lock screen it does not hear of an unlock.
@@ -126,7 +131,7 @@ export function WallpaperSettings() {
       {canUsePhoto() && several && (
         <Card>
           <View style={styles.photo}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Add your own photos" onPress={addOne} style={styles.photoRow}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Add your own photos" onPress={addOwn} style={styles.photoRow}>
               <View style={[styles.ring, styles.photoRing]}>
                 <View style={styles.photoTile}>
                   <Tile id="photo" width={52} height={52} />

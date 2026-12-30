@@ -88,18 +88,27 @@ export async function cutOutLockPhoto(photo: string): Promise<string | null> {
   return (await LauncherKit?.cutOutLockPhotoAsync?.()) ?? null;
 }
 
-/** The phone's picture chooser; null when it was closed without a choice. */
-async function choose(fs: Files): Promise<string | null> {
+/**
+ * The pictures chosen in the gallery `app`, or on the phone's file page (''); none when it was closed without a choice.
+ * Only an app that can ask a gallery gives more than one.
+ */
+async function choose(fs: Files, app: string, many: boolean): Promise<string[]> {
+  if (LauncherKit?.pickPhotosAsync) {
+    // Looking for the new photo's depth clears the lock screen's files away.
+    await keepLockFiles(fs);
+    return LauncherKit.pickPhotosAsync(app, many);
+  }
   // The one the lock screen uses, which is known to work; the other only for an app from before it.
   if (LauncherKit?.pickLockPhotoAsync) {
     await keepLockFiles(fs);
-    return LauncherKit.pickLockPhotoAsync();
+    const one = await LauncherKit.pickLockPhotoAsync();
+    return one ? [one] : [];
   }
   try {
-    return (await picker()!.pickFileAsync({ mimeTypes: ['image/*'] })).uri;
+    return [(await picker()!.pickFileAsync({ mimeTypes: ['image/*'] })).uri];
   } catch (e) {
     // Closed without choosing.
-    if (/cancel/i.test(String((e as Error)?.message))) return null;
+    if (/cancel/i.test(String((e as Error)?.message))) return [];
     throw e;
   }
 }
@@ -108,12 +117,12 @@ export type Where = 'both' | 'lock' | 'home';
 
 /**
  * Lets the person pick a photo for the home screen, the lock screen or both; null when nothing was picked. Each keeps
- * a file of its own. `old` (the home screen's until now) is removed when it gets another.
+ * a file of its own. `old` (the home screen's until now) is removed when it gets another. `app`: the gallery to open.
  */
-export async function pickPhoto(where: Where, old: string): Promise<{ home?: string; lock?: string } | null> {
+export async function pickPhoto(where: Where, old: string, app = ''): Promise<{ home?: string; lock?: string } | null> {
   const fs = files();
   if (!fs || !canUsePhoto()) return null;
-  const picked = await choose(fs);
+  const [picked] = await choose(fs, app, false);
   return picked ? copied(fs, picked, where, old) : null;
 }
 
@@ -142,16 +151,26 @@ async function copied(fs: Files, picked: string, where: Where, old: string) {
 /** Photos among the wallpapers that take turns: files of their own, for the home and the lock screen alike. */
 const TURN = 'turn-';
 
-/** Another photo for them, picked by the person or (`from`) one that is up already; null when none was picked. */
-export async function pickTurnPhoto(from?: string): Promise<string | null> {
-  const fs = files();
-  if (!fs) return null;
-  const picked = from ?? (await choose(fs));
-  if (!picked) return null;
+async function turnCopy(fs: Files, from: string) {
   newest = Math.max(Date.now(), newest + 1);
   const to = `${folderOf(fs)}${TURN}${newest}`;
-  await fs.copyAsync({ from: picked, to });
+  await fs.copyAsync({ from, to });
   return to;
+}
+
+/** One that is up already joins them. */
+export async function copyTurnPhoto(from: string): Promise<string | null> {
+  const fs = files();
+  return fs ? turnCopy(fs, from) : null;
+}
+
+/** More photos for them, picked by the person in the gallery `app`, in that order; none when it was closed. */
+export async function pickTurnPhotos(app = ''): Promise<string[]> {
+  const fs = files();
+  if (!fs) return [];
+  const got: string[] = [];
+  for (const picked of await choose(fs, app, true)) got.push(await turnCopy(fs, picked));
+  return got;
 }
 
 /** Those that have no turn any more, on the home screen (`home`) or on any saved lock screen. */

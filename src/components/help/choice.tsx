@@ -20,7 +20,15 @@ type Option = {
   font?: string;
 };
 /** One question on screen: a few answers, the one in use ticked. `at` is its place, -1 for none. */
-type Question = { title: string; note?: string; options: Option[]; at: number; onPick: (index: number) => void };
+type Question = {
+  title: string;
+  note?: string;
+  options: Option[];
+  at: number;
+  onPick: (index: number) => void;
+  /** It is off the screen again, with an answer or without. */
+  onGone?: () => void;
+};
 
 let asked: (Question & { id: number }) | null = null;
 let count = 0;
@@ -34,7 +42,11 @@ function put(next: typeof asked) {
   listeners.forEach((l) => l());
 }
 export const askChoice = (question: Question) => put({ ...question, id: ++count });
-const closeChoice = () => put(null);
+const closeChoice = () => {
+  const was = asked;
+  put(null);
+  was?.onGone?.();
+};
 
 /** The tick is seen moving to the new choice before the sheet goes. */
 const SEEN_MS = 170;
@@ -80,7 +92,7 @@ function Sheet({ question: q }: { question: Question }) {
         <ScrollView {...SOFT_SCROLL} showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}>
           {q.options.map((o, i) => (
             <Pressable
-              key={o.name}
+              key={i}
               accessibilityRole="radio"
               accessibilityLabel={o.name}
               accessibilityState={{ checked: i === picked, selected: i === picked }}
@@ -98,11 +110,21 @@ function Sheet({ question: q }: { question: Question }) {
   );
 }
 
-/** Where the question asked is drawn: over every page of Settings. */
+/** The places a question can be drawn in. The lock screen's editor lies over Settings, so the newest has it. */
+const places: object[] = [];
+
+/** Where the question asked is drawn: over every page of Settings, and over the lock screen's editor. */
 export function ChoiceSheet() {
-  const question = useSyncExternalStore(subscribe, () => asked);
-  // Settings left with a question open: it is not there the next time.
-  useEffect(() => closeChoice, []);
+  const [me] = useState(() => ({}));
+  const question = useSyncExternalStore(subscribe, () => (places.at(-1) === me ? asked : null));
+  useEffect(() => {
+    places.push(me);
+    return () => {
+      places.splice(places.indexOf(me), 1);
+      // Left with a question open: it is not there the next time.
+      closeChoice();
+    };
+  }, [me]);
   return question ? <Sheet key={question.id} question={question} /> : null;
 }
 

@@ -39,6 +39,7 @@ private const val REQUEST_HOME_ROLE = 4711
 private const val REQUEST_WIDGET_BIND = 4714
 private const val REQUEST_WIDGET_CONFIGURE = 4715
 private const val REQUEST_LOCK_PHOTO = 4716
+private const val REQUEST_PHOTOS = 4717
 private const val PREFS = "launcher_kit"
 private const val SETTINGS_PREFIX = "setting:"
 private const val ICON_SIZE = 288
@@ -49,6 +50,7 @@ class LauncherKitModule : Module() {
   private var pendingWidgetId = -1
   private var pendingWidgetPromise: Promise? = null
   private var pendingPhotoPromise: Promise? = null
+  private var pendingPhotosPromise: Promise? = null
   @Volatile private var torchOn = false
   @Volatile private var torchCameraId: String? = null
   private var torchCallback: android.hardware.camera2.CameraManager.TorchCallback? = null
@@ -128,6 +130,23 @@ class LauncherKitModule : Module() {
   } catch (e: Exception) {
     android.util.Log.w("PhoneThemes", "Lock photo not saved: ${e.javaClass.simpleName}")
     null
+  }
+
+  /** Copies the chosen pictures into the app. The page takes them over at once: those of the time before go. */
+  private fun savePhotos(uris: List<Uri>): List<String> {
+    val folder = java.io.File(context.cacheDir, "picked")
+    folder.deleteRecursively()
+    folder.mkdirs()
+    return uris.mapIndexedNotNull { i, uri ->
+      runCatching {
+        lockPicture(uri)?.let { picture ->
+          val file = java.io.File(folder, "photo_${System.currentTimeMillis()}_$i.jpg")
+          file.outputStream().use { picture.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+          picture.recycle()
+          Uri.fromFile(file).toString()
+        }
+      }.onFailure { android.util.Log.w("PhoneThemes", "Photo not saved: ${it.javaClass.simpleName}") }.getOrNull()
+    }
   }
 
   // ---- Change events: the app reads when something changed instead of checking every second or two ----
@@ -312,6 +331,24 @@ class LauncherKitModule : Module() {
         } catch (e: Exception) {
           pendingPhotoPromise = null
           promise.resolve(null)
+        }
+      }
+    }
+
+    /** The gallery apps that can be asked for photos. */
+    AsyncFunction("getPhotoAppsAsync") { PhotoApps.list(context) }
+
+    /** One photo or several out of the gallery `app`, or of Android's file page (""): the addresses of the launcher's own copies. */
+    AsyncFunction("pickPhotosAsync") { app: String, many: Boolean, promise: Promise ->
+      val activity = appContext.currentActivity
+      if (activity == null) {
+        promise.resolve(emptyList<String>())
+      } else {
+        pendingPhotosPromise?.resolve(emptyList<String>())
+        pendingPhotosPromise = promise
+        if (!PhotoApps.open(activity, app, many, REQUEST_PHOTOS)) {
+          pendingPhotosPromise = null
+          promise.reject("ERR_PHOTOS", "No app opened to choose photos", null)
         }
       }
     }
@@ -762,6 +799,22 @@ class LauncherKitModule : Module() {
         pendingPhotoPromise = null
         val uri = if (payload.resultCode == Activity.RESULT_OK) payload.data?.data else null
         if (uri == null) promise.resolve(null) else Thread { promise.resolve(saveLockPhoto(uri)) }.start()
+        return@OnActivityResult
+      }
+      if (payload.requestCode == REQUEST_PHOTOS) {
+        val promise = pendingPhotosPromise ?: return@OnActivityResult
+        pendingPhotosPromise = null
+        val uris = if (payload.resultCode == Activity.RESULT_OK) PhotoApps.chosen(payload.data) else emptyList()
+        if (uris.isEmpty()) {
+          promise.resolve(emptyList<String>())
+          return@OnActivityResult
+        }
+        // They take a moment each.
+        if (uris.size > 2) android.widget.Toast.makeText(activity, "Adding ${uris.size} photos…", android.widget.Toast.LENGTH_SHORT).show()
+        Thread {
+          val saved = savePhotos(uris)
+          if (saved.isEmpty()) promise.reject("ERR_PHOTOS", "None of the photos could be read", null) else promise.resolve(saved)
+        }.start()
         return@OnActivityResult
       }
       if (payload.requestCode == REQUEST_WIDGET_BIND || payload.requestCode == REQUEST_WIDGET_CONFIGURE) {

@@ -5,7 +5,18 @@ patches: `git apply pending/<name>.patch`, then delete the file.
 
 Nothing is parked at the moment.
 
-## The lock screen's cover, the ringing alarm and the black status bar (owner, 30 Dec: "Add it and build APK") - in the newest APK
+## Own photos out of the gallery (owner, 30 Dec: "if click add your own photos it should open the gallery or You should give the multiple galary apps"; previewed, "Add it and build APK")
+
+Fingerprint `ee85e947...`. `PhotoApps.kt`, `src/wallpaper/photoApps.tsx`, `tests/photoApps.test.tsx`.
+
+- A tap on "Add your own photos" asks "Choose photos from": every gallery app of the phone with its own icon, and "Files" (Android's file page, which was all there was before). With one gallery only it opens straight away, with none
+  the file page does. The same for "Choose your own photo" and for the lock screen's editor, one photo each.
+- An app counts as a gallery if it says so itself (`APP_GALLERY`) or knows "pick a picture". It is asked with "give content" first: that comes with the right to read what is given, and is made for several. "Pick" is the second way.
+  Android 13 and later lets an app be asked by name only in a way it lists for itself, so nothing is added to the question.
+- Several photos at once where the gallery allows it; whether ColorOS's own does is not known. "Files" and Google Photos do. They join in the order they were chosen in, after what was tapped meanwhile.
+- The sheet (`choice.tsx`) is now drawn in the newest of its places, so it also lies over the lock screen's editor, which is a window of its own. `onGone` tells once it is away.
+
+## The lock screen's cover, the ringing alarm and the black status bar (owner, 30 Dec: "Add it and build APK") - APK `a77a2dcd`
 
 Fingerprint `a77a2dcd...`. Computer checks only; not tried on a phone.
 
@@ -60,7 +71,7 @@ the download link". Fingerprint `23eb5e8e...`. Computer checks only; not tried o
     clock (or the number of unlocks) and `from`, so both screens agree without telling each other. `changeTurns` moves `from` so that the one that is up stays up while the list changes.
   - An unlock is counted as the lock screen is made anew in the dark; so "Every unlock" is offered only while the launcher's lock screen is on.
   - `src/wallpaper/Swap.tsx`: on the real screens (not in small previews) the next picture comes up softly once it has been read. This holds for every change of wallpaper.
-  - Photos: files `turn-...` of their own, cleared as the Wallpaper page opens when no screen has them; the phone's chooser gives one at a time. A saved file leaves them out.
+  - Photos: files `turn-...` of their own, cleared as the Wallpaper page opens when no screen has them; several can be chosen at once since the gallery chooser. A saved file leaves them out.
   - The phone's own wallpaper follows turns quicker than an hour once an hour at most: with each, Android may start the pages of all apps anew.
   - "New every hour" went by hours of world time and so changed at half past in India, the home screen up to half an hour after the lock screen: now both on the hour.
   - Computer checks only; not tried on a phone.
