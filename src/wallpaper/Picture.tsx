@@ -2,6 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { memo, useEffect, useState } from 'react';
 import { Animated, AppState, Easing, Image, StyleSheet, View, type ImageStyle, type StyleProp } from 'react-native';
 
+import { useReady } from './Swap';
 import { PICTURE_TALL, type Wallpaper } from './wallpapers';
 
 /** Where a picture lies: see `placeOf`. */
@@ -15,9 +16,10 @@ export const Layer = memo(function Layer({ of, layer, width, dim = 0 }: { of: Wa
   const from = layer === 'front' ? of.cut : 0;
   const at: StyleProp<ImageStyle> = { position: 'absolute', left: 0, top: from * width, width, height: (PICTURE_TALL - from) * width };
   const source = layer === 'front' ? of.front : of.back;
+  const ready = useReady();
   return (
     <>
-      <Image source={source} fadeDuration={0} resizeMode="stretch" style={at} />
+      <Image source={source} onLoad={ready} fadeDuration={0} resizeMode="stretch" style={at} />
       {dim > 0 && <Image source={source} fadeDuration={0} resizeMode="stretch" style={[at, { tintColor: '#000000', opacity: dim }]} />}
     </>
   );

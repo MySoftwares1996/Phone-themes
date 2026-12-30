@@ -16,12 +16,18 @@ export function layersOf({ picture, photo }: Backdrop, width: number, height: nu
   return [layer(picture.back, 0), layer(picture.front, picture.cut)];
 }
 
+const HOUR = 3_600_000;
+let told = { quick: '', at: 0 };
+
 /**
  * The home screen's picture is to be the phone's own wallpaper too, just as it hangs here: on the way home that one is seen until
- * the home screen is drawn. `null` leaves the phone's as it is.
+ * the home screen is drawn. `null` leaves the phone's as it is. `quick`: names wallpapers that take turns faster than each hour.
+ * The phone gets one of them an hour at most: with each it may start the pages of all apps anew, for its colours.
  */
-export function tellPhoneWallpaper(ground: Backdrop | null, { width, height }: { width: number; height: number }) {
+export function tellPhoneWallpaper(ground: Backdrop | null, { width, height }: { width: number; height: number }, quick = '') {
   if (!LauncherKit?.setPhoneWallpaper) return;
+  if (ground && quick && quick === told.quick && Date.now() - told.at < HOUR) return;
+  told = { quick: ground ? quick : '', at: Date.now() };
   // Held sideways: the screen is turned back before the phone is put away.
   const [across, tall] = width < height ? [width, height] : [height, width];
   if (!ground) return LauncherKit.setPhoneWallpaper('', [], 0);

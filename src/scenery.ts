@@ -5,6 +5,7 @@ import { LauncherKit, type CalendarEvent } from '../modules/launcher-kit';
 import type { HomeOptions } from './settings/homeOptions';
 import { THEMES, type ThemeId } from './settings/themes';
 import { noted } from './support/errorLog';
+import { isPhoto, NO_TURNS, turnOf, useTurnTime, useUnlocks, type Turns } from './wallpaper/turns';
 import { pictureOf, wallpaperById, type Wallpaper } from './wallpaper/wallpapers';
 
 type Festival = {
@@ -86,13 +87,14 @@ export type Backdrop = { picture: Wallpaper; photo: string };
 /** How much it is darkened, so that the white words on it can always be read. */
 export const shadeOf = ({ picture, photo }: Backdrop) => (photo ? 0.3 : picture.shade);
 
-export function backdropOf(s: { theme: ThemeId; wallpaper: string; photo: string }, now: Date): Backdrop {
-  const photo = s.wallpaper === 'photo' ? s.photo : '';
-  return { picture: pictureOf((s.wallpaper !== 'photo' && s.wallpaper) || THEMES[s.theme].wallpaper, now), photo };
+export function backdropOf(s: { theme: ThemeId; wallpaper: string; photo: string; several?: Turns }, now: Date): Backdrop {
+  const up = s.wallpaper === 'several' ? turnOf(s.several ?? NO_TURNS, now) : s.wallpaper === 'photo' ? s.photo : s.wallpaper;
+  const photo = isPhoto(up) ? up : '';
+  return { picture: pictureOf((!photo && up) || THEMES[s.theme].wallpaper, now), photo };
 }
 
 /** The home screen's backdrop now, and on a festival its greeting. */
-export function useScenery(settings: Pick<HomeOptions, 'wallpaper' | 'photo' | 'festivals'> & { theme: ThemeId }, now: Date): Backdrop & { greeting?: string } {
+export function useScenery(settings: Pick<HomeOptions, 'wallpaper' | 'photo' | 'several' | 'festivals'> & { theme: ThemeId }, now: Date): Backdrop & { greeting?: string } {
   const [event, setEvent] = useState<CalendarEvent | null>(null);
   const hour = now.getHours();
   const date = now.toDateString();
@@ -103,6 +105,9 @@ export function useScenery(settings: Pick<HomeOptions, 'wallpaper' | 'photo' | '
       .catch(noted('scenery'));
   }, [settings.festivals, date, hour]);
   const festival = settings.festivals ? festivalOn(now, event) : undefined;
-  const { picture, photo } = backdropOf(settings, now);
+  const several = settings.wallpaper === 'several';
+  const turn = useTurnTime(several ? settings.several.pace : null);
+  useUnlocks();
+  const { picture, photo } = backdropOf(settings, several ? turn : now);
   return { picture: (festival && wallpaperById(festival.picture)) || picture, photo, greeting: festival?.greeting };
 }

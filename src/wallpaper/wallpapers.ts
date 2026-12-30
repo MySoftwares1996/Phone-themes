@@ -300,9 +300,12 @@ export function dayPart(now: Date): DayPart {
 }
 const THROUGH_THE_DAY: Record<DayPart, string> = { morning: 'petals-dawn', day: 'petals-ocean', evening: 'petals-coral', night: 'glass-black' };
 
+/** The phone's own clock as a number: a new hour or day begins where it does on the wall, in India on the half hour too. */
+export const localMs = (now: Date) => now.getTime() - now.getTimezoneOffset() * 60_000;
+
 /** The picture a choice stands for now. */
 export function pictureOf(choice: string, now: Date = new Date()): Wallpaper {
-  if (choice === 'shuffle') return WALLPAPERS[Math.floor(now.getTime() / 3_600_000) % WALLPAPERS.length];
+  if (choice === 'shuffle') return WALLPAPERS[Math.floor(localMs(now) / 3_600_000) % WALLPAPERS.length];
   return wallpaperById(choice === 'day' ? THROUGH_THE_DAY[dayPart(now)] : choice) ?? FIRST;
 }
 

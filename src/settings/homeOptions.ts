@@ -1,3 +1,4 @@
+import { NO_TURNS, readTurns, type Turns } from '../wallpaper/turns';
 import { readChoice } from '../wallpaper/wallpapers';
 
 /** The choices under Settings → Home screen, and what each one means on screen. */
@@ -51,6 +52,8 @@ export type HomeOptions = {
   iconSize: (typeof ICON_SIZES)[number];
   /** Behind the home screen: a choice from `wallpaper/wallpapers`, 'photo' for the photo below, or '' for the theme's own. */
   wallpaper: string;
+  /** The wallpapers that take turns while `wallpaper` is 'several'; kept while it is not. */
+  several: Turns;
   /** The home screen's picture is the phone's own wallpaper too. */
   phoneWallpaper: boolean;
   /** Another wallpaper and a greeting on festival days. */
@@ -98,6 +101,7 @@ export const HOME_DEFAULTS: HomeOptions = {
   replaceRecents: false,
   iconSize: 'medium',
   wallpaper: '',
+  several: NO_TURNS,
   phoneWallpaper: true,
   festivals: true,
   photo: '',
@@ -129,6 +133,7 @@ export function readHomeOptions(saved: Record<string, unknown>): HomeOptions {
   const one = <T,>(value: unknown, options: readonly T[], fallback: T) => (options.includes(value as T) ? (value as T) : fallback);
   const flag = (value: unknown, fallback: boolean) => (typeof value === 'boolean' ? value : fallback);
   const d = HOME_DEFAULTS;
+  const several = readTurns(saved.several);
   return {
     drawerView: one(saved.drawerView, DRAWER_VIEWS, d.drawerView),
     columns: one(saved.columns, GRID_COLUMNS, d.columns),
@@ -146,7 +151,8 @@ export function readHomeOptions(saved: Record<string, unknown>): HomeOptions {
     replaceRecents: flag(saved.replaceRecents, d.replaceRecents),
     iconSize: one(saved.iconSize, ICON_SIZES, d.iconSize),
     // Saved before there were wallpapers: a photo, when there was one, was what showed.
-    wallpaper: typeof saved.photo === 'string' && saved.photo && (saved.wallpaper === 'photo' || saved.wallpaper === undefined) ? 'photo' : (readChoice(saved.wallpaper) ?? d.wallpaper),
+    wallpaper: typeof saved.photo === 'string' && saved.photo && (saved.wallpaper === 'photo' || saved.wallpaper === undefined) ? 'photo' : saved.wallpaper === 'several' && several.ids.length ? 'several' : (readChoice(saved.wallpaper) ?? d.wallpaper),
+    several,
     phoneWallpaper: flag(saved.phoneWallpaper, d.phoneWallpaper),
     festivals: flag(saved.festivals, d.festivals),
     photo: typeof saved.photo === 'string' ? saved.photo : d.photo,

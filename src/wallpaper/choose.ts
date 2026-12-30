@@ -2,18 +2,64 @@ import { ToastAndroid, Platform } from 'react-native';
 
 import { loadLock, saveLock, shareCutout, sharePhoto } from '../lockscreen/config';
 import { rereadLock } from '../lockscreen/useLock';
-import { cutOutLockPhoto, pickPhoto, type Where } from '../photoWallpaper';
+import { copyPhoto, cutOutLockPhoto, pickPhoto, pickTurnPhoto, type Where } from '../photoWallpaper';
 import { noted } from '../support/errorLog';
+import type { Turns } from './turns';
 
-type Update = (patch: { wallpaper?: string; photo?: string }) => void;
+type Update = (patch: { wallpaper?: string; photo?: string; several?: Turns }) => void;
 
 /** Puts a wallpaper on the home screen, on the lock screen in use, or on both. */
-export function hang(choice: string, where: Where, update: Update) {
-  if (where !== 'lock') update({ wallpaper: choice });
+export const hang = (choice: string, where: Where, update: Update) => put({ wallpaper: choice }, where, update);
+
+/** The same for several that take turns. */
+export const hangSeveral = (several: Turns, where: Where, update: Update) => put({ wallpaper: 'several', several }, where, update);
+
+function put(patch: { wallpaper: string; several?: Turns }, where: Where, update: Update) {
+  if (where !== 'lock') update(patch);
   if (where !== 'home') {
-    saveLock({ ...loadLock(), wallpaper: choice });
+    saveLock({ ...loadLock(), ...patch });
     rereadLock();
   }
+}
+
+/** A photo that is up in its turn stays up, by itself now. */
+export async function hangAlone(photo: string, where: Where, old: string, update: Update) {
+  try {
+    putUp(await copyPhoto(photo, where, old), update);
+  } catch (e) {
+    failed(e);
+  }
+}
+
+/** Another photo for those that take turns: its address, or null for none. */
+export async function addPhoto(from?: string): Promise<string | null> {
+  try {
+    return await pickTurnPhoto(from);
+  } catch (e) {
+    failed(e);
+    return null;
+  } finally {
+    // The lock screen's photo may have got another name meanwhile.
+    rereadLock();
+  }
+}
+
+const say = (words: string) => void (Platform.OS === 'android' && ToastAndroid.show(words, ToastAndroid.SHORT));
+export const keepOne = () => say('Keep at least one');
+function failed(e: unknown) {
+  noted('photo wallpaper')(e);
+  say('Could not use that photo');
+}
+
+function putUp(got: { home?: string; lock?: string } | null, update: Update) {
+  if (got?.home) update({ wallpaper: 'photo', photo: got.home });
+  if (got?.lock) {
+    sharePhoto(got.lock);
+    saveLock({ ...loadLock(), wallpaper: 'photo', photo: got.lock, cutout: '' });
+    findDepth().catch(noted('photo wallpaper'));
+  }
+  // Closed without a choice too: the photo in use may have got another name meanwhile.
+  rereadLock();
 }
 
 /**
@@ -37,18 +83,10 @@ export async function findDepth(): Promise<'done' | 'none' | 'later'> {
 export async function hangPhoto(where: Where, old: string, update: Update): Promise<boolean> {
   try {
     const got = await pickPhoto(where, old);
-    if (got?.home) update({ wallpaper: 'photo', photo: got.home });
-    if (got?.lock) {
-      sharePhoto(got.lock);
-      saveLock({ ...loadLock(), wallpaper: 'photo', photo: got.lock, cutout: '' });
-      findDepth().catch(noted('photo wallpaper'));
-    }
-    // Closed without a choice too: the photo in use may have got another name meanwhile.
-    rereadLock();
+    putUp(got, update);
     return !!got;
   } catch (e) {
-    noted('photo wallpaper')(e);
-    if (Platform.OS === 'android') ToastAndroid.show('Could not use that photo', ToastAndroid.SHORT);
+    failed(e);
     return false;
   }
 }

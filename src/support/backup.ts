@@ -1,5 +1,6 @@
 import { LauncherKit } from '../../modules/launcher-kit';
 import { setKept } from '../settings/kept';
+import { isPhoto, readTurns } from '../wallpaper/turns';
 import { closeEmptyPages, DEFAULT_LAYOUT, holdsWriting, pageCount, pageOf, type PlacedWidget } from '../widgets/widgetLayout';
 
 /**
@@ -82,10 +83,18 @@ function json<T>(text: string | undefined, fallback: T): T {
 
 const layoutOf = (text: string | undefined) => json<PlacedWidget[]>(text, DEFAULT_LAYOUT);
 
+/** Photos that take turns with other wallpapers are files of this phone as well. */
+function withoutTurnPhotos<T extends object>(o: T): T {
+  const { several } = o as { several?: unknown };
+  if (several === undefined) return o;
+  const turns = readTurns(several);
+  return { ...o, several: { ...turns, ids: turns.ids.filter((id) => !isPhoto(id)) } };
+}
+
 /** The other saved lock screens with their photo's address replaced. */
 function withPhoto(slots: string, photo: string): string {
   const saved = json<{ others?: object[] }>(slots, {});
-  return JSON.stringify({ ...saved, others: (Array.isArray(saved.others) ? saved.others : []).map((o) => ({ ...o, photo })) });
+  return JSON.stringify({ ...saved, others: (Array.isArray(saved.others) ? saved.others : []).map((o) => ({ ...withoutTurnPhotos(o), photo })) });
 }
 
 export function makeBackup(now: Date): Backup {
@@ -105,8 +114,8 @@ export function makeBackup(now: Date): Backup {
   if (data.homeWidgets) data.homeWidgets = JSON.stringify(closeEmptyPages(layout.filter((w) => w.type !== 'android')));
   // A chosen photo is a file of the launcher's own: its address is no use anywhere else. That the lock screen
   // shows "my photo" is kept, for the phone that still has one.
-  if (data.launcherSettings) data.launcherSettings = JSON.stringify({ ...json<object>(data.launcherSettings, {}), photo: '' });
-  if (data.lockStyle) data.lockStyle = JSON.stringify({ ...json<object>(data.lockStyle, {}), photo: '' });
+  if (data.launcherSettings) data.launcherSettings = JSON.stringify({ ...withoutTurnPhotos(json<object>(data.launcherSettings, {})), photo: '' });
+  if (data.lockStyle) data.lockStyle = JSON.stringify({ ...withoutTurnPhotos(json<object>(data.lockStyle, {})), photo: '' });
   if (data.lockSlots) data.lockSlots = withPhoto(data.lockSlots, '');
   return { app: 'phone-themes', version: 1, savedAt: now.toISOString(), data, ...(left.length ? { left } : {}) };
 }

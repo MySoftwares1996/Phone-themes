@@ -114,7 +114,16 @@ export async function pickPhoto(where: Where, old: string): Promise<{ home?: str
   const fs = files();
   if (!fs || !canUsePhoto()) return null;
   const picked = await choose(fs);
-  if (!picked) return null;
+  return picked ? copied(fs, picked, where, old) : null;
+}
+
+/** The same for a photo that the launcher has already. */
+export async function copyPhoto(from: string, where: Where, old: string) {
+  const fs = files();
+  return fs ? copied(fs, from, where, old) : null;
+}
+
+async function copied(fs: Files, picked: string, where: Where, old: string) {
   // A new name each time, so the old picture is not shown from memory.
   const copy = async (name: string) => {
     const to = folderOf(fs) + name;
@@ -128,4 +137,31 @@ export async function pickPhoto(where: Where, old: string): Promise<{ home?: str
     if (old) await fs.deleteAsync(old, { idempotent: true });
   }
   return got;
+}
+
+/** Photos among the wallpapers that take turns: files of their own, for the home and the lock screen alike. */
+const TURN = 'turn-';
+
+/** Another photo for them, picked by the person or (`from`) one that is up already; null when none was picked. */
+export async function pickTurnPhoto(from?: string): Promise<string | null> {
+  const fs = files();
+  if (!fs) return null;
+  const picked = from ?? (await choose(fs));
+  if (!picked) return null;
+  newest = Math.max(Date.now(), newest + 1);
+  const to = `${folderOf(fs)}${TURN}${newest}`;
+  await fs.copyAsync({ from: picked, to });
+  return to;
+}
+
+/** Those that have no turn any more, on the home screen (`home`) or on any saved lock screen. */
+export async function clearTurnPhotos(home: string[]) {
+  const fs = files();
+  if (!fs?.readDirectoryAsync) return;
+  const folder = folderOf(fs);
+  const names = (await fs.readDirectoryAsync(folder)) ?? [];
+  const inUse = [...home, ...loadScreens().screens.flatMap((s) => s.several.ids)];
+  for (const name of names) {
+    if (name.startsWith(TURN) && !inUse.some((f) => f.endsWith(`/${name}`))) await fs.deleteAsync(folder + name, { idempotent: true });
+  }
 }

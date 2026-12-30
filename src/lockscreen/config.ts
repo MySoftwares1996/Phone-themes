@@ -1,6 +1,7 @@
 import { LauncherKit } from '../../modules/launcher-kit';
 import { setKept } from '../settings/kept';
 import { noted } from '../support/errorLog';
+import { NO_TURNS, readTurns, type Turns } from '../wallpaper/turns';
 import { readChoice } from '../wallpaper/wallpapers';
 
 /** Everything about the theme's lock screen the user can change (Settings › Lock screen › Customize). */
@@ -61,8 +62,10 @@ export type LockConfig = {
   nightDim: boolean;
   /** After 8 pm and on the charger: a smaller, darker clock with the charge under it. */
   glance: boolean;
-  /** 'same' (what the home screen shows), 'photo' (the chosen picture), or a choice from `wallpaper/wallpapers`. */
+  /** 'same' (what the home screen shows), 'photo' (the chosen picture), 'several', or a choice from `wallpaper/wallpapers`. */
   wallpaper: string;
+  /** The wallpapers that take turns while `wallpaper` is 'several'; kept while it is not. */
+  several: Turns;
   /** The launcher's own copy of the chosen picture, or ''. */
   photo: string;
   /** The photo's person or thing, cut out to sit before the clock, or ''. */
@@ -108,6 +111,7 @@ export const DEFAULT_LOCK: LockConfig = {
   nightDim: true,
   glance: true,
   wallpaper: 'glass-burgundy',
+  several: NO_TURNS,
   photo: '',
   cutout: '',
   depth: true,
@@ -129,6 +133,7 @@ export function normalizeLock(saved: unknown): LockConfig {
   const size = typeof s.clockSize === 'number' ? s.clockSize : s.size === 'tall' ? 136 : DEFAULT_LOCK.clockSize;
   // A clock style that is gone (Classic, Stacked and the others): Tall glass, with its own font and size.
   const gone = !!s.style && !STYLE_IDS.includes(s.style);
+  const several = readTurns(s.several);
   const made: LockConfig = {
     style: pick(s.style, STYLE_IDS, DEFAULT_LOCK.style),
     font: pick(s.font, FONT_IDS, DEFAULT_LOCK.font),
@@ -157,7 +162,10 @@ export function normalizeLock(saved: unknown): LockConfig {
     glance: typeof s.glance === 'boolean' ? s.glance : DEFAULT_LOCK.glance,
     wallpaper:
       // "Same as home" was the only default before the lock screen had pictures of its own; chosen again afterwards, it stays.
-      (s.wallpaper === 'same' && (s.version ?? 0) >= 2) || s.wallpaper === 'photo' ? s.wallpaper : (readChoice(s.wallpaper) ?? DEFAULT_LOCK.wallpaper),
+      (s.wallpaper === 'same' && (s.version ?? 0) >= 2) || s.wallpaper === 'photo' || (s.wallpaper === 'several' && several.ids.length)
+        ? s.wallpaper
+        : (readChoice(s.wallpaper) ?? DEFAULT_LOCK.wallpaper),
+    several,
     photo: typeof s.photo === 'string' ? s.photo : DEFAULT_LOCK.photo,
     cutout: typeof s.cutout === 'string' ? s.cutout : DEFAULT_LOCK.cutout,
     depth: bool(s.depth, DEFAULT_LOCK.depth),

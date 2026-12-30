@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Animated, AppState, Easing, Image, StyleSheet, View } from 'react-native';
+import { Animated, AppState, Easing, Image, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { LauncherKit } from '../../modules/launcher-kit';
 import { reduceMotion } from '../design/motionPrefs';
@@ -8,14 +8,20 @@ import { backdropOf } from '../scenery';
 import { readHomeOptions } from '../settings/homeOptions';
 import { readThemeId } from '../settings/themes';
 import { noted } from '../support/errorLog';
-import { Layer, useDrift, type Place } from '../wallpaper/Picture';
+import { Layer, Picture, useDrift, type Place } from '../wallpaper/Picture';
+import { Swap, useReady } from '../wallpaper/Swap';
+import { isPhoto, NO_TURNS, turnOf, type Turns } from '../wallpaper/turns';
 import { pictureOf, placeOf, type Wallpaper } from '../wallpaper/wallpapers';
 import type { LockConfig } from './config';
 
 /** What hangs behind the clock: one of the app's own wallpapers, or a photo. */
 export type Hanging = { picture: Wallpaper | null; photo: string };
 
-export function wallpaperOf(config: Pick<LockConfig, 'wallpaper' | 'photo'>, now: Date = new Date()): Hanging {
+export function wallpaperOf(config: Pick<LockConfig, 'wallpaper' | 'photo'> & { several?: Turns }, now: Date = new Date()): Hanging {
+  if (config.wallpaper === 'several') {
+    const up = turnOf(config.several ?? NO_TURNS, now);
+    return isPhoto(up) ? { picture: null, photo: up } : { picture: pictureOf(up, now), photo: '' };
+  }
   if (config.wallpaper === 'photo' && config.photo) return { picture: null, photo: config.photo };
   if (config.wallpaper !== 'same') return { picture: pictureOf(config.wallpaper, now), photo: '' };
   let home: Record<string, unknown> = {};
@@ -109,8 +115,25 @@ export function HungLayer({ of, hang, layer, dim }: { of: Wallpaper; hang: Hang;
   );
 }
 
-/** Behind the whole page: the wallpaper, whole. */
-export function LockBackdrop({ picture, photo, hang }: Hanging & { hang: Hang | null }) {
+/** The wallpaper's front once more, over the clock's foot, darkened in its own shape. Only where it reaches the clock. */
+export function LockFront({ picture, hang, dim, soft }: { picture: Wallpaper | null; hang: Hang; dim: number; soft: boolean }) {
+  const draw = (of: Wallpaper | null) => !!of && hang.meets && <HungLayer of={of} hang={hang} layer="front" dim={dim} />;
+  return soft ? <Swap id={picture?.id ?? ''} of={picture} parts={1} through draw={draw} /> : draw(picture);
+}
+
+/** What tells one wallpaper from another, and how many pictures it is made of. */
+const nameOfHanging = ({ picture, photo }: Hanging) => photo || (picture?.id ?? '');
+const partsOf = ({ photo }: Hanging) => (photo ? 1 : 2);
+
+/** Behind the whole page: the wallpaper, whole. `soft`: another one comes up over it, instead of taking its place at once. */
+export function LockBackdrop({ soft, hang, ...of }: Hanging & { hang: Hang | null; soft: boolean }) {
+  if (!soft) return <Whole {...of} hang={hang} />;
+  return <Swap id={nameOfHanging(of)} of={of} parts={partsOf(of)} draw={(one) => <Whole {...one} hang={hang} />} />;
+}
+
+function Whole({ picture, photo, hang }: Hanging & { hang: Hang | null }) {
+  const ready = useReady();
+  const { width, height } = useWindowDimensions();
   if (picture && hang) {
     return (
       <>
@@ -120,7 +143,9 @@ export function LockBackdrop({ picture, photo, hang }: Hanging & { hang: Hang | 
       </>
     );
   }
-  return photo ? <Image source={{ uri: photo }} fadeDuration={0} style={styles.cover} resizeMode="cover" /> : <View style={[StyleSheet.absoluteFill, styles.plain]} />;
+  // On its way out before a photo, which hangs nowhere.
+  if (picture) return <Picture of={picture} place={placeOf(picture, width, height)} />;
+  return photo ? <Image source={{ uri: photo }} onLoad={ready} fadeDuration={0} style={styles.cover} resizeMode="cover" /> : <View style={[StyleSheet.absoluteFill, styles.plain]} />;
 }
 
 const styles = StyleSheet.create({

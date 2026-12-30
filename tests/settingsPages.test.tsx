@@ -159,6 +159,33 @@ test('every wallpaper is on its page at once, with nothing to swipe for, and a t
   expect([settings().wallpaper, loadLock().wallpaper]).toEqual(['petals-rose', 'glass-copper']);
 });
 
+test('several wallpapers are chosen with taps, numbered as they were tapped, and the last one stays', async () => {
+  await s.go('Wallpaper', 'Copper wallpaper', 'Wallpapers: Several');
+  // It begins with the one that is up.
+  expect([settings().wallpaper, settings().several.ids]).toEqual(['several', ['glass-copper']]);
+  await s.go('Ocean wallpaper', 'Dusk wallpaper', 'Copper wallpaper', 'Change', 'Every 15 minutes', 'Mixed order');
+  expect(settings().several).toMatchObject({ ids: ['petals-ocean', 'waves-dusk'], pace: '15m', mixed: true });
+  expect([loadLock().wallpaper, loadLock().several]).toEqual(['several', settings().several]);
+  // The home screen alone, then the lock screen back to one: each keeps its own.
+  await s.go('Change: Home', 'Fern wallpaper', 'Change: Lock', 'Wallpapers: One');
+  expect(settings().several.ids).toEqual(['petals-ocean', 'waves-dusk', 'petals-fern']);
+  expect(['petals-ocean', 'waves-dusk']).toContain(loadLock().wallpaper);
+  // Those chosen before are still there.
+  await s.go('Wallpapers: Several');
+  expect(loadLock().several.ids).toEqual(['petals-ocean', 'waves-dusk']);
+  await s.go('Ocean wallpaper', 'Dusk wallpaper');
+  expect([loadLock().wallpaper, loadLock().several.ids]).toEqual(['several', ['waves-dusk']]);
+});
+
+test('an unlock can bring the next wallpaper only while the lock screen is the launcher’s', async () => {
+  await s.go('Wallpaper', 'Wallpapers: Several', 'Change');
+  expect(answers()[0]).toBe('Every unlock');
+  await act(async () => void runBackLayer());
+  mockService = false;
+  await s.go('Change');
+  expect(answers()[0]).toBe('Every 15 minutes');
+});
+
 test('a bottom icon takes another app, and the phone’s own again', async () => {
   await s.go('Home screen', 'Bottom icons', 'Third icon', 'Notes');
   // Chosen: the page closes by itself.

@@ -48,7 +48,7 @@ export const Tile = memo(function Tile({ id, photo, width, height }: Size & { id
 export const CHOICES: string[] = [...WALLPAPERS.map((w) => w.id), ...CHANGING.map((c) => c.id)];
 
 /** What a choice is called. */
-export const nameOf = (choice: string) => (choice === 'photo' ? 'Your photo' : (CHANGING.find((c) => c.id === choice) ?? pictureOf(choice)).name);
+export const nameOf = (choice: string) => (choice === 'photo' ? 'Your photo' : choice === 'several' ? 'Several' : (CHANGING.find((c) => c.id === choice) ?? pictureOf(choice)).name);
 
 const styles = StyleSheet.create({
   empty: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#3A3F4C' },

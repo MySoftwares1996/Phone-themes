@@ -107,8 +107,8 @@ export function undoTheme(update: Update) {
   if (!before) return;
   const old = before.wallpaper === undefined && before.photo ? { wallpaper: 'photo', photo: before.photo } : { wallpaper: before.wallpaper ?? '' };
   update({ theme: readThemeId(before.theme), iconShape: before.iconShape, ...old });
-  // The photo stays the one of now: the file from before may be gone.
-  const { photo, cutout } = loadLock();
-  saveLock({ ...before.lock, photo, cutout });
+  // The photos stay those of now: a file from before may be gone.
+  const { photo, cutout, several } = loadLock();
+  saveLock({ ...before.lock, photo, cutout, several });
   LauncherKit?.setSetting(BEFORE, '');
 }

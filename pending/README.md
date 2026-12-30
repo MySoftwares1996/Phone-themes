@@ -21,6 +21,16 @@ the download link". Fingerprint `23eb5e8e...`. Computer checks only; not tried o
   switches in the phone's quick settings, hundreds of questions a press), `RecentApps.lookAgain` and `window`, `LockScreenActivity.putBack`. An answer that comes when
   things have changed does nothing. Keep it so: `.root`, `rootInActiveWindow`, `getChild`, `find...` and `performAction` never on the main thread.
 - **If it is seen again:** the problem report now has `Home: drawn only after ... ms`, and `Home: not drawn yet, busy with ...` with the very place.
+- **Several wallpapers that take turns** (previewed on 30 Dec; the owner: "Add it and send update"), JavaScript only, for the APK with `675f2186`: Settings, Wallpaper, "One / Several";
+  "Change" (every unlock, 15 or 30 minutes, 1, 3 or 6 hours, day), "Mixed order", own photos, a tap puts one in or takes it out (numbers show the order).
+  - `src/wallpaper/turns.ts`: `wallpaper: 'several'` with `several: { ids, pace, mixed, from }` in the home settings and in each saved lock screen. Which one is up is worked out from the
+    clock (or the number of unlocks) and `from`, so both screens agree without telling each other. `changeTurns` moves `from` so that the one that is up stays up while the list changes.
+  - An unlock is counted as the lock screen is made anew in the dark; so "Every unlock" is offered only while the launcher's lock screen is on.
+  - `src/wallpaper/Swap.tsx`: on the real screens (not in small previews) the next picture comes up softly once it has been read. This holds for every change of wallpaper.
+  - Photos: files `turn-...` of their own, cleared as the Wallpaper page opens when no screen has them; the phone's chooser gives one at a time. A saved file leaves them out.
+  - The phone's own wallpaper follows turns quicker than an hour once an hour at most: with each, Android may start the pages of all apps anew.
+  - "New every hour" went by hours of world time and so changed at half past in India, the home screen up to half an hour after the lock screen: now both on the hour.
+  - Computer checks only; not tried on a phone.
 - **The home picture as the phone's own wallpaper** (previewed on 30 Dec; the owner: "Add it and build APK"), in the newest APK: `HomeWallpaper.kt`, `src/wallpaper/phone.ts`, the switch
   "Also the phone's wallpaper" in Settings, Wallpaper (on from the start). Even a late home screen looks right: the same picture at the same place, only widgets and icons come in.
   - Set 2.5 seconds after the screen has gone off, once for each picture (`set` beside `key` in the preferences `launcherkit_wallpaper`), not in a call, only while this is the phone's

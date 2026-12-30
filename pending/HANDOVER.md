@@ -5,13 +5,13 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
 
 ## Where it stands
 
-- **Waits for the owner's answer** (30 Dec, 3:35 pm): the preview of several wallpapers that take turns. The wish: "Also I need option Select Multiple Wallpapers, those selected
-  wallpapers should change in home screen & lockscreen with selected frequnecy seted." Shown: Settings, Wallpaper has "One / Several" under "Both / Home / Lock"; with Several a card
-  with "Change" (every unlock, 15 or 30 minutes, hour, 3 or 6 hours, day; hour from the start) and "Mixed order" (off: as numbered), "Add your own photos", and the wallpapers with a
-  round tick that shows their number. With Both, the two screens always show the same one. No native code needed as far as seen: an air update can carry it. Nothing is written yet.
-- **Newest APK** (30 Dec, 3:13 pm; "Yes, build the APK and give me the download link"): run 52721754623 (`59b9822`), artifact 18230070274, fingerprint `23eb5e8e…`:
+- **Newest APK** (30 Dec, 3:39 pm; "Add it and build APK"): run 52726577584 (`d60dfc6`), artifact 18231865685, fingerprint `675f2186…`:
+  https://github.com/MySoftwares1996/Phone-themes/actions/runs/52726577584/artifacts/18231865685 . New in it: the home picture as the phone's own wallpaper (top of
+  `pending/README.md`). Air updates from this branch reach only a phone that has it. Computer checks only.
+- **Several wallpapers that take turns** (30 Dec; the owner's yes: "Add it and send update"): in the code, goes out as an air update for that APK. Computer checks only.
+- **The APK before that** (30 Dec, 3:13 pm; "Yes, build the APK and give me the download link"): run 52721754623 (`59b9822`), artifact 18230070274, fingerprint `23eb5e8e…`:
   https://github.com/MySoftwares1996/Phone-themes/actions/runs/52721754623/artifacts/18230070274 . New in it: the empty blue screen on the way home (top of
-  `pending/README.md`); all else as in the one below. Air updates from this branch reach only a phone that has it. Computer checks only.
+  `pending/README.md`); all else as in the one below. Air updates no longer reach it. Computer checks only.
 - **The APK before it** (30 Dec, 2:40 pm; "Yes, add the names and build the APK"): run 52716731643 (`dbe938c`), artifact 18227551547, fingerprint `2467b278…`:
   https://github.com/MySoftwares1996/Phone-themes/actions/runs/52716731643/artifacts/18227551547 . In it: Stop and Pause of the phone's recorder, Screen
   record and every switch of the Control Center, the phone's lock screen, the phone's own recent apps coming first, and the names of the Wi-Fi network, the

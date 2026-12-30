@@ -37,7 +37,7 @@ const load = (saved?: object, then?: () => void): LauncherSettings => {
 };
 
 /** What version 12 saved, with the choices of the pages that are gone. */
-const HOME = { drawerView: 'library', columns: 5, groupColumns: 3, rows: 6, themedIcons: false, searchBar: true, notificationCenter: true, controlCenter: true, appDrawer: true, dialer: true, iconShape: 'system', suggestions: false, recentApps: true, replaceRecents: false, iconSize: 'medium', theme: 'original', wallpaper: '', phoneWallpaper: true, festivals: true, photo: '', workScreen: false, workFrom: 9, workTo: 18, workSaturday: false, dock: [], hidden: [], widgetStyle: 'glass', widgetShade: 0.46,
+const HOME = { drawerView: 'library', columns: 5, groupColumns: 3, rows: 6, themedIcons: false, searchBar: true, notificationCenter: true, controlCenter: true, appDrawer: true, dialer: true, iconShape: 'system', suggestions: false, recentApps: true, replaceRecents: false, iconSize: 'medium', theme: 'original', wallpaper: '', several: { ids: [], pace: '1h', mixed: false, from: 0 }, phoneWallpaper: true, festivals: true, photo: '', workScreen: false, workFrom: 9, workTo: 18, workSaturday: false, dock: [], hidden: [], widgetStyle: 'glass', widgetShade: 0.46,
     panelClear: 0, panelBlur: 'medium', font: 'phone', askBeforeCalling: true, movement: 'soft', appsOpen: 'icon', vibration: 'soft' };
 const VERSION_12 = {
   version: 12, pixelColors: 'dark', themeId: 'ocean', homeWallpaper: 'photo', homePhoto: 'file:///photo.jpg', layout: 'standard',

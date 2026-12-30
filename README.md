@@ -9,7 +9,8 @@ over-the-air (OTA) updates through EAS Update.
   that follow the phone's light or dark theme (`src/pixel/md.ts`), five icons per row (`appGrid` in
   `src/design/tokens.ts`) and every app's own icon. The theme, wallpaper, layout, clock, badge, icon style, animation
   and widget look choices were removed. The home picture is the phone's own wallpaper too, set while the screen is off
-  (`HomeWallpaper.kt`, a switch under Settings → Wallpaper); the phone's lock screen wallpaper is left to Android.
+  (`HomeWallpaper.kt`, a switch under Settings → Wallpaper). Several wallpapers can take turns on the home and lock screen
+  (`src/wallpaper/turns.ts`); the phone's lock screen wallpaper is left to Android.
 - **Launcher registration**: `app.json` adds a `MAIN` + `HOME` + `DEFAULT`
   intent filter, so Android offers the app as the home screen.
   On first launch a card asks to make it the default and opens Android's "Default home app" dialog (Settings on older

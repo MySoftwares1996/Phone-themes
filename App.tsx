@@ -41,6 +41,7 @@ import { Recents } from './src/components/Recents';
 import { makeDialerReady } from './src/dialer/ready';
 import { watchPhoneRecents } from './src/phoneRecents';
 import { tellPhoneWallpaper } from './src/wallpaper/phone';
+import { isQuick } from './src/wallpaper/turns';
 import { hideRecentsForHome, showRecentsForPhone, tellRecentsGround, useRecentsOpen } from './src/recents';
 import { runBackLayer } from './src/backStack';
 import { front } from './src/dialer/native';
@@ -120,7 +121,8 @@ function HomeScreen() {
   }, [settings.replaceRecents]);
   useEffect(() => watchPhoneRecents(settings.replaceRecents), [settings.replaceRecents]);
   useEffect(() => tellRecentsGround({ picture, photo }, Dimensions.get('window')), [picture, photo]);
-  useEffect(() => tellPhoneWallpaper(settings.phoneWallpaper ? { picture, photo } : null, Dimensions.get('window')), [picture, photo, settings.phoneWallpaper]);
+  const quick = settings.wallpaper === 'several' && isQuick(settings.several.pace) ? JSON.stringify(settings.several) : '';
+  useEffect(() => tellPhoneWallpaper(settings.phoneWallpaper ? { picture, photo } : null, Dimensions.get('window'), quick), [picture, photo, settings.phoneWallpaper, quick]);
   const { homeHandlers, drawer } = useHomeSheets({
     onPanel: openPanel,
     drawerOn: settings.appDrawer,
@@ -221,7 +223,7 @@ function HomeScreen() {
       <BlurTargetView ref={homeRef} style={styles.fill}>
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, stepped.wallpaper]}>
           <Animated.View style={[StyleSheet.absoluteFill, stepBack.wallpaper]}>
-            <HomeBackdrop picture={picture} photo={photo} />
+            <HomeBackdrop picture={picture} photo={photo} soft />
           </Animated.View>
         </Animated.View>
         {/* Touch and hold on the empty space around the Search button and the bottom icons opens Settings too. */}

@@ -68,7 +68,8 @@ import {
   type LockWidget,
   type WidgetPlace,
 } from './config';
-import { HungLayer, LockBackdrop, useHang, wallpaperOf } from './LockWallpaper';
+import { countUnlock, useUnlocks } from '../wallpaper/turns';
+import { LockBackdrop, LockFront, useHang, wallpaperOf } from './LockWallpaper';
 import { LockClock, type ClockLook } from './LockClock';
 import { front } from '../dialer/native';
 import { Crossing, SwipeHint } from './SwipeHint';
@@ -1025,6 +1026,7 @@ function LockPage({
   // Music or notifications waiting: the Tall clock makes room for them, as there is not space for both.
   const busy = !preview && ((config.media && worthACard(music.playing)) || (config.privacy !== 'none' && items.length > 0));
   const reduce = reduceMotion();
+  useUnlocks();
   const background = wallpaperOf(config, now);
   const { picture } = background;
   // Your own photo's person or thing, when it was cut out.
@@ -1280,7 +1282,7 @@ function LockPage({
     <Arrival value={preview ? null : arrival}>
     <View style={StyleSheet.absoluteFill} {...(preview ? {} : pan.panHandlers)}>
       <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ scale: zoom }] }]}>
-        <LockBackdrop {...background} hang={hang} />
+        <LockBackdrop {...background} hang={hang} soft={!preview} />
       </Animated.View>
       <LinearGradient colors={['rgba(0,0,0,0.25)', 'rgba(0,0,0,0)']} style={styles.shadeTop} pointerEvents="none" />
       {!depth && <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.35)']} style={styles.shadeFoot} pointerEvents="none" />}
@@ -1346,7 +1348,7 @@ function LockPage({
           // The wallpaper's front, over the clock's foot: held still while the page swipes up, as part of the wallpaper.
           // It is dimmed in its own shape: a dark sheet here would lie over the clock and the date too.
           <Animated.View pointerEvents="none" style={[styles.front, { width, height, transform: [{ scale: along(1, 1 / 0.94) }, { translateY: Animated.multiply(lift, -1) }, { scale: zoom }] }]}>
-            {cutout ? low || <Image source={{ uri: cutout }} fadeDuration={0} style={styles.wallpaper} resizeMode="cover" /> : !!picture && hang?.meets && <HungLayer of={picture} hang={hang} layer="front" dim={Math.min(0.7, dim)} />}
+            {cutout ? low || <Image source={{ uri: cutout }} fadeDuration={0} style={styles.wallpaper} resizeMode="cover" /> : !!hang && <LockFront picture={picture} hang={hang} dim={Math.min(0.7, dim)} soft={!preview} />}
             <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.35)']} style={styles.shadeFoot} />
           </Animated.View>
         )}
@@ -1422,7 +1424,11 @@ function LockPage({
 
 /** The screen Android shows when the phone is woken (native LockScreenActivity, component "lockscreen"). */
 export default function LockScreenRoot() {
-  const [config, setConfig] = useState(loadLock);
+  const [config, setConfig] = useState(() => {
+    // Made anew each time the phone is locked, in the dark: with "Every unlock" the next wallpaper is there from the start.
+    countUnlock();
+    return loadLock();
+  });
   useEffect(lockScreenShown, []);
   // A screen left behind by Home comes back as it was: read the settings again, in case they were changed.
   useEffect(() => {
