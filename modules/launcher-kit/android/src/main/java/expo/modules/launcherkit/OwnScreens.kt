@@ -23,9 +23,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import com.facebook.react.ReactApplication
 import java.lang.ref.WeakReference
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * The launcher's own screens (home, lock screen, centres, phone app) and which of them is in front. While the launcher
@@ -37,8 +34,6 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
   private val NAMES = setOf("MainActivity", "LockScreenActivity", "PanelActivity", "DialerActivity", "InCallActivity")
   /** Android's bar slides away in a third of a second. */
   private const val SLIDE_MS = 600L
-  /** Later than this the home screen was long in coming. */
-  private const val LATE_MS = 400L
   private const val TAG = "PhoneThemes"
 
   private val main = Handler(Looper.getMainLooper())
@@ -100,31 +95,6 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
     follow(activity)
     bars(activity)
     speed(activity)
-    if (activity.javaClass.simpleName == "MainActivity") runCatching { timed(activity) }
-  }
-
-  private val clock by lazy { Executors.newSingleThreadScheduledExecutor() }
-
-  /**
-   * The home screen comes back from behind an app. Until it is drawn the phone's bare wallpaper is seen: where that takes long,
-   * the problem report says how long, and what the launcher was busy with.
-   */
-  private fun timed(activity: Activity) {
-    if (Build.VERSION.SDK_INT < 29) return
-    val page = activity.window?.peekDecorView()?.takeIf { it.isAttachedToWindow } ?: return
-    val awake = activity.getSystemService(PowerManager::class.java)?.isInteractive == true
-    if (!awake) return
-    val from = SystemClock.uptimeMillis()
-    val drawn = AtomicBoolean()
-    page.viewTreeObserver.registerFrameCommitCallback {
-      drawn.set(true)
-      val took = SystemClock.uptimeMillis() - from
-      if (took > LATE_MS) Log.w(TAG, "Home: drawn only after $took ms")
-    }
-    clock.schedule({
-      if (!drawn.get()) Log.w(TAG, "Home: not drawn yet, busy with " + main.looper.thread.stackTrace.take(16)
-        .joinToString(" < ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" })
-    }, LATE_MS, TimeUnit.MILLISECONDS)
   }
 
   /**

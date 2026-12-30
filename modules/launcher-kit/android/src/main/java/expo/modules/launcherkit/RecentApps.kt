@@ -741,16 +741,11 @@ internal object RecentApps : RecentsView.Owner {
     main.postDelayed({
       if (mine != doubts) return@postDelayed
       if (state == State.LEAVES && looks < 8) return@postDelayed lookAgain(own, looks + 1, mine)
-      fun wanted() = mine == doubts && state == State.AWAY && OwnScreens.front == null && !locked(own)
-      if (!wanted()) return@postDelayed
-      eyes.execute {
-        val (front, _) = top(own)
-        main.post {
-          if (!wanted() || front == null || front != PhoneList.name) return@post
-          Log.w(TAG, "recents: the phone's own is still there")
-          open(own, home = false)
-        }
-      }
+      if (state != State.AWAY || OwnScreens.front != null || locked(own)) return@postDelayed
+      val front = runCatching { own.windows.filter { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }.maxByOrNull { it.layer }?.root?.packageName?.toString() }.getOrNull()
+      if (front == null || front != PhoneList.name) return@postDelayed
+      Log.w(TAG, "recents: the phone's own is still there")
+      open(own, home = false)
     }, 180)
   }
 
@@ -1148,10 +1143,8 @@ internal object RecentApps : RecentsView.Owner {
     val at = turn
     main.postDelayed({
       if (at != turn || state != State.OPEN) return@postDelayed
-      eyes.execute {
-        val (front, _) = top(own)
-        main.post { if (at == turn && front == from) other() }
-      }
+      val front = runCatching { own.windows.filter { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }.maxByOrNull { it.layer }?.root?.packageName?.toString() }.getOrNull()
+      if (front == from) other()
     }, 160)
   }
 

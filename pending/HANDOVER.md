@@ -5,8 +5,7 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
 
 ## Where it stands
 
-- **In the code, in no APK yet** (30 Dec): the empty blue screen on the way home (top of `pending/README.md`). Native, so no air update can bring it, and
-  no air update from this branch reaches the newest APK while that is so: the fingerprint is `23eb5e8e…` now. Build only at the owner's word.
+- **Parked, waits for the owner's word on an APK** (30 Dec): `pending/blue-screen.patch`, the empty blue screen on the way home (see `pending/README.md`).
 - **Newest APK** (30 Dec, 2:40 pm; "Yes, add the names and build the APK"): run 52716731643 (`dbe938c`), artifact 18227551547, fingerprint `2467b278…`:
   https://github.com/MySoftwares1996/Phone-themes/actions/runs/52716731643/artifacts/18227551547 . In it: Stop and Pause of the phone's recorder, Screen
   record and every switch of the Control Center, the phone's lock screen, the phone's own recent apps coming first, and the names of the Wi-Fi network, the
