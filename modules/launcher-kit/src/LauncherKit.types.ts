@@ -40,6 +40,8 @@ export type AppNotification = {
   appName?: string | null;
   /** data: URI of its symbol, for apps with no home screen icon. Older APKs do not send it. */
   icon?: string | null;
+  /** An alarm that rings at this moment. Older APKs do not send it. */
+  rings?: boolean;
 };
 
 export type NowPlaying = {

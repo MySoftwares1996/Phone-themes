@@ -83,7 +83,7 @@ const until = async (done: () => boolean) => {
 const layers = (tree: Tree, id: string) => {
   const w = WALLPAPERS.find((x) => x.id === id)!;
   const shown = tree.root.findAll((n) => typeof n.type === 'string' && n.props.source !== undefined).map((n) => n.props.source);
-  return { back: shown.includes(w.back), front: shown.filter((s) => s === w.front).length };
+  return { back: shown.includes(w.back), front: shown.filter((s) => s === w.front).length, edge: shown.filter((s) => s === w.edge).length };
 };
 
 test('saved settings are made whole, and dropped choices fall back', () => {
@@ -96,6 +96,21 @@ test.each(STYLES.map((s) => s.id))('the %s clock style draws with its widgets', 
   const preset = STYLES.find((s) => s.id === style)!.preset;
   const tree = await draw(createElement(LockScreen, { config: { ...DEFAULT_LOCK, ...preset, style, widgets: WIDGETS.slice(0, 4).map((w) => w.id) } }));
   expect(text(tree)).toContain('50%');
+});
+
+test('of what cannot be swiped away only an alarm that rings is on the lock screen, and “Clear all” does not hide it', async () => {
+  const kit = jest.requireMock('../modules/launcher-kit').LauncherKit;
+  const before = kit.getNotifications;
+  const kept = (key: string, title: string, more: object) => ({ key, packageName: key, appName: title, title, text: '', postTime: 0, clearable: false, ...more });
+  kit.getNotifications = () => [...before(), kept('film', 'Download', {}), kept('ring', 'Medicine', { rings: true }), kept('wake', 'Wake up', { actions: [{ index: 0, title: 'Snooze', reply: false }] })];
+  try {
+    const tree = await draw(createElement(LockScreen, { config: { ...DEFAULT_LOCK, notes: 'list', privacy: 'show' } }));
+    expect(['Ravi', 'Download', 'Medicine', 'Wake up'].map((w) => text(tree).includes(w))).toEqual([true, false, true, true]);
+    act(() => button(tree, 'Clear all notifications').props.onPress());
+    expect(['Ravi', 'Medicine', 'Wake up'].map((w) => text(tree).includes(w))).toEqual([false, true, true]);
+  } finally {
+    kit.getNotifications = before;
+  }
 });
 
 test('notification text stays hidden unless chosen, and secret ones never show', async () => {
@@ -284,13 +299,13 @@ test('the wallpaper hangs behind the clock, and with depth its front once more b
   // Whatever the hour is as this runs: at night the front has a dark copy of itself on it.
   const day = { ...DEFAULT_LOCK, nightDim: false, glance: false };
   const deep = await draw(createElement(LockScreen, { config: day }));
-  expect(layers(deep, 'glass-burgundy')).toEqual({ back: true, front: 2 });
+  expect(layers(deep, 'glass-burgundy')).toEqual({ back: true, front: 1, edge: 1 });
   const dimmed = await draw(createElement(LockScreen, { config: { ...day, dim: 0.3 } }));
-  expect(layers(dimmed, 'glass-burgundy')).toEqual({ back: true, front: 3 });
+  expect(layers(dimmed, 'glass-burgundy')).toEqual({ back: true, front: 1, edge: 2 });
   const flat = await draw(createElement(LockScreen, { config: { ...day, depth: false } }));
-  expect(layers(flat, 'glass-burgundy')).toEqual({ back: true, front: 1 });
+  expect(layers(flat, 'glass-burgundy')).toEqual({ back: true, front: 1, edge: 0 });
   const photo = await draw(createElement(LockScreen, { config: { ...day, wallpaper: 'photo', photo: 'file:///mine.jpg', cutout: 'file:///front.png' } }));
-  expect(layers(photo, 'glass-burgundy')).toEqual({ back: false, front: 0 });
+  expect(layers(photo, 'glass-burgundy')).toEqual({ back: false, front: 0, edge: 0 });
   expect(text(photo)).toContain('file:///mine.jpg');
   expect(text(photo)).toContain('file:///front.png');
 });

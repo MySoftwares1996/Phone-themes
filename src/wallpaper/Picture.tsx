@@ -3,19 +3,20 @@ import { memo, useEffect, useState } from 'react';
 import { Animated, AppState, Easing, Image, StyleSheet, View, type ImageStyle, type StyleProp } from 'react-native';
 
 import { useReady } from './Swap';
-import { PICTURE_TALL, type Wallpaper } from './wallpapers';
+import { EDGE_BELOW, PICTURE_TALL, type Wallpaper } from './wallpapers';
 
 /** Where a picture lies: see `placeOf`. */
 export type Place = { width: number; height: number; left: number; top: number };
 
 /**
  * One layer of a wallpaper, filling a box `width` wide. The front one is a picture with a clear background: what is
- * under it shows round it. `dim` darkens its shape alone, not what is under it.
+ * under it shows round it; `edge` is its top alone, for over the clock. `dim` darkens its shape alone, not what is under it.
  */
-export const Layer = memo(function Layer({ of, layer, width, dim = 0 }: { of: Wallpaper; layer: 'back' | 'front'; width: number; dim?: number }) {
-  const from = layer === 'front' ? of.cut : 0;
-  const at: StyleProp<ImageStyle> = { position: 'absolute', left: 0, top: from * width, width, height: (PICTURE_TALL - from) * width };
-  const source = layer === 'front' ? of.front : of.back;
+export const Layer = memo(function Layer({ of, layer, width, dim = 0 }: { of: Wallpaper; layer: 'back' | 'front' | 'edge'; width: number; dim?: number }) {
+  const from = layer === 'back' ? 0 : of.cut;
+  const to = layer === 'edge' ? of.crest + EDGE_BELOW : PICTURE_TALL;
+  const at: StyleProp<ImageStyle> = { position: 'absolute', left: 0, top: from * width, width, height: (to - from) * width };
+  const source = of[layer];
   const ready = useReady();
   return (
     <>

@@ -107,17 +107,17 @@ export function useHang(picture: Wallpaper | null, size: { width: number; height
 }
 
 /** One layer, hung there. */
-export function HungLayer({ of, hang, layer, dim }: { of: Wallpaper; hang: Hang; layer: 'back' | 'front'; dim?: number }) {
+export function HungLayer({ of, hang, layer, dim }: { of: Wallpaper; hang: Hang; layer: 'back' | 'front' | 'edge'; dim?: number }) {
   return (
-    <Animated.View pointerEvents="none" style={hang[layer]}>
+    <Animated.View pointerEvents="none" style={layer === 'back' ? hang.back : hang.front}>
       <Layer of={of} layer={layer} width={hang.place.width} dim={dim} />
     </Animated.View>
   );
 }
 
-/** The wallpaper's front once more, over the clock's foot, darkened in its own shape. Only where it reaches the clock. */
+/** The edge of the wallpaper's front once more, over the clock's foot, darkened in its own shape. Only where it reaches the clock. */
 export function LockFront({ picture, hang, dim, soft }: { picture: Wallpaper | null; hang: Hang; dim: number; soft: boolean }) {
-  const draw = (of: Wallpaper | null) => !!of && hang.meets && <HungLayer of={of} hang={hang} layer="front" dim={dim} />;
+  const draw = (of: Wallpaper | null) => !!of && hang.meets && <HungLayer of={of} hang={hang} layer="edge" dim={dim} />;
   return soft ? <Swap id={picture?.id ?? ''} of={picture} parts={1} through draw={draw} /> : draw(picture);
 }
 

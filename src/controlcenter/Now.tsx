@@ -24,6 +24,7 @@ import { ago } from './logic';
 import { muteApp, unmuteApp, useMutedApps } from './muted';
 import { controlCenter, readSaved } from './native';
 import { Button, local } from './parts';
+import { endRinging, mayRing, ringsFirst } from './ringing';
 import { turning } from './row';
 import { Soft } from './Soft';
 import { SoftList, type Going, type SoftEntry } from './SoftList';
@@ -90,7 +91,9 @@ export function Actions({ n, onSnoozed, onOpen, onClear }: { n: AppNotification;
 
 /**
  * Android ignores a request to remove a running service or a pinned reminder, but it does let a notification reader
- * snooze it, which takes it off the phone's panel too. A day, after which it comes back if it is still true.
+ * snooze it, which takes it off the phone's panel too. A day, after which it comes back if it is still true. Never one
+ * that may ring ([mayRing]): for as long as it is put away, Android shows nothing new of the same number either, and the
+ * next alarm of that app would ring with nothing on the screen to stop it.
  */
 const PUT_AWAY_MINUTES = 24 * 60;
 
@@ -105,7 +108,7 @@ const CALL_OR_ALARM = /(incallui|dialer|telecom|deskclock|alarmclock)/i;
 /** A call, an alarm or the music that is playing: "Clear all" leaves these; only a swipe of their own takes them off. */
 export function isLive(n: AppNotification, playing: string | undefined): boolean {
   if (n.clearable) return false;
-  return n.packageName === playing || CALL_OR_ALARM.test(n.packageName) || !!n.actions?.some((a) => CALL.test(a.title.trim()));
+  return mayRing(n) || n.packageName === playing || CALL_OR_ALARM.test(n.packageName) || !!n.actions?.some((a) => CALL.test(a.title.trim()));
 }
 
 type Gives = { onPressIn: () => void; onPressOut: () => void };
@@ -149,7 +152,9 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
   const [items, swept] = useLeftovers(all);
   const id = (n: AppNotification) => `${n.key} ${n.postTime}`;
   const muted = useMutedApps();
-  const shown = items.filter((n) => !cleared.includes(id(n)) && !muted.some((m) => m.packageName === n.packageName));
+  // What rings stands first, also of an app that is blocked here: it has to be found to be stopped.
+  const listed = items.filter((n) => !cleared.includes(id(n)) && (n.rings || !muted.some((m) => m.packageName === n.packageName)));
+  const shown = ringsFirst(listed);
   // The notification being held, with those its card stands for, or 'blocked' for the list of blocked apps.
   const [held, setHeld] = useState<{ n: AppNotification; list: AppNotification[] } | 'blocked' | null>(null);
   const gone = (those: AppNotification[]) => setCleared((before) => [...before, ...those.map(id)]);
@@ -162,7 +167,11 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
     swept(removable);
     gone(removable);
     // These leave the list when the phone says they have gone: if it refuses, they stay on show.
-    those.filter((n) => !n.clearable).forEach((n) => controlCenter?.snoozeNotification?.(n.key, PUT_AWAY_MINUTES));
+    those.filter((n) => !n.clearable).forEach((n) => {
+      // An alarm is stopped instead, with its own button. One without any stays where it is.
+      if (mayRing(n)) endRinging(n);
+      else controlCenter?.snoozeNotification?.(n.key, PUT_AWAY_MINUTES);
+    });
   };
 
   // An opened stack has the page to itself, as on an iPhone; Back shuts it, and the page is where it was.
@@ -215,10 +224,11 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
     const stack = behind.length > 0;
     // Words hidden for this app, until the notification is opened in the app itself.
     const hidden = nc.hidden.includes(n.packageName);
-    const open = !stack && !hidden && detailed.includes(n.key);
+    // The arrow turns it over: an alarm that rings begins with its buttons in sight, everything else without.
+    const open = !stack && (!hidden || !!n.rings) && detailed.includes(n.key) !== !!n.rings;
     const toggle = () => {
       if (stack) return openStack(n.packageName);
-      setDetailed(open ? detailed.filter((k) => k !== n.key) : [...detailed, n.key]);
+      setDetailed(detailed.includes(n.key) ? detailed.filter((k) => k !== n.key) : [...detailed, n.key]);
     };
     return (
       <View>
@@ -279,6 +289,8 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
 
   /** One app's notifications: a single card, or a stack of them as on an iPhone. */
   const stacked = (group: AppNotification[]): SoftEntry[] => {
+    // What rings is a card of its own, not the lid of a stack.
+    if (group.length > 1 && group[0].rings) return [{ key: group[0].key, node: card(group[0]) }, ...stacked(group.slice(1))];
     const [top, ...rest] = group;
     const app = top.packageName;
     if (rest.length === 0) return [{ key: top.key, node: card(top) }];

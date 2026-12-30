@@ -87,6 +87,7 @@ import { controlCenter } from '../src/controlcenter/native';
 import { Panel } from '../src/controlcenter/Panel';
 import { pullDown } from '../src/systemPanels';
 import { byApp, isLive, Now } from '../src/controlcenter/Now';
+import { mayRing } from '../src/controlcenter/ringing';
 import { along, isAcross, pageAfter, Row } from '../src/controlcenter/row';
 import { CONTROLS, DEFAULT_TILES, moveUp, searchControls, under as underName } from '../src/controlcenter/tiles';
 import { qrRows } from '../src/controlcenter/ToolSheet';
@@ -1038,6 +1039,42 @@ test('clear all leaves a call and the music that is playing', async () => {
   expect(isLive(n('a.music', false), undefined)).toBe(false);
   expect(isLive(n('a.recorder', false, 'Stop'), undefined)).toBe(false);
   expect(isLive(n('com.android.dialer', true), undefined)).toBe(false);
+});
+
+test('an alarm is never put away for a day: a swipe stops it with its own button, and one without any stays', async () => {
+  const kit = jest.requireMock('../modules/launcher-kit').LauncherKit;
+  const cc = jest.requireMock('../src/controlcenter/native').controlCenter;
+  const n = (key: string, packageName: string, actions: string[] = [], more: object = {}) => ({
+    key, packageName, appName: null, title: `${key} title`, text: '', postTime: 1, secret: false, clearable: false,
+    actions: actions.map((title, index) => ({ index, title, reply: false })), ...more,
+  });
+  const list = [n('service', 'a.vpn'), n('medicine', 'a.health', ['Snooze', 'Dismiss']), n('task', 'com.my.todo'), n('loud', 'a.plain', ['Stop'], { rings: true })];
+  expect(list.map(mayRing)).toEqual([false, true, true, true]);
+  expect(mayRing({ ...list[1], clearable: true })).toBe(false);
+  mockCalls.length = 0;
+  cc.notificationAction = (key: string, index: number) => (mockCalls.push(['press', key, index]), true);
+  kit.dismissNotification = () => {};
+  await act(async () => {
+    r = create(<Now items={list} onOpened={() => {}} />);
+  });
+  // The one that rings stands first, with its button in sight.
+  const said = JSON.stringify(r!.toJSON());
+  expect(said.indexOf('loud title')).toBeLessThan(said.indexOf('service title'));
+  expect(shows('Stop')).toBe(true);
+  expect(shows('Dismiss')).toBe(false);
+  await press('Clear all');
+  expect(mockCalls).toEqual([['snooze', 'service', 1440]]);
+  const swipe = (title: string) => {
+    const card = r!.root.findAll((x) => x.props.accessibilityActions?.[0]?.name === 'clear' && JSON.stringify(x.props.children ?? '', (k, v) => (k === '_owner' ? undefined : v)).includes(title))[0];
+    return act(async () => card.props.onAccessibilityAction({ nativeEvent: { actionName: 'clear' } }));
+  };
+  mockCalls.length = 0;
+  await swipe('medicine title');
+  await swipe('loud title');
+  await swipe('task title');
+  expect(mockCalls).toEqual([['press', 'medicine', 1], ['press', 'loud', 0]]);
+  expect(shows('task title')).toBe(true);
+  delete cc.notificationAction;
 });
 
 test('current notifications are grouped by app', () => {

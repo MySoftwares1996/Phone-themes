@@ -10,6 +10,8 @@ export type Wallpaper = {
   colors: readonly [string, string, string];
   back: number;
   front: number;
+  /** The top of the front with only a breath of its shadow, to lie over the clock: the whole shadow put out the clock's foot. */
+  edge: number;
   /** Both together, small, for lists. */
   small: number;
   /** Where the front picture begins (it is cut to its own top), in picture widths. */
@@ -25,6 +27,9 @@ export type Wallpaper = {
 /** Every picture is this many times as tall as it is wide: taller than the phone, so that it can slide to meet the clock. */
 export const PICTURE_TALL = 2.6;
 
+/** How far the `edge` picture reaches below the crest, in picture widths: past the clock's foot, wherever that is. */
+export const EDGE_BELOW = 0.3;
+
 export const WALLPAPERS: Wallpaper[] = [
   {
     id: 'waves-dusk',
@@ -33,6 +38,7 @@ export const WALLPAPERS: Wallpaper[] = [
     colors: ['#2D0F3B', '#8A3754', '#D2A159'],
     back: require('../../assets/wallpapers/dusk-back.webp'),
     front: require('../../assets/wallpapers/dusk-front.webp'),
+    edge: require('../../assets/wallpapers/dusk-edge.webp'),
     small: require('../../assets/wallpapers/dusk-small.webp'),
     cut: 0.0389,
     crest: 0.8398,
@@ -46,6 +52,7 @@ export const WALLPAPERS: Wallpaper[] = [
     colors: ['#0A2B39', '#37908B', '#658EE3'],
     back: require('../../assets/wallpapers/lagoon-back.webp'),
     front: require('../../assets/wallpapers/lagoon-front.webp'),
+    edge: require('../../assets/wallpapers/lagoon-edge.webp'),
     small: require('../../assets/wallpapers/lagoon-small.webp'),
     cut: 0.2704,
     crest: 0.9435,
@@ -59,6 +66,7 @@ export const WALLPAPERS: Wallpaper[] = [
     colors: ['#1C1647', '#8A3C98', '#E57381'],
     back: require('../../assets/wallpapers/berry-back.webp'),
     front: require('../../assets/wallpapers/berry-front.webp'),
+    edge: require('../../assets/wallpapers/berry-edge.webp'),
     small: require('../../assets/wallpapers/berry-small.webp'),
     cut: 0.2704,
     crest: 0.9435,
@@ -72,6 +80,7 @@ export const WALLPAPERS: Wallpaper[] = [
     colors: ['#060B1B', '#223A66', '#6599C9'],
     back: require('../../assets/wallpapers/moonlight-back.webp'),
     front: require('../../assets/wallpapers/moonlight-front.webp'),
+    edge: require('../../assets/wallpapers/moonlight-edge.webp'),
     small: require('../../assets/wallpapers/moonlight-small.webp'),
     cut: 0.2852,
     crest: 0.9472,
@@ -85,6 +94,7 @@ export const WALLPAPERS: Wallpaper[] = [
     colors: ['#2D0819', '#B66985', '#D0648C'],
     back: require('../../assets/wallpapers/rose-back.webp'),
     front: require('../../assets/wallpapers/rose-front.webp'),
+    edge: require('../../assets/wallpapers/rose-edge.webp'),
     small: require('../../assets/wallpapers/rose-small.webp'),
     cut: 0.3704,
     crest: 0.7926,
@@ -98,6 +108,7 @@ export const WALLPAPERS: Wallpaper[] = [
     colors: ['#2E1A05', '#C5A955', '#CE8421'],
     back: require('../../assets/wallpapers/marigold-back.webp'),
     front: require('../../assets/wallpapers/marigold-front.webp'),
+    edge: require('../../assets/wallpapers/marigold-edge.webp'),
     small: require('../../assets/wallpapers/marigold-small.webp'),
     cut: 0.2185,
     crest: 0.8926,
@@ -111,6 +122,7 @@ export const WALLPAPERS: Wallpaper[] = [
     colors: ['#022417', '#277F5A', '#021E13'],
     back: require('../../assets/wallpapers/emerald-back.webp'),
     front: require('../../assets/wallpapers/emerald-front.webp'),
+    edge: require('../../assets/wallpapers/emerald-edge.webp'),
     small: require('../../assets/wallpapers/emerald-small.webp'),
     cut: 0.2889,
     crest: 0.7278,
@@ -124,6 +136,7 @@ export const WALLPAPERS: Wallpaper[] = [
     colors: ['#54240C', '#984F24', '#381606'],
     back: require('../../assets/wallpapers/copper-back.webp'),
     front: require('../../assets/wallpapers/copper-front.webp'),
+    edge: require('../../assets/wallpapers/copper-edge.webp'),
     small: require('../../assets/wallpapers/copper-small.webp'),
     cut: 0.4722,
     crest: 0.8157,
@@ -137,6 +150,7 @@ export const WALLPAPERS: Wallpaper[] = [
     colors: ['#3C0811', '#97282E', '#7D1524'],
     back: require('../../assets/wallpapers/burgundy-back.webp'),
     front: require('../../assets/wallpapers/burgundy-front.webp'),
+    edge: require('../../assets/wallpapers/burgundy-edge.webp'),
     small: require('../../assets/wallpapers/burgundy-small.webp'),
     cut: 0.3963,
     crest: 0.8278,
@@ -150,6 +164,7 @@ export const WALLPAPERS: Wallpaper[] = [
     colors: ['#0A273F', '#3C7AA4', '#377CAA'],
     back: require('../../assets/wallpapers/glacier-back.webp'),
     front: require('../../assets/wallpapers/glacier-front.webp'),
+    edge: require('../../assets/wallpapers/glacier-edge.webp'),
     small: require('../../assets/wallpapers/glacier-small.webp'),
     cut: 0.4037,
     crest: 0.8398,
@@ -163,6 +178,7 @@ export const WALLPAPERS: Wallpaper[] = [
     colors: ['#303338', '#7C8189', '#646971'],
     back: require('../../assets/wallpapers/silver-back.webp'),
     front: require('../../assets/wallpapers/silver-front.webp'),
+    edge: require('../../assets/wallpapers/silver-edge.webp'),
     small: require('../../assets/wallpapers/silver-small.webp'),
     cut: 0.3963,
     crest: 0.8278,
@@ -176,6 +192,7 @@ export const WALLPAPERS: Wallpaper[] = [
     colors: ['#090B10', '#404652', '#4E5563'],
     back: require('../../assets/wallpapers/black-back.webp'),
     front: require('../../assets/wallpapers/black-front.webp'),
+    edge: require('../../assets/wallpapers/black-edge.webp'),
     small: require('../../assets/wallpapers/black-small.webp'),
     cut: 0.5463,
     crest: 0.8806,
@@ -189,6 +206,7 @@ export const WALLPAPERS: Wallpaper[] = [
     colors: ['#2D0917', '#AB5D4D', '#D05159'],
     back: require('../../assets/wallpapers/coral-back.webp'),
     front: require('../../assets/wallpapers/coral-front.webp'),
+    edge: require('../../assets/wallpapers/coral-edge.webp'),
     small: require('../../assets/wallpapers/coral-small.webp'),
     cut: 0.1296,
     crest: 0.8611,
@@ -202,6 +220,7 @@ export const WALLPAPERS: Wallpaper[] = [
     colors: ['#23193D', '#8F6BBE', '#6840BF'],
     back: require('../../assets/wallpapers/violet-back.webp'),
     front: require('../../assets/wallpapers/violet-front.webp'),
+    edge: require('../../assets/wallpapers/violet-edge.webp'),
     small: require('../../assets/wallpapers/violet-small.webp'),
     cut: 0.0944,
     crest: 0.8407,
@@ -215,6 +234,7 @@ export const WALLPAPERS: Wallpaper[] = [
     colors: ['#04112C', '#477EAA', '#3479CF'],
     back: require('../../assets/wallpapers/ocean-back.webp'),
     front: require('../../assets/wallpapers/ocean-front.webp'),
+    edge: require('../../assets/wallpapers/ocean-edge.webp'),
     small: require('../../assets/wallpapers/ocean-small.webp'),
     cut: 0.1296,
     crest: 0.8611,
@@ -228,6 +248,7 @@ export const WALLPAPERS: Wallpaper[] = [
     colors: ['#284233', '#629C7A', '#3D9E73'],
     back: require('../../assets/wallpapers/fern-back.webp'),
     front: require('../../assets/wallpapers/fern-front.webp'),
+    edge: require('../../assets/wallpapers/fern-edge.webp'),
     small: require('../../assets/wallpapers/fern-small.webp'),
     cut: 0.0833,
     crest: 0.8204,
@@ -241,6 +262,7 @@ export const WALLPAPERS: Wallpaper[] = [
     colors: ['#66465A', '#C09B7A', '#CA826E'],
     back: require('../../assets/wallpapers/dawn-back.webp'),
     front: require('../../assets/wallpapers/dawn-front.webp'),
+    edge: require('../../assets/wallpapers/dawn-edge.webp'),
     small: require('../../assets/wallpapers/dawn-small.webp'),
     cut: 0.0944,
     crest: 0.8407,
@@ -254,6 +276,7 @@ export const WALLPAPERS: Wallpaper[] = [
     colors: ['#25292F', '#606876', '#454E5E'],
     back: require('../../assets/wallpapers/night-back.webp'),
     front: require('../../assets/wallpapers/night-front.webp'),
+    edge: require('../../assets/wallpapers/night-edge.webp'),
     small: require('../../assets/wallpapers/night-small.webp'),
     cut: 0.0833,
     crest: 0.8204,

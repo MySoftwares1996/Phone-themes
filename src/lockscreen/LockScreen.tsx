@@ -35,6 +35,7 @@ import { stage } from '../takeOff';
 import { usePowerSave } from '../hooks/powerSave';
 
 import { useMutedApps } from '../controlcenter/muted';
+import { endRinging, ringsNow } from '../controlcenter/ringing';
 import { controlCenter } from '../controlcenter/native';
 import { LauncherKit, type AppNotification, type CalendarEvent, type InstalledApp } from '../../modules/launcher-kit';
 import { Grip, Minus } from '../components/editParts';
@@ -169,7 +170,7 @@ type Waiting = AppNotification & { appLabel: string };
 
 /**
  * Waiting notifications, newest first: not the ones that can't be swiped away (a music player's, a running
- * download's), and not the ones their app keeps off lock screens.
+ * download's), but for an alarm that rings, and not the ones their app keeps off lock screens.
  */
 function useWaiting(enabled: boolean): Waiting[] {
   const all = useNotifications(enabled);
@@ -181,7 +182,7 @@ function useWaiting(enabled: boolean): Waiting[] {
   return useMemo(
     () =>
       all
-        .filter((n) => !n.secret && n.clearable !== false && !muted.some((m) => m.packageName === n.packageName))
+        .filter((n) => ringsNow(n) || (!n.secret && n.clearable !== false && !muted.some((m) => m.packageName === n.packageName)))
         .map((n) => ({ ...n, appLabel: apps.find((a) => a.packageName === n.packageName)?.label ?? (n.appName || 'App') }))
         .sort((a, b) => b.postTime - a.postTime),
     [all, apps, muted],
@@ -372,15 +373,19 @@ function rowFor(id: LockWidget, ctx: WidgetCtx): SummaryRow {
   }
 }
 
+/** Weather in a word short enough for a tile. */
+const SHORT_SKY: Record<string, string> = { 'Partly cloudy': 'Clouds', 'Snow showers': 'Snow', Thunderstorm: 'Storm' };
+
 /** A widget's few characters and what they are, for its tile. */
 function tileFor(id: LockWidget, ctx: WidgetCtx): [string, string] {
   switch (id) {
     case 'weather':
-      return ctx.weather ? [`${ctx.weather.temp}°`, describeWeather(ctx.weather.code).label] : ['–', 'Weather'];
+      if (!ctx.weather) return ['–', 'Weather'];
+      return [`${ctx.weather.temp}°`, SHORT_SKY[describeWeather(ctx.weather.code).label] ?? describeWeather(ctx.weather.code).label];
     case 'event': {
-      if (!ctx.event) return ['–', 'No event'];
+      if (!ctx.event) return ['–', 'Event'];
       const when = eventWhen(ctx.event, ctx.now);
-      return [[when.day, when.time].filter(Boolean).join(' ') || 'Today', (ctx.names && ctx.event.title) || 'Next event'];
+      return [[when.day, when.time].filter(Boolean).join(' ') || 'Today', (ctx.names && ctx.event.title) || 'Event'];
     }
     case 'note':
       return [String(ctx.note.length), (ctx.names && ctx.note[0]) || 'Note'];
@@ -427,7 +432,7 @@ function WidgetRow({ ids, ctx, dark, edit }: { ids: LockWidget[]; ctx: WidgetCtx
                 <Text style={styles.tileValue} numberOfLines={1} adjustsFontSizeToFit>
                   {value}
                 </Text>
-                <Text style={styles.tileLabel} numberOfLines={1}>
+                <Text style={styles.tileLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
                   {label}
                 </Text>
               </Card>
@@ -644,6 +649,9 @@ function CardList({ cards, finger, onMore }: { cards: ListCard[]; finger: ListTo
     !scrolls || !box || box.height > view || (box.y >= offset - 2 && box.y + box.height <= offset + view + 2);
   const below = cards.filter(({ key }) => boxes[key] && !whole(boxes[key]) && boxes[key].y >= offset - 2);
   const more = below.reduce((n, c) => n + c.count, 0);
+  // The soft shadow under the last card runs on below the list: cut off there, it left a straight line across the page.
+  // Only a card taller than all the room there is has to end with the list.
+  const cut = scrolls && cards.some(({ key }) => boxes[key]?.height > view);
   const next = below.length ? boxes[below[0].key].y : 0;
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   useEffect(() => {
@@ -664,7 +672,7 @@ function CardList({ cards, finger, onMore }: { cards: ListCard[]; finger: ListTo
   return (
     <ScrollView {...SOFT_SCROLL}
       ref={scroller}
-      style={styles.cardScroll}
+      style={[styles.cardScroll, !cut && styles.uncut]}
       contentContainerStyle={styles.cards}
       // A list that all fits lets the swipe up through, to unlock as before.
       scrollEnabled={scrolls}
@@ -722,7 +730,9 @@ function Notes({
   const stamp = (n: Waiting) => `${n.key}|${n.postTime}`;
   const [all, swept] = useLeftovers(listed);
   const items = useMemo(() => all.filter((n) => !cleared.has(stamp(n))), [all, cleared]);
-  const clearKeys = useCallback((list: Waiting[]) => {
+  const clearKeys = useCallback((those: Waiting[]) => {
+    // An alarm goes with its own button; one without any stays, for as long as it rings.
+    const list = those.filter((n) => n.clearable !== false || endRinging(n));
     setCleared((prev) => new Set([...prev, ...list.map(stamp)]));
     swept(list);
     for (const n of list) {
@@ -843,7 +853,7 @@ function Notes({
             {s.count > 1 && (
               // The foot of the card behind this one: a whole card, of which only the last bit shows.
               <View style={styles.peek}>
-                <View style={[styles.card, styles.note, styles.behind, config.shade && styles.cardDark]} />
+                <View style={[styles.note, styles.behind, config.shade && styles.cardDark]} />
               </View>
             )}
           </Press>
@@ -1539,6 +1549,7 @@ const styles = StyleSheet.create({
   shrink: { flexShrink: 1 },
   // Out to the screen's edges, so that a card swiped away is not cut off short of them.
   cardScroll: { flexGrow: 0, marginHorizontal: -14 },
+  uncut: { overflow: 'visible' },
   cards: { gap: 8, paddingHorizontal: 14 },
   softCard: { alignItems: 'stretch' },
   noteHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 6, marginBottom: 2 },
@@ -1556,7 +1567,8 @@ const styles = StyleSheet.create({
   noteWhen: { color: 'rgba(240,244,252,0.92)', fontSize: 13, ...LIFT },
   // As narrow as where the front card's foot is straight, so that no gap shows at its round corners.
   peek: { height: 8, marginHorizontal: 20, overflow: 'hidden' },
-  behind: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 57 },
+  // Without a shadow of its own: cut off by the peek, that was a dark box with square corners.
+  behind: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 57, borderRadius: 32, experimental_backgroundImage: CRYSTAL.experimental_backgroundImage },
   more: { color: 'rgba(255,255,255,0.75)', fontSize: 13, textAlign: 'center' },
   countPill: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 16, paddingVertical: 9, borderRadius: 20 },
   countText: { color: '#fff', fontSize: 14, fontWeight: '600' },
