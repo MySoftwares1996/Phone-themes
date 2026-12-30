@@ -68,6 +68,8 @@ const ON_FILL: Record<string, string> = {
 
 /** The phone's large letters make a name only a little larger: it has one line, as wide as its column. */
 const NAME_GROWS = 1.2;
+/** Beside its sign in a wide button "disturb" has just room enough for this. */
+const WIDE_GROWS = 1.1;
 /** What a name needs under its button: a little space, and its line. */
 export const nameRoom = () => Math.ceil(5 + 17 * Math.min(NAME_GROWS, Math.max(1, PixelRatio.getFontScale())));
 
@@ -118,8 +120,8 @@ export function PillTile({ tile, onPress, onLongPress, look, badge }: Props & { 
         <Picture tile={tile} size={26} color={tile.on ? tile.color : '#FFFFFF'} />
       )}
       <View style={styles.words}>
-        <Text numberOfLines={2} style={[styles.name, { color: ink }]}>{tile.name}</Text>
-        {state ? <Text numberOfLines={1} style={[styles.state, tile.on && styles.stateOn]}>{state}</Text> : null}
+        <Text numberOfLines={2} maxFontSizeMultiplier={WIDE_GROWS} style={[styles.name, { color: ink }]}>{tile.name}</Text>
+        {state ? <Text numberOfLines={1} maxFontSizeMultiplier={WIDE_GROWS} style={[styles.state, tile.on && styles.stateOn]}>{state}</Text> : null}
       </View>
     </Soft>
   );

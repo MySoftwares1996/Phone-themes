@@ -158,6 +158,7 @@ class TopSwipe(private val service: AccessibilityService) {
           still = true
           pill = runCatching { OwnScreens.strip?.press(e.rawX, e.rawY) }.getOrNull() == true
           icons = !pill && runCatching { OwnScreens.strip?.onIcons(e.rawX) }.getOrNull() == true
+          runCatching { OwnScreens.strip?.touched() }
           Log.i(TAG, "Touch on the $panel strip")
         }
         MotionEvent.ACTION_MOVE -> {

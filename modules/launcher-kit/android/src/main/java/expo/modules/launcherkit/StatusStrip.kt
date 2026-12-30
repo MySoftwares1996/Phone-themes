@@ -543,6 +543,9 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     if (activity is PanelActivity) {
       // At once, or Android's bar would be seen through this one until there is a picture of what is behind.
       if (latest == null) latest = ahead?.takeIf { SystemClock.uptimeMillis() - aheadAt < AHEAD_MS }
+      // Over a film it is still being taken: black until then, as most films are at the edge.
+      unseen = latest == null
+      if (unseen) latest = BLACK
       if (!turned) under = latest
       frost(activity)
       lookBehind(OwnScreens.behind)
@@ -684,6 +687,37 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
   /** The top of the launcher's own screen as a finger last came down on it: a centre that the finger opens lies over that. */
   private var ahead: Look? = null
   private var aheadAt = 0L
+  /** The centre in front has come before there was a picture of what it lies over. */
+  private var unseen = false
+
+  /**
+   * A finger comes down at the upper edge while this bar is away, over a film or a game. A centre that it opens lies over that,
+   * and with the same swipe Android's own bar comes back over it: so the film's top is looked at now, while neither is there.
+   */
+  fun touched() {
+    if (mode != Mode.AWAY || OwnScreens.front != null || Build.VERSION.SDK_INT < Build.VERSION_CODES.R || locked()) return
+    val of = app
+    ahead = null
+    val tall = size.bar + (BELOW_DP * density).toInt()
+    worker.execute {
+      val shot = Shot(0, tall, null) { rows, _ ->
+        val look = rows?.let { lookOf(it, size.bar / 2) } ?: return@Shot
+        ahead = look
+        aheadAt = SystemClock.uptimeMillis()
+        of?.let { looks[it] = look.short() }
+        val centre = OwnScreens.front as? PanelActivity
+        if (centre == null || !unseen) return@Shot
+        unseen = false
+        under = look
+        frost(centre)
+      }
+      runCatching {
+        val window = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) frontWindow() else null
+        if (window != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) service.takeScreenshotOfWindow(window, worker, shot)
+        else service.takeScreenshot(Display.DEFAULT_DISPLAY, worker, shot)
+      }
+    }
+  }
 
   /** Where a finger goes on the launcher's own screen in front; it only looks. */
   fun finger(e: MotionEvent) {
@@ -1202,7 +1236,8 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
       Log.i(TAG, "Status bar: ${next.name.lowercase()}${if (next == Mode.SOLID) " over ${app ?: OwnScreens.front?.javaClass?.simpleName ?: "Android"}" else ""}")
       mode = next
       if (next == Mode.SOLID) {
-        latest?.let { dress(it, false) }
+        // Over a film that has shown its bar again there is no picture yet, and with nothing there both bars would be seen.
+        (latest ?: BLACK.takeIf { OwnScreens.front == null })?.let { dress(it, false) }
         // The first picture of what is there now comes in softly over that.
         dressed = null
       }
@@ -1554,6 +1589,8 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     private const val LIGHT = 150
     /** The open card, with the round ones under it. */
     private const val LARGE_DP = 256f
+    /** Where there is no picture yet of what lies behind. */
+    private val BLACK = Look(null, Color.BLACK, false, 1)
     /** Of what is below the bar, as much as a centre's blur reaches. */
     private const val BELOW_DP = 60f
     private const val TRUST_MS = 1600L

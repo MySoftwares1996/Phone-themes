@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Children, Fragment, isValidElement, useMemo, useState, type ComponentProps, type ReactNode } from 'react';
-import { Animated, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Folding } from '../../design/Folding';
 import { feel } from '../../design/feel';
@@ -132,17 +132,21 @@ const Before = ({ icon, tint = TINTS.blue, left }: RowLook) =>
     left
   );
 
+/** About as wide as the longest word of a name, in dp: beside a long value it is broken between words, never in the middle of one. */
+export const longestWord = (title: string, scale: number) => Math.min(170, Math.ceil(Math.max(...title.split(/\s+/).map((word) => word.length)) * 17 * 0.6 * scale));
+
 /** A row: a coloured icon, the name with one line under it, and something on the right (value, chevron). */
 export function Row({ title, subtitle, value, icon, tint, left, right, onPress, chevron, danger, label }: RowProps) {
   const { lit, ...press } = useLit();
+  const { fontScale } = useWindowDimensions();
   const inside = (
     <>
       <Before title={title} icon={icon} tint={tint} left={left} />
-      <View style={styles.rowText}>
+      <View style={[styles.rowText, value ? { minWidth: longestWord(title, fontScale) } : null]}>
         <Text style={[styles.rowTitle, danger && styles.danger]}>{title}</Text>
         {subtitle ? <Text style={styles.rowSubtitle}>{subtitle}</Text> : null}
       </View>
-      {value ? <Text numberOfLines={1} style={styles.value}>{value}</Text> : null}
+      {value ? <Text numberOfLines={fontScale > 1.1 ? 2 : 1} style={styles.value}>{value}</Text> : null}
       {right}
       {chevron ? <Ionicons name="chevron-forward" size={17} color={styles.chevron.color} /> : null}
     </>
@@ -222,7 +226,8 @@ export const styles = themed(() => ({
   iconBox: { width: 36, height: 36, borderRadius: 18, experimental_backgroundImage: 'linear-gradient(180deg, rgba(255,255,255,0.3), rgba(255,255,255,0))', alignItems: 'center', justifyContent: 'center' },
   rowTitle: { color: INK, fontSize: 17, fontWeight: '500' },
   rowSubtitle: { color: DIM, fontSize: 14, lineHeight: 19, marginTop: 2 },
-  value: { color: DIM, fontSize: 16, maxWidth: '55%', flexShrink: 0 },
+  // It gives way only where the name's longest word would not fit any more (the phone's large letters).
+  value: { color: DIM, fontSize: 16, maxWidth: '55%', flexShrink: 1, textAlign: 'right' },
   chevron: { color: isLightScheme() ? '#D2CFD8' : '#5C5C61' },
   danger: { color: isLightScheme() ? '#D92D20' : '#FF6961' },
   valueWarn: { color: isLightScheme() ? '#C93400' : '#FF9F6B', fontSize: 15, fontWeight: '600' },
