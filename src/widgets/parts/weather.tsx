@@ -88,7 +88,7 @@ export function WeatherWidget({ widget, width, height, line, active, editing, on
       return (
         <Shell onLongPress={onHold} width={width} height={height} onPress={request} label="Weather" editing={editing} style={[styles.low, narrow && styles.centerBoth]}>
           <Beside
-            sign={<Ionicons name="partly-sunny" size={30} color={TEXT} />}
+            sign={<Ionicons name="partly-sunny" size={width < 120 ? 24 : 30} color={TEXT} />}
             title={narrow ? undefined : 'Weather'}
             text={narrow ? undefined : state.kind === 'needs-permission' ? 'Tap to allow location' : state.kind === 'loading' ? 'Loading…' : 'Tap to try again'}
             room={height - padOf(width) * 2}

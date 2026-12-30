@@ -8,7 +8,9 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
 - **Newest APK** (30 Dec, 6:19 pm; "Add it and build APK"): run 52751723283 (`8b75883`), artifact 18241966922, fingerprint `ee85e947…`:
   https://github.com/MySoftwares1996/Phone-themes/actions/runs/52751723283/artifacts/18241966922 . New in it: own photos out of the phone's gallery apps, several at once (top of `pending/README.md`).
 - **Asked for by the owner then** ("If any new features idea's, Enhancements, Upgraded do those first & Start the complete App testing from Scratch with emulator. For all you can do with Approval. If any errors or bugs found we need to reapeat loop
-  until all succes."): new ideas and upgrades first, then everything once on the virtual phone, mending and trying again until all passes. This lifts the rule "no emulator" for this one job.
+  until all succes."): this lifted the rule "no emulator" for this one job. Done, all on this branch, **not yet in any APK given out** (native code changed: a new APK is needed, ask first):
+  - New (`5133f48`): Photos widget, move and zoom for one photo, Hidden folder, double tap to lock. The pill stays small and opens only at a tap (`b8223b9`). The mends of the test (`4b002d6` and after). All of it at the top of `pending/README.md`.
+  - The complete test on two virtual phones side by side: see "The complete test" below.
 - **The APK before it** (30 Dec, 5:27 pm; "Add it and build APK"): run 52743280847 (`a290a87`), artifact 18237747833, fingerprint `a77a2dcd…`:
   https://github.com/MySoftwares1996/Phone-themes/actions/runs/52743280847/artifacts/18237747833 . Air updates no longer reach it. Computer checks only. New in it: the cover over Android’s own lock screen, the ringing alarm in the pill, the black status bar (top of `pending/README.md`).
 - **The APK before that** (30 Dec, 3:39 pm; "Add it and build APK"): run 52726577584 (`d60dfc6`), artifact 18231865685, fingerprint `675f2186…`:

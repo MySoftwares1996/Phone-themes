@@ -77,7 +77,7 @@ export function ProviderCard({
         style={({ pressed }) => [ui.button, (!ok || busy) && ui.quietButton, pressed && styles.pressed]}
       >
         {busy ? (
-          <ActivityIndicator color={ui.buttonText.color} />
+          <ActivityIndicator color={ink.muted} />
         ) : (
           <>
             <Ionicons name={ok ? 'add-circle' : 'alert-circle'} size={18} color={ok ? ui.buttonText.color : ink.muted} />

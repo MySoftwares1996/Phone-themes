@@ -68,7 +68,7 @@ export function Beside({ sign, title, big, text, lines = 1, room }: { sign: Reac
       {sign}
       <View style={styles.flex}>
         {!!title && (
-          <Text numberOfLines={lines} adjustsFontSizeToFit={big} style={[styles.title, styles.bold, { fontSize: big ? 21 : 13 }]}>
+          <Text numberOfLines={lines} adjustsFontSizeToFit={big || lines === 1} minimumFontScale={big ? undefined : 0.85} style={[styles.title, styles.bold, { fontSize: big ? 21 : 13 }]}>
             {title}
           </Text>
         )}
