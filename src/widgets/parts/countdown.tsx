@@ -9,7 +9,7 @@ import { ink } from '../../pixel/md';
 import { useNow } from '../../scenery';
 import { daysUntil, isoDate, type Countdown, type Repeat } from '../countdown';
 import { noteKey, useStored } from '../personalData';
-import { Beside, Cap, EditorModal, LOW, MUTED, NARROW, padOf, Shell, scaleOf, styles, type WidgetProps } from './shared';
+import { Beside, Cap, EditorModal, LOW, MUTED, NARROW, padOf, Shell, scaleOf, styles, type WidgetProps, easy } from './shared';
 
 const EMPTY: Countdown = { title: '', date: '', repeat: 'none' };
 const REPEATS: { id: Repeat; label: string }[] = [
@@ -87,7 +87,7 @@ export function CountdownWidget({ widget, width, height, editing, onLongPress: o
           <>
             <Cap text="Countdown" color="#D9A8FF" s={s} icon="hourglass" />
             {days !== null && <Text style={[styles.bigNumber, styles.bold, { fontSize: 34 * s }]}>{Math.abs(days)}</Text>}
-            <Text numberOfLines={2} style={[days === null ? { color: MUTED } : styles.title, { fontSize: 13 * s }]}>
+            <Text numberOfLines={2} style={[days === null ? { color: MUTED } : styles.title, { fontSize: easy(13 * s) }]}>
               {line}
             </Text>
           </>

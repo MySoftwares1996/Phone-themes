@@ -107,7 +107,7 @@ export function WeatherWidget({ widget, width, height, line, active, editing, on
       >
         <View>
           <Ionicons name="partly-sunny" size={28 * s} color={TEXT} />
-          <Text numberOfLines={1} style={[styles.title, { fontSize: 14 * s, marginTop: 4 }]}>
+          <Text numberOfLines={1} style={[styles.title, { fontSize: easy(14 * s), marginTop: 4 }]}>
             Local weather
           </Text>
           <Text numberOfLines={2} style={[styles.muted, { fontSize: easy(12 * s) }]}>
@@ -191,7 +191,7 @@ export function WeatherWidget({ widget, width, height, line, active, editing, on
         </View>
         <View style={styles.flexEnd}>
           <Ionicons name={d.icon as IconName} size={34 * s} color={TEXT} />
-          <Text style={[styles.title, { fontSize: 14 * s }]}>{words}</Text>
+          <Text style={[styles.title, { fontSize: easy(14 * s) }]}>{words}</Text>
           <Text style={[styles.muted, { fontSize: easy(12.5 * s) }]}>
             H:{w.high}° L:{w.low}°
           </Text>

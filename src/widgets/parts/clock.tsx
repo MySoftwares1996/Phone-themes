@@ -118,7 +118,7 @@ export function ClockWidget({ widget, width, height, active, editing, onLongPres
               {weekday}
             </Text>
           )}
-          <Text numberOfLines={1} style={[styles.title, { fontSize: 16 * s }]}>
+          <Text numberOfLines={1} style={[styles.title, { fontSize: easy(16 * s) }]}>
             {date}
           </Text>
           <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.clockBig, { fontSize: Math.min(40 * s, (height - padOf(width) * 2) * 0.55), marginTop: 2 }]}>

@@ -66,11 +66,11 @@ export function NotesWidget({ widget, width, height, editing, onLongPress: onHol
       >
         {(!low || !note.trim()) && <Cap text="Notes" color={NOTE_ACCENT} s={s} />}
         {!note.trim() ? (
-          <Text numberOfLines={low ? 1 : 2} style={[styles.noteText, low && styles.noteLow, { color: MUTED, fontSize: 13 * s }]}>Tap to write a note</Text>
+          <Text numberOfLines={low ? 1 : 2} style={[styles.noteText, low && styles.noteLow, { color: MUTED, fontSize: easy(13 * s) }]}>Tap to write a note</Text>
         ) : (
           <View style={[styles.noteBody, low && styles.noteLow]}>
             {title && (
-              <Text numberOfLines={1} style={[styles.noteTitle, { fontSize: 13.5 * s, lineHeight: 17 * s }]}>
+              <Text numberOfLines={1} style={[styles.noteTitle, { fontSize: easy(13.5 * s), lineHeight: Math.max(17, 17 * s) }]}>
                 {title.text}
               </Text>
             )}
@@ -226,16 +226,16 @@ export function WeightWidget({ widget, width, height, editing, onLongPress: onHo
             <>
               <Text style={[styles.bigNumber, styles.bold, { fontSize: 30 * s, marginTop: 2, letterSpacing: -0.5 }]}>
                 {formatWeight(last.kg, pounds)}
-                <Text style={[styles.muted, { fontSize: 13 * s, fontWeight: '400' }]}> {unit}</Text>
+                <Text style={[styles.muted, { fontSize: easy(13 * s), fontWeight: '400' }]}> {unit}</Text>
               </Text>
-              <Text style={[{ fontSize: 12 * s, color: delta != null && delta > 0.05 ? '#FF9F0A' : delta != null && delta < -0.05 ? '#30D158' : MUTED }]}>
+              <Text style={[{ fontSize: easy(12 * s), color: delta != null && delta > 0.05 ? '#FF9F0A' : delta != null && delta < -0.05 ? '#30D158' : MUTED }]}>
                 {delta == null || Math.abs(delta) < 0.05
                   ? 'Tap to update'
                   : `${delta > 0 ? '▲' : '▼'} ${Math.abs(delta).toFixed(1)} ${sinceWeek ? 'this week' : 'since last'}`}
               </Text>
             </>
           ) : (
-            <Text style={[styles.muted, { fontSize: 13 * s, marginTop: 8 }]}>Tap to log your weight</Text>
+            <Text style={[styles.muted, { fontSize: easy(13 * s), marginTop: 8 }]}>Tap to log your weight</Text>
           )}
         </View>
         {recent.length > 1 && (medium || !low) && (

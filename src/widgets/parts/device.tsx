@@ -94,7 +94,7 @@ export function MusicWidget({ widget, width, height, line, active, apps, editing
       >
         {artTile(null)}
         <View style={medium ? styles.flex : undefined}>
-          <Text numberOfLines={2} style={[styles.title, { fontSize: 13.5 * s, marginBottom: 8 }]}>
+          <Text numberOfLines={2} style={[styles.title, { fontSize: easy(13.5 * s), marginBottom: 8 }]}>
             {"See what's playing"}
           </Text>
           <Action text="Allow access" s={s} />
@@ -135,7 +135,7 @@ export function MusicWidget({ widget, width, height, line, active, apps, editing
         )}
         <View style={medium ? styles.flex : undefined}>
           <Cap text={name ? 'Not playing' : 'Music'} color="rgba(255,255,255,0.7)" s={s} />
-          <Text numberOfLines={1} style={[styles.title, { fontSize: 14.5 * s, marginTop: 3 }]}>
+          <Text numberOfLines={1} style={[styles.title, { fontSize: easy(14.5 * s), marginTop: 3 }]}>
             {name ? `Resume ${name}` : 'Nothing playing'}
           </Text>
           {(!name || !!last?.title) && (
@@ -372,7 +372,7 @@ export function BatteryWidget({ widget, width, height, line, active, editing, on
             <Ring size={ring} stroke={stroke} pct={(d.level ?? 0) / 100} color={ringColor(d.level, d.charging)}>
               <Ionicons name={d.icon} size={ring * 0.36} color={TEXT} />
             </Ring>
-            <Text style={[styles.title, styles.bold, { fontSize: 15 * s, marginTop: 5 }]}>{d.level != null ? `${d.level}%` : '–'}</Text>
+            <Text style={[styles.title, styles.bold, { fontSize: easy(15 * s), marginTop: 5 }]}>{d.level != null ? `${d.level}%` : '–'}</Text>
             {medium && !low && <Text style={[styles.muted, { fontSize: easy(11 * s) }]}>{d.name}</Text>}
           </View>
         ))}
@@ -646,7 +646,7 @@ export function CallsWidget({ widget, width, height, active, editing, onLongPres
                 onLongPress={onHold}
                 style={({ pressed }) => [twoLine ? undefined : styles.rowCenter, pressed && styles.pressed]}
               >
-                <Text numberOfLines={1} style={[twoLine ? undefined : styles.flex, styles.callName, { color: bad ? '#FF453A' : TEXT, fontSize: 13 * s }]}>
+                <Text numberOfLines={1} style={[twoLine ? undefined : styles.flex, styles.callName, { color: bad ? '#FF453A' : TEXT, fontSize: easy(13 * s) }]}>
                   {name}
                 </Text>
                 <Text numberOfLines={1} style={[styles.muted, { fontSize: easy(10.5 * s) }]}>
