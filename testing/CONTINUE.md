@@ -1,6 +1,6 @@
 # Go on in another session
 
-Renewed every 2 minutes while a session works. Last time: **30 Dec, 07:38 AM** (India time).
+Renewed every 2 minutes while a session works. Last time: **30 Dec, 07:40 AM** (India time).
 
 Copy all of the text in the box into a new Claude Code session whose GitHub account may write to this repository.
 
@@ -11,17 +11,17 @@ Repository: MySoftwares1996/Phone-themes
 Branch: claude/bold-mendel-844xd7
 Fetch and check out this branch. Commit and push on this same branch only. No pull request.
 
-State of 30 Dec, 07:38 AM (India time):
-- 42 of 49 tests passed, 0 failed, 5 repaired and to be tried again, 0 being tested, 2 waiting.
-- Last work: The APK is being built (run 52658896758, commit 60ca5a7). Beside it, on the virtual phone with rec13: two quick presses and Back (t_rec.py twice), then 12 min random use (r14.log, stress9.log).
+State of 30 Dec, 07:40 AM (India time):
+- 43 of 49 tests passed, 0 failed, 5 repaired and to be tried again, 0 being tested, 1 waiting.
+- Last work: The APK is out. 12 min random use (rec13) runs. New wish: volume screen in iOS 27 style, preview first.
 - Test version: rec13 was the last one on the virtual phone; the look and the glass capsule came after it
-- APK: being built: run 52658896758
+- APK: done: https://github.com/MySoftwares1996/Phone-themes/actions/runs/52658896758/artifacts/18202454839
 
 Read first, in this order: testing/STATUS.md, testing/PLAN.md, AGENTS.md, pending/HANDOVER.md, pending/README.md.
 
 Do these steps next:
-1. When run 52658896758 ends: send the owner the link of its APK at once
-2. Results of r14.log and stress9.log; a fault found there is repaired and told to the owner. The newest features (softer look, glass capsule) need no phone test: owner’s rule of 30 Dec
+1. Result of the random use (stress9.log)
+2. Owner’s yes on the volume screen preview (pending/preview/volume), then build it
 3. Send the file TESTING.md
 
 Still to test (never repeat a test that has passed):
@@ -31,7 +31,6 @@ Still to test (never repeat a test that has passed):
 - V4: That message pushes the whole Control Center down (the test tapped beside it)
 - V10: An app opened from the App Library slides in from the right (the slow phone took the test's swipe for a long press; repeated with rec8)
 - A1: The bulk run as a whole: no crash, no “not responding”, no error in the phone’s log (12 min of random use run on rec13, beside the APK build)
-- A2: APK built and its link sent (Run 52658896758 is building)
 
 Rules:
 - All the code is on the branch already, the native code too. The virtual phone, its test version and its log files are gone with the old session: set up a new one as pending/HANDOVER.md says ("The virtual phone"). Its scripts are in pending/virtual-phone/.
