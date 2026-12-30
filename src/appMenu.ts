@@ -2,13 +2,14 @@ import { useSyncExternalStore } from 'react';
 
 import { LauncherKit, type InstalledApp } from '../modules/launcher-kit';
 import { SHOWN_AS } from './appGroups';
+import type { Lifted } from './takeOff';
 
 /** Which app's menu is open, and which apps were moved to another group by hand. */
 const MOVES = 'groupMoves';
 export type Moves = Readonly<Record<string, string>>;
 
-/** The app whose menu is open; `pinnedIn` is the row of home screen icons it was held in. */
-let menuFor: { app: InstalledApp; pinnedIn?: string } | null = null;
+/** The app whose menu is open; `pinnedIn` is the row of home screen icons it was held in, `held` the icon itself. */
+let menuFor: { app: InstalledApp; pinnedIn?: string; held?: Lifted } | null = null;
 let moves: Moves | null = null;
 const listeners = new Set<() => void>();
 const changed = () => listeners.forEach((l) => l());
@@ -113,8 +114,8 @@ export function closeRename() {
 export const useGroupConfig = () => useSyncExternalStore(subscribe, getConfig);
 export const useRenaming = () => useSyncExternalStore(subscribe, () => renaming);
 
-export function showAppMenu(app: InstalledApp, pinnedIn?: string) {
-  menuFor = { app, pinnedIn };
+export function showAppMenu(app: InstalledApp, pinnedIn?: string, held?: Lifted) {
+  menuFor = { app, pinnedIn, held };
   changed();
 }
 

@@ -17,8 +17,8 @@ internal data class BarLook(
   val battery: Float = 1f,
   /** How fast the internet goes. */
   val speed: Boolean = true,
-  /** The apps with a notification: their "icons", only how many ("count"), or "off". */
-  val apps: String = "icons",
+  /** The apps with a notification: their icons side by side in a "capsule" of glass or "stacked", only how many ("count"), or "off". */
+  val apps: String = "capsule",
   /** The other SIM's signal, under the bars. */
   val second: Boolean = true,
   /** How many dp lower than its approved place; higher where it is less than 0. */
@@ -52,7 +52,7 @@ internal data class BarLook(
         size = when (one("size", "normal", "small", "large")) { "small" -> 0.9f; "large" -> 1.1f; else -> 1f },
         battery = when (one("battery", "normal", "small", "large")) { "small" -> 0.82f; "large" -> 1.2f; else -> 1f },
         speed = said.optBoolean("speed", true),
-        apps = one("apps", "icons", "count", "off"),
+        apps = one("apps", "capsule", "stacked", "count", "off"),
         second = said.optBoolean("second", true),
         down = said.optDouble("down", 0.0).toFloat().takeIf { it.isFinite() }?.coerceIn(-6f, 8f) ?: 0f,
         pill = one("pill", "always", "busy", "off"),

@@ -4,7 +4,7 @@ import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { PopIn } from '../design/PopIn';
 import { Popup } from '../design/Popup';
 import { useMemo, useState, type ComponentProps, type ReactNode } from 'react';
-import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, ToastAndroid, View } from 'react-native';
 
 import { LauncherKit, type InstalledApp, type WidgetProvider } from '../../modules/launcher-kit';
 import { ProviderCard } from '../widgets/AppWidgetPicker';
@@ -24,7 +24,7 @@ import {
   useGroupMoves,
   useRenaming,
 } from '../appMenu';
-import { ui } from '../design/controls';
+import { signal, ui } from '../design/controls';
 import { Text, TextInput } from '../design/systemFont';
 import { space } from '../design/tokens';
 import { launchIntent } from '../launch';
@@ -33,20 +33,22 @@ import { useLauncherSettings } from '../settings/LauncherSettings';
 import { restApp, restChoices, restOf, untilWords, wakeApp } from '../rest';
 import { ink, useLightScheme } from '../pixel/md';
 import { noted } from '../support/errorLog';
+import { Beside } from './Beside';
 import { openApp } from './InstalledAppIcon';
+import type { Lifted } from '../takeOff';
 import { requestWidgets, type WidgetSize } from '../widgets/widgetLayout';
 import { Segmented } from './Segmented';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
-function Row({ icon, label, detail, onPress }: { icon: IconName; label: string; detail?: string; onPress: () => void }) {
+function Row({ icon, label, detail, danger, onPress }: { icon: IconName; label: string; detail?: string; danger?: boolean; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [ui.row, styles.row, pressed && ui.pressed]}>
       <View style={styles.flex}>
-        <Text style={ui.item}>{label}</Text>
+        <Text style={[ui.item, danger && { color: signal.danger }]}>{label}</Text>
         {detail ? <Text style={ui.body}>{detail}</Text> : null}
       </View>
-      <Ionicons name={icon} size={20} color={ink.muted} />
+      <Ionicons name={icon} size={20} color={danger ? signal.danger : ink.muted} />
     </Pressable>
   );
 }
@@ -125,18 +127,12 @@ function Rename({ id }: { id: string }) {
   );
 }
 
-function Menu({ app, pinnedIn, onDone }: { app: InstalledApp; pinnedIn?: string; onDone: () => void }) {
+function Menu({ app, pinnedIn, held, onDone }: { app: InstalledApp; pinnedIn?: string; held?: Lifted; onDone: () => void }) {
   const moves = useGroupMoves();
   const config = useGroupConfig();
   const { settings, update } = useLauncherSettings();
   const [view, setView] = useState<'actions' | 'groups' | 'new' | 'rest' | 'widgets'>('actions');
   const widgets = useMemo(() => widgetsOf(app.packageName), [app.packageName]);
-  // Where Back goes from the name box: the menu it was opened from.
-  const [newFrom, setNewFrom] = useState<'actions' | 'groups'>('actions');
-  const startNew = (from: 'actions' | 'groups') => {
-    setNewFrom(from);
-    setView('new');
-  };
   const resting = restOf(app.packageName);
   const automatic = groupName(app);
   const kept = moves[app.packageName];
@@ -167,13 +163,11 @@ function Menu({ app, pinnedIn, onDone }: { app: InstalledApp; pinnedIn?: string;
       noted('AppMenu')(e);
     }
   };
-  return (
-    <Dialog
-      title={view === 'widgets' ? `${app.label} widgets` : view === 'actions' ? app.label : view === 'rest' ? `Rest ${app.label}` : view === 'new' ? `New group for ${app.label}` : `Move ${app.label} to`}
-      onClose={onDone}
-      onBack={view === 'actions' ? undefined : () => setView(view === 'new' ? newFrom : 'actions')}
-    >
-      {view === 'new' ? (
+  const title = view === 'widgets' ? `${app.label} widgets` : view === 'actions' ? app.label : view === 'rest' ? `Rest ${app.label}` : view === 'new' ? `New group for ${app.label}` : `Move ${app.label} to`;
+  const onBack = view === 'actions' ? undefined : () => setView(view === 'new' ? 'groups' : 'actions');
+  // What needs the keyboard or the whole width has a box of its own; the rest hangs on the icon.
+  const beside = held && view !== 'new' && view !== 'widgets';
+  const content = view === 'new' ? (
         <NameField initial="" action="Create and move" allowed={() => true} onSave={(name) => moveTo(addGroup(name, GROUP_NAMES))} />
       ) : view === 'rest' ? (
         restChoices(new Date()).map((c) => (
@@ -200,21 +194,23 @@ function Menu({ app, pinnedIn, onDone }: { app: InstalledApp; pinnedIn?: string;
         </ScrollView>
       ) : view === 'groups' ? (
         <ScrollView {...SOFT_SCROLL} style={styles.list}>
-          <Row icon="add-circle-outline" label="New group" onPress={() => startNew('groups')} />
+          <Row icon="add-circle-outline" label="New group" onPress={() => setView('new')} />
           {[...GROUP_NAMES, ...config.custom].map((id) => (
             <Row key={id} icon={id === current ? 'checkmark-circle' : 'ellipse-outline'} label={groupTitle(id, config)} onPress={() => moveTo(id)} />
           ))}
         </ScrollView>
       ) : (
         <ScrollView {...SOFT_SCROLL} style={styles.list}>
-          <Row
-            icon="open-outline"
-            label="Open"
-            onPress={() => {
-              onDone();
-              openApp(app.packageName);
-            }}
-          />
+          {!held && (
+            <Row
+              icon="open-outline"
+              label="Open"
+              onPress={() => {
+                onDone();
+                openApp(app.packageName);
+              }}
+            />
+          )}
           {pinnedIn ? (
             <>
               <Row
@@ -258,23 +254,29 @@ function Menu({ app, pinnedIn, onDone }: { app: InstalledApp; pinnedIn?: string;
               }}
             />
           ) : (
-            <Row icon="moon-outline" label="Rest this app" detail="Ask before opening it, for a while" onPress={() => setView('rest')} />
+            <Row icon="moon-outline" label="Rest this app" onPress={() => setView('rest')} />
           )}
           <Row icon="folder-outline" label="Move to group" detail={`Now in ${groupTitle(current, config)}`} onPress={() => setView('groups')} />
-          <Row icon="add-circle-outline" label="Create new group" detail="And move this app into it" onPress={() => startNew('actions')} />
           <Row
             icon="eye-off-outline"
             label="Hide app"
-            detail="Bring it back in Settings → Home screen → Hide apps"
             onPress={() => {
               onDone();
+              ToastAndroid.show('Hidden. Bring it back in Settings → Home screen → Hide apps', ToastAndroid.LONG);
               update({ hidden: [...settings.hidden.filter((p) => p !== app.packageName), app.packageName] });
             }}
           />
           {own && <Row icon="information-circle-outline" label="App info" onPress={appInfo} />}
-          {own && <Row icon="trash-outline" label="Uninstall" onPress={uninstall} />}
+          {own && <Row icon="trash-outline" label="Uninstall" danger onPress={uninstall} />}
         </ScrollView>
-      )}
+      );
+  return beside ? (
+    <Beside key={view} held={held} title={view === 'actions' ? undefined : title} onClose={onDone} onBack={onBack}>
+      {content}
+    </Beside>
+  ) : (
+    <Dialog title={title} onClose={onDone} onBack={onBack}>
+      {content}
     </Dialog>
   );
 }
@@ -284,7 +286,7 @@ export function AppMenu() {
   const menu = useAppMenu();
   const renaming = useRenaming();
   if (renaming) return <Rename key={renaming} id={renaming} />;
-  return menu ? <Menu key={menu.app.packageName} app={menu.app} pinnedIn={menu.pinnedIn} onDone={closeAppMenu} /> : null;
+  return menu ? <Menu key={menu.app.packageName} app={menu.app} pinnedIn={menu.pinnedIn} held={menu.held} onDone={closeAppMenu} /> : null;
 }
 
 const styles = StyleSheet.create({

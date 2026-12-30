@@ -59,7 +59,7 @@ const ENTRIES: (Entry | Here)[] = [
   { title: 'Hide message words', words: 'private privacy', page: 'words', icon: 'eye-off', tint: TINTS.dark, where: NOTES, needs: 'control' },
   { title: 'Blocked apps', words: 'muted mute block', page: 'blocked', icon: 'remove-circle', tint: TINTS.red, where: NOTES, needs: 'control' },
   { title: 'Notification history', words: 'past old notifications', page: 'history', icon: 'time', tint: TINTS.violet, where: NOTES, needs: 'control' },
-  { title: 'Notification icons', words: 'status bar count number how many', page: 'statusBar', icon: 'notifications', tint: TINTS.red, where: BAR, needs: 'statusBar' },
+  { title: 'Notification icons', words: 'status bar glass capsule stacked count number how many', page: 'statusBar', icon: 'notifications', tint: TINTS.red, where: BAR, needs: 'statusBar' },
   { title: 'Reminders', words: 'remind reminder alarm', page: 'reminders', icon: 'alarm', tint: TINTS.blue, where: NOTES, needs: 'control' },
   { title: 'Control Center', words: 'quick settings swipe top blur glass see-through transparent', page: 'control', icon: 'options', tint: TINTS.grey, needs: 'control' },
   { title: 'Control Center buttons', words: 'switches tiles shortcuts', page: 'buttons', icon: 'grid', tint: TINTS.blue, where: CONTROL, needs: 'control' },

@@ -42,12 +42,13 @@ test('the menu offers open, move, app info and uninstall, and moves the app', ()
   act(() => tree.unmount());
 });
 
-test('a new group can be made straight from the menu, and the app goes into it', () => {
+test('a new group can be made from the menu, and the app goes into it', () => {
   let tree!: ReturnType<typeof create>;
   act(() => void (tree = create(<AppMenu />)));
   const named = (label: string) => tree.root.findAll((n) => n.props.accessibilityLabel === label && (typeof n.props.onPress === 'function' || typeof n.props.onChangeText === 'function'))[0];
   act(() => showAppMenu(app));
-  act(() => named('Create new group').props.onPress());
+  act(() => named('Move to group').props.onPress());
+  act(() => named('New group').props.onPress());
   act(() => named('Group name').props.onChangeText('My videos'));
   act(() => named('Create and move').props.onPress());
   expect(JSON.parse(mockFake.store.get('groupMoves')!)).toEqual({ [app.packageName]: 'My videos' });

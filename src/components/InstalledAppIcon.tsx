@@ -169,7 +169,7 @@ export const InstalledAppIcon = memo(function InstalledAppIcon({
   /** Called after the app is launched (e.g. to close the drawer). */
   onOpened?: () => void;
   /** What holding it does instead of showing the app's menu (in a widget: edit the widgets). */
-  onLongPress?: () => void;
+  onLongPress?: (held?: Lifted) => void;
 }) {
   const theme = useTheme();
   const { settings } = useLauncherSettings();
@@ -178,15 +178,20 @@ export const InstalledAppIcon = memo(function InstalledAppIcon({
   const icon = useAppIcon(app.packageName, corner);
   const resting = useResting(app.packageName);
   const picture = useRef<ComponentRef<typeof View>>(null);
+  /** The icon as it lies there, for what grows out of it. */
+  const held = (): Lifted | undefined => {
+    const place = placeOf(picture.current);
+    return place && icon ? { place, node: <IconImage uri={icon} size={tile} corner={corner} /> } : undefined;
+  };
 
   return (
     <Press
       accessibilityLabel={resting ? `${app.label}, resting` : app.label}
       onPress={() => {
-        const from = placeOf(picture.current);
-        openApp(app.packageName, { onOpened, from, lifted: from && icon ? { place: from, node: <IconImage uri={icon} size={tile} corner={corner} /> } : undefined });
+        const lifted = held();
+        openApp(app.packageName, { onOpened, from: lifted?.place ?? placeOf(picture.current), lifted });
       }}
-      onLongPress={onLongPress ?? (() => showAppMenu(app))}
+      onLongPress={() => (onLongPress ? onLongPress(held()) : showAppMenu(app, undefined, held()))}
       style={{ width }}
     >
       <View ref={picture} collapsable={false} style={[styles.tile, { width: tile, height: tile }, resting && styles.resting]}>

@@ -15,7 +15,7 @@ import { OneMoreStep, StatusBarSwitch, useService } from './service';
 import { CARD, Card, Footer, Heading, Hero, INK, SwitchRow, TINTS, type IconName } from './ui';
 
 const PERCENT: Record<BarLook['percent'], string> = { off: 'Off', in: 'Inside', out: 'Outside' };
-const APPS: Record<BarLook['apps'], string> = { icons: 'Icons', count: 'Number only', off: 'Off' };
+const APPS: Record<BarLook['apps'], string> = { capsule: 'Glass capsule', stacked: 'Stacked', count: 'Number only', off: 'Off' };
 const SIZE: Record<BarLook['size'], string> = { small: 'Small', normal: 'Normal', large: 'Large' };
 const PLACE: Record<number, string> = { [-4]: 'Highest', [-2]: 'Higher', 0: 'Normal', 2: 'Lower', 4: 'Lowest' };
 const PILL: Record<BarLook['pill'], string> = { always: 'Always', busy: 'When in use', off: 'Off' };
@@ -42,6 +42,23 @@ function BatteryPicture({ percent, size = 'normal' }: { percent: BarLook['percen
         {percent === 'in' && <Text style={[styles.number, styles.inside, { fontSize: 13 * k, lineHeight: 17 * k }]}>80</Text>}
       </View>
       <View style={[styles.nub, { width: 3 * k, height: 7 * k }]} />
+    </View>
+  );
+}
+
+const TILES = [TINTS.green, TINTS.blue, TINTS.red];
+
+/** The apps with a notification as each choice shows them. */
+function IconsPicture({ look }: { look: BarLook['apps'] }) {
+  const stacked = look === 'stacked';
+  return (
+    <View style={styles.icons}>
+      {look === 'count' && <View style={styles.count}><Text style={styles.many}>3</Text></View>}
+      {(stacked || look === 'capsule') && (
+        <View style={stacked ? styles.stack : styles.capsule}>
+          {TILES.map((colour, i) => <View key={colour} style={[styles.tile, stacked && styles.behind, { backgroundColor: colour, zIndex: 3 - i, marginLeft: i === 0 ? 0 : stacked ? -9 : 3 }]} />)}
+        </View>
+      )}
     </View>
   );
 }
@@ -82,7 +99,7 @@ export function StatusBarSettings() {
                 onChange={(battery) => change({ battery })}
               />
             )}
-            <Choice title="Notification icons" icon="notifications" tint={TINTS.red} options={BAR_CHOICES.apps} value={look.apps} name={(a) => APPS[a]} onChange={(apps) => change({ apps })} />
+            <Choice title="Notification icons" icon="notifications" tint={TINTS.red} options={BAR_CHOICES.apps} value={look.apps} name={(a) => APPS[a]} picture={(a) => <IconsPicture look={a} />} onChange={(apps) => change({ apps })} />
             <SwitchRow title="Internet speed" subtitle="KB/s beside the time" icon="speedometer" tint={TINTS.blue} value={look.speed} onValueChange={(speed) => change({ speed })} />
             <SwitchRow title="Second SIM" subtitle="Shows its signal too" icon="cellular" tint={TINTS.teal} value={look.second} onValueChange={(second) => change({ second })} />
           </Card>
@@ -189,4 +206,11 @@ const styles = themed(() => ({
   nub: { marginLeft: -1, borderTopRightRadius: 3, borderBottomRightRadius: 3, backgroundColor: `${INK}55` },
   number: { color: INK, fontSize: 14, fontWeight: '600' },
   inside: { color: CARD, fontWeight: '700' },
+  icons: { width: 74, alignItems: 'flex-end' },
+  stack: { flexDirection: 'row' },
+  capsule: { flexDirection: 'row', padding: 5, borderRadius: 14, borderWidth: 1, borderColor: `${INK}30`, backgroundColor: `${INK}18` },
+  tile: { width: 17, height: 17, borderRadius: 5 },
+  behind: { width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, borderColor: CARD },
+  count: { minWidth: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: INK },
+  many: { color: CARD, fontSize: 14, fontWeight: '700' },
 }));

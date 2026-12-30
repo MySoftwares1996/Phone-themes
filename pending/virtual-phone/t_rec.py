@@ -159,11 +159,16 @@ def switch():
         # The lower half of the page never changes: the panel under the picture would show there.
         low=lambda im: im.crop((60,1900,1020,2200)).resize((48,15)).convert('L'); worst=max((max(ImageChops.difference(low(a),low(im)).getdata()) for _,im in r),default=0); says(worst<40,'the phone’s own panel is never seen',worst)
         until(lambda: not covered(),90,2); says(until(lambda: 'PanelActivity' in top(),30),'the centre is in front again',top()[-40:]); says(until(lambda: light(look(),204,375)>180,40),'it is still the Control Center'); b.add(look(),'at rest')
-    note('two presses one after the other'); quick(*FLIGHT); time.sleep(.4); quick(*FLIGHT); r=changes(40,8); [b.add(im,f'twice {t:.1f}s') for t,im in pick(r,8)]; said('Quick tap',12)
-    says(until(lambda: 'PanelActivity' in top(),45),'after two quick presses the centre is in front',top()[-40:]); print('    flight mode is now',on()); time.sleep(4); until(lambda: not covered(),90,2); b.add(look(),'after two')
-    # Nothing is left over the screen: Back closes the centre.
-    sh('input keyevent KEYCODE_BACK'); says(until(lambda: 'MainActivity' in top(),45),'and it still closes',top()[-40:]); sh('cmd connectivity airplane-mode disable')
     home(); b.save()
+def twice():
+    """Two quick presses: both are done one after the other, nothing is left over the screen, and Back closes the centre."""
+    b=Sheet('rec-twice',9); home(); until(lambda: not covered(),60,2); sh('cmd connectivity airplane-mode disable'); time.sleep(8); on=lambda: sh('settings get global airplane_mode_on').strip()
+    centre('controls'); until(lambda: 'PanelActivity' in top(),30); until(lambda: light(look(),204,375)>180,60); b.add(still(30,2.5),'open')
+    note('two presses one after the other'); quick(*FLIGHT); time.sleep(.4); quick(*FLIGHT); r=changes(30,8); [b.add(im,f'twice {t:.1f}s') for t,im in pick(r,6)]
+    # The second one waits for the first: only then is the phone at rest, and hears of Back in time.
+    says(until(lambda: on()=='1',90,2) and until(lambda: on()=='0',120,2),'both presses are done, one after the other',on()); said('Quick tap',12)
+    until(lambda: not covered(),90,2); time.sleep(6); says(until(lambda: 'PanelActivity' in top(),45),'after two quick presses the centre is in front',top()[-40:]); b.add(look(),'after two')
+    sh('input keyevent KEYCODE_BACK'); says(until(lambda: 'MainActivity' in top(),45),'and Back closes it',top()[-40:]); b.add(look(),'closed'); sh('cmd connectivity airplane-mode disable'); home(); b.save()
 FLIGHT=(52,137); CALC=(127,579)
 def buttons():
     """The calculator without its category; a message over the page, which stays where it is."""
@@ -220,7 +225,7 @@ def lock():
             if until(lambda: not locked(),20): break
             sh(f'input swipe {X*3} {650*3} {X*3} {200*3} 250; wm dismiss-keyguard')
         says(not locked(),'the phone is open again'); b.save()
-PARTS=(setup,soft,lock,recents,again,cards,menu,ways_out,keeps,split,from_app,opening,centres,switch,buttons,signs,signs_in,running)
+PARTS=(setup,soft,lock,recents,again,cards,menu,ways_out,keeps,split,from_app,opening,centres,switch,twice,buttons,signs,signs_in,running)
 if __name__=='__main__':
     want=sys.argv[1:] or [p.__name__ for p in PARTS]
     for p in PARTS:

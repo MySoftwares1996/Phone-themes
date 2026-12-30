@@ -1,8 +1,9 @@
 import { Arrival, Arrives } from '../controlcenter/Arrives';
 import { Leaving } from '../design/Comes';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { BlurView } from 'expo-blur';
 import * as IntentLauncher from 'expo-intent-launcher';
-import { use, memo, useDeferredValue, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { use, memo, useDeferredValue, useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
 import { Animated, Keyboard, KeyboardAvoidingView, Linking, ScrollView, StyleSheet, ToastAndroid, View } from 'react-native';
 import { Clear } from '../design/SafeArea';
 
@@ -11,6 +12,7 @@ import { SoftPressable as Pressable } from '../design/SoftPressable';
 import type { InstalledApp } from '../../modules/launcher-kit';
 import { space, touch, type } from '../design/tokens';
 import { Text, TextInput } from '../design/systemFont';
+import { usePowerSave } from '../hooks/powerSave';
 import { byUse, getOpenedApps } from '../openedApps';
 import { searchApps } from '../searchApps';
 import { showAppMenu } from '../appMenu';
@@ -23,13 +25,15 @@ import { controlCenter } from '../controlcenter/native';
 import { answer } from '../sums';
 
 type Props = {
+  /** The home screen, seen blurred through it (Android). */
+  blurTarget?: RefObject<ComponentRef<typeof View> | null>;
   apps: InstalledApp[];
   onClose: () => void;
   /** After an app or a web search was opened from here. */
   onOpened: () => void;
 };
 
-const SUGGESTED = 4;
+const SUGGESTED = 8;
 const COLUMNS = 4;
 /** One letter can fit nearly every app: these many are drawn, and one more letter finds the rest. */
 const MOST = 32;
@@ -69,8 +73,8 @@ const Grid = memo(function Grid({ apps, onOpened }: { apps: InstalledApp[]; onOp
 });
 
 /** Search as on an iPhone: suggestions first, results as you type, the box just above the keyboard. */
-export function SearchScreen({ apps, onClose, onOpened }: Props) {
-  const { settings } = useLauncherSettings();
+export function SearchScreen({ blurTarget, apps, onClose, onOpened }: Props) {
+  const saving = usePowerSave();
   const [query, setQuery] = useState('');
   const field = useRef<ComponentRef<typeof TextInput>>(null);
   const come = use(Arrival);
@@ -147,10 +151,12 @@ export function SearchScreen({ apps, onClose, onOpened }: Props) {
 
   return (
     <Animated.View style={[styles.screen, come && { opacity: come.interpolate({ inputRange: [0, 0.55], outputRange: [0, 1], extrapolate: 'clamp' }) }]}>
+      {/* The home screen through frosted glass. Hot or on Battery saver a plain sheet instead: work saved for the phone. */}
+      <BlurView blurTarget={blurTarget} blurMethod={saving ? 'none' : 'dimezisBlurViewSdk31Plus'} intensity={80} tint="dark" style={[StyleSheet.absoluteFill, saving ? styles.plain : styles.frost]} />
       <Clear style={styles.flex}>
         <KeyboardAvoidingView style={styles.flex} behavior="padding">
           <ScrollView {...SOFT_SCROLL} style={styles.flex} contentContainerStyle={styles.results} keyboardShouldPersistTaps="handled">
-            {!q && settings.suggestions && suggested.length > 0 && (
+            {!q && suggested.length > 0 && (
               <Arrives order={2} up style={styles.card}>
                 <Text style={styles.heading}>Suggestions</Text>
                 <Grid apps={suggested} onOpened={onOpened} />
@@ -225,10 +231,12 @@ export function SearchScreen({ apps, onClose, onOpened }: Props) {
 
 const styles = StyleSheet.create({
   sum: { color: '#FFFFFF', fontSize: 34, fontWeight: '700' },
-  screen: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(20,22,36,0.98)' },
+  screen: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+  frost: { backgroundColor: 'rgba(16,18,30,0.42)' },
+  plain: { backgroundColor: 'rgba(20,22,36,0.98)' },
   flex: { flex: 1 },
   results: { padding: space.lg, gap: space.md },
-  card: { backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 22, padding: space.md, gap: space.sm },
+  card: { backgroundColor: 'rgba(255,255,255,0.13)', borderRadius: 26, boxShadow: 'inset 0px 1px 1px rgba(255,255,255,0.22)', padding: space.md, gap: space.sm },
   heading: { ...type.button, fontSize: 13, color: 'rgba(255,255,255,0.7)' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: space.md },
   cell: { width: `${100 / COLUMNS}%` },
@@ -246,8 +254,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     borderRadius: 999,
     backgroundColor: 'rgba(255,255,255,0.18)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.35)',
+    boxShadow: 'inset 0px 1px 1px rgba(255,255,255,0.3)',
   },
   input: { flex: 1, ...type.body, color: '#FFFFFF', paddingVertical: space.sm },
   cancel: { minHeight: touch.min, justifyContent: 'center' },

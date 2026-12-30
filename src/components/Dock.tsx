@@ -36,6 +36,7 @@ export const Dock = memo(function Dock({ shortcuts, defaults, apps }: Props) {
 
   return (
     <View style={styles.dock} pointerEvents="box-none">
+      <View pointerEvents="none" style={styles.tray} />
       {shortcuts.map((s, i) => {
         const find = (pkg?: string | null) => (pkg ? apps.find((a) => a.packageName === pkg) : undefined);
         // The app chosen for this place; uninstalled since, the phone's own comes back.
@@ -64,9 +65,11 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: MAX_WIDTH + space.md * 2,
     marginTop: space.sm,
-    marginBottom: 10,
+    marginBottom: 6,
     paddingHorizontal: space.md + space.sm,
-    paddingVertical: 10,
+    paddingVertical: 12,
   },
   cell: { flex: 1 },
+  // A tray of glass under the icons.
+  tray: { position: 'absolute', left: space.md, right: space.md, top: 0, bottom: 0, borderRadius: 34, backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', boxShadow: 'inset 0px 1px 1px rgba(255,255,255,0.3), 0px 8px 22px rgba(0,0,0,0.12)' },
 });

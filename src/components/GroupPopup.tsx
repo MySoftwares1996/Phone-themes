@@ -100,10 +100,10 @@ const styles = StyleSheet.create({
   hold: { flexShrink: 1 },
   // Dark whatever the phone's theme: the app names are white.
   above: { top: -240 },
-  scrim: { backgroundColor: 'rgba(8,8,16,0.55)' },
+  scrim: { backgroundColor: 'rgba(8,8,16,0.28)' },
   title: { ...type.title, color: '#FFFFFF', textAlign: 'center', marginBottom: space.md },
   // As tall as its apps need, up to the screen; only then does it scroll.
-  box: { flexShrink: 1, borderRadius: radius.large, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.16)' },
+  box: { flexShrink: 1, borderRadius: radius.large, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.17)', boxShadow: 'inset 0px 1px 1px rgba(255,255,255,0.28), 0px 18px 44px rgba(0,0,0,0.24)' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', paddingVertical: space.lg, paddingHorizontal: space.sm },
   item: { paddingVertical: space.sm },
   choices: { flexDirection: 'row', justifyContent: 'center', gap: space.sm, marginTop: space.md },

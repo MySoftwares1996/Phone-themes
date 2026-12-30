@@ -6,7 +6,7 @@ import { PopIn } from '../design/PopIn';
 import { Popup, popupOpen } from '../design/Popup';
 import { WIDGET_STYLES } from '../settings/homeOptions';
 import { useLauncherSettings } from '../settings/LauncherSettings';
-import { type ComponentProps, memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type ComponentProps, type ReactNode, memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -69,6 +69,7 @@ import { EditBar, Pill } from '../components/editParts';
 import { reduceMotion } from '../design/motionPrefs';
 import { LauncherKit } from '../../modules/launcher-kit';
 import { feel } from '../design/feel';
+import { fingerAway } from '../design/lastTouch';
 import { atPace } from '../design/pace';
 import { useAskingWidgets } from './askRows';
 import { WidgetView } from './widgets';
@@ -478,6 +479,9 @@ function EditableWidget({
 
 const STYLE_LABEL = { glass: 'Glass', solid: 'Solid', clear: 'Clear' };
 
+/** About how tall the menu of a widget is. */
+const MENU_TALL = 300;
+
 function WidgetMenu({
   widget,
   first,
@@ -504,8 +508,11 @@ function WidgetMenu({
 }) {
   useLightScheme(); // redraw when the light or dark scheme changes
   const { settings, update } = useLauncherSettings();
-  const info = WIDGET_INFO[widget.type];
   const look = lookOf(widget);
+  const insets = useSafeAreaInsets();
+  const { height: tall } = useWindowDimensions();
+  // The widget was held low on the screen: the menu comes from the top.
+  const [high] = useState(() => fingerAway().y + tall / 2 > tall - MENU_TALL - 20);
   /** Whether this widget can be that wide and tall, and the page has room for it. */
   const canBe = (l: Look) => {
     const shape = shapeFor(widget.type, l);
@@ -515,85 +522,80 @@ function WidgetMenu({
     const shape = shapeFor(widget.type, l);
     if (shape) onResize(shape);
   };
-  const action = (icon: IconName, label: string, onPress: () => void, disabled?: boolean, danger?: boolean) => (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [ui.row, styles.menuRow, pressed && ui.pressed, disabled && ui.segmentOff]}
-    >
-      <Text style={[ui.item, danger && { color: signal.danger }]}>{label}</Text>
-      <Ionicons name={icon} size={20} color={danger ? signal.danger : ink.muted} />
+  const action = (icon: IconName, label: string, name: string, onPress: () => void, disabled?: boolean, danger?: boolean) => (
+    <Pressable accessibilityRole="button" accessibilityLabel={name} disabled={disabled} onPress={onPress} style={[styles.menuAction, disabled && ui.segmentOff]}>
+      <View style={[styles.menuCircle, { backgroundColor: ink.a(0.08) }]}>
+        <Ionicons name={icon} size={21} color={danger ? signal.danger : ink.text} />
+      </View>
+      <Text numberOfLines={1} style={[ui.label, danger && { color: signal.danger }]}>
+        {label}
+      </Text>
     </Pressable>
   );
+  const line = (label: string, choice: ReactNode) => (
+    <View style={styles.menuLine}>
+      <Text style={[ui.item, styles.menuName]}>{label}</Text>
+      <View style={styles.flex}>{choice}</View>
+    </View>
+  );
   return (
-    <Popup animationType="fade" onRequestClose={onClose}>
-      <Pressable style={[StyleSheet.absoluteFill, ui.scrim]} onPress={onClose} accessibilityLabel="Close" />
-      <View style={styles.menuWrap} pointerEvents="box-none">
-        <PopIn style={[ui.dialog, styles.menu]}>
-          <View style={styles.menuHead}>
-            <View style={[styles.typeIcon, { backgroundColor: info.color }]}>
-              <Ionicons name={info.icon as IconName} size={18} color={TEXT} />
-            </View>
-            <Text numberOfLines={1} style={[ui.title, styles.flex]}>{widget.label ?? info.name}</Text>
-          </View>
+    <Popup animationType="none" onRequestClose={onClose}>
+      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
+      {/* On the side of the screen the widget is not on: it stays in sight, and changes as you choose. */}
+      <View style={[styles.menuWrap, high ? { paddingTop: insets.top + 8 } : { justifyContent: 'flex-end', paddingBottom: insets.bottom + 8 }]} pointerEvents="box-none">
+        <PopIn rise={high ? -90 : 90} style={[ui.dialog, styles.menu]}>
           {/* A row of icons has one size. */}
           {widget.type !== 'shortcuts' && (
             <>
-              <View style={styles.menuBlock}>
-                <Text style={ui.label}>Width</Text>
+              {line(
+                'Width',
                 <Segmented<Look['width']>
                   options={['half', 'full']}
                   value={look.width}
                   label={(v) => WIDTH_LABEL[v]}
                   enabled={(v) => canBe({ ...look, width: v })}
                   onChange={(v) => choose({ ...look, width: v })}
-                />
-              </View>
-              <View style={styles.menuBlock}>
-                <Text style={ui.label}>Height</Text>
+                />,
+              )}
+              {line(
+                'Height',
                 <Segmented<Look['height']>
                   options={['short', 'normal', 'tall', 'double']}
                   value={look.height}
                   label={(v) => HEIGHT_LABEL[v]}
                   enabled={(v) => canBe({ ...look, height: v })}
                   onChange={(v) => choose({ ...look, height: v })}
-                />
-              </View>
+                />,
+              )}
             </>
           )}
           {widget.type === 'worldclock' && <CityChoices />}
-          <View style={styles.menuBlock}>
-            <Text style={ui.label}>Style of all widgets</Text>
+          {line(
+            'Style',
             <Segmented<(typeof WIDGET_STYLES)[number]>
               options={[...WIDGET_STYLES]}
               value={settings.widgetStyle}
               label={(v) => STYLE_LABEL[v]}
               enabled={() => true}
               onChange={(widgetStyle) => update({ widgetStyle })}
-            />
-          </View>
-          {widget.type === 'android' && settings.widgetStyle === 'clear' && (
-            <View style={styles.menuBlock}>
-              <Text style={ui.label}>Text colour</Text>
+            />,
+          )}
+          {widget.type === 'android' && settings.widgetStyle === 'clear' &&
+            line(
+              'Text',
               <Segmented<'auto' | 'panel' | 'app'>
                 options={['auto', 'panel', 'app']}
                 value={widget.words ?? 'auto'}
                 label={(v) => ({ auto: 'Auto', panel: 'Light panel', app: 'Original' })[v]}
                 enabled={() => true}
                 onChange={(v) => onWords(v === 'auto' ? undefined : v)}
-              />
-            </View>
-          )}
-          <View style={[ui.card, styles.menuList]}>
-            {onArrange && action('move', 'Move widgets', onArrange)}
-            {onArrange && <View style={[ui.divider, styles.hairline]} />}
-            {action('arrow-up', 'Move earlier', () => onMove(-1), first)}
-            <View style={[ui.divider, styles.hairline]} />
-            {action('arrow-down', 'Move later', () => onMove(1), last)}
-            <View style={[ui.divider, styles.hairline]} />
-            {action('remove-circle', 'Remove widget', onRemove, false, true)}
+              />,
+            )}
+          <View style={styles.menuActions}>
+            {onArrange && action('move', 'Move', 'Move widgets', onArrange)}
+            {action('arrow-up', 'Earlier', 'Move earlier', () => onMove(-1), first)}
+            {action('arrow-down', 'Later', 'Move later', () => onMove(1), last)}
+            {action('trash-outline', 'Remove', 'Remove widget', onRemove, false, true)}
           </View>
         </PopIn>
       </View>
@@ -1272,13 +1274,12 @@ const styles = StyleSheet.create({
   },
   emptyText: { color: TEXT, ...type.item },
 
-  menuWrap: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-  },
-  menuBlock: { gap: 8 },
+  menuWrap: { flex: 1, alignItems: 'center', paddingHorizontal: 10 },
+  menuLine: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  menuName: { width: 62 },
+  menuActions: { flexDirection: 'row', justifyContent: 'space-between' },
+  menuAction: { flex: 1, alignItems: 'center', gap: 6 },
+  menuCircle: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
 
 
   galleryHeader: {
@@ -1289,11 +1290,8 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
   },
   galleryList: { paddingHorizontal: 16, gap: 16 },
-  menu: { width: '100%', maxWidth: 360, padding: 20, gap: 16 },
+  menu: { width: '100%', maxWidth: 420, padding: 16, gap: 12, borderRadius: 34, boxShadow: '0px 14px 44px rgba(0,0,0,0.32)' },
   menuHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  menuList: { borderRadius: 20 },
-  menuRow: { justifyContent: 'space-between' },
-  hairline: { marginLeft: 16 },
   typeIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   galleryItem: { padding: 16, gap: 16 },
   // The widgets have white text for the wallpaper, so their previews sit on a dark patch in both schemes.

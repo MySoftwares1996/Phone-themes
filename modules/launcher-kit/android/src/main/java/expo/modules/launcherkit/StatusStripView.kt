@@ -11,10 +11,12 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Region
 import android.graphics.Shader
 import android.os.Build
 import android.view.View
 import android.view.animation.AnimationUtils
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
@@ -128,7 +130,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
       invalidate()
     }
 
-  /** The icons of the apps with a notification, the newest first. They lie side by side in a small capsule of glass. */
+  /** The icons of the apps with a notification, the newest first. Side by side in a small capsule of glass, or one behind the other. */
   var apps: List<Pic> = emptyList()
     set(value) {
       if (field == value) return
@@ -446,9 +448,9 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     val signs = least + batteryWide * (look.battery - 1) + number * numbered.goal
     // Where the speed goes: beside the time as long as every app's icon fits there too, else beside the signal.
     val room = (cx - soon - 4.2f) / k - margin - clock
-    val icons = if (look.apps == "icons") min(apps.size, MOST) else 0
+    val icons = when (look.apps) { "capsule" -> min(apps.size, MOST); "stacked" -> min(apps.size, STACKED); else -> 0 }
     var moves = false
-    fun need(n: Int) = if (look.apps == "count" && many > 0) 5.5f + countWide() else if (n == 0) 0f else 5.5f + capsuleWide(n, 0)
+    fun need(n: Int) = if (look.apps == "count" && many > 0) 5.5f + countWide() else if (n == 0) 0f else 5.5f + if (look.apps == "stacked") BEHIND + 8.6f * (n - 1) else capsuleWide(n, 0)
     val left = !hasSpeed || (upright && island.besideSoon) || need(icons) == 0f ||
       5.5f + SPEED + need(if (icons > 0 && side.goal == 1f) icons + 1 else icons) <= room + 0.2f ||
       (roomRight - 4 * count) / (signs + SPEED) < 0.8f
@@ -472,8 +474,11 @@ internal class StatusStripView(context: Context, private val island: Island) : V
       }
       val end = (cx - edge - 4.2f) / k
       val q = part(come.x)
-      if (look.apps == "icons") {
+      if (look.apps == "capsule") {
         moves = capsule(canvas, x + 5.5f, end, mid, u * k, ink, al)
+      } else if (look.apps == "stacked") {
+        if (q < 1) stack(canvas, gone, x + 5.5f, end, mid, u * k, al * (1 - q))
+        stack(canvas, apps, x + 5.5f, end, mid, u * k, al * q)
       } else if (look.apps == "count" && many > 0) count(canvas, x + 5.5f, end, mid, ink, if (gone.isEmpty()) al * q else al)
       canvas.restore()
       val to = wide - END
@@ -563,6 +568,26 @@ internal class StatusStripView(context: Context, private val island: Island) : V
       canvas.restore()
     }
     return capsule.x != capsule.goal || capsuleWide.x != capsuleWide.goal || tiles.any { it.at.x != it.at.goal || it.come.x != it.come.goal }
+  }
+
+  /** The apps with a notification, one behind the other, the newest in front. Each has a clear rim, so that all are told apart. */
+  private fun stack(canvas: Canvas, icons: List<Pic>, x: Float, end: Float, mid: Float, u: Float, part: Float) {
+    val room = end - x - BEHIND
+    if (icons.isEmpty() || room < -0.2f || part <= 0.004f) return
+    val n = min(min(icons.size, STACKED), floor((room + 0.2f) / 8.6f).toInt() + 1)
+    val step = if (n > 1) min(9.4f, room / (n - 1)) else 0f
+    val y = mid - BEHIND / 2
+    for (i in n - 1 downTo 0) {
+      canvas.save()
+      if (i > 0) {
+        val over = x + (i - 1) * step - 1.2f
+        path.reset()
+        path.addRoundRect(over, y - 1.2f, over + BEHIND + 2.4f, y + BEHIND + 1.2f, 5.4f, 5.4f, Path.Direction.CW)
+        if (Build.VERSION.SDK_INT >= 26) canvas.clipOutPath(path) else @Suppress("DEPRECATION") canvas.clipPath(path, Region.Op.DIFFERENCE)
+      }
+      icons[i].draw(canvas, icon, x + i * step, y, BEHIND, BEHIND * 0.28f, u, part)
+      canvas.restore()
+    }
   }
 
   /** (The speed,) the signal, Wi-Fi or 4G, (the number) and the battery, spread over all the room there is. */
@@ -735,6 +760,9 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     const val CAPSULE = 21f
     /** Beside the time and the speed there is never room for more of them. */
     const val MOST = 4
+    /** One behind the other: how large each is, and as many as are told apart at a glance. */
+    const val BEHIND = 15f
+    const val STACKED = 6
     const val SIGNAL = 17.3f
     const val WIFI = 16.4f
     const val MOBILE = 12.5f

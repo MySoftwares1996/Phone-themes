@@ -248,7 +248,7 @@ test('the status bar: the battery’s number, the icons, the speed, the second S
   expect(barLook().percent).toBe('out');
   await s.go('Battery size', 'Large');
   expect(barLook()).toMatchObject({ percent: 'out', battery: 'large', size: 'normal' });
-  await s.go('Battery percentage', 'Off', 'Notification icons', 'Number only', 'Size', 'Large', 'Height', 'Lower', 'Internet speed', 'Second SIM');
+  await s.go('Battery percentage', 'Off', 'Notification icons', 'Stacked', 'Notification icons', 'Number only', 'Size', 'Large', 'Height', 'Lower', 'Internet speed', 'Second SIM');
   expect(barLook()).toMatchObject({ percent: 'off', battery: 'large', apps: 'count', size: 'large', down: 2, speed: false, second: false });
   expect(s.isOn('Internet speed')).toBe(false);
 });

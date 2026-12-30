@@ -275,7 +275,7 @@ function HomeScreen() {
         covered={searchOpen}
       />
       <Comes open={searchOpen} of={search}>
-        <SearchScreen apps={shownApps} onClose={closeSearch} onOpened={clearHome} />
+        <SearchScreen blurTarget={homeRef} apps={shownApps} onClose={closeSearch} onOpened={clearHome} />
       </Comes>
       <TakeOff />
       {panel && <Panel key={panel} kind={panel} onClose={closePanel} />}

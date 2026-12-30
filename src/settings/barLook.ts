@@ -12,8 +12,8 @@ export const BAR_CHOICES = {
   size: ['small', 'normal', 'large'],
   /** The battery alone. */
   battery: ['small', 'normal', 'large'],
-  /** The apps with a notification. */
-  apps: ['icons', 'count', 'off'],
+  /** The apps with a notification: their icons side by side in a capsule of glass or one behind the other, or only how many. */
+  apps: ['capsule', 'stacked', 'count', 'off'],
   pill: ['always', 'busy', 'off'],
   length: ['short', 'normal', 'long'],
   /** The pill's light line. */
@@ -46,7 +46,7 @@ export type BarLook = Choices & {
 };
 
 const DEFAULTS: BarLook = {
-  percent: 'off', size: 'normal', battery: 'normal', apps: 'icons', pill: 'always', length: 'normal', edge: 'thin', tap: 'card',
+  percent: 'off', size: 'normal', battery: 'normal', apps: 'capsule', pill: 'always', length: 'normal', edge: 'thin', tap: 'card',
   speed: true, second: true, tells: true, down: 0, hides: [],
 };
 

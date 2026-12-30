@@ -4,7 +4,7 @@ import { PopIn } from '../../design/PopIn';
 import { Popup } from '../../design/Popup';
 import { type ComponentProps, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { CARD_TEXT_CAP, Text, TextCap } from '../../design/systemFont';
+import { CARD_TEXT_CAP, ON_GLASS, Text, TextCap, TextShade } from '../../design/systemFont';
 import { type InstalledApp } from '../../../modules/launcher-kit';
 import { ui } from '../../design/controls';
 import { hitSlopFor, radius, type } from '../../design/tokens';
@@ -124,7 +124,9 @@ export function Shell({
       ]}
     >
       {decor}
-      <TextCap.Provider value={CARD_TEXT_CAP}>{children}</TextCap.Provider>
+      <TextCap.Provider value={CARD_TEXT_CAP}>
+        <TextShade.Provider value={fixed || widgetStyle === 'solid' || (widgetStyle === 'glass' && widgetShade > 0.6) ? undefined : ON_GLASS}>{children}</TextShade.Provider>
+      </TextCap.Provider>
     </View>
   );
   if (editing)
@@ -265,7 +267,7 @@ export const NOTE_ACCENT = '#FFE680';
 
 export const styles = StyleSheet.create({
   glass: { overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: OUTLINE, borderColor: 'rgba(255,255,255,0.18)' },
-  glassSoft: { backgroundColor: 'rgba(18,22,34,0.46)', borderColor: 'rgba(255,255,255,0.28)' },
+  glassSoft: { backgroundColor: 'rgba(18,22,34,0.46)', borderColor: 'rgba(255,255,255,0.15)', boxShadow: 'inset 0px 1px 1px rgba(255,255,255,0.22), 0px 8px 22px rgba(0,0,0,0.12)' },
   glassSolid: { backgroundColor: '#1B2234' },
   // A breath of shade, so that white words stay readable over a pale wallpaper.
   glassClear: { backgroundColor: 'rgba(18,22,34,0.16)' },

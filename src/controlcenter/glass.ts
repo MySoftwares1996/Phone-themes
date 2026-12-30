@@ -10,8 +10,8 @@ export function glass(strength: number) {
   return {
     backgroundColor: white(0.04 + strength * 0.3),
     borderWidth: 1,
-    borderColor: white(0.24),
-    boxShadow: 'inset 0px 1.5px 1px rgba(255,255,255,0.55)',
+    borderColor: white(0.13),
+    boxShadow: 'inset 0px 1px 1px rgba(255,255,255,0.32)',
   } as const;
 }
 
@@ -19,8 +19,8 @@ export function glass(strength: number) {
 export function crystal(strength: number) {
   return {
     backgroundColor: white(0.06 + strength * 0.2),
-    borderWidth: 1.5,
-    borderColor: white(0.28),
-    boxShadow: '0px 6px 18px rgba(0,0,0,0.3), inset 0px 1.5px 1px rgba(255,255,255,0.5)',
+    borderWidth: 1,
+    borderColor: white(0.14),
+    boxShadow: '0px 8px 24px rgba(0,0,0,0.2), inset 0px 1px 1px rgba(255,255,255,0.3)',
   } as const;
 }

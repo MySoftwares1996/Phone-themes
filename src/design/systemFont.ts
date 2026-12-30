@@ -33,6 +33,9 @@ const TextAncestorContext: React.Context<boolean | null> = require('react-native
 /** Around fixed-size places (a widget, the lock screen): how far the phone's large-text setting may grow the words. */
 export const TextCap = createContext<number | undefined>(undefined);
 export const CARD_TEXT_CAP = 1.15;
+/** Around words that lie on clear glass over the wallpaper: a soft shade under them, so that they stay readable on a bright line. */
+export const TextShade = createContext<TextStyle | undefined>(undefined);
+export const ON_GLASS: TextStyle = { textShadowColor: 'rgba(0,0,0,0.5)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 5 };
 
 type WithStyle = { style?: unknown };
 
@@ -45,9 +48,10 @@ export function withDefaultFont<P extends WithStyle>(Base: ComponentType<P>, fam
     const nested = useContext(TextAncestorContext);
     const chosen = useSyncExternalStore(subscribe, () => appFont);
     const cap = useContext(TextCap);
+    const shade = useContext(TextShade);
     if (inherits && nested) return createElement(Base, props);
     const capped = cap ? { maxFontSizeMultiplier: cap } : null;
-    return createElement(Base, { ...capped, ...props, style: [family === SANS ? chosen : family, props.style] });
+    return createElement(Base, { ...capped, ...props, style: shade ? [family === SANS ? chosen : family, shade, props.style] : [family === SANS ? chosen : family, props.style] });
   };
   Wrapped.displayName = `SansDefault(${(Base as { displayName?: string }).displayName ?? 'Text'})`;
   // Keep static helpers (TextInput.State), but none of React's own markers of a wrapped component.

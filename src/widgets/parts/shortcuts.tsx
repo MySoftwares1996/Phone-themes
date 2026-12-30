@@ -29,7 +29,7 @@ export function ShortcutsWidget({ widget, width, height, apps, editing }: Widget
     <View pointerEvents={editing ? 'none' : 'box-none'} style={[styles.row, { width, height }, editing && styles.outline]}>
       {pinned.map((app) => (
         <Place key={app.packageName} packageName={app.packageName} width={slot}>
-          <InstalledAppIcon app={app} width="100%" tileSize={tile} onLongPress={() => showAppMenu(app, widget.id)} />
+          <InstalledAppIcon app={app} width="100%" tileSize={tile} onLongPress={(held) => showAppMenu(app, widget.id, held)} />
         </Place>
       ))}
     </View>
