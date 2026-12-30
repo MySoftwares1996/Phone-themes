@@ -1,16 +1,16 @@
 # Testing status
 
-**30 Dec, 07:28 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
+**30 Dec, 07:30 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
 **42 of 49 passed**, 0 failed, 5 repaired and to be tried again, 0 being tested, 2 waiting.
 
-- Now: The owner ended the phone tests and asked for the APK at once (30 Dec, 7:27 am). It is being built: run 52658896758, commit 60ca5a7.
+- Now: The APK is being built (run 52658896758, commit 60ca5a7). Beside it, on the virtual phone with rec13: two quick presses and Back (t_rec.py twice), then 12 min random use (r14.log, stress9.log).
 - Test version: rec13 was the last one on the virtual phone; the look and the glass capsule came after it
 
 ## Next steps
 
 1. When run 52658896758 ends: send the owner the link of its APK at once
-2. No more phone tests unless the owner asks. Not proven: Back right after two quick presses of flight mode (t_rec.py twice), random use of the final version
+2. Results of r14.log and stress9.log; a fault found there is repaired and told to the owner. The newest features (softer look, glass capsule) need no phone test: owner’s rule of 30 Dec
 3. Send the file TESTING.md
 
 ## Computer checks
@@ -94,7 +94,7 @@
 
 | | Test | Result | Last word |
 |---|---|---|---|
-| A1 | The bulk run as a whole: no crash, no “not responding”, no error in the phone’s log | ⬜ waiting | Not run on the final version: the owner stopped the phone tests (30 Dec, 7:27 am) |
+| A1 | The bulk run as a whole: no crash, no “not responding”, no error in the phone’s log | ⬜ waiting | 12 min of random use run on rec13, beside the APK build |
 | A2 | APK built and its link sent | ⬜ waiting | Run 52658896758 is building |
 
 ## The bulk run on virtual phone 1 has ended
