@@ -110,7 +110,8 @@ Permissions, each asked for only when its widget is tapped: calendar, rough loca
 `tests/nativeModule.test.ts` compares the app's and the Android code's lists of functions and pins the permissions.
 
 Settings → Control Center (`src/controlcenter/`, a second module class in the same library) switches the torch, sound,
-Do not disturb, rotation, brightness, screen timeout and volumes; what Android keeps to itself (Wi-Fi, Hotspot,
-Flight mode and the like) is pressed in the phone's own quick settings, unseen (`QuickTap.kt`); mobile data opens Android's pop-up. It can keep a notification history (off until turned on, codes and
+Do not disturb, rotation, brightness, screen timeout and volumes; what Android keeps to itself (Wi-Fi, mobile data,
+Bluetooth, Hotspot, Flight mode and the like) is pressed in the phone's own quick settings, unseen (`QuickTap.kt`), with Android's own pop-up behind it.
+Screen record starts and stops the phone's own recorder (`PhoneRecorder.kt`). It can keep a notification history (off until turned on, codes and
 passwords hidden, not backed up), apply rules to it and ring reminders. "Modify system settings" and "Do Not Disturb
 access" are explained and asked for only when a switch needs them.

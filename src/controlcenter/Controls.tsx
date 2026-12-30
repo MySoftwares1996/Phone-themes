@@ -145,21 +145,24 @@ export function look(id: string, state: PhoneState, appName: (pkg: string) => st
       // Some phones do not say.
       return typeof state.hotspot === 'boolean' ? { ...base, on: state.hotspot, state: onOff(state.hotspot) } : { ...base, on: false, state: 'Tap to switch' };
     case 'nightLight':
-      return { ...base, on: false, state: 'Tap to switch' };
+      // Some phones do not say.
+      return { ...base, on: state.nightLight === true, state: onOff(state.nightLight) };
+    case 'cast':
+      return { ...base, on: !!state.cast, state: state.cast ? 'On' : 'Tap to switch' };
     case 'vpn':
       return { ...base, on: !!state.vpn, state: `${state.vpn ? 'On' : 'Off'} ›` };
     case 'bankMode':
       // Lit while the Accessibility switch is off, which is what banking apps ask for.
       return { ...base, on: !state.service, state: state.service ? 'Tap for bank apps' : 'On · tap to end' };
     case 'record':
-      return state.canRecord === false ? { ...missing, state: 'Needs Android 10' } : { ...base, on: !!state.recording, state: state.recording ? 'Recording · tap to stop' : 'Press' };
+      return state.canRecord === false ? { ...missing, state: 'Needs Android 10' } : { ...base, on: recorded(state), state: recorded(state) ? 'Recording · tap to stop' : 'Press' };
   }
   if (NEEDS_SERVICE.includes(id)) return { ...base, on: false, state: state.service ? 'Press' : 'Needs Accessibility' };
   return { ...base, on: false, state: control.kind === 'page' ? 'Settings ›' : 'Open' };
 }
 
-/** The phone's own screen recorder is at work: it says so in a notification for as long as it is. */
-export const phoneRecords = () => !!LauncherKit?.getNotifications?.().some((n) => /screen_?record/i.test(n.packageName) && !n.clearable);
+/** The screen is being recorded, by whichever recorder. */
+const recorded = (state: PhoneState) => state.record ?? !!state.recording;
 
 export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
   cc: Cc;
@@ -185,9 +188,13 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
     if (!hoped) return;
     const timer = setTimeout(() => {
       setHoped(null);
-      // Once on, some phones call that switch by the network's name, and it is not found. Android's small pop-up is there then.
-      if (hoped.id === 'wifi' && onShow.current && cc.getState().wifi !== hoped.on) cc.openPage('wifi');
-    }, HOPED_MS);
+      // A phone may call a switch by another name (Wi-Fi by the network's, once it is on), and it is not found. Android's own
+      // small pop-up or question is there then.
+      const now = (cc.getState() as unknown as Record<string, unknown>)[hoped.id];
+      if (!onShow.current || typeof now !== 'boolean' || now === hoped.on) return;
+      if (hoped.id === 'bluetooth' && hoped.on) cc.action('bluetoothOn', 0);
+      else if (WITH_POPUP.includes(hoped.id)) cc.openPage(hoped.id);
+    }, hoped.id === 'record' ? RECORD_MS : HOPED_MS);
     return () => clearTimeout(timer);
   }, [cc, hoped]);
   const [row] = useState(() => given ?? new SwipeRow(1, false));
@@ -313,8 +320,8 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
   };
 
   const bluetooth = () => {
-    // Off: pressed in quick settings, as Android gives apps no other way. On: Android's own small "Allow" box.
-    if (state.bluetooth) return quick('bluetooth');
+    // Pressed in quick settings both ways. Android's own small "Allow" box only where that cannot be done.
+    if (state.service && typeof state.bluetooth === 'boolean') return quick('bluetooth');
     if (act('bluetoothOn') !== 'needs_bluetooth') return;
     PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT)
       .then((answer) => {
@@ -345,11 +352,9 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
         return set(id, state[id] ? 0 : 1);
       case 'bluetooth':
         return bluetooth();
-      // Android's own small pop-up over this screen, with the switch in it: no quick settings, no settings page.
+      // Switched at a press, nothing opens (the owner, 30 Dec).
       case 'mobileData':
       case 'nfc':
-        return open(id);
-      // Switched at a press, nothing opens (the owner, 30 Dec).
       case 'wifi':
       case 'airplane':
       case 'hotspot':
@@ -362,16 +367,9 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
         return quick(id);
       case 'record':
         if (state.recording) return void act('recordStop');
-        // Running already, started elsewhere: a press would do nothing, and nothing would say so.
-        if (phoneRecords()) return say('Your phone is recording already. Stop that one first.');
-        // The phone's own recorder, by its switch in the quick settings. Never this app's instead: Android asks for that one
-        // whether to share the screen, which reads like casting (the owner wants none of it, 30 Dec).
-        {
-          const result = cc.quickTap?.('record');
-          if (result === undefined || result === 'unsupported') return void act('recordStart', 0, onOpened);
-          setAsk(result === 'needs_service' ? 'service' : null);
-          return say(result === 'failed' ? 'The phone could not do that.' : '');
-        }
+        // The phone's own recorder: started, or stopped where it is at work (`PhoneRecorder.kt`). Never this app's instead: Android
+        // asks for that one whether to share the screen, which reads like casting (the owner wants none of it, 30 Dec).
+        return quick(id);
       case 'screenshot':
         return void act('screenshot', 0, onClose);
       case 'bankMode': {
@@ -409,7 +407,7 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
         return setSheet({ kind: id });
     }
     const control = CONTROLS.find((c) => c.id === id);
-    if (control?.kind === 'page' || control?.kind === 'panel') return open(control.page ?? id);
+    if (control?.kind === 'page') return open(control.page ?? id);
     act(id);
   };
   /** Touch and hold: a pop-up with more for that control, or else the phone's own page for it. */
@@ -425,8 +423,8 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
     const t = look(id, state, appName);
     return <PillTile tile={t} look={style} badge={badge ? t.color : undefined} onPress={() => press(id)} onLongPress={() => hold(id)} />;
   };
-  const round = (id: string, size: number, room: number, colored?: boolean) => (
-    <RoundTile key={id} tile={look(id, state, appName)} look={pane} size={size} room={room} colored={colored} onPress={() => press(id)} onLongPress={() => hold(id)} />
+  const round = (id: string, size: number, room: number) => (
+    <RoundTile key={id} tile={look(id, state, appName)} look={pane} size={size} room={room} onPress={() => press(id)} onLongPress={() => hold(id)} />
   );
   const cell = (id: string) => (
     <View key={id} style={styles.cell}>
@@ -739,7 +737,7 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
             <View style={styles.row}>
               <Arrives order={1} side={-1} style={[styles.box, pane]}>
                 {places.large.map((id) => (
-                  <View key={id} style={[styles.inBox, { width: boxRoom }]}>{round(id, inBox, boxRoom, true)}</View>
+                  <View key={id} style={[styles.inBox, { width: boxRoom }]}>{round(id, inBox, boxRoom)}</View>
                 ))}
                 {/* The others as small signs, which open the page with all of them. */}
                 {places.large.length === 3 && (
@@ -852,6 +850,10 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
 
 /** How long a press may take in the phone's own quick settings before the page tells what the phone says again. */
 const HOPED_MS = 6000;
+/** The phone's recorder may count down first, and there is a second way to it. */
+const RECORD_MS = 12000;
+/** Android has a small pop-up with the switch in it for these. */
+const WITH_POPUP = ['wifi', 'mobileData', 'nfc', 'bluetooth'];
 
 /** One line about what was pressed: it comes and goes softly, and moves nothing. */
 function Said({ text }: { text: string }) {

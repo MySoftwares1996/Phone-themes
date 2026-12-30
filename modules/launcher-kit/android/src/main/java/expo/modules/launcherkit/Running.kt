@@ -7,7 +7,6 @@ import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.media.MediaMetadata
@@ -509,19 +508,19 @@ internal class Running(private val context: Context, private val told: Told) {
   private fun key(words: String, red: Boolean, press: PendingIntent) = Act.Key(words, red) { send(press) }
 
   /** The phone's own screen recorder. */
-  private fun recorder(app: String) = app == RecentList.tune(context).optString("recorder") || SCREEN.containsMatchIn(app) &&
-    runCatching { pm.getApplicationInfo(app, 0).flags and ApplicationInfo.FLAG_SYSTEM != 0 }.getOrDefault(false)
+  private fun recorder(app: String) = PhoneRecorder.isIt(context, app)
 
   /** It gives its notification no buttons of its own: Pause, and Stop, which saves the film. */
   private fun recorderKeys(sbn: StatusBarNotification, a: Act): List<Act.Key> {
     val own = context as? AccessibilityService ?: return emptyList()
-    if (PhoneRecorder.paused) a.text = "Paused"
+    val began = a.clock
+    if (PhoneRecorder.stopping) a.text = "Saving…" else if (PhoneRecorder.paused) a.text = "Paused"
     // Where the recorder writes its time itself, it stands still by itself.
     if (a.clock != 0L && a.written == 0L) { if (PhoneRecorder.paused) a.held = PhoneRecorder.stands(a.clock) else a.clock += PhoneRecorder.behind }
-    val runs = { runCatching { NotificationCenterService.instance?.activeNotifications?.any { it.key == sbn.key } }.getOrNull() == true }
+    val runs = { PhoneRecorder.runs(sbn) }
     return listOf(
-      Act.Key(if (PhoneRecorder.paused) "Resume" else "Pause") { PhoneRecorder.pause(own, sbn.packageName, sbn.notification) { read() } },
-      Act.Key("Stop", true) { PhoneRecorder.stop(own, sbn.packageName, sbn.notification, runs) },
+      Act.Key(if (PhoneRecorder.paused) "Resume" else "Pause") { PhoneRecorder.pause(own, sbn.packageName, sbn.notification, began) { read() } },
+      Act.Key("Stop", true) { PhoneRecorder.stop(own, sbn.packageName, sbn.notification, began, runs) { read() } },
     )
   }
 
@@ -810,7 +809,6 @@ internal class Running(private val context: Context, private val told: Told) {
     private val DECLINES = Regex("\\b(decline|reject|dismiss|ignore|hang ?up)\\b", RegexOption.IGNORE_CASE)
     private val ANSWERS = Regex("\\b(answer|accept|pick ?up)\\b", RegexOption.IGNORE_CASE)
     private val RUNS = Regex("^[\"“”'‘’«](.{2,40}?)[\"“”'‘’»] is (?:still )?(?:running|active|recording|in use)\\b.*", RegexOption.IGNORE_CASE)
-    private val SCREEN = Regex("screen.?rec", RegexOption.IGNORE_CASE)
     private val STEPS_WALKED = Regex("\\bsteps?\\b|\\bkcal\\b|\\bcalories\\b", RegexOption.IGNORE_CASE)
     private val WAY = Regex("(?<![\\d.,])(\\d{1,4}(?:[.,]\\d{1,2})?)\\s?(m|km|mi|ft|yd)\\b(?!\\s?(?:in|/))", RegexOption.IGNORE_CASE)
     private val HOURS = Regex("(?<![\\d.,])(\\d{1,2})\\s?(?:h|hr|hrs|hour|hours)\\b(?:\\s?(\\d{1,2})\\s?(?:m|min|mins|minutes)\\b)?", RegexOption.IGNORE_CASE)

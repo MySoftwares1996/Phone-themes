@@ -156,6 +156,8 @@ const hold = async () => {
   await settle();
 };
 const shows = (text: string) => JSON.stringify(r!.toJSON()).includes(text);
+/** What a screen reader says about how the button of this name stands. */
+const label = (name: string) => JSON.stringify(r!.root.findAll((n) => n.props?.accessibilityLabel === name && typeof n.props.accessibilityState?.selected === 'boolean').map((n) => [n.props.accessibilityState.selected, n.props.accessibilityHint])[0]);
 
 test('history is off until asked for, and saved settings are read safely', () => {
   expect(readCcSettings(null).record).toBe(false);
@@ -204,6 +206,46 @@ test('silent is skipped until it is allowed, and Wi-Fi is switched through quick
   // Still as it was after a while: the switch was not found, and Android's small pop-up is the way.
   await act(async () => void jest.advanceTimersByTime(4000));
   expect(mockCalls).toContainEqual(['page', 'wifi']);
+});
+
+test('Screen record starts at a press and is lit at once; pressed again it stops', async () => {
+  const cc = jest.requireMock('../src/controlcenter/native').controlCenter;
+  const before = cc.getState;
+  let going = false;
+  cc.getState = () => ({ ...before(), service: true, record: going });
+  await open();
+  await press('Screen record');
+  expect(mockCalls).toContainEqual(['quick', 'record']);
+  expect(label('Screen record')).toContain('Recording');
+  going = true;
+  await act(async () => void jest.advanceTimersByTime(13000));
+  expect(label('Screen record')).toContain('Recording');
+  await press('Screen record');
+  expect(mockCalls.filter((c) => c[1] === 'record')).toHaveLength(2);
+  expect(label('Screen record')).not.toContain('Recording');
+  going = false;
+  await act(async () => void jest.advanceTimersByTime(13000));
+  expect(label('Screen record')).not.toContain('Recording');
+  // Never this app's own recorder, which asks to share the screen.
+  expect(mockCalls.some((c) => c[1] === 'recordStart')).toBe(false);
+  cc.getState = before;
+});
+
+test('mobile data and Bluetooth are switched at a press too, with Android’s own way behind it', async () => {
+  const cc = jest.requireMock('../src/controlcenter/native').controlCenter;
+  const before = cc.getState;
+  cc.getState = () => ({ ...before(), service: true, mobileData: true });
+  await open();
+  await press('More connections');
+  await act(async () => void jest.advanceTimersByTime(600));
+  await press('Mobile data');
+  await press('Bluetooth');
+  expect(mockCalls).toEqual(expect.arrayContaining([['quick', 'mobileData'], ['quick', 'bluetooth']]));
+  expect(mockCalls.some((c) => c[0] === 'page' || c[1] === 'bluetoothOn')).toBe(false);
+  // Bluetooth, pressed last, has not come on.
+  await act(async () => void jest.advanceTimersByTime(7000));
+  expect(mockCalls.some((c) => c[1] === 'bluetoothOn')).toBe(true);
+  cc.getState = before;
 });
 
 test('switched, Wi-Fi opens nothing; nor does it once the centre is closed', async () => {

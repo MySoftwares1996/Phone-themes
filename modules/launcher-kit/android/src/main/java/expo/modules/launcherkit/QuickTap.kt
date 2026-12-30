@@ -111,10 +111,27 @@ object QuickTap {
   /** Counts the presses: what comes too late for one is not for the next. */
   private var turn = 0
 
-  fun press(service: AccessibilityService, id: String, screen: Window?): String {
+  /** Hears once whether the switch was found and pressed, and says itself what is to be said then. */
+  private var told: ((Boolean) -> Unit)? = null
+  private fun tell(pressed: Boolean) {
+    val hears = told
+    told = null
+    hears?.invoke(pressed)
+  }
+
+  /** The panel was opened a second time for this press, having gone by itself. */
+  private var again = false
+  /** So many looks in a row found it gone. */
+  private var away = 0
+
+  fun press(service: AccessibilityService, id: String, screen: Window?, then: ((Boolean) -> Unit)? = null): String {
     val names = NAMES[id] ?: return "unsupported"
+    fun go() {
+      told = then
+      start(service, id, names, screen)
+    }
     asks.post {
-      if (busy) { if (waiting.size < MOST_WAITING) waiting.addLast { start(service, id, names, screen) } } else start(service, id, names, screen)
+      if (!busy) go() else if (waiting.size < MOST_WAITING) waiting.addLast(::go) else then?.invoke(false)
     }
     return "ok"
   }
@@ -138,6 +155,8 @@ object QuickTap {
       picture = shot
       raised = false
       opened = false
+      again = false
+      away = 0
       show(service, shot)
       TopSwipe.allowSystem()
       // Opened once the picture is on the screen: a busy phone takes a few frames to draw it.
@@ -288,6 +307,7 @@ object QuickTap {
     uncover(service)
     TopSwipe.stopAllowingSystem()
     busy = false
+    tell(false)
     asks.post { if (!busy) waiting.removeFirstOrNull()?.invoke() }
   }
 
@@ -340,6 +360,7 @@ object QuickTap {
       }
       val up = early == 0 && open(service)
       if (up) opened = true
+      away = if (up || !opened || early > 0) 0 else away + 1
       // In aeroplane mode the Internet tile says "Aeroplane mode" too, and only the real switch shows as on. It may be on
       // a further page, so one that shows as off is passed over until the pages have been looked through.
       val lit = id == "airplane" && airplaneOn(service)
@@ -348,13 +369,28 @@ object QuickTap {
       if (tile != null && tile.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
         // For the problem report: what was pressed, when a press brings up a page instead of switching.
         Log.w(TAG, "Quick tap: pressed ${nameOf(tile, 0)?.take(24)} (${tile.className}, checkable ${tile.isCheckable})")
+        tell(true)
         main.postDelayed({ finish(service) }, 150)
       } else if (early > 0) {
         main.postDelayed({ look(service, id, names, tries, early - 1) }, 50)
-      } else if (tries > 2 && opened && !up) {
-        // Closed by the person: nothing more is pressed or said.
-        finish(service)
-        return
+      } else if (tries > 2 && away >= 2) {
+        if (again) {
+          // Closed by the person: nothing more is pressed or said.
+          Log.w(TAG, "Quick tap: the panel went away, ${names.first()} was not pressed")
+          finish(service)
+          return
+        }
+        // Gone after half a second by itself, or only out of sight under the picture (the owner's film of 30 Dec: the panel came
+        // and went, nothing was pressed and nothing was said). Once more, with the gap left bare so that it can be read.
+        Log.w(TAG, "Quick tap: the panel is opened once more")
+        again = true
+        away = 0
+        opened = false
+        bareGap = true
+        thread?.let { cover = cover - it; remove(service, listOf(it)) }
+        thread = null
+        service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)
+        main.postDelayed({ look(service, id, names, 0, EARLY_LOOKS) }, 120)
       } else if (tries < 16) {
         if (tries == 8 && nodes(service).none()) Log.w(TAG, "Quick tap: nothing of Android's panel can be read")
         // Not there yet, or on a further page of switches. Never a slider: scrolling one would change its value.
@@ -373,6 +409,7 @@ object QuickTap {
         Log.w(TAG, "Quick tap: no switch called ${names.first()} among: ${seen.take(30).joinToString(" | ")}")
         // Android's panel is not left standing in front of the theme's.
         finish(service)
+        if (told != null) return tell(false)
         // Said, so that it does not look like a press that did nothing.
         Toast.makeText(service, if (id == "record") "Add “Screen recording” to the phone’s quick settings first." else "Switch not found here. Add it to the phone's quick settings.", Toast.LENGTH_LONG).show()
       }

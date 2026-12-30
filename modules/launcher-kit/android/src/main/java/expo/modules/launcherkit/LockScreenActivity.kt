@@ -2,6 +2,7 @@ package expo.modules.launcherkit
 
 import android.animation.ValueAnimator
 import android.app.KeyguardManager
+import android.app.Notification
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -20,6 +21,8 @@ import android.os.SystemClock
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
 import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnabled
@@ -108,10 +111,11 @@ class LockScreenActivity : ReactActivity() {
     returns.clear()
     hideNavigationBar()
     // Unlocked while this screen was hidden: leave at once. Not while the screen is off: Android may lock a moment
-    // after the screen goes dark. Never in the way of a call.
+    // after the screen goes dark. Never in the way of somebody calling. A call that is going on has its screen over this one,
+    // or was sent to the pill.
     val awake = getSystemService(PowerManager::class.java)?.isInteractive == true
     val locked = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
-    if ((awake && !locked) || inCall(this)) leave(softly = false)
+    if ((awake && !locked) || rings(this)) leave(softly = false)
   }
 
   override fun onPause() {
@@ -199,6 +203,14 @@ class LockScreenActivity : ReactActivity() {
     private const val FADE_MS = 240L
     private val returns = ArrayDeque<Long>()
 
+    /** From the moment the screen goes off until the phone is unlocked: the phone's own lock screen is not to be seen. */
+    private var guards = false
+    /** A look is on its way. */
+    private var looks = false
+    /** Since when the phone's own lock screen is in front, while a call of another app goes on. */
+    private var bareSince = 0L
+    private const val CALL_COMES_MS = 1000L
+
     /**
      * Puts the screen back if, a moment from now, the phone is awake, still locked and showing only its own lock
      * screen. Anything else in front (camera, a call, an alarm) is left alone. After four returns in ten seconds that did not
@@ -206,8 +218,45 @@ class LockScreenActivity : ReactActivity() {
      */
     fun comeBack(context: Context) {
       val app = context.applicationContext
-      // Two looks: the first may come while the screen is still starting up (a cold start of the app takes a moment).
-      for (delay in longArrayOf(500L, 1800L)) main.postDelayed({ putBack(app) }, delay)
+      // Several looks: the first may come while the screen is still starting up (a cold start of the app takes a moment).
+      for (delay in longArrayOf(300L, 900L, 1800L, 3500L)) main.postDelayed({ putBack(app) }, delay)
+    }
+
+    /** The screen goes off: from now on it is watched over, until [unlockedNow]. */
+    fun screenOff(context: Context) {
+      guards = true
+      bareSince = 0L
+      // The PIN page was left with the power button: nobody is unlocking any more.
+      current?.unlocking = false
+      show(context)
+    }
+
+    fun unlockedNow() {
+      guards = false
+    }
+
+    /** A window came or went while the phone is locked: a call has ended, the camera was closed. What is in front is looked at. */
+    fun windowsChanged(context: Context) {
+      if (!guards || looks || current?.resumed == true || !enabled(context)) return
+      looks = true
+      val app = context.applicationContext
+      main.postDelayed({ looks = false; putBack(app) }, 450L)
+    }
+
+    /** What the phone's own page for the PIN is made of, by the names its parts have. */
+    private val PAD = Regex("pin_?entry|password_?entry|pattern_?view|num_?pad|key_?pad|digit_?\\d|/key_?\\d", RegexOption.IGNORE_CASE)
+
+    /** The person is about to unlock on the phone's own page: nothing is to come over that. */
+    private fun asksForPin(root: AccessibilityNodeInfo?): Boolean {
+      val all = arrayListOf(root ?: return false)
+      var i = 0
+      while (i < all.size && all.size < 400) {
+        val n = all[i++]
+        if (!n.isVisibleToUser) continue
+        if (n.isPassword || PAD.containsMatchIn(n.viewIdResourceName ?: "")) return true
+        for (k in 0 until n.childCount) n.getChild(k)?.let { all += it }
+      }
+      return false
     }
 
     /** Whether this window belongs to the phone's own lock or always-on screens, and so is covered by ours. */
@@ -223,17 +272,45 @@ class LockScreenActivity : ReactActivity() {
       val service = LockScreenService.instance ?: return
       val awake = app.getSystemService(PowerManager::class.java)?.isInteractive == true
       val locked = app.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
+      // Not locked at all, or no more: there is nothing to watch over.
+      if (awake && !locked) guards = false
       if (!awake || !locked || current?.resumed == true || current?.unlocking == true) return
-      val front = runCatching { service.rootInActiveWindow?.packageName?.toString() }.getOrNull()
-      if (front != null && !isPhoneOwn(front)) return
+      // Somebody is calling: that comes first, whoever shows it.
+      if (rings(app)) return
+      val root = runCatching { service.rootInActiveWindow }.getOrNull()
+      val front = root?.packageName?.toString()
+      if (front != null && !isPhoneOwn(front)) {
+        // The page behind the lock screen may still go for the one in front: only what can be seen counts.
+        val seen = runCatching {
+          service.windows.any { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.root?.packageName?.toString() == front }
+        }.getOrDefault(true)
+        if (seen) {
+          bareSince = 0L
+          return
+        }
+      }
+      if (runCatching { asksForPin(root) }.getOrDefault(false)) return
       val now = SystemClock.uptimeMillis()
+      if (inCall(app) && !callLeft()) {
+        // The theme's own is there, or on its way. Another app's may take a moment to come up as the phone wakes.
+        if (OwnScreens.callScreen) return
+        if (bareSince == 0L) bareSince = now
+        if (now - bareSince < CALL_COMES_MS) {
+          main.postDelayed({ putBack(app) }, CALL_COMES_MS)
+          return
+        }
+      }
+      bareSince = 0L
       while (returns.firstOrNull()?.let { now - it > 10_000 } == true) returns.removeFirst()
       // Only returns that did not bring the screen up count (one that did clears them in onResume).
       if (returns.size >= 4) return
       returns.addLast(now)
-      android.util.Log.w("PhoneThemes", "Lock screen put back, the phone showed ${front ?: "its own"}")
-      show(service)
+      android.util.Log.w("PhoneThemes", "Lock screen put back, the phone showed ${front ?: "its own"}${if (inCall(app)) ", in a call" else ""}")
+      if (enabled(app)) open(service)
     }
+
+    /** Somebody is calling, and it has not been answered yet. */
+    private fun rings(context: Context) = context.getSystemService(AudioManager::class.java)?.mode == AudioManager.MODE_RINGTONE
 
     fun inCall(context: Context): Boolean {
       val mode = context.getSystemService(AudioManager::class.java)?.mode
@@ -244,13 +321,27 @@ class LockScreenActivity : ReactActivity() {
     private fun enabled(context: Context): Boolean =
       context.getSharedPreferences("launcher_kit", Context.MODE_PRIVATE).getString("setting:lockScreenOn", null) == "on"
 
+    /** A call of the theme's phone app is going on, and its screen was left: it is in the pill. */
+    private fun callLeft(): Boolean = runCatching {
+      val call = NotificationCenterService.instance?.let { service ->
+        service.activeNotifications.firstOrNull { it.packageName == service.packageName && it.notification.category == Notification.CATEGORY_CALL && it.isOngoing }
+      } ?: return false
+      !call.notification.extras.getBoolean("pt.ringing") && !OwnScreens.callScreen
+    }.getOrDefault(false)
+
     /**
-     * Puts the lock screen up as the screen goes off, so it is there the moment the phone is woken. Never during a
-     * call: the screen also goes off when the phone is held to the ear.
+     * Puts the lock screen up as the screen goes off, so it is there the moment the phone is woken. In a call only if the
+     * call's own screen was left: the screen also goes off when the phone is held to the ear.
      */
     fun show(context: Context) {
+      if (!enabled(context) || current?.resumed == true || rings(context) || (inCall(context) && !callLeft())) return
+      open(context)
+    }
+
+    private fun open(context: Context) {
+      // On its way out, it would take the new one along.
+      current?.let { if (it.left && !it.isFinishing) it.finish() }
       // Not `current != null`: one left behind by Home must come back, and singleInstance never makes a second.
-      if (!enabled(context) || current?.resumed == true || inCall(context)) return
       runCatching {
         context.startActivity(
           Intent(context, LockScreenActivity::class.java)

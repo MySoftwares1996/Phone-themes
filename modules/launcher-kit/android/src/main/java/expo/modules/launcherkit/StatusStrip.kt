@@ -324,6 +324,9 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     view?.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
   }
 
+  /** What runs is read again, as something about it has changed that no notification tells. */
+  fun reread() = running.read()
+
   /** The card goes: something else takes the screen. */
   fun fold() = island.close()
 

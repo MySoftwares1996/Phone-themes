@@ -11,6 +11,7 @@ import android.content.pm.PackageManager
 import android.content.res.Resources
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
+import android.hardware.display.DisplayManager
 import android.location.LocationManager
 import android.media.AudioManager
 import android.net.ConnectivityManager
@@ -98,7 +99,10 @@ class ControlCenterModule : Module() {
 
     /** Presses that control's switch in Android's quick settings: see [QuickTap]. */
     Function("quickTap") { id: String ->
-      LockScreenService.instance?.let { QuickTap.press(it, id, (PanelActivity.front?.get()?.takeIf { panel -> PanelActivity.visible } ?: appContext.currentActivity)?.window) } ?: "needs_service"
+      LockScreenService.instance?.let {
+        val screen = (PanelActivity.front?.get()?.takeIf { panel -> PanelActivity.visible } ?: appContext.currentActivity)?.window
+        if (id == "record") PhoneRecorder.toggle(it, screen) else QuickTap.press(it, id, screen)
+      } ?: "needs_service"
     }
 
     /** Whether Back has somewhere to go inside the panel before closing it. */
@@ -444,10 +448,26 @@ class ControlCenterModule : Module() {
       }.getOrNull(),
       "service" to (LockScreenService.instance != null),
       "recording" to ScreenRecordService.recording,
+      // The launcher's own or the phone's: what its button shows.
+      "record" to (ScreenRecordService.recording || PhoneRecorder.going(context) != null),
+      "nightLight" to nightLight(),
+      "cast" to runCatching {
+        context.getSystemService(DisplayManager::class.java).getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION).isNotEmpty()
+      }.getOrDefault(false),
       "canRecord" to (Build.VERSION.SDK_INT >= 29),
       "storageFree" to (storage?.availableBytes?.toDouble() ?: 0.0),
       "storageTotal" to (storage?.totalBytes?.toDouble() ?: 0.0),
     )
+  }
+
+  /** Android's night light, or ColorOS's eye comfort; null where the phone does not tell. */
+  private fun nightLight(): Boolean? {
+    val resolver = context.contentResolver
+    return listOf<() -> Int>(
+      { Settings.System.getInt(resolver, "oplus_customize_eye_protect_enable") },
+      { Settings.System.getInt(resolver, "color_eyeprotect_enable") },
+      { Settings.Secure.getInt(resolver, "night_display_activated") },
+    ).mapNotNull { runCatching(it).getOrNull() }.takeIf { it.isNotEmpty() }?.any { it == 1 }
   }
 
   /** What the phone says about itself: model, Android, memory, battery voltage and screen. */

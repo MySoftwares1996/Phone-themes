@@ -56,8 +56,11 @@ const spoken = (tile: TileLook, onPress: () => void, onLongPress?: () => void) =
   onLongPress,
 });
 
-/** The colour a connection's circle takes when it is on. */
-const ON_FILL: Record<string, string> = { airplane: '#FF9F0A', wifi: '#0A84FF', mobileData: '#30D158', bluetooth: '#0A84FF', hotspot: '#30D158' };
+/** The colour a round button takes when it is on, where that is not the control's own. Red is for a recording alone. */
+const ON_FILL: Record<string, string> = {
+  airplane: '#FF9F0A', wifi: '#0A84FF', mobileData: '#30D158', bluetooth: '#0A84FF', hotspot: '#30D158', location: '#0A84FF', record: '#FF3B30',
+  rotation: '#30D158', torch: '#FF9F0A', autoBrightness: '#FF9F0A', nightLight: '#FF9F0A', ringer: '#FF9F0A',
+};
 
 /** The phone's large letters make a name only a little larger: it has one line, as wide as its column. */
 const NAME_GROWS = 1.2;
@@ -74,10 +77,11 @@ export function NameUnder({ children, room }: { children: string; room: number }
 }
 
 /**
- * A round glass button with its name under it. Switched on it turns white, or takes its own colour in the connections box.
+ * A round glass button with its name under it. Switched on it takes its colour, each of them as Wi-Fi does (the owner, 30 Dec).
  * `room`: how wide the name may be.
  */
-export function RoundTile({ tile, onPress, onLongPress, look, size, room, colored }: Props & { look: ViewStyle; size: number; room: number; colored?: boolean }) {
+export function RoundTile({ tile, onPress, onLongPress, look, size, room }: Props & { look: ViewStyle; size: number; room: number }) {
+  const fill = ON_FILL[tile.id] ?? tile.color;
   return (
     <Soft {...spoken(tile, onPress, onLongPress)} style={[styles.named, { width: room }, tile.dim && styles.dim]}>
       <View
@@ -85,10 +89,10 @@ export function RoundTile({ tile, onPress, onLongPress, look, size, room, colore
           styles.round,
           { width: size, height: size, borderRadius: size / 2 },
           look,
-          tile.on && (colored ? { backgroundColor: ON_FILL[tile.id], borderColor: ON_FILL[tile.id] } : styles.lit),
+          tile.on && { backgroundColor: fill, borderColor: fill },
         ]}
       >
-        <Picture tile={tile} size={Math.round(size * 0.4)} color={tile.on && !colored ? tile.color : '#FFFFFF'} />
+        <Picture tile={tile} size={Math.round(size * 0.4)} color="#FFFFFF" />
       </View>
       <NameUnder room={room}>{under(tile.id, tile.name)}</NameUnder>
     </Soft>

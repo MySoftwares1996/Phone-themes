@@ -36,7 +36,7 @@ class LockScreenService : AccessibilityService() {
           runCatching { strip?.screen(awake = false) }
           volume?.stop()
           topSwipe?.sync(off = true)
-          LockScreenActivity.show(this@LockScreenService)
+          LockScreenActivity.screenOff(this@LockScreenService)
         }
         Intent.ACTION_SCREEN_ON -> {
           runCatching { strip?.screen(awake = true) }
@@ -45,6 +45,7 @@ class LockScreenService : AccessibilityService() {
           LockScreenActivity.comeBack(this@LockScreenService)
         }
         Intent.ACTION_USER_PRESENT -> {
+          LockScreenActivity.unlockedNow()
           topSwipe?.sync()
           runCatching { strip?.unlocked() }
           HomeEdge.soon()
@@ -115,6 +116,7 @@ class LockScreenService : AccessibilityService() {
     if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED || event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) return
     runCatching { topSwipe?.onEvent(event) }
     runCatching { RecentsOverride.onEvent(this, event) }
+    runCatching { LockScreenActivity.windowsChanged(this) }
     HomeEdge.soon()
   }
 

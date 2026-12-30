@@ -4,12 +4,18 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.app.Notification
 import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.graphics.Path
 import android.graphics.Rect
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.service.notification.StatusBarNotification
 import android.util.Log
+import android.view.Window
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import java.util.concurrent.Executors
@@ -18,6 +24,10 @@ import java.util.concurrent.Executors
  * Pause and Stop for the phone's own screen recorder, from the pill's card. That recorder gives its notification no buttons
  * and tells nobody how it is: its own small toolbar on the screen has them, and they are pressed there. Each way is tried
  * until one has really worked; a recording that is stopped takes its notification away.
+ *
+ * ColorOS shows no toolbar while it records, only a small time beside the camera, under the launcher's own pill (the owner's
+ * films of 30 Dec). Its recorder stops at a message of its own, and its card, called up, has the buttons. Its switch in the quick
+ * settings did nothing in those films; the side bar at the edge of the screen did, for the start and for the card.
  */
 internal object PhoneRecorder {
   private const val TAG = "PhoneThemes"
@@ -31,11 +41,30 @@ internal object PhoneRecorder {
   private var pausedAt = 0L
   /** How long it has stood still before, all together. */
   private var lost = 0L
+  /** Stop was pressed, and the film is not saved yet. */
+  @Volatile var stopping = false
+    private set
 
   /** Its notification has gone: the next recording starts anew. */
   fun ended() {
     paused = false
+    stopping = false
     lost = 0L
+  }
+
+  /** Whether this app is the phone's own screen recorder. */
+  fun isIt(context: Context, app: String): Boolean = app == RecentList.tune(context).optString("recorder") || ITS_OWN.containsMatchIn(app) &&
+    runCatching { context.packageManager.getApplicationInfo(app, 0).flags and ApplicationInfo.FLAG_SYSTEM != 0 }.getOrDefault(false)
+
+  /** Its notification, there for as long as it records; null when it does not. */
+  fun going(context: Context): StatusBarNotification? =
+    runCatching { NotificationCenterService.instance?.activeNotifications?.firstOrNull { it.isOngoing && isIt(context, it.packageName) } }.getOrNull()
+
+  /** How long it has been going on, in seconds, for finding that very time on the screen. */
+  private fun ran(began: Long): List<Int> {
+    if (began == 0L) return emptyList()
+    val all = SystemClock.elapsedRealtime() - began
+    return listOf(if (paused) stands(began) else all - lost, all).map { (it / 1000).toInt() }.distinct()
   }
 
   /** What its clock is to be moved by, and where it stands still. */
@@ -54,6 +83,7 @@ internal object PhoneRecorder {
   private val PAUSES = Regex("\\bpaus|suspend", RegexOption.IGNORE_CASE)
   private val GOES_ON = Regex("resum|continu|\\bplay\\b", RegexOption.IGNORE_CASE)
   private val STOPS = Regex("\\bstop|finish|\\bend\\b|\\bdone\\b|complete", RegexOption.IGNORE_CASE)
+  private val STARTS = Regex("\\bstart|\\bbegin|^\\s*record\\b", RegexOption.IGNORE_CASE)
   private val TIME = Regex("\\d:\\d\\d")
   private val ITS_OWN = Regex("screen.?rec", RegexOption.IGNORE_CASE)
 
@@ -104,6 +134,7 @@ internal object PhoneRecorder {
   /** What its windows look like, without any words of other apps: for the problem report. */
   private fun report(service: AccessibilityService, app: String) = runCatching {
     val all = nodes(service, app).filter { it.isClickable || it.contentDescription != null }.take(14)
+    Log.w(TAG, "recorder: $app; windows " + service.windows.joinToString(" ") { w -> Rect().also(w::getBoundsInScreen).let { "${w.type}:${w.root?.packageName?.toString()?.substringAfterLast('.')}:${it.left},${it.top},${it.right},${it.bottom}" } })
     Log.w(TAG, "recorder: ${all.size} buttons: " + all.joinToString("; ") { "${it.packageName?.toString()?.substringAfterLast('.')} ${it.className?.toString()?.substringAfterLast('.')} \"${words(it).trim().take(40)}\"" })
   }
 
@@ -121,6 +152,144 @@ internal object PhoneRecorder {
     return false
   }
 
+  // ---- ColorOS: a card that comes when it is called ----
+
+  /** One of the phone's own windows, or the recorder's: never an app's page, nor this service's own pill. */
+  private fun trees(service: AccessibilityService, app: String): List<List<AccessibilityNodeInfo>> =
+    service.windows.sortedByDescending { it.layer }.filter { it.type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY }.mapNotNull { w ->
+      val root = w.root ?: return@mapNotNull null
+      val from = root.packageName?.toString() ?: return@mapNotNull null
+      if (w.type == AccessibilityWindowInfo.TYPE_APPLICATION && from != app || from == service.packageName) return@mapNotNull null
+      val found = arrayListOf(root)
+      var i = 0
+      while (i < found.size && found.size < 260) {
+        val n = found[i++]
+        for (k in 0 until n.childCount) n.getChild(k)?.let { found += it }
+      }
+      found.filter { it.isVisibleToUser && !place(it).isEmpty }
+    }
+
+  private fun things(service: AccessibilityService, tree: List<AccessibilityNodeInfo>): List<RecorderCard.Thing> {
+    val dp = service.resources.displayMetrics.density
+    return tree.map { n ->
+      val at = place(n)
+      val said = listOfNotNull(n.contentDescription, n.text).joinToString(" ").trim()
+      RecorderCard.Thing(at.left / dp, at.top / dp, at.right / dp, at.bottom / dp, words(n), (n.text ?: n.contentDescription ?: "").toString(), said.isEmpty(), n.isClickable)
+    }
+  }
+
+  /** Pressed on its card, if that is there. */
+  private fun onCard(service: AccessibilityService, app: String, began: Long, wanted: Regex): Boolean {
+    val ran = ran(began)
+    for (tree in trees(service, app)) {
+      val at = RecorderCard.button(things(service, tree), ran, wanted, wanted === STOPS)
+      if (at >= 0) return press(service, tree[at])
+    }
+    return false
+  }
+
+  /**
+   * The card is there but tells the service nothing of what is in it: the finger's way, on the places it has in the owner's film.
+   * Only where a window of the phone that is no app and no taller than such a card lies there.
+   */
+  private fun onItsPlace(service: AccessibilityService, app: String, wanted: Regex): Boolean {
+    if (!oplus(app) || wanted === GOES_ON && !paused) return false
+    val screen = service.resources.displayMetrics
+    val x = (screen.widthPixels - (if (wanted === STOPS) 53 else 110) * screen.density).toInt()
+    val y = (122 * screen.density).toInt()
+    val at = Rect()
+    val there = service.windows.any { w ->
+      w.getBoundsInScreen(at)
+      w.type == AccessibilityWindowInfo.TYPE_SYSTEM && at.contains(x, y) && at.height() in (90 * screen.density).toInt()..(screen.heightPixels * 2 / 5)
+    }
+    if (!there) return false
+    Log.w(TAG, "recorder: its card is pressed by place")
+    val path = Path().apply { moveTo(x.toFloat(), y.toFloat()) }
+    return service.dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 60)).build(), null, null)
+  }
+
+  /** Calls its card up as a tap on it would, and presses what is [wanted] on it. */
+  private fun calledUp(service: AccessibilityService, app: String, n: Notification, began: Long, wanted: Regex): Boolean {
+    fun came() = until(1400) { onCard(service, app, began, wanted) } || onItsPlace(service, app, wanted)
+    for (tree in trees(service, app)) {
+      val at = RecorderCard.capsule(things(service, tree), ran(began))
+      if (at < 0) continue
+      Log.w(TAG, "recorder: its small time is pressed")
+      if (press(service, tree[at]) && came()) return true
+    }
+    val open = n.contentIntent ?: return false
+    // One that opens a page of its own (its settings) would only be in the way, and in the film.
+    if (Build.VERSION.SDK_INT >= 31 && open.isActivity) return false
+    return runCatching { open.send() }.isSuccess && came()
+  }
+
+  // ---- ColorOS: the side bar at the edge of the screen ----
+
+  private val SIDE = Regex("side_?bar|edge_?panel", RegexOption.IGNORE_CASE)
+
+  /**
+   * As the person does it: the side bar is pulled out by its handle and "Screen recording" pressed. That starts the recorder, and
+   * calls up its card while it is at work.
+   */
+  private fun bySideBar(service: AccessibilityService): Boolean {
+    val dp = service.resources.displayMetrics.density
+    val wide = service.resources.displayMetrics.widthPixels
+    fun its() = service.windows.filter { w -> w.type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY && w.root?.packageName?.let { SIDE.containsMatchIn(it) } == true }
+    fun entry() = its().firstNotNullOfOrNull { w -> w.root?.findAccessibilityNodeInfosByText("screen rec")?.firstOrNull { it.isVisibleToUser && !place(it).isEmpty } }
+    fun handle(): Rect? = its().map { w -> Rect().also(w::getBoundsInScreen) }.firstOrNull { it.width() in 1..(60 * dp).toInt() && it.height() < 260 * dp }
+    if (entry() == null) {
+      // The Control Center has no handle at its edge: it makes way first.
+      if (handle() == null) PanelActivity.front?.get()?.takeIf { PanelActivity.visible }?.let { panel ->
+        main.post { panel.finish() }
+        until(1500) { handle() != null }
+      }
+      val at = handle() ?: return false
+      val right = at.centerX() > wide / 2
+      val from = at.centerX().coerceIn((3 * dp).toInt(), wide - (3 * dp).toInt()).toFloat()
+      val path = Path().apply { moveTo(from, at.exactCenterY()); lineTo(from + (if (right) -150 else 150) * dp, at.exactCenterY()) }
+      if (!service.dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 170)).build(), null, null)) return false
+      if (!until(1800) { entry() != null }) {
+        // Out, but without the recorder in it: put away again.
+        if (its().any { w -> Rect().also(w::getBoundsInScreen).width() > 60 * dp }) service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+        return false
+      }
+      // It is still sliding in.
+      SystemClock.sleep(260)
+    }
+    return entry()?.let { press(service, it) } == true
+  }
+
+  /** What has worked on this phone is tried first the next time. */
+  private fun way(context: Context) = context.getSharedPreferences("launcher_kit", Context.MODE_PRIVATE)
+  private const val WAY = "recorderStart"
+
+  /** Its switch in the quick settings. True as soon as [met]; [meanwhile] is done until then. */
+  private fun byTile(service: AccessibilityService, screen: Window?, meanwhile: () -> Unit = {}, met: () -> Boolean): Boolean {
+    val pressed = java.util.concurrent.atomic.AtomicReference<Boolean?>(null)
+    main.post { QuickTap.press(service, "record", screen) { pressed.set(it) } }
+    var since = 0L
+    val end = SystemClock.uptimeMillis() + 14_000
+    while (SystemClock.uptimeMillis() < end) {
+      if (runCatching(met).getOrDefault(false)) return true
+      val now = SystemClock.uptimeMillis()
+      when (pressed.get()) {
+        false -> return false
+        true -> if (since == 0L) since = now else if (now - since > 4000) return false
+        null -> {}
+      }
+      runCatching(meanwhile)
+      SystemClock.sleep(90)
+    }
+    return false
+  }
+
+  private fun oplus(app: String) = app.startsWith("com.oplus.") || app.startsWith("com.coloros.")
+
+  /** ColorOS's recorder ends the film and saves it when it hears this (known from version 17; no other recorder minds it). */
+  private fun byMessage(service: AccessibilityService, app: String): Boolean = oplus(app) && runCatching {
+    service.sendBroadcast(Intent("$app.ACTION_STOP_SCREEN_RECORDING").setPackage(app).addFlags(Intent.FLAG_RECEIVER_FOREGROUND))
+  }.isSuccess
+
   private fun byNotification(n: Notification, wanted: Regex): Boolean {
     val intent: PendingIntent = n.actions.orEmpty().firstOrNull { it.title != null && wanted.containsMatchIn(it.title) }?.actionIntent ?: return false
     return runCatching { intent.send() }.isSuccess
@@ -137,8 +306,8 @@ internal object PhoneRecorder {
 
   // ---- The two buttons ----
 
-  /** [changed]: the card is to be drawn anew. */
-  fun pause(service: AccessibilityService, app: String, n: Notification, changed: () -> Unit) {
+  /** [began]: what its clock counts from, 0 if it has none. [changed]: the card is to be drawn anew. */
+  fun pause(service: AccessibilityService, app: String, n: Notification, began: Long, changed: () -> Unit) {
     if (busy) return
     busy = true
     val on = !paused
@@ -150,7 +319,8 @@ internal object PhoneRecorder {
       val ok = runCatching {
         byNotification(n, wanted) || onToolbar(service, app, wanted) ||
           // One button for both, with one name; or it was paused on the toolbar itself, before this card knew.
-          if (on) find(service, app, GOES_ON) != null else onToolbar(service, app, PAUSES)
+          (if (on) find(service, app, GOES_ON) != null else onToolbar(service, app, PAUSES)) ||
+          onCard(service, app, began, wanted) || calledUp(service, app, n, began, wanted)
       }.getOrDefault(false)
       Log.w(TAG, "recorder: ${if (on) "pause" else "resume"} ${if (ok) "pressed" else "not found"}")
       if (!ok) report(service, app)
@@ -162,30 +332,88 @@ internal object PhoneRecorder {
     }
   }
 
-  /** [runs]: whether its notification is still there. Stopped, it saves the film by itself. */
-  fun stop(service: AccessibilityService, app: String, n: Notification, runs: () -> Boolean) {
+  /** The button of the Control Center: it starts, or stops what is going on. */
+  fun toggle(service: AccessibilityService, screen: Window?): String {
+    val now = going(service)
+    if (now == null) start(service, screen) else {
+      val began = if (now.notification.`when` > 0) SystemClock.elapsedRealtime() + now.notification.`when` - System.currentTimeMillis() else 0L
+      stop(service, now.packageName, now.notification, began, { runs(now) }) { OwnScreens.strip?.reread() }
+    }
+    return "ok"
+  }
+
+  fun runs(sbn: StatusBarNotification) =
+    runCatching { NotificationCenterService.instance?.activeNotifications?.any { it.key == sbn.key && it.isOngoing } }.getOrNull() == true
+
+  private fun start(service: AccessibilityService, screen: Window?) {
     if (busy) return
     busy = true
+    worker.execute {
+      fun runs() = going(service) != null
+      // Where it asks for one more press first, that is given: once.
+      var asked = false
+      fun begin() {
+        if (asked) return
+        val button = service.windows.filter { it.type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY }
+          .mapNotNull { it.root }.filter { it.packageName?.let(ITS_OWN::containsMatchIn) == true }
+          .firstNotNullOfOrNull { root -> listOf("start", "begin", "record").firstNotNullOfOrNull { word -> root.findAccessibilityNodeInfosByText(word)?.firstOrNull { it.isVisibleToUser && STARTS.containsMatchIn(words(it)) } } } ?: return
+        asked = press(service, button)
+      }
+      fun side() = bySideBar(service) && until(4000) { runs() || run { begin(); false } }
+      fun tile() = byTile(service, screen, ::begin, ::runs)
+      val ways = listOf("side bar" to ::side, "quick settings" to ::tile).let { if (way(service).getString(WAY, null) == "side bar") it else it.reversed() }
+      val how = runCatching { ways.firstOrNull { it.second() } }.getOrNull()?.first
+      Log.w(TAG, "recorder: ${how?.let { "started by the $it" } ?: "did not start"}")
+      if (how != null) way(service).edit().putString(WAY, how).apply() else {
+        report(service, "")
+        AppWindows.tell(service, "Your phone’s recorder didn’t start. Please add “Screen recording” to the phone’s quick settings or its side bar")
+      }
+      busy = false
+    }
+  }
+
+  /** [runs]: whether its notification is still there. Stopped, it saves the film by itself. */
+  fun stop(service: AccessibilityService, app: String, n: Notification, began: Long, runs: () -> Boolean, changed: () -> Unit) {
+    if (busy) return
+    busy = true
+    // Said at once: the film may take a moment to be saved.
+    stopping = true
+    changed()
     main.post { OwnScreens.strip?.fold() }
+    val pressed = SystemClock.uptimeMillis()
     worker.execute {
       // The film is written to the end first: with its toolbar gone it has heard, however long that takes.
       fun gone() = until(5000) { !runs() || nodes(service, app).none { its(it, app) } && find(service, app, STOPS) == null }
+      fun over(time: Long = 5000) = until(time) { !runs() }
       val way = runCatching {
         when {
           byNotification(n, STOPS) && gone() -> "its notification"
+          byMessage(service, app) && over(2500) -> "its message"
           onToolbar(service, app, STOPS) && gone() -> "its toolbar"
+          onCard(service, app, began, STOPS) && over() -> "its card"
           !runs() -> "itself"
+          calledUp(service, app, n, began, STOPS) && over() -> "its card, called up"
+          // Its switch in the phone's quick settings: never while the film may be on its way already, it would start a new one.
+          over(5000 - (SystemClock.uptimeMillis() - pressed)) -> "itself, late"
           else -> {
             report(service, app)
-            // Its switch in the phone's quick settings: never while the film may be on its way already, it would start a new one.
-            main.post { QuickTap.press(service, "record", null) }
-            if (until(6000) { !runs() }) "the quick settings" else null
+            if (oplus(app) && bySideBar(service) && (until(2500) { !runs() || onCard(service, app, began, STOPS) } || onItsPlace(service, app, STOPS)) && over()) "its card from the side bar"
+            else {
+              // There it may only call up its card.
+              var card = false
+              if (byTile(service, null, { if (!card) card = onCard(service, app, began, STOPS) }) { !runs() }) "the quick settings" else null
+            }
           }
         }
       }.getOrNull()
       Log.w(TAG, "recorder: ${way?.let { "stopped by $it" } ?: "still runs"}")
       busy = false
-      if (way == null) AppWindows.tell(service, "Your phone’s recorder didn’t stop. Please use its own button")
+      stopping = false
+      if (way == null) {
+        report(service, app)
+        AppWindows.tell(service, "Your phone’s recorder didn’t stop. Please use its own button")
+      }
+      main.post(changed)
     }
   }
 }

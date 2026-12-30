@@ -46,6 +46,11 @@ export type PhoneState = {
   /** The accessibility service is connected: screenshot, power menu and lock work. */
   service: boolean;
   recording: boolean;
+  /** Any recording of the screen: this app's, or the phone's own recorder's. */
+  record?: boolean;
+  /** null where the phone does not tell. */
+  nightLight?: boolean | null;
+  cast?: boolean;
   canRecord: boolean;
   mobileData?: boolean | null;
   hotspot?: boolean | null;

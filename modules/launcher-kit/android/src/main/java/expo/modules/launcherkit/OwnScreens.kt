@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import android.view.KeyboardShortcutGroup
@@ -51,6 +52,14 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
   /** What is seen through a centre that lies over one of them. */
   val behind: Activity? get() = up.lastOrNull { it.get().let { own -> own != null && own !is PanelActivity } }?.get()
 
+  /**
+   * The screen of a call is there, or was there when the phone went dark: Android puts it away then, and it is the first to be
+   * seen when that is woken.
+   */
+  val callScreen: Boolean get() = callAsleep || up.any { it.get().let { own -> own != null && !own.isFinishing && isCall(own) } }
+  private var callAsleep = false
+  private fun isCall(activity: Activity) = activity.javaClass.simpleName == "InCallActivity"
+
   /** The home screen. It lies behind everything, so Android hardly ever lets it go. */
   private var home: WeakReference<Activity>? = null
 
@@ -81,6 +90,7 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
   override fun onActivityStarted(activity: Activity) {
     if (!ours(activity)) return
     seen(activity, true)
+    if (isCall(activity)) callAsleep = false
     follow(activity)
     bars(activity)
     speed(activity)
@@ -299,10 +309,15 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
   override fun onActivityCreated(activity: Activity, state: Bundle?) {}
   override fun onActivityStopped(activity: Activity) {
     seen(activity, false)
+    // Not one that was closed, or sent away with the phone in use.
+    if (isCall(activity)) callAsleep = !activity.isFinishing && activity.getSystemService(PowerManager::class.java)?.isInteractive != true
     // One that turns to the other centre is there again at once.
     if (!activity.isChangingConfigurations) strip?.gone(activity)
   }
 
   override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) {}
-  override fun onActivityDestroyed(activity: Activity) = onActivityPaused(activity)
+  override fun onActivityDestroyed(activity: Activity) {
+    if (isCall(activity)) callAsleep = false
+    onActivityPaused(activity)
+  }
 }

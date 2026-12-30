@@ -5,6 +5,24 @@ patches: `git apply pending/<name>.patch`, then delete the file.
 
 Nothing is parked at the moment.
 
+## In the APK of 30 Dec, about 3 pm (approved by the owner: "if apk is required you should start apk build")
+
+Checked by the computer alone (types, lint, tests, bundle, Kotlin compiled, `RecorderCard` tried with the places of the film). **None of it was
+tried on a phone or on ColorOS.** A problem report has the lines `recorder: …`, `Quick tap: …` and `Lock screen put back …`.
+
+- **Stop and Pause of the phone's own recorder** (`PhoneRecorder.kt`, `RecorderCard.kt`). In the owner's films of 30 Dec the quick settings came
+  and went without the switch being pressed, and nothing was said. Now in turn: the recorder's notification, ColorOS's own stop message
+  (`com.oplus.screenrecorder.ACTION_STOP_SCREEN_RECORDING`, from public notes about ColorOS 17), its bar and card on the screen, the side bar at
+  the edge of the screen (as the owner did it by hand), the quick settings. Pause has fewer ways and is the least certain.
+- **Screen record in the Control Center** starts the phone's recorder (quick settings, then the side bar; the way that worked is
+  remembered as `recorderStart`), is lit red while anything records, and stops it at the next press.
+- **Every switch** is pressed directly and shows its true state in its colour: mobile data, NFC and Bluetooth no longer open a pop-up first. It comes
+  only if the switch has not changed after six seconds. Night light and Cast now say how they stand.
+- `QuickTap` opens the phone's quick settings a second time if they went away by themselves.
+- **The phone's own lock screen in place of the theme's** (`LockScreenActivity.kt`): during a call ours was never shown; after a call, the camera
+  or a PIN page left with the power button nothing brought it back. Now it is watched from the screen going off until the unlocking. Not over
+  a ringing call, the call's own screen, or the phone's page for the PIN.
+
 ## In the APK of 30 Dec, about 11 am (approved by the owner: "Once complete all Start APK build")
 
 From the owner's film of 30 Dec, 8:29 am:

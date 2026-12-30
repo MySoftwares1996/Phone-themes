@@ -4,10 +4,10 @@ import type { ComponentProps } from 'react';
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
 /**
- * Every control. 'switch' is changed by this app; 'panel' opens Android's own panel over it and 'page' the phone's
- * settings, because Android lets no app switch those itself; 'action' does something at a press.
+ * Every control. 'switch' is changed by this app; 'page' has a page of its own in the phone's settings, opened by touching and
+ * holding it, or by a press where there is nothing to switch; 'action' does something at a press.
  */
-export type Kind = 'switch' | 'panel' | 'page' | 'action';
+export type Kind = 'switch' | 'page' | 'action';
 export type Control = { id: string; name: string; short?: string; icon: IconName; color: string; kind: Kind; page?: string };
 
 const BLUE = '#0A6FE8';
@@ -19,14 +19,14 @@ export const CONTROLS: Control[] = [
   c('bankMode', 'Bank mode', 'business', 'action', '#1E8E3E', 'accessibility', 'Bank'),
   c('torch', 'Torch', 'flashlight', 'switch', '#D98300'),
   c('dnd', 'Do not disturb', 'moon', 'switch', '#5E5CE6', 'doNotDisturb', 'DND'),
-  c('mobileData', 'Mobile data', 'cellular', 'panel', '#1E8E3E', 'mobileData', 'Data'),
+  c('mobileData', 'Mobile data', 'cellular', 'page', '#1E8E3E', 'mobileData', 'Data'),
   c('rotation', 'Auto rotate', 'sync', 'switch', '#D13438', 'display', 'Rotate'),
   c('ringer', 'Ring mode', 'notifications', 'switch', '#D98300', 'sound'),
   c('autoBrightness', 'Auto brightness', 'contrast', 'switch', '#D98300', 'display'),
   c('airplane', 'Aeroplane mode', 'airplane', 'page', '#D98300', 'airplane', 'Flight'),
   c('hotspot', 'Hotspot', 'radio', 'page', '#1E8E3E', 'hotspot'),
   c('location', 'Location', 'location', 'page', BLUE, 'location'),
-  c('nfc', 'NFC', 'card', 'panel', BLUE, 'nfc'),
+  c('nfc', 'NFC', 'card', 'page', BLUE, 'nfc'),
   c('vpn', 'VPN', 'key', 'page', BLUE, 'vpn'),
   c('camera', 'Camera', 'camera', 'action'),
   c('scanQr', 'Scan QR', 'scan', 'action'),
