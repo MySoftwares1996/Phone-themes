@@ -130,7 +130,7 @@ export function CalendarWidget({ widget, width, height, active, editing, onLongP
           : event && today
             ? { title: event.title || 'Event', text: event.allDay ? 'All day' : timeOf(event.begin), lines: room >= 48 ? 2 : 1 }
             : state.kind === 'ready'
-              ? { title: 'No more events', text: next, lines: widget.size === 'small' ? 2 : 1 }
+              ? { title: 'No more events', text: next, lines: widget.size !== 'small' ? 1 : room >= 50 ? 3 : 2 }
               : {};
     return (
       <Shell {...shell} style={[styles.low, width < NARROW && styles.centerBoth]}>
