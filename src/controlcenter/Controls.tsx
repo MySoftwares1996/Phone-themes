@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { themed } from '../pixel/md';
-import { useCallback, useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
-import { PermissionsAndroid, Pressable, type StyleProp, ToastAndroid, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentRef } from 'react';
+import { Animated, PermissionsAndroid, Pressable, type StyleProp, ToastAndroid, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
 import { LauncherKit } from '../../modules/launcher-kit';
 import { Card, FILL, Heading, INK, PAGE, Row } from '../components/help/ui';
@@ -35,12 +35,13 @@ import { LIT, nameRoom, NameUnder, Picture, PillTile, RoundTile, type TileLook }
 import { CONTROLS, DEFAULT_TILES, PAY_SCANNERS } from './tiles';
 import { TileEditor } from './Tiles';
 import { ToolSheet, type Sheet } from './ToolSheet';
+import { levelAt, partOf, VolumeStage, type Place } from './VolumeStage';
 
 type Cc = NonNullable<typeof controlCenter>;
 type Ask = 'write' | 'dnd' | 'service';
 
 const RINGER = ['Ring', 'Vibrate', 'Silent'];
-const VOLUME_NAMES = { media: 'Media', ring: 'Ring', notification: 'Notifications', alarm: 'Alarm' };
+const VOLUME_NAMES = { media: 'Media', ring: 'Ring', notification: 'Notifications', alarm: 'Alarm', call: 'Speaker' };
 const NETWORK = { none: 'No network', wifi: 'Wi-Fi', mobile: 'Mobile data', other: 'Connected' };
 const SIGNAL = ['very weak', 'weak', 'fair', 'good', 'strong'];
 const TEXT_SIZES = [0.85, 1, 1.15, 1.3] as const;
@@ -192,6 +193,14 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
   const [tilesBefore, setTilesBefore] = useState<string[]>([]);
   const [more, setMore] = useState(false);
   const [held, setHeld] = useState<Held | null>(null);
+  // The volume screen: where the bar is that opens it, and how far it is there. The page goes as it comes.
+  const volumeBar = useRef<ComponentRef<typeof View>>(null);
+  const [barAt, setBarAt] = useState<Place>();
+  const [aside] = useState(() => new Animated.Value(0));
+  const [goes] = useState(() => ({
+    opacity: aside.interpolate({ inputRange: [0, 0.8], outputRange: [1, 0], extrapolate: 'clamp' }),
+    transform: [{ scale: aside.interpolate({ inputRange: [0, 1], outputRange: [1, 0.93] }) }],
+  }));
   const [strength, setStrength] = useState(0);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   // The width the page has: with a large display size there are fewer points across, and everything shrinks to fit.
@@ -507,11 +516,8 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
     <View key={v.name} style={styles.sliderRow}>
       <Slider
         accessibilityLabel={`${VOLUME_NAMES[v.name]} volume`}
-        value={v.max > v.min ? (v.level - v.min) / (v.max - v.min) : 0}
-        onChange={(p) => {
-          const level = Math.round(v.min + p * (v.max - v.min));
-          if (sent.isNew(v.name, level, v.level)) drag(v.name, level);
-        }}
+        value={partOf(v)}
+        onChange={(p) => setVolume(v, p)}
         onEnd={lifted}
         icon={() => <Ionicons name={v.name === 'alarm' ? 'alarm' : v.name === 'ring' ? 'call' : 'notifications'} size={20} color={INK} />}
         trackColor={FILL}
@@ -521,11 +527,17 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
     </View>
   );
   const media = state.volumes.find((v) => v.name === 'media');
-  const volumeOf = (v: NonNullable<typeof media>) => (v.max > v.min ? (v.level - v.min) / (v.max - v.min) : 0);
+  const setVolume = (v: PhoneState['volumes'][number], p: number) => {
+    const level = levelAt(v, p);
+    if (sent.isNew(v.name, level, v.level)) drag(v.name, level);
+  };
   const setMedia = (p: number) => {
-    if (!media) return;
-    const level = Math.round(media.min + p * (media.max - media.min));
-    if (sent.isNew('media', level, media.level)) drag('media', level);
+    if (media) setVolume(media, p);
+  };
+  const openVolume = () => {
+    const at = volumeBar.current?.getBoundingClientRect?.();
+    setBarAt(at?.width ? { x: at.x, y: at.y, width: at.width, height: at.height } : undefined);
+    setHeld('volume');
   };
 
 
@@ -570,20 +582,15 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
         />
       </HoldStage>
     ) : held === 'volume' && media ? (
-      <HoldStage onClose={() => setHeld(null)}>
-        <StageBar
-          label="Media level"
-          icon="volume-high"
-          value={volumeOf(media)}
-          onChange={setMedia}
-          onEnd={lifted}
-          buttons={[
-            stageButton('ringer', () => press('ringer')),
-            stageButton('dnd', () => change('dnd', state.dnd ? 0 : 1)),
-            { ...stageButton('output', leaving('output'), 'Output'), state: 'Speaker or headset' },
-          ]}
-        />
-      </HoldStage>
+      <VolumeStage
+        volumes={state.volumes}
+        from={barAt}
+        away={aside}
+        onChange={setVolume}
+        onEnd={lifted}
+        onSettings={leaving('sound')}
+        onClose={() => setHeld(null)}
+      />
     ) : held === 'torch' ? (
       <HoldStage onClose={() => setHeld(null)}>
         {state.hasTorch ? <TorchStage at={torchAt} steps={strengthNames} onChange={setTorch} /> : <Text style={styles.message}>This phone has no torch.</Text>}
@@ -704,7 +711,7 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
     </Soft>
   );
   return (
-    <View style={styles.frame}>
+    <Animated.View style={[styles.frame, goes]}>
       {/* Press and hold any empty space to edit, as well as the + at the top. */}
       <Pressable testID="controls-page" accessible={false} collapsable={false} onLongPress={beginEditing} onLayout={(e) => setLaid(e.nativeEvent.layout.width)} style={[styles.page, styles.front]}>
         <Arrives order={0} style={styles.top}>
@@ -779,18 +786,20 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
                 </Arrives>
                 {media && (
                   <Arrives order={2} side={1} style={cellOf}>
-                    <Slider
-                      accessibilityLabel="Media volume"
-                      orientation="vertical"
-                      value={volumeOf(media)}
-                      onChange={setMedia}
-                      onEnd={lifted}
-                      onLongPress={() => setHeld('volume')}
-                      icon={() => <Ionicons name={media.level > media.min ? 'volume-high' : 'volume-mute'} size={28} color="#0A84FF" />}
-                      trackColor={pane.backgroundColor}
-                      fillColor={LIT}
-                      style={bars}
-                    />
+                    <View ref={volumeBar} collapsable={false}>
+                      <Slider
+                        accessibilityLabel="Media volume"
+                        orientation="vertical"
+                        value={partOf(media)}
+                        onChange={setMedia}
+                        onEnd={lifted}
+                        onLongPress={openVolume}
+                        icon={() => <Ionicons name={media.level > media.min ? 'volume-high' : 'volume-mute'} size={28} color="#0A84FF" />}
+                        trackColor={pane.backgroundColor}
+                        fillColor={LIT}
+                        style={bars}
+                      />
+                    </View>
                     <NameUnder room={room}>Volume</NameUnder>
                   </Arrives>
                 )}
@@ -801,7 +810,7 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
         )}
         {face === 'music' && (
           <Rising key={view} style={styles.face}>
-            <MusicPage look={pane} level={media ? volumeOf(media) : null} onLevel={setMedia} onLevelEnd={lifted} onOutput={() => press('output')} />
+            <MusicPage look={pane} level={media ? partOf(media) : null} onLevel={setMedia} onLevelEnd={lifted} onOutput={() => press('output')} />
           </Rising>
         )}
         {face === 'links' && (
@@ -821,7 +830,7 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
       <Arrives order={2} side={1}>
         <Rail face={face} onChange={setFace} />
       </Arrives>
-    </View>
+    </Animated.View>
   );
 }
 

@@ -27,7 +27,8 @@ export type PhoneState = {
   brightness: number;
   autoBrightness: boolean;
   timeout: number;
-  volumes: { name: 'media' | 'ring' | 'notification' | 'alarm'; level: number; min: number; max: number }[];
+  /** `call`: only from an app that can tell it. */
+  volumes: { name: 'media' | 'ring' | 'notification' | 'alarm' | 'call'; level: number; min: number; max: number }[];
   storageFree: number;
   storageTotal: number;
   // Below: missing only in an app built before they were added.
