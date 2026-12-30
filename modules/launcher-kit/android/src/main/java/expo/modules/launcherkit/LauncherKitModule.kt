@@ -231,6 +231,7 @@ class LauncherKitModule : Module() {
     Function("supportsChargingAnimation") { true }
     Function("supportsChargeReminder") { true }
     Function("supportsBatterySize") { true }
+    Function("supportsBlackBar") { true }
     Function("supportsVolumeKeys") { true }
     // How tall the status bar is, in dp. Pages keep this much room when the launcher draws it and Android's is away.
     Function("statusBarHeight") { StatusStrip.heightOf(context) / context.resources.displayMetrics.density.toDouble() }
@@ -609,6 +610,11 @@ class LauncherKitModule : Module() {
 
     Function("setPhoneWallpaper") { key: String, layers: List<String>, dark: Double ->
       HomeWallpaper.want(context, key, layers, dark)
+    }
+
+    /** How the wallpaper hangs on the lock screen: it hides the phone's own lock screen until the launcher's is there. */
+    Function("setLockPicture") { layers: List<String>, dark: Double ->
+      LockCover.setPicture(context, layers, dark)
     }
 
     Function("recentsShown") {

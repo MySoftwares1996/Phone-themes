@@ -23,6 +23,8 @@ test('settings search finds each choice for the status bar and the pill, where t
   expect(found('battery inside')).toEqual(['Battery percentage']);
   // An app that draws the battery in one size only does not offer three.
   expect(found('battery', { batterySize: false })).toEqual(['Battery percentage', 'iPhone status bar', 'Charging', 'Phone check']);
+  expect(found('transparent')).toEqual(['Status bar background']);
+  expect(found('transparent', { blackBar: false })).toEqual([]);
   expect(found('speed')).toEqual(['Highest screen speed', 'Internet speed', 'Movement and touch']);
   expect(found('speed', { screenSpeed: false })).toEqual(['Internet speed', 'Movement and touch']);
   expect(found('dynamic island')).toEqual(['Black pill', 'Apps in the pill']);

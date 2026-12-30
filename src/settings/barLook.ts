@@ -7,6 +7,8 @@ import { readKept, setKept, useKept } from './kept';
  * shows at once. Each list is in the order it is offered in; how it comes is in DEFAULTS.
  */
 export const BAR_CHOICES = {
+  /** What the bar lies on: the screen in front, seen through it, or always black. */
+  ground: ['screen', 'black'],
   /** The battery's number. */
   percent: ['off', 'in', 'out'],
   size: ['small', 'normal', 'large'],
@@ -46,7 +48,7 @@ export type BarLook = Choices & {
 };
 
 const DEFAULTS: BarLook = {
-  percent: 'off', size: 'normal', battery: 'normal', apps: 'capsule', pill: 'always', length: 'normal', edge: 'thin', tap: 'card',
+  ground: 'screen', percent: 'off', size: 'normal', battery: 'normal', apps: 'capsule', pill: 'always', length: 'normal', edge: 'thin', tap: 'card',
   speed: true, second: true, tells: true, down: 0, hides: [],
 };
 

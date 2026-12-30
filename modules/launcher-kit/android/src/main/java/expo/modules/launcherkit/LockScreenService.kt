@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import android.view.InputDevice
@@ -27,25 +28,22 @@ class LockScreenService : AccessibilityService() {
   private var strip: StatusStrip? = null
   private var volume: VolumeKeys? = null
   private var reminder: ChargeReminder? = null
+  private var cover: LockCover? = null
+  /** The screen went dark, and nothing said yet that it is lit again; and when that was last told. */
+  private var isDark = false
+  private var darkAt = 0L
   private val screen = object : BroadcastReceiver() {
     override fun onReceive(context: Context?, intent: Intent?) {
       when (intent?.action) {
-        Intent.ACTION_SCREEN_OFF -> {
-          charging.remove()
-          runCatching { RecentApps.drop() }
-          runCatching { strip?.screen(awake = false) }
-          volume?.stop()
-          topSwipe?.sync(off = true)
-          LockScreenActivity.screenOff(this@LockScreenService)
-        }
+        // These two may come late, when the phone has been woken, or put away, again: the display told of it before (`LockCover`).
+        Intent.ACTION_SCREEN_OFF -> dark()
         Intent.ACTION_SCREEN_ON -> {
-          runCatching { strip?.screen(awake = true) }
-          topSwipe?.sync()
-          // Woken to the phone's own lock screen, the launcher's having been closed meanwhile.
-          LockScreenActivity.comeBack(this@LockScreenService)
+          lit()
+          if (!isDark) topSwipe?.sync()
         }
         Intent.ACTION_USER_PRESENT -> {
           LockScreenActivity.unlockedNow()
+          cover?.away()
           topSwipe?.sync()
           runCatching { strip?.unlocked() }
           HomeEdge.soon()
@@ -56,9 +54,46 @@ class LockScreenService : AccessibilityService() {
     }
   }
 
+  private fun dark() {
+    if (isDark) return
+    if (LockScreenActivity.awake(this)) {
+      // Woken again since. Unless the display told in time, the lock screen was not even asked for.
+      if (SystemClock.uptimeMillis() - darkAt < LATE_MS || !LockScreenActivity.locked(this)) return
+      LockScreenActivity.screenOff(this)
+      LockScreenActivity.comeBack(this)
+      cover?.lit()
+      return
+    }
+    isDark = true
+    darkAt = SystemClock.uptimeMillis()
+    charging.remove()
+    runCatching { RecentApps.drop() }
+    runCatching { strip?.screen(awake = false) }
+    volume?.stop()
+    topSwipe?.sync(off = true)
+    LockScreenActivity.screenOff(this)
+    cover?.dark()
+  }
+
+  private fun lit() {
+    if (!isDark || !LockScreenActivity.awake(this)) return
+    isDark = false
+    cover?.lit()
+    runCatching { strip?.screen(awake = true) }
+    topSwipe?.sync()
+    // Woken to the phone's own lock screen, the launcher's having been closed meanwhile.
+    LockScreenActivity.comeBack(this)
+  }
+
+  /** The phone's own lock screen is in front: hidden until the launcher's has come over it. */
+  fun coverLock() {
+    cover?.put()
+  }
+
   override fun onServiceConnected() {
     CrashLog.install(this)
     instance = this
+    isDark = !LockScreenActivity.awake(this)
     if (!watching) watching = runCatching {
       val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
       filter.addAction(Intent.ACTION_POWER_CONNECTED)
@@ -71,6 +106,7 @@ class LockScreenService : AccessibilityService() {
     if (strip == null) strip = StatusStrip(this).also { made ->
       runCatching { made.start() }.onFailure { Log.w("PhoneThemes", "Status bar couldn't start: ${it.javaClass.simpleName}") }
     }
+    if (cover == null) cover = LockCover(this) { dark -> if (dark) dark() else lit() }.also { it.start() }
     if (reminder == null) reminder = ChargeReminder(this).also { runCatching { it.register() } }
     runCatching { RecentsOverride.ready(this) }
     HomeEdge.soon()
@@ -100,6 +136,8 @@ class LockScreenService : AccessibilityService() {
     volume = null
     runCatching { strip?.stop() }
     strip = null
+    cover?.stop()
+    cover = null
     charging.remove()
     reminder?.let { runCatching { unregisterReceiver(it) } }
     reminder = null
@@ -143,6 +181,9 @@ class LockScreenService : AccessibilityService() {
     @Volatile
     var instance: LockScreenService? = null
       private set
+
+    /** A message about the screen may be this old. */
+    private const val LATE_MS = 10_000L
 
     fun isOn(context: Context): Boolean {
       val enabled = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false

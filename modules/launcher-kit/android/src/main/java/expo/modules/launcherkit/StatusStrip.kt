@@ -293,9 +293,9 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     show(quiet)
   }
 
-  /** A call whose own app is in front fills the screen there already. */
+  /** A call or an alarm whose own app is in front fills the screen there already. */
   private fun show(quiet: Boolean) {
-    island.set(all.filter { !(it.call && it.app == app) }, quiet)
+    island.set(all.filter { !((it.call || it.alarm) && it.app == app) }, quiet)
     touchable()
   }
 

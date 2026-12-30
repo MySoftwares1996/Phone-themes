@@ -14,6 +14,7 @@ import { Go } from './Go';
 import { OneMoreStep, StatusBarSwitch, useService } from './service';
 import { CARD, Card, Footer, Heading, Hero, INK, SwitchRow, TINTS, type IconName } from './ui';
 
+const GROUND: Record<BarLook['ground'], string> = { screen: 'Like the screen', black: 'Always black' };
 const PERCENT: Record<BarLook['percent'], string> = { off: 'Off', in: 'Inside', out: 'Outside' };
 const APPS: Record<BarLook['apps'], string> = { capsule: 'Glass capsule', stacked: 'Stacked', count: 'Number only', off: 'Off' };
 const SIZE: Record<BarLook['size'], string> = { small: 'Small', normal: 'Normal', large: 'Large' };
@@ -30,6 +31,19 @@ const KINDS: Record<PillKind, { title: string; icon: IconName; tint: string }> =
   directions: { title: 'Directions', icon: 'navigate', tint: TINTS.cyan },
   live: { title: 'Food, cabs and scores', icon: 'fast-food', tint: TINTS.yellow },
 };
+
+/** The top of the home screen as each choice shows it. */
+function GroundPicture({ of }: { of: BarLook['ground'] }) {
+  return (
+    <View style={styles.screen}>
+      <View style={[styles.bar, of === 'black' && styles.black]}>
+        <View style={styles.time} />
+        <View style={styles.pill} />
+        <View style={styles.cell} />
+      </View>
+    </View>
+  );
+}
 
 /** The battery as each choice shows it. */
 function BatteryPicture({ percent, size = 'normal' }: { percent: BarLook['percent']; size?: BarLook['battery'] }) {
@@ -77,6 +91,9 @@ export function StatusBarSettings() {
       {on && (
         <>
           <Card icons>
+            {!!LauncherKit?.supportsBlackBar?.() && (
+              <Choice title="Background" icon="contrast" tint={TINTS.dark} options={BAR_CHOICES.ground} value={look.ground} name={(g) => GROUND[g]} picture={(g) => <GroundPicture of={g} />} onChange={(ground) => change({ ground })} />
+            )}
             <Choice
               title="Battery percentage"
               icon="battery-half"
@@ -200,6 +217,12 @@ export function PillApps() {
 }
 
 const styles = themed(() => ({
+  screen: { width: 74, height: 40, borderRadius: 9, overflow: 'hidden', backgroundColor: '#8E4A5E' },
+  bar: { height: 15, paddingHorizontal: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  black: { backgroundColor: '#000' },
+  time: { width: 11, height: 4, borderRadius: 2, backgroundColor: '#fff' },
+  pill: { width: 20, height: 7, borderRadius: 4, borderWidth: 0.6, borderColor: 'rgba(255,255,255,0.4)', backgroundColor: '#000' },
+  cell: { width: 9, height: 5, borderRadius: 1.6, backgroundColor: '#fff' },
   battery: { width: 74, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 3 },
   shape: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: `${INK}55` },
   level: { position: 'absolute', left: 0, top: 0, bottom: 0, width: '80%', backgroundColor: INK },

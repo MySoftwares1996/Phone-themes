@@ -24,6 +24,7 @@ jest.mock('../modules/launcher-kit', () => {
     supportsChargingAnimation: () => true,
     supportsChargeReminder: () => true,
     supportsBatterySize: () => true,
+    supportsBlackBar: () => true,
     statusBarHeight: () => 54,
     setRecentsOverride: () => {},
     isDefaultLauncher: () => true,
@@ -269,6 +270,10 @@ test('the status bar: the battery’s number, the icons, the speed, the second S
   // Nothing chosen: nothing kept, and it is as it comes.
   expect(mockFake.store.get('barLook')).toBeUndefined();
   expect(s.shows('Off')).toBe(true);
+  await s.go('Background', 'Always black');
+  expect(barLook().ground).toBe('black');
+  await s.go('Background', 'Like the screen');
+  expect(barLook().ground).toBe('screen');
   await s.go('Battery percentage', 'Inside');
   expect(barLook().percent).toBe('in');
   await s.go('Battery percentage', 'Outside');

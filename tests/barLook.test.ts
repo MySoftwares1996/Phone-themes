@@ -16,7 +16,7 @@ const NONE = readBarLook('');
 
 test('nothing chosen is the look the owner approved', () => {
   expect(NONE).toEqual({
-    percent: 'off', size: 'normal', battery: 'normal', apps: 'capsule', pill: 'always', length: 'normal', edge: 'thin', tap: 'card',
+    ground: 'screen', percent: 'off', size: 'normal', battery: 'normal', apps: 'capsule', pill: 'always', length: 'normal', edge: 'thin', tap: 'card',
     speed: true, second: true, tells: true, down: 0, hides: [],
   });
 });

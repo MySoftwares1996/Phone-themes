@@ -42,6 +42,8 @@ internal class Act(var id: String) {
   var call = false
   /** That call is not answered yet. */
   var rings = false
+  /** An alarm or a timer that rings now: its card opens by itself. */
+  var alarm = false
   /** Says its name as it begins; what runs quietly by itself only takes its place in the pill. */
   var loud = true
   var icon: Pic? = null
@@ -92,6 +94,7 @@ internal class Act(var id: String) {
     kind = new.kind
     call = new.call
     rings = new.rings
+    alarm = new.alarm
     icon = new.icon ?: icon
     colour = new.colour
     title = new.title
@@ -246,8 +249,8 @@ internal class Island(private val context: Context, private val home: Home) {
 
   // ---- What runs ----
 
-  /** Calls first, then what began last. */
-  private val order = compareByDescending<Act> { it.call }.thenByDescending { it.began }
+  /** Calls first, then an alarm, then what began last. */
+  private val order = compareByDescending<Act> { it.call }.thenByDescending { it.alarm }.thenByDescending { it.began }
 
   /** Everything that runs now, the oldest first. [quiet]: it ran before anyone looked, so none of it is told. */
   fun set(now: List<Act>, quiet: Boolean) {
@@ -265,7 +268,10 @@ internal class Island(private val context: Context, private val home: Home) {
     a.began = ++turns
     list.add(a)
     list.sortWith(order)
-    show(!quiet && a.loud && look.tells && !shy && !opened && list[0] === a)
+    val tells = !quiet && a.loud && look.tells && !shy && list[0] === a
+    // It rings: its buttons are what is wanted, not its name.
+    show(tells && !a.alarm && !opened)
+    if (tells && a.alarm) open(a)
   }
 
   private fun end(a: Act) {

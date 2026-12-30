@@ -27,6 +27,9 @@ class NotificationCenterService : NotificationListenerService() {
     instance = this
     // What is already showing; anything saved before is skipped.
     runCatching { activeNotifications }.getOrNull()?.forEach { ControlCenterStore.posted(this, it) }
+    Ringing.watch(this)
+    // Those that were hidden for a day by a swipe, before this version.
+    Ringing.bringBack()
     Running.current?.read()
     version++ // the list was empty while we were disconnected: have callers read it again
     changed()
@@ -34,6 +37,7 @@ class NotificationCenterService : NotificationListenerService() {
 
   override fun onListenerDisconnected() {
     if (instance === this) instance = null
+    Ringing.leave()
     version++
     Running.current?.read()
     // Some phones unbind listeners of apps in the background: ask to be bound again.
@@ -71,7 +75,7 @@ class NotificationCenterService : NotificationListenerService() {
     changed()
   }
 
-  private fun changed() {
+  internal fun changed() {
     for (l in listeners) {
       try {
         l()
@@ -89,6 +93,12 @@ class NotificationCenterService : NotificationListenerService() {
     @Volatile
     var version = 0
       private set
+
+    /** Something about them has changed that no notification tells: an alarm begins to sound, or ends. */
+    fun again() {
+      version++
+      instance?.changed()
+    }
 
     /** Told at once when a notification arrives or goes (the app's screens then read instead of checking on a timer). */
     val listeners = java.util.concurrent.CopyOnWriteArraySet<() -> Unit>()
@@ -131,7 +141,9 @@ class NotificationCenterService : NotificationListenerService() {
         .filter { it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
         .map { it.packageName + "|" + it.notification.group }
         .toSet()
-      return active
+      val rings = active.filter { Ringing.isIt(it) }.map { it.key }.toSet()
+      val unseen = if (rings.isEmpty() && Ringing.on && Ringing.alone) listOf(unseen(context)) else emptyList()
+      return unseen + active
         .filter { sbn ->
           val n = sbn.notification
           val summaryShown = n.flags and Notification.FLAG_GROUP_SUMMARY != 0 &&
@@ -168,6 +180,7 @@ class NotificationCenterService : NotificationListenerService() {
             "postTime" to sbn.postTime.toDouble(),
             "secret" to isSecret(service, sbn),
             "clearable" to sbn.isClearable,
+            "rings" to (sbn.key in rings),
             // The sending app's own buttons; "reply" marks one that takes typed text.
             "actions" to (sbn.notification.actions?.mapIndexedNotNull { i, a ->
               val label = a.title?.toString()
@@ -179,6 +192,23 @@ class NotificationCenterService : NotificationListenerService() {
         .sortedByDescending { it["postTime"] as Double }
     }
 
+    /** An alarm sounds, and nothing on the phone says whose it is. */
+    private fun unseen(context: Context): Map<String, Any?> {
+      val clock = Ringing.clock(context)
+      return mapOf(
+        "key" to Ringing.KEY,
+        "packageName" to clock,
+        "appName" to (if (clock.isEmpty()) "Clock" else appLabel(context, clock)),
+        "title" to "An alarm is ringing",
+        "text" to "Tap to open the clock",
+        "postTime" to System.currentTimeMillis().toDouble(),
+        "secret" to false,
+        "clearable" to false,
+        "rings" to true,
+        "actions" to (if (Ringing.mayStop(context)) listOf(mapOf("index" to 0, "title" to "Stop", "reply" to false)) else emptyList()),
+      )
+    }
+
     /** Clears it from the phone, as swiping it away in Android's own panel does. */
     fun dismiss(key: String): Boolean {
       val service = instance ?: return false
@@ -187,6 +217,7 @@ class NotificationCenterService : NotificationListenerService() {
 
     /** Presses one of the notification's own buttons; [reply] is the typed answer for one that takes text. */
     fun act(context: Context, key: String, index: Int, reply: String): Boolean {
+      if (key == Ringing.KEY) return true.also { Ringing.stop(context) }
       val service = instance ?: return false
       val sbn = runCatching { service.activeNotifications.firstOrNull { it.key == key } }.getOrNull() ?: return false
       val action = sbn.notification.actions?.getOrNull(index) ?: return false
@@ -216,6 +247,7 @@ class NotificationCenterService : NotificationListenerService() {
 
     /** What tapping it would do, or its app when it has no tap of its own; null when there is neither. */
     fun opener(context: Context, key: String): ((Context) -> Unit)? {
+      if (key == Ringing.KEY) return { from -> Ringing.open(from) }
       val service = instance ?: return null
       val sbn = runCatching { service.activeNotifications.firstOrNull { it.key == key } }.getOrNull() ?: return null
       val tap = sbn.notification.contentIntent

@@ -9,6 +9,8 @@ import org.json.JSONObject
  */
 internal data class BarLook(
   // ---- The status bar ----
+  /** What it lies on: the "screen" that is in front, or always "black". */
+  val ground: String = "screen",
   /** The battery's number: "off", "in" the battery or "out", beside it. */
   val percent: String = "off",
   /** All its words and signs, as a part of the approved size. */
@@ -48,6 +50,7 @@ internal data class BarLook(
       fun one(name: String, vararg of: String) = said.optString(name).takeIf { it in of } ?: of[0]
       val hides = said.optJSONArray("hides")
       return BarLook(
+        ground = one("ground", "screen", "black"),
         percent = one("percent", "off", "in", "out"),
         size = when (one("size", "normal", "small", "large")) { "small" -> 0.9f; "large" -> 1.1f; else -> 1f },
         battery = when (one("battery", "normal", "small", "large")) { "small" -> 0.82f; "large" -> 1.2f; else -> 1f },

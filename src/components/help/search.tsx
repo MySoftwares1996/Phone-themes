@@ -7,7 +7,7 @@ import { useOpenPage, type SettingsPage } from './nav';
 import { BankSwitch } from './service';
 import { Card, Footer, Row, TINTS, type IconName } from './ui';
 
-type Needs = 'lock' | 'control' | 'charging' | 'statusBar' | 'appsOpen' | 'screenSpeed' | 'batterySize';
+type Needs = 'lock' | 'control' | 'charging' | 'statusBar' | 'appsOpen' | 'screenSpeed' | 'batterySize' | 'blackBar';
 type Entry = {
   title: string;
   /** Other words a person might type for it. */
@@ -50,6 +50,7 @@ const ENTRIES: (Entry | Here)[] = [
   { title: 'Lock screen notifications', words: 'privacy hide words music player', page: 'lockNotes', icon: 'notifications', tint: TINTS.red, where: LOCK, needs: 'lock' },
   { title: 'Emergency card', words: 'sos blood contact', page: 'emergency', icon: 'medkit', tint: TINTS.red, where: LOCK, needs: 'lock' },
   { title: BAR, words: 'time battery signal wifi top size small large customize', page: 'statusBar', icon: 'battery-half', tint: TINTS.dark, needs: 'statusBar' },
+  { title: 'Status bar background', words: 'black dark see-through transparent colour color fixed top bar', page: 'statusBar', icon: 'contrast', tint: TINTS.dark, where: BAR, needs: 'blackBar' },
   { title: 'Battery percentage', words: '% percent number inside outside beside', page: 'statusBar', icon: 'battery-half', tint: TINTS.green, where: BAR, needs: 'statusBar' },
   { title: 'Battery size', words: 'small normal large big bigger icon', page: 'statusBar', icon: 'battery-full', tint: TINTS.green, where: BAR, needs: 'batterySize' },
   { title: 'Internet speed', words: 'kb/s network data', page: 'statusBar', icon: 'speedometer', tint: TINTS.blue, where: BAR, needs: 'statusBar' },
@@ -93,6 +94,7 @@ export function SettingsFound({ query }: { query: string }) {
     appsOpen: !!LauncherKit?.openAppFrom,
     screenSpeed: !!LauncherKit?.applyScreenSpeed,
     batterySize: !!LauncherKit?.supportsBatterySize?.(),
+    blackBar: !!LauncherKit?.supportsBlackBar?.(),
   });
   if (!found.length) return <Footer>Nothing found. Try another word.</Footer>;
   return (

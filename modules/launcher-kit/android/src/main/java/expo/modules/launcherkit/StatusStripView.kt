@@ -82,6 +82,8 @@ internal class StatusStripView(context: Context, private val island: Island) : V
       invalidate()
     }
   private val black = Spring(0f, 22f)
+  /** How much of the black ground is there, where the person wants the bar always black. */
+  private val floor = Spring(0f, 14f)
 
   /** The pill round the camera. Not when the screen lies on its side, where the camera is not at the top. */
   var upright = true
@@ -311,7 +313,10 @@ internal class StatusStripView(context: Context, private val island: Island) : V
   override fun onDraw(canvas: Canvas) {
     val h = bar.toFloat()
     if (width <= 0 || h <= 0) return
-    if (solid > 0f) {
+    floor.go(if (look.ground == "black") 1f else 0f)
+    if (fresh) floor.put(floor.goal)
+    val floored = part(floor.x)
+    if (solid > 0f && floored < 1f) {
       before?.let { lay(canvas, it, solid) }
       ground?.let { lay(canvas, it, solid * mix) }
       if (veil > 0f) {
@@ -323,7 +328,12 @@ internal class StatusStripView(context: Context, private val island: Island) : V
         canvas.drawRect(0f, 0f, width.toFloat(), h, fill)
       }
     }
-    canvas.drawRect(0f, 0f, width.toFloat(), h, glass)
+    glass.alpha = (255 * (1 - floored)).toInt()
+    if (floored < 1f) canvas.drawRect(0f, 0f, width.toFloat(), h, glass)
+    if (floored > 0f) {
+      fill.color = Color.argb((255 * floored).toInt(), 0, 0, 0)
+      canvas.drawRect(0f, 0f, width.toFloat(), h, fill)
+    }
 
     // The sizes of the approved preview, however tall the phone's own bar is; smaller only on a very low one.
     val u = barUnit(bar, density)
@@ -339,7 +349,8 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     last = time
     var moving = upright && island.step(time, calm)
     if (come.step(dt, calm)) moving = true else gone = emptyList()
-    black.go(if (dark && Color.alpha(shade) < 110) 1f else 0f)
+    if (floor.step(dt, calm)) moving = true
+    black.go(if (dark && floor.goal == 0f && Color.alpha(shade) < 110) 1f else 0f)
     // Not seen until now: there is nothing to turn from.
     if (fresh) black.put(black.goal)
     if (fresh) cell.put(look.battery) else cell.go(look.battery)

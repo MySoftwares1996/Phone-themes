@@ -19,6 +19,8 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.view.View
+import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.accessibility.AccessibilityNodeInfo
@@ -41,6 +43,9 @@ class LockScreenActivity : ReactActivity() {
   private var watching = false
   /** Android's own unlock was asked for: its PIN pad stops this screen, and must not be covered again. */
   private var unlocking = false
+  private val made = SystemClock.uptimeMillis()
+  /** When its page was first drawn, 0 before that. */
+  private var drawnAt = 0L
   private val unlocked = object : BroadcastReceiver() {
     override fun onReceive(context: Context?, intent: Intent?) = leave()
   }
@@ -74,7 +79,27 @@ class LockScreenActivity : ReactActivity() {
     overridePendingTransition(0, 0)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) setShowWhenLocked(true)
     current = this
+    val page = window.decorView
+    page.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+      override fun onPreDraw(): Boolean {
+        if (views(page) < PAGE_VIEWS) return true
+        drawnAt = SystemClock.uptimeMillis()
+        page.viewTreeObserver.removeOnPreDrawListener(this)
+        return true
+      }
+    })
     watching = runCatching { registerReceiver(unlocked, IntentFilter(Intent.ACTION_USER_PRESENT)) }.isSuccess
+  }
+
+  /** How many views there are, counted no further than needed: the empty window has a few of its own. */
+  private fun views(of: View): Int {
+    if (of !is ViewGroup) return 1
+    var n = 1
+    for (i in 0 until of.childCount) {
+      n += views(of.getChildAt(i))
+      if (n >= PAGE_VIEWS) break
+    }
+    return n
   }
 
   override fun getMainComponentName(): String = "lockscreen"
@@ -202,6 +227,31 @@ class LockScreenActivity : ReactActivity() {
     private val main = Handler(Looper.getMainLooper())
 
     private const val FADE_MS = 240L
+    private const val PAGE_VIEWS = 16
+    /** Its pictures follow its words by a moment. */
+    private const val PICTURES_MS = 90L
+    /** By then one that was started in the dark waits behind the dark screen. */
+    private const val SETTLED_MS = 2500L
+
+    /** It is in front, and there is something to be seen on it. */
+    val up get() = current?.let { it.resumed && !it.left && it.drawnAt != 0L && SystemClock.uptimeMillis() - it.drawnAt > PICTURES_MS } == true
+    /** It is there, in front or about to be. */
+    val settled get() = current?.let { !it.left && !it.isFinishing && (it.drawnAt != 0L || SystemClock.uptimeMillis() - it.made > SETTLED_MS) } == true
+    val unlocks get() = current?.unlocking == true
+
+    fun awake(context: Context) = context.getSystemService(PowerManager::class.java)?.isInteractive == true
+    fun locked(context: Context) = context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
+
+    /** The lock screen is switched on, and nobody is on the phone. */
+    fun wanted(context: Context) = enabled(context) && !rings(context) && !(inCall(context) && !callLeft())
+
+    /** Tells, a moment later, whether something else than a lock screen is in front, or the page for the PIN. */
+    fun look(service: LockScreenService, tell: (Boolean) -> Unit) {
+      eyes.execute {
+        val front = inFront(service)
+        main.post { tell(front.stays && front.name != service.packageName) }
+      }
+    }
     private val returns = ArrayDeque<Long>()
 
     /** From the moment the screen goes off until the phone is unlocked: the phone's own lock screen is not to be seen. */
@@ -335,7 +385,9 @@ class LockScreenActivity : ReactActivity() {
       if (returns.size >= 4) return
       returns.addLast(now)
       android.util.Log.w("PhoneThemes", "Lock screen put back, the phone showed ${front ?: "its own"}${if (inCall(app)) ", in a call" else ""}")
-      if (enabled(app)) open(service)
+      if (!enabled(app)) return
+      service.coverLock()
+      open(service)
     }
 
     /** Somebody is calling, and it has not been answered yet. */
@@ -363,7 +415,7 @@ class LockScreenActivity : ReactActivity() {
      * call's own screen was left: the screen also goes off when the phone is held to the ear.
      */
     fun show(context: Context) {
-      if (!enabled(context) || current?.resumed == true || rings(context) || (inCall(context) && !callLeft())) return
+      if (current?.resumed == true || !wanted(context)) return
       open(context)
     }
 

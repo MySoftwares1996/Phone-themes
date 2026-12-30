@@ -5,14 +5,11 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
 
 ## Where it stands
 
-- **Newest APK** (30 Dec, 3:39 pm; "Add it and build APK"): run 52726577584 (`d60dfc6`), artifact 18231865685, fingerprint `675f2186…`:
+- **Newest APK** (30 Dec, "Add it and build APK"): being built, fingerprint `a77a2dcd…`. New in it: the cover over Android’s own lock screen, the ringing alarm in the pill, the black status bar (top of `pending/README.md`).
+- **The APK before it** (30 Dec, 3:39 pm; "Add it and build APK"): run 52726577584 (`d60dfc6`), artifact 18231865685, fingerprint `675f2186…`:
   https://github.com/MySoftwares1996/Phone-themes/actions/runs/52726577584/artifacts/18231865685 . New in it: the home picture as the phone's own wallpaper (top of
   `pending/README.md`). Air updates from this branch reach only a phone that has it. Computer checks only.
-- **Smooth openings, alarms, the lock screen's look** (30 Dec; "send the air update once fixed"): top of `pending/README.md`. Sent as an air update for the newest APK (5:03 pm, run 52741000884, commit `989cb4c`, runtime `675f2186…`).
-  Parked for the next APK: `lock-cover-and-alarm.patch`; the owner has been asked. Computer checks only.
-- **Waits for the owner's yes: a black status bar** (30 Dec: "implement fixed black background & the existing of Status bar, User will select ... First preview then i will aprove"). Previewed as a picture: Settings, iPhone status bar,
-  "Background": "Like the screen" (as now, from the start) or "Always black" (home, apps, both centres, lock screen; gone in films and games as now). To be built as `ground: ['screen', 'black']` in `barLook.ts`, `BarLook.kt` and
-  `StatusStrip.kt` (`dress` in black, no pictures of the page behind then: `look` has nothing to do). Needs an APK: the same one as `lock-cover-and-alarm.patch`.
+- **Smooth openings, alarms, the lock screen's look** (30 Dec; "send the air update once fixed"): top of `pending/README.md`. Sent as an air update for the newest APK (5:03 pm, run 52741000884, commit `989cb4c`, runtime `675f2186…`). Computer checks only.
 - **Several wallpapers that take turns** (30 Dec; the owner's yes: "Add it and send update"): sent as an air update for that APK (3:46 pm, run 52728663000, commit `11722ec`, runtime `675f2186…`). Computer checks only.
 - **The APK before that** (30 Dec, 3:13 pm; "Yes, build the APK and give me the download link"): run 52721754623 (`59b9822`), artifact 18230070274, fingerprint `23eb5e8e…`:
   https://github.com/MySoftwares1996/Phone-themes/actions/runs/52721754623/artifacts/18230070274 . New in it: the empty blue screen on the way home (top of

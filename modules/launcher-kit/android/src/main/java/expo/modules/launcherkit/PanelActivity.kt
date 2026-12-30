@@ -313,7 +313,8 @@ class PanelActivity : ReactActivity() {
     const val VOLUME = "volume"
     /** What the one in front shows. */
     val shows get() = wanted
-    private const val BLUR_STEPS = 24
+    /** Each one is a call to the system on the thread that draws, in the very moment the page comes in: more of them made it stutter. */
+    private const val BLUR_STEPS = 8
     /** When it is said again: each so long after the one before (`settle`). */
     private val AGAIN_AFTER_MS = longArrayOf(180, 200, 900, 300, 2000, 300, 4000, 300)
     /** One that was asked for and has still not come after this long does not come any more. */

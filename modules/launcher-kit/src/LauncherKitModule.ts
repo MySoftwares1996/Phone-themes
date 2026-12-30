@@ -123,6 +123,8 @@ declare class LauncherKitModule extends NativeModule<{
   supportsChargeReminder?(): boolean;
   /** Missing in builds whose status bar has the battery in one size only. */
   supportsBatterySize?(): boolean;
+  /** Missing in builds whose status bar cannot be always black. */
+  supportsBlackBar?(): boolean;
   /** Missing in builds where the volume keys bring Android's own bar. */
   supportsVolumeKeys?(): boolean;
   /** Whether the user turned on the lock screen's service under Accessibility. */
