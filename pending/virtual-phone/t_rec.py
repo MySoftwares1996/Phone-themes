@@ -148,7 +148,8 @@ def quick(x,y):
     sh(f'input tap {int(x*3)} {int(y*3)}')
 def covered():
     """The picture over the phone's own panel is up: a press is still being done."""
-    return 'u0 com.phonethemes.launcher}' in sh('dumpsys window windows | grep "Window #"')
+    # Two of that name are the strips a centre is pulled from.
+    return sh('dumpsys window windows | grep "Window #"').count('u0 com.phonethemes.launcher}')>2
 def switch():
     """Flight mode, pressed in the phone's own panel under a picture of the page: that panel is never seen, the button is lit at once and says how it stands."""
     b=Sheet('rec-switch',9); home(); a=look(); centre('controls'); until(lambda: 'PanelActivity' in top(),30); im=still(30,2.5,a); b.add(im,'open'); on=lambda: sh('settings get global airplane_mode_on').strip()
