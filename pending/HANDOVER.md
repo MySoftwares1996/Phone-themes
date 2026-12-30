@@ -5,6 +5,8 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
 
 ## Where it stands
 
+- **Waits for the owner's answer** (30 Dec): the preview of the home picture as the phone's own wallpaper; see "An empty blue screen on the way home" in
+  `pending/README.md`.
 - **Newest APK** (30 Dec, 3:13 pm; "Yes, build the APK and give me the download link"): run 52721754623 (`59b9822`), artifact 18230070274, fingerprint `23eb5e8e…`:
   https://github.com/MySoftwares1996/Phone-themes/actions/runs/52721754623/artifacts/18230070274 . New in it: the empty blue screen on the way home (top of
   `pending/README.md`); all else as in the one below. Air updates from this branch reach only a phone that has it. Computer checks only.

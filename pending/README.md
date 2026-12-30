@@ -21,8 +21,12 @@ the download link". Fingerprint `23eb5e8e...`. Computer checks only; not tried o
   switches in the phone's quick settings, hundreds of questions a press), `RecentApps.lookAgain` and `window`, `LockScreenActivity.putBack`. An answer that comes when
   things have changed does nothing. Keep it so: `.root`, `rootInActiveWindow`, `getChild`, `find...` and `performAction` never on the main thread.
 - **If it is seen again:** the problem report now has `Home: drawn only after ... ms`, and `Home: not drawn yet, busy with ...` with the very place.
-- **Not done, the owner's to decide:** the phone's wallpaper could be made the picture of the home screen, so that even a late home screen looks right. Android takes
-  the colours of the whole phone (and of the widgets here, `src/pixel/md.ts`) from the wallpaper, so these would change with it.
+- **Previewed on 30 Dec, waits for the owner's yes** (nothing is written): the picture of the home screen as the phone's own wallpaper, so that even a late home screen
+  looks right. As shown: the same picture at the same place (`placeOf`, with the home screen's shade), so that only widgets and icons come in; the lock screen
+  stays. Android takes the colours of buttons, switches and the keyboard of some apps from the wallpaper, and `src/pixel/md.ts` does too (themed icons, small
+  pop-ups): from blue `#29638A` to copper `#8D4E2C` in the light look, by Google's own formula; whether ColorOS follows is not known. Meant so: `SET_WALLPAPER` and
+  a native call, so a new APK; set only while the screen is off, as a change of these colours starts the apps' pages anew; it follows the home picture
+  (Day and night, New every hour, a photo, festivals); a switch in Settings, Wallpaper, to turn it off.
 
 ## Names in the Control Center (30 Dec; in the APK of run 52716731643)
 
