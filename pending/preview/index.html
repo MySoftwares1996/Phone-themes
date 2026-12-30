@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Softer app preview</title>
+<meta name="claude:search" content="A touchable preview of an Android launcher app: the current version beside a softer new one. A person switches between Now and New, picks a screen (home, app menu, widget menu, search, lock screen, notifications, controls, phone, settings), taps and swipes on it, and reads the six numbered changes to accept or refuse. Deep wine red, one phone in the middle.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--wine:#4a0a18;--deep:#2c050e;--ink:#fff3f1;--soft:#e9b9bb;--hot:#ff6a62;--paper:#fff6f3;--dark:#33101a}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;color-scheme:dark;background:var(--wine);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+header{padding:28px 16px 14px;max-width:560px;margin:auto}
+h1{font-size:34px;line-height:1.05;margin:0 0 8px;font-weight:700;letter-spacing:-.02em;text-wrap:balance}
+p{margin:0}
+header p{color:var(--soft)}
+nav{position:sticky;top:0;z-index:5;background:var(--wine);padding:10px 0 12px}
+.which{display:flex;max-width:328px;margin:0 auto 10px;background:var(--deep);border-radius:26px;padding:4px}
+button{font:inherit;font-weight:600;color:inherit;background:none;border:0;cursor:pointer;min-height:44px;border-radius:22px}
+button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.which button{flex:1}
+.which [aria-pressed=true]{background:var(--ink);color:var(--dark)}
+.scroll{display:flex;gap:8px;overflow-x:auto;padding:2px 16px;scrollbar-width:none}
+.scroll button{flex:none;padding:0 16px;background:rgba(255,255,255,.1)}
+.scroll [aria-pressed=true]{background:var(--hot);color:#2c050e}
+#stage{position:relative;margin:6px auto 0;border-radius:42px;overflow:hidden;background:#000;box-shadow:0 0 0 6px #17070b,0 26px 60px rgba(0,0,0,.45)}
+iframe{position:absolute;left:0;top:0;width:359px;height:789px;border:0;transform-origin:0 0}
+#wait{position:absolute;inset:0;display:grid;place-items:center;background:#17070b;color:var(--soft);transition:opacity .35s;pointer-events:none}
+.there #wait{opacity:0}
+#try{max-width:328px;margin:20px auto 0;padding:0 8px;text-align:center;min-height:72px}
+main{background:var(--paper);color:var(--dark);margin-top:34px;padding:34px 16px 44px}
+main>*{max-width:560px;margin-inline:auto}
+h2{font-size:26px;line-height:1.1;margin:0 auto 14px;letter-spacing:-.01em}
+ol{list-style:none;padding:0;margin-block:0}
+li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:0 12px;padding:16px 0;border-top:1px solid #efd9d4}
+li b{font-size:34px;line-height:1;font-weight:700;color:#c92f3b;grid-row:span 3}
+li strong{font-size:18px;line-height:1.25}
+li button{justify-self:start;color:#a81f2d;padding:0;text-decoration:underline;text-underline-offset:3px}
+.say{margin-top:26px;background:#4a0a18;color:var(--ink);border-radius:26px;padding:22px}
+.say strong{display:block;font-size:20px;margin-bottom:4px}
+.fine{margin-top:20px;font-size:14px;color:#7a5560}
+@media(min-width:760px){header{text-align:center}.scroll{justify-content:center}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&display=swap">
+</head><body>
+<header><h1>Softer app, for your yes</h1><p>This is your real app. Tap it, swipe it, hold an icon. Nothing of the new version is on your phone yet.</p></header>
+<nav aria-label="Version and screen">
+<div class="which"><button id="now" aria-pressed="false">Now</button><button id="new" aria-pressed="true">New</button></div>
+<div class="scroll" id="screens"></div>
+</nav>
+<div id="stage"><iframe id="phone" title="The app"></iframe><div id="wait">Opening the app…</div></div>
+<p id="try" aria-live="polite"></p>
+<main>
+<h2>What changes</h2>
+<ol id="list"></ol>
+<div class="say"><strong>Your answer</strong>Write in the chat “yes to all”, or the numbers you do not want.</div>
+<p class="fine">The names, messages, weather and music are made up. The Recent apps list is drawn by Android itself and cannot be shown here. Movement here depends on your browser.</p>
+</main>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const SCREENS = [
+  ['home', 'Home', 'The bottom icons rest on a tray of glass. The widget words have a soft shade, so they stay readable on bright lines.', 'The bottom icons lie on the wallpaper, and thin white lines go round every widget.'],
+  ['menu', 'App menu', 'Hold any icon: the menu grows out of it. Tap outside to close.', 'Hold any icon: a large box opens in the middle.'],
+  ['search', 'Search', 'Your home screen shows softly behind, and your 8 most used apps are there at once.', 'A nearly black page, empty until you type.'],
+  ['widget', 'Widget menu', 'Tap Width or Height and watch the battery widget change above.', 'The menu covers the widget you are changing.'],
+  ['lock', 'Lock screen', 'The edges of the cards are softer.', 'The cards have hard white edges.'],
+  ['notes', 'Notifications', 'Softer edges and a wider, lighter shadow under each card.', 'Hard edges and a dark shadow.'],
+  ['controls', 'Controls', 'Softer edges round every button.', 'Hard edges round every button.'],
+  ['library', 'App Library', 'Hold an app to see its menu beside it. Touch a group’s small icons to open it.', 'Hold an app: the box opens in the middle.'],
+  ['group', 'Group', 'The box has a soft edge and shadow.', 'The box is flat.'],
+  ['phone', 'Phone', 'Not changed.', 'Not changed.'],
+  ['settings', 'Settings', 'Not changed.', 'Not changed.'],
+];
+const CHANGES = [
+  ['The app menu hangs on its icon', 'It grows out of the icon you hold, and has 6 lines in place of 8. “Open” is gone (a tap opens the app) and “Create new group” is inside “Move to group”.', 'menu'],
+  ['Search shows your home screen behind it', 'Blurred glass in place of black. Your 8 most used apps are ready before you type.', 'search'],
+  ['The widget menu stays at the edge', 'Shorter, at the bottom or top, so you see the widget change while you choose.', 'widget'],
+  ['A glass tray under the bottom icons', 'They read as one bar, as on an iPhone.', 'home'],
+  ['Softer glass edges everywhere', 'Widgets, lock screen, both centres, groups and the call screen. The hard white line becomes a faint light.', 'lock'],
+  ['Widget words you can always read', 'A soft shade under the letters when the glass is clear.', 'home'],
+];
+let which = 'new', what = 'menu', late;
+const show = () => {
+  const [, , says, said] = SCREENS.find((s) => s[0] === what);
+  $('stage').className = ''; $('try').textContent = which === 'new' ? says : said;
+  for (const b of ['now', 'new']) $(b).ariaPressed = String(b === which);
+  for (const b of $('screens').children) b.ariaPressed = String(b.dataset.s === what);
+  const f = $('phone'), n = f.cloneNode(); n.src = 'app.html#' + which + '-' + what; f.replaceWith(n);
+  clearTimeout(late); late = setTimeout(() => { $('stage').className = 'there'; }, 9000);
+  fit();
+};
+const fit = () => {
+  const k = Math.min(1, (document.documentElement.clientWidth - 44) / 359, Math.max(0.72, (innerHeight - 150) / 789));
+  $('stage').style.width = 359 * k + 'px'; $('stage').style.height = 789 * k + 'px'; $('phone').style.transform = `scale(${k})`;
+};
+$('screens').innerHTML = SCREENS.map(([id, name]) => `<button data-s="${id}">${name}</button>`).join('');
+$('list').innerHTML = CHANGES.map(([t, d, s], i) => `<li><b>${i + 1}</b><strong>${t}</strong><span>${d}</span><button data-s="${s}">See it</button></li>`).join('');
+document.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.s) { what = b.dataset.s; if (b.closest('#list')) { which = 'new'; scrollTo({ top: document.querySelector('nav').offsetTop, behavior: 'smooth' }); } } else which = b.id; show(); });
+addEventListener('message', (e) => { if (e.source === $('phone').contentWindow) $('stage').className = 'there'; });
+addEventListener('resize', fit);
+show();
+}
+</script></body></html>

@@ -1,0 +1,36 @@
+import { build } from 'esbuild';
+import path from 'node:path';
+import fs from 'node:fs';
+const names = new Map();
+const has = (f) => { const d = path.dirname(f); if (!names.has(d)) names.set(d, new Set(fs.existsSync(d) ? fs.readdirSync(d) : [])); return names.get(d).has(path.basename(f)); };
+const exact = (base) => { for (const e of ['', '.ts', '.tsx', '.js', '.json']) { const f = base + e; if (has(f) && !fs.statSync(f).isDirectory()) return f; } for (const e of ['index.ts', 'index.tsx']) { const f = path.join(base, e); if (has(f)) return f; } };
+const here = '/tmp/claude-0/s/258886717258/scratchpad/web';
+const repo = '/home/user/Phone-themes';
+// The source to build: the working copy, or an older one put aside (APP_DIR). Packages always come from the repository.
+const app = process.env.APP_DIR ?? repo;
+const small = !!process.env.SMALL;
+const [entry, out] = process.argv.slice(2);
+const at = (f) => path.join(here, 'shim', f);
+const map = {
+  'react-native': at('react-native.tsx'), '@expo/vector-icons/Ionicons': at('ionicons.tsx'), 'expo-linear-gradient': at('gradient.tsx'),
+  'expo-blur': at('blur.tsx'), 'react-native-safe-area-context': at('safe.tsx'), 'expo': at('expo.ts'),
+  'expo-status-bar': at('empty.tsx'), 'expo-updates': at('empty.tsx'), 'expo-intent-launcher': at('empty.tsx'), 'expo-system-ui': at('empty.tsx'), 'expo-file-system': at('empty.tsx'),
+};
+await build({
+  entryPoints: [entry], outfile: out, bundle: true, format: 'iife', platform: 'browser', target: 'chrome120', sourcemap: small ? false : 'inline', minify: small, logLevel: 'warning',
+  jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"', __DEV__: 'false', global: 'window' },
+  assetNames: 'a/[name]-[hash]', loader: { '.jpg': 'file', '.png': 'file', '.webp': 'file', '.ttf': 'dataurl', '.js': 'jsx', '.svg': 'text' },
+  resolveExtensions: ['.web.tsx', '.web.ts', '.web.js', '.ts', '.tsx', '.jsx', '.js', '.json'],
+  nodePaths: [path.join(repo, 'node_modules'), path.join(here, 'node_modules')],
+  plugins: [{ name: 'app', setup(b) {
+    b.onResolve({ filter: /^@app\// }, (a) => { const f = exact(path.join(app, a.path.slice(5))); return f ? { path: f } : { errors: [{ text: 'no ' + a.path }] }; });
+    b.onResolve({ filter: /.*/ }, (a) => (map[a.path] ? { path: map[a.path] } : undefined));
+    b.onResolve({ filter: /^\.\.?\// }, (a) => { if (!a.resolveDir.startsWith(app) || a.resolveDir.includes('node_modules')) return; const f = exact(path.join(a.resolveDir, a.path)); return f ? { path: f } : undefined; });
+    b.onResolve({ filter: /^react-native\// }, () => ({ path: at('empty.tsx') }));
+    b.onResolve({ filter: /^@react-native\/assets-registry/ }, () => ({ path: at('empty.tsx') }));
+    b.onResolve({ filter: /^expo\/node_modules/ }, () => ({ path: at('empty.tsx') }));
+    b.onResolve({ filter: /^(react|react-dom|react\/jsx-runtime|react-dom\/client)$/ }, (a) => ({ path: path.join(repo, 'node_modules', a.path === 'react' ? 'react/index.js' : a.path === 'react-dom' ? 'react-dom/index.js' : a.path === 'react/jsx-runtime' ? 'react/jsx-runtime.js' : 'react-dom/client.js') }));
+    b.onResolve({ filter: /^react-native-web$/ }, () => ({ path: path.join(here, 'node_modules/react-native-web/dist/index.js') }));
+    b.onResolve({ filter: /^react-native-svg$/ }, () => ({ path: at('svg.tsx') }));
+  } }],
+});

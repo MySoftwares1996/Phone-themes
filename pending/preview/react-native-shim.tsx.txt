@@ -1,0 +1,19 @@
+// react-native for the browser: react-native-web plus what the app also uses on Android.
+export * from 'react-native-web';
+import { Platform as P, Text as WebText, TextInput as WebInput, StyleSheet as SS } from 'react-native-web';
+import { createElement } from 'react';
+const FACE: any = { 'sans-serif': 'Roboto', 'sans-serif-light': 'Roboto', 'sans-serif-medium': 'Roboto', 'sans-serif-thin': 'Roboto', 'sans-serif-condensed': 'Roboto Condensed, Arial Narrow, sans-serif-condensed', casual: 'Comic Neue, cursive' };
+const faced = (style: any) => { const f: any = SS.flatten(style) ?? {}; const out: any = { ...f }; if (!f.fontFamily) out.fontFamily = 'Roboto'; else if (FACE[f.fontFamily]) out.fontFamily = FACE[f.fontFamily]; if (typeof f.fontWeight === 'number') out.fontWeight = String(f.fontWeight); return out; };
+const Text = ({ style, adjustsFontSizeToFit, minimumFontScale, allowFontScaling, maxFontSizeMultiplier, ...p }: any) => createElement(WebText, { ...p, style: faced(style) });
+export const TextInput = ({ style, maxFontSizeMultiplier, allowFontScaling, ...p }: any) => createElement(WebInput, { ...p, style: [faced(style), { outlineStyle: 'none' }] });
+export const Platform = { ...P, OS: 'android', Version: 36, select: (o: any) => ('android' in o ? o.android : 'native' in o ? o.native : o.default), constants: { Release: '16', Model: 'Preview' } };
+export const PermissionsAndroid = { request: async () => 'granted', check: async () => true, requestMultiple: async () => ({}), PERMISSIONS: new Proxy({}, { get: (_t, n) => String(n) }), RESULTS: { GRANTED: 'granted', DENIED: 'denied', NEVER_ASK_AGAIN: 'never_ask_again' } };
+export const ToastAndroid = { show: (m: string) => console.log('toast:', m), showWithGravity: () => {}, SHORT: 0, LONG: 1 };
+const HEX: Record<string, string> = {"system_surface_dark": "#111318", "system_surface_container_dark": "#1D2024", "system_surface_container_high_dark": "#282A2F", "system_primary_dark": "#A8C8FF", "system_on_primary_dark": "#07305F", "system_primary_container_dark": "#254777", "system_secondary_container_dark": "#3D4758", "system_on_secondary_container_dark": "#D9E3F8", "system_surface_light": "#F9F9FF", "system_surface_container_light": "#EDEDF4", "system_surface_container_high_light": "#E7E8EE", "system_primary_light": "#415F91", "system_on_primary_light": "#FFFFFF", "system_primary_container_light": "#D6E3FF", "system_secondary_container_light": "#DAE2F9", "system_on_secondary_container_light": "#131C2B"};
+export const PlatformColor = (...n: string[]) => (window as any).__platformColor?.(n) ?? HEX[n[0].split('/').pop()!] ?? '#888';
+export const DynamicColorIOS = (o: any) => o.light;
+export const TurboModuleRegistry = { get: () => null, getEnforcing: () => new Proxy({}, { get: () => () => null }) };
+export const requireNativeComponent = () => 'div';
+export { Text };
+
+export const StatusBar: any = Object.assign(() => null, { currentHeight: 44, setBarStyle() {}, setHidden() {} });

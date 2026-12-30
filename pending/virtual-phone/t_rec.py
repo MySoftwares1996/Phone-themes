@@ -150,6 +150,10 @@ def switch():
         # The lower half of the page never changes: the panel under the picture would show there.
         low=lambda im: im.crop((60,1900,1020,2200)).resize((48,15)).convert('L'); worst=max((max(ImageChops.difference(low(a),low(im)).getdata()) for _,im in r),default=0); says(worst<40,'the phone’s own panel is never seen',worst)
         says('PanelActivity' in top(),'the centre is in front again',top()[-40:]); b.add(look(),'at rest')
+    note('two presses one after the other'); quick(*FLIGHT); time.sleep(.4); quick(*FLIGHT); r=changes(40,8); [b.add(im,f'twice {t:.1f}s') for t,im in pick(r,8)]; said('Quick tap',12)
+    says('PanelActivity' in top(),'after two quick presses the centre is in front',top()[-40:]); print('    flight mode is now',on()); b.add(look(),'after two')
+    # Nothing is left over the screen: Back closes the centre.
+    sh('input keyevent KEYCODE_BACK'); says(until(lambda: 'MainActivity' in top(),20),'and it still closes',top()[-40:]); sh('cmd connectivity airplane-mode disable')
     home(); b.save()
 FLIGHT=(52,137); CALC=(127,579)
 def buttons():

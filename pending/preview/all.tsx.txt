@@ -1,0 +1,19 @@
+// One script for all screens: window.__screen says which.
+import './native';
+import { createRoot } from 'react-dom/client';
+import { createElement, useState } from 'react';
+import { View } from 'react-native-web';
+const w = window as any;
+const root = createRoot(document.getElementById('root')!);
+document.addEventListener("pointerdown", (e: any) => { try { require("@app/src/design/lastTouch").noteTouch({ nativeEvent: { pageX: e.clientX, pageY: e.clientY } }); } catch {} }, true);
+const show = (el: any) => root.render(el);
+const screens: Record<string, () => void> = {
+  home: () => { const App = require('@app/App').default; show(<App />); },
+  lock: () => { const Lock = require('@app/src/lockscreen/LockScreen').default; show(<Lock />); },
+  panel: () => {
+    const { Panel } = require('@app/src/controlcenter/Panel');
+    show(<View style={{ flex: 1 }}><div style={{ position: 'absolute', inset: -60, backgroundImage: `url(${w.__behind ?? '/behind.png'})`, backgroundSize: 'cover', filter: 'blur(36px)' }} /><Panel kind={w.__settings.panel ?? 'controls'} blurred onClose={() => {}} /></View>);
+  },
+  dialer: () => { const { DialerRoot } = require('@app/src/dialer/root'); show(<DialerRoot tab={w.__settings.tab} />); },
+};
+screens[w.__settings?.screen ?? 'home']();
