@@ -1,6 +1,6 @@
 # Go on in another session
 
-Renewed every 2 minutes while a session works. Last time: **30 Dec, 05:51 AM** (India time).
+Renewed every 2 minutes while a session works. Last time: **30 Dec, 05:53 AM** (India time).
 
 Copy all of the text in the box into a new Claude Code session whose GitHub account may write to this repository.
 
@@ -11,7 +11,7 @@ Repository: MySoftwares1996/Phone-themes
 Branch: claude/bold-mendel-844xd7
 Fetch and check out this branch. Commit and push on this same branch only. No pull request.
 
-State of 30 Dec, 05:51 AM (India time):
+State of 30 Dec, 05:53 AM (India time):
 - 36 of 49 tests passed, 0 failed, 5 repaired and to be tried again, 5 being tested, 3 waiting.
 - Last work: Bulk run of rec9 on the virtual phone: soft, lock, recents, again, from_app, opening, switch, then 12 minutes of random use
 - Test version: rec9 (code of 30 Dec, 5:25 am), on one virtual phone
@@ -20,10 +20,11 @@ State of 30 Dec, 05:51 AM (India time):
 Read first, in this order: testing/STATUS.md, testing/PLAN.md, AGENTS.md, pending/HANDOVER.md, pending/README.md.
 
 Do these steps next:
-1. Results of rec9 (log in r9.log): soft passed
-2. All passed: bash scripts/check.sh, start android-apk.yml on this branch, send the owner its link at once
-3. Owner’s yes on the softer look: git apply pending/softer-look.patch, check, send by air update once the new APK is installed
-4. Send the file TESTING.md
+1. Results of rec9 (r9.log): recents, from_app, opening, switch, then random use
+2. By itself after that: build rec10 (last repair), then soft and lock once more (r10.log)
+3. All passed: bash scripts/check.sh, start android-apk.yml on this branch, send the owner its link at once
+4. Owner’s yes on the softer look: git apply pending/softer-look.patch, check, send by air update once the new APK is installed
+5. Send the file TESTING.md
 
 Still to test (never repeat a test that has passed):
 - C5: Whole code read line by line; every fault found is repaired (14 faults repaired, among them quick swipes lost on a busy phone. Not read: StatusParts.kt)

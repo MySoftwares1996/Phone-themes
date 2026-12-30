@@ -1,6 +1,6 @@
 # Testing status
 
-**30 Dec, 05:51 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
+**30 Dec, 05:53 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
 **36 of 49 passed**, 0 failed, 5 repaired and to be tried again, 5 being tested, 3 waiting.
 
@@ -9,10 +9,11 @@
 
 ## Next steps
 
-1. Results of rec9 (log in r9.log): soft passed
-2. All passed: bash scripts/check.sh, start android-apk.yml on this branch, send the owner its link at once
-3. Owner’s yes on the softer look: git apply pending/softer-look.patch, check, send by air update once the new APK is installed
-4. Send the file TESTING.md
+1. Results of rec9 (r9.log): recents, from_app, opening, switch, then random use
+2. By itself after that: build rec10 (last repair), then soft and lock once more (r10.log)
+3. All passed: bash scripts/check.sh, start android-apk.yml on this branch, send the owner its link at once
+4. Owner’s yes on the softer look: git apply pending/softer-look.patch, check, send by air update once the new APK is installed
+5. Send the file TESTING.md
 
 ## Computer checks
 

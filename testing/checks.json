@@ -2,7 +2,8 @@
  "now": "Bulk run of rec9 on the virtual phone: soft, lock, recents, again, from_app, opening, switch, then 12 minutes of random use",
  "build": "rec9 (code of 30 Dec, 5:25 am), on one virtual phone",
  "next": [
-  "Results of rec9 (log in r9.log): soft passed",
+  "Results of rec9 (r9.log): recents, from_app, opening, switch, then random use",
+  "By itself after that: build rec10 (last repair), then soft and lock once more (r10.log)",
   "All passed: bash scripts/check.sh, start android-apk.yml on this branch, send the owner its link at once",
   "Owner’s yes on the softer look: git apply pending/softer-look.patch, check, send by air update once the new APK is installed",
   "Send the file TESTING.md"
