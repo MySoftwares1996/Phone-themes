@@ -3,12 +3,12 @@
 Native changes need a new APK (they change the runtime fingerprint). Until the owner approves a build they are kept here as
 patches: `git apply pending/<name>.patch`, then delete the file.
 
-Parked: `blue-screen.patch` (the section below), made on `1a1505a`.
+Nothing is parked at the moment.
 
-## An empty blue screen on the way home (owner's film of 30 Dec, 2:00 pm) - parked: `blue-screen.patch`
+## An empty blue screen on the way home (owner's film of 30 Dec, 2:00 pm) - in the newest APK
 
-Owner: "Fix the blue screen when going home from Settings". Native code: it needs a new APK (fingerprint `23eb5e8e...` once
-applied), and the owner has not been heard on that yet. With the patch applied it compiled and all computer checks passed; not tried on a phone.
+Owner: "Fix the blue screen when going home from Settings". Then: "Yes, build the APK and give me
+the download link". Fingerprint `23eb5e8e...`. Computer checks only; not tried on a phone.
 
 - **What the blue is:** the phone's own wallpaper, `#1E2A3A` to `#2E4057` to `#4F6D7A` from top to foot. That is "Slate" of the launcher's first versions, which
   set it as the phone's wallpaper; it was never set back when that feature was taken out (`ebd8c47`). It is seen whenever an app has gone and the

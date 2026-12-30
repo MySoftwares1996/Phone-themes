@@ -18,6 +18,8 @@ import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 import kotlin.math.abs
 
 /**
@@ -193,23 +195,59 @@ class TopSwipe(private val service: AccessibilityService) {
     }
     sync(off = false)
     if (!on) return
-    val now = SystemClock.uptimeMillis()
-    if (allowed(now)) {
-      // Still open, on purpose: allowed until a moment after it closes.
-      if (shadeOpen()) allowSystemUntil = now + 1500
-      return
-    }
-    if (!shadeOpen()) {
-      // It may still be sliding down, with no further event once it has arrived: look again as it comes.
-      main.removeCallbacks(again)
-      LOOK_AGAIN_MS.forEach { main.postDelayed(again, it) }
-      return
-    }
-    takeOver((event.text.joinToString(" ") + " " + (event.contentDescription ?: "")).lowercase())
+    ask((event.text.joinToString(" ") + " " + (event.contentDescription ?: "")).lowercase(), anew = true)
   }
 
-  private val again = Runnable { if (on && !locked() && !allowed() && shadeOpen()) takeOver("") }
-  private var unknownSaidAt = 0L
+  private val again = Runnable { if (on && !locked() && !allowed()) ask("", anew = false) }
+  @Volatile private var unknownSaidAt = 0L
+
+  /** A question is out, and what is to be asked once that is answered: only the last of them counts. */
+  private var asking = false
+  private var next: Pair<String, Boolean>? = null
+
+  /**
+   * Whether Android's panel is open, asked on [eyes]: a window answers for itself, and one whose app is just starting lets
+   * the question wait until it is done. Nothing of the launcher was drawn meanwhile. (The owner's film of 30 Dec: a finger on
+   * the phone's side bar, on the way home, and the home screen stayed away for 1.6 seconds, with the wallpaper bare.)
+   * [anew]: something has changed on the screen, so it is looked at again a few times.
+   */
+  private fun ask(words: String, anew: Boolean) {
+    if (asking) {
+      next = words to (anew || next?.second == true)
+      return
+    }
+    asking = true
+    val at = SystemClock.uptimeMillis()
+    val meant = allowed(at)
+    eyes.execute {
+      val open = shadeOpen()
+      main.post {
+        asking = false
+        answered(open, words, anew, at, meant)
+        next?.let { next = null; ask(it.first, it.second) }
+      }
+    }
+  }
+
+  private fun answered(open: Boolean, words: String, anew: Boolean, at: Long, meant: Boolean) {
+    if (!on || locked()) return
+    val now = SystemClock.uptimeMillis()
+    // Still open, on purpose: allowed until a moment after it closes.
+    if (meant) {
+      if (open) allowSystemUntil = now + 1500
+      return
+    }
+    if (allowed(now)) return
+    if (open) {
+      // An answer that was long in coming may tell of a panel that is shut by now.
+      if (now - at < STALE_MS || largeSystem().any()) takeOver(words)
+      return
+    }
+    if (!anew) return
+    // It may still be sliding down, with no further event once it has arrived: look again as it comes.
+    main.removeCallbacks(again)
+    LOOK_AGAIN_MS.forEach { main.postDelayed(again, it) }
+  }
 
   private fun takeOver(words: String) {
     val now = SystemClock.uptimeMillis()
@@ -226,19 +264,16 @@ class TopSwipe(private val service: AccessibilityService) {
 
   /**
    * Android's pulled-down panel: a large system window with the focus, known by its name or by what is in it (the
-   * name differs by version and language). The power menu and the volume bar have neither.
+   * name differs by version and language). The power menu and the volume bar have neither. Only on [eyes].
    */
   private fun shadeOpen(): Boolean = runCatching {
-    val screen = service.resources.displayMetrics.heightPixels
-    val bounds = Rect()
-    service.windows.any { w ->
-      if (w.type != AccessibilityWindowInfo.TYPE_SYSTEM || !(w.isFocused || w.isActive)) return@any false
-      w.getBoundsInScreen(bounds)
-      if (bounds.height() <= screen / 2) return@any false
+    largeSystem().any { w ->
       val title = w.title?.toString()?.lowercase()?.replace(" ", "").orEmpty()
+      if ("notificationshade" in title || "statusbar" in title) return@any true
       val root = w.root
-      val found = "notificationshade" in title || "statusbar" in title ||
-        (root != null && SHADE_IDS.any { root.findAccessibilityNodeInfosByViewId("com.android.systemui:id/$it").isNotEmpty() })
+      // Another app's own large window (a side bar) has none of these, and is not asked for them.
+      val found = root?.packageName?.contains("systemui") == true &&
+        SHADE_IDS.any { root.findAccessibilityNodeInfosByViewId("com.android.systemui:id/$it").isNotEmpty() }
       // Names only of system windows, to find out what a phone calls its panel. One not known to be it goes where
       // the problem report picks it up, at most every ten seconds.
       if (!found && SystemClock.uptimeMillis() - unknownSaidAt > 10_000) {
@@ -248,6 +283,14 @@ class TopSwipe(private val service: AccessibilityService) {
       found
     }
   }.getOrDefault(false)
+
+  /** The phone's own large windows that have the focus or the finger. This is known without asking them. */
+  private fun largeSystem(): List<AccessibilityWindowInfo> = runCatching {
+    val half = service.resources.displayMetrics.heightPixels / 2
+    service.windows.filter { w ->
+      w.type == AccessibilityWindowInfo.TYPE_SYSTEM && (w.isFocused || w.isActive) && Rect().also(w::getBoundsInScreen).height() > half
+    }
+  }.getOrDefault(emptyList())
 
   private fun close() {
     service.performGlobalAction(
@@ -263,6 +306,9 @@ class TopSwipe(private val service: AccessibilityService) {
     const val CONTROLS = "controls"
     private const val TAG = "PhoneThemes"
     private const val UNLOCK_GRACE_MS = 1500L
+    /** Where the questions to other apps' windows are asked: never where the launcher is drawn. */
+    private val eyes: ExecutorService by lazy { Executors.newSingleThreadExecutor() }
+    private const val STALE_MS = 700L
     private val LOOK_AGAIN_MS = longArrayOf(120, 300, 600, 1000, 1800, 3000)
     private val PUT_AWAY_MS = longArrayOf(150, 450, 900, 1600)
     private val SHADE_IDS = listOf("notification_panel", "notification_stack_scroller", "quick_settings_panel", "quick_qs_panel", "qs_frame")
