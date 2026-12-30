@@ -1,43 +1,92 @@
-import {useEffect, useState} from 'react';
+import {useEffect, useState, useSyncExternalStore} from 'react';
 import {AudioState, CallUi, EndedCall, Native, onNative, quiet} from './native';
 
 /** When this recording began. Kept outside the screens, which Android may draw afresh during a call. */
 let recordingBegan = 0;
 export const recordingSince = () => (recordingBegan ||= Date.now());
 
-/** Live call / audio / ended / recording state mirrored from the native CallManager. */
+interface Heard {
+  ui: CallUi | null;
+  audio: AudioState | null;
+  ended: EndedCall | null;
+  recording: boolean;
+}
+
+/**
+ * What the native CallManager said last, for all screens. Listened to without a pause from the first use on: a call screen that
+ * asks only as it opens stood empty for 0.8 s (every question waits in one line with all others the app has).
+ */
+let heard: Heard = {ui: null, audio: null, ended: null, recording: false};
+const told: Record<keyof Heard, number> = {ui: 0, audio: 0, ended: 0, recording: 0};
+const screens = new Set<() => void>();
+
+function note<K extends keyof Heard>(key: K, value: Heard[K]) {
+  if (JSON.stringify(value) === JSON.stringify(heard[key])) return;
+  heard = {...heard, [key]: value};
+  screens.forEach(changed => changed());
+}
+
+let listening = false;
+function listen() {
+  if (listening) return;
+  listening = true;
+  const hear = <K extends keyof Heard>(event: string, key: K, value: (v: Heard[K] | null) => Heard[K]) =>
+    onNative<Heard[K]>(event, v => {
+      told[key]++;
+      note(key, value(v));
+    });
+  hear('callState', 'ui', v => v);
+  hear('callAudio', 'audio', v => v);
+  hear('callEnded', 'ended', v => v);
+  hear('recording', 'recording', v => {
+    recordingBegan = v === true ? Date.now() : 0;
+    return v === true;
+  });
+}
+
+/** Asks for one of them. An event that came meanwhile is newer than the answer. */
+async function ask<K extends keyof Heard>(key: K, question: () => Promise<Heard[K]>) {
+  const before = told[key];
+  try {
+    const value = await question();
+    if (told[key] === before) note(key, value);
+  } catch (e) {
+    quiet(e);
+  }
+}
+
+const subscribe = (changed: () => void) => {
+  listen();
+  screens.add(changed);
+  return () => void screens.delete(changed);
+};
+const now = () => heard;
+
+/** Live call / audio / ended / recording state mirrored from the native CallManager. `sure`: the phone has answered since this screen is there. */
 export function useCallState() {
-  const [ui, setUi] = useState<CallUi | null>(null);
-  const [audio, setAudio] = useState<AudioState | null>(null);
-  const [ended, setEnded] = useState<EndedCall | null>(null);
-  const [recording, setRecording] = useState(false);
+  const state = useSyncExternalStore(subscribe, now);
+  const [sure, setSure] = useState(false);
 
   useEffect(() => {
     let alive = true;
-    // A live event always wins over the initial read, which may answer after a newer event arrived.
-    const live = {ui: false, audio: false, ended: false, rec: false};
-    const offs = [
-      onNative<CallUi>('callState', v => {
-        live.ui = true;
-        setUi(v);
-      }),
-      onNative<AudioState>('callAudio', v => { live.audio = true; setAudio(v); }),
-      onNative<EndedCall>('callEnded', v => { live.ended = true; setEnded(v); }),
-      onNative<boolean>('recording', v => {
-        live.rec = true;
-        recordingBegan = v === true ? Date.now() : 0;
-        setRecording(v === true);
-      }),
-    ];
-    Native.callState().then(v => alive && !live.ui && setUi(v)).catch(quiet);
-    Native.callAudio().then(v => alive && !live.audio && setAudio(v)).catch(quiet);
-    Native.ended().then(v => alive && !live.ended && setEnded(v)).catch(quiet);
-    Native.isRecording().then(v => alive && !live.rec && setRecording(v)).catch(quiet);
+    ask('audio', Native.callAudio);
+    ask('recording', Native.isRecording);
+    Promise.all([ask('ui', Native.callState), ask('ended', Native.ended)]).then(() => alive && setSure(true));
     return () => {
       alive = false;
-      offs.forEach(o => o());
     };
   }, []);
 
-  return {ui, audio, ended, recording};
+  return {...state, sure};
+}
+
+/**
+ * Takes the call screen away, but never from a call. The order waits in line and may be carried out a second or more later, when
+ * a new call is on that screen: then it is opened again.
+ */
+export async function closeCallScreen() {
+  const call = () => Native.callState().catch(() => null);
+  if (await call()) return;
+  await Native.closeInCall().catch(quiet);
+  if (await call()) await Native.openInCall().catch(quiet);
 }

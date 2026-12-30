@@ -2,6 +2,7 @@ import {useEffect, useRef, useState} from 'react';
 import {Animated, Easing, ScrollView, View} from 'react-native';
 import { SOFT_SCROLL } from '../../design/softScroll';
 import {Text, TextInput} from '../../design/systemFont';
+import {closeCallScreen} from '../calls';
 import {EndedCall, Native, quiet} from '../native';
 import {DARK} from '../theme';
 import {toast} from '../toast';
@@ -17,7 +18,7 @@ import {ON, INK, DIM} from './shared';
 
 // ——— Ended ———
 
-export function Ended({e, recorded}: {e: EndedCall; recorded: boolean}) {
+export function Ended({e, recorded, onCallBack}: {e: EndedCall; recorded: boolean; onCallBack: () => void}) {
   const contactUI = useContactUI();
   const [left, setLeft] = useState(6);
   const [held, setHeld] = useState(false);
@@ -28,7 +29,7 @@ export function Ended({e, recorded}: {e: EndedCall; recorded: boolean}) {
 
   const close = () => {
     Native.clearEnded().catch(quiet);
-    Native.closeInCall().catch(quiet);
+    closeCallScreen();
   };
   useEffect(() => {
     Native.isLocked().then(setLocked).catch(() => setLocked(true));
@@ -56,7 +57,7 @@ export function Ended({e, recorded}: {e: EndedCall; recorded: boolean}) {
 
   const buttons: {icon: IconName; label: string; tone: 'green' | 'dark'; onPress: () => void}[] = [];
   if (has) {
-    buttons.push({icon: 'phoneFill', label: 'Call Back', tone: 'green', onPress: () => { Native.clearEnded().catch(quiet); Native.placeCall(e.number, e.simId).catch(quiet); }});
+    buttons.push({icon: 'phoneFill', label: 'Call Back', tone: 'green', onPress: () => { onCallBack(); Native.clearEnded().catch(quiet); Native.placeCall(e.number, e.simId).catch(quiet); }});
     buttons.push({icon: 'messageFill', label: 'Message', tone: 'dark', onPress: () => Native.sendSms(e.number).catch(quiet)});
     if (!e.name && !locked) buttons.push({icon: 'userPlus', label: 'Add', tone: 'dark', onPress: () => contactUI.offerAdd(e.number)});
     if (!e.name && !locked) {

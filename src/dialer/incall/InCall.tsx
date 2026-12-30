@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState} from 'react';
 import {View, useWindowDimensions} from 'react-native';
 import {Text, TextInput} from '../../design/systemFont';
-import {recordingSince, useCallState} from '../calls';
+import {closeCallScreen, recordingSince, useCallState} from '../calls';
 import {CALL_STATE, CallUi, Native, ROUTE, quiet, onBack} from '../native';
 import {P, ask} from '../permissions';
 import {getPref, loadPrefs, setPref} from '../prefs';
@@ -22,6 +22,10 @@ import {Ringing} from './Ringing';
 import {Ended} from './Ended';
 import {Sky} from './Sky';
 
+/** An empty call screen closes itself after so long; after Call Back only once the new call must have come. */
+const EMPTY_MS = 600;
+const AGAIN_MS = 4000;
+
 const KEY_LETTERS: Record<string, string> = {'1': '', '2': 'ABC', '3': 'DEF', '4': 'GHI', '5': 'JKL', '6': 'MNO', '7': 'PQRS', '8': 'TUV', '9': 'WXYZ', '*': '', '0': '+', '#': ''};
 
 /** The full-screen call UI hosted by InCallActivity (always dark, works over the lock screen). */
@@ -40,7 +44,7 @@ export default function InCallRoot() {
 
 function CallScreen() {
   const top = useTopInset();
-  const {ui, audio, ended, recording} = useCallState();
+  const {ui, audio, ended, recording, sure} = useCallState();
   const recorded = useRef(false);
   if (recording) recorded.current = true;
   useEffect(() => {
@@ -52,13 +56,23 @@ function CallScreen() {
     if (phase === 'ringing') recorded.current = false;
   }, [phase]);
 
-  // Nothing left to show: let the activity go.
+  // Nothing left to show: let the activity go. Only once the phone has said that there is no call; until then it is merely slow
+  // to answer (the owner's film of 30 Dec: a live call lost its screen that way). After Call Back the new call gets time to come.
+  const again = useRef(false);
   useEffect(() => {
-    if (!ui && !ended) {
-      const id = setTimeout(() => Native.closeInCall(), 600);
-      return () => clearTimeout(id);
-    }
-  }, [ui, ended]);
+    if (ui) again.current = false;
+    if (!sure || ui || ended) return;
+    let id: ReturnType<typeof setTimeout>;
+    let empty = true;
+    const go = () => closeCallScreen().then(() => {
+      if (empty) id = setTimeout(go, 1000);
+    });
+    id = setTimeout(go, again.current ? AGAIN_MS : EMPTY_MS);
+    return () => {
+      empty = false;
+      clearTimeout(id);
+    };
+  }, [sure, ui, ended]);
 
   return (
     <View style={{flex: 1, backgroundColor: '#061A33'}}>
@@ -72,7 +86,7 @@ function CallScreen() {
             <Active ui={ui} audioRoute={audio?.route ?? ROUTE.EARPIECE} audioMask={audio?.mask ?? 0} muted={audio?.muted ?? false} recording={recording} />
           )
         ) : ended ? (
-          <Ended e={ended} recorded={recorded.current} />
+          <Ended e={ended} recorded={recorded.current} onCallBack={() => void (again.current = true)} />
         ) : null}
       </Appear>
     </View>
