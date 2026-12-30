@@ -1,15 +1,15 @@
 # Testing status
 
-**30 Dec, 06:37 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
+**30 Dec, 06:38 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
 **36 of 49 passed**, 0 failed, 5 repaired and to be tried again, 5 being tested, 3 waiting.
 
-- Now: rec10 is built and runs: soft, switch, lock, opening, then 12 minutes of random use (r10.log). rec9 found one real fault: a flight mode press given up too early on a slow phone; repaired
-- Test version: rec10 (code of 30 Dec, 6:05 am), on one virtual phone
+- Now: rec11 is built, then runs: lock, opening, switch, then 12 minutes of random use (r11.log). Passed already on rec9/rec10: search, app menu, settings, groups, recent apps, list over another app, phone app
+- Test version: rec11 (code of 30 Dec, 6:40 am), on one virtual phone
 
 ## Next steps
 
-1. Results of rec10 (r10.log, stress9.log)
+1. Results of rec11 (r11.log, stress9.log)
 2. All passed: bash scripts/check.sh, start android-apk.yml on this branch, send the owner its link at once
 3. Owner’s yes on the softer look: git apply pending/softer-look.patch, check, send by air update once the new APK is installed
 4. Send the file TESTING.md
