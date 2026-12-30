@@ -42,6 +42,11 @@
        Android hides them otherwise, so that an empty tile stood for them (install-time). -->
   <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="QueryAllPackagesPermission" />
 
+  <!-- The picture behind the home screen as the phone's own wallpaper too, so that nothing else is seen on the way home; and
+       to be awake for the moment that takes, with the screen off (install-time). -->
+  <uses-permission android:name="android.permission.SET_WALLPAPER" />
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+
   <!-- Android 11+ package visibility: lets the launcher see apps that have a launcher icon. -->
   <queries>
     <intent>
@@ -84,7 +89,7 @@
       android:excludeFromRecents="true"
       android:enableOnBackInvokedCallback="true"
       android:exported="false"
-      android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode"
+      android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode|assetsPaths"
       android:windowSoftInputMode="adjustResize" />
 
     <!-- The lock screen, shown over Android's own when the phone is woken. Own task, never in Recents. -->
@@ -97,7 +102,7 @@
       android:showWhenLocked="true"
       android:screenOrientation="portrait"
       android:exported="false"
-      android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode" />
+      android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode|assetsPaths" />
 
     <!-- The swipe from the top of any screen and the lock screen; the user turns it on under Accessibility. -->
     <service

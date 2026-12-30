@@ -71,7 +71,10 @@ test('the app asks for no more than its widgets, the swipe down and the Control 
     'RECEIVE_BOOT_COMPLETED',
     'SCHEDULE_EXACT_ALARM',
     'SET_ALARM',
+    // The home picture as the phone's wallpaper (the owner agreed, 30 Dec). Both are granted on installing.
+    'SET_WALLPAPER',
     'USE_EXACT_ALARM',
+    'WAKE_LOCK',
     'WRITE_SETTINGS',
   ]);
 });

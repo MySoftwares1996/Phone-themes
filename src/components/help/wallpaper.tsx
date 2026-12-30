@@ -96,6 +96,9 @@ export function WallpaperSettings() {
         </View>
       </View>
       <Card icons>
+        {!!LauncherKit?.setPhoneWallpaper && (
+          <SwitchRow title="Also the phone’s wallpaper" subtitle="Seen on the way home. May change the phone’s colours" icon="phone-portrait" tint={TINTS.blue} value={settings.phoneWallpaper} onValueChange={(phoneWallpaper) => update({ phoneWallpaper })} />
+        )}
         <SwitchRow title="Festival looks" subtitle="A greeting and wallpaper on festival days" icon="sparkles" tint={TINTS.purple} value={settings.festivals} onValueChange={(festivals) => update({ festivals })} />
       </Card>
     </>

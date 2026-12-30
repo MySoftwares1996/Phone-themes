@@ -21,12 +21,14 @@ the download link". Fingerprint `23eb5e8e...`. Computer checks only; not tried o
   switches in the phone's quick settings, hundreds of questions a press), `RecentApps.lookAgain` and `window`, `LockScreenActivity.putBack`. An answer that comes when
   things have changed does nothing. Keep it so: `.root`, `rootInActiveWindow`, `getChild`, `find...` and `performAction` never on the main thread.
 - **If it is seen again:** the problem report now has `Home: drawn only after ... ms`, and `Home: not drawn yet, busy with ...` with the very place.
-- **Previewed on 30 Dec, waits for the owner's yes** (nothing is written): the picture of the home screen as the phone's own wallpaper, so that even a late home screen
-  looks right. As shown: the same picture at the same place (`placeOf`, with the home screen's shade), so that only widgets and icons come in; the lock screen
-  stays. Android takes the colours of buttons, switches and the keyboard of some apps from the wallpaper, and `src/pixel/md.ts` does too (themed icons, small
-  pop-ups): from blue `#29638A` to copper `#8D4E2C` in the light look, by Google's own formula; whether ColorOS follows is not known. Meant so: `SET_WALLPAPER` and
-  a native call, so a new APK; set only while the screen is off, as a change of these colours starts the apps' pages anew; it follows the home picture
-  (Day and night, New every hour, a photo, festivals); a switch in Settings, Wallpaper, to turn it off.
+- **The home picture as the phone's own wallpaper** (previewed on 30 Dec; the owner: "Add it and build APK"), in the newest APK: `HomeWallpaper.kt`, `src/wallpaper/phone.ts`, the switch
+  "Also the phone's wallpaper" in Settings, Wallpaper (on from the start). Even a late home screen looks right: the same picture at the same place, only widgets and icons come in.
+  - Set 2.5 seconds after the screen has gone off, once for each picture (`set` beside `key` in the preferences `launcherkit_wallpaper`), not in a call, only while this is the phone's
+    home app. After three refusals it is left alone until there is another picture. The problem report has a line `Wallpaper: ...`.
+  - Android takes the colours of buttons, switches and the keyboard of some apps from the wallpaper, and `src/pixel/md.ts` does too: from blue `#29638A` to copper `#8D4E2C` in the light
+    look, by Google's own formula. Whether ColorOS follows is not known. It starts the pages of all apps anew then; the launcher's own go on (`assetsPaths` in both manifests).
+  - The wallpaper from before cannot be read, and so not be given back: switched off, the last picture stays until the person chooses another.
+  - Computer checks only; not tried on a phone.
 
 ## Names in the Control Center (30 Dec; in the APK of run 52716731643)
 

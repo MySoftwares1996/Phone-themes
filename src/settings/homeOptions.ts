@@ -51,6 +51,8 @@ export type HomeOptions = {
   iconSize: (typeof ICON_SIZES)[number];
   /** Behind the home screen: a choice from `wallpaper/wallpapers`, 'photo' for the photo below, or '' for the theme's own. */
   wallpaper: string;
+  /** The home screen's picture is the phone's own wallpaper too. */
+  phoneWallpaper: boolean;
   /** Another wallpaper and a greeting on festival days. */
   festivals: boolean;
   /** The photo last chosen for the home screen ('' for none): its file on the phone. It stays when another wallpaper is up. */
@@ -96,6 +98,7 @@ export const HOME_DEFAULTS: HomeOptions = {
   replaceRecents: false,
   iconSize: 'medium',
   wallpaper: '',
+  phoneWallpaper: true,
   festivals: true,
   photo: '',
   workScreen: false,
@@ -144,6 +147,7 @@ export function readHomeOptions(saved: Record<string, unknown>): HomeOptions {
     iconSize: one(saved.iconSize, ICON_SIZES, d.iconSize),
     // Saved before there were wallpapers: a photo, when there was one, was what showed.
     wallpaper: typeof saved.photo === 'string' && saved.photo && (saved.wallpaper === 'photo' || saved.wallpaper === undefined) ? 'photo' : (readChoice(saved.wallpaper) ?? d.wallpaper),
+    phoneWallpaper: flag(saved.phoneWallpaper, d.phoneWallpaper),
     festivals: flag(saved.festivals, d.festivals),
     photo: typeof saved.photo === 'string' ? saved.photo : d.photo,
     workScreen: flag(saved.workScreen, d.workScreen),

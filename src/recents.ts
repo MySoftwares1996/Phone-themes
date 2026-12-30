@@ -1,11 +1,11 @@
 import { useSyncExternalStore } from 'react';
-import { AppState, Image } from 'react-native';
+import { AppState } from 'react-native';
 
 import { LauncherKit } from '../modules/launcher-kit';
 import { getOpenedApps } from './openedApps';
 import { shadeOf, type Backdrop } from './scenery';
 import { noted } from './support/errorLog';
-import { PICTURE_TALL, placeOf } from './wallpaper/wallpapers';
+import { layersOf } from './wallpaper/phone';
 
 /**
  * The launcher's own recent apps screen. Android shows a home app neither other apps' screens nor the phone's own
@@ -140,14 +140,8 @@ export const RECENTS_DARK = 0.3;
  * own recents with the same picture, so that nothing flashes.
  */
 export function tellRecentsGround(ground: Backdrop, { width, height }: { width: number; height: number }) {
-  const { picture, photo } = ground;
-  LauncherKit?.setRecentsColors?.([...picture.colors]);
-  if (!LauncherKit?.setRecentsPicture) return;
-  const dark = 1 - (1 - shadeOf(ground)) * (1 - RECENTS_DARK);
-  const at = placeOf(picture, width, height);
-  const layer = (source: number, from: number) =>
-    [Image.resolveAssetSource(source)?.uri ?? '', at.left, at.top + from * at.width, at.width, (PICTURE_TALL - from) * at.width].join('|');
-  LauncherKit.setRecentsPicture(photo ? [photo] : [layer(picture.back, 0), layer(picture.front, picture.cut)], dark);
+  LauncherKit?.setRecentsColors?.([...ground.picture.colors]);
+  LauncherKit?.setRecentsPicture?.(layersOf(ground, width, height), 1 - (1 - shadeOf(ground)) * (1 - RECENTS_DARK));
 }
 
 let askedByPhone = 0;

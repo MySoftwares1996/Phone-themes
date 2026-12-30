@@ -1,0 +1,114 @@
+package expo.modules.launcherkit
+
+import android.app.WallpaperManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.os.SystemClock
+import android.util.Log
+import androidx.core.content.ContextCompat
+import java.util.concurrent.Executors
+
+/**
+ * The picture behind the home screen as the phone's own wallpaper too (Settings, Wallpaper). Android shows that one on the way
+ * home for as long as the home screen has not drawn itself: with the same picture there, only the widgets and icons come in.
+ *
+ * Android takes the colours of its buttons and of many apps from the wallpaper, and starts their pages anew with them (not the
+ * launcher's own: `assetsPaths` in the manifests). So it is changed a moment after the screen has gone off, once for each picture, and never while a call goes on (the screen is
+ * dark at the ear then). The lock screen's own wallpaper is left as it is.
+ */
+object HomeWallpaper {
+  private const val TAG = "PhoneThemes"
+  /** By then the lock screen has come up behind the dark screen. */
+  private const val SETTLED_MS = 2500L
+  private const val MOST_MS = 20_000L
+  /** A phone that refuses is not asked for ever. */
+  private const val MOST_REFUSALS = 3
+
+  private val main = Handler(Looper.getMainLooper())
+  private val worker by lazy { Executors.newSingleThreadExecutor() }
+  private var watching = false
+  @Volatile private var refusals = 0
+
+  private fun prefs(context: Context) = context.getSharedPreferences("launcherkit_wallpaper", Context.MODE_PRIVATE)
+
+  /**
+   * [key]: names the picture; empty where the phone's wallpaper is to be left alone. [layers] and [dark] as in
+   * [RecentsOverride.setPicture]. An air update gives the same picture another address, but not another key.
+   */
+  fun want(context: Context, key: String, layers: List<String>, dark: Double) {
+    val app = context.applicationContext
+    if (key != prefs(app).getString("key", null)) refusals = 0
+    prefs(app).edit().apply {
+      putString("key", key)
+      putString("picture", (listOf(dark.toString()) + layers).joinToString("\n"))
+      // Switched off: whatever hangs there next is the person's. Switched on again, the picture is hung anew.
+      if (key.isEmpty()) remove("set")
+    }.apply()
+    main.post { watch(app) }
+  }
+
+  private fun due(context: Context): String? =
+    prefs(context).getString("key", null)?.takeIf { it.isNotEmpty() && it != prefs(context).getString("set", null) && refusals < MOST_REFUSALS }
+
+  private fun watch(context: Context) {
+    if (watching || due(context) == null) return
+    watching = runCatching {
+      ContextCompat.registerReceiver(context, object : BroadcastReceiver() {
+        override fun onReceive(from: Context?, intent: Intent?) = dark(context)
+      }, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
+    }.isSuccess
+  }
+
+  /** The mark of what is to be done with the screen off. */
+  private val HANGS = Any()
+
+  private fun dark(context: Context) {
+    if (due(context) == null) return
+    // The phone would fall asleep before that, and go on with it as it is woken.
+    val awake = runCatching {
+      context.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "phonethemes:wallpaper").apply { setReferenceCounted(false); acquire(MOST_MS) }
+    }.getOrNull()
+    fun done() { runCatching { awake?.release() } }
+    main.removeCallbacksAndMessages(HANGS)
+    main.postAtTime({ if (mayHang(context)) worker.execute { hang(context); done() } else done() }, HANGS, SystemClock.uptimeMillis() + SETTLED_MS)
+  }
+
+  /** The screen is still off, nobody is on the phone, and this is the phone's home screen. */
+  private fun mayHang(context: Context) =
+    context.getSystemService(PowerManager::class.java)?.isInteractive == false && !LockScreenActivity.inCall(context) && isHome(context)
+
+  private fun isHome(context: Context) = runCatching {
+    context.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == context.packageName
+  }.getOrDefault(false)
+
+  private fun hang(context: Context) {
+    val key = due(context) ?: return
+    // Held sideways, the picture would be measured across: the next time, then.
+    if (context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) return
+    val set = runCatching {
+      val phone = WallpaperManager.getInstance(context)
+      check(phone.isWallpaperSupported && phone.isSetWallpaperAllowed) { "not allowed" }
+      val picture = checkNotNull(RecentsOverride.drawn(context, prefs(context).getString("picture", "").orEmpty().lines(), 1)) { "no picture" }
+      try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) phone.setBitmap(picture, null, false, WallpaperManager.FLAG_SYSTEM) else phone.setBitmap(picture)
+      } finally {
+        picture.recycle()
+      }
+    }
+    set.onSuccess {
+      prefs(context).edit().putString("set", key).apply()
+      Log.w(TAG, "Wallpaper: the phone's own is ${key.substringBefore('|')} now")
+    }.onFailure {
+      refusals++
+      Log.w(TAG, "Wallpaper: not set (${it.javaClass.simpleName}: ${it.message?.take(80)})")
+    }
+  }
+}

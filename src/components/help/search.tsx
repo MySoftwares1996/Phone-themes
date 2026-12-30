@@ -31,7 +31,7 @@ const MOVEMENT = 'Movement and touch';
 
 /** What Settings holds and the words a person might type for it. */
 const ENTRIES: (Entry | Here)[] = [
-  { title: 'Wallpaper', words: 'background photo picture day night festival', page: 'wallpaper', icon: 'image', tint: TINTS.cyan },
+  { title: 'Wallpaper', words: 'background photo picture day night festival phone colours colors', page: 'wallpaper', icon: 'image', tint: TINTS.cyan },
   { title: 'Themes', words: 'colours colors style look', page: 'themes', icon: 'color-palette', tint: TINTS.purple },
   { title: 'Light or dark', words: 'appearance mode automatic', here: () => <LightOrDark /> },
   { title: 'Movement and touch', words: 'animation smooth soft slow fast speed quick', page: 'movement', icon: 'sparkles', tint: TINTS.pink },

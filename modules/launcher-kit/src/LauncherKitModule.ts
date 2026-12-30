@@ -82,6 +82,11 @@ declare class LauncherKitModule extends NativeModule<{
    * dp for each picture, only the address for one that fills the screen; `dark`: how much black lies over them.
    */
   setRecentsPicture?(layers: string[], dark: number): void;
+  /**
+   * The picture behind the home screen, to be the phone's own wallpaper too: set the next time the screen goes off, once for
+   * each `key`. An empty key leaves the phone's wallpaper alone. `layers` and `dark` as in setRecentsPicture.
+   */
+  setPhoneWallpaper?(key: string, layers: string[], dark: number): void;
   /** The launcher's recent apps are drawn: lifts the cover that hid the change. */
   recentsShown?(): void;
   hasUsageAccess?(): boolean;

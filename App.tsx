@@ -40,6 +40,7 @@ import { closeAppMenu } from './src/appMenu';
 import { Recents } from './src/components/Recents';
 import { makeDialerReady } from './src/dialer/ready';
 import { watchPhoneRecents } from './src/phoneRecents';
+import { tellPhoneWallpaper } from './src/wallpaper/phone';
 import { hideRecentsForHome, showRecentsForPhone, tellRecentsGround, useRecentsOpen } from './src/recents';
 import { runBackLayer } from './src/backStack';
 import { front } from './src/dialer/native';
@@ -119,6 +120,7 @@ function HomeScreen() {
   }, [settings.replaceRecents]);
   useEffect(() => watchPhoneRecents(settings.replaceRecents), [settings.replaceRecents]);
   useEffect(() => tellRecentsGround({ picture, photo }, Dimensions.get('window')), [picture, photo]);
+  useEffect(() => tellPhoneWallpaper(settings.phoneWallpaper ? { picture, photo } : null, Dimensions.get('window')), [picture, photo, settings.phoneWallpaper]);
   const { homeHandlers, drawer } = useHomeSheets({
     onPanel: openPanel,
     drawerOn: settings.appDrawer,

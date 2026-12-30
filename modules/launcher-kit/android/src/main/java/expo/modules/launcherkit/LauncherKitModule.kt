@@ -607,6 +607,10 @@ class LauncherKitModule : Module() {
       RecentsOverride.setPicture(context, layers, dark)
     }
 
+    Function("setPhoneWallpaper") { key: String, layers: List<String>, dark: Double ->
+      HomeWallpaper.want(context, key, layers, dark)
+    }
+
     Function("recentsShown") {
       RecentsOverride.uncover()
     }

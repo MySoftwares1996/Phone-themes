@@ -97,7 +97,7 @@ object RecentsOverride {
     if (of == groundOf) return
     groundOf = of
     worker.execute {
-      val made = runCatching { drawn(context, of.lines()) }.onFailure { Log.w("PhoneThemes", "recents: no picture (${it.javaClass.simpleName})") }.getOrNull()
+      val made = runCatching { drawn(context, of.lines(), 2) }.onFailure { Log.w("PhoneThemes", "recents: no picture (${it.javaClass.simpleName})") }.getOrNull()
       val small = made?.let { runCatching { softened(it, 8, 5) }.getOrNull() }
       // The large one is only for a list that is drawn in JavaScript.
       val large = made?.takeUnless { RecentApps.works(context) }
@@ -111,8 +111,8 @@ object RecentsOverride {
     }
   }
 
-  /** At half size, which is enough for a moment and takes little memory. */
-  private fun drawn(context: Context, lines: List<String>): Bitmap? {
+  /** [part] 2: at half size, which is enough for a moment and takes little memory. 1: as large as the screen. */
+  internal fun drawn(context: Context, lines: List<String>, part: Int): Bitmap? {
     val metrics = context.resources.displayMetrics
     val screen = context.getSystemService(WindowManager::class.java).let {
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) it.maximumWindowMetrics.bounds else Rect(0, 0, metrics.widthPixels, metrics.heightPixels)
@@ -124,9 +124,9 @@ object RecentsOverride {
       Layer(parts[0], if (n.size < 4) null else Rect((n[0] * d).toInt(), (n[1] * d).toInt(), ((n[0] + n[2]) * d).toInt(), ((n[1] + n[3]) * d).toInt()))
     }
     if (layers.isEmpty()) return null
-    val made = Bitmap.createBitmap(screen.width() / 2, screen.height() / 2, Bitmap.Config.ARGB_8888)
+    val made = Bitmap.createBitmap(screen.width() / part, screen.height() / part, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(made)
-    canvas.scale(0.5f, 0.5f)
+    canvas.scale(1f / part, 1f / part)
     val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     for (layer in layers) {
       val half = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -147,6 +147,7 @@ object RecentsOverride {
       picture.recycle()
     }
     canvas.drawColor(Color.argb((255 * (lines[0].toFloatOrNull() ?: 0f)).toInt().coerceIn(0, 255), 0, 0, 0))
+    if (part == 1) return made
     // Its light words and cards come over it: colours enough at half the memory.
     return made.copy(Bitmap.Config.RGB_565, false) ?: made
   }
