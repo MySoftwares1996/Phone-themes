@@ -5,6 +5,25 @@ patches: `git apply pending/<name>.patch`, then delete the file.
 
 Nothing is parked at the moment.
 
+## An empty blue screen on the way home (owner's film of 30 Dec, 2:00 pm) - in the code, in no APK yet
+
+Owner: "Fix the blue screen when going home from Settings". Native code: it needs a new APK (fingerprint `23eb5e8e...`), and the owner has not been
+heard on that yet. Computer checks only; not tried on a phone.
+
+- **What the blue is:** the phone's own wallpaper, `#1E2A3A` to `#2E4057` to `#4F6D7A` from top to foot. That is "Slate" of the launcher's first versions, which
+  set it as the phone's wallpaper; it was never set back when that feature was taken out (`ebd8c47`). It is seen whenever an app has gone and the
+  home screen has not drawn itself yet.
+- **Why it stood for 1.9 seconds:** from 61.05 to 62.65 s nothing of the launcher was drawn, neither the home screen nor the clock in the pill. At 61.26 s a finger had
+  touched the phone's side bar. `TopSwipe` asks at every change of windows, and six times more in the three seconds after it, whether a large system window is
+  Android's panel. It asked the side bar itself, on the thread that draws, and that app answers only when it has finished opening: the side bar and the home
+  screen came in the same picture of the film. Worked out from the film and the code; no log of the phone was at hand.
+- **What was done:** windows are asked on a thread of their own, in all places where they were asked on the drawing one: `TopSwipe.ask`, `QuickTap.ask` (the
+  switches in the phone's quick settings, hundreds of questions a press), `RecentApps.lookAgain` and `window`, `LockScreenActivity.putBack`. An answer that comes when
+  things have changed does nothing. Keep it so: `.root`, `rootInActiveWindow`, `getChild`, `find...` and `performAction` never on the main thread.
+- **If it is seen again:** the problem report now has `Home: drawn only after ... ms`, and `Home: not drawn yet, busy with ...` with the very place.
+- **Not done, the owner's to decide:** the phone's wallpaper could be made the picture of the home screen, so that even a late home screen looks right. Android takes
+  the colours of the whole phone (and of the widgets here, `src/pixel/md.ts`) from the wallpaper, so these would change with it.
+
 ## Names in the Control Center (30 Dec; in the APK of run 52716731643)
 
 `Names.kt` reads them, `src/controlcenter/names.ts` asks for what Android wants allowed. The network's name is read once for each network
@@ -26,7 +45,7 @@ switch the phone's list off. **Not tried on a phone:**
 - `recentsTune` by air update: `focus`, `cover`, `ready` (false: without it), `look` (ms until the picture goes if nothing is known).
 - In a problem report: `recents: the strip at the foot hears a finger`, `the phone took the finger … ms after it came down`, `the home
   screen went without a finger on it: …`. They tell which of the two it is, and which sign comes first.
-- Also in the film, open: on the way home out of the phone's Settings an empty blue screen stood for 1.7 seconds, while the old Stop was still busy.
+- Also in the film: an empty blue screen on the way home out of the phone's Settings. See "An empty blue screen on the way home".
 
 ## Also in the APK of run 52716731643 (30 Dec, 2:40 pm; approved by the owner: "if apk is required you should start apk build")
 

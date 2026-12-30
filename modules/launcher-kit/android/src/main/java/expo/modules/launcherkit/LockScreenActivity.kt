@@ -27,6 +27,7 @@ import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
 import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnabled
 import com.facebook.react.defaults.DefaultReactActivityDelegate
+import java.util.concurrent.Executors
 
 /**
  * The launcher's lock screen (JS component "lockscreen"). Android lets no app replace its secure lock, so this shows
@@ -268,15 +269,11 @@ class LockScreenActivity : ReactActivity() {
       return maker && listOf("camera", "call", "dialer", "clock", "alarm", "phone").none { p.contains(it) }
     }
 
-    private fun putBack(app: Context) {
-      val service = LockScreenService.instance ?: return
-      val awake = app.getSystemService(PowerManager::class.java)?.isInteractive == true
-      val locked = app.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
-      // Not locked at all, or no more: there is nothing to watch over.
-      if (awake && !locked) guards = false
-      if (!awake || !locked || current?.resumed == true || current?.unlocking == true) return
-      // Somebody is calling: that comes first, whoever shows it.
-      if (rings(app)) return
+    /** What is in front of the locked phone. [stays]: nothing is to come over that. */
+    private class InFront(val name: String?, val stays: Boolean, val app: Boolean)
+
+    /** On [eyes]. */
+    private fun inFront(service: LockScreenService): InFront {
       val root = runCatching { service.rootInActiveWindow }.getOrNull()
       val front = root?.packageName?.toString()
       if (front != null && !isPhoneOwn(front)) {
@@ -284,12 +281,44 @@ class LockScreenActivity : ReactActivity() {
         val seen = runCatching {
           service.windows.any { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.root?.packageName?.toString() == front }
         }.getOrDefault(true)
-        if (seen) {
-          bareSince = 0L
-          return
+        if (seen) return InFront(front, stays = true, app = true)
+      }
+      return InFront(front, stays = runCatching { asksForPin(root) }.getOrDefault(false), app = false)
+    }
+
+    /** The windows answer for themselves, and may take their time: they are asked here, so that the launcher goes on being drawn. */
+    private val eyes by lazy { Executors.newSingleThreadExecutor() }
+    private var asking = false
+
+    private fun putBack(app: Context) {
+      val service = LockScreenService.instance ?: return
+      if (!mayComeBack(app)) return
+      if (asking) {
+        main.postDelayed({ putBack(app) }, 450L)
+        return
+      }
+      asking = true
+      eyes.execute {
+        val front = inFront(service)
+        main.post {
+          asking = false
+          if (front.app) bareSince = 0L
+          // Woken, unlocked or rung meanwhile.
+          if (!front.stays && mayComeBack(app)) comesBack(app, service, front.name)
         }
       }
-      if (runCatching { asksForPin(root) }.getOrDefault(false)) return
+    }
+
+    private fun mayComeBack(app: Context): Boolean {
+      val awake = app.getSystemService(PowerManager::class.java)?.isInteractive == true
+      val locked = app.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
+      // Not locked at all, or no more: there is nothing to watch over.
+      if (awake && !locked) guards = false
+      // Somebody is calling: that comes first, whoever shows it.
+      return awake && locked && current?.resumed != true && current?.unlocking != true && !rings(app)
+    }
+
+    private fun comesBack(app: Context, service: LockScreenService, front: String?) {
       val now = SystemClock.uptimeMillis()
       if (inCall(app) && !callLeft()) {
         // The theme's own is there, or on its way. Another app's may take a moment to come up as the phone wakes.
