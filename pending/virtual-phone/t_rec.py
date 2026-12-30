@@ -202,7 +202,7 @@ def lock():
     try:
         for turn in (1,2):
             sh('input keyevent KEYCODE_SLEEP'); time.sleep(12); sh('input keyevent KEYCODE_WAKEUP'); r=changes(30,4); [b.add(im,f'{turn}. wake {t:.1f}s') for t,im in pick(r,7)]; says('LockScreenActivity' in top(),f'{turn}. the lock screen is in front',top()); im=r[-1][1]; says(light(im,X,130,60)>8,'its clock is there',round(light(im,X,130,60)))
-            im=look(); sh(f'input swipe {X*3} {650*3} {X*3} {200*3} 250'); asked=until(lambda: far(im,look()),40); says(asked,f'{turn}. one quick swipe up asks for the PIN'); time.sleep(5); b.add(look(),'swiped up'); sh('input text 1234; input keyevent KEYCODE_ENTER'); r=changes(26,5); [b.add(im,f'unlocked {t:.1f}s') for t,im in pick(r,6)]
+            im=look(); sh('input motionevent DOWN %d %d; input motionevent MOVE %d %d; input motionevent UP %d %d'%(X*3,650*3,X*3,200*3,X*3,200*3)); asked=until(lambda: far(im,look()) and 'ouncerShowing=true' in sh('dumpsys window | grep -i bouncer; dumpsys activity service SystemUIService 2>/dev/null | grep -i BouncerShowing'),40); says(asked,f'{turn}. one quick swipe up asks for the PIN'); time.sleep(5); b.add(look(),'swiped up'); sh('input text 1234; input keyevent KEYCODE_ENTER'); r=changes(26,5); [b.add(im,f'unlocked {t:.1f}s') for t,im in pick(r,6)]
             until(lambda: 'MainActivity' in top(),25); time.sleep(6); im=b.add(look(),'home'); says('MainActivity' in top() and not far(a0,im),f'{turn}. home comes forward, as bright as before',top())
     finally:
         # The parts after this one need a phone that is open.
