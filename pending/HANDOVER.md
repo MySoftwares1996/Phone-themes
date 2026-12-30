@@ -36,8 +36,7 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
   once, no grey band over an app, no charging sign in the bar at 100 %; and the advanced Android features (apps open out of
   their icon, blur that comes and goes, the swipe back followed by the centres, ticks of the motor, the highest screen
   speed).
-- Preview of all screens, softer: made on 30 December, see “Look of the whole app” below; nothing of it ships before the
-  owner's yes.
+- **Rule of the owner since 30 December:** every change first as a preview, then their yes, then the code. No virtual phone any more (see `AGENTS.md`).
 
 ## Checked
 
@@ -57,7 +56,7 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
 - Earlier the same day: the battery's number inside and outside, the icons, their number, none, the three sizes, the five
   heights, the speed off, both pages; the pill with every kind of running thing, its card and its buttons.
 
-## Still to check, on the virtual phone
+## Not tried on the virtual phone
 
 Nothing that has to be done. `.github/emulator/run.sh` as a whole would take hours here; the parts that matter are in the scripts below.
 Not tried by themselves: an app opened from the App Library, the search and Recent apps (the same code as
@@ -118,8 +117,5 @@ Set `S` to a folder outside the project, copy `pending/virtual-phone/` into it a
 
 - **Calls**: the owner said yes to the preview (`pending/preview/calls`). The APK with everything pending is run 52667002171, fingerprint `67708db945187486cdca77d42dee8c4edb444c50`. From the time the owner has installed it, air updates go to that one.
 - **"Swipe up to unlock"**: the owner chose A, two arrows (`src/lockscreen/SwipeHint.tsx`). It is in the code, but not in that APK: it goes out with the next air update, on the owner's word.
-- **Look of the whole app** (30 Dec): the preview is made and waits for the owner's answer ("yes to all", or the numbers that are not wanted). Page: https://claude.ai/artifact/TP4ZjJNSgGNSUqVWMsj3xP (private to the owner). Nothing of it is in the app: the code is `pending/softer-look-2.patch` (made on `37a72f5`, `git apply` it), the page's sources are in `pending/preview/softer-2`.
-  - The numbers: 1 small words larger (nothing under 12), 2 small buttons easier to hit (`src/design/useReach.ts`), 3 everything gives under the finger (`useGive.ts`), 4 calmer movement (`pace.ts`, soft 0.85), 5 rounder shapes, 6 no hard white lines, 7 warm glass, 8 calmer Settings, 9 calmer Phone app (with room for the people who match over the keypad: in the current version that row is cut off on a screen 792 dp tall).
-  - JavaScript only: the fingerprint stays `e81400cb…`, so an air update is enough for the APK of 30 December.
-  - Types and lint are clean. 10 of the 613 tests fail on it and were looked at one by one: they hold the old sizes, colours and spring numbers, or wait too short for the calmer pace (these pass with the old one). Bring them to the new numbers together with the yes.
-  - Recent apps is drawn in Kotlin and is not part of it. Not tried on a phone or a virtual phone yet, only in the browser.
+- **Look of the whole app** (30 Dec): the owner answered "yes to all, then send the air update". All nine numbers are in the code (commit `dd0518d`): 1 small words larger (nothing under 12), 2 small buttons easier to hit (`src/design/useReach.ts`), 3 everything gives under the finger (`useGive.ts`), 4 calmer movement (`pace.ts`, soft 0.85), 5 rounder shapes, 6 no hard white lines, 7 warm glass, 8 calmer Settings, 9 calmer Phone app. JavaScript only: the fingerprint stays `e81400cb…`. Recent apps is drawn in Kotlin and was not part of it.
+  - The preview page stays for comparison: https://claude.ai/artifact/TP4ZjJNSgGNSUqVWMsj3xP (private to the owner), its sources are in `pending/preview/softer-2`: the real screens of the app in a browser, a good start for the next preview.
