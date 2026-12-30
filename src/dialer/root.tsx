@@ -1,6 +1,7 @@
 import React, {useEffect} from 'react';
 import {KeyboardAvoidingView, View} from 'react-native';
-import {SafeAreaProvider, useSafeAreaInsets} from 'react-native-safe-area-context';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {SafeArea} from '../design/SafeArea';
 import App from './App';
 import InCallRoot from './incall/InCall';
 import {ErrorBoundary} from './components/ErrorBoundary';
@@ -25,25 +26,25 @@ export function DialerRoot(props: {dial?: string; tab?: number}) {
   // The strip under the app, in its own colour.
   const {bg} = useTheme();
   return (
-    <SafeAreaProvider>
+    <SafeArea>
       <Frame color={bg}>
         <ErrorBoundary>
           <App {...props} />
         </ErrorBoundary>
       </Frame>
-    </SafeAreaProvider>
+    </SafeArea>
   );
 }
 
 /** InCallActivity's screen ("InCall"). */
 export function CallRoot() {
   return (
-    <SafeAreaProvider>
+    <SafeArea>
       <Frame color="#061A33">
         <ErrorBoundary>
           <InCallRoot />
         </ErrorBoundary>
       </Frame>
-    </SafeAreaProvider>
+    </SafeArea>
   );
 }

@@ -9,10 +9,11 @@ import { DialerRoot } from '../../src/dialer/root';
 
 const native = () => (jest.requireMock('expo') as { calls: Map<string, jest.Mock> }).calls;
 
-jest.mock('react-native-safe-area-context', () => ({
-  SafeAreaProvider: ({ children }: { children: unknown }) => children,
-  useSafeAreaInsets: () => ({ top: 24, bottom: 16, left: 0, right: 0 }),
-}));
+jest.mock('react-native-safe-area-context', () => {
+  const { createContext, useContext } = jest.requireActual('react');
+  const SafeAreaInsetsContext = createContext({ top: 24, bottom: 16, left: 0, right: 0 });
+  return { SafeAreaInsetsContext, SafeAreaProvider: ({ children }: { children: unknown }) => children, useSafeAreaInsets: () => useContext(SafeAreaInsetsContext) };
+});
 jest.mock('../../src/dialer/data', () => {
   const real = jest.requireActual('../../src/dialer/data');
   return { ...real, useData: () => ({ ...real.useData(), reload: () => {} }) };

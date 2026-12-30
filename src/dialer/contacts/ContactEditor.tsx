@@ -15,7 +15,7 @@ import {
   Account, ContactForm, DEFAULT_TYPE, MultiItem, MultiKey, NameFields, TYPES, complete, displayNameOf, emptyForm, hasContent,
   normalizeEventDate, toSaveJson, typeName,
 } from '../logic/contactForm';
-import {topInset} from '../components/insets';
+import {useTopInset} from '../components/insets';
 
 const MULTI_UI: {key: MultiKey; icon: IconName; add: string; placeholder: string; keyboard?: KeyboardTypeOptions; multiline?: boolean}[] = [
   {key: 'phones', icon: 'phone', add: 'add phone', placeholder: 'Phone', keyboard: 'phone-pad'},
@@ -40,6 +40,7 @@ export function ContactEditor({
   const {reload} = useData();
   const isNew = contactId == null;
   const nextId = useRef(-2);
+  const top = useTopInset();
   const [original, setOriginal] = useState<ContactForm | null>(null);
   const [form, setForm] = useState<ContactForm | null>(isNew ? complete(emptyForm(number)) : null);
   const [dirty, setDirty] = useState(false);
@@ -185,7 +186,7 @@ export function ContactEditor({
 
   return (
     <View style={{flex: 1}}>
-      <View style={{paddingTop: topInset() + 6, paddingHorizontal: 12, paddingBottom: 8, flexDirection: 'row', alignItems: 'center'}}>
+      <View style={{paddingTop: top + 6, paddingHorizontal: 12, paddingBottom: 8, flexDirection: 'row', alignItems: 'center'}}>
         <Button kind="glass" size="small" label="Cancel" onPress={cancel} style={{minWidth: 84}} />
         <Text style={{flex: 1, textAlign: 'center', color: t.text, fontSize: 17, fontWeight: '700'}} accessibilityRole="header">
           {isNew ? 'New Contact' : 'Edit Contact'}

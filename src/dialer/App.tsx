@@ -14,7 +14,7 @@ import {Icon} from './components/Icon';
 import {Tap} from './components/Tap';
 import {BarTab, useGlassBar} from './components/GlassBar';
 import {Aurora, IconBtn, LargeTitle} from './components/ui';
-import {topInset} from './components/insets';
+import {useTopInset} from './components/insets';
 import {ContactUIProvider, useContactUI} from './contacts/ContactUI';
 import {FavouritesScreen as FavouritesBase} from './screens/Favourites';
 import {RecentsScreen as RecentsBase} from './screens/Recents';
@@ -86,6 +86,7 @@ function Main({dial, tab}: LaunchProps) {
   const peopleCount = useMemo(() => new Set(contacts.map(c => c.contactId)).size, [contacts]);
   const {width} = useWindowDimensions();
   const initialTab = dial ? TAB.KEYPAD : tab != null && tab >= 0 && tab <= TAB.KEYPAD ? tab : TAB.RECENTS;
+  const top = useTopInset();
   const [current, setCurrent] = useState(initialTab);
   const [visited, setVisited] = useState<Set<number>>(() => new Set([initialTab]));
   const initialSettings = settingsFor(tab);
@@ -198,7 +199,6 @@ function Main({dial, tab}: LaunchProps) {
     }
   };
 
-  const top = topInset();
   return (
     <View style={{flex: 1, backgroundColor: t.bg}}>
       <Aurora />

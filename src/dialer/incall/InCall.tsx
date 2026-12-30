@@ -11,7 +11,7 @@ import {formatNumber, isBlankNumber} from '../logic/dial';
 import {initialsOf, nameAndPlace} from '../logic/contactForm';
 import {Icon, IconName} from '../components/Icon';
 import {Tap} from '../components/Tap';
-import {topInset} from '../components/insets';
+import {useTopInset} from '../components/insets';
 import {ActionSheet, Confirm, Grad, RoundBtn, Sheet} from '../components/ui';
 import {BarWords} from '../../design/BarWords';
 import {CRYSTAL} from '../../design/crystal';
@@ -39,6 +39,7 @@ export default function InCallRoot() {
 }
 
 function CallScreen() {
+  const top = useTopInset();
   const {ui, audio, ended, recording} = useCallState();
   const recorded = useRef(false);
   if (recording) recorded.current = true;
@@ -63,7 +64,7 @@ function CallScreen() {
     <View style={{flex: 1, backgroundColor: '#061A33'}}>
       <BarWords of="incall" />
       <Sky />
-      <Appear style={{flex: 1, paddingTop: topInset()}}>
+      <Appear style={{flex: 1, paddingTop: top}}>
         {ui ? (
           ui.state === CALL_STATE.RINGING ? (
             <Ringing ui={ui} />

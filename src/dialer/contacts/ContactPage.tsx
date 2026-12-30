@@ -6,7 +6,7 @@ import {Text} from '../../design/systemFont';
 import {ActionSheet, Confirm, Glass, Grad, Poster, RoundBtn, SheetAction} from '../components/ui';
 import {Icon, IconName} from '../components/Icon';
 import {CallTypeIcon} from '../components/CallTypeIcon';
-import {topInset} from '../components/insets';
+import {useTopInset} from '../components/insets';
 import {Tap} from '../components/Tap';
 import {useData} from '../data';
 import {useDial} from '../dialing';
@@ -40,6 +40,7 @@ export function ContactPage({route, onBack}: {route: PageRoute; onBack: () => vo
   const {call} = useDial();
   const needs = useNeedsDefault();
   const contactId = route.kind === 'contact' ? route.contactId : null;
+  const top = useTopInset();
   const [form, setForm] = useState<ContactForm | null>(null);
   const [apps, setApps] = useState<ContactApp[]>([]);
   const [recs, setRecs] = useState<RecordingFile[]>([]);
@@ -294,7 +295,7 @@ export function ContactPage({route, onBack}: {route: PageRoute; onBack: () => vo
       <Animated.View
         pointerEvents="none"
         style={{
-          position: 'absolute', top: 0, left: 0, right: 0, height: topInset() + 54, backgroundColor: t.bg, justifyContent: 'flex-end', paddingBottom: 14,
+          position: 'absolute', top: 0, left: 0, right: 0, height: top + 54, backgroundColor: t.bg, justifyContent: 'flex-end', paddingBottom: 14,
           borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.line,
           opacity: scrollY.interpolate({inputRange: [posterH - 150, posterH - 90], outputRange: [0, 1], extrapolate: 'clamp'}),
         }}>
@@ -302,7 +303,7 @@ export function ContactPage({route, onBack}: {route: PageRoute; onBack: () => vo
       </Animated.View>
 
       {/* Back and Edit float over the poster. */}
-      <View pointerEvents="box-none" style={{position: 'absolute', top: topInset() + 6, left: 12, right: 12, flexDirection: 'row', justifyContent: 'space-between'}}>
+      <View pointerEvents="box-none" style={{position: 'absolute', top: top + 6, left: 12, right: 12, flexDirection: 'row', justifyContent: 'space-between'}}>
         <Tap onPress={onBack} accessibilityRole="button" accessibilityLabel="Back" scaleTo={0.9}>
           <View style={{width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center'}}>
             <Icon name="back" size={22} color={white} strokeWidth={2.4} />
