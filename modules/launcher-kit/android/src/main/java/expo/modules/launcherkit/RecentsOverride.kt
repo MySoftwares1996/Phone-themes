@@ -101,7 +101,13 @@ object RecentsOverride {
       val small = made?.let { runCatching { softened(it, 8, 5) }.getOrNull() }
       // The large one is only for a list that is drawn in JavaScript.
       val large = made?.takeUnless { RecentApps.works(context) }
-      main.post { if (groundOf == of) { ground = large; softly = small } }
+      main.post {
+        if (groundOf != of) return@post
+        ground = large
+        softly = small
+        // Not to be read just now: the next time it is wanted it is tried again.
+        if (made == null) groundOf = null
+      }
     }
   }
 

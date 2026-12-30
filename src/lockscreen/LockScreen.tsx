@@ -16,7 +16,6 @@ import {
   AppState,
   BackHandler,
   Image,
-  PanResponder,
   ScrollView,
   StyleSheet,
   View,
@@ -25,6 +24,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { dragging } from '../design/dragging';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BarWords } from '../design/BarWords';
 import { feel } from '../design/feel';
@@ -448,7 +448,7 @@ function MovableWidgets({ place, onMove, children }: { place: WidgetPlace; onMov
   const [y] = useState(() => new Animated.Value(0));
   const pan = useMemo(() => {
     const back = () => Animated.spring(y, { ...soft(12), ...RESTS, toValue: 0 }).start();
-    return PanResponder.create({
+    return dragging({
       onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dy) > 8 && Math.abs(g.dy) > Math.abs(g.dx),
       onPanResponderMove: (_e, g) => y.setValue(g.dy),
       onPanResponderRelease: (_e, g) => {
@@ -574,16 +574,18 @@ function SwipeAway({ children, onClear, enabled }: { children: ReactNode; onClea
   // The lock screen redraws while a finger is down.
   const cleared = useLatest(onClear);
   const pan = useMemo(() => {
-    return PanResponder.create({
+    return dragging({
       onMoveShouldSetPanResponder: (_e, g) => enabled && Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
       onPanResponderTerminationRequest: () => false,
       onPanResponderMove: (_e, g) => x.setValue(g.dx),
       onPanResponderRelease: (_e, g) => {
-        if (Math.abs(g.dx) > width * 0.3 || Math.abs(g.vx) > 0.9) {
+        const side = g.dx < 0 ? -1 : 1;
+        const speed = side * g.vx;
+        // Flicked back at the end, it stays.
+        if ((side * g.dx > width * 0.3 && speed > -0.4) || (speed > 0.9 && side * g.dx > 24)) {
           feel('past');
-          const side = g.dx < 0 ? -1 : 1;
           // On with the finger's own speed; cleared as it is out of sight, not when the last pixel has come to rest.
-          Animated.spring(x, { ...soft(10), restDisplacementThreshold: width * 0.12, restSpeedThreshold: 1e6, toValue: side * width * 1.1, velocity: side * Math.max(0, side * g.vx) * 1000 }).start(() => cleared());
+          Animated.spring(x, { ...soft(10), restDisplacementThreshold: width * 0.12, restSpeedThreshold: 1e6, toValue: side * width * 1.1, velocity: side * Math.max(0, speed) * 1000 }).start(() => cleared());
         } else back();
       },
       onPanResponderTerminate: back,
@@ -1093,7 +1095,7 @@ function LockPage({
   const threshold = height * 0.18;
   const pan = useMemo(
     () =>
-      PanResponder.create({
+      dragging({
         onMoveShouldSetPanResponder: (_e, g) =>
           !preview && ((g.dy < -8 && Math.abs(g.dy) > Math.abs(g.dx) && !finger.holds()) || (g.dx < -14 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5)),
         onPanResponderMove: (_e, g) => {

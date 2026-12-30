@@ -6,12 +6,12 @@ import {
   Animated,
   AppState,
   FlatList,
-  PanResponder,
   StyleSheet,
   View,
   useWindowDimensions,
   type GestureResponderHandlers,
 } from 'react-native';
+import { dragging } from '../design/dragging';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { Text } from '../design/systemFont';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -76,7 +76,7 @@ class TopOfListGesture {
   private rests = true;
 
   constructor() {
-    this.handlers = PanResponder.create({
+    this.handlers = dragging({
       onMoveShouldSetPanResponderCapture: (_, g) =>
         this.atTop && g.dy < -8 && Math.abs(g.dy) > Math.abs(g.dx),
       onPanResponderMove: (_, g) => this.list?.scrollToOffset({ offset: Math.max(0, -g.dy), animated: false }),
@@ -226,6 +226,8 @@ export const AppDrawer = memo(function AppDrawer({ open, controller, blurTarget,
     const to = (values: number[]) => box.value.interpolate({ inputRange: [0, 1], outputRange: values, extrapolate: 'clamp' });
     return { opacity: to([1, 0.12]), transform: [{ scale: to([1, 0.93]) }] };
   }, [box.value]);
+  // The clock's own strip goes while a group is open: it would lie lighter over the shade.
+  const shown = useMemo(() => box.value.interpolate({ inputRange: [0, 1], outputRange: [1, 0], extrapolate: 'clamp' }), [box.value]);
   // The last app of the open group was moved away: back to the groups.
   if (groupName !== null && groups.length > 0 && !group) {
     setGroupName(null);
@@ -307,10 +309,12 @@ export const AppDrawer = memo(function AppDrawer({ open, controller, blurTarget,
             )}
             {searchOnTop && (
               <Animated.View style={[{ paddingTop: insets.top + space.sm, paddingHorizontal: space.lg }, unfold.search]}>
-                <Pressable accessibilityRole="search" accessibilityLabel="Search apps and web" onPress={onSearch} style={styles.libraryPill}>
-                  <Ionicons name="search" size={18} color="rgba(255,255,255,0.7)" />
-                  <Text style={styles.libraryText}>App Library</Text>
-                </Pressable>
+                <Animated.View style={behind} importantForAccessibility={popup ? 'no-hide-descendants' : 'auto'}>
+                  <Pressable accessibilityRole="search" accessibilityLabel="Search apps and web" onPress={onSearch} style={styles.libraryPill}>
+                    <Ionicons name="search" size={18} color="rgba(255,255,255,0.7)" />
+                    <Text style={styles.libraryText}>App Library</Text>
+                  </Pressable>
+                </Animated.View>
               </Animated.View>
             )}
             {available ? (
@@ -350,12 +354,13 @@ export const AppDrawer = memo(function AppDrawer({ open, controller, blurTarget,
             )}
             {seamless && (
               <>
-                <LinearGradient
-                  pointerEvents="none"
-                  colors={[edge(0, 0.97), edge(0, 0.85), edge(0, 0)]}
-                  locations={[0, (lip + fade * 0.55) / (lip + fade), 1]}
-                  style={[styles.fadeTop, { top: -lip, height: lip + fade }]}
-                />
+                <Animated.View pointerEvents="none" style={[styles.fadeTop, { top: -lip, height: lip + fade }, { opacity: shown }]}>
+                  <LinearGradient
+                    colors={[edge(0, 0.97), edge(0, 0.85), edge(0, 0)]}
+                    locations={[0, (lip + fade * 0.55) / (lip + fade), 1]}
+                    style={StyleSheet.absoluteFill}
+                  />
+                </Animated.View>
                 {!popup && (
                   <LinearGradient pointerEvents="none" colors={[edge(2, 0), edge(2, 0.95), edge(2, 1)]} locations={[0, 0.4, 1]} style={[styles.fadeBottom, { height: bottomPad + space.sm }]} />
                 )}

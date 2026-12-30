@@ -240,6 +240,8 @@ internal object RecentApps : RecentsView.Owner {
   /** Lifted before it had rested. */
   private fun giveUp() {
     state = State.LEAVES
+    // The apps may only be read by now: they are not to come up any more.
+    waiting = false
     main.removeCallbacks(goesBack)
     main.removeCallbacks(rested)
     val at = turn

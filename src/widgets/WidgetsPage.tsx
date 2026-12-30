@@ -10,7 +10,6 @@ import { type ComponentProps, memo, useCallback, useEffect, useLayoutEffect, use
 import {
   Animated,
   Easing,
-  PanResponder,
   ScrollView,
   Platform,
   StyleSheet,
@@ -19,6 +18,7 @@ import {
   useWindowDimensions,
   type LayoutChangeEvent,
 } from 'react-native';
+import { dragging } from '../design/dragging';
 import { Text } from '../design/systemFont';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -178,7 +178,7 @@ function glide(value: Animated.Value, velocity = 0) {
 
 /** Swipes between home screens, and the wait at an edge while a widget is dragged there. */
 class Pages {
-  readonly handlers: ReturnType<typeof PanResponder.create>['panHandlers'];
+  readonly handlers: ReturnType<typeof dragging>['panHandlers'];
   /** How far the screens follow the finger, and then glide from. */
   readonly slide = new Animated.Value(0);
   private dragged = 0;
@@ -191,7 +191,7 @@ class Pages {
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
-    this.handlers = PanResponder.create({
+    this.handlers = dragging({
       // Before the widgets and their buttons see it; while editing, only where no widget takes the drag.
       onMoveShouldSetPanResponderCapture: (_, g) => !this.editing && !popupOpen() && sideways(g),
       onMoveShouldSetPanResponder: (_, g) => !popupOpen() && sideways(g),
@@ -262,13 +262,13 @@ type DragHandlers = {
 class WidgetDrag {
   readonly pan = new Animated.ValueXY();
   readonly lift = new Animated.Value(0);
-  readonly body: ReturnType<typeof PanResponder.create>['panHandlers'];
-  readonly corner: ReturnType<typeof PanResponder.create>['panHandlers'];
+  readonly body: ReturnType<typeof dragging>['panHandlers'];
+  readonly corner: ReturnType<typeof dragging>['panHandlers'];
   private h: DragHandlers = { onMoving: () => {}, onMoveEnd: () => {}, onResizing: () => {}, onResizeEnd: () => {} };
   private onDragging: (on: boolean) => void = () => {};
 
   constructor() {
-    this.body = PanResponder.create({
+    this.body = dragging({
       onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 6 || Math.abs(g.dy) > 6,
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {
@@ -283,7 +283,7 @@ class WidgetDrag {
       onPanResponderTerminate: () => this.endMove(0, 0),
     }).panHandlers;
 
-    this.corner = PanResponder.create({
+    this.corner = dragging({
       onStartShouldSetPanResponder: () => true,
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => this.onDragging(true),

@@ -361,9 +361,12 @@ class DialerBridge(private val rc: Context, private val activity: () -> Activity
     fun dropParticipant(key: Int, promise: Promise) = main(promise) { CallManager.dropParticipant(key); true }
     private var asking = false
 
-    /** Shows the phone's fingerprint / face / screen-lock prompt. Resolves "ok", "failed" or "unavailable" (no lock set up). */
+    /**
+     * Shows the phone's fingerprint / face / screen-lock prompt. Resolves "ok", "failed" (also while no page is there to ask
+     * on) or "unavailable" (no lock set up, which leaves the app open).
+     */
     fun authenticate(title: String, promise: Promise) {
-        val act = activity() as? androidx.fragment.app.FragmentActivity ?: return promise.resolve("unavailable")
+        val act = activity() as? androidx.fragment.app.FragmentActivity ?: return promise.resolve("failed")
         main {
             val allowed = androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK or androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
             if (androidx.biometric.BiometricManager.from(act).canAuthenticate(allowed) != androidx.biometric.BiometricManager.BIOMETRIC_SUCCESS) {

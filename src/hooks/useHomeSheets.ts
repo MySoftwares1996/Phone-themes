@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   Animated,
-  PanResponder,
   useWindowDimensions,
   type GestureResponderHandlers,
   type PanResponderGestureState,
 } from 'react-native';
+import { dragging } from '../design/dragging';
 
 import { reduceMotion } from '../design/motionPrefs';
 import { popupOpen } from '../design/Popup';
@@ -57,7 +57,7 @@ export class SheetController {
     this.height = height;
     this.translateY = new Animated.Value(height);
 
-    this.sheetHandlers = PanResponder.create({
+    this.sheetHandlers = dragging({
       onMoveShouldSetPanResponderCapture: (_, g) => this.isOpen && this.atScrollStart && g.dy > 0 && isVertical(g),
       onPanResponderTerminationRequest: () => false,
       onPanResponderMove: (_, g) => this.translateY.setValue(Math.max(0, g.dy)),
@@ -152,7 +152,7 @@ class HomeGestures {
   }
 
   constructor(drawer: SheetController) {
-    this.handlers = PanResponder.create({
+    this.handlers = dragging({
       // Capture phase: wins even when the swipe starts on an app icon.
       // The direction is decided here: PanResponder resets dx/dy to 0 at grant.
       onMoveShouldSetPanResponderCapture: (_, g) => {

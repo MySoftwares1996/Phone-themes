@@ -42,6 +42,8 @@ class Stage {
   /** The lock screen is up. */
   private covered = false;
   private look?: ReturnType<typeof setTimeout>;
+  /** For an app that does not come. */
+  private waits?: ReturnType<typeof setTimeout>;
   private readonly heard = new Set<() => void>();
 
   readonly subscribe = (hear: () => void) => {
@@ -81,7 +83,8 @@ class Stage {
     if (now - this.began >= 0 && now - this.began < SAME_MS) return;
     this.began = now;
     this.gone = true;
-    setTimeout(() => this.gone && AppState.currentState === 'active' && this.back(), NOTHING_CAME_MS);
+    clearTimeout(this.waits);
+    this.waits = setTimeout(() => this.gone && !this.covered && AppState.currentState === 'active' && this.back(), NOTHING_CAME_MS);
     if (this.itself) return start();
     this.lift(lifted ?? null);
     Animated.spring(this.away, { ...soft(LIFTS), ...RESTS_PART, toValue: 1 }).start();
@@ -119,6 +122,7 @@ class Stage {
   }
 
   private back() {
+    clearTimeout(this.waits);
     this.gone = false;
     Animated.spring(this.away, { ...soft(RETURNS), ...RESTS_PART, toValue: 0 }).start(({ finished }) => finished && !this.gone && this.lift(null));
   }

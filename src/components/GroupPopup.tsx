@@ -46,8 +46,9 @@ export function GroupPopup({
   };
   return (
     <View style={[styles.fill, inset && { paddingTop: inset.top + space.lg, paddingBottom: inset.bottom + space.lg }]}>
-      <Animated.View style={[StyleSheet.absoluteFill, styles.scrim, come && { opacity: come }]} />
-      <Pressable accessibilityRole="button" accessibilityLabel="All groups" onPress={onClose} style={StyleSheet.absoluteFill} />
+      {/* Over the search field and the clock as well: their edge would show. */}
+      <Animated.View style={[StyleSheet.absoluteFill, styles.above, styles.scrim, come && { opacity: come }]} />
+      <Pressable accessibilityRole="button" accessibilityLabel="All groups" onPress={onClose} style={[StyleSheet.absoluteFill, styles.above]} />
       <Animated.View style={[styles.hold, grows]} pointerEvents="box-none">
       {/* Suggestions and Recently Added fill themselves: they keep their names. */}
       <Pressable
@@ -98,6 +99,7 @@ const styles = StyleSheet.create({
   fill: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, justifyContent: 'center', paddingHorizontal: space.lg, paddingVertical: space.lg },
   hold: { flexShrink: 1 },
   // Dark whatever the phone's theme: the app names are white.
+  above: { top: -240 },
   scrim: { backgroundColor: 'rgba(8,8,16,0.55)' },
   title: { ...type.title, color: '#FFFFFF', textAlign: 'center', marginBottom: space.md },
   // As tall as its apps need, up to the screen; only then does it scroll.

@@ -84,22 +84,55 @@ object QuickTap {
   private var bareGap = false
   /** How often the panel is asked to close. */
   private const val CLOSES = 5
+  /** So many presses are remembered while one is being done. */
+  private const val MOST_WAITING = 4
+  /** Android has given its picture of the screen by then, and the whole of it is over by [ALL_MS]. */
+  private const val ANSWER_MS = 3000L
+  private const val ALL_MS = 9000L
   /** By this look every page has been seen, and the first one is back: whatever goes by the name there is pressed. */
   private const val LAST_PAGE_TRY = 12
 
+  /** Presses are heard here: what is done for one of them is on [main], and taken back there. */
+  private val asks = Handler(Looper.getMainLooper())
+
+  /**
+   * One is being pressed. The next has to wait: Android's panel is still open under the picture then, and would be seen as
+   * that is taken away, or stand in the new one.
+   */
+  private var busy = false
+  private val waiting = ArrayDeque<() -> Unit>()
+
+  /** Counts the presses: what comes too late for one is not for the next. */
+  private var turn = 0
+
   fun press(service: AccessibilityService, id: String, screen: Window?): String {
     val names = NAMES[id] ?: return "unsupported"
+    asks.post {
+      if (busy) { if (waiting.size < MOST_WAITING) waiting.addLast { start(service, id, names, screen) } } else start(service, id, names, screen)
+    }
+    return "ok"
+  }
+
+  private fun start(service: AccessibilityService, id: String, names: List<String>, screen: Window?) {
+    busy = true
     // JavaScript asks on a thread of its own, and windows belong to the main one. The button is lit already: a moment
     // later it is so in the picture too, which is all there is to be seen until the phone has done it.
     main.removeCallbacksAndMessages(null)
     main.postDelayed({ begin(service, id, names, screen) }, LIT_MS)
-    return "ok"
   }
 
   private fun begin(service: AccessibilityService, id: String, names: List<String>, screen: Window?) {
     // A cover from the press before has just lost its timer with the rest.
     uncover(service)
+    val at = ++turn
+    // Should Android never answer: the next press is not to wait for ever.
+    val unanswered = Runnable { end(service) }
+    main.postDelayed(unanswered, ANSWER_MS)
     picture(service, screen) { shot ->
+      if (at != turn) return@picture
+      main.removeCallbacks(unanswered)
+      // It never stays longer than this, whatever happens.
+      main.postDelayed({ if (at == turn) end(service) }, ALL_MS)
       picture = shot
       raised = false
       opened = false
@@ -110,7 +143,7 @@ object QuickTap {
         if (service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)) {
           main.postDelayed({ look(service, id, names, 0, EARLY_LOOKS) }, 60)
         } else {
-          uncover(service)
+          end(service)
         }
       }, DRAW_MS)
     }
@@ -224,8 +257,15 @@ object QuickTap {
       }
       Log.i(TAG, "Quick tap: covered, ${shot.width}x${shot.height}")
       runCatching { OwnScreens.strip?.freeze(true, bare) }
-      main.postDelayed({ uncover(service) }, 8000)
     }.onFailure { Log.w(TAG, "Quick tap: no cover: ${it.javaClass.simpleName}") }
+  }
+
+  /** Done, or given up: the picture goes, and the next press has its turn. */
+  private fun end(service: AccessibilityService) {
+    turn++
+    uncover(service)
+    busy = false
+    asks.post { if (!busy) waiting.removeFirstOrNull()?.invoke() }
   }
 
   private fun uncover(service: AccessibilityService) {
@@ -312,7 +352,7 @@ object QuickTap {
         }
       }
     }.onFailure {
-      uncover(service)
+      end(service)
       Log.w(TAG, "Quick tap failed: ${it.javaClass.simpleName}")
     }
   }
@@ -346,7 +386,7 @@ object QuickTap {
       val up = open(service)
       if (turn > 0 && (!up || turn >= CLOSES)) {
         // Uncovered once Android's panel has slid away; a question the switch asked is then there to answer.
-        main.postDelayed({ uncover(service) }, if (up) 0L else 360L)
+        main.postDelayed({ end(service) }, if (up) 0L else 360L)
         TopSwipe.stopAllowingSystem()
         if (turn > 1) Log.w(TAG, "Quick tap: the panel ${if (up) "stays open" else "closed at the $turn. time of asking"}")
         return
@@ -362,7 +402,7 @@ object QuickTap {
         service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
       }
       main.postDelayed({ finish(service, turn + 1) }, if (turn == 0) 340 else 420)
-    }.onFailure { uncover(service) }
+    }.onFailure { end(service) }
   }
 
   /** Whether Android's panel has the say, over everything else. */

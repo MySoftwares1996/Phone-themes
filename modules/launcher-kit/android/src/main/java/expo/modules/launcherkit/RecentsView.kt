@@ -182,12 +182,15 @@ internal class RecentsView(context: Context, private val owner: Owner, private v
     if (isAttachedToWindow) sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
   }
 
+  /** Closed here: a list that was read before that still has them. */
+  private val closed = HashSet<String>()
+
   /** The older ones, read while the first came in. */
   fun more(apps: List<Recent>) {
     if (leaving || picking != null) return
     val here = cards.map { it.app.name }.toSet()
     var i = cards.count { !it.gone }
-    apps.filter { it.name !in here }.forEach { app -> cards += Card(app).also { it.slot.put(i++ * step); it.come.put(1f) } }
+    apps.filter { it.name !in here && it.name !in closed }.forEach { app -> cards += Card(app).also { it.slot.put(i++ * step); it.come.put(1f) } }
     foot.go(1f)
     wake()
   }
@@ -362,6 +365,7 @@ internal class RecentsView(context: Context, private val owner: Owner, private v
 
   private fun close(gone: List<Card>, speed: Float) {
     if (gone.isEmpty()) return
+    gone.forEach { closed += it.app.name }
     owner.closed(gone.map { it.app })
     val middle = centre()
     val order = here.withIndex().filter { it.value in gone }.sortedBy { abs(it.index - middle) }.map { it.value }

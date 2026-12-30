@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState} from 'react';
-import {Animated, View, useWindowDimensions, PanResponder} from 'react-native';
+import {Animated, View, useWindowDimensions} from 'react-native';
+import { dragging } from '../../design/dragging';
 import {Text, TextInput} from '../../design/systemFont';
 import {CallUi, Native, quiet} from '../native';
 import {P, ask} from '../permissions';
@@ -137,7 +138,7 @@ export function SlideToAnswer({onDone}: {onDone: () => void}) {
   const live = useRef({max, onDone});
   live.current = {max, onDone};
   const pan = useRef(
-    PanResponder.create({
+    dragging({
       onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy),
       onPanResponderMove: (_e, g) => {
         if (!done.current) x.setValue(Math.max(0, Math.min(live.current.max, g.dx)));

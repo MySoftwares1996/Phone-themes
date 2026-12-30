@@ -30,6 +30,8 @@ let known: Known | null = null;
 const listeners = new Set<() => void>();
 const get = () => (known ??= read());
 function put(patch: Partial<Known>) {
+  // With no page open there is nothing to keep it for: it would be old by the next time.
+  if (!listeners.size) return;
   known = { ...get(), ...patch };
   listeners.forEach((l) => l());
 }

@@ -1,5 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
-import { Animated, PanResponder, View, useWindowDimensions } from 'react-native';
+import { Animated, View, useWindowDimensions } from 'react-native';
+import { dragging } from '../../design/dragging';
 import { feel } from '../../design/feel';
 import { SoftPressable as Pressable } from '../../design/SoftPressable';
 import {Text} from '../../design/systemFont';
@@ -79,7 +80,7 @@ export function SwipeRow({
           me.close();
         }
       };
-      return PanResponder.create({
+      return dragging({
         // Capture: the row's own buttons must not keep a finger that is clearly swiping.
         onMoveShouldSetPanResponderCapture: (_e, g) => sideways(g.dx, g.dy),
         onPanResponderGrant: () => {

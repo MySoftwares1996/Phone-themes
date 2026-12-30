@@ -279,10 +279,10 @@ export function Panel({ kind: opened, onClose: closed, blurred, ground }: { kind
     let way: 'across' | 'up' = 'across';
     // Where and when the finger came down. A busy phone tells of a quick flick in a single step, and that one is spent on
     // taking it: how long and how fast it was is then only known from here.
-    let down = { x: 0, at: 0 };
+    let down = { x: 0, y: 0, at: 0 };
     return PanResponder.create({
       onStartShouldSetPanResponderCapture: ({ nativeEvent }) => {
-        down = { x: nativeEvent.pageX, at: nativeEvent.timestamp };
+        down = { x: nativeEvent.pageX, y: nativeEvent.pageY, at: nativeEvent.timestamp };
         onCard.now = false;
         return false;
       },
@@ -316,8 +316,12 @@ export function Panel({ kind: opened, onClose: closed, blurred, ground }: { kind
       onPanResponderRelease: ({ nativeEvent }, g) => {
         const far = nativeEvent.pageX - down.x;
         if (way === 'across') row.release(g.dx, g.dx === 0 ? far / Math.max(1, nativeEvent.timestamp - down.at) : g.vx, far);
-        else if (g.dy < -60 || (g.dy < -16 && g.vy < -0.4)) leave(g.vy);
-        else settle();
+        else {
+          const high = nativeEvent.pageY - down.y;
+          const speed = g.dy === 0 ? high / Math.max(1, nativeEvent.timestamp - down.at) : g.vy;
+          if (high < -60 || (high < -16 && speed < -0.4)) leave(speed);
+          else settle();
+        }
       },
     });
   });

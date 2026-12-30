@@ -26,6 +26,7 @@ import { Button, local, Note, Pills } from './parts';
 import { EditBar } from '../components/editParts';
 import { LinkTile, MusicPage, Rail, type Face } from './CcFaces';
 import { readPhone as read, usePhoneState } from './phoneState';
+import { Sent } from './sent';
 import { Row as SwipeRow } from './row';
 import { Shortcuts } from './Shortcuts';
 import { Soft } from './Soft';
@@ -262,6 +263,11 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
     else if (result === 'needs_dnd') setAsk('dnd');
     // What has to be allowed is said on the page, under the pop-up.
     if (result === 'needs_write' || result === 'needs_dnd') setHeld(null);
+  };
+  const [sent] = useState(() => new Sent());
+  const lifted = () => {
+    sent.clear();
+    read();
   };
   const open = (page: string) => {
     if (!cc.openPage(page)) say('This phone has no such settings page.');
@@ -504,9 +510,9 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
         value={v.max > v.min ? (v.level - v.min) / (v.max - v.min) : 0}
         onChange={(p) => {
           const level = Math.round(v.min + p * (v.max - v.min));
-          if (level !== v.level) drag(v.name, level);
+          if (sent.isNew(v.name, level, v.level)) drag(v.name, level);
         }}
-        onEnd={read}
+        onEnd={lifted}
         icon={() => <Ionicons name={v.name === 'alarm' ? 'alarm' : v.name === 'ring' ? 'call' : 'notifications'} size={20} color={INK} />}
         trackColor={FILL}
         fillColor="#A8D1FF"
@@ -519,7 +525,7 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
   const setMedia = (p: number) => {
     if (!media) return;
     const level = Math.round(media.min + p * (media.max - media.min));
-    if (level !== media.level) drag('media', level);
+    if (sent.isNew('media', level, media.level)) drag('media', level);
   };
 
 
@@ -555,7 +561,7 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
           icon="sunny"
           value={state.brightness}
           onChange={(v) => drag('brightness', v)}
-          onEnd={read}
+          onEnd={lifted}
           buttons={[
             stageButton('darkMode', leaving('darkMode')),
             { ...stageButton('nightLight', leaving('nightLight')), icon: 'moon' },
@@ -570,7 +576,7 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
           icon="volume-high"
           value={volumeOf(media)}
           onChange={setMedia}
-          onEnd={read}
+          onEnd={lifted}
           buttons={[
             stageButton('ringer', () => press('ringer')),
             stageButton('dnd', () => change('dnd', state.dnd ? 0 : 1)),
@@ -762,7 +768,7 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
                     orientation="vertical"
                     value={state.brightness}
                     onChange={(v) => drag('brightness', v)}
-                    onEnd={read}
+                    onEnd={lifted}
                     onLongPress={() => setHeld('brightness')}
                     icon={() => <Ionicons name="sunny" size={28} color="#E6A400" />}
                     trackColor={pane.backgroundColor}
@@ -778,7 +784,7 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
                       orientation="vertical"
                       value={volumeOf(media)}
                       onChange={setMedia}
-                      onEnd={read}
+                      onEnd={lifted}
                       onLongPress={() => setHeld('volume')}
                       icon={() => <Ionicons name={media.level > media.min ? 'volume-high' : 'volume-mute'} size={28} color="#0A84FF" />}
                       trackColor={pane.backgroundColor}
@@ -795,7 +801,7 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
         )}
         {face === 'music' && (
           <Rising key={view} style={styles.face}>
-            <MusicPage look={pane} level={media ? volumeOf(media) : null} onLevel={setMedia} onLevelEnd={read} onOutput={() => press('output')} />
+            <MusicPage look={pane} level={media ? volumeOf(media) : null} onLevel={setMedia} onLevelEnd={lifted} onOutput={() => press('output')} />
           </Rising>
         )}
         {face === 'links' && (

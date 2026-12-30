@@ -704,8 +704,10 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     val own = OwnScreens.front
     if (own == null || own is PanelActivity || mode != Mode.CLEAR) return@Runnable
     val asks = OwnScreens.wantsDark(own)
-    pageOf(own, false, 8) { look ->
+    pageOf(own, false, 2) { look ->
       if (look == null || OwnScreens.front !== own || mode != Mode.CLEAR) return@pageOf
+      // Where the bar has to be solid again (Android's comes back under a pop-up), it begins with this, not with an older page.
+      latest = look
       val now = asks to look.light
       if (now != behind && look.light != asks) Log.w(TAG, "Bar: ${own.javaClass.simpleName} asks for ${if (asks) "black" else "white"} words over ${"#%06X".format(look.colour and 0xFFFFFF)}")
       behind = now
@@ -1079,7 +1081,11 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     if (next != mode) {
       Log.i(TAG, "Status bar: ${next.name.lowercase()}${if (next == Mode.SOLID) " over ${app ?: OwnScreens.front?.javaClass?.simpleName ?: "Android"}" else ""}")
       mode = next
-      if (next == Mode.SOLID) latest?.let { dress(it, false) }
+      if (next == Mode.SOLID) {
+        latest?.let { dress(it, false) }
+        // The first picture of what is there now comes in softly over that.
+        dressed = null
+      }
       v.animate().cancel()
       if (next == Mode.AWAY) {
         v.animate().alpha(0f).setDuration(110).withEndAction { if (mode == Mode.AWAY) v.visibility = View.INVISIBLE }

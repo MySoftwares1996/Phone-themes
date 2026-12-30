@@ -127,6 +127,10 @@ internal object RecentList {
     return Known(label, AppIcons.of(context, name, px)?.let(::Pic), version).also { known[name] = it }
   }
 
+  /** Names of apps that hold this one and more ("YouTube Music" for "YouTube"). */
+  @Synchronized
+  fun longer(label: String): List<String> = known.values.mapNotNull { it?.label }.filter { it.length > label.length && it.contains(label, true) }
+
   /** Only this one, as it is to be drawn while it opens. */
   fun one(context: Context, name: String): Recent? {
     val hidden = isHidden(context, name)

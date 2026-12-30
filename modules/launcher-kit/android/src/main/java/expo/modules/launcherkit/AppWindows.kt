@@ -54,7 +54,9 @@ internal object PhoneList {
 
   /** Really closed: its card is taken off the phone's own list. */
   fun close(service: AccessibilityService, label: String): Boolean {
-    val card = all(service).filter { words(it).contains(label, true) }.firstNotNullOfOrNull { n -> up(n, 5).firstOrNull { closer(it) != null } }
+    // Never that of an app whose name only begins alike.
+    val others = RecentList.longer(label)
+    val card = all(service).filter { n -> words(n).let { w -> w.contains(label, true) && others.none { w.contains(it, true) } } }.firstNotNullOfOrNull { n -> up(n, 5).firstOrNull { closer(it) != null } }
     val ok = card != null && card.performAction(closer(card)!!.id)
     Log.w(TAG, "recents: phone's own card ${if (ok) "closed" else if (card == null) "not found" else "stays"}")
     return ok
@@ -74,8 +76,9 @@ internal object PhoneList {
     val wide = service.resources.displayMetrics.widthPixels
     // Its name over the card; one that is out of sight is brought in first.
     var title: AccessibilityNodeInfo? = null
+    val others = RecentList.longer(label)
     for (k in 0..6) {
-      val named = all(service).filter { words(it).equals(label, true) || it.contentDescription?.toString()?.startsWith(label, true) == true }
+      val named = all(service).filter { n -> words(n).equals(label, true) || n.contentDescription?.toString()?.let { w -> w.startsWith(label, true) && others.none { w.startsWith(it, true) } } == true }
       title = named.minByOrNull { abs(place(it).centerX() - wide / 2) }
       if (title != null && place(title).let { it.centerX() in 0..wide && !it.isEmpty }) break
       if (title?.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.id) != true) {

@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Animated, PanResponder, StyleSheet, useWindowDimensions } from 'react-native';
+import { Animated, StyleSheet, useWindowDimensions } from 'react-native';
+import { dragging } from '../design/dragging';
 
 import { feel } from '../design/feel';
 import { reduceMotion } from '../design/motionPrefs';
@@ -19,8 +20,10 @@ function pulling(y: Animated.Value, height: number, screen: number, locked: bool
     Animated.spring(y, { ...soft(13), ...RESTS, toValue: 0 }).start();
   };
   const place = (dy: number) => (dy > 0 ? 96 * (1 - 1 / ((dy * 0.9) / 96 + 1)) : locked ? dy / 5 : dy);
-  const far = (dy: number, vy: number) => (dy > 0 ? place(dy) >= DOWN : !locked && (dy < -height * FAR || (vy < -FLICK && dy < -24)));
-  return PanResponder.create({
+  const far = (dy: number, vy: number) => 
+    // Flicked back at the end, it was thought better of.
+    dy > 0 ? place(dy) >= DOWN && vy > -FLICK : !locked && ((dy < -height * FAR && vy < FLICK) || (vy < -FLICK && dy < -24));
+  return dragging({
     onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 8 && Math.abs(g.dy) > Math.abs(g.dx) * 1.3,
     onPanResponderTerminationRequest: () => false,
     onPanResponderMove: (_, g) => {
