@@ -33,6 +33,24 @@
      "how": "pictures of the pages at 359 x 789 and 320 x 640",
      "state": "pass",
      "note": "seen with the owner’s buttons, with two pages, on a small screen"
+    },
+    {
+     "id": "C",
+     "what": "A lakh of made-up uses: swipes, centres, button layouts, volume, recent apps, damaged settings, wallpapers, dates",
+     "how": "`npx jest --ci tests/lakh.test.ts tests/lakhNew.test.ts`",
+     "state": "wait"
+    },
+    {
+     "id": "C",
+     "what": "Whole code read line by line; every fault found is repaired",
+     "how": "reading",
+     "state": "wait"
+    },
+    {
+     "id": "C",
+     "what": "Softer look (app menu, Search, widget menu, dock, glass edges)",
+     "how": "`pending/softer-look.patch`, all 590 checks pass with it",
+     "state": "wait"
     }
    ]
   },

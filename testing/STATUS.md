@@ -1,8 +1,8 @@
 # Testing status
 
-**30 Dec, 05:43 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
+**30 Dec, 05:45 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
-**35 of 46 passed**, 0 failed, 4 repaired and to be tried again, 5 being tested, 2 waiting.
+**35 of 49 passed**, 0 failed, 4 repaired and to be tried again, 5 being tested, 5 waiting.
 
 - Now: Run rec7 on the virtual phone; then rec8 (rec7 and the new App Library opening): the second swipe and random use
 - Test version: rec7 (code of 30 Dec, 4:15 am), on one virtual phone
@@ -20,6 +20,9 @@
 | C1 | Types, lint, all logic and page tests, app bundle | ✅ passed | 4:36 am, with the new App Library opening (30 Dec, 04:43 AM) |
 | C2 | Native code compiles for the test version | ✅ passed |  (30 Dec, 01:09 AM) |
 | C3 | Names under the Control Center’s buttons: none cut, every size | ✅ passed | seen with the owner’s buttons, with two pages, on a small screen |
+| C | A lakh of made-up uses: swipes, centres, button layouts, volume, recent apps, damaged settings, wallpapers, dates | ⬜ waiting |  |
+| C | Whole code read line by line; every fault found is repaired | ⬜ waiting |  |
+| C | Softer look (app menu, Search, widget menu, dock, glass edges) | ⬜ waiting |  |
 
 ## Recent apps
 

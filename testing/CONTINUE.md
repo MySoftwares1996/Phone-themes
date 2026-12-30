@@ -1,6 +1,6 @@
 # Go on in another session
 
-Renewed every 2 minutes while a session works. Last time: **30 Dec, 05:43 AM** (India time).
+Renewed every 2 minutes while a session works. Last time: **30 Dec, 05:45 AM** (India time).
 
 Copy all of the text in the box into a new Claude Code session whose GitHub account may write to this repository.
 
@@ -11,8 +11,8 @@ Repository: MySoftwares1996/Phone-themes
 Branch: claude/bold-mendel-844xd7
 Fetch and check out this branch. Commit and push on this same branch only. No pull request.
 
-State of 30 Dec, 05:43 AM (India time):
-- 35 of 46 tests passed, 0 failed, 4 repaired and to be tried again, 5 being tested, 2 waiting.
+State of 30 Dec, 05:45 AM (India time):
+- 35 of 49 tests passed, 0 failed, 4 repaired and to be tried again, 5 being tested, 5 waiting.
 - Last work: Run rec7 on the virtual phone; then rec8 (rec7 and the new App Library opening): the second swipe and random use
 - Test version: rec7 (code of 30 Dec, 4:15 am), on one virtual phone
 - APK: not started; it starts when every test has passed (workflow android-apk.yml, by hand, see testing/PLAN.md)
@@ -25,6 +25,9 @@ Do these steps next:
 3. No crash and no failure left: start android-apk.yml on this branch and send the owner its link at once
 
 Still to test (never repeat a test that has passed):
+- C: A lakh of made-up uses: swipes, centres, button layouts, volume, recent apps, damaged settings, wallpapers, dates
+- C: Whole code read line by line; every fault found is repaired
+- C: Softer look (app menu, Search, widget menu, dock, glass edges)
 - R2: No disturbance between the swipe and the list: the home screen goes back with the finger (The slow phone was still going home and lost the swipe; repeated alone with a fair pause)
 - R11: The list from inside another app (rec7: works, bar right; Android's own list showed for a moment before the app: the card stays longer now)
 - O4: The tapped icon comes up, the home screen steps back, and returns softly (owner, 30 Dec) (Sent by air without phone tests, as ordered; film in the browser fine; the APK's own way is tried with rec8)
