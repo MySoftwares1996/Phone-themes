@@ -7,6 +7,8 @@
   <uses-permission android:name="android.permission.READ_CALENDAR" />
   <!-- Weather: the rough location. -->
   <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+  <!-- Control Center: the name of the Wi-Fi network, which Android tells to no app without it. The weather goes on with the rough one. -->
+  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
   <!-- Favourites and Recent calls, and calling with one tap. -->
   <uses-permission android:name="android.permission.READ_CONTACTS" />
   <uses-permission android:name="android.permission.READ_CALL_LOG" />

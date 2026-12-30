@@ -81,7 +81,7 @@ jest.mock('../src/controlcenter/native', () => {
   };
 });
 
-import { StyleSheet, ToastAndroid } from 'react-native';
+import { Linking, PermissionsAndroid, Platform, StyleSheet, ToastAndroid } from 'react-native';
 import { Controls } from '../src/controlcenter/Controls';
 import { controlCenter } from '../src/controlcenter/native';
 import { Panel } from '../src/controlcenter/Panel';
@@ -246,6 +246,110 @@ test('mobile data and Bluetooth are switched at a press too, with Android’s ow
   await act(async () => void jest.advanceTimersByTime(7000));
   expect(mockCalls.some((c) => c[1] === 'bluetoothOn')).toBe(true);
   cc.getState = before;
+});
+
+describe('names of what the phone is joined to', () => {
+  const cc = jest.requireMock('../src/controlcenter/native').controlCenter;
+  const before = cc.getState;
+  const P = PermissionsAndroid.PERMISSIONS;
+  let allowed: string[] = [];
+  let answer: string = 'granted';
+  let asked: string[][] = [];
+  const stands = (over: object) => {
+    cc.getState = () => ({ ...before(), service: true, bluetooth: true, mobileData: true, wifiName: null, bluetoothName: null, bluetoothBattery: null, ...over });
+  };
+  /** The small name under a round button. */
+  const under = (name: string) => r!.root.findAll((n) => n.props?.accessibilityLabel === name && typeof n.props.onPress === 'function')[0].findAll((n) => n.type === ('Text' as never)).map((n) => n.props.children).flat().at(-1);
+  const heldDown = async (name: string) => {
+    await act(async () => r!.root.findAll((n) => n.props?.accessibilityLabel === name && typeof n.props.onLongPress === 'function')[0].props.onLongPress());
+    await settle(400);
+  };
+  beforeEach(() => {
+    allowed = [];
+    answer = 'granted';
+    asked = [];
+    jest.spyOn(Platform, 'Version', 'get').mockReturnValue(34);
+    jest.spyOn(PermissionsAndroid, 'check').mockImplementation(async (p) => allowed.includes(p));
+    jest.spyOn(PermissionsAndroid, 'requestMultiple').mockImplementation(async (list) => {
+      asked.push([...list]);
+      if (answer === 'granted') allowed.push(...list);
+      return Object.fromEntries(list.map((p) => [p, answer])) as never;
+    });
+  });
+  afterEach(() => {
+    cc.getState = before;
+    jest.restoreAllMocks();
+  });
+
+  test('Wi-Fi, the Bluetooth device with its battery and the operator stand there while they are on', async () => {
+    allowed = [P.ACCESS_FINE_LOCATION, P.BLUETOOTH_CONNECT];
+    stands({ wifiName: 'Home', bluetoothName: 'My Buds', bluetoothBattery: 80, operator: 'Operator', mobileType: '5G' });
+    await open();
+    expect(under('Wi-Fi')).toBe('Home');
+    expect(label('Wi-Fi')).toBe('[true,"Home"]');
+    await press('More connections');
+    await settle(2600);
+    expect(shows('My Buds · 80%') && shows('Operator · 5G') && shows('Home')).toBe(true);
+    expect(asked).toEqual([]);
+    expect(store.has('namesAsked')).toBe(false);
+    // Off, or joined to nothing: its own name and how it stands.
+    stands({ wifi: false, wifiName: 'Home', airplane: true, operator: 'Operator', mobileType: '5G' });
+    await settle(1100);
+    expect(shows('Home') || shows('Operator') || shows('My Buds')).toBe(false);
+    expect(label('Wi-Fi')).toBe('[false,"Off"]');
+    expect(label('Bluetooth')).toBe('[true,"On"]');
+  });
+
+  test('what Android wants allowed is explained once, and asked for only at a press', async () => {
+    stands({});
+    await open();
+    expect(under('Wi-Fi')).toBe('Wi-Fi');
+    await settle(1500);
+    expect(shows('Precise') && shows('Nearby devices')).toBe(true);
+    expect(asked).toEqual([]);
+    await press('Not now');
+    await settle(3000);
+    expect(shows('Precise')).toBe(false);
+    act(() => r?.unmount());
+    await open();
+    await settle(3000);
+    expect(shows('Precise')).toBe(false);
+    // Still there under the held button.
+    await heldDown('Wi-Fi');
+    await press('Show the name');
+    expect(asked).toEqual([[P.ACCESS_FINE_LOCATION, P.ACCESS_COARSE_LOCATION]]);
+    await heldDown('Wi-Fi');
+    expect(shows('Show the name')).toBe(false);
+  });
+
+  test('allowed on the card, both are asked for together; Location switched off is said', async () => {
+    stands({ location: false });
+    await open();
+    await settle(1500);
+    await press('Allow');
+    expect(asked).toEqual([[P.ACCESS_FINE_LOCATION, P.ACCESS_COARSE_LOCATION, P.BLUETOOTH_CONNECT]]);
+    expect(shows('Switch Location on')).toBe(true);
+    await heldDown('Wi-Fi');
+    await press('Switch Location on to see the name');
+    expect(mockCalls).toContainEqual(['page', 'location']);
+  });
+
+  test('where Android does not ask any more, the app’s own settings page opens', async () => {
+    const settings = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
+    answer = 'never_ask_again';
+    stands({ bluetooth: false });
+    await open();
+    await settle(1500);
+    expect(shows('Nearby devices')).toBe(false);
+    await press('Allow');
+    expect(settings).toHaveBeenCalled();
+  });
+
+  test('an app built before them asks for nothing', async () => {
+    await open();
+    await settle(3000);
+    expect(store.has('namesAsked')).toBe(false);
+  });
 });
 
 test('switched, Wi-Fi opens nothing; nor does it once the centre is closed', async () => {

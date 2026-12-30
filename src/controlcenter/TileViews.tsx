@@ -8,7 +8,11 @@ import { CORNER } from '../settings/homeOptions';
 import { Soft } from './Soft';
 import { PAY_SCANNERS, under, type IconName } from './tiles';
 
-export type TileLook = { id: string; name: string; icon: IconName | null; color: string; state: string; on: boolean; dim?: boolean };
+export type TileLook = {
+  id: string; name: string; icon: IconName | null; color: string; state: string; on: boolean; dim?: boolean;
+  /** What it is joined to, which stands under a round button in place of its own name (the owner, 30 Dec). */
+  joined?: string;
+};
 
 type Props = { tile: TileLook; onPress: () => void; onLongPress?: () => void };
 
@@ -94,7 +98,7 @@ export function RoundTile({ tile, onPress, onLongPress, look, size, room }: Prop
       >
         <Picture tile={tile} size={Math.round(size * 0.4)} color="#FFFFFF" />
       </View>
-      <NameUnder room={room}>{under(tile.id, tile.name)}</NameUnder>
+      <NameUnder room={room}>{tile.joined ?? under(tile.id, tile.name)}</NameUnder>
     </Soft>
   );
 }

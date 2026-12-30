@@ -105,6 +105,11 @@ The lock screen (Settings → Lock screen: Glass Glance, Big clock, Stacked, Cor
 Android's own lock as the screen goes off; the PIN or fingerprint stays Android's. It needs the accessibility service
 "Phone Themes lock screen", which only notices the screen turning off and reads nothing on it. It lists every notification by app and sender; the message stays hidden. Swipe one to either side to clear it, or tap it to open it after unlocking. Notifications can be grouped by app, and the lock screen can show your own note, a "day ring" clock and a background that follows the time and weather. Settings has one-tap Themes and a Phone check. There is a Clear all button, a tap opens a notification, the screen dims from 10 pm to 6 am and fades in on waking. The same service shows the charging animation (a ring with liquid inside) on every screen when the charger goes in or out; Settings has its switch.
 
+The buttons of the Control Center say what the phone is joined to (`Names.kt`, `src/controlcenter/names.ts`): the Wi-Fi
+network, the Bluetooth device with its battery, the mobile operator. Android tells the network's name only to an app that
+may know the exact location, with Location switched on; that is explained and asked for once, on a card in the Control
+Center, and later under the held Wi-Fi button. The weather still gets a rough place only.
+
 Permissions, each asked for only when its widget is tapped: calendar, rough location, contacts, call history, phone
 (calling with one tap), physical activity (the Steps widget counts today's steps with the phone's step counter). Music and an app's latest notification need Android's "Notification access".
 `tests/nativeModule.test.ts` compares the app's and the Android code's lists of functions and pins the permissions.

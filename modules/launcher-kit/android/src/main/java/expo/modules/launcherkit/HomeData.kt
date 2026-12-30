@@ -74,6 +74,9 @@ object HomeData {
     }
   }
 
+  /** To about two kilometres. */
+  private fun rough(degrees: Double) = Math.round(degrees * 50) / 50.0
+
   /** Last known location (no GPS fix is started) and its town name. */
   @Suppress("DEPRECATION", "MissingPermission")
   fun location(context: Context): Map<String, Any?>? {
@@ -82,6 +85,9 @@ object HomeData {
     val loc = lm.getProviders(true)
       .mapNotNull { p -> try { lm.getLastKnownLocation(p) } catch (e: Exception) { null } }
       .maxByOrNull { it.time } ?: return null
+    // The exact location may be allowed for the Wi-Fi network's name. The weather is asked for with the rough one all the same.
+    loc.latitude = rough(loc.latitude)
+    loc.longitude = rough(loc.longitude)
     val place = try {
       if (Geocoder.isPresent()) {
         Geocoder(context, Locale.getDefault()).getFromLocation(loc.latitude, loc.longitude, 1)

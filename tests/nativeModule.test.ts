@@ -50,6 +50,8 @@ test('every screen or service in the manifest exists in the Android code', () =>
 test('the app asks for no more than its widgets, the swipe down and the Control Center need', () => {
   expect(all(manifest, /uses-permission android:name="[\w.]+\.permission\.(\w+)"/g)).toEqual([
     'ACCESS_COARSE_LOCATION',
+    // The name of the Wi-Fi network in the Control Center (the owner agreed, 30 Dec).
+    'ACCESS_FINE_LOCATION',
     'ACCESS_NETWORK_STATE',
     'ACCESS_NOTIFICATION_POLICY',
     'ACCESS_WIFI_STATE',

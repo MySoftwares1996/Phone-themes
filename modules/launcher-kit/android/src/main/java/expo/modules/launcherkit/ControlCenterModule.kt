@@ -388,6 +388,7 @@ class ControlCenterModule : Module() {
     val (min, max) = brightnessRange()
     val brightness = system(Settings.System.SCREEN_BRIGHTNESS, min)
     val storage = runCatching { StatFs(Environment.getDataDirectory().path) }.getOrNull()
+    val device = Names.bluetooth(context)
     val nfc = if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_NFC)) NfcAdapter.getDefaultAdapter(context) else null
     return mapOf(
       "battery" to if (level >= 0 && scale > 0) level * 100 / scale else null,
@@ -443,9 +444,11 @@ class ControlCenterModule : Module() {
       "vpn" to (caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true),
       "speedDown" to caps?.linkDownstreamBandwidthKbps?.let { it / 1000.0 },
       "signal" to signal(caps),
-      "operator" to runCatching {
-        context.getSystemService(android.telephony.TelephonyManager::class.java)?.networkOperatorName?.takeIf { it.isNotBlank() }
-      }.getOrNull(),
+      "operator" to Names.operator(context),
+      "mobileType" to Names.mobileType(context),
+      "wifiName" to Names.wifi(context),
+      "bluetoothName" to device?.name,
+      "bluetoothBattery" to device?.battery,
       "service" to (LockScreenService.instance != null),
       "recording" to ScreenRecordService.recording,
       // The launcher's own or the phone's: what its button shows.

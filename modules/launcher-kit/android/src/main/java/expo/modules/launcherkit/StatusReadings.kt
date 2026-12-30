@@ -140,6 +140,10 @@ class StatusReadings(private val context: Context, private val changed: (StatusN
 
   private var onMobile = false
   private var type = ""
+    set(value) {
+      field = value
+      lastType = value
+    }
   private var typeWatched = false
 
   private fun watchNetwork() {
@@ -315,17 +319,6 @@ class StatusReadings(private val context: Context, private val changed: (StatusN
     type = runCatching { name(phone()?.dataNetworkType ?: 0) }.getOrDefault("") ?: type
   }
 
-  /** Null for a call over Wi-Fi, which says nothing about the mobile network: what was known of that stays. */
-  private fun name(type: Int) = when (type) {
-    TelephonyManager.NETWORK_TYPE_IWLAN -> null
-    TelephonyManager.NETWORK_TYPE_NR -> "5G"
-    TelephonyManager.NETWORK_TYPE_LTE -> "4G"
-    TelephonyManager.NETWORK_TYPE_UMTS, TelephonyManager.NETWORK_TYPE_HSDPA, TelephonyManager.NETWORK_TYPE_HSUPA,
-    TelephonyManager.NETWORK_TYPE_HSPA, TelephonyManager.NETWORK_TYPE_HSPAP, TelephonyManager.NETWORK_TYPE_TD_SCDMA -> "3G"
-    TelephonyManager.NETWORK_TYPE_GPRS, TelephonyManager.NETWORK_TYPE_EDGE, TelephonyManager.NETWORK_TYPE_GSM -> "2G"
-    else -> ""
-  }
-
   /** The bar covers Android's own dot for the microphone and the camera, so it must always show one itself. */
   private fun watchMicrophone() {
     val audio = context.getSystemService(AudioManager::class.java) ?: return
@@ -359,6 +352,22 @@ class StatusReadings(private val context: Context, private val changed: (StatusN
   }
 
   internal companion object {
+    /** The kind of mobile network as it was last told, also while the phone is on Wi-Fi; empty when it is not known. */
+    @Volatile
+    var lastType = ""
+      private set
+
+    /** Null for a call over Wi-Fi, which says nothing about the mobile network: what was known of that stays. */
+    fun name(type: Int) = when (type) {
+      TelephonyManager.NETWORK_TYPE_IWLAN -> null
+      TelephonyManager.NETWORK_TYPE_NR -> "5G"
+      TelephonyManager.NETWORK_TYPE_LTE -> "4G"
+      TelephonyManager.NETWORK_TYPE_UMTS, TelephonyManager.NETWORK_TYPE_HSDPA, TelephonyManager.NETWORK_TYPE_HSUPA,
+      TelephonyManager.NETWORK_TYPE_HSPA, TelephonyManager.NETWORK_TYPE_HSPAP, TelephonyManager.NETWORK_TYPE_TD_SCDMA -> "3G"
+      TelephonyManager.NETWORK_TYPE_GPRS, TelephonyManager.NETWORK_TYPE_EDGE, TelephonyManager.NETWORK_TYPE_GSM -> "2G"
+      else -> ""
+    }
+
     /** Android's own number for it, which it does not name for apps. */
     private const val HOTWORD = 1999
     private const val COUNT_MS = 2000L

@@ -43,6 +43,13 @@ export type PhoneState = {
   /** Bars, 0 to 4. */
   signal: number | null;
   operator: string | null;
+  /** "5G", "4G"...; null where the phone does not say. */
+  mobileType?: string | null;
+  /** The Wi-Fi network's name; null while there is none, or Android does not tell it. */
+  wifiName?: string | null;
+  /** The connected Bluetooth device, and its battery in percent. */
+  bluetoothName?: string | null;
+  bluetoothBattery?: number | null;
   /** The accessibility service is connected: screenshot, power menu and lock work. */
   service: boolean;
   recording: boolean;
@@ -111,6 +118,7 @@ function json(text: string | null | undefined, fallback: unknown): unknown {
   }
 }
 
-export const readSaved = (key: 'settings' | 'rules' | 'overrides' | 'note' | 'moreShortcuts' | 'glass'): unknown => json(controlCenter?.read(key), null);
-export const writeSaved = (key: 'settings' | 'rules' | 'overrides' | 'note' | 'moreShortcuts' | 'glass', value: CcSettings | Rule[] | Overrides | string | number) => controlCenter?.write(key, JSON.stringify(value));
+type SavedKey = 'settings' | 'rules' | 'overrides' | 'note' | 'moreShortcuts' | 'glass' | 'namesAsked';
+export const readSaved = (key: SavedKey): unknown => json(controlCenter?.read(key), null);
+export const writeSaved = (key: SavedKey, value: CcSettings | Rule[] | Overrides | string | number) => controlCenter?.write(key, JSON.stringify(value));
 export const getReminders = async (): Promise<Reminder[]> => json(await controlCenter?.getRemindersAsync(), []) as Reminder[];

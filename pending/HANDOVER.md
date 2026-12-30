@@ -5,13 +5,12 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
 
 ## Where it stands
 
-- **Being built** (30 Dec, 2:20 pm; allowed by the owner: "if apk is required you should start apk build"): Stop and Pause of the phone's recorder,
-  Screen record and every switch of the Control Center, the phone's lock screen, and the phone's own recent apps coming first. All about them stands at the
-  top of `pending/README.md`. Run 52712876248 (`919c1d1`, fingerprint `6feefb25…`) has all but the recent apps; the run after it, on `49df220` or later, fingerprint
-  `bfc64fd9…`, has all of it: that is the one to give to the owner. Air updates from this branch then reach only a phone that has it.
-- **Preview sent, not to be written before the owner's yes** (30 Dec: "Preview first, then i will confirm. then only you should Implement."): the name of the
-  Wi-Fi network, of the Bluetooth device (with its battery) and of the mobile operator in the Control Center. It needs native code: Android tells the
-  network's name only to an app that may know the exact location, with Location switched on.
+- **Built, but overtaken before it was given out** (30 Dec, 2:27 pm): run 52714647993 (`49df220`, fingerprint `bfc64fd9…`, artifact 18225832800): Stop and
+  Pause of the phone's recorder, Screen record and every switch of the Control Center, the phone's lock screen, the phone's own recent apps coming first. All
+  about them stands at the top of `pending/README.md`.
+- **Being built** (30 Dec, 2:35 pm; "Yes, add the names and build the APK"): all of that, and the names of the Wi-Fi network, the Bluetooth device and the mobile
+  operator in the Control Center, as in the preview the owner confirmed. Fingerprint `2467b278…`. This is the one to give to the owner; air updates from this
+  branch then reach only a phone that has it. Not tried on a phone: whether ColorOS tells the network's name (two ways, `Names.kt`) and the battery.
 - **Newest of all** (30 Dec, about 11 am): the owner's two wishes of the film of 8:29 am, only the theme's recent apps and Pause and
   Stop for the recorder. All about them, and what could not be tried, stands at the top of `pending/README.md`. **The newest APK**: run 52692000081,
   built from `51a0857`, fingerprint `e81400cb…`, https://github.com/MySoftwares1996/Phone-themes/actions/runs/52692000081/artifacts/18215969752. Air updates from this

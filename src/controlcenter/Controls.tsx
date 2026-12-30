@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { themed } from '../pixel/md';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentRef } from 'react';
-import { Animated, PermissionsAndroid, Pressable, type StyleProp, ToastAndroid, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { Animated, Linking, PermissionsAndroid, Pressable, type StyleProp, ToastAndroid, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
 import { LauncherKit } from '../../modules/launcher-kit';
 import { Card, FILL, Heading, INK, PAGE, Row } from '../components/help/ui';
@@ -25,6 +25,7 @@ import { MusicCard } from './MusicCard';
 import { Button, local, Note, Pills } from './parts';
 import { EditBar } from '../components/editParts';
 import { LinkTile, MusicPage, Rail, type Face } from './CcFaces';
+import { allow, notAllowed, notYetAsked, setAsked, WHY, type NameKind } from './names';
 import { readPhone as read, usePhoneState } from './phoneState';
 import { Sent } from './sent';
 import { Row as SwipeRow } from './row';
@@ -38,7 +39,7 @@ import { ToolSheet, type Sheet } from './ToolSheet';
 import { levelAt, partOf, VolumeStage, type Place } from './VolumeStage';
 
 type Cc = NonNullable<typeof controlCenter>;
-type Ask = 'write' | 'dnd' | 'service';
+type Ask = 'write' | 'dnd' | 'service' | 'names';
 
 const RINGER = ['Ring', 'Vibrate', 'Silent'];
 const VOLUME_NAMES = { media: 'Media', ring: 'Ring', notification: 'Notifications', alarm: 'Alarm', call: 'Speaker' };
@@ -52,11 +53,14 @@ const HAS_POPUP = ['torch', 'wifi', 'bluetooth', 'mobileData'] as const;
 type Held = 'brightness' | 'volume' | (typeof HAS_POPUP)[number];
 const HELD_TITLES: Record<Held, string> = { brightness: 'Brightness', volume: 'Sound', torch: 'Torch', wifi: 'Wi-Fi', bluetooth: 'Bluetooth', mobileData: 'Mobile data' };
 const NEEDS_SERVICE = ['lockNow', 'screenshot', 'powerMenu'];
-const ASK: Record<Ask, string> = {
+const ASK: Record<Exclude<Ask, 'names'>, string> = {
   write: 'For brightness, rotation, screen timeout, text size and touch sounds, Android needs you to allow “Modify system settings” for Phone Themes.',
   dnd: 'For Do not disturb and silent, Android needs you to allow “Do Not Disturb access” for Phone Themes.',
   service: 'For this, turn on “Phone Themes swipe and lock screen” under Accessibility.',
 };
+
+/** How long the page lies still before it asks for the names. */
+const NAMES_MS = 1200;
 
 /** The space between everything on the page, across and down; between two rows with names it is less (ROW_GAP). */
 const GRID_GAP = 14;
@@ -108,6 +112,9 @@ export function look(id: string, state: PhoneState, appName: (pkg: string) => st
   const onOff = (v: boolean | null | undefined) => (v === null || v === undefined ? 'Tap to switch' : v ? 'On' : 'Off');
   const switched = (on: boolean) => ({ ...base, on, state: NEEDS_WRITE.includes(id) && !state.canWrite ? 'Needs permission' : on ? 'On' : 'Off' });
   const missing = { ...base, on: false, dim: true, state: 'Not here' };
+  /** On, and joined to something with a name: that is what it shows. */
+  const joined = (on: boolean, off: string, name?: string | null, more?: string | null): TileLook =>
+    on && name ? { ...base, on, joined: name, state: more ? `${name} · ${more}` : name } : { ...base, on, state: off };
   switch (id) {
     case 'torch':
       return state.hasTorch ? switched(state.torch) : missing;
@@ -126,13 +133,17 @@ export function look(id: string, state: PhoneState, appName: (pkg: string) => st
     case 'dialTones':
       return switched(!!state.dialTones);
     case 'bluetooth':
-      return { ...base, on: state.bluetooth === true, state: state.bluetooth === null ? 'Not on this phone' : state.bluetooth ? 'On' : 'Off' };
+      return joined(
+        state.bluetooth === true, state.bluetooth === null ? 'Not on this phone' : state.bluetooth ? 'On' : 'Off',
+        state.bluetoothName, state.bluetoothBattery == null ? null : `${state.bluetoothBattery}%`,
+      );
     case 'wifi':
-      return { ...base, on: state.wifi === true, state: onOff(state.wifi) };
+      return joined(state.wifi === true, onOff(state.wifi), state.wifiName);
     case 'nfc':
       return state.nfc === null ? missing : { ...base, on: state.nfc, state: onOff(state.nfc) };
     case 'mobileData':
-      return { ...base, on: state.mobileData === true, state: onOff(state.mobileData) };
+      // In Aeroplane mode the switch stays on, and joins nothing.
+      return joined(state.mobileData === true, onOff(state.mobileData), state.airplane ? null : state.operator, state.mobileType);
     case 'airplane':
       return { ...base, on: state.airplane, state: onOff(state.airplane) };
     case 'location':
@@ -319,6 +330,40 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
     if (result === 'ok' && typeof is === 'boolean') setHoped({ id, on: !is });
   };
 
+  // The names under Wi-Fi and Bluetooth: asked for once, when the page has come to rest, with the reason why.
+  const [nameless, setNameless] = useState<NameKind[]>([]);
+  const quiet = shown && !editing && !more && !sheet && !held && !ask;
+  const { wifi, wifiName, bluetooth: blue } = state;
+  useEffect(() => {
+    if (!quiet || wifiName === undefined || !(wifi || blue)) return;
+    let gone = false;
+    const timer = setTimeout(() => {
+      notAllowed(cc.getState()).then((kinds) => {
+        const fresh = notYetAsked(kinds);
+        if (gone || !fresh.length) return;
+        setAsked(fresh);
+        setNameless(fresh);
+        setAsk('names');
+      }, noted('controls'));
+    }, NAMES_MS);
+    return () => {
+      gone = true;
+      clearTimeout(timer);
+    };
+  }, [cc, quiet, wifi, blue, wifiName]);
+  const allowNames = (kinds: NameKind[]) => {
+    allow(kinds)
+      .then((answer) => {
+        read();
+        if (answer === 'never') return void Linking.openSettings();
+        if (answer === 'no') return say(kinds.includes('wifi') ? 'For the name of the Wi-Fi, choose “Precise” location.' : 'Allow “Nearby devices” for the name.');
+        if (kinds.includes('wifi') && cc.getState().location === false) setMessage('Switch Location on to see the name of the Wi-Fi.');
+      })
+      .catch(noted('controls'));
+  };
+  // For a held button: which of the names still have to be allowed.
+  const [lacks, setLacks] = useState<NameKind[]>([]);
+
   const bluetooth = () => {
     // Pressed in quick settings both ways. Android's own small "Allow" box only where that cannot be done.
     if (state.service && typeof state.bluetooth === 'boolean') return quick('bluetooth');
@@ -413,7 +458,10 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
   /** Touch and hold: a pop-up with more for that control, or else the phone's own page for it. */
   const hold = (id: string) => {
     const popup = HAS_POPUP.find((h) => h === id);
-    if (popup) return setHeld(popup);
+    if (popup) {
+      notAllowed(state).then(setLacks, noted('controls'));
+      return setHeld(popup);
+    }
     const page = CONTROLS.find((c) => c.id === id)?.page;
     if (page) open(page);
   };
@@ -440,12 +488,13 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
   const asked = ask && (
         <Card>
           <View style={local.block}>
-            <Text style={local.text}>{ASK[ask]}</Text>
+            <Text style={local.text}>{ask === 'names' ? WHY[nameless.length > 1 ? 'both' : (nameless[0] ?? 'wifi')] : ASK[ask]}</Text>
             <View style={local.actions}>
               <Button
-                title="Open the setting"
+                title={ask === 'names' ? 'Allow' : 'Open the setting'}
                 onPress={() => {
-                  if (ask === 'service') LauncherKit?.openLockServiceSettings();
+                  if (ask === 'names') allowNames(nameless);
+                  else if (ask === 'service') LauncherKit?.openLockServiceSettings();
                   else cc.openAccess(ask);
                   setAsk(null);
                 }}
@@ -619,6 +668,23 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
             press(held);
           }}
         />
+        {held !== 'mobileData' && lacks.includes(held) ? (
+          <PopupLink
+            title="Show the name"
+            onPress={() => {
+              setHeld(null);
+              allowNames([held]);
+            }}
+          />
+        ) : held === 'wifi' && state.wifi && state.wifiName === null && state.location === false ? (
+          <PopupLink
+            title="Switch Location on to see the name"
+            onPress={() => {
+              setHeld(null);
+              open('location');
+            }}
+          />
+        ) : null}
         <PopupLink
           title={`Open ${HELD_TITLES[held]} settings`}
           onPress={() => {
