@@ -14,7 +14,7 @@ import { RESTS_PART, soft } from '../design/soft';
 import { motion, space } from '../design/tokens';
 import { useLatest } from '../hooks/useLatest';
 import { useNotifications } from '../hooks/useNotifications';
-import { Arrival } from './Arrives';
+import { Arrival, AsPictures } from './Arrives';
 import { Controls } from './Controls';
 import { holding } from './HoldPopup';
 import { controlCenter } from './native';
@@ -88,6 +88,9 @@ const GOES = 9;
 const RETURNS = 12;
 /** From how far above its place it comes, in dp; what is on it unfolds from further up (Arrives). */
 const FROM = 22;
+/** By then it has come, in ms; and so much later the other centre is made ready. */
+const COMES_MS = Math.round(8800 / COMES);
+const READY_MS = 150;
 /** How long the tint takes to go when the page goes by itself (the status bar does the same), and its way back, in ms. */
 const LEAVES_MS = Math.round(2440 / GOES);
 const BACK_MS = 300;
@@ -188,13 +191,15 @@ export function Panel({ kind: opened, onClose: closed, blurred, ground }: { kind
     return () => row.leave();
   }, [row]);
 
-  // The other centre is made ready as soon as this one has come in, so that a swipe to it moves at once.
+  // Until it lies still, each part of it is a picture for the phone (Arrives), and nothing else is made.
+  const [coming, setComing] = useState(() => !reduceMotion());
+  // The other centre is made ready as soon as this one lies still, so that a swipe to it moves at once.
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    if (!both) return;
-    const soon = setTimeout(() => startTransition(() => setReady(true)), paced(motion.enter));
+    if (!both || coming) return;
+    const soon = setTimeout(() => startTransition(() => setReady(true)), READY_MS);
     return () => clearTimeout(soon);
-  }, [both]);
+  }, [both, coming]);
 
   // How dark the page is behind. The status bar lies over it in a window of its own, and goes along with it.
   const dark = (blurred ? 0.56 : 0.97) * (1 - options.panelClear);
@@ -209,6 +214,9 @@ export function Panel({ kind: opened, onClose: closed, blurred, ground }: { kind
     if (reduceMotion()) anim.setValue(1);
     // With a little of the speed of the finger that pulled it down.
     else Animated.spring(anim, { ...soft(COMES), ...RESTS_PART, toValue: 1, velocity: 3 }).start();
+    // Told by the clock: the phone does not say it where it halts what moves, as an app opens.
+    const still = setTimeout(() => startTransition(() => setComing(false)), paced(COMES_MS));
+    return () => clearTimeout(still);
   }, [anim, veil, dark, ground]);
   // How far it has been pushed up, in dp; pushed far enough, or flicked, it goes on by itself and closes.
   const [lift] = useState(() => new Animated.Value(0));
@@ -230,7 +238,7 @@ export function Panel({ kind: opened, onClose: closed, blurred, ground }: { kind
   );
   const settle = useCallback(() => {
     behind(1, paced(BACK_MS));
-    Animated.spring(lift, { ...soft(RETURNS), ...RESTS_PART, toValue: 0 }).start();
+    Animated.spring(lift, { ...soft(RETURNS), ...RESTS_PART, toValue: 0 }).start(({ finished }) => finished && setFlat(false));
   }, [lift, behind]);
   const leave = useCallback(
     (vy = 0) => {
@@ -300,7 +308,7 @@ export function Panel({ kind: opened, onClose: closed, blurred, ground }: { kind
       },
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {
-        if (way === 'up') return;
+        if (way === 'up') return setFlat(!reduceMotion());
         setReady(true);
         row.take();
       },
@@ -372,7 +380,9 @@ export function Panel({ kind: opened, onClose: closed, blurred, ground }: { kind
               importantForAccessibility={page === kind ? 'auto' : 'no-hide-descendants'}
             >
               <Arrival value={anim}>
-                <Page kind={page} row={row} list={lists[page]} shown={page === kind} bottom={insets.bottom} onClose={onClose} onOpened={covered} onPast={past} />
+                <AsPictures value={coming}>
+                  <Page kind={page} row={row} list={lists[page]} shown={page === kind} bottom={insets.bottom} onClose={onClose} onOpened={covered} onPast={past} />
+                </AsPictures>
               </Arrival>
             </Animated.View>
           ))}

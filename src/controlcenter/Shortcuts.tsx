@@ -1,7 +1,7 @@
-import { useMemo, type ReactNode } from 'react';
+import { use, useMemo, type ReactNode } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 
-import { Arrives } from './Arrives';
+import { Arrives, AsPictures } from './Arrives';
 import { along, type Row } from './row';
 
 /**
@@ -25,6 +25,7 @@ export function Shortcuts({ row, pages, wide, column, gap, down, apart, page, sp
   spot: (id: string) => ReactNode;
 }) {
   const count = pages.length;
+  const pictures = use(AsPictures);
   const translateX = useMemo(() => along(row.at, { from: 1, to: count, wide: apart, after: true }), [row, count, apart]);
   // Each dot lights up as its page comes, and goes out as it leaves.
   const lit = useMemo(
@@ -44,9 +45,12 @@ export function Shortcuts({ row, pages, wide, column, gap, down, apart, page, sp
               accessibilityElementsHidden={i + 1 !== page}
               importantForAccessibility={i + 1 === page ? 'auto' : 'no-hide-descendants'}
             >
-              {ids.map((id, at) => (
-                <Arrives key={id} order={3 + Math.floor(at / 4)} side={((at % 4) - 1.5) / 1.5} style={[styles.spot, { width: column }]}>{spot(id)}</Arrives>
-              ))}
+              {/* Those out of sight need no picture of them. */}
+              <AsPictures value={pictures && i + 1 === page}>
+                {ids.map((id, at) => (
+                  <Arrives key={id} order={3 + Math.floor(at / 4)} side={((at % 4) - 1.5) / 1.5} style={[styles.spot, { width: column }]}>{spot(id)}</Arrives>
+                ))}
+              </AsPictures>
             </View>
           ))}
         </Animated.View>

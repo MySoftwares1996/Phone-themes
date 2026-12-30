@@ -10,6 +10,7 @@ import { turning } from './row';
  */
 let state: PhoneState | null = null;
 let timer: ReturnType<typeof setInterval> | undefined;
+let first: ReturnType<typeof setTimeout> | undefined;
 const heard = new Set<() => void>();
 
 export function readPhone() {
@@ -23,13 +24,18 @@ export function readPhone() {
 function subscribe(hear: () => void) {
   heard.add(hear);
   timer ??= setInterval(() => AppState.currentState !== 'background' && !turning.now && readPhone(), 1000);
+  // What is on show was read the last time: right after the first picture it is read again. All of it asked of the phone
+  // before that picture, a centre came later by as long as the phone took to answer.
+  if (heard.size === 1) {
+    clearTimeout(first);
+    first = setTimeout(readPhone, 0);
+  }
   return () => {
     heard.delete(hear);
     if (heard.size) return;
     clearInterval(timer);
+    clearTimeout(first);
     timer = undefined;
-    // Read afresh the next time.
-    state = null;
   };
 }
 

@@ -51,6 +51,8 @@ test('what is on the phone is shown, and a new one follows', () => {
 
 test('nothing is read again while nothing changed, nor after the widget is gone', () => {
   const tree = render();
+  // Begun with the list read last, it looks at all of it once.
+  wait(1);
   const reads = mockPhone.reads;
   wait(10000);
   expect(mockPhone.reads).toBe(reads);

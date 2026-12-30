@@ -801,7 +801,8 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
         {face === 'main' && (
           <Rising key={view} still={!turned} style={styles.face}>
             <View style={styles.row}>
-              <Arrives order={1} side={-1} style={[styles.box, pane]}>
+              <Arrives order={1} side={-1} style={styles.beside}>
+                <View style={[styles.box, pane]}>
                 {places.large.map((id) => (
                   <View key={id} style={[styles.inBox, { width: boxRoom }]}>{round(id, inBox, boxRoom)}</View>
                 ))}
@@ -828,6 +829,7 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
                     <NameUnder room={boxRoom}>More</NameUnder>
                   </Soft>
                 )}
+                </View>
               </Arrives>
               <Arrives order={1} side={1} style={styles.beside}>
                 <MusicCard look={pane} height={BOX} shown={shown} onOpen={() => setFace('music')} />

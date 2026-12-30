@@ -5,6 +5,24 @@ patches: `git apply pending/<name>.patch`, then delete the file.
 
 Nothing is parked at the moment.
 
+## Openings that lag, an alarm nobody sees, the lock screen's look (30 Dec, 4:33 to 4:50 pm) - air update for the APK with `675f2186`
+
+Owner: "Fix any bugs or issue", "In the background alarm is ringing but it is not showing directly and notification center also", "On the swipe up and swipe down opening
+effects are may be some lagging is observed fix it", "send the air update once fixed". JavaScript and pictures only. Computer checks only; not tried on a phone.
+
+- **What the film showed:** from the finger to the first word of a centre 0.5 to 0.6 seconds; the App Library let go stood still for a moment, then jumped. The phone's recorder films
+  30 pictures a second at most, so nothing finer can be read from a film.
+- **Centres:** every part grew and moved by itself, and the inner light and shadow of each pane of glass (`boxShadow`, a blur) was worked out anew for each picture. Now each part is one
+  picture for the phone until all is still (`AsPictures`, `Arrives.tsx`, `ROOM` for what reaches past a part's edge). The other centre is made only then. The phone's state and the notifications
+  begin with what was read last and are read anew right after the first picture (`phoneState.ts`, `useNotifications.ts`). A pull on the home screen opens after 18 dp, not 46.
+- **App Library:** the live blur under it is gone (under 5 % of the home screen shows through its colours; a dark ground in its place). The sheet sets off before the home screen is told (`SheetController.settle`), and the
+  home screen under it is one picture while it moves (`StepsBack` in `App.tsx`).
+- **Home screen:** it hears of every centre that opens (`AppState`), and read and drew itself anew just then: now later (`design/calm.ts`) or not at all (Back).
+- **An alarm:** a swipe or "Clear all" put what cannot be cleared away for a day (`snoozeNotification`). As long as that lasts Android passes over everything an app posts under the same number, so the next
+  alarm of that app rang with nothing to be seen. Now it is never put away: its own Stop or Dismiss is pressed, or it stays (`controlcenter/ringing.ts`). The lock screen had left out all that cannot be cleared, alarms too.
+  Found in Android's source, not proven on the owner's phone. One put away earlier comes back only when its day is over.
+- **Lock screen:** the wallpaper's front brought its heavy shadow over the foot of the clock: over the clock lies `*-edge.webp` now, with a fifth of it. No shadow cut off at the last card's foot. "Event", "Clouds".
+
 ## An empty blue screen on the way home (owner's film of 30 Dec, 2:00 pm) - in the newest APK
 
 Owner: "Fix the blue screen when going home from Settings". Then: "Yes, build the APK and give me

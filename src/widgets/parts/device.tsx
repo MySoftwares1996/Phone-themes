@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { startTransition, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AppState, Image, StyleSheet, View } from 'react-native';
 import { SoftPressable as Pressable } from '../../design/SoftPressable';
 import { Text } from '../../design/systemFont';
@@ -400,7 +400,8 @@ export function SuggestedWidget({ widget, width, height, apps, editing, onLongPr
   // Read again on the way back from an app: the list of installed apps stays the same then.
   const [, setBack] = useState(0);
   useEffect(() => {
-    const sub = AppState.addEventListener('change', (s) => s === 'active' && setBack((n) => n + 1));
+    // Not before what the person is waiting for: a centre that comes over the home screen makes itself heard here too.
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && startTransition(() => setBack((n) => n + 1)));
     return () => sub.remove();
   }, []);
   const opened = getOpenedApps().join();

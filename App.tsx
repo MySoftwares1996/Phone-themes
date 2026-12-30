@@ -1,6 +1,6 @@
 import { openAndroidPanel } from './src/systemPanels';
 import { BlurTargetView } from 'expo-blur';
-import { type ComponentRef, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { type ComponentProps, type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, AppState, BackHandler, Dimensions, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './src/design/systemFont';
 import { Clear, SafeArea } from './src/design/SafeArea';
@@ -24,7 +24,7 @@ import { TakeOff } from './src/components/TakeOff';
 import { stepped } from './src/takeOff';
 import { UpdateCard } from './src/components/UpdateCard';
 import { keepMissedOnce } from './src/hooks/missedCalls';
-import { useHomeSheets } from './src/hooks/useHomeSheets';
+import { type SheetController, useHomeSheets, useSheetMoves } from './src/hooks/useHomeSheets';
 import { useStepBack } from './src/hooks/useUnfold';
 import { useInstalledApps } from './src/hooks/useInstalledApps';
 import { useIconPreload } from './src/components/InstalledAppIcon';
@@ -49,6 +49,11 @@ import { steps } from './src/controlcenter/useStepBack';
 import { LauncherSettingsProvider, useLauncherSettings } from './src/settings/LauncherSettings';
 import { isWorkTime, useNow, useScenery } from './src/scenery';
 import { glowOf, PHOTO_GLOW } from './src/wallpaper/wallpapers';
+
+/** All that is on the home screen: one picture for the phone while the app drawer comes over it, or goes. */
+function StepsBack({ sheet, ...props }: ComponentProps<typeof Animated.View> & { sheet: SheetController }) {
+  return <Animated.View renderToHardwareTextureAndroid={useSheetMoves(sheet)} {...props} />;
+}
 
 function HomeScreen() {
   const { settings, update } = useLauncherSettings();
@@ -131,8 +136,8 @@ function HomeScreen() {
   });
   const { controller: drawerController, hide: hideDrawer } = drawer;
   const stepBack = useStepBack(drawerController.translateY);
-  // Covered widgets stop their timers. A moment later than the app drawer opens: it comes first.
-  const widgetsShown = useDeferredValue(!drawer.open);
+  // Covered widgets stop their timers: once the app drawer is there, and until it has gone.
+  const widgetsShown = !drawer.covers;
 
   /** Search and the App Library go: an app was opened from Search, or something was put on the home screen behind them. */
   const clearHome = useCallback(() => {
@@ -175,14 +180,10 @@ function HomeScreen() {
   // A launcher is the home screen: Back closes the top layer (Updates & help, the app screen, widget edit mode),
   // but never the launcher.
   // Android gives Back to the handler added last. So the handler is added again whenever a sheet opens or this screen comes back to the front: it is then on top.
-  const [backEpoch, setBackEpoch] = useState(0);
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (s) => s === 'active' && setBackEpoch((n) => n + 1));
-    return () => sub.remove();
-  }, []);
+  // (Without drawing the home screen anew: that stood in the way of a centre just pulled down, which this hears of too.)
   useEffect(() => {
     if (Platform.OS !== 'android') return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+    const back = () => {
       // One JavaScript serves every screen: the phone app's Back is its own.
       if (front()) return false;
       // Nor is it this screen's while a centre lies over it in its own window: that one came first, so it is asked next.
@@ -201,14 +202,22 @@ function HomeScreen() {
       }
       else runBackLayer();
       return true;
+    };
+    let sub = BackHandler.addEventListener('hardwareBackPress', back);
+    const again = AppState.addEventListener('change', (s) => {
+      if (s !== 'active') return;
+      sub.remove();
+      sub = BackHandler.addEventListener('hardwareBackPress', back);
     });
-    return () => sub.remove();
+    return () => {
+      sub.remove();
+      again.remove();
+    };
   }, [
     helpOpen,
     searchOpen,
     panel,
     drawer.open,
-    backEpoch,
     drawerController,
     hideDrawer,
   ]);
@@ -231,7 +240,7 @@ function HomeScreen() {
         {/* Hidden from screen readers, which have "Open Settings": to them this would be a button with no name. */}
         <Pressable accessible={false} focusable={false} importantForAccessibility="no" collapsable={false} style={StyleSheet.absoluteFill} onLongPress={openHelp} />
         <Animated.View pointerEvents="box-none" style={[styles.fill, stepped.icons]}>
-        <Animated.View pointerEvents="box-none" style={[styles.fill, stepBack.icons]}>
+        <StepsBack sheet={drawerController} pointerEvents="box-none" style={[styles.fill, stepBack.icons]}>
         <Clear
           style={styles.fill}
           pointerEvents="box-none"
@@ -266,7 +275,7 @@ function HomeScreen() {
           )}
           <Dock shortcuts={dockShortcuts} defaults={defaults} apps={apps} />
         </Clear>
-        </Animated.View>
+        </StepsBack>
         </Animated.View>
       </BlurTargetView>
       {stepBack.shade && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.shade, stepBack.shade]} />}

@@ -3,6 +3,7 @@ import { AppState, PermissionsAndroid, Platform, ToastAndroid } from 'react-nati
 
 import { LauncherKit, type CalendarEvent, type Contact, type NowPlaying, type PhoneStatus, type RecentCall } from '../../modules/launcher-kit';
 import type { RoughLocation } from '../../modules/launcher-kit/src/LauncherKit.types';
+import { whenCalm } from '../design/calm';
 import { onNotificationsChanged, onStatusChanged } from '../hooks/changeEvents';
 import { noted } from '../support/errorLog';
 
@@ -13,8 +14,14 @@ function usePoll(active: boolean, ms: number, load: () => void) {
     const first = setTimeout(load, 0);
     // Nothing is on screen while the launcher is in the background: skip those ticks.
     const id = setInterval(() => AppState.currentState === 'active' && load(), ms);
-    const sub = AppState.addEventListener('change', (s) => s === 'active' && load());
+    let stop: (() => void) | undefined;
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s !== 'active') return;
+      stop?.();
+      stop = whenCalm(load);
+    });
     return () => {
+      stop?.();
       clearTimeout(first);
       clearInterval(id);
       sub.remove();

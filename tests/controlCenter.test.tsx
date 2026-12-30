@@ -123,12 +123,14 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
+const settle = (ms = 1) => act(async () => void jest.advanceTimersByTime(ms));
+/** It begins with what was read last; right after the first picture the phone is read anew. */
 const open = async () => {
   await act(async () => {
     r = create(<Controls cc={controlCenter!} />);
   });
+  await settle();
 };
-const settle = (ms = 1) => act(async () => void jest.advanceTimersByTime(ms));
 /** Opens Settings at a page, by the rows that lead to it. */
 const settingsAt = async (...way: string[]) => {
   s = await openSettings();
@@ -845,6 +847,7 @@ test('a switch pressed in one centre is right in the other at once', async () =>
   };
   const swipe = await onPanel('notifications');
   await settle(1000);
+  await settle(200);
   const lit = () => r!.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityLabel === 'Torch').map((n) => n.props.accessibilityState.selected);
   expect(lit()).toEqual([false, false]);
   const [foot] = r!.root.findAll((n) => n.props.accessibilityLabel === 'Torch' && typeof n.props.onPress === 'function');

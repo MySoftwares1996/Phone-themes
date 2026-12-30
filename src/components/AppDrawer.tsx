@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
-import { memo, useCallback, useEffect, useMemo, useState, type ComponentRef, type RefObject } from 'react';
+import { memo, startTransition, useCallback, useEffect, useMemo, useState, type ComponentRef, type RefObject } from 'react';
 import {
   Animated,
   AppState,
@@ -120,6 +120,8 @@ class TopOfListGesture {
 /** The dark sheet's tint, and the solid colour it sits on. */
 const SHEET_RGBA = 'rgba(18,18,26,0.55)';
 const SHEET_BASE = [18, 18, 26] as const;
+/** What lies under the App Library's own colours: the dark home screen there, as it looked blurred. */
+const LIBRARY_BASE = '#17151F';
 /** The room the floating Search button takes at the foot of the list. */
 const SEARCH_ROOM = 64;
 
@@ -130,7 +132,7 @@ const appsOf = (packages: string[], apps: InstalledApp[]) => {
   return packages.flatMap((p) => byPackage.get(p) ?? []);
 };
 /** How long after it is let go the sheet has slid away. */
-const GONE_MS = 400;
+const GONE_MS = 900;
 
 /** A row of the list: one app, or one App Library group. */
 type Entry = InstalledApp | AppGroup;
@@ -150,7 +152,9 @@ export const AppDrawer = memo(function AppDrawer({ open, controller, blurTarget,
     [baseTheme, light],
   );
   const saving = usePowerSave();
-  const glass = !!blurTarget && !saving;
+  // Not in the App Library: under a twentieth of the home screen is to be seen through its colours, and for that all of it
+  // was drawn a second time and blurred for every picture of the sheet on its way.
+  const glass = !!blurTarget && !saving && !library;
   // The dark drawer fills the whole screen: the boxes pass under the clock and the Search button, fading out.
   // The light one keeps its strip behind the clock, whose figures are always white.
   const seamless = !light;
@@ -195,7 +199,7 @@ export const AppDrawer = memo(function AppDrawer({ open, controller, blurTarget,
     let id: ReturnType<typeof setTimeout> | undefined;
     const again = () => {
       clearTimeout(id);
-      id = setTimeout(() => setRound((n) => n + 1), GONE_MS);
+      id = setTimeout(() => startTransition(() => setRound((n) => n + 1)), GONE_MS);
     };
     again();
     const sub = AppState.addEventListener('change', (s) => s === 'active' && again());
@@ -294,9 +298,9 @@ export const AppDrawer = memo(function AppDrawer({ open, controller, blurTarget,
         <BlurView
           blurTarget={blurTarget}
           blurMethod={glass ? 'dimezisBlurViewSdk31Plus' : 'none'}
-          intensity={80}
+          intensity={library ? 0 : 80}
           tint={light ? 'light' : 'dark'}
-          style={[styles.sheet, seamless ? styles.lip : styles.rounded, { backgroundColor: glass ? (light ? 'rgba(255,255,255,0.4)' : SHEET_RGBA) : library ? '#1D2233' : md.surface }]}
+          style={[styles.sheet, seamless ? styles.lip : styles.rounded, { backgroundColor: glass ? (light ? 'rgba(255,255,255,0.4)' : SHEET_RGBA) : library ? LIBRARY_BASE : md.surface }]}
         >
           {library && <LinearGradient pointerEvents="none" colors={glow} style={StyleSheet.absoluteFill} />}
           {library && <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.darker]} />}

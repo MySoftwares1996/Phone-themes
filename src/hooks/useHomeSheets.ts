@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { startTransition, useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import {
   Animated,
   useWindowDimensions,
@@ -10,7 +10,7 @@ import { dragging } from '../design/dragging';
 import { reduceMotion } from '../design/motionPrefs';
 import { popupOpen } from '../design/Popup';
 import { feel } from '../design/feel';
-import { atPace } from '../design/pace';
+import { atPace, paced } from '../design/pace';
 import { motion } from '../design/tokens';
 import { readAhead, showRecents } from '../recents';
 import { pullDown } from '../systemPanels';
@@ -27,8 +27,10 @@ function isVertical(g: PanResponderGestureState) {
   return Math.abs(g.dy) > 10 && Math.abs(g.dy) > Math.abs(g.dx) * 1.2;
 }
 
-/** How far down (dp) a swipe on the home screen goes before a panel opens. */
-const PANEL_PULL = 36;
+/** How far down (dp) a swipe on the home screen goes on, once it is known for one, before a panel opens: it answers at once. */
+const PANEL_PULL = 8;
+/** By then (ms) a sheet on its way has arrived, should the phone not say so: it halts what moves as an app opens. */
+const ARRIVED_MS = 1100;
 
 /** A swipe up this far (dp), then held still this long (ms), opens recent apps instead of the app drawer. */
 const HOLD_PULL = 60;
@@ -51,7 +53,11 @@ export class SheetController {
   /** For a scrolling sheet: whether a swipe may close it now (the list isn't in the way). */
   private atScrollStart = true;
   private onChange: (open: boolean) => void = () => {};
+  private onRest: (open: boolean) => void = () => {};
   private height: number;
+  private moves = false;
+  private readonly heard = new Set<() => void>();
+  private late: ReturnType<typeof setTimeout> | undefined;
 
   constructor(height: number) {
     this.height = height;
@@ -60,6 +66,7 @@ export class SheetController {
     this.sheetHandlers = dragging({
       onMoveShouldSetPanResponderCapture: (_, g) => this.isOpen && this.atScrollStart && g.dy > 0 && isVertical(g),
       onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: () => this.move(true),
       onPanResponderMove: (_, g) => this.translateY.setValue(Math.max(0, g.dy)),
       onPanResponderRelease: (_, g) => {
         const closing = g.dy > this.height * CLOSE_DISTANCE || g.vy > CLOSE_VELOCITY;
@@ -69,8 +76,28 @@ export class SheetController {
     }).panHandlers;
   }
 
+  readonly subscribe = (hear: () => void) => {
+    this.heard.add(hear);
+    return () => void this.heard.delete(hear);
+  };
+  /** Under a finger, or on its way by itself. */
+  readonly moving = () => this.moves;
+
+  private move(moves: boolean) {
+    clearTimeout(this.late);
+    if (moves === this.moves) return;
+    this.moves = moves;
+    this.heard.forEach((hear) => hear());
+  }
+
+  private rest(open: boolean) {
+    this.move(false);
+    this.onRest(open);
+  }
+
   /** Follow a swipe that started on the home screen. */
   trackFromHome(dy: number) {
+    this.move(true);
     this.translateY.setValue(Math.max(0, this.height + dy));
   }
 
@@ -82,8 +109,10 @@ export class SheetController {
     this.atScrollStart = atStart;
   }
 
-  setOnChange(onChange: (open: boolean) => void) {
+  /** `onChange` as it sets off, `onRest` once it has arrived. */
+  setOnChange(onChange: (open: boolean) => void, onRest: (open: boolean) => void) {
     this.onChange = onChange;
+    this.onRest = onRest;
   }
 
   setHeight(height: number) {
@@ -93,20 +122,26 @@ export class SheetController {
 
   settle(open: boolean, velocity = 0) {
     this.isOpen = open;
-    this.onChange(open);
     // "Remove animations": the sheet jumps to its place instead of sliding.
     if (reduceMotion()) {
       this.translateY.stopAnimation();
       this.translateY.setValue(open ? 0 : this.height);
+      this.onChange(open);
+      this.rest(open);
       return;
     }
+    this.move(true);
+    // Sent on its way first. Told before that, the whole home screen was drawn anew while the sheet stood still where the
+    // finger had left it (the owner's film of 30 Dec).
     Animated.spring(this.translateY, {
       toValue: open ? 0 : this.height,
       velocity,
       overshootClamping: true,
       ...atPace(motion.sheet),
       useNativeDriver: true,
-    }).start();
+    }).start(({ finished }) => finished && this.rest(open));
+    this.late = setTimeout(() => this.rest(open), paced(ARRIVED_MS));
+    this.onChange(open);
   }
 }
 
@@ -223,13 +258,21 @@ export function useHomeSheets({
   useEffect(() => home.setRecents(recentsOn), [home, recentsOn]);
   useEffect(() => controller.setHeight(height), [controller, height]);
   const [open, setOpen] = useState(false);
+  // It has come all the way: from then on what is under it may rest, and until it has gone again.
+  const [covers, setCovers] = useState(false);
   useEffect(() => {
-    controller.setOnChange((isOpen) => {
-      setOpen(isOpen);
-      if (isOpen) onDrawerOpened?.();
-    });
+    controller.setOnChange(
+      (isOpen) => {
+        startTransition(() => setOpen(isOpen));
+        if (isOpen) onDrawerOpened?.();
+      },
+      (isOpen) => startTransition(() => setCovers(isOpen)),
+    );
   }, [controller, onDrawerOpened]);
   const hide = useCallback(() => controller.settle(false), [controller]);
   const show = useCallback(() => controller.settle(true), [controller]);
-  return { homeHandlers: home.handlers, drawer: { controller, open, show, hide } };
+  return { homeHandlers: home.handlers, drawer: { controller, open, covers, show, hide } };
 }
+
+/** Whether the sheet is on its way: what moves along with it is one picture for the phone until then. */
+export const useSheetMoves = (sheet: SheetController) => useSyncExternalStore(sheet.subscribe, sheet.moving);

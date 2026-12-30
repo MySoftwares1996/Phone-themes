@@ -8,6 +8,7 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
 - **Newest APK** (30 Dec, 3:39 pm; "Add it and build APK"): run 52726577584 (`d60dfc6`), artifact 18231865685, fingerprint `675f2186…`:
   https://github.com/MySoftwares1996/Phone-themes/actions/runs/52726577584/artifacts/18231865685 . New in it: the home picture as the phone's own wallpaper (top of
   `pending/README.md`). Air updates from this branch reach only a phone that has it. Computer checks only.
+- **Smooth openings, alarms, the lock screen's look** (30 Dec; "send the air update once fixed"): top of `pending/README.md`. RUN_HERE Computer checks only.
 - **Several wallpapers that take turns** (30 Dec; the owner's yes: "Add it and send update"): sent as an air update for that APK (3:46 pm, run 52728663000, commit `11722ec`, runtime `675f2186…`). Computer checks only.
 - **The APK before that** (30 Dec, 3:13 pm; "Yes, build the APK and give me the download link"): run 52721754623 (`59b9822`), artifact 18230070274, fingerprint `23eb5e8e…`:
   https://github.com/MySoftwares1996/Phone-themes/actions/runs/52721754623/artifacts/18230070274 . New in it: the empty blue screen on the way home (top of
