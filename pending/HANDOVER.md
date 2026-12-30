@@ -71,7 +71,7 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
   once, no grey band over an app, no charging sign in the bar at 100 %; and the advanced Android features (apps open out of
   their icon, blur that comes and goes, the swipe back followed by the centres, ticks of the motor, the highest screen
   speed).
-- **Rule of the owner since 30 December:** every change first as a preview, then their yes, then the code. No virtual phone any more (see `AGENTS.md`).
+- **Rule of the owner since 30 December:** every change first as a preview, then their yes, then the code. No virtual phone unless the owner asks for it, as for the complete test of 30 Dec (see `AGENTS.md`).
 
 ## Checked
 

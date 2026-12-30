@@ -13,10 +13,12 @@ Tried on two virtual phones (Android 16, 360 x 791 dp) at the same time; the too
   pulled stayed 6 % too large, a slider of the centres stayed swollen, a notification's card half way out. Whatever was held now goes back by itself.
 - **The status bar's words over the launcher's own light and dark pages** (`StatusStrip.kt`, `watch`, `follow`, `peek`): white on white over the page "Widgets", black on the dark home picture after it. What pops up over a page is a window of its own, and
   the page does not draw again for it: it is followed as the page is, and looked at again after 0.4, 0.9 and 2 s where the look does not match what the page asks for.
+  A picture of that window which cannot be had on a busy phone counts as "not known" (`lay`, `pageOf`): what lay behind it was taken for the page before, so the words turned white again, or a band of wallpaper stood at the top.
 - **Android's own bar above the pill's large card** (`choose`, `watch`): in a call or under a banner Android keeps its bar up over a page that hides it; on a phone that was once slow to say so the strip believed that it was gone. The page itself is told (`asksForBar`).
 - **Editor of the Control Center** (`EditGrid.tsx`): a screen reader was told the wrong place for every button outside the first column (Android cuts a view's place to each of its parents; the view that moves lay beside its narrow parent). A finger always hit the right one.
 - **Small things:** "Try again" of a low weather widget was cut off (`weather.tsx`); a button for an app that the phone does not have says which one ("No calculator app was found on this phone.", `Controls.tsx`); Settings, Bottom icons: white signs on white; long names of
-  cities in a small world clock shrink a little before they are cut (`clock.tsx`).
+  cities in a small world clock shrink a little before they are cut, and a very small one shows only as many cities as have room (`clock.tsx`); the play button of the resting Music widget was cut off on a full home screen, it stands beside the words
+  there (`device.tsx`); "Add widget" for a widget of another app was white and empty while Android asked (`AppWidgetPicker.tsx`); "Weather" and "No more events" are whole on the smallest cards (`shared.tsx`, `calendar.tsx`).
 
 ## The pill stays small (owner, 30 Dec: "This marked large bar no need, normal pill is fine. This large pill should show only if I click small pill bar only.") - needs an APK
 
