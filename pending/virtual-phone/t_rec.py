@@ -152,7 +152,7 @@ def covered():
     return sh('dumpsys window windows | grep "Window #"').count('u0 com.phonethemes.launcher}')>2
 def switch():
     """Flight mode, pressed in the phone's own panel under a picture of the page: that panel is never seen, the button is lit at once and says how it stands."""
-    b=Sheet('rec-switch',9); home(); a=look(); centre('controls'); until(lambda: 'PanelActivity' in top(),30); im=still(30,2.5,a); b.add(im,'open'); on=lambda: sh('settings get global airplane_mode_on').strip()
+    b=Sheet('rec-switch',9); home(); a=look(); centre('controls'); until(lambda: 'PanelActivity' in top(),30); until(lambda: light(look(),204,375)>180,60); im=still(30,2.5); b.add(im,'open'); on=lambda: sh('settings get global airplane_mode_on').strip()
     for name,want in (('on','1'),('off','0')):
         note('flight mode '+name); a=look(); quick(*FLIGHT); r=changes(26,6); [b.add(im,f'{name} {t:.1f}s') for t,im in pick(r,12)]
         says(until(lambda: on()==want,45),f'flight mode {name}',on()); said('Quick tap',12)
