@@ -2,17 +2,16 @@
 
 **30 Dec, 07:28 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
-**41 of 49 passed**, 0 failed, 5 repaired and to be tried again, 0 being tested, 3 waiting.
+**42 of 49 passed**, 0 failed, 5 repaired and to be tried again, 0 being tested, 2 waiting.
 
-- Now: rec13: flight mode on and off PASS. Then two presses, Back, 12 min random use. Glass capsule for notification icons (owner's choice) is in StatusStripView.kt: compile, no phone test wanted; then scripts/check.sh and the APK.
-- Test version: rec13 (code of 30 Dec, 7:15 am), on one virtual phone
+- Now: The owner ended the phone tests and asked for the APK at once (30 Dec, 7:27 am). It is being built: run 52658896758, commit 60ca5a7.
+- Test version: rec13 was the last one on the virtual phone; the look and the glass capsule came after it
 
 ## Next steps
 
-1. Results of rec11 (r11.log, stress9.log)
-2. All passed: bash scripts/check.sh, start android-apk.yml on this branch, send the owner its link at once
-3. Owner’s yes on the softer look: git apply pending/softer-look.patch, check, send by air update once the new APK is installed
-4. Send the file TESTING.md
+1. When run 52658896758 ends: send the owner the link of its APK at once
+2. No more phone tests unless the owner asks. Not proven: Back right after two quick presses of flight mode (t_rec.py twice), random use of the final version
+3. Send the file TESTING.md
 
 ## Computer checks
 
@@ -23,7 +22,7 @@
 | C3 | Names under the Control Center’s buttons: none cut, every size | ✅ passed | seen with the owner’s buttons, with two pages, on a small screen |
 | C4 | A lakh of made-up uses: swipes, centres, button layouts, volume, recent apps, damaged settings, wallpapers, dates | ✅ passed | 30 Dec 5:20 am, all pass |
 | C5 | Whole code read line by line; every fault found is repaired | 🟡 repaired, try again | 14 faults repaired, among them quick swipes lost on a busy phone. Not read: StatusParts.kt |
-| C6 | Softer look (app menu, Search, widget menu, dock, glass edges) | ⬜ waiting | Waits for the owner’s yes on the touchable preview |
+| C6 | Softer look (app menu, Search, widget menu, dock, glass edges) | ✅ passed | The owner said yes to all 6 |
 
 ## Recent apps
 
@@ -95,8 +94,8 @@
 
 | | Test | Result | Last word |
 |---|---|---|---|
-| A1 | The bulk run as a whole: no crash, no “not responding”, no error in the phone’s log | ⬜ waiting |  |
-| A2 | APK built and its link sent | ⬜ waiting |  |
+| A1 | The bulk run as a whole: no crash, no “not responding”, no error in the phone’s log | ⬜ waiting | Not run on the final version: the owner stopped the phone tests (30 Dec, 7:27 am) |
+| A2 | APK built and its link sent | ⬜ waiting | Run 52658896758 is building |
 
 ## The bulk run on virtual phone 1 has ended
 

@@ -1,10 +1,9 @@
 {
- "now": "rec13: flight mode on and off PASS. Then two presses, Back, 12 min random use. Glass capsule for notification icons (owner's choice) is in StatusStripView.kt: compile, no phone test wanted; then scripts/check.sh and the APK.",
- "build": "rec13 (code of 30 Dec, 7:15 am), on one virtual phone",
+ "now": "The owner ended the phone tests and asked for the APK at once (30 Dec, 7:27 am). It is being built: run 52658896758, commit 60ca5a7.",
+ "build": "rec13 was the last one on the virtual phone; the look and the glass capsule came after it",
  "next": [
-  "Results of rec11 (r11.log, stress9.log)",
-  "All passed: bash scripts/check.sh, start android-apk.yml on this branch, send the owner its link at once",
-  "Owner’s yes on the softer look: git apply pending/softer-look.patch, check, send by air update once the new APK is installed",
+  "When run 52658896758 ends: send the owner the link of its APK at once",
+  "No more phone tests unless the owner asks. Not proven: Back right after two quick presses of flight mode (t_rec.py twice), random use of the final version",
   "Send the file TESTING.md"
  ],
  "groups": [
@@ -52,9 +51,9 @@
     {
      "id": "C6",
      "what": "Softer look (app menu, Search, widget menu, dock, glass edges)",
-     "how": "`pending/softer-look.patch`, all 590 checks pass with it",
-     "state": "wait",
-     "note": "Waits for the owner’s yes on the touchable preview"
+     "how": "In the code (30 Dec): all 591 computer checks pass",
+     "state": "pass",
+     "note": "The owner said yes to all 6"
     }
    ]
   },
@@ -422,13 +421,15 @@
      "id": "A1",
      "what": "The bulk run as a whole: no crash, no “not responding”, no error in the phone’s log",
      "how": "`t_rec.py` and `stress.py`",
-     "state": "wait"
+     "state": "wait",
+     "note": "Not run on the final version: the owner stopped the phone tests (30 Dec, 7:27 am)"
     },
     {
      "id": "A2",
      "what": "APK built and its link sent",
      "how": "`android-apk.yml` (the owner allowed it: when all tests have passed)",
-     "state": "wait"
+     "state": "wait",
+     "note": "Run 52658896758 is building"
     }
    ]
   }
@@ -437,5 +438,5 @@
   "/tmp/claude-0/s/258886717258/scratchpad/vp/r6.log",
   "/tmp/claude-0/s/258886717258/scratchpad/vp/r7.log"
  ],
- "apk": "not started; it starts when every test has passed (workflow android-apk.yml, by hand, see testing/PLAN.md)"
+ "apk": "being built: run 52658896758"
 }
