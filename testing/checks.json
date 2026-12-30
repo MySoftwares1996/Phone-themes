@@ -1,8 +1,7 @@
 {
- "now": "The owner’s two wishes of the film of 8:29 am are done and tried; the APK is being built (approved).",
+ "now": "Nothing is running. The new APK is ready.",
  "build": "final code of 30 Dec, 11:30 am (foot-10), on two virtual phones with Android 15 and Android’s own launcher switched on",
  "next": [
-  "Give the owner the link of the new APK",
   "Preview of the softer look of the whole app; nothing ships before the owner’s yes"
  ],
  "groups": [
@@ -454,5 +453,5 @@
   "/tmp/claude-0/s/258886717258/scratchpad/vp/r6.log",
   "/tmp/claude-0/s/258886717258/scratchpad/vp/r7.log"
  ],
- "apk": "done: https://github.com/MySoftwares1996/Phone-themes/actions/runs/52658896758/artifacts/18202454839"
+ "apk": "done: https://github.com/MySoftwares1996/Phone-themes/actions/runs/52692000081/artifacts/18215969752"
 }

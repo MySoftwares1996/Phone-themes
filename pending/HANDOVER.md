@@ -6,13 +6,14 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
 ## Where it stands
 
 - **Newest of all** (30 Dec, about 11 am): the owner's two wishes of the film of 8:29 am, only the theme's recent apps and Pause and
-  Stop for the recorder. All about them, and what could not be tried, stands at the top of `pending/README.md`. Fingerprint `e81400cb…`. Before it: the
+  Stop for the recorder. All about them, and what could not be tried, stands at the top of `pending/README.md`. **The newest APK**: run 52692000081,
+  built from `51a0857`, fingerprint `e81400cb…`, https://github.com/MySoftwares1996/Phone-themes/actions/runs/52692000081/artifacts/18215969752. Air updates from this
+  branch now reach only a phone that has it. Before it: the
   APK of run 52667002171 (fingerprint `67708db9…`) and the air update of run 52669645642 (the new arrows).
 - **The virtual phone needs Android's own launcher switched on** (`pm enable com.google.android.apps.nexuslauncher`, then
   `kill $(pidof com.android.systemui)`): on Android 15 it draws the line at the foot, and it is the rival for the finger.
-- **The newest APK** (30 Dec, 7:37 am, asked for by the owner): GitHub run 52658896758, built from `60ca5a7`, fingerprint
-  `06d51865…`, https://github.com/MySoftwares1996/Phone-themes/actions/runs/52658896758/artifacts/18202454839. Air updates
-  from this branch reach only a phone that has it. The one before it: fingerprint `e40f353d…`, run 52569836373 on `e775a99`.
+- **An older APK** (30 Dec, 7:37 am, asked for by the owner): GitHub run 52658896758, built from `60ca5a7`, fingerprint
+  `06d51865…`, https://github.com/MySoftwares1996/Phone-themes/actions/runs/52658896758/artifacts/18202454839. The one before it: fingerprint `e40f353d…`, run 52569836373 on `e775a99`.
 - **In it for the first time:** recent apps drawn by the launcher itself, apps that open out of their icon, the faults of
   four films, the softer look (6 changes), and the notification icons in a glass capsule (`StatusStripView.capsule`) or
   stacked, by choice. The last two were not tried on the virtual phone: the owner did not want that.

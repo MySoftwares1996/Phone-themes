@@ -1,16 +1,15 @@
 # Testing status
 
-**30 Dec, 11:36 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
+**30 Dec, 11:49 AM** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).
 
 **48 of 51 passed**, 0 failed, 3 repaired and to be tried again, 0 being tested, 0 waiting.
 
-- Now: The owner’s two wishes of the film of 8:29 am are done and tried; the APK is being built (approved).
+- Now: Nothing is running. The new APK is ready.
 - Test version: final code of 30 Dec, 11:30 am (foot-10), on two virtual phones with Android 15 and Android’s own launcher switched on
 
 ## Next steps
 
-1. Give the owner the link of the new APK
-2. Preview of the softer look of the whole app; nothing ships before the owner’s yes
+1. Preview of the softer look of the whole app; nothing ships before the owner’s yes
 
 ## Computer checks
 
