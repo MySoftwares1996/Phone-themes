@@ -1,0 +1,285 @@
+// The list of recent apps, carried over line by line from the Android side (RecentsView.kt): the same sizes, springs and
+// limits. The apps and their pages are made up.
+{
+const W = 359, H = 789, PART = 0.68, GAP = 18, ROUND = 28, SMALLER = 0.08, RISE = 96, SLOP = 7, HOLD = 420, FAR = 0.17, LOCK_AT = 52, CORNER = 0.24;
+const cardW = W * PART, cardH = H * PART, top = H * 0.134, step = cardW + GAP, pillY = top + cardH + (H - top - cardH) * 0.44;
+const part = (v) => Math.max(0, Math.min(1, v)), between = (a, b, g) => a + (b - a) * g;
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+class Spring {
+  constructor(x, quick, damp = 1) { this.x = this.goal = x; this.quick = quick; this.damp = damp; this.speed = 0; }
+  go(to, faster = this.quick) { this.goal = to; this.quick = faster; }
+  put(at) { this.x = this.goal = at; this.speed = 0; }
+  step(dt) {
+    if (this.x === this.goal && this.speed === 0) return false;
+    if (!calm) {
+      const n = Math.ceil(dt / 0.004), d = n ? dt / n : 0;
+      for (let i = 0; i < n; i++) { this.speed += (-this.quick * this.quick * (this.x - this.goal) - 2 * this.damp * this.quick * this.speed) * d; this.x += this.speed * d; }
+      if (Math.abs(this.x - this.goal) > 0.002 || Math.abs(this.speed) > 0.01) return true;
+    }
+    this.x = this.goal; this.speed = 0; return false;
+  }
+}
+const root = document.getElementById('root');
+const cv = Object.assign(document.createElement('canvas'), { width: 1, height: 1 });
+cv.style.cssText = 'position:fixed;inset:0;width:359px;height:789px;z-index:99990;display:none;touch-action:none';
+cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'Recent apps');
+const under = document.createElement('div');
+under.style.cssText = `position:fixed;inset:0;z-index:-1;background:url(${R.ground}) 0 0/100% 100%`;
+const edge = document.createElement('div');
+edge.style.cssText = 'position:fixed;left:0;right:0;bottom:0;height:30px;z-index:99980;touch-action:none';
+document.body.style.background = 'none';
+document.body.append(under, cv, edge);
+root.style.position = 'relative';
+const dpr = Math.min(3, Math.max(2, devicePixelRatio || 1)), c = cv.getContext('2d');
+cv.width = W * dpr; cv.height = H * dpr;
+const load = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src; });
+
+// ---- Made-up pages ----
+const page = (draw) => { const p = Object.assign(document.createElement('canvas'), { width: W * 2, height: H * 2 }), g = p.getContext('2d'); g.scale(2, 2); draw(g); return p; };
+const rr = (g, x, y, w, h, r, f) => { g.beginPath(); g.roundRect(x, y, w, h, r); if (f) { g.fillStyle = f; g.fill(); } };
+const tx = (g, s, x, y, size, f, weight = 400, align = 'left') => { g.font = `${weight} ${size}px Roboto,sans-serif`; g.fillStyle = f; g.textAlign = align; g.fillText(s, x, y); };
+const grad = (g, x, y, w, h, a, b) => { const l = g.createLinearGradient(x, y, x + w, y + h); l.addColorStop(0, a); l.addColorStop(1, b); return l; };
+const PAGES = {
+  Music(g) {
+    g.fillStyle = grad(g, 0, 0, 0, H, '#5b1026', '#14060a'); g.fillRect(0, 0, W, H);
+    tx(g, 'Now playing', W / 2, 88, 14, '#f3c6cd', 500, 'center'); rr(g, 36, 122, 287, 287, 26, grad(g, 36, 122, 287, 287, '#ff8a5c', '#d81e4a'));
+    g.save(); g.beginPath(); g.roundRect(36, 122, 287, 287, 26); g.clip(); g.globalAlpha = 0.25; g.fillStyle = '#fff'; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(90 + i * 70, 420, 120 - i * 14, 0, 7); g.fill(); } g.restore();
+    tx(g, 'Monsoon evening', 36, 456, 23, '#fff', 700); tx(g, 'Demo artist', 36, 482, 15, '#e7b3bb');
+    rr(g, 36, 514, 287, 5, 3, 'rgba(255,255,255,.25)'); rr(g, 36, 514, 118, 5, 3, '#fff'); tx(g, '1:42', 36, 540, 12, '#e7b3bb'); tx(g, '4:08', 323, 540, 12, '#e7b3bb', 400, 'right');
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(W / 2, 608, 34, 0, 7); g.fill(); g.fillStyle = '#5b1026'; g.fillRect(W / 2 - 10, 595, 7, 26); g.fillRect(W / 2 + 3, 595, 7, 26);
+    g.fillStyle = '#fff'; for (const s of [-1, 1]) for (const k of [0, 14]) { g.beginPath(); g.moveTo(W / 2 + s * (78 + k), 597); g.lineTo(W / 2 + s * (92 + k), 608); g.lineTo(W / 2 + s * (78 + k), 619); g.fill(); }
+  },
+  Maps(g) {
+    g.fillStyle = '#eef1ea'; g.fillRect(0, 0, W, H); g.fillStyle = '#cfe8c6'; g.beginPath(); g.ellipse(80, 270, 120, 90, 0.4, 0, 7); g.fill(); g.beginPath(); g.ellipse(310, 610, 110, 130, 0, 0, 7); g.fill();
+    g.strokeStyle = '#a9d3ef'; g.lineWidth = 34; g.beginPath(); g.moveTo(-20, 560); g.bezierCurveTo(120, 460, 180, 620, 380, 400); g.stroke();
+    for (const [w, col] of [[15, '#d9dcd6'], [11, '#fff']]) { g.strokeStyle = col; g.lineWidth = w; for (const l of [[-10, 190, 380, 330], [60, -10, 150, 800], [250, -10, 230, 800], [-10, 430, 380, 470], [-10, 700, 380, 650]]) { g.beginPath(); g.moveTo(l[0], l[1]); g.lineTo(l[2], l[3]); g.stroke(); } }
+    g.strokeStyle = '#2b7bf3'; g.lineWidth = 7; g.lineJoin = g.lineCap = 'round'; g.beginPath(); g.moveTo(136, 670); g.lineTo(107, 442); g.lineTo(240, 456); g.lineTo(243, 280); g.stroke();
+    g.fillStyle = '#e5383b'; g.beginPath(); g.arc(243, 266, 13, 0, 7); g.fill(); g.beginPath(); g.moveTo(232, 272); g.lineTo(243, 292); g.lineTo(254, 272); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(243, 266, 5, 0, 7); g.fill();
+    rr(g, 16, 54, 327, 50, 25, '#fff'); tx(g, 'City library', 44, 85, 16, '#23262b', 500); rr(g, 0, 676, W, 130, [26, 26, 0, 0], '#fff'); tx(g, '12 min', 24, 722, 24, '#16803c', 700); tx(g, '4.6 km, light traffic', 24, 748, 15, '#5c636b'); rr(g, 249, 700, 86, 44, 22, '#2b7bf3'); tx(g, 'Start', 292, 728, 16, '#fff', 600, 'center');
+  },
+  Photos(g) {
+    g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); tx(g, 'Photos', 18, 96, 30, '#17181b', 700); tx(g, 'This week', 18, 130, 15, '#666b73', 500);
+    const t = [['#ffb56b', '#e0563f'], ['#7fd0ff', '#2f6fd0'], ['#b5e08c', '#3b8a4a'], ['#ffd76e', '#ee8a2a'], ['#c3a6ff', '#6a43c9'], ['#8fe3d3', '#17807c'], ['#ff9db5', '#c93a6b'], ['#a8c6e8', '#40618c'], ['#f4c9a3', '#a4623a'], ['#9fdcb1', '#2c7a57'], ['#ffc1c1', '#dd4d4d'], ['#b8d8ff', '#4a74d8'], ['#ffe19a', '#d99c1c'], ['#d9b8ef', '#8445b1'], ['#a5e6e6', '#24879b']];
+    t.forEach(([a, b], i) => { const x = 14 + (i % 3) * 112, y = 146 + Math.floor(i / 3) * 124, w = 107, h = 119; g.save(); g.beginPath(); g.roundRect(x, y, w, h, 12); g.clip(); g.fillStyle = grad(g, x, y, 0, h, a, b); g.fillRect(x, y, w, h); g.fillStyle = 'rgba(255,255,255,.8)'; g.beginPath(); g.arc(x + 28 + (i * 17) % 50, y + 30, 10, 0, 7); g.fill(); g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.moveTo(x, y + h); g.lineTo(x + 40 + (i * 9) % 20, y + 58); g.lineTo(x + 74, y + 92); g.lineTo(x + 92, y + 74); g.lineTo(x + w + 20, y + h); g.fill(); g.restore(); });
+  },
+  Notes(g) {
+    g.fillStyle = '#fffaf0'; g.fillRect(0, 0, W, H); tx(g, 'Notes', 20, 98, 30, '#2a2417', 700);
+    [['Shopping', ['Rice, tea, onions', 'Bulbs for the hall'], '#ffe9a8'], ['Trip in January', ['Book the train', 'Ask about the room', 'Pack the charger'], '#d8efd0'], ['Ideas', ['Paint the balcony green'], '#d9e6ff'], ['Books to read', ['Two from the library', 'One for the train'], '#fcdcd4']].reduce((y, [t, l, f]) => { const h = 58 + l.length * 24; rr(g, 18, y, 323, h, 20, f); tx(g, t, 38, y + 34, 18, '#2a2417', 600); l.forEach((s, i) => tx(g, s, 38, y + 60 + i * 24, 15, '#5b523f')); return y + h + 12; }, 122);
+  },
+  Mail(g) {
+    g.fillStyle = '#f6f7fb'; g.fillRect(0, 0, W, H); tx(g, 'Inbox', 20, 98, 30, '#15181f', 700);
+    [['Library', 'Your book is ready', 'You can pick it up until Friday.', '#4f7df3'], ['Train desk', 'Seat 24, coach B', 'Your seat for the trip is booked.', '#1f9d6b'], ['Flower shop', 'Thank you', 'The order goes out tomorrow.', '#e0567a'], ['School', 'Meeting on Monday', 'We begin at 10 in the hall.', '#f0962f'], ['Water office', 'Reading done', 'Nothing needs to be done.', '#3aa6c9'], ['Sports club', 'New times', 'From January we start at 6.', '#8a5be0'], ['Cinema', 'Two new films', 'See what is on this week.', '#d2483f']].forEach(([a, b, d, f], i) => { const y = 124 + i * 90; rr(g, 14, y, 331, 80, 18, '#fff'); g.fillStyle = f; g.beginPath(); g.arc(46, y + 40, 19, 0, 7); g.fill(); tx(g, a[0], 46, y + 46, 17, '#fff', 600, 'center'); tx(g, a, 78, y + 25, 14, '#5c6270', 500); tx(g, b, 78, y + 45, 16, '#15181f', 600); tx(g, d, 78, y + 65, 13.5, '#6b7180'); });
+  },
+  Weather(g) {
+    g.fillStyle = grad(g, 0, 0, 0, H, '#3f8fe0', '#a9d5fb'); g.fillRect(0, 0, W, H); tx(g, 'My town', W / 2, 112, 20, '#fff', 500, 'center'); tx(g, '27°', W / 2 + 12, 216, 98, '#fff', 300, 'center'); tx(g, 'Mostly sunny', W / 2, 250, 17, '#fff', 500, 'center');
+    g.fillStyle = '#ffd95c'; g.beginPath(); g.arc(W / 2, 336, 42, 0, 7); g.fill();
+    rr(g, 18, 424, 323, 112, 22, 'rgba(255,255,255,.24)'); ['Now', '8', '9', '10', '11', '12'].forEach((s, i) => { tx(g, s, 48 + i * 53, 454, 14, '#fff', 500, 'center'); g.fillStyle = '#ffd95c'; g.beginPath(); g.arc(48 + i * 53, 480, 9, 0, 7); g.fill(); tx(g, 25 + i + '°', 48 + i * 53, 518, 15, '#fff', 600, 'center'); });
+    rr(g, 18, 552, 323, 190, 22, 'rgba(255,255,255,.24)'); ['Today', 'Thursday', 'Friday', 'Saturday'].forEach((s, i) => { tx(g, s, 40, 588 + i * 42, 16, '#fff', 500); tx(g, `${20 + i}° / ${28 + i}°`, 319, 588 + i * 42, 16, '#fff', 500, 'right'); });
+  },
+};
+const LIGHT = { Music: false, Weather: false };
+
+// ---- The view ----
+let cards = [], home = false, grown = null, floats = false, menu = null, picking = null, words = '', loaded = false, leaving = true, full = null, both = null, waits = [], timers = [];
+const scroll = new Spring(0, 12), back = new Spring(0, 8.5), veil = new Spring(0, 11), foot = new Spring(0, 11), press = new Spring(1, 26, 0.7), grow = new Spring(0, 12.5), menuOpen = new Spring(0, 17, 0.84), said = new Spring(0, 14);
+const springs = [scroll, back, veil, foot, press, grow, menuOpen, said];
+const later = (f, ms) => { const t = setTimeout(f, ms); timers.push(t); return t; };
+const here = () => cards.filter((k) => !k.gone), whenAt = (met, then) => waits.push({ met, then });
+let icons = {}, faces = {}, kept = Object.keys(PAGES).map((name) => ({ name, locked: name === 'Music', hidden: false })), ground;
+const cardFor = (app) => { const k = { app, slot: new Spring(0, 13), lift: new Spring(0, 15, 0.82), come: new Spring(0, 10.5), lock: new Spring(app.locked ? 1 : 0, 16, 0.62), gone: false }; k.springs = [k.slot, k.lift, k.come, k.lock]; return k; };
+let last = 0, running = false;
+const wake = () => { if (running) return; running = true; last = 0; requestAnimationFrame(frame); };
+function frame(now) {
+  running = false; const dt = last ? Math.min((now - last) / 1000, 0.25) : 1 / 120; last = now; let moves = false;
+  for (const s of springs) if (s.step(dt)) moves = true;
+  for (const k of cards) for (const s of k.springs) if (s.step(dt)) moves = true;
+  cards = cards.filter((k) => !(k.gone && k !== picking && k.lift.x < -(top + cardH)));
+  if (home && back.x > 0.995) { home = false; veil.put(1); }
+  draw();
+  const met = waits.filter((w) => !moves || w.met()); waits = waits.filter((w) => !met.includes(w)); met.forEach((w) => w.then());
+  if ((moves || waits.length) && !running) { running = true; requestAnimationFrame(frame); }
+}
+const away = () => { timers.forEach(clearTimeout); timers = []; waits = []; cards = []; grown = menu = picking = full = both = null; floats = loaded = home = false; leaving = true; springs.forEach((s) => s.put(0)); press.put(1); cv.style.display = 'none'; cv.style.backgroundColor = ''; root.style.transform = root.style.opacity = ''; };
+const show = () => { away(); leaving = false; home = true; cv.style.display = 'block'; };
+const recede = (to = 1) => { back.go(to); wake(); };
+const rise = () => {
+  loaded = true; kept.forEach((app, i) => { const k = cardFor(app); k.slot.put(i * step); cards.push(k); });
+  cards.slice(0, 4).forEach((k, i) => later(() => { if (!leaving) { k.come.go(1); wake(); } }, i * 34)); cards.slice(4).forEach((k) => k.come.put(1));
+  foot.go(1); recede();
+};
+const comeBack = () => { leaving = true; back.go(0, 15); whenAt(() => back.x < 0.01, away); wake(); };
+const sink = () => { leaving = true; shut(); cards.forEach((k) => k.gone || k.come.go(0, 13)); foot.go(0, 16); said.go(0); if (home) { home = false; } veil.put(1); later(() => { veil.go(0, 13); whenAt(() => veil.x < 0.012 && cards.every((k) => k.come.x < 0.02 || k.gone), away); wake(); }, 60); wake(); };
+const say = (what, time = 2200) => { words = what; said.go(1); wake(); clearTimeout(say.t); say.t = later(() => { said.go(0); wake(); }, time); };
+const centre = () => Math.max(0, Math.min(Math.max(0, here().length - 1), Math.round(scroll.goal / step)));
+const settle = () => { here().forEach((k, i) => k.slot.go(i * step)); scroll.go(centre() * step); wake(); };
+const buzz = (n) => { try { navigator.vibrate?.(n); } catch {} };
+const throwOut = (k, speed) => { k.gone = true; k.lift.speed = Math.min(speed, -900); k.lift.go(-(top + cardH) * 1.12, 8.5); };
+const close = (gone, speed) => {
+  if (!gone.length) return; kept = kept.filter((a) => !gone.some((k) => k.app === a));
+  const mid = centre(), order = here().map((k, i) => [k, Math.abs(i - mid)]).filter(([k]) => gone.includes(k)).sort((a, b) => a[1] - b[1]).map(([k]) => k);
+  order.forEach((k, i) => { if (!i) throwOut(k, speed); else if (i < 3) later(() => { throwOut(k, speed); settle(); }, i * 60); else { k.gone = true; k.come.put(0); k.lift.put(-(top + cardH) * 2); } });
+  buzz(12); later(() => { settle(); if (!here().length) { foot.go(0); sink(); } }, order.length === 1 ? 30 : 90 + 60 * Math.min(order.length, 3)); settle();
+};
+const lock = (k, on) => { k.app.locked = on; k.lock.go(on ? 1 : 0); buzz(18); say(on ? 'Locked: Close all keeps it' : 'Unlocked'); foot.go(1); };
+const DEEDS = ['float', 'split', 'lock', 'hide', 'info', 'manage'];
+const label = (k, d) => ({ float: 'Floating window', split: 'Split View', lock: k.app.locked ? 'Unlock' : 'Lock', hide: k.app.hidden ? 'Show content' : 'Hide content', info: 'App info', manage: 'Manage' })[d];
+const menuW = 232, rowH = 50, menuH = 6 * rowH + 25, rowTop = (i) => 8 + i * rowH + (i > 1 ? 9 : 0);
+const placeOf = (k) => { const x = W / 2 - k.slot.x + scroll.x; return [x, Math.abs(x - W / 2) / step]; };
+const menuAt = (k) => { const r = Math.min(W - 14, placeOf(k)[0] + cardW / 2); return { l: r - menuW, t: top + 2, r, b: top + 2 + menuH }; };
+const inside = (at, x, y) => x >= at.l && x <= at.r && y >= at.t && y <= at.b;
+const openMenu = (k) => { if (leaving || picking) return; menu = k; menuOpen.go(1); wake(); };
+const shut = () => { if (!menuOpen.goal) return false; menuOpen.go(0, 21); wake(); return true; };
+const choose = (k, d) => {
+  shut();
+  if (d === 'lock') lock(k, !k.app.locked);
+  else if (d === 'hide') { k.app.hidden = !k.app.hidden; say(k.app.hidden ? 'Content hidden' : 'Content shown from now on'); }
+  else if (d === 'split') { picking = k; k.gone = true; k.lift.go(-(top + cardH) * 1.05, 9); settle(); say('Tap the app for the other half', 60000); }
+  else if (d === 'float') { leaving = true; floats = true; grown = k; foot.go(0, 18); grow.go(1, 14); if (home) home = false; whenAt(() => grow.x > 0.985, () => { cards = [k]; veil.go(0, 13); full = k; wake(); }); wake(); }
+  else say(d === 'info' ? 'Opens the phone’s App info page' : 'Opens Settings, Recent apps');
+};
+const unpick = () => { const k = picking; picking = null; k.gone = false; k.lift.go(0, 13); said.go(0); settle(); };
+const open = (k) => { leaving = true; shut(); grown = k; k.lift.go(0); foot.go(0, 18); said.go(0); grow.go(1); whenAt(() => grow.x > 0.985, () => { full = k; cv.style.backgroundColor = LIGHT[k.app.name] === false ? '#2a1015' : '#ffffff'; }); wake(); };
+const soft = (o) => 96 * (1 - 1 / (o * 0.55 / 96 + 1));
+
+// ---- The finger ----
+let way = '', downX = 0, downY = 0, from = 0, held = null, pressed = -1, onPill = false, past = false, idle = false, holding, track = [], mid = 0;
+const cardAt = (x, y) => (y < top - 52 || y > top + cardH ? null : here().find((k) => { const [at, off] = placeOf(k); return Math.abs(x - at) < cardW / 2 * (1 - SMALLER * Math.min(off, 1)) && (y > top || off < 0.4); }) || null);
+const at = (e) => [e.clientX, e.clientY];
+const speeds = () => { const b = track[track.length - 1], a = track.find((p) => b[2] - p[2] < 90) || b, t = (b[2] - a[2]) / 1000; return t > 0 ? [(b[0] - a[0]) / t, (b[1] - a[1]) / t] : [0, 0]; };
+cv.addEventListener('pointerdown', (e) => {
+  e.preventDefault(); cv.setPointerCapture?.(e.pointerId); const [x, y] = at(e);
+  if (full || both) { const f = full; if (f && floats) { full = null; cards = []; grown = null; return away(); } full = both = null; grown = null; cards = []; veil.put(1); cv.style.backgroundColor = ''; veil.go(0, 13); whenAt(() => veil.x < 0.012, away); return wake(); }
+  if (leaving || !loaded) return;
+  track = [[x, y, e.timeStamp]]; downX = x; downY = y; way = ''; idle = past = false; pressed = -1; held = null; onPill = false;
+  if (menuOpen.goal > 0) { idle = true; const m = menuAt(menu); if (inside(m, x, y)) pressed = DEEDS.findIndex((_, i) => y - m.t >= rowTop(i) && y - m.t <= rowTop(i) + rowH); else shut(); return wake(); }
+  if (Math.abs(scroll.speed) > 8) scroll.put(scroll.x);
+  from = scroll.x; mid = centre(); held = cardAt(x, y);
+  onPill = foot.goal === 1 && !picking && here().some((k) => !k.app.locked) && Math.abs(x - W / 2) < 84 && Math.abs(y - pillY) < 32;
+  if (onPill) { press.go(0.94); wake(); } else if (held) holding = setTimeout(() => { if (way || leaving || !held) return; const k = held; held = null; way = 'card'; idle = true; buzz(20); openMenu(k); }, HOLD);
+});
+cv.addEventListener('pointermove', (e) => {
+  if (!track.length) return; const [x, y] = at(e); track.push([x, y, e.timeStamp]); if (track.length > 40) track.shift();
+  if (idle) { if (pressed >= 0 && !(menu && menuOpen.goal > 0 && inside(menuAt(menu), x, y))) { pressed = -1; wake(); } return; }
+  const dx = x - downX, dy = y - downY;
+  if (!way && Math.max(Math.abs(dx), Math.abs(dy)) > SLOP) {
+    clearTimeout(holding); if (onPill) { onPill = false; press.go(1); }
+    way = Math.abs(dy) > Math.abs(dx) * 1.15 && held && placeOf(held)[1] < 0.6 && !picking ? 'card' : 'row'; downX = x; downY = y; from = scroll.x;
+  } else if (way === 'row') {
+    const most = Math.max(0, here().length - 1) * step, to = from + dx; scroll.put(to < 0 ? -soft(-to) : to > most ? most + soft(to - most) : to);
+    const now = Math.round(scroll.x / step); if (now !== mid && here()[now]) { mid = now; buzz(4); } wake();
+  } else if (way === 'card' && held) {
+    held.lift.put(dy < 0 && held.app.locked ? -soft(-dy) : dy < 0 ? dy : 118 * (1 - 1 / (dy * 0.62 / 118 + 1)));
+    const y0 = held.lift.x, now = dy < 0 ? !held.app.locked && -y0 > cardH * FAR : y0 > LOCK_AT; if (now !== past) { past = now; buzz(10); } wake();
+  }
+});
+const up = (e) => {
+  if (!track.length) return; clearTimeout(holding); const [x, y] = at(e), lifted = e.type === 'pointerup'; track.push([x, y, e.timeStamp]); const [vx, vy] = speeds(); track = []; press.go(1);
+  if (idle) { if (lifted && pressed >= 0 && menu) choose(menu, DEEDS[pressed]); }
+  else if (way === 'row') { const most = Math.max(0, here().length - 1); let to = Math.round((scroll.x / step) + vx * 0.16 / step); if (to === Math.round(from / step) && Math.abs(vx) > 260) to += Math.sign(vx); scroll.speed = vx; scroll.go(Math.max(0, Math.min(most, to)) * step); }
+  else if (way === 'card' && held) drop(held, lifted ? vy : 0, lifted);
+  else if (!lifted) { /* taken away */ }
+  else if (onPill) { const gone = here().filter((k) => !k.app.locked); if (gone.length) close(gone, -1300); }
+  else tapped(x, y);
+  pressed = -1; onPill = false; held = null; way = ''; wake();
+};
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+const drop = (k, speed, lifted) => {
+  k.lift.speed = speed; const y = k.lift.x;
+  if (lifted && !k.app.locked && (y < -cardH * FAR && speed < 500 || y < -14 && speed < -620)) close([k], speed);
+  else if (lifted && y > LOCK_AT && speed > -500) { lock(k, !k.app.locked); k.lift.go(0); }
+  else { if (lifted && k.app.locked && y < -20) { k.lock.speed = 9; say('Locked. Pull it down to unlock'); } k.lift.go(0); }
+};
+const tapped = (x, y) => {
+  const k = cardAt(x, y);
+  if (!k) return picking ? unpick() : sink();
+  if (picking) { const first = picking; leaving = true; said.go(0); foot.go(0); both = [first, k]; cards = []; picking = null; cv.style.backgroundColor = '#ffffff'; return wake(); }
+  if (y < top - 6) return openMenu(k);
+  if (placeOf(k)[1] > 0.5 && Math.abs(x - placeOf(k)[0]) >= cardW / 2) return scroll.go(here().indexOf(k) * step);
+  open(k);
+};
+
+// The swipe up from the edge that rests: the home screen goes back with the finger, and the list comes.
+let watch = null, goes, rests;
+edge.addEventListener('pointerdown', (e) => { e.preventDefault(); edge.setPointerCapture?.(e.pointerId); watch = { x: e.clientX, y: e.clientY, ours: false, still: 0, since: 0, open: false }; });
+edge.addEventListener('pointermove', (e) => {
+  const w = watch; if (!w || w.open) return; const upBy = w.y - e.clientY; if (!w.ours) { if (upBy < 5) return; w.ours = true; show(); goes = setTimeout(() => recede(0.85), 80); rests = setTimeout(rest, 380); }
+  if (upBy > 48) { const now = performance.now(); if (Math.abs(upBy - w.still) > 7) { w.still = upBy; w.since = now; } recede(Math.max(0.05, Math.min(0.9, (upBy - 12) / 220))); clearTimeout(rests); rests = setTimeout(rest, 260 - Math.min(260, now - w.since)); }
+});
+const rest = () => { if (!watch) return; watch.open = true; clearTimeout(goes); if (!kept.length) kept = Object.keys(PAGES).map((name) => ({ name, locked: false, hidden: false })); rise(); };
+const lift = () => { const w = watch; watch = null; clearTimeout(goes); clearTimeout(rests); if (w && w.ours && !w.open) comeBack(); };
+edge.addEventListener('pointerup', lift); edge.addEventListener('pointercancel', lift);
+
+// ---- What is drawn ----
+const shade = page(() => {}); { shade.width = cardW + 80; shade.height = cardH + 80; const g = shade.getContext('2d'); g.shadowColor = '#000'; g.shadowBlur = 40; g.shadowOffsetX = 2000; g.fillStyle = '#000'; g.beginPath(); g.roundRect(40 - 2000, 40, cardW, cardH, ROUND); g.fill(); }
+const white = (a) => `rgba(255,255,255,${part(a)})`, black = (a) => `rgba(0,0,0,${part(a)})`;
+const round = (l, t, r, b, q) => { c.beginPath(); c.roundRect(l, t, r - l, b - t, Math.max(0, q)); };
+const icon = (name, x, y, s, a) => { if (a <= 0 || s <= 0) return; c.save(); c.globalAlpha = part(a); round(x, y, x + s, y + s, s * CORNER); c.clip(); c.drawImage(icons[name], x, y, s, s); c.restore(); };
+const face = (name, l, t, r, b, q, a) => { const p = faces[name], k = Math.max((r - l) / W, (b - t) / H); c.save(); c.globalAlpha = part(a); round(l, t, r, b, q); c.clip(); c.drawImage(p, (l + r) / 2 - W * k / 2, t, W * k, H * k); c.restore(); };
+function draw() {
+  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  if (home) { const b = part(back.x), a = 1 - part((b - 0.12) / 0.74), s = 1 - 0.1 * b; root.style.opacity = a * a * (3 - 2 * a); root.style.transform = b < 0.001 ? '' : `translateY(${-10 * b}px) scale(${s})`; }
+  else { root.style.opacity = root.style.transform = ''; if (veil.x > 0) { c.globalAlpha = part(veil.x); c.drawImage(ground, 0, 0, W, H); c.globalAlpha = 1; } }
+  if (both) { face(both[0].app.name, 0, 0, W, H / 2 - 3, 0, 1); c.fillStyle = '#000'; c.fillRect(0, H / 2 - 3, W, 6); face(both[1].app.name, 0, H / 2 + 3, W, H, 0, 1); return line(1, '#777'); }
+  const g = part(grow.x);
+  [...cards].reverse().forEach((k) => { if (k !== grown) card(k, 1 - part(g * 1.7)); });
+  if (loaded && !here().length && !picking && !grown) { tx(c, 'No recent apps', W / 2, H * 0.46, 17, white(foot.x), 500, 'center'); tx(c, 'Tap anywhere to go back', W / 2, H * 0.46 + 26, 14, white(0.75 * foot.x), 500, 'center'); }
+  pill(1 - part(g * 2)); told(); line((home ? 1 : part(veil.x)) * (1 - g), '#fff');
+  if (grown) card(grown, 1);
+  if (menu) drawMenu(menu);
+}
+const line = (a, f) => { c.globalAlpha = 0.92 * part(a); rr(c, W / 2 - 54, H - 11, 108, 4, 2, f); c.globalAlpha = 1; };
+function card(k, strength) {
+  const come = part(k.come.x), a0 = come * strength; if (a0 <= 0.004) return;
+  const [x0, off] = placeOf(k); if (Math.abs(x0 - W / 2) > W / 2 + cardW) return;
+  const g = k === grown ? part(grow.x) : 0, near = Math.min(off, 1), y = k.lift.x, size = (1 - SMALLER * near) * (0.9 + 0.1 * come) * (y < 0 ? 1 + y / H * 0.1 : 1), w = cardW * size, h = cardH * size, y0 = top + cardH / 2 + (1 - come) * RISE + y;
+  let l = x0 - w / 2, t = y0 - h / 2, r = x0 + w / 2, b = y0 + h / 2, q = ROUND; const a = a0 * (y < 0 ? 1 - 0.7 * part(-y / (top + cardH)) : 1);
+  if (floats && g > 0) { const fw = W * 0.56, fh = fw * 1.55; l = between(l, (W - fw) / 2, g); t = between(t, H * 0.17, g); r = between(r, (W + fw) / 2, g); b = between(b, H * 0.17 + fh, g); q = between(ROUND, 18, g); }
+  else if (g > 0) { l = between(l, 0, g); t = between(t, 0, g); r = between(r, W, g); b = between(b, H, g); q = between(ROUND, 0, part((g - 0.55) / 0.45)); }
+  if (g < 0.98 || floats) { const s = (r - l) / cardW; c.globalAlpha = part(0.34 * a * (floats ? 1 : 1 - g)); c.drawImage(shade, l - 40 * s, t - 34 * s, r - l + 80 * s, b - t + 80 * s); c.globalAlpha = 1; }
+  if (!k.app.hidden) face(k.app.name, l, t, r, b, q, a);
+  else { round(l, t, r, b, q); c.fillStyle = `rgba(244,244,247,${a})`; c.fill(); const i = 76 * (r - l) / cardW * (1 - 0.25 * g), my = (t + b) / 2 - 16 * (1 - g); icon(k.app.name, (l + r) / 2 - i / 2, my - i / 2, i, a); tx(c, 'Content hidden', (l + r) / 2, my + 72, 14, `rgba(92,92,102,${a * (1 - g)})`, 500, 'center'); }
+  const dim = 0.26 * near * (1 - g); if (dim > 0.01) { round(l, t, r, b, q); c.fillStyle = black(dim * a); c.fill(); }
+  const head = a0 * (1 - part(near * 2.3)) * (1 - part(g * 2.4)) * (y < 0 ? 1 - part(-y / 150) : 1);
+  if (y > 2 && k === held || y > 8) drawLock(k, x0, y, a0 * (1 - g));
+  if (head > 0.01) {
+    const hl = x0 - cardW / 2 + 4, hy = top - 32 + (y < 0 ? y : 0) + (1 - come) * RISE; icon(k.app.name, hl, hy - 18, 36, head); tx(c, k.app.name, hl + 46, hy + 5.8, 16.5, white(head), 600);
+    if (k.lock.x > 0.02) padlock(hl + 46 + c.measureText(k.app.name).width + 15, hy - 0.5, 15 * k.lock.x, 1, white(head * part(k.lock.x)));
+    c.fillStyle = white(head); for (const i of [-1, 0, 1]) { c.beginPath(); c.arc(x0 + cardW / 2 - 12, hy + i * 6.2, 1.9, 0, 7); c.fill(); }
+  }
+}
+function drawLock(k, x0, y, a) {
+  const near = part(y / LOCK_AT), done = y >= LOCK_AT, s = 0.55 + 0.45 * near, closed = k.app.locked !== done, word = k.app.locked ? 'Unlock' : 'Lock'; c.font = '500 14.5px Roboto,sans-serif'; const w = 56 + c.measureText(word).width;
+  c.save(); c.translate(x0, top + y / 2 - 3); c.scale(s, s); rr(c, -w / 2, -17, w, 34, 17, white(done ? a * near : 0.24 * a * near)); const f = done ? `rgba(22,22,26,${a * near})` : white(a * near); padlock(-w / 2 + 22, 0, 17, closed ? 1 : 0, f); tx(c, word, -w / 2 + 38, 5, 14.5, f, 500); c.restore();
+}
+function padlock(x, y, size, closed, f) {
+  const u = size / 16, o = (1 - closed) * 3.2 * u; rr(c, x - 5.6 * u, y - 0.8 * u, 11.2 * u, 8.2 * u, 2.2 * u, f); c.strokeStyle = f; c.lineWidth = 1.7 * u; c.lineCap = c.lineJoin = 'round';
+  c.beginPath(); c.moveTo(x - 3.4 * u, y - 0.8 * u); c.lineTo(x - 3.4 * u, y - 3.6 * u - o); c.arc(x, y - 3.6 * u - o, 3.4 * u, Math.PI, 0); if (closed) c.lineTo(x + 3.4 * u, y - 0.8 * u); c.stroke();
+}
+function pill(strength) {
+  const a = part(foot.x) * strength * (picking || here().every((k) => k.app.locked) ? 0 : 1); if (a <= 0.01) return;
+  c.font = '500 16px Roboto,sans-serif'; const w = c.measureText('Close all').width + 52; c.save(); c.translate(W / 2, pillY + (1 - part(foot.x)) * 26); c.scale(press.x, press.x); rr(c, -w / 2, -24, w, 48, 24, white(0.2 * a)); c.strokeStyle = white(0.26 * a); c.lineWidth = 0.8; c.beginPath(); c.roundRect(-w / 2 + 0.4, -23.6, w - 0.8, 47.2, 23.6); c.stroke(); tx(c, 'Close all', 0, 5.6, 16, white(a), 500, 'center'); c.restore();
+}
+function told() {
+  const a = part(said.x); if (a <= 0.01 || !words) return; c.font = '500 14px Roboto,sans-serif'; const w = c.measureText(words).width + 36, y = picking ? top - 34 : top + cardH - 30 + (1 - a) * 10;
+  rr(c, W / 2 - w / 2, y - 18, w, 36, 18, `rgba(23,23,27,${0.86 * a})`); tx(c, words, W / 2, y + 5, 14, white(a), 500, 'center');
+}
+function drawMenu(k) {
+  const m = menuOpen.x; if (m <= 0.01) { if (!menuOpen.goal) menu = null; return; }
+  c.fillStyle = black(0.28 * part(m)); c.fillRect(0, 0, W, H); const p = menuAt(k), s = 0.5 + 0.5 * m, a = part(m * 1.35); c.save(); c.translate(p.r - 12, p.t - 26); c.scale(s, s); c.translate(-(p.r - 12), -(p.t - 26));
+  round(p.l, p.t, p.r, p.b, 24); c.fillStyle = white(a); c.fill(); const f = `rgba(17,17,20,${a})`;
+  DEEDS.forEach((d, i) => { const y = p.t + rowTop(i) + rowH / 2; if (i === pressed) rr(c, p.l + 8, y - rowH / 2 + 1, menuW - 16, rowH - 2, 16, black(0.07 * a)); sign(d, k, p.l + 34, y, f); tx(c, label(k, d), p.l + 62, y + 5.6, 16, f, 500); });
+  c.fillStyle = black(0.12 * a); c.fillRect(p.l + 20, p.t + 8 + 2 * rowH + 4, menuW - 40, 0.7); c.restore();
+}
+function sign(d, k, x, y, f) {
+  c.save(); c.translate(x - 12, y - 12); c.strokeStyle = c.fillStyle = f; c.lineWidth = 1.7; c.lineCap = c.lineJoin = 'round'; const dot = (px, py, q) => { c.beginPath(); c.arc(px, py, q, 0, 7); c.fill(); }, box = (l, t, r, b, q) => { round(l, t, r, b, q); c.stroke(); }, ln = (...n) => { c.beginPath(); c.moveTo(n[0], n[1]); for (let i = 2; i < n.length; i += 2) c.lineTo(n[i], n[i + 1]); c.stroke(); };
+  if (d === 'float') { c.stroke(new Path2D('M11.5 3.6H6.4A3.5 3.5 0 0 0 2.9 7.1V17.6A3.5 3.5 0 0 0 6.4 21.1H17.4A3.5 3.5 0 0 0 20.9 17.6V15.4')); box(14.8, 2.9, 21.1, 12.2, 1.9); }
+  if (d === 'split') { box(2.9, 2.9, 21.1, 21.1, 4); ln(2.9, 12, 21.1, 12); }
+  if (d === 'lock') { box(3.4, 9.8, 20.6, 20.9, 3); const o = k.app.locked ? 1.6 : 0; c.beginPath(); c.moveTo(7.7, 9.8); c.lineTo(7.7, 7.2 - o); c.arc(12, 7.2 - o, 4.3, Math.PI, 0); if (!k.app.locked) c.lineTo(16.3, 9.8); c.stroke(); dot(12, 14.2, 1.3); ln(12, 14.6, 12, 17.2); }
+  if (d === 'hide') { c.stroke(new Path2D('M1.6 12Q6.4 5.6 12 5.6T22.4 12Q17.6 18.4 12 18.4T1.6 12Z')); c.beginPath(); c.arc(12, 12, 3.2, 0, 7); c.stroke(); if (!k.app.hidden) ln(4, 3.4, 20, 20.6); }
+  if (d === 'info') { c.beginPath(); c.arc(12, 12, 9.2, 0, 7); c.stroke(); dot(12, 7.7, 1.15); ln(12, 11.2, 12, 16.6); }
+  if (d === 'manage') { box(3, 3, 21, 21, 2.6); for (const i of [0, 1]) { dot(7.7, 9.4 + i * 5.4, 1.3); ln(11.4, 9.4 + i * 5.4, 16.8, 9.4 + i * 5.4); } }
+  c.restore();
+}
+const ready = (async () => { await Promise.all([300, 400, 500, 600, 700].map((w) => document.fonts.load(`${w} 16px Roboto`))); for (const n in PAGES) { icons[n] = await load(R.icons[n]); faces[n] = page(PAGES[n]); } ground = await load(R.ground); })();
+window.openRecents = async () => { await ready; show(); recede(0.85); setTimeout(rise, 300); };
+}

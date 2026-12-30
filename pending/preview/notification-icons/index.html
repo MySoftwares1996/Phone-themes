@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Notification icons preview</title>
+<meta name="claude:search" content="Five ways to show the notification icons in a phone's status bar, at true size, on four screens and with 1 to 7 apps. A button lets a new message come in. All apps are made up.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0f12);--ink:light-dark(#111318,#f3f4f6);--soft:light-dark(#5b626d,#a2a9b5);--key:light-dark(#eef0f3,#23262d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Roboto,system-ui,sans-serif;overflow-x:clip}
+main{max-width:440px;margin:0 auto;padding:18px 0 150px}
+h1{font-size:25px;line-height:1.15;margin:0 16px 5px}h2{font-size:18px;line-height:1.25;margin:0}p{margin:0;color:var(--soft);font-size:15px}main>p{margin:0 16px}
+section{margin-top:24px}section header{padding:0 16px 9px}
+.strip{position:relative;overflow:hidden;background:#000;aspect-ratio:359/72}
+.strip img,.chat{position:absolute;left:0;top:0;width:100%;opacity:0;transition:opacity .35s}.strip .on{opacity:1}
+.chat{height:100%;background:#0b6b5d}.strip canvas{position:absolute;left:0;top:0;width:100%;aspect-ratio:359/40.1}
+#keys{position:fixed;left:0;right:0;bottom:0;background:var(--bg);box-shadow:0 -1px 0 var(--key)}#keys>div{max-width:440px;margin:0 auto;padding:10px 12px 12px;display:grid;gap:8px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--key);border-radius:14px;padding:3px}
+button{height:44px;border:0;border-radius:11px;background:none;color:var(--ink);font:500 15px Roboto,system-ui,sans-serif;cursor:pointer;padding:0 2px;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--bg);font-weight:600;box-shadow:0 1px 3px #0003}
+#new{height:50px;border-radius:14px;background:#1f6feb;color:#fff;padding:0 16px;font-weight:600}
+button:focus-visible{outline:2.5px solid #2f7cf6;outline-offset:2px}
+</style></head><body>
+<main>
+<h1>Notification icons</h1>
+<p>True size, made-up apps. Change the number of apps and the screen at the bottom.</p>
+<div id="list"></div>
+</main>
+<div id="keys"><div>
+<div class="row"><div class="seg" id="apps" role="group" aria-label="Apps with notifications"></div><button id="new">New message</button></div>
+<div class="seg" id="behind" role="group" aria-label="Screen behind"></div>
+</div></div>
+<script src="bar.js"></script><script src="looks.js"></script>
+<script>{
+const $=i=>document.getElementById(i),W=359,H=40.1,calm=matchMedia('(prefers-reduced-motion: reduce)');
+const TEXT=[['stack','Now: stacked','What your phone shows today.'],['signs','1. Clean signs (my choice)','No coloured tiles. Each app’s own sign in the colour of the time, side by side. When there is no room, it says how many more.'],['round','2. Round','The coloured icons as circles, the newest in front.'],['glass','3. Glass capsule','Small coloured icons together in one clear glass capsule.'],['newest','4. Newest and number','Only the newest app, larger, and how many apps are waiting.']];
+let n=4,behind='home',first=70,f=1,v=0,run=0,last=0,Q=3;
+const spare=document.createElement('canvas');
+$('list').innerHTML=TEXT.map(([id,h,p])=>`<section><header><h2>${h}</h2><p>${p}</p></header><div class="strip" role="img" aria-label="${h}"><img src="home.webp" alt="" data-b="home"><img src="centre.webp" alt="" data-b="centre"><img src="light.webp" alt="" data-b="light"><div class="chat" data-b="chat"></div><canvas id="c-${id}"></canvas></div></section>`).join('');
+const time=()=>{const d=new Date();return(d.getHours()%12||12)+':'+String(d.getMinutes()).padStart(2,'0')};
+function put(){const ids=Array.from({length:n+1},(_,i)=>first+i),t=time();for(const[id]of TEXT){const c=$('c-'+id),g=c.getContext('2d'),L=LOOKS[id];g.setTransform(1,0,0,1,0,0);g.font='600 16.5px Roboto,sans-serif';const room=W/2-54-4.2-16-g.measureText(t).width,left=25+5.5+L.need(n)<=room+.2;
+ drawBar(g,spare,Q,{time:t,right:left?0:1,speed:1.24*1048576,mobile:'5G',wifi:0,bars:4,sim2:3,battery:78,draw:L.draw(ids,part(f)),dark:behind==='light'});
+ g.setTransform(Q,0,0,Q,0,0);g.fillStyle='#000';g.beginPath();g.roundRect(W/2-54,5.5,108,29,14.5);g.fill();g.fillStyle='#10131f';g.beginPath();g.arc(W/2,20,6,0,7);g.fill();g.fillStyle='#27315c';g.beginPath();g.arc(W/2,20,2.6,0,7);g.fill()}}
+function step(now){let d=Math.min(.04,(now-last)/1000||.016);last=now;for(;d>0;d-=.004){v+=(-196*(f-1)-22*v)*.004;f+=v*.004}if(calm.matches||Math.abs(f-1)<.002&&Math.abs(v)<.02){f=1;v=0;run=0}put();if(f!==1)run=requestAnimationFrame(step)}
+$('new').onclick=()=>{first--;if(first<0)first=69;f=0;v=0;if(!run){last=performance.now();run=requestAnimationFrame(step)}};
+const seg=(id,list,get,set)=>{$(id).innerHTML=list.map(([,t])=>`<button>${t}</button>`).join('');const say=()=>[...$(id).children].forEach((b,i)=>b.setAttribute('aria-pressed',list[i][0]===get()));[...$(id).children].forEach((b,i)=>b.onclick=()=>{set(list[i][0]);say();put()});say()};
+const back=()=>document.querySelectorAll('[data-b]').forEach(e=>e.classList.toggle('on',e.dataset.b===behind));
+seg('apps',[[1,'1'],[2,'2'],[4,'4'],[7,'7']],()=>n,x=>n=x);seg('behind',[['home','Home'],['centre','Controls'],['light','Light'],['chat','Other app']],()=>behind,x=>{behind=x;back()});back();
+const fit=()=>{const w=document.querySelector('.strip').clientWidth;Q=Math.min(5,Math.max(2,devicePixelRatio)*w/W);for(const[id]of TEXT){const c=$('c-'+id);c.width=Math.round(W*Q);c.height=Math.round(H*Q)}spare.width=Math.round(W*Q);spare.height=Math.round(H*Q);put()};
+new ResizeObserver(fit).observe($('list'));Promise.all([500,600,700].map(w=>document.fonts.load(w+' 16px Roboto'))).then(put,put);setInterval(()=>{if(!run)put()},5000);
+}</script></body></html>

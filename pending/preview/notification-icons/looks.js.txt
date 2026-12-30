@@ -1,0 +1,32 @@
+// The ways to show the apps with a notification, at the true size of the bar (dp). f: how far the newest one has come (0 to 1).
+const part=v=>Math.max(0,Math.min(1,v));
+// The app's own sign in one colour, as Android asks every app for one: 20 x 20, holes are cut out.
+const SIGNS=[(g,cut)=>{g.beginPath();g.roundRect(2.5,3,15,11.6,4.6);g.fill();g.beginPath();g.moveTo(5,12);g.lineTo(4.4,18);g.lineTo(10,14);g.fill();cut(()=>{for(const x of[6.6,10,13.4]){g.beginPath();g.arc(x,8.8,1.05,0,7);g.fill()}})},
+(g,cut)=>{g.beginPath();g.roundRect(2,4,16,12.4,2.6);g.fill();cut(()=>{g.lineWidth=1.7;g.lineCap=g.lineJoin='round';g.beginPath();g.moveTo(4.2,6.8);g.lineTo(10,11);g.lineTo(15.8,6.8);g.stroke()})},
+(g,cut)=>{g.beginPath();g.roundRect(1.8,4,16.4,12.2,3.8);g.fill();cut(()=>{g.beginPath();g.moveTo(8.2,7.2);g.lineTo(13,10.1);g.lineTo(8.2,13);g.closePath();g.fill()})},
+(g,cut)=>{g.beginPath();g.roundRect(3,3,14,14.4,3);g.fill();cut(()=>{g.fillRect(5.8,7.2,8.4,1.6);g.fillRect(5.8,10.6,5.6,1.6)})},
+(g)=>{g.beginPath();g.arc(10,8.2,5.6,Math.PI,0);g.lineTo(17.2,14.4);g.lineTo(2.8,14.4);g.closePath();g.fill();g.beginPath();g.arc(10,15.6,2.1,0,Math.PI);g.fill()},
+(g,cut)=>{g.beginPath();g.arc(10,10,7.6,0,7);g.fill();cut(()=>{g.lineWidth=1.7;g.lineCap=g.lineJoin='round';g.beginPath();g.moveTo(10,5.8);g.lineTo(10,10.2);g.lineTo(13,11.8);g.stroke()})},
+(g,cut)=>{g.beginPath();g.moveTo(10,2.6);g.lineTo(17.6,17);g.lineTo(10,13.6);g.lineTo(2.4,17);g.closePath();g.fill()}];
+const spot=document.createElement('canvas'),sg=spot.getContext('2d');spot.width=spot.height=120;
+const sign=(g,i,x,y,s,ink,a)=>{sg.setTransform(6,0,0,6,0,0);sg.clearRect(0,0,20,20);sg.fillStyle=sg.strokeStyle=ink;SIGNS[i%7](sg,f=>{sg.save();sg.globalCompositeOperation='destination-out';f();sg.restore()});g.save();g.globalAlpha*=a;g.drawImage(spot,x,y,s,s);g.restore()};
+const round=(g,i,x,y,s)=>{g.save();g.beginPath();g.arc(x+s/2,y+s/2,s/2,0,7);g.clip();appIcon(g,i,x-1.2,y-1.2,s+2.4);g.restore()};
+const word=(g,t,x,mid,ink,size=11.5,al='left',a=1)=>{g.save();g.globalAlpha*=a;g.font=`700 ${size}px Roboto,sans-serif`;g.textAlign=al;g.textBaseline='alphabetic';g.fillStyle=ink;g.fillText(t,x,mid+size*.342);g.restore()};
+/** One behind the other: the newest in front, each with a clear rim. */
+const behind=(g,ids,f,x,mid,s,step,rim,shape)=>{for(let i=ids.length-1;i>=0;i--){const at=i-(1-f),k=i?1:.5+.5*f,a=i===0?f:i===ids.length-1?1-f:1;if(a<=.01)continue;const w=s*k,px=x+Math.max(0,at)*step+(s-w)/2,py=mid-w/2;
+  g.save();g.globalCompositeOperation='destination-out';g.globalAlpha=a;g.beginPath();shape==='round'?g.arc(px+w/2,mid,w/2+rim,0,7):g.roundRect(px-rim,py-rim,w+2*rim,w+2*rim,w*.28+rim);g.fill();g.restore();
+  g.save();g.globalAlpha*=a;(shape==='round'?round:appIcon)(g,ids[i],px,py,w);g.restore()}};
+// ids hold one more than n: the last one is on its way out while the newest comes.
+const fits=(room,s,step,n)=>Math.min(n,Math.max(1,Math.floor((room-s+.2)/step)+1));
+const many=ids=>ids.length-1;
+const LOOKS={
+ stack:{need:n=>15+8.6*(n-1),draw:(ids,f)=>(g,x,end,mid)=>{const n=fits(end-x,15,8.6,Math.min(6,many(ids))),step=n>1?Math.min(9.4,(end-x-15)/(n-1)):9.4;behind(g,ids.slice(0,n+1),f,x,mid,15,step,1.2)}},
+ signs:{need:n=>Math.min(n,4)*13.4+(Math.min(n,4)-1)*3.6+(n>4?2:0),draw:(ids,f)=>(g,x,end,mid,ink)=>{const all=many(ids),fit=Math.max(1,Math.floor((end-x+3.8)/17)),n=all<=fit?all:Math.max(1,fit-1);
+   for(let i=0;i<=n;i++){const a=i===0?f:i===n?1-f:1,k=i?1:.5+.5*f,px=x+Math.max(0,i-(1-f))*17;if(a>.01&&(i<n||all<=n))sign(g,ids[i],px+13.4*(1-k)/2,mid-6.7*k,13.4*k,ink,a)}
+   if(all>n)word(g,'+'+(all-n),x+n*17-.6,mid,ink)}},
+ round:{need:n=>16+9.6*(n-1),draw:(ids,f)=>(g,x,end,mid)=>{const n=fits(end-x,16,9.2,Math.min(5,many(ids))),step=n>1?Math.min(10.4,(end-x-16)/(n-1)):10.4;behind(g,ids.slice(0,n+1),f,x,mid,16,step,1.4,'round')}},
+ glass:{need:n=>8+13+7.4*(n-1),draw:(ids,f)=>(g,x,end,mid,ink,dark)=>{const n=fits(end-x-8,13,7.2,Math.min(6,many(ids))),step=n>1?Math.min(8.6,(end-x-21)/(n-1)):8.6,w=21+step*(n-1);
+   behind(g,ids.slice(0,n+1),f,x+4,mid,13,step,1.1);g.save();g.globalCompositeOperation='destination-over';g.fillStyle=dark?'rgba(12,14,20,.10)':'rgba(255,255,255,.17)';g.beginPath();g.roundRect(x,mid-10.5,w,21,10.5);g.fill();g.restore();
+   g.lineWidth=.7;g.strokeStyle=dark?'rgba(12,14,20,.16)':'rgba(255,255,255,.34)';g.beginPath();g.roundRect(x+.35,mid-10.15,w-.7,20.3,10.15);g.stroke()}},
+ newest:{need:n=>16+(n>1?17:0),draw:(ids,f)=>(g,x,end,mid,ink)=>{const n=many(ids);behind(g,ids.slice(0,2),f,x,mid,16,0,0);if(n>1){word(g,String(n),x+20,mid,ink,14.5)}}},
+};

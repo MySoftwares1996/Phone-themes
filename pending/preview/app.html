@@ -1,11 +1,5 @@
 <!DOCTYPE html><html><head><meta charset="utf-8"><title>Phone screen</title><meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-@font-face{font-family:Ionicons;src:url(a/ion.ttf)}
-@font-face{font-family:Roboto;font-weight:100 300;src:url(a/r300.woff2)}
-@font-face{font-family:Roboto;font-weight:400;src:url(a/r400.woff2)}
-@font-face{font-family:Roboto;font-weight:500;src:url(a/r500.woff2)}
-@font-face{font-family:Roboto;font-weight:600;src:url(a/r600.woff2)}
-@font-face{font-family:Roboto;font-weight:700;src:url(a/r700.woff2)}
 html,body,#root{height:100%;margin:0;overflow:hidden;background:#000}
 #root{display:flex;flex-direction:column}
 *{-webkit-font-smoothing:antialiased;scrollbar-width:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
@@ -20,8 +14,10 @@ svg,input{position:relative}
 #bar b em{font-style:normal;color:#111;mix-blend-mode:normal}
 </style></head><body><div id="root"></div>
 <div id="bar"><span id="t"></span><i></i><span>5G <svg width="16" height="11" viewBox="0 0 16 11" fill="currentColor"><rect y="7" width="3" height="4" rx="1"/><rect x="4.3" y="5" width="3" height="6" rx="1"/><rect x="8.6" y="2.6" width="3" height="8.4" rx="1"/><rect x="13" width="3" height="11" rx="1"/></svg><b><em>82</em></b></span></div>
+<script src="pics.js"></script>
 <script>
 {
+document.head.append(Object.assign(document.createElement('style'), { textContent: `@font-face{font-family:Ionicons;src:url(${P['ion.ttf']})}` + [300, 400, 500, 600, 700].map((w) => `@font-face{font-family:Roboto;font-weight:${w === 300 ? '100 300' : w};src:url(${P['r' + w + '.woff2']})}`).join('') }));
 const [which = 'new', what = 'home'] = location.hash.slice(1).split('-');
 const now = new Date(), pad = (n) => String(n).padStart(2, '0');
 document.getElementById('t').textContent = (now.getHours() % 12 || 12) + ':' + pad(now.getMinutes());
@@ -36,7 +32,7 @@ window.__settings = { screen, panel: what === 'notes' ? 'notifications' : 'contr
   openedApps: JSON.stringify(['app.music', 'app.maps', 'app.photos', 'app.notes', 'app.mail', 'app.shop', 'app.food', 'app.train']),
   launcherSettings: JSON.stringify({ version: 13, systemIcons: true, swipeHintSeen: true, wallpaper: 'glass-burgundy', homeCardDismissed: true }) };
 window.__only = ['Music', 'Videos', 'Messages', 'Contacts', 'Phone', 'Mail', 'Friends', 'Meet', 'Family', 'Photos', 'Camera', 'Gallery', 'Bank', 'Wallet', 'Pay', 'Credit card', 'Stocks', 'Shop', 'Food', 'Maps', 'Train', 'Cab', 'Assistant', 'Notes', 'Docs', 'Browser'];
-window.__behind = 'a/behind.jpg';
+window.__behind = P['behind.jpg'];
 // The weather of the preview: made up.
 window.fetch = async () => { const h = pad(now.getHours()), d = '2026-01-01T'; const hours = Array.from({ length: 48 }, (_, i) => (i < 24 ? '2026-01-01T' : '2026-01-02T') + pad(i % 24) + ':00');
   return { ok: true, json: async () => ({ current: { time: d + h + ':10', temperature_2m: 27, weather_code: 1, is_day: 1 }, hourly: { time: hours, temperature_2m: hours.map((_, i) => 24 + (i % 6)), weather_code: hours.map(() => 1), is_day: hours.map(() => 1) }, daily: { temperature_2m_max: [31, 30], temperature_2m_min: [19, 18] } }) }; };
@@ -48,9 +44,11 @@ const drag = async (x, y, y2) => { const el = document.elementFromPoint(x, y); s
 const ACTS = {
   library: () => drag(180, 600, 260), menu: () => press(spot('[aria-label="Messages"]'), 700), widget: () => press(spot('[aria-label^="Battery"]'), 700),
   search: () => press(spot('[aria-label="Search apps and web"]')), settings: () => press([30, 560], 700),
+  recents: async () => { while (!window.openRecents) await wait(50); await window.openRecents(); },
   group: async () => { await drag(180, 600, 260); await wait(900); await press(spot('[aria-label="All of Social"]')); },
 };
 const s = document.createElement('script'); s.src = which === 'now' ? 'cur.js' : 'new.js';
+if (what === 'recents') document.body.append(Object.assign(document.createElement('script'), { src: 'recents.js' }));
 s.onload = async () => { await wait(1100); await ACTS[what]?.(); parent.postMessage('there', '*'); };
 document.body.append(s);
 }
