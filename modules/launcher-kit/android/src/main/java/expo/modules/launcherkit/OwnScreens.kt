@@ -286,7 +286,7 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
     strip?.ownLeft(activity)
   }
 
-  /** Whether Android shows its bar on this screen because the screen asks for it. */
+  /** Whether Android's bar is there on this screen: the screen asks for it, or Android forces it (over a call, under a banner). */
   fun asksForBar(activity: Activity): Boolean =
     Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && activity.window?.peekDecorView()?.rootWindowInsets?.isVisible(WindowInsets.Type.statusBars()) == true
 

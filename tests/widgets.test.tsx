@@ -66,6 +66,40 @@ test('music without notification access is one line with one button, and says so
   act(() => tree.unmount());
 });
 
+describe('the music widget at rest', () => {
+  const at = (size: 'small' | 'medium', width: number, height: number) => {
+    mockFake.kit = Object.assign(mockFake.kit, { hasNotificationAccess: () => true, getNowPlaying: () => null });
+    mockFake.store.set('lastMusic', JSON.stringify({ packageName: 'com.songs', title: 'Song 1' }));
+    let tree!: ReturnType<typeof create>;
+    act(() => {
+      tree = create(<WidgetView widget={{ id: 'm2', type: 'music', size }} width={width} height={height} active apps={[{ packageName: 'com.songs', label: 'Songs' }] as any} />);
+    });
+    act(() => void jest.advanceTimersByTime(100));
+    const play = tree.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityLabel === 'Play');
+    const words = JSON.stringify(tree.toJSON());
+    let up = play[0]?.parent;
+    let under = false;
+    for (; up; up = up.parent) under ||= typeof up.type === 'string' && StyleSheet.flatten(up.props.style)?.marginTop === 8;
+    act(() => tree.unmount());
+    return { buttons: play.length, words, under };
+  };
+
+  test('has its button under the words where there is room for both, and else beside them', () => {
+    expect(at('medium', 322, 155)).toMatchObject({ buttons: 1, under: true });
+    // On a full home screen it would be cut off at the foot of the card.
+    expect(at('medium', 252, 84)).toMatchObject({ buttons: 1, under: false });
+    expect(at('medium', 322, 108)).toMatchObject({ buttons: 1, under: false });
+  });
+
+  test('leaves out the small line above its words first, where a card of half the width is low', () => {
+    expect(at('small', 155, 155).words).toContain('Not playing');
+    const low = at('small', 106, 106).words;
+    expect(low).not.toContain('Not playing');
+    expect(low).toContain('Resume Songs');
+    expect(low).toContain('Last played: Song 1');
+  });
+});
+
 test('the suggested apps fit side by side inside the outline and padding of their widget', () => {
   const apps: any = ['a', 'b', 'c', 'd'].map((n) => ({ packageName: `com.${n}`, label: n }));
   let tree!: ReturnType<typeof create>;

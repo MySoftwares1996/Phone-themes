@@ -23,7 +23,8 @@ export function MusicWidget({ widget, width, height, line, active, apps, editing
   const medium = widget.size === 'medium';
   const low = !medium && height < LOW;
   const room = height - padOf(width) * 2;
-  const artSize = medium ? height - 26 : low ? Math.min(44, room) : 54 * s;
+  // On a card of half the width the cover gives way to the two lines under it.
+  const artSize = medium ? height - 26 : low ? Math.min(44, room) : Math.min(54 * s, Math.max(40, room - 37));
   const radius = artSize * 0.16;
   const appLabel = (pkg?: string) => apps.find((a) => a.packageName === pkg)?.label;
 
@@ -92,7 +93,7 @@ export function MusicWidget({ widget, width, height, line, active, apps, editing
         editing={editing}
         style={medium ? styles.rowCenter : styles.between}
       >
-        {artTile(null)}
+        {(medium || room >= artSize + 80) && artTile(null)}
         <View style={medium ? styles.flex : undefined}>
           <Text numberOfLines={2} style={[styles.title, { fontSize: easy(13.5 * s), marginBottom: 8 }]}>
             {"See what's playing"}
@@ -107,6 +108,9 @@ export function MusicWidget({ widget, width, height, line, active, apps, editing
     const last = lastMusic();
     const name = appLabel(last?.packageName);
     const resume = () => (last?.packageName ? openApp(last.packageName) : undefined);
+    // Three lines are 55 high. The button goes under them where there is room for both, and else to the right of them.
+    const under = medium && room >= 63 + 46 * s;
+    const three = medium || room - artSize >= 55;
     if (low) {
       const words = width < NARROW ? {} : name ? { title: 'Resume', text: last?.title || name } : { title: 'Music', text: 'Nothing playing' };
       return (
@@ -134,8 +138,8 @@ export function MusicWidget({ widget, width, height, line, active, apps, editing
           </View>
         )}
         <View style={medium ? styles.flex : undefined}>
-          <Cap text={name ? 'Not playing' : 'Music'} color="rgba(255,255,255,0.7)" s={s} />
-          <Text numberOfLines={1} style={[styles.title, { fontSize: easy(14.5 * s), marginTop: 3 }]}>
+          {three && <Cap text={name ? 'Not playing' : 'Music'} color="rgba(255,255,255,0.7)" s={s} />}
+          <Text numberOfLines={1} style={[styles.title, { fontSize: easy(14.5 * s), marginTop: three ? 3 : 0 }]}>
             {name ? `Resume ${name}` : 'Nothing playing'}
           </Text>
           {(!name || !!last?.title) && (
@@ -143,8 +147,9 @@ export function MusicWidget({ widget, width, height, line, active, apps, editing
               {name ? `Last played: ${last?.title}` : 'Play music in any app'}
             </Text>
           )}
-          {medium && name && <View style={styles.mt8}>{playCircle(false, resume)}</View>}
+          {under && name && <View style={styles.mt8}>{playCircle(false, resume)}</View>}
         </View>
+        {medium && !under && name && playCircle(false, resume)}
       </Shell>
     );
   }

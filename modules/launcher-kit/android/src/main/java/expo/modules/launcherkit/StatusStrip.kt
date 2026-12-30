@@ -812,9 +812,11 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
       return
     }
     pageOf(own, false, 2) { look ->
-      if (look == null || OwnScreens.front !== own || mode != Mode.CLEAR) return@pageOf
-      // Not what was asked for: something may still be on its way there or off again, and once it rests nothing tells of it.
-      if (look.light != asks && again < LOOKS.size) main.postDelayed(gazing, LOOKS[again++])
+      if (OwnScreens.front !== own || mode != Mode.CLEAR) return@pageOf
+      // Not what was asked for, or no picture to be had: something may still be on its way there or off again, and once it
+      // rests nothing tells of it.
+      if (look?.light != asks && again < LOOKS.size) main.postDelayed(gazing, LOOKS[again++])
+      if (look == null) return@pageOf
       // Where the bar has to be solid again (Android's comes back under a pop-up), it begins with this, not with an older page.
       latest = look
       val now = asks to look.light
@@ -893,8 +895,9 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
           if (result != PixelCopy.SUCCESS) return@request then(null)
           if (over.isEmpty()) then(lookOf(rows, size.bar / small)) else worker.execute {
             val look = runCatching {
-              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) lay(rows, over, from)
-              lookOf(rows, size.bar / small)
+              // One of them could not be had on a busy phone: what lies behind it is not what is seen.
+              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && !lay(rows, over, from)) null
+              else lookOf(rows, size.bar / small)
             }.getOrNull()
             main.post { then(look) }
           }
@@ -917,14 +920,16 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
   }.getOrDefault(emptyList())
 
   @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-  private fun lay(rows: Bitmap, over: List<Pair<View, Float>>, from: Rect) {
+  private fun lay(rows: Bitmap, over: List<Pair<View, Float>>, from: Rect): Boolean {
     val canvas = Canvas(rows)
+    var all = true
     for ((v, dim) in over) {
       if (dim > 0) canvas.drawColor(Color.argb((255 * dim).toInt(), 0, 0, 0))
       val its = Bitmap.createBitmap(rows.width, rows.height, Bitmap.Config.ARGB_8888)
       val ask = PixelCopy.Request.Builder.ofWindow(v).setSourceRect(from).setDestinationBitmap(its).build()
-      PixelCopy.request(ask, { it.run() }) { if (it.status == PixelCopy.SUCCESS) canvas.drawBitmap(its, 0f, 0f, null) }
+      PixelCopy.request(ask, { it.run() }) { if (it.status == PixelCopy.SUCCESS) canvas.drawBitmap(its, 0f, 0f, null) else all = false }
     }
+    return all
   }
 
   // ---- The centres: still what is behind them, blurred, under their own tint ----
