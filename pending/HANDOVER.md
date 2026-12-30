@@ -10,6 +10,8 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
   built from `51a0857`, fingerprint `e81400cb…`, https://github.com/MySoftwares1996/Phone-themes/actions/runs/52692000081/artifacts/18215969752. Air updates from this
   branch now reach only a phone that has it. Before it: the
   APK of run 52667002171 (fingerprint `67708db9…`) and the air update of run 52669645642 (the new arrows).
+- **The newest air update** (30 Dec, 1:24 pm): run 52706481835, commit `cd217bf`, fingerprint `e81400cb…`, for the newest APK only: the nine
+  changes of the softer look, one notification for one missed call, the Phone app clear of the clock. Not tried on a phone: the missed call.
 - **The virtual phone needs Android's own launcher switched on** (`pm enable com.google.android.apps.nexuslauncher`, then
   `kill $(pidof com.android.systemui)`): on Android 15 it draws the line at the foot, and it is the rival for the finger.
 - **An older APK** (30 Dec, 7:37 am, asked for by the owner): GitHub run 52658896758, built from `60ca5a7`, fingerprint
