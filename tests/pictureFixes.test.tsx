@@ -1,6 +1,6 @@
 /** The faults the owner's pictures of 29 December 2026 showed, each with a test that it stays away. */
 import { createElement } from 'react';
-import { AppState, PermissionsAndroid, Platform, StyleSheet, Text } from 'react-native';
+import { Animated, AppState, PermissionsAndroid, Platform, StyleSheet, Text } from 'react-native';
 import { act, create, type ReactTestInstance } from 'react-test-renderer';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { Path } from 'react-native-svg';
@@ -51,9 +51,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { LauncherKit } from '../modules/launcher-kit';
 import { BarWords } from '../src/design/BarWords';
 import { Clear, SafeArea } from '../src/design/SafeArea';
-import { DEFAULT_LOCK, type LockConfig } from '../src/lockscreen/config';
+import { BUTTONS, DEFAULT_LOCK, type LockConfig } from '../src/lockscreen/config';
 import { LockScreen } from '../src/lockscreen/LockScreen';
 import { RoundDigits } from '../src/lockscreen/RoundDigits';
+import { Crossing, SwipeHint } from '../src/lockscreen/SwipeHint';
 import { setThemeMode } from '../src/pixel/scheme';
 import { LOW, padOf } from '../src/widgets/parts/shared';
 import { WidgetView } from '../src/widgets/widgets';
@@ -171,6 +172,42 @@ test('"Swipe up to unlock" is there every time, also with notifications that wai
   await measure(t, 240, 70);
   expect(words(t)).toContain('Swipe up to unlock');
   expect(words(t)).toContain('Show them');
+});
+
+test('"Swipe up to unlock" lies over the two round buttons and leaves them their touches', async () => {
+  const t = await draw(createElement(LockScreen, { config: lock({ left: 'torch', right: 'camera' }) }));
+  const path = (n: ReactTestInstance | null): ReactTestInstance[] => (n ? [n, ...path(n.parent)] : []);
+  const hosts = t.root.findAll((n) => typeof n.type === 'string');
+  const hint = hosts.find((n) => n.props.children === 'Swipe up to unlock')!;
+  const button = hosts.find((n) => n.props.accessibilityLabel === BUTTONS.find((b) => b.id === 'torch')!.label)!;
+  // The outermost view that holds only the words is as wide as the screen: Android gives it every touch on it, unless it wants none.
+  const both = new Set(path(button));
+  const own = path(hint).filter((n) => typeof n.type === 'string' && !both.has(n));
+  expect(StyleSheet.flatten(own.at(-1)!.props.style)).toMatchObject({ position: 'absolute', left: 0, right: 0 });
+  expect(own.at(-1)!.props.pointerEvents).toBe('none');
+});
+
+test('the arrows over "Swipe up to unlock" begin at the beginning each time the screen is woken', async () => {
+  const moves = Animated as unknown as Record<'loop' | 'timing', unknown>;
+  const own = { listen: AppState.addEventListener, loop: Animated.loop, timing: Animated.timing };
+  const told = new Set<(state: string) => void>();
+  const begins: number[] = [];
+  let turn: (Animated.Value & { __getValue(): number }) | undefined;
+  AppState.addEventListener = ((_: string, tell: (state: string) => void) => (told.add(tell), { remove: () => told.delete(tell) })) as never;
+  moves.timing = (value: typeof turn, config: Animated.TimingAnimationConfig) => ((turn = value), own.timing(value!, config));
+  moves.loop = () => ({ start: () => begins.push(turn!.__getValue()), stop: () => turn!.setValue(0.4), reset: () => {} });
+  try {
+    await draw(createElement(SwipeHint, { lift: new Animated.Value(0), crossing: new Crossing(), still: false }));
+    const say = (state: string) => act(async () => told.forEach((tell) => tell(state)));
+    await say('background');
+    await say('active');
+    // Android goes back to where a loop began after every round: in the middle of the way the arrows would jump each time.
+    expect(begins).toEqual([0, 0]);
+  } finally {
+    AppState.addEventListener = own.listen;
+    moves.timing = own.timing;
+    moves.loop = own.loop;
+  }
 });
 
 test('"Darker cards" makes the notifications darker too', async () => {

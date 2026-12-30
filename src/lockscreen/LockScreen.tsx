@@ -1406,9 +1406,12 @@ function LockPage({
         </Animated.View>
       )}
       {!preview && (
-        <Arrives order={4} up style={[styles.atFoot, { bottom: Math.max(insets.bottom, 12) + 10 }]}>
-          <SwipeHint lift={lift} crossing={gesture} still={reduce || saver} />
-        </Arrives>
+        // As wide as the screen and over the two round buttons: it must not take their touches.
+        <View pointerEvents="none" style={[styles.atFoot, { bottom: Math.max(insets.bottom, 12) + 10 }]}>
+          <Arrives order={4} up>
+            <SwipeHint lift={lift} crossing={gesture} still={reduce || saver} />
+          </Arrives>
+        </View>
       )}
       {!preview && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.dark, { opacity: shade }]} />}
       {!preview && <EmergencyCard top={insets.top + 2} onDialPad={unlock} />}

@@ -71,6 +71,8 @@ export function SwipeHint({ lift, crossing, still }: { lift: Animated.Value; cro
   // Behind the home screen or a dark display nobody sees it: it rests then.
   useEffect(() => {
     if (still || !shown) return;
+    // Android begins every round where the first one began: left in the middle, the arrows would jump each time.
+    turn.setValue(0);
     const run = Animated.loop(Animated.timing(turn, { toValue: 1, duration: ROUND_MS, easing: Easing.linear, useNativeDriver: true }));
     run.start();
     return () => run.stop();
