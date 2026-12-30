@@ -10,7 +10,18 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
   built from `51a0857`, fingerprint `e81400cb…`, https://github.com/MySoftwares1996/Phone-themes/actions/runs/52692000081/artifacts/18215969752. Air updates from this
   branch now reach only a phone that has it. Before it: the
   APK of run 52667002171 (fingerprint `67708db9…`) and the air update of run 52669645642 (the new arrows).
-- **The newest air update** (30 Dec, 1:24 pm): run 52706481835, commit `cd217bf`, fingerprint `e81400cb…`, for the newest APK only: the nine
+- **The newest APK of all** (30 Dec, 1:36 pm, asked for by the owner "with including all pending items"; nothing was parked): run 52707353412 on
+  `0e943a0`, the same fingerprint `e81400cb…`, https://github.com/MySoftwares1996/Phone-themes/actions/runs/52707353412/artifacts/18221989258. The air updates
+  reach it and the one of run 52692000081 alike.
+- **From the owner's film of 30 Dec, 1:31 pm** (on the APK of run 52692000081, before the softer look), in the air update after that APK:
+  - A live call lost its screen and lived on in the pill. The call screen closed itself after 0.6 s with nothing to show, and the phone's answer
+    which call is on took 0.77 s (all native calls of all modules wait in one line). `src/dialer/calls.ts` now listens from the start, the screen goes only
+    once the phone has said that there is no call, and an order that comes late is taken back (`closeCallScreen`). `tests/dialer/callScreen.test.tsx`.
+  - Wi-Fi is switched at a press like Hotspot (`QuickTap`), no pop-up. If it did not switch within six seconds, Android's small pop-up opens as before:
+    a phone may call that switch by the network's name once it is on. Not tried on ColorOS. Mobile data and NFC still open the pop-up.
+  - **Open:** Stop in the recorder's card did not stop ColorOS's recorder ("Your phone's recorder didn't stop"); the pill stood still, half open, for
+    three seconds meanwhile. A problem report made after such a try has the lines `recorder: …` with the names of its buttons.
+- **The air update before that** (30 Dec, 1:24 pm): run 52706481835, commit `cd217bf`, fingerprint `e81400cb…`, for the newest APK only: the nine
   changes of the softer look, one notification for one missed call, the Phone app clear of the clock. Not tried on a phone: the missed call.
 - **The virtual phone needs Android's own launcher switched on** (`pm enable com.google.android.apps.nexuslauncher`, then
   `kill $(pidof com.android.systemui)`): on Android 15 it draws the line at the foot, and it is the rival for the finger.

@@ -177,11 +177,19 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
   // there is to be seen.
   const [hoped, setHoped] = useState<{ id: string; on: boolean } | null>(null);
   const state = hoped && hoped.id in real ? { ...real, [hoped.id]: hoped.on } : real;
+  const onShow = useRef(shown);
+  useEffect(() => {
+    onShow.current = shown;
+  }, [shown]);
   useEffect(() => {
     if (!hoped) return;
-    const timer = setTimeout(() => setHoped(null), HOPED_MS);
+    const timer = setTimeout(() => {
+      setHoped(null);
+      // Once on, some phones call that switch by the network's name, and it is not found. Android's small pop-up is there then.
+      if (hoped.id === 'wifi' && onShow.current && cc.getState().wifi !== hoped.on) cc.openPage('wifi');
+    }, HOPED_MS);
     return () => clearTimeout(timer);
-  }, [hoped]);
+  }, [cc, hoped]);
   const [row] = useState(() => given ?? new SwipeRow(1, false));
   const [ask, setAsk] = useState<Ask | null>(null);
   const [message, setMessage] = useState('');
@@ -338,10 +346,11 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
       case 'bluetooth':
         return bluetooth();
       // Android's own small pop-up over this screen, with the switch in it: no quick settings, no settings page.
-      case 'wifi':
       case 'mobileData':
       case 'nfc':
         return open(id);
+      // Switched at a press, nothing opens (the owner, 30 Dec).
+      case 'wifi':
       case 'airplane':
       case 'hotspot':
       case 'location':

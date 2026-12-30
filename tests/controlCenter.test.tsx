@@ -197,9 +197,30 @@ test('silent is skipped until it is allowed, and Wi-Fi is switched through quick
   expect(mockCalls).toContainEqual(['set', 'ringer', 1]);
   await press('Close more settings');
   await press('Wi-Fi');
-  // Android's own small pop-up, not quick settings.
+  // Its switch is pressed like Hotspot's and Flight mode's: nothing opens.
+  expect(mockCalls).toContainEqual(['quick', 'wifi']);
+  await act(async () => void jest.advanceTimersByTime(3000));
+  expect(mockCalls).not.toContainEqual(['page', 'wifi']);
+  // Still as it was after a while: the switch was not found, and Android's small pop-up is the way.
+  await act(async () => void jest.advanceTimersByTime(4000));
   expect(mockCalls).toContainEqual(['page', 'wifi']);
-  expect(mockCalls.some((c) => c[0] === 'quick')).toBe(false);
+});
+
+test('switched, Wi-Fi opens nothing; nor does it once the centre is closed', async () => {
+  const cc = jest.requireMock('../src/controlcenter/native').controlCenter;
+  const before = cc.getState;
+  await open();
+  await press('Wi-Fi');
+  cc.getState = () => ({ ...before(), wifi: false });
+  await act(async () => void jest.advanceTimersByTime(9000));
+  expect(mockCalls).not.toContainEqual(['page', 'wifi']);
+  cc.getState = before;
+  await act(async () => void jest.advanceTimersByTime(1100));
+  await press('Wi-Fi');
+  await act(async () => r!.unmount());
+  await act(async () => void jest.advanceTimersByTime(9000));
+  expect(mockCalls.filter((c) => c[0] === 'quick')).toHaveLength(2);
+  expect(mockCalls).not.toContainEqual(['page', 'wifi']);
 });
 
 test('shortcuts can be removed and added', async () => {

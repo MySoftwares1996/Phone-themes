@@ -14,7 +14,7 @@ const BLUE = '#0A6FE8';
 const c = (id: string, name: string, icon: IconName, kind: Kind, color = BLUE, page?: string, short?: string): Control => ({ id, name, icon, kind, color, page, short });
 
 export const CONTROLS: Control[] = [
-  c('wifi', 'Wi-Fi', 'wifi', 'panel', BLUE, 'wifi'),
+  c('wifi', 'Wi-Fi', 'wifi', 'page', BLUE, 'wifi'),
   c('bluetooth', 'Bluetooth', 'bluetooth', 'switch', BLUE, 'bluetooth'),
   c('bankMode', 'Bank mode', 'business', 'action', '#1E8E3E', 'accessibility', 'Bank'),
   c('torch', 'Torch', 'flashlight', 'switch', '#D98300'),
