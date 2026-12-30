@@ -5,13 +5,14 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
 
 ## Where it stands
 
-- **Newest APK** (30 Dec, "Add it and build APK"): being built, fingerprint `a77a2dcd…`. New in it: the cover over Android’s own lock screen, the ringing alarm in the pill, the black status bar (top of `pending/README.md`).
+- **Newest APK** (30 Dec, 5:27 pm; "Add it and build APK"): run 52743280847 (`a290a87`), artifact 18237747833, fingerprint `a77a2dcd…`:
+  https://github.com/MySoftwares1996/Phone-themes/actions/runs/52743280847/artifacts/18237747833 . Air updates from this branch reach only a phone that has it. Computer checks only. New in it: the cover over Android’s own lock screen, the ringing alarm in the pill, the black status bar (top of `pending/README.md`).
 - **Waits for the owner's yes: own photos from the gallery** (30 Dec: "if click add your own photos it should open the gallery or You should give the multiple galary apps"). Now `pickLockPhotoAsync` opens Android's file page (`ACTION_OPEN_DOCUMENT`), one photo at
   a time. Previewed as a picture: a sheet "Choose photos from" with the phone's gallery apps and "Files" (with one gallery app: straight into it), several photos at once, all of them added. To be built with `ACTION_PICK` for `image/*` sent to the app chosen and
   `EXTRA_ALLOW_MULTIPLE`; also for "Choose your own photo" and the lock screen's editor (one photo each). Native, so it needs an APK of its own.
 - **The APK before it** (30 Dec, 3:39 pm; "Add it and build APK"): run 52726577584 (`d60dfc6`), artifact 18231865685, fingerprint `675f2186…`:
   https://github.com/MySoftwares1996/Phone-themes/actions/runs/52726577584/artifacts/18231865685 . New in it: the home picture as the phone's own wallpaper (top of
-  `pending/README.md`). Air updates from this branch reach only a phone that has it. Computer checks only.
+  `pending/README.md`). Air updates no longer reach it. Computer checks only.
 - **Smooth openings, alarms, the lock screen's look** (30 Dec; "send the air update once fixed"): top of `pending/README.md`. Sent as an air update for the newest APK (5:03 pm, run 52741000884, commit `989cb4c`, runtime `675f2186…`). Computer checks only.
 - **Several wallpapers that take turns** (30 Dec; the owner's yes: "Add it and send update"): sent as an air update for that APK (3:46 pm, run 52728663000, commit `11722ec`, runtime `675f2186…`). Computer checks only.
 - **The APK before that** (30 Dec, 3:13 pm; "Yes, build the APK and give me the download link"): run 52721754623 (`59b9822`), artifact 18230070274, fingerprint `23eb5e8e…`:
